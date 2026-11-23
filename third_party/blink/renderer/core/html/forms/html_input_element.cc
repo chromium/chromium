@@ -1378,6 +1378,9 @@ void HTMLInputElement::SetValue(const String& value,
   if (!input_type_->CanSetValue(value))
     return;
 
+  const bool had_suggested_value =
+      RuntimeEnabledFeatures::FindIgnoreSuggestionFixEnabled() &&
+      !SuggestedValue().empty();
   // Clear the suggested value. Use the base class version to not trigger a view
   // update.
   TextControlElement::SetSuggestedValue(String());
@@ -1397,6 +1400,12 @@ void HTMLInputElement::SetValue(const String& value,
     input_type_->SetValue(sanitized_value, value_changed, event_behavior,
                           selection);
     input_type_view_->DidSetValue(sanitized_value, value_changed);
+
+    if (had_suggested_value && !value_changed) {
+      // The view may still render the just-cleared suggested value; force a
+      // resync to the committed value. crbug.com/553252820
+      input_type_view_->UpdateView();
+    }
 
     if (value_changed) {
       NotifyFormStateChanged();
