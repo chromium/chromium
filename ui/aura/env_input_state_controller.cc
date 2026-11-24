@@ -7,6 +7,7 @@
 #include "build/build_config.h"
 #include "ui/aura/client/screen_position_client.h"
 #include "ui/aura/env.h"
+#include "ui/aura/window.h"
 #include "ui/events/event.h"
 #include "ui/gfx/geometry/point.h"
 
@@ -18,14 +19,25 @@ EnvInputStateController::~EnvInputStateController() = default;
 
 void EnvInputStateController::UpdateStateForMouseEvent(
     const Window* window,
+    Window* target,
     const ui::MouseEvent& event) {
   switch (event.type()) {
     case ui::EventType::kMousePressed:
       env_->set_mouse_button_flags(event.button_flags());
+      if (event.changed_button_flags() & ui::EF_LEFT_MOUSE_BUTTON) {
+        // A non-client press (e.g. on the window caption) may become a window
+        // move, so it is not treated as a press on its target window. A press
+        // supersedes any earlier press whose release was never seen.
+        SetLeftMousePress((event.flags() & ui::EF_IS_NON_CLIENT) ? nullptr
+                                                                 : target);
+      }
       break;
     case ui::EventType::kMouseReleased:
       env_->set_mouse_button_flags(event.button_flags() &
                                    ~event.changed_button_flags());
+      if (event.changed_button_flags() & ui::EF_LEFT_MOUSE_BUTTON) {
+        ResetLeftMousePress();
+      }
       break;
     default:
       break;
@@ -99,6 +111,36 @@ void EnvInputStateController::SetLastMouseLocation(
     env_->SetLastMouseLocation(location_in_screen);
   } else {
     env_->SetLastMouseLocation(location_in_root);
+  }
+}
+
+bool EnvInputStateController::ConsumeLeftMousePressForDrag(
+    const Window* window) {
+  if (!window || left_mouse_press_target_ != window ||
+      left_mouse_press_used_for_drag_) {
+    return false;
+  }
+  left_mouse_press_used_for_drag_ = true;
+  return true;
+}
+
+void EnvInputStateController::ResetLeftMousePress() {
+  left_mouse_press_target_ = nullptr;
+  left_mouse_press_used_for_drag_ = false;
+  left_mouse_press_observation_.Reset();
+}
+
+void EnvInputStateController::OnWindowDestroying(Window* window) {
+  if (left_mouse_press_target_ == window) {
+    ResetLeftMousePress();
+  }
+}
+
+void EnvInputStateController::SetLeftMousePress(Window* window) {
+  ResetLeftMousePress();
+  left_mouse_press_target_ = window;
+  if (window) {
+    left_mouse_press_observation_.Observe(window);
   }
 }
 

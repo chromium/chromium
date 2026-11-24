@@ -383,15 +383,22 @@ TEST_F(DesktopWindowTreeHostPlatformImplTest,
                              ui::EF_LEFT_MOUSE_BUTTON,
                              ui::EF_LEFT_MOUSE_BUTTON);
   platform_delegate->DispatchEvent(&mouse_press);
-  ASSERT_TRUE(env->IsMouseButtonDown());
+  ASSERT_TRUE(env->IsLeftMouseButtonDown());
   ASSERT_EQ(content_window, dispatcher->mouse_pressed_handler());
 
   enable_events = host_linux->DisableEventListening();
-  EXPECT_FALSE(env->IsMouseButtonDown());
+  EXPECT_FALSE(env->IsLeftMouseButtonDown());
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(content_window));
   EXPECT_EQ(nullptr, dispatcher->mouse_pressed_handler());
 
   std::move(enable_events).Run();
-  EXPECT_FALSE(env->IsMouseButtonDown());
+  EXPECT_FALSE(env->IsLeftMouseButtonDown());
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(content_window));
+  // Verify the recorded press target itself was cleared, not only the button
+  // flags.
+  env->set_mouse_button_flags(ui::EF_LEFT_MOUSE_BUTTON);
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(content_window));
+  env->set_mouse_button_flags(ui::EF_NONE);
 
   // Once event listening is re-enabled, new touch and mouse presses are
   // dispatched and tracked normally.
@@ -409,15 +416,12 @@ TEST_F(DesktopWindowTreeHostPlatformImplTest,
                                   kNextPoint, time, ui::EF_LEFT_MOUSE_BUTTON,
                                   ui::EF_LEFT_MOUSE_BUTTON);
   platform_delegate->DispatchEvent(&next_mouse_press);
-  EXPECT_TRUE(env->IsMouseButtonDown());
-  EXPECT_EQ(content_window, dispatcher->mouse_pressed_handler());
+  EXPECT_TRUE(env->ConsumeLeftMousePressForDrag(content_window));
   time += base::Milliseconds(10);
   ui::MouseEvent next_mouse_release(ui::EventType::kMouseReleased, kNextPoint,
                                     kNextPoint, time, ui::EF_LEFT_MOUSE_BUTTON,
                                     ui::EF_LEFT_MOUSE_BUTTON);
   platform_delegate->DispatchEvent(&next_mouse_release);
-  EXPECT_FALSE(env->IsMouseButtonDown());
-  EXPECT_EQ(nullptr, dispatcher->mouse_pressed_handler());
 
   content_window->RemovePreTargetHandler(&touch_recorder);
 

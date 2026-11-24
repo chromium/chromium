@@ -17,6 +17,7 @@
 #include "base/notimplemented.h"
 #include "base/scoped_observation.h"
 #include "ui/aura/env.h"
+#include "ui/aura/env_input_state_controller.h"
 #include "ui/aura/null_window_targeter.h"
 #include "ui/aura/scoped_window_targeter.h"
 #include "ui/aura/window.h"
@@ -169,11 +170,12 @@ base::OnceClosure DesktopWindowTreeHostLinux::DisableEventListening() {
   modal_dialog_counter_++;
   if (modal_dialog_counter_ == 1) {
     // The modal dialog may consume any in-progress mouse or touch release, so
-    // clear tracked button state and cancel active touches before installing
-    // the null targeter. The counter is incremented first so a dialog opened
-    // re-entrantly during the cleanup does not repeat it.
+    // clear tracked button and press state and cancel active touches before
+    // installing the null targeter. The counter is incremented first so a
+    // dialog opened re-entrantly during the cleanup does not repeat it.
     auto* env = aura::Env::GetInstance();
     env->set_mouse_button_flags(0);
+    env->env_controller()->ResetLeftMousePress();
     OnLostMouseGrab();
     auto weak_this = weak_factory_.GetWeakPtr();
     window()->CleanupGestureState();

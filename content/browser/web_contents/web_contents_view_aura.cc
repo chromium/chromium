@@ -827,7 +827,8 @@ void WebContentsViewAura::EndDrag(
   // |client_loc| is in the root coordinate space, for non-root
   // RenderWidgetHosts it needs to be transformed.
   gfx::PointF transformed_point = client_loc;
-  if (source_rwh && web_contents_->GetRenderWidgetHostView()) {
+  if (source_rwh && web_contents_->GetRenderWidgetHostView() &&
+      source_rwh->GetView() != web_contents_->GetRenderWidgetHostView()) {
     static_cast<RenderWidgetHostViewBase*>(
         web_contents_->GetRenderWidgetHostView())
         ->TransformPointToCoordSpaceForView(
@@ -1218,8 +1219,6 @@ void WebContentsViewAura::StartDragging(
       source_rwh->GetWeakPtr();
   base::WeakPtr<WebContentsViewAura> weak_this = weak_ptr_factory_.GetWeakPtr();
 
-  drag_security_info_.OnDragInitiated(source_rwh, drop_data);
-
   ClipboardEndpoint source_endpoint = CreateClipboardEndpoint(source_rfh);
 
   // Synchronous policy check.
@@ -1229,6 +1228,8 @@ void WebContentsViewAura::StartDragging(
     web_contents_->SystemDragEnded(source_rwh);
     return;
   }
+
+  drag_security_info_.OnDragInitiated(source_rwh, drop_data);
 
   ui::TouchSelectionController* selection_controller = GetSelectionController();
   if (selection_controller)
@@ -1257,25 +1258,34 @@ void WebContentsViewAura::StartDragging(
 
   // We need to enable recursive tasks on the message loop so we can get
   // updates while in the system DoDragDrop loop.
-  DragOperation result_op;
+  DragOperation result_op = DragOperation::kNone;
   {
     gfx::NativeView content_native_view = GetContentNativeView();
     // For a touch-initiated drag the renderer-supplied `event_info.location`
     // is untrusted: on Windows it would reach `::SendInput` via
     // DesktopWindowTreeHostWin::StartTouchDrag and could redirect the
     // synthesized click to an overlapping HWND (e.g. a permission bubble).
-    // Require an in-flight touch and substitute the browser-observed last
-    // touch point known to aura::Env.
+    // Require an in-flight touch or a left mouse press on the web contents,
+    // depending on the event source, and refuse the drag if the requirement is
+    // not met.
     gfx::Point trusted_location = event_info.location;
+    aura::Env* env = aura::Env::GetInstance();
     if (event_info.source == ui::mojom::DragEventSource::kTouch) {
-      aura::Env* env = aura::Env::GetInstance();
       if (!env->is_touch_down()) {
-        web_contents_->SystemDragEnded(source_rwh);
+        EndDrag(std::move(source_rwh_weak_ptr), result_op);
         return;
       }
       trusted_location =
           env->GetLastPointerPoint(event_info.source, content_native_view,
                                    /*fallback=*/event_info.location);
+    } else if (event_info.source == ui::mojom::DragEventSource::kMouse &&
+               !env->ConsumeLeftMousePressForDrag(content_native_view)) {
+      // A left button held elsewhere (e.g. on the window caption or a draggable
+      // region of a frameless app window to move the window), or a press that
+      // already started a drag and whose release was consumed by the platform
+      // drag loop or the window manager, must not satisfy this check.
+      EndDrag(std::move(source_rwh_weak_ptr), result_op);
+      return;
     }
     // Make sure event is within the web contents, and the web contents are
     // visible.
@@ -1287,7 +1297,7 @@ void WebContentsViewAura::StartDragging(
         !content_native_view->GetBoundsInScreen().Contains(trusted_location) ||
 #endif  // !BUILDFLAG(IS_CHROMEOS)
         !content_native_view->IsVisible()) {
-      web_contents_->SystemDragEnded(source_rwh);
+      EndDrag(std::move(source_rwh_weak_ptr), result_op);
       return;
     }
     base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;
