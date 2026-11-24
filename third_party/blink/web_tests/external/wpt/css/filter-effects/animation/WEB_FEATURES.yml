@@ -2,6 +2,7 @@ features:
 - name: backdrop-filter
   files:
   - backdrop-filter-*
+  - css-backdrop-filters-*
 - name: filter
   files:
   - filter-*
