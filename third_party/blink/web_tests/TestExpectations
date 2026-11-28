@@ -8774,3 +8774,5 @@ crbug.com/585965057 [ Mac ] http/tests/inspector-protocol/emulation/prerender-em
 
 # Gardener 2026-11-28
 crbug.com/591173527 [ Debug Linux ] external/wpt/webdriver/tests/classic/perform_actions/key_events.py [ Failure Pass Timeout ]
+crbug.com/591308525 [ Debug Linux ] external/wpt/resource-timing/resource_nested_dedicated_worker.worker.html [ Failure Pass ]
+crbug.com/591307908 [ Debug Linux ] external/wpt/scroll-animations/scroll-timelines/scroll-animation-effect-phases.tentative.html [ Failure Pass ]
