@@ -316,10 +316,6 @@ static_library("test_support") {
     ":public_test_support",
     ":test_support_impl",
   ]
-
-  # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-  # enable the diagnostic by removing this line.
-  configs += [ "//build/config/compiler:no_exit_time_destructors" ]
 }
 
 # Corresponds to source_set("run_all_unittests") in //mojo/core/test/BUILD.gn.
@@ -385,8 +381,4 @@ test("mojo_legacy_unittests") {
     "//testing/gmock",
     "//testing/gtest",
   ]
-
-  # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-  # enable the diagnostic by removing this line.
-  configs += [ "//build/config/compiler:no_exit_time_destructors" ]
 }

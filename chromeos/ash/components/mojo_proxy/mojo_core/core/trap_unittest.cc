@@ -11,6 +11,7 @@
 #include <memory>
 #include <set>
 
+#include "base/auto_reset.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
@@ -1865,7 +1866,7 @@ TEST_F(TrapTest, RaceDispatchAndBlockedCancel) {
   MojoClose(state.trap);
 }
 
-base::RepeatingClosure g_do_random_thing_callback;
+base::RepeatingClosure* g_do_random_thing_callback = nullptr;
 
 void ReadAllMessages(const MojoTrapEvent* event) {
   if (event->result == MOJO_LEGACY_RESULT_OK) {
@@ -1879,7 +1880,7 @@ void ReadAllMessages(const MojoTrapEvent* event) {
 
   constexpr size_t kNumRandomThingsToDoOnNotify = 5;
   for (size_t i = 0; i < kNumRandomThingsToDoOnNotify; ++i) {
-    g_do_random_thing_callback.Run();
+    g_do_random_thing_callback->Run();
   }
 }
 
@@ -1952,8 +1953,10 @@ TEST_F(TrapTest, ConcurrencyStressTest) {
 
   std::array<MojoHandle, kNumTraps> traps;
   std::array<MojoHandle, kNumWatchedHandles> watched_handles;
-  g_do_random_thing_callback = base::BindRepeating(
+  base::RepeatingClosure do_random_thing_callback = base::BindRepeating(
       &DoRandomThing, base::span(traps), base::span(watched_handles));
+  base::AutoReset<base::RepeatingClosure*> reset_callback(
+      &g_do_random_thing_callback, &do_random_thing_callback);
 
   for (size_t i = 0; i < kNumTraps; ++i) {
     MojoCreateTrap(&ReadAllMessages, nullptr, &traps[i]);
@@ -1966,7 +1969,7 @@ TEST_F(TrapTest, ConcurrencyStressTest) {
   for (size_t i = 0; i < kNumThreads; ++i) {
     threads[i] = std::make_unique<ThreadedRunner>(base::BindOnce([] {
       for (size_t i = 0; i < kNumOperationsPerThread; ++i) {
-        g_do_random_thing_callback.Run();
+        g_do_random_thing_callback->Run();
       }
     }));
     threads[i]->Start();
@@ -1980,8 +1983,6 @@ TEST_F(TrapTest, ConcurrencyStressTest) {
   for (size_t i = 0; i < kNumWatchedHandles; ++i) {
     MojoClose(watched_handles[i]);
   }
-
-  g_do_random_thing_callback.Reset();
 }
 
 }  // namespace
