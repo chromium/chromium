@@ -20,6 +20,7 @@ import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsOffsetTagsInfo;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.compositor.layouts.components.LayoutTab;
 import org.chromium.chrome.browser.compositor.scene_layer.StaticTabSceneLayer;
 import org.chromium.chrome.browser.layouts.CompositorModelChangeProcessor;
@@ -176,7 +177,17 @@ public class StaticLayout extends Layout {
                             boolean bottomControlsMinHeightChanged,
                             boolean requestNewFrame,
                             boolean isVisibilityForced) {
-                        if (requestNewFrame || isVisibilityForced) {
+                        // When the browser positions the controls (Controls-in-Browser), the
+                        // content OffsetTag is still registered and the renderer applies the
+                        // controls offset to it, so the browser must not also apply it
+                        // here or the content would be offset twice. Forced visibility removes the
+                        // OffsetTags, so the browser still positions the content in that case.
+                        boolean browserOwnsContentOffset =
+                                isVisibilityForced
+                                        || (requestNewFrame
+                                                && !BrowserControlsUtils
+                                                        .isBrowserPositioningControls());
+                        if (browserOwnsContentOffset) {
                             int contentOffset = mBrowserControlsStateProvider.getContentOffset();
                             mModel.set(LayoutTab.CONTENT_OFFSET_Y, contentOffset);
                         } else {

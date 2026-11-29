@@ -235,9 +235,93 @@ public class TabBrowserControlsConstraintsHelperTest {
         assertOffsetTagsNotNull(tagsInfoArg.getValue().getTags());
     }
 
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testUpdateOffsetTag_controlsInBrowser_visibilityConstraintsChanged() {
+        initHelper();
+        ArgumentCaptor<BrowserControlsOffsetTagsInfo> tagsInfoArg =
+                ArgumentCaptor.forClass(BrowserControlsOffsetTagsInfo.class);
+        ArgumentCaptor<BrowserControlsOffsetTagModifications> tagModificationsArg =
+                ArgumentCaptor.forClass(BrowserControlsOffsetTagModifications.class);
+        mRegisteredTabObserver.onInitialized(mTab);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        // During init, delegate gets set with BOTH, check that only a content tag is created and
+        // propagated, since the browser positions the controls.
+        Mockito.verify(mTabObserver)
+                .onOffsetTagsInfoChanged(
+                        Mockito.any(),
+                        Mockito.any(),
+                        tagsInfoArg.capture(),
+                        Mockito.eq(BrowserControlsState.BOTH));
+        assertOnlyContentOffsetTagNotNull(tagsInfoArg.getValue().getTags());
+        verifyUpdateState(BrowserControlsState.BOTH, tagModificationsArg);
+        assertOnlyContentOffsetTagNotNull(tagModificationsArg.getValue().getTags());
+
+        // When visibility is forced, we should have null tags.
+        mVisibilityDelegate.set(BrowserControlsState.SHOWN);
+        RobolectricUtil.runAllBackgroundAndUi();
+        Mockito.verify(mTabObserver)
+                .onOffsetTagsInfoChanged(
+                        Mockito.any(),
+                        Mockito.any(),
+                        tagsInfoArg.capture(),
+                        Mockito.eq(BrowserControlsState.SHOWN));
+        assertOffsetTagsNull(tagsInfoArg.getValue().getTags());
+        verifyUpdateState(BrowserControlsState.SHOWN, tagModificationsArg);
+        assertOffsetTagsNull(tagModificationsArg.getValue().getTags());
+
+        // Back to non forced state, check that we create and propagate a content tag again.
+        mVisibilityDelegate.set(BrowserControlsState.BOTH);
+        RobolectricUtil.runAllBackgroundAndUi();
+        Mockito.verify(mTabObserver, Mockito.times(2))
+                .onOffsetTagsInfoChanged(
+                        Mockito.any(),
+                        Mockito.any(),
+                        tagsInfoArg.capture(),
+                        Mockito.eq(BrowserControlsState.BOTH));
+        assertOnlyContentOffsetTagNotNull(tagsInfoArg.getValue().getTags());
+        verifyUpdateState(BrowserControlsState.BOTH, tagModificationsArg);
+        assertOnlyContentOffsetTagNotNull(tagModificationsArg.getValue().getTags());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testUpdateOffsetTag_controlsInBrowser_hiddenConstraintRemovesTags() {
+        initHelper();
+        ArgumentCaptor<BrowserControlsOffsetTagsInfo> tagsInfoArg =
+                ArgumentCaptor.forClass(BrowserControlsOffsetTagsInfo.class);
+        mRegisteredTabObserver.onInitialized(mTab);
+        RobolectricUtil.runAllBackgroundAndUi();
+        Mockito.verify(mTabObserver)
+                .onOffsetTagsInfoChanged(
+                        Mockito.any(),
+                        Mockito.any(),
+                        tagsInfoArg.capture(),
+                        Mockito.eq(BrowserControlsState.BOTH));
+        assertOnlyContentOffsetTagNotNull(tagsInfoArg.getValue().getTags());
+
+        // Forcing the controls hidden should remove the content tag.
+        mVisibilityDelegate.set(BrowserControlsState.HIDDEN);
+        RobolectricUtil.runAllBackgroundAndUi();
+        Mockito.verify(mTabObserver)
+                .onOffsetTagsInfoChanged(
+                        Mockito.any(),
+                        Mockito.any(),
+                        tagsInfoArg.capture(),
+                        Mockito.eq(BrowserControlsState.HIDDEN));
+        assertOffsetTagsNull(tagsInfoArg.getValue().getTags());
+    }
+
     private void assertOffsetTagsNull(BrowserControlsOffsetTags tags) {
         Assert.assertNull(tags.getTopControlsOffsetTag());
         Assert.assertNull(tags.getContentOffsetTag());
+        Assert.assertNull(tags.getBottomControlsOffsetTag());
+    }
+
+    private void assertOnlyContentOffsetTagNotNull(BrowserControlsOffsetTags tags) {
+        Assert.assertNull(tags.getTopControlsOffsetTag());
+        Assert.assertNotNull(tags.getContentOffsetTag());
         Assert.assertNull(tags.getBottomControlsOffsetTag());
     }
 

@@ -46,12 +46,14 @@ import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsOffsetTagsInfo;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.compositor.layouts.components.LayoutTab;
 import org.chromium.chrome.browser.compositor.scene_layer.StaticTabSceneLayer;
 import org.chromium.chrome.browser.compositor.scene_layer.StaticTabSceneLayerJni;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.layouts.animation.CompositorAnimationHandler;
 import org.chromium.chrome.browser.layouts.scene_layer.SceneLayer;
 import org.chromium.chrome.browser.layouts.scene_layer.SceneLayerJni;
@@ -252,6 +254,42 @@ public class StaticLayoutUnitTest {
                 .getValue()
                 .onControlsOffsetChanged(0, 0, false, 0, 0, false, false, false);
         assertEquals(height, (int) mModel.get(LayoutTab.CONTENT_OFFSET_Y));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testOnControlsOffsetChanged_controlsInBrowser_requestNewFrameUsesTopHeight() {
+        final int offset = 10;
+        final int height = 150;
+        doReturn(offset).when(mBrowserControlsStateProvider).getContentOffset();
+        doReturn(height).when(mBrowserControlsStateProvider).getTopControlsHeight();
+
+        // The content OffsetTag applies the controls offset, so the browser must not apply it too.
+        mBrowserControlsStateProviderObserverCaptor
+                .getValue()
+                .onControlsOffsetChanged(0, 0, false, 0, 0, false, true, false);
+        assertEquals(height, (int) mModel.get(LayoutTab.CONTENT_OFFSET_Y));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testOnControlsOffsetChanged_controlsInBrowser_visibilityForcedUsesContentOffset() {
+        final int offset = 10;
+        final int height = 150;
+        doReturn(offset).when(mBrowserControlsStateProvider).getContentOffset();
+        doReturn(height).when(mBrowserControlsStateProvider).getTopControlsHeight();
+
+        // Forced visibility removes the OffsetTags, so the browser positions the content.
+        mBrowserControlsStateProviderObserverCaptor
+                .getValue()
+                .onControlsOffsetChanged(0, 0, false, 0, 0, false, false, true);
+        assertEquals(offset, (int) mModel.get(LayoutTab.CONTENT_OFFSET_Y));
+        mModel.set(LayoutTab.CONTENT_OFFSET_Y, 0);
+
+        mBrowserControlsStateProviderObserverCaptor
+                .getValue()
+                .onControlsOffsetChanged(0, 0, false, 0, 0, false, true, true);
+        assertEquals(offset, (int) mModel.get(LayoutTab.CONTENT_OFFSET_Y));
     }
 
     @Test

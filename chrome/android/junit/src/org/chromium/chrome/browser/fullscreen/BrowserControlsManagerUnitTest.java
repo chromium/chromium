@@ -1253,6 +1253,95 @@ public class BrowserControlsManagerUnitTest {
                         eq(true));
     }
 
+    /**
+     * Registers content-only OffsetTags (as done with Controls-in-Browser) through the tab observer
+     * and returns the tags info that was passed in.
+     */
+    private BrowserControlsOffsetTagsInfo registerContentOnlyOffsetTags() {
+        remakeWithoutSpy();
+        notifyAddTab(mTab);
+        mActivityTabProvider.setForTesting(mTab);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mControlContainer.getToolbarHairlineHeight()).thenReturn(TOOLBAR_HAIRLINE_HEIGHT);
+
+        BrowserControlsOffsetTagsInfo offsetTagsInfo =
+                BrowserControlsOffsetTagsInfo.createContentOnly();
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onOffsetTagsInfoChanged(
+                        mTab,
+                        new BrowserControlsOffsetTagsInfo(),
+                        offsetTagsInfo,
+                        BrowserControlsState.BOTH);
+        return offsetTagsInfo;
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testOffsetTagsChanged_controlsInBrowser_noTopControlsConstraints() {
+        BrowserControlsOffsetTagsInfo offsetTagsInfo = registerContentOnlyOffsetTags();
+
+        assertNull(offsetTagsInfo.mTopControlsConstraints);
+        verifyUpdateOffsetTagDefinitions(
+                offsetTagsInfo.getTags(),
+                /* top= */ null,
+                new OffsetTagConstraints(0, 0, -TOOLBAR_HEIGHT, 0),
+                /* bottom= */ null);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testChangeTopHeight_controlsInBrowser_updatesOnlyContentConstraints() {
+        BrowserControlsOffsetTagsInfo offsetTagsInfo = registerContentOnlyOffsetTags();
+        verifyUpdateOffsetTagDefinitions(
+                offsetTagsInfo.getTags(),
+                /* top= */ null,
+                new OffsetTagConstraints(0, 0, -TOOLBAR_HEIGHT, 0),
+                /* bottom= */ null);
+
+        final int newHeight = TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT;
+        mBrowserControlsManager.setTopControlsHeight(newHeight, 0);
+
+        verifyUpdateOffsetTagDefinitions(
+                offsetTagsInfo.getTags(),
+                /* top= */ null,
+                new OffsetTagConstraints(0, 0, -newHeight, 0),
+                /* bottom= */ null);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testChangeBottomHeight_controlsInBrowser_noBottomConstraints() {
+        registerContentOnlyOffsetTags();
+        verify(mWebContents, times(1)).updateOffsetTagDefinitions(any());
+
+        mBrowserControlsManager.setBottomControlsAdditionalHeight(TOOLBAR_HAIRLINE_HEIGHT);
+        mBrowserControlsManager.setBottomControlsHeight(TOOLBAR_HEIGHT, 0);
+
+        // The bottom constraints update is skipped, so nothing new is sent to the renderer.
+        verify(mWebContents, times(1)).updateOffsetTagDefinitions(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testOffsetOverridden_controlsInBrowser_alwaysTrue() {
+        assertTrue(mBrowserControlsManager.offsetOverridden());
+    }
+
+    private void verifyUpdateOffsetTagDefinitions(
+            BrowserControlsOffsetTags expectedTags,
+            OffsetTagConstraints top,
+            OffsetTagConstraints content,
+            OffsetTagConstraints bottom) {
+        mWebContentsInOrder
+                .verify(mWebContents)
+                .updateOffsetTagDefinitions(
+                        argThat(
+                                actual ->
+                                        offsetTagDefinitionsMatch(
+                                                expectedTags, top, content, bottom, actual)));
+    }
+
     private void verifyUpdateOffsetTagDefinitions(
             OffsetTagConstraints top, OffsetTagConstraints content, OffsetTagConstraints bottom) {
         BrowserControlsOffsetTags expectedTags =

@@ -482,8 +482,11 @@ public class BottomControlsStacker implements BrowserControlsStateProvider.Obser
         }
 
         mBrowserControlsSizer.setBottomControlsAdditionalHeight(additionalHeight);
-        offsetTagsInfo.mBottomControlsConstraints =
-                new OffsetTagConstraints(0, 0, 0, totalHeight + additionalHeight);
+        // With CIB the browser moves the controls, so they don't need OffsetTag constraints.
+        if (!BrowserControlsUtils.isBrowserPositioningControls()) {
+            offsetTagsInfo.mBottomControlsConstraints =
+                    new OffsetTagConstraints(0, 0, 0, totalHeight + additionalHeight);
+        }
 
         if (shouldUpdateOffsets) {
             repositionLayers(
@@ -635,7 +638,13 @@ public class BottomControlsStacker implements BrowserControlsStateProvider.Obser
         // composited views present.)
         //
         // When isOverriddenAtRest, `bottomOffset` is a scroll-off offset, not a height delta.
-        if ((isAnimating || animated) && bottomOffset != 0 && !isOverriddenAtRest) {
+        //
+        // When CIB is enabled, `animated` is also true while scrolling, and scrolling the controls
+        // off looks like a height increase to this clamp, which would pin the layers in place. Only
+        // clamp during real height animations.
+        boolean clampForHeightAnimation =
+                isAnimating || (animated && !BrowserControlsUtils.isBrowserPositioningControls());
+        if (clampForHeightAnimation && bottomOffset != 0 && !isOverriddenAtRest) {
             // When bottomOffset is negative, the browser controls is going through a height
             // reduction.
             //

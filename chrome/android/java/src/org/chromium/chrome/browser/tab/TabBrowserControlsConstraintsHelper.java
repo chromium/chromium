@@ -17,6 +17,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.input.BrowserControlsOffsetTagModifications;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsOffsetTagsInfo;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.components.browser_ui.util.BrowserControlsVisibilityDelegate;
 import org.chromium.content_public.browser.NavigationHandle;
@@ -279,7 +280,11 @@ public class TabBrowserControlsConstraintsHelper implements UserData {
 
         boolean isNewStateForced = isStateForced(constraints);
         if (!mOffsetTagsInfo.hasTags() && !isNewStateForced) {
-            updateOffsetTags(new BrowserControlsOffsetTagsInfo(), constraints);
+            BrowserControlsOffsetTagsInfo tagsInfo =
+                    BrowserControlsUtils.isBrowserPositioningControls()
+                            ? BrowserControlsOffsetTagsInfo.createContentOnly()
+                            : new BrowserControlsOffsetTagsInfo();
+            updateOffsetTags(tagsInfo, constraints);
         } else if (mOffsetTagsInfo.hasTags() && isNewStateForced) {
             updateOffsetTags(new BrowserControlsOffsetTagsInfo(null, null, null), constraints);
         }

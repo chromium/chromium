@@ -31,6 +31,17 @@ public class BrowserControlsUtils {
     private static @TriState int sSyncMinHeightWithTotalHeightForTesting;
 
     /**
+     * Returns whether the browser positions the top and bottom browser controls itself instead of
+     * the renderer moving them through OffsetTags. When true, only the content OffsetTag is
+     * registered. True for Controls-in-Browser.
+     */
+    public static boolean isBrowserPositioningControls() {
+        // TODO(peilinwang): Limit CIB to phones, excluding tablets and other large form factors
+        // (desktop, automotive, XR, TV) and make sure the renderer's behavior is consistent.
+        return ChromeFeatureList.sControlsInBrowser.isEnabled();
+    }
+
+    /**
      * Returns the height of the window in pixels based on the window's display and context
      * configuration screenHeightDp.
      *

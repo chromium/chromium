@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.content.Context;
@@ -28,6 +29,8 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.toolbar.R;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
@@ -149,6 +152,19 @@ public class BottomControlsViewBinderTest {
 
         mModel.set(BottomControlsProperties.COMPOSITED_VIEW_VISIBLE, true);
         verify(mSceneLayer).setIsVisible(true);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testCompositedViewVisible_controlsInBrowser_sceneLayerHidden() {
+        mModel.set(BottomControlsProperties.COMPOSITED_VIEW_VISIBLE, false);
+        verify(mSceneLayer).setIsVisible(false);
+
+        // With CIB the browser positions the Android view, so the composited scene layer is never
+        // shown, even when COMPOSITED_VIEW_VISIBLE is true.
+        mModel.set(BottomControlsProperties.COMPOSITED_VIEW_VISIBLE, true);
+        verify(mSceneLayer, times(2)).setIsVisible(false);
+        verify(mSceneLayer, never()).setIsVisible(true);
     }
 
     @Test

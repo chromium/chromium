@@ -47,6 +47,10 @@ public final class BrowserControlsOffsetTagsInfo {
         mTags = new BrowserControlsOffsetTags(topControls, content, bottomControls);
     }
 
+    public static BrowserControlsOffsetTagsInfo createContentOnly() {
+        return new BrowserControlsOffsetTagsInfo(null, OffsetTag.createRandom(), null);
+    }
+
     public boolean hasTags() {
         return mTags.hasTags();
     }

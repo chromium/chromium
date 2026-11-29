@@ -302,6 +302,22 @@ public class BottomControlsMediatorTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testAndroidViewTranslateY_controlsInBrowser_doesNotAddScrollOffset() {
+        mMediator.setBottomControlsVisible(true);
+
+        // While scrolled off (bottomControlOffset = 30) with the offset overridden, the Android
+        // view stays visible. Under CIB the stacker's Y_OFFSET already includes the scroll offset,
+        // so the translation is Y_OFFSET + bottomPadding (0), without adding the offset again.
+        doReturn(30).when(mBrowserControlsVisibilityManager).getBottomControlOffset();
+        doReturn(true).when(mBrowserControlsVisibilityManager).offsetOverridden();
+        mMediator.onBrowserControlsOffsetUpdate(30);
+
+        assertTrue(mModel.get(ANDROID_VIEW_VISIBLE));
+        assertEquals(30, mModel.get(BottomControlsProperties.ANDROID_VIEW_TRANSLATE_Y));
+    }
+
+    @Test
     public void testEdgeToEdge_ObserverDestroyed() {
         // Set up a mediator with a live EdgeToEdgeController.
         Activity activity = Robolectric.buildActivity(TestActivity.class).setup().get();

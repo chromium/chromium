@@ -338,9 +338,11 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
                         offsetTagsInfo.mTopControlsAdditionalHeight = hairlineHeight;
                         offsetTagsInfo.mContentConstraints =
                                 new OffsetTagConstraints(0, 0, -mTopControlsHeight, 0);
-                        offsetTagsInfo.mTopControlsConstraints =
-                                new OffsetTagConstraints(
-                                        0, 0, -(mTopControlsHeight + hairlineHeight), 0);
+                        if (!BrowserControlsUtils.isBrowserPositioningControls()) {
+                            offsetTagsInfo.mTopControlsConstraints =
+                                    new OffsetTagConstraints(
+                                            0, 0, -(mTopControlsHeight + hairlineHeight), 0);
+                        }
 
                         onConstraintsChanged(constraints);
                         // Notify observers of changes before passing tags to native so observers
@@ -1242,6 +1244,7 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
 
     @Override
     public boolean offsetOverridden() {
+        if (BrowserControlsUtils.isBrowserPositioningControls()) return true;
         return mOffsetOverridden;
     }
 
@@ -1587,8 +1590,13 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
             }
         }
 
+        // With CIB the browser moves the top controls, so they don't need OffsetTag constraints.
+        // The content OffsetTag is still registered, so its constraints are still updated.
         OffsetTagConstraints newTopConstraints =
-                new OffsetTagConstraints(0, 0, minY - getTopControlsHairlineHeight(), maxY);
+                BrowserControlsUtils.isBrowserPositioningControls()
+                        ? null
+                        : new OffsetTagConstraints(
+                                0, 0, minY - getTopControlsHairlineHeight(), maxY);
         OffsetTagConstraints newContentConstraints = new OffsetTagConstraints(0, 0, minY, maxY);
         BrowserControlsOffsetTagConstraints constraints =
                 new BrowserControlsOffsetTagConstraints(
@@ -1603,6 +1611,10 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
 
     private void updateBottomControlsOffsetTagConstraints(
             int oldHeight, int oldMinHeight, int newHeight, int newMinHeight) {
+        if (BrowserControlsUtils.isBrowserPositioningControls()) {
+            return;
+        }
+
         int minY = 0;
         int maxY = newHeight - newMinHeight;
 

@@ -26,6 +26,7 @@ import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerT
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerVisibility;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsOffsetTagsInfo;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
 import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsVisibilityDelegate;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -499,10 +500,16 @@ class BottomControlsMediator
                 translationY =
                         -chinHeight + bottomPadding + getBrowserControls().getBottomControlOffset();
             } else {
+                // When the browser positions the controls, the BottomControlsStacker's Y_OFFSET
+                // already includes the scroll offset, so don't add it again.
+                int scrollOffset =
+                        BrowserControlsUtils.isBrowserPositioningControls()
+                                ? 0
+                                : getBrowserControls().getBottomControlOffset();
                 translationY =
                         mModel.get(BottomControlsProperties.Y_OFFSET)
                                 + bottomPadding
-                                + getBrowserControls().getBottomControlOffset();
+                                + scrollOffset;
             }
             mModel.set(BottomControlsProperties.ANDROID_VIEW_TRANSLATE_Y, translationY);
         }

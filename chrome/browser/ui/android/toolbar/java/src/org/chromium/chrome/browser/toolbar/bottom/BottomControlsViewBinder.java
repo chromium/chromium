@@ -9,6 +9,7 @@ import android.view.ViewGroup.LayoutParams;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.toolbar.R;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -57,7 +58,8 @@ class BottomControlsViewBinder {
             final boolean showAndroidView =
                     model.get(BottomControlsProperties.ANDROID_VIEW_VISIBLE);
             final boolean showCompositedView =
-                    model.get(BottomControlsProperties.COMPOSITED_VIEW_VISIBLE);
+                    model.get(BottomControlsProperties.COMPOSITED_VIEW_VISIBLE)
+                            && !BrowserControlsUtils.isBrowserPositioningControls();
             view.root.setVisibility(showAndroidView ? View.VISIBLE : View.INVISIBLE);
             view.sceneLayer.setIsVisible(showCompositedView);
             if (!showAndroidView && !showCompositedView) {

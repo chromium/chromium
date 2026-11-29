@@ -603,6 +603,11 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
             mModel.set(TopToolbarOverlayProperties.VISIBLE, false);
         } else if (mIsVisibilityManuallyControlled) {
             mModel.set(TopToolbarOverlayProperties.VISIBLE, mManualVisibility && mIsOnValidLayout);
+        } else if (BrowserControlsUtils.isBrowserPositioningControls()) {
+            // When the browser positions the controls, only the Android toolbar is drawn. The
+            // toolbar swipe's left and right toolbars have visibility manually controlled, which
+            // have their visibility set above.
+            mModel.set(TopToolbarOverlayProperties.VISIBLE, false);
         } else {
             // When BCIV is enabled, we want to show the composited view even if the controls are
             // offscreen, because we want to avoid an additional compositor frame when scrolling
