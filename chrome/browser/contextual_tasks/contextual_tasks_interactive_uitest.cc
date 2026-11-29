@@ -170,6 +170,7 @@
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/interaction/interaction_test_util_views.h"
+#include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
 
 using testing::_;
@@ -4824,6 +4825,16 @@ class ContextualTasksEphemeralToolbarInteractiveUiTest
     enabled.push_back({kContextualTasksForceEntryPointEligibility, {}});
     feature_list_.InitWithFeaturesAndParameters(enabled,
                                                 GetDefaultDisabledFeatures());
+  }
+
+  void SetUpOnMainThread() override {
+    ContextualTasksInteractiveUiTest::SetUpOnMainThread();
+    // Keep the browser window wide enough so the unhighlighted ephemeral
+    // Contextual Tasks button does not overflow after the side panel closes.
+    ui_test_utils::SetAndWaitForBounds(*browser(), gfx::Rect(0, 0, 1280, 800));
+    BrowserView::GetBrowserViewForBrowser(browser())
+        ->GetWidget()
+        ->LayoutRootViewIfNecessary();
   }
 
   std::optional<base::Uuid> GetTaskIdForActiveTab() {
