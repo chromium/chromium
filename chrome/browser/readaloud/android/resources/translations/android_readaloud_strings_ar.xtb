@@ -13,11 +13,13 @@
 <translation id="1807863182207623884">ياقوت</translation>
 <translation id="1921351128855867012">التقديم سريعًا بمقدار <ph name="NUMBER_OF_SECONDS" /> ثانية</translation>
 <translation id="1984328900355667246">لا تتوفّر إمكانية التشغيل.</translation>
+<translation id="2009730553732772041">‏ستتم مشاركة محتوى الصفحة التي يتم تصفّحها وعنوان URL الخاص بها مع Google لإنشاء محتوى صوتي. ويمكنك تعديل هذا الخيار في الإعدادات في أي وقت.</translation>
 <translation id="2019727681730021602">التشغيل العادي</translation>
 <translation id="2224347680315897176">نبرة ثابتة</translation>
 <translation id="2575502321843437554">لا يجذب الانتباه بشكل كافٍ</translation>
 <translation id="2611765907167846862">صافٍ</translation>
 <translation id="3023502830214299618">لا يمكن تشغيل هذه الصفحة في الوقت الحالي. يُرجى إعادة المحاولة لاحقًا.</translation>
+<translation id="3431227249425330101">‏للمتابعة، هل يُسمح لمتصفّح Chrome باستخدام محتوى الصفحة لميزة "الاستماع إلى هذه الصفحة"؟</translation>
 <translation id="3493899379487634969">ما المشكلة التي حدثت؟</translation>
 <translation id="3730775656877876887">جارٍ إنشاء وتشغيل الملخّص الصوتي باستخدام الذكاء الاصطناعي</translation>
 <translation id="3778044272390020426">قائمة خيارات الملاحظات السلبية</translation>
@@ -55,6 +57,7 @@
 <translation id="6889157801232138307">مشغِّل ميزة "الاستماع إلى هذه الصفحة"</translation>
 <translation id="7051308646573997571">مرجاني</translation>
 <translation id="7138678301420049075">أخرى</translation>
+<translation id="7161867604252594316">ميزة "الاستماع إلى هذه الصفحة" غير مفعَّلة</translation>
 <translation id="7221920857098237570">ناعم</translation>
 <translation id="7237590978482584900">مبتهج</translation>
 <translation id="7282547042039404307">سلسة</translation>
