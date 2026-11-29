@@ -220,6 +220,7 @@
     // This option is mutually exclusive with:
     // - `browser_process_read_access`
     // - `browser_process_read_write_access`
+    // - `enterprise_policy`
     // - `origin_trial_feature_name`
     // - `public`
     // - `settable_from_internals`
@@ -233,6 +234,22 @@
     custom_enable_check: {
       default: "",
       valid_type: "str",
+    },
+
+    // Controls a RuntimeEnabledFeature via a boolean Enterprise Policy.
+    // Set `enterprise_policy: true` to use `<FeatureName>Enabled`, or
+    // `enterprise_policy: "CustomPolicyEnabled"` (the full policy name,
+    // including any suffix such as `Enabled`) when the policy name differs
+    // from `<FeatureName>Enabled`. Omit this parameter for features without an
+    // Enterprise Policy (`enterprise_policy: false` is disallowed). Generates
+    // the `SimplePolicyHandler`, profile pref
+    // ("policy.<snake_case_policy_name>"), renderer command-line switch
+    // ("<kebab-case-policy-name>-policy"), and startup override in
+    // `WebRuntimeFeaturesBase::ApplyEnterprisePolicySwitchesFromCommandLine`.
+    // Does not require `public: true` because
+    // `ApplyEnterprisePolicySwitchesFromCommandLine` is generated in Blink and
+    // calls `RuntimeEnabledFeatures::Set<Name>Enabled` directly.
+    enterprise_policy: {
     }
   },
 
@@ -6842,8 +6859,8 @@
     {
       // See https://github.com/w3c/csswg-drafts/issues/9398
       name: "StandardizedBrowserZoom",
+      enterprise_policy: true,
       status: "stable",
-      public: true,
     },
     {
       name: "StandardizedBrowserZoomOptOut",
@@ -7174,6 +7191,12 @@
       name: "TestFeatureDependent",
       depends_on: ["TestFeatureImplied"],
       base_feature: "none",
+    },
+    // For unit tests.
+    {
+      name: "TestFeatureEnterprisePolicy",
+      base_feature: "none",
+      enterprise_policy: true,
     },
     // This is a feature used for testing what happens when an origin trial
     // feature has browser-process read/write access. It should never be used
@@ -7822,7 +7845,7 @@
       // https://chromestatus.com/feature/5077691662073856
       // Allows an Enterprise Policy to override WebAudioBypassOutputBuffering
       name: "WebAudioBypassOutputBufferingOptOut",
-      public: true,
+      enterprise_policy: "WebAudioOutputBufferingEnabled",
     },
     {
       // https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-renderquantumsize
@@ -8525,6 +8548,10 @@
       // See XSLTSpecialTrial below.
       // crbug.com/435623334.
       name: "XSLT",
+      // Generates the `--xslt-enabled-policy` renderer switch, which must stay
+      // in sync with `blink::switches::kXSLTEnabledPolicy` read by
+      // `XSLTProcessor`.
+      enterprise_policy: true,
       public: true,
       origin_trial_feature_name: "XSLT",
       origin_trial_type: "deprecation",

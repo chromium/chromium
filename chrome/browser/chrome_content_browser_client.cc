@@ -1758,15 +1758,11 @@ void ChromeContentBrowserClient::RegisterProfilePrefs(
   registry->RegisterBooleanPref(prefs::kDataUrlInSvgUseEnabled, false);
   registry->RegisterBooleanPref(prefs::kPartitionedBlobUrlUsage, true);
 
-  registry->RegisterBooleanPref(policy::policy_prefs::kXSLTEnabled, false);
   registry->RegisterBooleanPref(prefs::kXSLTDeprecationBannerSuppressed, false);
 
   registry->RegisterBooleanPref(
       policy::policy_prefs::kCSSCustomStateDeprecatedSyntaxEnabled,
       /*default_value=*/false);
-
-  registry->RegisterBooleanPref(
-      policy::policy_prefs::kStandardizedBrowserZoomEnabled, true);
 
   registry->RegisterBooleanPref(
       policy::policy_prefs::
@@ -1789,7 +1785,6 @@ void ChromeContentBrowserClient::RegisterProfilePrefs(
       policy::policy_prefs::kProtectedContentIdentifiersAllowed, true);
 #endif
 
-  registry->RegisterBooleanPref(prefs::kWebAudioOutputBufferingEnabled, false);
   registry->RegisterBooleanPref(prefs::kSharedWorkerBlobURLFixEnabled, true);
   registry->RegisterBooleanPref(prefs::kDataUrlInWebWorkerOpaqueOriginEnabled,
                                 true);
@@ -1808,6 +1803,11 @@ void ChromeContentBrowserClient::RegisterProfilePrefs(
 
   registry->RegisterIntegerPref(prefs::kCpuPerformanceTierOverride,
                                 prefs::kCpuPerformanceTierOverrideNone);
+
+  for (const auto& entry :
+       blink::features::GetEnterprisePolicyFeatureEntries()) {
+    registry->RegisterBooleanPref(entry.pref_name, false);
+  }
 }
 
 // static
@@ -3010,11 +3010,15 @@ void AppendExtraCommandLineSwitchesFromPrefs(base::CommandLine* command_line,
     command_line->AppendSwitch(blink::switches::kDataUrlInSvgUseEnabled);
   }
 
-  if (prefs->FindPreference(policy::policy_prefs::kXSLTEnabled)->IsManaged()) {
-    command_line->AppendSwitchASCII(
-        blink::switches::kXSLTEnabledPolicy,
-        prefs->GetBoolean(policy::policy_prefs::kXSLTEnabled) ? "true"
-                                                              : "false");
+  for (const auto& entry :
+       blink::features::GetEnterprisePolicyFeatureEntries()) {
+    if (const PrefService::Preference* pref =
+            prefs->FindPreference(entry.pref_name);
+        pref && pref->IsManaged()) {
+      command_line->AppendSwitchASCII(
+          entry.switch_name,
+          prefs->GetBoolean(entry.pref_name) ? "true" : "false");
+    }
   }
 
   if (prefs
@@ -3033,11 +3037,6 @@ void AppendExtraCommandLineSwitchesFromPrefs(base::CommandLine* command_line,
     command_line->AppendSwitch(blink::switches::kDisableBlobUrlPartitioning);
   }
 
-  if (!prefs->GetBoolean(
-          policy::policy_prefs::kStandardizedBrowserZoomEnabled)) {
-    command_line->AppendSwitch(
-        blink::switches::kDisableStandardizedBrowserZoom);
-  }
   if (prefs->GetBoolean(
           policy::policy_prefs::kCSSCustomStateDeprecatedSyntaxEnabled)) {
     command_line->AppendSwitch(
@@ -3055,11 +3054,6 @@ void AppendExtraCommandLineSwitchesFromPrefs(base::CommandLine* command_line,
               kLocalNetworkAccessPermissionsPolicyDefaultEnabled)) {
     command_line->AppendSwitch(
         network::switches::kLocalNetworkAccessPermissionsPolicyDefaultEnabled);
-  }
-
-  if (prefs->GetBoolean(prefs::kWebAudioOutputBufferingEnabled)) {
-    command_line->AppendSwitch(
-        blink::switches::kWebAudioBypassOutputBufferingOptOut);
   }
 
   if (!prefs->GetBoolean(

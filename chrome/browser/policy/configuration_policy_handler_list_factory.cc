@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -155,6 +156,7 @@
 #include "media/media_buildflags.h"
 #include "pdf/buildflags.h"
 #include "printing/buildflags/buildflags.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/public_buildflags.h"
 #include "ui/accessibility/accessibility_prefs.h"
 
@@ -2406,12 +2408,6 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kShowFullUrlsInAddressBar,
     omnibox::kPreventUrlElisionsInOmnibox,
     base::Value::Type::BOOLEAN },
-  { key::kXSLTEnabled,
-    policy_prefs::kXSLTEnabled,
-    base::Value::Type::BOOLEAN},
-  { key::kStandardizedBrowserZoomEnabled,
-    policy_prefs::kStandardizedBrowserZoomEnabled,
-    base::Value::Type::BOOLEAN},
   { key::kRestrictBackgroundFetchFromServiceWorkerEnabled,
     policy_prefs::kRestrictBackgroundFetchFromServiceWorkerEnabled,
     base::Value::Type::BOOLEAN},
@@ -2526,9 +2522,6 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::INTEGER },
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-  { key::kWebAudioOutputBufferingEnabled,
-    prefs::kWebAudioOutputBufferingEnabled,
-    base::Value::Type::BOOLEAN },
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   { key::kNTPFooterManagementNoticeEnabled,
     prefs::kNTPFooterManagementNoticeEnabled,
@@ -2656,6 +2649,17 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
   for (const PolicyToPreferenceMapEntry& entry : kSimplePolicyMap) {
     handlers->AddHandler(std::make_unique<SimplePolicyHandler>(
         entry.policy_name, entry.preference_path, entry.value_type));
+  }
+
+  for (const auto& entry :
+       blink::features::GetEnterprisePolicyFeatureEntries()) {
+    Schema policy_schema = chrome_schema.GetKnownProperty(entry.policy_name);
+    if (!policy_schema.valid()) {
+      continue;
+    }
+    CHECK_EQ(policy_schema.type(), base::Value::Type::BOOLEAN);
+    handlers->AddHandler(std::make_unique<SimplePolicyHandler>(
+        entry.policy_name, entry.pref_name, base::Value::Type::BOOLEAN));
   }
 
   for (const auto& entry : kSchemaValidatingPolicyMap) {

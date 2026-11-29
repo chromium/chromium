@@ -5,6 +5,7 @@
 
 import os
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -114,6 +115,86 @@ class CheckRuntimeEnabledFeaturesTest(unittest.TestCase):
             os.path.join(_THIS_DIR, '..', '..', '..', 'pyjson5', 'src')
         )
         self.assertNotIn(json5_path, sys.path)
+
+
+    def _run_enterprise_policy_presubmit(self, features, policy_yamls=()):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            platform_dir = os.path.join(
+                tmp_dir, 'third_party', 'blink', 'renderer', 'platform'
+            )
+            policy_dir = os.path.join(
+                tmp_dir,
+                'components',
+                'policy',
+                'resources',
+                'templates',
+                'policy_definitions',
+                'Miscellaneous',
+            )
+            os.makedirs(platform_dir)
+            os.makedirs(policy_dir)
+            for name in policy_yamls:
+                with open(os.path.join(policy_dir, name), 'w') as f:
+                    f.write('caption: test\n')
+
+            self.mock_input_api.presubmit_local_path = platform_dir
+            self.mock_input_api.files = [
+                MockAffectedFile(
+                    _FEATURES_PATH, ['# modified'], local_root=tmp_dir
+                )
+            ]
+            with mock.patch.object(
+                PRESUBMIT, 'RuntimeEnabledFeatures', return_value=features
+            ):
+                return PRESUBMIT.CheckChangeOnUpload(
+                    self.mock_input_api, self.mock_output_api
+                )
+
+    def test_enterprise_policy_definitions_valid(self):
+        features = [
+            {
+                'name': 'CustomFeature',
+                'enterprise_policy': 'CustomPolicyEnabled',
+            },
+            {
+                'name': 'FalseStringFeature',
+                'enterprise_policy': 'False',
+            },
+            {
+                'name': 'OmittedPolicyFeature',
+            },
+            {
+                'name': 'TestFeatureEnterprisePolicy',
+                'enterprise_policy': True,
+            },
+            {'name': 'ValidFeature', 'enterprise_policy': True},
+        ]
+        results = self._run_enterprise_policy_presubmit(
+            features,
+            policy_yamls=(
+                'ValidFeatureEnabled.yaml',
+                'CustomPolicyEnabled.yaml',
+                'False.yaml',
+            ),
+        )
+        self.assertEqual(results, [])
+
+    def test_enterprise_policy_definitions_missing(self):
+        features = [
+            {'name': 'Alpha', 'enterprise_policy': 'FoobarEnabled'},
+            {'name': 'Baz', 'enterprise_policy': True},
+        ]
+        results = self._run_enterprise_policy_presubmit(features)
+        self.assertEqual(len(results), 1)
+        self.assertIn('Alpha (FoobarEnabled)', results[0].message)
+        self.assertIn('Baz (BazEnabled)', results[0].message)
+
+    def test_enterprise_policy_invalid_value(self):
+        for bad_value in (False, ''):
+            features = [{'name': 'Alpha', 'enterprise_policy': bad_value}]
+            results = self._run_enterprise_policy_presubmit(features)
+            self.assertEqual(len(results), 1)
+            self.assertIn('enterprise_policy must be true', results[0].message)
 
 
 if __name__ == '__main__':

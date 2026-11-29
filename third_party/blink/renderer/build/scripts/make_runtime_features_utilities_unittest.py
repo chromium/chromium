@@ -94,6 +94,184 @@ class MakeRuntimeFeaturesUtilitiesTest(unittest.TestCase):
         ]
         self.assertSetEqual(util.origin_trials(features), {'b', 'c', 'y', 'z'})
 
+    def test_resolve_enterprise_policy_name(self):
+        self.assertEqual(
+            util.resolve_enterprise_policy_name(
+                {'name': 'BoolFeature', 'enterprise_policy': True}
+            ),
+            'BoolFeatureEnabled',
+        )
+        self.assertEqual(
+            util.resolve_enterprise_policy_name(
+                {'name': 'StrFeature', 'enterprise_policy': 'CustomEnabled'}
+            ),
+            'CustomEnabled',
+        )
+        self.assertEqual(
+            util.resolve_enterprise_policy_name(
+                {'name': 'FalseStrFeature', 'enterprise_policy': 'False'}
+            ),
+            'False',
+        )
+        self.assertIsNone(
+            util.resolve_enterprise_policy_name({'name': 'OmittedFeature'})
+        )
+        self.assertIsNone(
+            util.resolve_enterprise_policy_name(
+                {'name': 'FalseFeature', 'enterprise_policy': False}
+            )
+        )
+        self.assertIsNone(
+            util.resolve_enterprise_policy_name(
+                {'name': 'EmptyFeature', 'enterprise_policy': ''}
+            )
+        )
+
+    def test_validate_enterprise_policy(self):
+        util.validate_enterprise_policy(
+            {
+                'name': 'ValidBoolPolicyFeature',
+                'enterprise_policy': True,
+                'browser_process_read_access': False,
+                'browser_process_read_write_access': False,
+                'implied_by': [],
+                'depends_on': [],
+            }
+        )
+        util.validate_enterprise_policy(
+            {
+                'name': 'ValidPolicyFeature',
+                'enterprise_policy': 'ValidPolicyEnabled',
+                'browser_process_read_access': False,
+                'browser_process_read_write_access': False,
+                'implied_by': [],
+                'depends_on': [],
+            }
+        )
+        util.validate_enterprise_policy(
+            {
+                'name': 'FalseStringPolicyFeature',
+                'enterprise_policy': 'False',
+                'browser_process_read_access': False,
+                'browser_process_read_write_access': False,
+                'implied_by': [],
+                'depends_on': [],
+            }
+        )
+        with self.assertRaisesRegex(
+            AssertionError,
+            'enterprise_policy must be true or a non-empty policy name string',
+        ):
+            util.validate_enterprise_policy(
+                {
+                    'name': 'FalsePolicyFeature',
+                    'enterprise_policy': False,
+                    'browser_process_read_access': False,
+                    'browser_process_read_write_access': False,
+                    'implied_by': [],
+                    'depends_on': [],
+                }
+            )
+        with self.assertRaisesRegex(
+            AssertionError,
+            'enterprise_policy must be true or a non-empty policy name string',
+        ):
+            util.validate_enterprise_policy(
+                {
+                    'name': 'EmptyPolicyFeature',
+                    'enterprise_policy': '',
+                    'browser_process_read_access': False,
+                    'browser_process_read_write_access': False,
+                    'implied_by': [],
+                    'depends_on': [],
+                }
+            )
+        with self.assertRaisesRegex(
+            AssertionError,
+            'enterprise_policy must be true or a non-empty policy name string',
+        ):
+            util.validate_enterprise_policy(
+                {
+                    'name': 'InvalidTypePolicyFeature',
+                    'enterprise_policy': 123,
+                    'browser_process_read_access': False,
+                    'browser_process_read_write_access': False,
+                    'implied_by': [],
+                    'depends_on': [],
+                }
+            )
+        with self.assertRaisesRegex(
+            AssertionError,
+            'enterprise_policy is not supported for features readable or '
+            'writable through RuntimeFeatureStateOverrideContext',
+        ):
+            util.validate_enterprise_policy(
+                {
+                    'name': 'InvalidReadPolicyFeature',
+                    'enterprise_policy': 'InvalidReadPolicyEnabled',
+                    'browser_process_read_access': True,
+                    'browser_process_read_write_access': False,
+                    'implied_by': [],
+                    'depends_on': [],
+                }
+            )
+        with self.assertRaisesRegex(
+            AssertionError,
+            'enterprise_policy is not supported for features readable or '
+            'writable through RuntimeFeatureStateOverrideContext',
+        ):
+            util.validate_enterprise_policy(
+                {
+                    'name': 'InvalidReadWritePolicyFeature',
+                    'enterprise_policy': 'InvalidReadWritePolicyEnabled',
+                    'browser_process_read_access': False,
+                    'browser_process_read_write_access': True,
+                    'implied_by': [],
+                    'depends_on': [],
+                }
+            )
+        with self.assertRaisesRegex(
+            AssertionError,
+            'enterprise_policy cannot be used with implied_by',
+        ):
+            util.validate_enterprise_policy(
+                {
+                    'name': 'InvalidImpliedByPolicyFeature',
+                    'enterprise_policy': True,
+                    'browser_process_read_access': False,
+                    'browser_process_read_write_access': False,
+                    'implied_by': ['OtherFeature'],
+                    'depends_on': [],
+                }
+            )
+        with self.assertRaisesRegex(
+            AssertionError,
+            'enterprise_policy cannot be used with depends_on',
+        ):
+            util.validate_enterprise_policy(
+                {
+                    'name': 'InvalidDependsOnPolicyFeature',
+                    'enterprise_policy': True,
+                    'browser_process_read_access': False,
+                    'browser_process_read_write_access': False,
+                    'implied_by': [],
+                    'depends_on': ['OtherFeature'],
+                }
+            )
+
+    def test_unique_enterprise_policy_features(self):
+        features = [
+            {'name': 'SharedPolicy', 'enterprise_policy': True},
+            {'name': 'FeatureB', 'enterprise_policy': 'SharedPolicyEnabled'},
+            {'name': 'OtherPolicy', 'enterprise_policy': True},
+            {'name': 'FeatureD', 'enterprise_policy': 'CustomPolicyEnabled'},
+        ]
+        unique = util.unique_enterprise_policy_features(features)
+        self.assertEqual(
+            [f['name'] for f in unique],
+            ['SharedPolicy', 'OtherPolicy', 'FeatureD'],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -138,3 +138,56 @@ def overridable_features(features):
             seen.add(f['name'])
             final_list.append(f)
     return final_list
+
+
+def resolve_enterprise_policy_name(feature):
+    """Returns the resolved Enterprise Policy name for a feature, or None."""
+    policy = feature.get('enterprise_policy')
+    if policy is True:
+        return f"{feature['name']}Enabled"
+    if isinstance(policy, str) and policy:
+        return policy
+    return None
+
+
+def validate_enterprise_policy(feature):
+    """Validates the config for a feature that uses `enterprise_policy`."""
+    policy = feature.get('enterprise_policy')
+    assert policy is True or (isinstance(policy, str) and bool(policy)), (
+        _error_message(
+            'enterprise_policy must be true or a non-empty policy name string',
+            feature['name'],
+        )
+    )
+    assert (
+        not feature.get('browser_process_read_access')
+        and not feature.get('browser_process_read_write_access')
+    ), _error_message(
+        'enterprise_policy is not supported for features readable or '
+        'writable through RuntimeFeatureStateOverrideContext',
+        feature['name'],
+    )
+    # TODO(crbug.com/469041913): Support implied_by and depends_on.
+    assert not feature.get('implied_by'), _error_message(
+        'enterprise_policy cannot be used with implied_by',
+        feature['name'],
+    )
+    assert not feature.get('depends_on'), _error_message(
+        'enterprise_policy cannot be used with depends_on',
+        feature['name'],
+    )
+
+
+def unique_enterprise_policy_features(features):
+    """Returns features with `enterprise_policy` deduplicated by policy name."""
+    seen = set()
+    unique_list = []
+    for f in features:
+        policy_name = (
+            f.get('enterprise_policy_name')
+            or resolve_enterprise_policy_name(f)
+        )
+        if policy_name and policy_name not in seen:
+            seen.add(policy_name)
+            unique_list.append(f)
+    return unique_list

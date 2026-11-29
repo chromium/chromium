@@ -5,9 +5,22 @@
 
 #include "third_party/blink/public/platform/web_runtime_features_base.h"
 
+#include "base/command_line.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
+
+// static
+void WebRuntimeFeaturesBase::ApplyEnterprisePolicySwitchesFromCommandLine(
+    const base::CommandLine& command_line) {
+{% for feature in enterprise_policy_features %}
+  if (command_line.HasSwitch("{{feature.enterprise_policy_switch}}")) {
+    RuntimeEnabledFeatures::Set{{feature.name}}Enabled(
+        command_line.GetSwitchValueASCII(
+            "{{feature.enterprise_policy_switch}}") == "true");
+  }
+{% endfor %}
+}
 
 {% for feature in features %}
 {% if feature.public %}

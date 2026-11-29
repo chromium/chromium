@@ -36,6 +36,7 @@ if sys.version_info.major == 2:
 else:
     import pickle
 
+from blinkbuild.name_style_converter import NameStyleConverter
 import make_runtime_features_utilities as util
 import json5_generator
 import template_expander
@@ -85,12 +86,35 @@ class BaseRuntimeFeatureWriter(json5_generator.Writer):
                 feature['base_feature'] = ''
             elif feature['base_feature'] == '':
                 feature['base_feature'] = feature['name']
+            if feature['enterprise_policy'] is not None:
+                util.validate_enterprise_policy(feature)
+                policy_name = util.resolve_enterprise_policy_name(feature)
+                feature['enterprise_policy_name'] = policy_name
+                policy_snake_case = NameStyleConverter(
+                    policy_name
+                ).to_snake_case()
+                feature['enterprise_policy_pref'] = (
+                    f'policy.{policy_snake_case}'
+                )
+                feature['enterprise_policy_switch'] = (
+                    f'{policy_snake_case.replace("_", "-")}-policy'
+                )
             if feature['custom_enable_check']:
                 self._validate_custom_enable_check(feature)
 
         self._origin_trial_features = [
             feature for feature in self._features if feature['in_origin_trial']
         ]
+        self._enterprise_policy_features = [
+            feature
+            for feature in self._features
+            if feature['enterprise_policy']
+        ]
+        self._unique_enterprise_policy_features = (
+            util.unique_enterprise_policy_features(
+                self._enterprise_policy_features
+            )
+        )
         self._header_guard = self.make_header_guard(
             self._relative_output_dir + self.file_basename + '.h'
         )
@@ -120,6 +144,9 @@ class BaseRuntimeFeatureWriter(json5_generator.Writer):
             'RuntimeFeatureStateOverrideContext'
         )
         assert not feature['public'], unsupported + 'with a public setter'
+        assert not feature['enterprise_policy'], (
+            unsupported + 'controlled by an enterprise policy'
+        )
         assert not feature['settable_from_internals'], (
             unsupported + 'settable from internals'
         )
@@ -217,6 +244,10 @@ class RuntimeFeatureWriter(BaseRuntimeFeatureWriter):
             'platforms': self._platforms(),
             'input_files': self._input_files,
             'origin_trial_controlled_features': self._origin_trial_features,
+            'enterprise_policy_features': self._enterprise_policy_features,
+            'unique_enterprise_policy_features': (
+                self._unique_enterprise_policy_features
+            ),
             'header_guard': self._header_guard,
         }
 

@@ -168,18 +168,8 @@ const char kTouchTextSelectionStrategy[] = "touch-selection-strategy";
 const char kTouchTextSelectionStrategy_Character[] = "character";
 const char kTouchTextSelectionStrategy_Direction[] = "direction";
 
-// Override mechanism for preserving the old non-standard behavior of CSS zoom.
-const char kDisableStandardizedBrowserZoom[] =
-    "disable-standardized-browser-zoom";
-
 // Specifies the flags passed to JS engine.
 const char kJavaScriptFlags[] = "js-flags";
-
-// Used to communicate managed policy for WebAudioBypassOutputBuffering.  This
-// feature is typically controlled by a RuntimeEnabledFeature, but requires an
-// enterprise policy override.
-const char kWebAudioBypassOutputBufferingOptOut[] =
-    "web-audio-bypass-output-buffering-opt-out";
 
 const char kDisableBackForwardCacheForWebSockets[] =
     "disable-back-forward-cache-for-web-sockets";

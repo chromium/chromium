@@ -3090,10 +3090,6 @@ inline constexpr char kExtensibleEnterpriseSSOConfiguredHosts[] =
 
 #endif  //  BUILDFLAG(IS_MAC)
 
-// Allow or don't allow bypassing WebAudio output buffering
-inline constexpr char kWebAudioOutputBufferingEnabled[] =
-    "web_audio_output_buffering_enabled";
-
 // Boolean that specifies whether a ServiceWorker can control srcdoc iframe.
 inline constexpr char kServiceWorkerToControlSrcdocIframeEnabled[] =
     "worker.service_worker_to_control_srcdoc_iframe_enabled";

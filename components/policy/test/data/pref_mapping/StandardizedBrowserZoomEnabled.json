@@ -10,7 +10,7 @@
     ],
     "simple_policy_pref_mapping_test": {
       "pref_name": "policy.standardized_browser_zoom_enabled",
-      "default_value": true,
+      "default_value": false,
       "values_to_test": [
         true,
         false

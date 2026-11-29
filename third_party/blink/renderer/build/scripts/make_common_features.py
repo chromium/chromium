@@ -26,6 +26,10 @@ class CommonFeaturesImplWriter(make_runtime_features.BaseRuntimeFeatureWriter):
             'platforms': self._platforms(),
             'input_files': self._input_files,
             'origin_trial_controlled_features': self._origin_trial_features,
+            'enterprise_policy_features': self._enterprise_policy_features,
+            'unique_enterprise_policy_features': (
+                self._unique_enterprise_policy_features
+            ),
         }
 
     @template_expander.use_jinja('templates/' + file_basename + '.cc.tmpl')

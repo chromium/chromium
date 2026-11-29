@@ -92,12 +92,15 @@
 #include "components/guest_view/buildflags/buildflags.h"
 #include "components/network_session_configurator/common/network_switches.h"
 #include "components/policy/core/common/policy_pref_names.h"
+#include "components/policy/core/common/schema.h"
+#include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
 #include "components/search_engines/search_engines_switches.h"
 #include "components/site_isolation/features.h"
 #include "components/site_isolation/site_isolation_policy.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "components/variations/variations_associated_data.h"
 #include "components/version_info/version_info.h"
@@ -156,6 +159,7 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/loader/url_loader_throttle.h"
 #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
@@ -261,7 +265,6 @@
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "extensions/browser/mime_handler/mime_handler_test_helpers.h"
 #include "extensions/browser/mime_handler/stream_container.h"
-#include "third_party/blink/public/common/features.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -2010,6 +2013,48 @@ TEST_F(ChromeContentBrowserClientSwitchTest,
   base::CommandLine result = FetchCommandLineSwitchesForRendererProcess();
   EXPECT_FALSE(result.HasSwitch(
       blink::switches::kDisableBackForwardCacheForWebSockets));
+}
+
+TEST_F(ChromeContentBrowserClientSwitchTest,
+       EnterprisePolicyRuntimeFeaturesFollowManagedState) {
+  const policy::Schema chrome_schema =
+      policy::Schema::Wrap(policy::GetChromeSchemaData());
+  ASSERT_TRUE(chrome_schema.valid());
+
+  for (const auto& entry :
+       blink::features::GetEnterprisePolicyFeatureEntries()) {
+    const policy::Schema policy_schema =
+        chrome_schema.GetKnownProperty(entry.policy_name);
+    if (policy_schema.valid()) {
+      EXPECT_EQ(base::Value::Type::BOOLEAN, policy_schema.type())
+          << entry.policy_name;
+    }
+
+    base::CommandLine default_result =
+        FetchCommandLineSwitchesForRendererProcess();
+    EXPECT_FALSE(default_result.HasSwitch(entry.switch_name));
+
+    profile()->GetPrefs()->SetBoolean(entry.pref_name, true);
+    base::CommandLine unmanaged_result =
+        FetchCommandLineSwitchesForRendererProcess();
+    EXPECT_FALSE(unmanaged_result.HasSwitch(entry.switch_name));
+
+    profile()->GetTestingPrefService()->SetManagedPref(entry.pref_name,
+                                                       base::Value(true));
+    base::CommandLine managed_true_result =
+        FetchCommandLineSwitchesForRendererProcess();
+    EXPECT_EQ("true",
+              managed_true_result.GetSwitchValueASCII(entry.switch_name));
+
+    profile()->GetTestingPrefService()->SetManagedPref(entry.pref_name,
+                                                       base::Value(false));
+    base::CommandLine managed_false_result =
+        FetchCommandLineSwitchesForRendererProcess();
+    EXPECT_EQ("false",
+              managed_false_result.GetSwitchValueASCII(entry.switch_name));
+
+    profile()->GetTestingPrefService()->RemoveManagedPref(entry.pref_name);
+  }
 }
 
 #if BUILDFLAG(IS_CHROMEOS)

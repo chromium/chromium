@@ -5,11 +5,15 @@
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 #include <cstdlib>
+#include <string_view>
 
+#include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/test/gtest_util.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/switches.h"
 #include "third_party/blink/public/platform/web_runtime_features.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_feature_checks.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -324,6 +328,69 @@ TEST_F(RuntimeEnabledFeaturesTest, CopiedFromBaseFaetureIf) {
   ASSERT_FALSE(FeatureList::GetStateIfOverridden(kFeature));
   WebRuntimeFeatures::UpdateStatusFromBaseFeatures();
   EXPECT_FALSE(RuntimeEnabledFeatures::TestBlinkFeatureDefaultEnabled());
+}
+
+TEST_F(RuntimeEnabledFeaturesTest,
+       ApplyXSLTEnterprisePolicySwitchesFromCommandLine) {
+  const base::span<const features::EnterprisePolicyFeatureEntry> entries =
+      features::GetEnterprisePolicyFeatureEntries();
+  EXPECT_FALSE(entries.empty());
+
+  bool did_find_xslt_policy = false;
+  for (const auto& entry : entries) {
+    if (std::string_view(entry.policy_name) == "XSLTEnabled") {
+      EXPECT_STREQ("policy.xslt_enabled", entry.pref_name);
+      EXPECT_STREQ(switches::kXSLTEnabledPolicy, entry.switch_name);
+      did_find_xslt_policy = true;
+    }
+  }
+  EXPECT_TRUE(did_find_xslt_policy);
+
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  command_line.AppendSwitchASCII(switches::kXSLTEnabledPolicy, "true");
+  WebRuntimeFeatures::ApplyEnterprisePolicySwitchesFromCommandLine(
+      command_line);
+  EXPECT_TRUE(RuntimeEnabledFeatures::XSLTEnabledByRuntimeFlag());
+
+  base::CommandLine reverse_command_line(base::CommandLine::NO_PROGRAM);
+  reverse_command_line.AppendSwitchASCII(switches::kXSLTEnabledPolicy, "false");
+  WebRuntimeFeatures::ApplyEnterprisePolicySwitchesFromCommandLine(
+      reverse_command_line);
+  EXPECT_FALSE(RuntimeEnabledFeatures::XSLTEnabledByRuntimeFlag());
+}
+
+TEST_F(RuntimeEnabledFeaturesTest,
+       ApplyEnterprisePolicySwitchesFromCommandLine) {
+  const base::span<const features::EnterprisePolicyFeatureEntry> entries =
+      features::GetEnterprisePolicyFeatureEntries();
+
+  bool did_find_test_policy = false;
+  for (const auto& entry : entries) {
+    if (std::string_view(entry.policy_name) ==
+        "TestFeatureEnterprisePolicyEnabled") {
+      EXPECT_STREQ("policy.test_feature_enterprise_policy_enabled",
+                   entry.pref_name);
+      EXPECT_STREQ("test-feature-enterprise-policy-enabled-policy",
+                   entry.switch_name);
+      did_find_test_policy = true;
+    }
+  }
+  EXPECT_TRUE(did_find_test_policy);
+  EXPECT_FALSE(RuntimeEnabledFeatures::TestFeatureEnterprisePolicyEnabled());
+
+  base::CommandLine enable_command_line(base::CommandLine::NO_PROGRAM);
+  enable_command_line.AppendSwitchASCII(
+      "test-feature-enterprise-policy-enabled-policy", "true");
+  WebRuntimeFeatures::ApplyEnterprisePolicySwitchesFromCommandLine(
+      enable_command_line);
+  EXPECT_TRUE(RuntimeEnabledFeatures::TestFeatureEnterprisePolicyEnabled());
+
+  base::CommandLine disable_command_line(base::CommandLine::NO_PROGRAM);
+  disable_command_line.AppendSwitchASCII(
+      "test-feature-enterprise-policy-enabled-policy", "false");
+  WebRuntimeFeatures::ApplyEnterprisePolicySwitchesFromCommandLine(
+      disable_command_line);
+  EXPECT_FALSE(RuntimeEnabledFeatures::TestFeatureEnterprisePolicyEnabled());
 }
 
 TEST_F(RuntimeEnabledFeaturesTest, FocusgroupV2CanBeToggled) {

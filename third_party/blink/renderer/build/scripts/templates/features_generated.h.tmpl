@@ -6,11 +6,29 @@
 #ifndef {{header_guard}}
 #define {{header_guard}}
 
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "third_party/blink/public/common/common_export.h"
 
 namespace blink {
 namespace features {
+
+// Describes the mapping between a boolean Enterprise Policy and its generated
+// profile preference and renderer command-line switch.
+struct EnterprisePolicyFeatureEntry {
+  // The Enterprise Policy name (e.g. "XSLTEnabled").
+  const char* policy_name;
+  // The user profile preference path (e.g. "policy.xslt_enabled").
+  const char* pref_name;
+  // The renderer command-line switch name without leading "--"
+  // (e.g. "xslt-enabled-policy").
+  const char* switch_name;
+};
+
+// Returns the deduplicated list of Enterprise Policy mappings generated from
+// `enterprise_policy` entries in `runtime_enabled_features.json5`.
+BLINK_COMMON_EXPORT base::span<const EnterprisePolicyFeatureEntry>
+GetEnterprisePolicyFeatureEntries();
 
 {% for feature in features %}
 {% if feature.base_feature %}

@@ -107,6 +107,71 @@ rarely needed.
 **Note:** gradual Finch rollouts of developer-visible platform changes are discouraged.
 [Prefer waterfall rollout for platform changes.](/docs/flag_guarding_guidelines.md#Prefer-waterfall-rollout-for-platform-changes)
 
+### Controlling a Runtime Enabled Feature with an Enterprise Policy
+
+To connect a boolean Enterprise Policy to a Runtime Enabled Feature, add
+`enterprise_policy: true` (when the policy is named `<FeatureName>Enabled`) or
+`enterprise_policy: "<FullPolicyName>"` (including any suffix such as
+`Enabled`, when the policy name differs from `<FeatureName>Enabled`) to the
+feature entry in `runtime_enabled_features.json5`:
+
+```json5
+{
+  name: "MyFeature",
+  enterprise_policy: true,
+  status: "stable",
+}
+```
+
+This generates the C++ plumbing connecting the policy to the Blink feature:
+1. A `SimplePolicyHandler` mapping `"MyFeatureEnabled"` to the boolean profile
+   preference `"policy.my_feature_enabled"`.
+2. Registration of `"policy.my_feature_enabled"` on the user profile with a
+   default value of `false`.
+3. Forwarding of the preference to renderer processes via the command-line
+   switch `--my-feature-enabled-policy=true|false` whenever the preference is
+   managed (`PrefService::Preference::IsManaged()`). When the policy is unset
+   (unmanaged), no switch is passed and the feature uses its default or Finch
+   state.
+4. Application of the switch during renderer startup in
+   `WebRuntimeFeaturesBase::ApplyEnterprisePolicySwitchesFromCommandLine()`,
+   after `base::Feature` and `--enable-blink-features` /
+   `--disable-blink-features` overrides.
+
+`public: true` is not required because
+`WebRuntimeFeaturesBase::ApplyEnterprisePolicySwitchesFromCommandLine()` is
+generated inside Blink and calls `RuntimeEnabledFeatures::Set<Name>Enabled`
+directly.
+
+You still need to author the policy definition files manually (see
+[/docs/enterprise/add_new_policy.md](/docs/enterprise/add_new_policy.md)): the
+schema YAML in `components/policy/resources/templates/policy_definitions/`, the
+ID entry in `components/policy/resources/templates/policies.yaml`, the
+histogram entry in `tools/metrics/histograms/metadata/enterprise/enums.xml`,
+and the pref mapping test in
+`components/policy/test/data/pref_mapping/<PolicyName>.json` (with
+`"pref_name": "policy.<snake_case_policy_name>"` and `"default_value": false`).
+
+**Important constraints for `enterprise_policy`:**
+1. Only mandatory (`can_be_recommended: false` in YAML), profile-scoped
+   (`per_profile: true`) boolean policies are supported, because forwarding
+   checks `PrefService::Preference::IsManaged()` on user profile prefs.
+2. Browser-process code must not call
+   `prefs->GetBoolean("policy.<snake_case_policy_name>")` without checking
+   `IsManaged()` first. The registered pref default is always `false`, so an
+   unmanaged read returns `false` whenever an admin has not set the policy,
+   misreporting features that are enabled by default (via `status: "stable"`
+   such as `StandardizedBrowserZoom`, or via Finch) as disabled.
+3. `enterprise_policy` cannot be combined with `implied_by` or `depends_on`
+   (enforced at build time), and only sets the base runtime feature flag rather
+   than overriding active Origin Trial tokens. Features that must block an
+   Origin Trial when disabled by policy (such as `XSLT`) must also check the
+   generated policy switch directly.
+4. `<snake_case_policy_name>` is produced by Blink's
+   `NameStyleConverter.to_snake_case()`, which keeps `SPECIAL_TOKENS`
+   (`WebSocket`, `WebGPU`, `WebCodecs`, `IFrame`, etc.) as single tokens (e.g.
+   `WebSocketEnabled` produces `policy.websocket_enabled`).
+
 ### Origin Trial Features and base::Feature
 
 If your feature is controlled by an origin trial and you need to access its state from outside of Blink (e.g., in the browser process), you will need a corresponding `base::Feature`.

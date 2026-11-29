@@ -1399,6 +1399,7 @@ source_set("impl") {
     "//components/user_manager",
     "//components/variations/service",
     "//services/device/public/cpp:device_features",
+    "//third_party/blink/public/common",
   ]
 
   if (enable_extensions_core) {
