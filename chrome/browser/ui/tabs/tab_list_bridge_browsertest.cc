@@ -24,6 +24,7 @@
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_test_utils.h"
+#include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/sessions/core/session_id.h"
@@ -1254,6 +1255,43 @@ IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, OpenTab) {
   EXPECT_THAT(tab_list_interface->GetAllTabs(),
               testing::ElementsAre(MatchesTab(url2), MatchesTab(url1),
                                    MatchesTab(url3), MatchesTab(url4)));
+}
+
+IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest,
+                       OpenTabReturnsNullWhenCreationRefused) {
+  // TestTabStripModelDelegate::AddTabAt() is a no-op, simulating refused tab
+  // creation (such as ChromeOS locked fullscreen mode or shutdown).
+  TestTabStripModelDelegate delegate;
+  delegate.SetBrowserWindowInterface(browser());
+  TabStripModel tab_strip_model(&delegate, browser()->GetProfile());
+  ui::UnownedUserDataHost user_data_host;
+  TabListBridge tab_list_bridge(tab_strip_model, user_data_host);
+
+  // Verify refused creation on an empty tab strip returns nullptr cleanly.
+  ASSERT_EQ(0, tab_list_bridge.GetTabCount());
+  EXPECT_EQ(nullptr, tab_list_bridge.OpenTab(GURL("about:blank"), -1,
+                                             /*foreground=*/false));
+  EXPECT_EQ(nullptr, tab_list_bridge.OpenTab(GURL("about:blank"), 0,
+                                             /*foreground=*/false));
+  EXPECT_EQ(0, tab_list_bridge.GetTabCount());
+
+  // Seed one existing tab so OpenTab() would previously have returned it.
+  auto existing_contents = content::WebContents::Create(
+      content::WebContents::CreateParams(browser()->GetProfile()));
+  tab_strip_model.AppendWebContents(std::move(existing_contents),
+                                    /*foreground=*/true);
+  ASSERT_EQ(1, tab_list_bridge.GetTabCount());
+
+  EXPECT_EQ(nullptr, tab_list_bridge.OpenTab(GURL("about:blank"), -1,
+                                             /*foreground=*/false));
+  EXPECT_EQ(nullptr, tab_list_bridge.OpenTab(GURL("about:blank"), 0,
+                                             /*foreground=*/false));
+  EXPECT_EQ(nullptr, tab_list_bridge.OpenTab(GURL("about:blank"),
+                                             tab_list_bridge.GetTabCount(),
+                                             /*foreground=*/false));
+  EXPECT_EQ(1, tab_list_bridge.GetTabCount());
+
+  tab_strip_model.CloseAllTabs();
 }
 
 IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, InsertWebContentsAt) {

@@ -78,7 +78,10 @@ class TabListInterface {
 
   // Opens a new tab to the given `url`, inserting it at `index` in the tab
   // strip. `index` may be ignored by the implementation if necessary. If `url`
-  // is empty, the new tab page is loaded instead.
+  // is empty, the new tab page is loaded instead. Returns `nullptr` if no tab
+  // was added to this tab list (for example, when tab creation is refused in
+  // ChromeOS locked fullscreen mode or during shutdown, or redirected to
+  // another window).
   virtual tabs::TabInterface* OpenTab(const GURL& url,
                                       int index,
                                       bool foreground = true) = 0;

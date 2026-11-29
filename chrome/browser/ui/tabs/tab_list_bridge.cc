@@ -160,7 +160,8 @@ tabs::TabInterface* TabListBridge::OpenTab(const GURL& url,
                                            bool foreground) {
   // If `index` is `tab_list::kNoTabIndex` or equals the tab strip size, then
   // the tab is added to the end of the tab strip.
-  if (index == tab_strip_->count()) {
+  const int previous_count = tab_strip_->count();
+  if (index == previous_count) {
     index = tab_list::kNoTabIndex;
   }
   CHECK(index == tab_list::kNoTabIndex || tab_strip_->ContainsIndex(index));
@@ -169,6 +170,12 @@ tabs::TabInterface* TabListBridge::OpenTab(const GURL& url,
   // TabStripModel, but it avoids introducing new dependencies here.
   TabStripModelDelegate* delegate = tab_strip_->delegate();
   delegate->AddTabAt(url, index, foreground);
+  // `AddTabAt()` may be refused without inserting a tab (for example, in
+  // ChromeOS locked fullscreen mode or during shutdown). Return nullptr rather
+  // than an unrelated existing tab.
+  if (tab_strip_->count() <= previous_count) {
+    return nullptr;
+  }
   int index_to_retrieve =
       index == tab_list::kNoTabIndex ? tab_strip_->count() - 1 : index;
   return tab_strip_->GetTabAtIndex(index_to_retrieve);
