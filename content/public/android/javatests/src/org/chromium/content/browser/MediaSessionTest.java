@@ -20,11 +20,11 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.content_public.browser.MediaSession;
 import org.chromium.content_public.browser.MediaSessionObserver;
@@ -38,7 +38,10 @@ import java.util.ArrayList;
 /** Tests for MediaSession. */
 @RunWith(ContentJUnit4ClassRunner.class)
 @CommandLineFlags.Add(MediaSwitches.AUTOPLAY_NO_GESTURE_REQUIRED_POLICY)
-@Batch(Batch.PER_CLASS)
+@DoNotBatch(
+        reason =
+                "Shares browser, GPU/MediaCodec, and system AudioFocus state across tests, "
+                        + "causing playback startup and audio focus flakes when batched.")
 public class MediaSessionTest {
     @Rule
     public ContentShellActivityTestRule mActivityTestRule = new ContentShellActivityTestRule();
@@ -161,15 +164,10 @@ public class MediaSessionTest {
                     if (mObserver != null) {
                         mObserver.stopObserving();
                     }
-                    if (mActivityTestRule.getActivity() != null
-                            && mActivityTestRule.getActivity().getShellManager() != null) {
-                        mActivityTestRule
-                                .getActivity()
-                                .getShellManager()
-                                .launchShell("about:blank");
-                    }
                 });
-        mAudioFocusChangeListener.abandonAudioFocus();
+        if (mAudioFocusChangeListener != null) {
+            mAudioFocusChangeListener.abandonAudioFocus();
+        }
     }
 
     @Test
