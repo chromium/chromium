@@ -4090,6 +4090,12 @@
       status: "stable",
     },
     {
+      // Stops `NeedsCollectInlines` propagation at the parent IFC root when
+      // `initial-letter` is turned on or off. https://crbug.com/590922484
+      name: "InitialLetterChildCollectInlines",
+      status: "stable",
+    },
+    {
       // See crbug.com/40695399
       name: "InlineBlockLineNavigation",
       status: "stable",
