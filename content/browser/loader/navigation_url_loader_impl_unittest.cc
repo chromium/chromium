@@ -1346,7 +1346,14 @@ TEST_F(NavigationURLLoaderImplTest, TimeoutDuringParseHeaders) {
 
 // Timeout + MaybeCreateLoaderForResponse() + redirect case (failure) with async
 // `ParseHeaders()`.
-TEST_F(NavigationURLLoaderImplTest, RedirectDuringParseHeaders) {
+// TODO(crbug.com/548962567): Re-enable on Fuchsia; MOCK_TIME prematurely
+// fires the timeout timer on M159 (fixed on main in crrev.com/c/8869431).
+#if BUILDFLAG(IS_FUCHSIA)
+#define MAYBE_RedirectDuringParseHeaders DISABLED_RedirectDuringParseHeaders
+#else
+#define MAYBE_RedirectDuringParseHeaders RedirectDuringParseHeaders
+#endif
+TEST_F(NavigationURLLoaderImplTest, MAYBE_RedirectDuringParseHeaders) {
   ASSERT_TRUE(http_test_server_.Start());
   const GURL redirect_url = http_test_server_.GetURL("/redirect301-to-echo");
   const GURL interceptor_url = http_test_server_.GetURL("/foo");
@@ -1647,7 +1654,17 @@ TEST_F(NavigationURLLoaderImplTest, TimeoutDuringAsyncInterceptorForRedirect) {
 
 // Timeout + MaybeCreateLoaderForResponse() + redirect case (failure) with an
 // async interceptor (redirect request).
-TEST_F(NavigationURLLoaderImplTest, RedirectDuringAsyncInterceptorForRedirect) {
+// TODO(crbug.com/548962567): Re-enable on Fuchsia; MOCK_TIME prematurely
+// fires the timeout timer on M159 (fixed on main in crrev.com/c/8869431).
+#if BUILDFLAG(IS_FUCHSIA)
+#define MAYBE_RedirectDuringAsyncInterceptorForRedirect \
+  DISABLED_RedirectDuringAsyncInterceptorForRedirect
+#else
+#define MAYBE_RedirectDuringAsyncInterceptorForRedirect \
+  RedirectDuringAsyncInterceptorForRedirect
+#endif
+TEST_F(NavigationURLLoaderImplTest,
+       MAYBE_RedirectDuringAsyncInterceptorForRedirect) {
   ASSERT_TRUE(http_test_server_.Start());
   const GURL redirect_url = http_test_server_.GetURL("/redirect301-to-echo");
   const GURL final_url = http_test_server_.GetURL("/echo");
