@@ -25,7 +25,6 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.content.WebContentsFactory;
@@ -43,7 +42,6 @@ import org.chromium.url.Origin;
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Batch(Batch.PER_CLASS)
 @MinAndroidSdkLevel(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-@DisabledTest(message = "crbug.com/537505547")
 public class DocumentPictureInPictureActivityTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -118,7 +116,7 @@ public class DocumentPictureInPictureActivityTest {
         DocumentPictureInPictureActivity activity = launchActivity();
         CriteriaHelper.pollUiThread(() -> !activity.isFinishing());
 
-        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+        JavaScriptUtils.executeJavaScript(
                 mWebContents, "window.location.href='https://www.example.com/';");
 
         CriteriaHelper.pollUiThread(() -> activity.isFinishing() || activity.isDestroyed());
@@ -194,7 +192,11 @@ public class DocumentPictureInPictureActivityTest {
     }
 
     private DocumentPictureInPictureActivity launchActivity() throws Exception {
-        return launchActivity(Origin.create(mParentWebContents.getLastCommittedUrl()).toString());
+        DocumentPictureInPictureActivity activity =
+                launchActivity(Origin.create(mParentWebContents.getLastCommittedUrl()).toString());
+        CriteriaHelper.pollUiThread(
+                () -> activity.getLifecycleDispatcher().isNativeInitializationFinished());
+        return activity;
     }
 
     private DocumentPictureInPictureActivity launchActivity(String initialOpenerOrigin)
