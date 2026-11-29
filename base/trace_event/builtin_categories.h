@@ -426,6 +426,9 @@ PERFETTO_DEFINE_CATEGORIES_IN_NAMESPACE_WITH_ATTRS(
     perfetto::Category(TRACE_DISABLED_BY_DEFAULT("network")).SetTags("slow"),
     perfetto::Category(TRACE_DISABLED_BY_DEFAULT("paint-worklet"))
         .SetTags("slow"),
+    perfetto::Category(TRACE_DISABLED_BY_DEFAULT("partition_alloc"))
+        .SetTags("slow")
+        .SetDescription("PartitionAlloc scheduler-loop quarantine events."),
     perfetto::Category(TRACE_DISABLED_BY_DEFAULT("power"))
         .SetTags("slow"),
     perfetto::Category(TRACE_DISABLED_BY_DEFAULT("system_metrics"))

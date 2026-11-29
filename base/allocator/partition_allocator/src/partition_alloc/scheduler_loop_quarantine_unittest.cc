@@ -511,6 +511,67 @@ TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
   EXPECT_EQ(1, branch->PausedCountForTesting());
 }
 
+TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest, Usage) {
+  auto* branch = this->GetQuarantineBranch();
+  auto* allocator_root = this->GetPartitionRoot();
+
+  EXPECT_EQ(0u, branch->GetUsage().count);
+  EXPECT_EQ(0u, branch->GetUsage().size_in_bytes);
+
+  void* object1 = allocator_root->Alloc(1);
+  void* object2 = allocator_root->Alloc(1);
+  const size_t size = this->GetObjectSize(object1);
+  this->Quarantine(object1);
+  this->Quarantine(object2);
+
+  EXPECT_EQ(2u, branch->GetUsage().count);
+  EXPECT_EQ(2 * size, branch->GetUsage().size_in_bytes);
+
+  branch->Purge();
+
+  EXPECT_EQ(0u, branch->GetUsage().count);
+  EXPECT_EQ(0u, branch->GetUsage().size_in_bytes);
+}
+
+TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest, WillPurgeOnTaskFinish) {
+  auto* branch = this->GetQuarantineBranch();
+  auto* root = this->GetQuarantineRoot();
+
+  // Without task-controlled purge enabled, `OnTaskFinish()` never purges.
+  QuarantineConfig config = this->GetConfig();
+  config.enable_quarantine = true;
+  config.enable_task_controlled_purge = false;
+  config.pause_in_between_tasks = false;
+  config.exclude_non_ipc_tasks = false;
+  branch->Configure(*root, config);
+
+  EXPECT_FALSE(branch->WillPurgeOnTaskFinish());
+  branch->OnTaskStart();
+  EXPECT_FALSE(branch->WillPurgeOnTaskFinish());
+  branch->OnTaskFinish();
+
+  // With task-controlled purge enabled, only the outermost task purges.
+  config.enable_task_controlled_purge = true;
+  branch->Configure(*root, config);
+
+  EXPECT_FALSE(branch->WillPurgeOnTaskFinish());
+  branch->OnTaskStart();
+  EXPECT_TRUE(branch->WillPurgeOnTaskFinish());
+  branch->OnTaskStart();
+  EXPECT_FALSE(branch->WillPurgeOnTaskFinish());
+  branch->OnTaskFinish();
+  EXPECT_TRUE(branch->WillPurgeOnTaskFinish());
+
+  // An external `DisallowScanlessPurge()` holder also prevents purging.
+  branch->DisallowScanlessPurge();
+  EXPECT_FALSE(branch->WillPurgeOnTaskFinish());
+  branch->AllowScanlessPurge();
+  EXPECT_TRUE(branch->WillPurgeOnTaskFinish());
+
+  branch->OnTaskFinish();
+  EXPECT_FALSE(branch->WillPurgeOnTaskFinish());
+}
+
 TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
            BulkPurgeAvoidsThreadCacheOverflow) {
   auto* branch = this->GetQuarantineBranch();

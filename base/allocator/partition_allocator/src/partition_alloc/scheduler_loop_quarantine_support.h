@@ -120,6 +120,26 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC)
     tcache->GetSchedulerLoopQuarantineBranch().OnTaskFinish(task_type_);
   }
 
+  // Returns the entries that this scope's destructor will purge, or empty if
+  // it will not purge (for example on a nested task or a branch without
+  // task-controlled purge).
+  PA_ALWAYS_INLINE SchedulerLoopQuarantineBranchUsage
+  GetPendingPurgeUsage() const {
+    if (!active_) {
+      return {};
+    }
+
+    internal::ThreadCache* tcache =
+        internal::ThreadCache::EnsureAndGetForQuarantine();
+    PA_CHECK(internal::ThreadCache::IsValid(tcache));
+
+    auto& branch = tcache->GetSchedulerLoopQuarantineBranch();
+    if (!branch.WillPurgeOnTaskFinish()) {
+      return {};
+    }
+    return branch.GetUsage();
+  }
+
   bool active_ = false;
   const QuarantineTaskType task_type_;
 };

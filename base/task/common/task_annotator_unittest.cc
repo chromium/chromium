@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <array>
 #include <vector>
 
 #include "base/allocator/partition_alloc_features.h"
@@ -14,8 +15,11 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/safety_checks.h"
 #include "base/pending_task.h"
 #include "base/run_loop.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
 #include "base/synchronization/waitable_event.h"
@@ -23,15 +27,26 @@
 #include "base/task/thread_pool.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "base/test/tracing/test_trace_processor.h"
+#include "base/test/tracing/trace_test_utils.h"
 #include "base/threading/platform_thread.h"
+#include "base/threading/simple_thread.h"
 #include "base/threading/thread.h"
+#include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/extended_api.h"
 #include "partition_alloc/partition_alloc_for_testing.h"
 #include "partition_alloc/partition_alloc_public_constants.h"
+#include "partition_alloc/partition_root.h"
+#include "partition_alloc/scheduler_loop_quarantine.h"
 #include "partition_alloc/scheduler_loop_quarantine_support.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/status/status.h"
+
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+#include "partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.h"
+#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 
 namespace base {
 namespace {
@@ -934,6 +949,139 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
   // After task, it should remain active.
   EXPECT_EQ(0, branch_accessor.PausedCount());
 #endif
+}
+
+TEST(SchedulerLoopQuarantineTaskControlledPurgeTest, TracesPurgeAtTaskEnd) {
+#if PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
+  GTEST_SKIP() << "This test does not work with memory tools.";
+#elif !PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) || \
+    !PA_CONFIG(THREAD_CACHE_SUPPORTED)
+  GTEST_SKIP() << "This test requires PA-E and ThreadCache.";
+#else
+  // Tracing runs tasks on other threads, which could pick up a test allocator
+  // swapped in for the process and outlive it. Quarantine in the process
+  // allocator instead, on a thread of its own so that the configuration ends
+  // with the test.
+  partition_alloc::PartitionRoot* root =
+      allocator_shim::internal::PartitionAllocMalloc::Allocator();
+  if (!root || !root->settings_.with_thread_cache) {
+    GTEST_SKIP() << "This test requires ThreadCache on the process allocator.";
+  }
+
+  test::TaskEnvironment task_environment;
+  test::TracingEnvironment tracing_environment;
+  EnableSchedulerLoopQuarantineTaskControlledPurge();
+  ScopedClosureRunner reset_task_controlled_purge(
+      BindOnce(&DisableSchedulerLoopQuarantineTaskControlledPurgeForTesting));
+
+  test::TestTraceProcessor ttp;
+  ttp.StartTrace("toplevel," TRACE_DISABLED_BY_DEFAULT("partition_alloc"));
+
+  constexpr size_t kObjectCount = 8;
+  constexpr size_t kObjectSize = 16;
+
+  // Run directly on a `DelegateSimpleThread` so there is no message pump task
+  // wrapping the `TaskAnnotator::RunTask()` calls below and the thread-local
+  // quarantine configuration ends with the thread.
+  class QuarantineTraceRunner : public DelegateSimpleThread::Delegate {
+   public:
+    explicit QuarantineTraceRunner(partition_alloc::PartitionRoot* root)
+        : root_(root) {}
+
+    void Run() override {
+      partition_alloc::internal::SchedulerLoopQuarantineConfig config;
+      config.enable_quarantine = true;
+      config.enable_task_controlled_purge = true;
+      config.pause_in_between_tasks = true;
+      config.capacity_unlimited = true;
+      root_->ReconfigureSchedulerLoopQuarantineForCurrentThread(config);
+
+      TaskAnnotator annotator;
+
+      // Empty scope: `OnceClosure()` avoids `BindState` heap frees, so nothing
+      // is quarantined and no purge slice is emitted.
+      {
+        TRACE_EVENT("toplevel", "EmptyTask");
+        PendingTask empty_task(FROM_HERE, OnceClosure());
+        ScopedSchedulerLoopQuarantineTaskScope task_scope(empty_task);
+      }
+
+      // Outer task with a nested task: only the outer task purges, so only the
+      // outer task emits a purge slice covering both tasks' frees.
+      std::array<void*, kObjectCount> ptrs = {};
+      for (void*& ptr : ptrs) {
+        ptr = root_->Alloc(kObjectSize);
+      }
+      PendingTask outer_task(
+          FROM_HERE, BindLambdaForTesting([&]() {
+            PendingTask nested_task(
+                FROM_HERE, BindLambdaForTesting([&]() {
+                  for (size_t i = 0; i < kObjectCount / 2; ++i) {
+                    root_->Free<partition_alloc::internal::FreeFlags::
+                                    kSchedulerLoopQuarantine>(ptrs[i]);
+                  }
+                }));
+            annotator.RunTask("NestedTask", nested_task);
+            for (size_t i = kObjectCount / 2; i < kObjectCount; ++i) {
+              root_->Free<partition_alloc::internal::FreeFlags::
+                              kSchedulerLoopQuarantine>(ptrs[i]);
+            }
+          }));
+      annotator.RunTask("OuterTask", outer_task);
+
+      // Branch without task-controlled purge: standing occupancy must not
+      // trigger a purge slice at task end.
+      partition_alloc::internal::SchedulerLoopQuarantineConfig threshold_config;
+      threshold_config.enable_quarantine = true;
+      threshold_config.branch_capacity_in_bytes = 64 * 1024;
+      root_->ReconfigureSchedulerLoopQuarantineForCurrentThread(
+          threshold_config);
+      void* standing_ptr = root_->Alloc(kObjectSize);
+      root_->Free<
+          partition_alloc::internal::FreeFlags::kSchedulerLoopQuarantine>(
+          standing_ptr);
+      PendingTask threshold_task(FROM_HERE, DoNothing());
+      annotator.RunTask("ThresholdOnlyTask", threshold_task);
+    }
+
+   private:
+    raw_ptr<partition_alloc::PartitionRoot> root_;
+  };
+
+  QuarantineTraceRunner runner(root);
+  DelegateSimpleThread thread(&runner, "QuarantineTraceTest");
+  thread.Start();
+  thread.Join();
+
+  absl::Status status = ttp.StopAndParseTrace();
+  ASSERT_TRUE(status.ok()) << status.message();
+
+  // Only `OuterTask` should have a nested
+  // `SchedulerLoopQuarantine::OnTaskFinish` slice; `EmptyTask`, `NestedTask`,
+  // and `ThresholdOnlyTask` should not.
+  auto result = ttp.RunQuery(R"(
+    SELECT
+      parent.name,
+      EXTRACT_ARG(child.arg_set_id, 'debug.quarantined_count') AS count,
+      EXTRACT_ARG(child.arg_set_id, 'debug.quarantined_bytes') AS bytes
+    FROM slice AS child
+    JOIN slice AS parent ON child.parent_id = parent.id
+    WHERE child.name = 'SchedulerLoopQuarantine::OnTaskFinish'
+      AND parent.name IN (
+        'EmptyTask', 'NestedTask', 'OuterTask', 'ThresholdOnlyTask')
+  )");
+  ASSERT_TRUE(result.has_value()) << result.error();
+
+  // The header row, then only the row for `OuterTask`.
+  ASSERT_EQ(2u, result.value().size()) << result.value();
+  EXPECT_EQ("OuterTask", result.value()[1][0]);
+  size_t quarantined_count = 0;
+  ASSERT_TRUE(StringToSizeT(result.value()[1][1], &quarantined_count));
+  EXPECT_GE(quarantined_count, kObjectCount);
+  size_t quarantined_bytes = 0;
+  ASSERT_TRUE(StringToSizeT(result.value()[1][2], &quarantined_bytes));
+  EXPECT_GE(quarantined_bytes, kObjectCount * kObjectSize);
+#endif  // PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
 }
 
 }  // namespace base

@@ -12,6 +12,7 @@
 #include "base/memory/sanitized_object.h"
 #include "base/memory/stack_allocated.h"
 #include "base/pending_task.h"
+#include "base/trace_event/trace_event.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/safety_checks.h"  // nogncheck
 
@@ -42,6 +43,36 @@ struct ScopedSchedulerLoopQuarantineTaskScope {
                         ? QuarantineTaskType::kMojoIPC
                         : QuarantineTaskType::kNormal) {}
 
+  ALWAYS_INLINE ~ScopedSchedulerLoopQuarantineTaskScope() {
+    if (TRACE_EVENT_CATEGORY_ENABLED(
+            TRACE_DISABLED_BY_DEFAULT("partition_alloc"))) [[unlikely]] {
+      purge_trace_.Begin(task_scope_.GetPendingPurgeUsage());
+    }
+  }
+
+ private:
+  // Traces the purge that destroying `task_scope_` runs.
+  class PurgeTrace {
+   public:
+    ALWAYS_INLINE ~PurgeTrace() {
+      if (began_) [[unlikely]] {
+        End();
+      }
+    }
+
+    // Begins a slice if `usage` has entries. The destructor ends it.
+    BASE_EXPORT NOINLINE void Begin(
+        base::allocator::SchedulerLoopQuarantineBranchUsage usage);
+
+   private:
+    BASE_EXPORT NOINLINE void End();
+
+    bool began_ = false;
+  };
+
+  // Declared before `task_scope_` so that it is destroyed after it, once the
+  // purge has run.
+  PurgeTrace purge_trace_;
   base::allocator::ScopedSchedulerLoopQuarantineTaskScope task_scope_;
 };
 #else
