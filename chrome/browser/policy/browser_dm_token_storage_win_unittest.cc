@@ -6,8 +6,10 @@
 
 #include <tuple>
 
+#include "base/metrics/statistics_recorder.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/task_environment.h"
 #include "base/test/test_reg_util_win.h"
 #include "base/win/registry.h"
 #include "base/win/win_util.h"
@@ -84,12 +86,13 @@ class BrowserDMTokenStorageWinTest : public testing::Test {
                           dm_token.size(), REG_BINARY) == ERROR_SUCCESS;
   }
 
-  content::BrowserTaskEnvironment task_environment_;
   registry_util::RegistryOverrideManager registry_override_manager_;
   base::win::ScopedDomainStateForTesting scoped_domain_{false};
   base::win::ScopedDeviceRegisteredWithManagementForTesting scoped_management_{
       false};
   base::win::ScopedAzureADJoinStateForTesting scoped_azure_ad_{std::nullopt};
+  // Last, so background tasks finish before the overrides above are reset.
+  content::BrowserTaskEnvironment task_environment_;
 };
 
 TEST_F(BrowserDMTokenStorageWinTest, InitClientId) {
@@ -137,8 +140,17 @@ TEST_F(BrowserDMTokenStorageWinTest, InitDMTokenFromBrowserLocation) {
 TEST_F(BrowserDMTokenStorageWinTest, CollectMetricsNotManaged) {
   ASSERT_TRUE(SetMachineGuid(kClientId1));
   base::HistogramTester histogram_tester;
-  BrowserDMTokenStorageWin storage;
-  storage.OnTokenInitialized();
+  base::StatisticsRecorder::HistogramWaiter waiter(
+      "EnterpriseCheck.IsManagedOrEnterpriseDeviceAndCBCM2");
+  {
+    // Destroy `storage` before the background task runs; repeated calls must
+    // still record each histogram exactly once.
+    base::test::TaskEnvironment::ParallelExecutionFence fence;
+    BrowserDMTokenStorageWin storage;
+    storage.OnTokenInitialized();
+    storage.OnTokenInitialized();
+  }
+  waiter.Wait();
 
   histogram_tester.ExpectBucketCount(
       "EnterpriseCheck.IsManagedOrEnterpriseDeviceAndCBCM",
@@ -152,8 +164,11 @@ TEST_F(BrowserDMTokenStorageWinTest, CollectMetricsCBCMOnly) {
   ASSERT_TRUE(SetMachineGuid(kClientId1));
   ASSERT_TRUE(SetDMToken(kDMToken1, InstallUtil::BrowserLocation(false)));
   base::HistogramTester histogram_tester;
+  base::StatisticsRecorder::HistogramWaiter waiter(
+      "EnterpriseCheck.IsManagedOrEnterpriseDeviceAndCBCM2");
   BrowserDMTokenStorageWin storage;
   storage.OnTokenInitialized();
+  waiter.Wait();
 
   histogram_tester.ExpectBucketCount(
       "EnterpriseCheck.IsManagedOrEnterpriseDeviceAndCBCM",

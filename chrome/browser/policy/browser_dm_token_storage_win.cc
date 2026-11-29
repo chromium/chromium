@@ -26,10 +26,12 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/win/registry.h"
 #include "base/win/win_util.h"
@@ -136,7 +138,10 @@ std::string BrowserDMTokenStorageWin::InitEnrollmentToken() {
   return base::WideToUTF8(InstallUtil::GetCloudManagementEnrollmentToken());
 }
 
-std::string BrowserDMTokenStorageWin::InitDMToken() {
+namespace {
+
+// Free functions so the background histogram task never touches `this`.
+std::string GetDMToken() {
   // At the time of writing (January 2018), the DM token is about 200 bytes
   // long. The initial size of the buffer should be enough to cover most
   // realistic future size-increase scenarios, although we still make an effort
@@ -178,14 +183,10 @@ std::string BrowserDMTokenStorageWin::InitDMToken() {
   return std::string();
 }
 
-void BrowserDMTokenStorageWin::OnTokenInitialized() {
-  if (umas_collected_) {
-    return;
-  }
-  umas_collected_ = true;
-
+void RecordEnterpriseHistograms() {
   const bool is_cbcm_available =
-      !InitEnrollmentToken().empty() || !InitDMToken().empty();
+      !InstallUtil::GetCloudManagementEnrollmentToken().empty() ||
+      !GetDMToken().empty();
 
   base::UmaHistogramEnumeration(
       "EnterpriseCheck.IsManagedOrEnterpriseDeviceAndCBCM",
@@ -197,6 +198,25 @@ void BrowserDMTokenStorageWin::OnTokenInitialized() {
       GetDeviceManagementAndCBCMState(
           base::IsManagedDevice() || base::win::IsDeviceJoinedToAzureAD(),
           is_cbcm_available));
+}
+
+}  // namespace
+
+std::string BrowserDMTokenStorageWin::InitDMToken() {
+  return GetDMToken();
+}
+
+void BrowserDMTokenStorageWin::OnTokenInitialized() {
+  if (umas_collected_) {
+    return;
+  }
+  umas_collected_ = true;
+
+  // Enterprise checks may load system DLLs, so keep them off the UI thread.
+  base::ThreadPool::PostTask(FROM_HERE,
+                             {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
+                              base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
+                             base::BindOnce(&RecordEnterpriseHistograms));
 }
 
 bool BrowserDMTokenStorageWin::InitEnrollmentErrorOption() {
