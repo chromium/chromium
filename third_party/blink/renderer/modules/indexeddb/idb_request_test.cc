@@ -793,7 +793,14 @@ TEST_F(IDBRequestTest, GetAllValues) {
                  std::move(get_all_results), std::move(expected_results)));
 }
 
-TEST_F(IDBRequestTest, GetAllValuesWithBlob) {
+// TODO(crbug.com/591334747): Flaky on Fuchsia in M156 (fixed on main by
+// crrev.com/c/8516438).
+#if BUILDFLAG(IS_FUCHSIA)
+#define MAYBE_GetAllValuesWithBlob DISABLED_GetAllValuesWithBlob
+#else
+#define MAYBE_GetAllValuesWithBlob GetAllValuesWithBlob
+#endif
+TEST_F(IDBRequestTest, MAYBE_GetAllValuesWithBlob) {
   V8TestingScope scope;
 
   Vector<Vector<mojom::blink::IDBRecordPtr>> get_all_results;
@@ -882,7 +889,14 @@ TEST_F(IDBRequestTest, GetAllRecordsWithoutIndexKeys) {
                  std::move(get_all_results), std::move(expected_results)));
 }
 
-TEST_F(IDBRequestTest, GetAllRecordsWithBlob) {
+// TODO(crbug.com/591334747): Flaky on Fuchsia in M156 (fixed on main by
+// crrev.com/c/8516438).
+#if BUILDFLAG(IS_FUCHSIA)
+#define MAYBE_GetAllRecordsWithBlob DISABLED_GetAllRecordsWithBlob
+#else
+#define MAYBE_GetAllRecordsWithBlob GetAllRecordsWithBlob
+#endif
+TEST_F(IDBRequestTest, MAYBE_GetAllRecordsWithBlob) {
   V8TestingScope scope;
 
   Vector<Vector<mojom::blink::IDBRecordPtr>> get_all_results;
