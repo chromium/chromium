@@ -4,6 +4,9 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_url_loader_factory_interceptor.h"
 
+#include <tuple>
+#include <utility>
+
 #include "base/test/bind.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
@@ -24,14 +27,28 @@
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_mock_cert_verifier.h"
+#include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #include "google_apis/gaia/gaia_urls.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
+#include "net/base/isolation_info.h"
+#include "net/base/net_errors.h"
+#include "net/cookies/site_for_cookies.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
+#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/mojom/url_loader.mojom.h"
+#include "services/network/public/mojom/url_loader_factory.mojom.h"
+#include "services/network/test/test_url_loader_client.h"
+#include "url/origin.h"
 
 namespace contextual_tasks {
 
@@ -232,7 +249,19 @@ class ContextualTasksUrlLoaderFactoryInterceptorBrowserTest
                 base::Unretained(this), auth_header_value, ua_header_value,
                 cookie_header_value));
       }
-      return std::make_unique<net::test_server::BasicHttpResponse>();
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      auto it_origin = request.headers.find("Origin");
+      if (it_origin != request.headers.end()) {
+        response->AddCustomHeader("Access-Control-Allow-Origin",
+                                  it_origin->second);
+        response->AddCustomHeader("Access-Control-Allow-Credentials", "true");
+      }
+      if (request.relative_url.find("set_cookie=1") != std::string::npos) {
+        response->AddCustomHeader(
+            "Set-Cookie",
+            "injected_cookie=injected_value; Secure; SameSite=None");
+      }
+      return response;
     }
     return nullptr;
   }
@@ -723,10 +752,14 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
   content::WebContents* web_ui_contents =
       TabListInterface::From(browser())->GetActiveTab()->GetContents();
 
-  // Script to find the webview and perform a fetch to /ListAccounts.
-  // We use credentials: 'include' to ensure cookies are sent.
-  GURL fetch_url = https_server_.GetURL(
-      GaiaUrls::GetInstance()->gaia_origin().host(), "/ListAccounts");
+  // Script to find the webview and perform a fetch to /ListAccounts from a
+  // trusted Google origin. We use credentials: 'include' to ensure cookies are
+  // sent, and set_cookie=1 to verify that Set-Cookie responses from the
+  // intercepted hop are not saved into the main profile's cookie jar.
+  GURL target_url = https_server_.GetURL(kTestHost, "/blank.html");
+  GURL fetch_url =
+      https_server_.GetURL(GaiaUrls::GetInstance()->gaia_origin().host(),
+                           "/ListAccounts?set_cookie=1");
 
   std::string script = content::JsReplace(
       R"(
@@ -773,7 +806,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
       const newWebview = document.createElement('webview');
       newWebview.style.width = '100%';
       newWebview.style.height = '100%';
-      const targetUrl = 'data:text/html,<html><body></body></html>';
+      const targetUrl = $1;
       newWebview.src = targetUrl;
 
       oldWebview.parentNode.replaceChild(newWebview, oldWebview);
@@ -789,15 +822,25 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
         newWebview.addEventListener('loadstop', stop);
       });
 
-      // Execute fetch inside new webview.
-
-      newWebview.executeScript({code: `
-        fetch($1, {credentials: 'include'});
-      `});
+      // Execute fetch inside new webview and wait for completion.
+      await new Promise((resolve) => {
+        const onMessage = (e) => {
+          if (e.message === 'fetch-complete') {
+            newWebview.removeEventListener('consolemessage', onMessage);
+            resolve();
+          }
+        };
+        newWebview.addEventListener('consolemessage', onMessage);
+        newWebview.executeScript({code: `
+          fetch($2, {credentials: 'include'})
+              .then(() => console.log('fetch-complete'),
+                    () => console.log('fetch-complete'));
+        `});
+      });
 
     })();
   )",
-      fetch_url.spec());
+      target_url.spec(), fetch_url.spec());
 
   EXPECT_TRUE(content::ExecJs(web_ui_contents, script));
 
@@ -809,6 +852,256 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
   EXPECT_TRUE(captured_auth_header_.empty());
   EXPECT_THAT(captured_cookie_header_,
               testing::HasSubstr("test_cookie=test_value"));
+
+  // Verify that Set-Cookie on the /ListAccounts response did not write into the
+  // main profile's cookie jar.
+  EXPECT_THAT(content::GetCookies(browser()->GetProfile(), gaia_url),
+              testing::Not(testing::HasSubstr("injected_cookie")));
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
+                       ListAccountsNotInterceptedForUntrustedInitiator) {
+  base::RunLoop run_loop;
+  header_capture_quit_closure_ = run_loop.QuitClosure();
+
+  // Set a cookie in the main profile for the Gaia host.
+  GURL gaia_url =
+      GURL("https://" + GaiaUrls::GetInstance()->gaia_origin().host());
+  ASSERT_TRUE(
+      content::SetCookie(browser()->GetProfile(), gaia_url,
+                         "test_cookie=test_value; Secure; SameSite=None"));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
+
+  content::WebContents* web_ui_contents =
+      TabListInterface::From(browser())->GetActiveTab()->GetContents();
+
+  GURL fetch_url =
+      https_server_.GetURL(GaiaUrls::GetInstance()->gaia_origin().host(),
+                           "/ListAccounts?untrusted=1");
+
+  std::string script = content::JsReplace(
+      R"(
+    (async () => {
+      const waitFor = (selector, scope = document) => {
+        return new Promise(resolve => {
+          if (scope.querySelector(selector)) {
+            return resolve(scope.querySelector(selector));
+          }
+          const observer = new MutationObserver(() => {
+            if (scope.querySelector(selector)) {
+              observer.disconnect();
+              resolve(scope.querySelector(selector));
+            }
+          });
+          observer.observe(scope, {childList: true, subtree: true});
+        });
+      };
+
+      const app = await waitFor('contextual-tasks-app');
+      if (!app.shadowRoot) {
+        await customElements.whenDefined('contextual-tasks-app');
+      }
+      const oldWebview = await waitFor('#threadFrame', app.shadowRoot);
+
+      const newWebview = document.createElement('webview');
+      newWebview.style.width = '100%';
+      newWebview.style.height = '100%';
+      const targetUrl = 'data:text/html,<html><body></body></html>';
+      newWebview.src = targetUrl;
+      oldWebview.parentNode.replaceChild(newWebview, oldWebview);
+
+      await new Promise((resolve) => {
+        const stop = () => {
+          newWebview.removeEventListener('loadstop', stop);
+          resolve();
+        };
+        newWebview.addEventListener('loadstop', stop);
+      });
+
+      newWebview.executeScript({code: `
+        fetch($1, {credentials: 'include'});
+      `});
+    })();
+  )",
+      fetch_url.spec());
+
+  EXPECT_TRUE(content::ExecJs(web_ui_contents, script));
+
+  run_loop.Run();
+
+  // Verify that main-profile cookies were NOT attached for an untrusted
+  // initiator.
+  EXPECT_TRUE(captured_auth_header_.empty());
+  EXPECT_TRUE(captured_cookie_header_.empty());
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
+                       UntrustedCallerWithTrustedParamsRejected) {
+  GURL gaia_url =
+      GURL("https://" + GaiaUrls::GetInstance()->gaia_origin().host());
+  ASSERT_TRUE(content::SetCookie(
+      browser()->GetProfile(), gaia_url,
+      "session_cookie=test_value; Secure; HttpOnly; SameSite=None"));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
+
+  content::WebContents* web_ui_contents =
+      TabListInterface::From(browser())->GetActiveTab()->GetContents();
+
+  GURL target_url = https_server_.GetURL(kTestHost, "/blank.html");
+  std::string script = content::JsReplace(
+      R"(
+    (async () => {
+      const waitFor = (selector, scope = document) => {
+        return new Promise(resolve => {
+          if (scope.querySelector(selector)) {
+            return resolve(scope.querySelector(selector));
+          }
+          const observer = new MutationObserver(() => {
+            if (scope.querySelector(selector)) {
+              observer.disconnect();
+              resolve(scope.querySelector(selector));
+            }
+          });
+          observer.observe(scope, {childList: true, subtree: true});
+        });
+      };
+
+      const app = await waitFor('contextual-tasks-app');
+      if (!app.shadowRoot) {
+        await customElements.whenDefined('contextual-tasks-app');
+      }
+      const oldWebview = await waitFor('#threadFrame', app.shadowRoot);
+      const newWebview = document.createElement('webview');
+      newWebview.style.width = '100%';
+      newWebview.style.height = '100%';
+      newWebview.src = $1;
+      oldWebview.parentNode.replaceChild(newWebview, oldWebview);
+
+      await new Promise(resolve => {
+        const stop = () => {
+          newWebview.removeEventListener('loadstop', stop);
+          resolve();
+        };
+        newWebview.addEventListener('loadstop', stop);
+      });
+    })();
+  )",
+      target_url.spec());
+  ASSERT_TRUE(content::ExecJs(web_ui_contents, script));
+
+  content::RenderFrameHost* guest_rfh = nullptr;
+  web_ui_contents->ForEachRenderFrameHost([&](content::RenderFrameHost* rfh) {
+    if (rfh->GetLastCommittedURL() == target_url) {
+      guest_rfh = rfh;
+    }
+  });
+  ASSERT_NE(guest_rfh, nullptr);
+
+  GURL fetch_url = https_server_.GetURL(
+      GaiaUrls::GetInstance()->gaia_origin().host(), "/ListAccounts");
+  url::Origin gaia_origin = url::Origin::Create(fetch_url);
+
+  // A request to /ListAccounts with `trusted_params` populated must be
+  // rejected as a bad Mojo message.
+  {
+    mojo::Remote<network::mojom::URLLoaderFactory> factory_remote;
+    guest_rfh->CreateNetworkServiceDefaultFactory(
+        factory_remote.BindNewPipeAndPassReceiver());
+
+    network::ResourceRequest request;
+    request.url = fetch_url;
+    request.method = "GET";
+    request.mode = network::mojom::RequestMode::kCors;
+    request.request_initiator = guest_rfh->GetLastCommittedOrigin();
+    request.credentials_mode = network::mojom::CredentialsMode::kInclude;
+    request.site_for_cookies = net::SiteForCookies::FromOrigin(gaia_origin);
+    request.trusted_params.emplace();
+    request.trusted_params->include_request_cookies_with_response = true;
+    request.trusted_params->isolation_info = net::IsolationInfo::Create(
+        net::IsolationInfo::RequestType::kOther, gaia_origin, gaia_origin,
+        net::SiteForCookies::FromOrigin(gaia_origin));
+
+    mojo::test::BadMessageObserver bad_message_observer;
+    mojo::Remote<network::mojom::URLLoader> loader;
+    network::TestURLLoaderClient client;
+    factory_remote->CreateLoaderAndStart(
+        loader.BindNewPipeAndPassReceiver(), /*request_id=*/1,
+        network::mojom::kURLLoadOptionNone, request, client.CreateRemote(),
+        net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS));
+
+    EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
+              "ContextualTasksProxyingURLLoaderFactory: Untrusted caller "
+              "making trusted request");
+    client.RunUntilComplete();
+    EXPECT_EQ(client.completion_status().error_code, net::ERR_INVALID_ARGUMENT);
+    EXPECT_FALSE(client.has_received_response());
+  }
+
+  // Spoofing `RequestMode::kNavigate` on a subresource URLLoaderFactory must
+  // not bypass the `trusted_params` rejection check.
+  {
+    mojo::Remote<network::mojom::URLLoaderFactory> factory_remote;
+    guest_rfh->CreateNetworkServiceDefaultFactory(
+        factory_remote.BindNewPipeAndPassReceiver());
+
+    network::ResourceRequest request;
+    request.url = fetch_url;
+    request.method = "GET";
+    request.mode = network::mojom::RequestMode::kNavigate;
+    request.request_initiator = guest_rfh->GetLastCommittedOrigin();
+    request.credentials_mode = network::mojom::CredentialsMode::kInclude;
+    request.trusted_params.emplace();
+    request.trusted_params->include_request_cookies_with_response = true;
+
+    mojo::test::BadMessageObserver bad_message_observer;
+    mojo::Remote<network::mojom::URLLoader> loader;
+    network::TestURLLoaderClient client;
+    factory_remote->CreateLoaderAndStart(
+        loader.BindNewPipeAndPassReceiver(), /*request_id=*/2,
+        network::mojom::kURLLoadOptionNone, request, client.CreateRemote(),
+        net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS));
+
+    EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
+              "ContextualTasksProxyingURLLoaderFactory: Untrusted caller "
+              "making trusted request");
+    client.RunUntilComplete();
+    EXPECT_EQ(client.completion_status().error_code, net::ERR_INVALID_ARGUMENT);
+    EXPECT_FALSE(client.has_received_response());
+  }
+
+  // A request to /ListAccounts with a mismatched `request_initiator` must also
+  // be rejected as a bad Mojo message.
+  {
+    mojo::Remote<network::mojom::URLLoaderFactory> factory_remote;
+    guest_rfh->CreateNetworkServiceDefaultFactory(
+        factory_remote.BindNewPipeAndPassReceiver());
+
+    network::ResourceRequest request;
+    request.url = fetch_url;
+    request.method = "GET";
+    request.mode = network::mojom::RequestMode::kCors;
+    request.request_initiator =
+        url::Origin::Create(GURL("https://example.com"));
+    request.credentials_mode = network::mojom::CredentialsMode::kInclude;
+
+    mojo::test::BadMessageObserver bad_message_observer;
+    mojo::Remote<network::mojom::URLLoader> loader;
+    network::TestURLLoaderClient client;
+    factory_remote->CreateLoaderAndStart(
+        loader.BindNewPipeAndPassReceiver(), /*request_id=*/3,
+        network::mojom::kURLLoadOptionNone, request, client.CreateRemote(),
+        net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS));
+
+    EXPECT_THAT(bad_message_observer.WaitForBadMessage(),
+                testing::HasSubstr("lock VS initiator mismatch"));
+    client.RunUntilComplete();
+    EXPECT_EQ(client.completion_status().error_code, net::ERR_INVALID_ARGUMENT);
+    EXPECT_FALSE(client.has_received_response());
+  }
 }
 
 }  // namespace contextual_tasks

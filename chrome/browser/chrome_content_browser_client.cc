@@ -7029,7 +7029,8 @@ void ChromeContentBrowserClient::WillCreateURLLoaderFactory(
 #if BUILDFLAG(ENABLE_GUEST_VIEW)
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   if (contextual_tasks::IsContextualTasksUIEnabled()) {
-    contextual_tasks::MaybeInterceptURLLoaderFactory(frame, factory_builder);
+    contextual_tasks::MaybeInterceptURLLoaderFactory(frame, type,
+                                                     factory_builder);
   }
 #else   // !BUILDFLAG (ENABLE_EXTENSIONS_CORE)
   guest_view::MaybeInterceptURLLoaderFactoryForSlimWebView(
