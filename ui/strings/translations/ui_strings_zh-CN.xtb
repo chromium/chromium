@@ -87,7 +87,7 @@
 <translation id="3600566671520689681">{DAYS,plural, =1{还剩 1 天}other{还剩 # 天}}</translation>
 <translation id="3600969208114796418"><ph name="SAVEAS_EXTENSION_TYPE" /> 文件</translation>
 <translation id="3608915363409716668"><ph name="MAXIMUM_VALUE" />+</translation>
-<translation id="3618849550573277856">查询“<ph name="LOOKUP_STRING" />”</translation>
+<translation id="3618849550573277856">查找“<ph name="LOOKUP_STRING" />”</translation>
 <translation id="3622035490309591977">剪贴板历史记录</translation>
 <translation id="364720409959344976">选择要上传的文件夹</translation>
 <translation id="3660179305079774227">向上箭头</translation>
