@@ -65,6 +65,7 @@ blink_platform_sources("loader") {
     "fetch/guardrail_policy_asset_type.h",
     "fetch/https_state.cc",
     "fetch/https_state.h",
+    "fetch/https_state_features.h",
     "fetch/integrity_metadata.cc",
     "fetch/integrity_metadata.h",
     "fetch/loader_freeze_mode.h",

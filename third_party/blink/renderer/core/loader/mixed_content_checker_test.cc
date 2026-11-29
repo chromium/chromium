@@ -6,6 +6,8 @@
 
 #include <memory>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -25,7 +27,14 @@
 #include "third_party/blink/renderer/core/loader/empty_clients.h"
 #include "third_party/blink/renderer/core/loader/mock_content_security_notifier.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
+#include "third_party/blink/renderer/platform/blob/blob_url.h"
+#include "third_party/blink/renderer/platform/blob/blob_url_null_origin_map.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_client_settings_object.h"
+#include "third_party/blink/renderer/platform/loader/fetch/fetch_client_settings_object_snapshot.h"
+#include "third_party/blink/renderer/platform/loader/fetch/https_state.h"
+#include "third_party/blink/renderer/platform/loader/fetch/https_state_features.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher_properties.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_response.h"
 #include "third_party/blink/renderer/platform/loader/mixed_content.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -635,6 +644,198 @@ TEST(MixedContentCheckerTest,
       mojom::RequestContextFrameType::kTopLevel, nullptr, &holder.GetFrame());
 
   EXPECT_FALSE(request.IsAutomaticUpgrade());
+}
+
+namespace {
+
+std::unique_ptr<DummyPageHolder> CreateDummyPageWithOrigin(
+    const KURL& url,
+    scoped_refptr<SecurityOrigin> origin) {
+  auto holder = std::make_unique<DummyPageHolder>(
+      gfx::Size(1, 1), nullptr, MakeGarbageCollected<EmptyLocalFrameClient>());
+  auto params = WebNavigationParams::CreateWithEmptyHTMLForTesting(url);
+  params->origin_to_commit = std::move(origin);
+  holder->GetFrame().Loader().CommitNavigation(std::move(params), nullptr);
+  blink::test::RunPendingTasks();
+  return holder;
+}
+
+}  // namespace
+
+TEST(MixedContentCheckerTest, IsMixedContentForOpaqueHttpsPrecursorSettings) {
+  test::TaskEnvironment task_environment;
+
+  scoped_refptr<const SecurityOrigin> https_origin =
+      SecurityOrigin::Create(KURL("https://example.test/"));
+  scoped_refptr<SecurityOrigin> opaque_https_origin =
+      https_origin->DeriveNewOpaqueOrigin();
+  opaque_https_origin->SetOpaqueOriginIsPotentiallyTrustworthy(true);
+
+  auto https_holder = CreateDummyPageWithOrigin(KURL("https://example.test/"),
+                                                opaque_https_origin);
+  LocalDOMWindow* window = https_holder->GetFrame().DomWindow();
+  ASSERT_TRUE(window);
+  ASSERT_TRUE(window->GetSecurityOrigin()->IsOpaque());
+  EXPECT_EQ(HttpsState::kModern, window->GetHttpsState());
+
+  auto* snapshot = MakeGarbageCollected<FetchClientSettingsObjectSnapshot>(
+      window->Fetcher()->GetProperties().GetFetchClientSettingsObject());
+  EXPECT_EQ(HttpsState::kModern, snapshot->GetHttpsState());
+
+  EXPECT_TRUE(MixedContentChecker::IsMixedContent(
+      *snapshot, KURL("http://example.test/worklet.js")));
+  EXPECT_TRUE(MixedContentChecker::IsMixedContent(
+      *snapshot, KURL("ws://example.test/socket")));
+  EXPECT_TRUE(MixedContentChecker::IsMixedContent(
+      *snapshot,
+      KURL("blob:http://example.test/550e8400-e29b-41d4-a716-446655440000")));
+  EXPECT_TRUE(MixedContentChecker::IsMixedContent(
+      *snapshot, KURL("blob:null/550e8400-e29b-41d4-a716-446655440000")));
+
+  EXPECT_FALSE(MixedContentChecker::IsMixedContent(
+      *snapshot, KURL("https://example.test/worklet.js")));
+  EXPECT_FALSE(MixedContentChecker::IsMixedContent(
+      *snapshot, KURL("http://127.0.0.1/worklet.js")));
+  EXPECT_FALSE(MixedContentChecker::IsMixedContent(
+      *snapshot, KURL("data:text/javascript,export const x = 1;")));
+
+  // Conversely, a sandboxed HTTP frame retains HttpsState::kNone.
+  scoped_refptr<SecurityOrigin> opaque_http_origin =
+      SecurityOrigin::Create(KURL("http://example.test/"))
+          ->DeriveNewOpaqueOrigin();
+  window->GetSecurityContext().SetSecurityOriginForTesting(opaque_http_origin);
+  EXPECT_EQ(HttpsState::kNone, window->GetHttpsState());
+  auto* http_snapshot = MakeGarbageCollected<FetchClientSettingsObjectSnapshot>(
+      window->Fetcher()->GetProperties().GetFetchClientSettingsObject());
+  EXPECT_FALSE(MixedContentChecker::IsMixedContent(
+      *http_snapshot, KURL("http://example.test/worklet.js")));
+}
+
+TEST(MixedContentCheckerTest, UpgradeInsecureRequestInOpaqueHttpsSettings) {
+  test::TaskEnvironment task_environment;
+
+  scoped_refptr<SecurityOrigin> opaque_https_origin =
+      SecurityOrigin::Create(KURL("https://example.test/"))
+          ->DeriveNewOpaqueOrigin();
+  opaque_https_origin->SetOpaqueOriginIsPotentiallyTrustworthy(true);
+
+  auto https_holder = CreateDummyPageWithOrigin(KURL("https://example.test/"),
+                                                opaque_https_origin);
+  LocalDOMWindow* window = https_holder->GetFrame().DomWindow();
+  ASSERT_TRUE(window);
+  auto* snapshot = MakeGarbageCollected<FetchClientSettingsObjectSnapshot>(
+      window->Fetcher()->GetProperties().GetFetchClientSettingsObject());
+
+  // Frameless worker autoupgrade path (frame == nullptr) should also treat the
+  // sandboxed HTTPS settings snapshot as restricting mixed content.
+  ResourceRequest worker_image_request(KURL("http://example.test/image.png"));
+  worker_image_request.SetRequestContext(
+      mojom::blink::RequestContextType::IMAGE);
+  MixedContentChecker::UpgradeInsecureRequest(
+      worker_image_request, snapshot, window,
+      mojom::RequestContextFrameType::kNone, nullptr, nullptr);
+  EXPECT_TRUE(worker_image_request.IsAutomaticUpgrade());
+  EXPECT_TRUE(worker_image_request.UpgradeIfInsecure());
+}
+
+TEST(MixedContentCheckerTest, IsMixedContentForBlobUrlsInOpaqueHttpsSettings) {
+  test::TaskEnvironment task_environment;
+
+  scoped_refptr<const SecurityOrigin> https_origin =
+      SecurityOrigin::Create(KURL("https://example.test/"));
+  scoped_refptr<SecurityOrigin> opaque_https_origin =
+      https_origin->DeriveNewOpaqueOrigin();
+  opaque_https_origin->SetOpaqueOriginIsPotentiallyTrustworthy(true);
+
+  auto https_holder = CreateDummyPageWithOrigin(KURL("https://example.test/"),
+                                                opaque_https_origin);
+  LocalDOMWindow* window = https_holder->GetFrame().DomWindow();
+  ASSERT_TRUE(window);
+  auto* snapshot = MakeGarbageCollected<FetchClientSettingsObjectSnapshot>(
+      window->Fetcher()->GetProperties().GetFetchClientSettingsObject());
+
+  const KURL own_blob_url =
+      BlobURL::CreatePublicURL(window->GetSecurityOrigin());
+  BlobURLNullOriginMap::GetInstance()->Add(own_blob_url,
+                                           window->GetMutableSecurityOrigin());
+
+  scoped_refptr<SecurityOrigin> other_opaque_https_origin =
+      https_origin->DeriveNewOpaqueOrigin();
+  const KURL other_blob_url =
+      BlobURL::CreatePublicURL(other_opaque_https_origin.get());
+  BlobURLNullOriginMap::GetInstance()->Add(other_blob_url,
+                                           other_opaque_https_origin.get());
+  base::ScopedClosureRunner cleanup_blobs(base::BindOnce(
+      [](const KURL& url1, const KURL& url2) {
+        BlobURLNullOriginMap::GetInstance()->Remove(url1);
+        BlobURLNullOriginMap::GetInstance()->Remove(url2);
+      },
+      own_blob_url, other_blob_url));
+
+  EXPECT_FALSE(MixedContentChecker::IsMixedContent(*snapshot, own_blob_url));
+  EXPECT_TRUE(MixedContentChecker::IsMixedContent(*snapshot, other_blob_url));
+
+  auto* cross_thread_snapshot =
+      MakeGarbageCollected<FetchClientSettingsObjectSnapshot>(
+          snapshot->CopyData());
+  EXPECT_FALSE(MixedContentChecker::IsMixedContent(*cross_thread_snapshot,
+                                                   own_blob_url));
+  EXPECT_TRUE(MixedContentChecker::IsMixedContent(*cross_thread_snapshot,
+                                                  other_blob_url));
+
+  // Universal access must not cause insecure blob:http:// or foreign blob:null
+  // URLs to bypass mixed-content classification.
+  scoped_refptr<SecurityOrigin> universal_opaque_https_origin =
+      https_origin->DeriveNewOpaqueOrigin();
+  universal_opaque_https_origin->GrantUniversalAccess();
+  window->GetSecurityContext().SetSecurityOriginForTesting(
+      universal_opaque_https_origin);
+  auto* universal_snapshot =
+      MakeGarbageCollected<FetchClientSettingsObjectSnapshot>(
+          window->Fetcher()->GetProperties().GetFetchClientSettingsObject());
+  EXPECT_TRUE(MixedContentChecker::IsMixedContent(
+      *universal_snapshot,
+      KURL("blob:http://example.test/550e8400-e29b-41d4-a716-446655440000")));
+  EXPECT_TRUE(
+      MixedContentChecker::IsMixedContent(*universal_snapshot, other_blob_url));
+}
+
+TEST(MixedContentCheckerTest,
+     IsMixedContentForOpaqueHttpsPrecursorFeatureDisabled) {
+  base::test::ScopedFeatureList disabled_feature;
+  disabled_feature.InitAndDisableFeature(kHttpsStateFromPrecursorOrigin);
+  test::TaskEnvironment task_environment;
+
+  scoped_refptr<SecurityOrigin> opaque_https_origin =
+      SecurityOrigin::Create(KURL("https://example.test/"))
+          ->DeriveNewOpaqueOrigin();
+  opaque_https_origin->SetOpaqueOriginIsPotentiallyTrustworthy(true);
+
+  auto https_holder = CreateDummyPageWithOrigin(KURL("https://example.test/"),
+                                                opaque_https_origin);
+  LocalDOMWindow* window = https_holder->GetFrame().DomWindow();
+  ASSERT_TRUE(window);
+  EXPECT_EQ(HttpsState::kNone, window->GetHttpsState());
+
+  const KURL own_blob_url =
+      BlobURL::CreatePublicURL(window->GetSecurityOrigin());
+  BlobURLNullOriginMap::GetInstance()->Add(own_blob_url,
+                                           window->GetMutableSecurityOrigin());
+  base::ScopedClosureRunner cleanup_blob(base::BindOnce(
+      [](const KURL& url) { BlobURLNullOriginMap::GetInstance()->Remove(url); },
+      own_blob_url));
+
+  auto* modern_snapshot =
+      MakeGarbageCollected<FetchClientSettingsObjectSnapshot>(
+          KURL("https://example.test/"), KURL("https://example.test/"),
+          window->GetSecurityOrigin(),
+          window->GetPolicyContainer()->GetPolicies().Clone(),
+          /*outgoing_referrer=*/String(), HttpsState::kModern,
+          AllowedByNosniff::MimeTypeCheck::kStrict,
+          mojom::blink::InsecureRequestPolicy::kLeaveInsecureRequestsAlone,
+          FetchClientSettingsObject::InsecureNavigationsSet());
+  EXPECT_TRUE(
+      MixedContentChecker::IsMixedContent(*modern_snapshot, own_blob_url));
 }
 
 }  // namespace blink

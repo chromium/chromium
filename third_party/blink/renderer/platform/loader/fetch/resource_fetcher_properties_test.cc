@@ -4,16 +4,20 @@
 
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher_properties.h"
 
+#include "base/test/scoped_feature_list.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/frame/policy_container.mojom.h"
 #include "third_party/blink/public/mojom/security_context/insecure_request_policy.mojom-blink.h"
 #include "third_party/blink/public/mojom/service_worker/controller_service_worker_mode.mojom-blink.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_client_settings_object.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_client_settings_object_snapshot.h"
+#include "third_party/blink/renderer/platform/loader/fetch/https_state.h"
+#include "third_party/blink/renderer/platform/loader/fetch/https_state_features.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request_utils.h"
 #include "third_party/blink/renderer/platform/loader/testing/test_resource_fetcher_properties.h"
 #include "third_party/blink/renderer/platform/weborigin/referrer.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 
 namespace blink {
 
@@ -197,6 +201,64 @@ TEST(ResourceFetcherPropertiesTest, SetReferrerFromFetchClientSettingsObject) {
             custom_referrer_request.ReferrerString());
   EXPECT_EQ(network::mojom::ReferrerPolicy::kAlways,
             custom_referrer_request.GetReferrerPolicy());
+}
+
+TEST(HttpsStateTest, CalculateHttpsState) {
+  EXPECT_EQ(HttpsState::kNone, CalculateHttpsState(nullptr));
+  EXPECT_EQ(HttpsState::kModern,
+            CalculateHttpsState(nullptr, HttpsState::kModern));
+
+  scoped_refptr<const SecurityOrigin> https_origin =
+      SecurityOrigin::Create(KURL("https://example.com/"));
+  scoped_refptr<const SecurityOrigin> http_origin =
+      SecurityOrigin::Create(KURL("http://example.com/"));
+  scoped_refptr<const SecurityOrigin> localhost_origin =
+      SecurityOrigin::Create(KURL("http://localhost/"));
+  scoped_refptr<const SecurityOrigin> file_origin =
+      SecurityOrigin::Create(KURL("file:///tmp/index.html"));
+
+  EXPECT_EQ(HttpsState::kModern, CalculateHttpsState(https_origin.get()));
+  EXPECT_EQ(HttpsState::kNone, CalculateHttpsState(http_origin.get()));
+  EXPECT_EQ(HttpsState::kNone, CalculateHttpsState(localhost_origin.get()));
+  EXPECT_EQ(HttpsState::kNone, CalculateHttpsState(file_origin.get()));
+
+  scoped_refptr<SecurityOrigin> opaque_https =
+      https_origin->DeriveNewOpaqueOrigin();
+  scoped_refptr<SecurityOrigin> nested_opaque_https =
+      opaque_https->DeriveNewOpaqueOrigin();
+  EXPECT_EQ(HttpsState::kModern, CalculateHttpsState(opaque_https.get()));
+  EXPECT_EQ(HttpsState::kModern,
+            CalculateHttpsState(opaque_https.get(), HttpsState::kNone));
+  EXPECT_EQ(HttpsState::kModern,
+            CalculateHttpsState(nested_opaque_https.get()));
+
+  scoped_refptr<SecurityOrigin> opaque_http =
+      http_origin->DeriveNewOpaqueOrigin();
+  scoped_refptr<SecurityOrigin> opaque_localhost =
+      localhost_origin->DeriveNewOpaqueOrigin();
+  EXPECT_EQ(HttpsState::kNone, CalculateHttpsState(opaque_http.get()));
+  EXPECT_EQ(HttpsState::kModern,
+            CalculateHttpsState(opaque_http.get(), HttpsState::kModern));
+  EXPECT_EQ(HttpsState::kNone, CalculateHttpsState(opaque_localhost.get()));
+
+  scoped_refptr<SecurityOrigin> unique_opaque =
+      SecurityOrigin::CreateUniqueOpaque();
+  EXPECT_EQ(HttpsState::kNone, CalculateHttpsState(unique_opaque.get()));
+  EXPECT_EQ(HttpsState::kModern,
+            CalculateHttpsState(unique_opaque.get(), HttpsState::kModern));
+}
+
+TEST(HttpsStateTest, CalculateHttpsStateFeatureDisabled) {
+  base::test::ScopedFeatureList disabled_feature;
+  disabled_feature.InitAndDisableFeature(kHttpsStateFromPrecursorOrigin);
+
+  scoped_refptr<const SecurityOrigin> https_origin =
+      SecurityOrigin::Create(KURL("https://example.com/"));
+  scoped_refptr<SecurityOrigin> opaque_https =
+      https_origin->DeriveNewOpaqueOrigin();
+  EXPECT_EQ(HttpsState::kNone, CalculateHttpsState(opaque_https.get()));
+  EXPECT_EQ(HttpsState::kModern,
+            CalculateHttpsState(opaque_https.get(), HttpsState::kModern));
 }
 
 }  // namespace

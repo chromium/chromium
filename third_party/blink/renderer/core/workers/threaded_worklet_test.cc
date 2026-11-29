@@ -90,6 +90,14 @@ class ThreadedWorkletThreadForTest : public WorkerThread {
                         CrossThreadBindOnce(std::move(quit_closure)));
   }
 
+  void TestHttpsState(HttpsState expected_https_state,
+                      CrossThreadOnceClosure quit_closure) {
+    WorkletGlobalScope* global_scope = To<WorkletGlobalScope>(GlobalScope());
+    EXPECT_EQ(expected_https_state, global_scope->GetHttpsState());
+    PostCrossThreadTask(*GetParentTaskRunnerForTesting(), FROM_HERE,
+                        CrossThreadBindOnce(std::move(quit_closure)));
+  }
+
   void TestAgentCluster(base::UnguessableToken owner_agent_cluster_id,
                         CrossThreadOnceClosure quit_closure) {
     ASSERT_TRUE(owner_agent_cluster_id);
@@ -319,6 +327,26 @@ TEST_F(ThreadedWorkletTest, SecurityOrigin) {
       *GetWorkerThread()->GetTaskRunner(TaskType::kInternalTest), FROM_HERE,
       CrossThreadBindOnce(&ThreadedWorkletThreadForTest::TestSecurityOrigin,
                           CrossThreadUnretained(GetWorkerThread()),
+                          CrossThreadBindOnce(loop.QuitClosure())));
+  loop.Run();
+}
+
+TEST_F(ThreadedWorkletTest, HttpsStateInSandboxedHttpsFrame) {
+  scoped_refptr<SecurityOrigin> opaque_https_origin =
+      SecurityOrigin::Create(KURL("https://example.com/"))
+          ->DeriveNewOpaqueOrigin();
+  GetExecutionContext()->GetSecurityContext().SetSecurityOriginForTesting(
+      opaque_https_origin);
+  EXPECT_EQ(HttpsState::kModern, GetExecutionContext()->GetHttpsState());
+
+  base::RunLoop loop;
+  MessagingProxy()->Start();
+
+  PostCrossThreadTask(
+      *GetWorkerThread()->GetTaskRunner(TaskType::kInternalTest), FROM_HERE,
+      CrossThreadBindOnce(&ThreadedWorkletThreadForTest::TestHttpsState,
+                          CrossThreadUnretained(GetWorkerThread()),
+                          HttpsState::kModern,
                           CrossThreadBindOnce(loop.QuitClosure())));
   loop.Run();
 }

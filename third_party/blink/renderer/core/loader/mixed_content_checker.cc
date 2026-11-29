@@ -67,6 +67,7 @@
 #include "third_party/blink/renderer/core/workers/worker_settings.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
+#include "third_party/blink/renderer/platform/loader/fetch/https_state_features.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher_properties.h"
 #include "third_party/blink/renderer/platform/loader/mixed_content.h"
 #include "third_party/blink/renderer/platform/network/network_utils.h"
@@ -345,8 +346,21 @@ bool MixedContentChecker::IsMixedContent(
     case HttpsState::kNone:
       return false;
 
-    case HttpsState::kModern:
+    case HttpsState::kModern: {
+      // Opaque origins serialize as "null" in blob: URLs ("blob:null/<uuid>"),
+      // causing IsUrlPotentiallyTrustworthy() to return false because GURL
+      // cannot inspect Blink's blob origin map. Treat blob: URLs created by
+      // the same opaque origin as not mixed content.
+      const SecurityOrigin* security_origin = settings.GetSecurityOrigin();
+      if (url.ProtocolIs("blob") && security_origin &&
+          security_origin->IsOpaque() &&
+          !security_origin->IsGrantedUniversalAccess() &&
+          security_origin->CanRequest(url) &&
+          base::FeatureList::IsEnabled(kHttpsStateFromPrecursorOrigin)) {
+        return false;
+      }
       return IsInsecureUrl(url);
+    }
   }
 }
 

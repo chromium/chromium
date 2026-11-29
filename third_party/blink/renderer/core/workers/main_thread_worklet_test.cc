@@ -184,4 +184,40 @@ TEST_F(MainThreadWorkletInvalidCSPTest, InvalidContentSecurityPolicy) {
             csp[0]->header->type);
 }
 
+TEST_F(MainThreadWorkletTest, HttpsStateInSandboxedHttpsFrame) {
+  EXPECT_EQ(HttpsState::kModern, global_scope_->GetHttpsState());
+
+  LocalDOMWindow* window = GetFrame().DomWindow();
+  scoped_refptr<SecurityOrigin> opaque_https_origin =
+      SecurityOrigin::Create(KURL("https://example.com/"))
+          ->DeriveNewOpaqueOrigin();
+  window->GetSecurityContext().SetSecurityOriginForTesting(opaque_https_origin);
+  EXPECT_EQ(HttpsState::kModern, window->GetHttpsState());
+
+  auto creation_params = std::make_unique<GlobalScopeCreationParams>(
+      window->Url(), mojom::blink::ScriptType::kModule, "MainThreadWorklet",
+      window->UserAgent(), window->GetFrame()->Loader().UserAgentMetadata(),
+      nullptr /* web_worker_fetch_context */,
+      mojo::Clone(window->GetContentSecurityPolicy()->GetParsedPolicies()),
+      /*outside_settings_reporter=*/mojo::NullRemote(),
+      window->GetReferrerPolicy(), window->GetSecurityOrigin(),
+      window->IsSecureContext(), window->GetHttpsState(),
+      nullptr /* worker_clients */, nullptr /* content_settings_client */,
+      OriginTrialContext::GetInheritedTrialFeatures(window).get(),
+      base::UnguessableToken::Create(), nullptr /* worker_settings */,
+      mojom::blink::V8CacheOptions::kDefault,
+      MakeGarbageCollected<WorkletModuleResponsesMap>(),
+      mojo::NullRemote() /* browser_interface_broker */,
+      window->GetFrame()->Loader().CreateWorkerCodeCacheHost(),
+      mojo::NullRemote() /* blob_url_store */, BeginFrameProviderParams(),
+      nullptr /* parent_permissions_policy */, window->GetAgentClusterID(),
+      ukm::kInvalidSourceId, window->GetExecutionContextToken());
+  MainThreadWorkletReportingProxyForTest sandboxed_reporting_proxy(window);
+  auto* sandboxed_global_scope = MakeGarbageCollected<FakeWorkletGlobalScope>(
+      std::move(creation_params), sandboxed_reporting_proxy, &GetFrame());
+  EXPECT_EQ(HttpsState::kModern, sandboxed_global_scope->GetHttpsState());
+  sandboxed_global_scope->Dispose();
+  sandboxed_global_scope->NotifyContextDestroyed();
+}
+
 }  // namespace blink
