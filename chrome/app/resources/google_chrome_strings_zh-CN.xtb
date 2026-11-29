@@ -298,7 +298,7 @@
 <translation id="3628103251823745322"><ph name="EXISTING_USER" />已登录。若要区分您的浏览数据，请使用您自己的个人资料 (<ph name="USER_EMAIL_ADDRESS" />) 登录 Chrome。登录后，您还可在自己的所有设备上获取保存的信息等内容。</translation>
 <translation id="3635073343384702370">您需要先保存密码，然后才能使用 Chrome 的密码检查功能</translation>
 <translation id="3635447126111966800">{COUNT,plural, =1{Chrome 已完成更新。重新启动即可使用最新版本。重启后，Chrome 会自动重新打开您的所有当前标签页。隔离窗口将不会重新打开。}other{Chrome 已完成更新。重新启动即可使用最新版本。重启后，Chrome 会自动重新打开您的所有当前标签页。# 个隔离窗口将不会重新打开。}}</translation>
-<translation id="3636970668267555808">将 Chrome 设为默认浏览器，即可轻松使用您熟悉、喜爱和信赖的功能。</translation>
+<translation id="3636970668267555808">将 Chrome 设为默认浏览器，轻松使用您熟悉、喜爱且信赖的功能。</translation>
 <translation id="3658647790151923487">{COUNT,plural, =1{您的管理员要求您重新启动 Chrome 以应用此项更新。有无痕式窗口或隔离窗口处于打开状态。重新启动后，这个窗口将不会重新打开。}other{您的管理员要求您重新启动 Chrome 以应用此项更新。有 # 个无痕式窗口和隔离窗口在多份个人资料中打开。重新启动后，这些窗口将不会重新打开。}}</translation>
 <translation id="3667616615096815454">无法安装，服务器无法识别该应用。</translation>
 <translation id="3673813398384385993">Chrome 发现“<ph name="EXTENSION_NAME" />”包含恶意软件</translation>
