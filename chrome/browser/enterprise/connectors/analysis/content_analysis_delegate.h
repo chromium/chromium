@@ -68,7 +68,7 @@ class PagePrintRequestHandler;
 //   safe_browsing::ContentAnalysisDelegate::Data data;
 //   if (safe_browsing::ContentAnalysisDelegate::IsEnabled(
 //           profile, contents->GetLastCommittedURL(), &data)) {
-//     data.text.push_back(...);  // As needed.
+//     data.text.emplace_back(format_type, ...);  // As needed.
 //     data.paths.push_back(...);  // As needed.
 //     safe_browsing::ContentAnalysisDelegate::CreateForWebContents(
 //         contents, std::move(data), base::BindOnce(...));

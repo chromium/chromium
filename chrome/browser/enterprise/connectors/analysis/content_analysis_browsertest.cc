@@ -42,6 +42,7 @@
 #include "services/network/public/mojom/chunked_data_pipe_getter.mojom.h"
 #include "services/network/test/test_data_pipe_getter.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
 
 namespace enterprise_connectors {
 namespace {
@@ -224,7 +225,7 @@ IN_PROC_BROWSER_TEST_F(ContentAnalysisBrowserTest, PasteAllowed) {
   EnableScanning(BULK_DATA_ENTRY, /*machine_scope=*/true);
 
   ContentAnalysisDelegate::Data data;
-  data.text.emplace_back(text());
+  data.text.emplace_back(ui::ClipboardFormatType::PlainTextType(), text());
   data.reason = ContentAnalysisRequest::CLIPBOARD_PASTE;
   data.clipboard_source.set_url("https://source.com/");
 

@@ -67,6 +67,7 @@ source_set("core") {
     "//components/enterprise/common/proto:browser_events_proto",
     "//components/enterprise/common/proto:connectors_proto",
     "//components/safe_browsing/core/common/proto:csd_proto",
+    "//ui/base/clipboard:clipboard_types",
   ]
 
   deps = [
@@ -97,7 +98,6 @@ source_set("core") {
     "//components/url_matcher",
     "//crypto",
     "//ui/base",
-    "//ui/base/clipboard:clipboard_types",
     "//ui/gfx/range",
   ]
 
@@ -294,6 +294,7 @@ source_set("unit_tests") {
     "connectors_internals_utils_unittest.cc",
     "connectors_manager_base_unittest.cc",
     "connectors_service_base_unittest.cc",
+    "content_analysis_data_unittest.cc",
     "enterprise_connectors_policy_handler_unittest.cc",
     "network_request_service_settings_unittest.cc",
     "provisioning_domain_refresh_helper_unittest.cc",
@@ -329,6 +330,7 @@ source_set("unit_tests") {
     "//net",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base/clipboard:clipboard_types",
     "//url",
   ]
 

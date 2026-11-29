@@ -35,6 +35,7 @@
     BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
 #include "chrome/browser/safe_browsing/cloud_content_scanning/deep_scanning_utils.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/feature_list.h"
@@ -316,13 +317,17 @@ void HandleOnPerformingDrop(
   // Collect the data that needs to be scanned.
   if (!drop_data.url_infos.empty() &&
       !drop_data.url_infos.front().title.empty()) {
-    data.text.push_back(base::UTF16ToUTF8(drop_data.url_infos.front().title));
+    data.text.emplace_back(
+        ui::ClipboardFormatType::PlainTextType(),
+        base::UTF16ToUTF8(drop_data.url_infos.front().title));
   }
   if (drop_data.text) {
-    data.text.push_back(base::UTF16ToUTF8(*drop_data.text));
+    data.text.emplace_back(ui::ClipboardFormatType::PlainTextType(),
+                           base::UTF16ToUTF8(*drop_data.text));
   }
   if (drop_data.html) {
-    data.text.push_back(base::UTF16ToUTF8(*drop_data.html));
+    data.text.emplace_back(ui::ClipboardFormatType::HtmlType(),
+                           base::UTF16ToUTF8(*drop_data.html));
   }
 
   // `callback` should only run asynchronously when scanning is blocking.

@@ -106,7 +106,7 @@ std::string GetMultipartBody(const net::test_server::HttpRequest& request) {
 }
 
 AnalysisConnector GetAnalysisConnector(const ContentAnalysisData& data) {
-  if (!data.text.empty() || !data.image.empty()) {
+  if (!data.text.empty() || data.image) {
     return BULK_DATA_ENTRY;
   } else if (!data.paths.empty()) {
     return FILE_ATTACHED;

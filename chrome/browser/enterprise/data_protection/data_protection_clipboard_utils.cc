@@ -51,6 +51,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_buffer.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
 #include "ui/base/clipboard/clipboard_metadata.h"
 #include "ui/base/clipboard/clipboard_monitor.h"
 #include "ui/base/clipboard/clipboard_observer.h"
@@ -1110,7 +1111,8 @@ void PasteFromGeminiIfAllowedByContentAnalysis(
         enterprise_connectors::ContentAnalysisDelegate::IsEnabled(
             profile, GetUrlFromRenderFrameHost(destination), &dialog_data,
             enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY)) {
-      dialog_data.text.push_back(std::move(data));
+      dialog_data.text.emplace_back(ui::ClipboardFormatType::PlainTextType(),
+                                    std::move(data));
       dialog_data.reason =
           enterprise_connectors::ContentAnalysisRequest::CLIPBOARD_PASTE;
       dialog_data.initiating_frame_id = destination->GetGlobalId();

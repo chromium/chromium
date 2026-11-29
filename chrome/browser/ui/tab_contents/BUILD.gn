@@ -73,6 +73,7 @@ source_set("impl") {
     "//skia",
     "//third_party/blink/public/common:headers",
     "//ui/base",
+    "//ui/base/clipboard:clipboard_types",
     "//ui/base/clipboard:file_info",
     "//ui/gfx/codec",
   ]

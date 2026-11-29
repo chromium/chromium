@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_ENTERPRISE_CONNECTORS_CORE_CONTENT_ANALYSIS_DATA_H_
 #define COMPONENTS_ENTERPRISE_CONNECTORS_CORE_CONTENT_ANALYSIS_DATA_H_
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,7 @@
 #include "base/memory/read_only_shared_memory_region.h"
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/enterprise/connectors/core/analysis_settings.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
 #include "url/gurl.h"
 
 namespace enterprise_connectors {
@@ -20,6 +22,22 @@ namespace enterprise_connectors {
 // data. Used as an input for functions like
 // ContentAnalysisDelegate::CreateForWebContents().
 struct ContentAnalysisData {
+  // Data to scan along with the clipboard format describing it.
+  struct FormattedData {
+    FormattedData(ui::ClipboardFormatType format_type, std::string data);
+    FormattedData(const FormattedData&);
+    FormattedData& operator=(const FormattedData&);
+    FormattedData(FormattedData&&) noexcept;
+    FormattedData& operator=(FormattedData&&) noexcept;
+    ~FormattedData();
+
+    friend bool operator==(const FormattedData&,
+                           const FormattedData&) = default;
+
+    ui::ClipboardFormatType format_type;
+    std::string data;
+  };
+
   ContentAnalysisData();
   ContentAnalysisData(const ContentAnalysisData&) = delete;
   ContentAnalysisData& operator=(const ContentAnalysisData&) = delete;
@@ -27,15 +45,21 @@ struct ContentAnalysisData {
   ContentAnalysisData& operator=(ContentAnalysisData&& other);
   ~ContentAnalysisData();
 
+  // Returns the clipboard format describing all of `text` scanned together:
+  // the format shared by every entry, or plain text if `text` is empty or its
+  // entries have different formats.
+  ui::ClipboardFormatType GetTextFormatType() const;
+
   // URL of the page that is to receive sensitive data.
   GURL url;
 
-  // UTF-8 encoded text data to scan, such as plain text, URLs, HTML, etc.
-  std::vector<std::string> text;
+  // UTF-8 encoded text data to scan, such as plain text, URLs, HTML, etc. Each
+  // entry is tagged with the clipboard format it was obtained from.
+  std::vector<FormattedData> text;
 
-  // Binary image data to scan, such as png, svg, etc (here we assume the data
-  // struct holds one image only).
-  std::string image;
+  // Binary image data to scan along with its clipboard format (here we assume
+  // the data struct holds one image only).
+  std::optional<FormattedData> image;
 
   // List of files to scan.
   std::vector<base::FilePath> paths;

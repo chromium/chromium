@@ -71,6 +71,7 @@
 #include "crypto/sha2.h"
 #include "net/base/mime_util.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
 #include "ui/base/clipboard/clipboard_util.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_types.h"
@@ -161,31 +162,38 @@ ContentAnalysisDelegate::Data::~Data() = default;
 void ContentAnalysisDelegate::Data::AddClipboardData(
     const content::ClipboardPasteData& clipboard_paste_data) {
   if (!clipboard_paste_data.text.empty()) {
-    text.push_back(base::UTF16ToUTF8(clipboard_paste_data.text));
+    text.emplace_back(ui::ClipboardFormatType::PlainTextType(),
+                      base::UTF16ToUTF8(clipboard_paste_data.text));
   }
   if (!clipboard_paste_data.html.empty()) {
-    text.push_back(base::UTF16ToUTF8(clipboard_paste_data.html));
+    text.emplace_back(ui::ClipboardFormatType::HtmlType(),
+                      base::UTF16ToUTF8(clipboard_paste_data.html));
   }
   if (!clipboard_paste_data.svg.empty()) {
-    text.push_back(base::UTF16ToUTF8(clipboard_paste_data.svg));
+    text.emplace_back(ui::ClipboardFormatType::SvgType(),
+                      base::UTF16ToUTF8(clipboard_paste_data.svg));
   }
   if (!clipboard_paste_data.rtf.empty()) {
-    text.push_back(clipboard_paste_data.rtf);
+    text.emplace_back(ui::ClipboardFormatType::RtfType(),
+                      clipboard_paste_data.rtf);
   }
   // `png` (populated on paste) and `bitmap` (populated on copy) are mutually
   // exclusive and do not coexist in `clipboard_paste_data`.
   if (!clipboard_paste_data.png.empty()) {
-    image.assign(clipboard_paste_data.png.begin(),
-                 clipboard_paste_data.png.end());
+    image.emplace(ui::ClipboardFormatType::PngType(),
+                  std::string(clipboard_paste_data.png.begin(),
+                              clipboard_paste_data.png.end()));
   } else if (!clipboard_paste_data.bitmap.empty()) {
     std::vector<uint8_t> png_bytes =
         ui::clipboard_util::EncodeBitmapToPngAcceptJank(
             clipboard_paste_data.bitmap);
-    image.assign(png_bytes.begin(), png_bytes.end());
+    image.emplace(ui::ClipboardFormatType::PngType(),
+                  std::string(png_bytes.begin(), png_bytes.end()));
   }
   if (!clipboard_paste_data.custom_data.empty()) {
     for (const auto& entry : clipboard_paste_data.custom_data) {
-      text.push_back(base::UTF16ToUTF8(entry.second));
+      text.emplace_back(ui::ClipboardFormatType::DataTransferCustomType(),
+                        base::UTF16ToUTF8(entry.second));
     }
   }
 }
@@ -263,8 +271,8 @@ void ContentAnalysisDelegate::BypassWarnings(
 
   // A warned image is only copied now, so it gets the toast of an allowed one,
   // if the image itself is allowed.
-  if (access_point_ == DeepScanAccessPoint::COPY && !data_.image.empty() &&
-      result_.image_result &&
+  if (access_point_ == DeepScanAccessPoint::COPY && data_.image &&
+      !data_.image->data.empty() && result_.image_result &&
       toast_features::IsEnabled(is_video_frame_
                                     ? toast_features::kVideoFrameCopiedToast
                                     : toast_features::kImageCopiedToast)) {
@@ -570,7 +578,7 @@ void ContentAnalysisDelegate::CreateForWebContents(
     // limit, or any image if image scanning is off. See
     // image_request_required().
     if (wait_for_verdict && access_point == DeepScanAccessPoint::COPY &&
-        !delegate->data_.image.empty()) {
+        delegate->data_.image && !delegate->data_.image->data.empty()) {
       delegate->UpdateUI();
     }
   }
@@ -594,7 +602,7 @@ void ContentAnalysisDelegate::CreateForFilesInWebContents(
     ForFilesCompletionCallback callback,
     DeepScanAccessPoint access_point) {
   CHECK(data.text.empty(), base::NotFatalUntil::M161);
-  CHECK(data.image.empty(), base::NotFatalUntil::M161);
+  CHECK(!data.image, base::NotFatalUntil::M161);
   CHECK(!data.page.IsValid(), base::NotFatalUntil::M161);
 
   auto files_scan_data = std::make_unique<FilesScanData>(std::move(data.paths));
@@ -780,7 +788,8 @@ bool ContentAnalysisDelegate::ShowFinalResultInToast() {
   bool is_new_copy = creation_time_ > tracker->last_toast_time();
   // The video frame mark is taken whatever the verdict, so a later image
   // copied from the same frame isn't mistaken for a video frame.
-  is_video_frame_ = !data_.image.empty() && data_.initiating_frame_id &&
+  is_video_frame_ = data_.image && !data_.image->data.empty() &&
+                    data_.initiating_frame_id &&
                     tracker->TakeVideoFrameCopy(*data_.initiating_frame_id);
   // Shows `toast_id`, unless it's already showing for the same copy.
   // `on_close` runs once the toast closes, for any reason.
@@ -891,7 +900,7 @@ bool ContentAnalysisDelegate::ShowFinalResultInToast() {
                 profile_, web_contents_.get(),
                 enterprise_data_protection::CopyToastType::kAudit)) {
           tracker->set_last_toast_time(base::TimeTicks::Now());
-        } else if (is_new_copy && !data_.image.empty() &&
+        } else if (is_new_copy && data_.image && !data_.image->data.empty() &&
                    toast_features::IsEnabled(
                        is_video_frame_ ? toast_features::kVideoFrameCopiedToast
                                        : toast_features::kImageCopiedToast)) {
@@ -1029,8 +1038,8 @@ bool ContentAnalysisDelegate::ShouldFailOpenWithoutLocalClient(
 
 void ContentAnalysisDelegate::PrepareTextRequest() {
   std::string full_text;
-  for (const std::string& text : data_.text) {
-    full_text.append(text);
+  for (const auto& text : data_.text) {
+    full_text.append(text.data);
   }
 
   text_request_complete_ = !text_request_required();
@@ -1087,22 +1096,23 @@ bool ContentAnalysisDelegate::ShouldNotUploadLargePage(size_t page_size) {
 void ContentAnalysisDelegate::PrepareImageRequest() {
   image_request_complete_ = !image_request_required();
 
-  if (!data_.image.empty()) {
+  if (data_.image) {
     if (access_point_ == DeepScanAccessPoint::COPY) {
       base::UmaHistogramCustomCounts("Enterprise.DataCopied.DataSize",
-                                     data_.image.size(),
+                                     data_.image->data.size(),
                                      /*min=*/1,
                                      /*exclusive_max=*/51 * 1024 * 1024,
                                      /*buckets=*/50);
     } else {
       base::UmaHistogramCustomCounts("Enterprise.OnBulkDataEntry.DataSize",
-                                     data_.image.size(),
+                                     data_.image->data.size(),
                                      /*min=*/1,
                                      /*exclusive_max=*/51 * 1024 * 1024,
                                      /*buckets=*/50);
       if (access_point_ == DeepScanAccessPoint::ACTOR) {
         base::UmaHistogramCustomCounts(
-            "Enterprise.OnBulkDataEntry.Actor.DataSize", data_.image.size(),
+            "Enterprise.OnBulkDataEntry.Actor.DataSize",
+            data_.image->data.size(),
             /*min=*/1,
             /*exclusive_max=*/51 * 1024 * 1024,
             /*buckets=*/50);
@@ -1122,7 +1132,7 @@ void ContentAnalysisDelegate::PrepareImageRequest() {
         ReportingEventRouterFactory::GetForBrowserContext(profile_), url_,
         ClipboardRequestHandler::Type::kImage, access_point_,
         data_.clipboard_source, data_.source_content_area_email,
-        GetContentTransferMethod(), data_.image,
+        GetContentTransferMethod(), data_.image->data,
         base::BindOnce(&ContentAnalysisDelegate::ImageRequestCallback,
                        weak_ptr_factory_.GetWeakPtr()),
         base::BindRepeating(&GetBrowserPolicyConnector));
@@ -1356,8 +1366,8 @@ std::string ContentAnalysisDelegate::GetContentTransferMethod() const {
 
 bool ContentAnalysisDelegate::text_request_required() const {
   size_t total = 0;
-  for (const std::string& text : data_.text) {
-    total += text.size();
+  for (const auto& text : data_.text) {
+    total += text.data.size();
   }
 
   return total != 0 && total >= data_.settings.minimum_data_size;
@@ -1367,8 +1377,8 @@ bool ContentAnalysisDelegate::image_request_required() const {
   if (data_.settings.cloud_or_local_settings.is_local_analysis() ||
       base::FeatureList::IsEnabled(
           enterprise_connectors::kDlpScanPastedImages)) {
-    return !data_.image.empty() &&
-           data_.image.size() <=
+    return data_.image && !data_.image->data.empty() &&
+           data_.image->data.size() <=
                data_.settings.cloud_or_local_settings.max_file_size();
   }
 
