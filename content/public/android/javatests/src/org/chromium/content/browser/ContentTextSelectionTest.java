@@ -233,27 +233,31 @@ public class ContentTextSelectionTest {
     @Test
     @SmallTest
     @Feature({"TextSelection"})
-    @DisabledTest(message = "https://crbug.com/1237513")
     public void testSelectionPreservedAfterLossOfFocusIfRequested() throws Throwable {
         requestFocusOnUiThread(true);
 
         DOMUtils.longPressNode(mWebContents, "textarea");
         waitForSelectActionBarVisible(true);
-        Assert.assertTrue(mSelectionPopupController.hasSelection());
+        Assert.assertTrue(
+                ThreadUtils.runOnUiThreadBlocking(() -> mSelectionPopupController.hasSelection()));
 
-        mSelectionPopupController.setPreserveSelectionOnNextLossOfFocus(true);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mSelectionPopupController.setPreserveSelectionOnNextLossOfFocus(true));
         requestFocusOnUiThread(false);
         waitForSelectActionBarVisible(false);
-        Assert.assertTrue(mSelectionPopupController.hasSelection());
+        Assert.assertTrue(
+                ThreadUtils.runOnUiThreadBlocking(() -> mSelectionPopupController.hasSelection()));
 
         requestFocusOnUiThread(true);
         waitForSelectActionBarVisible(true);
-        Assert.assertTrue(mSelectionPopupController.hasSelection());
+        Assert.assertTrue(
+                ThreadUtils.runOnUiThreadBlocking(() -> mSelectionPopupController.hasSelection()));
 
         // Losing focus yet again should properly clear the selection.
         requestFocusOnUiThread(false);
         waitForSelectActionBarVisible(false);
-        Assert.assertFalse(mSelectionPopupController.hasSelection());
+        Assert.assertFalse(
+                ThreadUtils.runOnUiThreadBlocking(() -> mSelectionPopupController.hasSelection()));
     }
 
     @Test
