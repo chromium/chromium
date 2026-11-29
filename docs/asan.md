@@ -196,41 +196,6 @@ Use `build/android/asan_symbolize.py` to symbolize stack from `adb logcat`. It
 needs the `--output-directory` argument and takes care of translating the device
 path to the unstripped binary in the output directory.
 
-## Building with v8\_target\_arch="arm"
-
-This is needed to detect addressability bugs in the ARM code emitted by V8 and
-running on an instrumented ARM emulator in a 32-bit x86 Linux Chromium. **You
-probably don't want this, and these instructions have bitrotted because they
-still reference GYP. If you do this successfully, please update!** See
-https://crbug.com/324207 for some context.
-
-First, you need to install the 32-bit chroot environment using the
-`build/install-chroot.sh` script (as described in
-https://code.google.com/p/chromium/wiki/LinuxBuild32On64). Second, install the
-build deps:
-```shell
-precise32 build/install-build-deps.sh  \
-    # assuming your schroot wrapper is called 'precise32'
-```
-
-You'll need to make two symlinks to avoid linking errors:
-```shell
-sudo ln -s $CHROOT/usr/lib/i386-linux-gnu/libc_nonshared.a \
-    /usr/lib/i386-linux-gnu/libc_nonshared.a
-sudo ln -s $CHROOT/usr/lib/i386-linux-gnu/libpthread_nonshared.a \
-    /usr/lib/i386-linux-gnu/libpthread_nonshared.a
-```
-
-Now configure and build your Chrome:
-```shell
-GYP_GENERATOR_FLAGS="output_dir=out_asan_chroot" GYP_DEFINES="asan=1 \
-    disable_nacl=1 v8_target_arch=arm sysroot=/var/lib/chroot/precise32bit/ \
-    chroot_cmd=precise32 host_arch=x86_64 target_arch=ia32" gclient runhooks
-ninja -C out_asan_chroot/Release chrome
-```
-
-**Note**: `disable_nacl=1` is needed for now.
-
 ## Running on Chrome OS
 
 For the linux-chromeos "emulator" build, run Asan following the instructions
