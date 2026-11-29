@@ -11,28 +11,19 @@
 #include <vector>
 
 #include "base/functional/callback_forward.h"
-#include "base/memory/ref_counted.h"
-#include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/types/expected.h"
 #include "base/values.h"
 #include "build/build_config.h"
-#include "build/chromeos_buildflags.h"
-#include "components/safe_browsing/core/browser/db/sb_protocol_config.h"
-#include "content/public/browser/bluetooth_chooser.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/common/child_process_id.h"
 #include "extensions/browser/extension_event_histogram_value.h"
-#include "extensions/browser/extension_prefs_observer.h"
-#include "extensions/browser/extensions_browser_api_provider.h"
-#include "extensions/browser/screenshot_access.h"
 #include "extensions/common/event_args.h"
 #include "extensions/common/extension_id.h"
-#include "extensions/common/mojom/view_type.mojom.h"
-#include "extensions/common/url_pattern_set.h"
+#include "extensions/common/mojom/view_type.mojom-forward.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
-#include "services/network/public/mojom/fetch_api.mojom.h"
+#include "services/network/public/mojom/fetch_api.mojom-forward.h"
 #include "services/network/public/mojom/url_loader.mojom-forward.h"
 #include "services/network/public/mojom/url_loader_factory.mojom-forward.h"
 #include "ui/base/page_transition_types.h"
@@ -45,6 +36,7 @@ class ExtensionFunctionRegistry;
 namespace base {
 class CommandLine;
 class FilePath;
+class RefCountedMemory;
 class Version;
 }  // namespace base
 
@@ -103,14 +95,16 @@ class ProtocolHandlerRegistry;
 
 namespace safe_browsing {
 class SafeBrowsingDatabaseManager;
+struct SBProtocolConfig;
 }  // namespace safe_browsing
 
 namespace extensions {
 
 class Blocklist;
 class BrowserContextLifetimeTracker;
-class CrxInstaller;
 class ComponentExtensionResourceManager;
+class CrxInstaller;
+class EarlyExtensionPrefsObserver;
 class Extension;
 class ExtensionAssetsManager;
 class ExtensionCache;
@@ -122,6 +116,7 @@ class ExtensionSet;
 class ExtensionSystem;
 class ExtensionSystemProvider;
 class ExtensionWebContentsObserver;
+class ExtensionsBrowserAPIProvider;
 class InstallPromptData;
 class InstallStageTracker;
 class InstallTracker;
@@ -137,6 +132,7 @@ class ScriptExecutor;
 class SharedModuleService;
 class SitePermissionsHelper;
 class UserScriptListener;
+enum class ScreenshotAccessError;
 
 // Interface to allow the extensions module to make browser-process-specific
 // queries of the embedder. Should be Set() once in the browser process.
