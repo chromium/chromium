@@ -2587,6 +2587,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="3771721161825963003">Tabları şaquli formada göstərin</translation>
 <translation id="3771851622616482156">Açıq tablar da daxil olmaqla, bu saytdan çıxmış olacaqsınız</translation>
 <translation id="3772951945682043324">Son bağlanmış tab yoxdur</translation>
+<translation id="3775389358290351377">Provayderi dəyişin (Tab)</translation>
 <translation id="3775432569830822555">SSL Server Sertifikatı</translation>
 <translation id="3776508619697147021">Saytlar çoxsaylı faylları avtomatik olaraq endirmək üçün icazə istəyə bilər</translation>
 <translation id="3776796446459804932">Bu artırma Chrome Veb Market qaydalarını pozur.</translation>
@@ -3050,6 +3051,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="429530814437327574">Yığılmış şəkildə göstərilsin</translation>
 <translation id="4296632172536745000">Bu sayt üçün orijinal parolunuz ictimai data pozuntusunda tapıldı. <ph name="DATE" /> tarixində <ph name="BRAND" /> brendindən parolunuzu sizin üçün avtomatik dəyişməsini istədiniz.</translation>
 <translation id="42981349822642051">Genişləndirin</translation>
+<translation id="4298381759837744019">Ayarlarda "<ph name="QUERY" />" üçün axtarış edin</translation>
 <translation id="4298660926525614540">Çıxarılan yaddaş cihazı adları</translation>
 <translation id="4299022904780065004">Yeni &amp;Anonim pəncərə</translation>
 <translation id="4301231341924904092">Mənim üçün dəyişin</translation>
@@ -4288,6 +4290,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="5689516760719285838">Məkan</translation>
 <translation id="568984110402742489">Rəy göndərmək olmur</translation>
 <translation id="5691772641933328258">Barmaq izi tanınmadı</translation>
+<translation id="5693100627879528952">Axtarış mexanizmi və sayt axtarışı ayarları haqqında ətraflı məlumat</translation>
 <translation id="5693255400847650006">Mikrofon istifadə olunur</translation>
 <translation id="5693806089748511108">Bacarıqlarınız</translation>
 <translation id="5694689722959820210">Tab qrupu yaradın</translation>
