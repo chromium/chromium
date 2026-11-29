@@ -802,6 +802,8 @@ public abstract class ChromeFeatureList {
     public static final String READER_MODE_DELAY_BOTTOM_SHEET_PEEK =
             "ReaderModeDelayBottomSheetPeek";
     public static final String READER_MODE_TOGGLE_LINKS = "ReaderModeToggleLinks";
+    public static final String RECOVER_FROM_UNCREATABLE_NATIVE_PAGE =
+            "RecoverFromUncreatableNativePage";
     public static final String REENGAGEMENT_NOTIFICATION = "ReengagementNotification";
     public static final String REMOVE_EXTRA_HEADERS_ON_CROSS_ORIGIN_REDIRECT =
             "RemoveExtraHeadersOnCrossOriginRedirect";
@@ -1901,6 +1903,8 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(READER_MODE_DELAY_BOTTOM_SHEET_PEEK, false);
     public static final MutableFlagWithSafeDefault sReaderModeToggleLinks =
             newMutableFlagWithSafeDefault(READER_MODE_TOGGLE_LINKS, false);
+    public static final MutableFlagWithSafeDefault sRecoverFromUncreatableNativePage =
+            newMutableFlagWithSafeDefault(RECOVER_FROM_UNCREATABLE_NATIVE_PAGE, true);
     public static final MutableFlagWithSafeDefault sRemoveExtraHeadersOnCrossOriginRedirect =
             newMutableFlagWithSafeDefault(REMOVE_EXTRA_HEADERS_ON_CROSS_ORIGIN_REDIRECT, true);
     public static final MutableFlagWithSafeDefault sRestoreTabGroupsOnFre =

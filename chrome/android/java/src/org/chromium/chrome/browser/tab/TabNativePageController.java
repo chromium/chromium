@@ -27,6 +27,9 @@ import org.chromium.chrome.browser.pdf.PdfUtils;
 import org.chromium.chrome.browser.ui.native_page.FrozenNativePage;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.chrome.browser.ui.native_page.NativePage.SmoothTransitionDelegate;
+import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
+import org.chromium.components.embedder_support.util.UrlUtilities;
+import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.UiUtils;
 
@@ -140,10 +143,7 @@ final class TabNativePageController {
         if (mTab.isHidden() && (!nativePage.isPdf() || nativePage.isFrozen())) {
             freezeNativePage();
         } else {
-            maybeShowNativePage(
-                    mTab.getUrl().getSpec(),
-                    /* forceReload= */ true,
-                    PdfUtils.getPdfInfo(nativePage));
+            maybeShowNativePageWithRecoverIfUncreatable(nativePage, mTab.getUrl().getSpec());
         }
     }
 
@@ -349,10 +349,71 @@ final class TabNativePageController {
         if (mTab.isDestroyed()) return false;
         NativePage nativePage = mNativePage;
         if (nativePage != null && nativePage.isFrozen()) {
-            return maybeShowNativePage(
-                    nativePage.getUrl(), /* forceReload= */ true, PdfUtils.getPdfInfo(nativePage));
+            return maybeShowNativePageWithRecoverIfUncreatable(nativePage, nativePage.getUrl());
         }
         return false;
+    }
+
+    private boolean maybeShowNativePageWithRecoverIfUncreatable(
+            NativePage currentNativePage, String url) {
+        // If the recovery from uncreatable native page is enabled, we will try to resolve the URL
+        // override before showing the native page, as a WebUI NTP override might cause the native
+        // page to be uncreatable.
+        String resolvedUrl =
+                ChromeFeatureList.sRecoverFromUncreatableNativePage.isEnabled()
+                        ? UrlConstantResolverFactory.getForProfile(mTab.getProfile())
+                                .getUrlOverrideIfPresent(url)
+                        : url;
+        boolean isNativePageShown =
+                maybeShowNativePage(
+                        resolvedUrl,
+                        /* forceReload= */ true,
+                        PdfUtils.getPdfInfo(currentNativePage));
+        if (!isNativePageShown) {
+            recoverFromUncreatableNativePage(currentNativePage, url, resolvedUrl);
+        }
+        return isNativePageShown;
+    }
+
+    /**
+     * Hides {@code expectedPage} and loads {@code resolvedUrl} in {@link WebContents} when
+     * recreating the {@link NativePage} fails while the tab is attached and ready (e.g. because a
+     * {@code chrome://} URL override became active while the page was frozen or detached).
+     */
+    private void recoverFromUncreatableNativePage(
+            NativePage expectedPage, String originalUrl, String resolvedUrl) {
+        if (!ChromeFeatureList.sRecoverFromUncreatableNativePage.isEnabled()
+                || mTab.isDestroyed()
+                || mTab.isDetachedFromActivity()
+                || mTab.getPendingLoadParams() != null
+                || expectedPage.isPdf()
+                || resolvedUrl.isEmpty()
+                || !isMatchingNativePageUrl(expectedPage, originalUrl)
+                || mNativePage != expectedPage) {
+            return;
+        }
+        WebContents webContents = mTab.getWebContents();
+        if (webContents == null
+                || webContents.getNavigationController().getPendingEntry() != null) {
+            return;
+        }
+        hideNativePage(/* notify= */ true);
+        if (mTab.isDestroyed()
+                || mTab.isDetachedFromActivity()
+                || mTab.getWebContents() == null
+                || mNativePage != null) {
+            return;
+        }
+        LoadUrlParams params = new LoadUrlParams(resolvedUrl);
+        params.setShouldReplaceCurrentEntry(true);
+        mTab.loadUrl(params);
+    }
+
+    private static boolean isMatchingNativePageUrl(NativePage page, String url) {
+        if (url.isEmpty()) return false;
+        Uri uri = Uri.parse(url);
+        return UrlUtilities.isChromeScheme(uri.getScheme())
+                && TextUtils.equals(uri.getHost(), page.getHost());
     }
 
     void freezeNativePage() {

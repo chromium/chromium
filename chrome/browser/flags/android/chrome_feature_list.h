@@ -290,6 +290,7 @@ BASE_DECLARE_FEATURE(kReaderModeBlurTransitionAnimation);
 BASE_DECLARE_FEATURE(kReaderModeCpaReentry);
 BASE_DECLARE_FEATURE(kReaderModeDelayBottomSheetPeek);
 BASE_DECLARE_FEATURE(kReaderModeToggleLinks);
+BASE_DECLARE_FEATURE(kRecoverFromUncreatableNativePage);
 BASE_DECLARE_FEATURE(kReengagementNotification);
 BASE_DECLARE_FEATURE(kRemoveExtraHeadersOnCrossOriginRedirect);
 BASE_DECLARE_FEATURE(kRestoreTabGroupsOnFre);

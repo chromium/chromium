@@ -179,7 +179,14 @@ public class UrlConstantResolver {
         return new GURL(getOriginalNtpUrl());
     }
 
-    private String getUrlOverrideIfPresent(String url) {
+    /**
+     * Resolves an override for {@code url} if one is registered and enabled, or returns {@code url}
+     * unchanged otherwise.
+     *
+     * @param url The native page URL to check for an active override.
+     * @return The overridden URL if enabled, or {@code url} if no override applies.
+     */
+    public String getUrlOverrideIfPresent(String url) {
         if (!ChromeFeatureList.sChromeNativeUrlOverriding.isEnabled()) return url;
 
         UrlConstantOverride override = mUrlConstantOverrides.get(url);

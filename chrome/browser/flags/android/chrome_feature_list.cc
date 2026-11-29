@@ -499,6 +499,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kReaderModeCpaReentry,
     &kReaderModeDelayBottomSheetPeek,
     &kReaderModeToggleLinks,
+    &kRecoverFromUncreatableNativePage,
     &kReengagementNotification,
     &kRemoveExtraHeadersOnCrossOriginRedirect,
     &kRestoreTabGroupsOnFre,
@@ -970,6 +971,8 @@ BASE_FEATURE(kReaderModeBlurTransitionAnimation, base::FEATURE_DISABLED_BY_DEFAU
 BASE_FEATURE(kReaderModeCpaReentry, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kReaderModeDelayBottomSheetPeek, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kReaderModeToggleLinks, base::FEATURE_DISABLED_BY_DEFAULT);
+// Kill switch for recovering from wedged NativePages during tab unfreezing.
+BASE_FEATURE(kRecoverFromUncreatableNativePage, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kReengagementNotification, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kRemoveExtraHeadersOnCrossOriginRedirect, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kRestoreTabGroupsOnFre, base::FEATURE_DISABLED_BY_DEFAULT);

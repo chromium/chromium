@@ -30,10 +30,13 @@ import android.net.Uri;
 import android.view.View;
 import android.widget.FrameLayout;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
@@ -42,15 +45,27 @@ import org.robolectric.Robolectric;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.chrome.browser.ui.native_page.NativePage.SmoothTransitionDelegate;
+import org.chromium.chrome.browser.url_constants.ExtensionsUrlOverrideRegistry;
+import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
 import org.chromium.components.security_state.SecurityStateModel;
 import org.chromium.components.security_state.SecurityStateModelJni;
+import org.chromium.content_public.browser.LoadUrlParams;
+import org.chromium.content_public.browser.NavigationController;
+import org.chromium.content_public.browser.NavigationEntry;
+import org.chromium.content_public.browser.NavigationHandle;
+import org.chromium.content_public.browser.NavigationResult;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.navigation_controller.UserAgentOverrideOption;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.url.GURL;
 
 import java.lang.ref.WeakReference;
 
@@ -61,6 +76,7 @@ import java.lang.ref.WeakReference;
 public class TabNativePageControllerUnitTest {
     private static final int TAB_ID = 456;
     private static final String NTP_URL = "chrome-native://newtab/";
+    private static final String CHROME_NTP_URL = "chrome://newtab/";
     private static final String BOOKMARKS_URL = "chrome-native://bookmarks/";
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
@@ -71,14 +87,18 @@ public class TabNativePageControllerUnitTest {
     @Mock private TabWebContentsDelegateAndroid mTabWebContentsDelegateAndroid;
     @Mock private TabObserver mObserver;
     @Mock private WebContents mWebContents;
+    @Mock private NavigationController mNavigationController;
     @Mock private TabImpl.Natives mTabImplJni;
     @Mock private SecurityStateModel.Natives mSecurityStateModelJni;
+    @Captor private ArgumentCaptor<LoadUrlParams> mLoadUrlParamsCaptor;
 
     private Activity mActivity;
     private TabImpl mTab;
     private TabNativePageController mController;
     private @Nullable WindowAndroid mTopLevelWindow;
+    private @Nullable LoadUrlParams mPendingLoadParams;
     private boolean mIsDisplayingBackForwardAnimation;
+    private boolean mIsTabHidden = true;
 
     @Before
     public void setUp() {
@@ -89,6 +109,10 @@ public class TabNativePageControllerUnitTest {
         SecurityStateModelJni.setInstanceForTesting(mSecurityStateModelJni);
         when(mDelegateFactory.createWebContentsDelegate(any()))
                 .thenReturn(mTabWebContentsDelegateAndroid);
+        lenient().when(mWebContents.getNavigationController()).thenReturn(mNavigationController);
+        lenient()
+                .when(mNavigationController.loadUrl(any()))
+                .thenReturn(NavigationResult.createSuccess(mock(NavigationHandle.class)));
         lenient().when(mWebContents.getTopLevelNativeWindow()).thenAnswer(_ -> mTopLevelWindow);
         doAnswer(
                         inv -> {
@@ -114,19 +138,37 @@ public class TabNativePageControllerUnitTest {
                     }
 
                     @Override
-                    public WebContents getWebContents() {
-                        return mWebContents;
+                    public boolean isHidden() {
+                        return mIsTabHidden;
+                    }
+
+                    @Override
+                    public @Nullable LoadUrlParams getPendingLoadParams() {
+                        return mPendingLoadParams;
                     }
 
                     @Override
                     public boolean isDisplayingBackForwardAnimation() {
                         return mIsDisplayingBackForwardAnimation;
                     }
+
+                    @Override
+                    public @UserAgentOverrideOption int calculateUserAgentOverrideOption(
+                            @Nullable GURL url) {
+                        return UserAgentOverrideOption.INHERIT;
+                    }
                 };
         mTab.setNativePtrForTesting(1L);
+        mTab.setWebContentsForTesting(mWebContents);
         mTab.updateAttachment(mWindowAndroid, mDelegateFactory);
         mTab.addObserver(mObserver);
         mController = mTab.getNativePageControllerForTesting();
+    }
+
+    @After
+    public void tearDown() {
+        ExtensionsUrlOverrideRegistry.resetRegistry();
+        UrlConstantResolverFactory.resetResolvers();
     }
 
     private NativePage mockNativePage(String url) {
@@ -286,6 +328,241 @@ public class TabNativePageControllerUnitTest {
                 .thenReturn(recreatedPage);
         assertTrue(mController.maybeUnfreezeNativePage());
         assertEquals(recreatedPage, mController.getNativePage());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING)
+    public void testMaybeUnfreezeNativePage_whenUrlBecomesOverridden_hidesFrozenPageAndLoadsUrl() {
+        NativePage page = mockNativePage(NTP_URL);
+        mController.showNativePage(page);
+        mController.freezeNativePage();
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        clearInvocations(mObserver, mNavigationController);
+
+        // Simulate a URL override becoming active while frozen so chrome-native://newtab/ resolves
+        // to chrome://newtab/ and createNativePage returns null.
+        ExtensionsUrlOverrideRegistry.setNtpOverrideEnabled(true);
+        when(mDelegateFactory.createNativePage(CHROME_NTP_URL, null, mTab, null)).thenReturn(null);
+
+        assertFalse(mController.maybeUnfreezeNativePage());
+        assertNull(mController.getNativePage());
+        verify(mDelegateFactory, never()).createNativePage(eq(NTP_URL), any(), any(), any());
+        // Invoked once during unfreeze and once inside mTab.loadUrl().
+        verify(mDelegateFactory, times(2)).createNativePage(CHROME_NTP_URL, null, mTab, null);
+        verify(mObserver).onContentChanged(mTab);
+
+        verify(mNavigationController).loadUrl(mLoadUrlParamsCaptor.capture());
+        assertEquals(CHROME_NTP_URL, mLoadUrlParamsCaptor.getValue().getUrl());
+        assertTrue(mLoadUrlParamsCaptor.getValue().getShouldReplaceCurrentEntry());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING)
+    @DisableFeatures(ChromeFeatureList.RECOVER_FROM_UNCREATABLE_NATIVE_PAGE)
+    public void testMaybeUnfreezeNativePage_whenKillSwitchDisabled_doesNotRecover() {
+        NativePage page = mockNativePage(CHROME_NTP_URL);
+        mController.showNativePage(page);
+        mController.freezeNativePage();
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        clearInvocations(mObserver, mNavigationController);
+
+        when(mDelegateFactory.createNativePage(CHROME_NTP_URL, null, mTab, null)).thenReturn(null);
+
+        assertFalse(mController.maybeUnfreezeNativePage());
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        verify(mObserver, never()).onContentChanged(mTab);
+        verify(mNavigationController, never()).loadUrl(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING)
+    @DisableFeatures(ChromeFeatureList.RECOVER_FROM_UNCREATABLE_NATIVE_PAGE)
+    public void testMaybeUnfreezeNativePage_whenKillSwitchDisabled_skipsUrlOverrideResolution() {
+        NativePage page = mockNativePage(NTP_URL);
+        mController.showNativePage(page);
+        mController.freezeNativePage();
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        clearInvocations(mObserver, mNavigationController);
+
+        ExtensionsUrlOverrideRegistry.setNtpOverrideEnabled(true);
+        NativePage recreatedPage = mockNativePage(NTP_URL);
+        when(mDelegateFactory.createNativePage(NTP_URL, null, mTab, null))
+                .thenReturn(recreatedPage);
+
+        assertTrue(mController.maybeUnfreezeNativePage());
+        assertEquals(recreatedPage, mController.getNativePage());
+        verify(mNavigationController, never()).loadUrl(any());
+    }
+
+    @Test
+    public void testMaybeUnfreezeNativePage_whileDetached_keepsFrozenPage() {
+        NativePage page = mockNativePage(CHROME_NTP_URL);
+        mController.showNativePage(page);
+        mController.freezeNativePage();
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+
+        mTopLevelWindow = null;
+        mTab.updateAttachment(/* window= */ null, /* tabDelegateFactory= */ null);
+        assertTrue(mTab.isDetachedFromActivity());
+        clearInvocations(mObserver, mNavigationController, mDelegateFactory);
+
+        assertFalse(mController.maybeUnfreezeNativePage());
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        verify(mDelegateFactory, never()).createNativePage(any(), any(), any(), any());
+        verify(mObserver, never()).onContentChanged(mTab);
+        verify(mNavigationController, never()).loadUrl(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING)
+    public void testOnAttachToWindow_visibleTabWhenUrlBecomesOverridden_hidesNativePage() {
+        mIsTabHidden = false;
+        when(mWebContents.getVisibleUrl()).thenReturn(new GURL(NTP_URL));
+
+        NativePage page = mockNativePage(NTP_URL);
+        FrameLayout parent = new FrameLayout(mActivity);
+        parent.addView(assertNonNull(page.getView()));
+        mController.showNativePage(page);
+
+        mTopLevelWindow = null;
+        mTab.updateAttachment(/* window= */ null, /* tabDelegateFactory= */ null);
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        clearInvocations(mObserver, mNavigationController);
+
+        ExtensionsUrlOverrideRegistry.setNtpOverrideEnabled(true);
+        when(mDelegateFactory.createNativePage(CHROME_NTP_URL, null, mTab, null)).thenReturn(null);
+        mTab.updateAttachment(mWindowAndroid, mDelegateFactory);
+
+        assertNull(mController.getNativePage());
+        verify(mDelegateFactory, never()).createNativePage(eq(NTP_URL), any(), any(), any());
+        // Invoked once during onAttachToWindow and once inside mTab.loadUrl().
+        verify(mDelegateFactory, times(2)).createNativePage(CHROME_NTP_URL, null, mTab, null);
+        verify(mObserver).onContentChanged(mTab);
+
+        verify(mNavigationController).loadUrl(mLoadUrlParamsCaptor.capture());
+        assertEquals(CHROME_NTP_URL, mLoadUrlParamsCaptor.getValue().getUrl());
+        assertTrue(mLoadUrlParamsCaptor.getValue().getShouldReplaceCurrentEntry());
+    }
+
+    @Test
+    public void testOnAttachToWindow_whenNavigationAwayPending_doesNotRecover() {
+        mIsTabHidden = false;
+        when(mWebContents.getVisibleUrl()).thenReturn(new GURL(CHROME_NTP_URL));
+        when(mNavigationController.getPendingEntry()).thenReturn(mock(NavigationEntry.class));
+
+        NativePage page = mockNativePage(NTP_URL);
+        FrameLayout parent = new FrameLayout(mActivity);
+        parent.addView(assertNonNull(page.getView()));
+        mController.showNativePage(page);
+
+        mTopLevelWindow = null;
+        mTab.updateAttachment(/* window= */ null, /* tabDelegateFactory= */ null);
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        clearInvocations(mObserver, mNavigationController);
+
+        when(mDelegateFactory.createNativePage(CHROME_NTP_URL, null, mTab, null)).thenReturn(null);
+        mTab.updateAttachment(mWindowAndroid, mDelegateFactory);
+
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        verify(mNavigationController).getPendingEntry();
+        verify(mObserver, never()).onContentChanged(mTab);
+        verify(mNavigationController, never()).loadUrl(any());
+    }
+
+    @Test
+    public void testOnAttachToWindow_whenUrlDoesNotMatchExpectedSchemeOrHost_doesNotRecover() {
+        mIsTabHidden = false;
+        NativePage page = mockNativePage(NTP_URL);
+        FrameLayout parent = new FrameLayout(mActivity);
+        parent.addView(assertNonNull(page.getView()));
+        mController.showNativePage(page);
+
+        mTopLevelWindow = null;
+        mTab.updateAttachment(/* window= */ null, /* tabDelegateFactory= */ null);
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        clearInvocations(mObserver, mNavigationController);
+
+        // Non-native scheme with matching host should not trigger recovery.
+        when(mWebContents.getVisibleUrl()).thenReturn(new GURL("https://newtab/"));
+        mTab.updateAttachment(mWindowAndroid, mDelegateFactory);
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        verify(mNavigationController, never()).loadUrl(any());
+
+        // Native scheme with different host should not trigger recovery.
+        mTopLevelWindow = null;
+        mTab.updateAttachment(/* window= */ null, /* tabDelegateFactory= */ null);
+        clearInvocations(mObserver, mNavigationController);
+        when(mWebContents.getVisibleUrl()).thenReturn(new GURL("chrome://settings/"));
+        mTab.updateAttachment(mWindowAndroid, mDelegateFactory);
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        verify(mObserver, never()).onContentChanged(mTab);
+        verify(mNavigationController, never()).loadUrl(any());
+    }
+
+    @Test
+    public void testMaybeUnfreezeNativePage_whenPendingNavigationExists_doesNotRecover() {
+        NativePage page = mockNativePage(CHROME_NTP_URL);
+        mController.showNativePage(page);
+        mController.freezeNativePage();
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        clearInvocations(mObserver, mNavigationController);
+
+        when(mDelegateFactory.createNativePage(CHROME_NTP_URL, null, mTab, null)).thenReturn(null);
+
+        // Pending NavigationEntry in WebContents prevents recovery.
+        when(mNavigationController.getPendingEntry()).thenReturn(mock(NavigationEntry.class));
+        assertFalse(mController.maybeUnfreezeNativePage());
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        verify(mNavigationController, never()).loadUrl(any());
+
+        // Pending lazy LoadUrlParams on Tab also prevents recovery.
+        lenient().when(mNavigationController.getPendingEntry()).thenReturn(null);
+        mPendingLoadParams = new LoadUrlParams("https://example.com/");
+        assertFalse(mController.maybeUnfreezeNativePage());
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        verify(mObserver, never()).onContentChanged(mTab);
+        verify(mNavigationController, never()).loadUrl(any());
+    }
+
+    @Test
+    public void testMaybeUnfreezeNativePage_whenPdfPageUncreatable_doesNotRecover() {
+        String pdfUrl = "chrome-native://pdf/";
+        NativePage pdfPage = mockNativePage(pdfUrl);
+        when(pdfPage.isPdf()).thenReturn(true);
+        mController.showNativePage(pdfPage);
+        mController.freezeNativePage();
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        clearInvocations(mObserver, mNavigationController);
+
+        when(mDelegateFactory.createNativePage(eq(pdfUrl), isNull(), eq(mTab), any()))
+                .thenReturn(null);
+
+        assertFalse(mController.maybeUnfreezeNativePage());
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        verify(mObserver, never()).onContentChanged(mTab);
+        verify(mNavigationController, never()).loadUrl(any());
+    }
+
+    @Test
+    public void testMaybeUnfreezeNativePage_whenObserverDestroysTabDuringHide_skipsLoadUrl() {
+        NativePage page = mockNativePage(CHROME_NTP_URL);
+        mController.showNativePage(page);
+        mController.freezeNativePage();
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        clearInvocations(mObserver, mNavigationController);
+
+        when(mDelegateFactory.createNativePage(CHROME_NTP_URL, null, mTab, null)).thenReturn(null);
+        doAnswer(
+                        _ -> {
+                            mTab.destroy();
+                            return null;
+                        })
+                .when(mObserver)
+                .onContentChanged(mTab);
+
+        assertFalse(mController.maybeUnfreezeNativePage());
+        assertTrue(mTab.isDestroyed());
+        verify(mNavigationController, never()).loadUrl(any());
     }
 
     @Test

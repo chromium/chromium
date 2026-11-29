@@ -10,6 +10,7 @@ import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getO
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeHistoryUrl;
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeNtpUrl;
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNtpGurl;
+import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNtpUrl;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -116,5 +117,31 @@ public class UrlConstantResolverUnitTest {
         Assert.assertEquals(UrlConstants.NTP_HOST, ntpGurl.getHost());
         Assert.assertEquals(UrlConstants.CHROME_SCHEME, ntpGurl.getScheme());
         Assert.assertTrue(UrlUtilities.isNtpUrl(ntpGurl));
+    }
+
+    @Test
+    public void testGetUrlOverrideIfPresent() {
+        assertEquals(
+                getOriginalNativeNtpUrl(),
+                mResolver.getUrlOverrideIfPresent(getOriginalNativeNtpUrl()));
+        assertEquals(getOriginalNtpUrl(), mResolver.getUrlOverrideIfPresent(getOriginalNtpUrl()));
+
+        mResolver.registerOverride(getOriginalNativeNtpUrl(), () -> null);
+        assertEquals(
+                getOriginalNativeNtpUrl(),
+                mResolver.getUrlOverrideIfPresent(getOriginalNativeNtpUrl()));
+
+        mResolver.registerOverride(getOriginalNativeNtpUrl(), () -> OVERRIDE_URL);
+        assertEquals(OVERRIDE_URL, mResolver.getUrlOverrideIfPresent(getOriginalNativeNtpUrl()));
+        assertEquals(getOriginalNtpUrl(), mResolver.getUrlOverrideIfPresent(getOriginalNtpUrl()));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING)
+    public void testGetUrlOverrideIfPresent_FeatureDisabled() {
+        mResolver.registerOverride(getOriginalNativeNtpUrl(), () -> OVERRIDE_URL);
+        assertEquals(
+                getOriginalNativeNtpUrl(),
+                mResolver.getUrlOverrideIfPresent(getOriginalNativeNtpUrl()));
     }
 }
