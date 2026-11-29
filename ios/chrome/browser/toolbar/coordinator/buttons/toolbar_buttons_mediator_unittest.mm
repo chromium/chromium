@@ -14,18 +14,22 @@
 #import "components/open_from_clipboard/clipboard_recent_content.h"
 #import "components/open_from_clipboard/fake_clipboard_recent_content.h"
 #import "components/policy/core/common/policy_pref_names.h"
+#import "components/signin/public/base/signin_pref_names.h"
 #import "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "components/tab_groups/tab_group_id.h"
 #import "components/tab_groups/tab_group_visual_data.h"
+#import "google_apis/gaia/google_service_auth_error.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
+#import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_capabilities_manager_factory.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/menu/public/menu_histograms.h"
 #import "ios/chrome/browser/menu/ui_bundled/browser_action_factory.h"
@@ -64,6 +68,7 @@
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "net/base/mock_network_change_notifier.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
@@ -141,6 +146,9 @@ class ToolbarButtonsMediatorTest : public PlatformTest {
     builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
                               base::BindOnce(&CreateTestSyncService));
     builder.AddTestingFactory(
+        GeminiServiceFactory::GetInstance(),
+        base::BindOnce(&std::make_unique<FakeGeminiService>));
+    builder.AddTestingFactory(
         OptimizationGuideServiceFactory::GetInstance(),
         OptimizationGuideServiceFactory::GetDefaultFactory());
     builder.AddTestingFactory(
@@ -149,6 +157,8 @@ class ToolbarButtonsMediatorTest : public PlatformTest {
     profile_ = std::move(builder).Build();
 
     auth_service_ = AuthenticationServiceFactory::GetForProfile(profile_.get());
+    fake_gemini_service_ = static_cast<FakeGeminiService*>(
+        GeminiServiceFactory::GetForProfile(profile_.get()));
 
     browser_ = std::make_unique<TestBrowser>(profile_.get());
     WebNavigationBrowserAgent::CreateForBrowser(browser_.get());
@@ -203,6 +213,9 @@ class ToolbarButtonsMediatorTest : public PlatformTest {
         authenticationService:auth_service_
            templateURLService:ios::TemplateURLServiceFactory::GetForProfile(
                                   profile_.get())
+              identityManager:IdentityManagerFactory::GetForProfile(
+                                  profile_.get())
+                geminiService:fake_gemini_service_
            geminiBrowserAgent:gemini_browser_agent_];
     mediator.navigationBrowserAgent =
         WebNavigationBrowserAgent::FromBrowser(browser_.get());
@@ -279,29 +292,32 @@ class ToolbarButtonsMediatorTest : public PlatformTest {
         CreateWebState(), WebStateList::InsertionParams::AtIndex(0).Activate());
   }
 
-  void SignInAndSetCapability(bool capability) {
+  // Signs in a fake primary identity and returns its `AccountInfo`.
+  AccountInfo SignInPrimaryAccount() {
     id<SystemIdentity> identity = [FakeSystemIdentity fakeIdentity1];
     FakeSystemIdentityManager* system_identity_manager =
         FakeSystemIdentityManager::FromSystemIdentityManager(
             GetApplicationContext()->GetSystemIdentityManager());
     system_identity_manager->AddIdentity(identity);
 
-    signin::IdentityManager* identity_manager =
-        IdentityManagerFactory::GetForProfile(profile_.get());
-
     signin::AccountAvailabilityOptionsBuilder builder;
     builder.WithGaiaId(identity.gaiaId)
         .AsPrimary(signin::ConsentLevel::kSignin);
 
-    AccountInfo account_info = signin::MakeAccountAvailable(
-        identity_manager,
+    return signin::MakeAccountAvailable(
+        IdentityManagerFactory::GetForProfile(profile_.get()),
         builder.Build(base::SysNSStringToUTF8(identity.userEmail)));
+  }
+
+  void SignInAndSetCapability(bool capability) {
+    AccountInfo account_info = SignInPrimaryAccount();
 
     AccountCapabilitiesTestMutator mutator(&account_info);
     mutator.set_can_use_model_execution_features(capability);
     mutator.set_can_use_gemini_in_chrome(capability);
 
-    signin::UpdateAccountInfoForAccount(identity_manager, account_info);
+    signin::UpdateAccountInfoForAccount(
+        IdentityManagerFactory::GetForProfile(profile_.get()), account_info);
   }
 
   void SetLocationEligible(bool eligible) {
@@ -355,6 +371,7 @@ class ToolbarButtonsMediatorTest : public PlatformTest {
   id page_side_swipe_handler_;
   id browser_coordinator_handler_;
   raw_ptr<AuthenticationService> auth_service_;
+  raw_ptr<FakeGeminiService> fake_gemini_service_;
   raw_ptr<GeminiBrowserAgent> gemini_browser_agent_;
   raw_ptr<web::FakeNavigationManager> fake_navigation_manager_;
 };
@@ -1314,4 +1331,137 @@ TEST_F(ToolbarButtonsMediatorTest, TestOpenNewTabFromPointInIncognito) {
   [incognito_mediator openNewTabFromPoint:CGPointZero];
   EXPECT_OCMOCK_VERIFY(scene_handler_);
   [incognito_mediator disconnect];
+}
+
+// Tests that the assistant button is hidden once the pending workspace policy
+// check resolves as disabled.
+TEST_F(ToolbarButtonsMediatorTest,
+       TestAssistantButtonHiddenWhenWorkspacePolicyResolvesDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kPageActionMenu}, {});
+  InsertActiveWebState();
+  SignInAndSetCapability(true);
+  fake_gemini_service_->SetWorkspacePolicyCheckPending(true);
+
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  [mediator_ geminiAvailabilityChanged:YES];
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  gemini::IneligibilityReasons reasons;
+  reasons.workspace = true;
+  fake_gemini_service_->SetIneligibilityReasons(reasons);
+  fake_gemini_service_->SetWorkspacePolicyCheckPending(false);
+  EXPECT_OCMOCK_VERIFY(consumer_);
+}
+
+// Tests that disabling browser sign-in by policy hides the assistant button
+// for a signed-out user.
+TEST_F(ToolbarButtonsMediatorTest,
+       TestAssistantButtonUpdatedOnAuthServiceStatusChanged) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kPageActionMenu}, {});
+  InsertActiveWebState();
+
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  [mediator_ geminiAvailabilityChanged:YES];
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  TestingApplicationContext::GetGlobal()->GetLocalState()->SetInteger(
+      prefs::kBrowserSigninPolicy,
+      static_cast<int>(BrowserSigninMode::kDisabled));
+  EXPECT_OCMOCK_VERIFY(consumer_);
+}
+
+// Tests that signing in and out updates the assistant button.
+TEST_F(ToolbarButtonsMediatorTest,
+       TestAssistantButtonUpdatedOnPrimaryAccountChanged) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kPageActionMenu}, {});
+  InsertActiveWebState();
+  // An ineligible workspace hides the button only for signed-in users.
+  gemini::IneligibilityReasons reasons;
+  reasons.workspace = true;
+  fake_gemini_service_->SetIneligibilityReasons(reasons);
+
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  [mediator_ geminiAvailabilityChanged:YES];
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  SignInPrimaryAccount();
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  signin::ClearPrimaryAccount(
+      IdentityManagerFactory::GetForProfile(profile_.get()));
+  EXPECT_OCMOCK_VERIFY(consumer_);
+}
+
+// Tests that the assistant button follows the primary identity entering and
+// leaving a persistent auth error (unverified identity), as reported through
+// Gemini eligibility changes.
+TEST_F(ToolbarButtonsMediatorTest,
+       TestAssistantButtonUpdatedOnUnverifiedIdentity) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kPageActionMenu}, {});
+  InsertActiveWebState();
+  gemini::IneligibilityReasons reasons;
+  reasons.workspace = true;
+  fake_gemini_service_->SetIneligibilityReasons(reasons);
+  AccountInfo account_info = SignInPrimaryAccount();
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile_.get());
+
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  [mediator_ geminiAvailabilityChanged:YES];
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  // In production, `GeminiServiceImpl` observes the auth error and notifies
+  // eligibility observers. `FakeGeminiService` does so when its ineligibility
+  // reasons change.
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  signin::UpdatePersistentErrorOfRefreshTokenForAccount(
+      identity_manager, account_info.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  gemini::IneligibilityReasons error_reasons = reasons;
+  error_reasons.authentication = true;
+  fake_gemini_service_->SetIneligibilityReasons(error_reasons);
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  signin::UpdatePersistentErrorOfRefreshTokenForAccount(
+      identity_manager, account_info.GetAccountId(),
+      GoogleServiceAuthError::AuthErrorNone());
+  fake_gemini_service_->SetIneligibilityReasons(reasons);
+  EXPECT_OCMOCK_VERIFY(consumer_);
+}
+
+// Tests that the assistant button is updated when the network reconnects.
+TEST_F(ToolbarButtonsMediatorTest, TestAssistantButtonUpdatedOnNetworkChange) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kPageActionMenu}, {});
+  std::unique_ptr<net::test::MockNetworkChangeNotifier> mock_network =
+      net::test::MockNetworkChangeNotifier::Create();
+  mock_network->SetConnectionType(net::NetworkChangeNotifier::CONNECTION_NONE);
+  SignInAndSetCapability(true);
+  gemini::IneligibilityReasons reasons;
+  reasons.workspace = true;
+  fake_gemini_service_->SetIneligibilityReasons(reasons);
+  InsertActiveWebState();
+
+  // Offline, a restricted workspace falls back to showing the button.
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  [mediator_ geminiAvailabilityChanged:YES];
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  // `SetConnectionTypeAndNotifyObservers` runs until idle, so the observer has
+  // been notified once it returns.
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  mock_network->SetConnectionTypeAndNotifyObservers(
+      net::NetworkChangeNotifier::CONNECTION_WIFI);
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }

@@ -18,6 +18,7 @@
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_coordinator.h"
 #import "ios/chrome/browser/menu/ui_bundled/browser_action_factory.h"
@@ -63,6 +64,7 @@
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/toolbar/coordinator/buttons/toolbar_buttons_mediator.h"
 #import "ios/chrome/browser/toolbar/coordinator/main_toolbar_mediator.h"
 #import "ios/chrome/browser/toolbar/coordinator/toolbar_mediator.h"
@@ -1524,6 +1526,9 @@ inline LayoutStateToolbarPassKey PassKey() {
                                 regularProfile)
          templateURLService:ios::TemplateURLServiceFactory::GetForProfile(
                                 regularProfile)
+            identityManager:IdentityManagerFactory::GetForProfile(
+                                regularProfile)
+              geminiService:GeminiServiceFactory::GetForProfile(regularProfile)
          geminiBrowserAgent:GeminiBrowserAgent::FromBrowser(browser)];
   _toolbarButtonsMediator.navigationBrowserAgent =
       WebNavigationBrowserAgent::FromBrowser(browser);

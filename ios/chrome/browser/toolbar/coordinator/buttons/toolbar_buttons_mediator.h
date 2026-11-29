@@ -13,6 +13,7 @@ class AuthenticationService;
 @class BrowserActionFactory;
 class GeminiBrowserAgent;
 @protocol GeminiCommands;
+class GeminiService;
 class PrefService;
 class ProfileIOS;
 @protocol SceneCommands;
@@ -22,10 +23,13 @@ class TemplateURLService;
 @class ToolbarButtonsMediator;
 @protocol ToolbarTabGridMenuConsumer;
 class WebNavigationBrowserAgent;
+class WebStateList;
+namespace signin {
+class IdentityManager;
+}  // namespace signin
 namespace web {
 class WebState;
 }  // namespace web
-class WebStateList;
 
 // Delegate for events in `ToolbarButtonsMediator`.
 @protocol ToolbarButtonsMediatorDelegate <NSObject>
@@ -73,6 +77,8 @@ class WebStateList;
                       prefService:(PrefService*)prefService
             authenticationService:(AuthenticationService*)authenticationService
                templateURLService:(TemplateURLService*)templateURLService
+                  identityManager:(signin::IdentityManager*)identityManager
+                    geminiService:(GeminiService*)geminiService
                geminiBrowserAgent:(GeminiBrowserAgent*)geminiBrowserAgent
     NS_DESIGNATED_INITIALIZER;
 

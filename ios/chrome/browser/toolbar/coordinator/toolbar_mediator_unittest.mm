@@ -160,6 +160,8 @@ class ToolbarMediatorTest : public PlatformTest,
         authenticationService:auth_service_
            templateURLService:ios::TemplateURLServiceFactory::GetForProfile(
                                   profile_.get())
+              identityManager:nullptr
+                geminiService:nullptr
            geminiBrowserAgent:gemini_browser_agent_];
     buttons_mediator_.navigationBrowserAgent =
         WebNavigationBrowserAgent::FromBrowser(browser_.get());

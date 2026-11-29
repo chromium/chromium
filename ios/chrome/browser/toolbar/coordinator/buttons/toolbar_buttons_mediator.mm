@@ -13,13 +13,16 @@
 #import "components/policy/core/common/policy_pref_names.h"
 #import "components/prefs/ios/pref_observer_bridge.h"
 #import "components/prefs/pref_change_registrar.h"
+#import "components/signin/public/identity_manager/objc/identity_manager_observer_bridge.h"
 #import "ios/chrome/browser/bubble/model/tab_based_iph_browser_agent.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent_observer_bridge.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_service_observer_bridge.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_availability.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intents/model/intents_donation_helper.h"
+#import "ios/chrome/browser/net/model/network_change_observer_bridge.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
 #import "ios/chrome/browser/ntp/shared/metrics/home_metrics.h"
@@ -34,6 +37,7 @@
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
+#import "ios/chrome/browser/signin/model/authentication_service_observer_bridge.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_menu_factory.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_menu_factory_delegate.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_buttons_consumer.h"
@@ -63,8 +67,12 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
 
 }  // namespace
 
-@interface ToolbarButtonsMediator () <CRWWebStateObserver,
+@interface ToolbarButtonsMediator () <AuthenticationServiceObserving,
+                                      CRWWebStateObserver,
                                       GeminiBrowserAgentObserving,
+                                      GeminiServiceObserving,
+                                      IdentityManagerObserving,
+                                      NetworkChangeObserving,
                                       PrefObserverDelegate,
                                       ToolbarButtonMenuFactoryDelegate,
                                       WebStateListObserving>
@@ -79,6 +87,12 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
   ToolbarButtonMenuFactory* _buttonMenuFactory;
   raw_ptr<PrefService> _prefService;
   raw_ptr<AuthenticationService> _authenticationService;
+  std::unique_ptr<AuthenticationServiceObserverBridge>
+      _authenticationServiceObserver;
+  std::unique_ptr<signin::IdentityManagerObserverBridge>
+      _identityManagerObserver;
+  std::unique_ptr<GeminiServiceObserverBridge> _geminiServiceObserver;
+  std::unique_ptr<NetworkChangeObserverBridge> _networkChangeObserver;
   raw_ptr<ProfileIOS> _profile;
   std::unique_ptr<PrefChangeRegistrar> _prefChangeRegistrar;
   std::unique_ptr<PrefObserverBridge> _prefObserverBridge;
@@ -99,6 +113,8 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
                       prefService:(PrefService*)prefService
             authenticationService:(AuthenticationService*)authenticationService
                templateURLService:(TemplateURLService*)templateURLService
+                  identityManager:(signin::IdentityManager*)identityManager
+                    geminiService:(GeminiService*)geminiService
                geminiBrowserAgent:(GeminiBrowserAgent*)geminiBrowserAgent {
   self = [super init];
   if (self) {
@@ -126,6 +142,25 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
     _newTabMenu = [_buttonMenuFactory deferredMenuForNewTabButton];
 
     _authenticationService = authenticationService;
+    // Sign-in state, Gemini eligibility (e.g. workspace policy) and network
+    // connectivity all feed `IsGeminiAvailable`, so observe them to keep the
+    // assistant button in sync.
+    if (_authenticationService) {
+      _authenticationServiceObserver =
+          std::make_unique<AuthenticationServiceObserverBridge>(
+              _authenticationService, self);
+    }
+    if (identityManager) {
+      _identityManagerObserver =
+          std::make_unique<signin::IdentityManagerObserverBridge>(
+              identityManager, self);
+    }
+    if (geminiService) {
+      _geminiServiceObserver =
+          std::make_unique<GeminiServiceObserverBridge>(self, geminiService);
+    }
+    _networkChangeObserver =
+        std::make_unique<NetworkChangeObserverBridge>(self);
     CHECK(prefService);
     _prefService = prefService;
     _prefChangeRegistrar = std::make_unique<PrefChangeRegistrar>();
@@ -191,6 +226,10 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
   _prefChangeRegistrar.reset();
   _prefObserverBridge.reset();
   _prefService = nullptr;
+  _authenticationServiceObserver.reset();
+  _identityManagerObserver.reset();
+  _geminiServiceObserver.reset();
+  _networkChangeObserver.reset();
   _authenticationService = nullptr;
   _profile = nullptr;
   _delegate = nil;
@@ -440,6 +479,31 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
 }
 
 - (void)geminiAvailabilityChanged:(BOOL)available {
+  [self updateConsumersAssistantButton:_activeConsumers.allObjects];
+}
+
+#pragma mark - AuthenticationServiceObserving
+
+- (void)onServiceStatusChanged {
+  [self updateConsumersAssistantButton:_activeConsumers.allObjects];
+}
+
+#pragma mark - GeminiServiceObserving
+
+- (void)geminiEligibilityDidChange {
+  [self updateConsumersAssistantButton:_activeConsumers.allObjects];
+}
+
+#pragma mark - IdentityManagerObserving
+
+- (void)primaryAccountDidChange:
+    (const signin::PrimaryAccountChangeEvent&)event {
+  [self updateConsumersAssistantButton:_activeConsumers.allObjects];
+}
+
+#pragma mark - NetworkChangeObserving
+
+- (void)onNetworkChanged:(net::NetworkChangeNotifier::ConnectionType)type {
   [self updateConsumersAssistantButton:_activeConsumers.allObjects];
 }
 
