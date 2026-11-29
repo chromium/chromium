@@ -13,7 +13,6 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/types/expected.h"
-#include "base/values.h"
 #include "build/build_config.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/common/child_process_id.h"
@@ -28,14 +27,15 @@
 #include "services/network/public/mojom/url_loader_factory.mojom-forward.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/native_ui_types.h"
-#include "url/gurl.h"
 
 class ExtensionFunction;
 class ExtensionFunctionRegistry;
+class GURL;
 
 namespace base {
 class CommandLine;
 class FilePath;
+class ListValue;
 class RefCountedMemory;
 class Version;
 }  // namespace base

@@ -14,6 +14,7 @@
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
+#include "base/values.h"
 #include "components/safe_browsing/core/browser/db/sb_protocol_config.h"
 #include "components/update_client/configurator.h"
 #include "components/update_client/update_client.h"
