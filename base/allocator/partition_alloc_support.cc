@@ -730,14 +730,19 @@ void DanglingRawPtrReleased(uintptr_t id) {
 }
 
 void CheckDanglingRawPtrBufferEmpty() {
-  internal::PartitionAutoLock guard(g_stack_trace_buffer_lock);
+  // Move entries out under the lock so we don't hold g_stack_trace_buffer_lock
+  // while allocating/symbolizing/logging (which could re-enter the allocator
+  // and deadlock).
+  DanglingRawPtrBuffer leaked_entries;
+  {
+    internal::PartitionAutoLock guard(g_stack_trace_buffer_lock);
+    leaked_entries = std::exchange(g_stack_trace_buffer, {});
+  }
 
   // TODO(crbug.com/40260713): Check for leaked refcount on Android.
-#if BUILDFLAG(IS_ANDROID)
-  g_stack_trace_buffer = DanglingRawPtrBuffer();
-#else
+#if !BUILDFLAG(IS_ANDROID)
   bool errors = false;
-  for (const auto& entry : g_stack_trace_buffer) {
+  for (const auto& entry : leaked_entries) {
     if (!entry) {
       continue;
     }
