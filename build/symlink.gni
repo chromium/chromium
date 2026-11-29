@@ -12,6 +12,7 @@ template("symlink") {
                            [
                              "data_deps",
                              "deps",
+                             "metadata",
                              "testonly",
                              "visibility",
                            ])
@@ -52,6 +53,7 @@ template("binary_symlink") {
   symlink(target_name) {
     forward_variables_from(invoker,
                            [
+                             "metadata",
                              "output",
                              "testonly",
                              "visibility",

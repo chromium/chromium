@@ -174,6 +174,13 @@ stderr:
   def test_list_with_gn_target(self):
     self._run_test('list', gn_target='//foo')
 
+  def test_list_with_gn_target_exclude_build_tool_deps(self):
+    self._run_test(
+      'list',
+      gn_target='//foo',
+      extra_args=['--exclude-build-tool-deps'],
+    )
+
   def test_license_file_txt(self):
     self._run_test(
       'license_file',

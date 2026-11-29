@@ -7,6 +7,7 @@ directories.
 """
 
 import argparse
+import collections
 import csv
 import html
 import io
@@ -20,7 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Set, Union
 
 from spdx_writer import SpdxWriter
 
@@ -105,6 +106,7 @@ PRUNE_PATHS = set(
     os.path.join('third_party', 'gnu_binutils'),
     os.path.join('third_party', 'gold'),
     os.path.join('third_party', 'gperf'),
+    os.path.join('third_party', 'instrumented_libs'),
     os.path.join('third_party', 'llvm'),
     os.path.join('third_party', 'llvm-bootstrap'),
     os.path.join('third_party', 'llvm-bootstrap-install'),
@@ -959,6 +961,134 @@ def GetThirdPartyDepsFromGNDepsOutput(
   return third_party_deps
 
 
+# Toolchains that are always distinct from `default_toolchain` across all OSes
+# and architectures and exclusively build host-side build tools.
+_ALWAYS_HOST_TOOLCHAIN_SUFFIXES = (
+  '_for_rust_host_build_tools)',
+  '_host_with_system_allocator)',
+)
+
+
+def _ParseGnDescJson(stdout: str) -> Dict[str, Any]:
+  """Parses JSON from `gn desc --format=json`, skipping leading warnings."""
+  # GN writes warnings (e.g. unused GN args, https://crbug.com/444024516) to
+  # stdout before the top-level JSON object, which starts at column 0.
+  decoder = json.JSONDecoder()
+  for match in re.finditer(r'(?m)^\{', stdout):
+    try:
+      obj, end = decoder.raw_decode(stdout, match.start())
+      if not stdout[end:].strip():
+        return obj
+    except json.JSONDecodeError:
+      continue
+  raise RuntimeError(f'No JSON object found in gn desc output:\n{stdout}')
+
+
+def _CanonicalizeGnLabel(label: str) -> str:
+  """Expands shorthand GN labels (e.g. `//foo/bar` -> `//foo/bar:bar`)."""
+  toolchain = ''
+  if '(' in label:
+    label, rest = label.split('(', 1)
+    toolchain = '(' + rest
+  if ':' not in label:
+    label = label.rstrip('/')
+    target_name = label.rsplit('/', 1)[-1]
+    label = f'{label}:{target_name}'
+  return label + toolchain
+
+
+def _CollectNonDefaultToolchains(
+  deps_by_target: Dict[str, Dict[str, Any]],
+) -> Set[str]:
+  """Returns all explicit toolchain labels present in `gn desc` output.
+
+  `gn desc --format=json` omits the toolchain suffix on targets in
+  `default_toolchain` and appends `(<toolchain>)` to all other targets.
+  """
+  toolchains: Set[str] = set()
+  for target, info in deps_by_target.items():
+    if '(' in target and target.endswith(')'):
+      toolchains.add(target[target.index('(') + 1 : -1])
+    for dep in info.get('deps', ()):
+      if '(' in dep and dep.endswith(')'):
+        toolchains.add(dep[dep.index('(') + 1 : -1])
+  return toolchains
+
+
+def _NormalizeGnLabel(label: str, non_default_toolchains: Set[str]) -> str:
+  """Canonicalizes a GN label and strips the default toolchain suffix.
+
+  GN templates populate `metadata.build_tool_deps` using `label_with_toolchain`,
+  while `gn desc --format=json` omits `(default_toolchain)`. Any toolchain
+  suffix not present in `non_default_toolchains` corresponds to
+  `default_toolchain` and is stripped so labels match `deps_by_target`.
+  """
+  label = _CanonicalizeGnLabel(label)
+  if '(' in label and label.endswith(')'):
+    label_no_tc, tc_part = label.split('(', 1)
+    if tc_part[:-1] not in non_default_toolchains:
+      return label_no_tc
+  return label
+
+
+def _CollectTargetBuildFilesFromGnGraph(
+  scan_root: str,
+  gn_target: str,
+  deps_by_target: Dict[str, Dict[str, Any]],
+  metadata_by_target: Dict[str, Dict[str, Any]],
+) -> List[str]:
+  """Walks the GN dep graph from `gn_target`, skipping build-tool edges.
+
+  Edges listed in a node's `metadata.build_tool_deps` (normalized from
+  `label_with_toolchain`) and edges targeting always-host toolchains (e.g.
+  `*_for_rust_host_build_tools`) are not traversed. Targets still reachable
+  through any non-build-tool edge are retained, and reachable labels are mapped
+  to their `BUILD.gn` paths.
+  """
+  non_default_toolchains = _CollectNonDefaultToolchains(deps_by_target)
+  root = _NormalizeGnLabel(gn_target, non_default_toolchains)
+  if root not in deps_by_target:
+    raise RuntimeError(f'GN target {root!r} not found in gn desc output.')
+
+  reachable_deps = set()
+  queue = collections.deque([root])
+  while queue:
+    node = queue.popleft()
+    build_tool_deps = {
+      _NormalizeGnLabel(dep, non_default_toolchains)
+      for dep in metadata_by_target.get(node, {})
+      .get('metadata', {})
+      .get('build_tool_deps', ())
+    }
+    for dep in deps_by_target.get(node, {}).get('deps', ()):
+      if dep in build_tool_deps or dep.endswith(
+        _ALWAYS_HOST_TOOLCHAIN_SUFFIXES
+      ):
+        continue
+      if dep not in reachable_deps:
+        reachable_deps.add(dep)
+        queue.append(dep)
+
+  build_files = set()
+  for label in reachable_deps:
+    label_no_tc = label.split('(', 1)[0]
+    if not label_no_tc.startswith('//') or ':' not in label_no_tc:
+      continue
+    pkg_dir = label_no_tc[2 : label_no_tc.find(':')]
+    rel_parts = [p for p in pkg_dir.split('/') if p]
+    build_files.add(os.path.join(scan_root, *rel_parts, 'BUILD.gn'))
+  return sorted(build_files)
+
+
+def _RunGnDesc(cmd: List[str]) -> str:
+  proc = subprocess.run(cmd, stdout=subprocess.PIPE, encoding='utf-8')
+  if proc.returncode:
+    sys.stderr.write('Failed: ' + shlex.join(cmd) + '\n')
+    sys.stderr.write(proc.stdout)
+    sys.exit(1)
+  return proc.stdout
+
+
 def FindThirdPartyDeps(
   gn_out_dir: str,
   gn_target: str,
@@ -966,6 +1096,7 @@ def FindThirdPartyDeps(
   exclude_dirs: Optional[List[str]] = None,
   extra_third_party_dirs: Optional[List[str]] = None,
   extra_allowed_dirs: Optional[List[str]] = None,
+  exclude_build_tool_deps: bool = False,
 ):
   if not gn_out_dir:
     raise RuntimeError("--gn-out-dir is required if --gn-target is used.")
@@ -983,23 +1114,24 @@ def FindThirdPartyDeps(
     # "gn gen" is slow and requires too much memory.
     with open(os.path.join(tmp_dir, "build.ninja"), "w") as w:
       pass
-    cmd = _GnBinary() + [
-      "desc",
-      "--root=%s" % scan_root,
-      tmp_dir,
-      gn_target,
-      "deps",
-      "--as=buildfile",
-      "--all",
-    ]
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, encoding='utf-8')
-    if proc.returncode:
-      sys.stderr.write('Failed: ' + shlex.join(cmd) + '\n')
-      sys.stderr.write(proc.stdout)
-      sys.exit(1)
-    # Filter out any warnings messages. E.g. those about unused GN args.
-    # https://crbug.com/444024516
-    gn_deps = [l for l in proc.stdout.splitlines() if l.endswith('BUILD.gn')]
+    base_cmd = _GnBinary() + ["desc", "--root=%s" % scan_root, tmp_dir]
+    if exclude_build_tool_deps:
+      deps_by_target = _ParseGnDescJson(
+        _RunGnDesc(base_cmd + ["//*", "deps", "--format=json"])
+      )
+      metadata_by_target = _ParseGnDescJson(
+        _RunGnDesc(base_cmd + ["//*", "metadata", "--format=json"])
+      )
+      gn_deps = _CollectTargetBuildFilesFromGnGraph(
+        scan_root, gn_target, deps_by_target, metadata_by_target
+      )
+    else:
+      stdout = _RunGnDesc(
+        base_cmd + [gn_target, "deps", "--as=buildfile", "--all"]
+      )
+      # Filter out any warnings messages. E.g. those about unused GN args.
+      # https://crbug.com/444024516
+      gn_deps = [l for l in stdout.splitlines() if l.endswith('BUILD.gn')]
 
   third_party_deps = GetThirdPartyDepsFromGNDepsOutput(
     scan_root, gn_deps, exclude_dirs, extra_allowed_dirs
@@ -1025,6 +1157,7 @@ def _DiscoverMetadatas(args):
       args.exclude_dirs,
       extra_third_party_dirs,
       args.extra_allowed_dirs,
+      exclude_build_tool_deps=args.exclude_build_tool_deps,
     )
 
     # Sanity-check to raise a build error if invalid gn_... settings are
@@ -1546,6 +1679,15 @@ def _AddCommonArgs(parser):
   )
   parser.add_argument('--gn-target', help='GN target to scan for dependencies.')
   parser.add_argument(
+    '--exclude-build-tool-deps',
+    action='store_true',
+    help=(
+      'When scanning --gn-target, walk the GN dependency graph and exclude '
+      'build-time host tool edges tagged via metadata.build_tool_deps (and '
+      'always-host toolchains such as *_for_rust_host_build_tools).'
+    ),
+  )
+  parser.add_argument(
     '--enable-warnings',
     action='store_true',
     help='Enables warning logs when processing directory metadata for '
@@ -1631,6 +1773,8 @@ def main():
   sub_parser.add_argument('output_file')
 
   args = parser.parse_args()
+  if args.exclude_build_tool_deps and not args.gn_target:
+    parser.error('--exclude-build-tool-deps requires --gn-target.')
   args.extra_third_party_dirs = action_helpers.parse_gn_list(
     args.extra_third_party_dirs
   )

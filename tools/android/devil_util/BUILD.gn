@@ -25,6 +25,14 @@ if (is_android) {
     binary_symlink("devil_util_host") {
       binary_label = ":devil_util_bin($host_toolchain)"
       output_name = "devil_util_host"
+
+      # Record devil_util_bin($host_toolchain) as a host build-tool edge so
+      # //tools/licenses/licenses.py (and Cronet dependency checks) exclude
+      # host-only dependencies from shipped license and dependency lists.
+      metadata = {
+        build_tool_deps =
+            [ get_label_info(binary_label, "label_with_toolchain") ]
+      }
     }
   }
 }

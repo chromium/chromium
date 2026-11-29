@@ -30,8 +30,10 @@
 #
 #   depfile
 #   deps
+#   metadata
 #   visibility   (all optional)
-#       Same meaning as action/action_foreach.
+#       Same meaning as action/action_foreach. (compiled_action sets
+#       metadata.build_tool_deps.)
 #
 #
 # Example of usage:
@@ -135,6 +137,17 @@ template("compiled_action") {
       ]
       deps += [ "//third_party/instrumented_libs:ld-linux($host_toolchain)" ]
     }
+
+    # Record host build-tool dependency edges so //tools/licenses/licenses.py
+    # (and Cronet dependency checks) can exclude build-time-only host tool
+    # dependencies from shipped license and dependency lists. Entries always
+    # use "label_with_toolchain"; Python consumers normalize default_toolchain.
+    metadata = {
+      if (defined(invoker.metadata)) {
+        forward_variables_from(invoker.metadata, "*")
+      }
+      build_tool_deps = [ get_label_info(host_tool, "label_with_toolchain") ]
+    }
   }
 }
 
@@ -194,6 +207,16 @@ template("compiled_action_foreach") {
         configs += [ _msan_config ]
       }
       deps += [ "//third_party/instrumented_libs:ld-linux($host_toolchain)" ]
+    }
+
+    # Record host build-tool dependency edges so //tools/licenses/licenses.py
+    # (and Cronet dependency checks) can exclude build-time-only host tool
+    # dependencies from shipped license and dependency lists.
+    metadata = {
+      if (defined(invoker.metadata)) {
+        forward_variables_from(invoker.metadata, "*")
+      }
+      build_tool_deps = [ get_label_info(host_tool, "label_with_toolchain") ]
     }
   }
 }

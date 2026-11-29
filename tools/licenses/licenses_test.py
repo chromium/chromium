@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPOSITORY_ROOT = os.path.abspath(
     os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -176,6 +177,218 @@ class GetLicenseUrlsTest(unittest.TestCase):
         with open(non_repo_file, 'w') as f:
             f.write('Dummy')
         self.assertIsNone(licenses._ResolveGitLicenseUrl(non_repo_file))
+
+
+class CollectTargetBuildFilesFromGnGraphTest(unittest.TestCase):
+    def test_skips_build_tool_deps_in_native_and_cross_builds(self):
+        # Cross-build graph where host_toolchain != default_toolchain, plus a
+        # build tool in default_toolchain tagged with label_with_toolchain.
+        deps_by_target = {
+            '//app:app': {
+                'deps': [
+                    '//:root_target',
+                    '//base:base',
+                    '//net/domains:gen_gperf',
+                    '//third_party/rust/crate:lib',
+                    '//chrome/updater:extract_syms',
+                ],
+            },
+            '//:root_target': {'deps': []},
+            '//base:base': {'deps': ['//third_party/boringssl:boringssl']},
+            '//third_party/boringssl:boringssl': {'deps': []},
+            '//net/domains:gen_gperf': {
+                'deps': [
+                    '//net/tools/tld_cleanup:tld_cleanup',
+                    '//third_party/icu:copy_icudata('
+                    '//build/toolchain/linux:clang_x64)',
+                ],
+            },
+            '//net/tools/tld_cleanup:tld_cleanup': {
+                'deps': ['//third_party/icu:icuuc'],
+            },
+            '//third_party/icu:icuuc': {'deps': []},
+            (
+                '//third_party/icu:copy_icudata('
+                '//build/toolchain/linux:clang_x64)'
+            ): {'deps': []},
+            '//third_party/rust/crate:lib': {
+                'deps': [
+                    '//third_party/rust/syn/v2:lib('
+                    '//build/toolchain/linux:'
+                    'clang_x64_for_rust_host_build_tools)',
+                ],
+            },
+            '//chrome/updater:extract_syms': {
+                'deps': [
+                    '//third_party/breakpad:dump_syms('
+                    '//build/toolchain/linux:'
+                    'clang_x64_host_with_system_allocator)',
+                ],
+            },
+        }
+        metadata_by_target = {
+            '//net/domains:gen_gperf': {
+                'metadata': {
+                    'build_tool_deps': [
+                        # Tagged with label_with_toolchain for default_toolchain
+                        # (omitted by gn desc in deps_by_target).
+                        '//net/tools/tld_cleanup:tld_cleanup('
+                        '//build/toolchain/android:android_clang_arm64)',
+                        '//third_party/icu:copy_icudata('
+                        '//build/toolchain/linux:clang_x64)',
+                    ],
+                },
+            },
+        }
+        result = licenses._CollectTargetBuildFilesFromGnGraph(
+            '/repo', '//app', deps_by_target, metadata_by_target
+        )
+        self.assertEqual(
+            result,
+            [
+                os.path.join('/repo', 'BUILD.gn'),
+                os.path.join('/repo', 'base', 'BUILD.gn'),
+                os.path.join('/repo', 'chrome', 'updater', 'BUILD.gn'),
+                os.path.join('/repo', 'net', 'domains', 'BUILD.gn'),
+                os.path.join('/repo', 'third_party', 'boringssl', 'BUILD.gn'),
+                os.path.join(
+                    '/repo', 'third_party', 'rust', 'crate', 'BUILD.gn'
+                ),
+            ],
+        )
+
+    def test_cross_build_host_tool_tag_does_not_skip_same_target_in_default_tc(
+        self,
+    ):
+        deps_by_target = {
+            '//app:app': {
+                'deps': [
+                    '//shared/tool:tool',
+                    '//shared/tool:tool(//build/toolchain/linux:clang_x64)',
+                ],
+            },
+            '//shared/tool:tool': {'deps': ['//third_party/shipped:lib']},
+            '//third_party/shipped:lib': {'deps': []},
+            '//shared/tool:tool(//build/toolchain/linux:clang_x64)': {
+                'deps': [
+                    '//third_party/host_only:lib('
+                    '//build/toolchain/linux:clang_x64)',
+                ],
+            },
+            '//third_party/host_only:lib(//build/toolchain/linux:clang_x64)': {
+                'deps': [],
+            },
+        }
+        metadata_by_target = {
+            '//app:app': {
+                'metadata': {
+                    'build_tool_deps': [
+                        '//shared/tool:tool(//build/toolchain/linux:clang_x64)',
+                    ],
+                },
+            },
+        }
+        result = licenses._CollectTargetBuildFilesFromGnGraph(
+            '/repo', '//app:app', deps_by_target, metadata_by_target
+        )
+        self.assertEqual(
+            result,
+            [
+                os.path.join('/repo', 'shared', 'tool', 'BUILD.gn'),
+                os.path.join('/repo', 'third_party', 'shipped', 'BUILD.gn'),
+            ],
+        )
+
+    def test_retains_dep_reachable_via_both_build_tool_and_target_edge(self):
+        deps_by_target = {
+            '//app:app': {'deps': ['//net:gen', '//third_party/icu:icuuc']},
+            '//net:gen': {'deps': ['//net:tool']},
+            '//net:tool': {'deps': ['//third_party/icu:icuuc']},
+            '//third_party/icu:icuuc': {'deps': []},
+        }
+        metadata_by_target = {
+            '//net:gen': {
+                'metadata': {
+                    'build_tool_deps': [
+                        '//net:tool(//build/toolchain/linux:clang_x64)',
+                    ],
+                },
+            },
+        }
+        result = licenses._CollectTargetBuildFilesFromGnGraph(
+            '/repo', '//app:app', deps_by_target, metadata_by_target
+        )
+        self.assertEqual(
+            result,
+            [
+                os.path.join('/repo', 'net', 'BUILD.gn'),
+                os.path.join('/repo', 'third_party', 'icu', 'BUILD.gn'),
+            ],
+        )
+
+    def test_retains_secondary_target_toolchain_when_untagged(self):
+        deps_by_target = {
+            '//app:app': {
+                'deps': [
+                    '//third_party/icu:icuuc('
+                    '//build/toolchain/android:android_clang_arm)',
+                ],
+            },
+            '//third_party/icu:icuuc('
+            '//build/toolchain/android:android_clang_arm)': {'deps': []},
+        }
+        result = licenses._CollectTargetBuildFilesFromGnGraph(
+            '/repo', '//app:app', deps_by_target, {}
+        )
+        self.assertEqual(
+            result,
+            [os.path.join('/repo', 'third_party', 'icu', 'BUILD.gn')],
+        )
+
+    def test_parse_gn_desc_json_skips_leading_warnings(self):
+        stdout = (
+            'WARNING at build arg file:1:1: Build argument has no effect.\n'
+            'foo = { bar = 1 }\n'
+            '{\n'
+            '  "//a:b": {"deps": []}\n'
+            '}\n'
+        )
+        self.assertEqual(
+            licenses._ParseGnDescJson(stdout), {'//a:b': {'deps': []}}
+        )
+
+    def test_canonicalize_gn_label(self):
+        self.assertEqual(
+            licenses._CanonicalizeGnLabel('//tools/android/devil_util'),
+            '//tools/android/devil_util:devil_util',
+        )
+        self.assertEqual(
+            licenses._CanonicalizeGnLabel('//tools/android/devil_util/'),
+            '//tools/android/devil_util:devil_util',
+        )
+        self.assertEqual(
+            licenses._CanonicalizeGnLabel(
+                '//tools/android/devil_util/(//build/toolchain/linux:clang_x64)'
+            ),
+            '//tools/android/devil_util:devil_util('
+            '//build/toolchain/linux:clang_x64)',
+        )
+
+    def test_raises_when_root_target_missing(self):
+        with self.assertRaisesRegex(RuntimeError, 'not found in gn desc'):
+            licenses._CollectTargetBuildFilesFromGnGraph(
+                '/repo', '//missing:target', {}, {}
+            )
+
+    def test_cli_requires_gn_target(self):
+        argv = ['licenses.py', 'list', '--exclude-build-tool-deps']
+        with (
+            mock.patch.object(sys, 'argv', argv),
+            mock.patch.object(sys, 'stderr'),
+            self.assertRaises(SystemExit) as ctx,
+        ):
+            licenses.main()
+        self.assertEqual(ctx.exception.code, 2)
 
 
 if __name__ == '__main__':
