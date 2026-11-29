@@ -137,10 +137,8 @@ TEST(PartitionAllocDanglingPtrChecks, FreeNotRecorded) {
                       "released at:")));
 }
 
-// TODO(crbug.com/40260713): Check for leaked refcount on Android.
-#if BUILDFLAG(IS_ANDROID)
-// Some raw_ptr might never release their refcount. Make sure this cause a
-// crash on exit.
+// Some raw_ptr might never release their refcount. Make sure this causes a
+// crash at test end / exit.
 TEST(PartitionAllocDanglingPtrChecks, ReleaseNotRecorded) {
   EXPECT_DEATH(
       {
@@ -153,7 +151,6 @@ TEST(PartitionAllocDanglingPtrChecks, ReleaseNotRecorded) {
                 "\n\n"
                 "Memory was released on:"));
 }
-#endif
 
 // Getting the same allocation reported twice in a row, without matching
 // `DanglingRawPtrReleased` in between is unexpected. Make sure this kind of
