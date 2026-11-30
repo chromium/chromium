@@ -273,7 +273,7 @@ class ReadAloudService
   // dropped. Only `FeedbackType::kPositive` and `FeedbackType::kNegative` are
   // accepted; `reasons` are deduplicated for negative feedback and ignored for
   // positive feedback.
-  bool SendAiPlaybackFeedback(
+  virtual bool SendAiPlaybackFeedback(
       content::WebContents* web_contents,
       AiPlaybackFeedbackSurface surface,
       FeedbackType feedback_type,

@@ -297,8 +297,8 @@ declare namespace chrome {
 
     // Called when the user submits AI playback feedback from the AI Playback
     // header buttons or the negative feedback dialog.
-    function sendAiPlaybackFeedback(
-        isPositive: boolean, reasons: string[], otherText: string): void;
+    function sendAiPlaybackFeedback(isPositive: boolean, reasons: string[]):
+        void;
 
     // Called when the Read Anything panel is scrolled.
     function onScroll(onSelection: boolean): void;

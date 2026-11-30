@@ -358,6 +358,8 @@ class ReadAnythingAppController
   void OnIsSpeechActiveChanged(bool is_speech_active);
   void OnIsAudioCurrentlyPlayingChanged(bool is_audio_currently_playing);
   void OnAiPlaybackStateChanged(bool enabled);
+  void SendAiPlaybackFeedback(bool is_positive,
+                              const std::vector<std::string>& reasons);
   std::string GetValidatedFontName(const std::string& font) const;
   std::vector<std::string> GetAllFonts() const;
   void OnNoTextContent();

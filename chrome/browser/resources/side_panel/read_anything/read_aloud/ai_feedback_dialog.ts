@@ -14,6 +14,7 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import {getCss} from './ai_feedback_dialog.css.js';
 import {getHtml} from './ai_feedback_dialog.html.js';
 
+// LINT.IfChange(AiNegativeFeedbackReason)
 export enum AiNegativeFeedbackReason {
   NOT_FACTUALLY_CORRECT = 'not-factually-correct',
   BAD_VOICE = 'bad-voice',
@@ -21,6 +22,7 @@ export enum AiNegativeFeedbackReason {
   OFFENSIVE = 'offensive-content',
   TECHNICAL_ISSUE = 'technical-issue',
 }
+// LINT.ThenChange(//chrome/renderer/accessibility/read_anything/read_anything_app_controller.cc:AiPlaybackNegativeFeedbackReason)
 
 export interface AiFeedbackOption {
   id: AiNegativeFeedbackReason;

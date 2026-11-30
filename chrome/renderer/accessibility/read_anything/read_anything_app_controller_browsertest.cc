@@ -152,6 +152,10 @@ class MockReadAnythingUntrustedPageHandler
               (override));
   MOCK_METHOD(void, OnReadAloudAudioStateChange, (bool playing), (override));
   MOCK_METHOD(void, OnAiPlaybackStateChanged, (bool enabled), (override));
+  MOCK_METHOD(void,
+              OnAiPlaybackFeedback,
+              (read_anything::mojom::AiPlaybackFeedbackPtr feedback),
+              (override));
   MOCK_METHOD(void, LogExtensionState, (), (override));
   MOCK_METHOD(void,
               OnDistillationStatus,
@@ -1057,5 +1061,80 @@ TEST_F(ReadAnythingAppControllerTest, OnSendFeedback_ExposedToJavaScript) {
       features::kReadAnythingSendFeedback);
   EXPECT_CALL(page_handler_, OnSendFeedback()).Times(1);
   ExecuteJavaScriptForTests("chrome.readingMode.onSendFeedback();");
+  page_handler_.FlushForTesting();
+}
+
+class ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest
+    : public ReadAnythingAppControllerTest {
+ public:
+  ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kReadAnythingReadAloudExperimentalPlaybackUi);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+TEST_F(ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest,
+       SendAiPlaybackFeedback_ForwardsMappedNegativeReasons) {
+  auto expected = read_anything::mojom::AiPlaybackFeedback::NewNegative(
+      read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New(
+          /*not_factually_correct=*/true, /*bad_voice=*/true,
+          /*not_engaging=*/true, /*offensive_content=*/true,
+          /*technical_issue=*/true));
+  EXPECT_CALL(page_handler_,
+              OnAiPlaybackFeedback(testing::Eq(std::ref(expected))))
+      .Times(1);
+
+  ExecuteJavaScriptForTests(
+      "chrome.readingMode.sendAiPlaybackFeedback("
+      "  false,"
+      "  ['not-factually-correct', 'bad-voice', 'bad-voice', 'not-engaging',"
+      "   'offensive-content', 'technical-issue', 'unknown-key']);");
+  page_handler_.FlushForTesting();
+}
+
+TEST_F(ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest,
+       SendAiPlaybackFeedback_IgnoresEmptyOrUnknownNegativeReasons) {
+  EXPECT_CALL(page_handler_, OnAiPlaybackFeedback).Times(0);
+  ExecuteJavaScriptForTests(
+      "chrome.readingMode.sendAiPlaybackFeedback(false, []);");
+  ExecuteJavaScriptForTests(
+      "chrome.readingMode.sendAiPlaybackFeedback(false, ['unknown-key']);");
+  page_handler_.FlushForTesting();
+}
+
+TEST_F(ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest,
+       SendAiPlaybackFeedback_ForwardsPositiveFeedback) {
+  auto expected = read_anything::mojom::AiPlaybackFeedback::NewPositive({});
+  EXPECT_CALL(page_handler_,
+              OnAiPlaybackFeedback(testing::Eq(std::ref(expected))))
+      .Times(1);
+  ExecuteJavaScriptForTests(
+      "chrome.readingMode.sendAiPlaybackFeedback(true, ['bad-voice']);");
+  page_handler_.FlushForTesting();
+}
+
+class ReadAnythingAppControllerAiPlaybackFeedbackDisabledTest
+    : public ReadAnythingAppControllerTest {
+ public:
+  ReadAnythingAppControllerAiPlaybackFeedbackDisabledTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        features::kReadAnythingReadAloudExperimentalPlaybackUi);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+TEST_F(ReadAnythingAppControllerAiPlaybackFeedbackDisabledTest,
+       SendAiPlaybackFeedback_DoesNotForwardWhenFlagDisabled) {
+  EXPECT_CALL(page_handler_, OnAiPlaybackFeedback).Times(0);
+
+  ExecuteJavaScriptForTests(
+      "chrome.readingMode.sendAiPlaybackFeedback(true, []);");
+  ExecuteJavaScriptForTests(
+      "chrome.readingMode.sendAiPlaybackFeedback(false, ['bad-voice']);");
   page_handler_.FlushForTesting();
 }

@@ -30,3 +30,9 @@ feature kReadAloudServerSynthesizer {
   const string name = "ReadAloudServerSynthesizer";
   const bool default_state = false;
 };
+
+// Enable the experimental playback UI for Read Anything Read Aloud.
+feature kReadAnythingReadAloudExperimentalPlaybackUi {
+  const string name = "ReadAnythingReadAloudExperimentalPlaybackUi";
+  const bool default_state = false;
+};

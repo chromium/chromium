@@ -5,9 +5,11 @@
 #include "chrome/renderer/accessibility/read_anything/read_anything_app_controller.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -1547,6 +1549,8 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
           "onIsAudioCurrentlyPlayingChanged")
       .SetMethod<&ReadAnythingAppController::OnAiPlaybackStateChanged>(
           "onAiPlaybackStateChanged")
+      .SetMethod<&ReadAnythingAppController::SendAiPlaybackFeedback>(
+          "sendAiPlaybackFeedback")
       .SetMethod<&ReadAnythingAppController::RequestImageData>(
           "requestImageData")
       .SetMethod<&ReadAnythingAppController::GetImageBitmap>("getImageBitmap")
@@ -3013,6 +3017,37 @@ void ReadAnythingAppController::OnIsAudioCurrentlyPlayingChanged(
 
 void ReadAnythingAppController::OnAiPlaybackStateChanged(bool enabled) {
   page_handler_->OnAiPlaybackStateChanged(enabled);
+}
+
+void ReadAnythingAppController::SendAiPlaybackFeedback(
+    bool is_positive,
+    const std::vector<std::string>& reasons) {
+  if (!IsReadAnythingReadAloudExperimentalPlaybackUiEnabled()) {
+    return;
+  }
+  if (is_positive) {
+    page_handler_->OnAiPlaybackFeedback(
+        read_anything::mojom::AiPlaybackFeedback::NewPositive({}));
+    return;
+  }
+  using MojoReasons = read_anything::mojom::AiPlaybackNegativeFeedbackReasons;
+  // LINT.IfChange(AiPlaybackNegativeFeedbackReason)
+  auto mojo_reasons =
+      MojoReasons::New(std::ranges::contains(reasons, "not-factually-correct"),
+                       std::ranges::contains(reasons, "bad-voice"),
+                       std::ranges::contains(reasons, "not-engaging"),
+                       std::ranges::contains(reasons, "offensive-content"),
+                       std::ranges::contains(reasons, "technical-issue"));
+  // LINT.ThenChange(
+  //     //chrome/browser/resources/side_panel/read_anything/read_aloud/ai_feedback_dialog.ts:AiNegativeFeedbackReason,
+  //     //chrome/common/read_anything/read_anything.mojom:AiPlaybackNegativeFeedbackReasons
+  // )
+  if (*mojo_reasons == MojoReasons()) {
+    return;
+  }
+  page_handler_->OnAiPlaybackFeedback(
+      read_anything::mojom::AiPlaybackFeedback::NewNegative(
+          std::move(mojo_reasons)));
 }
 
 void ReadAnythingAppController::IncrementMetricCount(

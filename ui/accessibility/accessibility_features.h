@@ -318,8 +318,7 @@ AX_BASE_EXPORT BASE_DECLARE_FEATURE(kReadAnythingMenuShuffleExperiment);
 AX_BASE_EXPORT bool IsReadAnythingMenuShuffleExperimentEnabled();
 
 // Enable the experimental playback UI for Read Anything Read Aloud.
-AX_BASE_EXPORT BASE_DECLARE_FEATURE(
-    kReadAnythingReadAloudExperimentalPlaybackUi);
+using ax::mojom::features::kReadAnythingReadAloudExperimentalPlaybackUi;
 AX_BASE_EXPORT bool IsReadAnythingReadAloudExperimentalPlaybackUiEnabled();
 
 // Enable phrase highlighting in Read Anything Read Aloud.

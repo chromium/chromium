@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/webui/side_panel/read_anything/read_anything_untrusted_page_handler.h"
 
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,6 +27,8 @@
 #include "chrome/browser/feedback/show_feedback_page.h"
 #include "chrome/browser/language/language_model_manager_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/readaloud/read_aloud_service.h"
+#include "chrome/browser/readaloud/read_aloud_service_factory.h"
 #include "chrome/browser/reader_mode/reader_mode_service_factory.h"
 #include "chrome/browser/screen_ai/screen_ai_service_router.h"
 #include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
@@ -1276,6 +1280,69 @@ void ReadAnythingUntrustedPageHandler::OnAiPlaybackStateChanged(bool enabled) {
   iph_controller_->OnAiPlaybackStateChanged(enabled);
 }
 
+void ReadAnythingUntrustedPageHandler::OnAiPlaybackFeedback(
+    read_anything::mojom::AiPlaybackFeedbackPtr feedback) {
+  using Service = readaloud::ReadAloudService;
+  Service::FeedbackType feedback_type = Service::FeedbackType::kPositive;
+  std::vector<Service::NegativeFeedbackReason> service_reasons;
+  switch (feedback->which()) {
+    case read_anything::mojom::AiPlaybackFeedback::Tag::kPositive:
+      feedback_type = Service::FeedbackType::kPositive;
+      break;
+    case read_anything::mojom::AiPlaybackFeedback::Tag::kNegative: {
+      feedback_type = Service::FeedbackType::kNegative;
+      const auto& reasons = feedback->get_negative();
+      // LINT.IfChange(AiPlaybackNegativeFeedbackReasons)
+      if (reasons->not_factually_correct) {
+        service_reasons.push_back(
+            Service::NegativeFeedbackReason::kNotFactuallyCorrect);
+      }
+      if (reasons->bad_voice) {
+        service_reasons.push_back(Service::NegativeFeedbackReason::kBadVoice);
+      }
+      if (reasons->not_engaging) {
+        service_reasons.push_back(
+            Service::NegativeFeedbackReason::kNotEngaging);
+      }
+      if (reasons->offensive_content) {
+        service_reasons.push_back(
+            Service::NegativeFeedbackReason::kOffensiveContent);
+      }
+      if (reasons->technical_issue) {
+        service_reasons.push_back(
+            Service::NegativeFeedbackReason::kTechnicalIssue);
+      }
+      // LINT.ThenChange(//chrome/common/read_anything/read_anything.mojom:AiPlaybackNegativeFeedbackReasons)
+      if (service_reasons.empty()) {
+        receiver_.ReportBadMessage("AI Playback feedback has no reasons");
+        return;
+      }
+      break;
+    }
+  }
+
+  content::WebContents* contents =
+      main_observer_ ? main_observer_->web_contents() : nullptr;
+  if (!contents || !chrome::CanSubmitFeedback(profile_)) {
+    return;
+  }
+  // TODO(b/584339399): No-op until ReadAloudService playback is wired on
+  // desktop.
+  Service* service =
+      readaloud::ReadAloudServiceFactory::GetForProfileIfExists(profile_);
+  if (!service) {
+    return;
+  }
+  // Feedback uploads without a confirmation dialog; consume activation so a
+  // compromised renderer cannot send multiple IPCs from one click's window.
+  if (!ConsumeTransientUserActivation()) {
+    return;
+  }
+  service->SendAiPlaybackFeedback(
+      contents, Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+      feedback_type, service_reasons);
+}
+
 void ReadAnythingUntrustedPageHandler::UpdateForListenToThisPage(
     bool& playing) {
   if (playing) {
@@ -2454,4 +2521,9 @@ void ReadAnythingUntrustedPageHandler::OnLockStateChanged(bool locked) {
 bool ReadAnythingUntrustedPageHandler::HasTransientUserActivation() const {
   return web_ui_ && web_ui_->GetRenderFrameHost() &&
          web_ui_->GetRenderFrameHost()->HasTransientUserActivation();
+}
+
+bool ReadAnythingUntrustedPageHandler::ConsumeTransientUserActivation() {
+  return web_ui_ && web_ui_->GetRenderFrameHost() &&
+         web_ui_->GetRenderFrameHost()->ConsumeTransientUserActivation();
 }

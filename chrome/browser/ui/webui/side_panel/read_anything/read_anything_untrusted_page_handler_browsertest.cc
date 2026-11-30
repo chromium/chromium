@@ -35,6 +35,8 @@
 #include "chrome/browser/feedback/public/feedback_source.h"
 #include "chrome/browser/pdf/pdf_extension_test_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/readaloud/read_aloud_service.h"
+#include "chrome/browser/readaloud/read_aloud_service_factory.h"
 #include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -61,8 +63,10 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/user_education/mock_browser_user_education_interface.h"
 #include "components/feature_engagement/public/feature_constants.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/language_detection/core/constants.h"
 #include "components/pdf/browser/pdf_frame_util.h"
+#include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/translate/content/browser/content_translate_driver.h"
 #include "components/translate/content/browser/translate_waiter.h"
@@ -5300,4 +5304,154 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerUserEducationTest,
   handler_->OnLineFocusChanged(read_anything::mojom::LineFocus::kLineStatic,
                                read_anything::mojom::LineFocus::kLineStatic);
 }
+
+class MockReadAloudService : public readaloud::ReadAloudService {
+ public:
+  explicit MockReadAloudService(Profile* profile)
+      : readaloud::ReadAloudService(profile) {}
+  ~MockReadAloudService() override = default;
+  MOCK_METHOD(bool,
+              SendAiPlaybackFeedback,
+              (content::WebContents*,
+               AiPlaybackFeedbackSurface,
+               FeedbackType,
+               const std::vector<NegativeFeedbackReason>&),
+              (override));
+};
+
+class ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest
+    : public ReadAnythingUntrustedPageHandlerTest {
+ public:
+  ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest()
+      : ReadAnythingUntrustedPageHandlerTest(
+            {features::kReadAnythingReadAloudExperimentalPlaybackUi}) {}
+
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    ReadAnythingUntrustedPageHandlerTest::SetUpBrowserContextKeyedServices(
+        context);
+    readaloud::ReadAloudServiceFactory::GetInstance()->SetTestingFactory(
+        context, base::BindRepeating([](content::BrowserContext* context)
+                                         -> std::unique_ptr<KeyedService> {
+          return std::make_unique<testing::StrictMock<MockReadAloudService>>(
+              Profile::FromBrowserContext(context));
+        }));
+  }
+
+  void SetUpOnMainThread() override {
+    ReadAnythingUntrustedPageHandlerTest::SetUpOnMainThread();
+    browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed,
+                                                    true);
+  }
+
+  MockReadAloudService* GetOrCreateMockService() {
+    return static_cast<MockReadAloudService*>(
+        readaloud::ReadAloudServiceFactory::GetForProfile(
+            browser()->GetProfile()));
+  }
+
+  MockReadAloudService* SetUpService() {
+    SetUpHandler();
+    return GetOrCreateMockService();
+  }
+
+  void SendPositiveFeedback() {
+    handler_remote_->OnAiPlaybackFeedback(
+        read_anything::mojom::AiPlaybackFeedback::NewPositive({}));
+    handler_remote_.FlushForTesting();
+  }
+
+  void SendNegativeFeedback(
+      read_anything::mojom::AiPlaybackNegativeFeedbackReasonsPtr reasons) {
+    handler_remote_->OnAiPlaybackFeedback(
+        read_anything::mojom::AiPlaybackFeedback::NewNegative(
+            std::move(reasons)));
+    handler_remote_.FlushForTesting();
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
+    OnAiPlaybackFeedback_IgnoredWhenDisallowedOrNoActiveService) {
+  SetUpHandler();
+  content::RenderFrameHost* rfh = web_contents_->GetPrimaryMainFrame();
+
+  // Dropped without consuming activation when no service exists.
+  GrantUserActivation(rfh);
+  SendPositiveFeedback();
+  EXPECT_EQ(readaloud::ReadAloudServiceFactory::GetForProfileIfExists(
+                browser()->GetProfile()),
+            nullptr);
+  EXPECT_TRUE(rfh->HasTransientUserActivation());
+
+  // Dropped without consuming activation when disallowed by policy.
+  MockReadAloudService* service = GetOrCreateMockService();
+  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed,
+                                                  false);
+  EXPECT_CALL(*service, SendAiPlaybackFeedback).Times(0);
+  GrantUserActivation(rfh);
+  SendPositiveFeedback();
+  EXPECT_TRUE(rfh->HasTransientUserActivation());
+  testing::Mock::VerifyAndClearExpectations(service);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
+                       OnAiPlaybackFeedback_ForwardsPositiveAndNegative) {
+  using Service = readaloud::ReadAloudService;
+  MockReadAloudService* service = SetUpService();
+  content::RenderFrameHost* rfh = web_contents_->GetPrimaryMainFrame();
+
+  // Ignored without user activation.
+  EXPECT_CALL(*service, SendAiPlaybackFeedback).Times(0);
+  SendPositiveFeedback();
+  testing::Mock::VerifyAndClearExpectations(service);
+
+  // Positive feedback consumes activation so a replay is ignored.
+  EXPECT_CALL(*service,
+              SendAiPlaybackFeedback(
+                  GetReadAnythingWebContents(),
+                  Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+                  Service::FeedbackType::kPositive, testing::IsEmpty()))
+      .Times(1);
+  GrantUserActivation(rfh);
+  SendPositiveFeedback();
+  EXPECT_FALSE(rfh->HasTransientUserActivation());
+  SendPositiveFeedback();
+  testing::Mock::VerifyAndClearExpectations(service);
+
+  EXPECT_CALL(*service,
+              SendAiPlaybackFeedback(
+                  GetReadAnythingWebContents(),
+                  Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+                  Service::FeedbackType::kNegative,
+                  testing::ElementsAre(
+                      Service::NegativeFeedbackReason::kNotFactuallyCorrect,
+                      Service::NegativeFeedbackReason::kBadVoice,
+                      Service::NegativeFeedbackReason::kNotEngaging,
+                      Service::NegativeFeedbackReason::kOffensiveContent,
+                      Service::NegativeFeedbackReason::kTechnicalIssue)))
+      .Times(1);
+  GrantUserActivation(rfh);
+  SendNegativeFeedback(
+      read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New(
+          /*not_factually_correct=*/true, /*bad_voice=*/true,
+          /*not_engaging=*/true, /*offensive_content=*/true,
+          /*technical_issue=*/true));
+  testing::Mock::VerifyAndClearExpectations(service);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
+    OnAiPlaybackFeedback_ReportsBadMessageWhenNoReasons) {
+  SetUpService();
+  GrantUserActivation(web_contents_->GetPrimaryMainFrame());
+
+  mojo::test::BadMessageObserver bad_message_observer;
+  handler_remote_->OnAiPlaybackFeedback(
+      read_anything::mojom::AiPlaybackFeedback::NewNegative(
+          read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New()));
+  EXPECT_EQ("AI Playback feedback has no reasons",
+            bad_message_observer.WaitForBadMessage());
+}
+
 }  // namespace
