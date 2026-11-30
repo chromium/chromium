@@ -14,6 +14,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -68,13 +69,16 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.PayloadCallbackHelper;
 import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.FederatedIdentityTestUtils;
 import org.chromium.chrome.browser.app.tab_activity_glue.PopupCreatorImpl;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.notifications.NotificationSettingsBridge.SiteChannel;
 import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
+import org.chromium.chrome.browser.notifications.channels.SiteChannelsManager;
 import org.chromium.chrome.browser.permissions.PermissionTestRule;
 import org.chromium.chrome.browser.permissions.PermissionTestRule.PermissionUpdateWaiter;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -247,6 +251,7 @@ public class SiteSettingsTest {
         } catch (TimeoutException e) {
             // Sometimes there's a callback timeout here. Doesn't seem to impact test results.
         }
+        waitForSiteChannelsCleared();
     }
 
     @After
@@ -258,6 +263,7 @@ public class SiteSettingsTest {
                     });
         }
         SiteSettingsTestHelper.cleanUpContentSettingsAndExceptions(new CallbackHelper());
+        waitForSiteChannelsCleared();
         ContextUtils.getAppSharedPreferences()
                 .edit()
                 .remove(
@@ -298,6 +304,20 @@ public class SiteSettingsTest {
             mActivityTestRule.loadUrl(url);
             mActivityTestRule.runJavaScriptCodeInCurrentTab("requestPermissionAndRespond()");
         }
+    }
+
+    private void waitForSiteChannelsCleared() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> SiteChannelsManager.getInstance().deleteAllSiteChannels());
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    PayloadCallbackHelper<SiteChannel[]> helper = new PayloadCallbackHelper<>();
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () ->
+                                    SiteChannelsManager.getInstance()
+                                            .getSiteChannelsAsync(helper::notifyCalled));
+                    Criteria.checkThat(helper.getOnlyPayloadBlocking().length, is(0));
+                });
     }
 
     private int getTabCount() {
@@ -1315,8 +1335,9 @@ public class SiteSettingsTest {
     @Test
     @SmallTest
     @Feature({"Preferences"})
-    @DisabledTest(message = "https://crbug.com/40699792")
     public void testEmbargoedNotificationCategorySiteSettings() throws Exception {
+        SiteSettingsTestUtils.cleanUpCookiesAndPermissions();
+
         final String urlToEmbargo =
                 mPermissionTestRule.getURLWithHostName(
                         "example.com", "/chrome/test/data/notifications/notification_tester.html");
@@ -1342,45 +1363,38 @@ public class SiteSettingsTest {
         final SettingsActivity settingsActivity =
                 SiteSettingsTestUtils.startSiteSettingsCategory(
                         SiteSettingsCategory.Type.NOTIFICATIONS);
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        boolean blockedByEmbargo =
+                                WebsitePreferenceBridgeJni.get()
+                                        .isNotificationEmbargoedForOrigin(
+                                                SiteSettingsTestHelper.getBrowserContextHandle(),
+                                                urlToEmbargo);
+                        Assert.assertTrue(blockedByEmbargo);
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    boolean blockedByEmbargo =
-                            WebsitePreferenceBridgeJni.get()
-                                    .isNotificationEmbargoedForOrigin(
-                                            SiteSettingsTestHelper.getBrowserContextHandle(),
-                                            urlToEmbargo);
-                    Assert.assertTrue(blockedByEmbargo);
+                        final String blockedGroupKey = "blocked_group";
+                        SingleCategorySettings websitePreferences =
+                                (SingleCategorySettings) settingsActivity.getMainFragment();
+                        ExpandablePreferenceGroup blockedGroup =
+                                (ExpandablePreferenceGroup)
+                                        websitePreferences.findPreference(blockedGroupKey);
+                        Assert.assertTrue(blockedGroup.isExpanded());
+                        // Only |urlToEmbargo| has been added under embargo.
+                        Assert.assertEquals(2, blockedGroup.getPreferenceCount());
 
-                    final String blockedGroupKey = "blocked_group";
-                    // Click on Blocked group in Category Settings. By default Blocked is closed, to
-                    // be able to find any origins inside, Blocked should be opened.
-                    SingleCategorySettings websitePreferences =
-                            (SingleCategorySettings) settingsActivity.getMainFragment();
-                    websitePreferences.findPreference(blockedGroupKey).performClick();
+                        Assert.assertEquals(
+                                ApplicationProvider.getApplicationContext()
+                                        .getString(R.string.automatically_blocked),
+                                blockedGroup.getPreference(0).getSummary());
 
-                    // After triggering onClick on Blocked group, all UI will be discarded and
-                    // reinitialized from scratch. Init all variables again, otherwise it will use
-                    // stale information.
-                    websitePreferences =
-                            (SingleCategorySettings) settingsActivity.getMainFragment();
-                    ExpandablePreferenceGroup blockedGroup =
-                            (ExpandablePreferenceGroup)
-                                    websitePreferences.findPreference(blockedGroupKey);
-
-                    Assert.assertTrue(blockedGroup.isExpanded());
-                    // Only |url| has been added under embargo.
-                    Assert.assertEquals(2, blockedGroup.getPreferenceCount());
-
-                    Assert.assertEquals(
-                            ApplicationProvider.getApplicationContext()
-                                    .getString(R.string.automatically_blocked),
-                            blockedGroup.getPreference(0).getSummary());
-
-                    // Blocked origin should has no summary.
-                    assertNull(blockedGroup.getPreference(1).getSummary());
-                });
-        settingsActivity.finish();
+                        // Blocked origin should have no summary.
+                        assertNull(blockedGroup.getPreference(1).getSummary());
+                    });
+        } finally {
+            ApplicationTestUtils.finishActivity(settingsActivity);
+            SiteSettingsTestUtils.cleanUpCookiesAndPermissions();
+        }
     }
 
     /**
