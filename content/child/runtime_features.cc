@@ -545,6 +545,18 @@ void ResolveInvalidConfigurations() {
   }
 
   if (!base::FeatureList::IsEnabled(
+          blink::features::kPermissionsPolicyForDedicatedWorkers)) {
+    LOG_IF(WARNING,
+           WebRuntimeFeatures::IsPermissionsPolicyForDedicatedWorkersEnabled())
+        << "PermissionsPolicyForDedicatedWorkers cannot be enabled in this "
+           "configuration. Use --"
+        << switches::kEnableFeatures << "="
+        << blink::features::kPermissionsPolicyForDedicatedWorkers.name
+        << " instead.";
+    WebRuntimeFeatures::EnablePermissionsPolicyForDedicatedWorkers(false);
+  }
+
+  if (!base::FeatureList::IsEnabled(
           blink::features::kPermissionsPolicyForSharedWorkers)) {
     LOG_IF(WARNING,
            WebRuntimeFeatures::IsPermissionsPolicyForSharedWorkersEnabled())

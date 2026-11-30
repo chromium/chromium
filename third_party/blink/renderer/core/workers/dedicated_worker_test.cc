@@ -7,10 +7,13 @@
 #include <bitset>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/single_thread_task_runner.h"
@@ -439,6 +442,13 @@ class DedicatedWorkerMessagingProxyForTest
 class FakeWebDedicatedWorkerHostFactoryClient
     : public WebDedicatedWorkerHostFactoryClient {
  public:
+  using CreateWorkerHostCallback =
+      base::RepeatingCallback<void(const network::ParsedPermissionsPolicy&)>;
+
+  explicit FakeWebDedicatedWorkerHostFactoryClient(
+      CreateWorkerHostCallback on_create_worker_host = {})
+      : on_create_worker_host_(std::move(on_create_worker_host)) {}
+
   // Implements WebDedicatedWorkerHostFactoryClient.
   void CreateWorkerHost(
       const DedicatedWorkerToken& dedicated_worker_token,
@@ -446,12 +456,20 @@ class FakeWebDedicatedWorkerHostFactoryClient
       network::mojom::CredentialsMode credentials_mode,
       const WebFetchClientSettingsObject& fetch_client_settings_object,
       CrossVariantMojoRemote<blink::mojom::BlobURLTokenInterfaceBase>
-          blob_url_token) override {}
+          blob_url_token,
+      const network::ParsedPermissionsPolicy& allow_parameter) override {
+    if (on_create_worker_host_) {
+      on_create_worker_host_.Run(allow_parameter);
+    }
+  }
   scoped_refptr<blink::WebWorkerFetchContext> CloneWorkerFetchContext(
       WebWorkerFetchContext* web_worker_fetch_context,
       scoped_refptr<base::SingleThreadTaskRunner> task_runner) override {
     return nullptr;
   }
+
+ private:
+  CreateWorkerHostCallback on_create_worker_host_;
 };
 
 class FakeWebDedicatedWorkerHostFactoryClientPlatformSupport
@@ -461,8 +479,27 @@ class FakeWebDedicatedWorkerHostFactoryClientPlatformSupport
   CreateDedicatedWorkerHostFactoryClient(
       WebDedicatedWorker* worker,
       const BrowserInterfaceBrokerProxy& interface_broker) override {
-    return std::make_unique<FakeWebDedicatedWorkerHostFactoryClient>();
+    return std::make_unique<FakeWebDedicatedWorkerHostFactoryClient>(
+        base::BindRepeating(
+            &FakeWebDedicatedWorkerHostFactoryClientPlatformSupport::
+                OnCreateWorkerHost,
+            weak_factory_.GetWeakPtr()));
   }
+
+  const std::optional<network::ParsedPermissionsPolicy>& last_allow_parameter()
+      const {
+    return last_allow_parameter_;
+  }
+
+ private:
+  void OnCreateWorkerHost(
+      const network::ParsedPermissionsPolicy& allow_parameter) {
+    last_allow_parameter_ = allow_parameter;
+  }
+
+  std::optional<network::ParsedPermissionsPolicy> last_allow_parameter_;
+  base::WeakPtrFactory<FakeWebDedicatedWorkerHostFactoryClientPlatformSupport>
+      weak_factory_{this};
 };
 
 void DedicatedWorkerTest::SetUp() {
@@ -2094,6 +2131,11 @@ class DedicatedWorkerPermissionsPolicyTest : public PageTestBase {
     ASSERT_FALSE(GetFrame().DomWindow()->IsFeatureEnabled(feature));
   }
 
+  const std::optional<network::ParsedPermissionsPolicy>& last_allow_parameter()
+      const {
+    return platform_->last_allow_parameter();
+  }
+
  private:
   ScopedTestingPlatformSupport<
       FakeWebDedicatedWorkerHostFactoryClientPlatformSupport>
@@ -2485,6 +2527,40 @@ TEST_F(DedicatedWorkerPermissionsPolicyTest, LocalSchemeResponseIgnoresHeader) {
       network::mojom::PermissionsPolicyFeature::kSerial));
   EXPECT_TRUE(params->permissions_policy_console_messages.empty());
   EXPECT_EQ(GetPage().GetConsoleMessageStorage().size(), 0u);
+}
+
+TEST_F(DedicatedWorkerPermissionsPolicyTest,
+       AllowParameterPassedToHostFactoryClient) {
+  DummyExceptionStateForTesting exception_state;
+  const KURL script_url("https://example.com/worker.js");
+  const url::Origin origin =
+      GetFrame().DomWindow()->GetSecurityOrigin()->ToUrlOrigin();
+
+  // Without an `allow` option, an empty allow_parameter is passed.
+  DedicatedWorker* default_worker =
+      CreateWorkerWithAllow(script_url.GetString(), String(), exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+  ASSERT_TRUE(default_worker);
+  ASSERT_TRUE(last_allow_parameter().has_value());
+  EXPECT_TRUE(last_allow_parameter()->empty());
+
+  // With an `allow` option, the parsed declarations are passed through.
+  DedicatedWorker* restricted_worker = CreateWorkerWithAllow(
+      script_url.GetString(), "geolocation; serial 'none'", exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+  ASSERT_TRUE(restricted_worker);
+  ASSERT_TRUE(last_allow_parameter().has_value());
+  ASSERT_EQ(last_allow_parameter()->size(), 2u);
+
+  const auto& geo_decl = (*last_allow_parameter())[0];
+  EXPECT_EQ(geo_decl.feature,
+            network::mojom::PermissionsPolicyFeature::kGeolocation);
+  EXPECT_TRUE(geo_decl.Contains(origin));
+
+  const auto& serial_decl = (*last_allow_parameter())[1];
+  EXPECT_EQ(serial_decl.feature,
+            network::mojom::PermissionsPolicyFeature::kSerial);
+  EXPECT_FALSE(serial_decl.Contains(origin));
 }
 
 TEST_F(DedicatedWorkerTest, PermissionsPolicyInWorkerGlobalScope) {

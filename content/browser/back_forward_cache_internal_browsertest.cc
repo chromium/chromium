@@ -2246,7 +2246,8 @@ IN_PROC_BROWSER_TEST_F(
       blink::DedicatedWorkerToken(), worker_url,
       network::mojom::CredentialsMode::kSameOrigin,
       std::move(fetch_client_settings_object),
-      /*blob_url_token=*/mojo::NullRemote(), std::move(client_remote));
+      /*blob_url_token=*/mojo::NullRemote(), std::move(client_remote),
+      /*allow_parameter=*/{});
   ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
 
   ASSERT_TRUE(HistoryGoBack(web_contents()));

@@ -3082,6 +3082,7 @@ _CONFIG = [
             'third_party/blink/public/common/permissions/',
             'third_party/blink/public/common/permissions_policy/',
             'third_party/blink/public/common/use_counter/',
+            'third_party/blink/public/platform/web_dedicated_worker_host_factory_client.h',
             'third_party/blink/public/web/',
         ],
         'allowed': [

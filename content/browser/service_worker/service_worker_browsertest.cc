@@ -4512,7 +4512,8 @@ IN_PROC_BROWSER_TEST_F(
         factory->CreateWorkerHostAndStartScriptLoad(
             blink::DedicatedWorkerToken(), script_url,
             network::mojom::CredentialsMode::kSameOrigin, std::move(settings),
-            mojo::NullRemote(), client.BindNewPipeAndPassRemote());
+            mojo::NullRemote(), client.BindNewPipeAndPassRemote(),
+            /*allow_parameter=*/{});
         client.WaitUntilFinished();
       };
 

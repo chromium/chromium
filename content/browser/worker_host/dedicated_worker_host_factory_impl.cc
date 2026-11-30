@@ -23,6 +23,7 @@
 #include "content/public/common/content_client.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "net/storage_access_api/status.h"
+#include "services/network/public/cpp/permissions_policy/permissions_policy.h"
 #include "services/network/public/mojom/client_security_state.mojom.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
@@ -107,8 +108,8 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
     blink::mojom::FetchClientSettingsObjectPtr
         outside_fetch_client_settings_object,
     mojo::PendingRemote<blink::mojom::BlobURLToken> blob_url_token,
-    mojo::PendingRemote<blink::mojom::DedicatedWorkerHostFactoryClient>
-        client) {
+    mojo::PendingRemote<blink::mojom::DedicatedWorkerHostFactoryClient> client,
+    const network::ParsedPermissionsPolicy& allow_parameter) {
   TRACE_EVENT(
       "loading",
       "DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad",
@@ -185,8 +186,6 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
     }
   }
 
-  mojo::PendingRemote<blink::mojom::DedicatedWorkerHost> pending_remote_host;
-
   bool is_opaque_origin_enabled =
       GetContentClient()->browser()->IsDataUrlInWebWorkerOpaqueOriginEnabled(
           worker_process_host->GetBrowserContext());
@@ -200,6 +199,33 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
   // TODO(crbug.com/40051700): Make the storage key's origin always match this.
   url::Origin renderer_origin = CalculateWorkerRendererOrigin(
       script_url, worker_storage_key, is_opaque_origin_enabled);
+
+  if (base::FeatureList::IsEnabled(
+          blink::features::kPermissionsPolicyForDedicatedWorkers)) {
+    if (const GlobalRenderFrameHostId* render_frame_host_id =
+            std::get_if<GlobalRenderFrameHostId>(&creator_)) {
+      RenderFrameHostImpl* creator_rfh =
+          RenderFrameHostImpl::FromID(*render_frame_host_id);
+      CHECK(creator_rfh);
+      const network::PermissionsPolicy* creator_permissions_policy =
+          creator_rfh->GetPermissionsPolicy();
+      CHECK(creator_permissions_policy);
+      for (const auto& decl : allow_parameter) {
+        if (decl.Contains(renderer_origin) &&
+            !creator_permissions_policy->CanDelegateFeatureToOrigin(
+                decl.feature, renderer_origin)) {
+          mojo::ReportBadMessage("DWH_INVALID_PERMISSIONS_POLICY");
+          return;
+        }
+      }
+    } else {
+      // TODO(crbug.com/562705553): Validate `allow_parameter` against the
+      // creator worker's permissions policy once DedicatedWorkerHost tracks
+      // its permissions policy.
+    }
+  }
+
+  mojo::PendingRemote<blink::mojom::DedicatedWorkerHost> pending_remote_host;
 
   auto* host = new DedicatedWorkerHost(
       service, token, worker_process_host, creator_, ancestor_document_,

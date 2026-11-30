@@ -5357,6 +5357,7 @@
     {
       name: "PermissionsPolicyForDedicatedWorkers",
       status: "experimental",
+      public: true,
     },
     {
       name: "PermissionsPolicyForSharedWorkers",

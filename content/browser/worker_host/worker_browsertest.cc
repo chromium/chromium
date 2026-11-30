@@ -2660,7 +2660,8 @@ void StartDedicatedWorkerScriptLoadForFrame(
   factory_out->CreateWorkerHostAndStartScriptLoad(
       blink::DedicatedWorkerToken(), script_url,
       network::mojom::CredentialsMode::kSameOrigin, std::move(fetch_settings),
-      mojo::NullRemote(), client_out.BindNewPipeAndPassRemote());
+      mojo::NullRemote(), client_out.BindNewPipeAndPassRemote(),
+      /*allow_parameter=*/{});
   client_out.WaitUntilFinished();
 }
 
