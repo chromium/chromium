@@ -24,7 +24,6 @@
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_associated_receiver.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_associated_remote.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
-#include "third_party/blink/renderer/platform/timer.h"
 #include "third_party/blink/renderer/platform/wtf/base_hash_traits.h"
 
 namespace blink {
@@ -267,7 +266,7 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
  private:
   class ToolFunctionFinishedCallback;
   class ToolUnregisterAbortAlgorithm;
-  class WaitForToolsSettled;
+  class PendingWaitForToolsPromise;
 
   ExecutionContext* GetExecutionContext() const;
 
@@ -310,9 +309,9 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
 
   void MaybeRecordToolCount();
 
-  // Called when a promise passed to `waitForToolsUntil()` settles.
-  void OnWaitForToolsPromiseSettled();
-  void OnWaitForToolsWarningTimerFired(TimerBase*);
+  // Called when `pending` settles and when it expires. Returns false if it
+  // already stopped keeping tools not ready.
+  bool StopWaitingOnPromise(PendingWaitForToolsPromise* pending);
 
   HeapHashMap<ScriptToolToken, Member<ToolData>> tool_map_;
 
@@ -376,13 +375,9 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   // of registered tools.
   bool will_record_tool_count_ = false;
 
-  // Number of `waitForToolsUntil()` promises that have not settled yet. This
-  // document's tools are ready while this is 0.
-  size_t unsettled_wait_for_tools_promises_ = 0;
-
-  // Fires a warning if a promise is keeping tools in not ready state for too
-  // long.
-  HeapTaskRunnerTimer<ModelContext> wait_for_tools_warning_timer_;
+  // `waitForToolsUntil()` calls whose promise has neither settled nor expired
+  // yet. This document's tools are ready while this is empty.
+  HeapHashSet<Member<PendingWaitForToolsPromise>> pending_wait_for_tools_;
 };
 
 }  // namespace blink

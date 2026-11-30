@@ -54,6 +54,7 @@
 #include "third_party/blink/renderer/platform/json/json_values.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/task_attribution_tracker.h"
+#include "third_party/blink/renderer/platform/timer.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/ascii_ctype.h"
@@ -87,13 +88,14 @@ const char kDataErrorMessage[] = "Failed to parse tool input arguments.";
 const char kOperationErrorMessage[] = "Tool execution failed.";
 const char kAbortErrorMessage[] = "Tool execution aborted.";
 
-// Matches the default of the timeout used by the actor stack in the browser
-// when the agent initiates an observation.
-constexpr base::TimeDelta kWaitForToolsWarningDelay = base::Seconds(10);
-const char kWaitForToolsWarningMessage[] =
-    "WebMCP: This page's tools have not been ready for 10 seconds, waiting on "
-    "a promise passed to waitForToolsUntil(). Agents delay using the page "
-    "until its tools are ready, and may stop waiting before then.";
+// How long a promise passed to `waitForToolsUntil()` can keep this document's
+// tools not ready, so a promise that never settles doesn't keep them not ready
+// for the document's lifetime. Matches the default of the timeout used by the
+// actor stack in the browser when the agent initiates an observation.
+constexpr base::TimeDelta kWaitForToolsPromiseExpiry = base::Seconds(10);
+const char kWaitForToolsPromiseExpiredMessage[] =
+    "WebMCP: A promise passed to waitForToolsUntil() did not settle within 10 "
+    "seconds, so it no longer keeps this page's tools not ready.";
 
 // `input` must be a non-empty, non-null object.
 String ValidateAndStringifyValue(ScriptState* script_state,
@@ -317,23 +319,50 @@ class ModelContext::ToolFunctionFinishedCallback
   const bool success_;
 };
 
-class ModelContext::WaitForToolsSettled final
-    : public ThenCallable<IDLAny, WaitForToolsSettled> {
+class ModelContext::PendingWaitForToolsPromise final
+    : public ThenCallable<IDLAny, PendingWaitForToolsPromise> {
  public:
-  explicit WaitForToolsSettled(ModelContext* model_context)
-      : model_context_(model_context) {}
+  // `source_location` is where `waitForToolsUntil()` was called.
+  PendingWaitForToolsPromise(
+      ModelContext* model_context,
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner,
+      SourceLocation* source_location)
+      : model_context_(model_context),
+        source_location_(source_location),
+        expiry_timer_(std::move(task_runner),
+                      this,
+                      &PendingWaitForToolsPromise::OnExpiryTimerFired) {
+    expiry_timer_.StartOneShot(kWaitForToolsPromiseExpiry, FROM_HERE);
+  }
 
   void React(ScriptState*, ScriptValue) {
-    model_context_->OnWaitForToolsPromiseSettled();
+    expiry_timer_.Stop();
+    model_context_->StopWaitingOnPromise(this);
   }
 
   void Trace(Visitor* visitor) const override {
-    ThenCallable<IDLAny, WaitForToolsSettled>::Trace(visitor);
+    ThenCallable<IDLAny, PendingWaitForToolsPromise>::Trace(visitor);
     visitor->Trace(model_context_);
+    visitor->Trace(source_location_);
+    visitor->Trace(expiry_timer_);
   }
 
  private:
+  void OnExpiryTimerFired(TimerBase*) {
+    if (!model_context_->StopWaitingOnPromise(this) ||
+        !model_context_->document_->IsActive()) {
+      return;
+    }
+    model_context_->GetExecutionContext()->AddConsoleMessage(
+        MakeGarbageCollected<ConsoleMessage>(
+            mojom::blink::ConsoleMessageSource::kJavaScript,
+            mojom::blink::ConsoleMessageLevel::kWarning,
+            kWaitForToolsPromiseExpiredMessage, source_location_));
+  }
+
   Member<ModelContext> model_context_;
+  Member<SourceLocation> source_location_;
+  HeapTaskRunnerTimer<PendingWaitForToolsPromise> expiry_timer_;
 };
 
 // static
@@ -347,11 +376,7 @@ ModelContext::ModelContext(Document& document)
       task_runner_(document.GetTaskRunner(TaskType::kUserInteraction)),
       script_tool_host_remote_(document.GetExecutionContext()),
       model_context_host_remote_(document.GetExecutionContext()),
-      model_context_receiver_(this, document.GetExecutionContext()),
-      wait_for_tools_warning_timer_(
-          task_runner_,
-          this,
-          &ModelContext::OnWaitForToolsWarningTimerFired) {
+      model_context_receiver_(this, document.GetExecutionContext()) {
   // Documents without a frame can share another document's execution context,
   // but must not bind to that document's browser host.
   if (!document.GetFrame()) {
@@ -595,36 +620,25 @@ void ModelContext::waitForToolsUntil(ScriptState* script_state,
     return;
   }
 
-  ++unsettled_wait_for_tools_promises_;
-  if (unsettled_wait_for_tools_promises_ == 1) {
+  if (pending_wait_for_tools_.empty()) {
     model_context_host_remote_->SetScriptToolsReady(/*ready=*/false);
-    wait_for_tools_warning_timer_.StartOneShot(kWaitForToolsWarningDelay,
-                                               FROM_HERE);
   }
-  auto* settled = MakeGarbageCollected<WaitForToolsSettled>(this);
-  promise.Then(script_state, settled, settled);
+  auto* pending = MakeGarbageCollected<PendingWaitForToolsPromise>(
+      this, task_runner_, CaptureSourceLocation(execution_context));
+  pending_wait_for_tools_.insert(pending);
+  promise.Then(script_state, pending, pending);
 }
 
-void ModelContext::OnWaitForToolsPromiseSettled() {
-  CHECK_GT(unsettled_wait_for_tools_promises_, 0u);
-  if (--unsettled_wait_for_tools_promises_ > 0) {
-    return;
+bool ModelContext::StopWaitingOnPromise(PendingWaitForToolsPromise* pending) {
+  auto it = pending_wait_for_tools_.find(pending);
+  if (it == pending_wait_for_tools_.end()) {
+    return false;
   }
-  wait_for_tools_warning_timer_.Stop();
-  if (!document_->IsActive()) {
-    return;
+  pending_wait_for_tools_.erase(it);
+  if (pending_wait_for_tools_.empty() && document_->IsActive()) {
+    model_context_host_remote_->SetScriptToolsReady(/*ready=*/true);
   }
-  model_context_host_remote_->SetScriptToolsReady(/*ready=*/true);
-}
-
-void ModelContext::OnWaitForToolsWarningTimerFired(TimerBase*) {
-  if (!document_->IsActive()) {
-    return;
-  }
-  GetExecutionContext()->AddConsoleMessage(MakeGarbageCollected<ConsoleMessage>(
-      mojom::blink::ConsoleMessageSource::kJavaScript,
-      mojom::blink::ConsoleMessageLevel::kWarning,
-      kWaitForToolsWarningMessage));
+  return true;
 }
 
 std::optional<ScriptToolDeclaration> ModelContext::GetScriptToolDeclaration(
@@ -1616,7 +1630,7 @@ void ModelContext::Trace(Visitor* visitor) const {
   visitor->Trace(script_tool_host_remote_);
   visitor->Trace(model_context_host_remote_);
   visitor->Trace(model_context_receiver_);
-  visitor->Trace(wait_for_tools_warning_timer_);
+  visitor->Trace(pending_wait_for_tools_);
 }
 
 const String& ToolData::Name() const {
