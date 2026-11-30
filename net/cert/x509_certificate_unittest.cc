@@ -1250,7 +1250,7 @@ INSTANTIATE_TEST_SUITE_P(All,
                          testing::ValuesIn(kFormatTestData));
 
 struct CertificateNameVerifyTestData {
-  // true iff we expect hostname to match an entry in cert_names.
+  // true iff we expect hostname to match an entry in dns_names or ip_addrs.
   bool expected;
   // The hostname to match.
   const char* hostname;
@@ -1274,6 +1274,10 @@ void PrintTo(const CertificateNameVerifyTestData& data, std::ostream* os) {
       << "; ip_addrs: " << (data.ip_addrs ? data.ip_addrs : "");
 }
 
+// TODO(crbug.com/591680840): These tests depend on the production PSL
+// contents. Consider using a test PSL with
+// registry_controlled_domains::ScopedFindDomainGraphForTesting instead to
+// avoid possible breakage when the PSL is updated.
 const CertificateNameVerifyTestData kNameVerifyTestData[] = {
     {true, "foo.com", "foo.com"},
     {true, "f", "f"},
@@ -1333,9 +1337,30 @@ const CertificateNameVerifyTestData kNameVerifyTestData[] = {
     {true, "test.example.co.uk", "*.example.co.uk"},
     {false, "test.example", "*.example"},
     {false, "example.co.uk", "*.co.uk"},
+    {false, "co.uk", "*.uk"},
+    {true, "co.uk", "co.uk"},
     {false, "foo.com", "*.com"},
     {false, "foo.us", "*.us"},
     {false, "foo", "*"},
+    // Some subdomains are on the public registry list but their direct parent
+    // is not on the list. A wildcard of the parent is allowed even if it
+    // matches the subdomain that is registry controlled.
+    {true, "nes.akershus.no", "*.akershus.no"},
+    {true, "foobarbaz.akershus.no", "*.akershus.no"},
+    {true, "nes.akershus.no", "nes.akershus.no"},
+    {false, "foo.nes.akershus.no", "*.nes.akershus.no"},
+    {true, "foo.nes.akershus.no", "foo.nes.akershus.no"},
+    // Both the hostname and its direct parent are on the public suffix list.
+    {false, "act.edu.au", "*.edu.au"},
+    {true, "act.edu.au", "act.edu.au"},
+    // Public suffix list wildcard (*.kobe.jp) and exception (!city.kobe.jp)
+    // rules. (Note that kobe.jp itself is not on the PSL, but the
+    // registry_controlled_domains implementation treats a wildcard entry as
+    // also including the base domain of the wildcard.)
+    {false, "a.kobe.jp", "*.kobe.jp"},
+    {false, "x.a.kobe.jp", "*.a.kobe.jp"},
+    {false, "city.kobe.jp", "*.kobe.jp"},
+    {true, "x.city.kobe.jp", "*.city.kobe.jp"},
     // IDN variants of wildcards and registry controlled domains.
     {true, "www.xn--poema-9qae5a.com.br", "*.xn--poema-9qae5a.com.br"},
     {true, "test.example.xn--mgbaam7a8h", "*.example.xn--mgbaam7a8h"},
@@ -1368,6 +1393,8 @@ const CertificateNameVerifyTestData kNameVerifyTestData[] = {
     {false, "foo", "*."},
     {false, "foo.co.uk", "*.co.uk."},
     {false, "foo.co.uk.", "*.co.uk."},
+    {false, "co.uk", "*.uk."},
+    {true, "co.uk", "co.uk."},
     // IP addresses in subject alternative name
     {true, "10.1.2.3", "", "10.1.2.3"},
     {true, "14.15", "", "14.0.0.15"},

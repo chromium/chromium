@@ -509,10 +509,13 @@ bool X509Certificate::VerifyHostname(
   // then |reference_domain| will be empty.
   std::string_view reference_host, reference_domain;
   SplitOnChar(reference_name, '.', &reference_host, &reference_domain);
-  bool allow_wildcards = false;
+  std::string_view reference_domain_without_leading_dot;
   if (!reference_domain.empty()) {
     DCHECK(reference_domain.starts_with("."));
-
+    reference_domain_without_leading_dot = reference_domain.substr(1);
+  }
+  bool allow_wildcards = false;
+  if (!reference_domain_without_leading_dot.empty()) {
     // Do not allow wildcards for public/ICANN registry controlled domains -
     // that is, prevent *.com or *.co.uk as valid presented names, but do not
     // prevent *.appspot.com (a private registry controlled domain).
@@ -524,7 +527,7 @@ bool X509Certificate::VerifyHostname(
     // contain at least three domain components when using wildcards.
     size_t registry_length =
         registry_controlled_domains::GetCanonicalHostRegistry(
-            reference_name,
+            reference_domain_without_leading_dot,
             registry_controlled_domains::INCLUDE_UNKNOWN_REGISTRIES,
             registry_controlled_domains::EXCLUDE_PRIVATE_REGISTRIES)
             .transform(&std::string_view::size)
@@ -532,10 +535,13 @@ bool X509Certificate::VerifyHostname(
             // safe.
             .value();
 
-    // Account for the leading dot in |reference_domain|.
-    bool is_registry_controlled =
-        registry_length != 0 &&
-        registry_length == (reference_domain.size() - 1);
+    // GetCanonicalHostRegistry will return an empty string if the reference
+    // domain is itself a registry controlled domain, or any unknown TLD (due
+    // to the INCLUDE_UNKNOWN_REGISTRIES flag.)
+    // It will also return an empty string if the reference domain has multiple
+    // trailing dots, is an IP address, or has no subcomponents, but those are
+    // all cases where wildcard should not be allowed either.
+    bool is_registry_controlled = registry_length == 0;
 
     // Additionally, do not attempt wildcard matching for purely numeric
     // hostnames.
