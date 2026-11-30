@@ -62,7 +62,8 @@ export class FileHandlingItemElement extends FileHandlingItemBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('change', this.onChanged_);
   }
 

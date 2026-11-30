@@ -85,7 +85,8 @@ export class PermissionItemElement extends CrLitElement {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('click', this.onClick_);
     this.addEventListener('change', this.togglePermission_);
   }

@@ -8,6 +8,7 @@ import './site_permissions_site_group.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {ItemDelegate} from '../item.js';
 import {navigation, Page} from '../navigation_helper.js';
@@ -47,7 +48,8 @@ export class ExtensionsSitePermissionsBySiteElement extends CrLitElement {
   accessor extensions: chrome.developerPrivate.ExtensionInfo[] = [];
   protected accessor siteGroups_: chrome.developerPrivate.SiteGroup[] = [];
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     assert(this.delegate);
     this.refreshUserAndExtensionSites_();
     this.delegate.getUserSiteSettingsChangedTarget().addListener(

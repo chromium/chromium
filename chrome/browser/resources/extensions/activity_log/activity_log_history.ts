@@ -11,6 +11,7 @@ import './activity_log_history_item.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './activity_log_history.css.js';
 import {getHtml} from './activity_log_history.html.js';
@@ -242,7 +243,8 @@ export class ActivityLogHistoryElement extends CrLitElement {
     this.refreshActivities_();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('delete-activity-log-item', e => this.deleteItem_(e));
   }
 

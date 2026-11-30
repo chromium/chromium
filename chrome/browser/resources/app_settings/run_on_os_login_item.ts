@@ -11,6 +11,7 @@ import {browserProxyFactory, RunOnOsLoginMode} from 'chrome://resources/cr_compo
 import {AppManagementUserAction} from 'chrome://resources/cr_components/app_management/constants.js';
 import {recordAppManagementUserAction} from 'chrome://resources/cr_components/app_management/util.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './app_management_shared_style.css.js';
 import {getHtml} from './run_on_os_login_item.html.js';
@@ -61,7 +62,8 @@ export class RunOnOsLoginItemElement extends CrLitElement {
   accessor loginModeLabel: string = '';
   accessor app: App = createDummyApp();
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('click', this.onClick_);
     this.addEventListener('change', this.toggleOsLoginMode_);
   }

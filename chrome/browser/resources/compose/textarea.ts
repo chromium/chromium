@@ -8,6 +8,7 @@ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {ComposeTextareaAnimator} from './animations/textarea_animator.js';
 import type {ConfigurableParams} from './compose.mojom-webui.js';
@@ -85,7 +86,8 @@ export class ComposeTextareaElement extends CrLitElement {
         this, loadTimeData.getBoolean('enableAnimations'));
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.placeholderText_ = this.$.input.placeholder;
   }
 

@@ -11,6 +11,7 @@ import './memory_tab.js';
 
 import {CrRouter} from 'chrome://resources/js/cr_router.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './discards_main.css.js';
 import {getHtml} from './discards_main.html.js';
@@ -39,7 +40,8 @@ export class DiscardsMainElement extends CrLitElement {
   protected accessor tabs: string[] =
       ['discards', 'database', 'graph', 'memory'];
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     const router = CrRouter.getInstance();
     this.pathChanged_(router.getPath());
     router.addEventListener(

@@ -8,6 +8,7 @@ import '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import '//resources/cr_elements/cr_checkbox/cr_checkbox.js';
 
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {assert} from 'chrome://resources/js/assert.js';
 
 import type {AppInfo, PageCallbackRouter} from './app_home.mojom-webui.js';
@@ -87,7 +88,8 @@ export class AppListElement extends CrLitElement {
     document.removeEventListener('keydown', this.boundKeydownListener_);
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('on-menu-open-triggered', this.switchActiveMenu_);
     this.addEventListener('on-menu-closed', this.clearActiveMenu_);
     recordUserAction(AppHomeUserAction.APP_HOME_INIT);

@@ -65,7 +65,8 @@ export class AppElement extends AppElementBase {
   protected accessor lastFetch_: string = '';
   protected accessor nextFetch_: string = '';
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.updateEverything();
 
     document.addEventListener('DOMContentLoaded', () => {

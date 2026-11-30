@@ -98,7 +98,8 @@ export class ExtensionsActivityLogElement extends
     loadTimeData.getString('activityLogStreamTabHeading'),
   ];
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('view-enter-start', this.onViewEnterStart_);
     this.addEventListener('view-exit-finish', this.onViewExitFinish_);
   }

@@ -9,6 +9,7 @@ import {browserProxyFactory} from 'chrome://resources/cr_components/app_manageme
 import {AppManagementUserAction} from 'chrome://resources/cr_components/app_management/constants.js';
 import {recordAppManagementUserAction} from 'chrome://resources/cr_components/app_management/util.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './more_permissions_item.css.js';
 import {getHtml} from './more_permissions_item.html.js';
@@ -37,7 +38,8 @@ export class MorePermissionsItemElement extends CrLitElement {
   accessor app: App = createDummyApp();
   accessor morePermissionsLabel: string = '';
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('click', this.onClick_);
   }
 

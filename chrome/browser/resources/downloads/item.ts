@@ -140,7 +140,8 @@ export class DownloadsItemElement extends DownloadsItemElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.setAttribute('role', 'row');
   }
 

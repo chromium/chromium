@@ -51,7 +51,8 @@ export class AppContentItemElement extends CrLitElement {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     // Disable hover styles from cr-actionable-row-style because they do not
     // match the style of App Settings.
     this.shadowRoot.querySelector('cr-link-row')!.toggleAttribute(

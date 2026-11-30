@@ -12,6 +12,7 @@ import './certificate_provisioning_entry.js';
 import {WebUiListenerMixinLit} from '//resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {focusWithoutInk} from '//resources/js/focus_without_ink.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {CertificateProvisioningViewDetailsActionEvent} from './certificate_manager_types.js';
 import type {CertificateProvisioningProcess} from './certificate_provisioning_browser_proxy.js';
@@ -107,7 +108,8 @@ export class CertificateProvisioningListElement extends
         .refreshCertificateProvisioningProcesses();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener(
         CertificateProvisioningViewDetailsActionEvent, event => {
           const detail = event.detail;

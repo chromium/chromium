@@ -189,7 +189,8 @@ export class ExtensionsItemElement extends ExtensionsItemElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.enableToggleTooltipPosition_ =
         isRTL() ? TooltipPosition.RIGHT : TooltipPosition.LEFT;
   }

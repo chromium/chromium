@@ -7,6 +7,7 @@ import 'chrome://resources/cr_components/cr_shortcut_input/cr_shortcut_input.js'
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {KeyboardShortcutDelegate} from './keyboard_shortcut_delegate.js';
 import {createDummyKeyboardShortcutDelegate} from './keyboard_shortcut_delegate.js';
@@ -43,7 +44,8 @@ export class ExtensionsKeyboardShortcutsElement extends
   protected readonly showGlobalScopeOption_: boolean =
       loadTimeData.getBoolean('enableGlobalScopedShortcuts');
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('view-enter-start', this.onViewEnter_);
   }
 

@@ -802,7 +802,8 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     this.eventTracker_.removeAll();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     // <if expr="not is_android">
     this.composeboxElement_ = this.composebox_;
     // </if>
