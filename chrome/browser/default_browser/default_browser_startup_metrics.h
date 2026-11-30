@@ -13,13 +13,23 @@
 
 namespace default_browser {
 
-// Keys Windows re-creates when the http/https default changes; the default
-// check requires both.
-inline constexpr std::array<std::wstring_view, 2> kUserChoiceKeyPaths = {
+// Keys Windows creates or updates when the http/https default changes; the
+// default check requires both schemes, and modern Windows 11 builds write to
+// `UserChoiceLatest` (and its `ProgId` subkey) without updating legacy
+// `UserChoice`.
+inline constexpr std::array<std::wstring_view, 6> kUserChoiceKeyPaths = {
     L"Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\htt"
     L"p\\UserChoice",
     L"Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\htt"
-    L"ps\\UserChoice"};
+    L"ps\\UserChoice",
+    L"Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\htt"
+    L"p\\UserChoiceLatest",
+    L"Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\htt"
+    L"ps\\UserChoiceLatest",
+    L"Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\htt"
+    L"p\\UserChoiceLatest\\ProgId",
+    L"Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\htt"
+    L"ps\\UserChoiceLatest\\ProgId"};
 
 // Transition between the default-browser state implied by the installer
 // beacons and the one observed at this startup.
@@ -56,19 +66,22 @@ StartupStateTransition ClassifyStartupTransition(
     shell_integration::DefaultWebClientState current);
 
 // Classifies against the process creation time and reads the change time only
-// for kLostDefault.
+// for `kLostDefault`.
 void RecordStartupStateTransition(
     const DefaultBrowserBeacons& beacons,
     shell_integration::DefaultWebClientState current);
 
-// Records DefaultBrowser.StartupStateTransition and, for kLostDefault with a
-// non-null `change_time`, DefaultBrowser.StartupLostDefault.DaysSinceChange.
+// Records `DefaultBrowser.StartupStateTransition` and, for `kLostDefault`,
+// `DefaultBrowser.StartupLostDefault.DaysSinceChange2` (when `change_time` is
+// non-null) and `DefaultBrowser.StartupLostDefault.DaysSinceLastWasDefault`
+// (when `last_was_default` is non-null).
 void RecordStartupStateTransition(StartupStateTransition transition,
                                   base::Time change_time,
+                                  base::Time last_was_default,
                                   base::Time now);
 
-// Latest last-write time of kUserChoiceKeyPaths. Blocking; null if none is
-// readable.
+// Latest last-write time across `kUserChoiceKeyPaths`. Blocking; null if none
+// is readable.
 base::Time GetDefaultBrowserChangeTime();
 
 }  // namespace default_browser

@@ -399,17 +399,37 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="DefaultBrowser.StartupLostDefault.DaysSinceChange"
-    units="days" expires_after="2027-04-27">
+<histogram name="DefaultBrowser.StartupLostDefault.DaysSinceChange2"
+    units="days" expires_after="2027-11-25">
   <owner>koretadaniel@chromium.org</owner>
   <owner>alsan@chromium.org</owner>
   <owner>atharvmaan@chromium.org</owner>
   <owner>chrome-desktop-ui-waterloo@google.com</owner>
   <summary>
     Windows only. Days between the last change of the http or https default
-    (latest HKCU UserChoice last-write time) and this startup. Recorded once per
-    startup when DefaultBrowser.StartupStateTransition is &quot;Lost
-    default&quot;; 0 means less than a day.
+    (latest last-write time across HKCU UrlAssociations UserChoice,
+    UserChoiceLatest, and UserChoiceLatest\ProgId keys for http and https) and
+    this startup. Recorded once per startup when
+    DefaultBrowser.StartupStateTransition is &quot;Lost default&quot; and at
+    least one of those keys is readable; 0 means less than a day. Replaces
+    DefaultBrowser.StartupLostDefault.DaysSinceChange, which only inspected
+    legacy UserChoice keys.
+  </summary>
+</histogram>
+
+<histogram name="DefaultBrowser.StartupLostDefault.DaysSinceLastWasDefault"
+    units="days" expires_after="2027-11-25">
+  <owner>koretadaniel@chromium.org</owner>
+  <owner>alsan@chromium.org</owner>
+  <owner>atharvmaan@chromium.org</owner>
+  <owner>chrome-desktop-ui-waterloo@google.com</owner>
+  <summary>
+    Windows only. Days between the LastWasDefault installer beacon (when Chrome
+    or setup.exe last observed any Chrome install mode as default) and this
+    startup. Recorded once per startup when
+    DefaultBrowser.StartupStateTransition is &quot;Lost default&quot;; 0 means
+    less than a day. Provides an upper bound on how long ago default status was
+    lost for comparison with DefaultBrowser.StartupLostDefault.DaysSinceChange2.
   </summary>
 </histogram>
 

@@ -18,6 +18,21 @@
 
 namespace default_browser {
 
+namespace {
+
+void RecordDaysSince(std::string_view histogram_name,
+                     base::Time since,
+                     base::Time now) {
+  if (since.is_null()) {
+    return;
+  }
+  const int days = std::max(0, (now - since).InDays());
+  base::UmaHistogramCustomCounts(histogram_name, days, /*min=*/1,
+                                 /*exclusive_max=*/366, /*buckets=*/50);
+}
+
+}  // namespace
+
 DefaultBrowserBeacons ReadDefaultBrowserBeacons() {
   return {
       .last_was_default = installer_util::MakeLastWasDefaultBeacon()->Get(),
@@ -71,19 +86,20 @@ void RecordStartupStateTransition(
       transition == StartupStateTransition::kLostDefault
           ? GetDefaultBrowserChangeTime()
           : base::Time(),
-      base::Time::Now());
+      beacons.last_was_default, base::Time::Now());
 }
 
 void RecordStartupStateTransition(StartupStateTransition transition,
                                   base::Time change_time,
+                                  base::Time last_was_default,
                                   base::Time now) {
   base::UmaHistogramEnumeration("DefaultBrowser.StartupStateTransition",
                                 transition);
-  if (transition == StartupStateTransition::kLostDefault &&
-      !change_time.is_null()) {
-    const int days = std::max(0, (now - change_time).InDays());
-    base::UmaHistogramCustomCounts(
-        "DefaultBrowser.StartupLostDefault.DaysSinceChange", days, 1, 366, 50);
+  if (transition == StartupStateTransition::kLostDefault) {
+    RecordDaysSince("DefaultBrowser.StartupLostDefault.DaysSinceChange2",
+                    change_time, now);
+    RecordDaysSince("DefaultBrowser.StartupLostDefault.DaysSinceLastWasDefault",
+                    last_was_default, now);
   }
 }
 
