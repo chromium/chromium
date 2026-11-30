@@ -21,7 +21,6 @@ specific_include_rules = {
   # Only tests need these //chrome dependencies.
   "per_session_settings_user_action_tracker_unittest\\.cc": [
     "+chrome/browser/ash/login",
-    "+chrome/browser/ash/profiles",
     "+chrome/test",
   ],
   "settings_user_action_tracker_unittest\\.cc": [
