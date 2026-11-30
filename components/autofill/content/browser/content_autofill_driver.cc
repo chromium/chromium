@@ -461,6 +461,10 @@ ContentAutofillDriver* ContentAutofillDriver::GetForRenderFrameHost(
 void ContentAutofillDriver::BindPendingReceiver(
     mojo::PendingAssociatedReceiver<mojom::AutofillDriver> pending_receiver,
     base::PassKey<ContentAutofillDriverFactory> pass_key) {
+  if (receiver_.is_bound()) {
+    mojo::ReportBadMessage("AutofillDriver is already bound.");
+    return;
+  }
   receiver_.Bind(std::move(pending_receiver));
 }
 

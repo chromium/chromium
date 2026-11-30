@@ -27,6 +27,7 @@
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "components/autofill/content/browser/content_autofill_driver_factory.h"
 #include "components/autofill/content/browser/content_autofill_driver_factory_test_api.h"
 #include "components/autofill/content/browser/content_autofill_driver_test_api.h"
 #include "components/autofill/content/browser/integrators/custom_form_controls/mock_custom_form_control_agent.h"
@@ -1248,6 +1249,23 @@ TEST_F(ContentAutofillDriverTest, AutofillPolicyControlledFeature) {
   EXPECT_TRUE(driver(same2).IsPolicyControlledFeatureAutofillEnabled());
   EXPECT_FALSE(driver(cross1).IsPolicyControlledFeatureAutofillEnabled());
   EXPECT_FALSE(driver(cross2).IsPolicyControlledFeatureAutofillEnabled());
+}
+
+// Tests that binding an AutofillDriver receiver when one is already bound
+// reports a bad message.
+TEST_F(ContentAutofillDriverTest,
+       BindPendingReceiverWhenAlreadyBoundReportsBadMessage) {
+  BadMessageHelper bad_message_helper;
+  EXPECT_CALL(bad_message_helper.callback(),
+              Run("AutofillDriver is already bound."));
+
+  mojo::AssociatedRemote<mojom::AutofillDriver> remote1;
+  ContentAutofillDriverFactory::BindAutofillDriver(
+      main_frame(), remote1.BindNewEndpointAndPassDedicatedReceiver());
+
+  mojo::AssociatedRemote<mojom::AutofillDriver> remote2;
+  ContentAutofillDriverFactory::BindAutofillDriver(
+      main_frame(), remote2.BindNewEndpointAndPassDedicatedReceiver());
 }
 
 }  // namespace
