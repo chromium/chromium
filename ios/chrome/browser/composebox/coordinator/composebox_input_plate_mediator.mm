@@ -16,7 +16,6 @@
 #import <utility>
 
 #import "base/apple/foundation_util.h"
-#import "base/auto_reset.h"
 #import "base/debug/dump_without_crashing.h"
 #import "base/files/file_path.h"
 #import "base/functional/bind.h"
@@ -244,9 +243,6 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
   // suggestions. This is used during the initial focus flow to skip the
   // zero-suggest requests, to avoid flashing the suggestions.
   BOOL _awaitingAttachmentSignals;
-  // Whether `-applyFocusParams:` is currently running. Used to skip suggestion
-  // reloads until initial attachments have been added to `_items`.
-  BOOL _isApplyingFocusParams;
   // The C++ session handle for this feature.
   std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
       _contextualSearchSession;
@@ -729,8 +725,6 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
     return;
   }
 
-  base::AutoReset<BOOL> applyingFocusParams(&_isApplyingFocusParams, YES);
-
   if ([params hasInitialAttachments]) {
     _awaitingAttachmentSignals = YES;
   }
@@ -748,8 +742,6 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
   if (params.attachedTabItems.count > 0) {
     [self restoreTransferredTabItems:params.attachedTabItems];
   }
-
-  [self updateAwaitingAttachmentSignalsState];
 }
 
 - (void)setToolMode:(omnibox::ToolMode)toolMode {
@@ -2306,11 +2298,7 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
 
 // Reloads the displayed suggestions based on the attachments and active tool.
 - (void)reloadSuggestions {
-  // Skip suggestion reloads while `-applyFocusParams:` is still adding initial
-  // attachments so `_awaitingAttachmentSignals` is not cleared prematurely
-  // (crbug.com/590448568).
-  if (_entrypoint == ComposeboxEntrypoint::kCobrowse ||
-      _isApplyingFocusParams) {
+  if (_entrypoint == ComposeboxEntrypoint::kCobrowse) {
     return;
   }
 

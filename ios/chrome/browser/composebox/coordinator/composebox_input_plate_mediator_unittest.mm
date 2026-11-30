@@ -61,7 +61,6 @@
 #import "ios/chrome/browser/composebox/public/composebox_focus_params.h"
 #import "ios/chrome/browser/composebox/public/composebox_input_plate_controls.h"
 #import "ios/chrome/browser/composebox/public/features.h"
-#import "ios/chrome/browser/composebox/shared/coordinator/composebox_picker_image_result.h"
 #import "ios/chrome/browser/composebox/shared/metrics/composebox_metrics_recorder.h"
 #import "ios/chrome/browser/composebox/ui/composebox_input_item.h"
 #import "ios/chrome/browser/composebox/ui/composebox_input_plate_consumer.h"
@@ -1330,84 +1329,6 @@ TEST_F(ComposeboxInputPlateMediatorTest, AwaitingSignalsSetOnFocus) {
   id<ComposeboxOmniboxClientDelegate> delegate =
       (id<ComposeboxOmniboxClientDelegate>)mediator_;
   EXPECT_TRUE([delegate awaitingAttachmentSignals]);
-}
-
-// Tests that `awaitingAttachmentSignals` stays `YES` and autocomplete is not
-// prematurely reloaded when `applyFocusParams:` sets an AIM tool mode alongside
-// initial image attachments.
-TEST_F(ComposeboxInputPlateMediatorTest,
-       AwaitingSignalsPreservedOnFocusWithAimToolModeAndImage) {
-  SetAIMEligible(true);
-  SetDSEGoogle(true);
-
-  TestComposeboxInputPlateMediatorDelegate* mediator_delegate =
-      [[TestComposeboxInputPlateMediatorDelegate alloc] init];
-  mediator_.delegate = mediator_delegate;
-
-  UIImage* image = [[UIImage alloc] init];
-  NSItemProvider* provider = [[NSItemProvider alloc] initWithObject:image];
-  ComposeboxPickerImageResult* image_result =
-      [[ComposeboxPickerImageResult alloc]
-          initWithImageProvider:provider
-                        assetID:@"asset-1"
-                         source:ComposeboxInputItemSource::kGalleryPicker];
-  ComposeboxAttachmentSelection* selection =
-      [[ComposeboxAttachmentSelection alloc]
-          initWithTabSelection:{}
-                        images:@[ image_result ]
-                         files:@[]
-                    driveItems:@[]];
-
-  ComposeboxFocusParams* params = [[ComposeboxFocusParams alloc]
-      initWithEntrypoint:ComposeboxEntrypoint::kNTPAttachImageButton
-                   query:nil
-                toolMode:omnibox::ToolMode::TOOL_MODE_AIM
-               modelMode:omnibox::ModelMode::MODEL_MODE_UNSPECIFIED
-          attachmentList:selection];
-
-  [mediator_ applyFocusParams:params];
-
-  id<ComposeboxOmniboxClientDelegate> omnibox_delegate =
-      (id<ComposeboxOmniboxClientDelegate>)mediator_;
-  EXPECT_EQ(mediator_delegate.reloadAutocompleteCallCount, 0U);
-  EXPECT_TRUE([omnibox_delegate awaitingAttachmentSignals]);
-  EXPECT_EQ(consumer_.items.count, 1U);
-}
-
-// Tests that `awaitingAttachmentSignals` is cleared at the end of
-// `applyFocusParams:` if no initial attachments could be added.
-TEST_F(ComposeboxInputPlateMediatorTest,
-       AwaitingSignalsClearedWhenInitialAttachmentsFailToAdd) {
-  SetAIMEligible(true);
-  SetDSEGoogle(true);
-
-  // An empty `NSItemProvider` cannot load a `UIImage`, so no item is added.
-  NSItemProvider* invalid_provider = [[NSItemProvider alloc] init];
-  ComposeboxPickerImageResult* image_result =
-      [[ComposeboxPickerImageResult alloc]
-          initWithImageProvider:invalid_provider
-                        assetID:@"invalid-asset"
-                         source:ComposeboxInputItemSource::kGalleryPicker];
-  ComposeboxAttachmentSelection* selection =
-      [[ComposeboxAttachmentSelection alloc]
-          initWithTabSelection:{}
-                        images:@[ image_result ]
-                         files:@[]
-                    driveItems:@[]];
-
-  ComposeboxFocusParams* params = [[ComposeboxFocusParams alloc]
-      initWithEntrypoint:ComposeboxEntrypoint::kNTPAttachImageButton
-                   query:nil
-                toolMode:omnibox::ToolMode::TOOL_MODE_AIM
-               modelMode:omnibox::ModelMode::MODEL_MODE_UNSPECIFIED
-          attachmentList:selection];
-
-  [mediator_ applyFocusParams:params];
-
-  id<ComposeboxOmniboxClientDelegate> omnibox_delegate =
-      (id<ComposeboxOmniboxClientDelegate>)mediator_;
-  EXPECT_FALSE([omnibox_delegate awaitingAttachmentSignals]);
-  EXPECT_EQ(consumer_.items.count, 0U);
 }
 
 // Tests that the `awaitingAttachmentSignals` flag is cleared (set to `NO`)
