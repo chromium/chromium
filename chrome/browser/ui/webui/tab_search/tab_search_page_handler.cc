@@ -33,7 +33,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
-#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
@@ -53,9 +52,6 @@
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_preload_manager.h"
 #include "chrome/browser/ui/webui/util/image_util.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
-#include "chrome/browser/user_education/tutorial_identifiers.h"
-#include "chrome/browser/user_education/user_education_service.h"
-#include "chrome/browser/user_education/user_education_service_factory.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/browser_apis/tab_strip/aggregation/tab_strip_service_aggregator.h"
@@ -71,8 +67,6 @@
 #include "components/tabs/public/tab_alert.h"
 #include "components/tabs/public/tab_group_tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
-#include "components/user_education/common/tutorial/tutorial_identifier.h"
-#include "components/user_education/common/tutorial/tutorial_service.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
@@ -473,28 +467,6 @@ void TabSearchPageHandler::SaveRecentlyClosedExpandedPref(bool expanded) {
         expanded ? TabSearchRecentlyClosedToggleAction::kExpand
                  : TabSearchRecentlyClosedToggleAction::kCollapse);
   }
-}
-
-void TabSearchPageHandler::StartTabGroupTutorial() {
-  // Close the tab search bubble if showing.
-  auto embedder = webui_controller_->embedder();
-  if (embedder) {
-    embedder->CloseUI();
-  }
-
-  auto* const user_education_service =
-      UserEducationServiceFactory::GetForBrowserContext(browser_->GetProfile());
-  user_education::TutorialService* const tutorial_service =
-      user_education_service ? user_education_service->tutorial_service()
-                             : nullptr;
-  CHECK(tutorial_service);
-
-  const ui::ElementContext context =
-      BrowserElements::From(browser_)->GetContext();
-  CHECK(context);
-
-  user_education::TutorialIdentifier tutorial_id = kTabGroupTutorialId;
-  tutorial_service->StartTutorial(tutorial_id, context);
 }
 
 void TabSearchPageHandler::MaybeShowUI() {

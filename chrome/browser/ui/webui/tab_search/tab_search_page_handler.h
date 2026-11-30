@@ -101,7 +101,6 @@ class TabSearchPageHandler
   void OpenRecentlyClosedEntry(int32_t session_id) override;
   void ReplaceActiveSplitTab(int32_t replacement_tab_id) override;
   void SaveRecentlyClosedExpandedPref(bool expanded) override;
-  void StartTabGroupTutorial() override;
   void MaybeShowUI() override;
 
   // TabStripApiBatchedObserver:

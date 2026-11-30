@@ -22,7 +22,6 @@ export class TestTabSearchApiProxy extends TestBrowserProxy implements
       'replaceActiveSplitTab',
       'switchToTab',
       'saveRecentlyClosedExpandedPref',
-      'startTabGroupTutorial',
       'maybeShowUI',
       'redirectToNtp',
     ]);
@@ -69,10 +68,6 @@ export class TestTabSearchApiProxy extends TestBrowserProxy implements
 
   saveRecentlyClosedExpandedPref(expanded: boolean) {
     this.methodCalled('saveRecentlyClosedExpandedPref', [expanded]);
-  }
-
-  startTabGroupTutorial() {
-    this.methodCalled('startTabGroupTutorial');
   }
 
   // eslint-disable-next-line @typescript-eslint/naming-convention

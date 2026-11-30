@@ -274,9 +274,6 @@ interface PageHandler {
   // list section.
   SaveRecentlyClosedExpandedPref(bool expanded);
 
-  // Force trigger the tab group tutorial.
-  StartTabGroupTutorial();
-
   // Notify the backend that the UI is ready to be shown.
   MaybeShowUI();
 
