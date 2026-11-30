@@ -13,11 +13,14 @@
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_service.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/profiles/nuke_profile_directory_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_selections.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/common/chrome_paths_internal.h"
 #include "chrome/common/pref_names.h"
 #include "components/browser_actuator/public/features.h"
@@ -44,7 +47,10 @@ ProfileRegistryServiceFactory* ProfileRegistryServiceFactory::GetInstance() {
 
 ProfileRegistryServiceFactory::ProfileRegistryServiceFactory()
     : ProfileKeyedServiceFactory("ProfileRegistryService",
-                                 ProfileSelections::BuildForRegularProfile()) {}
+                                 ProfileSelections::BuildForRegularProfile()) {
+  DependsOn(DeviceInfoSyncServiceFactory::GetInstance());
+  DependsOn(IdentityManagerFactory::GetInstance());
+}
 
 ProfileRegistryServiceFactory::~ProfileRegistryServiceFactory() = default;
 
@@ -63,24 +69,39 @@ ProfileRegistryServiceFactory::BuildServiceInstanceForBrowserContext(
   }
 
   Profile* profile = Profile::FromBrowserContext(context);
-  if (!profile ||
-      (profile->GetPrefs() &&
-       profile->GetPrefs()->GetBoolean(prefs::kForceEphemeralProfiles))) {
+  if (!profile) {
     return nullptr;
   }
 
   ProfileManager* profile_manager =
       g_browser_process ? g_browser_process->profile_manager() : nullptr;
-  if (profile_manager) {
-    if (ProfileAttributesEntry* entry =
-            profile_manager->GetProfileAttributesStorage()
-                .GetProfileAttributesWithPath(profile->GetPath());
-        entry && entry->IsEphemeral()) {
+  // Chrome marks an unloaded profile ephemeral before loading it for deletion;
+  // still create the service when deleting so it removes any existing entry.
+  if (!IsProfileDirectoryMarkedForDeletion(profile->GetPath())) {
+    if (profile->GetPrefs() &&
+        profile->GetPrefs()->GetBoolean(prefs::kForceEphemeralProfiles)) {
       return nullptr;
+    }
+    if (profile_manager) {
+      if (ProfileAttributesEntry* entry =
+              profile_manager->GetProfileAttributesStorage()
+                  .GetProfileAttributesWithPath(profile->GetPath());
+          entry && entry->IsEphemeral()) {
+        return nullptr;
+      }
     }
   }
 
-  return std::make_unique<ProfileRegistryService>();
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  syncer::DeviceInfoSyncService* device_info_sync_service =
+      DeviceInfoSyncServiceFactory::GetForProfile(profile);
+  if (!identity_manager || !device_info_sync_service) {
+    return nullptr;
+  }
+
+  return std::make_unique<ProfileRegistryService>(
+      profile, identity_manager, device_info_sync_service, profile_manager);
 }
 
 }  // namespace browser_actuator

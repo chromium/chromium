@@ -9,26 +9,41 @@
 #include <utility>
 
 #include "base/files/file_path.h"
+#include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
 #include "chrome/browser/prefs/browser_prefs.h"
+#include "chrome/browser/profiles/nuke_profile_directory_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_init_params.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/common/chrome_paths_internal.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/browser_actuator/public/features.h"
+#include "components/keyed_service/core/keyed_service.h"
+#include "components/sync_device_info/fake_device_info_sync_service.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_task_environment.h"
 #include "crypto/apple/scoped_fake_keychain_v2.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace browser_actuator {
 namespace {
+
+std::unique_ptr<KeyedService> BuildFakeDeviceInfoSyncService(
+    content::BrowserContext* context) {
+  return std::make_unique<syncer::FakeDeviceInfoSyncService>();
+}
+
+std::unique_ptr<KeyedService> BuildNoService(content::BrowserContext* context) {
+  return nullptr;
+}
 
 class ProfileRegistryServiceFactoryTest : public testing::Test {
  protected:
@@ -42,6 +57,8 @@ class ProfileRegistryServiceFactoryTest : public testing::Test {
 
   std::unique_ptr<TestingProfile> BuildProfile(
       TestingProfile::Builder& builder) {
+    builder.AddTestingFactory(DeviceInfoSyncServiceFactory::GetInstance(),
+                              base::BindOnce(&BuildFakeDeviceInfoSyncService));
     return builder.Build();
   }
 
@@ -132,6 +149,44 @@ TEST_F(ProfileRegistryServiceFactoryTest,
   TestingProfile::Builder builder;
   builder.SetPrefService(std::move(pref_service));
   std::unique_ptr<TestingProfile> profile = BuildProfile(builder);
+
+  EXPECT_EQ(ProfileRegistryServiceFactory::GetForProfile(profile.get()),
+            nullptr);
+}
+
+TEST_F(ProfileRegistryServiceFactoryTest,
+       CreatesServiceForProfileBeingDeleted) {
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp());
+  const base::FilePath path =
+      profile_manager.profiles_dir().AppendASCII("DeletedProfile");
+  ProfileAttributesInitParams init_params;
+  init_params.profile_path = path;
+  init_params.profile_name = u"Deleted";
+  profile_manager.profile_attributes_storage()->AddProfile(
+      std::move(init_params));
+  // `MarkProfileDirectoryForDeletion()` marks the profile ephemeral before
+  // profile init, as when Chrome deletes an unloaded profile.
+  MarkProfileDirectoryForDeletion(path);
+  auto pref_service =
+      std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
+  RegisterUserProfilePrefs(pref_service->registry());
+  pref_service->SetBoolean(prefs::kForceEphemeralProfiles, true);
+  TestingProfile::Builder builder;
+  builder.SetPath(path);
+  builder.SetPrefService(std::move(pref_service));
+  std::unique_ptr<TestingProfile> profile = BuildProfile(builder);
+
+  EXPECT_NE(ProfileRegistryServiceFactory::GetForProfile(profile.get()),
+            nullptr);
+}
+
+TEST_F(ProfileRegistryServiceFactoryTest,
+       NoServiceWithoutDeviceInfoSyncService) {
+  TestingProfile::Builder builder;
+  builder.AddTestingFactory(DeviceInfoSyncServiceFactory::GetInstance(),
+                            base::BindOnce(&BuildNoService));
+  std::unique_ptr<TestingProfile> profile = builder.Build();
 
   EXPECT_EQ(ProfileRegistryServiceFactory::GetForProfile(profile.get()),
             nullptr);
