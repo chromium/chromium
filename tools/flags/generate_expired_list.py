@@ -7,7 +7,7 @@
 """Generates the list of expired flags as a C++ source file.
 
 This program generates a data structure representing the set of flags that
-expired before or as of the current Chromium milestone. Specifically, it reads
+expired before the current Chromium milestone. Specifically, it reads
 the flag metadata JSON file and emits a structure mapping flag internal names to
 expiration milestones. This data structure is then linked into the built
 Chromium, to be used to decide whether to show or hide a given flag in the flags
@@ -84,20 +84,23 @@ def gen_file_body(flags, mstone):
   Flags appear in the list only if:
   * Their expiration mstone is not -1
   * Either the chrome version is unknown OR
-  * Their expiration mstone is <= the chrome version
+  * Their expiration mstone is < the chrome version
 
   >>> flags = [ { 'name': 'foo', 'expiry_milestone': 1 } ]
   >>> flags.append({ 'name': 'bar', 'expiry_milestone': 2 })
   >>> flags.append({ 'name': 'baz', 'expiry_milestone': -1 })
   >>> gen_file_body(flags, 1)
-  '  {"foo", 1},'
+  ''
   >>> gen_file_body(flags, 2)
+  '  {"foo", 1},'
+  >>> gen_file_body(flags, 3)
   '  {"foo", 1},\\n  {"bar", 2},'
   >>> gen_file_body(flags, None)
   '  {"foo", 1},\\n  {"bar", 2},'
   """
   if mstone != None:
-    flags = flags_utils.keep_expired_by(flags, mstone)
+    # IsFlagExpired() uses < CHROME_VERSION_MAJOR; mstone flags are not expired.
+    flags = flags_utils.keep_expired_by(flags, mstone - 1)
   output = []
   for f in flags:
     if f['expiry_milestone'] != -1:
@@ -133,7 +136,8 @@ def write_if_changed(filename, contents):
 def main():
   import doctest
 
-  doctest.testmod()
+  if doctest.testmod().failed:
+    sys.exit(1)
 
   if len(sys.argv) < 3:
     print('{}: only ran tests'.format(sys.argv[0]))
