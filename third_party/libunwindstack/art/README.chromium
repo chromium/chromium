@@ -4,7 +4,7 @@ Version: N/A
 Revision: ddd4776acaa0a4fb0e6027cd063ec450f518c7d7
 Update Mechanism: Manual
 License: Apache-2.0
-License File: //third_party/libunwindstack/LICENSE
+License File: src/NOTICE
 Shipped: yes
 Security Critical: yes
 
@@ -14,13 +14,15 @@ libartbase holds the helpers it needs. libunwindstack uses libdexfile to
 symbolize interpreted Java frames, and //third_party/libunwindstack
 builds both into its libunwindstack target.
 
-src/ holds the files BUILD.gn lists from the libdexfile/ and libartbase/
-directories of the upstream repository, plus two headers they include
-that BUILD.gn does not list: libartbase/base/unix_file/random_access_file.h
-and libdexfile/dex/proto_reference.h. The patches in patches/ change
-some of these files.
+src/ holds NOTICE and the files BUILD.gn lists from the libdexfile/ and
+libartbase/ directories of the upstream repository, plus two headers
+they include that BUILD.gn does not list:
+libartbase/base/unix_file/random_access_file.h and
+libdexfile/dex/proto_reference.h. The patches in patches/ change some
+of these files.
 
 Local Modifications:
+The patches are in patches/; copy.bara.sky applies them in this order.
 - 0001-disable-fdsan.patch: use fdsan in fd_file.cc only from Android
   API 29.
 - 0008-replace-allocator-destroy-construct-calls.patch: use
@@ -39,9 +41,10 @@ Local Modifications:
 - 0021-add-missing-includes.patch: add <algorithm> and <alloca.h>
   includes.
 
-To update, copy those files at the new revision into src/, then run
-from this directory:
+Update instructions:
+Update commit hashes in crowbar.txtpb, then run from this directory:
+crowbar build --no-dry-run ./
 
-$ for patch in patches/*.patch; do patch -s -p1 < $patch; done
-
-and update Revision.
+copy.bara.sky lists every file it imports. If the new upstream version
+adds a file Chromium needs, add it there and to
+//third_party/libunwindstack/BUILD.gn.

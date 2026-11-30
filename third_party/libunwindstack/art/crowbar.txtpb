@@ -1,0 +1,15 @@
+upstream {
+  commit: "ddd4776acaa0a4fb0e6027cd063ec450f518c7d7"
+  artifacts {
+    git {
+      repository: "https://android.googlesource.com/platform/art"
+      commit: "ddd4776acaa0a4fb0e6027cd063ec450f518c7d7"
+    }
+  }
+}
+stages {
+  input {
+    patch { copybara {} }
+  }
+  publish { git {} }
+}
