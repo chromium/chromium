@@ -89,6 +89,11 @@
       "component": "UI>Browser>Sharing",
       "gen_dir_regex": "blaze-out/.*?/genfiles/",
       "source_path_prefix": "$GOOGLE3/"
+    },
+    "libtranslatekit.so": {
+      "component": "Blink>AI>Translator & Language Detector",
+      "gen_dir_regex": "blaze-out/.*?/(?:bin|genfiles)/",
+      "source_path_prefix": "$GOOGLE3/"
     }
   }
 }
