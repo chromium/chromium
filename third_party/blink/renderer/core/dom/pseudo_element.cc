@@ -880,7 +880,13 @@ Element& PseudoElement::UltimateOriginatingElement() const {
 }
 
 CascadeFilter PseudoElement::GetCascadeFilter() const {
-  return UltimateOriginatingElement().GetCascadeFilter();
+  // Disposed pseudo-elements have no originating element (e.g. an animation
+  // may still reference a disposed pseudo-element target).
+  const Element* parent = parentElement();
+  while (parent && parent->IsPseudoElement()) {
+    parent = parent->parentElement();
+  }
+  return parent ? parent->GetCascadeFilter() : CascadeFilter();
 }
 
 bool PseudoElementLayoutObjectIsNeeded(PseudoId pseudo_id,

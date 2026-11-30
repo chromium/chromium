@@ -2376,7 +2376,7 @@ CompositorKeyframeValue* StyleResolver::CreateCompositorKeyframeValueSnapshot(
     cascade.MutableMatchResult().AddMatchedProperties(
         set, /*mixin_parameter_bindings=*/nullptr,
         {.origin = CascadeOrigin::kAuthor});
-    cascade.Apply();
+    cascade.Apply(element.GetCascadeFilter());
   }
   const ComputedStyle* style = state.TakeStyle();
   return CompositorKeyframeValueFactory::Create(property, *style, offset);

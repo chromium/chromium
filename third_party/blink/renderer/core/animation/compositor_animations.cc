@@ -53,6 +53,7 @@
 #include "third_party/blink/renderer/core/css/clip_path_paint_image_generator.h"
 #include "third_party/blink/renderer/core/css/properties/computed_style_utils.h"
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
+#include "third_party/blink/renderer/core/css/resolver/cascade_filter.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
@@ -326,7 +327,12 @@ CompositorAnimations::CheckCanStartEffectOnCompositor(
   const ElementAnimations* element_animations =
       target_element.GetElementAnimations();
   DCHECK(element_animations);
+  const CascadeFilter filter = target_element.GetCascadeFilter();
   for (const auto& property : properties) {
+    if (!filter.Accepts(property.GetCSSProperty())) {
+      DefaultToUnsupportedProperty(state, property);
+    }
+
     const std::optional<AnimatedSourceProperty> tracked =
         GetAnimatedSourceProperty(property.GetCSSProperty().PropertyID());
     if (tracked &&
