@@ -8249,10 +8249,6 @@ const FeatureEntry kFeatureEntries[] = {
      kOsCrOS,
      FEATURE_VALUE_TYPE(features::kEnableNearbyBleV2ExtendedAdvertising)},
 
-    {"enable-oauth-ipp", flag_descriptions::kEnableOAuthIppName,
-     flag_descriptions::kEnableOAuthIppDescription, kOsCrOS,
-     FEATURE_VALUE_TYPE(ash::features::kEnableOAuthIpp)},
-
     {"enable-accessibility-google-tts-automatic-reconnect",
      flag_descriptions::kAccessibilityGoogleTtsAutomaticReconnectName,
      flag_descriptions::kAccessibilityGoogleTtsAutomaticReconnectDescription,

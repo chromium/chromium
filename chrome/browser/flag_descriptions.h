@@ -7767,11 +7767,6 @@ inline constexpr char kEcheSWADisableStunServerDescription[] =
     "Allows disabling the stun servers when establishing a WebRTC connection "
     "to Eche";
 
-inline constexpr char kEnableOAuthIppName[] =
-    "Enable OAuth when printing via the IPP protocol";
-inline constexpr char kEnableOAuthIppDescription[] =
-    "Enable OAuth when printing via the IPP protocol";
-
 inline constexpr char kEnterOverviewFromWallpaperName[] =
     "Enable entering overview from wallpaper";
 inline constexpr char kEnterOverviewFromWallpaperDescription[] =
