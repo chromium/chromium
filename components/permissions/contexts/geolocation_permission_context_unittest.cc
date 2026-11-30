@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/command_line.h"
 #include "base/containers/id_map.h"
 #include "base/functional/bind.h"
@@ -1548,8 +1549,10 @@ TEST_P(GeolocationPermissionContextTests, SystemPermissionUpdates) {
   ContentSettingsPattern secondary_pattern = ContentSettingsPattern::Wildcard();
 
   geolocation_permission_context_->AddObserver(this);
-  expected_primary_pattern_ = &primary_pattern;
-  expected_secondary_pattern_ = &secondary_pattern;
+  base::AutoReset<decltype(expected_primary_pattern_)> reset_primary_pattern(
+      &expected_primary_pattern_, &primary_pattern);
+  base::AutoReset<decltype(expected_secondary_pattern_)>
+      reset_secondary_pattern(&expected_secondary_pattern_, &secondary_pattern);
   SetGeolocationContentSetting(requesting_frame, requesting_frame,
                                CONTENT_SETTING_ALLOW);
   ASSERT_EQ(1, num_permission_updates_);
@@ -1573,8 +1576,10 @@ TEST_P(GeolocationPermissionContextTests, DecisionEventOrder) {
   ContentSettingsPattern primary_pattern =
       ContentSettingsPattern::FromURLNoWildcard(requesting_frame);
   ContentSettingsPattern secondary_pattern = ContentSettingsPattern::Wildcard();
-  expected_primary_pattern_ = &primary_pattern;
-  expected_secondary_pattern_ = &secondary_pattern;
+  base::AutoReset<decltype(expected_primary_pattern_)> reset_primary_pattern(
+      &expected_primary_pattern_, &primary_pattern);
+  base::AutoReset<decltype(expected_secondary_pattern_)>
+      reset_secondary_pattern(&expected_secondary_pattern_, &secondary_pattern);
   geolocation_permission_context_->AddObserver(this);
   RequestGeolocationPermission(RequestID(0), requesting_frame, true,
                                /*embedded_permission_element_initiated=*/true);
