@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/core/svg/svg_path_consumer.h"
 #include "third_party/blink/renderer/core/svg/svg_path_data.h"
 #include "third_party/blink/renderer/platform/geometry/blend.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 
 namespace blink {
@@ -265,6 +266,13 @@ bool SVGPathBlender::BlendState::BlendSegments(
       if (add_types_count_) {
         blended_segment.arc_large = from_seg.arc_large || to_seg.arc_large;
         blended_segment.arc_sweep = from_seg.arc_sweep || to_seg.arc_sweep;
+      } else if (RuntimeEnabledFeatures::SvgPathArcFlagZeroThresholdEnabled()) {
+        blended_segment.arc_large =
+            Blend(static_cast<double>(from_seg.arc_large),
+                  static_cast<double>(to_seg.arc_large), progress_) > 0;
+        blended_segment.arc_sweep =
+            Blend(static_cast<double>(from_seg.arc_sweep),
+                  static_cast<double>(to_seg.arc_sweep), progress_) > 0;
       } else {
         blended_segment.arc_large = is_in_first_half_of_animation_
                                         ? from_seg.arc_large

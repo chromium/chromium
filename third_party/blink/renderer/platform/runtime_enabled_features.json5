@@ -7068,6 +7068,12 @@
       status: "stable",
     },
     {
+      // Interpolate SVG path arc flags per SVG 2: any interpolated value > 0 is
+      // true. https://crbug.com/514531762
+      name: "SvgPathArcFlagZeroThreshold",
+      status: "experimental",
+    },
+    {
       // Structured access to SVG path segments via getPathData/setPathData.
       // https://issues.chromium.org/40441025
       name: "SVGPathDataAPI",

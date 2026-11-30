@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "third_party/blink/renderer/core/css/css_to_length_conversion_data.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/math_extras.h"
 
 namespace blink {
@@ -223,10 +224,17 @@ PathSegmentData ConsumeInterpolableArc(const InterpolableValue& value,
       To<InterpolableNumber>(list.Get(3))->Value(length_resolver));
   segment.SetArcAngle(
       To<InterpolableNumber>(list.Get(4))->Value(length_resolver));
-  segment.arc_large =
-      To<InterpolableNumber>(list.Get(5))->Value(length_resolver) >= 0.5;
-  segment.arc_sweep =
-      To<InterpolableNumber>(list.Get(6))->Value(length_resolver) >= 0.5;
+  if (RuntimeEnabledFeatures::SvgPathArcFlagZeroThresholdEnabled()) {
+    segment.arc_large =
+        To<InterpolableNumber>(list.Get(5))->Value(length_resolver) > 0;
+    segment.arc_sweep =
+        To<InterpolableNumber>(list.Get(6))->Value(length_resolver) > 0;
+  } else {
+    segment.arc_large =
+        To<InterpolableNumber>(list.Get(5))->Value(length_resolver) >= 0.5;
+    segment.arc_sweep =
+        To<InterpolableNumber>(list.Get(6))->Value(length_resolver) >= 0.5;
+  }
   return segment;
 }
 
