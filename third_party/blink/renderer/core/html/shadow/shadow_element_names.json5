@@ -127,6 +127,14 @@
       Symbol: "kSelectAutofillPreviewText",
     },
     {
+      name: "-internal-switch-track",
+      Symbol: "kPseudoInternalSwitchTrack",
+    },
+    {
+      name: "-internal-switch-thumb",
+      Symbol: "kPseudoInternalSwitchThumb",
+    },
+    {
       name: "-webkit-calendar-picker-indicator",
       Symbol: "kPseudoCalendarPickerIndicator",
     },

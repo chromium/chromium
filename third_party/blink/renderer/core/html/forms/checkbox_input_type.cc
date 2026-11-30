@@ -31,14 +31,20 @@
 
 #include "third_party/blink/renderer/core/html/forms/checkbox_input_type.h"
 
+#include "base/check.h"
 #include "third_party/blink/public/strings/grit/blink_strings.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/events/keyboard_event.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/html/html_div_element.h"
+#include "third_party/blink/renderer/core/html/shadow/shadow_element_names.h"
 #include "third_party/blink/renderer/core/input_type_names.h"
 #include "third_party/blink/renderer/core/keywords.h"
 #include "third_party/blink/renderer/core/page/spatial_navigation.h"
+#include "third_party/blink/renderer/core/style/computed_style.h"
+#include "third_party/blink/renderer/core/style/style_ua_shadow_host_data.h"
 #include "third_party/blink/renderer/platform/json/json_values.h"
 #include "third_party/blink/renderer/platform/text/platform_locale.h"
 
@@ -48,7 +54,32 @@ void CheckboxInputType::CountUsage() {
   CountUsageIfVisible(WebFeature::kInputTypeCheckbox);
 }
 
+bool CheckboxInputType::IsSwitch() const {
+  return GetElement().IsSwitch();
+}
+
+void CheckboxInputType::AdjustStyle(ComputedStyleBuilder& builder) {
+  if (!IsSwitch()) {
+    builder.SetUAShadowHostData(nullptr);
+    return;
+  }
+  CHECK(RuntimeEnabledFeatures::HTMLSwitchAttributeEnabled());
+
+  builder.SetUAShadowHostData(std::make_unique<StyleUAShadowHostData>(
+      /* width */ Length(),
+      /* height */ Length(),
+      /* max_width */ Length(),
+      /* max_height */ Length(),
+      StyleAspectRatio(EAspectRatioType::kAuto, gfx::SizeF()),
+      /* alt_text */ g_null_atom,
+      /* alt_attr */ g_null_atom,
+      /* src_attr */ g_null_atom, builder.HasEffectiveAppearance()));
+}
+
 AppearanceValue CheckboxInputType::AutoAppearance() const {
+  if (IsSwitch()) {
+    return AppearanceValue::kSwitch;
+  }
   return AppearanceValue::kCheckbox;
 }
 
@@ -133,7 +164,31 @@ bool CheckboxInputType::SupportsBaseAppearance(
   if (!RuntimeEnabledFeatures::AppearanceBaseEnabled()) {
     return false;
   }
-  return value == Element::BaseAppearanceValue::kBase;
+  return !IsSwitch() && value == Element::BaseAppearanceValue::kBase;
+}
+
+void CheckboxInputType::CreateShadowSubtree() {
+  if (!IsSwitch()) {
+    return;
+  }
+  CHECK(RuntimeEnabledFeatures::HTMLSwitchAttributeEnabled());
+
+  Document& document = GetElement().GetDocument();
+
+  auto* switch_track = MakeGarbageCollected<HTMLDivElement>(document);
+  switch_track->SetShadowPseudoId(
+      shadow_element_names::kPseudoInternalSwitchTrack);
+
+  auto* switch_thumb = MakeGarbageCollected<HTMLDivElement>(document);
+  switch_thumb->SetShadowPseudoId(
+      shadow_element_names::kPseudoInternalSwitchThumb);
+
+  switch_track->AppendChild(switch_thumb);
+  GetElement().UserAgentShadowRoot()->AppendChild(switch_track);
+}
+
+bool CheckboxInputType::NeedsShadowSubtree() const {
+  return IsSwitch();
 }
 
 }  // namespace blink

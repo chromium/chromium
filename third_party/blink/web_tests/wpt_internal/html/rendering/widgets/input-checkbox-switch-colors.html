@@ -1,0 +1,45 @@
+<!doctype html>
+<title>Checked switch track and thumb colors</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+for (const colorScheme of ['light', 'dark']) {
+  test(t => {
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.setAttribute('switch', '');
+    input.checked = true;
+    input.style.appearance = 'none';
+    input.style.colorScheme = colorScheme;
+
+    const reference = document.createElement('div');
+    reference.style.colorScheme = colorScheme;
+    reference.style.backgroundColor = 'AccentColor';
+    reference.style.color = 'AccentColorText';
+    document.body.append(input, reference);
+    t.add_cleanup(() => {
+      input.remove();
+      reference.remove();
+    });
+
+    input.getBoundingClientRect();
+    const root = internals.shadowRoot(input);
+    assert_not_equals(root, null, 'The switch has a shadow root');
+    const track = root.firstElementChild;
+    assert_not_equals(track, null, 'The switch has a track');
+    const thumb = track.firstElementChild;
+    assert_not_equals(thumb, null, 'The switch has a thumb');
+
+    const referenceStyle = getComputedStyle(reference);
+    const expectedTrack = CSS.supports('background-color', 'AccentColor') ?
+        referenceStyle.backgroundColor : 'rgb(0, 95, 204)';
+    const expectedThumb = CSS.supports('color', 'AccentColorText') ?
+        referenceStyle.color : 'rgb(255, 255, 255)';
+    assert_equals(getComputedStyle(track).backgroundColor, expectedTrack,
+        'Checked track color');
+    assert_equals(getComputedStyle(thumb).backgroundColor, expectedThumb,
+        'Checked thumb color');
+  }, `Checked switch colors with color-scheme: ${colorScheme}`);
+}
+</script>

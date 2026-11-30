@@ -803,6 +803,49 @@ TEST_F(HTMLInputElementTest, CheckboxHasNoShadowRoot) {
   EXPECT_EQ(nullptr, input->UserAgentShadowRoot());
 }
 
+TEST_F(HTMLInputElementTest, SwitchShadowTreeCreatedLazily) {
+  ScopedHTMLSwitchAttributeForTest switch_attribute(true);
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(
+      "<input id=test type=checkbox switch>");
+  auto& input = TestElement();
+  EXPECT_EQ(nullptr, input.UserAgentShadowRoot());
+
+  UpdateAllLifecyclePhasesForTest();
+
+  ASSERT_NE(nullptr, input.UserAgentShadowRoot());
+  auto* track = input.UserAgentShadowRoot()->firstChild();
+  ASSERT_NE(nullptr, track);
+  EXPECT_NE(nullptr, track->firstChild());
+}
+
+TEST_F(HTMLInputElementTest, SwitchAttributeValuePreservesShadowTree) {
+  ScopedHTMLSwitchAttributeForTest switch_attribute(true);
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(
+      "<input id=test type=checkbox switch>");
+  UpdateAllLifecyclePhasesForTest();
+  auto& input = TestElement();
+  ASSERT_NE(nullptr, input.UserAgentShadowRoot());
+  auto* track = input.UserAgentShadowRoot()->firstChild();
+  ASSERT_NE(nullptr, track);
+  auto* thumb = track->firstChild();
+  ASSERT_NE(nullptr, thumb);
+
+  input.setAttribute(html_names::kSwitchAttr, AtomicString("switch"));
+  EXPECT_EQ(track, input.UserAgentShadowRoot()->firstChild());
+  EXPECT_EQ(thumb, track->firstChild());
+
+  input.setAttribute(html_names::kSwitchAttr, g_empty_atom);
+  EXPECT_EQ(track, input.UserAgentShadowRoot()->firstChild());
+  EXPECT_EQ(thumb, track->firstChild());
+
+  input.removeAttribute(html_names::kSwitchAttr);
+  EXPECT_EQ(nullptr, input.UserAgentShadowRoot()->firstChild());
+
+  input.setAttribute(html_names::kSwitchAttr, g_empty_atom);
+  EXPECT_NE(nullptr, input.UserAgentShadowRoot()->firstChild());
+  EXPECT_NE(track, input.UserAgentShadowRoot()->firstChild());
+}
+
 TEST_F(HTMLInputElementTest, ChangingInputTypeCausesShadowRootToBeCreated) {
   GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(
       "<input type='checkbox' />");

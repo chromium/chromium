@@ -840,6 +840,65 @@ input[type="checkbox" i] {
     }
 }
 
+@supports blink-feature(HTMLSwitchAttribute) {
+    input[type="checkbox" i][switch] {
+        cursor: pointer;
+        margin: 3px;
+        padding: 0;
+        border: none;
+        background: none;
+        display: inline;
+        vertical-align: middle;
+    }
+
+    input[type="checkbox" i][switch]::-internal-switch-track {
+        display: none;
+        container-type: size;
+        position: relative;
+        inline-size: 100%;
+        block-size: 100%;
+        box-sizing: border-box;
+        border-radius: 9999px;
+        overflow: hidden;
+        background-color: light-dark(#767676, #5a5a5a);
+        transition: if(media(prefers-reduced-motion: reduce): none; else: background-color 0.3s ease);
+    }
+
+    input[type="checkbox" i][switch]::-internal-switch-track:-internal-shadow-host-has-non-auto-appearance {
+        display: block;
+    }
+
+    input[type="checkbox" i][switch]:checked::-internal-switch-track {
+        background-color: #005fcc;
+        background-color: AccentColor;
+    }
+
+    input[type="checkbox" i][switch]::-internal-switch-thumb {
+        position: absolute;
+        inset-block: 0;
+        margin-block: auto;
+        inset-inline-start: 2px;
+        inline-size: calc(100cqb - 4px);
+        block-size: calc(100cqb - 4px);
+        border-radius: 50%;
+        background-color: white;
+        transition: if(media(prefers-reduced-motion: reduce): none; else: inset-inline-start 0.3s ease);
+    }
+
+    input[type="checkbox" i][switch]:checked::-internal-switch-thumb {
+        inset-inline-start: calc(100% - 100cqb + 2px);
+        background-color: AccentColorText;
+    }
+
+    input[type="checkbox" i][switch]:disabled {
+        cursor: default;
+    }
+
+    input[type="checkbox" i][switch]:disabled::-internal-switch-track {
+        opacity: 0.4;
+    }
+}
+
 input[type="radio" i] {
     @supports not blink-feature(AppearanceBase) {
         margin:3px 3px 0 5px;

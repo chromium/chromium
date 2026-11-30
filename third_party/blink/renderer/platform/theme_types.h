@@ -39,6 +39,7 @@ enum class AppearanceValue {
   kNone,
   kAuto,
   kCheckbox,
+  kSwitch,
   kRadio,
   kButton,
   kListbox,

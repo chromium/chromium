@@ -131,6 +131,7 @@ class CORE_EXPORT InputTypeView : public GarbageCollectedMixin {
   // `is_type_changing` indicates whether this is being called as a result of
   // changing the input-type.
   void CreateShadowSubtreeIfNeeded(bool is_type_changing = false);
+  void RebuildShadowSubtree();
   void set_needs_update_view_in_create_shadow_subtree(bool value) {
     needs_update_view_in_create_shadow_subtree_ = value;
   }

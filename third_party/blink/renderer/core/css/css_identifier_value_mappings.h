@@ -228,6 +228,7 @@ inline CSSIdentifierValue::CSSIdentifierValue(AppearanceValue e)
     case AppearanceValue::kSliderThumbVertical:
     case AppearanceValue::kSliderHorizontal:
     case AppearanceValue::kSquareButton:
+    case AppearanceValue::kSwitch:
       value_id_ = CSSValueID::kNone;
       break;
     case AppearanceValue::kAuto:

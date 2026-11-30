@@ -174,6 +174,12 @@ void InputTypeView::CreateShadowSubtreeIfNeeded(bool is_type_changing) {
   needs_update_view_in_create_shadow_subtree_ = false;
 }
 
+void InputTypeView::RebuildShadowSubtree() {
+  DestroyShadowSubtree();
+  has_created_shadow_subtree_ = false;
+  CreateShadowSubtreeIfNeeded();
+}
+
 void InputTypeView::DestroyShadowSubtree() {
   if (ShadowRoot* root = GetElement().UserAgentShadowRoot())
     root->RemoveChildren();

@@ -252,6 +252,7 @@ AppearanceValue LayoutTheme::AdjustAppearanceWithElementType(
     case AppearanceValue::kSliderThumbHorizontal:
     case AppearanceValue::kSearchField:
     case AppearanceValue::kSearchFieldCancelButton:
+    case AppearanceValue::kSwitch:
     case AppearanceValue::kTextArea:
       return auto_appearance;
 

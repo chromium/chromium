@@ -57,6 +57,55 @@
     -internal-forced-border-color: Highlight;
   }
 
+  @supports blink-feature(HTMLSwitchAttribute) {
+    input[type="checkbox" i][switch]::-internal-switch-track {
+      border: 1px solid CanvasText;
+      background-color: Canvas;
+      -internal-forced-background-color: Canvas;
+      -internal-forced-border-color: CanvasText;
+    }
+
+    input[type="checkbox" i][switch]:checked::-internal-switch-track {
+      border-color: Highlight;
+      background-color: Highlight;
+      -internal-forced-background-color: Highlight;
+      -internal-forced-border-color: Highlight;
+    }
+
+    input[type="checkbox" i][switch]::-internal-switch-thumb {
+      background-color: CanvasText;
+      -internal-forced-background-color: CanvasText;
+    }
+
+    input[type="checkbox" i][switch]:checked::-internal-switch-thumb {
+      background-color: HighlightText;
+      -internal-forced-background-color: HighlightText;
+    }
+
+    input[type="checkbox" i][switch]:disabled::-internal-switch-track {
+      border-color: GrayText;
+      background-color: Canvas;
+      opacity: 1;
+      -internal-forced-background-color: Canvas;
+      -internal-forced-border-color: GrayText;
+    }
+
+    input[type="checkbox" i][switch]:disabled::-internal-switch-thumb {
+      background-color: GrayText;
+      -internal-forced-background-color: GrayText;
+    }
+
+    input[type="checkbox" i][switch]:checked:disabled::-internal-switch-track {
+      background-color: GrayText;
+      -internal-forced-background-color: GrayText;
+    }
+
+    input[type="checkbox" i][switch]:checked:disabled::-internal-switch-thumb {
+      background-color: Canvas;
+      -internal-forced-background-color: Canvas;
+    }
+  }
+
   input[type="text"]:disabled,
   input[type="password"]:disabled,
   input[type="email"]:disabled,

@@ -967,6 +967,13 @@ void HTMLInputElement::ParseAttribute(
       setIndeterminate(!value.IsNull());
       dirty_indeterminateness_ = false;
     }
+  } else if (RuntimeEnabledFeatures::HTMLSwitchAttributeEnabled() &&
+             FormControlType() == FormControlType::kInputCheckbox &&
+             name == html_names::kSwitchAttr) {
+    if (params.reason != AttributeModificationReason::kByParser &&
+        params.old_value.IsNull() != value.IsNull()) {
+      input_type_view_->RebuildShadowSubtree();
+    }
   } else if (name == html_names::kMaxlengthAttr) {
     SetNeedsValidityCheck();
   } else if (name == html_names::kMinlengthAttr) {
