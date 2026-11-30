@@ -33,9 +33,10 @@ KioskArcvmAppLauncher::~KioskArcvmAppLauncher() {
   StopObserving();
 }
 
-void KioskArcvmAppLauncher::LaunchApp(content::BrowserContext* context) {
+void KioskArcvmAppLauncher::LaunchApp(PrefService* local_state,
+                                      content::BrowserContext* context) {
   // Launching the app by app id in landscape mode and in non-touch mode.
-  arc::LaunchApp(context, app_id_, ui::EF_NONE,
+  arc::LaunchApp(local_state, context, app_id_, ui::EF_NONE,
                  arc::UserInteractionType::NOT_USER_INITIATED);
 }
 

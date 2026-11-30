@@ -8,11 +8,13 @@
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs.h"
 #include "chrome/browser/ash/arc/session/arc_session_manager_observer.h"
 #include "components/keyed_service/core/keyed_service.h"
 
+class PrefService;
 class Profile;
 
 namespace ash {
@@ -50,11 +52,14 @@ class AppRestoreArcTaskHandler : public KeyedService,
                                  public ArcAppListPrefs::Observer,
                                  public arc::ArcSessionManagerObserver {
  public:
+  // `local_state` must not be null and must outlive `this` and
+  // `ChromeShelfController`.
   // `scheduler_configuration_manager` should be non-null and must outlive
   // `this`. In tests, it may be null.
   AppRestoreArcTaskHandler(
-      Profile* profile,
-      SchedulerConfigurationManagerBase* scheduler_configuration_manager);
+      PrefService* local_state,
+      SchedulerConfigurationManagerBase* scheduler_configuration_manager,
+      Profile* profile);
   AppRestoreArcTaskHandler(const AppRestoreArcTaskHandler&) = delete;
   AppRestoreArcTaskHandler& operator=(const AppRestoreArcTaskHandler&) = delete;
   ~AppRestoreArcTaskHandler() override;
@@ -119,6 +124,7 @@ class AppRestoreArcTaskHandler : public KeyedService,
   ArcAppSingleRestoreHandler* CreateOrGetArcAppSingleRestoreHandler(
       LauncherTag launcher_tag);
 
+  const raw_ref<PrefService> local_state_;
   const raw_ptr<SchedulerConfigurationManagerBase>
       scheduler_configuration_manager_;
 

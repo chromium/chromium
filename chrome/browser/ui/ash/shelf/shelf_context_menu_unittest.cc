@@ -286,7 +286,8 @@ class ShelfContextMenuTest : public ChromeAshTestBase {
   void LaunchApp(const std::string& app_id,
                  const arc::mojom::AppInfo& info,
                  int32_t task_id) {
-    arc::LaunchApp(profile(), app_id, ui::EF_LEFT_MOUSE_BUTTON,
+    arc::LaunchApp(TestingBrowserProcess::GetGlobal()->local_state(), profile(),
+                   app_id, ui::EF_LEFT_MOUSE_BUTTON,
                    arc::UserInteractionType::NOT_USER_INITIATED);
 
     // AppService checks the task id to decide whether the app is running, so

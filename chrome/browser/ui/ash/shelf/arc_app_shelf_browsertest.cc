@@ -32,6 +32,7 @@
 #include "chrome/browser/ash/arc/arc_util.h"
 #include "chrome/browser/ash/arc/session/arc_service_launcher.h"
 #include "chrome/browser/ash/arc/session/arc_session_manager.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/consent_auditor/consent_auditor_factory.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/ui/ash/shelf/arc_app_shelf_id.h"
@@ -496,7 +497,8 @@ IN_PROC_BROWSER_TEST_P(ArcAppDeferredShelfWithParamsBrowserTest,
         SelectShelfItem(shelf_id, ui::EventType::kMousePressed,
                         display::kInvalidDisplayId, ash::LAUNCH_FROM_SHELF));
   } else {
-    arc::LaunchApp(profile(), app_id, ui::EF_LEFT_MOUSE_BUTTON,
+    arc::LaunchApp(g_browser_process->local_state(), profile(), app_id,
+                   ui::EF_LEFT_MOUSE_BUTTON,
                    arc::UserInteractionType::NOT_USER_INITIATED);
   }
 
@@ -585,7 +587,8 @@ IN_PROC_BROWSER_TEST_F(ArcAppShelfBrowserTest, IsAppOpen) {
   AppListClientImpl* client = AppListClientImpl::GetInstance();
   AppListControllerDelegate* delegate = client;
   EXPECT_FALSE(delegate->IsAppOpen(app_id));
-  arc::LaunchApp(profile(), app_id, ui::EF_LEFT_MOUSE_BUTTON,
+  arc::LaunchApp(g_browser_process->local_state(), profile(), app_id,
+                 ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
   EXPECT_FALSE(delegate->IsAppOpen(app_id));
   // Simulate task creation so the app is marked as running/open.

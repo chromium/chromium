@@ -21,6 +21,7 @@ static_library("arcvm_app") {
     "//ash",
     "//ash/constants",
     "//base",
+    "//chrome/browser:browser_process",
     "//chrome/browser/ash/app_list/arc",
     "//chrome/browser/ash/arc/policy",
     "//chrome/browser/ash/arc/session",

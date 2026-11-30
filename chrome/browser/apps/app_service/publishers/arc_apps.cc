@@ -697,7 +697,9 @@ void ArcApps::Launch(const std::string& app_id,
   int32_t session_id = new_window_info->window_id;
   int64_t display_id = new_window_info->display_id;
 
-  arc::LaunchApp(profile_, app_id, event_flags, user_interaction_type.value(),
+  // TODO(crbug.com/404130092): Avoid using g_browser_process.
+  arc::LaunchApp(g_browser_process->local_state(), profile_, app_id,
+                 event_flags, user_interaction_type.value(),
                  MakeArcWindowInfo(std::move(new_window_info)));
 
   full_restore::SaveAppLaunchInfo(
@@ -772,9 +774,10 @@ void ArcApps::LaunchAppWithIntent(const std::string& app_id,
   } else {
     auto intent_for_full_restore = intent->Clone();
 
+    // TODO(crbug.com/404130092): Avoid using g_browser_process.
     if (!arc::LaunchAppWithIntent(
-            profile_, app_id, std::move(intent), event_flags,
-            user_interaction_type.value(),
+            g_browser_process->local_state(), profile_, app_id,
+            std::move(intent), event_flags, user_interaction_type.value(),
             MakeArcWindowInfo(std::move(new_window_info)))) {
       VLOG(2) << "Failed to launch app: " + app_id + ".";
       std::move(callback).Run(LaunchResult::kFailed);

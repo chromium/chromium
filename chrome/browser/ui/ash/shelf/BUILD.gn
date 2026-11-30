@@ -302,6 +302,7 @@ source_set("browser_tests") {
     "//ash/public/cpp",
     "//ash/strings",
     "//base/test:test_support",
+    "//chrome/browser:browser_process",
     "//chrome/browser/apps/app_service",
     "//chrome/browser/apps/app_service:app_registry_cache_waiter",
     "//chrome/browser/apps/app_service:test_support",

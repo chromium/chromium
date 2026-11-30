@@ -13,6 +13,7 @@
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_test.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_utils.h"
+#include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chromeos/ash/experiences/arc/arc_prefs.h"
 #include "chromeos/ash/experiences/arc/metrics/arc_metrics_constants.h"
@@ -108,8 +109,8 @@ TEST_P(ArcManagementTransitionNotificationTest, BaseFlow) {
                                     static_cast<int>(arc_transition()));
 
   // Attempt to launch ARC app triggers notification.
-  LaunchApp(profile(), app_id, 0 /* event_flags */,
-            UserInteractionType::NOT_USER_INITIATED);
+  LaunchApp(TestingBrowserProcess::GetGlobal()->local_state(), profile(),
+            app_id, /*event_flags=*/0, UserInteractionType::NOT_USER_INITIATED);
 
   std::unique_ptr<ArcAppListPrefs::AppInfo> app_info =
       arc_app_test()->arc_app_list_prefs()->GetApp(app_id);

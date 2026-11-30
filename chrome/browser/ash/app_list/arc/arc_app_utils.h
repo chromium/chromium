@@ -33,17 +33,24 @@ bool ShouldShowInLauncher(const std::string& app_id);
 arc::mojom::WindowInfoPtr MakeWindowInfo(int64_t display_id);
 
 // Launches an ARC app.
-bool LaunchApp(content::BrowserContext* context,
+// `local_state` must not be null and must remain valid until
+// `ChromeShelfController` is destroyed.
+bool LaunchApp(PrefService* local_state,
+               content::BrowserContext* context,
                const std::string& app_id,
                int event_flags,
                UserInteractionType user_action);
-bool LaunchApp(content::BrowserContext* context,
+bool LaunchApp(PrefService* local_state,
+               content::BrowserContext* context,
                const std::string& app_id,
                int event_flags,
                UserInteractionType user_action,
                arc::mojom::WindowInfoPtr window_info);
 
-bool LaunchAppWithIntent(content::BrowserContext* context,
+// `local_state` must not be null and must remain valid until
+// `ChromeShelfController` is destroyed.
+bool LaunchAppWithIntent(PrefService* local_state,
+                         content::BrowserContext* context,
                          const std::string& app_id,
                          apps::IntentPtr launch_intent,
                          int event_flags,

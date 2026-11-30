@@ -86,7 +86,8 @@ bool IsArcProvisioned(const Profile* profile);
 // The actual filesystem check is performed only when it is running on the
 // Chrome OS device. Otherwise, it just returns the dummy value set by
 // SetArcBlockedDueToIncompatibleFileSystemForTesting (false by default.)
-bool IsArcBlockedDueToIncompatibleFileSystem(const Profile* profile);
+bool IsArcBlockedDueToIncompatibleFileSystem(PrefService& local_state,
+                                             const Profile* profile);
 
 // Sets the result of IsArcBlockedDueToIncompatibleFileSystem for testing.
 void SetArcBlockedDueToIncompatibleFileSystemForTesting(bool block);
@@ -95,7 +96,8 @@ void SetArcBlockedDueToIncompatibleFileSystemForTesting(bool block);
 // compatible to the currently installed ARC version. The check almost never
 // is meaningful on test workstation. Usually it should be checked only when
 // running on the real Chrome OS.
-bool IsArcCompatibleFileSystemUsedForUser(const user_manager::User* user);
+bool IsArcCompatibleFileSystemUsedForUser(PrefService& local_state,
+                                          const user_manager::User* user);
 
 // Disallows ARC for all profiles for testing.
 // In most cases, disabling ARC should be done via commandline. However,

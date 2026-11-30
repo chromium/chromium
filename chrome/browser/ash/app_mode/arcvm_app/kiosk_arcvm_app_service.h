@@ -21,6 +21,7 @@
 #include "chrome/browser/ash/arc/session/arc_session_manager_observer.h"
 #include "components/keyed_service/core/keyed_service.h"
 
+class PrefService;
 class Profile;
 
 namespace content {
@@ -46,10 +47,12 @@ class KioskArcvmAppService : public KeyedService,
                              public arc::ArcPolicyBridge::Observer,
                              public KioskAppLauncher {
  public:
-  static KioskArcvmAppService* Create(Profile* profile);
   static KioskArcvmAppService* Get(content::BrowserContext* context);
 
-  explicit KioskArcvmAppService(Profile* profile);
+  // `local_state` must not be null and must outlive `this` and
+  // `ChromeShelfController`.
+  // `profile` must not be null and must outlive `this`.
+  KioskArcvmAppService(PrefService* local_state, Profile* profile);
   ~KioskArcvmAppService() override;
   KioskArcvmAppService(const KioskArcvmAppService&) = delete;
   KioskArcvmAppService& operator=(const KioskArcvmAppService&) = delete;
@@ -107,6 +110,7 @@ class KioskArcvmAppService : public KeyedService,
   void BindBeamServiceStatusWatcher();
   void OnZrVendorOsServiceReady(bool service_is_ready);
 
+  const raw_ref<PrefService> local_state_;
   const raw_ptr<Profile> profile_;
   raw_ref<KioskArcvmAppManager> app_manager_;
   std::string app_id_;

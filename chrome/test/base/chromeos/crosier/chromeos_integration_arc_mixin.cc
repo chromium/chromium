@@ -21,6 +21,7 @@
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_utils.h"
 #include "chrome/browser/ash/arc/boot_phase_monitor/arc_boot_phase_monitor_bridge.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/chromeos/crosier/chromeos_integration_login_mixin.h"
 #include "chrome/test/base/chromeos/crosier/helper/test_sudo_helper_client.h"
@@ -228,7 +229,8 @@ aura::Window* ChromeOSIntegrationArcMixin::LaunchAndWaitForWindow(
   WaitForAppRegister(app_id);
 
   // Launch the given activity.
-  CHECK(arc::LaunchApp(GetActiveUserBrowserContext(), app_id, ui::EF_NONE,
+  CHECK(arc::LaunchApp(g_browser_process->local_state(),
+                       GetActiveUserBrowserContext(), app_id, ui::EF_NONE,
                        arc::UserInteractionType::NOT_USER_INITIATED));
 
   // Wait for the activity window to be activated.

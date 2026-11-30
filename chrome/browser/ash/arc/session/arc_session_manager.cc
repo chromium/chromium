@@ -1308,7 +1308,7 @@ void ArcSessionManager::RequestEnableImpl() {
       signed_in || should_start_arc_without_user_interaction;
   // When ARC is blocked because of filesystem compatibility, do not proceed
   // to starting ARC nor follow further state transitions.
-  if (IsArcBlockedDueToIncompatibleFileSystem(profile_)) {
+  if (IsArcBlockedDueToIncompatibleFileSystem(local_state_.get(), profile_)) {
     // If the next step was the ToS negotiation, show a notification instead.
     // Otherwise, be silent now. Users are notified when clicking ARC app icons.
     if (!skip_terms_of_service_negotiation && g_ui_enabled) {

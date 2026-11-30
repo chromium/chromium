@@ -190,8 +190,9 @@ FileSystemCompatibilityState GetFileSystemCompatibilityPref(
 // the mitigation of issues like b/327969092 that unexpectedly clears the pref
 // during the initial sign-in.
 FileSystemCompatibilityState GetFileSystemCompatibilityPrefOptimistic(
+    PrefService& local_state,
     const AccountId& account_id) {
-  user_manager::KnownUser known_user(g_browser_process->local_state());
+  user_manager::KnownUser known_user(&local_state);
   if (auto pref = known_user.FindIntPath(account_id,
                                          prefs::kArcCompatibleFilesystemChosen);
       pref) {
@@ -453,7 +454,8 @@ void ClearArcAllowedCheckForTesting() {
   g_profile_status_check.Get().clear();
 }
 
-bool IsArcBlockedDueToIncompatibleFileSystem(const Profile* profile) {
+bool IsArcBlockedDueToIncompatibleFileSystem(PrefService& local_state,
+                                             const Profile* profile) {
   const user_manager::User* user =
       ash::ProfileHelper::Get()->GetUserByProfile(profile);
 
@@ -476,14 +478,15 @@ bool IsArcBlockedDueToIncompatibleFileSystem(const Profile* profile) {
   }
 
   // Conducts the actual check, only when running on a real Chrome OS device.
-  return !IsArcCompatibleFileSystemUsedForUser(user);
+  return !IsArcCompatibleFileSystemUsedForUser(local_state, user);
 }
 
 void SetArcBlockedDueToIncompatibleFileSystemForTesting(bool block) {
   g_arc_blocked_due_to_incompatible_filesystem_for_testing = block;
 }
 
-bool IsArcCompatibleFileSystemUsedForUser(const user_manager::User* user) {
+bool IsArcCompatibleFileSystemUsedForUser(PrefService& local_state,
+                                          const user_manager::User* user) {
   // Returns false for profiles not associated with users (like sign-in profile)
   if (!user) {
     return false;
@@ -492,7 +495,8 @@ bool IsArcCompatibleFileSystemUsedForUser(const user_manager::User* user) {
   // ash::UserSessionManager does the actual file system check and stores
   // the result to prefs, so that it survives crash-restart.
   FileSystemCompatibilityState filesystem_compatibility =
-      GetFileSystemCompatibilityPrefOptimistic(user->GetAccountId());
+      GetFileSystemCompatibilityPrefOptimistic(local_state,
+                                               user->GetAccountId());
   const bool is_filesystem_compatible =
       filesystem_compatibility != kFileSystemIncompatible ||
       g_known_compatible_users.Get().count(user->GetAccountId()) != 0;

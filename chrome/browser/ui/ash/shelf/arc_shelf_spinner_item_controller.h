@@ -10,6 +10,7 @@
 #include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
@@ -21,6 +22,8 @@
 #include "chrome/browser/ui/ash/shelf/shelf_spinner_item_controller.h"
 #include "chromeos/ash/experiences/arc/mojom/app.mojom.h"
 
+class PrefService;
+
 // ArcShelfSpinnerItemController displays the icon of the ARC app that
 // cannot be launched immediately (due to ARC not being ready) on Chrome OS'
 // shelf, with an overlaid spinner to provide visual feedback.
@@ -28,7 +31,9 @@ class ArcShelfSpinnerItemController : public ShelfSpinnerItemController,
                                       public ArcAppListPrefs::Observer,
                                       public arc::ArcSessionManagerObserver {
  public:
-  ArcShelfSpinnerItemController(const std::string& arc_app_id,
+  // `local_state` must not be null and must outlive `this`.
+  ArcShelfSpinnerItemController(PrefService* local_state,
+                                const std::string& arc_app_id,
                                 apps::IntentPtr intent,
                                 int event_flags,
                                 arc::UserInteractionType user_interaction_type,
@@ -63,6 +68,8 @@ class ArcShelfSpinnerItemController : public ShelfSpinnerItemController,
   // Returns true if this item is created by full restore. Otherwise, returns
   // false.
   bool IsCreatedByFullRestore();
+
+  const raw_ref<PrefService> local_state_;
 
   apps::IntentPtr intent_;
 

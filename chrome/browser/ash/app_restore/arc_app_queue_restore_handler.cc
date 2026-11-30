@@ -10,6 +10,7 @@
 
 #include "ash/root_window_controller.h"
 #include "ash/shell.h"
+#include "base/check_deref.h"
 #include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -90,7 +91,9 @@ constexpr char kGhostWindowPopToArcHistogram[] = "Arc.LaunchedWithGhostWindow";
 }  // namespace
 
 ArcAppQueueRestoreHandler::ArcAppQueueRestoreHandler(
-    SchedulerConfigurationManagerBase* scheduler_configuration_manager) {
+    PrefService* local_state,
+    SchedulerConfigurationManagerBase* scheduler_configuration_manager)
+    : local_state_(CHECK_DEREF(local_state)) {
   if (aura::Env::HasInstance())
     env_observer_.Observe(aura::Env::GetInstance());
 
@@ -502,7 +505,8 @@ void ArcAppQueueRestoreHandler::PrepareAppLaunching(const std::string& app_id) {
       window_info->window_id = arc_session_id;
       chrome_controller->GetShelfSpinnerController()->AddSpinnerToShelf(
           app_id, std::make_unique<ArcShelfSpinnerItemController>(
-                      app_id, nullptr, app_restore_data->event_flag.value(),
+                      &local_state_.get(), app_id, /*intent=*/nullptr,
+                      app_restore_data->event_flag.value(),
                       arc::UserInteractionType::APP_STARTED_FROM_FULL_RESTORE,
                       apps::MakeArcWindowInfo(std::move(window_info))));
     }

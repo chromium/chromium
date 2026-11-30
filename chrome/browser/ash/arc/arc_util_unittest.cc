@@ -9,6 +9,7 @@
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/memory/raw_ptr.h"
 #include "base/system/sys_info.h"
@@ -269,7 +270,9 @@ TEST_F(ChromeArcUtilTest, IsArcBlockedDueToIncompatibleFileSystem_RegularUser) {
       profile()->GetProfileUserName(), kTestGaiaId));
   CHECK(user_session_test_environment()->AddRegularUser(user_id));
   user_session_test_environment()->LogIn(user_id);
-  EXPECT_TRUE(IsArcBlockedDueToIncompatibleFileSystem(profile()));
+  EXPECT_TRUE(IsArcBlockedDueToIncompatibleFileSystem(
+      CHECK_DEREF(TestingBrowserProcess::GetGlobal()->local_state()),
+      profile()));
 }
 
 TEST_F(ChromeArcUtilTest,
@@ -288,7 +291,9 @@ TEST_F(ChromeArcUtilTest,
       device_local_account.user_id));
   user_session_test_environment()->LogIn(
       AccountId::FromUserEmail(device_local_account.user_id));
-  EXPECT_FALSE(IsArcBlockedDueToIncompatibleFileSystem(profile()));
+  EXPECT_FALSE(IsArcBlockedDueToIncompatibleFileSystem(
+      CHECK_DEREF(TestingBrowserProcess::GetGlobal()->local_state()),
+      profile()));
 }
 
 TEST_F(ChromeArcUtilTest, IsArcCompatibleFileSystemUsedForProfile) {
@@ -303,24 +308,27 @@ TEST_F(ChromeArcUtilTest, IsArcCompatibleFileSystemUsedForProfile) {
   const user_manager::User* user =
       user_manager::UserManager::Get()->FindUser(id);
 
-  // Unconfirmed
-  EXPECT_TRUE(IsArcCompatibleFileSystemUsedForUser(user));
+  PrefService& local_state =
+      CHECK_DEREF(TestingBrowserProcess::GetGlobal()->local_state());
 
-  user_manager::KnownUser known_user(g_browser_process->local_state());
+  // Unconfirmed
+  EXPECT_TRUE(IsArcCompatibleFileSystemUsedForUser(local_state, user));
+
+  user_manager::KnownUser known_user(&local_state);
   // Old FS
   known_user.SetIntegerPref(id, prefs::kArcCompatibleFilesystemChosen,
                             kFileSystemIncompatible);
-  EXPECT_FALSE(IsArcCompatibleFileSystemUsedForUser(user));
+  EXPECT_FALSE(IsArcCompatibleFileSystemUsedForUser(local_state, user));
 
   // New FS
   known_user.SetIntegerPref(id, prefs::kArcCompatibleFilesystemChosen,
                             kFileSystemCompatible);
-  EXPECT_TRUE(IsArcCompatibleFileSystemUsedForUser(user));
+  EXPECT_TRUE(IsArcCompatibleFileSystemUsedForUser(local_state, user));
 
   // New FS (User notified)
   known_user.SetIntegerPref(id, prefs::kArcCompatibleFilesystemChosen,
                             kFileSystemCompatibleAndNotifiedDeprecated);
-  EXPECT_TRUE(IsArcCompatibleFileSystemUsedForUser(user));
+  EXPECT_TRUE(IsArcCompatibleFileSystemUsedForUser(local_state, user));
 }
 
 TEST_F(ChromeArcUtilTest, ArcPlayStoreEnabledForProfile) {

@@ -10,6 +10,7 @@
 #include "base/check_op.h"
 #include "base/no_destructor.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_utils.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/apps/platform_apps/api/arc_apps_private.h"
 #include "ui/events/event_constants.h"
@@ -116,8 +117,10 @@ ExtensionFunction::ResponseAction ArcAppsPrivateLaunchAppFunction::Run() {
   if (app_id.empty())
     return RespondNow(Error("App not found"));
 
+  // TODO(crbug.com/404130092): Avoid using g_browser_process.
   if (!arc::LaunchApp(
-          browser_context(), app_id, ui::EF_NONE,
+          g_browser_process->local_state(), browser_context(), app_id,
+          ui::EF_NONE,
           arc::UserInteractionType::APP_STARTED_FROM_EXTENSION_API)) {
     return RespondNow(Error("Launch failed"));
   }

@@ -9,6 +9,7 @@
 #include <string>
 
 #include "ash/public/cpp/app_list/app_list_config.h"
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/logging.h"
@@ -34,11 +35,6 @@ namespace {
 constexpr size_t kNonComplianceReasonAppNotInstalled = 5;
 
 }  // namespace
-
-// static
-KioskArcvmAppService* KioskArcvmAppService::Create(Profile* profile) {
-  return new KioskArcvmAppService(profile);
-}
 
 // static
 KioskArcvmAppService* KioskArcvmAppService::Get(
@@ -171,9 +167,12 @@ void KioskArcvmAppService::OnComplianceReportReceived(
   PreconditionsChanged();
 }
 
-KioskArcvmAppService::KioskArcvmAppService(Profile* profile)
-    : profile_(profile),
+KioskArcvmAppService::KioskArcvmAppService(PrefService* local_state,
+                                           Profile* profile)
+    : local_state_(CHECK_DEREF(local_state)),
+      profile_(profile),
       app_manager_(CHECK_DEREF(KioskArcvmAppManager::Get())) {
+  CHECK(profile_);
   ArcAppListPrefs::Get(profile_)->AddObserver(this);
   arc::ArcSessionManager::Get()->AddObserver(this);
   app_manager_->AddObserver(this);
@@ -246,7 +245,7 @@ void KioskArcvmAppService::PreconditionsChanged() {
       observers_.NotifyAppLaunching();
       app_launcher_ = std::make_unique<KioskArcvmAppLauncher>(
           ArcAppListPrefs::Get(profile_), app_id_, this);
-      app_launcher_->LaunchApp(profile_);
+      app_launcher_->LaunchApp(&local_state_.get(), profile_);
     }
   } else if (task_id_.has_value()) {
     VLOG(2) << "Kiosk app already running";

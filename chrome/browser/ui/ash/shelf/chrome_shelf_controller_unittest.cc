@@ -2410,15 +2410,18 @@ TEST_F(ChromeShelfControllerWithArcTest, ArcDeferredLaunch) {
   EXPECT_FALSE(shelf_controller_->GetItem(shelf_id_app_3));
   EXPECT_FALSE(shelf_controller_->GetItem(shelf_id_shortcut));
 
-  arc::LaunchApp(profile(), arc_app_id1, ui::EF_LEFT_MOUSE_BUTTON,
+  PrefService* const local_state =
+      TestingBrowserProcess::GetGlobal()->local_state();
+  arc::LaunchApp(local_state, profile(), arc_app_id1, ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
-  arc::LaunchApp(profile(), arc_app_id1, ui::EF_LEFT_MOUSE_BUTTON,
+  arc::LaunchApp(local_state, profile(), arc_app_id1, ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
-  arc::LaunchApp(profile(), arc_app_id2, ui::EF_LEFT_MOUSE_BUTTON,
+  arc::LaunchApp(local_state, profile(), arc_app_id2, ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
-  arc::LaunchApp(profile(), arc_app_id3, ui::EF_LEFT_MOUSE_BUTTON,
+  arc::LaunchApp(local_state, profile(), arc_app_id3, ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
-  arc::LaunchApp(profile(), arc_shortcut_id, ui::EF_LEFT_MOUSE_BUTTON,
+  arc::LaunchApp(local_state, profile(), arc_shortcut_id,
+                 ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
 
   EXPECT_TRUE(shelf_controller_->GetItem(shelf_id_app_1));
@@ -2486,7 +2489,8 @@ TEST_F(ChromeShelfControllerWithArcTest, ArcDeferredLaunchForSuspendedApp) {
 
   // Deferred controller should be allocated on start.
   const ash::ShelfID shelf_id(app_id);
-  arc::LaunchApp(profile(), app_id, ui::EF_LEFT_MOUSE_BUTTON,
+  arc::LaunchApp(TestingBrowserProcess::GetGlobal()->local_state(), profile(),
+                 app_id, ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
   EXPECT_TRUE(shelf_controller_->GetItem(shelf_id));
 
@@ -2527,8 +2531,11 @@ TEST_F(ChromeShelfControllerWithArcTest, ArcDeferredLaunchForActiveApp) {
           shelf_id, shelf_controller_->app_service_app_window_controller()));
   shelf_controller_->SetItemStatus(shelf_id, ash::STATUS_RUNNING);
 
+  PrefService* const local_state =
+      TestingBrowserProcess::GetGlobal()->local_state();
+
   // This launch request should be ignored in case of active app.
-  arc::LaunchApp(profile(), app_id, ui::EF_LEFT_MOUSE_BUTTON,
+  arc::LaunchApp(local_state, profile(), app_id, ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
   EXPECT_FALSE(shelf_controller_->GetShelfSpinnerController()->HasApp(app_id));
 
@@ -2540,7 +2547,7 @@ TEST_F(ChromeShelfControllerWithArcTest, ArcDeferredLaunchForActiveApp) {
   EXPECT_EQ(ash::TYPE_PINNED_APP, item->type);
 
   // Now launch request should not be ignored.
-  arc::LaunchApp(profile(), app_id, ui::EF_LEFT_MOUSE_BUTTON,
+  arc::LaunchApp(local_state, profile(), app_id, ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
   EXPECT_TRUE(shelf_controller_->GetShelfSpinnerController()->HasApp(app_id));
 }
@@ -2584,7 +2591,8 @@ TEST_F(ChromeShelfControllerWithArcTest,
   // Register the app, then stop ARC so that launching it shows a spinner.
   arc_app_test_.app_instance()->SendRefreshAppList(apps);
   arc_app_test_.StopArcInstance();
-  arc::LaunchApp(profile(), app_id, ui::EF_LEFT_MOUSE_BUTTON,
+  arc::LaunchApp(TestingBrowserProcess::GetGlobal()->local_state(), profile(),
+                 app_id, ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
   ASSERT_TRUE(shelf_controller_->GetShelfSpinnerController()->HasApp(app_id));
 
@@ -4201,7 +4209,10 @@ TEST_F(ChromeShelfControllerArcDefaultAppsTest, DISABLED_DefaultApps) {
       ArcAppTest::GetAppId(*arc_app_test_.fake_default_apps()[0]);
   const ash::ShelfID shelf_id(app_id);
   EXPECT_FALSE(shelf_controller_->GetItem(shelf_id));
-  EXPECT_TRUE(arc::LaunchApp(profile(), app_id, ui::EF_LEFT_MOUSE_BUTTON,
+  PrefService* const local_state =
+      TestingBrowserProcess::GetGlobal()->local_state();
+  EXPECT_TRUE(arc::LaunchApp(local_state, profile(), app_id,
+                             ui::EF_LEFT_MOUSE_BUTTON,
                              arc::UserInteractionType::NOT_USER_INITIATED));
   EXPECT_TRUE(arc::IsArcPlayStoreEnabledForProfile(profile()));
   EXPECT_TRUE(shelf_controller_->GetItem(shelf_id));
@@ -4211,7 +4222,8 @@ TEST_F(ChromeShelfControllerArcDefaultAppsTest, DISABLED_DefaultApps) {
 
   EXPECT_FALSE(shelf_controller_->GetItem(shelf_id));
 
-  EXPECT_TRUE(arc::LaunchApp(profile(), app_id, ui::EF_LEFT_MOUSE_BUTTON,
+  EXPECT_TRUE(arc::LaunchApp(local_state, profile(), app_id,
+                             ui::EF_LEFT_MOUSE_BUTTON,
                              arc::UserInteractionType::NOT_USER_INITIATED));
   EXPECT_TRUE(arc::IsArcPlayStoreEnabledForProfile(profile()));
   EXPECT_TRUE(shelf_controller_->GetItem(shelf_id));
@@ -4409,8 +4421,12 @@ TEST_F(ChromeShelfControllerArcDefaultAppsTest, PlayStoreLaunchMetric) {
   constexpr char kHistogramName[] = "Arc.PlayStoreLaunch.TimeDelta";
   base::HistogramTester histogram_tester;
 
+  PrefService* const local_state =
+      TestingBrowserProcess::GetGlobal()->local_state();
+
   // Launch Play Store in deferred mode.
-  arc::LaunchApp(profile(), arc::kPlayStoreAppId, ui::EF_LEFT_MOUSE_BUTTON,
+  arc::LaunchApp(local_state, profile(), arc::kPlayStoreAppId,
+                 ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
   // This is deferred launch, no actual intents are delivered to ARC.
   EXPECT_EQ(0U, arc_app_test_.app_instance()->launch_intents().size());
@@ -4429,7 +4445,8 @@ TEST_F(ChromeShelfControllerArcDefaultAppsTest, PlayStoreLaunchMetric) {
   play_store_window->Close();
 
   // Launch Play Store in app-ready mode.
-  arc::LaunchApp(profile(), arc::kPlayStoreAppId, ui::EF_LEFT_MOUSE_BUTTON,
+  arc::LaunchApp(local_state, profile(), arc::kPlayStoreAppId,
+                 ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
   ASSERT_EQ(2U, arc_app_test_.app_instance()->launch_intents().size());
   play_store_window_id = "org.chromium.arc.2";
@@ -4463,7 +4480,8 @@ TEST_F(ChromeShelfControllerArcDefaultAppsTest, DeferredLaunchMetric) {
   base::HistogramTester histogram_tester;
 
   // Launch Play Store in deferred mode.
-  arc::LaunchApp(profile(), arc::kPlayStoreAppId, ui::EF_LEFT_MOUSE_BUTTON,
+  arc::LaunchApp(TestingBrowserProcess::GetGlobal()->local_state(), profile(),
+                 arc::kPlayStoreAppId, ui::EF_LEFT_MOUSE_BUTTON,
                  arc::UserInteractionType::NOT_USER_INITIATED);
 
   histogram_tester.ExpectTotalCount(kHistogramName, 0);

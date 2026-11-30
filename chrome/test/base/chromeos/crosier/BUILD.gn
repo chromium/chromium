@@ -101,6 +101,7 @@ source_set("test_support") {
     ]
 
     deps += [
+      "//chrome/browser:browser_process",
       "//chrome/browser/ash/app_list/arc",
       "//chrome/browser/ash/arc/boot_phase_monitor",
       "//chromeos/ash/components/browser_context_helper",

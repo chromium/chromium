@@ -7,6 +7,7 @@
 #include "base/check.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs_factory.h"
 #include "chrome/browser/ash/app_mode/arcvm_app/kiosk_arcvm_app_service.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 
 namespace ash {
@@ -44,7 +45,10 @@ KioskArcvmAppServiceFactory::BuildServiceInstanceForBrowserContext(
   Profile* profile = Profile::FromBrowserContext(context);
   CHECK(profile);
 
-  return std::make_unique<KioskArcvmAppService>(profile);
+  // NOTE: Allow g_browser_process here as this class is initialized lazily with
+  // base::NoDestructor.
+  return std::make_unique<KioskArcvmAppService>(
+      g_browser_process->local_state(), profile);
 }
 
 }  // namespace ash

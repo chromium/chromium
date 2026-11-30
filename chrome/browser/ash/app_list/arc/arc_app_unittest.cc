@@ -2123,7 +2123,8 @@ TEST_P(ArcAppModelBuilderTest, LastLaunchTime) {
   EXPECT_EQ(base::Time(), app_info->last_launch_time);
 
   base::Time time_before = base::Time::Now();
-  arc::LaunchApp(profile(), id2, ui::EF_NONE,
+  arc::LaunchApp(TestingBrowserProcess::GetGlobal()->local_state(), profile(),
+                 id2, ui::EF_NONE,
                  arc::UserInteractionType::NOT_USER_INITIATED);
   const base::Time time_after = base::Time::Now();
 
@@ -2390,7 +2391,8 @@ TEST_P(ArcPlayStoreAppTest, PlayStore) {
   ASSERT_TRUE(app_info);
   EXPECT_FALSE(app_info->ready);
 
-  arc::LaunchApp(profile(), arc::kPlayStoreAppId, ui::EF_NONE,
+  arc::LaunchApp(TestingBrowserProcess::GetGlobal()->local_state(), profile(),
+                 arc::kPlayStoreAppId, ui::EF_NONE,
                  arc::UserInteractionType::NOT_USER_INITIATED);
   EXPECT_TRUE(arc::IsArcPlayStoreEnabledForProfile(profile()));
 }
