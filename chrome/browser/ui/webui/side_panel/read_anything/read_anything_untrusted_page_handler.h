@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 
+#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -34,6 +35,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_action_handler_registry.h"
+#include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_updates_and_events.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -95,7 +97,8 @@ enum class ReadAnythingRendererRequestResult {
   kAllowed = 0,
   kNotObservedTree = 1,
   kDisallowedActionOnPageType = 2,
-  kMaxValue = kDisallowedActionOnPageType,
+  kDisallowedActionOnNode = 3,
+  kMaxValue = kDisallowedActionOnNode,
 };
 
 // LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingRendererRequestResult)
@@ -295,6 +298,11 @@ class ReadAnythingUntrustedPageHandler :
 
   void RecordListenToThisPagePlaybackMetricForTesting(bool successful_playback);
 
+  bool IsAllowedLinkNodeForTesting(const ui::AXTreeID& tree_id,
+                                   ui::AXNodeID node_id) const {
+    return IsAllowedLinkNode(tree_id, node_id);
+  }
+
  protected:
   void OnImageDataDownloaded(const ui::AXTreeID& target_tree_id,
                              ui::AXNodeID,
@@ -351,6 +359,12 @@ class ReadAnythingUntrustedPageHandler :
   // downloading an image) is allowed on the current tree. Actions are allowed
   // if the page is HTTP/HTTPS or a PDF.
   bool AreActionsAllowedInTree(const ui::AXTreeID& tree_id) const;
+
+  // Applies `details` to the copy of its tree in `observed_trees_`, so
+  // OnLinkClicked() only clicks nodes that are currently links.
+  void UpdateObservedTree(const ui::AXUpdatesAndEvents& details);
+  bool IsAllowedLinkNode(const ui::AXTreeID& tree_id,
+                         ui::AXNodeID node_id) const;
 
   // ui::AXActionHandlerObserver:
   void TreeRemoved(ui::AXTreeID ax_tree_id) override;
@@ -529,6 +543,11 @@ class ReadAnythingUntrustedPageHandler :
   // only removals of those trees, because AXActionHandlerRegistry reports tree
   // removals for every tree in the browser.
   base::flat_set<ui::AXTreeID> forwarded_tree_ids_;
+
+  // Copies of forwarded accessibility trees, used to check that link clicks
+  // target a current link node. A tree is dropped when it is removed or an
+  // update fails to apply.
+  base::flat_map<ui::AXTreeID, std::unique_ptr<ui::AXTree>> observed_trees_;
 
   // Subscription for tab discard events.
   base::CallbackListSubscription tab_discard_subscription_;
