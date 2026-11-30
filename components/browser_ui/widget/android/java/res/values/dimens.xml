@@ -280,6 +280,11 @@ found in the LICENSE file.
     <dimen name="navigation_pane_header_padding_top">16dp</dimen>
     <dimen name="navigation_pane_header_padding_bottom">8dp</dimen>
     <dimen name="navigation_pane_divider_margin">8dp</dimen>
+    <dimen name="bookmark_desktop_navigation_pane_width">280dp</dimen>
+    <dimen name="bookmark_desktop_navigation_header_top_margin">24dp</dimen>
+    <dimen name="bookmark_desktop_navigation_header_start_margin">16dp</dimen>
+    <dimen name="bookmark_desktop_navigation_header_end_margin">16dp</dimen>
+    <dimen name="bookmark_desktop_navigation_header_bottom_margin">36dp</dimen>
 
     <dimen name="search_box_view_margin_end">16dp</dimen>
 

@@ -47,4 +47,8 @@ found in the LICENSE file.
     <!-- Floating pill -->
     <color name="floating_pill_glow_soft">@color/actor_button_glow_soft</color>
     <color name="floating_pill_glow_strong">@color/actor_button_glow_strong</color>
+
+    <!-- Desktop Navigation Pane Colors -->
+    <macro name="bookmark_desktop_navigation_pane_bg">?attr/colorSurfaceContainer</macro>
+    <macro name="bookmark_desktop_content_pane_bg">?attr/colorSurfaceContainer</macro>
 </resources>
