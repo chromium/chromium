@@ -1303,6 +1303,8 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
     if (!builder.HasAutoZIndex()) {
       builder.SetForcesStackingContext(true);
     }
+  } else {
+    builder.SetAllowsZIndex(false);
   }
 
   bool is_replaced_normal_flow_video =
