@@ -156,7 +156,6 @@ public final class FuseboxAttachment extends ListItem {
 
     /** Creates a FuseboxAttachment for a file. */
     public static FuseboxAttachment forFile(
-            @Nullable Drawable thumbnail,
             String title,
             String mimeType,
             byte[] data,
@@ -164,7 +163,7 @@ public final class FuseboxAttachment extends ListItem {
             @FuseboxAttachmentButtonType int buttonType) {
         return new FuseboxAttachment(
                 FuseboxAttachmentType.ATTACHMENT_FILE,
-                thumbnail,
+                /* thumbnail= */ null,
                 title,
                 mimeType,
                 data,
@@ -177,7 +176,6 @@ public final class FuseboxAttachment extends ListItem {
 
     /** Creates a FuseboxAttachment for a PDF. */
     public static FuseboxAttachment forPdf(
-            @Nullable Drawable thumbnail,
             String title,
             String mimeType,
             byte[] data,
@@ -185,7 +183,7 @@ public final class FuseboxAttachment extends ListItem {
             @FuseboxAttachmentButtonType int buttonType) {
         return new FuseboxAttachment(
                 FuseboxAttachmentType.ATTACHMENT_PDF,
-                thumbnail,
+                /* thumbnail= */ null,
                 title,
                 mimeType,
                 data,

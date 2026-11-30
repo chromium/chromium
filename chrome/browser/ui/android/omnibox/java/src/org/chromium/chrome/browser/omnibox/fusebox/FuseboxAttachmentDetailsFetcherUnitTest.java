@@ -17,6 +17,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -379,7 +380,7 @@ public class FuseboxAttachmentDetailsFetcherUnitTest {
     }
 
     @Test
-    public void testFetchAttachmentDetails_forTextFile() {
+    public void testFetchAttachmentDetails_forTextFile() throws IOException {
         String title = "file.txt";
         String mimeType = MimeTypeUtils.TEXT_PLAIN_MIME_TYPE;
         byte[] data = SAMPLE_DATA;
@@ -397,10 +398,11 @@ public class FuseboxAttachmentDetailsFetcherUnitTest {
                 thumbnail,
                 FuseboxAttachmentType.ATTACHMENT_FILE,
                 buttonType);
+        verify(mContentResolver, never()).loadThumbnail(any(), any(), any());
     }
 
     @Test
-    public void testFetchAttachmentDetails_forPdf() {
+    public void testFetchAttachmentDetails_forPdf() throws IOException {
         String title = "document.pdf";
         String mimeType = MimeTypeUtils.PDF_MIME_TYPE;
         byte[] data = SAMPLE_DATA;
@@ -413,6 +415,7 @@ public class FuseboxAttachmentDetailsFetcherUnitTest {
 
         verifyAttachmentResult(
                 title, mimeType, data, thumbnail, FuseboxAttachmentType.ATTACHMENT_PDF, buttonType);
+        verify(mContentResolver, never()).loadThumbnail(any(), any(), any());
     }
 
     @Test

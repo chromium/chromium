@@ -601,7 +601,6 @@ public class FuseboxMediatorUnitTest {
                         .addFile(eq(title), any(), any());
                 attachment =
                         FuseboxAttachment.forFile(
-                                null,
                                 title,
                                 "image/",
                                 new byte[0],
@@ -639,7 +638,6 @@ public class FuseboxMediatorUnitTest {
                         .addFile(eq(title), any(), any());
                 attachment =
                         FuseboxAttachment.forPdf(
-                                /* thumbnail= */ null,
                                 title,
                                 "application/pdf",
                                 new byte[0],
@@ -1727,7 +1725,6 @@ public class FuseboxMediatorUnitTest {
         byte[] byteArray = new byte[] {1, 2, 3};
         FuseboxAttachment attachment =
                 FuseboxAttachment.forFile(
-                        /* thumbnail= */ null,
                         "title",
                         "image",
                         byteArray,
@@ -1746,7 +1743,6 @@ public class FuseboxMediatorUnitTest {
         byte[] byteArray = new byte[] {1, 2, 3};
         FuseboxAttachment attachment =
                 FuseboxAttachment.forFile(
-                        /* thumbnail= */ null,
                         "title",
                         "image",
                         byteArray,
@@ -2323,7 +2319,6 @@ public class FuseboxMediatorUnitTest {
         // Create attachment without token
         FuseboxAttachment attachment =
                 FuseboxAttachment.forFile(
-                        null,
                         "integration-test.txt",
                         "text/plain",
                         "integration content".getBytes(),

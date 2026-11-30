@@ -138,7 +138,9 @@ class FuseboxAttachmentDetailsFetcher extends AsyncTask<Boolean> {
         mData = fetchData(mMimeType, size);
         if (mData == null) return false;
 
-        mThumbnail = fetchThumbnail(mData, mMimeType);
+        if (MimeTypeUtils.getTypeFromMimeType(mMimeType) == MimeTypeUtils.Type.IMAGE) {
+            mThumbnail = fetchThumbnail(mData);
+        }
 
         return true;
     }
@@ -165,10 +167,10 @@ class FuseboxAttachmentDetailsFetcher extends AsyncTask<Boolean> {
                                             mTitle, mMimeType, mData, mStartTime, mButtonType);
                     case MimeTypeUtils.Type.PDF ->
                             FuseboxAttachment.forPdf(
-                                    mThumbnail, mTitle, mMimeType, mData, mStartTime, mButtonType);
+                                    mTitle, mMimeType, mData, mStartTime, mButtonType);
                     default ->
                             FuseboxAttachment.forFile(
-                                    mThumbnail, mTitle, mMimeType, mData, mStartTime, mButtonType);
+                                    mTitle, mMimeType, mData, mStartTime, mButtonType);
                 };
 
         mCallback.onResult(attachment);
@@ -456,7 +458,7 @@ class FuseboxAttachmentDetailsFetcher extends AsyncTask<Boolean> {
         };
     }
 
-    private @Nullable Drawable fetchThumbnail(byte[] data, String mimeType) {
+    private @Nullable Drawable fetchThumbnail(byte[] data) {
         Drawable thumbnail = null;
         try {
             thumbnail =
@@ -466,16 +468,13 @@ class FuseboxAttachmentDetailsFetcher extends AsyncTask<Boolean> {
                                     mUri,
                                     new Size(
                                             THUMBNAIL_BITMAP_EDGE_SIZE, THUMBNAIL_BITMAP_EDGE_SIZE),
-                                    null));
+                                    /* signal= */ null));
         } catch (IOException | RuntimeException e) {
             // Ignore.
         }
 
         // If the thumbnail is still null, try to generate it directly from the loaded image data.
-        if (MimeTypeUtils.getTypeFromMimeType(mimeType) == MimeTypeUtils.Type.IMAGE
-                && thumbnail == null
-                && data != null
-                && data.length > 0) {
+        if (thumbnail == null && data.length > 0) {
             ImageDimensions dims = getBitmapDimensionsFromBytes(data);
 
             // Downsample the image to save memory. The downsampled image size should be no

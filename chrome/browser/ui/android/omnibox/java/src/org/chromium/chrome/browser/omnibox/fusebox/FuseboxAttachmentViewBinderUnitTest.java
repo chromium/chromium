@@ -103,7 +103,6 @@ public class FuseboxAttachmentViewBinderUnitTest {
     public void testSetTitle_emptyString() {
         FuseboxAttachment attachment =
                 FuseboxAttachment.forFile(
-                        mDrawable,
                         "",
                         "text/plain",
                         new byte[0],
@@ -121,7 +120,6 @@ public class FuseboxAttachmentViewBinderUnitTest {
     public void testSetTitle() {
         FuseboxAttachment attachment =
                 FuseboxAttachment.forFile(
-                        mDrawable,
                         "My Attachment",
                         "text/plain",
                         new byte[0],
@@ -137,7 +135,6 @@ public class FuseboxAttachmentViewBinderUnitTest {
     public void testSetTitle_startsComplete_titleShown() {
         FuseboxAttachment attachment =
                 FuseboxAttachment.forFile(
-                        mDrawable,
                         "file name",
                         "text/plain",
                         new byte[0],
@@ -154,7 +151,6 @@ public class FuseboxAttachmentViewBinderUnitTest {
     public void testSetDescription_withTitle() {
         FuseboxAttachment attachment =
                 FuseboxAttachment.forFile(
-                        mDrawable,
                         "My Title",
                         "text/plain",
                         new byte[0],
@@ -170,26 +166,22 @@ public class FuseboxAttachmentViewBinderUnitTest {
     @Test
     public void testSetThumbnail_fallbackWhenNull() {
         FuseboxAttachment attachment =
-                FuseboxAttachment.forFile(
-                        /* thumbnail= */ null, // null thumbnail should trigger fallback
+                FuseboxAttachment.forImageNoThumbnail(
                         "Test",
-                        "text/plain",
+                        "image/png",
                         new byte[0],
                         SystemClock.elapsedRealtime(),
                         FuseboxAttachmentButtonType.FILES);
         attachment.setUploadIsComplete();
         mModel.set(FuseboxAttachmentProperties.ATTACHMENT, attachment);
         ImageView imageView = mView.findViewById(R.id.attachment_thumbnail);
-        // Should have fallback drawable, not null
-        assertNotNull(
-                "Fallback drawable should be set when thumbnail is null", imageView.getDrawable());
+        assertNotNull(imageView.getDrawable());
     }
 
     @Test
     public void testUploadPending() {
         FuseboxAttachment attachment =
                 FuseboxAttachment.forFile(
-                        /* thumbnail= */ null, // null thumbnail should trigger fallback
                         "Test",
                         "text/plain",
                         new byte[0],
@@ -217,7 +209,6 @@ public class FuseboxAttachmentViewBinderUnitTest {
     public void testWidthDoesNotChangeDuringUpload() {
         FuseboxAttachment attachment =
                 FuseboxAttachment.forFile(
-                        /* thumbnail= */ null,
                         "A title that should certainly be longer than the max attachment chip title"
                                 + " width",
                         "text/plain",
@@ -261,27 +252,9 @@ public class FuseboxAttachmentViewBinderUnitTest {
     }
 
     @Test
-    public void testGetThumbnailDrawable_FileWithThumb_ReturnsPaperclipIcon() {
+    public void testGetThumbnailDrawable_File_ReturnsPaperclipIcon() {
         FuseboxAttachment attachment =
                 FuseboxAttachment.forFile(
-                        mDrawable,
-                        "File",
-                        "text/plain",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES);
-
-        Drawable thumbnail = mBinder.getThumbnailDrawable(attachment, mContext);
-
-        assertNotNull(thumbnail);
-        assertEquals(R.drawable.ic_attach_file_24dp, shadowOf(thumbnail).getCreatedFromResId());
-    }
-
-    @Test
-    public void testGetThumbnailDrawable_FileNoThumb_ReturnsPaperclipIcon() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forFile(
-                        /* thumbnail= */ null,
                         "File",
                         "text/plain",
                         new byte[0],
@@ -327,27 +300,9 @@ public class FuseboxAttachmentViewBinderUnitTest {
     }
 
     @Test
-    public void testGetThumbnailDrawable_PdfWithThumb_ReturnsPdfIcon() {
+    public void testGetThumbnailDrawable_Pdf_ReturnsPdfIcon() {
         FuseboxAttachment attachment =
                 FuseboxAttachment.forPdf(
-                        mDrawable,
-                        "Pdf",
-                        "application/pdf",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES);
-
-        Drawable thumbnail = mBinder.getThumbnailDrawable(attachment, mContext);
-
-        assertNotNull(thumbnail);
-        assertEquals(R.drawable.ic_attach_pdf_24dp, shadowOf(thumbnail).getCreatedFromResId());
-    }
-
-    @Test
-    public void testGetThumbnailDrawable_PdfNoThumb_ReturnsPdfIcon() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forPdf(
-                        /* thumbnail= */ null,
                         "Pdf",
                         "application/pdf",
                         new byte[0],

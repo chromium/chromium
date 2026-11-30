@@ -935,7 +935,6 @@ public class FuseboxMetricsUnitTest {
     }
 
     private static FuseboxAttachment createAttachment(@FuseboxAttachmentButtonType int buttonType) {
-        return FuseboxAttachment.forFile(
-                /* thumbnail= */ null, "title", "text/plain", new byte[0], 0L, buttonType);
+        return FuseboxAttachment.forFile("title", "text/plain", new byte[0], 0L, buttonType);
     }
 }

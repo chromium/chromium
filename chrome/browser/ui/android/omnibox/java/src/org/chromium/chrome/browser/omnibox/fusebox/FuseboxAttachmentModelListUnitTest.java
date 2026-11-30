@@ -66,7 +66,6 @@ public class FuseboxAttachmentModelListUnitTest {
 
     private FuseboxAttachment createTestAttachment(String title) {
         return FuseboxAttachment.forFile(
-                /* thumbnail= */ null,
                 title + ".txt",
                 "mime/" + title,
                 title.getBytes(),
