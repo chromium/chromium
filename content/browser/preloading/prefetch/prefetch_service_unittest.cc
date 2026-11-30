@@ -9525,5 +9525,64 @@ TEST_P(PrefetchServiceTest, BlockCertainEmbedderPrefetchOnRedirectToSearch) {
       PrefetchStatus::kPrefetchFailedInvalidRedirect, 1);
 }
 
+// Verifies that `BrowserContextImpl::ShutdownStoragePartitions()` destroys a
+// `PrefetchService` with an active `PrefetchContainer` without recreating
+// `storage_partition_map_`, independent of
+// `features::kPrefetchOffTheMainThread`.
+TEST_P(PrefetchServiceTest, ShutdownStoragePartitionsDestroysActivePrefetch) {
+  auto local_browser_context = std::make_unique<TestBrowserContext>();
+  BrowserContextImpl* local_browser_context_impl =
+      BrowserContextImpl::From(local_browser_context.get());
+  const base::WeakPtr<PrefetchService> weak_prefetch_service =
+      local_browser_context_impl->GetPrefetchService()->GetWeakPtr();
+  ASSERT_TRUE(weak_prefetch_service);
+
+  const GURL prefetch_url("https://example.com/prefetch");
+  std::unique_ptr<PrefetchHandle> prefetch_handle =
+      local_browser_context->StartBrowserPrefetchRequest(
+          prefetch_url, test::kPreloadingEmbedderHistogramSuffixForTesting,
+          /*javascript_enabled=*/true,
+          /*no_vary_search_hint=*/std::nullopt,
+          /*priority=*/PrefetchPriority::kHighest,
+          PreloadPipelineInfo::Create(
+              /*planned_max_preloading_type=*/PreloadingType::kPrefetch),
+          /*additional_headers=*/{},
+          /*request_status_listener=*/nullptr, base::TimeDelta(),
+          /*should_append_variations_header=*/false,
+          /*should_disable_block_until_head_timeout=*/false,
+          /*should_bypass_http_cache=*/false);
+  ASSERT_NE(prefetch_handle, nullptr);
+  task_environment()->RunUntilIdle();
+
+  const PrefetchKey prefetch_key(/*referring_document_token=*/std::nullopt,
+                                 prefetch_url);
+  ASSERT_NE(weak_prefetch_service->GetPrefetchContainerForTesting(prefetch_key),
+            nullptr);
+
+  bool checked_after_shutdown = false;
+  GetUIThreadTaskRunner()->PostTask(
+      FROM_HERE,
+      base::BindLambdaForTesting(
+          [&, weak_browser_context = local_browser_context->GetWeakPtr()]() {
+            ASSERT_TRUE(weak_browser_context);
+            EXPECT_TRUE(weak_browser_context->ShutdownStarted());
+            EXPECT_FALSE(weak_prefetch_service);
+            EXPECT_EQ(BrowserContextImpl::From(weak_browser_context.get())
+                          ->storage_partition_map(),
+                      nullptr);
+            checked_after_shutdown = true;
+          }));
+
+  // `~TestBrowserContext()` calls `NotifyWillBeDestroyed()`,
+  // `ShutdownStoragePartitions()`, and `RunAllTasksUntilIdle()` (which runs
+  // the verification task above), and `~BrowserContextImpl()` verifies
+  // `!prefetch_service_` and `!storage_partition_map_`.
+  local_browser_context.reset();
+  EXPECT_TRUE(checked_after_shutdown);
+
+  // Destroying the handle after `PrefetchService` teardown is a safe no-op.
+  prefetch_handle.reset();
+}
+
 }  // namespace
 }  // namespace content

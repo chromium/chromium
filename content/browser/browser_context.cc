@@ -300,9 +300,10 @@ bool BrowserContext::IsPrefetchDuplicate(
     const std::optional<net::HttpNoVarySearchData>& no_vary_search_hint) {
   PrefetchService* prefetch_service =
       BrowserContextImpl::From(this)->GetPrefetchService();
-  // `CHECK` is used here because this method should not be called unless there
-  // is a `prefetch_service` created for `this` browser context.
-  CHECK(prefetch_service);
+  // TODO(crbug.com/582909503): Intentionally non-fatal. Make this a `CHECK()`.
+  if (!prefetch_service) {
+    return false;
+  }
   return prefetch_service->IsPrefetchDuplicate(url, no_vary_search_hint);
 }
 

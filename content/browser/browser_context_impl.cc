@@ -123,6 +123,8 @@ BrowserContextImpl::BrowserContextImpl(BrowserContext* self) : self_(self) {
 
 BrowserContextImpl::~BrowserContextImpl() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+  CHECK(!prefetch_service_, base::NotFatalUntil::M163)
+      << "PrefetchService is not shut down properly";
   DCHECK(!storage_partition_map_)
       << "StoragePartitionMap is not shut down properly";
 
@@ -281,7 +283,15 @@ void BrowserContextImpl::ShutdownStoragePartitions() {
   CHECK(background_sync_scheduler_->HasOneRef(), base::NotFatalUntil::M159);
   background_sync_scheduler_.reset();
 
+  // `PrefetchService` (and its owned `PrefetchContainer`s, cookie listeners,
+  // and origin probers) accesses the default `StoragePartition`; shut it down
+  // before resetting `storage_partition_map_` so pending callbacks cannot
+  // recreate `storage_partition_map_`. Set `storage_partitions_shut_down_`
+  // before `prefetch_service_.reset()` so any re-entrant
+  // `GetPrefetchService()` call during `~PrefetchService()` (when
+  // `prefetch_service_` is already null) cannot recreate `PrefetchService`.
   storage_partitions_shut_down_ = true;
+  prefetch_service_.reset();
   storage_partition_map_.reset();
 
   // Delete the BtmService, causing its SQLite database file to be closed. This
@@ -361,6 +371,19 @@ storage::ExternalMountPoints* BrowserContextImpl::GetMountPoints() {
 }
 
 PrefetchService* BrowserContextImpl::GetPrefetchService() {
+  // `prefetch_service_` is destroyed in `ShutdownStoragePartitions()` and must
+  // not be recreated afterwards (e.g. because creating and using it could
+  // recreate `storage_partition_map_`). This must not be called when
+  // `ShutdownStarted()` is `true` (or after `ShutdownStoragePartitions()`),
+  // but temporarily returns null in those cases before M163 in official
+  // builds, where the `CHECK()`s below are non-fatal.
+  // TODO(crbug.com/582909503): Remove the early return once the `CHECK()`s
+  // become fatal in M163.
+  CHECK(!will_be_destroyed_soon_, base::NotFatalUntil::M163);
+  CHECK(!storage_partitions_shut_down_, base::NotFatalUntil::M163);
+  if (will_be_destroyed_soon_ || storage_partitions_shut_down_) {
+    return nullptr;
+  }
   if (!prefetch_service_) {
     base::ElapsedTimer timer;
     prefetch_service_ = std::make_unique<PrefetchService>(self_);
@@ -389,6 +412,7 @@ void BrowserContextImpl::SetPrefetchServiceForTesting(
     std::unique_ptr<PrefetchService> prefetch_service) {
   CHECK(prefetch_service);
   CHECK_EQ(prefetch_service->GetBrowserContext(), self_.get());
+  CHECK(!storage_partitions_shut_down_);
   CHECK(!prefetch_service_);
   prefetch_service_ = std::move(prefetch_service);
 }
