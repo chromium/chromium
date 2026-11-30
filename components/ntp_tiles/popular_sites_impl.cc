@@ -533,6 +533,7 @@ void PopularSitesImpl::FetchPopularSites() {
             "browsing history."
           data: "A two letter country code based on the user's location."
           destination: GOOGLE_OWNED_SERVICE
+          static_content: true
         }
         policy {
           cookies_allowed: NO
