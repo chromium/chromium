@@ -10,4 +10,8 @@ declare_args() {
   # version of the library, and so this variable exists so that ChromeOS can
   # build against the system lib and keep binary sizes smaller.
   use_system_harfbuzz = true
+
+  # Controls whether to use HarfRust (Rust implementation of HarfBuzz shaping).
+  # When disabled, HarfBuzz uses C++ shaping only.
+  enable_harfrust = false
 }
