@@ -5,7 +5,7 @@
 #ifndef CONTENT_PUBLIC_BROWSER_BROWSER_TASK_TRAITS_H_
 #define CONTENT_PUBLIC_BROWSER_BROWSER_TASK_TRAITS_H_
 
-#include "base/task/task_traits.h"
+#include "base/task/task_traits.h"  // IWYU pragma: export
 #include "content/common/content_export.h"
 
 namespace content {

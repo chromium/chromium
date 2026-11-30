@@ -10,13 +10,14 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/location.h"
+#include "base/location.h"  // IWYU pragma: export
 #include "base/macros/uniquify.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/task/task_traits.h"  // IWYU pragma: export
 #include "base/thread_annotations.h"
 #include "content/common/content_export.h"
-#include "content/public/browser/browser_task_traits.h"
+#include "content/public/browser/browser_task_traits.h"  // IWYU pragma: export
 
 #if defined(UNIT_TEST)
 #include "base/logging.h"
