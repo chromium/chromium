@@ -37,10 +37,12 @@ using sync_pb::UserConsentTypes;
 namespace arc {
 
 ArcPlayStoreEnabledPreferenceHandler::ArcPlayStoreEnabledPreferenceHandler(
+    PrefService* local_state,
     Profile* profile,
     ArcSessionManager* arc_session_manager,
     consent_auditor::ConsentAuditor* consent_auditor)
-    : profile_(profile),
+    : local_state_(CHECK_DEREF(local_state)),
+      profile_(profile),
       arc_session_manager_(arc_session_manager),
       consent_auditor_(CHECK_DEREF(consent_auditor)) {
   CHECK(profile_, base::NotFatalUntil::M160);
@@ -79,8 +81,10 @@ void ArcPlayStoreEnabledPreferenceHandler::Start() {
   // mini-container since we want to upgrade it later. If Play Store
   // setting is managed update the state immediately even if the user is
   // in OOBE since we won't get further updates to the setting via OOBE.
-  if (!IsArcOobeOptInActive() || is_play_store_managed || is_play_store_enabled)
+  if (!IsArcOobeOptInActive(local_state_.get()) || is_play_store_managed ||
+      is_play_store_enabled) {
     UpdateArcSessionManager();
+  }
 
   if (is_play_store_enabled)
     return;
@@ -109,9 +113,9 @@ void ArcPlayStoreEnabledPreferenceHandler::OnPreferenceChanged() {
     // may happen during a session. In this case each event would be reported.
     // For example, if a user opts-in ARC on OOBE, and later opts-out via
     // settings page, OOBE_OPTED_IN and SESSION_OPTED_OUT will be recorded.
-    if (IsArcOobeOptInActive()) {
+    if (IsArcOobeOptInActive(local_state_.get())) {
       OptInActionType type;
-      if (IsArcOobeOptInConfigurationBased()) {
+      if (IsArcOobeOptInConfigurationBased(local_state_.get())) {
         type = is_play_store_enabled
                    ? OptInActionType::OOBE_OPTED_IN_CONFIGURATION
                    : OptInActionType::OOBE_OPTED_OUT;

@@ -1882,7 +1882,8 @@ ExtensionFunction::ResponseAction AutotestPrivateGetArcStateFunction::Run() {
   const base::TimeTicks start_time = arc_session_manager->start_time();
 
   arc_state.provisioned = arc::IsArcProvisioned(profile);
-  arc_state.tos_needed = arc::IsArcTermsOfServiceNegotiationNeeded(profile);
+  arc_state.tos_needed = arc::IsArcTermsOfServiceNegotiationNeeded(
+      CHECK_DEREF(g_browser_process->local_state()), profile);
   arc_state.pre_start_time = pre_start_time.is_null()
                                  ? 0
                                  : (now_time - (now_ticks - pre_start_time))

@@ -135,7 +135,8 @@ void MaybeUpdateOptInCancelUMA(const ArcSupportHost* support_host) {
 //   the user.
 // Some tests require the Play Store to be shown and forces this using chromeos
 // switch kArcForceShowPlayStoreApp.
-bool ShouldLaunchPlayStoreApp(Profile* profile,
+bool ShouldLaunchPlayStoreApp(PrefService& local_state,
+                              const Profile* profile,
                               bool oobe_or_assistant_wizard_start) {
   if (!IsPlayStoreAvailable()) {
     return false;
@@ -157,7 +158,7 @@ bool ShouldLaunchPlayStoreApp(Profile* profile,
     return false;
   }
 
-  if (ShouldStartArcSilentlyForManagedProfile(profile)) {
+  if (ShouldStartArcSilentlyForManagedProfile(local_state, profile)) {
     return false;
   }
 
@@ -727,7 +728,7 @@ void ArcSessionManager::OnProvisioningFinished(
     const bool was_provisioning_initiated_from_oobe =
         prefs->GetBoolean(prefs::kArcProvisioningInitiatedFromOobe);
 
-    if (ShouldLaunchPlayStoreApp(profile_,
+    if (ShouldLaunchPlayStoreApp(local_state_.get(), profile_,
                                  was_provisioning_initiated_from_oobe)) {
       playstore_launcher_ = std::make_unique<ArcAppLauncher>(
           profile_, kPlayStoreAppId,
@@ -1288,7 +1289,7 @@ void ArcSessionManager::RequestEnableImpl() {
   // the initial request.
   // |prefs::kArcProvisioningInitiatedFromOobe| is reset when provisioning is
   // done or ARC is opted out.
-  const bool opt_in_start = IsArcOobeOptInActive();
+  const bool opt_in_start = IsArcOobeOptInActive(local_state_.get());
   const bool signed_in = IsArcProvisioned(profile_);
   if (opt_in_start) {
     prefs->SetBoolean(prefs::kArcProvisioningInitiatedFromOobe, true);
@@ -1521,7 +1522,7 @@ void ArcSessionManager::MaybeStartTermsOfServiceNegotiation() {
   }
 
   bool is_terms_of_service_negotiation_needed = true;
-  if (!IsArcTermsOfServiceNegotiationNeeded(profile_)) {
+  if (!IsArcTermsOfServiceNegotiationNeeded(local_state_.get(), profile_)) {
     if (IsArcStatsReportingEnabled() &&
         !profile_->GetPrefs()->GetBoolean(prefs::kArcTermsAccepted)) {
       // Don't enable stats reporting for users who are not shown the reporting
@@ -1552,7 +1553,7 @@ void ArcSessionManager::MaybeStartTermsOfServiceNegotiation() {
       android_management_checker_factory_);
   requirement_checker_->AddObserver(this);
   requirement_checker_->StartRequirementChecks(
-      is_terms_of_service_negotiation_needed,
+      local_state_.get(), is_terms_of_service_negotiation_needed,
       base::BindOnce(&ArcSessionManager::OnRequirementChecksDone,
                      weak_ptr_factory_.GetWeakPtr()));
 }

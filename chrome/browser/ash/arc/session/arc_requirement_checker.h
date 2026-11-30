@@ -17,6 +17,7 @@
 #include "chrome/browser/ash/arc/policy/arc_android_management_checker.h"
 #include "components/policy/core/common/policy_service.h"
 
+class PrefService;
 class Profile;
 
 namespace metrics {
@@ -92,7 +93,8 @@ class ArcRequirementChecker : public policy::PolicyService::Observer {
   };
   using StartRequirementChecksCallback =
       base::OnceCallback<void(RequirementCheckResult result)>;
-  void StartRequirementChecks(bool is_terms_of_service_negotiation_needed,
+  void StartRequirementChecks(PrefService& local_state,
+                              bool is_terms_of_service_negotiation_needed,
                               StartRequirementChecksCallback callback);
 
   // Starts requirement checks in background (in parallel with starting ARC).

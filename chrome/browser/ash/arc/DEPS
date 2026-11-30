@@ -33,12 +33,9 @@ include_rules = [
 ]
 
 specific_include_rules = {
-  "arc_util(_unittest)?\\.cc": [
-    "+chrome/browser/ash/settings/scoped_cros_settings_test_helper.h",
-    "+chrome/browser/browser_process.h",
-  ],
   "arc_util_unittest\\.cc": [
     "+chrome/browser/ash/policy/core/device_local_account.h",
+    "+chrome/browser/ash/settings/scoped_cros_settings_test_helper.h",
     "+chrome/browser/policy/profile_policy_connector.h",
   ],
   "arc_support_host_unittest\\.cc": [

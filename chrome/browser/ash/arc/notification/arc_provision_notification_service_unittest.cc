@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -382,7 +383,8 @@ TEST_F(ArcProvisionNotificationServiceOobeTest,
        ManagedProvisionNotification_NotSilent) {
   // No notifications are expected to be shown in this test.
 
-  EXPECT_TRUE(IsArcOobeOptInActive());
+  EXPECT_TRUE(IsArcOobeOptInActive(
+      CHECK_DEREF(TestingBrowserProcess::GetGlobal()->local_state())));
   // Set ARC to be managed.
   profile()->GetTestingPrefService()->SetManagedPref(
       prefs::kArcEnabled, std::make_unique<base::Value>(true));

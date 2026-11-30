@@ -142,6 +142,7 @@ void ArcRequirementChecker::EmulateRequirementCheckCompletionForTesting() {
 }
 
 void ArcRequirementChecker::StartRequirementChecks(
+    PrefService& local_state,
     bool is_terms_of_service_negotiation_needed,
     StartRequirementChecksCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
@@ -160,7 +161,7 @@ void ArcRequirementChecker::StartRequirementChecks(
     return;
   }
 
-  if (IsArcOobeOptInActive()) {
+  if (IsArcOobeOptInActive(local_state)) {
     if (!g_enable_arc_terms_of_service_oobe_negotiator_in_tests &&
         !g_ui_enabled) {
       return;

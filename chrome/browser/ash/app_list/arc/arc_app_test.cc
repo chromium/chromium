@@ -265,7 +265,8 @@ void ArcAppTest::PostProfileSetUp(Profile* profile) {
 
     arc_play_store_enabled_preference_handler_ =
         std::make_unique<arc::ArcPlayStoreEnabledPreferenceHandler>(
-            profile_, arc_session_manager_.get(),
+            TestingBrowserProcess::GetGlobal()->local_state(), profile_,
+            arc_session_manager_.get(),
             ConsentAuditorFactory::GetForProfile(profile_));
     arc_play_store_enabled_preference_handler_->Start();
   }

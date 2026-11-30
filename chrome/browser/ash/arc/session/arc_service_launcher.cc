@@ -432,7 +432,8 @@ void ArcServiceLauncher::OnPrimaryUserProfilePrepared(
     // safe.
     arc_play_store_enabled_preference_handler_ =
         std::make_unique<ArcPlayStoreEnabledPreferenceHandler>(
-            profile, arc_session_manager_.get(), consent_auditor);
+            &local_state_.get(), profile, arc_session_manager_.get(),
+            consent_auditor);
     arc_play_store_enabled_preference_handler_->Start();
   }
 }

@@ -26,6 +26,7 @@ specific_include_rules = {
   ],
 
   "arc_provision_notification_service\\.cc": [
+    "+chrome/browser/browser_process.h",
     "+chrome/grit",
   ],
 }

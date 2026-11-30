@@ -44,7 +44,6 @@
 #include "chrome/browser/ash/login/oobe_configuration.h"
 #include "chrome/browser/ash/login/wizard_controller.h"
 #include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/chromeos/arc/arc_web_contents_data.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -584,7 +583,7 @@ bool AreArcAllOptInPreferencesIgnorableForProfile(const Profile* profile) {
   }
 }
 
-bool IsArcOobeOptInActive() {
+bool IsArcOobeOptInActive(PrefService& local_state) {
   // No OOBE is expected in case Play Store is not available.
   if (!IsPlayStoreAvailable()) {
     return false;
@@ -602,14 +601,14 @@ bool IsArcOobeOptInActive() {
   const session_manager::Session* active_session =
       session_manager::SessionManager::Get()->GetActiveSession();
   CHECK(active_session);
-  user_manager::KnownUser known_user(g_browser_process->local_state());
-  return !known_user.GetOnboardingCompletedVersion(active_session->account_id())
+  return !user_manager::KnownUser(&local_state)
+              .GetOnboardingCompletedVersion(active_session->account_id())
               .has_value();
 }
 
-bool IsArcOobeOptInConfigurationBased() {
+bool IsArcOobeOptInConfigurationBased(PrefService& local_state) {
   // Ignore if not applicable.
-  if (!IsArcOobeOptInActive()) {
+  if (!IsArcOobeOptInActive(local_state)) {
     return false;
   }
   // Check that configuration exist.
@@ -630,14 +629,15 @@ bool IsArcOobeOptInConfigurationBased() {
   return *auto_accept;
 }
 
-bool IsArcTermsOfServiceNegotiationNeeded(const Profile* profile) {
+bool IsArcTermsOfServiceNegotiationNeeded(PrefService& local_state,
+                                          const Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M160);
   // Don't show in session ARC OptIn dialog for managed user.
   // For more info see crbug.com/40621882.
   // Skip to show UI asking users to set up ARC OptIn preferences, if all of
   // them are managed by the admin policy. Note that the ToS agreement is anyway
   // not shown in the case of the managed ARC.
-  if (ShouldStartArcSilentlyForManagedProfile(profile) &&
+  if (ShouldStartArcSilentlyForManagedProfile(local_state, profile) &&
       !ShouldShowOptInForTesting()) {
     VLOG(1) << "Skip ARC Terms of Service negotiation for managed user. "
             << "Don't record B&R and GLS if admin leave it as user to decide "
@@ -659,7 +659,7 @@ bool IsArcTermsOfServiceNegotiationNeeded(const Profile* profile) {
   return true;
 }
 
-bool IsArcTermsOfServiceOobeNegotiationNeeded() {
+bool IsArcTermsOfServiceOobeNegotiationNeeded(PrefService& local_state) {
   if (!IsPlayStoreAvailable()) {
     VLOG(1) << "Skip ARC Terms of Service screen because Play Store is not "
                "available on the device.";
@@ -690,7 +690,7 @@ bool IsArcTermsOfServiceOobeNegotiationNeeded() {
     return false;
   }
 
-  if (!IsArcTermsOfServiceNegotiationNeeded(profile)) {
+  if (!IsArcTermsOfServiceNegotiationNeeded(local_state, profile)) {
     VLOG(1) << "Skip ARC Terms of Service screen because it is already "
                "accepted or fully controlled by policy.";
     return false;
@@ -777,10 +777,11 @@ bool IsPlayStoreAvailable() {
   return ash::demo_mode::IsDeviceInDemoMode();
 }
 
-bool ShouldStartArcSilentlyForManagedProfile(const Profile* profile) {
+bool ShouldStartArcSilentlyForManagedProfile(PrefService& local_state,
+                                             const Profile* profile) {
   return IsArcPlayStoreEnabledPreferenceManagedForProfile(profile) &&
          (AreArcAllOptInPreferencesIgnorableForProfile(profile) ||
-          !IsArcOobeOptInActive());
+          !IsArcOobeOptInActive(local_state));
 }
 
 aura::Window* GetArcWindow(int32_t task_id) {

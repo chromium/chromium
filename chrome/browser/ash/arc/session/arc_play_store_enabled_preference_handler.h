@@ -10,6 +10,7 @@
 #include "base/memory/weak_ptr.h"
 #include "components/prefs/pref_change_registrar.h"
 
+class PrefService;
 class Profile;
 
 namespace consent_auditor {
@@ -24,8 +25,10 @@ class ArcSessionManager;
 // for historical reason), and controls ARC via ArcSessionManager.
 class ArcPlayStoreEnabledPreferenceHandler {
  public:
-  // `consent_auditor` must be non-null and must outlive `this`.
+  // `local_state`, `profile`, `arc_session_manager`, and `consent_auditor`
+  // must be non-null and must outlive `this`.
   ArcPlayStoreEnabledPreferenceHandler(
+      PrefService* local_state,
       Profile* profile,
       ArcSessionManager* arc_session_manager,
       consent_auditor::ConsentAuditor* consent_auditor);
@@ -50,6 +53,7 @@ class ArcPlayStoreEnabledPreferenceHandler {
   // ArcSupportHost's managed state.
   void UpdateArcSessionManager();
 
+  const raw_ref<PrefService> local_state_;
   const raw_ptr<Profile> profile_;
 
   // Owned by ArcServiceLauncher.

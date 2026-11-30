@@ -8,11 +8,13 @@
 
 #include "ash/constants/notifier_catalogs.h"
 #include "ash/strings/grit/ash_strings.h"
+#include "base/check_deref.h"
 #include "base/no_destructor.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/trace_event/trace_event.h"
 #include "chrome/browser/ash/arc/arc_util.h"
 #include "chrome/browser/ash/arc/session/arc_session_manager.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/grit/theme_resources.h"
 #include "chromeos/ash/components/demo_mode/utils/demo_session_utils.h"
@@ -160,7 +162,9 @@ void ArcProvisionNotificationService::OnArcOptInManagementCheckStarted() {
   // showing the notification if the opt-in flow happens silently (due to the
   // managed prefs), or ensure that no notification is shown otherwise.
   Profile* profile = Profile::FromBrowserContext(context_);
-  if (ShouldStartArcSilentlyForManagedProfile(profile)) {
+  // TODO(crbug.com/404130092): Avoid using g_browser_process.
+  if (ShouldStartArcSilentlyForManagedProfile(
+          CHECK_DEREF(g_browser_process->local_state()), profile)) {
     MaybeShowNotification();
   } else {
     HideNotification();

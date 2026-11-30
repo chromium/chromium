@@ -1731,8 +1731,8 @@ TEST_F(ArcSessionManagerTest, DataCleanUpOnFirstStart) {
       ConsentAuditorFactory::GetForProfile(profile()));
 
   ArcPlayStoreEnabledPreferenceHandler handler(
-      profile(), arc_session_manager(),
-      ConsentAuditorFactory::GetForProfile(profile()));
+      TestingBrowserProcess::GetGlobal()->local_state(), profile(),
+      arc_session_manager(), ConsentAuditorFactory::GetForProfile(profile()));
   handler.Start();
 
   EXPECT_EQ(ArcSessionManager::State::REMOVING_DATA_DIR,
@@ -1772,8 +1772,8 @@ TEST_F(ArcSessionManagerTest, DataCleanUpOnNextStart) {
       ConsentAuditorFactory::GetForProfile(profile()));
 
   ArcPlayStoreEnabledPreferenceHandler handler(
-      profile(), arc_session_manager(),
-      ConsentAuditorFactory::GetForProfile(profile()));
+      TestingBrowserProcess::GetGlobal()->local_state(), profile(),
+      arc_session_manager(), ConsentAuditorFactory::GetForProfile(profile()));
   handler.Start();
 
   EXPECT_EQ(ArcSessionManager::State::REMOVING_DATA_DIR,
@@ -2098,7 +2098,9 @@ TEST_P(ArcSessionManagerPolicyTest, SkippingTerms) {
       ((backup_managed && location_managed) || !is_arc_oobe_optin);
   EXPECT_EQ(ArcSessionManager::State::CHECKING_REQUIREMENTS,
             arc_session_manager()->state());
-  EXPECT_EQ(IsArcOobeOptInActive(), is_arc_oobe_optin);
+  EXPECT_EQ(IsArcOobeOptInActive(
+                CHECK_DEREF(TestingBrowserProcess::GetGlobal()->local_state())),
+            is_arc_oobe_optin);
 
   // Complete provisioning if it's not done yet.
   arc_session_manager()->EmulateRequirementCheckCompletionForTesting();
@@ -2462,7 +2464,9 @@ class ArcSessionRetryTest
       profile()->GetTestingPrefService()->SetManagedPref(
           prefs::kArcLocationServiceEnabled,
           std::make_unique<base::Value>(false));
-      EXPECT_FALSE(arc::IsArcTermsOfServiceNegotiationNeeded(profile()));
+      EXPECT_FALSE(IsArcTermsOfServiceNegotiationNeeded(
+          CHECK_DEREF(TestingBrowserProcess::GetGlobal()->local_state()),
+          profile()));
     }
   }
 
