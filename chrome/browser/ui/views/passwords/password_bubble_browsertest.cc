@@ -48,6 +48,9 @@
 #include "ui/views/view_utils.h"
 
 using base::StartsWith;
+using ::testing::Bool;
+using ::testing::Combine;
+using ::testing::Values;
 
 namespace {
 
@@ -226,37 +229,65 @@ IN_PROC_BROWSER_TEST_P(PasswordBubbleBrowserTest, InvokeUi_MoreToFixState) {
   ShowAndVerifyUi();
 }
 
-IN_PROC_BROWSER_TEST_P(PasswordBubbleBrowserTest,
-                       InvokeUi_MoveToAccountStoreBubble) {
-  // This test is only relevant for account storage users.
-  SyncConfiguration sync_config = std::get<0>(GetParam());
-  if (sync_config != SyncConfiguration::kAccountStorageOnly) {
-    return;
-  }
+INSTANTIATE_TEST_SUITE_P(,
+                         PasswordBubbleBrowserTest,
+                         Combine(Values(SyncConfiguration::kNotSyncing,
+                                        SyncConfiguration::kAccountStorageOnly,
+                                        SyncConfiguration::kSyncing),
+                                 Bool(),
+                                 Values(kNone)),
+                         GetPasswordBubbleBrowserTestName);
+
+// Exercises the save/update-specific UI experiments (`kThreeButtonSaveDialog`
+// and `kDropdownMenuExperiment`) only on `PendingPasswordBubble`, which is the
+// only bubble rendered by `PasswordSaveUpdateView`.
+class ExperimentalPendingPasswordBubbleBrowserTest
+    : public PasswordBubbleBrowserTest {};
+
+IN_PROC_BROWSER_TEST_P(ExperimentalPendingPasswordBubbleBrowserTest,
+                       InvokeUi_PendingPasswordBubble) {
   ShowAndVerifyUi();
 }
 
-IN_PROC_BROWSER_TEST_P(PasswordBubbleBrowserTest, AlertAccessibleEvent) {
+INSTANTIATE_TEST_SUITE_P(,
+                         ExperimentalPendingPasswordBubbleBrowserTest,
+                         Combine(Values(SyncConfiguration::kNotSyncing,
+                                        SyncConfiguration::kAccountStorageOnly,
+                                        SyncConfiguration::kSyncing),
+                                 Bool(),
+                                 Values(kThreeButtonSaveDialog,
+                                        kDropdownMenuExperiment)),
+                         GetPasswordBubbleBrowserTestName);
+
+// Moving passwords to the account store is only relevant for account storage
+// users.
+class AccountStoragePasswordBubbleBrowserTest
+    : public PasswordBubbleBrowserTest {};
+
+IN_PROC_BROWSER_TEST_P(AccountStoragePasswordBubbleBrowserTest,
+                       InvokeUi_MoveToAccountStoreBubble) {
+  ShowAndVerifyUi();
+}
+
+INSTANTIATE_TEST_SUITE_P(,
+                         AccountStoragePasswordBubbleBrowserTest,
+                         Combine(Values(SyncConfiguration::kAccountStorageOnly),
+                                 Bool(),
+                                 Values(kNone)),
+                         GetPasswordBubbleBrowserTestName);
+
+using PasswordBubbleAccessibleEventTest = ManagePasswordsTest;
+
+IN_PROC_BROWSER_TEST_F(PasswordBubbleAccessibleEventTest,
+                       AlertAccessibleEvent) {
   views::test::AXEventCounter counter(views::AXUpdateNotifier::Get());
-  EXPECT_EQ(0, counter.GetCount(ax::mojom::Event::kAlert));
+  EXPECT_EQ(counter.GetCount(ax::mojom::Event::kAlert), 0);
   // This needs to show a password bubble that does not trigger as a user
   // gesture in order to fire an alert event. See
   // LocationBarBubbleDelegateView's calls to SetAccessibleWindowRole().
-  ShowUi("AutomaticPasswordBubble");
-  EXPECT_EQ(1, counter.GetCount(ax::mojom::Event::kAlert));
+  SetupAutomaticPassword();
+  EXPECT_EQ(counter.GetCount(ax::mojom::Event::kAlert), 1);
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    PasswordBubbleBrowserTest,
-    testing::Combine(testing::Values(SyncConfiguration::kNotSyncing,
-                                     SyncConfiguration::kAccountStorageOnly,
-                                     SyncConfiguration::kSyncing),
-                     testing::Bool(),
-                     testing::Values(kNone,
-                                     kThreeButtonSaveDialog,
-                                     kDropdownMenuExperiment)),
-    GetPasswordBubbleBrowserTestName);
 
 class PasswordAutoSignInToastTest : public base::test::WithFeatureOverride,
                                     public ManagePasswordsTest {
