@@ -1056,14 +1056,15 @@ TEST_F(AppBarViewControllerTestManual,
 }
 
 // Tests that `setActorControlled:` enables
-// `DisabledButtonsTapGestureRecognizer` and forwards disabled navigation taps
-// to `actorOverlayHandler` only while actor-controlled.
+// `DisabledButtonsTapGestureRecognizer`, updates and restores navigation button
+// VoiceOver `accessibilityHint`s, and forwards disabled navigation taps to
+// `actorOverlayHandler` only while actor-controlled.
 TEST_F(AppBarViewControllerTestManual,
        TestActorControlledEnablesDisabledNavigationTapAndShowsSnackbar) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout, kActorTools},
-      {});
+      {kAppBarDisableLongPress});
 
   AppBarViewController* vc = [[AppBarViewController alloc] init];
   id mock_actor_overlay_handler =
@@ -1076,23 +1077,70 @@ TEST_F(AppBarViewControllerTestManual,
   ASSERT_NE(recognizer, nil);
   EXPECT_FALSE(recognizer.enabled);
 
+  UIButton* back_button = [vc valueForKey:@"backButton"];
+  UIButton* forward_button = [vc valueForKey:@"forwardButton"];
+  ASSERT_NE(back_button, nil);
+  ASSERT_NE(forward_button, nil);
+  NSString* default_back_hint =
+      l10n_util::GetNSString(IDS_IOS_TOOLBAR_ACCESSIBILITY_HINT_BACK);
+  NSString* default_forward_hint =
+      l10n_util::GetNSString(IDS_IOS_TOOLBAR_ACCESSIBILITY_HINT_FORWARD);
+  NSString* actor_hint = l10n_util::GetNSString(
+      IDS_IOS_ACTOR_OVERLAY_INTERACTION_LIMITED_SNACKBAR);
+  EXPECT_NSEQ(back_button.accessibilityHint, default_back_hint);
+  EXPECT_NSEQ(forward_button.accessibilityHint, default_forward_hint);
+
   // Taps while not actor-controlled do not show the snackbar.
   [vc didTapDisabledNavigationButton];
   EXPECT_OCMOCK_VERIFY(mock_actor_overlay_handler);
 
-  // Entering actor-controlled mode enables the recognizer and shows the
-  // snackbar on tap.
+  // Entering actor-controlled mode enables the recognizer, sets the VoiceOver
+  // hint on navigation buttons, and shows the snackbar on tap.
   [vc setActorControlled:YES];
   EXPECT_TRUE(recognizer.enabled);
+  EXPECT_NSEQ(back_button.accessibilityHint, actor_hint);
+  EXPECT_NSEQ(forward_button.accessibilityHint, actor_hint);
   OCMExpect([mock_actor_overlay_handler showActorInteractionLimitedSnackbar]);
   [vc didTapDisabledNavigationButton];
   EXPECT_OCMOCK_VERIFY(mock_actor_overlay_handler);
 
-  // Leaving actor-controlled mode disables the recognizer again.
+  // Leaving actor-controlled mode disables the recognizer and restores the
+  // default navigation button hints.
   [vc setActorControlled:NO];
   EXPECT_FALSE(recognizer.enabled);
+  EXPECT_NSEQ(back_button.accessibilityHint, default_back_hint);
+  EXPECT_NSEQ(forward_button.accessibilityHint, default_forward_hint);
   [vc didTapDisabledNavigationButton];
   EXPECT_OCMOCK_VERIFY(mock_actor_overlay_handler);
+}
+
+// Tests that setting `setActorControlled:YES` before `loadViewIfNeeded` applies
+// the VoiceOver hint on navigation buttons on initial load, and clearing it
+// respects `kAppBarDisableLongPress`.
+TEST_F(AppBarViewControllerTestManual,
+       TestActorControlledAccessibilityHintBeforeViewLoad) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout, kActorTools,
+       kAppBarDisableLongPress},
+      {});
+
+  AppBarViewController* vc = [[AppBarViewController alloc] init];
+  [vc setActorControlled:YES];
+  [vc loadViewIfNeeded];
+
+  UIButton* back_button = [vc valueForKey:@"backButton"];
+  UIButton* forward_button = [vc valueForKey:@"forwardButton"];
+  ASSERT_NE(back_button, nil);
+  ASSERT_NE(forward_button, nil);
+  NSString* actor_hint = l10n_util::GetNSString(
+      IDS_IOS_ACTOR_OVERLAY_INTERACTION_LIMITED_SNACKBAR);
+  EXPECT_NSEQ(back_button.accessibilityHint, actor_hint);
+  EXPECT_NSEQ(forward_button.accessibilityHint, actor_hint);
+
+  [vc setActorControlled:NO];
+  EXPECT_EQ(back_button.accessibilityHint, nil);
+  EXPECT_EQ(forward_button.accessibilityHint, nil);
 }
 
 // Tests that `DisabledButtonsTapGestureRecognizer` is not installed on the

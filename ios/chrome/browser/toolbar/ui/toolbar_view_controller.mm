@@ -50,7 +50,7 @@
 #import "ios/chrome/common/ui/util/ui_util.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/device_form_factor.h"
-#import "ui/base/l10n/l10n_util.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
 
@@ -667,10 +667,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   }
   _actorControlled = actorControlled;
   _disabledNavigationTapRecognizer.enabled = _actorControlled;
-  // TODO(crbug.com/580006251): Set a VoiceOver `accessibilityHint` on
-  // `_backButton`, `_forwardButton`, `_reloadButton`, and `_stopButton` while
-  // `_actorControlled` is `YES` so VoiceOver users can discover why navigation
-  // is disabled.
+  [self updateNavigationButtonsAccessibilityHints];
 }
 
 - (void)setCanGoBack:(BOOL)canGoBack {
@@ -1983,6 +1980,9 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
     _disabledNavigationTapRecognizer.enabled = _actorControlled;
     [_leadingStackView addGestureRecognizer:_disabledNavigationTapRecognizer];
   }
+  if (_actorControlled) {
+    [self updateNavigationButtonsAccessibilityHints];
+  }
   _trailingStackView = [self makeStackViewWithButtons:@[
     _assistantButton, _trailingShareButton, _tabGridButton, _toolsMenuButton
   ]];
@@ -2493,6 +2493,29 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   [self updateGuide:kTabSwitcherGuide
            withView:_tabGridButton
                hide:hideTabSwitcher];
+}
+
+// Updates the VoiceOver accessibility hints of the navigation buttons based on
+// `_actorControlled`.
+- (void)updateNavigationButtonsAccessibilityHints {
+  if (!self.isViewLoaded) {
+    return;
+  }
+  if (_actorControlled) {
+    NSString* actorHint = l10n_util::GetNSString(
+        IDS_IOS_ACTOR_OVERLAY_INTERACTION_LIMITED_SNACKBAR);
+    _backButton.accessibilityHint = actorHint;
+    _forwardButton.accessibilityHint = actorHint;
+    _reloadButton.accessibilityHint = actorHint;
+    _stopButton.accessibilityHint = actorHint;
+    return;
+  }
+  _backButton.accessibilityHint =
+      l10n_util::GetNSString(IDS_IOS_TOOLBAR_ACCESSIBILITY_HINT_BACK);
+  _forwardButton.accessibilityHint =
+      l10n_util::GetNSString(IDS_IOS_TOOLBAR_ACCESSIBILITY_HINT_FORWARD);
+  _reloadButton.accessibilityHint = nil;
+  _stopButton.accessibilityHint = nil;
 }
 
 @end

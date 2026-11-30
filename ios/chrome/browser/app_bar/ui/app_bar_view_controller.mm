@@ -515,6 +515,7 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
     _backButton = [self createBackButton];
     _forwardButton = [self createForwardButton];
     [self updateNavigationButtons];
+    [self updateNavigationButtonsAccessibilityHints];
   }
   [self updateTabGridButtonForTabGridVisibility];
   [self updateNewTabButtonAccessibilityLabel];
@@ -747,9 +748,7 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   }
   _actorControlled = actorControlled;
   _disabledNavigationTapRecognizer.enabled = _actorControlled;
-  // TODO(crbug.com/580006251): Set a VoiceOver `accessibilityHint` on
-  // `_backButton` and `_forwardButton` while `_actorControlled` is `YES` so
-  // VoiceOver users can discover why navigation is disabled.
+  [self updateNavigationButtonsAccessibilityHints];
 }
 
 - (void)setAssistantButtonState:(AppBarAssistantButtonState)state
@@ -1335,10 +1334,6 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   UIButton* button = [self buttonWithTitle:nil image:AppBarSymbol(SymbolBack)];
   button.accessibilityIdentifier = kAppBarBackButtonIdentifier;
   button.accessibilityLabel = l10n_util::GetNSString(IDS_ACCNAME_BACK);
-  button.accessibilityHint =
-      IsAppBarDisableLongPressEnabled()
-          ? nil
-          : l10n_util::GetNSString(IDS_IOS_TOOLBAR_ACCESSIBILITY_HINT_BACK);
   [button addTarget:self
                 action:@selector(didTapBackButton)
       forControlEvents:UIControlEventTouchUpInside];
@@ -1356,10 +1351,6 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
                                      image:AppBarSymbol(SymbolForward)];
   button.accessibilityIdentifier = kAppBarForwardButtonIdentifier;
   button.accessibilityLabel = l10n_util::GetNSString(IDS_ACCNAME_FORWARD);
-  button.accessibilityHint =
-      IsAppBarDisableLongPressEnabled()
-          ? nil
-          : l10n_util::GetNSString(IDS_IOS_TOOLBAR_ACCESSIBILITY_HINT_FORWARD);
   [button addTarget:self
                 action:@selector(didTapForwardButton)
       forControlEvents:UIControlEventTouchUpInside];
@@ -1496,6 +1487,31 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
       (_isTabGridVisible || IsAppBarDisableLongPressEnabled())
           ? nil
           : l10n_util::GetNSString(IDS_IOS_TOOLBAR_ACCESSIBILITY_HINT_NEW_TAB);
+}
+
+// Updates the VoiceOver accessibility hints for the back and forward buttons
+// based on `_actorControlled`.
+- (void)updateNavigationButtonsAccessibilityHints {
+  // Navigation buttons are only created in `-viewDidLoad` when the five-button
+  // App Bar layout is enabled.
+  if (!_backButton && !_forwardButton) {
+    return;
+  }
+  if (_actorControlled) {
+    NSString* actorHint = l10n_util::GetNSString(
+        IDS_IOS_ACTOR_OVERLAY_INTERACTION_LIMITED_SNACKBAR);
+    _backButton.accessibilityHint = actorHint;
+    _forwardButton.accessibilityHint = actorHint;
+    return;
+  }
+  _backButton.accessibilityHint =
+      IsAppBarDisableLongPressEnabled()
+          ? nil
+          : l10n_util::GetNSString(IDS_IOS_TOOLBAR_ACCESSIBILITY_HINT_BACK);
+  _forwardButton.accessibilityHint =
+      IsAppBarDisableLongPressEnabled()
+          ? nil
+          : l10n_util::GetNSString(IDS_IOS_TOOLBAR_ACCESSIBILITY_HINT_FORWARD);
 }
 
 // Returns whether the App Bar can currently be seen by the user, i.e. it has a
