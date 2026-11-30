@@ -9,4 +9,6 @@ namespace sync_sessions {
 BASE_FEATURE(kOptimizeAssociateWindowsAndroid,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kWriteSavedTabGuidToSessionTab, base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace sync_sessions

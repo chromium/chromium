@@ -9,11 +9,14 @@
 
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "base/uuid.h"
 #include "components/sessions/core/serialized_navigation_entry_test_helper.h"
 #include "components/sync/base/time.h"
 #include "components/sync/protocol/session_specifics.pb.h"
 #include "components/sync/protocol/sync_enums.pb.h"
+#include "components/sync_sessions/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
@@ -270,6 +273,7 @@ TEST(SyncedSessionTest, SessionTabToSyncData) {
   EXPECT_FALSE(sync_data.has_favicon_type());
   EXPECT_FALSE(sync_data.has_favicon_source());
   EXPECT_FALSE(sync_data.has_browser_type());
+  EXPECT_FALSE(sync_data.has_saved_tab_guid());
 }
 
 TEST(SyncedSessionTest, SessionTabToSyncDataWithBrowserType) {
@@ -281,6 +285,98 @@ TEST(SyncedSessionTest, SessionTabToSyncDataWithBrowserType) {
             SessionTabToSyncData(sessions::SessionTab(),
                                  sync_pb::SyncEnums_BrowserType_TYPE_POPUP)
                 .browser_type());
+}
+
+TEST(SyncedSessionTest, SavedTabGuidRoundTrip) {
+  base::test::ScopedFeatureList feature_list(kWriteSavedTabGuidToSessionTab);
+
+  const base::Uuid kSavedTabGuid =
+      base::Uuid::ParseLowercase("00000000-0000-0000-0000-000000000001");
+  sessions::SessionTab source_tab;
+  source_tab.saved_tab_guid = kSavedTabGuid;
+
+  const sync_pb::SessionTab sync_data =
+      SessionTabToSyncData(source_tab, /*browser_type=*/std::nullopt);
+  EXPECT_TRUE(sync_data.has_saved_tab_guid());
+  EXPECT_EQ(kSavedTabGuid.AsLowercaseString(), sync_data.saved_tab_guid());
+
+  sessions::SessionTab restored_tab;
+  SetSessionTabFromSyncData(sync_data, base::Time::Now(), &restored_tab);
+  EXPECT_EQ(kSavedTabGuid, restored_tab.saved_tab_guid);
+}
+
+TEST(SyncedSessionTest, SavedTabGuidUpperCaseNormalized) {
+  sync_pb::SessionTab sync_data;
+  sync_data.set_saved_tab_guid("00000000-0000-0000-0000-0000000000AB");
+
+  sessions::SessionTab restored_tab;
+  SetSessionTabFromSyncData(sync_data, base::Time::Now(), &restored_tab);
+  EXPECT_EQ(base::Uuid::ParseLowercase("00000000-0000-0000-0000-0000000000ab"),
+            restored_tab.saved_tab_guid);
+}
+
+TEST(SyncedSessionTest, SavedTabGuidInvalidOrAbsentClearsExisting) {
+  const base::Uuid kExistingGuid =
+      base::Uuid::ParseLowercase("00000000-0000-0000-0000-000000000001");
+
+  {
+    sessions::SessionTab tab;
+    tab.saved_tab_guid = kExistingGuid;
+    sync_pb::SessionTab sync_data;
+    sync_data.set_saved_tab_guid("not-a-guid");
+    SetSessionTabFromSyncData(sync_data, base::Time::Now(), &tab);
+    EXPECT_EQ(tab.saved_tab_guid, std::nullopt);
+  }
+
+  {
+    sessions::SessionTab tab;
+    tab.saved_tab_guid = kExistingGuid;
+    sync_pb::SessionTab sync_data;
+    sync_data.set_saved_tab_guid("");
+    SetSessionTabFromSyncData(sync_data, base::Time::Now(), &tab);
+    EXPECT_EQ(tab.saved_tab_guid, std::nullopt);
+  }
+
+  {
+    sessions::SessionTab tab;
+    tab.saved_tab_guid = kExistingGuid;
+    sync_pb::SessionTab sync_data;
+    SetSessionTabFromSyncData(sync_data, base::Time::Now(), &tab);
+    EXPECT_EQ(tab.saved_tab_guid, std::nullopt);
+  }
+}
+
+TEST(SyncedSessionTest, SessionTabToSyncDataOmitsAbsentOrInvalidSavedTabGuid) {
+  base::test::ScopedFeatureList feature_list(kWriteSavedTabGuidToSessionTab);
+
+  sessions::SessionTab source_tab;
+  EXPECT_EQ(source_tab.saved_tab_guid, std::nullopt);
+  EXPECT_FALSE(SessionTabToSyncData(source_tab, /*browser_type=*/std::nullopt)
+                   .has_saved_tab_guid());
+
+  source_tab.saved_tab_guid = base::Uuid();
+  EXPECT_FALSE(SessionTabToSyncData(source_tab, /*browser_type=*/std::nullopt)
+                   .has_saved_tab_guid());
+}
+
+TEST(SyncedSessionTest, SavedTabGuidWriteGatedByFeatureButReadAlwaysEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kWriteSavedTabGuidToSessionTab);
+
+  const base::Uuid kSavedTabGuid =
+      base::Uuid::ParseLowercase("00000000-0000-0000-0000-000000000001");
+  sessions::SessionTab source_tab;
+  source_tab.saved_tab_guid = kSavedTabGuid;
+  const sync_pb::SessionTab sync_data =
+      SessionTabToSyncData(source_tab, /*browser_type=*/std::nullopt);
+  EXPECT_FALSE(sync_data.has_saved_tab_guid());
+
+  sync_pb::SessionTab incoming_sync_data;
+  incoming_sync_data.set_saved_tab_guid(kSavedTabGuid.AsLowercaseString());
+  sessions::SessionTab restored_tab;
+  SetSessionTabFromSyncData(incoming_sync_data, base::Time::Now(),
+                            &restored_tab);
+  EXPECT_EQ(kSavedTabGuid, restored_tab.saved_tab_guid);
 }
 
 }  // namespace

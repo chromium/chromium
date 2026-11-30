@@ -4,14 +4,18 @@
 
 #include "components/sync_sessions/synced_session.h"
 
+#include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/uuid.h"
 #include "components/sessions/core/serialized_navigation_driver.h"
 #include "components/sync/base/features.h"
 #include "components/sync/base/page_transition_conversion.h"
 #include "components/sync/base/time.h"
 #include "components/sync_device_info/device_info_proto_enum_util.h"
+#include "components/sync_sessions/features.h"
 #include "ui/base/page_transition_types.h"
 
 namespace sync_sessions {
@@ -159,6 +163,14 @@ void SetSessionTabFromSyncData(const sync_pb::SessionTab& sync_data,
   tab->tab_visual_index = sync_data.tab_visual_index();
   tab->current_navigation_index = sync_data.current_navigation_index();
   tab->pinned = sync_data.pinned();
+  tab->saved_tab_guid.reset();
+  if (!sync_data.saved_tab_guid().empty()) {
+    base::Uuid parsed_guid =
+        base::Uuid::ParseCaseInsensitive(sync_data.saved_tab_guid());
+    if (parsed_guid.is_valid()) {
+      tab->saved_tab_guid = std::move(parsed_guid);
+    }
+  }
   tab->extension_app_id = sync_data.extension_app_id();
   tab->user_agent_override = sessions::SerializedUserAgentOverride();
   tab->timestamp = timestamp;
@@ -183,6 +195,10 @@ sync_pb::SessionTab SessionTabToSyncData(
   sync_data.set_tab_visual_index(tab.tab_visual_index);
   sync_data.set_current_navigation_index(tab.current_navigation_index);
   sync_data.set_pinned(tab.pinned);
+  if (base::FeatureList::IsEnabled(kWriteSavedTabGuidToSessionTab) &&
+      tab.saved_tab_guid.has_value() && tab.saved_tab_guid->is_valid()) {
+    sync_data.set_saved_tab_guid(tab.saved_tab_guid->AsLowercaseString());
+  }
   sync_data.set_extension_app_id(tab.extension_app_id);
   sync_data.set_last_active_time_unix_epoch_millis(
       (tab.last_active_time - base::Time::UnixEpoch()).InMilliseconds());

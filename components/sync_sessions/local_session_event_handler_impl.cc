@@ -413,6 +413,8 @@ sync_pb::SessionTab LocalSessionEventHandlerImpl::GetTabSpecificsFromDelegate(
           tab_delegate.GetWindowId());
   specifics.set_pinned(
       window_delegate ? window_delegate->IsTabPinned(&tab_delegate) : false);
+  // TODO(crbug.com/586582305): Populate `saved_tab_guid` from `tab_delegate`
+  // when `kWriteSavedTabGuidToSessionTab` is enabled.
   specifics.set_extension_app_id(tab_delegate.GetExtensionAppId());
   specifics.set_last_active_time_unix_epoch_millis(
       (tab_delegate.GetLastActiveTime() - base::Time::UnixEpoch())

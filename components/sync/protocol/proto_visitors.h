@@ -1486,6 +1486,7 @@ VISIT_PROTO_FIELDS(const sync_pb::SessionTab& proto) {
   VISIT_REP(variation_id);
   VISIT_ENUM(browser_type);
   VISIT(last_active_time_unix_epoch_millis);
+  VISIT(saved_tab_guid);
 }
 
 VISIT_PROTO_FIELDS(const sync_pb::SessionTabScreenshot& proto) {

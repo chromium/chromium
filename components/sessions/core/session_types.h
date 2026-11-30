@@ -14,6 +14,7 @@
 
 #include "base/time/time.h"
 #include "base/token.h"
+#include "base/uuid.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/serialized_user_agent_override.h"
 #include "components/sessions/core/session_id.h"
@@ -78,6 +79,12 @@ struct SESSIONS_EXPORT SessionTab {
 
   // The tab's group ID, if any.
   std::optional<tab_groups::TabGroupId> group;
+
+  // Populated by sessions sync with the SavedTabGroupTab's GUID
+  // (sync_pb::SavedTabGroupSpecifics::guid) for tabs in a saved tab group.
+  // May be stale if the tab or group was deleted or ungrouped since the
+  // session was synced.
+  std::optional<base::Uuid> saved_tab_guid;
 
   // The tab's split ID, if any.
   std::optional<split_tabs::SplitTabId> split_id;

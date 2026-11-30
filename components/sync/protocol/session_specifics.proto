@@ -90,6 +90,11 @@ message SessionTab {
   // Corresponds to WebContents::GetLastActiveTime().
   optional int64 last_active_time_unix_epoch_millis = 14;
 
+  // Lowercase SavedTabGroupSpecifics.guid of the SavedTabGroupTab for a tab
+  // in a saved tab group. May be stale relative to the SAVED_TAB_GROUP data
+  // type. Introduced in M161.
+  optional string saved_tab_guid = 15;
+
   // The favicon for the current url the tab is displaying. Either empty
   // or a valid PNG encoded favicon.
   optional bytes favicon = 8 [deprecated = true];
