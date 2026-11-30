@@ -15,10 +15,10 @@
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/threading/thread.h"
-#include "content/browser/gpu/gpu_data_manager_impl.h"  // nogncheck
-#include "content/browser/presentation/presentation_service_impl.h"  // nogncheck
+#include "content/browser/gpu/gpu_data_manager_impl.h"
+#include "content/browser/presentation/presentation_service_impl.h"
 #include "content/browser/presentation/presentation_test_utils.h"
-#include "content/browser/site_instance_impl.h"  // nogncheck
+#include "content/browser/site_instance_impl.h"
 #include "content/public/browser/presentation_request.h"
 #include "content/public/browser/presentation_service_delegate.h"
 #include "content/public/browser/site_instance.h"

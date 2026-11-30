@@ -14,12 +14,12 @@
 #include "base/no_destructor.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
-#include "content/browser/blob_storage/chrome_blob_storage_context.h"  // [nogncheck]
-#include "content/browser/cache_storage/cache_storage_control_wrapper.h"  // [nogncheck]
-#include "content/browser/code_cache/generated_code_cache_context.h"  // [nogncheck]
-#include "content/browser/renderer_host/code_cache_host_impl.h"  // [nogncheck]
-#include "content/browser/storage_partition_impl.h"              // [nogncheck]
-#include "content/browser/storage_partition_impl_map.h"          // [nogncheck]
+#include "content/browser/blob_storage/chrome_blob_storage_context.h"
+#include "content/browser/cache_storage/cache_storage_control_wrapper.h"
+#include "content/browser/code_cache/generated_code_cache_context.h"
+#include "content/browser/renderer_host/code_cache_host_impl.h"
+#include "content/browser/storage_partition_impl.h"
+#include "content/browser/storage_partition_impl_map.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/test/test_browser_context.h"

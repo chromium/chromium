@@ -23,5 +23,11 @@ template("content_mojolpm_fuzzer_test") {
       deps += invoker.deps
     }
     exclude_main = true
+
+    # See comment at the top of //content/BUILD.gn for why this is disabled in
+    # component builds.
+    if (is_component_build) {
+      check_includes = false
+    }
   }
 }

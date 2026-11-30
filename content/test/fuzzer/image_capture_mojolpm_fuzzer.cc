@@ -12,9 +12,9 @@
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/task/sequenced_task_runner.h"
-#include "content/browser/image_capture/image_capture_impl.h"  //nogncheck
-#include "content/browser/renderer_host/media/media_stream_manager.h"  //nogncheck
-#include "content/browser/site_instance_impl.h"  //nogncheck
+#include "content/browser/image_capture/image_capture_impl.h"
+#include "content/browser/renderer_host/media/media_stream_manager.h"
+#include "content/browser/site_instance_impl.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_switches.h"

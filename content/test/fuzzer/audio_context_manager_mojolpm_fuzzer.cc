@@ -13,8 +13,8 @@
 #include "base/no_destructor.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/simple_test_tick_clock.h"
-#include "content/browser/media/webaudio/audio_context_manager_impl.h"  // [nogncheck]
-#include "content/browser/site_instance_impl.h"  // nogncheck
+#include "content/browser/media/webaudio/audio_context_manager_impl.h"
+#include "content/browser/site_instance_impl.h"
 #include "content/public/browser/audio_service.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/common/content_client.h"

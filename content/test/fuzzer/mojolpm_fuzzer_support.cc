@@ -12,9 +12,9 @@
 #include "base/test/test_suite_helper.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/platform_thread.h"
-#include "content/browser/network_service_instance_impl.h"  // [nogncheck]
-#include "content/browser/storage_partition_impl.h"         // [nogncheck]
-#include "content/browser/storage_partition_impl_map.h"     // [nogncheck]
+#include "content/browser/network_service_instance_impl.h"
+#include "content/browser/storage_partition_impl.h"
+#include "content/browser/storage_partition_impl_map.h"
 #include "partition_alloc/buildflags.h"
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC)

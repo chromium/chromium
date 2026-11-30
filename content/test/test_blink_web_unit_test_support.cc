@@ -50,7 +50,7 @@
 #include "gin/v8_initializer.h"  // nogncheck
 #endif
 
-#include "third_party/webrtc/rtc_base/rtc_certificate.h"  // nogncheck
+#include "third_party/webrtc/rtc_base/rtc_certificate.h"
 
 using blink::WebString;
 

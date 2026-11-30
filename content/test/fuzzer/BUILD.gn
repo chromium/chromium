@@ -76,9 +76,15 @@ fuzzable_proto_library("html_tree_proto") {
 }
 
 fuzzer_test("signed_exchange_envelope_fuzzer") {
+  # See comment at the top of //content/BUILD.gn for why this is disabled in
+  # component builds.
+  if (is_component_build) {
+    check_includes = false
+  }
   sources = [ "signed_exchange_envelope_fuzzer.cc" ]
   deps = [
     "//base:i18n",
+    "//content/browser:for_content_tests",
     "//content/test:test_support",
     "//testing/libfuzzer:libfuzzer_base_wrappers",
   ]
@@ -103,10 +109,16 @@ fuzzer_test("inspector_fuzzer") {
 }
 
 fuzzer_test("signed_exchange_certificate_chain_fuzzer") {
+  # See comment at the top of //content/BUILD.gn for why this is disabled in
+  # component builds.
+  if (is_component_build) {
+    check_includes = false
+  }
   sources = [
     "../../browser/web_package/signed_exchange_certificate_chain_fuzzer.cc",
   ]
   deps = [
+    "//content/browser:for_content_tests",
     "//content/test:test_support",
     "//testing/libfuzzer:libfuzzer_base_wrappers",
   ]
@@ -114,6 +126,11 @@ fuzzer_test("signed_exchange_certificate_chain_fuzzer") {
 }
 
 fuzzer_test("merkle_integrity_source_stream_fuzzer") {
+  # See comment at the top of //content/BUILD.gn for why this is disabled in
+  # component builds.
+  if (is_component_build) {
+    check_includes = false
+  }
   sources = [ "merkle_integrity_source_stream_fuzzer.cc" ]
 
   # This fuzzer depends on net::FuzzedSourceStream, in net_fuzzer_test_support,
@@ -135,6 +152,12 @@ fuzzer_test("merkle_integrity_source_stream_fuzzer") {
 if (enable_mojom_fuzzer) {
   source_set("mojolpm_fuzzer_support") {
     testonly = true
+
+    # See comment at the top of //content/BUILD.gn for why this is disabled in
+    # component builds.
+    if (is_component_build) {
+      check_includes = false
+    }
 
     sources = [
       "mojolpm_fuzzer_support.cc",

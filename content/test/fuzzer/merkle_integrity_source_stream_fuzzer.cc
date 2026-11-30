@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "content/browser/loader/merkle_integrity_source_stream.h"  // nogncheck
+#include "content/browser/loader/merkle_integrity_source_stream.h"
 
 #include <fuzzer/FuzzedDataProvider.h>
 

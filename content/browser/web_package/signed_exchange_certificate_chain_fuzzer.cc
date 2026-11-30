@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "content/browser/web_package/signed_exchange_certificate_chain.h"  // nogncheck
+#include "content/browser/web_package/signed_exchange_certificate_chain.h"
 
 #include "base/containers/span.h"
 #include "testing/libfuzzer/libfuzzer_base_wrappers.h"

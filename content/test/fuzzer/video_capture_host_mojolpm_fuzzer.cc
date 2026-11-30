@@ -17,16 +17,16 @@
 #include "base/task/task_traits.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread.h"
-#include "content/browser/media/media_devices_util.h"  // nogncheck
-#include "content/browser/media/media_internals.h"     // nogncheck
-#include "content/browser/renderer_host/media/fake_video_capture_provider.h"  // nogncheck
-#include "content/browser/renderer_host/media/in_process_video_capture_provider.h"  // nogncheck
-#include "content/browser/renderer_host/media/media_stream_manager.h"  // nogncheck
-#include "content/browser/renderer_host/media/media_stream_ui_proxy.h"  // nogncheck
-#include "content/browser/renderer_host/media/service_video_capture_provider.h"  // nogncheck
-#include "content/browser/renderer_host/media/video_capture_host.h"  // nogncheck
-#include "content/browser/renderer_host/media/video_capture_manager.h"  // nogncheck
-#include "content/browser/renderer_host/media/video_capture_provider_switcher.h"  // nogncheck
+#include "content/browser/media/media_devices_util.h"
+#include "content/browser/media/media_internals.h"
+#include "content/browser/renderer_host/media/fake_video_capture_provider.h"
+#include "content/browser/renderer_host/media/in_process_video_capture_provider.h"
+#include "content/browser/renderer_host/media/media_stream_manager.h"
+#include "content/browser/renderer_host/media/media_stream_ui_proxy.h"
+#include "content/browser/renderer_host/media/service_video_capture_provider.h"
+#include "content/browser/renderer_host/media/video_capture_host.h"
+#include "content/browser/renderer_host/media/video_capture_manager.h"
+#include "content/browser/renderer_host/media/video_capture_provider_switcher.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/global_routing_id.h"
