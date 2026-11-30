@@ -703,6 +703,9 @@ void SpdySessionPool::CloseCurrentSessionsHelper(Error error,
     }
 
     if (session->IsDraining()) {
+      // Ensure draining sessions revoke any graceful GOAWAY retry state on
+      // pool-wide local closes without re-emitting close notifications.
+      session->CloseSessionOnError(error, description);
       continue;
     }
 

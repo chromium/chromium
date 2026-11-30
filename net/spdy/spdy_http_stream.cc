@@ -43,7 +43,7 @@ SpdyHttpStream::SpdyHttpStream(const base::WeakPtr<SpdySession>& spdy_session,
                                NetLogSource source_dependency,
                                base::flat_set<std::string> dns_aliases)
     : MultiplexedHttpStream(
-          std::make_unique<MultiplexedSessionHandle>(spdy_session)),
+          std::make_unique<SpdySession::Handle>(spdy_session)),
       spdy_session_(spdy_session),
       is_reused_(spdy_session_->IsReused()),
       source_dependency_(source_dependency),
@@ -69,8 +69,10 @@ int SpdyHttpStream::InitializeStream(bool can_send_early,
                                      CompletionOnceCallback callback) {
   DCHECK(!stream_);
   DCHECK(request_info_);
-  if (!spdy_session_)
-    return ERR_CONNECTION_CLOSED;
+  if (!spdy_session_) {
+    return static_cast<SpdySession::Handle*>(session())
+        ->GetErrorForClosedSession();
+  }
 
   priority_ = priority;
   int rv = stream_request_.StartRequest(
@@ -620,10 +622,16 @@ int SpdyHttpStream::GetRemoteEndpoint(IPEndPoint* endpoint) {
     return MultiplexedHttpStream::GetRemoteEndpoint(endpoint);
   }
 
-  if (!spdy_session_)
-    return ERR_SOCKET_NOT_CONNECTED;
+  if (!spdy_session_) {
+    return session()->GetRemoteEndpoint(endpoint);
+  }
 
-  return spdy_session_->GetPeerAddress(endpoint);
+  int rv = spdy_session_->GetPeerAddress(endpoint);
+  if (rv == ERR_SOCKET_NOT_CONNECTED &&
+      spdy_session_->ShouldRetryPreStreamRequest()) {
+    return ERR_HTTP2_SERVER_REFUSED_STREAM;
+  }
+  return rv;
 }
 
 void SpdyHttpStream::PopulateNetErrorDetails(NetErrorDetails* details) {

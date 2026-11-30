@@ -23,6 +23,7 @@
 #include "net/base/net_export.h"
 #include "net/base/request_priority.h"
 #include "net/log/net_log_with_source.h"
+#include "net/spdy/spdy_session.h"
 #include "net/third_party/quiche/src/quiche/common/http/http_header_block.h"
 #include "net/websockets/websocket_basic_stream_adapters.h"
 #include "net/websockets/websocket_handshake_stream_base.h"
@@ -38,9 +39,7 @@ class HttpStream;
 class IOBuffer;
 class IPEndPoint;
 class SSLInfo;
-class SpdySession;
 class SpdyStream;
-class SpdyStreamRequest;
 struct AlternativeService;
 struct HttpRequestInfo;
 struct LoadTimingInfo;
@@ -138,8 +137,10 @@ class NET_EXPORT_PRIVATE WebSocketHttp2HandshakeStream
 
   HandshakeResult result_ = HandshakeResult::HTTP2_INCOMPLETE;
 
-  // The connection to open the Websocket stream on.
+  // The connection to open the Websocket stream on, and a handle observing its
+  // destruction to preserve graceful HTTP/2 GOAWAY retry state.
   base::WeakPtr<SpdySession> session_;
+  SpdySession::Handle session_handle_;
 
   // Owned by another object.
   // |connect_delegate| will live during the lifetime of this object.

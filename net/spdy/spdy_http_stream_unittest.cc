@@ -14,7 +14,9 @@
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "net/base/chunked_upload_data_stream.h"
+#include "net/base/features.h"
 #include "net/base/load_timing_info.h"
 #include "net/base/load_timing_info_test_util.h"
 #include "net/base/network_handle.h"
@@ -1565,6 +1567,44 @@ TEST_F(SpdyHttpStreamTest, ReadResponseBodyExceedsCappedFramesLimit) {
       [&]() { return sequenced_data_->AllReadDataConsumed(); }));
 
   EXPECT_TRUE(http_stream3->IsResponseBodyComplete());
+}
+
+// Even when `kDrainSpdySessionSynchronouslyOnRemoteEndpointDisconnect` is
+// disabled, `SpdyHttpStream::GetRemoteEndpoint()` surfaces
+// `ERR_HTTP2_SERVER_REFUSED_STREAM` for a session that received a graceful
+// `GOAWAY(NO_ERROR)` both while draining and after destruction.
+TEST_F(SpdyHttpStreamTest,
+       GetRemoteEndpointAfterGracefulGoAwayWithSyncDrainDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kDrainSpdySessionSynchronouslyOnRemoteEndpointDisconnect);
+
+  spdy::SpdySerializedFrame goaway(
+      spdy_util_.ConstructSpdyGoAway(0, spdy::ERROR_CODE_NO_ERROR, "go away"));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 0),
+      CreateMockRead(goaway, 1),
+  };
+  InitSession(reads, base::span<MockWrite>());
+
+  NetLogWithSource net_log;
+  auto http_stream = std::make_unique<SpdyHttpStream>(
+      session_, net_log.source(),
+      /*dns_aliases=*/base::flat_set<std::string>());
+
+  sequenced_data_->RunUntilPaused();
+  sequenced_data_->set_force_get_peer_address_failure(true);
+  sequenced_data_->Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  IPEndPoint endpoint;
+  EXPECT_THAT(http_stream->GetRemoteEndpoint(&endpoint),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  ASSERT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(http_stream->GetRemoteEndpoint(&endpoint),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
 }
 
 // TODO(willchan): Write a longer test for SpdyStream that exercises all

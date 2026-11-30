@@ -18,6 +18,7 @@
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/time/default_tick_clock.h"
 #include "base/time/time.h"
 #include "net/base/auth.h"
@@ -74,6 +75,7 @@
 #include "net/socket/websocket_endpoint_lock_manager.h"
 #include "net/spdy/multiplexed_session_creation_initiator.h"
 #include "net/spdy/spdy_session_key.h"
+#include "net/spdy/spdy_stream_test_util.h"
 #include "net/spdy/spdy_test_util_common.h"
 #include "net/ssl/ssl_config_service_defaults.h"
 #include "net/ssl/ssl_info.h"
@@ -446,6 +448,18 @@ class Http2HandshakeStreamTestSetup : public HandshakeStreamTestSetup {
     handshake->PopulateNetErrorDetails(&details);
     EXPECT_EQ(details.connection_info, HttpConnectionInfo::kUNKNOWN);
   }
+
+  std::unique_ptr<WebSocketHandshakeStreamBase> CreateStreamForRawSocketData(
+      WebSocketHandshakeStreamCreateHelper& create_helper,
+      std::vector<MockRead> reads,
+      std::vector<MockWrite> writes) {
+    reads_ = std::move(reads);
+    writes_ = std::move(writes);
+    return CreateHttp2StreamFromSocketData(create_helper);
+  }
+
+  SequencedSocketData* data() { return data_.get(); }
+  base::WeakPtr<SpdySession> spdy_session() { return spdy_session_; }
 
  private:
   std::unique_ptr<WebSocketHandshakeStreamBase> CreateHttp2StreamFromSocketData(
@@ -1123,6 +1137,194 @@ TEST_F(WebSocketHttp3HandshakeStreamTest, SendRequestAsyncAdapterCreation) {
   setup_.session()->connection()->CloseConnection(
       quic::QUIC_NO_ERROR, "test complete",
       quic::ConnectionCloseBehavior::SILENT_CLOSE);
+}
+
+class WebSocketHttp2HandshakeStreamTest : public TestWithTaskEnvironment {
+ protected:
+  class RecordingConnectDelegate : public TestConnectDelegate {
+   public:
+    void OnStartOpeningHandshake(
+        std::unique_ptr<WebSocketHandshakeRequestInfo> request) override {
+      start_opening_handshake_called_ = true;
+    }
+
+    bool start_opening_handshake_called() const {
+      return start_opening_handshake_called_;
+    }
+
+   private:
+    bool start_opening_handshake_called_ = false;
+  };
+
+  RecordingConnectDelegate connect_delegate_;
+  StrictMock<MockWebSocketStreamRequestAPI> stream_request_;
+  WebSocketHandshakeStreamCreateHelper create_helper_{&connect_delegate_,
+                                                      {},
+                                                      &stream_request_};
+  Http2HandshakeStreamTestSetup setup_;
+  HttpRequestInfo request_info_ = CreateDefaultRequestInfo();
+  HttpResponseInfo response_;
+};
+
+// When an idle HTTP/2 session receives a graceful `GOAWAY(NO_ERROR)` and
+// destroys itself before `InitializeStream()`, both `can_send_early = true`
+// (default WebSocket GET) and `can_send_early = false` surface
+// `ERR_HTTP2_SERVER_REFUSED_STREAM` from `InitializeStream()` and
+// `GetRemoteEndpoint()` without latching `OnFailure()`.
+TEST_F(WebSocketHttp2HandshakeStreamTest,
+       InitializeStreamAfterGracefulGoAwaySessionDestroyed) {
+  setup_.SetUpExpectations(stream_request_);
+  EXPECT_CALL(stream_request_, OnFailure(_, _, _)).Times(0);
+
+  SpdyTestUtil spdy_util;
+  spdy::SpdySerializedFrame goaway(
+      spdy_util.ConstructSpdyGoAway(0, spdy::ERROR_CODE_NO_ERROR, "go away"));
+  std::unique_ptr<WebSocketHandshakeStreamBase> handshake =
+      setup_.CreateStreamForRawSocketData(
+          create_helper_,
+          {MockRead(ASYNC, ERR_IO_PENDING, 0), CreateMockRead(goaway, 1)}, {});
+  handshake->RegisterRequest(&request_info_);
+
+  setup_.data()->RunUntilPaused();
+  setup_.data()->Resume();
+  ASSERT_TRUE(base::test::RunUntil([&] { return !setup_.spdy_session(); }));
+
+  IPEndPoint endpoint;
+  EXPECT_THAT(handshake->GetRemoteEndpoint(&endpoint),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+  EXPECT_THAT(
+      handshake->InitializeStream(/*can_send_early=*/true, DEFAULT_PRIORITY,
+                                  NetLogWithSource(), CompletionOnceCallback()),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+  EXPECT_THAT(
+      handshake->InitializeStream(/*can_send_early=*/false, DEFAULT_PRIORITY,
+                                  NetLogWithSource(), CompletionOnceCallback()),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+}
+
+// When the HTTP/2 session is aborted and destroyed before `InitializeStream()`,
+// both `can_send_early = true` and `can_send_early = false` fail with
+// `ERR_CONNECTION_CLOSED` (and `GetRemoteEndpoint()` returns
+// `ERR_SOCKET_NOT_CONNECTED`).
+TEST_F(WebSocketHttp2HandshakeStreamTest,
+       InitializeStreamAfterAbortedSessionDestroyed) {
+  setup_.SetUpExpectations(stream_request_);
+  EXPECT_CALL(stream_request_, OnFailure(_, _, _)).Times(0);
+
+  std::unique_ptr<WebSocketHandshakeStreamBase> handshake =
+      setup_.CreateStreamForRawSocketData(
+          create_helper_,
+          {MockRead(ASYNC, ERR_IO_PENDING, 0), MockRead(ASYNC, 0, 1)}, {});
+  handshake->RegisterRequest(&request_info_);
+
+  setup_.data()->RunUntilPaused();
+  setup_.spdy_session()->CloseSessionOnError(ERR_ABORTED, "Aborting");
+  ASSERT_TRUE(base::test::RunUntil([&] { return !setup_.spdy_session(); }));
+
+  IPEndPoint endpoint;
+  EXPECT_THAT(handshake->GetRemoteEndpoint(&endpoint),
+              IsError(ERR_SOCKET_NOT_CONNECTED));
+  EXPECT_THAT(
+      handshake->InitializeStream(/*can_send_early=*/true, DEFAULT_PRIORITY,
+                                  NetLogWithSource(), CompletionOnceCallback()),
+      IsError(ERR_CONNECTION_CLOSED));
+  EXPECT_THAT(
+      handshake->InitializeStream(/*can_send_early=*/false, DEFAULT_PRIORITY,
+                                  NetLogWithSource(), CompletionOnceCallback()),
+      IsError(ERR_CONNECTION_CLOSED));
+}
+
+// When a live HTTP/2 session enters `STATE_DRAINING` on `GOAWAY(NO_ERROR)` +
+// TCP EOF (with `GetPeerAddress()` returning `ERR_SOCKET_NOT_CONNECTED`), both
+// `GetRemoteEndpoint()` and `SendRequest()` return
+// `ERR_HTTP2_SERVER_REFUSED_STREAM` without latching `OnFailure()`.
+TEST_F(WebSocketHttp2HandshakeStreamTest,
+       SendRequestAfterGracefulGoAwayWithDisconnectedPeerAddress) {
+  setup_.SetUpExpectations(stream_request_);
+  EXPECT_CALL(stream_request_, OnFailure(_, _, _)).Times(0);
+
+  SpdyTestUtil spdy_util;
+  spdy::SpdySerializedFrame goaway(
+      spdy_util.ConstructSpdyGoAway(0, spdy::ERROR_CODE_NO_ERROR, "go away"));
+  std::unique_ptr<WebSocketHandshakeStreamBase> handshake =
+      setup_.CreateStreamForRawSocketData(
+          create_helper_,
+          {MockRead(ASYNC, ERR_IO_PENDING, 0), CreateMockRead(goaway, 1)}, {});
+  handshake->RegisterRequest(&request_info_);
+
+  setup_.data()->RunUntilPaused();
+  setup_.data()->set_force_get_peer_address_failure(true);
+  // Synchronously deliver `GOAWAY(NO_ERROR)` so the idle session enters
+  // `STATE_DRAINING` while `PumpWriteLoop()` is still queued.
+  setup_.data()->Resume();
+  ASSERT_TRUE(setup_.spdy_session());
+  ASSERT_TRUE(setup_.spdy_session()->IsDraining());
+
+  IPEndPoint endpoint;
+  EXPECT_THAT(handshake->GetRemoteEndpoint(&endpoint),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+  EXPECT_THAT(handshake->SendRequest(WebSocketCommonTestHeaders(), &response_,
+                                     CompletionOnceCallback()),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+  EXPECT_FALSE(connect_delegate_.start_opening_handshake_called());
+
+  ASSERT_TRUE(base::test::RunUntil([&] { return !setup_.spdy_session(); }));
+}
+
+// When a live HTTP/2 session is in `STATE_GOING_AWAY` after `GOAWAY(NO_ERROR)`,
+// `InitializeStream()` returns `ERR_HTTP2_SERVER_REFUSED_STREAM` immediately
+// for both `can_send_early = true` (default WebSocket GET) and
+// `can_send_early = false`.
+TEST_F(WebSocketHttp2HandshakeStreamTest,
+       InitializeStreamAfterGracefulGoAwayWhileGoingAway) {
+  setup_.SetUpExpectations(stream_request_);
+  EXPECT_CALL(stream_request_, OnFailure(_, _, _)).Times(0);
+
+  SpdyTestUtil spdy_util;
+  spdy::SpdySerializedFrame req1(
+      spdy_util.ConstructSpdyGet("https://mail.example.org/", 1, MEDIUM));
+  spdy::SpdySerializedFrame goaway(
+      spdy_util.ConstructSpdyGoAway(1, spdy::ERROR_CODE_NO_ERROR, "go away"));
+  std::unique_ptr<WebSocketHandshakeStreamBase> handshake =
+      setup_.CreateStreamForRawSocketData(
+          create_helper_,
+          {MockRead(ASYNC, ERR_IO_PENDING, 1), CreateMockRead(goaway, 2),
+           MockRead(ASYNC, ERR_IO_PENDING, 3), MockRead(ASYNC, 0, 4)},
+          {CreateMockWrite(req1, 0)});
+  handshake->RegisterRequest(&request_info_);
+
+  // Open an active stream 1 so `spdy_session()` stays in `STATE_GOING_AWAY`.
+  SpdyStreamRequest active_request;
+  ASSERT_THAT(active_request.StartRequest(
+                  SPDY_REQUEST_RESPONSE_STREAM, setup_.spdy_session(),
+                  GURL("https://mail.example.org/"), /*can_send_early=*/true,
+                  MEDIUM, SocketTag(), NetLogWithSource(),
+                  CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+              IsOk());
+  base::WeakPtr<SpdyStream> active_stream = active_request.ReleaseStream();
+  test::StreamDelegateDoNothing active_delegate(active_stream);
+  active_stream->SetDelegate(&active_delegate);
+  quiche::HttpHeaderBlock headers(
+      spdy_util.ConstructGetHeaderBlock("https://mail.example.org/"));
+  active_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  setup_.data()->RunUntilPaused();
+
+  setup_.data()->Resume();
+  setup_.data()->RunUntilPaused();
+  ASSERT_TRUE(setup_.spdy_session());
+  ASSERT_TRUE(setup_.spdy_session()->IsGoingAway());
+
+  EXPECT_THAT(
+      handshake->InitializeStream(/*can_send_early=*/true, DEFAULT_PRIORITY,
+                                  NetLogWithSource(), CompletionOnceCallback()),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+  EXPECT_THAT(
+      handshake->InitializeStream(/*can_send_early=*/false, DEFAULT_PRIORITY,
+                                  NetLogWithSource(), CompletionOnceCallback()),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  setup_.data()->Resume();
+  ASSERT_TRUE(base::test::RunUntil([&] { return !setup_.spdy_session(); }));
 }
 
 }  // namespace

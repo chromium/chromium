@@ -18,6 +18,8 @@
 #include <vector>
 
 #include "base/containers/circular_deque.h"
+#include "base/containers/linked_list.h"
+#include "base/feature.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
@@ -231,11 +233,14 @@ class NET_EXPORT_PRIVATE SpdyStreamRequest {
   }
 
   // Starts the request to create a stream. If OK is returned, then
-  // ReleaseStream() may be called. If ERR_IO_PENDING is returned,
-  // then when the stream is created, |callback| will be called, at
-  // which point ReleaseStream() may be called. Otherwise, the stream
-  // is not created, an error is returned, and ReleaseStream() may not
-  // be called.
+  // `ReleaseStream()` may be called. If `ERR_IO_PENDING` is returned,
+  // then when the stream is created, `callback` will be called, at
+  // which point `ReleaseStream()` may be called. Otherwise, the stream
+  // is not created, an error is returned, and `ReleaseStream()` may not
+  // be called. Returns (or completes with) `ERR_HTTP2_SERVER_REFUSED_STREAM`
+  // if the session received an unrevoked graceful HTTP/2 GOAWAY (`NO_ERROR`)
+  // before the stream could be created (when
+  // `kSpdyRetryPreStreamRequestsOnGoAway` is enabled).
   //
   // If |can_send_early| is true, this request is allowed to be sent over
   // TLS 1.3 0RTT without confirming the handshake.
@@ -321,6 +326,37 @@ class NET_EXPORT SpdySession
       public HigherLayeredPool,
       public NetworkChangeNotifier::DefaultNetworkActiveObserver {
  public:
+  // A `MultiplexedSessionHandle` tied to a `SpdySession` that preserves
+  // whether the session was destroyed after an unrevoked graceful HTTP/2
+  // GOAWAY (`NO_ERROR`).
+  class NET_EXPORT_PRIVATE Handle : public MultiplexedSessionHandle,
+                                    public base::SafeLinkNode<Handle> {
+   public:
+    explicit Handle(base::WeakPtr<SpdySession> session);
+
+    Handle(const Handle&) = delete;
+    Handle& operator=(const Handle&) = delete;
+
+    ~Handle() override;
+
+    int GetRemoteEndpoint(IPEndPoint* endpoint) override;
+
+    // Returns the error to report when the underlying `SpdySession` was
+    // destroyed before a stream was created: `ERR_HTTP2_SERVER_REFUSED_STREAM`
+    // if destroyed after an unrevoked graceful GOAWAY (`NO_ERROR`) with
+    // `kSpdyRetryPreStreamRequestsOnGoAway` enabled, or
+    // `ERR_CONNECTION_CLOSED` otherwise.
+    Error GetErrorForClosedSession() const;
+
+   private:
+    friend class SpdySession;
+
+    void OnSessionDestroyed(bool closed_due_to_graceful_goaway);
+    bool ShouldRetryClosedSession() const;
+
+    bool closed_due_to_graceful_goaway_ = false;
+  };
+
   static constexpr inline std::string_view kHTTP11RequiredErrorMessage =
       "HTTP/1.x is required.";
 
@@ -445,8 +481,10 @@ class NET_EXPORT SpdySession
   bool ShouldSendPriorityUpdate() const;
 
   // Runs the handshake to completion to confirm the handshake with the server.
-  // If ERR_IO_PENDING is returned, then when the handshake is confirmed,
-  // |callback| will be called.
+  // If `ERR_IO_PENDING` is returned, then when the handshake is confirmed,
+  // `callback` will be called. Returns (or completes with)
+  // `ERR_HTTP2_SERVER_REFUSED_STREAM` if the session received a graceful
+  // HTTP/2 GOAWAY (`NO_ERROR`).
   int ConfirmHandshake(CompletionOnceCallback callback);
 
   // Creates and returns a HEADERS frame for |stream_id|.
@@ -527,6 +565,11 @@ class NET_EXPORT SpdySession
   bool IsAvailable() const { return availability_state_ == STATE_AVAILABLE; }
   bool IsGoingAway() const { return availability_state_ == STATE_GOING_AWAY; }
   bool IsDraining() const { return availability_state_ == STATE_DRAINING; }
+
+  // Returns true if this session is unavailable or draining due to an
+  // unrevoked graceful HTTP/2 GOAWAY (`NO_ERROR`) and pre-stream requests
+  // should fail with `ERR_HTTP2_SERVER_REFUSED_STREAM`.
+  bool ShouldRetryPreStreamRequest() const;
 
   // Closes this session. This will close all active streams and mark
   // the session as permanently closed. Callers must assume that the
@@ -694,10 +737,27 @@ class NET_EXPORT SpdySession
     WRITE_STATE_DO_WRITE_COMPLETE,
   };
 
+  // Controls whether draining the session preserves `received_graceful_goaway_`
+  // (e.g., clean going-away completion or peer transport close) or revokes it
+  // (e.g., local close, protocol error, or backpressure).
+  enum class GracefulGoAwayHandling {
+    kRevoke,
+    kPreserve,
+  };
+
   static std::string_view AvailabilityStateToString(AvailabilityState state);
 
   // Has the shared logic for the other two Initialize methods that call it.
   void InitializeInternal(SpdySessionPool* pool);
+
+  // Shared implementation for `StartGoingAway()` and `DoDrainSession()` that
+  // does not alter `received_graceful_goaway_`.
+  void StartGoingAwayInternal(spdy::SpdyStreamId last_good_stream_id,
+                              Error status);
+
+  // Returns the error to report when a new stream or handshake confirmation is
+  // requested on an unavailable or draining session.
+  Error GetErrorForUnavailableSession() const;
 
   // Called by SpdyStreamRequest to start a request to create a
   // stream. If OK is returned, then |stream| will be filled in with a
@@ -886,11 +946,14 @@ class NET_EXPORT SpdySession
   // == STATE_DRAINING and |error_on_close_| has a valid value.
   void DcheckDraining() const;
 
-  // If the session is already draining, does nothing. Otherwise, moves
-  // the session to the draining state.
+  // If the session is already draining, does nothing (other than revoking
+  // `received_graceful_goaway_` when `go_away_handling` is `kRevoke`).
+  // Otherwise, moves the session to the draining state.
   void DoDrainSession(Error err,
                       const std::string& description,
-                      bool force_send_go_away = false);
+                      bool force_send_go_away = false,
+                      GracefulGoAwayHandling go_away_handling =
+                          GracefulGoAwayHandling::kRevoke);
 
   // Immediately marks a session as unavailable, to prevent reuse, and posts a
   // task to call DoDrainSession (if the session is drained for some other
@@ -899,7 +962,9 @@ class NET_EXPORT SpdySession
   // stack, so as to avoid reentrancy.
   void DoDrainSessionAsync(Error err,
                            std::string description,
-                           bool force_send_go_away = false);
+                           bool force_send_go_away = false,
+                           GracefulGoAwayHandling go_away_handling =
+                               GracefulGoAwayHandling::kRevoke);
 
   // Called right before closing a (possibly-inactive) stream for a
   // reason other than being requested to by the stream.
@@ -1158,6 +1223,11 @@ class NET_EXPORT SpdySession
   // caused it to become unavailable. Initialized to OK.
   Error error_on_unavailable_ = OK;
 
+  // True if the session became unavailable due to a graceful HTTP/2 GOAWAY
+  // frame with `ERROR_CODE_NO_ERROR` and has not subsequently received a
+  // non-`NO_ERROR` GOAWAY, local invalidation, or non-preserving drain.
+  bool received_graceful_goaway_ = false;
+
   // Settings that are sent in the initial SETTINGS frame
   // (if |enable_sending_initial_data_| is true),
   // and also control SpdySession parameters like initial receive window size
@@ -1358,11 +1428,24 @@ class NET_EXPORT SpdySession
 
   const SpdySessionInitiator spdy_session_initiator_;
 
+  // Active handles observing session destruction for graceful GOAWAY status.
+  base::SafeLinkedList<Handle> handles_;
+
   // Used for accessing the SpdySession from asynchronous tasks. An asynchronous
   // must check if its WeakPtr<SpdySession> is valid before accessing it, to
   // correctly handle the case where it became unavailable and was deleted.
   base::WeakPtrFactory<SpdySession> weak_factory_{this};
 };
+
+namespace features {
+
+// When enabled, requests bound to an HTTP/2 session that receives a graceful
+// GOAWAY (`NO_ERROR`) before a stream is created fail with
+// `ERR_HTTP2_SERVER_REFUSED_STREAM` instead of `ERR_FAILED` or
+// `ERR_CONNECTION_CLOSED`.
+NET_EXPORT BASE_DECLARE_FEATURE(kSpdyRetryPreStreamRequestsOnGoAway);
+
+}  // namespace features
 
 }  // namespace net
 

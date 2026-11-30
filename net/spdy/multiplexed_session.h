@@ -53,7 +53,7 @@ class NET_EXPORT_PRIVATE MultiplexedSessionHandle {
   // Gets the remote endpoint of the socket that the HTTP stream is using, if
   // any. Returns OK and fills in |endpoint| if it is available; returns an
   // error and does not modify |endpoint| otherwise.
-  int GetRemoteEndpoint(IPEndPoint* endpoint);
+  virtual int GetRemoteEndpoint(IPEndPoint* endpoint);
 
   // Fills SSL info in |ssl_info| and returns true when SSL is in use.
   bool GetSSLInfo(SSLInfo* ssl_info) const;

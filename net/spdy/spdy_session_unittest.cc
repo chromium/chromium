@@ -19,6 +19,7 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -976,8 +977,9 @@ TEST_F(SpdySessionTest, GoAwayWithActiveStreamsThenEndStreams) {
   EXPECT_FALSE(session_);
 }
 
-// Try to create a stream after receiving a GOAWAY frame. It should
-// fail.
+// Try to create a stream after receiving a graceful GOAWAY (`NO_ERROR`) frame.
+// It should fail with `ERR_HTTP2_SERVER_REFUSED_STREAM` so
+// `HttpNetworkTransaction` can retry on a new connection.
 TEST_F(SpdySessionTest, CreateStreamAfterGoAway) {
   spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
   MockRead reads[] = {
@@ -1007,34 +1009,1316 @@ TEST_F(SpdySessionTest, CreateStreamAfterGoAway) {
       spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
   spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
 
-  base::RunLoop().RunUntilIdle();
-
+  data.RunUntilPaused();
   EXPECT_EQ(1u, spdy_stream->stream_id());
-
   EXPECT_TRUE(HasSpdySession(spdy_session_pool_, key_));
 
   // Read and process the GOAWAY frame.
   data.Resume();
-  base::RunLoop().RunUntilIdle();
+  data.RunUntilPaused();
 
   EXPECT_FALSE(HasSpdySession(spdy_session_pool_, key_));
   EXPECT_TRUE(session_->IsStreamActive(1));
+  EXPECT_TRUE(session_->IsGoingAway());
 
-  SpdyStreamRequest stream_request;
-  // Note that `can_send_early` is needed to bypass confirming the handshake. If
-  // this regresses, may need to do what other tests to, and use
-  // CreateStreamSynchronously() to create an initial SpdyStream and set up the
-  // socket.
-  int rv = stream_request.StartRequest(
-      SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
-      /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
-      CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS);
-  EXPECT_THAT(rv, IsError(ERR_FAILED));
+  SpdyStreamRequest stream_request_early;
+  EXPECT_THAT(
+      stream_request_early.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  SpdyStreamRequest stream_request_confirm;
+  EXPECT_THAT(
+      stream_request_confirm.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/false, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
 
   EXPECT_TRUE(session_);
   data.Resume();
-  base::RunLoop().RunUntilIdle();
-  EXPECT_FALSE(session_);
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+TEST_F(SpdySessionTest, CreateStreamAfterGoAwayWithKillSwitchDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kSpdyRetryPreStreamRequestsOnGoAway);
+
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1), CreateMockRead(goaway, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3), MockRead(ASYNC, 0, 4)  // EOF
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  data.Resume();
+  data.RunUntilPaused();
+  ASSERT_TRUE(session_->IsGoingAway());
+
+  SpdyStreamRequest stream_request_early;
+  EXPECT_THAT(
+      stream_request_early.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_FAILED));
+
+  SpdyStreamRequest stream_request_confirm;
+  EXPECT_THAT(
+      stream_request_confirm.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/false, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_FAILED));
+
+  data.Resume();
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+TEST_F(SpdySessionTest, CreateStreamAfterNonGracefulGoAway) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(
+      1, spdy::ERROR_CODE_ENHANCE_YOUR_CALM, "Slow down"));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1), CreateMockRead(goaway, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3), MockRead(ASYNC, 0, 4)  // EOF
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  data.Resume();
+  data.RunUntilPaused();
+  ASSERT_TRUE(session_->IsGoingAway());
+
+  SpdyStreamRequest stream_request_early;
+  EXPECT_THAT(
+      stream_request_early.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_FAILED));
+
+  SpdyStreamRequest stream_request_confirm;
+  EXPECT_THAT(
+      stream_request_confirm.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/false, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_FAILED));
+
+  data.Resume();
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+// Two-phase graceful shutdown (RFC 9113 Section 6.8): receiving a second
+// `GOAWAY(NO_ERROR)` preserves the retryable error.
+TEST_F(SpdySessionTest, CreateStreamAfterTwoPhaseGracefulGoAway) {
+  spdy::SpdySerializedFrame goaway1(spdy_util_.ConstructSpdyGoAway(
+      kLastStreamId, spdy::ERROR_CODE_NO_ERROR, "Draining"));
+  spdy::SpdySerializedFrame goaway2(spdy_util_.ConstructSpdyGoAway(
+      1, spdy::ERROR_CODE_NO_ERROR, "Draining final"));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1), CreateMockRead(goaway1, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3), CreateMockRead(goaway2, 4),
+      MockRead(ASYNC, ERR_IO_PENDING, 5), MockRead(ASYNC, 0, 6)  // EOF
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  data.Resume();
+  data.RunUntilPaused();
+  SpdyStreamRequest request_after_first;
+  EXPECT_THAT(
+      request_after_first.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  data.Resume();
+  data.RunUntilPaused();
+  SpdyStreamRequest request_after_second;
+  EXPECT_THAT(
+      request_after_second.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  data.Resume();
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+// A non-`NO_ERROR` GOAWAY following a graceful GOAWAY revokes retryability.
+TEST_F(SpdySessionTest, CreateStreamAfterGracefulThenErrorGoAway) {
+  spdy::SpdySerializedFrame goaway1(spdy_util_.ConstructSpdyGoAway(
+      kLastStreamId, spdy::ERROR_CODE_NO_ERROR, "Draining"));
+  spdy::SpdySerializedFrame goaway2(spdy_util_.ConstructSpdyGoAway(
+      1, spdy::ERROR_CODE_PROTOCOL_ERROR, "Protocol error"));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1), CreateMockRead(goaway1, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3), CreateMockRead(goaway2, 4),
+      MockRead(ASYNC, ERR_IO_PENDING, 5), MockRead(ASYNC, 0, 6)  // EOF
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  data.Resume();
+  data.RunUntilPaused();
+  SpdyStreamRequest request_after_first;
+  EXPECT_THAT(
+      request_after_first.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  data.Resume();
+  data.RunUntilPaused();
+  SpdyStreamRequest request_after_second;
+  EXPECT_THAT(
+      request_after_second.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_FAILED));
+
+  data.Resume();
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+// A `GOAWAY(NO_ERROR)` following a non-`NO_ERROR` GOAWAY does not make the
+// session retryable.
+TEST_F(SpdySessionTest, CreateStreamAfterErrorThenGracefulGoAway) {
+  spdy::SpdySerializedFrame goaway1(spdy_util_.ConstructSpdyGoAway(
+      kLastStreamId, spdy::ERROR_CODE_PROTOCOL_ERROR, "Protocol error"));
+  spdy::SpdySerializedFrame goaway2(
+      spdy_util_.ConstructSpdyGoAway(1, spdy::ERROR_CODE_NO_ERROR, "Draining"));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1), CreateMockRead(goaway1, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3), CreateMockRead(goaway2, 4),
+      MockRead(ASYNC, ERR_IO_PENDING, 5), MockRead(ASYNC, 0, 6)  // EOF
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  data.Resume();
+  data.RunUntilPaused();
+  SpdyStreamRequest request_after_first;
+  EXPECT_THAT(
+      request_after_first.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_FAILED));
+
+  data.Resume();
+  data.RunUntilPaused();
+  SpdyStreamRequest request_after_second;
+  EXPECT_THAT(
+      request_after_second.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_FAILED));
+
+  data.Resume();
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+// Local invalidation (`MakeCurrentSessionsGoingAway()`) does not return
+// `ERR_HTTP2_SERVER_REFUSED_STREAM`, even if a `GOAWAY(NO_ERROR)` arrives
+// afterwards.
+TEST_F(SpdySessionTest, CreateStreamWhenGoingAwayWithoutGoAway) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1), CreateMockRead(goaway, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3), MockRead(ASYNC, 0, 4)  // EOF
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  spdy_session_pool_->MakeCurrentSessionsGoingAway(ERR_NETWORK_CHANGED);
+  ASSERT_TRUE(session_->IsGoingAway());
+
+  SpdyStreamRequest request_before_goaway;
+  EXPECT_THAT(
+      request_before_goaway.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_FAILED));
+
+  data.Resume();
+  data.RunUntilPaused();
+
+  SpdyStreamRequest request_after_goaway;
+  EXPECT_THAT(
+      request_after_goaway.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_FAILED));
+
+  data.Resume();
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+// Local invalidation after a graceful GOAWAY revokes retryability.
+TEST_F(SpdySessionTest, CreateStreamAfterGoAwayThenLocalGoingAway) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1), CreateMockRead(goaway, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3), MockRead(ASYNC, 0, 4)  // EOF
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  data.Resume();
+  data.RunUntilPaused();
+  ASSERT_TRUE(session_->IsGoingAway());
+
+  SpdyStreamRequest request_after_goaway;
+  EXPECT_THAT(
+      request_after_goaway.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  spdy_session_pool_->MakeCurrentSessionsGoingAway(ERR_NETWORK_CHANGED);
+
+  SpdyStreamRequest request_after_local;
+  EXPECT_THAT(
+      request_after_local.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_FAILED));
+
+  data.Resume();
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+// A graceful GOAWAY that arrives after handshake confirmation is posted, but
+// before `SpdyStreamRequest::OnConfirmHandshakeComplete()` runs, fails the
+// request with `ERR_HTTP2_SERVER_REFUSED_STREAM`.
+TEST_F(SpdySessionTest, GoAwayAfterConfirmationPostedReturnsRetryableError) {
+  session_deps_.enable_early_data = true;
+  ssl_.confirm = MockConfirm(ASYNC, OK);
+
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1), CreateMockRead(goaway, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3), MockRead(ASYNC, 0, 4)  // EOF
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  // Keep stream 1 active (sent via early data) so `session_` stays in
+  // `STATE_GOING_AWAY` after receiving GOAWAY.
+  SpdyStreamRequest stream_request1;
+  ASSERT_THAT(
+      stream_request1.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsOk());
+  base::WeakPtr<SpdyStream> spdy_stream1 = stream_request1.ReleaseStream();
+  test::StreamDelegateDoNothing delegate1(spdy_stream1);
+  spdy_stream1->SetDelegate(&delegate1);
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream1->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  SpdyStreamRequest stream_request2;
+  TestCompletionCallback callback2;
+  ASSERT_THAT(
+      stream_request2.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/false, MEDIUM, SocketTag(), NetLogWithSource(),
+          callback2.callback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_IO_PENDING));
+
+  // `MockSSLClientSocket::ConfirmHandshake()` has posted its completion task,
+  // which will call `SpdySession::NotifyRequestsOfConfirmation(OK)` and post
+  // `SpdyStreamRequest::OnConfirmHandshakeComplete(OK)`. Post a task right
+  // after it so `GOAWAY(NO_ERROR)` is delivered after confirmation is posted
+  // but before `OnConfirmHandshakeComplete(OK)` executes.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        ASSERT_TRUE(ssl_.ConfirmDataConsumed());
+        ASSERT_FALSE(callback2.have_result());
+        data.Resume();
+        ASSERT_TRUE(session_->IsGoingAway());
+      }));
+
+  EXPECT_THAT(callback2.WaitForResult(),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  data.Resume();
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+// A graceful GOAWAY that arrives after a queued `SpdyStreamRequest` is popped
+// and `CompleteStreamRequest()` is posted, but before it runs, fails the
+// request with `ERR_HTTP2_SERVER_REFUSED_STREAM`.
+TEST_F(SpdySessionTest,
+       GoAwayAfterCompleteStreamRequestPostedReturnsRetryableError) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 2), CreateMockRead(goaway, 3),
+      MockRead(ASYNC, ERR_IO_PENDING, 4), MockRead(ASYNC, 0, 5)  // EOF
+  };
+  spdy::SpdySerializedFrame req1(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  spdy::SpdySerializedFrame req2(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 3, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req1, 0), CreateMockWrite(req2, 1)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+  set_max_concurrent_streams(2);
+
+  base::WeakPtr<SpdyStream> spdy_stream1 =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate1(spdy_stream1);
+  spdy_stream1->SetDelegate(&delegate1);
+
+  base::WeakPtr<SpdyStream> spdy_stream2 =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate2(spdy_stream2);
+  spdy_stream2->SetDelegate(&delegate2);
+
+  quiche::HttpHeaderBlock headers1(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  quiche::HttpHeaderBlock headers2(headers1.Clone());
+  spdy_stream1->SendRequestHeaders(std::move(headers1), NO_MORE_DATA_TO_SEND);
+  spdy_stream2->SendRequestHeaders(std::move(headers2), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  SpdyStreamRequest stream_request3;
+  TestCompletionCallback callback3;
+  ASSERT_THAT(
+      stream_request3.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/false, MEDIUM, SocketTag(), NetLogWithSource(),
+          callback3.callback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_IO_PENDING));
+
+  // Closing stream 2 pops `stream_request3` and posts `CompleteStreamRequest`.
+  // Synchronously deliver `GOAWAY(NO_ERROR)` before that posted task runs.
+  spdy_stream2->Close();
+  data.Resume();
+  ASSERT_TRUE(session_->IsGoingAway());
+
+  EXPECT_THAT(callback3.WaitForResult(),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  data.Resume();
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+// When a graceful `GOAWAY(NO_ERROR)` causes the session to enter
+// `STATE_DRAINING` cleanly (either because there are no active streams or
+// because the peer follows with TCP EOF), pre-stream requests still see
+// `ERR_HTTP2_SERVER_REFUSED_STREAM`.
+TEST_F(SpdySessionTest, CreateStreamAfterGoAwayWhileDrainingCleanly) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 0),
+      CreateMockRead(goaway, 1),
+  };
+  SequencedSocketData data(reads, base::span<MockWrite>());
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+  data.RunUntilPaused();
+
+  // Synchronously deliver `GOAWAY(NO_ERROR)` on an idle session;
+  // `MaybeFinishGoingAway()` transitions straight to `STATE_DRAINING` (`OK`)
+  // and posts `PumpWriteLoop()`.
+  data.Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  SpdyStreamRequest stream_request_early;
+  EXPECT_THAT(
+      stream_request_early.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  SpdyStreamRequest stream_request_confirm;
+  EXPECT_THAT(
+      stream_request_confirm.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/false, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+TEST_F(SpdySessionTest, CreateStreamAfterGoAwayAndEofWhileDraining) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      CreateMockRead(goaway, 2),
+      MockRead(SYNCHRONOUS, 0, 3),  // EOF in the same read loop
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  // Synchronously deliver `GOAWAY(NO_ERROR)` followed immediately by EOF, so
+  // `session_` enters `STATE_DRAINING` with `ERR_CONNECTION_CLOSED`.
+  data.Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  SpdyStreamRequest stream_request_early;
+  EXPECT_THAT(
+      stream_request_early.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  SpdyStreamRequest stream_request_confirm;
+  EXPECT_THAT(
+      stream_request_confirm.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/false, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+// Closing a going-away session locally with a non-EOF error (e.g.,
+// `ERR_ABORTED`) reports `ERR_CONNECTION_CLOSED` rather than
+// `ERR_HTTP2_SERVER_REFUSED_STREAM`.
+TEST_F(SpdySessionTest, CreateStreamAfterGoAwayThenAbortReturnsClosed) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1), CreateMockRead(goaway, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3), MockRead(ASYNC, 0, 4)  // EOF
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  data.Resume();
+  data.RunUntilPaused();
+  ASSERT_TRUE(session_->IsGoingAway());
+
+  session_->CloseSessionOnError(ERR_ABORTED, "Aborting session");
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  SpdyStreamRequest stream_request;
+  EXPECT_THAT(
+      stream_request.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/false, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_CONNECTION_CLOSED));
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+// With `kSpdyRetryPreStreamRequestsOnGoAway` disabled, a session that enters
+// `STATE_DRAINING` cleanly (`OK`) or via peer EOF (`ERR_CONNECTION_CLOSED`)
+// after `GOAWAY(NO_ERROR)` still returns `ERR_CONNECTION_CLOSED`.
+TEST_F(SpdySessionTest, CreateStreamAfterGoAwayWhileDrainingKillSwitchOff) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kSpdyRetryPreStreamRequestsOnGoAway);
+
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 0),
+      CreateMockRead(goaway, 1),
+  };
+  SequencedSocketData data(reads, base::span<MockWrite>());
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+  data.RunUntilPaused();
+
+  SpdySession::Handle handle(session_);
+  data.Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  SpdyStreamRequest stream_request;
+  EXPECT_THAT(
+      stream_request.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/false, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_CONNECTION_CLOSED));
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_CONNECTION_CLOSED));
+  IPEndPoint endpoint;
+  EXPECT_THAT(handle.GetRemoteEndpoint(&endpoint),
+              IsError(ERR_SOCKET_NOT_CONNECTED));
+}
+
+// `MakeCurrentSessionsGoingAway()` arriving while a graceful-GOAWAY session is
+// already in `STATE_DRAINING` revokes retryability on both the live session and
+// any `SpdySession::Handle` after destruction.
+TEST_F(SpdySessionTest, MakeGoingAwayWhileDrainingRevokesGracefulGoAway) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 0),
+      CreateMockRead(goaway, 1),
+  };
+  SequencedSocketData data(reads, base::span<MockWrite>());
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+  data.RunUntilPaused();
+
+  SpdySession::Handle handle(session_);
+  data.Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  spdy_session_pool_->MakeCurrentSessionsGoingAway(ERR_NETWORK_CHANGED);
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  SpdyStreamRequest stream_request;
+  EXPECT_THAT(
+      stream_request.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/false, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_CONNECTION_CLOSED));
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_CONNECTION_CLOSED));
+  IPEndPoint endpoint;
+  EXPECT_THAT(handle.GetRemoteEndpoint(&endpoint),
+              IsError(ERR_SOCKET_NOT_CONNECTED));
+}
+
+// `CloseCurrentSessions()` arriving while a graceful-GOAWAY session is already
+// in `STATE_DRAINING` revokes retryability on both the live session and any
+// `SpdySession::Handle` after destruction.
+TEST_F(SpdySessionTest,
+       CloseCurrentSessionsWhileDrainingRevokesGracefulGoAway) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 0),
+      CreateMockRead(goaway, 1),
+  };
+  SequencedSocketData data(reads, base::span<MockWrite>());
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+  data.RunUntilPaused();
+
+  SpdySession::Handle handle(session_);
+  data.Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  spdy_session_pool_->CloseCurrentSessions(ERR_ABORTED);
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  SpdyStreamRequest stream_request;
+  EXPECT_THAT(
+      stream_request.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/false, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_CONNECTION_CLOSED));
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_CONNECTION_CLOSED));
+  IPEndPoint endpoint;
+  EXPECT_THAT(handle.GetRemoteEndpoint(&endpoint),
+              IsError(ERR_SOCKET_NOT_CONNECTED));
+}
+
+// A peer TCP reset (`ERR_CONNECTION_RESET`) immediately following a graceful
+// `GOAWAY(NO_ERROR)` preserves `ERR_HTTP2_SERVER_REFUSED_STREAM` for
+// pre-stream requests and `SpdySession::Handle`.
+TEST_F(SpdySessionTest, CreateStreamAfterGoAwayAndResetWhileDraining) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      CreateMockRead(goaway, 2),
+      MockRead(SYNCHRONOUS, ERR_CONNECTION_RESET, 3),
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  SpdySession::Handle handle(session_);
+  data.Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  SpdyStreamRequest stream_request;
+  EXPECT_THAT(
+      stream_request.StartRequest(
+          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+          /*can_send_early=*/false, MEDIUM, SocketTag(), NetLogWithSource(),
+          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+  IPEndPoint endpoint;
+  EXPECT_THAT(handle.GetRemoteEndpoint(&endpoint),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+}
+
+// `SpdySession::GetRemoteEndpoint()` maps `ERR_SOCKET_NOT_CONNECTED` to
+// `ERR_HTTP2_SERVER_REFUSED_STREAM` when the session is draining after a
+// graceful `GOAWAY(NO_ERROR)` + TCP EOF.
+TEST_F(SpdySessionTest, GetRemoteEndpointAfterGracefulGoAwayAndEof) {
+  spdy::SpdySerializedFrame goaway(
+      spdy_util_.ConstructSpdyGoAway(1, spdy::ERROR_CODE_NO_ERROR, "go away"));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      CreateMockRead(goaway, 2),
+      MockRead(SYNCHRONOUS, 0, 3),  // EOF
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  SpdySession::Handle handle(session_);
+  data.set_force_get_peer_address_failure(true);
+  data.Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  IPEndPoint endpoint;
+  EXPECT_THAT(session_->GetRemoteEndpoint(&endpoint),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+  EXPECT_THAT(handle.GetRemoteEndpoint(&endpoint),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetRemoteEndpoint(&endpoint),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+}
+
+// `SpdySession::GetRemoteEndpoint()` keeps `ERR_SOCKET_NOT_CONNECTED` after a
+// non-graceful GOAWAY + TCP EOF.
+TEST_F(SpdySessionTest, GetRemoteEndpointAfterNonGracefulGoAwayAndEof) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(
+      1, spdy::ERROR_CODE_ENHANCE_YOUR_CALM, "go away"));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      CreateMockRead(goaway, 2),
+      MockRead(SYNCHRONOUS, 0, 3),  // EOF
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  SpdySession::Handle handle(session_);
+  data.set_force_get_peer_address_failure(true);
+  data.Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  IPEndPoint endpoint;
+  EXPECT_THAT(session_->GetRemoteEndpoint(&endpoint),
+              IsError(ERR_SOCKET_NOT_CONNECTED));
+  EXPECT_THAT(handle.GetRemoteEndpoint(&endpoint),
+              IsError(ERR_SOCKET_NOT_CONNECTED));
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetRemoteEndpoint(&endpoint),
+              IsError(ERR_SOCKET_NOT_CONNECTED));
+}
+
+// `SpdySession::Handle` preserves `ERR_HTTP2_SERVER_REFUSED_STREAM` after an
+// idle session finishes draining on `GOAWAY(NO_ERROR)` and destroys itself,
+// while returning `ERR_CONNECTION_CLOSED` / `ERR_SOCKET_NOT_CONNECTED` if
+// aborted.
+TEST_F(SpdySessionTest, HandlePreservesGracefulGoAwayAfterSessionDestroyed) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 0),
+      CreateMockRead(goaway, 1),
+  };
+  SequencedSocketData data(reads, base::span<MockWrite>());
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+  data.RunUntilPaused();
+
+  SpdySession::Handle handle(session_);
+  data.Resume();
+  ASSERT_TRUE(base::test::RunUntil([&] { return !session_; }));
+
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+  IPEndPoint endpoint;
+  EXPECT_THAT(handle.GetRemoteEndpoint(&endpoint),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+}
+
+// Closing the last active stream during a preserving `STATE_DRAINING`
+// transition (`GOAWAY(NO_ERROR)` + peer EOF) while the underlying socket pool
+// is stalled must not call `DoDrainSessionAsync()` and revoke
+// `received_graceful_goaway_`.
+TEST_F(SpdySessionTest,
+       DeleteStreamWhileDrainingWithStalledPoolPreservesGracefulGoAway) {
+  ClientSocketPoolManager::set_max_sockets_per_group_for_test(
+      HttpNetworkSession::SocketPoolType::kNormal, 1);
+  ClientSocketPoolManager::set_socket_soft_cap_per_pool_for_test(
+      HttpNetworkSession::SocketPoolType::kNormal, 1);
+
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      CreateMockRead(goaway, 2),
+      MockRead(SYNCHRONOUS, 0, 3),  // EOF
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+  SequencedSocketData data2;
+  session_deps_.socket_factory->AddSocketDataProvider(&data2);
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  // Stall the socket pool with a second pending socket request.
+  ClientSocketPool* pool = http_session_->GetSocketPool(
+      HttpNetworkSession::SocketPoolType::kNormal, ProxyChain::Direct());
+  TestCompletionCallback stall_callback;
+  auto stalled_handle = std::make_unique<ClientSocketHandle>();
+  ClientSocketPool::GroupId group_id(
+      url::SchemeHostPort(url::kHttpScheme, "www.example.com", 80),
+      PrivacyMode::PRIVACY_MODE_DISABLED, NetworkAnonymizationKey(),
+      SecureDnsPolicy::kAllow,
+      /*disable_cert_network_fetches=*/false, handles::kInvalidNetworkHandle);
+  ASSERT_THAT(
+      stalled_handle->Init(
+          group_id, ClientSocketPool::SocketParams::CreateForHttpForTesting(),
+          /*proxy_annotation_tag=*/std::nullopt, MEDIUM, SocketTag(),
+          ClientSocketPool::RespectLimits::ENABLED, stall_callback.callback(),
+          ClientSocketPool::ProxyAuthCallback(), pool, NetLogWithSource()),
+      IsError(ERR_IO_PENDING));
+  ASSERT_TRUE(pool->IsStalled());
+
+  SpdySession::Handle handle(session_);
+  data.Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+  EXPECT_TRUE(session_->ShouldRetryPreStreamRequest());
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+  stalled_handle.reset();
+}
+
+// A peer-disconnect write error (`ERR_CONNECTION_RESET`) while going away after
+// `GOAWAY(NO_ERROR)` clears any remaining queued frames without retrying them
+// on the dead socket, preserving `received_graceful_goaway_`.
+TEST_F(SpdySessionTest,
+       WriteErrorWhileGoingAwayPreservesGracefulGoAwayWithQueuedWrites) {
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+
+  MockWrite writes[] = {
+      CreateMockWrite(req, 0),
+      MockWrite(ASYNC, ERR_IO_PENDING, 3),
+      MockWrite(ASYNC, ERR_CONNECTION_RESET, 4),
+  };
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      CreateMockRead(goaway, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 5),
+      MockRead(ASYNC, 0, 6),
+  };
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  // Deliver `GOAWAY(NO_ERROR)` so `session_` enters `STATE_GOING_AWAY`.
+  SpdySession::Handle handle(session_);
+  data.Resume();
+  ASSERT_TRUE(session_->IsGoingAway());
+
+  // Enqueue two ping ACKs so the second remains queued behind the first
+  // in-flight write when the socket fails with `ERR_CONNECTION_RESET`.
+  WritePingFrame(1, true);
+  WritePingFrame(2, true);
+  data.RunUntilPaused();
+  data.Resume();
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+}
+
+// `CheckPingStatus()` firing after a session enters `STATE_DRAINING` on a
+// graceful `GOAWAY(NO_ERROR)` must not call
+// `DoDrainSession(ERR_HTTP2_PING_FAILED)` and revoke
+// `received_graceful_goaway_`.
+TEST_F(SpdySessionTest, CheckPingStatusWhileDrainingPreservesGracefulGoAway) {
+  session_deps_.enable_ping = true;
+
+  spdy::SpdySerializedFrame ping(spdy_util_.ConstructSpdyPing(1, false));
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(0));
+  MockWrite writes[] = {CreateMockWrite(ping, 0)};
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      CreateMockRead(goaway, 2),
+  };
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  WritePingFrame(1, false);
+  data.RunUntilPaused();
+  ASSERT_TRUE(ping_in_flight());
+  ASSERT_TRUE(check_ping_status_pending());
+
+  SpdySession::Handle handle(session_);
+  data.Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+
+  // Simulate the delayed `CheckPingStatus` timer firing while draining.
+  CheckPingStatus(base::TimeTicks::Now() + base::Seconds(100));
+  EXPECT_FALSE(check_ping_status_pending());
+  EXPECT_TRUE(session_->ShouldRetryPreStreamRequest());
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+}
+
+// Peer-disconnect read errors `ERR_SOCKET_NOT_CONNECTED` (e.g., closed proxy
+// tunnel) and `ERR_CONNECTION_ABORTED` preserve `received_graceful_goaway_`.
+TEST_F(SpdySessionTest, ReadErrorSocketNotConnectedPreservesGracefulGoAway) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      CreateMockRead(goaway, 2),
+      MockRead(SYNCHRONOUS, ERR_SOCKET_NOT_CONNECTED, 3),
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  SpdySession::Handle handle(session_);
+  data.Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+  EXPECT_TRUE(session_->ShouldRetryPreStreamRequest());
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+}
+
+TEST_F(SpdySessionTest, ReadErrorConnectionAbortedPreservesGracefulGoAway) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      CreateMockRead(goaway, 2),
+      MockRead(SYNCHRONOUS, ERR_CONNECTION_ABORTED, 3),
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {
+      CreateMockWrite(req, 0),
+      // `DoDrainSession(ERR_CONNECTION_ABORTED)` enqueues a client GOAWAY;
+      // failing that write while already draining must also preserve
+      // `received_graceful_goaway_`.
+      MockWrite(SYNCHRONOUS, ERR_CONNECTION_ABORTED, 4),
+  };
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  SpdySession::Handle handle(session_);
+  data.Resume();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsDraining());
+  EXPECT_TRUE(session_->ShouldRetryPreStreamRequest());
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+}
+
+// `SpdySession::GetRemoteEndpoint()` on a disconnected `STATE_GOING_AWAY`
+// session triggers proactive draining while preserving
+// `ERR_HTTP2_SERVER_REFUSED_STREAM` for graceful GOAWAY.
+TEST_F(SpdySessionTest,
+       GetRemoteEndpointDisconnectedInGoingAwayDrainsAndPreservesGoAway) {
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      CreateMockRead(goaway, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3),
+      MockRead(ASYNC, 0, 4),
+  };
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  base::WeakPtr<SpdyStream> spdy_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                test_url_, MEDIUM, NetLogWithSource());
+  test::StreamDelegateDoNothing delegate(spdy_stream);
+  spdy_stream->SetDelegate(&delegate);
+
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+  data.RunUntilPaused();
+
+  SpdySession::Handle handle(session_);
+  data.Resume();
+  data.RunUntilPaused();
+  ASSERT_TRUE(session_->IsGoingAway());
+
+  data.set_force_get_peer_address_failure(true);
+  IPEndPoint endpoint;
+  EXPECT_THAT(session_->GetRemoteEndpoint(&endpoint),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+  // Calling `GetRemoteEndpoint()` again while `drain_session_pending_` is set
+  // must stay monotonically `ERR_HTTP2_SERVER_REFUSED_STREAM`.
+  EXPECT_THAT(session_->GetRemoteEndpoint(&endpoint),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  // Proactive `DoDrainSessionAsync` drains and destroys the session without
+  // waiting for the paused read.
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+  EXPECT_THAT(handle.GetRemoteEndpoint(&endpoint),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
 }
 
 // Receiving a HEADERS frame after a GOAWAY frame should result in

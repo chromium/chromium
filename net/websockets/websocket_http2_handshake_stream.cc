@@ -52,6 +52,7 @@ WebSocketHttp2HandshakeStream::WebSocketHttp2HandshakeStream(
     WebSocketStreamRequestAPI* request,
     base::flat_set<std::string> dns_aliases)
     : session_(std::move(session)),
+      session_handle_(session_),
       connect_delegate_(connect_delegate),
       requested_sub_protocols_(std::move(requested_sub_protocols)),
       requested_extensions_(std::move(requested_extensions)),
@@ -81,6 +82,14 @@ int WebSocketHttp2HandshakeStream::InitializeStream(
   priority_ = priority;
   net_log_ = net_log;
 
+  if (!session_) {
+    return session_handle_.GetErrorForClosedSession();
+  }
+
+  if (session_->ShouldRetryPreStreamRequest()) {
+    return ERR_HTTP2_SERVER_REFUSED_STREAM;
+  }
+
   int ret = OK;
   if (!can_send_early) {
     ret = session_->ConfirmHandshake(
@@ -109,9 +118,15 @@ int WebSocketHttp2HandshakeStream::SendRequest(
   DCHECK(headers.HasHeader(websockets::kSecWebSocketVersion));
 
   if (!session_) {
-    const int rv = ERR_CONNECTION_CLOSED;
-    OnFailure("Connection closed before sending request.", rv, std::nullopt);
+    const int rv = session_handle_.GetErrorForClosedSession();
+    if (rv != ERR_HTTP2_SERVER_REFUSED_STREAM) {
+      OnFailure("Connection closed before sending request.", rv, std::nullopt);
+    }
     return rv;
+  }
+
+  if (session_->ShouldRetryPreStreamRequest()) {
+    return ERR_HTTP2_SERVER_REFUSED_STREAM;
   }
 
   http_response_info_ = response;
@@ -222,10 +237,7 @@ void WebSocketHttp2HandshakeStream::GetSSLInfo(SSLInfo* ssl_info) {
 }
 
 int WebSocketHttp2HandshakeStream::GetRemoteEndpoint(IPEndPoint* endpoint) {
-  if (!session_)
-    return ERR_SOCKET_NOT_CONNECTED;
-
-  return session_->GetRemoteEndpoint(endpoint);
+  return session_handle_.GetRemoteEndpoint(endpoint);
 }
 
 void WebSocketHttp2HandshakeStream::PopulateNetErrorDetails(

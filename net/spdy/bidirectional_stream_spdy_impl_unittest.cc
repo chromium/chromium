@@ -10,6 +10,8 @@
 #include "base/containers/span.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/timer/mock_timer.h"
 #include "base/timer/timer.h"
@@ -26,6 +28,7 @@
 #include "net/socket/socket_tag.h"
 #include "net/socket/socket_test_util.h"
 #include "net/spdy/spdy_session.h"
+#include "net/spdy/spdy_stream_test_util.h"
 #include "net/spdy/spdy_test_util_common.h"
 #include "net/test/cert_test_util.h"
 #include "net/test/gtest_util.h"
@@ -603,6 +606,181 @@ TEST_F(BidirectionalStreamSpdyImplTest, RequestDetectBrokenConnection) {
   // Once the bidi stream has been destroyed this should go back to being
   // disabled.
   EXPECT_FALSE(IsBrokenConnectionDetectionEnabled());
+}
+
+// `BidirectionalStream` does not retry, so a stream request that fails because
+// of a graceful HTTP/2 GOAWAY is reported as `ERR_CONNECTION_CLOSED`.
+TEST_F(BidirectionalStreamSpdyImplTest, GoAwayBeforeStart) {
+  spdy::SpdySerializedFrame req1(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req1, 0)};
+
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(
+      1, spdy::ERROR_CODE_NO_ERROR, "Graceful shutdown"));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      CreateMockRead(goaway, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3),
+      MockRead(ASYNC, 0, 4),
+  };
+  InitSession(reads, writes);
+
+  // Keep stream 1 active so `session_` stays in `STATE_GOING_AWAY` after
+  // receiving GOAWAY.
+  base::WeakPtr<SpdyStream> active_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                default_url_, MEDIUM, net_log_with_source_);
+  ASSERT_TRUE(active_stream);
+  test::StreamDelegateDoNothing active_delegate(active_stream);
+  active_stream->SetDelegate(&active_delegate);
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  ASSERT_THAT(active_stream->SendRequestHeaders(std::move(headers),
+                                                NO_MORE_DATA_TO_SEND),
+              IsError(ERR_IO_PENDING));
+  sequenced_data_->RunUntilPaused();
+  ASSERT_EQ(1u, active_stream->stream_id());
+
+  // Deliver GOAWAY(NO_ERROR) so `session_` enters `STATE_GOING_AWAY`.
+  sequenced_data_->Resume();
+  sequenced_data_->RunUntilPaused();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsGoingAway());
+
+  BidirectionalStreamRequestInfo request_info;
+  request_info.method = "POST";
+  request_info.url = default_url_;
+  request_info.end_stream_on_headers = false;
+  request_info.priority = DEFAULT_PRIORITY;
+
+  auto read_buffer = base::MakeRefCounted<IOBufferWithSize>(kReadBufferSize);
+  auto delegate = std::make_unique<TestDelegateBase>(
+      session_, read_buffer.get(), kReadBufferSize);
+  delegate->Start(&request_info, net_log_with_source_);
+  EXPECT_TRUE(delegate->on_failed_called());
+  EXPECT_THAT(delegate->error(), IsError(ERR_CONNECTION_CLOSED));
+
+  sequenced_data_->Resume();
+  ASSERT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+// A non-graceful HTTP/2 GOAWAY before stream creation propagates `ERR_FAILED`
+// without being rewritten to `ERR_CONNECTION_CLOSED`.
+TEST_F(BidirectionalStreamSpdyImplTest, NonGracefulGoAwayBeforeStart) {
+  spdy::SpdySerializedFrame req1(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req1, 0)};
+
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(
+      1, spdy::ERROR_CODE_ENHANCE_YOUR_CALM, "Slow down"));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      CreateMockRead(goaway, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3),
+      MockRead(ASYNC, 0, 4),
+  };
+  InitSession(reads, writes);
+
+  base::WeakPtr<SpdyStream> active_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                default_url_, MEDIUM, net_log_with_source_);
+  ASSERT_TRUE(active_stream);
+  test::StreamDelegateDoNothing active_delegate(active_stream);
+  active_stream->SetDelegate(&active_delegate);
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  ASSERT_THAT(active_stream->SendRequestHeaders(std::move(headers),
+                                                NO_MORE_DATA_TO_SEND),
+              IsError(ERR_IO_PENDING));
+  sequenced_data_->RunUntilPaused();
+
+  sequenced_data_->Resume();
+  sequenced_data_->RunUntilPaused();
+  ASSERT_TRUE(session_);
+  ASSERT_TRUE(session_->IsGoingAway());
+
+  BidirectionalStreamRequestInfo request_info;
+  request_info.method = "POST";
+  request_info.url = default_url_;
+  request_info.end_stream_on_headers = false;
+  request_info.priority = DEFAULT_PRIORITY;
+
+  auto read_buffer = base::MakeRefCounted<IOBufferWithSize>(kReadBufferSize);
+  auto delegate = std::make_unique<TestDelegateBase>(
+      session_, read_buffer.get(), kReadBufferSize);
+  delegate->Start(&request_info, net_log_with_source_);
+  EXPECT_TRUE(delegate->on_failed_called());
+  EXPECT_THAT(delegate->error(), IsError(ERR_FAILED));
+
+  sequenced_data_->Resume();
+  ASSERT_TRUE(base::test::RunUntil([&] { return !session_; }));
+}
+
+// With `kSpdyRetryPreStreamRequestsOnGoAway` disabled, a queued stream request
+// evicted by `GOAWAY(NO_ERROR)` preserves `ERR_HTTP2_SERVER_REFUSED_STREAM`.
+TEST_F(BidirectionalStreamSpdyImplTest, QueuedGoAwayWithKillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kSpdyRetryPreStreamRequestsOnGoAway);
+
+  spdy::SettingsMap settings;
+  settings[spdy::SETTINGS_MAX_CONCURRENT_STREAMS] = 1;
+  spdy::SpdySerializedFrame settings_frame(
+      spdy_util_.ConstructSpdySettings(settings));
+  spdy::SpdySerializedFrame settings_ack(spdy_util_.ConstructSpdySettingsAck());
+  spdy::SpdySerializedFrame req1(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(settings_ack, 1),
+                        CreateMockWrite(req1, 3)};
+
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(
+      1, spdy::ERROR_CODE_NO_ERROR, "Graceful shutdown"));
+  MockRead reads[] = {
+      CreateMockRead(settings_frame, 0),  MockRead(ASYNC, ERR_IO_PENDING, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 4), CreateMockRead(goaway, 5),
+      MockRead(ASYNC, ERR_IO_PENDING, 6), MockRead(ASYNC, 0, 7),
+  };
+  InitSession(reads, writes);
+
+  // Wait for server SETTINGS (`max_concurrent_streams = 1`) to be processed
+  // and ACKed before creating stream 1.
+  sequenced_data_->RunUntilPaused();
+  sequenced_data_->Resume();
+
+  // Occupy the lone stream slot with stream 1.
+  base::WeakPtr<SpdyStream> active_stream =
+      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                default_url_, MEDIUM, net_log_with_source_);
+  ASSERT_TRUE(active_stream);
+  test::StreamDelegateDoNothing active_delegate(active_stream);
+  active_stream->SetDelegate(&active_delegate);
+  quiche::HttpHeaderBlock headers(
+      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+  ASSERT_THAT(active_stream->SendRequestHeaders(std::move(headers),
+                                                NO_MORE_DATA_TO_SEND),
+              IsError(ERR_IO_PENDING));
+  sequenced_data_->RunUntilPaused();
+
+  BidirectionalStreamRequestInfo request_info;
+  request_info.method = "POST";
+  request_info.url = default_url_;
+  request_info.end_stream_on_headers = false;
+  request_info.priority = DEFAULT_PRIORITY;
+
+  auto read_buffer = base::MakeRefCounted<IOBufferWithSize>(kReadBufferSize);
+  auto delegate = std::make_unique<TestDelegateBase>(
+      session_, read_buffer.get(), kReadBufferSize);
+  delegate->Start(&request_info, net_log_with_source_);
+  ASSERT_FALSE(delegate->on_failed_called());
+
+  // Deliver GOAWAY(NO_ERROR) to evict the queued bidirectional stream request.
+  sequenced_data_->Resume();
+  sequenced_data_->RunUntilPaused();
+  EXPECT_TRUE(delegate->on_failed_called());
+  EXPECT_THAT(delegate->error(), IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+
+  sequenced_data_->Resume();
+  ASSERT_TRUE(base::test::RunUntil([&] { return !session_; }));
 }
 
 }  // namespace net

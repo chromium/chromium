@@ -7,12 +7,14 @@
 #include <utility>
 
 #include "base/byte_size.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "net/base/net_errors.h"
 #include "net/http/bidirectional_stream_request_info.h"
 #include "net/spdy/spdy_buffer.h"
 #include "net/spdy/spdy_http_utils.h"
@@ -328,6 +330,13 @@ void BidirectionalStreamSpdyImpl::OnStreamInitialized(int rv) {
     } else if (rv == ERR_IO_PENDING) {
       return;
     }
+  } else if (rv == ERR_HTTP2_SERVER_REFUSED_STREAM &&
+             base::FeatureList::IsEnabled(
+                 features::kSpdyRetryPreStreamRequestsOnGoAway)) {
+    // `BidirectionalStream` has no retry logic, so report a stream request
+    // that failed because the session received an HTTP/2 GOAWAY as a closed
+    // connection.
+    rv = ERR_CONNECTION_CLOSED;
   }
   NotifyError(rv);
 }
