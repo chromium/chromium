@@ -36,8 +36,12 @@ constexpr char kExpectedAcceptHeaderValue[] =
     "application/private-token-response";
 constexpr char kExpectedContentTypeHeaderValue[] =
     "application/private-token-request";
+constexpr char kIssuerHostHeader[] = "X-Goog-PVT-Issuer-Host";
+constexpr char kIssuerPathHeader[] = "X-Goog-PVT-Issuer-Path";
 constexpr base::TimeDelta kFetchTimeout = base::Minutes(1);
 constexpr char kIssuerServerUrl[] = "http://main.example:8080/issuepvt";
+constexpr char kProxyServerUrl[] =
+    "https://pvtproxy.googleapis.com/v1:proxyRequest";
 
 class PrivateVerificationTokensFetcherTest : public testing::Test {
  protected:
@@ -75,6 +79,8 @@ class PrivateVerificationTokensFetcherTest : public testing::Test {
           EXPECT_THAT(
               request.headers.GetHeader(net::HttpRequestHeaders::kContentType),
               testing::Optional(std::string(kExpectedContentTypeHeaderValue)));
+          EXPECT_FALSE(request.headers.HasHeader(kIssuerHostHeader));
+          EXPECT_FALSE(request.headers.HasHeader(kIssuerPathHeader));
           ASSERT_TRUE(request.request_body);
           const std::string request_body = network::GetUploadData(request);
           EXPECT_EQ(request_body, expected_request_body);
@@ -232,6 +238,156 @@ TEST(PrivateVerificationTokensFetcherCreateTest, InvalidURL) {
       PrivateVerificationTokensFetcher::Create(
           GURL(), test_url_loader_factory.GetSafeWeakWrapper()->Clone(), 0),
       testing::IsNull());
+}
+
+TEST_F(PrivateVerificationTokensFetcherTest, TryGetTokensViaProxySuccess) {
+  const GURL proxy_url(kProxyServerUrl);
+  std::unique_ptr<PrivateVerificationTokensFetcher> proxy_fetcher =
+      PrivateVerificationTokensFetcher::CreateForProxy(
+          pvt_server_issuer_request_url_, proxy_url,
+          test_url_loader_factory_.GetSafeWeakWrapper()->Clone(),
+          MaxResponseBodySize());
+  ASSERT_TRUE(proxy_fetcher);
+
+  const std::string request_body = "token-request-bytes";
+  const std::string response_body = "token-response-bytes";
+  test_url_loader_factory_.SetInterceptor(base::BindLambdaForTesting(
+      [this, &proxy_url, &request_body,
+       &response_body](const network::ResourceRequest& request) {
+        EXPECT_TRUE(request.url.is_valid());
+        EXPECT_EQ(request.url, proxy_url);
+        EXPECT_EQ(request.method, net::HttpRequestHeaders::kPostMethod);
+        EXPECT_EQ(request.credentials_mode,
+                  network::mojom::CredentialsMode::kOmit);
+        EXPECT_THAT(request.headers.GetHeader(net::HttpRequestHeaders::kAccept),
+                    testing::Optional(std::string(kExpectedAcceptHeaderValue)));
+        EXPECT_THAT(
+            request.headers.GetHeader(net::HttpRequestHeaders::kContentType),
+            testing::Optional(std::string(kExpectedContentTypeHeaderValue)));
+        EXPECT_THAT(request.headers.GetHeader(kIssuerHostHeader),
+                    testing::Optional(pvt_server_issuer_request_url_.host()));
+        EXPECT_THAT(request.headers.GetHeader(kIssuerPathHeader),
+                    testing::Optional(pvt_server_issuer_request_url_.path()));
+        ASSERT_TRUE(request.request_body);
+        EXPECT_EQ(network::GetUploadData(request), request_body);
+
+        auto head = network::mojom::URLResponseHead::New();
+        test_url_loader_factory_.AddResponse(
+            proxy_url, std::move(head), response_body,
+            network::URLLoaderCompletionStatus(net::OK));
+      }));
+
+  base::test::TestFuture<base::expected<std::string, TryGetTokensResult>>
+      future;
+  proxy_fetcher->TryGetTokens(request_body, future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+  const auto& result = future.Get<0>();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result.value(), response_body);
+}
+
+TEST_F(PrivateVerificationTokensFetcherTest, ProxyTrafficAnnotation) {
+  const GURL proxy_url(kProxyServerUrl);
+  std::unique_ptr<PrivateVerificationTokensFetcher> proxy_fetcher =
+      PrivateVerificationTokensFetcher::CreateForProxy(
+          pvt_server_issuer_request_url_, proxy_url,
+          test_url_loader_factory_.GetSafeWeakWrapper()->Clone(),
+          MaxResponseBodySize());
+  ASSERT_TRUE(proxy_fetcher);
+
+  base::RunLoop run_loop;
+  proxy_fetcher->TryGetTokens(
+      "dummy_body",
+      base::IgnoreArgs<base::expected<std::string, TryGetTokensResult>>(
+          run_loop.QuitClosure()));
+
+  run_loop.Run();
+  const std::vector<network::TestURLLoaderFactory::PendingRequest>& pending =
+      *test_url_loader_factory_.pending_requests();
+  ASSERT_EQ(pending.size(), 1u);
+
+  net::NetworkTrafficAnnotationTag expected_tag =
+      net::DefineNetworkTrafficAnnotation(
+          "private_verification_tokens_service_get_proxied_tokens", "");
+  EXPECT_EQ(pending[0].traffic_annotation.unique_id_hash_code,
+            expected_tag.unique_id_hash_code);
+}
+
+TEST_F(PrivateVerificationTokensFetcherTest, TryGetTokensViaProxyNetworkError) {
+  const GURL proxy_url(kProxyServerUrl);
+  std::unique_ptr<PrivateVerificationTokensFetcher> proxy_fetcher =
+      PrivateVerificationTokensFetcher::CreateForProxy(
+          pvt_server_issuer_request_url_, proxy_url,
+          test_url_loader_factory_.GetSafeWeakWrapper()->Clone(),
+          MaxResponseBodySize());
+  ASSERT_TRUE(proxy_fetcher);
+
+  const std::string request_body = "token-request-bytes";
+  test_url_loader_factory_.SetInterceptor(
+      base::BindLambdaForTesting([this, &proxy_url, &request_body](
+                                     const network::ResourceRequest& request) {
+        EXPECT_EQ(request.url, proxy_url);
+        EXPECT_EQ(request.credentials_mode,
+                  network::mojom::CredentialsMode::kOmit);
+        ASSERT_TRUE(request.request_body);
+        EXPECT_EQ(network::GetUploadData(request), request_body);
+
+        auto head = network::mojom::URLResponseHead::New();
+        test_url_loader_factory_.AddResponse(
+            proxy_url, std::move(head), "",
+            network::URLLoaderCompletionStatus(net::ERR_FAILED));
+      }));
+
+  base::test::TestFuture<base::expected<std::string, TryGetTokensResult>>
+      future;
+  proxy_fetcher->TryGetTokens(request_body, future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+  const auto& result = future.Get<0>();
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(result.error().error, TryGetTokensError::kNetNotOk);
+  EXPECT_EQ(result.error().network_error_code, net::ERR_FAILED);
+}
+
+TEST(PrivateVerificationTokensFetcherCreateTest, InvalidProxyURL) {
+  base::test::TaskEnvironment task_environment;
+  network::TestURLLoaderFactory test_url_loader_factory;
+  EXPECT_THAT(PrivateVerificationTokensFetcher::CreateForProxy(
+                  GURL(kIssuerServerUrl), GURL(),
+                  test_url_loader_factory.GetSafeWeakWrapper()->Clone(), 0),
+              testing::IsNull());
+  EXPECT_THAT(PrivateVerificationTokensFetcher::CreateForProxy(
+                  GURL(kIssuerServerUrl), GURL("invalid-url"),
+                  test_url_loader_factory.GetSafeWeakWrapper()->Clone(), 0),
+              testing::IsNull());
+}
+
+TEST(PrivateVerificationTokensFetcherCreateTest,
+     ProxyWithMalformedIssuerRequestURL) {
+  base::test::TaskEnvironment task_environment;
+  network::TestURLLoaderFactory test_url_loader_factory;
+  const GURL proxy_url(kProxyServerUrl);
+
+  // Issuer URL with query string should be rejected in proxy mode.
+  EXPECT_THAT(PrivateVerificationTokensFetcher::CreateForProxy(
+                  GURL("https://issuer.example/issuepvt?foo=bar"), proxy_url,
+                  test_url_loader_factory.GetSafeWeakWrapper()->Clone(), 0),
+              testing::IsNull());
+
+  // Issuer URL with ref/fragment should be rejected in proxy mode.
+  EXPECT_THAT(PrivateVerificationTokensFetcher::CreateForProxy(
+                  GURL("https://issuer.example/issuepvt#fragment"), proxy_url,
+                  test_url_loader_factory.GetSafeWeakWrapper()->Clone(), 0),
+              testing::IsNull());
+
+  // Issuer URL lacking host or path should be rejected in proxy mode.
+  EXPECT_THAT(PrivateVerificationTokensFetcher::CreateForProxy(
+                  GURL("data:text/plain;base64,SGVsbG8="), proxy_url,
+                  test_url_loader_factory.GetSafeWeakWrapper()->Clone(), 0),
+              testing::IsNull());
+  EXPECT_THAT(PrivateVerificationTokensFetcher::CreateForProxy(
+                  GURL("about:blank"), proxy_url,
+                  test_url_loader_factory.GetSafeWeakWrapper()->Clone(), 0),
+              testing::IsNull());
 }
 
 }  // namespace

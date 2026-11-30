@@ -5,7 +5,9 @@
 #include "components/private_verification_tokens/common/private_verification_tokens_fetcher.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
@@ -57,18 +59,70 @@ constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
       ""
     )");
 
+constexpr net::NetworkTrafficAnnotationTag kProxyTrafficAnnotation =
+    net::DefineNetworkTrafficAnnotation(
+        "private_verification_tokens_service_get_proxied_tokens",
+        R"(
+    semantics {
+      sender: "Private Verification Tokens Service Client"
+      description:
+        "Request to the Private Verification Tokens proxy service to "
+        "prefetch Private Verification Tokens for a registered issuer when "
+        "the local token cache is empty."
+      trigger:
+        "Browser startup or periodic background check when the local token "
+        "cache for a registered issuer is empty."
+      data:
+        "Serialized token request, key id, version, and target issuer "
+        "host and path headers."
+      destination: GOOGLE_OWNED_SERVICE
+      internal {
+        contacts {
+          email: "private-verification-tokens-chrome-team@google.com"
+        }
+      }
+      user_data {
+        type: NONE
+      }
+      last_reviewed: "2026-04-23"
+    }
+    policy {
+      cookies_allowed: NO
+      setting: "Disable `Auto-verify` at chrome://settings/content/autoVerify."
+      policy_exception_justification: "Not implemented."
+    }
+    comments:
+      ""
+    )");
+
 // Accept and Content-Type headers as defined in
 // https://www.rfc-editor.org/rfc/rfc9578.html#section-5.1
 constexpr char kAccept[] = "application/private-token-response";
 constexpr char kContentType[] = "application/private-token-request";
+constexpr char kIssuerHostHeader[] = "X-Goog-PVT-Issuer-Host";
+constexpr char kIssuerPathHeader[] = "X-Goog-PVT-Issuer-Path";
 constexpr base::TimeDelta kFetchTimeout = base::Minutes(1);
 
 network::ResourceRequest CreateFetchRequest(GURL issuer_request_url) {
   network::ResourceRequest resource_request;
-  resource_request.url = std::move(issuer_request_url);
   resource_request.method = net::HttpRequestHeaders::kPostMethod;
-  resource_request.credentials_mode = network::mojom::CredentialsMode::kInclude;
   resource_request.headers.SetHeader(net::HttpRequestHeaders::kAccept, kAccept);
+  resource_request.url = std::move(issuer_request_url);
+  resource_request.credentials_mode = network::mojom::CredentialsMode::kInclude;
+  return resource_request;
+}
+
+network::ResourceRequest CreateProxyFetchRequest(GURL issuer_request_url,
+                                                 GURL proxy_url) {
+  network::ResourceRequest resource_request;
+  resource_request.method = net::HttpRequestHeaders::kPostMethod;
+  resource_request.headers.SetHeader(net::HttpRequestHeaders::kAccept, kAccept);
+  resource_request.url = std::move(proxy_url);
+  resource_request.credentials_mode = network::mojom::CredentialsMode::kOmit;
+  resource_request.headers.SetHeader(kIssuerHostHeader,
+                                     issuer_request_url.host());
+  resource_request.headers.SetHeader(kIssuerPathHeader,
+                                     issuer_request_url.path());
   return resource_request;
 }
 
@@ -81,24 +135,45 @@ PrivateVerificationTokensFetcher::Create(
     std::unique_ptr<network::PendingSharedURLLoaderFactory>
         pending_url_loader_factory,
     size_t max_response_body_size) {
-  if (!pending_url_loader_factory) {
-    return nullptr;
-  }
-  if (!issuer_request_url.is_valid()) {
+  if (!pending_url_loader_factory || !issuer_request_url.is_valid()) {
     return nullptr;
   }
   return base::WrapUnique<PrivateVerificationTokensFetcher>(
       new PrivateVerificationTokensFetcher(
-          std::move(issuer_request_url), std::move(pending_url_loader_factory),
+          CreateFetchRequest(std::move(issuer_request_url)), kTrafficAnnotation,
+          std::move(pending_url_loader_factory), max_response_body_size));
+}
+
+// static
+std::unique_ptr<PrivateVerificationTokensFetcher>
+PrivateVerificationTokensFetcher::CreateForProxy(
+    GURL issuer_request_url,
+    GURL proxy_url,
+    std::unique_ptr<network::PendingSharedURLLoaderFactory>
+        pending_url_loader_factory,
+    size_t max_response_body_size) {
+  if (!pending_url_loader_factory || !issuer_request_url.is_valid() ||
+      !proxy_url.is_valid() || !issuer_request_url.has_host() ||
+      !issuer_request_url.has_path() || issuer_request_url.has_query() ||
+      issuer_request_url.has_ref()) {
+    return nullptr;
+  }
+  return base::WrapUnique<PrivateVerificationTokensFetcher>(
+      new PrivateVerificationTokensFetcher(
+          CreateProxyFetchRequest(std::move(issuer_request_url),
+                                  std::move(proxy_url)),
+          kProxyTrafficAnnotation, std::move(pending_url_loader_factory),
           max_response_body_size));
 }
 
 PrivateVerificationTokensFetcher::PrivateVerificationTokensFetcher(
-    GURL issuer_request_url,
+    network::ResourceRequest request,
+    net::NetworkTrafficAnnotationTag traffic_annotation,
     std::unique_ptr<network::PendingSharedURLLoaderFactory>
         pending_url_loader_factory,
     size_t max_response_body_size)
-    : request_(CreateFetchRequest(std::move(issuer_request_url))),
+    : request_(std::move(request)),
+      traffic_annotation_(traffic_annotation),
       url_loader_factory_(network::SharedURLLoaderFactory::Create(
           std::move(pending_url_loader_factory))),
       max_response_body_size_(max_response_body_size) {
@@ -115,7 +190,7 @@ void PrivateVerificationTokensFetcher::TryGetTokens(
   std::unique_ptr<network::SimpleURLLoader> url_loader =
       network::SimpleURLLoader::Create(
           std::make_unique<network::ResourceRequest>(request_),
-          kTrafficAnnotation);
+          traffic_annotation_);
 
   // Retry on network changes, as sometimes this occurs during browser startup.
   // A network change during DNS resolution results in a DNS error rather than

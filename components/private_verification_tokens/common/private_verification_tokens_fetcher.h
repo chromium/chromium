@@ -14,6 +14,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/types/expected.h"
+#include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
@@ -62,13 +63,21 @@ class PrivateVerificationTokensFetcher {
       std::unique_ptr<network::PendingSharedURLLoaderFactory>
           pending_url_loader_factory,
       size_t max_response_body_size);
+
+  static std::unique_ptr<PrivateVerificationTokensFetcher> CreateForProxy(
+      GURL issuer_request_url,
+      GURL proxy_url,
+      std::unique_ptr<network::PendingSharedURLLoaderFactory>
+          pending_url_loader_factory,
+      size_t max_response_body_size);
   ~PrivateVerificationTokensFetcher();
   void TryGetTokens(const std::string& request_body,
                     TryGetTokensCallback callback);
 
  private:
   PrivateVerificationTokensFetcher(
-      GURL issuer_request_url,
+      network::ResourceRequest request,
+      net::NetworkTrafficAnnotationTag traffic_annotation,
       std::unique_ptr<network::PendingSharedURLLoaderFactory>
           pending_url_loader_factory,
       size_t max_response_body_size);
@@ -78,6 +87,7 @@ class PrivateVerificationTokensFetcher {
       std::optional<std::string> response);
 
   const network::ResourceRequest request_;
+  const net::NetworkTrafficAnnotationTag traffic_annotation_;
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
   size_t max_response_body_size_;
   SEQUENCE_CHECKER(sequence_checker_);
