@@ -11,7 +11,6 @@
 #include <optional>
 
 #include "base/metrics/single_sample_metrics.h"
-#include "base/time/time.h"
 #include "third_party/abseil-cpp/absl/numeric/int128.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_blob_string.h"
@@ -139,10 +138,6 @@ class MODULES_EXPORT ClipboardItem final
   // avoiding the need to record in ContextDestroyed() or pre-finalizers.
   std::unique_ptr<base::SingleSampleMetric> formats_never_read_metric_;
   std::unique_ptr<base::SingleSampleMetric> total_blob_size_kb_metric_;
-  // Tracks the last `getType()` call time per MIME type for telemetry.
-  HashMap<String, base::TimeTicks> last_get_type_calls_;
-  // The time this `ClipboardItem` was created, used for telemetry.
-  base::TimeTicks creation_time_;
 };
 
 }  // namespace blink
