@@ -41,7 +41,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
-#include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/browser/ui/toasts/toast_view.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -451,9 +450,8 @@ class TranslateManagerBrowserTest : public InProcessBrowserTest {
   void SetTranslateScript(const std::string& script) { script_ = script; }
 
   virtual void InitFeatures() {
-    scoped_feature_list_.InitWithFeatures(
-        {toast_features::kTranslateToast, features::kReadAnythingImprovedUi},
-        {});
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kReadAnythingImprovedUi);
   }
 
  protected:
@@ -1220,9 +1218,7 @@ class TranslateManagerPrerenderBrowserTest
             &TranslateManagerPrerenderBrowserTest::web_contents,
             base::Unretained(this))) {}
 
-  void InitFeatures() override {
-    scoped_feature_list_.InitAndEnableFeature(toast_features::kTranslateToast);
-  }
+  void InitFeatures() override {}
 
   content::WebContents* web_contents() {
     return browser()->tab_strip_model()->GetActiveWebContents();
@@ -1230,7 +1226,6 @@ class TranslateManagerPrerenderBrowserTest
 
  protected:
   content::test::PrerenderTestHelper prerender_helper_;
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 // TODO(crbug.com/520628534): Flaky.
@@ -1316,8 +1311,7 @@ class TranslateManagerBackForwardCacheBrowserTest
 
   void SetupFeaturesAndParameters() {
     scoped_feature_list_.InitWithFeaturesAndParameters(
-        content::GetDefaultEnabledBackForwardCacheFeaturesForTesting(
-            {{toast_features::kTranslateToast, {}}}),
+        content::GetDefaultEnabledBackForwardCacheFeaturesForTesting(),
         content::GetDefaultDisabledBackForwardCacheFeaturesForTesting(
             {// Entry to the cache can be slow during testing and cause
              // flakiness.

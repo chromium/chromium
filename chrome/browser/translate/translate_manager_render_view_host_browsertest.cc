@@ -16,18 +16,16 @@
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
-#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h"
 #include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/translate/translate_service.h"
-#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/toasts/toast_features.h"
-#include "chrome/browser/ui/translate/translate_bubble_factory.h"
 #include "chrome/browser/ui/translate/translate_bubble_model.h"
-#include "chrome/browser/ui/translate/translate_bubble_model_impl.h"
+#include "chrome/browser/ui/translate/translate_bubble_test_utils.h"
+#include "chrome/browser/ui/translate/translate_controller.h"
+#include "chrome/browser/ui/views/translate/translate_bubble_view.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/language/core/browser/accept_languages_service.h"
@@ -37,7 +35,6 @@
 #include "components/translate/core/browser/translate_manager.h"
 #include "components/translate/core/browser/translate_pref_names.h"
 #include "components/translate/core/browser/translate_prefs.h"
-#include "components/translate/core/browser/translate_ui_delegate.h"
 #include "components/translate/core/common/language_detection_details.h"
 #include "components/translate/core/common/translate_switches.h"
 #include "content/public/browser/navigation_controller.h"
@@ -124,63 +121,12 @@ class MockTranslateAgent : public translate::mojom::TranslateAgent {
   mojo::Receiver<translate::mojom::TranslateAgent> receiver_{this};
 };
 
-class MockTranslateBubbleFactory : public TranslateBubbleFactory {
- public:
-  MockTranslateBubbleFactory() = default;
-
-  MockTranslateBubbleFactory(const MockTranslateBubbleFactory&) = delete;
-  MockTranslateBubbleFactory& operator=(const MockTranslateBubbleFactory&) =
-      delete;
-
-  ShowTranslateBubbleResult ShowImplementation(
-      BrowserWindow* window,
-      content::WebContents* web_contents,
-      translate::TranslateStep step,
-      const std::string& source_language,
-      const std::string& target_language,
-      translate::TranslateErrors error_type) override {
-    if (model_) {
-      model_->SetViewState(
-          TranslateBubbleModelImpl::TranslateStepToViewState(step));
-      return ShowTranslateBubbleResult::kSuccess;
-    }
-
-    ChromeTranslateClient* chrome_translate_client =
-        ChromeTranslateClient::FromWebContents(web_contents);
-
-    std::unique_ptr<translate::TranslateUIDelegate> ui_delegate(
-        new translate::TranslateUIDelegate(
-            chrome_translate_client->GetTranslateManager()->GetWeakPtr(),
-            source_language, target_language));
-    model_ = std::make_unique<TranslateBubbleModelImpl>(step,
-                                                        std::move(ui_delegate));
-    return ShowTranslateBubbleResult::kSuccess;
-  }
-
-  bool DismissBubble() {
-    if (!model_) {
-      return false;
-    }
-    model_->DeclineTranslation();
-    model_->OnBubbleClosing();
-    model_.reset();
-    return true;
-  }
-
-  TranslateBubbleModel* model() { return model_.get(); }
-
- private:
-  std::unique_ptr<TranslateBubbleModel> model_;
-};
-
 class TranslateManagerRenderViewHostTest : public InProcessBrowserTest {
  public:
   TranslateManagerRenderViewHostTest()
       : test_shared_loader_factory_(
             base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
-                &test_url_loader_factory_)) {
-    scoped_feature_list_.InitAndDisableFeature(toast_features::kTranslateToast);
-  }
+                &test_url_loader_factory_)) {}
 
   TranslateManagerRenderViewHostTest(
       const TranslateManagerRenderViewHostTest&) = delete;
@@ -338,7 +284,6 @@ class TranslateManagerRenderViewHostTest : public InProcessBrowserTest {
   MockTranslateAgent fake_agent_;
   network::TestURLLoaderFactory test_url_loader_factory_;
   scoped_refptr<network::SharedURLLoaderFactory> test_shared_loader_factory_;
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 class TranslateManagerRenderViewHostNoOverrideTest
@@ -420,23 +365,20 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerRenderViewHostTest,
                        BubbleNormalTranslate) {
   EXPECT_TRUE(TranslateService::IsTranslateBubbleEnabled());
 
-  MockTranslateBubbleFactory* factory = new MockTranslateBubbleFactory;
-  std::unique_ptr<TranslateBubbleFactory> factory_ptr(factory);
-  TranslateBubbleFactory::SetFactory(factory);
-
   SimulateNavigation(GURL("http://www.google.fr"), "fr", true);
 
   // Check the bubble exists.
-  TranslateBubbleModel* bubble = factory->model();
+  TranslateBubbleView* bubble =
+      TranslateController::From(browser())->GetTranslateBubble();
   ASSERT_TRUE(bubble != nullptr);
   EXPECT_EQ(TranslateBubbleModel::VIEW_STATE_BEFORE_TRANSLATE,
             bubble->GetViewState());
 
   // Simulate clicking translate.
-  bubble->Translate();
+  translate::test_utils::PressTranslate(browser());
 
   // Check the bubble shows "Translating...".
-  bubble = factory->model();
+  bubble = TranslateController::From(browser())->GetTranslateBubble();
   ASSERT_TRUE(bubble != nullptr);
   EXPECT_EQ(TranslateBubbleModel::VIEW_STATE_TRANSLATING,
             bubble->GetViewState());
@@ -449,7 +391,7 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerRenderViewHostTest,
   SimulateOnPageTranslated("fr", "en");
 
   // Check the bubble shows "Translated."
-  bubble = factory->model();
+  bubble = TranslateController::From(browser())->GetTranslateBubble();
   ASSERT_TRUE(bubble != nullptr);
   EXPECT_EQ(TranslateBubbleModel::VIEW_STATE_AFTER_TRANSLATE,
             bubble->GetViewState());
@@ -459,27 +401,24 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerRenderViewHostTest,
                        BubbleTranslateScriptNotAvailable) {
   EXPECT_TRUE(TranslateService::IsTranslateBubbleEnabled());
 
-  MockTranslateBubbleFactory* factory = new MockTranslateBubbleFactory;
-  std::unique_ptr<TranslateBubbleFactory> factory_ptr(factory);
-  TranslateBubbleFactory::SetFactory(factory);
-
   SimulateNavigation(GURL("http://www.google.fr"), "fr", true);
 
   // Check the bubble exists.
-  TranslateBubbleModel* bubble = factory->model();
+  TranslateBubbleView* bubble =
+      TranslateController::From(browser())->GetTranslateBubble();
   ASSERT_TRUE(bubble != nullptr);
   EXPECT_EQ(TranslateBubbleModel::VIEW_STATE_BEFORE_TRANSLATE,
             bubble->GetViewState());
 
   // Simulate clicking translate.
-  bubble->Translate();
+  translate::test_utils::PressTranslate(browser());
   SimulateTranslateScriptURLFetch(false);
 
   // We should not have sent any message to translate to the renderer.
   EXPECT_FALSE(GetTranslateMessage(nullptr, nullptr));
 
   // And we should have an error bubble showing.
-  bubble = factory->model();
+  bubble = TranslateController::From(browser())->GetTranslateBubble();
   ASSERT_TRUE(bubble != nullptr);
   EXPECT_EQ(TranslateBubbleModel::VIEW_STATE_ERROR, bubble->GetViewState());
 }
@@ -488,16 +427,13 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerRenderViewHostNoOverrideTest,
                        BubbleUnknownLanguage) {
   EXPECT_TRUE(TranslateService::IsTranslateBubbleEnabled());
 
-  MockTranslateBubbleFactory* factory = new MockTranslateBubbleFactory;
-  std::unique_ptr<TranslateBubbleFactory> factory_ptr(factory);
-  TranslateBubbleFactory::SetFactory(factory);
-
   // Simulate navigating to a page ("und" is the string returned by the CLD for
   // languages it does not recognize).
   SimulateNavigation(GURL("http://www.google.mys"), "und", true);
 
   // We should not have a bubble as we don't know the language.
-  ASSERT_TRUE(factory->model() == nullptr);
+  ASSERT_TRUE(TranslateController::From(browser())->GetTranslateBubble() ==
+              nullptr);
 
   // Translate the page anyway through the context menu.
   std::unique_ptr<TestRenderViewContextMenu> menu(CreateContextMenu());
@@ -505,7 +441,8 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerRenderViewHostNoOverrideTest,
   menu->ExecuteCommand(IDC_CONTENT_CONTEXT_TRANSLATE, 0);
 
   // Check the bubble exists.
-  TranslateBubbleModel* bubble = factory->model();
+  TranslateBubbleView* bubble =
+      TranslateController::From(browser())->GetTranslateBubble();
   ASSERT_TRUE(bubble != nullptr);
   EXPECT_EQ(TranslateBubbleModel::VIEW_STATE_TRANSLATING,
             bubble->GetViewState());

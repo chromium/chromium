@@ -9,13 +9,11 @@
 #include <utility>
 #include <vector>
 
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
-#include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
@@ -204,47 +202,33 @@ TEST_F(TabCopyLinksHelperTest, CopyLinks_ToastNotifications) {
       CreateTestContentsWithUrl(GURL("https://example.com/two"), u"Two");
   auto invalid_tab = CreateTestContentsWithUrl(GURL("chrome://version"));
 
-  {
-    base::test::ScopedFeatureList enabled_feature(
-        toast_features::kLinkCopiedToast);
+  // 1 link copied -> ToastId::kLinkCopied with cardinality 1.
+  EXPECT_CALL(toast_controller, MaybeShowToast(testing::_))
+      .WillOnce([](ToastParams params) {
+        EXPECT_EQ(params.toast_id, ToastId::kLinkCopied);
+        EXPECT_EQ(params.body_string_cardinality_param, 1);
+        return true;
+      });
+  std::vector<content::WebContents*> one_tab = {tab1.get()};
+  EXPECT_EQ(CopyLinks(&mock_browser, one_tab), 1u);
+  testing::Mock::VerifyAndClearExpectations(&toast_controller);
 
-    // 1 link copied -> ToastId::kLinkCopied with cardinality 1.
-    EXPECT_CALL(toast_controller, MaybeShowToast(testing::_))
-        .WillOnce([](ToastParams params) {
-          EXPECT_EQ(params.toast_id, ToastId::kLinkCopied);
-          EXPECT_EQ(params.body_string_cardinality_param, 1);
-          return true;
-        });
-    std::vector<content::WebContents*> one_tab = {tab1.get()};
-    EXPECT_EQ(CopyLinks(&mock_browser, one_tab), 1u);
-    testing::Mock::VerifyAndClearExpectations(&toast_controller);
+  // 2 links copied -> ToastId::kLinkCopied with cardinality 2.
+  EXPECT_CALL(toast_controller, MaybeShowToast(testing::_))
+      .WillOnce([](ToastParams params) {
+        EXPECT_EQ(params.toast_id, ToastId::kLinkCopied);
+        EXPECT_EQ(params.body_string_cardinality_param, 2);
+        return true;
+      });
+  std::vector<content::WebContents*> two_tabs = {tab1.get(), tab2.get()};
+  EXPECT_EQ(CopyLinks(&mock_browser, two_tabs), 2u);
+  testing::Mock::VerifyAndClearExpectations(&toast_controller);
 
-    // 2 links copied -> ToastId::kLinkCopied with cardinality 2.
-    EXPECT_CALL(toast_controller, MaybeShowToast(testing::_))
-        .WillOnce([](ToastParams params) {
-          EXPECT_EQ(params.toast_id, ToastId::kLinkCopied);
-          EXPECT_EQ(params.body_string_cardinality_param, 2);
-          return true;
-        });
-    std::vector<content::WebContents*> two_tabs = {tab1.get(), tab2.get()};
-    EXPECT_EQ(CopyLinks(&mock_browser, two_tabs), 2u);
-    testing::Mock::VerifyAndClearExpectations(&toast_controller);
-
-    // 0 copyable links -> no toast.
-    EXPECT_CALL(toast_controller, MaybeShowToast(testing::_)).Times(0);
-    std::vector<content::WebContents*> zero_tabs = {invalid_tab.get()};
-    EXPECT_EQ(CopyLinks(&mock_browser, zero_tabs), 0u);
-    testing::Mock::VerifyAndClearExpectations(&toast_controller);
-  }
-
-  // Feature disabled -> no toast.
-  {
-    base::test::ScopedFeatureList disabled_feature;
-    disabled_feature.InitAndDisableFeature(toast_features::kLinkCopiedToast);
-    EXPECT_CALL(toast_controller, MaybeShowToast(testing::_)).Times(0);
-    std::vector<content::WebContents*> one_tab = {tab1.get()};
-    EXPECT_EQ(CopyLinks(&mock_browser, one_tab), 1u);
-  }
+  // 0 copyable links -> no toast.
+  EXPECT_CALL(toast_controller, MaybeShowToast(testing::_)).Times(0);
+  std::vector<content::WebContents*> zero_tabs = {invalid_tab.get()};
+  EXPECT_EQ(CopyLinks(&mock_browser, zero_tabs), 0u);
+  testing::Mock::VerifyAndClearExpectations(&toast_controller);
 }
 
 class TestBrowserElements : public BrowserElements {

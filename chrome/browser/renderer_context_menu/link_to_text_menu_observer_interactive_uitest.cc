@@ -6,7 +6,6 @@
 
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/enterprise/data_controls/desktop_data_controls_dialog_test_helper.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
@@ -16,7 +15,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
-#include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -134,10 +132,7 @@ namespace {
 
 class LinkToTextMenuObserverTest : public extensions::ExtensionBrowserTest {
  public:
-  LinkToTextMenuObserverTest() {
-    scoped_features_.InitWithFeatures(
-        {toast_features::kLinkToHighlightCopiedToast}, {});
-  }
+  LinkToTextMenuObserverTest() = default;
 
   void SetUpOnMainThread() override {
     extensions::ExtensionBrowserTest::SetUpOnMainThread();
@@ -185,7 +180,6 @@ class LinkToTextMenuObserverTest : public extensions::ExtensionBrowserTest {
   }
 
  private:
-  base::test::ScopedFeatureList scoped_features_;
   std::unique_ptr<MockLinkToTextMenuObserver> observer_;
   std::unique_ptr<MockRenderViewContextMenu> menu_;
 };

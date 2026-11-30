@@ -24,8 +24,8 @@ GURL GetURLForTabCopy(content::WebContents* contents);
 
 // Copies HTTP/HTTPS tab links (URL and title) in `web_contents_list` to the
 // clipboard via `ScopedClipboardWriter::WriteURLs()`. A single link is also
-// written as plain text. Shows `ToastId::kLinkCopied` on `browser` when
-// `kLinkCopiedToast` is enabled. Returns the number of copied links.
+// written as plain text. Shows `ToastId::kLinkCopied` on `browser`. Returns the
+// number of copied links.
 size_t CopyLinks(BrowserWindowInterface* browser,
                  base::span<content::WebContents* const> web_contents_list);
 

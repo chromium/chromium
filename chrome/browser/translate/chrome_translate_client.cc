@@ -82,7 +82,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
-#include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/browser/ui/views/translate/translate_bubble_controller.h"
 #include "ui/base/l10n/l10n_util.h"
 #endif
@@ -619,32 +618,25 @@ ShowTranslateBubbleResult ChromeTranslateClient::ShowBubble(
     if (GetLanguageState().InTranslateNavigation()) {
       return ShowTranslateBubbleResult::kSuccess;
     }
-    ToastController* toast_controller =
-        ToastController::MaybeGetForWebContents(web_contents());
-    bool is_toast_enabled =
-        toast_controller &&
-        base::FeatureList::IsEnabled(toast_features::kTranslateToast);
+    if (ToastController* toast_controller =
+            ToastController::MaybeGetForWebContents(web_contents())) {
+      // If not in a translate navigation, this is the first time we are
+      // auto-translating this page/site in this session. Show the toast instead
+      // of the bubble.
+      if (step == translate::TRANSLATE_STEP_AFTER_TRANSLATE) {
+        TranslateController* controller = TranslateController::From(browser);
+        if (controller && controller->GetTranslateBubble()) {
+          return TranslateBubbleFactory::Show(
+              BrowserWindow::FromBrowser(browser), web_contents(), step,
+              source_language, target_language, error_type, is_user_gesture);
+        }
 
-    // If not in a translate navigation, this is the first time we are
-    // auto-translating this page/site in this session. Show the toast instead
-    // of the bubble.
-    if (step == translate::TRANSLATE_STEP_AFTER_TRANSLATE) {
-      TranslateController* controller = TranslateController::From(browser);
-      if (controller && controller->GetTranslateBubble()) {
-        return TranslateBubbleFactory::Show(
-            BrowserWindow::FromBrowser(browser), web_contents(), step,
-            source_language, target_language, error_type, is_user_gesture);
-      }
-
-      if (is_toast_enabled) {
         ToastParams params(ToastId::kTranslate);
         std::u16string language_name = l10n_util::GetDisplayNameForLocale(
             target_language, g_browser_process->GetApplicationLocale(), true);
         params.body_string_replacement_params.push_back(language_name);
         toast_controller->MaybeShowToast(std::move(params));
       }
-    }
-    if (is_toast_enabled) {
       return ShowTranslateBubbleResult::kSuccess;
     }
   }

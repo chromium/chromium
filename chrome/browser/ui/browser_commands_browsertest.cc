@@ -31,7 +31,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
-#include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/tab_search_bubble_host.h"
@@ -64,16 +63,8 @@ namespace chrome {
 
 class BrowserCommandsTest : public InProcessBrowserTest {
  public:
-  BrowserCommandsTest() : https_server_(net::EmbeddedTestServer::TYPE_HTTPS) {
-    feature_list_.InitWithFeatures(
-        {
-            toast_features::kReadingListToast,
-            toast_features::kLinkCopiedToast,
-        },
-        {});
-  }
+  BrowserCommandsTest() : https_server_(net::EmbeddedTestServer::TYPE_HTTPS) {}
 
-  base::test::ScopedFeatureList feature_list_;
   net::test_server::EmbeddedTestServer https_server_;
 
   void SetUpOnMainThread() override {

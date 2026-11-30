@@ -92,7 +92,6 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
-#include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/ui/webui/context_hub/context_hub.mojom-features.h"
@@ -266,9 +265,7 @@ class ContextMenuBrowserTestBase : public MixinBasedInProcessBrowserTest {
   ContextMenuBrowserTestBase() {
     scoped_feature_list_.InitWithFeatures(
         {media::kContextMenuSaveVideoFrameAs,
-         media::kContextMenuSearchForVideoFrame,
-         toast_features::kLinkCopiedToast, toast_features::kImageCopiedToast,
-         toast_features::kVideoFrameCopiedToast},
+         media::kContextMenuSearchForVideoFrame},
         {});
   }
 

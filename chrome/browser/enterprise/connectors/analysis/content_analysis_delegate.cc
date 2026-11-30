@@ -87,7 +87,6 @@
 #include "chrome/browser/enterprise/data_protection/clipboard_toast_tracker.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
-#include "chrome/browser/ui/toasts/toast_features.h"
 #endif
 
 namespace enterprise_connectors {
@@ -272,10 +271,7 @@ void ContentAnalysisDelegate::BypassWarnings(
   // A warned image is only copied now, so it gets the toast of an allowed one,
   // if the image itself is allowed.
   if (access_point_ == DeepScanAccessPoint::COPY && data_.image &&
-      !data_.image->data.empty() && result_.image_result &&
-      toast_features::IsEnabled(is_video_frame_
-                                    ? toast_features::kVideoFrameCopiedToast
-                                    : toast_features::kImageCopiedToast)) {
+      !data_.image->data.empty() && result_.image_result) {
     if (auto* toast_controller =
             ToastController::MaybeGetForWebContents(web_contents_.get())) {
       toast_controller->MaybeShowToast(
@@ -900,10 +896,7 @@ bool ContentAnalysisDelegate::ShowFinalResultInToast() {
                 profile_, web_contents_.get(),
                 enterprise_data_protection::CopyToastType::kAudit)) {
           tracker->set_last_toast_time(base::TimeTicks::Now());
-        } else if (is_new_copy && data_.image && !data_.image->data.empty() &&
-                   toast_features::IsEnabled(
-                       is_video_frame_ ? toast_features::kVideoFrameCopiedToast
-                                       : toast_features::kImageCopiedToast)) {
+        } else if (is_new_copy && data_.image && !data_.image->data.empty()) {
           // The image is only copied now that the scan allowed it.
           maybe_show_toast(is_video_frame_ ? ToastId::kVideoFrameCopied
                                            : ToastId::kImageCopied);

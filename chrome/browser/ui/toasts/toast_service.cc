@@ -37,7 +37,6 @@
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/api/toast_registry.h"
 #include "chrome/browser/ui/toasts/api/toast_specification.h"
-#include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
@@ -508,28 +507,26 @@ void ToastService::RegisterToasts() {
             .Build());
   }
 
-  if (base::FeatureList::IsEnabled(toast_features::kTranslateToast)) {
-    toast_registry_->RegisterToast(
-        ToastId::kTranslate,
-        ToastSpecification::Builder(vector_icons::kGTranslateIcon,
-                                    IDS_TRANSLATE_TOAST_BODY)
-            .AddActionButton(
-                IDS_TRANSLATE_TOAST_UNDO_BUTTON,
-                base::BindRepeating([](BrowserWindowInterface* window) {
-                  content::WebContents* web_contents =
-                      window->GetActiveTabInterface()->GetContents();
-                  if (!web_contents) {
-                    return;
-                  }
-                  ChromeTranslateClient* chrome_translate_client =
-                      ChromeTranslateClient::FromWebContents(web_contents);
-                  if (chrome_translate_client) {
-                    chrome_translate_client->UndoTranslate();
-                  }
-                }))
-            .AddCloseButton()
-            .Build());
-  }
+  toast_registry_->RegisterToast(
+      ToastId::kTranslate,
+      ToastSpecification::Builder(vector_icons::kGTranslateIcon,
+                                  IDS_TRANSLATE_TOAST_BODY)
+          .AddActionButton(
+              IDS_TRANSLATE_TOAST_UNDO_BUTTON,
+              base::BindRepeating([](BrowserWindowInterface* window) {
+                content::WebContents* web_contents =
+                    window->GetActiveTabInterface()->GetContents();
+                if (!web_contents) {
+                  return;
+                }
+                ChromeTranslateClient* chrome_translate_client =
+                    ChromeTranslateClient::FromWebContents(web_contents);
+                if (chrome_translate_client) {
+                  chrome_translate_client->UndoTranslate();
+                }
+              }))
+          .AddCloseButton()
+          .Build());
 
   toast_registry_->RegisterToast(
       ToastId::kSendTabToSelfTabOpened,

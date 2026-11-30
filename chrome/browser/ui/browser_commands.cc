@@ -284,7 +284,6 @@
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
-#include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_close_button_controller.h"
 #endif
 
@@ -2242,19 +2241,17 @@ void MoveTabsToReadLater(BrowserWindowInterface* browser,
   }
 
 #if !BUILDFLAG(IS_ANDROID)
-  if (toast_features::IsEnabled(toast_features::kReadingListToast)) {
-    // Don't show the reading list toast if the side panel is visible.
-    if (SidePanelUI::From(browser)->IsSidePanelEntryShowing(
-            SidePanelEntryKey(SidePanelEntryId::kReadingList))) {
-      return;
-    }
+  // Don't show the reading list toast if the side panel is visible.
+  if (SidePanelUI::From(browser)->IsSidePanelEntryShowing(
+          SidePanelEntryKey(SidePanelEntryId::kReadingList))) {
+    return;
+  }
 
-    ToastController* const toast_controller = ToastController::From(browser);
-    if (toast_controller) {
-      ToastParams params = ToastParams(ToastId::kAddedToReadingList);
-      params.body_string_cardinality_param = added_to_read_later;
-      toast_controller->MaybeShowToast(std::move(params));
-    }
+  ToastController* const toast_controller = ToastController::From(browser);
+  if (toast_controller) {
+    ToastParams params = ToastParams(ToastId::kAddedToReadingList);
+    params.body_string_cardinality_param = added_to_read_later;
+    toast_controller->MaybeShowToast(std::move(params));
   }
 #endif
 }
@@ -3031,13 +3028,11 @@ void CopyURL(BrowserWindowInterface* browser,
       browser_elements->NotifyEvent(kBrowserViewElementId, kUrlCopiedEventId);
     }
   }
-  if (toast_features::IsEnabled(toast_features::kLinkCopiedToast)) {
-    ToastController* const toast_controller = ToastController::From(browser);
-    if (toast_controller) {
-      ToastParams params(ToastId::kLinkCopied);
-      params.body_string_cardinality_param = 1;
-      toast_controller->MaybeShowToast(std::move(params));
-    }
+  ToastController* const toast_controller = ToastController::From(browser);
+  if (toast_controller) {
+    ToastParams params(ToastId::kLinkCopied);
+    params.body_string_cardinality_param = 1;
+    toast_controller->MaybeShowToast(std::move(params));
   }
 #endif
 }

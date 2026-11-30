@@ -22,7 +22,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
-#include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/feature_engagement/public/tracker.h"
@@ -303,8 +302,7 @@ void LinkToTextMenuObserver::ExecuteCopyLinkToText() {
   bool copy_allowed_by_policy =
       enterprise_data_protection::IsClipboardCopyAllowedByPolicyForUI(
           proxy_->GetWebContents());
-  if (!copy_allowed_by_policy &&
-      toast_features::IsEnabled(toast_features::kLinkToHighlightCopiedToast)) {
+  if (!copy_allowed_by_policy) {
     callback = base::BindOnce(
         [](base::WeakPtr<content::WebContents> web_contents, bool copied) {
           if (!copied) {
@@ -324,9 +322,7 @@ void LinkToTextMenuObserver::ExecuteCopyLinkToText() {
       shared_highlighting::LinkGenerationCopiedLinkType::
           kCopiedFromNewGeneration);
 
-  if (copy_allowed_by_policy &&
-      toast_features::IsEnabled(toast_features::kLinkToHighlightCopiedToast) &&
-      toast_controller_) {
+  if (copy_allowed_by_policy && toast_controller_) {
     toast_controller_->MaybeShowToast(
         ToastParams(ToastId::kLinkToHighlightCopied));
   }
