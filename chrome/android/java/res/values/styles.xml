@@ -494,17 +494,6 @@ found in the LICENSE file.
         <item name="android:paddingEnd">8dp</item>
     </style>
 
-    <!-- Download Home -->
-    <style name="DateView">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">12dp</item>
-        <item name="android:layout_marginBottom">10dp</item>
-        <item name="android:layout_marginStart">@dimen/list_item_default_margin</item>
-        <item name="android:layout_marginEnd">@dimen/list_item_default_margin</item>
-        <item name="android:textAppearance">@style/TextAppearance.TextMedium.Secondary</item>
-    </style>
-
     <!-- Incognito New Tab Page -->
     <style name="TextAppearance.IncognitoNewTabLearnMoreLinkModern">
         <item name="android:textColor">@color/default_text_color_link_light</item>
@@ -557,9 +546,6 @@ found in the LICENSE file.
     <!-- Scrolling -->
     <style name="DarkModeCompatibleVerticalScrolling">
         <item name="android:scrollbarThumbVertical">@color/default_scroll_thumb</item>
-    </style>
-    <style name="VerticalRecyclerView" parent="android:Widget">
-        <item name="android:scrollbars">vertical</item>
     </style>
 
     <!-- Overflow menu -->
