@@ -244,6 +244,8 @@ bool ShouldShowUniversalOptOutSettings(
         prefs::kSafeBrowsingEnhanced, &_prefChangeRegistrar);
     _prefObserverBridge->ObserveChangesForPreference(
         prefs::kBrowserLockdownModeEnabled, &_localStateChangeRegistrar);
+    _prefObserverBridge->ObserveChangesForPreference(
+        prefs::kOSLockdownModeEnabled, &_localStateChangeRegistrar);
     _syncObserver.reset(new SyncObserverBridge(
         self, SyncServiceFactory::GetForProfile(_profile)));
 
@@ -625,15 +627,19 @@ bool ShouldShowUniversalOptOutSettings(
   return itemDisabled;
 }
 
+- (NSString*)lockdownModeDetailText {
+  PrefService* localState = GetApplicationContext()->GetLocalState();
+  BOOL enabled = localState->GetBoolean(prefs::kBrowserLockdownModeEnabled) ||
+                 localState->GetBoolean(prefs::kOSLockdownModeEnabled);
+  return enabled ? l10n_util::GetNSString(IDS_IOS_SETTING_ON)
+                 : l10n_util::GetNSString(IDS_IOS_SETTING_OFF);
+}
+
 - (TableViewItem*)lockdownModeDetailItem {
-  NSString* detailText = GetApplicationContext()->GetLocalState()->GetBoolean(
-                             prefs::kBrowserLockdownModeEnabled)
-                             ? l10n_util::GetNSString(IDS_IOS_SETTING_ON)
-                             : l10n_util::GetNSString(IDS_IOS_SETTING_OFF);
   _lockdownModeDetailItem =
       [self detailItemWithType:ItemTypeLockdownMode
                           titleId:IDS_IOS_LOCKDOWN_MODE_TITLE
-                       detailText:detailText
+                       detailText:[self lockdownModeDetailText]
           accessibilityIdentifier:kPrivacyLockdownModeCellId];
   return _lockdownModeDetailItem;
 }
@@ -752,6 +758,15 @@ bool ShouldShowUniversalOptOutSettings(
     return;
   }
 
+  // OS Lockdown Mode is updated automatically from WebKit rather than toggled
+  // by the user in Chrome settings, so refresh the row without counting it as a
+  // Privacy & Security settings change for the inline promo.
+  if (preferenceName == prefs::kOSLockdownModeEnabled) {
+    _lockdownModeDetailItem.detailText = [self lockdownModeDetailText];
+    [self reconfigureCellsForItems:@[ _lockdownModeDetailItem ]];
+    return;
+  }
+
   [self enhancedSafeBrowsingInlinePromoTriggerCriteriaMet];
 
   if (preferenceName == prefs::kIosHandoffToOtherDevices) {
@@ -771,11 +786,7 @@ bool ShouldShowUniversalOptOutSettings(
   }
 
   if (preferenceName == prefs::kBrowserLockdownModeEnabled) {
-    NSString* detailText =
-        GetApplicationContext()->GetLocalState()->GetBoolean(preferenceName)
-            ? l10n_util::GetNSString(IDS_IOS_SETTING_ON)
-            : l10n_util::GetNSString(IDS_IOS_SETTING_OFF);
-    _lockdownModeDetailItem.detailText = detailText;
+    _lockdownModeDetailItem.detailText = [self lockdownModeDetailText];
     [self reconfigureCellsForItems:@[ _lockdownModeDetailItem ]];
     return;
   }

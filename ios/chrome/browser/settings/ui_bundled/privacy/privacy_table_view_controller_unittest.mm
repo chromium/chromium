@@ -619,6 +619,52 @@ TEST_P(PrivacyTableViewControllerTest,
   EXPECT_FALSE(HasUniversalOptOutItem());
 }
 
+// Tests that the Lockdown Mode row displays "On" whenever either OS Lockdown
+// Mode or Browser Lockdown Mode is enabled, and updates dynamically on changes.
+TEST_P(PrivacyTableViewControllerTest,
+       TestLockdownModeDetailTextReflectsOSLockdownMode) {
+  PrefService* localState = GetApplicationContext()->GetLocalState();
+  ASSERT_FALSE(localState->GetBoolean(prefs::kBrowserLockdownModeEnabled));
+  ASSERT_FALSE(localState->GetBoolean(prefs::kOSLockdownModeEnabled));
+
+  CreateController();
+  CheckController();
+  const int lockdownSection = NumberOfSections() - 1;
+
+  // Baseline: both browser and OS Lockdown Mode are disabled -> "Off".
+  CheckTextCellTextAndDetailText(
+      l10n_util::GetNSString(IDS_IOS_LOCKDOWN_MODE_TITLE),
+      l10n_util::GetNSString(IDS_IOS_SETTING_OFF), lockdownSection, 0);
+
+  // Enabling OS Lockdown Mode updates the row dynamically to "On".
+  localState->SetBoolean(prefs::kOSLockdownModeEnabled, true);
+  CheckTextCellTextAndDetailText(
+      l10n_util::GetNSString(IDS_IOS_LOCKDOWN_MODE_TITLE),
+      l10n_util::GetNSString(IDS_IOS_SETTING_ON), lockdownSection, 0);
+
+  // Recreating the controller while only OS Lockdown Mode is enabled also shows
+  // "On" initially.
+  DismissAndResetController();
+  CreateController();
+  CheckController();
+  CheckTextCellTextAndDetailText(
+      l10n_util::GetNSString(IDS_IOS_LOCKDOWN_MODE_TITLE),
+      l10n_util::GetNSString(IDS_IOS_SETTING_ON), lockdownSection, 0);
+
+  // Disabling OS Lockdown Mode while Browser Lockdown Mode is enabled keeps
+  // the row "On", and disabling both returns it to "Off".
+  localState->SetBoolean(prefs::kBrowserLockdownModeEnabled, true);
+  localState->SetBoolean(prefs::kOSLockdownModeEnabled, false);
+  CheckTextCellTextAndDetailText(
+      l10n_util::GetNSString(IDS_IOS_LOCKDOWN_MODE_TITLE),
+      l10n_util::GetNSString(IDS_IOS_SETTING_ON), lockdownSection, 0);
+
+  localState->SetBoolean(prefs::kBrowserLockdownModeEnabled, false);
+  CheckTextCellTextAndDetailText(
+      l10n_util::GetNSString(IDS_IOS_LOCKDOWN_MODE_TITLE),
+      l10n_util::GetNSString(IDS_IOS_SETTING_OFF), lockdownSection, 0);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     PrivacyTableViewControllerTestAllConfigs,
     PrivacyTableViewControllerTest,
