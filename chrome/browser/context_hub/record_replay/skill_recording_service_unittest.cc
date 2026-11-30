@@ -73,6 +73,7 @@
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/ax_tree_manager.h"
 #include "ui/accessibility/ax_tree_update.h"
+#include "ui/base/test/mock_base_window.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "url/gurl.h"
@@ -149,6 +150,16 @@ class TestBrowserInstance {
         .WillByDefault(testing::Return(&profile_.get()));
     ON_CALL(mock_bwi_, GetTabStripModel())
         .WillByDefault(testing::Return(&tab_strip_model_));
+    // Chrome-branded Windows builds register
+    // `InstallerDownloaderActiveBrowserWindowTracker` on
+    // `GlobalBrowserCollection`, which dereferences
+    // `browser->GetWindow()->IsActive()` in
+    // `GlobalBrowserCollection::GetActiveBrowser()` when another browser
+    // closes.
+    ON_CALL(mock_bwi_, GetWindow())
+        .WillByDefault(testing::Return(&mock_window_));
+    ON_CALL(std::as_const(mock_bwi_), GetWindow())
+        .WillByDefault(testing::Return(&mock_window_));
     ON_CALL(mock_bwi_, RegisterDidBecomeActive(testing::_))
         .WillByDefault(
             [this](BrowserWindowInterface::DidBecomeActiveCallback cb) {
@@ -181,6 +192,7 @@ class TestBrowserInstance {
   const raw_ref<Profile> profile_;
   TestTabStripModelDelegate tab_strip_model_delegate_;
   TabStripModel tab_strip_model_;
+  testing::NiceMock<ui::MockBaseWindow> mock_window_;
   testing::NiceMock<MockBrowserWindowInterface> mock_bwi_;
   base::RepeatingCallbackList<void(BrowserWindowInterface*)> active_callbacks_;
   base::RepeatingCallbackList<void(BrowserWindowInterface*)> close_callbacks_;
