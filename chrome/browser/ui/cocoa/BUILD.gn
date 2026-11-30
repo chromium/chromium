@@ -315,6 +315,8 @@ source_set("browser_tests") {
 
   sources = [
     "accelerators_cocoa_browsertest.mm",
+    "applescript/applescript_test_utils.h",
+    "applescript/applescript_test_utils.mm",
     "applescript/bookmark_applescript_test_utils.h",
     "applescript/bookmark_applescript_test_utils.mm",
     "applescript/bookmark_folder_applescript_browsertest.mm",
@@ -408,6 +410,12 @@ source_set("browser_tests") {
     "//ui/menus",
     "//ui/views",
     "//ui/views:test_support",
+  ]
+
+  data = [
+    # Source file, but loaded by applescript_test_utils.mm to generate a working
+    # test environment.
+    "applescript/scripting.sdef",
   ]
 }
 

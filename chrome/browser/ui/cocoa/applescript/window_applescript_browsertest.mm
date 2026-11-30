@@ -12,6 +12,7 @@
 #import "chrome/browser/chrome_browser_application_mac.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
+#import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
@@ -200,21 +201,7 @@ IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, ActiveTabViaObject) {
 
 // Verify that InsertWindowAtIndex() works as expected.
 IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, InsertWindowAtIndex) {
-  // When running a script such as `make new window at end`, the NSCreateCommand
-  // looks like:
-  //
-  // Standard Suite.make
-  //  Direct Parameter: (null)
-  //  Receivers: (null)
-  //  Arguments: {
-  //    Location = "<NSPositionalSpecifier: at the end of (null)>";
-  //    ObjectClass = 1668770158;  /* 'cwin' aka cWindow */
-  //  }
-  //
-  // It would be nice to create such an NSScriptCommand and run it through
-  // end-to-end. Alas, actually creating and processing the Apple Event requires
-  // more Foundation machinery than is available in the testing environment. The
-  // best that can be done is verifying the window insertion code.
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
 
   // The existing window will be in the rear, so call it "2".
   WindowAppleScript* window2 =
@@ -224,16 +211,58 @@ IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, InsertWindowAtIndex) {
       [[WindowAppleScript alloc] initWithBrowser:CreateBrowser(GetProfile())];
 
   NSArray<WindowAppleScript*>* windows = GetWindows();
-  EXPECT_EQ(2u, windows.count);
+  ASSERT_EQ(2u, windows.count);
   EXPECT_NSEQ(window1, windows[0]);
   EXPECT_NSEQ(window2, windows[1]);
 
-  WindowAppleScript* windowA =
-      [[WindowAppleScript alloc] initWithBrowser:CreateBrowser(GetProfile())];
-  InsertWindowAtIndex(windowA, 2);
+  // When running a script such as `make new window at end`, the
+  // NSCreateCommand looks like:
+  //
+  // Standard Suite.make
+  //  Direct Parameter: (null)
+  //  Receivers: (null)
+  //  Arguments: {
+  //    Location = "<NSPositionalSpecifier: at the end of (null)>";
+  //    ObjectClass = 1668770158;  /* 'cwin' aka cWindow */
+  //  }
+  //
+  // Create such a command.
+
+  NSScriptSuiteRegistry* registry =
+      NSScriptSuiteRegistry.sharedScriptSuiteRegistry;
+  NSScriptCommandDescription* command_desc =
+      [registry commandDescriptionWithAppleEventClass:kAECoreSuite
+                                    andAppleEventCode:kAECreateElement];
+  NSScriptCommand* command = [command_desc createCommandInstance];
+
+  // Passing `nil` (via a typed local to avoid -Wnonnull) creates an
+  // `<NSPositionalSpecifier: at the end of (null)>` targeting the top-level
+  // application object. Avoid calling `objectSpecifierWithDescriptor:` on
+  // `nullDescriptor`, which fails coercion and sets an error on
+  // NSScriptExecutionContext that aborts specifier evaluation.
+  NSScriptObjectSpecifier* nil_specifier = nil;
+  NSPositionalSpecifier* end_specifier =
+      [[NSPositionalSpecifier alloc] initWithPosition:NSPositionEnd
+                                      objectSpecifier:nil_specifier];
+
+  command.arguments = @{
+    @"Location" : end_specifier,
+    @"ObjectClass" : @(cWindow),
+  };
+
+  NSScriptObjectSpecifier* windowA_specifier;
+  {
+    ScopedCurrentScriptCommand scoped_current_command(command);
+    windowA_specifier = [command executeCommand];
+  }
+  ASSERT_EQ(0, command.scriptErrorNumber);
+  ASSERT_TRUE(
+      [windowA_specifier isKindOfClass:[NSScriptObjectSpecifier class]]);
+  WindowAppleScript* windowA = [windowA_specifier objectsByEvaluatingSpecifier];
+  EXPECT_TRUE([windowA isKindOfClass:[WindowAppleScript class]]);
 
   windows = GetWindows();
-  EXPECT_EQ(3u, windows.count);
+  ASSERT_EQ(3u, windows.count);
   EXPECT_NSEQ(window1, windows[0]);
   EXPECT_NSEQ(window2, windows[1]);
   EXPECT_NSEQ(windowA, windows[2]);
