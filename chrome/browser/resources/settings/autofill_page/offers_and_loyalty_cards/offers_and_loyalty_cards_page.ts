@@ -7,16 +7,24 @@
  * "Your saved info" section. It will allow users to manage their Google Wallet
  * offers and loyalty cards and control whether they are used for autofill.
  */
+import '../../controls/settings_toggle_button.js';
 import '../../settings_page/settings_subpage.js';
 import './loyalty_cards_list.js';
 import './offers_list.js';
 
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import type {SettingsToggleButtonElement} from '../../controls/settings_toggle_button.js';
 import {SettingsViewMixinLit} from '../../settings_page/settings_view_mixin_lit.js';
 
 import {getCss} from './offers_and_loyalty_cards_page.css.js';
 import {getHtml} from './offers_and_loyalty_cards_page.html.js';
+
+export interface SettingsOffersAndLoyaltyCardsPageElement {
+  $: {
+    optInToggle: SettingsToggleButtonElement,
+  };
+}
 
 const SettingsOffersAndLoyaltyCardsPageElementBase =
     SettingsViewMixinLit(CrLitElement);

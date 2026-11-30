@@ -6,19 +6,32 @@ import 'chrome://settings/lazy_load.js';
 
 import {PaymentsManagerImpl} from 'chrome://settings/lazy_load.js';
 import type {SettingsLoyaltyCardsListElement, SettingsOffersAndLoyaltyCardsPageElement, SettingsOffersListElement} from 'chrome://settings/lazy_load.js';
-import {loadTimeData, OpenWindowProxyImpl} from 'chrome://settings/settings.js';
+import {loadTimeData, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {createLoyaltyCardEntry, createWalletDirectOfferEntry, TestPaymentsManager} from './autofill_fake_data.js';
+import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
+
+const OFFERS_AND_LOYALTY_CARDS_ENABLED_PREF_KEY =
+    'autofill.offers_and_loyalty_cards_enabled';
 
 suite('OffersAndLoyaltyCardsPage', function() {
   let paymentsManager: TestPaymentsManager;
   let openWindowProxy: TestOpenWindowProxy;
+  let prefService: PrefService;
 
-  setup(function() {
+  setup(async function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    PrefsBrowserProxy.setInstance(new TestPrefsBrowserProxy([{
+      key: OFFERS_AND_LOYALTY_CARDS_ENABLED_PREF_KEY,
+      type: chrome.settingsPrivate.PrefType.BOOLEAN,
+      value: true,
+    }]));
+    PrefService.resetInstanceForTesting();
+    prefService = PrefService.getInstance();
+    await prefService.whenInitialized();
     paymentsManager = new TestPaymentsManager();
     PaymentsManagerImpl.setInstance(paymentsManager);
     openWindowProxy = new TestOpenWindowProxy();
@@ -46,6 +59,47 @@ suite('OffersAndLoyaltyCardsPage', function() {
     return Array.from(
         list.shadowRoot.querySelectorAll<HTMLElement>('.loyalty-card'));
   }
+
+  test('ShowsOptInToggle', async function() {
+    const page = await setupPage();
+    const toggle = page.$.optInToggle;
+    assertTrue(isVisible(toggle));
+    assertEquals(
+        loadTimeData.getString('offersAndLoyaltyCardsOptInToggleLabel'),
+        toggle.label);
+    assertEquals(
+        loadTimeData.getString('offersAndLoyaltyCardsOptInToggleSubLabel'),
+        toggle.subLabel);
+    assertTrue(toggle.checked);
+  });
+
+  test('OptInToggleReflectsPref', async function() {
+    const page = await setupPage();
+    assertTrue(page.$.optInToggle.checked);
+
+    await prefService.setPrefValue(
+        OFFERS_AND_LOYALTY_CARDS_ENABLED_PREF_KEY, false);
+    await microtasksFinished();
+    assertFalse(page.$.optInToggle.checked);
+  });
+
+  test('OptInToggleUpdatesPref', async function() {
+    const page = await setupPage();
+
+    page.$.optInToggle.click();
+    await microtasksFinished();
+    assertFalse(page.$.optInToggle.checked);
+    assertFalse(
+        prefService.getPref<boolean>(OFFERS_AND_LOYALTY_CARDS_ENABLED_PREF_KEY)
+            .value);
+
+    page.$.optInToggle.click();
+    await microtasksFinished();
+    assertTrue(page.$.optInToggle.checked);
+    assertTrue(
+        prefService.getPref<boolean>(OFFERS_AND_LOYALTY_CARDS_ENABLED_PREF_KEY)
+            .value);
+  });
 
   test('ShowsHeader', async function() {
     const list = getList(await setupPage());
