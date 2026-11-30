@@ -1,0 +1,42 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+if (is_win || is_mac || is_linux) {
+  source_set("test_support") {
+    testonly = true
+    configs += [ "//components/enterprise:extra_warnings" ]
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+
+    public = [ "isolated_mode_browsing_data_browsertest_base.h" ]
+
+    sources = [ "isolated_mode_browsing_data_browsertest_base.cc" ]
+
+    public_deps = [
+      "//base",
+      "//base/test:test_support",
+      "//chrome/test/base:in_process_browser_test",
+      "//components/enterprise/isolated_mode:test_support",
+      "//net:test_support",
+    ]
+
+    deps = [
+      "//chrome/browser:browser_process",
+      "//chrome/browser/download",
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/profiles:profile_manager",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/tabs:tab_strip",
+      "//chrome/common:constants",
+      "//components/download/public/common:public",
+      "//components/enterprise/isolated_mode",
+      "//components/prefs",
+      "//content/public/browser",
+      "//content/public/common",
+      "//content/test:test_support",
+      "//testing/gtest",
+      "//third_party/leveldatabase",
+      "//url",
+    ]
+  }
+}
