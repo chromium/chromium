@@ -285,7 +285,7 @@ def _RunStartupWorkloadAndGetResidency(device, webview_apk_path):
     'android.intent.action.VIEW',
     '--ei',
     'target',
-    '5',
+    '6',
   ]
   device.RunShellCommand(cmd, check_return=True)
 

@@ -14,25 +14,37 @@ import android.webkit.WebView;
 import android.widget.LinearLayout;
 
 import androidx.annotation.IntDef;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewOutcomeReceiver;
+import androidx.webkit.WebViewStartUpConfig;
+import androidx.webkit.WebViewStartUpResult;
+import androidx.webkit.WebViewStartupException;
 
 import org.chromium.base.Log;
 
 import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * An activity to measure the startup time of WebView in various scenarios.
  *
- * Example run:
- *   # Compile dex file for optimized run.
- *   adb shell cmd package compile -m speed -f <webview_package_name>
- *   adb shell killall org.chromium.webview_shell
- *   # Run scenario: CREATE (1). There are other scenarios you can try.
- *   adb shell am start -n org.chromium.webview_shell/.StartupTimeActivity \
- *     -a android.intent.action.VIEW --ei "target" 1
- *   adb logcat | grep WebViewShell
+ * <p>Example run:
  *
- * Then you will see a tuple of durations in ms that the scenario blocked UI thread for each loop in
- * the logcat. Here are empirical sample results for WebView 80 on an internal Go device:
+ * <pre>{@code
+ * # Compile dex file for optimized run.
+ * adb shell cmd package compile -m speed -f <webview_package_name>
+ * adb shell killall org.chromium.webview_shell
+ * # Run scenario: CREATE (1). There are other scenarios you can try.
+ * adb shell am start -n org.chromium.webview_shell/.StartupTimeActivity \
+ *   -a android.intent.action.VIEW --ei "target" 1
+ * adb logcat | grep WebViewShell
+ * }</pre>
+ *
+ * <p>Then you will see a tuple of durations in ms that the scenario blocked UI thread for each loop
+ * in the logcat. Here are empirical sample results for WebView 80 on an internal Go device:
+ *
+ * <pre>
  * +-------------+-------+-----------------+
  * | target name | index | results (ms)    |
  * +-------------+-------+-----------------+
@@ -42,9 +54,10 @@ import java.util.ArrayList;
  * | LOAD        | 3     | (620, 150, 140) |
  * | WORKAROUND  | 4     | (220, 155)      |
  * +-------------+-------+-----------------+
+ * </pre>
  *
- * Note that you need to run this multiple times and ignore the first few runs
- * to get an accurate measurement.
+ * <p>Note that you need to run this multiple times and ignore the first few runs to get an accurate
+ * measurement.
  */
 public class StartupTimeActivity extends Activity {
     private static final String TAG = "WebViewShell";
@@ -56,6 +69,7 @@ public class StartupTimeActivity extends Activity {
     private static final String TARGET_KEY = "target";
 
     private final ArrayList<Long> mEventQueue = new ArrayList<>();
+    private final ExecutorService mBackgroundExecutor = Executors.newCachedThreadPool();
 
     private boolean mFinished;
     // Keep track of the time that the last task was run.
@@ -72,7 +86,8 @@ public class StartupTimeActivity extends Activity {
         Target.ADD_VIEW,
         Target.LOAD,
         Target.WORKAROUND,
-        Target.GET_DEFAULT_USER_AGENT
+        Target.GET_DEFAULT_USER_AGENT,
+        Target.START_UP_WEBVIEW
     })
     @interface Target {
         int DO_NOTHING = 0;
@@ -81,6 +96,7 @@ public class StartupTimeActivity extends Activity {
         int LOAD = 3;
         int WORKAROUND = 4;
         int GET_DEFAULT_USER_AGENT = 5;
+        int START_UP_WEBVIEW = 6;
     }
 
     private final Runnable mUiBlockingTaskTracker =
@@ -147,6 +163,12 @@ public class StartupTimeActivity extends Activity {
                 TIME_TO_WAIT_BEFORE_START_MS);
     }
 
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        mBackgroundExecutor.shutdown();
+    }
+
     private void runScenario(@Target int target) {
         mUiBlockingTaskTracker.run();
         switch (target) {
@@ -198,7 +220,19 @@ public class StartupTimeActivity extends Activity {
                     WebSettings.getDefaultUserAgent(this);
                     break;
                 }
+            case Target.START_UP_WEBVIEW:
+                {
+                    startUpWebView();
+                    break;
+                }
         }
         mHandler.postDelayed(mFinishTask, TIME_TO_FINISH_APP_MS);
+    }
+
+    private void startUpWebView() {
+        WebViewStartUpConfig config = new WebViewStartUpConfig.Builder(mBackgroundExecutor).build();
+        WebViewOutcomeReceiver<WebViewStartUpResult, WebViewStartupException> receiver =
+                result -> Log.i(TAG, "WebView startup finished");
+        WebViewCompat.startUpWebView(this, config, receiver);
     }
 }
