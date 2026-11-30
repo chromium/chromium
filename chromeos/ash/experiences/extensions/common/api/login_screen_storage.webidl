@@ -25,19 +25,21 @@ interface LoginScreenStorage {
   // |PromiseValue|: data
   static Promise<DOMString> retrievePersistentData(DOMString ownerId);
 
-  // Stores credentials for later access from the user session. This method
-  // will fail if called while a user session is active.
-  // |extensionId|: ID of the in-session extension that should have access to
-  // these credentials. Credentials stored using this method are deleted on
-  // session exit.
+  // Stores credentials for later access by the target extension (e.g., handoff
+  // between a login-screen extension and its paired in-session extension).
+  // Unlike $(ref:storePersistentData), this method may be called while a user
+  // session is active.
+  // |extensionId|: ID of the extension (in-session or login-screen) that should
+  // have access to these credentials. Credentials stored using this method are
+  // deleted on session exit.
   // |credentials|: The credentials to store.
   static Promise<undefined> storeCredentials(
       DOMString extensionId,
       DOMString credentials);
 
-  // Retrieves credentials that were previosly stored using
+  // Retrieves credentials that were previously stored using
   // $(ref:storeCredentials). The caller's extension ID should be the same as
-  // the extension id passed to the $(ref:storeCredentials).
+  // the extension id passed to $(ref:storeCredentials).
   // |PromiseValue|: data
   static Promise<DOMString> retrieveCredentials();
 };
