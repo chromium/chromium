@@ -465,7 +465,8 @@ IN_PROC_BROWSER_TEST_P(MigrationSingleClientTest,
 
   // 1. Create a pref before migration (toggles to true).
   preferences_helper::ChangeBooleanPref(0, prefs::kShowHomeButton);
-  ASSERT_TRUE(FakeServerPrefMatchesValueChecker(syncer::PREFERENCES,
+  ASSERT_TRUE(FakeServerPrefMatchesValueChecker(GetFakeServer(),
+                                                syncer::PREFERENCES,
                                                 prefs::kShowHomeButton, "true")
                   .Wait());
 
@@ -495,7 +496,8 @@ IN_PROC_BROWSER_TEST_P(MigrationSingleClientTest,
 
   // 4. Modify the pref again after migration (toggles to false).
   preferences_helper::ChangeBooleanPref(0, prefs::kShowHomeButton);
-  ASSERT_TRUE(FakeServerPrefMatchesValueChecker(syncer::PREFERENCES,
+  ASSERT_TRUE(FakeServerPrefMatchesValueChecker(GetFakeServer(),
+                                                syncer::PREFERENCES,
                                                 prefs::kShowHomeButton, "false")
                   .Wait());
 
@@ -519,9 +521,10 @@ IN_PROC_BROWSER_TEST_P(MigrationSingleClientTest,
   ASSERT_TRUE(node);
 
   // Wait until it gets uploaded to the server.
-  ASSERT_TRUE(ServerBookmarksEqualityChecker(
-                  {{IndexedURLTitle(0), GURL(IndexedURL(0))}}, nullptr)
-                  .Wait());
+  ASSERT_TRUE(
+      ServerBookmarksEqualityChecker(
+          GetFakeServer(), {{IndexedURLTitle(0), GURL(IndexedURL(0))}}, nullptr)
+          .Wait());
 
   // Locate our user bookmark entity before migration.
   const std::optional<sync_pb::SyncEntity> bookmark_before =
@@ -557,9 +560,10 @@ IN_PROC_BROWSER_TEST_P(MigrationSingleClientTest,
   SetTitle(0, migrated_node, u"New Title");
 
   // Wait until the modification gets uploaded to the server.
-  ASSERT_TRUE(ServerBookmarksEqualityChecker(
-                  {{u"New Title", GURL(IndexedURL(0))}}, nullptr)
-                  .Wait());
+  ASSERT_TRUE(
+      ServerBookmarksEqualityChecker(
+          GetFakeServer(), {{u"New Title", GURL(IndexedURL(0))}}, nullptr)
+          .Wait());
 
   // 5. Verify the final committed update uses the migrated ID and mutates data.
   const std::optional<sync_pb::SyncEntity> bookmark_final =
@@ -588,6 +592,7 @@ IN_PROC_BROWSER_TEST_P(MigrationSingleClientTest,
 
   // Wait until they get uploaded to the server.
   ASSERT_TRUE(ServerBookmarksEqualityChecker(
+                  GetFakeServer(),
                   {{u"Original Title", GURL("http://modify.com")},
                    {u"To Delete", GURL("http://delete.com")},
                    {u"To Keep", GURL("http://keep.com")}},
@@ -676,7 +681,8 @@ IN_PROC_BROWSER_TEST_P(MigrationSingleClientTest,
     }
   }
 
-  ASSERT_TRUE(ServerBookmarksEqualityChecker(expected_server_bookmarks, nullptr)
+  ASSERT_TRUE(ServerBookmarksEqualityChecker(GetFakeServer(),
+                                             expected_server_bookmarks, nullptr)
                   .Wait());
 }
 
@@ -706,12 +712,12 @@ IN_PROC_BROWSER_TEST_P(MigrationSingleClientTest,
   ASSERT_TRUE(PrefValueChecker(prefs, pref_name, base::Value(true)).Wait());
   ASSERT_TRUE(PrefValueChecker(prefs, pref_to_keep, base::Value(true)).Wait());
   ASSERT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::PREFERENCES, pref_name,
+                  GetFakeServer(), syncer::PREFERENCES, pref_name,
                   preferences_helper::ConvertPrefValueToValueInSpecifics(
                       base::Value(true)))
                   .Wait());
   ASSERT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::PREFERENCES, pref_to_keep,
+                  GetFakeServer(), syncer::PREFERENCES, pref_to_keep,
                   preferences_helper::ConvertPrefValueToValueInSpecifics(
                       base::Value(true)))
                   .Wait());
@@ -735,7 +741,7 @@ IN_PROC_BROWSER_TEST_P(MigrationSingleClientTest,
   // In all cases, pref_to_keep should remain true.
   EXPECT_TRUE(prefs->GetBoolean(pref_to_keep));
   EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::PREFERENCES, pref_to_keep,
+                  GetFakeServer(), syncer::PREFERENCES, pref_to_keep,
                   preferences_helper::ConvertPrefValueToValueInSpecifics(
                       base::Value(true)))
                   .Wait());
@@ -744,7 +750,7 @@ IN_PROC_BROWSER_TEST_P(MigrationSingleClientTest,
     // Preserved. Local should be false, and server should eventually be false.
     EXPECT_FALSE(prefs->GetBoolean(pref_name));
     EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                    syncer::PREFERENCES, pref_name,
+                    GetFakeServer(), syncer::PREFERENCES, pref_name,
                     preferences_helper::ConvertPrefValueToValueInSpecifics(
                         base::Value(false)))
                     .Wait());
@@ -753,7 +759,7 @@ IN_PROC_BROWSER_TEST_P(MigrationSingleClientTest,
     // true.
     EXPECT_TRUE(prefs->GetBoolean(pref_name));
     EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                    syncer::PREFERENCES, pref_name,
+                    GetFakeServer(), syncer::PREFERENCES, pref_name,
                     preferences_helper::ConvertPrefValueToValueInSpecifics(
                         base::Value(true)))
                     .Wait());

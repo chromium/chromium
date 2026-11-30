@@ -489,7 +489,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
   // Commit a new bookmark to check if the next commit message has FCM
   // registration tokens.
   AddFolder(0, GetBookmarkBarNode(0, GetStoreType()), 0, kTitle);
-  ASSERT_TRUE(ServerBookmarksEqualityChecker({{kTitle, GURL()}},
+  ASSERT_TRUE(ServerBookmarksEqualityChecker(GetFakeServer(),
+                                             {{kTitle, GURL()}},
                                              /*cryptographer=*/nullptr)
                   .Wait());
 
@@ -524,7 +525,8 @@ IN_PROC_BROWSER_TEST_P(
   // Commit a new bookmark to check if the next commit message has FCM
   // registration tokens.
   AddFolder(0, GetBookmarkBarNode(0, GetStoreType()), 0, kTitle);
-  ASSERT_TRUE(ServerBookmarksEqualityChecker({{kTitle, GURL()}},
+  ASSERT_TRUE(ServerBookmarksEqualityChecker(GetFakeServer(),
+                                             {{kTitle, GURL()}},
                                              /*cryptographer=*/nullptr)
                   .Wait());
 
@@ -617,16 +619,17 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
   // more GetUpdates request if it was triggered.
   const std::u16string kTitle1 = u"Title 1";
   AddFolder(0, GetBookmarkBarNode(0, GetStoreType()), 0, kTitle1);
-  ASSERT_TRUE(ServerBookmarksEqualityChecker({{kTitle1, GURL()}},
+  ASSERT_TRUE(ServerBookmarksEqualityChecker(GetFakeServer(),
+                                             {{kTitle1, GURL()}},
                                              /*cryptographer=*/nullptr)
                   .Wait());
 
   const std::u16string kTitle2 = u"Title 2";
   AddFolder(0, GetBookmarkBarNode(0, GetStoreType()), 0, kTitle2);
-  ASSERT_TRUE(
-      ServerBookmarksEqualityChecker({{kTitle1, GURL()}, {kTitle2, GURL()}},
-                                     /*cryptographer=*/nullptr)
-          .Wait());
+  ASSERT_TRUE(ServerBookmarksEqualityChecker(
+                  GetFakeServer(), {{kTitle1, GURL()}, {kTitle2, GURL()}},
+                  /*cryptographer=*/nullptr)
+                  .Wait());
 
   EXPECT_EQ(0u, observer.num_nudged_get_updates_for_data_type());
 }

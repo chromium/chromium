@@ -82,7 +82,8 @@ IN_PROC_BROWSER_TEST_P(SyncExponentialBackoffTest, OfflineToOnline) {
   ASSERT_TRUE(AddFolder(0, 0, kFolderTitle1, GetBookmarksStoreType()));
   std::vector<ServerBookmarksEqualityChecker::ExpectedBookmark>
       expected_bookmarks = {{kFolderTitle1, GURL()}};
-  ASSERT_TRUE(ServerBookmarksEqualityChecker(expected_bookmarks,
+  ASSERT_TRUE(ServerBookmarksEqualityChecker(GetFakeServer(),
+                                             expected_bookmarks,
                                              /*cryptographer=*/nullptr)
                   .Wait());
 
@@ -109,7 +110,8 @@ IN_PROC_BROWSER_TEST_P(SyncExponentialBackoffTest, OfflineToOnline) {
 
   // Verify that sync was able to recover.
   expected_bookmarks.push_back({kFolderTitle2, GURL()});
-  EXPECT_TRUE(ServerBookmarksEqualityChecker(expected_bookmarks,
+  EXPECT_TRUE(ServerBookmarksEqualityChecker(GetFakeServer(),
+                                             expected_bookmarks,
                                              /*cryptographer=*/nullptr)
                   .Wait());
 
@@ -126,7 +128,8 @@ IN_PROC_BROWSER_TEST_P(SyncExponentialBackoffTest, ServerRedirect) {
 
   // Add an item and ensure that sync is successful.
   ASSERT_TRUE(AddFolder(0, 0, u"folder1", GetBookmarksStoreType()));
-  ASSERT_TRUE(ServerBookmarksEqualityChecker({{u"folder1", GURL()}},
+  ASSERT_TRUE(ServerBookmarksEqualityChecker(GetFakeServer(),
+                                             {{u"folder1", GURL()}},
                                              /*cryptographer=*/nullptr)
                   .Wait());
 
@@ -147,7 +150,8 @@ IN_PROC_BROWSER_TEST_P(SyncExponentialBackoffTest, InternalServerError) {
 
   // Add an item and ensure that sync is successful.
   ASSERT_TRUE(AddFolder(0, 0, u"folder1", GetBookmarksStoreType()));
-  ASSERT_TRUE(ServerBookmarksEqualityChecker({{u"folder1", GURL()}},
+  ASSERT_TRUE(ServerBookmarksEqualityChecker(GetFakeServer(),
+                                             {{u"folder1", GURL()}},
                                              /*cryptographer=*/nullptr)
                   .Wait());
 
@@ -168,7 +172,8 @@ IN_PROC_BROWSER_TEST_P(SyncExponentialBackoffTest, TransientErrorTest) {
 
   // Add an item and ensure that sync is successful.
   ASSERT_TRUE(AddFolder(0, 0, u"folder1", GetBookmarksStoreType()));
-  ASSERT_TRUE(ServerBookmarksEqualityChecker({{u"folder1", GURL()}},
+  ASSERT_TRUE(ServerBookmarksEqualityChecker(GetFakeServer(),
+                                             {{u"folder1", GURL()}},
                                              /*cryptographer=*/nullptr)
                   .Wait());
 

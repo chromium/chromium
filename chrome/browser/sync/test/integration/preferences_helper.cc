@@ -240,10 +240,12 @@ bool ClearedPrefMatchChecker::IsExitConditionSatisfied(std::ostream* os) {
 }
 
 FakeServerPrefMatchesValueChecker::FakeServerPrefMatchesValueChecker(
+    fake_server::FakeServer* fake_server,
     syncer::DataType data_type,
     const std::string& pref_name,
     const std::string& expected_value)
-    : data_type_(data_type),
+    : FakeServerMatchStatusChecker(fake_server),
+      data_type_(data_type),
       pref_name_(pref_name),
       expected_value_(expected_value) {
   CHECK(data_type_ == syncer::DataType::PREFERENCES ||

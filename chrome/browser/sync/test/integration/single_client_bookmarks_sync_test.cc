@@ -2100,7 +2100,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientBookmarksSyncTest,
 
   // Wait until the local bookmark gets committed.
   ASSERT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {{kTitle, /*url=*/GURL()}},
+                  GetFakeServer(), {{kTitle, /*url=*/GURL()}},
                   /*cryptographer=*/nullptr)
                   .Wait());
 
@@ -2135,7 +2135,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientBookmarksSyncTest,
       CommittedAllNudgedChangesChecker(GetSyncService(kSingleProfileIndex))
           .Wait());
   ASSERT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {{title, GURL(kBookmarkPageUrl)}},
+                  GetFakeServer(), {{title, GURL(kBookmarkPageUrl)}},
                   /*cryptographer=*/nullptr)
                   .Wait());
 
@@ -2168,7 +2168,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientBookmarksSyncTest,
 
   // Ensure that the new title eventually makes it to the server.
   ASSERT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {{new_title, url}},
+                  GetFakeServer(), {{new_title, url}},
                   /*cryptographer=*/nullptr)
                   .Wait());
 
@@ -2271,7 +2271,7 @@ IN_PROC_BROWSER_TEST_P(
 
   ASSERT_TRUE(SetupSync());
   ASSERT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {{title, /*url=*/GURL()}},
+                  GetFakeServer(), {{title, /*url=*/GURL()}},
                   /*cryptographer=*/nullptr)
                   .Wait());
 }
@@ -3068,7 +3068,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientBookmarksWithAccountStorageSyncTest,
               model->bookmark_bar_node(),
               /*index=*/1);
   EXPECT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {}, /*cryptographer=*/nullptr)
+                  GetFakeServer(), {}, /*cryptographer=*/nullptr)
                   .Wait());
   EXPECT_THAT(model->account_bookmark_bar_node()->children(), IsEmpty());
   EXPECT_THAT(model->bookmark_bar_node()->children(),
@@ -3080,6 +3080,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientBookmarksWithAccountStorageSyncTest,
               model->account_bookmark_bar_node(),
               /*index=*/0);
   EXPECT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
+                  GetFakeServer(),
                   {{kInitiallyLocalTitle, GURL()},
                    {kInitiallyLocalNestedBookmarkTitle,
                     kInitiallyLocalNestedBookmarkUrl}},
@@ -3217,7 +3218,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientBookmarksWithAccountStorageSyncTest,
       ->TriggerLocalDataMigration({syncer::BOOKMARKS});
 
   EXPECT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {{kTitle1, kUrl1}, {kTitle2, kUrl2}},
+                  GetFakeServer(), {{kTitle1, kUrl1}, {kTitle2, kUrl2}},
                   /*cryptographer=*/nullptr)
                   .Wait());
   EXPECT_THAT(model->account_bookmark_bar_node()->children(),
@@ -3273,7 +3274,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientBookmarksWithAccountStorageSyncTest,
           {{syncer::BOOKMARKS, {bookmark1->id()}}});
 
   EXPECT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {{kTitle1, kUrl1}},
+                  GetFakeServer(), {{kTitle1, kUrl1}},
                   /*cryptographer=*/nullptr)
                   .Wait());
   EXPECT_THAT(model->account_bookmark_bar_node()->children(),
@@ -3467,6 +3468,7 @@ IN_PROC_BROWSER_TEST_F(
 
   ASSERT_TRUE(SetupSyncWithMode(SetupSyncMode::kSyncTheFeature));
   ASSERT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
+                  GetFakeServer(),
                   {{kTitle1, /*url=*/GURL()}, {kTitle2, /*url=*/GURL()}},
                   /*cryptographer=*/nullptr)
                   .Wait());
@@ -3628,6 +3630,7 @@ IN_PROC_BROWSER_TEST_F(
 
   ASSERT_TRUE(SetupSyncWithMode(SetupSyncMode::kSyncTheFeature));
   ASSERT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
+                  GetFakeServer(),
                   {{kSocialTitle, GURL()},
                    {kTwitterTitle, kTwitterUrl},
                    {kLinkedInTitle, kLinkedInUrl},

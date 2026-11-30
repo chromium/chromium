@@ -179,7 +179,9 @@ class ClearedPrefMatchChecker : public PrefMatchChecker {
 class FakeServerPrefMatchesValueChecker
     : public fake_server::FakeServerMatchStatusChecker {
  public:
-  FakeServerPrefMatchesValueChecker(syncer::DataType data_type,
+  // `fake_server` must not be null and must outlive `this`.
+  FakeServerPrefMatchesValueChecker(fake_server::FakeServer* fake_server,
+                                    syncer::DataType data_type,
                                     const std::string& pref_name,
                                     const std::string& expected_value);
 

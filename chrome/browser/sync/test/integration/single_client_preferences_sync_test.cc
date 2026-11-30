@@ -176,7 +176,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientPreferencesSyncTest, Sanity) {
       !GetPrefs(/*index=*/0)->GetBoolean(prefs::kEnableDoNotTrack);
   ChangeBooleanPref(0, prefs::kEnableDoNotTrack);
   EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::DataType::PREFERENCES, prefs::kEnableDoNotTrack,
+                  GetFakeServer(), syncer::DataType::PREFERENCES,
+                  prefs::kEnableDoNotTrack,
                   ConvertPrefValueToValueInSpecifics(base::Value(new_value)))
                   .Wait());
   EXPECT_EQ(GetPrefs(/*index=*/0)->GetBoolean(prefs::kEnableDoNotTrack),
@@ -404,7 +405,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientPreferencesSyncTest,
 
   // Change is synced to account.
   EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::DataType::PREFERENCES,
+                  GetFakeServer(), syncer::DataType::PREFERENCES,
                   sync_preferences::kSyncablePrefForTesting,
                   ConvertPrefValueToValueInSpecifics(base::Value("new value")))
                   .Wait());
@@ -448,7 +449,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientPreferencesSyncTest,
 
   // Change is synced to account.
   EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::DataType::PREFERENCES,
+                  GetFakeServer(), syncer::DataType::PREFERENCES,
                   sync_preferences::kSyncablePrefForTesting,
                   ConvertPrefValueToValueInSpecifics(base::Value("new value")))
                   .Wait());
@@ -456,7 +457,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientPreferencesSyncTest,
   // synced to the new value.
   EXPECT_TRUE(
       FakeServerPrefMatchesValueChecker(
-          syncer::DataType::PREFERENCES, kNonSyncablePref,
+          GetFakeServer(), syncer::DataType::PREFERENCES, kNonSyncablePref,
           ConvertPrefValueToValueInSpecifics(base::Value("account value")))
           .Wait());
 }
@@ -571,7 +572,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientPreferencesSyncTest,
   // New value is synced to account.
   EXPECT_TRUE(
       FakeServerPrefMatchesValueChecker(
-          syncer::DataType::PREFERENCES,
+          GetFakeServer(), syncer::DataType::PREFERENCES,
           sync_preferences::kSyncableHistorySensitiveListPrefForTesting,
           ConvertPrefValueToValueInSpecifics(base::Value(new_value.Clone())))
           .Wait());
@@ -1153,7 +1154,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientPreferencesWithAccountStorageMergeSyncTest,
                                   .Set("facebook.com", "allow")
                                   .Set("microsoft.com", "deny");
   EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::DataType::PREFERENCES,
+                  GetFakeServer(), syncer::DataType::PREFERENCES,
                   sync_preferences::kSyncableMergeableDictPrefForTesting,
                   ConvertPrefValueToValueInSpecifics(
                       base::Value(updated_server_value.Clone())))
@@ -1270,7 +1271,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientPreferencesWithAccountStorageMergeSyncTest,
   // No standard unmerging logic exists for list prefs and hence, updated value
   // is written to the account store and the local store.
   EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::DataType::PREFERENCES,
+                  GetFakeServer(), syncer::DataType::PREFERENCES,
                   sync_preferences::kSyncableMergeableListPrefForTesting,
                   ConvertPrefValueToValueInSpecifics(
                       base::Value(updated_value.Clone())))
@@ -1388,7 +1389,7 @@ IN_PROC_BROWSER_TEST_P(
 
   ASSERT_TRUE(
       FakeServerPrefMatchesValueChecker(
-          syncer::DataType::PREFERENCES,
+          GetFakeServer(), syncer::DataType::PREFERENCES,
           sync_preferences::kSyncableMergeableDictPrefForTesting,
           ConvertPrefValueToValueInSpecifics(base::Value(
               base::DictValue()
@@ -1487,13 +1488,13 @@ IN_PROC_BROWSER_TEST_P(
                        initial_dict.Clone());
   ASSERT_TRUE(
       FakeServerPrefMatchesValueChecker(
-          syncer::DataType::PREFERENCES,
+          GetFakeServer(), syncer::DataType::PREFERENCES,
           sync_preferences::kSyncableMergeableListPrefForTesting,
           ConvertPrefValueToValueInSpecifics(base::Value(initial_list.Clone())))
           .Wait());
   ASSERT_TRUE(
       FakeServerPrefMatchesValueChecker(
-          syncer::DataType::PREFERENCES,
+          GetFakeServer(), syncer::DataType::PREFERENCES,
           sync_preferences::kSyncableMergeableDictPrefForTesting,
           ConvertPrefValueToValueInSpecifics(base::Value(initial_dict.Clone())))
           .Wait());
@@ -2240,7 +2241,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientPreferencesSyncTest,
       sync_preferences::kSyncableAlwaysSyncingPriorityPrefForTesting, "value2");
   EXPECT_TRUE(
       FakeServerPrefMatchesValueChecker(
-          syncer::PRIORITY_PREFERENCES,
+          GetFakeServer(), syncer::PRIORITY_PREFERENCES,
           sync_preferences::kSyncableAlwaysSyncingPriorityPrefForTesting,
           ConvertPrefValueToValueInSpecifics(base::Value("value2")))
           .Wait());
@@ -2290,7 +2291,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientPreferencesSyncTest,
                          "value2");
   // The regular syncable pref is  synced.
   EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::PRIORITY_PREFERENCES,
+                  GetFakeServer(), syncer::PRIORITY_PREFERENCES,
                   sync_preferences::kSyncablePriorityPrefForTesting,
                   ConvertPrefValueToValueInSpecifics(base::Value("value2")))
                   .Wait());
@@ -2482,7 +2483,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientPreferencesSyncTest,
 
   // Change is synced to account.
   EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::DataType::PREFERENCES,
+                  GetFakeServer(), syncer::DataType::PREFERENCES,
                   sync_preferences::kSyncableAccountScopedPrefForTesting,
                   ConvertPrefValueToValueInSpecifics(base::Value("new value")))
                   .Wait());

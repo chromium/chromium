@@ -546,7 +546,7 @@ IN_PROC_BROWSER_TEST_P(
   // The client should decrypt the update and re-commit an unencrypted version.
   EXPECT_TRUE(bookmarks_helper::BookmarksTitleChecker(0, kTitle, 1).Wait());
   EXPECT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {{kTitle, kUrl}},
+                  GetFakeServer(), {{kTitle, kUrl}},
                   /*cryptographer=*/nullptr)
                   .Wait());
 }

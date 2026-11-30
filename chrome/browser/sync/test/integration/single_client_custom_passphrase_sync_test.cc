@@ -123,7 +123,7 @@ class SingleClientCustomPassphraseSyncTest
       const std::string& passphrase) {
     std::unique_ptr<Cryptographer> cryptographer =
         CreateCryptographerFromServerNigori(passphrase);
-    return ServerBookmarksEqualityChecker(expected_bookmarks,
+    return ServerBookmarksEqualityChecker(GetFakeServer(), expected_bookmarks,
                                           cryptographer.get())
         .Wait();
   }
@@ -131,7 +131,7 @@ class SingleClientCustomPassphraseSyncTest
   bool WaitForUnencryptedServerBookmarks(
       const std::vector<ServerBookmarksEqualityChecker::ExpectedBookmark>&
           expected_bookmarks) {
-    return ServerBookmarksEqualityChecker(expected_bookmarks,
+    return ServerBookmarksEqualityChecker(GetFakeServer(), expected_bookmarks,
                                           /*cryptographer=*/nullptr)
         .Wait();
   }

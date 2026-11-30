@@ -198,9 +198,10 @@ IN_PROC_BROWSER_TEST_P(SyncErrorTest, UpgradeClientErrorDuringIncrementalSync) {
 
   const BookmarkNode* node1 = AddFolder(0, 0, u"title1", GetStoreType());
   SetTitle(0, node1, u"new_title1");
-  ASSERT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {{u"new_title1", GURL()}}, /*cryptographer=*/nullptr)
-                  .Wait());
+  ASSERT_TRUE(
+      bookmarks_helper::ServerBookmarksEqualityChecker(
+          GetFakeServer(), {{u"new_title1", GURL()}}, /*cryptographer=*/nullptr)
+          .Wait());
 
   std::string description = "Not My Fault";
   std::string url = "www.google.com";
@@ -297,9 +298,10 @@ IN_PROC_BROWSER_TEST_P(SyncErrorTest, ClientDataObsoleteTest) {
 
   const BookmarkNode* node1 = AddFolder(0, 0, u"title1", GetStoreType());
   SetTitle(0, node1, u"new_title1");
-  ASSERT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {{u"new_title1", GURL()}}, /*cryptographer=*/nullptr)
-                  .Wait());
+  ASSERT_TRUE(
+      bookmarks_helper::ServerBookmarksEqualityChecker(
+          GetFakeServer(), {{u"new_title1", GURL()}}, /*cryptographer=*/nullptr)
+          .Wait());
 
   // Remember cache_guid before actionable error.
   syncer::SyncStatus status;
@@ -329,9 +331,10 @@ IN_PROC_BROWSER_TEST_P(SyncErrorTest, EncryptionObsoleteErrorTest) {
 
   const BookmarkNode* node1 = AddFolder(0, 0, u"title1", GetStoreType());
   SetTitle(0, node1, u"new_title1");
-  ASSERT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {{u"new_title1", GURL()}}, /*cryptographer=*/nullptr)
-                  .Wait());
+  ASSERT_TRUE(
+      bookmarks_helper::ServerBookmarksEqualityChecker(
+          GetFakeServer(), {{u"new_title1", GURL()}}, /*cryptographer=*/nullptr)
+          .Wait());
 
   GetFakeServer()->TriggerActionableProtocolError(
       sync_pb::SyncEnums::ENCRYPTION_OBSOLETE, "Not My Fault", "www.google.com",
@@ -367,9 +370,10 @@ IN_PROC_BROWSER_TEST_P(SyncErrorTest, DisableDatatypeWhileRunning) {
 
   const BookmarkNode* node1 = AddFolder(0, 0, u"title1", GetStoreType());
   SetTitle(0, node1, u"new_title1");
-  ASSERT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {{u"new_title1", GURL()}}, /*cryptographer=*/nullptr)
-                  .Wait());
+  ASSERT_TRUE(
+      bookmarks_helper::ServerBookmarksEqualityChecker(
+          GetFakeServer(), {{u"new_title1", GURL()}}, /*cryptographer=*/nullptr)
+          .Wait());
 }
 
 // Tests that the unsynced entity will be eventually committed even after failed
@@ -431,7 +435,8 @@ IN_PROC_BROWSER_TEST_P(SyncErrorTest, ShouldThrottleOneDatatypeButNotOthers) {
   // Set the preference to false initially which should get synced.
   GetProfile(0)->GetPrefs()->SetBoolean(prefs::kHomePageIsNewTabPage, false);
   EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::DataType::PREFERENCES, prefs::kHomePageIsNewTabPage,
+                  GetFakeServer(), syncer::DataType::PREFERENCES,
+                  prefs::kHomePageIsNewTabPage,
                   preferences_helper::ConvertPrefValueToValueInSpecifics(
                       base::Value(false)))
                   .Wait());
@@ -447,7 +452,7 @@ IN_PROC_BROWSER_TEST_P(SyncErrorTest, ShouldThrottleOneDatatypeButNotOthers) {
 
   // The bookmark should get committed successfully.
   EXPECT_TRUE(bookmarks_helper::ServerBookmarksEqualityChecker(
-                  {{kBookmarkFolderTitle, GURL()}},
+                  GetFakeServer(), {{kBookmarkFolderTitle, GURL()}},
                   /*cryptographer=*/nullptr)
                   .Wait());
 
@@ -467,9 +472,9 @@ IN_PROC_BROWSER_TEST_P(SyncErrorTest, ShouldThrottleOneDatatypeButNotOthers) {
 
   // Eventually (depending on throttling delay, which is short in tests) the
   // preference should be committed.
-  EXPECT_TRUE(FakeServerPrefMatchesValueChecker(syncer::DataType::PREFERENCES,
-                                                prefs::kHomePageIsNewTabPage,
-                                                "true")
+  EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
+                  GetFakeServer(), syncer::DataType::PREFERENCES,
+                  prefs::kHomePageIsNewTabPage, "true")
                   .Wait());
   EXPECT_EQ(GetThrottledDataTypes(GetSyncService(0)), syncer::DataTypeSet());
 }

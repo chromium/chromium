@@ -87,7 +87,8 @@ IN_PROC_BROWSER_TEST_F(SingleClientOsPreferencesSyncTest, Sanity) {
                    ash::kShelfAlignmentRight);
   EXPECT_TRUE(
       FakeServerPrefMatchesValueChecker(
-          syncer::DataType::OS_PREFERENCES, ash::prefs::kShelfAlignment,
+          GetFakeServer(), syncer::DataType::OS_PREFERENCES,
+          ash::prefs::kShelfAlignment,
           ConvertToSyncedPrefValue(base::Value(ash::kShelfAlignmentRight)))
           .Wait());
   EXPECT_THAT(GetPrefs(/*index=*/0)->GetString(ash::prefs::kShelfAlignment),
@@ -108,11 +109,12 @@ IN_PROC_BROWSER_TEST_F(SingleClientOsPreferencesSyncTest,
       ->Set(kOsPriorityPreferenceKey, kOsPriorityPreferenceNewValue);
 
   EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::DataType::OS_PREFERENCES, kOsPreferenceKey,
+                  GetFakeServer(), syncer::DataType::OS_PREFERENCES,
+                  kOsPreferenceKey,
                   ConvertToSyncedPrefValue(kOsPreferenceNewValue))
                   .Wait());
   EXPECT_TRUE(FakeServerPrefMatchesValueChecker(
-                  syncer::DataType::OS_PRIORITY_PREFERENCES,
+                  GetFakeServer(), syncer::DataType::OS_PRIORITY_PREFERENCES,
                   kOsPriorityPreferenceKey,
                   ConvertToSyncedPrefValue(kOsPriorityPreferenceNewValue))
                   .Wait());
