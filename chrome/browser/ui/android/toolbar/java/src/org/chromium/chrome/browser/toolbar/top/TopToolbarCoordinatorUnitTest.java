@@ -27,6 +27,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 
+import org.chromium.base.Callback;
 import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
@@ -130,7 +131,7 @@ public class TopToolbarCoordinatorUnitTest {
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private SnackbarManager mSnackbarManager;
     @Mock private Runnable mOnSigninTapped;
-    @Mock private Runnable mOnDownloadButtonClicked;
+    @Mock private Callback<Boolean> mOnDownloadButtonClicked;
     @Mock private View.OnLongClickListener mGlicLongClickListener;
 
     private final MonotonicObservableSupplier<AppMenuButtonHelper> mAppMenuButtonHelperSupplier =

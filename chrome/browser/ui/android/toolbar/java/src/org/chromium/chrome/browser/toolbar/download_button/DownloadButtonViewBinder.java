@@ -8,6 +8,7 @@ import android.view.View;
 
 import androidx.appcompat.widget.TooltipCompat;
 
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.toolbar.download_button.DownloadProgressRingDrawable.RingStatus;
 import org.chromium.ui.modelutil.PropertyKey;
@@ -21,7 +22,12 @@ final class DownloadButtonViewBinder {
             view.setVisibility(
                     model.get(DownloadButtonProperties.IS_VISIBLE) ? View.VISIBLE : View.GONE);
         } else if (DownloadButtonProperties.ON_CLICK.equals(propertyKey)) {
-            view.getButton().setOnClickListener(model.get(DownloadButtonProperties.ON_CLICK));
+            Callback<Boolean> onClick = model.get(DownloadButtonProperties.ON_CLICK);
+            View.OnClickListener listener =
+                    onClick == null
+                            ? null
+                            : v -> onClick.onResult(view.consumeLastClickFromTouchscreen());
+            view.getButton().setOnClickListener(listener);
         } else if (DownloadButtonProperties.TINT.equals(propertyKey)) {
             view.setTint(model.get(DownloadButtonProperties.TINT));
         } else if (DownloadButtonProperties.IS_INCOGNITO.equals(propertyKey)) {

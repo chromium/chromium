@@ -66,8 +66,8 @@ found in the LICENSE file.
                 android:textAppearance="@style/TextAppearance.TextMedium.Secondary" />
         </LinearLayout>
 
-        <!-- Shown by DownloadTrayItemView while hovered, focused, or without a precision
-             pointer. -->
+        <!-- Shown by DownloadTrayItemView while hovered, focused, interacting via touch, or
+             without a precision pointer. -->
         <LinearLayout
             android:id="@+id/download_tray_item_actions"
             android:layout_width="wrap_content"

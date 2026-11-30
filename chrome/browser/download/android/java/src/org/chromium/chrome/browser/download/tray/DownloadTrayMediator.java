@@ -69,8 +69,13 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
          */
         boolean showCompletions(View anchor, ModelList rows);
 
-        /** As {@link #showCompletions}, but shows {@code rows} as the full tray. */
-        boolean showFullTray(View anchor, ModelList rows);
+        /**
+         * As {@link #showCompletions}, but shows {@code rows} as the full tray.
+         *
+         * @param openedByTouch Whether the tray was opened via touchscreen, so row action buttons
+         *     start visible even when a precision pointer is attached.
+         */
+        boolean showFullTray(View anchor, ModelList rows, boolean openedByTouch);
 
         /** Dismisses the popup, if showing. */
         void dismiss();
@@ -200,8 +205,10 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
      * Opens the full tray of this window's recent downloads, or closes it if it is open. As
      * desktop's main view, listed downloads count as acted on, and with nothing to list the
      * download history opens instead.
+     *
+     * @param openedByTouch Whether the toolbar button click came from a touchscreen.
      */
-    void toggleFullTray() {
+    void toggleFullTray(boolean openedByTouch) {
         if (mIsFullTrayShowing) {
             mPopupController.dismiss();
             return;
@@ -222,7 +229,7 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
         // Showing first dismisses any completion popup, which clears the shown rows, so record the
         // new ones only once the tray is showing.
         recordCompletionPopupClosed(CompletionPopupCloseReason.REPLACED_BY_FULL_TRAY);
-        if (!mPopupController.showFullTray(anchor, rows)) {
+        if (!mPopupController.showFullTray(anchor, rows, openedByTouch)) {
             return;
         }
         mShownList = rows;

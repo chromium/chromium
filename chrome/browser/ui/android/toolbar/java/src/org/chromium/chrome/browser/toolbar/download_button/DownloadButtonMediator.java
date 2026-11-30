@@ -9,6 +9,7 @@ import android.content.res.ColorStateList;
 
 import androidx.annotation.ColorInt;
 
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.download.DownloadToolbarButtonState;
@@ -38,13 +39,14 @@ class DownloadButtonMediator implements ThemeColorProvider.ThemeColorObserver {
      * @param context The Android context.
      * @param model The {@link PropertyModel} for the download button.
      * @param themeColorProvider The provider for theme colors.
-     * @param onClickRunnable Callback to invoke when the button is clicked.
+     * @param onClickCallback Callback invoked when the button is clicked; receives whether the
+     *     click came from a touchscreen.
      */
     DownloadButtonMediator(
             Context context,
             PropertyModel model,
             ThemeColorProvider themeColorProvider,
-            Runnable onClickRunnable) {
+            Callback<Boolean> onClickCallback) {
         mContext = context;
         mModel = model;
         mThemeColorProvider = themeColorProvider;
@@ -52,7 +54,7 @@ class DownloadButtonMediator implements ThemeColorProvider.ThemeColorObserver {
         mAccentTint = context.getColorStateList(R.color.default_icon_color_accent1_tint_list);
         mIncognitoAccentTint = context.getColorStateList(R.color.default_icon_color_blue_light);
         mActiveTint = mAccentTint;
-        mModel.set(DownloadButtonProperties.ON_CLICK, v -> onClickRunnable.run());
+        mModel.set(DownloadButtonProperties.ON_CLICK, onClickCallback);
         updateIconAndRing();
         updateContentDescription();
         mThemeColorProvider.addThemeColorObserver(this);

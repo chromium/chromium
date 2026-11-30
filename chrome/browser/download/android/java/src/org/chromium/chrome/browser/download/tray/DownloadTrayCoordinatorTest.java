@@ -47,6 +47,7 @@ import org.chromium.components.offline_items_collection.OfflineContentProvider;
 import org.chromium.components.offline_items_collection.OfflineItem;
 import org.chromium.components.offline_items_collection.OfflineItemState;
 import org.chromium.ui.accessibility.AccessibilityStateTestHelper;
+import org.chromium.ui.base.DeviceInput;
 import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
 import org.chromium.ui.widget.AnchoredPopupWindow;
 
@@ -96,12 +97,17 @@ public class DownloadTrayCoordinatorTest {
         AccessibilityStateTestHelper.uninitializeForTesting();
     }
 
-    private OfflineItem completeDownload() {
+    private OfflineItem inProgressDownload(String id, String title, long timeOffsetMs) {
         OfflineItem item = new OfflineItem();
-        item.id = LegacyHelpers.buildLegacyContentId(/* isOfflinePage= */ false, "a");
-        item.title = "report.pdf";
+        item.id = LegacyHelpers.buildLegacyContentId(/* isOfflinePage= */ false, id);
+        item.title = title;
         item.state = OfflineItemState.IN_PROGRESS;
-        item.creationTimeMs = TimeUtils.currentTimeMillis(); // Within the model's recent window.
+        item.creationTimeMs = TimeUtils.currentTimeMillis() + timeOffsetMs;
+        return item;
+    }
+
+    private OfflineItem completeDownload() {
+        OfflineItem item = inProgressDownload("a", "report.pdf", /* timeOffsetMs= */ 0);
         mModel.onItemsAdded(List.of(item));
         OfflineItem completed = item.clone();
         completed.state = OfflineItemState.COMPLETE;
@@ -154,7 +160,15 @@ public class DownloadTrayCoordinatorTest {
 
     private static void dispatchTouch(View view, int action, float x, float y) {
         MotionEvent event = MotionEvent.obtain(0, 0, action, x, y, /* metaState= */ 0);
+        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
         view.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
+    private static void dispatchMouseHover(View view, int action) {
+        MotionEvent event = MotionEvent.obtain(0, 0, action, 1, 1, /* metaState= */ 0);
+        event.setSource(InputDevice.SOURCE_MOUSE);
+        view.dispatchGenericMotionEvent(event);
         event.recycle();
     }
 
@@ -229,7 +243,7 @@ public class DownloadTrayCoordinatorTest {
                         .expectIntRecord(DownloadTrayMetrics.ACTION_HISTOGRAM, Action.CLOSE)
                         .build();
         completeDownload();
-        mCoordinator.toggleFullTray();
+        mCoordinator.toggleFullTray(/* openedByTouch= */ false);
         View content = shownContent();
         assertEquals(1, shownAdapter().getItemCount());
         assertHasHeaderAndFooter(content, true);
@@ -250,7 +264,7 @@ public class DownloadTrayCoordinatorTest {
     @Test
     public void testFullTray_closesOnOutsideTapsOnly() {
         completeDownload();
-        mCoordinator.toggleFullTray();
+        mCoordinator.toggleFullTray(/* openedByTouch= */ false);
         HistogramWatcher noCloseReason =
                 HistogramWatcher.newBuilder()
                         .expectNoRecords(
@@ -285,7 +299,7 @@ public class DownloadTrayCoordinatorTest {
     @Test
     public void testFullTrayInShortWindow_onlyListShrinks() {
         completeDownload();
-        mCoordinator.toggleFullTray();
+        mCoordinator.toggleFullTray(/* openedByTouch= */ false);
         View content = shownContent();
         View header = content.findViewById(R.id.download_tray_header);
         View list = content.findViewById(R.id.download_tray_list);
@@ -309,11 +323,66 @@ public class DownloadTrayCoordinatorTest {
     @Test
     public void testFullTray_footerOpensDownloadManager() {
         completeDownload();
-        mCoordinator.toggleFullTray();
+        mCoordinator.toggleFullTray(/* openedByTouch= */ false);
         shownContent().findViewById(R.id.download_tray_full_history).performClick();
 
         verify(mDelegate).showDownloadManager(/* isIncognito= */ false);
         assertNull(mCoordinator.getPopupForTesting());
+    }
+
+    @Test
+    public void testFullTray_touchModeShowsActionsAcrossRowsAndHoverSwitchesBack() {
+        DeviceInput.setSupportsPrecisionPointerForTesting(true);
+        mModel.onItemsAdded(
+                List.of(
+                        inProgressDownload("a", "first.pdf", /* timeOffsetMs= */ 0),
+                        inProgressDownload("b", "second.pdf", /* timeOffsetMs= */ 1)));
+
+        // Opened by touch: both actionable rows show their action buttons immediately.
+        mCoordinator.toggleFullTray(/* openedByTouch= */ true);
+        View content = shownContent();
+        RecyclerView list = content.findViewById(R.id.download_tray_list);
+        ShadowLooper.idleMainLooper();
+        assertEquals(2, list.getChildCount());
+        View row0 = list.getChildAt(0);
+        View actions0 = row0.findViewById(R.id.download_tray_item_actions);
+        View actions1 = list.getChildAt(1).findViewById(R.id.download_tray_item_actions);
+        assertEquals(View.VISIBLE, actions0.getVisibility());
+        assertEquals(View.VISIBLE, actions1.getVisibility());
+
+        // Hovering row 0 with a mouse switches the whole tray back to pointer mode.
+        dispatchMouseHover(row0, MotionEvent.ACTION_HOVER_MOVE);
+        assertEquals(View.VISIBLE, actions0.getVisibility());
+        assertEquals(View.GONE, actions1.getVisibility());
+
+        dispatchMouseHover(row0, MotionEvent.ACTION_HOVER_EXIT);
+        assertEquals(View.GONE, actions0.getVisibility());
+        assertEquals(View.GONE, actions1.getVisibility());
+
+        // Touching the header switches the whole tray back to touch mode.
+        View header = content.findViewById(R.id.download_tray_header);
+        int[] headerLocation = new int[2];
+        header.getLocationInWindow(headerLocation);
+        dispatchTouch(
+                header.getRootView(),
+                MotionEvent.ACTION_DOWN,
+                headerLocation[0] + 1,
+                headerLocation[1] + 1);
+        ShadowLooper.idleMainLooper();
+        assertEquals(View.VISIBLE, actions0.getVisibility());
+        assertEquals(View.VISIBLE, actions1.getVisibility());
+
+        // Dismissing and reopening with pointer resets touch-action visibility.
+        mCoordinator.dismiss();
+        mCoordinator.toggleFullTray(/* openedByTouch= */ false);
+        RecyclerView reopenedList = shownContent().findViewById(R.id.download_tray_list);
+        ShadowLooper.idleMainLooper();
+        assertEquals(
+                View.GONE,
+                reopenedList
+                        .getChildAt(0)
+                        .findViewById(R.id.download_tray_item_actions)
+                        .getVisibility());
     }
 
     @Test

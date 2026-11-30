@@ -8,6 +8,9 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.util.AttributeSet;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.widget.FrameLayout;
 
 import androidx.annotation.ColorInt;
@@ -33,6 +36,8 @@ public class DownloadButtonView extends FrameLayout {
     private ChromeImageButton mButton;
     private DownloadProgressRingDrawable mRing;
     private @ColorInt int mBadgeBackgroundColor = Color.TRANSPARENT;
+    private final Runnable mClearLastPressWasTouchscreen = () -> mLastPressWasTouchscreen = false;
+    private boolean mLastPressWasTouchscreen;
 
     /**
      * Constructor for inflating from XML.
@@ -52,6 +57,55 @@ public class DownloadButtonView extends FrameLayout {
         // As the foreground, the ring gets the button's bounds and visibility callbacks for free,
         // draws above the icon, and stays out of the accessibility tree.
         mButton.setForeground(mRing);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        clearLastPressWasTouchscreen();
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_CANCEL) {
+            clearLastPressWasTouchscreen();
+        }
+        boolean handled = super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_DOWN && handled) {
+            mLastPressWasTouchscreen = event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN);
+        } else if (action == MotionEvent.ACTION_UP && mLastPressWasTouchscreen) {
+            // Android posts PerformClick during super.dispatchTouchEvent(ACTION_UP), so posting
+            // here clears the flag right after a click or if the press ended without clicking
+            // (e.g. long-press or drag-off).
+            removeCallbacks(mClearLastPressWasTouchscreen);
+            post(mClearLastPressWasTouchscreen);
+        }
+        return handled;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            clearLastPressWasTouchscreen();
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    /**
+     * Returns whether the press that triggered the current click came from a touchscreen, and
+     * resets the tracked state so subsequent non-touch activations (e.g. accessibility) report
+     * false.
+     */
+    boolean consumeLastClickFromTouchscreen() {
+        boolean fromTouchscreen = mLastPressWasTouchscreen;
+        clearLastPressWasTouchscreen();
+        return fromTouchscreen;
+    }
+
+    private void clearLastPressWasTouchscreen() {
+        mLastPressWasTouchscreen = false;
+        removeCallbacks(mClearLastPressWasTouchscreen);
     }
 
     /**

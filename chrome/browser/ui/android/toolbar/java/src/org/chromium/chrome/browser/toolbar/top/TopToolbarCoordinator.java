@@ -249,7 +249,8 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
      * @param onSigninTapped Runnable to be called when the signin button is tapped.
      * @param downloadButtonStateSupplier Supplies the state the download toolbar button should
      *     display.
-     * @param onDownloadButtonClicked Runnable to be called when the download button is tapped.
+     * @param onDownloadButtonClicked Callback invoked when the download button is clicked; receives
+     *     whether the click came from a touchscreen.
      * @param suppressTabStripAtStart if {@code true}, suppress tab strip when Chrome starts.
      * @param omniboxResourceProvider The {@link OmniboxResourceProvider} for Omnibox resources.
      */
@@ -301,7 +302,7 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
             SnackbarManager snackbarManager,
             Runnable onSigninTapped,
             NonNullObservableSupplier<DownloadToolbarButtonState> downloadButtonStateSupplier,
-            Runnable onDownloadButtonClicked,
+            Callback<Boolean> onDownloadButtonClicked,
             boolean suppressTabStripAtStart,
             OmniboxResourceProvider omniboxResourceProvider) {
         mSuppressTabStripAtStart = suppressTabStripAtStart;

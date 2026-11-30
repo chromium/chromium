@@ -5,8 +5,8 @@
 package org.chromium.chrome.browser.toolbar.download_button;
 
 import android.content.res.ColorStateList;
-import android.view.View;
 
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.WritableBooleanPropertyKey;
@@ -27,8 +27,8 @@ final class DownloadButtonProperties {
     public static final WritableBooleanPropertyKey IS_VISIBLE =
             new WritableBooleanPropertyKey("is_visible");
 
-    /** Click listener for the download button. */
-    public static final WritableObjectPropertyKey<View.OnClickListener> ON_CLICK =
+    /** Click callback for the download button; receives whether the click came from touch. */
+    public static final WritableObjectPropertyKey<Callback<Boolean>> ON_CLICK =
             new WritableObjectPropertyKey<>("on_click");
 
     /** The tint color applied to the download button icon. */

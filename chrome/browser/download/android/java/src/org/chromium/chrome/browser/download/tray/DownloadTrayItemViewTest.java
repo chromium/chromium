@@ -19,6 +19,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
+import org.robolectric.shadows.ShadowInstrumentation;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -35,10 +36,17 @@ public class DownloadTrayItemViewTest {
     private View mSecondaryButton;
     private View mOutsideView;
     private int mSecondaryButtonClicks;
+    private boolean mShowActionsForTouch;
 
     @Before
     public void setUp() {
         DeviceInput.setSupportsPrecisionPointerForTesting(true);
+        initViews();
+        assertTrue(mOutsideView.requestFocus());
+    }
+
+    private void initViews() {
+        mShowActionsForTouch = false;
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(R.style.Theme_BrowserUI_DayNight);
         // The row sits in a window with another focusable view, so that input events and focus
@@ -46,6 +54,12 @@ public class DownloadTrayItemViewTest {
         mRoot = new FrameLayout(activity);
         LayoutInflater.from(activity).inflate(R.layout.download_tray_item_row, mRoot);
         mRow = (DownloadTrayItemView) mRoot.getChildAt(0);
+        mRow.setShowActionsForTouchController(
+                () -> mShowActionsForTouch,
+                showForTouch -> {
+                    mShowActionsForTouch = showForTouch;
+                    mRow.onShowActionsForTouchChanged();
+                });
         mOutsideView = new View(activity);
         mOutsideView.setFocusable(true);
         mRoot.addView(mOutsideView, new FrameLayout.LayoutParams(1, 1));
@@ -54,13 +68,13 @@ public class DownloadTrayItemViewTest {
         mActions = mRow.findViewById(R.id.download_tray_item_actions);
         mPrimaryButton = mRow.findViewById(R.id.download_tray_item_primary_action);
         mSecondaryButton = mRow.findViewById(R.id.download_tray_item_secondary_action);
+        mSecondaryButtonClicks = 0;
         mSecondaryButton.setOnClickListener(v -> mSecondaryButtonClicks++);
         // As a row in progress: nothing to open, and actions.
         mRow.setClickable(false);
         mRow.setFocusable(true);
         mRow.setHasActions(true);
         ShadowLooper.idleMainLooper();
-        assertTrue(mOutsideView.requestFocus());
     }
 
     /** Sends the row's parent a hover or touch {@code action} at ({@code x}, {@code y}). */
@@ -80,6 +94,11 @@ public class DownloadTrayItemViewTest {
 
     private void mouse(int action, float x, float y) {
         dispatch(InputDevice.SOURCE_MOUSE, action, x, y);
+    }
+
+    private void tap(float x, float y) {
+        dispatch(InputDevice.SOURCE_TOUCHSCREEN, MotionEvent.ACTION_DOWN, x, y);
+        dispatch(InputDevice.SOURCE_TOUCHSCREEN, MotionEvent.ACTION_UP, x, y);
     }
 
     @Test
@@ -134,12 +153,8 @@ public class DownloadTrayItemViewTest {
         mouse(MotionEvent.ACTION_HOVER_MOVE, 10, belowRow);
         assertEquals(View.GONE, mActions.getVisibility());
 
-        // A finger has no hover to show them with, and doesn't press what isn't there. Nor does
-        // touch exploration's hover, which isn't a cursor resting on the row, show them.
-        dispatch(InputDevice.SOURCE_TOUCHSCREEN, MotionEvent.ACTION_DOWN, x, y);
-        dispatch(InputDevice.SOURCE_TOUCHSCREEN, MotionEvent.ACTION_UP, x, y);
+        // Touch exploration's hover isn't a cursor resting on the row, so it doesn't show them.
         dispatch(InputDevice.SOURCE_TOUCHSCREEN, MotionEvent.ACTION_HOVER_MOVE, 10, rowMiddle);
-        assertEquals(1, mSecondaryButtonClicks);
         assertEquals(View.GONE, mActions.getVisibility());
 
         // A row removed from under the cursor, e.g. to be reused, hides them again.
@@ -147,6 +162,88 @@ public class DownloadTrayItemViewTest {
         assertEquals(View.VISIBLE, mActions.getVisibility());
         mRoot.removeView(mRow);
         assertEquals(View.GONE, mActions.getVisibility());
+    }
+
+    @Test
+    public void testActions_touchRevealsWithoutAccidentalClickAndHoverSwitchesBack() {
+        float rowMiddle = mRow.getHeight() / 2f;
+        // Hover and exit once so the hidden button retains its previous layout bounds.
+        mouse(MotionEvent.ACTION_HOVER_MOVE, 10, rowMiddle);
+        Rect button = new Rect(0, 0, mSecondaryButton.getWidth(), mSecondaryButton.getHeight());
+        mRow.offsetDescendantRectToMyCoords(mSecondaryButton, button);
+        mouse(MotionEvent.ACTION_HOVER_EXIT, button.centerX(), button.centerY());
+        assertEquals(View.GONE, mActions.getVisibility());
+
+        // First finger tap over the hidden button reveals the actions without clicking it.
+        tap(button.centerX(), button.centerY());
+        assertEquals(View.VISIBLE, mActions.getVisibility());
+        assertEquals(0, mSecondaryButtonClicks);
+
+        // Second finger tap clicks the now-visible button.
+        tap(button.centerX(), button.centerY());
+        assertEquals(1, mSecondaryButtonClicks);
+
+        // Moving a mouse over the row switches back to pointer mode; leaving hides actions again.
+        mouse(MotionEvent.ACTION_HOVER_MOVE, 10, rowMiddle);
+        assertEquals(View.VISIBLE, mActions.getVisibility());
+        mouse(MotionEvent.ACTION_HOVER_EXIT, 10, rowMiddle);
+        assertEquals(View.GONE, mActions.getVisibility());
+
+        // A mouse press without a preceding hover also switches back to pointer mode.
+        tap(10, rowMiddle);
+        assertEquals(View.VISIBLE, mActions.getVisibility());
+        mouse(MotionEvent.ACTION_DOWN, 10, rowMiddle);
+        mouse(MotionEvent.ACTION_CANCEL, 10, rowMiddle);
+        assertEquals(View.GONE, mActions.getVisibility());
+
+        // A recycled row re-attached while touch-action visibility is on picks up the new state.
+        mRoot.removeView(mRow);
+        mShowActionsForTouch = true;
+        mRoot.addView(mRow);
+        assertEquals(View.VISIBLE, mActions.getVisibility());
+    }
+
+    @Test
+    public void testActions_touchOnFocusRevealedButtonStillClicks() {
+        boolean initialInTouchMode = mRow.isInTouchMode();
+        try {
+            // Build the window in touch mode with a focusableInTouchMode parent (like
+            // RecyclerView) so focus moves to the parent (newFocus != null) on touch-mode entry.
+            ShadowInstrumentation.getInstrumentation().setInTouchMode(true);
+            initViews();
+            mRoot.setFocusableInTouchMode(true);
+            mSecondaryButton.setFocusableInTouchMode(true);
+            assertTrue(mSecondaryButton.requestFocus());
+            ShadowLooper.idleMainLooper();
+            assertEquals(View.VISIBLE, mActions.getVisibility());
+
+            Rect button = new Rect(0, 0, mSecondaryButton.getWidth(), mSecondaryButton.getHeight());
+            mRow.offsetDescendantRectToMyCoords(mSecondaryButton, button);
+
+            // Moving focus to the focusableInTouchMode parent without tapping this row hides the
+            // actions once the frame's posted update runs.
+            mSecondaryButton.setFocusableInTouchMode(false);
+            assertTrue(mRoot.requestFocus());
+            assertEquals(View.VISIBLE, mActions.getVisibility());
+            ShadowLooper.idleMainLooper();
+            assertEquals(View.GONE, mActions.getVisibility());
+
+            // Moving focus away right before ACTION_DOWN in the same frame simulates ViewRootImpl
+            // entering touch mode on the tap; the tap must still click the button.
+            mSecondaryButton.setFocusableInTouchMode(true);
+            assertTrue(mSecondaryButton.requestFocus());
+            ShadowLooper.idleMainLooper();
+            assertEquals(View.VISIBLE, mActions.getVisibility());
+            mSecondaryButton.setFocusableInTouchMode(false);
+            assertTrue(mRoot.requestFocus());
+            assertEquals(View.VISIBLE, mActions.getVisibility());
+            tap(button.centerX(), button.centerY());
+            assertEquals(View.VISIBLE, mActions.getVisibility());
+            assertEquals(1, mSecondaryButtonClicks);
+        } finally {
+            ShadowInstrumentation.getInstrumentation().setInTouchMode(initialInTouchMode);
+            ShadowLooper.idleMainLooper();
+        }
     }
 
     @Test

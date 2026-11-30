@@ -2994,12 +2994,12 @@ public class ToolbarManager
         TraceEvent.end("ToolbarManager.initializeWithNative");
     }
 
-    private void onDownloadButtonClicked() {
+    private void onDownloadButtonClicked(boolean openedByTouch) {
         if (mDownloadToolbarButtonController != null) {
             mDownloadToolbarButtonController.recordButtonClicked();
         }
         if (mDownloadTrayCoordinator != null) {
-            mDownloadTrayCoordinator.toggleFullTray();
+            mDownloadTrayCoordinator.toggleFullTray(openedByTouch);
         }
         if (mDownloadToolbarButtonController != null) {
             mDownloadToolbarButtonController.markActioned();
