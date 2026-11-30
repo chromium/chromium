@@ -2101,6 +2101,15 @@ BASE_FEATURE_PARAM(bool,
                    "capture_intercepted_headers",
                    false);
 
+// If true, captured synthetic response headers are stored in
+// `ServiceWorkerDatabase` and hydrated when a synthetic `ServiceWorkerVersion`
+// is created in later navigations or browser sessions.
+BASE_FEATURE_PARAM(bool,
+                   kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions,
+                   &kServiceWorkerSyntheticResponse,
+                   "persist_headers_across_sessions",
+                   false);
+
 // If enabled, force renderer process foregrounded from CommitNavigation to
 // DOMContentLoad (crbug/351953350).
 BASE_FEATURE(

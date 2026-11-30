@@ -1254,12 +1254,13 @@ void ServiceWorkerRegistry::Start(base::TimeTicks start_time) {
         &ServiceWorkerRegistry::DidGetRegisteredStorageKeysOnStartup,
         weak_factory_.GetWeakPtr(), start_time));
     // Synthetic response entries can exist for origins without registrations.
-    // Gate the startup scan on the feature so default flag-off profiles do not
-    // pay an extra Mojo IPC, LevelDB scan, and `ReadResult` UMA sample.
-    // Entries written for a session-only origin are already tracked by
-    // `StoreSyntheticResponseEntry()` and purged on that session's shutdown.
-    if (base::FeatureList::IsEnabled(
-            blink::features::kServiceWorkerSyntheticResponse)) {
+    // Gate the startup scan on `persist_headers_across_sessions` so
+    // non-persistence profiles do not pay an extra Mojo IPC, LevelDB scan, and
+    // `ReadResult` UMA sample. Entries written for a session-only origin are
+    // already tracked by `StoreSyntheticResponseEntry()` and purged on that
+    // session's shutdown.
+    if (blink::features::
+            kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.Get()) {
       GetSyntheticResponseStorageKeys(base::BindOnce(
           &ServiceWorkerRegistry::TrackSyntheticResponseStorageKeys,
           weak_factory_.GetWeakPtr()));

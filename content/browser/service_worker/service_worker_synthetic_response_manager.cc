@@ -20,7 +20,9 @@
 #include "base/trace_event/trace_event.h"
 #include "content/browser/loader/navigation_url_loader.h"
 #include "content/browser/service_worker/service_worker_client.h"
+#include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_fetch_dispatcher.h"
+#include "content/browser/service_worker/service_worker_registry.h"
 #include "content/browser/service_worker/service_worker_synthetic_response_data_pipe_connector.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/common/service_worker/race_network_request_url_loader_client.h"
@@ -167,6 +169,22 @@ blink::mojom::FetchAPIResponsePtr GetFetchAPIResponse(
   return out_response;
 }
 
+void ResetResponseHeadForVersion(ServiceWorkerVersion& version) {
+  // Skip the Mojo IPC and LevelDB delete when `version` holds no cached header
+  // (e.g., `InterceptedResponseHeaderObserver::OnReceiveRedirect()` on a cold
+  // navigation or a concurrent reset).
+  if (!version.GetResponseHeadForSyntheticResponse()) {
+    return;
+  }
+  version.ResetResponseHeadForSyntheticResponse();
+  if (version.context() &&
+      blink::features::
+          kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.Get()) {
+    version.context()->registry().DeleteSyntheticResponseEntries(
+        {version.key()});
+  }
+}
+
 void MaybeStoreResponseHeadForVersion(
     ServiceWorkerVersion& version,
     const network::mojom::URLResponseHead& response_head) {
@@ -184,11 +202,17 @@ void MaybeStoreResponseHeadForVersion(
         std::make_unique<ServiceWorkerVersion::MainScriptResponse>(
             response_head));
     version.SetResponseHeadForSyntheticResponse(response_head.Clone());
+    if (version.context() &&
+        blink::features::
+            kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.Get()) {
+      version.context()->registry().StoreSyntheticResponseEntry(
+          version.key(), version.scope(), response_head.Clone());
+    }
     is_header_stored = true;
-  } else if (version.GetResponseHeadForSyntheticResponse()) {
+  } else {
     // Drop any previously cached header when the latest response no longer
     // opts into synthetic response.
-    version.ResetResponseHeadForSyntheticResponse();
+    ResetResponseHeadForVersion(version);
   }
   base::UmaHistogramBoolean(kHistogramIsHeaderStored, is_header_stored);
 }
@@ -243,7 +267,7 @@ class InterceptedResponseHeaderObserver
       const net::RedirectInfo& redirect_info,
       network::mojom::URLResponseHeadPtr response_head) override {
     if (version_) {
-      version_->ResetResponseHeadForSyntheticResponse();
+      ResetResponseHeadForVersion(*version_);
     }
     forwarding_client_->OnReceiveRedirect(redirect_info,
                                           std::move(response_head));
@@ -607,7 +631,7 @@ void ServiceWorkerSyntheticResponseManager::OnReceiveResponse(
           base::UmaHistogramBoolean(
               kHistogramSyntheticResponseIsSharedProducerPipeValid,
               shared_producer_->pipe.is_valid());
-          version_->ResetResponseHeadForSyntheticResponse();
+          ResetResponseHeadForVersion(*version_);
           NotifyReloading(std::move(shared_producer_->pipe));
           RecordReloadReason(SyntheticResponseReloadReason::kIntercepted);
         } else if (!response_head->headers->HasHeader(kOptInHeaderName)) {
@@ -617,7 +641,7 @@ void ServiceWorkerSyntheticResponseManager::OnReceiveResponse(
           // response does not have the opt-in header. We detect this to clear
           // the stored response head so that the next navigation (reloading)
           // won't trigger the synthetic response again.
-          version_->ResetResponseHeadForSyntheticResponse();
+          ResetResponseHeadForVersion(*version_);
           // We don't need to call NotifyReloading() here because the response
           // body (meta refresh) is already populated by the network service.
           RecordReloadReason(
@@ -637,11 +661,12 @@ void ServiceWorkerSyntheticResponseManager::OnReceiveResponse(
           // ServiceWorker, so this cannot loop, and the next normal navigation
           // reuses the fresh header instead of paying a cold navigation to
           // re-populate it.
-          version_->ResetResponseHeadForSyntheticResponse();
           if (blink::features::
                   kServiceWorkerSyntheticResponseRefreshHeaderOnMismatch
                       .Get()) {
             MaybeSetResponseHead(*response_head);
+          } else {
+            ResetResponseHeadForVersion(*version_);
           }
           NotifyReloading(write_buffer_manager_->ReleaseProducerHandle());
           RecordReloadReason(
@@ -697,7 +722,7 @@ void ServiceWorkerSyntheticResponseManager::OnReceiveRedirect(
     // `OnReceiveRedirect` after `OnReceiveResponse` brings errors in that case.
     // Instead, we reload the navigation as a fallback. In the next navigation,
     // the synthetic response is not enabled because it's a reload navigation.
-    version_->ResetResponseHeadForSyntheticResponse();
+    ResetResponseHeadForVersion(*version_);
     NotifyReloading(write_buffer_manager_->ReleaseProducerHandle());
     RecordReloadReason(SyntheticResponseReloadReason::kRedirect);
     return;

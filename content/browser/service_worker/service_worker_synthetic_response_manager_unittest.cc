@@ -4,17 +4,28 @@
 
 #include "content/browser/service_worker/service_worker_synthetic_response_manager.h"
 
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "content/browser/service_worker/embedded_worker_test_helper.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
+#include "content/browser/service_worker/service_worker_context_wrapper.h"
 #include "content/browser/service_worker/service_worker_registration.h"
+#include "content/browser/service_worker/service_worker_registry.h"
 #include "content/browser/service_worker/service_worker_test_utils.h"
 #include "content/browser/service_worker/service_worker_version.h"
+#include "content/browser/storage_partition_impl.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_browser_context.h"
+#include "content/public/test/test_content_browser_client.h"
+#include "content/public/test/test_utils.h"
+#include "net/http/http_response_headers.h"
+#include "net/http/http_util.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -51,6 +62,14 @@ class MockServiceWorkerStreamCallback
   base::RunLoop run_loop_;
   mojo::Receiver<blink::mojom::ServiceWorkerStreamCallback> receiver_{this};
   bool is_aborted_ = false;
+};
+
+class AllowAllSyntheticResponseBrowserClient : public TestContentBrowserClient {
+ public:
+  bool IsServiceWorkerSyntheticResponseAllowed(BrowserContext* browser_context,
+                                               const GURL& url) override {
+    return true;
+  }
 };
 
 class ServiceWorkerSyntheticResponseManagerTest : public testing::Test {
@@ -113,6 +132,52 @@ class ServiceWorkerSyntheticResponseManagerTest : public testing::Test {
                              network::mojom::URLResponseHeadPtr response_head,
                              mojo::ScopedDataPipeConsumerHandle body = {}) {
     manager->OnReceiveResponse(std::move(response_head), std::move(body));
+  }
+
+  // Precondition: `ContentBrowserClient` must allow synthetic responses for
+  // `client_url`.
+  scoped_refptr<ServiceWorkerRegistration> FindSyntheticRegistration(
+      ServiceWorkerContextCore* context,
+      const GURL& client_url,
+      const blink::StorageKey& key) {
+    base::test::TestFuture<blink::ServiceWorkerStatusCode,
+                           scoped_refptr<ServiceWorkerRegistration>>
+        future;
+    context->registry().FindRegistrationForClientUrl(
+        ServiceWorkerRegistry::Purpose::kNotForNavigation, client_url, key,
+        future.GetCallback());
+    EXPECT_EQ(future.Get<0>(), blink::ServiceWorkerStatusCode::kOk);
+    return std::get<1>(future.Take());
+  }
+
+  network::mojom::URLResponseHeadPtr GetPersistedResponseHead(
+      ServiceWorkerContextCore* context,
+      const blink::StorageKey& key,
+      const GURL& scope) {
+    base::test::TestFuture<
+        storage::mojom::ServiceWorkerSyntheticResponseEntryPtr>
+        future;
+    context->registry().GetSyntheticResponseEntry(key, future.GetCallback());
+    storage::mojom::ServiceWorkerSyntheticResponseEntryPtr entry =
+        future.Take();
+    if (!entry || entry->scope != scope) {
+      return nullptr;
+    }
+    return std::move(entry->response_head);
+  }
+
+  static network::mojom::URLResponseHeadPtr MakeResponseHead(
+      std::string_view csp) {
+    auto response_head = network::mojom::URLResponseHead::New();
+    response_head->headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+        net::HttpUtil::AssembleRawHeaders(
+            base::StrCat({"HTTP/1.1 200 OK\r\n"
+                          "Content-Type: text/html\r\n"
+                          "Service-Worker-Synthetic-Response: ?1\r\n"
+                          "Set-Cookie: sid=secret; Secure; HttpOnly\r\n"
+                          "Content-Security-Policy: ",
+                          csp, "\r\n\r\n"})));
+    return response_head;
   }
 
  protected:
@@ -346,6 +411,146 @@ TEST_F(ServiceWorkerSyntheticResponseManagerTest,
   // 3. A mismatched response without opt-in leaves the stored header cleared.
   run_mismatch(make_head("default-src 'none'", /*opt_in=*/false));
   EXPECT_FALSE(version_->GetResponseHeadForSyntheticResponse());
+}
+
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       PersistHeadersAndClearStorage) {
+  AllowAllSyntheticResponseBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      blink::features::kServiceWorkerSyntheticResponse,
+      {{blink::features::
+            kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.name,
+        "true"}});
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  const GURL client_url("https://example.com/app?q=one");
+  const GURL scope("https://example.com/app");
+  const blink::StorageKey key =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(client_url));
+
+  // 1. A captured header is persisted without cookie headers, and a header
+  // mismatch, which resets the header, deletes the persisted copy.
+  {
+    auto session =
+        std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
+    scoped_refptr<ServiceWorkerRegistration> registration =
+        FindSyntheticRegistration(session->context(), client_url, key);
+    ASSERT_TRUE(registration);
+    scoped_refptr<ServiceWorkerVersion> version =
+        registration->active_version();
+    {
+      ServiceWorkerSyntheticResponseManager manager(version);
+      CallMaybeSetResponseHead(&manager,
+                               *MakeResponseHead("default-src 'self'"));
+    }
+    network::mojom::URLResponseHeadPtr persisted_head =
+        GetPersistedResponseHead(session->context(), key, scope);
+    ASSERT_TRUE(persisted_head);
+    EXPECT_FALSE(persisted_head->headers->HasHeader("Set-Cookie"));
+    EXPECT_TRUE(persisted_head->headers->HasHeaderValue(
+        "Content-Security-Policy", "default-src 'self'"));
+
+    {
+      ServiceWorkerSyntheticResponseManager manager(version);
+      InitializeWriteBufferManager(&manager);
+      MockServiceWorkerStreamCallback stream_callback;
+      SetStreamCallback(&manager, stream_callback.GetRemote());
+      CallOnReceiveResponse(&manager, MakeResponseHead("default-src 'none'"));
+      stream_callback.Wait();
+    }
+    EXPECT_FALSE(version->GetResponseHeadForSyntheticResponse());
+    EXPECT_FALSE(GetPersistedResponseHead(session->context(), key, scope));
+
+    // Leave an entry behind for the next session.
+    ServiceWorkerSyntheticResponseManager manager(version);
+    CallMaybeSetResponseHead(&manager, *MakeResponseHead("default-src 'self'"));
+    ASSERT_TRUE(GetPersistedResponseHead(session->context(), key, scope));
+  }
+
+  // 2. With `persist_headers_across_sessions` disabled (even while the base
+  // feature is enabled), `DeleteForStorageKey()` evicts live headers without
+  // touching persisted storage; with persistence enabled, it clears both.
+  {
+    base::test::ScopedFeatureList persistence_disabled(
+        blink::features::kServiceWorkerSyntheticResponse);
+    auto session =
+        std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
+    ASSERT_TRUE(GetPersistedResponseHead(session->context(), key, scope));
+    scoped_refptr<ServiceWorkerRegistration> registration =
+        FindSyntheticRegistration(session->context(), client_url, key);
+    ASSERT_TRUE(registration);
+    registration->active_version()->SetResponseHeadForSyntheticResponse(
+        MakeResponseHead("default-src 'self'"));
+
+    {
+      base::HistogramTester histogram_tester;
+      base::test::TestFuture<blink::ServiceWorkerStatusCode> delete_future;
+      session->context()->DeleteForStorageKey(key, delete_future.GetCallback());
+      EXPECT_EQ(delete_future.Get(), blink::ServiceWorkerStatusCode::kOk);
+      histogram_tester.ExpectTotalCount("ServiceWorker.Database.WriteResult",
+                                        0);
+    }
+    EXPECT_FALSE(
+        registration->active_version()->GetResponseHeadForSyntheticResponse());
+    EXPECT_TRUE(GetPersistedResponseHead(session->context(), key, scope));
+  }
+  {
+    auto session =
+        std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
+    ASSERT_TRUE(GetPersistedResponseHead(session->context(), key, scope));
+    scoped_refptr<ServiceWorkerRegistration> registration =
+        FindSyntheticRegistration(session->context(), client_url, key);
+    ASSERT_TRUE(registration);
+    registration->active_version()->SetResponseHeadForSyntheticResponse(
+        MakeResponseHead("default-src 'self'"));
+
+    base::test::TestFuture<blink::ServiceWorkerStatusCode> delete_future;
+    session->context()->DeleteForStorageKey(key, delete_future.GetCallback());
+    EXPECT_EQ(delete_future.Get(), blink::ServiceWorkerStatusCode::kOk);
+    EXPECT_FALSE(
+        registration->active_version()->GetResponseHeadForSyntheticResponse());
+    EXPECT_FALSE(GetPersistedResponseHead(session->context(), key, scope));
+  }
+
+  // 3. An off-the-record context keeps captured headers in memory only:
+  // nothing is written to disk and nothing survives into a later session.
+  {
+    base::ScopedTempDir otr_dir;
+    ASSERT_TRUE(otr_dir.CreateUniqueTempDir());
+    {
+      auto otr_browser_context =
+          std::make_unique<TestBrowserContext>(otr_dir.GetPath());
+      otr_browser_context->set_is_off_the_record(true);
+      auto* otr_partition = static_cast<StoragePartitionImpl*>(
+          otr_browser_context->GetDefaultStoragePartition());
+      ServiceWorkerContextCore* otr_context =
+          otr_partition->GetServiceWorkerContext()->context();
+      ASSERT_TRUE(otr_context);
+      EXPECT_TRUE(otr_partition->GetServiceWorkerContext()->is_incognito());
+      scoped_refptr<ServiceWorkerRegistration> registration =
+          FindSyntheticRegistration(otr_context, client_url, key);
+      ASSERT_TRUE(registration);
+      ServiceWorkerSyntheticResponseManager manager(
+          registration->active_version());
+      CallMaybeSetResponseHead(&manager,
+                               *MakeResponseHead("default-src 'self'"));
+      EXPECT_TRUE(registration->active_version()
+                      ->GetResponseHeadForSyntheticResponse());
+      // Stored in the in-memory `ServiceWorkerDatabase` while the session
+      // lives (also flushing the store IPC), without writing to `otr_dir`.
+      EXPECT_TRUE(GetPersistedResponseHead(otr_context, key, scope));
+      // Detach `otr_dir` before `~TestBrowserContext()` deletes its path so we
+      // can inspect the directory and reopen a session on it below.
+      EXPECT_EQ(otr_browser_context->TakePath(), otr_dir.GetPath());
+    }
+    EXPECT_TRUE(base::IsDirectoryEmpty(otr_dir.GetPath()));
+    auto next_session =
+        std::make_unique<EmbeddedWorkerTestHelper>(otr_dir.GetPath());
+    EXPECT_FALSE(GetPersistedResponseHead(next_session->context(), key, scope));
+  }
 }
 
 }  // namespace content

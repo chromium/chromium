@@ -2757,9 +2757,9 @@ TEST_F(ServiceWorkerRegistryTest, RetryInflightCalls_ApplyPolicyUpdates) {
 }
 
 // Synthetic response entries can be stored, read and deleted. Startup origin
-// tracking for session-only purge is gated on the feature so flag-off profiles
-// do not scan on startup, and when enabled it purges persisted entries at
-// shutdown even when the origin has no registration.
+// tracking for session-only purge is gated on persistence being enabled so
+// non-persistence profiles do not scan on startup, and when enabled it purges
+// persisted entries at shutdown even when the origin has no registration.
 TEST_F(ServiceWorkerRegistryTest, SyntheticResponseEntries) {
   const GURL kScope("https://www.example.com/app");
   const blink::StorageKey kKey =
@@ -2777,11 +2777,12 @@ TEST_F(ServiceWorkerRegistryTest, SyntheticResponseEntries) {
   DeleteSyntheticResponseEntries({kKey});
   EXPECT_FALSE(GetSyntheticResponseEntry(kKey));
 
-  // With the feature disabled, startup skips scanning synthetic entries so
-  // session-only policy updates after restart do not track or purge the origin.
+  // With persistence disabled (even when the base feature is enabled), startup
+  // skips scanning synthetic entries so session-only policy updates after
+  // restart do not track or purge the origin.
   {
-    base::test::ScopedFeatureList disabled_feature;
-    disabled_feature.InitAndDisableFeature(
+    base::test::ScopedFeatureList persistence_disabled;
+    persistence_disabled.InitAndEnableFeature(
         blink::features::kServiceWorkerSyntheticResponse);
     StoreSyntheticResponseEntry(kKey, kScope);
     EnsureRemoteCallsAreExecuted();
@@ -2793,10 +2794,14 @@ TEST_F(ServiceWorkerRegistryTest, SyntheticResponseEntries) {
     EXPECT_TRUE(GetSyntheticResponseEntry(kKey));
   }
 
-  // With the feature enabled, startup tracks the persisted entry's origin and
+  // With persistence enabled, startup tracks the persisted entry's origin and
   // purges it at shutdown under the session-only storage policy.
-  base::test::ScopedFeatureList enabled_feature(
-      blink::features::kServiceWorkerSyntheticResponse);
+  base::test::ScopedFeatureList enabled_feature;
+  enabled_feature.InitAndEnableFeatureWithParameters(
+      blink::features::kServiceWorkerSyntheticResponse,
+      {{blink::features::
+            kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.name,
+        "true"}});
   SimulateRestart();
   EnsureRemoteCallsAreExecuted();
   SimulateRestart();

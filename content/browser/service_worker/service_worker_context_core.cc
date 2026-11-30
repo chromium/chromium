@@ -633,6 +633,25 @@ void ServiceWorkerContextCore::UnregisterServiceWorker(
 void ServiceWorkerContextCore::DeleteForStorageKey(const blink::StorageKey& key,
                                                    StatusCallback callback) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+  if (base::FeatureList::IsEnabled(
+          blink::features::kServiceWorkerSyntheticResponse)) {
+    // Synthetic registrations are not stored in `ServiceWorkerDatabase`, so the
+    // unregistrations below cover neither the response headers held by live
+    // synthetic versions nor the persisted ones. Gate persisted deletion on
+    // `persist_headers_across_sessions` so non-persistence profiles do not pay
+    // an extra Mojo IPC and LevelDB write on every `QuotaManager` deletion.
+    // When enabled, the deletion is queued on the storage sequence ahead of
+    // `GetRegistrationsForStorageKey()`, so it finishes before `callback` runs.
+    for (const auto& [version_id, version] : live_versions_) {
+      if (version->key() == key) {
+        version->ResetResponseHeadForSyntheticResponse();
+      }
+    }
+    if (blink::features::
+            kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.Get()) {
+      registry_.DeleteSyntheticResponseEntries({key});
+    }
+  }
   registry().GetRegistrationsForStorageKey(
       key,
       base::BindOnce(
