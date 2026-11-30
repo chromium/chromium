@@ -59,6 +59,7 @@ net::NetworkTrafficAnnotationTag GetTrafficAnnotation() {
         "context (DOM elements and text), screenshots of the tab, and "
         "action execution results or status."
       destination: GOOGLE_OWNED_SERVICE
+      api_service_name: "autobrowse.pa.googleapis.com"
       internal {
         contacts {
           email: "chrome-agents-team@google.com"
