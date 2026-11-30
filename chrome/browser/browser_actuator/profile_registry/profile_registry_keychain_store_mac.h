@@ -16,7 +16,7 @@
 namespace browser_actuator {
 
 // `kSecAttrService` of every profile registry item. `kSecAttrAccount` is the
-// profile's sync client ID (`cache_guid`). Items live in
+// profile's `GetLocalActuationProfileKey()`. Items live in
 // `kLocalActuationKeychainAccessGroup` (local_actuation_names.h).
 inline constexpr char kProfileRegistryKeychainService[] =
     MAC_BUNDLE_IDENTIFIER_STRING ".local-actuation.profile-registry";
@@ -24,7 +24,7 @@ inline constexpr char kProfileRegistryKeychainService[] =
 // One registry item as read back from the Keychain.
 struct ProfileRegistryKeychainItem {
   ProfileRegistryKeychainItem();
-  ProfileRegistryKeychainItem(std::string client_id,
+  ProfileRegistryKeychainItem(std::string key,
                               std::vector<uint8_t> entry_bytes);
   ProfileRegistryKeychainItem(const ProfileRegistryKeychainItem&);
   ProfileRegistryKeychainItem& operator=(const ProfileRegistryKeychainItem&);
@@ -36,27 +36,28 @@ struct ProfileRegistryKeychainItem {
   friend bool operator==(const ProfileRegistryKeychainItem&,
                          const ProfileRegistryKeychainItem&) = default;
 
-  // The item's `kSecAttrAccount`: the profile's sync client ID.
-  std::string client_id;
+  // The item's `kSecAttrAccount`.
+  std::string key;
   // The item's `kSecValueData`, unvalidated. Chrome writes a serialized
   // `google.protobuf.Any` wrapping a `ChromeProfileRegistryEntry`.
   std::vector<uint8_t> entry_bytes;
 };
 
 // Stores `entry_bytes` (a serialized `google.protobuf.Any`) as the registry
-// entry for `client_id`, replacing any existing one. `client_id` must not be
-// empty. The item stays on this device and is readable after first unlock.
-// Returns false if the Keychain rejects the write.
+// entry for `key`, replacing any existing one. `key` must not be empty. The
+// item stays on this device and is readable after first unlock. Returns false
+// if `key` is not valid UTF-8 or the Keychain rejects the write.
 //
 // Blocks on Keychain I/O: call on a sequence that allows blocking.
-bool WriteProfileRegistryEntryToKeychain(std::string_view client_id,
+bool WriteProfileRegistryEntryToKeychain(std::string_view key,
                                          base::span<const uint8_t> entry_bytes);
 
-// Removes the registry entry for `client_id`, which must not be empty. Returns
-// true if the item was removed or didn't exist.
+// Removes the registry entry for `key`, which must not be empty. Returns true
+// if the item was removed or didn't exist, or false if `key` is not valid
+// UTF-8 or the Keychain rejects the delete.
 //
 // Blocks on Keychain I/O: call on a sequence that allows blocking.
-bool DeleteProfileRegistryEntryFromKeychain(std::string_view client_id);
+bool DeleteProfileRegistryEntryFromKeychain(std::string_view key);
 
 // Returns every registry item in no particular order, or an empty vector if
 // there are none or the query fails. The result includes items written by

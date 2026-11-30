@@ -14,17 +14,26 @@ class FilePath;
 
 namespace browser_actuator {
 
-// Returns the launchd bootstrap service name for `user_data_dir` and
-// `base_bundle_id`: `<base_bundle_id>.local-actuation.<sha256(user_data_dir)>`,
+// Returns an ID for the Chrome install that has `base_bundle_id` and
+// `user_data_dir`: `<base_bundle_id>.local-actuation.<sha256(user_data_dir)>`,
 // where the hash is lowercase hex over the path with trailing separators
-// stripped.
-std::string GetLocalActuationMachServiceName(
-    std::string_view base_bundle_id,
-    const base::FilePath& user_data_dir);
+// stripped. It is also the launchd bootstrap name of that install's
+// local-actuation Mach service.
+std::string GetLocalActuationInstallId(std::string_view base_bundle_id,
+                                       const base::FilePath& user_data_dir);
 
 // As above, with `base::apple::BaseBundleID()` as `base_bundle_id`.
-std::string GetLocalActuationMachServiceName(
-    const base::FilePath& user_data_dir);
+std::string GetLocalActuationInstallId(const base::FilePath& user_data_dir);
+
+// Returns the `kSecAttrAccount` of the local-actuation Keychain items for the
+// profile at `profile_path`: `<install ID>/<profile directory name>`, where
+// the install ID is the one for `base_bundle_id` and the directory that
+// contains `profile_path`.
+std::string GetLocalActuationProfileKey(std::string_view base_bundle_id,
+                                        const base::FilePath& profile_path);
+
+// As above, with `base::apple::BaseBundleID()` as `base_bundle_id`.
+std::string GetLocalActuationProfileKey(const base::FilePath& profile_path);
 
 }  // namespace browser_actuator
 

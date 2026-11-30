@@ -12,9 +12,9 @@ source_set("names") {
   public_deps = [ "//chrome/common:version_header" ]
 }
 
-# Computes the launchd bootstrap name of the local-actuation Mach service. A
-# separate target lets `profile_registry` use the name without depending on
-# the Mach server.
+# Computes the local-actuation install ID, which is also the launchd bootstrap
+# name of the Mach service, and the per-profile Keychain key. A separate target
+# lets other features use them without depending on the Mach server.
 source_set("service_name") {
   sources = [
     "local_actuation_service_name.h",

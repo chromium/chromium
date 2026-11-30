@@ -8,9 +8,8 @@ option optimize_for = LITE_RUNTIME;
 
 package browser_actuator;
 
-// Discovery metadata for a signed-in Chrome profile, keyed externally by the
-// profile's sync `cache_guid`. Carried inside a `google.protobuf.Any` whose
-// `type_url` is
+// Discovery metadata for a signed-in Chrome profile. Carried inside a
+// `google.protobuf.Any` whose `type_url` is
 // `"type.googleapis.com/browser_actuator.ChromeProfileRegistryEntry"`.
 message ChromeProfileRegistryEntry {
   // Obfuscated GAIA ID of the profile's primary account
@@ -29,4 +28,7 @@ message ChromeProfileRegistryEntry {
   // Mach bootstrap service name for the owning Chrome instance's
   // local-actuation server.
   string mach_service_name = 4;
+
+  // Sync client ID (`cache_guid`) of the profile on this device.
+  string client_id = 5;
 }

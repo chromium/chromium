@@ -24,6 +24,7 @@ ChromeProfileRegistryEntry MakeEntry() {
   entry.set_mach_service_name(
       "com.google.Chrome.canary.local-actuation."
       "3f1a9c6e5d2b4a7f8e9d0c1b2a3f4e5d6c7b8a9f0e1d2c3b4a5f6e7d8c9b0a1f");
+  entry.set_client_id("client-id-1");
   return entry;
 }
 
@@ -42,6 +43,7 @@ TEST(ProfileRegistryEntrySerializerTest, RoundTripPreservesEveryField) {
   EXPECT_EQ(parsed->profile_dir(), entry.profile_dir());
   EXPECT_EQ(parsed->bundle_id(), entry.bundle_id());
   EXPECT_EQ(parsed->mach_service_name(), entry.mach_service_name());
+  EXPECT_EQ(parsed->client_id(), entry.client_id());
 }
 
 TEST(ProfileRegistryEntrySerializerTest, AnyCarriesTheExpectedTypeUrl) {
@@ -85,11 +87,11 @@ TEST(ProfileRegistryEntrySerializerTest, RejectsAnyWhoseValueDoesNotParse) {
 
 TEST(ProfileRegistryEntrySerializerTest,
      PreservesUnknownFieldsForForwardCompat) {
-  // Simulate an entry written by a newer Chrome that added field 5: append a
-  // string field with tag (5 << 3 | 2) to a serialized entry.
+  // Simulate an entry written by a newer Chrome that added field 15: append a
+  // string field with tag (15 << 3 | 2) to a serialized entry.
   std::string value = MakeEntry().SerializeAsString();
   const std::string extra = "future";
-  value.push_back(static_cast<char>((5 << 3) | 2));
+  value.push_back(static_cast<char>((15 << 3) | 2));
   value.push_back(static_cast<char>(extra.size()));
   value += extra;
 

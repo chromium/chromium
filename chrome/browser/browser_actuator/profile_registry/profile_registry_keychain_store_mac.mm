@@ -15,6 +15,7 @@
 #include "base/apple/scoped_cftyperef.h"
 #include "base/check.h"
 #include "base/containers/to_vector.h"
+#include "base/logging.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
@@ -40,10 +41,15 @@ NSMutableDictionary* BaseQuery() {
   } mutableCopy];
 }
 
-// Returns a query that matches the registry item for `client_id`.
-NSMutableDictionary* ItemQuery(std::string_view client_id) {
+// Returns a query that matches the registry item for `key`, or nil if `key`
+// is not valid UTF-8.
+NSMutableDictionary* ItemQuery(std::string_view key) {
+  NSString* ns_key = base::SysUTF8ToNSString(key);
+  if (!ns_key) {
+    return nil;
+  }
   NSMutableDictionary* query = BaseQuery();
-  query[CFToNSPtrCast(kSecAttrAccount)] = base::SysUTF8ToNSString(client_id);
+  query[CFToNSPtrCast(kSecAttrAccount)] = ns_key;
   return query;
 }
 
@@ -51,9 +57,9 @@ NSMutableDictionary* ItemQuery(std::string_view client_id) {
 
 ProfileRegistryKeychainItem::ProfileRegistryKeychainItem() = default;
 ProfileRegistryKeychainItem::ProfileRegistryKeychainItem(
-    std::string client_id,
+    std::string key,
     std::vector<uint8_t> entry_bytes)
-    : client_id(std::move(client_id)), entry_bytes(std::move(entry_bytes)) {}
+    : key(std::move(key)), entry_bytes(std::move(entry_bytes)) {}
 ProfileRegistryKeychainItem::ProfileRegistryKeychainItem(
     const ProfileRegistryKeychainItem&) = default;
 ProfileRegistryKeychainItem& ProfileRegistryKeychainItem::operator=(
@@ -65,9 +71,14 @@ ProfileRegistryKeychainItem& ProfileRegistryKeychainItem::operator=(
 ProfileRegistryKeychainItem::~ProfileRegistryKeychainItem() = default;
 
 bool WriteProfileRegistryEntryToKeychain(
-    std::string_view client_id,
+    std::string_view key,
     base::span<const uint8_t> entry_bytes) {
-  CHECK(!client_id.empty());
+  CHECK(!key.empty());
+  NSMutableDictionary* query = ItemQuery(key);
+  if (!query) {
+    DLOG(ERROR) << "Profile registry key is not valid UTF-8";
+    return false;
+  }
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::WILL_BLOCK);
   crypto::apple::KeychainV2& keychain =
@@ -77,8 +88,8 @@ bool WriteProfileRegistryEntryToKeychain(
 
   // Update in place if the item exists, so readers never observe a gap.
   NSDictionary* update = @{CFToNSPtrCast(kSecValueData) : data};
-  OSStatus status = keychain.ItemUpdate(NSToCFPtrCast(ItemQuery(client_id)),
-                                        NSToCFPtrCast(update));
+  OSStatus status =
+      keychain.ItemUpdate(NSToCFPtrCast(query), NSToCFPtrCast(update));
   if (status == errSecSuccess) {
     return true;
   }
@@ -87,14 +98,13 @@ bool WriteProfileRegistryEntryToKeychain(
     return false;
   }
 
-  NSMutableDictionary* attributes = ItemQuery(client_id);
-  [attributes addEntriesFromDictionary:@{
+  [query addEntriesFromDictionary:@{
     CFToNSPtrCast(kSecAttrSynchronizable) : @NO,
     CFToNSPtrCast(kSecAttrAccessible) :
         CFToNSPtrCast(kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly),
     CFToNSPtrCast(kSecValueData) : data,
   }];
-  status = keychain.ItemAdd(NSToCFPtrCast(attributes), /*result=*/nullptr);
+  status = keychain.ItemAdd(NSToCFPtrCast(query), /*result=*/nullptr);
   if (status != errSecSuccess) {
     OSSTATUS_DLOG(ERROR, status) << "Adding profile registry entry failed";
     return false;
@@ -102,12 +112,17 @@ bool WriteProfileRegistryEntryToKeychain(
   return true;
 }
 
-bool DeleteProfileRegistryEntryFromKeychain(std::string_view client_id) {
-  CHECK(!client_id.empty());
+bool DeleteProfileRegistryEntryFromKeychain(std::string_view key) {
+  CHECK(!key.empty());
+  NSMutableDictionary* query = ItemQuery(key);
+  if (!query) {
+    DLOG(ERROR) << "Profile registry key is not valid UTF-8";
+    return false;
+  }
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::WILL_BLOCK);
-  OSStatus status = crypto::apple::KeychainV2::GetInstance().ItemDelete(
-      NSToCFPtrCast(ItemQuery(client_id)));
+  OSStatus status =
+      crypto::apple::KeychainV2::GetInstance().ItemDelete(NSToCFPtrCast(query));
   if (status != errSecSuccess && status != errSecItemNotFound) {
     OSSTATUS_DLOG(ERROR, status) << "Deleting profile registry entry failed";
     return false;

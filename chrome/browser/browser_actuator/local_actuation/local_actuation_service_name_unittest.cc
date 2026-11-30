@@ -22,35 +22,63 @@ constexpr char kUserDataDirHash[] =
     "96df6ec27aa0224a20dccf4f893c59bbb729e9697cfed914b90f30573cbccb06";
 
 TEST(LocalActuationServiceNameTest, FormatsBundleIdAndPathHash) {
-  EXPECT_EQ(
-      GetLocalActuationMachServiceName(kBundleId, base::FilePath(kUserDataDir)),
-      base::StrCat({kBundleId, ".local-actuation.", kUserDataDirHash}));
+  EXPECT_EQ(GetLocalActuationInstallId(kBundleId, base::FilePath(kUserDataDir)),
+            base::StrCat({kBundleId, ".local-actuation.", kUserDataDirHash}));
 }
 
 TEST(LocalActuationServiceNameTest, IgnoresTrailingSeparators) {
-  EXPECT_EQ(GetLocalActuationMachServiceName(
-                kBundleId, base::FilePath(base::StrCat({kUserDataDir, "/"}))),
-            GetLocalActuationMachServiceName(kBundleId,
-                                             base::FilePath(kUserDataDir)));
+  EXPECT_EQ(
+      GetLocalActuationInstallId(
+          kBundleId, base::FilePath(base::StrCat({kUserDataDir, "/"}))),
+      GetLocalActuationInstallId(kBundleId, base::FilePath(kUserDataDir)));
 }
 
 TEST(LocalActuationServiceNameTest, DiffersByUserDataDirAndBundleId) {
   const std::string name =
-      GetLocalActuationMachServiceName(kBundleId, base::FilePath(kUserDataDir));
+      GetLocalActuationInstallId(kBundleId, base::FilePath(kUserDataDir));
 
-  EXPECT_NE(name, GetLocalActuationMachServiceName(
-                      kBundleId, base::FilePath("/tmp/other")));
-  EXPECT_NE(name,
-            GetLocalActuationMachServiceName("com.google.Chrome.canary",
+  EXPECT_NE(name, GetLocalActuationInstallId(kBundleId,
+                                             base::FilePath("/tmp/other")));
+  EXPECT_NE(name, GetLocalActuationInstallId("com.google.Chrome.canary",
                                              base::FilePath(kUserDataDir)));
 }
 
 TEST(LocalActuationServiceNameTest, DefaultsToBaseBundleId) {
   const base::FilePath user_data_dir(kUserDataDir);
 
-  EXPECT_EQ(GetLocalActuationMachServiceName(user_data_dir),
-            GetLocalActuationMachServiceName(base::apple::BaseBundleID(),
-                                             user_data_dir));
+  EXPECT_EQ(
+      GetLocalActuationInstallId(user_data_dir),
+      GetLocalActuationInstallId(base::apple::BaseBundleID(), user_data_dir));
+}
+
+TEST(LocalActuationServiceNameTest, ProfileKeyJoinsInstallIdAndProfileDir) {
+  const base::FilePath profile_path =
+      base::FilePath(kUserDataDir).Append("Profile 1");
+
+  EXPECT_EQ(GetLocalActuationProfileKey(kBundleId, profile_path),
+            base::StrCat({kBundleId, ".local-actuation.", kUserDataDirHash,
+                          "/Profile 1"}));
+}
+
+TEST(LocalActuationServiceNameTest, ProfileKeyDiffersByProfileAndUserDataDir) {
+  const std::string key = GetLocalActuationProfileKey(
+      kBundleId, base::FilePath(kUserDataDir).Append("Default"));
+
+  EXPECT_NE(key,
+            GetLocalActuationProfileKey(
+                kBundleId, base::FilePath(kUserDataDir).Append("Profile 1")));
+  EXPECT_NE(key,
+            GetLocalActuationProfileKey(
+                kBundleId, base::FilePath("/tmp/other").Append("Default")));
+}
+
+TEST(LocalActuationServiceNameTest, ProfileKeyDefaultsToBaseBundleId) {
+  const base::FilePath profile_path =
+      base::FilePath(kUserDataDir).Append("Default");
+
+  EXPECT_EQ(
+      GetLocalActuationProfileKey(profile_path),
+      GetLocalActuationProfileKey(base::apple::BaseBundleID(), profile_path));
 }
 
 }  // namespace
