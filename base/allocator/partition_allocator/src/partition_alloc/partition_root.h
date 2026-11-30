@@ -785,9 +785,6 @@ class alignas(internal::kPartitionCachelineSize)
   // PurgeMemory().
   static void SetStraightenLargerSlotSpanFreeListsMode(
       StraightenLargerSlotSpanFreeListsMode new_value);
-  // Enables/disables the free list sorting for smaller slot spans in
-  // PurgeMemory().
-  static void SetSortSmallerSlotSpanFreeListsEnabled(bool new_value);
   // Enables/disables the sorting of active slot spans in PurgeMemory().
   static void SetSortActiveSlotSpansEnabled(bool new_value);
 
@@ -829,7 +826,6 @@ class alignas(internal::kPartitionCachelineSize)
   static inline StraightenLargerSlotSpanFreeListsMode
       straighten_larger_slot_span_free_lists_ =
           StraightenLargerSlotSpanFreeListsMode::kOnlyWhenUnprovisioning;
-  static inline bool sort_smaller_slot_span_free_lists_ = true;
   static inline bool sort_active_slot_spans_ = false;
   static inline std::atomic<size_t> min_provisioning_size_ = 0;
 

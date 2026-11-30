@@ -194,7 +194,6 @@ BASE_EXPORT BASE_DECLARE_FEATURE(
 BASE_EXPORT BASE_DECLARE_FEATURE_PARAM(
     partition_alloc::StraightenLargerSlotSpanFreeListsMode,
     kPartitionAllocStraightenLargerSlotSpanFreeListsMode);
-BASE_EXPORT BASE_DECLARE_FEATURE(kPartitionAllocSortSmallerSlotSpanFreeLists);
 BASE_EXPORT BASE_DECLARE_FEATURE(kPartitionAllocSortActiveSlotSpans);
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)

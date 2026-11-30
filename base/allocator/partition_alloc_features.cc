@@ -368,10 +368,6 @@ constinit const FeatureParam<
         &kPartitionAllocStraightenLargerSlotSpanFreeListsModeOption,
 };
 
-// Whether to sort free lists for smaller slot spans in PurgeMemory().
-BASE_FEATURE(kPartitionAllocSortSmallerSlotSpanFreeLists,
-             FEATURE_ENABLED_BY_DEFAULT);
-
 // Whether to sort the active slot spans in PurgeMemory().
 BASE_FEATURE(kPartitionAllocSortActiveSlotSpans, FEATURE_DISABLED_BY_DEFAULT);
 

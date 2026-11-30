@@ -546,7 +546,6 @@ class PartitionAllocTest
   void SetUp() override {
     PartitionRoot::SetStraightenLargerSlotSpanFreeListsMode(
         StraightenLargerSlotSpanFreeListsMode::kOnlyWhenUnprovisioning);
-    PartitionRoot::SetSortSmallerSlotSpanFreeListsEnabled(true);
     PartitionRoot::SetSortActiveSlotSpansEnabled(true);
     PartitionAllocGlobalInit(HandleOOM);
     InitializeMainTestAllocators();

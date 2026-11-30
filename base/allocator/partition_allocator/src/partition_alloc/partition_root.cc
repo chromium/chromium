@@ -1636,9 +1636,7 @@ PurgeResult PartitionRoot::PurgeMemory(int flags, PurgeState& purge_state) {
         // simple.
         internal::PartitionPurgeBucket(this, &bucket);
       } else {
-        if (sort_smaller_slot_span_free_lists_) {
-          bucket.SortSmallerSlotSpanFreeLists(this);
-        }
+        bucket.SortSmallerSlotSpanFreeLists(this);
       }
 
       // Do it at the end, as the actions above change the status of slot
@@ -2073,11 +2071,6 @@ void PartitionRoot::AdjustSlotSpanRing(int16_t ring_size,
 void PartitionRoot::SetStraightenLargerSlotSpanFreeListsMode(
     StraightenLargerSlotSpanFreeListsMode new_value) {
   straighten_larger_slot_span_free_lists_ = new_value;
-}
-
-// static
-void PartitionRoot::SetSortSmallerSlotSpanFreeListsEnabled(bool new_value) {
-  sort_smaller_slot_span_free_lists_ = new_value;
 }
 
 // static

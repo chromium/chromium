@@ -15503,7 +15503,6 @@
                     },
                     "enable_features": [
                         "PartitionAllocMemoryReclaimer",
-                        "PartitionAllocSortSmallerSlotSpanFreeLists",
                         "PartitionAllocStraightenLargerSlotSpanFreeLists"
                     ],
                     "disable_features": [
