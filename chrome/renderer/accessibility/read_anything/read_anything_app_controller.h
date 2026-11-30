@@ -242,9 +242,6 @@ class ReadAnythingAppController
   int StandardLineSpacing() const;
   int LooseLineSpacing() const;
   int VeryLooseLineSpacing() const;
-  int StandardLetterSpacing() const;
-  int WideLetterSpacing() const;
-  int VeryWideLetterSpacing() const;
   int DefaultTheme() const;
   int LightTheme() const;
   int DarkTheme() const;

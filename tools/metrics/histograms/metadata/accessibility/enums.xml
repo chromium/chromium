@@ -2351,7 +2351,7 @@ Unknown properties are collapsed to zero. -->
   <int value="3" label="Very Wide"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/common/read_anything/read_anything.mojom:LetterSpacing) -->
+<!-- LINT.ThenChange(//chrome/common/read_anything/read_anything_webui_enums.mojom:LetterSpacing) -->
 
 <!-- LINT.IfChange(ReadAnythingLineFocus) -->
 

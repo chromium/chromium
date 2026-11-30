@@ -6,12 +6,19 @@ import("//mojo/public/tools/bindings/mojom.gni")
 
 assert(!is_android)
 
+mojom("mojo_webui_enums") {
+  sources = [ "read_anything_webui_enums.mojom" ]
+  webui_module_path = "/"
+}
+
 mojom("mojo_bindings") {
+  generate_legacy_js = false
   sources = [
     "distillation_evaluator.mojom",
     "read_anything.mojom",
   ]
   public_deps = [
+    ":mojo_webui_enums",
     "//mojo/public/mojom/base",
     "//sandbox/policy/mojom",
     "//ui/accessibility:ax_features_mojo",

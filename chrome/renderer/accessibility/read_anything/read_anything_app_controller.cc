@@ -110,6 +110,18 @@ std::optional<T> ToEnum(int value) {
   return std::nullopt;
 }
 
+template <typename T>
+  requires(std::is_enum_v<T> &&
+           requires(T enum_value) {
+             read_anything::mojom::IsKnownEnumValue(enum_value);
+           })
+std::optional<T> ToMojomEnum(int value) {
+  const auto enum_value = static_cast<T>(value);
+  return read_anything::mojom::IsKnownEnumValue(enum_value)
+             ? std::make_optional(enum_value)
+             : std::nullopt;
+}
+
 }  // namespace
 
 // static
@@ -1355,12 +1367,6 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
           "looseLineSpacing")
       .SetProperty<&ReadAnythingAppController::VeryLooseLineSpacing>(
           "veryLooseLineSpacing")
-      .SetProperty<&ReadAnythingAppController::StandardLetterSpacing>(
-          "standardLetterSpacing")
-      .SetProperty<&ReadAnythingAppController::WideLetterSpacing>(
-          "wideLetterSpacing")
-      .SetProperty<&ReadAnythingAppController::VeryWideLetterSpacing>(
-          "veryWideLetterSpacing")
       .SetProperty<&ReadAnythingAppController::ColorTheme>("colorTheme")
       .SetProperty<&ReadAnythingAppController::HighlightGranularity>(
           "highlightGranularity")
@@ -1712,18 +1718,6 @@ int ReadAnythingAppController::LooseLineSpacing() const {
 
 int ReadAnythingAppController::VeryLooseLineSpacing() const {
   return std::to_underlying(read_anything::mojom::LineSpacing::kVeryLoose);
-}
-
-int ReadAnythingAppController::StandardLetterSpacing() const {
-  return std::to_underlying(read_anything::mojom::LetterSpacing::kStandard);
-}
-
-int ReadAnythingAppController::WideLetterSpacing() const {
-  return std::to_underlying(read_anything::mojom::LetterSpacing::kWide);
-}
-
-int ReadAnythingAppController::VeryWideLetterSpacing() const {
-  return std::to_underlying(read_anything::mojom::LetterSpacing::kVeryWide);
 }
 
 int ReadAnythingAppController::DefaultTheme() const {
@@ -2493,7 +2487,7 @@ void ReadAnythingAppController::OnLinkClicked(ui::AXNodeID ax_node_id) const {
 
 void ReadAnythingAppController::OnLetterSpacingChange(int value) {
   if (const auto maybe_enum =
-          ToEnum<read_anything::mojom::LetterSpacing>(value)) {
+          ToMojomEnum<read_anything::mojom::LetterSpacing>(value)) {
     page_handler_->OnLetterSpaceChange(maybe_enum.value());
     model_.set_letter_spacing(maybe_enum.value());
   }
@@ -2596,7 +2590,7 @@ double ReadAnythingAppController::GetLetterSpacingValue(
           {LetterSpacing::kWide, 0.05},
           {LetterSpacing::kVeryWide, 0.1},
       });
-  return kEnumToValue.at(ToEnum<LetterSpacing>(letter_spacing)
+  return kEnumToValue.at(ToMojomEnum<LetterSpacing>(letter_spacing)
                              .value_or(LetterSpacing::kDefaultValue));
 }
 

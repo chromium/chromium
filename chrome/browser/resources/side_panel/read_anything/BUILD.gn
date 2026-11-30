@@ -149,6 +149,10 @@ build_webui("build") {
             "$root_gen_dir/chrome/browser/resources/side_panel/shared/tsc/*",
             target_gen_dir) ]
 
+  mojo_files_deps =
+      [ "//chrome/common/read_anything:mojo_webui_enums_ts__generator" ]
+  mojo_files = [ "$root_gen_dir/chrome/common/read_anything/read_anything_webui_enums.mojom-webui.ts" ]
+
   webui_context_type = "untrusted"
   optimize = optimize_webui
   if (optimize) {

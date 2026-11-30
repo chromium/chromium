@@ -14,6 +14,7 @@ import type {VisualBrowserProxy} from '../app/visual_browser_proxy.js';
 import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
 import {ToolbarEvent} from '../content/read_anything_types.js';
 import type {ShowAtConfigPrefs} from '../content/read_anything_types.js';
+import {LetterSpacing} from '../read_anything_webui_enums.mojom-webui.js';
 
 import type {GroupedActionMenuElement} from './grouped_action_menu.js';
 import type {MenuGroup, MenuStateItem, ToolbarMenu} from './menu_util.js';
@@ -84,21 +85,21 @@ export class TextMenuElement extends TextMenuElementBase implements
       icon: loadTimeData.getBoolean('webuiRoundedIconsEnabled')?
       'read-anything:format-letter-spacing-standard':
           'read-anything:letter-spacing-standard-old',
-      data: this.visualBrowserProxy_.getStandardLetterSpacing(),
+      data: LetterSpacing.kStandard,
     },
     {
       title: loadTimeData.getString('letterSpacingWideTitle'),
       icon: loadTimeData.getBoolean('webuiRoundedIconsEnabled')?
       'read-anything:format-letter-spacing-wide':
           'read-anything:letter-spacing-wide-old',
-      data: this.visualBrowserProxy_.getWideLetterSpacing(),
+      data: LetterSpacing.kWide,
     },
     {
       title: loadTimeData.getString('letterSpacingVeryWideTitle'),
       icon: loadTimeData.getBoolean('webuiRoundedIconsEnabled')?
       'read-anything:format-letter-spacing-wider':
           'read-anything:letter-spacing-very-wide-old',
-      data: this.visualBrowserProxy_.getVeryWideLetterSpacing(),
+      data: LetterSpacing.kVeryWide,
     },
   ];
 

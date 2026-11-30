@@ -15,6 +15,7 @@ export {AppStyleUpdater} from './app/app_style_updater.js';
 export type {ReadAnythingToolbarElement} from './app/read_anything_toolbar.js';
 export type {OriginalPageMetrics, VisualBrowserProxy} from './app/visual_browser_proxy.js';
 export {VisualBrowserProxyImpl} from './app/visual_browser_proxy.js';
+export {BLOCK_HIGHLIGHT_SHOWN_CLASS, BLOCK_SELECTION_HIGHLIGHT_NAME, BlockSelectionHighlighter} from './content/block_selection_highlighter.js';
 export type {AxSegment, ContentBrowserProxy, SkiaImageBitmap} from './content/content_browser_proxy.js';
 export {ContentBrowserProxyImpl} from './content/content_browser_proxy.js';
 export type {ContentListener, ContentState} from './content/content_controller.js';
@@ -31,7 +32,6 @@ export type {ContentPosition, ReadingModeSelection, SelectionWithIds} from './co
 export {ContentPositionSource, EventForwarder, LineFocusMovement, LineFocusStyle, LineFocusType, SettingsOption, ToolbarEvent} from './content/read_anything_types.js';
 export {removeExtraneousElementsFrom} from './content/readability_content_processing.js';
 export {ReadabilityImageClassifier} from './content/readability_image_classifier.js';
-export {BLOCK_HIGHLIGHT_SHOWN_CLASS, BLOCK_SELECTION_HIGHLIGHT_NAME, BlockSelectionHighlighter} from './content/block_selection_highlighter.js';
 export {SelectionController} from './content/selection_controller.js';
 export {TranslatedSelectionMapper} from './content/translated_selection_mapper.js';
 export type {AppearanceMenuElement} from './menus/appearance_menu.js';
@@ -94,6 +94,7 @@ export type {VoiceSelectionMenuElement} from './read_aloud/voice_selection_menu.
 export {WebSpeechTtsClient} from './read_aloud/webspeech_tts_client.js';
 export type {WordBoundaryState} from './read_aloud/word_boundaries.js';
 export {WordBoundaries} from './read_aloud/word_boundaries.js';
+export {LetterSpacing} from './read_anything_webui_enums.mojom-webui.js';
 export {getWordCount, isBlockTrackingEnabled, LOG_EMPTY_DELAY_MS, playFromSelectionTimeout, spinnerDebounceTimeout} from './shared/common.js';
 export {getFirstTextNodeAtOrAfter, getLastTextNodeBefore, getNearestTextBoundaryPoint, getRectsForSegments, getTextNodeOffsets} from './shared/dom_queries.js';
 export {getNewIndex, isActivationKey, isArrow, isBackwardArrow, isForwardArrow, isHorizontalArrow, isLineFocusShortcut, isPlayPauseShortcut, isVerticalArrow} from './shared/keyboard_util.js';

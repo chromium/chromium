@@ -82,9 +82,6 @@ declare namespace chrome {
     let standardLineSpacing: number;
     let looseLineSpacing: number;
     let veryLooseLineSpacing: number;
-    let standardLetterSpacing: number;
-    let wideLetterSpacing: number;
-    let veryWideLetterSpacing: number;
     let defaultTheme: number;
     let lightTheme: number;
     let darkTheme: number;

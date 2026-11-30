@@ -5,7 +5,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {TextMenuElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {LetterSpacing, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
@@ -65,12 +65,11 @@ suite('TextMenuElement', () => {
   test(
       'updating letter spacing preference property renders checkmark on the selected spacing item',
       async () => {
-        const wideLetterSpacing = visualBrowserProxy.wideLetterSpacing;
-        textMenu.letterSpacing = wideLetterSpacing;
+        textMenu.letterSpacing = LetterSpacing.kWide;
         await microtasksFinished();
 
         assertEquals(
-            wideLetterSpacing, textMenu.$.menu.menuGroups[2]!.selectedValue);
+            LetterSpacing.kWide, textMenu.$.menu.menuGroups[2]!.selectedValue);
       });
 
   test('on letter spacing change does not close menus', async () => {
@@ -79,8 +78,7 @@ suite('TextMenuElement', () => {
         ToolbarEvent.CLOSE_ALL_MENUS, () => closeAllMenusCount += 1);
 
     textMenu.$.menu.dispatchEvent(new CustomEvent(
-        ToolbarEvent.LETTER_SPACING,
-        {detail: {data: visualBrowserProxy.wideLetterSpacing}}));
+        ToolbarEvent.LETTER_SPACING, {detail: {data: LetterSpacing.kWide}}));
     await microtasksFinished();
 
     assertEquals(0, closeAllMenusCount);

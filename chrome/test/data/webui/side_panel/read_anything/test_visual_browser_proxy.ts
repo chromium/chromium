@@ -21,9 +21,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   standardLineSpacing: number = 0;
   looseLineSpacing: number = 1;
   veryLooseLineSpacing: number = 2;
-  standardLetterSpacing: number = 0;
-  wideLetterSpacing: number = 1;
-  veryWideLetterSpacing: number = 2;
   defaultTheme: number = 0;
   lightTheme: number = 1;
   darkTheme: number = 2;
@@ -88,9 +85,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
       'getMaxFontSize',
       'getDefaultFontSize',
       'getFontSize',
-      'getStandardLetterSpacing',
-      'getWideLetterSpacing',
-      'getVeryWideLetterSpacing',
       'getLetterSpacing',
       'getLetterSpacingValue',
       'getDefaultTheme',
@@ -204,21 +198,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   getFontSize(): number {
     this.methodCalled('getFontSize');
     return this.fontSize;
-  }
-
-  getStandardLetterSpacing(): number {
-    this.methodCalled('getStandardLetterSpacing');
-    return this.standardLetterSpacing;
-  }
-
-  getWideLetterSpacing(): number {
-    this.methodCalled('getWideLetterSpacing');
-    return this.wideLetterSpacing;
-  }
-
-  getVeryWideLetterSpacing(): number {
-    this.methodCalled('getVeryWideLetterSpacing');
-    return this.veryWideLetterSpacing;
   }
 
   getDefaultTheme(): number {

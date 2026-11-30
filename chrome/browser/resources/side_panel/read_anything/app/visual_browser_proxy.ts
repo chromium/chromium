@@ -51,9 +51,6 @@ export interface VisualBrowserProxy {
   getDefaultFontSize(): number;
   getFontSize(): number;
 
-  getStandardLetterSpacing(): number;
-  getWideLetterSpacing(): number;
-  getVeryWideLetterSpacing(): number;
   getLetterSpacing(): number;
   getLetterSpacingValue(letterSpacing: number): number;
 
@@ -211,18 +208,6 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
 
   getFontSize(): number {
     return chrome.readingMode.fontSize;
-  }
-
-  getStandardLetterSpacing(): number {
-    return chrome.readingMode.standardLetterSpacing;
-  }
-
-  getWideLetterSpacing(): number {
-    return chrome.readingMode.wideLetterSpacing;
-  }
-
-  getVeryWideLetterSpacing(): number {
-    return chrome.readingMode.veryWideLetterSpacing;
   }
 
   getLetterSpacing(): number {
