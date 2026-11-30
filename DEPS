@@ -288,7 +288,7 @@ vars = {
   # binary available on `PATH`, or absolute path.
   'reapi_credential_helper': Str(''),
   # siso CIPD package version.
-  'siso_version': 'git_revision:3025be9c477069426f08b8235e9545d5b20afd0f',
+  'siso_version': 'git_revision:253ebfc3d644e5234cd410d225fc164a93f9d733',
 
   # CPython 3 CIPD package version for Siso hermetic toolchain.
   'cpython3_version': 'version:3@3.11.9.chromium.39',
