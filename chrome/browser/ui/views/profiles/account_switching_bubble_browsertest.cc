@@ -28,6 +28,7 @@
 #include "chrome/browser/ui/views/profiles/profile_menu_coordinator.h"
 #include "chrome/browser/ui/views/toolbar/avatar_toolbar_button_interface.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
+#include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
@@ -131,8 +132,13 @@ class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
     ASSERT_TRUE(avatar_button);
     AvatarToolbarButtonTestAccessor avatar_accessor(browser());
     EXPECT_EQ(avatar_button->HasExplicitButtonState(), expanded);
+    const int pill_message_id =
+        switches::kAccountPreviewSwitchingAccountDesktopArm.Get() ==
+                switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile
+            ? IDS_AVATAR_BUTTON_CREATE_PROFILE
+            : IDS_AVATAR_BUTTON_SWITCH_ACCOUNT;
     const std::u16string switch_pill_text =
-        l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SWITCH_ACCOUNT);
+        l10n_util::GetStringUTF16(pill_message_id);
     if (expanded) {
       EXPECT_TRUE(avatar_accessor.WaitForText(switch_pill_text));
     } else if (expect_empty_when_collapsed) {
@@ -201,9 +207,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
   views::WidgetDelegate* widget_delegate = bubble_widget->widget_delegate();
   ASSERT_TRUE(widget_delegate);
   EXPECT_TRUE(widget_delegate->ShouldShowCloseButton());
-  EXPECT_EQ(
-      widget_delegate->GetWindowTitle(),
-      l10n_util::GetStringUTF16(IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE));
+  EXPECT_EQ(widget_delegate->GetWindowTitle(),
+            l10n_util::GetStringUTF16(IDS_ACCOUNT_SWITCHING_BUBBLE_TITLE));
 
   views::BubbleDialogDelegate* bubble_delegate =
       widget_delegate->AsBubbleDialogDelegate();
@@ -231,7 +236,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
   ASSERT_TRUE(accept_button);
   EXPECT_EQ(accept_button->GetText(),
             l10n_util::GetStringUTF16(
-                IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL));
+                IDS_ACCOUNT_SWITCHING_BUBBLE_ACCEPT_BUTTON_LABEL));
 
   auto* decline_button = views::AsViewClass<views::LabelButton>(
       views::ElementTrackerViews::GetInstance()->GetUniqueView(
@@ -258,8 +263,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleNewProfileArmBrowserTest,
   views::WidgetDelegate* widget_delegate = bubble_widget->widget_delegate();
   ASSERT_TRUE(widget_delegate);
   EXPECT_EQ(widget_delegate->GetWindowTitle(),
-            l10n_util::GetStringUTF16(
-                IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE));
+            l10n_util::GetStringUTF16(IDS_ACCOUNT_SWITCHING_BUBBLE_TITLE));
 
   ui::ElementContext context =
       views::ElementTrackerViews::GetContextForWidget(bubble_widget);
@@ -269,7 +273,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleNewProfileArmBrowserTest,
   ASSERT_TRUE(accept_button);
   EXPECT_EQ(accept_button->GetText(),
             l10n_util::GetStringUTF16(
-                IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL));
+                IDS_ACCOUNT_SWITCHING_BUBBLE_ACCEPT_BUTTON_LABEL));
 
   views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
   SigninViewController::From(browser())->CloseBubbleSignin();

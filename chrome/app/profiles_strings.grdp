@@ -1304,32 +1304,40 @@
       To clean up any duplicate bookmarks, save them in your Google Account
     </message>
     <!-- Smart Account Switching Desktop -->
-    <!-- TODO(crbug.com/590057691): Finalize copy with UXW, remove translateable="false", and add translation screenshots. -->
     <if expr="not use_titlecase">
-      <message name="IDS_AVATAR_BUTTON_SWITCH_ACCOUNT" translateable="false" desc="Text displayed on the extended avatar pill while the Smart Account Switching startup prompt bubble is shown.">
-        Switch account?
+      <message name="IDS_AVATAR_BUTTON_SWITCH_ACCOUNT" desc="Text displayed on the extended avatar pill while the Smart Account Switching in-profile startup prompt bubble is shown.">
+        Change account?
       </message>
-      <message name="IDS_AVATAR_BUTTON_ACCOUNT_SWITCHED" translateable="false" desc="Text displayed on the extended avatar pill while the Smart Account Switching in-profile confirmation bubble is shown.">
-        Account switched
+      <message name="IDS_AVATAR_BUTTON_CREATE_PROFILE" desc="Text displayed on the extended avatar pill while the Smart Account Switching new-profile startup prompt bubble is shown.">
+        Create profile?
       </message>
-      <message name="IDS_AVATAR_BUTTON_PROFILE_CREATED" translateable="false" desc="Text displayed on the extended avatar pill in the new profile window while the Smart Account Switching confirmation bubble is shown.">
+      <message name="IDS_AVATAR_BUTTON_ACCOUNT_SWITCHED" desc="Text displayed on the extended avatar pill while the Smart Account Switching in-profile confirmation bubble is shown.">
+        Account changed
+      </message>
+      <message name="IDS_AVATAR_BUTTON_PROFILE_CREATED" desc="Text displayed on the extended avatar pill in the new profile window while the Smart Account Switching confirmation bubble is shown.">
         Profile created
+      </message>
+      <message name="IDS_PROFILE_MENU_SWITCH_ACCOUNT_BUTTON_LABEL" desc="Label of the temporary Profile Menu row allowing the user to change back to their previous account in place during the Smart Account Switching 7-day switch-back window.">
+        Change back to <ph name="USER_EMAIL">$1<ex>elisa1@gmail.com</ex></ph>
       </message>
     </if>
     <if expr="use_titlecase">
-      <message name="IDS_AVATAR_BUTTON_SWITCH_ACCOUNT" translateable="false" desc="Text displayed on the extended avatar pill while the Smart Account Switching startup prompt bubble is shown.">
-        Switch Account?
+      <message name="IDS_AVATAR_BUTTON_SWITCH_ACCOUNT" desc="Text displayed on the extended avatar pill while the Smart Account Switching in-profile startup prompt bubble is shown.">
+        Change Account?
       </message>
-      <message name="IDS_AVATAR_BUTTON_ACCOUNT_SWITCHED" translateable="false" desc="Text displayed on the extended avatar pill while the Smart Account Switching in-profile confirmation bubble is shown.">
-        Account Switched
+      <message name="IDS_AVATAR_BUTTON_CREATE_PROFILE" desc="Text displayed on the extended avatar pill while the Smart Account Switching new-profile startup prompt bubble is shown.">
+        Create Profile?
       </message>
-      <message name="IDS_AVATAR_BUTTON_PROFILE_CREATED" translateable="false" desc="Text displayed on the extended avatar pill in the new profile window while the Smart Account Switching confirmation bubble is shown.">
+      <message name="IDS_AVATAR_BUTTON_ACCOUNT_SWITCHED" desc="Text displayed on the extended avatar pill while the Smart Account Switching in-profile confirmation bubble is shown.">
+        Account Changed
+      </message>
+      <message name="IDS_AVATAR_BUTTON_PROFILE_CREATED" desc="Text displayed on the extended avatar pill in the new profile window while the Smart Account Switching confirmation bubble is shown.">
         Profile Created
       </message>
+      <message name="IDS_PROFILE_MENU_SWITCH_ACCOUNT_BUTTON_LABEL" desc="Label of the temporary Profile Menu row allowing the user to change back to their previous account in place during the Smart Account Switching 7-day switch-back window.">
+        Change Back to <ph name="USER_EMAIL">$1<ex>elisa1@gmail.com</ex></ph>
+      </message>
     </if>
-    <message name="IDS_PROFILE_MENU_SWITCH_ACCOUNT_BUTTON_LABEL" translateable="false" desc="Label of the temporary Profile Menu row allowing the user to switch accounts in place during the Smart Account Switching 7-day switch-back window.">
-      Switch to <ph name="USER_EMAIL">$1<ex>elisa.g.beckett@gmail.com</ex></ph>
-    </message>
   </if>
     <!-- Sign in on your phone (QR code) strings  -->
     <if expr="not use_titlecase">

@@ -707,6 +707,7 @@ if (enable_dice_support) {
     sources = [ "account_switching_bubble_views.cc" ]
     deps = [
       "//base",
+      "//chrome/app:branded_strings",
       "//chrome/app:generated_resources",
       "//chrome/browser/signin",
       "//chrome/browser/ui/signin",
@@ -1472,6 +1473,7 @@ source_set("browser_tests") {
       ":profile_menu_coordinator",
       ":profile_picker_glic_flow_controller",
       ":profile_picker_reauth_provider",
+      "//chrome/app:branded_strings",
       "//ui/events:test_support",
     ]
     if (is_win || is_linux) {

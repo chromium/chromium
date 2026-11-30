@@ -17,6 +17,7 @@
 #include "chrome/browser/signin/account_switching_manager.h"
 #include "chrome/browser/ui/signin/account_switching_bubble.h"
 #include "chrome/browser/ui/views/toolbar/avatar_toolbar_button_interface.h"
+#include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -42,21 +43,12 @@ DEFINE_ELEMENT_IDENTIFIER_VALUE(kAccountSwitchingBubbleDeclineButtonElementId);
 
 namespace {
 
-int GetBubbleTitleMessageId() {
+int GetAvatarPillMessageId() {
   switch (switches::kAccountPreviewSwitchingAccountDesktopArm.Get()) {
     case switches::AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch:
-      return IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE;
+      return IDS_AVATAR_BUTTON_SWITCH_ACCOUNT;
     case switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile:
-      return IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE;
-  }
-}
-
-int GetAcceptButtonLabelMessageId() {
-  switch (switches::kAccountPreviewSwitchingAccountDesktopArm.Get()) {
-    case switches::AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch:
-      return IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL;
-    case switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile:
-      return IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL;
+      return IDS_AVATAR_BUTTON_CREATE_PROFILE;
   }
 }
 
@@ -80,10 +72,10 @@ class AccountSwitchingBubbleDelegate
     // Do not set `should_announce`: the anchored prompt dialog itself takes
     // focus and is announced by screen readers on open. Passing `std::nullopt`
     // for `accessibility_label` sets the accessible name to the pill text
-    // ("Switch account?") and preserves the profile/account tooltip as the
-    // accessible description.
+    // ("Change account?" or "Create profile?") and preserves the
+    // profile/account tooltip as the accessible description.
     clear_avatar_button_effects_ = avatar_button.SetExplicitButtonState(
-        l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SWITCH_ACCOUNT),
+        l10n_util::GetStringUTF16(GetAvatarPillMessageId()),
         /*accessibility_label=*/std::nullopt,
         base::IgnoreArgs<bool>(
             base::BindRepeating(&AccountSwitchingBubbleDelegate::OnPillPressed,
@@ -241,7 +233,8 @@ std::unique_ptr<views::Widget> CreateAccountSwitchingBubble(
   auto dialog_model =
       ui::DialogModel::Builder(std::move(model_delegate))
           .SetInternalName("AccountSwitchingBubbleViews")
-          .SetTitle(l10n_util::GetStringUTF16(GetBubbleTitleMessageId()))
+          .SetTitle(
+              l10n_util::GetStringUTF16(IDS_ACCOUNT_SWITCHING_BUBBLE_TITLE))
           .OverrideShowCloseButton(true)
           .DisableCloseOnDeactivate()
           .AddParagraph(ui::DialogModelLabel(
@@ -252,12 +245,13 @@ std::unique_ptr<views::Widget> CreateAccountSwitchingBubble(
                             base::UTF8ToUTF16(target_account.GetEmail())),
                         /*header=*/std::u16string(),
                         kAccountSwitchingBubbleTargetAccountEmailElementId)
-          .AddOkButton(base::BindOnce(&AccountSwitchingBubbleDelegate::OnAccept,
-                                      base::Unretained(model_delegate_ptr)),
-                       ui::DialogModel::Button::Params()
-                           .SetLabel(l10n_util::GetStringUTF16(
-                               GetAcceptButtonLabelMessageId()))
-                           .SetId(kAccountSwitchingBubbleAcceptButtonElementId))
+          .AddOkButton(
+              base::BindOnce(&AccountSwitchingBubbleDelegate::OnAccept,
+                             base::Unretained(model_delegate_ptr)),
+              ui::DialogModel::Button::Params()
+                  .SetLabel(l10n_util::GetStringUTF16(
+                      IDS_ACCOUNT_SWITCHING_BUBBLE_ACCEPT_BUTTON_LABEL))
+                  .SetId(kAccountSwitchingBubbleAcceptButtonElementId))
           .AddCancelButton(
               base::BindOnce(&AccountSwitchingBubbleDelegate::OnDecline,
                              base::Unretained(model_delegate_ptr)),

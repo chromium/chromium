@@ -13791,60 +13791,74 @@ This can include information about installed software, files, your browser, the 
         </message>
 
         <!-- Smart Account Switching Startup Prompt & Confirmation Bubble Strings -->
-        <!-- TODO(crbug.com/590057691): Finalize copy with UXW, remove translateable="false", and add translation screenshots. -->
-        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_WITH_DEVICE" translateable="false" desc="Title of the Smart Account Switching startup prompt bubble (in-profile switch) when the recommended account is active on another known device.">
-          Pick up where you left off on <ph name="DEVICE">$1<ex>your phone</ex></ph>
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_DESC" desc="Second body paragraph of the Smart Account Switching startup prompt bubble (in-profile switch) informing the user they will switch to the recommended account in the current window.">
+          Switch to <ph name="USER_EMAIL_ADDRESS">$1<ex>camille.c.walsh2@gmail.com</ex></ph> in this window. Your current tabs stay open.
         </message>
-        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE" translateable="false" desc="Title of the Smart Account Switching startup prompt bubble (in-profile switch) when no specific other device form factor is available.">
-          Pick up where you left off
+        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_DESC" desc="Second body paragraph of the Smart Account Switching startup prompt bubble (new profile) informing the user they will use the recommended account in a new profile window.">
+          Use <ph name="USER_EMAIL_ADDRESS">$1<ex>camille.c.walsh2@gmail.com</ex></ph> in a new profile window. Your current tabs stay open.
         </message>
-        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_WITH_DEVICE" translateable="false" desc="Title of the Smart Account Switching startup prompt bubble (new profile) when the recommended account is active on another known device.">
-          Pick up where you left off on <ph name="DEVICE">$1<ex>your phone</ex></ph>
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_EXISTING_ACCOUNT_HEADER" desc="Header label above the current primary account card in the Smart Account Switching startup prompt bubble.">
+          Existing
         </message>
-        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE" translateable="false" desc="Title of the Smart Account Switching startup prompt bubble (new profile) when no specific other device form factor is available.">
-          Pick up where you left off
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_RECOMMENDED_ACCOUNT_HEADER" desc="Header label above the recommended account card in the Smart Account Switching startup prompt bubble.">
+          Recommended
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_RECOMMENDED_TOOLTIP" desc="Tooltip shown when hovering over the info icon next to the Recommended header in the Smart Account Switching startup prompt bubble.">
+          You're signed in to other Google apps on this computer as <ph name="USER_EMAIL">$1<ex>camille.c.walsh2@gmail.com</ex></ph>
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_ON_THIS_COMPUTER" desc="Label for the local device row inside the existing account card of the Smart Account Switching startup prompt bubble.">
+          On this computer
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_ON_DEVICE" desc="Label for the remote device row inside the recommended account card of the Smart Account Switching startup prompt bubble, indicating the device where the user uses the recommended account (e.g. 'On your phone', 'On your tablet', or 'On your computer').">
+          On <ph name="DEVICE">$1<ex>your phone</ex></ph>
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_PASSWORDS_LABEL" desc="Label for the saved passwords count row inside the account cards of the Smart Account Switching startup prompt bubble.">
+          Passwords
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_BOOKMARKS_LABEL" desc="Label for the bookmarks count row inside the account cards of the Smart Account Switching startup prompt bubble.">
+          Bookmarks
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_AUTOFILL_LABEL" desc="Label for the autofill form data count row inside the account cards of the Smart Account Switching startup prompt bubble.">
+          Autofill form data
         </message>
         <if expr="use_titlecase">
           <then>
-            <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL" translateable="false" desc="Label of the confirm button in the Smart Account Switching startup prompt bubble (in-profile switch).">
-              Switch in This Window
+            <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_ACCEPT_BUTTON_LABEL" desc="Label of the confirm button in the Smart Account Switching startup prompt bubble.">
+              Use Recommended
             </message>
-            <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL" translateable="false" desc="Label of the confirm button in the Smart Account Switching startup prompt bubble (new profile).">
-              Open in New Window
-            </message>
-            <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_CANCEL_BUTTON_LABEL" translateable="false" desc="Label of the cancel button in the Smart Account Switching startup prompt bubble.">
+            <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_CANCEL_BUTTON_LABEL" desc="Label of the cancel button in the Smart Account Switching startup prompt bubble.">
               Not Now
             </message>
-            <message name="IDS_ACCOUNT_SWITCHING_CONFIRMATION_BUBBLE_GOT_IT_BUTTON" translateable="false" desc="Label of the acknowledge button in the Smart Account Switching post-switch confirmation bubble.">
+            <message name="IDS_ACCOUNT_SWITCHING_CONFIRMATION_BUBBLE_GOT_IT_BUTTON" desc="Label of the acknowledge button in the Smart Account Switching in-profile confirmation bubble.">
               Got It
             </message>
           </then>
           <else>
-            <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL" translateable="false" desc="Label of the confirm button in the Smart Account Switching startup prompt bubble (in-profile switch).">
-              Switch in this window
+            <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_ACCEPT_BUTTON_LABEL" desc="Label of the confirm button in the Smart Account Switching startup prompt bubble.">
+              Use recommended
             </message>
-            <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL" translateable="false" desc="Label of the confirm button in the Smart Account Switching startup prompt bubble (new profile).">
-              Open in new window
-            </message>
-            <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_CANCEL_BUTTON_LABEL" translateable="false" desc="Label of the cancel button in the Smart Account Switching startup prompt bubble.">
+            <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_CANCEL_BUTTON_LABEL" desc="Label of the cancel button in the Smart Account Switching startup prompt bubble.">
               Not now
             </message>
-            <message name="IDS_ACCOUNT_SWITCHING_CONFIRMATION_BUBBLE_GOT_IT_BUTTON" translateable="false" desc="Label of the acknowledge button in the Smart Account Switching post-switch confirmation bubble.">
+            <message name="IDS_ACCOUNT_SWITCHING_CONFIRMATION_BUBBLE_GOT_IT_BUTTON" desc="Label of the acknowledge button in the Smart Account Switching in-profile confirmation bubble.">
               Got it
             </message>
           </else>
         </if>
-        <message name="IDS_ACCOUNT_SWITCHING_CONFIRMATION_BUBBLE_TITLE" translateable="false" desc="Title of the Smart Account Switching confirmation bubble shown after switching accounts or creating a new profile.">
-          Switched to <ph name="USER_EMAIL">$1<ex>elisa.g.beckett@gmail.com</ex></ph>
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_TITLE" desc="Title of the Smart Account Switching confirmation bubble shown after an in-profile account switch.">
+          Changed to <ph name="USER_EMAIL">$1<ex>elisa2@gmail.com</ex></ph>
         </message>
-        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_BODY" translateable="false" desc="Primary body paragraph of the Smart Account Switching confirmation bubble shown after an in-profile account switch.">
-          You can always sign out and manage your accounts here.
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_RELOAD_NOTICE" desc="Primary body paragraph of the Smart Account Switching confirmation bubble informing the user that open Google web apps may need to be refreshed after switching accounts in place.">
+          You may need to refresh the pages for some Google apps, like Gmail or YouTube.
         </message>
-        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_RELOAD_NOTICE" translateable="false" desc="Secondary body paragraph of the Smart Account Switching confirmation bubble informing the user that open Google web apps may need to be reloaded after switching accounts in place.">
-          You may need to reload your Google apps with your new account.
+        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_CONFIRMATION_BUBBLE_TITLE" desc="Title of the Smart Account Switching confirmation bubble shown in the newly created profile window.">
+          Switch between profiles anytime
         </message>
-        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_CONFIRMATION_BUBBLE_BODY" translateable="false" desc="Body of the Smart Account Switching confirmation bubble shown in the newly created profile window.">
-          You can always switch between your profiles here.
+        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_CONFIRMATION_BUBBLE_BODY" desc="Body of the Smart Account Switching confirmation bubble shown in the newly created profile window.">
+          Profile created for <ph name="USER_EMAIL">$1<ex>elisa2@gmail.com</ex></ph>. You can get back to your other profile in this menu.
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_CONFIRMATION_BUBBLE_CLOSE_BUTTON" desc="Label of the close button in the Smart Account Switching new-profile confirmation bubble.">
+          Close
         </message>
 
         <message name="IDS_SIGNIN_DICE_WEB_INTERCEPT_ENTERPRISE_BUBBLE_DESC_MANAGED_BY_TOKEN" desc="Body of the web signin interception bubble when the new account is managed via a token">
