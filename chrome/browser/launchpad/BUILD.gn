@@ -2,6 +2,15 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+source_set("types") {
+  public = [ "launchpad_task.h" ]
+
+  public_deps = [
+    "//base",
+    "//url",
+  ]
+}
+
 source_set("launchpad") {
   sources = [
     "features.cc",
@@ -10,16 +19,15 @@ source_set("launchpad") {
     "launchpad_service.h",
     "launchpad_service_factory.cc",
     "launchpad_service_factory.h",
-    "launchpad_task.h",
     "tasks_store.cc",
     "tasks_store.h",
   ]
 
   public_deps = [
+    ":types",
     "//base",
     "//chrome/browser/profiles:profile",
     "//components/keyed_service/core",
-    "//url",
   ]
 
   deps = [
@@ -27,6 +35,7 @@ source_set("launchpad") {
     "//chrome/browser/personal_context",
     "//components/personal_context/core",
     "//components/personal_context/proto:personal_context_proto",
+    "//url",
   ]
 }
 
@@ -42,6 +51,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//chrome/browser/glic",
     "//chrome/browser/glic/test_support",
+    "//chrome/browser/launchpad/mojom:unit_tests",
     "//chrome/browser/personal_context",
     "//chrome/browser/signin",
     "//chrome/browser/ui/browser_window/test:test_support",

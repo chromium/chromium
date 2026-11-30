@@ -17,21 +17,57 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {Time} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
 
 import {AutoTodoStatus, browserProxyFactory} from '../context_hub.mojom-webui.js';
-import type {AutoTodoItem, LaunchpadTask} from '../context_hub.mojom-webui.js';
+import type {AutoTodoItem, SourceReference as ContextHubSourceReference} from '../context_hub.mojom-webui.js';
+import {TaskStatus} from '../launchpad_types.mojom-webui.js';
+import type {LaunchpadTask} from '../launchpad_types.mojom-webui.js';
 
 import {getCss} from './ai_taskbox.css.js';
 import {getHtml} from './ai_taskbox.html.js';
 
 const GENERAL_FEEDBACK_FORM_URL = 'https://forms.gle/sfEC2J7QBuz6zmbD7';
 
+interface TaskListItem {
+  id: string;
+  title: string;
+  description: string;
+  status: AutoTodoStatus;
+  score: number;
+  sourceReferences: ContextHubSourceReference[];
+  actionableUrl: string|null;
+}
+
 function convertMojoTimeToDate(mojoTime: Time): Date {
   const unixEpochUs = mojoTime.internalValue - 11644473600000000n;
   return new Date(Number(unixEpochUs / 1000n));
 }
 
-function firstPartyAutoTodosToLaunchpadTasks(items: AutoTodoItem[]):
-    LaunchpadTask[] {
-  const tasks: LaunchpadTask[] = [];
+function toAutoTodoStatus(status: TaskStatus): AutoTodoStatus {
+  switch (status) {
+    case TaskStatus.kCompleted:
+      return AutoTodoStatus.kCompleted;
+    case TaskStatus.kDismissed:
+      return AutoTodoStatus.kDismissed;
+    case TaskStatus.kActive:
+    default:
+      return AutoTodoStatus.kActive;
+  }
+}
+
+function launchpadTasksToTaskListItems(tasks: LaunchpadTask[]): TaskListItem[] {
+  return tasks.map(task => ({
+                     id: task.id,
+                     title: task.title,
+                     description: task.description,
+                     status: toAutoTodoStatus(task.status),
+                     score: task.score,
+                     sourceReferences: task.sourceReferences,
+                     actionableUrl: task.actionableUrl,
+                   }));
+}
+
+function firstPartyAutoTodosToTaskListItems(items: AutoTodoItem[]):
+    TaskListItem[] {
+  const tasks: TaskListItem[] = [];
   for (const item of items) {
     if (item.data.firstParty) {
       tasks.push({
@@ -48,12 +84,12 @@ function firstPartyAutoTodosToLaunchpadTasks(items: AutoTodoItem[]):
   return tasks;
 }
 
-function compareTasks(a: LaunchpadTask, b: LaunchpadTask): number {
+function compareTasks(a: TaskListItem, b: TaskListItem): number {
   return b.score - a.score || a.title.localeCompare(b.title);
 }
 
 function filterTasks(
-    tasks: LaunchpadTask[], status: AutoTodoStatus): LaunchpadTask[] {
+    tasks: TaskListItem[], status: AutoTodoStatus): TaskListItem[] {
   return tasks.filter(task => task.status === status).sort(compareTasks);
 }
 
@@ -86,9 +122,9 @@ export class AiTaskboxElement extends CrLitElement {
     };
   }
 
-  accessor todos: LaunchpadTask[]|null = null;
-  accessor completedTodos: LaunchpadTask[]|null = null;
-  accessor dismissedTodos: LaunchpadTask[]|null = null;
+  accessor todos: TaskListItem[]|null = null;
+  accessor completedTodos: TaskListItem[]|null = null;
+  accessor dismissedTodos: TaskListItem[]|null = null;
   protected accessor feedbacks_: Map<string, boolean> = new Map();
   protected readonly autoTodosEnabled_: boolean =
       loadTimeData.valueExists('kAutoTodos') &&
@@ -130,7 +166,7 @@ export class AiTaskboxElement extends CrLitElement {
               .callbackRouter.onAutoTodosChanged.addListener(
                   (todos: AutoTodoItem[]) => {
                     this.updateTasks_(
-                        firstPartyAutoTodosToLaunchpadTasks(todos));
+                        firstPartyAutoTodosToTaskListItems(todos));
                   }));
       this.listenerIds_.push(
           browserProxyFactory.getInstance()
@@ -148,7 +184,7 @@ export class AiTaskboxElement extends CrLitElement {
     }
   }
 
-  private updateTasks_(tasks: LaunchpadTask[]) {
+  private updateTasks_(tasks: TaskListItem[]) {
     this.todos = filterTasks(tasks, AutoTodoStatus.kActive);
     this.completedTodos = filterTasks(tasks, AutoTodoStatus.kCompleted);
     this.dismissedTodos = filterTasks(tasks, AutoTodoStatus.kDismissed);
@@ -167,7 +203,7 @@ export class AiTaskboxElement extends CrLitElement {
       if (!this.isConnected || requestEpoch !== this.launchpadRequestEpoch_) {
         return;
       }
-      this.updateTasks_(tasks);
+      this.updateTasks_(launchpadTasksToTaskListItems(tasks));
     } catch (e) {
       if (!this.isConnected || requestEpoch !== this.launchpadRequestEpoch_) {
         return;
@@ -202,7 +238,7 @@ export class AiTaskboxElement extends CrLitElement {
       }
       this.feedbacks_ = feedbackMap;
 
-      this.updateTasks_(firstPartyAutoTodosToLaunchpadTasks(firstPartyTodos));
+      this.updateTasks_(firstPartyAutoTodosToTaskListItems(firstPartyTodos));
     } catch (e) {
       console.error('Failed to fetch auto todos:', e);
     }
@@ -293,7 +329,7 @@ export class AiTaskboxElement extends CrLitElement {
       }
       this.hasGmailGenerationError_ = tasks === null;
       if (tasks !== null) {
-        this.updateTasks_(tasks);
+        this.updateTasks_(launchpadTasksToTaskListItems(tasks));
         this.hasGeneratedGmail_ = true;
         this.lastGmailGenerationTime_ = new Date();
       }

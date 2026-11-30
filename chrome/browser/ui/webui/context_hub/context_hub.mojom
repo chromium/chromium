@@ -4,6 +4,7 @@
 
 module browser.context_hub.mojom;
 
+import "chrome/browser/launchpad/mojom/launchpad_types.mojom";
 import "mojo/public/mojom/base/time.mojom";
 import "mojo/public/mojom/base/uuid.mojom";
 import "skia/public/mojom/skcolor.mojom";
@@ -157,40 +158,6 @@ struct AutoTodosGenerationMetadata {
   mojo_base.mojom.Time last_generation_time;
   // Whether the last generation attempt failed.
   bool has_error;
-};
-
-// Metadata describing Launchpad task generation state and last completion.
-struct TasksGenerationMetadata {
-  // Whether a Launchpad task generation request is currently in flight.
-  bool is_generating;
-  // Timestamp of the last successful generation, or null if none yet.
-  mojo_base.mojom.Time? last_generation_time;
-  // Whether the last generation attempt failed.
-  bool has_error;
-};
-
-// Represents a task in Launchpad, sent browser -> WebUI via
-// `PageHandler.GenerateTasks` and `PageHandler.GetTasks`. Values are fetched
-// from CMS, but may be derived from untrusted third-party content (that will
-// undergo a series of security and privacy checks).
-//
-// WARNING: All string fields must only be rendered as text (e.g. inside text
-// bindings or `textContent`), never interpreted as HTML markup.
-struct LaunchpadTask {
-  string id;
-  string title;
-  string description;
-  // Status of the task.
-  AutoTodoStatus status;
-  // Importance score between 0 and 1 for the task.
-  float score;
-  // Source references from which the task was generated.
-  array<SourceReference> source_references;
-  // The URL to navigate to when the user clicks to start the task. Null if
-  // using source references instead.
-  // TODO(crbug.com/586294506): Remove this in favor of structured actions
-  // once supported server-side.
-  url.mojom.Url? actionable_url;
 };
 
 enum EntryType {
@@ -615,13 +582,14 @@ interface Page {
   // Guarded by `launchpad::features::kLaunchpad` flag as the LaunchpadService
   // is not available otherwise.
   // TODO(crbug.com/587521550): Add kLaunchpad flag to mojom features and guard.
-  OnTasksChanged(array<LaunchpadTask> tasks);
+  OnTasksChanged(array<launchpad.mojom.LaunchpadTask> tasks);
 
   // Notifies the WebUI when Launchpad task generation metadata changes.
   // Guarded by `launchpad::features::kLaunchpad` flag as the LaunchpadService
   // is not available otherwise.
   // TODO(crbug.com/587521550): Add kLaunchpad flag to mojom features and guard.
-  OnTasksGenerationStateChanged(TasksGenerationMetadata metadata);
+  OnTasksGenerationStateChanged(
+      launchpad.mojom.TasksGenerationMetadata metadata);
 };
 
 // Types of user actions that can be recorded during a skill recording session.
@@ -1024,12 +992,14 @@ interface PageHandler {
   // Guarded by `launchpad::features::kLaunchpad` flag as the LaunchpadService
   // is not available otherwise.
   // TODO(crbug.com/587521550): Add kLaunchpad flag to mojom features and guard.
-  GenerateTasks() => (array<LaunchpadTask>? tasks);
+  GenerateTasks() => (array<launchpad.mojom.LaunchpadTask>? tasks);
 
   // Returns stored Launchpad tasks from the cache along with generation
   // state and completion metadata.
   // Guarded by `launchpad::features::kLaunchpad` flag as the LaunchpadService
   // is not available otherwise.
   // TODO(crbug.com/587521550): Add kLaunchpad flag to mojom features and guard.
-  GetTasks() => (array<LaunchpadTask> tasks, TasksGenerationMetadata metadata);
+  GetTasks()
+      => (array<launchpad.mojom.LaunchpadTask> tasks,
+          launchpad.mojom.TasksGenerationMetadata metadata);
 };

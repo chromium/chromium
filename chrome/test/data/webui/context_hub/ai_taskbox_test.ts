@@ -4,8 +4,9 @@
 
 import 'chrome://context-hub/taskbox/ai_taskbox.js';
 
-import {AutoTodoStatus, browserProxyFactory, PageHandlerRemote} from 'chrome://context-hub/context_hub.mojom-webui.js';
-import type {LaunchpadTask, SourceReference} from 'chrome://context-hub/context_hub.mojom-webui.js';
+import {browserProxyFactory, PageHandlerRemote} from 'chrome://context-hub/context_hub.mojom-webui.js';
+import {TaskStatus} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
+import type {LaunchpadTask, SourceReference} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {AiTaskboxElement} from 'chrome://context-hub/taskbox/ai_taskbox.js';
 import type {TodoItemElement} from 'chrome://context-hub/taskbox/todo_item.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
@@ -39,7 +40,7 @@ function createLaunchpadTask(overrides: Partial<LaunchpadTask>): LaunchpadTask {
     id: 'task-1',
     title: 'Default Task',
     description: 'Description',
-    status: AutoTodoStatus.kActive,
+    status: TaskStatus.kActive,
     score: 0.5,
     sourceReferences: [],
     actionableUrl: 'https://example.com/action',
@@ -99,7 +100,7 @@ suite('AiTaskboxLaunchpad', () => {
         createLaunchpadTask({
           id: 'ws-completed',
           title: 'Done Mail',
-          status: AutoTodoStatus.kCompleted,
+          status: TaskStatus.kCompleted,
           score: 0.8,
         }),
         createLaunchpadTask({
@@ -241,7 +242,7 @@ suite('AiTaskboxLaunchpad', () => {
             createLaunchpadTask({
               id: 'done-1',
               title: 'Completed Cached Task',
-              status: AutoTodoStatus.kCompleted,
+              status: TaskStatus.kCompleted,
               score: 0.8,
             }),
           ],
