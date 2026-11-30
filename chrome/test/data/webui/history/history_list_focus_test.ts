@@ -2,9 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {HistoryAppElement, HistoryEntry, HistoryListElement} from 'chrome://history/history.js';
+import type {HistoryAppElement, HistoryEntry, HistoryListElement, QueryResult} from 'chrome://history/history.js';
 import {BrowserProxyImpl} from 'chrome://history/history.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {isMac} from 'chrome://resources/js/platform.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {pressAndReleaseKeyOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
@@ -13,17 +15,18 @@ import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.
 import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
 import {createHistoryEntry, createHistoryInfo} from './test_util.js';
 
+const TEST_HISTORY_RESULTS = [
+  createHistoryEntry('2016-03-15', 'https://www.google.com'),
+  createHistoryEntry('2016-03-14 10:00', 'https://www.example.com'),
+  createHistoryEntry('2016-03-14 9:00', 'https://www.google.com'),
+  createHistoryEntry('2016-03-13', 'https://en.wikipedia.org'),
+];
+TEST_HISTORY_RESULTS[2]!.starred = true;
+
 suite('<history-list>', function() {
   let app: HistoryAppElement;
   let element: HistoryListElement;
   let testProxy: TestHistoryBrowserProxy;
-  const TEST_HISTORY_RESULTS = [
-    createHistoryEntry('2016-03-15', 'https://www.google.com'),
-    createHistoryEntry('2016-03-14 10:00', 'https://www.example.com'),
-    createHistoryEntry('2016-03-14 9:00', 'https://www.google.com'),
-    createHistoryEntry('2016-03-13', 'https://en.wikipedia.org'),
-  ];
-  TEST_HISTORY_RESULTS[2]!.starred = true;
 
   setup(function() {
     window.history.replaceState({}, '', '/');
@@ -156,5 +159,102 @@ suite('<history-list>', function() {
     await microtasksFinished();
     assertEquals(3, getHistoryData().length);
     assertEquals(items[2]!.$.menuButton, getDeepActiveElement());
+  });
+});
+
+suite('HistoryListDomainFilterFocusTest', function() {
+  let app: HistoryAppElement;
+  let element: HistoryListElement;
+  let testProxy: TestHistoryBrowserProxy;
+
+  setup(function() {
+    window.history.replaceState({}, '', '/');
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    // Make viewport tall enough to render all items.
+    document.body.style.height = '1000px';
+    // Set before <history-app> is created, which reads the flag on creation.
+    loadTimeData.overrideValues({
+      isBrowsingHistoryFilterByDomainEnabled: true,
+    });
+    testProxy = new TestHistoryBrowserProxy();
+    BrowserProxyImpl.setInstance(testProxy);
+    testProxy.handler.setResultFor('queryHistory', Promise.resolve({
+      results: {
+        info: createHistoryInfo(),
+        value: TEST_HISTORY_RESULTS,
+      },
+    }));
+
+    app = document.createElement('history-app');
+    document.body.appendChild(app);
+    element = app.$.history;
+    return Promise.all([
+      testProxy.handler.whenCalled('queryHistory'),
+      microtasksFinished(),
+      eventToPromise('viewport-filled', element.$.infiniteList),
+    ]);
+  });
+
+  test('MoreFromThisSiteFocusesSearchField', async () => {
+    const filteredResults = new PromiseResolver<{results: QueryResult}>();
+    testProxy.handler.resetResolver('queryHistory');
+    testProxy.handler.setResultFor('queryHistory', filteredResults.promise);
+
+    // The filtered results below have two entries, so the row of this entry
+    // (the third one) is removed from the list.
+    const searchInput = app.$.toolbar.searchField.getSearchInput();
+    const items = element.shadowRoot.querySelectorAll('history-item');
+    items[2]!.$.menuButton.click();
+    await microtasksFinished();
+    assertNotEquals(searchInput, getDeepActiveElement());
+
+    // Focus moves to the search field right away, before the filtered results
+    // arrive.
+    element.shadowRoot.querySelector<HTMLElement>('#menuMoreButton')!.click();
+    await testProxy.handler.whenCalled('queryHistory');
+    await microtasksFinished();
+    assertEquals(searchInput, getDeepActiveElement());
+
+    // Focus stays in the search field once the filtered results are shown.
+    const viewportFilled =
+        eventToPromise('viewport-filled', element.$.infiniteList);
+    filteredResults.resolve({
+      results: {
+        info: createHistoryInfo(),
+        value: [TEST_HISTORY_RESULTS[0]!, TEST_HISTORY_RESULTS[2]!],
+      },
+    });
+    await viewportFilled;
+    await microtasksFinished();
+    assertEquals(2, element.$.infiniteList.items.length);
+    assertEquals(searchInput, getDeepActiveElement());
+  });
+
+  test('MoreFromThisSiteFocusesSearchFieldWithSelectedItems', async () => {
+    // Never resolved: the selection has to be cleared before the filtered
+    // results arrive.
+    testProxy.handler.resetResolver('queryHistory');
+    testProxy.handler.setResultFor(
+        'queryHistory', new PromiseResolver<{results: QueryResult}>().promise);
+
+    // While an entry is selected, the toolbar is hidden behind the selection
+    // overlay and cannot take focus. Skip the animation that hides it.
+    app.style.setProperty('--cr-toolbar-overlay-animation-duration', '0s');
+    const toolbar = app.$.toolbar;
+    const items = element.shadowRoot.querySelectorAll('history-item');
+    items[0]!.$.checkbox.click();
+    await microtasksFinished();
+    assertEquals(1, toolbar.count);
+    assertEquals('hidden', getComputedStyle(toolbar.$.mainToolbar).visibility);
+
+    items[2]!.$.menuButton.click();
+    await microtasksFinished();
+    element.shadowRoot.querySelector<HTMLElement>('#menuMoreButton')!.click();
+    await testProxy.handler.whenCalled('queryHistory');
+    await microtasksFinished();
+
+    // The selection is cleared, so that the search field can take focus.
+    assertEquals(toolbar.searchField.getSearchInput(), getDeepActiveElement());
+    assertEquals(0, toolbar.count);
   });
 });

@@ -24,7 +24,13 @@ IN_PROC_BROWSER_TEST_F(HistoryFocusTest, MAYBE_Toolbar) {
 
 // Flaky. See crbug.com/40667659.
 IN_PROC_BROWSER_TEST_F(HistoryFocusTest, DISABLED_List) {
-  RunTest("history/history_list_focus_test.js", "mocha.run()");
+  RunTest("history/history_list_focus_test.js",
+          "runMochaSuite('<history-list>')");
+}
+
+IN_PROC_BROWSER_TEST_F(HistoryFocusTest, ListDomainFilter) {
+  RunTest("history/history_list_focus_test.js",
+          "runMochaSuite('HistoryListDomainFilterFocusTest')");
 }
 
 IN_PROC_BROWSER_TEST_F(HistoryFocusTest, SyncedDeviceManager) {
