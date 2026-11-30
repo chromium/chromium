@@ -4508,10 +4508,7 @@ TEST_F(DesktopWidgetTest, ValidDuringOnNativeWidgetDestroyingFromClose) {
   widget->Close();
   EXPECT_EQ(gfx::Rect(), observer.bounds());
   base::RunLoop().RunUntilIdle();
-// Broken on Linux. See http://crbug.com/515379.
-#if !BUILDFLAG(IS_LINUX)
   EXPECT_EQ(screen_rect, observer.bounds());
-#endif
 }
 
 // Tests that we do not crash when a Widget is destroyed by going out of
