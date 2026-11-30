@@ -40,7 +40,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @RunWith(BaseJUnit4ClassRunner.class)
 @Batch(Batch.UNIT_TESTS)
-@DisabledTest(message = "https://crbug.com/567995896")
 public class AutofillUnitTest {
     @ClassRule
     public static BaseActivityTestRule<BlankUiTestActivity> sActivityTestRule =
@@ -85,8 +84,10 @@ public class AutofillUnitTest {
         @Override
         public void suggestionAccepted(int listIndex) {
             mListIndex = listIndex;
-            mAutofillPopup.dismiss();
+            // Signal before dismiss(), which can block the UI thread for seconds while the popup
+            // window is torn down.
             mGotPopupAcceptance.set(true);
+            mAutofillPopup.dismiss();
         }
 
         @Override
@@ -140,6 +141,7 @@ public class AutofillUnitTest {
     @Test
     @SmallTest
     @Feature({"autofill"})
+    @DisabledTest(message = "https://crbug.com/567995896")
     public void testAutofillWithDifferentNumberSuggestions() {
         openAutofillPopupAndWaitUntilReady(createTwoAutofillDropdownItemArray());
         assertEquals(2, mAutofillPopup.getListView().getCount());
