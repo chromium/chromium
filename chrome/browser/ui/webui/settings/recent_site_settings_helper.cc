@@ -66,11 +66,19 @@ std::map<GURL, std::vector<TimestampedSetting>> GetAllSettingsForProfile(
       if (last_modified.is_null()) {
         continue;
       }
+      const ContentSetting setting =
+          content_settings::ValueToContentSetting(e.setting_value);
+      // Recent activity only renders Allow and Block/Embargo settings; skip
+      // other settings (such as Ask) so they do not produce empty rows or evict
+      // displayable recent sites.
+      if (setting != CONTENT_SETTING_ALLOW &&
+          setting != CONTENT_SETTING_BLOCK) {
+        continue;
+      }
       GURL origin =
           GURL(e.primary_pattern.ToString()).DeprecatedGetOriginAsURL();
       results[origin].emplace_back(
-          last_modified, content_type,
-          content_settings::ValueToContentSetting(e.setting_value),
+          last_modified, content_type, setting,
           site_settings::SiteSettingSource::kPreference);
     }
 

@@ -20,6 +20,7 @@ namespace {
 
 ContentSetting kBlocked = ContentSetting::CONTENT_SETTING_BLOCK;
 ContentSetting kAllowed = ContentSetting::CONTENT_SETTING_ALLOW;
+ContentSetting kAsk = ContentSetting::CONTENT_SETTING_ASK;
 ContentSetting kDefault = ContentSetting::CONTENT_SETTING_DEFAULT;
 SiteSettingSource kEmbargo = site_settings::SiteSettingSource::kEmbargo;
 SiteSettingSource kPreference = site_settings::SiteSettingSource::kPreference;
@@ -336,6 +337,66 @@ TEST_F(RecentSiteSettingsHelperTest, CheckRecentSitePermissions) {
     EXPECT_EQ(kLocation, recent_permissions[0].settings[0].content_type);
     EXPECT_EQ(kAllowed, recent_permissions[0].settings[0].content_setting);
   }
+}
+
+TEST_F(RecentSiteSettingsHelperTest, SkipsAskContentSettings) {
+  const GURL url1("https://one.example.com");
+  const GURL url2("https://two.example.com");
+  const GURL url3("https://three.example.com");
+  const GURL ask_url("https://ask.example.com");
+  const std::vector<ContentSettingsType> content_types = {
+      kNotifications, kPopups, kImages, ContentSettingsType::USB_GUARD,
+      ContentSettingsType::FILE_SYSTEM_WRITE_GUARD};
+
+  clock()->SetNow(base::Time::Now());
+  HostContentSettingsMap* map =
+      HostContentSettingsMapFactory::GetForProfile(profile());
+  map->SetClockForTesting(clock());
+
+  // Baseline: three sites with Allow/Block permissions fill all 3 slots.
+  map->SetContentSettingDefaultScope(url1, url1, kNotifications, kBlocked);
+  clock()->Advance(base::Hours(1));
+  map->SetContentSettingDefaultScope(url2, url2, kPopups, kAllowed);
+  clock()->Advance(base::Hours(1));
+  map->SetContentSettingDefaultScope(url3, url3, kImages, kBlocked);
+
+  auto recent_permissions =
+      GetRecentSitePermissions(profile(), content_types, 3);
+  ASSERT_EQ(3UL, recent_permissions.size());
+  EXPECT_EQ(url3.spec(), recent_permissions[0].origin);
+  EXPECT_EQ(url2.spec(), recent_permissions[1].origin);
+  EXPECT_EQ(url1.spec(), recent_permissions[2].origin);
+
+  // Setting Ask exceptions must not add a blank-sublabel site, evict an
+  // existing site, or attach Ask settings to an existing site.
+  clock()->Advance(base::Hours(1));
+  map->SetContentSettingDefaultScope(
+      ask_url, ask_url, ContentSettingsType::USB_GUARD, kAsk);
+  clock()->Advance(base::Hours(1));
+  map->SetContentSettingDefaultScope(
+      url1, url1, ContentSettingsType::FILE_SYSTEM_WRITE_GUARD, kAsk);
+
+  recent_permissions = GetRecentSitePermissions(profile(), content_types, 3);
+  ASSERT_EQ(3UL, recent_permissions.size());
+  EXPECT_EQ(url3.spec(), recent_permissions[0].origin);
+  EXPECT_EQ(url2.spec(), recent_permissions[1].origin);
+  EXPECT_EQ(url1.spec(), recent_permissions[2].origin);
+  ASSERT_EQ(1UL, recent_permissions[2].settings.size());
+  EXPECT_EQ(kNotifications, recent_permissions[2].settings[0].content_type);
+  EXPECT_EQ(kBlocked, recent_permissions[2].settings[0].content_setting);
+
+  // Changing `ask_url` to Block makes it eligible for Recent Activity.
+  clock()->Advance(base::Hours(1));
+  map->SetContentSettingDefaultScope(
+      ask_url, ask_url, ContentSettingsType::USB_GUARD, kBlocked);
+
+  recent_permissions = GetRecentSitePermissions(profile(), content_types, 3);
+  ASSERT_EQ(3UL, recent_permissions.size());
+  EXPECT_EQ(ask_url.spec(), recent_permissions[0].origin);
+  ASSERT_EQ(1UL, recent_permissions[0].settings.size());
+  EXPECT_EQ(ContentSettingsType::USB_GUARD,
+            recent_permissions[0].settings[0].content_type);
+  EXPECT_EQ(kBlocked, recent_permissions[0].settings[0].content_setting);
 }
 
 }  // namespace site_settings
