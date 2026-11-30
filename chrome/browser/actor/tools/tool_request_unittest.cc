@@ -179,8 +179,8 @@ TEST_F(ToolRequestTest, SubclassSurfaceConstructorsStoreTarget) {
                                            /*distance=*/10));
   expect_targets_surface(
       SelectToolRequest(actor_surface_handle_, target, "value"));
-  expect_targets_surface(SiteBasedSearchToolRequest(actor_surface_handle_,
-                                                    "query", "document_id"));
+  expect_targets_surface(SiteBasedSearchToolRequest(
+      actor_surface_handle_, GURL("https://example.com"), "query"));
 #if !BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
   expect_targets_surface(ActivateTabToolRequest(actor_surface_handle_));
   expect_targets_surface(CloseTabToolRequest(actor_surface_handle_));

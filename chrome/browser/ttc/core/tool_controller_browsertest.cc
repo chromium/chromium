@@ -275,29 +275,52 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, PerformSearchMissingQuery) {
                     actor::mojom::ActionResultCode::kArgumentsInvalid);
 }
 
-// `site_based_search` searches the current site using its registered search
-// template. The model doesn't send a document identifier, so TTC fills in the
-// tracked tab's current document.
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SiteBasedSearchCurrentSite) {
-  const GURL start_url =
-      embedded_https_test_server().GetURL("example.com", "/title1.html");
-  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+// `site_based_search` searches the named site using its registered search
+// template, even when the tab is currently on another site. A scheme-less
+// `url` argument is treated as https.
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SiteBasedSearchOtherSite) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("a.com", "/title1.html")));
 
-  // Register a site search template for example.com so the search navigates
-  // within the site.
+  const GURL site_url = embedded_https_test_server().GetURL("b.com", "/");
   TemplateURLService* template_url_service =
       TemplateURLServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(template_url_service);
   search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
 
   TemplateURLData data;
-  data.SetShortName(u"example");
-  data.SetKeyword(TemplateURL::GenerateKeyword(start_url));
+  data.SetShortName(u"b");
+  data.SetKeyword(TemplateURL::GenerateKeyword(site_url));
   data.SetURL(embedded_https_test_server()
-                  .GetURL("example.com", "/title2.html?q={searchTerms}")
+                  .GetURL("b.com", "/title2.html?q={searchTerms}")
                   .spec());
   ASSERT_TRUE(template_url_service->Add(std::make_unique<TemplateURL>(data)));
 
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name =
+      std::string(actor::SiteBasedSearchToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::SiteBasedSearchToolRequest::kUrlParam,
+                             base::StrCat({"b.com:", site_url.GetPort()}));
+  tool_request.arguments.Set(actor::SiteBasedSearchToolRequest::kQueryParam,
+                             "kittens");
+
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  EXPECT_TRUE(response.Ok());
+  EXPECT_EQ(
+      web_contents()->GetLastCommittedURL(),
+      embedded_https_test_server().GetURL("b.com", "/title2.html?q=kittens"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SiteBasedSearchMissingUrl) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
@@ -313,10 +336,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SiteBasedSearchCurrentSite) {
                   future.GetCallback());
 
   ToolResponse response = future.Take();
-  EXPECT_TRUE(response.Ok());
-  EXPECT_EQ(web_contents()->GetLastCommittedURL(),
-            embedded_https_test_server().GetURL("example.com",
-                                                "/title2.html?q=kittens"));
+  EXPECT_TOOL_ERROR(response,
+                    actor::mojom::ActionResultCode::kArgumentsInvalid);
 }
 
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SiteBasedSearchMissingQuery) {
@@ -328,6 +349,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SiteBasedSearchMissingQuery) {
   ToolRequest tool_request;
   tool_request.name =
       std::string(actor::SiteBasedSearchToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::SiteBasedSearchToolRequest::kUrlParam,
+                             "https://example.com");
 
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());

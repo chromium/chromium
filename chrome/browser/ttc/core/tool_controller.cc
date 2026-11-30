@@ -17,6 +17,7 @@
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
 #include "base/location.h"
+#include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -62,14 +63,13 @@
 #include "chrome/common/webui_url_constants.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/actor/core/shared_types.h"
-#include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
-#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
@@ -1008,6 +1008,15 @@ void ToolController::SetText(const base::DictValue& arguments,
 
 void ToolController::SiteBasedSearch(const base::DictValue& arguments,
                                      ToolResponseCallback callback) {
+  const std::string* url =
+      arguments.FindString(actor::SiteBasedSearchToolRequest::kUrlParam);
+  if (!url || url->empty()) {
+    std::move(callback).Run(
+        ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
+                            "Missing or empty url argument"));
+    return;
+  }
+
   const std::string* query =
       arguments.FindString(actor::SiteBasedSearchToolRequest::kQueryParam);
   if (!query || query->empty()) {
@@ -1017,23 +1026,17 @@ void ToolController::SiteBasedSearch(const base::DictValue& arguments,
     return;
   }
 
+  // The model often names a site without a scheme (e.g. "amazon.com").
+  GURL site_url(*url);
+  if (!site_url.is_valid() || !site_url.has_host()) {
+    site_url = GURL(base::StrCat({url::kHttpsScheme, "://", *url}));
+  }
+
   PerformActionOnTrackedContents(
-      [&query](actor::ActorSurfaceHandle actor_surface_handle)
+      [&site_url, &query](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
-        // TODO(b/583774779): TTC will eventually inject the ID of the document
-        // seen by the model on the server-side; that should be used on the
-        // tool request. Until then, the document currently committed in the
-        // active tab's main frame is the placeholder.
-        content::RenderFrameHost* main_frame =
-            CHECK_DEREF(actor_surface_handle.Get())
-                .GetWebContents()
-                ->GetPrimaryMainFrame();
-        std::string document_identifier =
-            optimization_guide::DocumentIdentifierUserData::
-                GetOrCreateForCurrentDocument(main_frame)
-                    ->serialized_token();
         return std::make_unique<actor::SiteBasedSearchToolRequest>(
-            actor_surface_handle, *query, std::move(document_identifier));
+            actor_surface_handle, site_url, *query);
       },
       std::move(callback));
 }

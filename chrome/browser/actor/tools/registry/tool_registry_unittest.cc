@@ -1069,6 +1069,10 @@ TEST(ToolRegistryTest, SiteBasedSearchToolDefinition) {
       HasParamOfType(SiteBasedSearchToolRequest::kQueryParam, "string"));
   EXPECT_THAT(*definition,
               RequiresParam(SiteBasedSearchToolRequest::kQueryParam));
+  EXPECT_THAT(*definition,
+              HasParamOfType(SiteBasedSearchToolRequest::kUrlParam, "string"));
+  EXPECT_THAT(*definition,
+              RequiresParam(SiteBasedSearchToolRequest::kUrlParam));
 }
 
 TEST(ToolRegistryTest, GetAllToolsContainsSiteBasedSearchTool) {
