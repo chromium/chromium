@@ -6,6 +6,10 @@ source_set("prefs") {
   sources = [ "pref_names.h" ]
 }
 
+source_set("url_constants") {
+  sources = [ "url_constants.h" ]
+}
+
 component("web_distiller_features") {
   defines = [ "IS_WEB_DISTILLER_FEATURES_IMPL" ]
 
@@ -63,7 +67,6 @@ static_library("core") {
     "page_features.h",
     "task_tracker.cc",
     "task_tracker.h",
-    "url_constants.h",
     "url_utils.cc",
     "url_utils.h",
     "viewer.cc",
@@ -78,6 +81,7 @@ static_library("core") {
 
   public_deps = [
     ":prefs",
+    ":url_constants",
     "//components/web_distiller/core:web_distiller_features",
     "//components/web_distiller/core/proto",
     "//net",

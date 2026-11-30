@@ -1,5 +1,5 @@
 include_rules = [
-  "+components/web_distiller/core",
+  "+components/web_distiller/core/url_constants.h",
   "+content/public/browser",
   "+content/public/common",
   "+content/public/test",

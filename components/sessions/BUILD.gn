@@ -156,7 +156,7 @@ source_set("shared") {
     "//components/split_tabs",
     "//components/tab_groups",
     "//components/variations",
-    "//components/web_distiller/core",
+    "//components/web_distiller/core:url_constants",
     "//skia",
     "//ui/base",
     "//ui/gfx",

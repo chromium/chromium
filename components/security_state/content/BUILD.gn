@@ -11,7 +11,7 @@ static_library("content") {
   public_deps = [ "//components/security_state/core" ]
 
   deps = [
-    "//components/web_distiller/core",
+    "//components/web_distiller/core:url_constants",
     "//content/public/browser",
     "//content/public/common",
   ]
