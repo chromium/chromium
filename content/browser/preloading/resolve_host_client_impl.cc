@@ -34,6 +34,7 @@ ResolveHostClientImpl::ResolveHostClientImpl(
   network::mojom::ResolveHostParametersPtr parameters =
       network::mojom::ResolveHostParameters::New();
   parameters->initial_priority = initial_priority;
+  parameters->direct_only = true;
   parameters->is_speculative = true;
   parameters->purpose =
       network::mojom::ResolveHostParameters::Purpose::kPreconnect;
@@ -58,11 +59,11 @@ void ResolveHostClientImpl::OnComplete(
     const net::ResolveErrorInfo& resolve_error_info,
     const net::AddressList& resolved_addresses,
     const net::HostResolverEndpointResults& alternative_endpoints) {
-  std::move(callback_).Run(result == net::OK);
+  std::move(callback_).Run(result);
 }
 
 void ResolveHostClientImpl::OnConnectionError() {
-  std::move(callback_).Run(false);
+  std::move(callback_).Run(net::ERR_FAILED);
 }
 
 }  // namespace content

@@ -28,7 +28,7 @@ class NetworkContext;
 
 namespace content {
 
-using ResolveHostCallback = base::OnceCallback<void(bool success)>;
+using ResolveHostCallback = base::OnceCallback<void(int result)>;
 
 // This class helps perform the host resolution using the NetworkContext.
 // An instance of this class must be deleted after the callback is invoked.

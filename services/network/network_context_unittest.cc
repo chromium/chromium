@@ -7057,6 +7057,62 @@ TEST_F(NetworkContextResolveHostTest, DirectOnlyProxied) {
             network_context->GetNumOutstandingResolveHostRequestsForTesting());
 }
 
+// Regression test for crbug.com/578685171: ResolveHost with direct_only=true
+// must enforce Connection-Allowlist before evaluating the PAC proxy resolver.
+TEST_F(NetworkContextResolveHostTest,
+       DirectOnlyBlockedByConnectionAllowlistBeforeProxyLookup) {
+  mojom::NetworkContextParamsPtr context_params =
+      CreateNetworkContextParamsForTesting();
+  CapturingMojoProxyResolverFactory proxy_resolver_factory;
+  context_params->proxy_resolver_factory =
+      proxy_resolver_factory.CreateFactoryRemote();
+  context_params->initial_proxy_config = net::ProxyConfigWithAnnotation(
+      net::ProxyConfig::CreateFromCustomPacURL(GURL("data:,FindProxyForURL")),
+      TRAFFIC_ANNOTATION_FOR_TESTS);
+  mojo::Remote<mojom::ProxyConfigClient> config_client;
+  context_params->proxy_config_client_receiver =
+      config_client.BindNewPipeAndPassReceiver();
+
+#if BUILDFLAG(IS_CHROMEOS)
+  context_params->dhcp_wpad_url_client =
+      network::MockMojoDhcpWpadUrlClient::CreateWithSelfOwnedReceiver(
+          std::string());
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+  std::unique_ptr<NetworkContext> network_context =
+      CreateContextWithParams(std::move(context_params));
+
+  const base::UnguessableToken nonce = base::UnguessableToken::Create();
+  mojom::IdAndAllowlistedPatternsPtr pattern =
+      CreateIdAndAllowlistedPatterns(nonce);
+  std::vector<mojom::IdAndAllowlistedPatternsPtr> nonces_to_urls;
+  nonces_to_urls.push_back(std::move(pattern));
+  base::test::TestFuture<void> restricted;
+  network_context->RestrictNetworkForIds(std::move(nonces_to_urls),
+                                         restricted.GetCallback());
+  ASSERT_TRUE(restricted.Wait());
+
+  base::RunLoop run_loop;
+  mojom::ResolveHostParametersPtr optional_parameters =
+      mojom::ResolveHostParameters::New();
+  optional_parameters->direct_only = true;
+  optional_parameters->network_restrictions_id = nonce;
+  mojo::PendingRemote<mojom::ResolveHostClient> pending_response_client;
+  TestResolveHostClient response_client(&pending_response_client, &run_loop);
+
+  network_context->ResolveHost(
+      mojom::HostResolverHost::NewSchemeHostPort(
+          url::SchemeHostPort("https", "exfil.test", 443)),
+      net::NetworkAnonymizationKey(), std::move(optional_parameters),
+      std::move(pending_response_client));
+  run_loop.Run();
+
+  EXPECT_EQ(net::ERR_NETWORK_ACCESS_REVOKED,
+            response_client.top_level_result_error());
+  EXPECT_EQ(net::ERR_NETWORK_ACCESS_REVOKED, response_client.result_error());
+  EXPECT_TRUE(proxy_resolver_factory.url().is_empty());
+}
+
 TEST_F(NetworkContextResolveHostTest, Async) {
   auto resolver = std::make_unique<net::MockHostResolver>();
   resolver->rules()->AddRule("async.test", "1.2.3.4");
@@ -16032,6 +16088,43 @@ TEST_F(ConnectionAllowlistReportingTest,
       nonce, url, nak, /*is_redirect=*/false));
   EXPECT_FALSE(network_context->IsNetworkForNetworkRestrictionsIdAndUrlAllowed(
       nonce, url, nak, /*is_redirect=*/true));
+}
+
+TEST_F(ConnectionAllowlistReportingTest,
+       ResolveHostDirectOnlyReportOnlySingleReport) {
+  auto resolver = std::make_unique<net::MockHostResolver>();
+  resolver->rules()->AddRule("blocked.example.com", "1.2.3.4");
+  resolver->set_synchronous_mode(true);
+  network_service_->set_host_resolver_factory_for_testing(
+      std::make_unique<HostResolverFactory>(std::move(resolver)));
+
+  std::unique_ptr<NetworkContext> network_context =
+      CreateContextWithReporting();
+
+  base::UnguessableToken nonce = base::UnguessableToken::Create();
+  network::ConnectionAllowlist report_only;
+  report_only.reporting_endpoint = "report-only-endpoint";
+  RestrictNetworkForIdWithAllowlists(network_context.get(), nonce, std::nullopt,
+                                     std::move(report_only));
+
+  base::RunLoop run_loop;
+  mojom::ResolveHostParametersPtr optional_parameters =
+      mojom::ResolveHostParameters::New();
+  optional_parameters->direct_only = true;
+  optional_parameters->network_restrictions_id = nonce;
+  mojo::PendingRemote<mojom::ResolveHostClient> pending_response_client;
+  TestResolveHostClient response_client(&pending_response_client, &run_loop);
+
+  network_context->ResolveHost(
+      mojom::HostResolverHost::NewSchemeHostPort(
+          url::SchemeHostPort("https", "blocked.example.com", 443)),
+      net::NetworkAnonymizationKey::CreateTransient(),
+      std::move(optional_parameters), std::move(pending_response_client));
+  run_loop.Run();
+
+  EXPECT_EQ(net::OK, response_client.top_level_result_error());
+  VerifyReports(network_context.get(), {{GURL("https://blocked.example.com/"),
+                                         "report-only-endpoint"}});
 }
 #endif  // BUILDFLAG(ENABLE_REPORTING)
 

@@ -58,6 +58,7 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/network_service_util.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/preconnect_manager.h"
 #include "content/public/browser/preconnect_request.h"
@@ -3436,6 +3437,132 @@ IN_PROC_BROWSER_TEST_F(
       dns_prefetch_url.GetHost(), network_anonymization_key))
       << "Entity-encoded rel in iframe contentWindow should be blocked "
          "for non-allowlisted host.";
+}
+
+class ConnectionAllowlistPacLoadingPredictorBrowserTest
+    : public ConnectionAllowlistLoadingPredictorBrowserTest {
+ public:
+  ConnectionAllowlistPacLoadingPredictorBrowserTest() {
+    // Exercise the default PreresolveJob pipeline for both dns-prefetch and
+    // preconnect hints regardless of fieldtrial_testing_config.json.
+    pac_feature_list_.InitAndDisableFeature(
+        features::kPreconnectManagerDirectFastPath);
+  }
+
+  void SetUp() override {
+    // Run the network service in-process so `host_resolver()` intercepts
+    // NetworkContext and PAC MojoHostResolverImpl DNS lookups on all platforms
+    // (including ChromeOS, macOS, and Windows where out-of-process system DNS
+    // resolution is not routed back to the browser process).
+    content::ForceInProcessNetworkService();
+    pac_script_server_ = std::make_unique<net::EmbeddedTestServer>();
+    pac_script_server_->RegisterRequestHandler(base::BindRepeating(
+        &ConnectionAllowlistPacLoadingPredictorBrowserTest::HandlePacRequest));
+    ASSERT_TRUE(pac_script_server_->InitializeAndListen());
+    ConnectionAllowlistLoadingPredictorBrowserTest::SetUp();
+  }
+
+  void SetUpOnMainThread() override {
+    pac_script_server_->StartAcceptingConnections();
+    host_resolver()->AddRule("*.exfil.test", "127.0.0.1");
+    host_resolver()->AddRule("pac-marker.b.test", "127.0.0.1");
+    host_resolver()->AddRule("b.test", "127.0.0.1");
+    ConnectionAllowlistLoadingPredictorBrowserTest::SetUpOnMainThread();
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ConnectionAllowlistLoadingPredictorBrowserTest::SetUpCommandLine(
+        command_line);
+    command_line->AppendSwitchASCII(
+        switches::kProxyPacUrl,
+        pac_script_server_->GetURL("/proxy.pac").spec());
+  }
+
+ private:
+  static std::unique_ptr<net::test_server::HttpResponse> HandlePacRequest(
+      const net::test_server::HttpRequest& request) {
+    if (request.relative_url != "/proxy.pac") {
+      return nullptr;
+    }
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_code(net::HTTP_OK);
+    response->set_content_type("application/x-ns-proxy-autoconfig");
+    response->set_content(R"(
+      function FindProxyForURL(url, host) {
+        if (host === "b.test" || host.endsWith(".exfil.test")) {
+          dnsResolve(host);
+          dnsResolve("pac-marker." + host);
+        }
+        return "DIRECT";
+      }
+    )");
+    return response;
+  }
+
+  base::test::ScopedFeatureList pac_feature_list_;
+  std::unique_ptr<net::EmbeddedTestServer> pac_script_server_;
+};
+
+// Regression test for crbug.com/578685171: <link rel="dns-prefetch"> and
+// <link rel="preconnect"> hints for disallowed hosts must not evaluate a PAC
+// script's dnsResolve(host) before Connection-Allowlist enforcement.
+IN_PROC_BROWSER_TEST_F(ConnectionAllowlistPacLoadingPredictorBrowserTest,
+                       PacDnsResolveBlockedByConnectionAllowlist) {
+  const GURL main_url =
+      embedded_https_test_server().GetURL("a.test", "/connection-allowlist");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_url));
+
+  content::RenderFrameHost* main_frame_rfh = browser()
+                                                 ->GetTabStripModel()
+                                                 ->GetActiveWebContents()
+                                                 ->GetPrimaryMainFrame();
+  const net::NetworkAnonymizationKey nak =
+      main_frame_rfh->GetIsolationInfoForSubresources()
+          .network_anonymization_key();
+
+  const GURL disallowed_dns_prefetch("https://dp-secret.exfil.test");
+  const GURL disallowed_preconnect("https://pc-secret.exfil.test");
+  const GURL allowed_dns_prefetch("https://b.test");
+
+  ASSERT_TRUE(content::ExecJs(
+      main_frame_rfh, content::JsReplace(
+                          R"(
+            for (const [rel, href] of [
+              ['dns-prefetch', $1],
+              ['preconnect', $2],
+              ['dns-prefetch', $3],
+            ]) {
+              const link = document.createElement('link');
+              link.rel = rel;
+              link.href = href;
+              document.head.appendChild(link);
+            }
+          )",
+                          disallowed_dns_prefetch, disallowed_preconnect,
+                          allowed_dns_prefetch)));
+
+  preconnect_manager_observer()->WaitUntilHostLookedUp(
+      disallowed_dns_prefetch.GetHost(), nak);
+  preconnect_manager_observer()->WaitUntilHostLookedUp(
+      disallowed_preconnect.GetHost(), nak);
+  preconnect_manager_observer()->WaitUntilHostLookedUp(
+      allowed_dns_prefetch.GetHost(), nak);
+
+  EXPECT_FALSE(preconnect_manager_observer()->HostFound(
+      disallowed_dns_prefetch.GetHost(), nak));
+  EXPECT_FALSE(preconnect_manager_observer()->HostFound(
+      disallowed_preconnect.GetHost(), nak));
+  EXPECT_TRUE(preconnect_manager_observer()->HostFound(
+      allowed_dns_prefetch.GetHost(), nak));
+
+  // Positive control: the allowed hint evaluated PAC dnsResolve() and resolved
+  // `b.test`.
+  EXPECT_GT(host_resolver()->NumResolvesForHostPattern("pac-marker.b.test"),
+            0u);
+  EXPECT_GT(host_resolver()->NumResolvesForHostPattern("b.test"), 0u);
+  // Regression check: neither disallowed hint triggered PAC dnsResolve() or
+  // direct host resolution.
+  EXPECT_EQ(0u, host_resolver()->NumResolvesForHostPattern("*.exfil.test"));
 }
 
 class LoadingPredictorBrowserTestWithOptimizationGuideAndConnectionAllowlist

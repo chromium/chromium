@@ -118,19 +118,6 @@ class FakeNetworkContextForOMT : public network::TestNetworkContext {
   base::UnguessableToken network_restrictions_id_;
   base::RepeatingClosure on_preconnect_sockets_;
 };
-
-net::ProxyInfo GetIndirectProxyInfo() {
-  net::ProxyInfo proxy_info;
-  proxy_info.UseNamedProxy("proxy.com");
-  return proxy_info;
-}
-
-net::ProxyInfo GetDirectProxyInfo() {
-  net::ProxyInfo proxy_info;
-  proxy_info.UseDirect();
-  return proxy_info;
-}
-
 class MockPreconnectManagerDelegate : public PreconnectManager::Delegate {
  public:
   // Gmock doesn't support mocking methods with move-only argument types.
@@ -168,19 +155,23 @@ class MockNetworkContext : public network::TestNetworkContext {
     const std::string& hostname = host->is_host_port_pair()
                                       ? host->get_host_port_pair().host()
                                       : host->get_scheme_host_port().host();
-    EXPECT_FALSE(IsHangingHost(GURL(hostname)))
-        << " Hosts marked as hanging should not be resolved.";
+    ASSERT_TRUE(optional_parameters);
+    EXPECT_TRUE(optional_parameters->direct_only);
+    last_resolve_host_priority_ = optional_parameters->initial_priority;
+    last_network_restrictions_id_ =
+        optional_parameters->network_restrictions_id;
+
+    if (IsHangingHost(hostname)) {
+      hanging_resolve_host_clients_.emplace_back(std::move(response_client));
+      return;
+    }
+
     EXPECT_TRUE(
         resolve_host_clients_
             .emplace(ResolveHostClientKey{hostname, network_anonymization_key},
                      mojo::Remote<network::mojom::ResolveHostClient>(
                          std::move(response_client)))
             .second);
-    if (optional_parameters) {
-      last_resolve_host_priority_ = optional_parameters->initial_priority;
-    } else {
-      last_resolve_host_priority_.reset();
-    }
     ResolveHostProxy(hostname);
   }
 
@@ -189,20 +180,17 @@ class MockNetworkContext : public network::TestNetworkContext {
       const net::NetworkAnonymizationKey& network_anonymization_key,
       mojo::PendingRemote<network::mojom::ProxyLookupClient>
           proxy_lookup_client) override {
-    EXPECT_TRUE(
-        proxy_lookup_clients_.emplace(url, std::move(proxy_lookup_client))
-            .second);
-    if (!enabled_proxy_testing_) {
-      // We don't want to test proxy, return that the proxy is disabled.
-      CompleteProxyLookup(url, std::nullopt);
-    }
+    ADD_FAILURE() << "PreconnectManagerImpl should use ResolveHost with "
+                     "direct_only=true instead of LookUpProxyForURL.";
   }
 
   void CompleteHostLookup(
       const std::string& host,
       const net::NetworkAnonymizationKey& network_anonymization_key,
       int result) {
-    DCHECK(result == net::OK || result == net::ERR_NAME_NOT_RESOLVED);
+    DCHECK(result == net::OK || result == net::ERR_NAME_NOT_RESOLVED ||
+           result == net::ERR_DNS_DIRECT_ONLY ||
+           result == net::ERR_NETWORK_ACCESS_REVOKED);
     auto it = resolve_host_clients_.find(
         ResolveHostClientKey{host, network_anonymization_key});
     if (it == resolve_host_clients_.end()) {
@@ -217,23 +205,6 @@ class MockNetworkContext : public network::TestNetworkContext {
     base::RunLoop().RunUntilIdle();
   }
 
-  void CompleteProxyLookup(const GURL& url,
-                           const std::optional<net::ProxyInfo>& result) {
-    if (IsHangingHost(url)) {
-      return;
-    }
-
-    auto it = proxy_lookup_clients_.find(url);
-    if (it == proxy_lookup_clients_.end()) {
-      ADD_FAILURE() << url.spec() << " wasn't found";
-      return;
-    }
-    it->second->OnProxyLookupComplete(net::ERR_FAILED, result);
-    proxy_lookup_clients_.erase(it);
-    // Wait for OnProxyLookupComplete() to be executed on the UI thread.
-    base::RunLoop().RunUntilIdle();
-  }
-
   // Preresolve/preconnect requests for all hosts in |hanging_url_requests| is
   // never completed.
   void SetHangingHostsFromPreconnectRequests(
@@ -244,10 +215,12 @@ class MockNetworkContext : public network::TestNetworkContext {
     }
   }
 
-  void EnableProxyTesting() { enabled_proxy_testing_ = true; }
-
   std::optional<net::RequestPriority> last_resolve_host_priority() const {
     return last_resolve_host_priority_;
+  }
+
+  std::optional<base::UnguessableToken> last_network_restrictions_id() const {
+    return last_network_restrictions_id_;
   }
 
   MOCK_METHOD1(ResolveHostProxy, void(const std::string& host));
@@ -265,8 +238,8 @@ class MockNetworkContext : public network::TestNetworkContext {
               observer_client));
 
  private:
-  bool IsHangingHost(const GURL& url) const {
-    return std::ranges::contains(hanging_hosts_, url.GetHost());
+  bool IsHangingHost(const std::string& host) const {
+    return std::ranges::contains(hanging_hosts_, host);
   }
 
   using ResolveHostClientKey =
@@ -274,10 +247,10 @@ class MockNetworkContext : public network::TestNetworkContext {
   std::map<ResolveHostClientKey,
            mojo::Remote<network::mojom::ResolveHostClient>>
       resolve_host_clients_;
-  std::map<GURL, mojo::Remote<network::mojom::ProxyLookupClient>>
-      proxy_lookup_clients_;
-  bool enabled_proxy_testing_ = false;
+  std::vector<mojo::PendingRemote<network::mojom::ResolveHostClient>>
+      hanging_resolve_host_clients_;
   std::optional<net::RequestPriority> last_resolve_host_priority_;
+  std::optional<base::UnguessableToken> last_network_restrictions_id_;
   std::vector<std::string> hanging_hosts_;
 };
 
@@ -307,6 +280,10 @@ class MockPreconnectManagerObserver : public PreconnectManager::Observer {
        mojo::PendingRemote<network::mojom::ConnectionChangeObserverClient>&,
        bool),
       (override));
+  MOCK_METHOD(void,
+              OnProxyLookupFinished,
+              (const GURL&, const net::NetworkAnonymizationKey&, bool),
+              (override));
 };
 
 }  // namespace
@@ -1370,6 +1347,7 @@ TEST_F(PreconnectManagerImplTest, TestObserverOnPreconnectUrl_FastPath) {
 
   EXPECT_CALL(*mock_delegate_, IsPreconnectEnabled()).WillOnce(Return(true));
   EXPECT_CALL(observer, OnPreresolveFinished(_, _, _, _)).Times(0);
+  EXPECT_CALL(observer, OnProxyLookupFinished(_, _, _)).Times(0);
   EXPECT_CALL(observer, OnPreconnectUrl(origin, 1, allow_credentials,
                                         network_anonymization_key, _))
       .WillOnce(
@@ -1438,6 +1416,8 @@ TEST_F(PreconnectManagerImplTest,
           network_anonymization_key, _,
           net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS),
           _, _));
+  EXPECT_CALL(observer,
+              OnProxyLookupFinished(origin, network_anonymization_key, false));
   EXPECT_CALL(observer,
               OnPreresolveFinished(origin, network_anonymization_key, _, true));
   EXPECT_CALL(observer, OnPreconnectUrl(origin, 1, allow_credentials,
@@ -1623,7 +1603,9 @@ TEST_F(PreconnectManagerImplTest, TestDetachedRequestHasHigherPriority) {
 }
 
 TEST_F(PreconnectManagerImplTest, TestSuccessfulProxyLookup) {
-  mock_network_context_->EnableProxyTesting();
+  MockPreconnectManagerObserver observer;
+  preconnect_manager_->SetObserverForTesting(&observer);
+
   GURL main_frame_url("http://google.com");
   net::NetworkAnonymizationKey network_anonymization_key =
       CreateNetworkAnonymizationKey(main_frame_url);
@@ -1634,11 +1616,18 @@ TEST_F(PreconnectManagerImplTest, TestSuccessfulProxyLookup) {
   EXPECT_CALL(
       *mock_delegate_,
       PreconnectInitiated(main_frame_url, origin_to_preconnect.GetURL()));
+  EXPECT_CALL(*mock_network_context_,
+              ResolveHostProxy(origin_to_preconnect.host()));
   preconnect_manager_->Start(
       main_frame_url,
       {PreconnectRequest(origin_to_preconnect, 1, network_anonymization_key)},
       TRAFFIC_ANNOTATION_FOR_TESTS);
 
+  EXPECT_CALL(observer, OnProxyLookupFinished(origin_to_preconnect.GetURL(),
+                                              network_anonymization_key, true));
+  EXPECT_CALL(observer, OnPreresolveFinished(_, _, _, _)).Times(0);
+  EXPECT_CALL(observer, OnPreconnectUrl(origin_to_preconnect.GetURL(), 1, true,
+                                        network_anonymization_key, _));
   EXPECT_CALL(*mock_network_context_,
               PreconnectSockets(1, origin_to_preconnect.GetURL(),
                                 network::mojom::CredentialsMode::kInclude,
@@ -1647,12 +1636,12 @@ TEST_F(PreconnectManagerImplTest, TestSuccessfulProxyLookup) {
                                     TRAFFIC_ANNOTATION_FOR_TESTS),
                                 _, _));
   EXPECT_CALL(*mock_delegate_, PreconnectFinishedProxy(main_frame_url));
-  mock_network_context_->CompleteProxyLookup(origin_to_preconnect.GetURL(),
-                                             GetIndirectProxyInfo());
+  mock_network_context_->CompleteHostLookup(origin_to_preconnect.host(),
+                                            network_anonymization_key,
+                                            net::ERR_DNS_DIRECT_ONLY);
 }
 
 TEST_F(PreconnectManagerImplTest, TestStartDisabled) {
-  mock_network_context_->EnableProxyTesting();
   GURL main_frame_url("http://google.com");
   net::NetworkAnonymizationKey network_anonymization_key =
       CreateNetworkAnonymizationKey(main_frame_url);
@@ -1670,85 +1659,24 @@ TEST_F(PreconnectManagerImplTest, TestStartDisabled) {
       TRAFFIC_ANNOTATION_FOR_TESTS);
 }
 
-TEST_F(PreconnectManagerImplTest,
-       TestSuccessfulHostLookupAfterProxyLookupFailure) {
-  mock_network_context_->EnableProxyTesting();
+TEST_F(PreconnectManagerImplTest, TestHostLookupFailed) {
   GURL main_frame_url("http://google.com");
   net::NetworkAnonymizationKey network_anonymization_key =
       CreateNetworkAnonymizationKey(main_frame_url);
   url::Origin origin_to_preconnect =
       url::Origin::Create(GURL("http://cdn.google.com"));
-  url::Origin origin_to_preconnect2 =
-      url::Origin::Create(GURL("http://ads.google.com"));
 
   EXPECT_CALL(*mock_delegate_, IsPreconnectEnabled()).WillOnce(Return(true));
   EXPECT_CALL(
       *mock_delegate_,
       PreconnectInitiated(main_frame_url, origin_to_preconnect.GetURL()));
-  EXPECT_CALL(
-      *mock_delegate_,
-      PreconnectInitiated(main_frame_url, origin_to_preconnect2.GetURL()));
-  preconnect_manager_->Start(
-      main_frame_url,
-      {PreconnectRequest(origin_to_preconnect, 1, network_anonymization_key),
-       PreconnectRequest(origin_to_preconnect2, 1, network_anonymization_key)},
-      TRAFFIC_ANNOTATION_FOR_TESTS);
   EXPECT_CALL(*mock_network_context_,
               ResolveHostProxy(origin_to_preconnect.host()));
-  EXPECT_CALL(*mock_network_context_,
-              ResolveHostProxy(origin_to_preconnect2.host()));
-  // First URL uses direct connection.
-  mock_network_context_->CompleteProxyLookup(origin_to_preconnect.GetURL(),
-                                             GetDirectProxyInfo());
-  // Second URL proxy lookup failed.
-  mock_network_context_->CompleteProxyLookup(origin_to_preconnect2.GetURL(),
-                                             std::nullopt);
-  Mock::VerifyAndClearExpectations(mock_network_context_.get());
-
-  EXPECT_CALL(*mock_network_context_,
-              PreconnectSockets(1, origin_to_preconnect.GetURL(),
-                                network::mojom::CredentialsMode::kInclude,
-                                network_anonymization_key, _,
-                                net::MutableNetworkTrafficAnnotationTag(
-                                    TRAFFIC_ANNOTATION_FOR_TESTS),
-                                _, _));
-  EXPECT_CALL(*mock_network_context_,
-              PreconnectSockets(1, origin_to_preconnect2.GetURL(),
-                                network::mojom::CredentialsMode::kInclude,
-                                network_anonymization_key, _,
-                                net::MutableNetworkTrafficAnnotationTag(
-                                    TRAFFIC_ANNOTATION_FOR_TESTS),
-                                _, _));
-  EXPECT_CALL(*mock_delegate_, PreconnectFinishedProxy(main_frame_url));
-  mock_network_context_->CompleteHostLookup(origin_to_preconnect.host(),
-                                            network_anonymization_key, net::OK);
-  mock_network_context_->CompleteHostLookup(origin_to_preconnect2.host(),
-                                            network_anonymization_key, net::OK);
-}
-
-TEST_F(PreconnectManagerImplTest, TestBothProxyAndHostLookupFailed) {
-  mock_network_context_->EnableProxyTesting();
-  GURL main_frame_url("http://google.com");
-  net::NetworkAnonymizationKey network_anonymization_key =
-      CreateNetworkAnonymizationKey(main_frame_url);
-  url::Origin origin_to_preconnect =
-      url::Origin::Create(GURL("http://cdn.google.com"));
-
-  EXPECT_CALL(*mock_delegate_, IsPreconnectEnabled()).WillOnce(Return(true));
-
-  EXPECT_CALL(
-      *mock_delegate_,
-      PreconnectInitiated(main_frame_url, origin_to_preconnect.GetURL()));
 
   preconnect_manager_->Start(
       main_frame_url,
       {PreconnectRequest(origin_to_preconnect, 1, network_anonymization_key)},
       TRAFFIC_ANNOTATION_FOR_TESTS);
-
-  EXPECT_CALL(*mock_network_context_,
-              ResolveHostProxy(origin_to_preconnect.host()));
-  mock_network_context_->CompleteProxyLookup(origin_to_preconnect.GetURL(),
-                                             std::nullopt);
   Mock::VerifyAndClearExpectations(mock_network_context_.get());
 
   EXPECT_CALL(*mock_delegate_, PreconnectFinishedProxy(main_frame_url));
@@ -2039,6 +1967,41 @@ TEST_F(PreconnectManagerImplTest,
   EXPECT_EQ(restriction_token,
             default_partition_network_context.network_restrictions_id());
   EXPECT_TRUE(cross_thread_network_context.preconnect_url().is_empty());
+}
+
+TEST_F(PreconnectManagerImplTest, TestNetworkAccessRevoked) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kPreconnectManagerDirectFastPath);
+
+  MockPreconnectManagerObserver observer;
+  preconnect_manager_->SetObserverForTesting(&observer);
+
+  GURL url("https://blocked.example.com/page");
+  GURL origin("https://blocked.example.com");
+  net::NetworkAnonymizationKey network_anonymization_key =
+      CreateNetworkAnonymizationKey(url);
+  const base::UnguessableToken restrictions_id =
+      base::UnguessableToken::Create();
+
+  EXPECT_CALL(*mock_delegate_, IsPreconnectEnabled()).WillOnce(Return(true));
+  EXPECT_CALL(*mock_network_context_, ResolveHostProxy(origin.GetHost()));
+  preconnect_manager_->StartPreconnectUrl(
+      url, /*allow_credentials=*/false, network_anonymization_key,
+      TRAFFIC_ANNOTATION_FOR_TESTS, /*storage_partition_config=*/nullptr,
+      restrictions_id, /*keepalive_config=*/std::nullopt, mojo::NullRemote());
+
+  EXPECT_EQ(mock_network_context_->last_network_restrictions_id(),
+            restrictions_id);
+
+  // When network access is revoked, neither OnProxyLookupFinished nor
+  // PreconnectSockets should be invoked.
+  EXPECT_CALL(observer, OnProxyLookupFinished(_, _, _)).Times(0);
+  EXPECT_CALL(observer, OnPreresolveFinished(origin, network_anonymization_key,
+                                             _, false));
+  mock_network_context_->CompleteHostLookup(origin.GetHost(),
+                                            network_anonymization_key,
+                                            net::ERR_NETWORK_ACCESS_REVOKED);
 }
 
 }  // namespace content

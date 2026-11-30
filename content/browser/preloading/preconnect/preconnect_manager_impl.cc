@@ -14,7 +14,6 @@
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/optional_util.h"
-#include "content/browser/preloading/proxy_lookup_client_impl.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -23,6 +22,7 @@
 #include "content/public/browser/storage_partition.h"
 #include "content/public/common/content_features.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/base/net_errors.h"
 #include "net/base/request_priority.h"
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/mojom/connection_change_observer_client.mojom.h"
@@ -421,22 +421,6 @@ std::unique_ptr<ResolveHostClientImpl> PreconnectManagerImpl::PreresolveUrl(
       std::move(callback), network_context, initial_priority);
 }
 
-void PreconnectManagerImpl::LookupProxyForUrl(
-    const GURL& url,
-    const net::NetworkAnonymizationKey& network_anonymization_key,
-    const content::StoragePartitionConfig* storage_partition_config,
-    ProxyLookupClientImpl::ProxyLookupCallback callback) const {
-  CHECK(url.DeprecatedGetOriginAsURL() == url, base::NotFatalUntil::M159);
-  // TODO(crbug.com/571031313): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(url.SchemeIsHTTPOrHTTPS());
-
-  auto* network_context = GetNetworkContext(storage_partition_config);
-
-  ProxyLookupClientImpl::CreateAndStart(url, network_anonymization_key,
-                                        std::move(callback), network_context);
-}
-
 void PreconnectManagerImpl::TryToLaunchPreresolveJobs() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
 
@@ -450,14 +434,6 @@ void PreconnectManagerImpl::TryToLaunchPreresolveJobs() {
     PreresolveInfo* info = job->info;
 
     if (!(info && info->was_canceled)) {
-      // This is used to avoid issuing DNS requests when a fixed proxy
-      // configuration is in place, which improves efficiency, and is also
-      // important if the unproxied DNS may contain incorrect entries.
-      LookupProxyForUrl(
-          job->url, job->network_anonymization_key,
-          base::OptionalToPtr(job->storage_partition_config),
-          base::BindOnce(&PreconnectManagerImpl::OnProxyLookupFinished,
-                         weak_factory_.GetWeakPtr(), job_id));
       if (info) {
         ++info->inflight_count;
         if (delegate_) {
@@ -465,6 +441,22 @@ void PreconnectManagerImpl::TryToLaunchPreresolveJobs() {
         }
       }
       ++inflight_preresolves_count_;
+
+      // ResolveHostClientImpl sets `direct_only = true`, so NetworkContext
+      // enforces `network_restrictions_id` first, skips DNS resolution with
+      // ERR_DNS_DIRECT_ONLY when a proxy is configured (improving efficiency
+      // and avoiding unproxied DNS lookups), and otherwise resolves the host
+      // in a single IPC.
+      net::RequestPriority initial_priority =
+          job->keepalive_config.has_value()
+              ? job->keepalive_config->preconnect_priority
+              : net::RequestPriority::IDLE;
+      job->resolve_host_client = PreresolveUrl(
+          job->url, job->network_anonymization_key,
+          base::OptionalToPtr(job->storage_partition_config),
+          job->network_restrictions_id, initial_priority,
+          base::BindOnce(&PreconnectManagerImpl::OnPreresolveFinished,
+                         weak_factory_.GetWeakPtr(), job_id));
     } else {
       preresolve_jobs_.Remove(job_id);
     }
@@ -480,48 +472,33 @@ void PreconnectManagerImpl::TryToLaunchPreresolveJobs() {
 }
 
 void PreconnectManagerImpl::OnPreresolveFinished(PreresolveJobId job_id,
-                                                 bool success) {
+                                                 int result) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
   PreresolveJob* job = preresolve_jobs_.Lookup(job_id);
   CHECK(job, base::NotFatalUntil::M159);
 
+  job->resolve_host_client = nullptr;
+
+  if (result == net::ERR_DNS_DIRECT_ONLY) {
+    if (observer_) {
+      observer_->OnProxyLookupFinished(job->url, job->network_anonymization_key,
+                                       /*success=*/true);
+    }
+    FinishPreresolveJob(job_id, /*success=*/true);
+    return;
+  }
+
+  const bool success = (result == net::OK);
   if (observer_) {
+    if (result != net::ERR_NETWORK_ACCESS_REVOKED) {
+      observer_->OnProxyLookupFinished(job->url, job->network_anonymization_key,
+                                       /*success=*/false);
+    }
     observer_->OnPreresolveFinished(job->url, job->network_anonymization_key,
                                     job->connection_change_observer_client,
                                     success);
   }
-
-  job->resolve_host_client = nullptr;
   FinishPreresolveJob(job_id, success);
-}
-
-void PreconnectManagerImpl::OnProxyLookupFinished(PreresolveJobId job_id,
-                                                  bool success) {
-  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
-  PreresolveJob* job = preresolve_jobs_.Lookup(job_id);
-  // TODO(crbug.com/573950459): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(job);
-
-  if (observer_) {
-    observer_->OnProxyLookupFinished(job->url, job->network_anonymization_key,
-                                     success);
-  }
-
-  if (success) {
-    FinishPreresolveJob(job_id, success);
-  } else {
-    net::RequestPriority initial_priority =
-        job->keepalive_config.has_value()
-            ? job->keepalive_config->preconnect_priority
-            : net::RequestPriority::IDLE;
-    job->resolve_host_client = PreresolveUrl(
-        job->url, job->network_anonymization_key,
-        base::OptionalToPtr(job->storage_partition_config),
-        job->network_restrictions_id, initial_priority,
-        base::BindOnce(&PreconnectManagerImpl::OnPreresolveFinished,
-                       weak_factory_.GetWeakPtr(), job_id));
-  }
 }
 
 void PreconnectManagerImpl::FinishPreresolveJob(PreresolveJobId job_id,

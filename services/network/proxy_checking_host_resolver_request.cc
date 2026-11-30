@@ -27,6 +27,11 @@ ProxyCheckingHostResolverRequest::ProxyCheckingHostResolverRequest(
   CHECK(parameters_);
   // direct_only false to prevent infinite recursion on ResolveHost.
   parameters_->direct_only = false;
+  // NetworkContext::ResolveHost already enforced `network_restrictions_id` and
+  // queued any Connection-Allowlist-Report-Only violation report before
+  // starting this request; clear it so the follow-up ResolveHost call in
+  // OnResolveComplete does not emit duplicate reports.
+  parameters_->network_restrictions_id.reset();
 }
 
 ProxyCheckingHostResolverRequest::~ProxyCheckingHostResolverRequest() {

@@ -19,7 +19,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/optional_ref.h"
 #include "content/browser/network/cross_thread_network_context.h"
-#include "content/browser/preloading/proxy_lookup_client_impl.h"
 #include "content/browser/preloading/resolve_host_client_impl.h"
 #include "content/public/browser/preconnect_manager.h"
 #include "content/public/browser/preconnect_request.h"
@@ -209,15 +208,9 @@ class CONTENT_EXPORT PreconnectManagerImpl : public PreconnectManager {
       const base::UnguessableToken& network_restrictions_id,
       net::RequestPriority initial_priority,
       ResolveHostCallback callback) const;
-  void LookupProxyForUrl(
-      const GURL& url,
-      const net::NetworkAnonymizationKey& network_anonymization_key,
-      const content::StoragePartitionConfig* storage_partition_config,
-      ProxyLookupClientImpl::ProxyLookupCallback callback) const;
 
   void TryToLaunchPreresolveJobs();
-  void OnPreresolveFinished(PreresolveJobId job_id, bool success);
-  void OnProxyLookupFinished(PreresolveJobId job_id, bool success);
+  void OnPreresolveFinished(PreresolveJobId job_id, int result);
   void FinishPreresolveJob(PreresolveJobId job_id, bool success);
   void AllPreresolvesForUrlFinished(PreresolveInfo* info);
 
