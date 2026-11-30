@@ -10,7 +10,7 @@ pkg_config("system_brotli_enc") {
 }
 
 shim_headers("brotli_shim") {
-  root_path = "include"
+  root_path = "src/c/include"
   headers = [
     "brotli/decode.h",
     "brotli/encode.h",
@@ -20,13 +20,25 @@ shim_headers("brotli_shim") {
   ]
 }
 
+# TODO(crbug.com/584095794): Remove once PDFium uses the src/ path.
+shim_headers("brotli_shim_legacy") {
+  root_path = "include"
+  headers = [ "brotli/decode.h" ]
+}
+
 source_set("dec") {
-  deps = [ ":brotli_shim" ]
+  deps = [
+    ":brotli_shim",
+    ":brotli_shim_legacy",
+  ]
   public_configs = [ ":system_brotli_dec" ]
 }
 
 source_set("enc") {
-  deps = [ ":brotli_shim" ]
+  deps = [
+    ":brotli_shim",
+    ":brotli_shim_legacy",
+  ]
   public_configs = [ ":system_brotli_enc" ]
 }
 
