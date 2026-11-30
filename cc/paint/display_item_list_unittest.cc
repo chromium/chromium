@@ -1454,4 +1454,43 @@ TEST_F(DisplayItemListTest, DeferredPropertyKeysSkipsEmptyVisualRect) {
   EXPECT_TRUE(list->deferred_property_keys().empty());
 }
 
+TEST_F(DisplayItemListTest, DeferredPropertyKeysMainThreadDirectOp) {
+  constexpr DeferredPropertyKey kKey{ElementId(1),
+                                     DeferredPropertyType::kBackgroundColor};
+  auto list = base::MakeRefCounted<DisplayItemList>();
+  PushColoredRect(*list, gfx::Rect(10, 10),
+                  {SkColors::kBlue, kKey, /*needs_main_thread_repaint=*/true});
+  PushColoredRect(*list, gfx::Rect(10, 10), {SkColors::kGreen, kKey});
+  list->Finalize();
+
+  // A later op without the flag does not clear needs_main_thread_repaint.
+  EXPECT_TRUE(
+      list->deferred_property_keys().at(kKey).needs_main_thread_repaint);
+}
+
+TEST_F(DisplayItemListTest,
+       DeferredPropertyKeysMainThreadFromScrollingContents) {
+  constexpr DeferredPropertyKey kKey{ElementId(1),
+                                     DeferredPropertyType::kBackgroundColor};
+  auto main_thread_list = base::MakeRefCounted<DisplayItemList>();
+  PushColoredRect(*main_thread_list, gfx::Rect(10, 10),
+                  {SkColors::kBlue, kKey, /*needs_main_thread_repaint=*/true});
+  main_thread_list->Finalize();
+
+  auto plain_list = base::MakeRefCounted<DisplayItemList>();
+  PushColoredRect(*plain_list, gfx::Rect(10, 10), {SkColors::kGreen, kKey});
+  plain_list->Finalize();
+
+  auto list = base::MakeRefCounted<DisplayItemList>();
+  list->PushDrawScrollingContentsOp(ElementId(98), std::move(main_thread_list),
+                                    gfx::Rect(10, 10));
+  list->PushDrawScrollingContentsOp(ElementId(99), std::move(plain_list),
+                                    gfx::Rect(10, 10));
+  list->Finalize();
+
+  // Scrolling contents propagate the flag, and later ones do not clear it.
+  EXPECT_TRUE(
+      list->deferred_property_keys().at(kKey).needs_main_thread_repaint);
+}
+
 }  // namespace cc

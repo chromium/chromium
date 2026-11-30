@@ -77,12 +77,19 @@ void IterateTextContentByOffsets(const PaintOpBuffer& buffer,
 constexpr gfx::Rect kMaxBounds(std::numeric_limits<int>::max(),
                                std::numeric_limits<int>::max());
 
-// Collects all deferred property keys in an op (including nested records and
-// scrolling contents) and unions the op's visual rect into each key's entry.
+// Collects deferred property keys in an op (including nested records and
+// scrolling contents) and updates each key's bounds and repaint flag.
 void CollectDeferredPropertyKeys(
     const PaintOp& op,
     const gfx::Rect& visual_rect,
     DisplayItemList::DeferredPropertyKeyMap& deferred_keys) {
+  auto add_key = [&](const DeferredPropertyKey& key,
+                     bool needs_main_thread_repaint) {
+    auto& info = deferred_keys[key];
+    info.visual_rect.Union(visual_rect);
+    info.needs_main_thread_repaint |= needs_main_thread_repaint;
+  };
+
   // No default case so new PaintOpTypes fail to compile until handled here.
   switch (op.GetType()) {
     // Only DrawRecordOp and DrawScrollingContentsOp resolve deferred property
@@ -102,9 +109,9 @@ void CollectDeferredPropertyKeys(
     case PaintOpType::kDrawScrollingContents: {
       // Use the scroller's visual rect so invalidation stays valid on scroll.
       const auto& scroll_op = static_cast<const DrawScrollingContentsOp&>(op);
-      for (const auto& [key, _] :
+      for (const auto& [key, child_info] :
            scroll_op.display_item_list->deferred_property_keys()) {
-        deferred_keys[key].visual_rect.Union(visual_rect);
+        add_key(key, child_info.needs_main_thread_repaint);
       }
       return;
     }
@@ -126,11 +133,11 @@ void CollectDeferredPropertyKeys(
     case PaintOpType::kDrawVertices:
     case PaintOpType::kSaveLayer:
     case PaintOpType::kSaveLayerFilters: {
-      DCHECK(op.IsPaintOpWithFlags());
+      CHECK(op.IsPaintOpWithFlags());
       const PaintColor& color =
           static_cast<const PaintOpWithFlags&>(op).flags.getPaintColor();
       if (color.has_deferred_color()) {
-        deferred_keys[color.deferred_key()].visual_rect.Union(visual_rect);
+        add_key(color.deferred_key(), color.needs_main_thread_repaint);
       }
       return;
     }
@@ -155,7 +162,7 @@ void CollectDeferredPropertyKeys(
     case PaintOpType::kSetMatrix:
     case PaintOpType::kSetNodeId:
     case PaintOpType::kTranslate:
-      DCHECK(!op.IsPaintOpWithFlags());
+      CHECK(!op.IsPaintOpWithFlags());
       return;
   }
 }
@@ -299,7 +306,7 @@ void DisplayItemList::Finalize() {
   current_range_start_ = kFinalized;
 #endif
 
-  // Record the painted bounds of each deferred property key.
+  // Record the painted bounds and repaint flag of each deferred property key.
   if (paint_op_buffer_.has_deferred_property_keys()) [[unlikely]] {
     DCHECK_EQ(paint_op_buffer_.size(), visual_rects_.size());
     size_t index = 0;

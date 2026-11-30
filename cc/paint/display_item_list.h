@@ -235,6 +235,8 @@ class CC_PAINT_EXPORT DisplayItemList
     // Union of visual rects of ops using this key. See
     // CollectDeferredPropertyKeys() for how this is computed.
     gfx::Rect visual_rect;
+    // True if any op using this key needs a main-thread repaint.
+    bool needs_main_thread_repaint = false;
 
     bool operator==(const DeferredPropertyKeyInfo&) const = default;
   };
