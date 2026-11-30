@@ -71,6 +71,7 @@ source_set("core") {
   ]
 
   deps = [
+    ":net_utils",
     "//base",
     "//base:i18n",
     "//build:blink_buildflags",
@@ -162,6 +163,7 @@ if (enterprise_cloud_content_analysis || is_android) {
       "cloud_content_scanning/resumable_uploader.h",
     ]
     deps = [
+      ":net_utils",
       "//base",
       "//components/crash/core/common:crash_key",
       "//components/enterprise/common:strings",
@@ -213,6 +215,17 @@ source_set("constants") {
   deps = [
     "//base",
     "//components/enterprise/common/proto:chrome_reporting_entity",
+  ]
+}
+
+source_set("net_utils") {
+  sources = [
+    "net_utils.cc",
+    "net_utils.h",
+  ]
+  deps = [
+    "//base",
+    "//net",
   ]
 }
 
@@ -311,6 +324,7 @@ source_set("unit_tests") {
   public_deps = [ ":core" ]
 
   deps = [
+    ":net_utils",
     "//base",
     "//base/test:test_support",
     "//components/enterprise",

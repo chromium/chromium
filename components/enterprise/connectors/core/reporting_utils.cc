@@ -4,7 +4,6 @@
 
 #include "components/enterprise/connectors/core/reporting_utils.h"
 
-#include "base/logging.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -16,7 +15,6 @@
 #include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/proto/realtimeapi.pb.h"
 #include "components/url_matcher/url_util.h"
-#include "net/base/network_interfaces.h"
 
 namespace enterprise_connectors {
 
@@ -796,19 +794,6 @@ GetDataControlsSensitiveDataEvent(
   return event;
 }
 #endif  // BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
-
-std::vector<std::string> GetLocalIpAddresses() {
-  net::NetworkInterfaceList list;
-  std::vector<std::string> ip_addresses;
-  if (!net::GetNetworkList(&list, net::INCLUDE_HOST_SCOPE_VIRTUAL_INTERFACES)) {
-    LOG(ERROR) << "GetNetworkList failed";
-    return ip_addresses;
-  }
-  for (const auto& network_interface : list) {
-    ip_addresses.push_back(network_interface.address.ToString());
-  }
-  return ip_addresses;
-}
 
 void MaybeTruncateLongUrls(proto::Event& event_variant) {
   switch (event_variant.event_case()) {

@@ -41,7 +41,6 @@ source_set("browser") {
     "//components/spellcheck/common",
   ]
   deps = [
-    "//components/enterprise/connectors/core",
     "//components/prefs",
     "//components/user_prefs",
     "//content/public/browser",
@@ -51,6 +50,10 @@ source_set("browser") {
     "//services/network/public/cpp",
     "//services/network/public/mojom",
   ]
+
+  if (enable_spelling_service) {
+    deps += [ "//components/enterprise/connectors/core" ]
+  }
 
   if (is_mac) {
     sources += [ "spellcheck_platform_mac.mm" ]

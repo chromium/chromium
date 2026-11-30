@@ -13,6 +13,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/task/thread_pool.h"
 #include "components/enterprise/connectors/core/common.h"
+#include "components/enterprise/connectors/core/net_utils.h"
 #include "components/enterprise/connectors/core/reporting_event_mappings.h"
 #include "components/enterprise/connectors/core/reporting_utils.h"
 #include "components/policy/core/common/cloud/device_management_service.h"

@@ -198,9 +198,6 @@ GetDataControlsSensitiveDataEvent(
     EventResult event_result);
 #endif  // BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
 
-// Returns a list of the local IPv4 and IPv6 addresses of the device.
-std::vector<std::string> GetLocalIpAddresses();
-
 void MaybeTruncateLongUrls(
     ::chrome::cros::reporting::proto::Event& event_variant);
 

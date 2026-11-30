@@ -22,7 +22,7 @@
 #include "build/build_config.h"
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/enterprise/common/proto/synced/browser_events.pb.h"
-#include "components/enterprise/connectors/core/reporting_utils.h"
+#include "components/enterprise/connectors/core/net_utils.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/core/browser/client_side_detection/intelligent_scan_delegate/intelligent_scan_delegate.h"
 #include "components/safe_browsing/core/browser/referrer_chain_provider.h"

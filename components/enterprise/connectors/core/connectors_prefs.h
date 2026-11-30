@@ -7,6 +7,7 @@
 
 #include "build/build_config.h"
 #include "components/enterprise/buildflags/buildflags.h"
+#include "components/enterprise/connectors/core/reporting_constants.h"
 
 class PrefRegistrySimple;
 
@@ -47,12 +48,6 @@ extern const char kOnFileTransferPref[];
 // Pref that maps to the "OnSecurityEventEnterpriseConnector" policy.
 extern const char kOnSecurityEventPref[];
 
-// Pref that maps to the "EnterpriseRealTimeUrlCheckMode" policy.
-// The "safebrowsing" prefix is kept for backward compatibility as this constant
-// used to be in a SB file.
-inline constexpr char kEnterpriseRealTimeUrlCheckMode[] =
-    "safebrowsing.enterprise_real_time_url_check_mode";
-
 // Prefs that map to the scope of each policy using a
 // EnterpriseConnectorsPolicyHandler.
 extern const char kOnFileAttachedScopePref[];
@@ -91,9 +86,6 @@ inline constexpr int kWatermarkStyleFontSizeDefault =
     BUILDFLAG(IS_IOS) ? 16 : 24;
 inline constexpr const char kWatermarkStyleTimestampTimezoneDefault[] =
     "user_device";
-
-inline constexpr char kEnterpriseRealTimeUrlCheckScope[] =
-    "safebrowsing.enterprise_real_time_url_check_scope";
 
 extern const char kLatestCrashReportCreationTime[];
 

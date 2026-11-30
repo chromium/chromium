@@ -9,7 +9,7 @@ static_library("policy_engine") {
   ]
   deps = [
     "//base",
-    "//components/enterprise/connectors/core",
+    "//components/enterprise/connectors/core:constants",
     "//components/prefs",
     "//components/safe_browsing/core/common",
     "//components/safe_browsing/core/common:safe_browsing_prefs",
@@ -97,7 +97,7 @@ static_library("url_lookup_service_base") {
   deps = [
     "//base",
     "//components/enterprise/common/proto:connectors_proto",
-    "//components/enterprise/connectors/core",
+    "//components/enterprise/connectors/core:net_utils",
     "//components/keyed_service/core",
     "//components/prefs",
     "//components/safe_browsing:buildflags",
