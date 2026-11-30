@@ -207,8 +207,10 @@ source_set("extensions_menu_item_view") {
     "//chrome/app:generated_resources",
     "//chrome/app/vector_icons",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/color:color_headers",
+    "//chrome/browser/ui/interaction",
     "//chrome/browser/ui/toolbar",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/ui/views/controls",
@@ -351,9 +353,12 @@ source_set("browser_tests") {
       "//build:buildflag_header_h",
       "//chrome/browser/extensions:test_support",
       "//chrome/browser/picture_in_picture:test_support_ui",
+      "//chrome/browser/ui:browser_element_identifiers",
       "//chrome/browser/ui:browser_tabstrip",
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/extensions:extension_post_install_dialog",
+      "//chrome/browser/ui/interaction",
+      "//chrome/browser/ui/side_panel",
       "//chrome/browser/ui/test:dialog",
       "//chrome/browser/ui/toolbar:test_support",
       "//chrome/browser/ui/views/frame:base_tab_strip_region_view",
@@ -372,6 +377,7 @@ source_set("browser_tests") {
       "//net:test_support",
       "//testing/gmock",
       "//testing/gtest",
+      "//ui/base/interaction",
       "//ui/events:test_support",
       "//ui/views",
       "//ui/views:test_support",
@@ -656,10 +662,26 @@ source_set("extensions_menu_delegate_desktop") {
   ]
 }
 
+source_set("extensions_menu_dismissal_tracker") {
+  public = [ "extensions_menu_dismissal_tracker.h" ]
+  sources = [ "extensions_menu_dismissal_tracker.cc" ]
+  public_deps = [
+    "//base",
+    "//ui/views",
+  ]
+  deps = [
+    "//chrome/browser/ui:browser_element_identifiers",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/interaction",
+    "//chrome/browser/ui/side_panel",
+  ]
+}
+
 source_set("extensions_menu_coordinator") {
   public = [ "extensions_menu_coordinator.h" ]
   sources = [ "extensions_menu_coordinator.cc" ]
   public_deps = [
+    ":extensions_menu_dismissal_tracker",
     "//base",
     "//chrome/browser/ui/extensions",
     "//ui/views",
@@ -696,6 +718,7 @@ source_set("extensions_menu_view") {
   public = [ "extensions_menu_view.h" ]
   sources = [ "extensions_menu_view.cc" ]
   public_deps = [
+    ":extensions_menu_dismissal_tracker",
     "//base",
     "//chrome/browser/ui/toolbar",
     "//components/tabs:public",

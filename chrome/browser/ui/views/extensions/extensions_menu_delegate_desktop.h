@@ -12,6 +12,7 @@
 #include "extensions/browser/permissions_manager.h"
 #include "extensions/common/extension.h"
 #include "ui/views/view_tracker.h"
+#include "ui/views/widget/widget.h"
 #include "url/origin.h"
 
 namespace views {
@@ -118,6 +119,9 @@ class ExtensionsMenuDelegateDesktop : public ExtensionsMenuViewModel::Delegate,
   void InsertMenuEntry(ExtensionsMenuMainPageView* main_page,
                        ExtensionActionViewModel* action_model,
                        int index);
+
+  // Closes the menu bubble widget with `reason`.
+  void CloseBubbleWithReason(views::Widget::ClosedReason reason);
 
   const raw_ptr<BrowserWindowInterface> browser_;
   const raw_ref<ExtensionsContainer> extensions_container_;

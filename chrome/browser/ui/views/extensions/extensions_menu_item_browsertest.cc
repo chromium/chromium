@@ -3,8 +3,11 @@
 // found in the LICENSE file.
 
 #include "base/memory/raw_ptr.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "build/build_config.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/toolbar/test_toolbar_action_view_model.h"
 #include "chrome/browser/ui/views/controls/hover_button_controller.h"
 #include "chrome/browser/ui/views/extensions/extensions_menu_button.h"
@@ -13,6 +16,7 @@
 #include "chrome/browser/ui/views/native_widget_factory.h"
 #include "content/public/test/browser_test.h"
 #include "extensions/common/extension_features.h"
+#include "ui/base/interaction/element_tracker.h"
 
 class ExtensionMenuItemViewBrowserTest : public ExtensionsToolbarBrowserTest {
  public:
@@ -154,4 +158,42 @@ IN_PROC_BROWSER_TEST_F(ExtensionMenuItemViewBrowserTest,
   ClickButton(context_menu_button());
 
   EXPECT_EQ(1, user_action_tester.GetActionCount(kContextMenuButtonUserAction));
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionMenuItemViewBrowserTest,
+                       PinEmitsCujEventAndUnpinDoesNot) {
+  scoped_refptr<const extensions::Extension> extension =
+      InstallExtension("Test Extension");
+  ASSERT_TRUE(extension);
+
+  auto model = std::make_unique<TestToolbarActionViewModel>(extension->id());
+  auto menu_item = std::make_unique<ExtensionMenuItemView>(
+      browser(), std::move(model), /*allow_pinning=*/true);
+  HoverButton* item_pin_button = menu_item->pin_button_for_testing();
+  ASSERT_TRUE(item_pin_button);
+
+  views::Widget item_widget;
+  views::Widget::InitParams init_params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_POPUP);
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_MAC)
+  init_params.native_widget = CreateNativeWidget(
+      NativeWidgetType::kDesktopNativeWidgetAura, &init_params, &item_widget);
+#endif
+  item_widget.Init(std::move(init_params));
+  item_widget.SetContentsView(std::move(menu_item));
+
+  int pin_event_count = 0;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+          kExtensionsMenuPinExtensionsEventId, kBrowserViewElementId,
+          BrowserElements::From(browser())->GetContext(),
+          base::BindLambdaForTesting(
+              [&](ui::TrackedElement*) { ++pin_event_count; }));
+
+  ClickButton(item_pin_button);
+  EXPECT_EQ(1, pin_event_count);
+
+  ClickButton(item_pin_button);
+  EXPECT_EQ(1, pin_event_count);
 }

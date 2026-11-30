@@ -28,6 +28,7 @@ ExtensionsMenuCoordinator::ExtensionsMenuCoordinator(
       extensions_container_(CHECK_DEREF(extensions_container)) {}
 
 ExtensionsMenuCoordinator::~ExtensionsMenuCoordinator() {
+  dismissal_tracker_.Reset();
   if (views::View* const bubble_contents =
           bubble_view_observation_.GetSource()) {
     if (views::Widget* const menu = bubble_contents->GetWidget()) {
@@ -48,10 +49,12 @@ void ExtensionsMenuCoordinator::Show(
       CreateExtensionsMenuBubbleDialogDelegate(anchor,
                                                extensions_container_views);
 
-  views::BubbleDialogDelegate::CreateBubbleDeprecated(
-      std::move(bubble_delegate),
-      views::Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET)
-      ->Show();
+  views::Widget* const widget =
+      views::BubbleDialogDelegate::CreateBubbleDeprecated(
+          std::move(bubble_delegate),
+          views::Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET);
+  dismissal_tracker_.Observe(widget);
+  widget->Show();
 }
 
 void ExtensionsMenuCoordinator::Hide() {

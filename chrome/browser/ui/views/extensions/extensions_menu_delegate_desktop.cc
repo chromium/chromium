@@ -276,7 +276,7 @@ void ExtensionsMenuDelegateDesktop::OnActionRemoved(
   CHECK(main_page);
   main_page->RemoveMenuEntry(index);
   if (main_page->GetMenuEntries().empty()) {
-    CloseBubble();
+    CloseBubbleWithReason(views::Widget::ClosedReason::kUnspecified);
   }
 }
 
@@ -419,7 +419,7 @@ void ExtensionsMenuDelegateDesktop::OpenMainPage() {
   UpdateMainPage(main_page.get());
   PopulateMainPage(main_page.get());
   if (main_page->GetMenuEntries().empty()) {
-    CloseBubble();
+    CloseBubbleWithReason(views::Widget::ClosedReason::kUnspecified);
     return;
   }
 
@@ -442,8 +442,14 @@ void ExtensionsMenuDelegateDesktop::OpenSitePermissionsPage(
 }
 
 void ExtensionsMenuDelegateDesktop::CloseBubble() {
-  bubble_contents_->GetWidget()->CloseWithReason(
-      views::Widget::ClosedReason::kCloseButtonClicked);
+  CloseBubbleWithReason(views::Widget::ClosedReason::kCloseButtonClicked);
+}
+
+void ExtensionsMenuDelegateDesktop::CloseBubbleWithReason(
+    views::Widget::ClosedReason reason) {
+  if (views::Widget* const widget = bubble_contents_->GetWidget()) {
+    widget->CloseWithReason(reason);
+  }
 }
 
 void ExtensionsMenuDelegateDesktop::OnSiteAccessSelected(

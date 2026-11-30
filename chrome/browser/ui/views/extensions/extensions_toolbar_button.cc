@@ -144,12 +144,17 @@ void ExtensionsToolbarButton::OnWidgetDestroying(views::Widget* widget) {
 }
 
 void ExtensionsToolbarButton::ToggleExtensionsMenu() {
-  if (extensions_menu_coordinator_ &&
-      extensions_menu_coordinator_->IsShowing()) {
-    extensions_menu_coordinator_->Hide();
-    return;
-  } else if (ExtensionsMenuView::IsShowing()) {
-    ExtensionsMenuView::Hide();
+  const bool coordinator_showing =
+      extensions_menu_coordinator_ && extensions_menu_coordinator_->IsShowing();
+  if (coordinator_showing || ExtensionsMenuView::IsShowing()) {
+    if (views::Widget* const menu = extension_menu_observation_.GetSource()) {
+      menu->CloseWithReason(views::Widget::ClosedReason::kCloseButtonClicked);
+    }
+    if (coordinator_showing) {
+      extensions_menu_coordinator_->Hide();
+    } else {
+      ExtensionsMenuView::Hide();
+    }
     return;
   }
 

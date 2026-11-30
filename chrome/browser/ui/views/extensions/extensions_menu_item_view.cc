@@ -14,9 +14,11 @@
 #include "build/build_config.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/extensions/extensions_menu_view_model.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
@@ -273,6 +275,12 @@ void ExtensionMenuItemView::OnPinButtonPressed() {
   // Toggle action visibility.
   bool new_action_visibility = !model_->IsActionPinned(view_model_->GetId());
   model_->SetActionVisibility(view_model_->GetId(), new_action_visibility);
+  if (new_action_visibility && browser_) {
+    if (auto* browser_elements = BrowserElements::From(browser_)) {
+      browser_elements->NotifyEvent(kBrowserViewElementId,
+                                    kExtensionsMenuPinExtensionsEventId);
+    }
+  }
   GetViewAccessibility().AnnounceText(
       GetPinButtonPressedAccText(new_action_visibility));
 }

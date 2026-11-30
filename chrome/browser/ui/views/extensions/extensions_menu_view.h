@@ -18,6 +18,7 @@
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+#include "chrome/browser/ui/views/extensions/extensions_menu_dismissal_tracker.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/browser/permissions/site_permissions_helper.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -163,6 +164,7 @@ class ExtensionsMenuView : public views::BubbleDialogDelegateView,
   content::WebContents* GetActiveWebContents() const;
 
   const raw_ptr<BrowserWindowInterface> browser_;
+  ExtensionsMenuDismissalTracker dismissal_tracker_;
   const raw_ref<ExtensionsContainer> extensions_container_;
   const raw_ptr<ExtensionsContainerViews> extensions_container_views_;
   const raw_ptr<ToolbarActionsModel> toolbar_model_;

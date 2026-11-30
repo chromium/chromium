@@ -8,6 +8,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "chrome/browser/ui/extensions/extensions_container.h"
+#include "chrome/browser/ui/views/extensions/extensions_menu_dismissal_tracker.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/view_observer.h"
 #include "ui/views/view_tracker.h"
@@ -64,6 +65,7 @@ class ExtensionsMenuCoordinator : public views::ViewObserver {
   void OnViewIsDeleting(views::View* observed_view) override;
 
   const raw_ptr<BrowserWindowInterface> browser_;
+  ExtensionsMenuDismissalTracker dismissal_tracker_{browser_};
   views::ViewTracker bubble_tracker_;
 
   // The `ExtensionsContainer` to use. It must outlive `this`.

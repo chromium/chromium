@@ -77,7 +77,6 @@ class ExtensionsToolbarButton : public ToolbarChipButton,
   // Observation over the menu widget.
   base::ScopedObservation<views::Widget, views::WidgetObserver>
       extension_menu_observation_{this};
-
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_EXTENSIONS_EXTENSIONS_TOOLBAR_BUTTON_H_
