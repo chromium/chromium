@@ -170,8 +170,10 @@ public class AdaptiveUiProperties {
      * the half height ({@link #SHEET_HALF_HEIGHT_RATIO}, or {@code 0.75} if unset). Ignored by
      * full-height sheets and dialogs.
      *
-     * <p>Also ignored on small screens: the bottom sheet disables the half state there, so the
-     * sheet opens at the full container height.
+     * <p>Like a standard bottom sheet, the content is laid out at this height and the sheet slides
+     * between the half and full heights, so body content below the half height is off screen until
+     * the sheet is expanded; the button bar stays pinned at the visible bottom. On small screens
+     * the bottom sheet disables the half state, so the sheet opens at this height.
      */
     public static final ReadableFloatPropertyKey SHEET_FULL_HEIGHT_RATIO =
             new ReadableFloatPropertyKey();

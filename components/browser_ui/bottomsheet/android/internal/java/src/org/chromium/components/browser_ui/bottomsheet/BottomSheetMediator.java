@@ -1011,6 +1011,10 @@ class BottomSheetMediator implements TouchHandler {
         return Math.max(0f, translationY);
     }
 
+    // Adaptive UI's half sheet pins its button bar from this sizing: on phones the container is
+    // MATCH_PARENT with the edge-to-edge inset as bottom padding, on large form factors it is
+    // sized to the state.
+    // LINT.IfChange(ContentContainerSizing)
     int calculateTargetContainerHeight(
             float fullHeightPx,
             float currentOffsetPx,
@@ -1034,6 +1038,8 @@ class BottomSheetMediator implements TouchHandler {
                 ? 0
                 : getEffectiveEdgeToEdgeBottomInset();
     }
+
+    // LINT.ThenChange(//components/browser_ui/adaptive_ui/android/java/src/org/chromium/components/browser_ui/adaptive_ui/AdaptiveUiSheetCoordinator.java:ContentContainerSizing)
 
     int calculateTargetBackgroundHeight(float fullHeightPx) {
         return isLargeFormFactorUiEnabled()

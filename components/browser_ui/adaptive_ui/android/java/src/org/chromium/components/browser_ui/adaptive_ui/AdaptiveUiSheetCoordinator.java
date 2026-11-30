@@ -5,13 +5,16 @@
 package org.chromium.components.browser_ui.adaptive_ui;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewStub;
 import android.widget.ScrollView;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.Px;
 import androidx.annotation.StringRes;
 
 import org.chromium.base.Callback;
@@ -61,6 +64,10 @@ final class AdaptiveUiSheetCoordinator
     // The sheet's own scroll view around the description, custom view and footer. Null when the
     // custom view scrolls itself: the body is then laid out without it.
     private final @Nullable ScrollView mBodyScrollView;
+    private final View mBody;
+    private final View mButtonBar;
+    private final Rect mBodyClipBounds = new Rect();
+    private final int[] mScreenLocation = new int[2];
     private final ViewGroup mCustomViewContainer;
     private final PropertyModelChangeProcessor<PropertyModel, View, PropertyKey> mChangeProcessor;
     private final BottomSheetObserver mSheetObserver =
@@ -83,6 +90,13 @@ final class AdaptiveUiSheetCoordinator
                     // happen, so accept input again.
                     mRequestedDismissReason = null;
                     notifyShown();
+                    pinButtonBar(mBottomSheetController.getCurrentOffset());
+                }
+
+                @Override
+                public void onSheetOffsetChanged(float heightFraction, float offsetPx) {
+                    if (!isCurrent()) return;
+                    pinButtonBar(Math.round(offsetPx));
                 }
 
                 @Override
@@ -157,8 +171,9 @@ final class AdaptiveUiSheetCoordinator
         // Inflating without a root drops the layout params of the XML root, and the sheet would
         // then add this view as MATCH_PARENT. On phones a WRAP_CONTENT sheet lays its container
         // out at the full container height and only shows the content's wrapped height, so a
-        // MATCH_PARENT view would push the button bar below the screen. A half sheet uses
-        // RESIZE_CONTENT, which sizes the container to the sheet, so its view fills it.
+        // MATCH_PARENT view would push the button bar below the screen. A half sheet lays its
+        // view out at the full container height and slides between half and full; pinButtonBar()
+        // keeps the button bar on screen.
         mContentView.setLayoutParams(
                 new ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -170,7 +185,13 @@ final class AdaptiveUiSheetCoordinator
                 model.get(AdaptiveUiProperties.CUSTOM_VIEW_SCROLLS_ITSELF)
                         ? R.layout.adaptive_ui_sheet_body_self_scrolling
                         : R.layout.adaptive_ui_sheet_body);
-        bodyStub.inflate();
+        mBody = bodyStub.inflate();
+        mButtonBar = mContentView.findViewById(R.id.adaptive_ui_sheet_button_bar);
+        // The sizes the pin depends on are only known after layout.
+        mContentView.addOnLayoutChangeListener(
+                (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                    if (isCurrent()) pinButtonBar(mBottomSheetController.getCurrentOffset());
+                });
         mBodyScrollView = mContentView.findViewById(R.id.adaptive_ui_sheet_scroll_view);
         if (mBodyScrollView != null) {
             // A Tab stop only when it can scroll, like ModalDialogView's title scroll view.
@@ -270,6 +291,19 @@ final class AdaptiveUiSheetCoordinator
         return null;
     }
 
+    /**
+     * Like a standard sheet's toolbar: a drag that starts on the header, or on any other view that
+     * is not scrolled down (a feature's own toolbar inside {@link
+     * AdaptiveUiProperties#CUSTOM_VIEW}), drags the sheet even when the body is scrolled. A drag
+     * inside a scrolled-down view still scrolls that view up first (see {@link
+     * #getVerticalScrollOffset()}).
+     */
+    @Override
+    public boolean canDragSheet(@Nullable MotionEvent event) {
+        return event != null
+                && !isInsideScrolledView(mContentView, event.getRawX(), event.getRawY());
+    }
+
     @Override
     public int getVerticalScrollOffset() {
         if (mBodyScrollView != null) return mBodyScrollView.getScrollY();
@@ -319,24 +353,23 @@ final class AdaptiveUiSheetCoordinator
         if (!isHalfSheet()) return HeightMode.DISABLED;
         float halfRatio =
                 getCustomRatio(AdaptiveUiProperties.SHEET_HALF_HEIGHT_RATIO, HeightMode.DEFAULT);
-        // A half height above the full height would open the sheet above its full height.
+        // A half height above the full height would open the sheet above its full height. An unset
+        // full ratio makes getFullHeightRatio() return DEFAULT, which the sheet resolves to
+        // MAX_HEIGHT_RATIO, so the check uses that.
+        float fullRatio =
+                getCustomRatio(AdaptiveUiProperties.SHEET_FULL_HEIGHT_RATIO, MAX_HEIGHT_RATIO);
         assert (halfRatio == HeightMode.DEFAULT ? DEFAULT_HALF_HEIGHT_RATIO : halfRatio)
-                        <= getMaxResizeContentHeightRatio()
+                        <= fullRatio
                 : "The half height ratio must not be above the full height ratio.";
         return halfRatio;
     }
 
     @Override
     public float getFullHeightRatio() {
-        // A WRAP_CONTENT full height disables the half state, so a half sheet resizes its content
-        // to the sheet height instead, which keeps the button bar on screen at the half height.
-        return isHalfSheet() ? HeightMode.RESIZE_CONTENT : HeightMode.WRAP_CONTENT;
-    }
-
-    @Override
-    public float getMaxResizeContentHeightRatio() {
-        // With RESIZE_CONTENT, this caps the full height of a half sheet.
-        return getCustomRatio(AdaptiveUiProperties.SHEET_FULL_HEIGHT_RATIO, MAX_HEIGHT_RATIO);
+        // A WRAP_CONTENT full height disables the half state. Like a standard bottom sheet, a half
+        // sheet keeps its content at the full height and slides between the half and full heights.
+        if (!isHalfSheet()) return HeightMode.WRAP_CONTENT;
+        return getCustomRatio(AdaptiveUiProperties.SHEET_FULL_HEIGHT_RATIO, HeightMode.DEFAULT);
     }
 
     @Override
@@ -459,12 +492,96 @@ final class AdaptiveUiSheetCoordinator
         return false;
     }
 
+    /** Whether the screen point is inside a visible view under {@code view} that can scroll up. */
+    private boolean isInsideScrolledView(View view, float rawX, float rawY) {
+        if (view.getVisibility() != View.VISIBLE) return false;
+        view.getLocationOnScreen(mScreenLocation);
+        if (rawX < mScreenLocation[0]
+                || rawX >= mScreenLocation[0] + view.getWidth()
+                || rawY < mScreenLocation[1]
+                || rawY >= mScreenLocation[1] + view.getHeight()) {
+            return false;
+        }
+        if (view.canScrollVertically(-1)) return true;
+        if (!(view instanceof ViewGroup group)) return false;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            if (isInsideScrolledView(group.getChildAt(i), rawX, rawY)) return true;
+        }
+        return false;
+    }
+
     /**
      * Whether the sheet opens at the half height. A half sheet takes its height from a ratio of the
-     * screen and resizes its content to fit; any other sheet wraps its content.
+     * screen and slides its full-height content between them; any other sheet wraps its content.
      */
     private boolean isHalfSheet() {
         return mModel.get(AdaptiveUiProperties.SHEET_INITIAL_STATE) == SheetState.HALF;
+    }
+
+    /**
+     * Sizes a half sheet's content to the sheet's full height and keeps the button bar at the
+     * bottom of the visible sheet while the sheet slides.
+     *
+     * <p>The sheet lays its content out below the handlebar and shows the top {@code offsetPx} of
+     * the sheet. Bottom padding equal to the part of the content below the full height makes the
+     * content end with the button bar at the full height. Between the half and full heights the bar
+     * is moved up by the hidden amount, so it stays at the visible bottom while dragging; the body
+     * is laid out behind it and clipped there, never resized. Below the half height (opening,
+     * closing, swiping away) the bar keeps its half-height position and slides with the sheet.
+     *
+     * @param offsetPx The sheet's current offset from the bottom of the container in px.
+     */
+    private void pinButtonBar(@Px int offsetPx) {
+        if (!isHalfSheet()) return;
+        // Where the content ends, measured from the sheet's top like the offset: the content
+        // container sits below the handlebar. On phones the container is MATCH_PARENT with the
+        // edge-to-edge inset as bottom padding, so the content ends above the container's bottom
+        // by the inset. On large form factors the sheet sizes the container to the sheet state (the
+        // full height while dragging), so a settled sheet hides nothing and needs no padding.
+        // LINT.IfChange(ContentContainerSizing)
+        View contentContainer = (View) mContentView.getParent();
+        if (contentContainer == null) return;
+        int contentBottom = contentContainer.getTop() + mContentView.getBottom();
+        // Content below the screen: when the sheet is fully open (the root's bottom padding, so the
+        // content ends with the button bar at the full height) and right now (grows as the sheet
+        // slides down). Their difference is how far the bar has to move up.
+        int hiddenAtFull = Math.max(0, contentBottom - mBottomSheetController.getMaxOffset());
+        // Below the half height the bar keeps its half-height position.
+        float halfRatio = getHalfHeightRatio();
+        if (halfRatio == HeightMode.DEFAULT) halfRatio = DEFAULT_HALF_HEIGHT_RATIO;
+        int halfOffset = Math.round(halfRatio * mBottomSheetController.getMaxSheetHeight());
+        int hiddenNow = Math.max(0, contentBottom - Math.max(offsetPx, halfOffset));
+        // LINT.ThenChange(//components/browser_ui/bottomsheet/android/internal/java/src/org/chromium/components/browser_ui/bottomsheet/BottomSheetMediator.java:ContentContainerSizing)
+        if (mContentView.getPaddingBottom() != hiddenAtFull) {
+            mContentView.setPaddingRelative(
+                    mContentView.getPaddingStart(),
+                    mContentView.getPaddingTop(),
+                    mContentView.getPaddingEnd(),
+                    hiddenAtFull);
+            // This often runs from mContentView's own layout listener, where the layout request
+            // made by the padding change is dropped. Lay the view out again now; the nested pass
+            // re-enters here with the padding already applied, so it changes nothing.
+            if (mContentView.getHeight() > 0) {
+                mContentView.measure(
+                        View.MeasureSpec.makeMeasureSpec(
+                                mContentView.getWidth(), View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(
+                                mContentView.getHeight(), View.MeasureSpec.EXACTLY));
+                mContentView.layout(
+                        mContentView.getLeft(),
+                        mContentView.getTop(),
+                        mContentView.getRight(),
+                        mContentView.getBottom());
+            }
+        }
+        int shift = Math.max(0, hiddenNow - hiddenAtFull);
+        mButtonBar.setTranslationY(-shift);
+        if (shift > 0) {
+            mBodyClipBounds.set(0, 0, mBody.getWidth(), mBody.getHeight() - shift);
+            mBody.setClipBounds(mBodyClipBounds);
+        } else {
+            mBody.setClipBounds(null);
+        }
     }
 
     private static boolean isSettledOpenState(@SheetState int state) {

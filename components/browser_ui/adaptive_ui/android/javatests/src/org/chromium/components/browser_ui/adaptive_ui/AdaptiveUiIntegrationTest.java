@@ -14,8 +14,11 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Robolectric.buildActivity;
+
+import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.app.Activity;
 import android.view.InputDevice;
@@ -36,6 +39,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
@@ -43,6 +47,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.UnownedUserDataHost;
@@ -71,6 +76,7 @@ import org.chromium.components.browser_ui.widget.scrim.ScrimProperties;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.insets.InsetObserver;
+import org.chromium.ui.insets.InsetObserver.WindowInsetObserver;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
 import org.chromium.ui.modaldialog.ModalDialogProperties.ButtonType;
@@ -193,6 +199,7 @@ public class AdaptiveUiIntegrationTest {
         mDialogManager.destroy();
         mSheetController.destroy();
         mActivity.finish();
+        DeviceInfo.resetIsDesktopForTesting();
     }
 
     @Test
@@ -325,18 +332,145 @@ public class AdaptiveUiIntegrationTest {
         assertEquals(Integer.valueOf(AdaptiveUiContainer.BOTTOM_SHEET), mController.show(entry));
         settleSheet();
         assertEquals(SheetState.HALF, mSheetController.getSheetState());
-        // RESIZE_CONTENT sizes the content to the sheet, so the button bar stays on screen.
-        assertTrue(
-                mSheetController.getCurrentSheetContent().getContentView().getHeight()
-                        <= mSheetController.getCurrentOffset());
+        // Like a standard bottom sheet, the content keeps the full height and the sheet slides,
+        // so at the half height the content extends below the screen.
+        View contentView = mSheetController.getCurrentSheetContent().getContentView();
+        int halfStateContentHeight = contentView.getHeight();
+        assertTrue(halfStateContentHeight > mSheetController.getCurrentOffset());
+        mSheetSupport.setSheetState(SheetState.FULL, /* animate= */ false);
+        settleSheet();
+        assertEquals(SheetState.FULL, mSheetController.getSheetState());
+        assertEquals(halfStateContentHeight, contentView.getHeight());
         mController.dismiss(entry, DismissReason.NAVIGATION);
         mSheetSupport.endAllAnimations();
 
+        // The small screen skips the half state, so the sheet opens at the custom full height.
         BottomSheetTestSupport.setSmallScreen(true);
-        entry = newHalfSheetEntry();
+        entry = newHalfSheetEntry(/* fullRatio= */ 0.9f);
         assertEquals(Integer.valueOf(AdaptiveUiContainer.BOTTOM_SHEET), mController.show(entry));
         settleSheet();
         assertEquals(SheetState.FULL, mSheetController.getSheetState());
+        assertEquals(0.9f, mSheetSupport.getFullRatio(), 0f);
+        assertEquals(mSheetSupport.getMaxOffsetPx(), mSheetSupport.getCurrentOffsetPx(), 1f);
+        mController.dismiss(entry, DismissReason.NAVIGATION);
+        mSheetSupport.endAllAnimations();
+    }
+
+    @Test
+    public void testSheetInitialStateHalf_ButtonBarPinnedToVisibleSheetBottom() {
+        AdaptiveUiEntry entry = newHalfSheetEntry(/* fullRatio= */ 0.9f);
+        assertEquals(Integer.valueOf(AdaptiveUiContainer.BOTTOM_SHEET), mController.show(entry));
+        settleSheet();
+        assertEquals(SheetState.HALF, mSheetController.getSheetState());
+        View contentView = mSheetController.getCurrentSheetContent().getContentView();
+        View buttonBar = contentView.findViewById(R.id.adaptive_ui_sheet_button_bar);
+        int contentBottom =
+                mSheetController.getContainerHeight() - mSheetController.getEdgeToEdgeBottomInset();
+        // The content is laid out at the container height; padding below the full height makes it
+        // end with the button bar at the full height.
+        int hiddenAtFull = contentBottom - mSheetController.getMaxOffset();
+        assertTrue(hiddenAtFull > 0);
+        assertEquals(hiddenAtFull, contentView.getPaddingBottom());
+        // At the half height the bar moves up by the part of the full height that is off screen.
+        int shiftAtHalf = mSheetController.getMaxOffset() - mSheetController.getCurrentOffset();
+        assertTrue(shiftAtHalf > 0);
+        assertEquals(-shiftAtHalf, buttonBar.getTranslationY(), 0.5f);
+        // Measured, not derived: the bar ends where the visible sheet ends, and the body is
+        // clipped where the bar starts, whatever the sheet's own content sizing is.
+        assertEquals(windowBottom(mSheetSupport.getSheetContainer()), windowBottom(buttonBar));
+        View body = contentView.findViewById(R.id.adaptive_ui_sheet_scroll_view);
+        assertEquals(
+                windowTop(buttonBar) - windowTop(body), assumeNonNull(body.getClipBounds()).bottom);
+
+        // Below the half height (opening, closing, swiping away) the bar keeps its half-height
+        // position and slides with the sheet instead of sticking to the screen bottom.
+        int halfOffset = mSheetController.getCurrentOffset();
+        mSheetSupport.setSheetOffsetFromBottom(halfOffset / 2f, StateChangeReason.SWIPE);
+        assertEquals(-shiftAtHalf, buttonBar.getTranslationY(), 0.5f);
+        mSheetSupport.setSheetOffsetFromBottom(halfOffset, StateChangeReason.SWIPE);
+
+        mSheetSupport.setSheetState(SheetState.FULL, /* animate= */ false);
+        settleSheet();
+        assertEquals(SheetState.FULL, mSheetController.getSheetState());
+        assertEquals(0f, buttonBar.getTranslationY(), 0.5f);
+        assertEquals(hiddenAtFull, contentView.getPaddingBottom());
+        assertEquals(windowBottom(mSheetSupport.getSheetContainer()), windowBottom(buttonBar));
+        assertNull(body.getClipBounds());
+        mController.dismiss(entry, DismissReason.NAVIGATION);
+        mSheetSupport.endAllAnimations();
+    }
+
+    @Test
+    public void testSheetInitialStateHalf_RepinsAfterInsetChange() {
+        ArgumentCaptor<WindowInsetObserver> insetObserver =
+                ArgumentCaptor.forClass(WindowInsetObserver.class);
+        AdaptiveUiEntry entry = newHalfSheetEntry(/* fullRatio= */ 0.9f);
+        assertEquals(Integer.valueOf(AdaptiveUiContainer.BOTTOM_SHEET), mController.show(entry));
+        settleSheet();
+        assertEquals(SheetState.HALF, mSheetController.getSheetState());
+        verify(mInsetObserver).addObserver(insetObserver.capture());
+        View contentView = mSheetController.getCurrentSheetContent().getContentView();
+        View buttonBar = contentView.findViewById(R.id.adaptive_ui_sheet_button_bar);
+        int paddingBefore = contentView.getPaddingBottom();
+
+        // An edge-to-edge inset change re-lays the sheet out without an offset change, so the
+        // first pin runs from the content's own layout listener.
+        mSheetSupport.setEdgeToEdgeBottomInsetSupplier(() -> 24);
+        insetObserver.getValue().onInsetChanged();
+        layoutRoot();
+
+        int inset = mSheetController.getEdgeToEdgeBottomInset();
+        assertTrue(inset > 0);
+        int hiddenAtFull =
+                mSheetController.getContainerHeight() - inset - mSheetController.getMaxOffset();
+        assertEquals(paddingBefore - inset, hiddenAtFull);
+        assertEquals(hiddenAtFull, contentView.getPaddingBottom());
+        // The bar is laid out with the new padding in the same pass, not left where the old
+        // padding put it, and still ends at the visible sheet bottom above the inset.
+        assertEquals(contentView.getHeight() - hiddenAtFull, buttonBar.getBottom());
+        assertEquals(
+                windowBottom(mSheetSupport.getSheetContainer()) - inset, windowBottom(buttonBar));
+        mController.dismiss(entry, DismissReason.NAVIGATION);
+        mSheetSupport.endAllAnimations();
+    }
+
+    @Test
+    public void testSheetInitialStateHalf_ButtonBarPinnedOnLargeFormFactor() {
+        useLargeFormFactorSheet();
+        AdaptiveUiEntry entry = newHalfSheetEntry(/* fullRatio= */ 0.9f);
+        assertEquals(Integer.valueOf(AdaptiveUiContainer.BOTTOM_SHEET), mController.show(entry));
+        settleSheet();
+        assertEquals(SheetState.HALF, mSheetController.getSheetState());
+        assertTrue(
+                mSheetController.isLargeFormFactorUiEnabled(
+                        mSheetController.getCurrentSheetContent()));
+        View contentView = mSheetController.getCurrentSheetContent().getContentView();
+        View buttonBar = contentView.findViewById(R.id.adaptive_ui_sheet_button_bar);
+        View sheet = sheetContainerView();
+        // The sheet sizes the content to the state, so a settled sheet hides nothing: no padding,
+        // no shift, and the bar ends where the visible sheet ends.
+        assertEquals(0, contentView.getPaddingBottom());
+        assertEquals(0f, buttonBar.getTranslationY(), 0.5f);
+        int halfOffset = mSheetController.getCurrentOffset();
+        assertEquals(windowTop(sheet) + halfOffset, windowBottom(buttonBar));
+
+        // While dragging, the sheet sizes the content to the full height, so the bar moves up to
+        // the visible sheet bottom.
+        int dragOffset = (halfOffset + mSheetController.getMaxOffset()) / 2;
+        mSheetSupport.setInternalCurrentState(SheetState.SCROLLING);
+        mSheetSupport.setSheetOffsetFromBottom(dragOffset, StateChangeReason.SWIPE);
+        layoutRoot();
+        assertEquals(0, contentView.getPaddingBottom());
+        assertTrue(buttonBar.getTranslationY() < 0f);
+        assertEquals(windowTop(sheet) + dragOffset, windowBottom(buttonBar), 1f);
+
+        mSheetSupport.setSheetState(SheetState.FULL, /* animate= */ false);
+        settleSheet();
+        assertEquals(SheetState.FULL, mSheetController.getSheetState());
+        assertEquals(0, contentView.getPaddingBottom());
+        assertEquals(0f, buttonBar.getTranslationY(), 0.5f);
+        assertEquals(
+                windowTop(sheet) + mSheetController.getCurrentOffset(), windowBottom(buttonBar));
         mController.dismiss(entry, DismissReason.NAVIGATION);
         mSheetSupport.endAllAnimations();
     }
@@ -976,10 +1110,16 @@ public class AdaptiveUiIntegrationTest {
     }
 
     private AdaptiveUiEntry newHalfSheetEntry() {
+        return newHalfSheetEntry(/* fullRatio= */ 0f);
+    }
+
+    /** Returns a half sheet entry; a {@code fullRatio} of {@code 0} keeps the default. */
+    private AdaptiveUiEntry newHalfSheetEntry(float fullRatio) {
         var model =
                 newModelBuilder()
                         .with(AdaptiveUiProperties.PRIMARY_BUTTON_TEXT, str(R.string.ok))
                         .with(AdaptiveUiProperties.SHEET_INITIAL_STATE, SheetState.HALF)
+                        .with(AdaptiveUiProperties.SHEET_FULL_HEIGHT_RATIO, fullRatio)
                         .build();
         return new AdaptiveUiEntry.Builder(model)
                 .addAllowedContainer(AdaptiveUiContainer.BOTTOM_SHEET)
@@ -1060,6 +1200,16 @@ public class AdaptiveUiIntegrationTest {
     private void clickSheet(int id) {
         sheetButton(id).performClick();
         mSheetSupport.endAllAnimations();
+    }
+
+    private static int windowTop(View view) {
+        int[] location = new int[2];
+        view.getLocationInWindow(location);
+        return location[1];
+    }
+
+    private static int windowBottom(View view) {
+        return windowTop(view) + view.getHeight();
     }
 
     private View sheetContainerView() {
@@ -1171,5 +1321,28 @@ public class AdaptiveUiIntegrationTest {
         ev.recycle();
         ShadowLooper.idleMainLooper();
         return handled;
+    }
+
+    /**
+     * Replaces the sheet controller with one that shows the large form factor sheet (a floating
+     * card whose content is sized to the sheet state), as on desktop.
+     */
+    private void useLargeFormFactorSheet() {
+        mController.destroy();
+        mSheetController.destroy();
+        DeviceInfo.setIsDesktopForTesting(true);
+        mSheetController =
+                BottomSheetControllerFactory.createBottomSheetController(
+                        () -> mScrimManager,
+                        mActivity.getWindow(),
+                        mKeyboardDelegate,
+                        () -> mSheetContainer,
+                        /* edgeToEdgeBottomInsetSupplier= */ () -> 0,
+                        /* desktopWindowStateManager= */ null,
+                        mInsetObserver,
+                        /* enableLargeFormFactorUi= */ true);
+        mSheetSupport = new BottomSheetTestSupport(mSheetController);
+        mController =
+                new AdaptiveUiControllerImpl(mWindowAndroid, mDialogManager, mSheetController);
     }
 }

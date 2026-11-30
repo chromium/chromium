@@ -32,6 +32,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -180,9 +181,8 @@ public class AdaptiveUiSheetCoordinatorTest {
                                 .build());
 
         assertEquals(HeightMode.DEFAULT, content.getHalfHeightRatio(), 0f);
-        assertEquals(HeightMode.RESIZE_CONTENT, content.getFullHeightRatio(), 0f);
-        assertEquals(
-                BottomSheetContent.MAX_HEIGHT_RATIO, content.getMaxResizeContentHeightRatio(), 0f);
+        // Like a standard bottom sheet, the content keeps the full height and the sheet slides.
+        assertEquals(HeightMode.DEFAULT, content.getFullHeightRatio(), 0f);
     }
 
     @Test
@@ -196,8 +196,7 @@ public class AdaptiveUiSheetCoordinatorTest {
                                 .build());
 
         assertEquals(0.5f, content.getHalfHeightRatio(), 0f);
-        assertEquals(HeightMode.RESIZE_CONTENT, content.getFullHeightRatio(), 0f);
-        assertEquals(0.9f, content.getMaxResizeContentHeightRatio(), 0f);
+        assertEquals(0.9f, content.getFullHeightRatio(), 0f);
     }
 
     @Test
@@ -678,7 +677,10 @@ public class AdaptiveUiSheetCoordinatorTest {
                         View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
                         View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         assertEquals(0, find(content, R.id.adaptive_ui_sheet_header).getMeasuredHeight());
-        assertEquals(0, find(content, R.id.adaptive_ui_sheet_button_bar).getMeasuredHeight());
+        // The button bar keeps the sheet's bottom margin, which it carries as bottom padding.
+        assertEquals(
+                getVerticalMargin(),
+                find(content, R.id.adaptive_ui_sheet_button_bar).getMeasuredHeight());
     }
 
     @Test
@@ -1017,7 +1019,25 @@ public class AdaptiveUiSheetCoordinatorTest {
     }
 
     @Test
-    public void testSheetRoot_KeepsBottomPaddingWithCustomView() {
+    public void testButtonBar_NoBottomPaddingWhenCustomViewIsLast() {
+        PropertyModel model =
+                newModelBuilder()
+                        .with(AdaptiveUiProperties.CUSTOM_VIEW, new View(mActivity))
+                        .build();
+        AdaptiveUiSheetCoordinator content = createContent(model);
+
+        // A body that ends the sheet reaches its edge and brings its own spacing.
+        assertEquals(0, find(content, R.id.adaptive_ui_sheet_button_bar).getPaddingBottom());
+
+        // A button below it brings the sheet's bottom margin back.
+        model.set(AdaptiveUiProperties.PRIMARY_BUTTON_TEXT, "Primary");
+        assertEquals(
+                getVerticalMargin(),
+                find(content, R.id.adaptive_ui_sheet_button_bar).getPaddingBottom());
+    }
+
+    @Test
+    public void testButtonBar_CarriesSheetBottomPaddingWithCustomView() {
         AdaptiveUiSheetCoordinator content =
                 createContent(
                         newModelBuilder()
@@ -1025,7 +1045,12 @@ public class AdaptiveUiSheetCoordinatorTest {
                                 .with(AdaptiveUiProperties.PRIMARY_BUTTON_TEXT, "Primary")
                                 .build());
 
-        assertEquals(getVerticalMargin(), content.getContentView().getPaddingBottom());
+        // The bar ends the sheet, so it carries the bottom margin: a half sheet moves the bar to
+        // the bottom of the visible sheet, margin included.
+        assertEquals(0, content.getContentView().getPaddingBottom());
+        assertEquals(
+                getVerticalMargin(),
+                find(content, R.id.adaptive_ui_sheet_button_bar).getPaddingBottom());
     }
 
     // ---------------------------------------------------------------------------------------
@@ -2104,6 +2129,66 @@ public class AdaptiveUiSheetCoordinatorTest {
         body.setVisibility(View.VISIBLE);
         body.scrollTo(0, 0);
         assertEquals(0, content.getVerticalScrollOffset());
+    }
+
+    @Test
+    public void testCanDragSheet_HeaderAndToolbarDragWhileBodyScrolled() {
+        ScrollView body = newScrollingBody();
+        // A feature's own toolbar above its scrolling body, both inside the custom view.
+        LinearLayout customView = new LinearLayout(mActivity);
+        customView.setOrientation(LinearLayout.VERTICAL);
+        View toolbar = new View(mActivity);
+        customView.addView(
+                toolbar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 60));
+        customView.addView(
+                body,
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, 0, /* weight= */ 1f));
+        PropertyModel model =
+                newModelBuilder()
+                        .with(AdaptiveUiProperties.TITLE, "Title")
+                        .with(AdaptiveUiProperties.CUSTOM_VIEW, customView)
+                        .with(AdaptiveUiProperties.CUSTOM_VIEW_SCROLLS_ITSELF, true)
+                        .build();
+        AdaptiveUiSheetCoordinator content = createContent(model);
+        // Attached to a window, so views report their position on screen.
+        View root = content.getContentView();
+        mActivity.setContentView(root, new ViewGroup.LayoutParams(1000, 600));
+        mActivity.getWindow().getDecorView().layout(0, 0, 1000, 1000);
+        layoutAsSheet(root);
+        assertTrue(body.getHeight() > 0);
+
+        MotionEvent onTitle = obtainDownAt(find(content, R.id.adaptive_ui_sheet_title));
+        MotionEvent onToolbar = obtainDownAt(toolbar);
+        MotionEvent onBody = obtainDownAt(body);
+
+        // Scrolled to the top, a drag anywhere drags the sheet.
+        assertTrue(content.canDragSheet(onTitle));
+        assertTrue(content.canDragSheet(onToolbar));
+        assertTrue(content.canDragSheet(onBody));
+
+        // Scrolled down, the header and the toolbar still drag the sheet, like a standard sheet's
+        // toolbar; a drag on the body scrolls it up first.
+        body.scrollTo(0, 100);
+        assertTrue(content.canDragSheet(onTitle));
+        assertTrue(content.canDragSheet(onToolbar));
+        assertFalse(content.canDragSheet(onBody));
+
+        assertFalse(content.canDragSheet(null));
+    }
+
+    /** Returns an ACTION_DOWN at the center of {@code view}, in screen coordinates. */
+    private static MotionEvent obtainDownAt(View view) {
+        int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        long now = SystemClock.uptimeMillis();
+        return MotionEvent.obtain(
+                now,
+                now,
+                MotionEvent.ACTION_DOWN,
+                location[0] + view.getWidth() / 2f,
+                location[1] + view.getHeight() / 2f,
+                /* metaState= */ 0);
     }
 
     @Test

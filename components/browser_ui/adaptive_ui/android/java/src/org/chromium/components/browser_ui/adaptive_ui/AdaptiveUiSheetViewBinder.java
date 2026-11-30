@@ -94,7 +94,7 @@ final class AdaptiveUiSheetViewBinder {
             bindText(
                     view.findViewById(R.id.adaptive_ui_sheet_footer_message),
                     model.get(AdaptiveUiProperties.FOOTER_MESSAGE));
-            updatePrimaryButtonTopMargin(view);
+            updateSpacingAroundCustomView(view);
         } else if (key == AdaptiveUiProperties.CLOSE_BUTTON_VISIBILITY) {
             boolean visible =
                     model.get(AdaptiveUiProperties.CLOSE_BUTTON_VISIBILITY)
@@ -106,11 +106,12 @@ final class AdaptiveUiSheetViewBinder {
             bindCustomView(
                     view.findViewById(R.id.adaptive_ui_sheet_custom_view_container),
                     model.get(AdaptiveUiProperties.CUSTOM_VIEW));
-            updatePrimaryButtonTopMargin(view);
+            updateSpacingAroundCustomView(view);
         } else if (key == AdaptiveUiProperties.PRIMARY_BUTTON_TEXT) {
             bindText(
                     view.findViewById(R.id.adaptive_ui_sheet_primary_button),
                     model.get(AdaptiveUiProperties.PRIMARY_BUTTON_TEXT));
+            updateSpacingAroundCustomView(view);
         } else if (key == AdaptiveUiProperties.PRIMARY_BUTTON_DISABLED) {
             view.findViewById(R.id.adaptive_ui_sheet_primary_button)
                     .setEnabled(!model.get(AdaptiveUiProperties.PRIMARY_BUTTON_DISABLED));
@@ -118,6 +119,7 @@ final class AdaptiveUiSheetViewBinder {
             bindText(
                     view.findViewById(R.id.adaptive_ui_sheet_secondary_button),
                     model.get(AdaptiveUiProperties.SECONDARY_BUTTON_TEXT));
+            updateSpacingAroundCustomView(view);
         } else if (key == AdaptiveUiProperties.SECONDARY_BUTTON_DISABLED) {
             view.findViewById(R.id.adaptive_ui_sheet_secondary_button)
                     .setEnabled(!model.get(AdaptiveUiProperties.SECONDARY_BUTTON_DISABLED));
@@ -182,24 +184,40 @@ final class AdaptiveUiSheetViewBinder {
     }
 
     /**
-     * Clears the primary button's top margin when the custom view sits directly above the buttons,
-     * and restores {@code R.dimen.adaptive_ui_sheet_vertical_margin} otherwise.
+     * Applies the sheet's spacing rule around the custom view: text and buttons keep {@code
+     * R.dimen.adaptive_ui_sheet_vertical_margin} from what is above them and from the sheet's
+     * bottom, while the custom view gets none and spaces itself (as it does at the sides). So the
+     * primary button loses its top margin when the custom view sits directly above it, and the
+     * sheet loses its bottom margin (carried by the button bar) when the custom view ends it.
      */
-    private static void updatePrimaryButtonTopMargin(View root) {
-        boolean customViewDirectlyAboveButtons =
+    private static void updateSpacingAroundCustomView(View root) {
+        View primaryButton = root.findViewById(R.id.adaptive_ui_sheet_primary_button);
+        boolean customViewAboveButtons =
                 root.findViewById(R.id.adaptive_ui_sheet_custom_view_container).getVisibility()
                                 == View.VISIBLE
                         && root.findViewById(R.id.adaptive_ui_sheet_footer_message).getVisibility()
                                 != View.VISIBLE;
-        View primaryButton = root.findViewById(R.id.adaptive_ui_sheet_primary_button);
+        boolean customViewIsLast =
+                customViewAboveButtons
+                        && primaryButton.getVisibility() != View.VISIBLE
+                        && root.findViewById(R.id.adaptive_ui_sheet_secondary_button)
+                                        .getVisibility()
+                                != View.VISIBLE;
+        int margin =
+                root.getResources()
+                        .getDimensionPixelSize(R.dimen.adaptive_ui_sheet_vertical_margin);
+
         ViewGroup.MarginLayoutParams params =
                 (ViewGroup.MarginLayoutParams) primaryButton.getLayoutParams();
-        params.topMargin =
-                customViewDirectlyAboveButtons
-                        ? 0
-                        : root.getResources()
-                                .getDimensionPixelSize(R.dimen.adaptive_ui_sheet_vertical_margin);
+        params.topMargin = customViewAboveButtons ? 0 : margin;
         primaryButton.setLayoutParams(params);
+
+        View buttonBar = root.findViewById(R.id.adaptive_ui_sheet_button_bar);
+        buttonBar.setPaddingRelative(
+                buttonBar.getPaddingStart(),
+                buttonBar.getPaddingTop(),
+                buttonBar.getPaddingEnd(),
+                customViewIsLast ? 0 : margin);
     }
 
     // Only obscured touches are swallowed. Other touches return false and reach the button's own

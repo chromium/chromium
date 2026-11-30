@@ -10,8 +10,7 @@ found in the LICENSE file.
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingBottom="@dimen/adaptive_ui_sheet_vertical_margin">
+    android:orientation="vertical">
 
     <!-- The close button floats at the top end, beside the first view. -->
     <FrameLayout
@@ -80,12 +79,21 @@ found in the LICENSE file.
         android:layout_height="0dp"
         android:layout_weight="1" />
 
+    <!--
+    Ends the sheet, so it also carries the sheet's bottom margin. Clickable: a
+    half sheet moves it over the body to keep it on screen, so it must take the
+    body's touches; the body is clipped at its top, so no background is needed.
+    -->
     <LinearLayout
         android:id="@+id/adaptive_ui_sheet_button_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:clickable="true"
+        android:focusable="false"
+        android:importantForAccessibility="no"
         android:orientation="vertical"
-        android:paddingHorizontal="@dimen/adaptive_ui_sheet_horizontal_margin">
+        android:paddingHorizontal="@dimen/adaptive_ui_sheet_horizontal_margin"
+        android:paddingBottom="@dimen/adaptive_ui_sheet_vertical_margin">
 
         <org.chromium.ui.widget.ButtonCompat
             android:id="@+id/adaptive_ui_sheet_primary_button"
