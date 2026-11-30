@@ -6,6 +6,9 @@
 
 #import <memory>
 
+#import "base/check.h"
+#import "base/check_op.h"
+#import "base/not_fatal_until.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/autofill/core/browser/studies/autofill_experiments.h"
 #import "components/password_manager/core/browser/features/password_manager_features_util.h"
@@ -92,6 +95,9 @@ __weak id<CWVSyncControllerDataSource> gSyncDataSource;
                         prefService:(PrefService*)prefService {
   self = [super init];
   if (self) {
+    CHECK(syncService);
+    CHECK(identityManager);
+    CHECK(prefService);
     _syncService = syncService;
     _identityManager = identityManager;
     _prefService = prefService;
@@ -104,12 +110,14 @@ __weak id<CWVSyncControllerDataSource> gSyncDataSource;
 }
 
 - (void)dealloc {
-  DCHECK(!_syncService) << "-shutDown must be called before -dealloc";
+  CHECK(!_prefService, base::NotFatalUntil::M165)
+      << "-shutDown must be called before -dealloc";
 }
 
 #pragma mark - Public Methods
 
 - (CWVIdentity*)currentIdentity {
+  CHECK(_identityManager);
   if (_identityManager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
     CoreAccountInfo accountInfo =
         _identityManager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
@@ -123,21 +131,27 @@ __weak id<CWVSyncControllerDataSource> gSyncDataSource;
 }
 
 - (BOOL)isPassphraseNeeded {
+  CHECK(_syncService);
   return _syncService->GetUserSettings()
       ->IsPassphraseRequiredForPreferredDataTypes();
 }
 
 - (BOOL)isTrustedVaultKeysRequired {
+  CHECK(_syncService);
   return _syncService->GetUserSettings()
       ->IsTrustedVaultKeyRequiredForPreferredDataTypes();
 }
 
 - (BOOL)isTrustedVaultRecoverabilityDegraded {
+  CHECK(_syncService);
   return _syncService->GetUserSettings()
       ->IsTrustedVaultRecoverabilityDegraded();
 }
 
 - (void)startSyncWithIdentity:(CWVIdentity*)identity {
+  CHECK(_syncService);
+  CHECK(_identityManager);
+  CHECK(_prefService);
   DCHECK(!self.currentIdentity)
       << "Already syncing! Call -stopSyncAndClearIdentity first.";
 
@@ -165,12 +179,14 @@ __weak id<CWVSyncControllerDataSource> gSyncDataSource;
 }
 
 - (void)stopSyncAndClearIdentity {
+  CHECK(_identityManager);
   auto* primaryAccountMutator = _identityManager->GetPrimaryAccountMutator();
   primaryAccountMutator->ClearPrimaryAccount(
       signin_metrics::ProfileSignout::kUserClickedSignoutSettings);
 }
 
 - (BOOL)unlockWithPassphrase:(NSString*)passphrase {
+  CHECK(_syncService);
   return _syncService->GetUserSettings()->SetDecryptionPassphrase(
       base::SysNSStringToUTF8(passphrase));
 }
@@ -182,6 +198,7 @@ __weak id<CWVSyncControllerDataSource> gSyncDataSource;
 }
 
 - (void)syncStateDidChange {
+  CHECK(_syncService);
   if (_lastTransportState != _syncService->GetTransportState()) {
     _lastTransportState = _syncService->GetTransportState();
 
@@ -205,8 +222,12 @@ __weak id<CWVSyncControllerDataSource> gSyncDataSource;
 }
 
 - (void)shutDown {
+  CHECK(_syncService);
   _syncService->RemoveObserver(_observer.get());
   _syncService = nullptr;
+  _observer.reset();
+  _identityManager = nullptr;
+  _prefService = nullptr;
 }
 
 @end

@@ -314,6 +314,7 @@ void WebkitStorageDeleted(base::FilePath profile_path, NSError* error) {
   [_autofillDataManager shutDown];
   [_leakCheckService shutDown];
   [_syncController shutDown];
+  _syncController = nil;
   for (CWVWebView* webView in _webViews) {
     [webView shutDown];
   }
