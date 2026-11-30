@@ -963,10 +963,8 @@ void TabStatsTracker::UmaStatsReportingDelegate::ReportHeartbeatMetrics(
                                 tab_stats.window_count);
 #endif
 
-  if (base::FeatureList::IsEnabled(features::kTabDuplicateMetrics)) {
-    ReportTabDuplicateMetrics(true);
-    ReportTabDuplicateMetrics(false);
-  }
+  ReportTabDuplicateMetrics(true);
+  ReportTabDuplicateMetrics(false);
 
 #if !BUILDFLAG(IS_ANDROID)
   ReportSplitTabMetrics();

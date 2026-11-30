@@ -239,8 +239,6 @@ BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kSplitViewDragAndDropMaxDelay);
 BASE_DECLARE_FEATURE_PARAM(int, kSplitViewDragAndDropMinDistanceThreshold);
 BASE_DECLARE_FEATURE_PARAM(int, kSplitViewDragAndDropMaxDistanceThreshold);
 
-BASE_DECLARE_FEATURE(kTabDuplicateMetrics);
-
 BASE_DECLARE_FEATURE(kTabCopyLinks);
 
 BASE_DECLARE_FEATURE(kCollapseTabGroupDuringDrag);
