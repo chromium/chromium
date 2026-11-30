@@ -246,4 +246,6 @@ BASE_FEATURE(kTriggerPasswordResyncWhenUndecryptablePasswordsDetected,
 
 BASE_FEATURE(kUseProcessBoundPasswordString, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kUseRustCsvPasswordParser, base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace password_manager::features

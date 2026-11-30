@@ -257,6 +257,13 @@ BASE_DECLARE_FEATURE(kTriggerPasswordResyncWhenUndecryptablePasswordsDetected);
 // TODO(crbug.com/513276101): Remove flag after rollout completes
 BASE_DECLARE_FEATURE(kUseProcessBoundPasswordString);
 
+// When enabled, CSV password imports are parsed by the memory-safe Rust parser
+// (`//components/password_manager/core/browser/import/rust`) instead of the
+// C++ one. Kill switch.
+// TODO(crbug.com/590020637): Remove the C++ parser and this flag once the Rust
+// parser has launched.
+BASE_DECLARE_FEATURE(kUseRustCsvPasswordParser);
+
 // All features parameters in alphabetical order.
 
 }  // namespace password_manager::features
