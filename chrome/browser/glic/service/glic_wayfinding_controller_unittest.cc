@@ -21,6 +21,9 @@ using mojom::InvocationSource;
 
 constexpr char kCueResult[] = "Glic.Wayfinding.CueResult";
 
+}  // namespace
+
+// Outside the anonymous namespace so the controller can befriend it.
 class GlicWayfindingControllerTest : public testing::Test {
  protected:
   GlicWayfindingControllerTest() {
@@ -38,12 +41,24 @@ class GlicWayfindingControllerTest : public testing::Test {
 
   void Invoke(InvocationSource source) { controller_.OnInvoke(source); }
 
+  // Records the result of leaving a panel with the given skip conditions.
+  static void RecordCueResult(GlicWayfindingController& controller,
+                              bool promotions_disabled,
+                              bool button_shown,
+                              bool promo_showing) {
+    controller.RecordCueResult(GlicMetricReporter(nullptr), promotions_disabled,
+                               button_shown, promo_showing);
+  }
+
   // Makes the profile eligible, the way a first right-click open would.
   void MakeEligible() { Invoke(InvocationSource::kWebContentsContextMenuPage); }
 
   void ExpectCueResult(WayfindingCueResult result) {
     base::HistogramTester histograms;
-    controller_.OnUserLeftPanel(GlicMetricReporter(nullptr));
+    RecordCueResult(controller_,
+                    /*promotions_disabled=*/false,
+                    /*button_shown=*/true,
+                    /*promo_showing=*/false);
     histograms.ExpectUniqueSample(kCueResult, result, 1);
   }
 
@@ -58,6 +73,8 @@ class GlicWayfindingControllerTest : public testing::Test {
   GlicWayfindingController controller_{&pref_service_,
                                        /*was_opened_before=*/false};
 };
+
+namespace {
 
 TEST_F(GlicWayfindingControllerTest, RecordsFirstInvocationSource) {
   Invoke(InvocationSource::kWebContentsContextMenuPage);
@@ -93,7 +110,10 @@ TEST_F(GlicWayfindingControllerTest, ExistingUserIsNotEligible) {
                                       /*was_opened_before=*/true);
   controller.OnInvoke(InvocationSource::kWebContentsContextMenuPage);
   base::HistogramTester histograms;
-  controller.OnUserLeftPanel(GlicMetricReporter(nullptr));
+  RecordCueResult(controller,
+                  /*promotions_disabled=*/false,
+                  /*button_shown=*/true,
+                  /*promo_showing=*/false);
   histograms.ExpectUniqueSample(kCueResult, WayfindingCueResult::kNotEligible,
                                 1);
 }
@@ -112,35 +132,130 @@ TEST_F(GlicWayfindingControllerTest, LaterOtherOpenKeepsEligibility) {
 
 TEST_F(GlicWayfindingControllerTest, EligibleProfileWouldCue) {
   MakeEligible();
-  controller_.OnUserLeftPanel(GlicMetricReporter(nullptr));
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/false,
+                  /*button_shown=*/true,
+                  /*promo_showing=*/false);
   histograms_.ExpectUniqueSample(kCueResult, WayfindingCueResult::kWouldCue, 1);
   EXPECT_EQ(cue_count(), 1);
 }
 
 TEST_F(GlicWayfindingControllerTest, AtMostOneCuePerDay) {
   MakeEligible();
-  controller_.OnUserLeftPanel(GlicMetricReporter(nullptr));
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/false,
+                  /*button_shown=*/true,
+                  /*promo_showing=*/false);
   task_environment_.FastForwardBy(base::Hours(23));
-  controller_.OnUserLeftPanel(GlicMetricReporter(nullptr));
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/false,
+                  /*button_shown=*/true,
+                  /*promo_showing=*/false);
   histograms_.ExpectBucketCount(
       kCueResult, WayfindingCueResult::kNotEnoughTimeBetweenCues, 1);
   EXPECT_EQ(cue_count(), 1);
 
   task_environment_.FastForwardBy(base::Hours(1));
-  controller_.OnUserLeftPanel(GlicMetricReporter(nullptr));
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/false,
+                  /*button_shown=*/true,
+                  /*promo_showing=*/false);
   EXPECT_EQ(cue_count(), 2);
 }
 
 TEST_F(GlicWayfindingControllerTest, AtMostThreeCuesPerProfile) {
   MakeEligible();
   for (int i = 0; i < 4; ++i) {
-    controller_.OnUserLeftPanel(GlicMetricReporter(nullptr));
+    RecordCueResult(controller_,
+                    /*promotions_disabled=*/false,
+                    /*button_shown=*/true,
+                    /*promo_showing=*/false);
     task_environment_.FastForwardBy(base::Days(1));
   }
   histograms_.ExpectBucketCount(kCueResult, WayfindingCueResult::kWouldCue, 3);
   histograms_.ExpectBucketCount(kCueResult,
                                 WayfindingCueResult::kProfileCapReached, 1);
   EXPECT_EQ(cue_count(), 3);
+}
+
+TEST_F(GlicWayfindingControllerTest, HiddenButtonSkipsWithoutUsingACap) {
+  MakeEligible();
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/false,
+                  /*button_shown=*/false,
+                  /*promo_showing=*/false);
+  histograms_.ExpectUniqueSample(kCueResult, WayfindingCueResult::kButtonHidden,
+                                 1);
+  EXPECT_EQ(cue_count(), 0);
+
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/false,
+                  /*button_shown=*/true,
+                  /*promo_showing=*/false);
+  histograms_.ExpectBucketCount(kCueResult, WayfindingCueResult::kWouldCue, 1);
+}
+
+TEST_F(GlicWayfindingControllerTest, PromoShowingSkipsWithoutUsingACap) {
+  MakeEligible();
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/false,
+                  /*button_shown=*/true,
+                  /*promo_showing=*/true);
+  histograms_.ExpectUniqueSample(kCueResult, WayfindingCueResult::kPromoShowing,
+                                 1);
+  EXPECT_EQ(cue_count(), 0);
+
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/false,
+                  /*button_shown=*/true,
+                  /*promo_showing=*/false);
+  histograms_.ExpectBucketCount(kCueResult, WayfindingCueResult::kWouldCue, 1);
+}
+
+TEST_F(GlicWayfindingControllerTest, PromotionsDisabledSkipsWithoutUsingACap) {
+  MakeEligible();
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/true,
+                  /*button_shown=*/true, /*promo_showing=*/false);
+  histograms_.ExpectUniqueSample(kCueResult,
+                                 WayfindingCueResult::kPromotionsDisabled, 1);
+  EXPECT_EQ(cue_count(), 0);
+
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/false,
+                  /*button_shown=*/true, /*promo_showing=*/false);
+  histograms_.ExpectBucketCount(kCueResult, WayfindingCueResult::kWouldCue, 1);
+}
+
+TEST_F(GlicWayfindingControllerTest, CapsAreReportedBeforeSkips) {
+  MakeEligible();
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/false,
+                  /*button_shown=*/true, /*promo_showing=*/false);
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/true,
+                  /*button_shown=*/false, /*promo_showing=*/true);
+  histograms_.ExpectBucketCount(
+      kCueResult, WayfindingCueResult::kNotEnoughTimeBetweenCues, 1);
+  histograms_.ExpectBucketCount(kCueResult, WayfindingCueResult::kButtonHidden,
+                                0);
+
+  pref_service_.SetInteger(prefs::kGlicWayfindingCueCount, 3);
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/true,
+                  /*button_shown=*/false, /*promo_showing=*/true);
+  histograms_.ExpectBucketCount(kCueResult,
+                                WayfindingCueResult::kProfileCapReached, 1);
+}
+
+TEST_F(GlicWayfindingControllerTest, IneligibleIsReportedBeforeSkips) {
+  Invoke(InvocationSource::kTopChromeButton);
+  RecordCueResult(controller_,
+                  /*promotions_disabled=*/true,
+                  /*button_shown=*/false,
+                  /*promo_showing=*/true);
+  histograms_.ExpectUniqueSample(kCueResult, WayfindingCueResult::kNotEligible,
+                                 1);
 }
 
 }  // namespace

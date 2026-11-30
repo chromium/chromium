@@ -1662,6 +1662,9 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="Not eligible"/>
   <int value="2" label="Not enough time between cues"/>
   <int value="3" label="Profile cap reached"/>
+  <int value="4" label="Button hidden"/>
+  <int value="5" label="Promo showing"/>
+  <int value="6" label="Promotions disabled by policy"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/glic/service/glic_wayfinding_controller.h:GlicWayfindingCueResult) -->

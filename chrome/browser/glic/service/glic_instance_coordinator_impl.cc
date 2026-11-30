@@ -310,7 +310,10 @@ void GlicInstanceCoordinatorImpl::OnUserLeftPanel(
 
 void GlicInstanceCoordinatorImpl::MaybeReportUserLeftPanel(
     base::WeakPtr<BrowserWindowInterface> window) {
-  if (!window || !wayfinding_controller_) {
+  // Only posted when the controller exists, which is for the whole lifetime of
+  // `this`.
+  CHECK(wayfinding_controller_);
+  if (!window) {
     return;
   }
   TabListInterface* tab_list = TabListInterface::From(window.get());
@@ -319,7 +322,8 @@ void GlicInstanceCoordinatorImpl::MaybeReportUserLeftPanel(
     return;
   }
   // Resolved now, not at construction, so the provider is known.
-  wayfinding_controller_->OnUserLeftPanel(GlicMetricReporter(profile_));
+  wayfinding_controller_->OnUserLeftPanel(GlicMetricReporter(profile_),
+                                          *window);
 }
 
 void GlicInstanceCoordinatorImpl::OnPrimaryAccountChanged(

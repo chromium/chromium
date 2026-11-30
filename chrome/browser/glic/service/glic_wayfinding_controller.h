@@ -8,6 +8,7 @@
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 
+class BrowserWindowInterface;
 class PrefService;
 
 namespace glic {
@@ -22,7 +23,10 @@ enum class WayfindingCueResult {
   kNotEligible = 1,
   kNotEnoughTimeBetweenCues = 2,
   kProfileCapReached = 3,
-  kMaxValue = kProfileCapReached,
+  kButtonHidden = 4,
+  kPromoShowing = 5,
+  kPromotionsDisabled = 6,
+  kMaxValue = kPromotionsDisabled,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicWayfindingCueResult)
 
@@ -42,17 +46,31 @@ class GlicWayfindingController {
   // Called on every Glic open.
   void OnInvoke(mojom::InvocationSource source);
 
-  // Called when the user closes a Glic panel or switches away from it.
-  // `reporter` records the result for the profile's provider.
-  void OnUserLeftPanel(const GlicMetricReporter& reporter);
+  // Called when the user closes a Glic panel in `window` or switches away from
+  // it. `reporter` records the result for the profile's provider. A cue that
+  // the caps would allow is skipped, without counting it, if enterprise policy
+  // turns off promotions, the Ask Gemini button isn't shown in `window`, or
+  // another in-product help promo is showing.
+  void OnUserLeftPanel(const GlicMetricReporter& reporter,
+                       BrowserWindowInterface& window);
 
  private:
+  friend class GlicWayfindingControllerTest;
+
+  // Records the result of leaving a panel, given the skip conditions.
+  void RecordCueResult(const GlicMetricReporter& reporter,
+                       bool promotions_disabled,
+                       bool button_shown,
+                       bool promo_showing);
+
   // Whether the profile's first open came from right-click, and it hasn't
   // opened Glic from the button or hotkey since.
   bool IsEligible() const;
 
   // Counts a cue against the caps if the profile may be cued now.
-  WayfindingCueResult MaybeCountCue();
+  WayfindingCueResult MaybeCountCue(bool promotions_disabled,
+                                    bool button_shown,
+                                    bool promo_showing);
 
   raw_ptr<PrefService> pref_service_;
   const bool was_opened_before_;
