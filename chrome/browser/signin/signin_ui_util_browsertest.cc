@@ -15,14 +15,12 @@
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_init_params.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/dice_tab_helper.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -487,102 +485,6 @@ IN_PROC_BROWSER_TEST_F(SigninUiUtilTest, SignInForNewAccountWithOneTab) {
             active_contents->GetVisibleURL());
 }
 
-IN_PROC_BROWSER_TEST_F(SigninUiUtilTest, GetOrderedAccountsForDisplay) {
-  auto enable_disclaimer_on_primary_account_change_resetter =
-      enterprise_util::DisableAutomaticManagementDisclaimerUntilReset(
-          browser()->GetProfile());
-  Profile* profile = browser()->GetProfile();
-  auto* account_preview_data_service =
-      AccountPreviewDataServiceFactory::GetForProfile(profile);
-  signin::IdentityManager* identity_manager_empty =
-      IdentityManagerFactory::GetForProfile(profile);
-  std::vector<AccountInfo> accounts_empty = GetOrderedAccountsForDisplay(
-      identity_manager_empty, account_preview_data_service,
-      /*restrict_to_accounts_eligible_for_signin=*/true);
-  EXPECT_TRUE(accounts_empty.empty());
-
-  // Fill with accounts.
-  const char kTestEmail1[] = "me1@gmail.com";
-  const char kTestEmail2[] = "me2@gmail.com";
-  const char kTestEmail3[] = "me3@gmail.com";
-  const char kTestEmail4[] = "me4@gmail.com";
-
-  signin::IdentityTestEnvironment* test_env = identity_test_env();
-  signin::IdentityManager* identity_manager = test_env->identity_manager();
-
-  // The cookies are added separately in order to show behaviour in the case
-  // that refresh tokens and cookies are not added at the same time.
-  test_env->MakeAccountAvailable(kTestEmail1);
-  test_env->MakeAccountAvailable(kTestEmail2);
-  test_env->MakeAccountAvailable(kTestEmail3);
-  test_env->MakeAccountAvailable(kTestEmail4);
-
-  test_env->SetCookieAccounts(
-      {{kTestEmail4, signin::GetTestGaiaIdForEmail(kTestEmail4)},
-       {kTestEmail3, signin::GetTestGaiaIdForEmail(kTestEmail3)},
-       {kTestEmail2, signin::GetTestGaiaIdForEmail(kTestEmail2)},
-       {kTestEmail1, signin::GetTestGaiaIdForEmail(kTestEmail1)}});
-
-  // No primary account set.
-  std::vector<AccountInfo> accounts = GetOrderedAccountsForDisplay(
-      identity_manager, account_preview_data_service,
-      /*restrict_to_accounts_eligible_for_signin=*/false);
-
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail4),
-            accounts[0].GetGaiaId());
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail3),
-            accounts[1].GetGaiaId());
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail2),
-            accounts[2].GetGaiaId());
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail1),
-            accounts[3].GetGaiaId());
-
-  // Set a primary account.
-  test_env->SetPrimaryAccount(kTestEmail3, signin::ConsentLevel::kSignin);
-  accounts = GetOrderedAccountsForDisplay(
-      identity_manager, account_preview_data_service,
-      /*restrict_to_accounts_eligible_for_signin=*/false);
-
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail3),
-            accounts[0].GetGaiaId());
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail4),
-            accounts[1].GetGaiaId());
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail2),
-            accounts[2].GetGaiaId());
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail1),
-            accounts[3].GetGaiaId());
-
-  // Set a different primary account.
-  test_env->SetPrimaryAccount(kTestEmail1, signin::ConsentLevel::kSignin);
-  accounts = GetOrderedAccountsForDisplay(
-      identity_manager, account_preview_data_service,
-      /*restrict_to_accounts_eligible_for_signin=*/false);
-
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail1),
-            accounts[0].GetGaiaId());
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail4),
-            accounts[1].GetGaiaId());
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail3),
-            accounts[2].GetGaiaId());
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail2),
-            accounts[3].GetGaiaId());
-
-  // Primary account should still be included if not in cookies, other accounts
-  // should not.
-  test_env->SetCookieAccounts(
-      {{kTestEmail4, signin::GetTestGaiaIdForEmail(kTestEmail4)},
-       {kTestEmail2, signin::GetTestGaiaIdForEmail(kTestEmail2)}});
-  accounts = GetOrderedAccountsForDisplay(
-      identity_manager, account_preview_data_service,
-      /*restrict_to_accounts_eligible_for_signin=*/false);
-
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail1),
-            accounts[0].GetGaiaId());
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail4),
-            accounts[1].GetGaiaId());
-  EXPECT_EQ(signin::GetTestGaiaIdForEmail(kTestEmail2),
-            accounts[2].GetGaiaId());
-}
 
 IN_PROC_BROWSER_TEST_F(SigninUiUtilTest, MergeDiceSigninTab) {
   base::UserActionTester user_action_tester;

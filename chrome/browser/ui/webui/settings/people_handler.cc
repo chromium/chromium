@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
@@ -53,6 +54,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/signin_error_controller.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -666,10 +668,10 @@ base::ListValue PeopleHandler::GetStoredAccountsList() {
 
   if (populate_accounts_list) {
     // If dice is enabled, show all the accounts.
-    for (const auto& account : signin_ui_util::GetOrderedAccountsForDisplay(
-             identity_manager,
+    for (const auto& account : signin::GetOrderedAccountsForDisplay(
+             CHECK_DEREF(identity_manager),
              AccountPreviewDataServiceFactory::GetForProfile(profile_),
-             /*restrict_to_accounts_eligible_for_signin=*/true)) {
+             g_browser_process->local_state())) {
       accounts.Append(GetAccountValue(identity_manager, account));
     }
     return accounts;

@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_SIGNIN_SIGNIN_UI_UTIL_H_
 
 #include <string>
-#include <vector>
 
 #include "base/auto_reset.h"
 #include "base/functional/callback_forward.h"
@@ -112,23 +111,14 @@ void EnableHistorySyncFromMultiAccountPromo(
     signin_metrics::AccessPoint access_point,
     bool is_default_promo_account);
 
-// Returns the list of all accounts that have a token. If the user is signed
-// in to Chrome, the primary account is always returned first. Otherwise, the
-// default (first account in the cookie jar) account will be the first account
-// in the list. If `restrict_to_accounts_eligible_for_signin` is true, removes
-// accounts that are not suitable for signin promos. If
-// `account_preview_data_service` is provided and has a preferred account for
-// signin, that account is placed at the front of the list when the user is not
-// signed in.
-std::vector<AccountInfo> GetOrderedAccountsForDisplay(
-    const signin::IdentityManager* identity_manager,
-    const signin::AccountPreviewDataService* account_preview_data_service,
-    bool restrict_to_accounts_eligible_for_signin);
-
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 // Returns single account to use in promos. If `account_preview_data_service` is
 // non-null and has a preferred account for signin, that account is returned.
 // Otherwise, returns the default account for promo.
+// TODO(crbug.com/570417844): Move this helper (and any related account-list
+// helpers in `signin_ui_util`) to a dedicated utility file in
+// `components/signin/core/browser/` alongside
+// `signin::GetOrderedAccountsForDisplay()`.
 AccountInfo GetSingleAccountForPromos(
     const signin::IdentityManager* identity_manager,
     const signin::AccountPreviewDataService* account_preview_data_service);

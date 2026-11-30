@@ -4,7 +4,10 @@
 
 #include "chrome/browser/signin/signin_ui_util.h"
 
+#include <vector>
+
 #include "base/auto_reset.h"
+#include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -50,7 +53,6 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
-#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync/service/sync_service.h"
 #include "third_party/re2/src/re2/re2.h"
@@ -369,44 +371,14 @@ void EnableHistorySyncFromMultiAccountPromo(
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
 
-std::vector<AccountInfo> GetOrderedAccountsForDisplay(
-    const signin::IdentityManager* identity_manager,
-    const signin::AccountPreviewDataService* account_preview_data_service,
-    bool restrict_to_accounts_eligible_for_signin) {
-  const PrefService* prefs = restrict_to_accounts_eligible_for_signin
-                                 ? g_browser_process->local_state()
-                                 : nullptr;
-  std::vector<AccountInfo> accounts =
-      signin::GetOrderedAccountsForDisplay(identity_manager, prefs);
-
-  if (account_preview_data_service &&
-      !identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
-    std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
-        preferred_preference =
-            account_preview_data_service->GetPreferredAccountForSignin();
-    if (preferred_preference.has_value()) {
-      auto it = std::ranges::find(accounts, preferred_preference->gaia_id,
-                                  &AccountInfo::GetGaiaId);
-      if (it != accounts.end()) {
-        // Rotate the subrange [begin, it + 1) so the preferred account at `it`
-        // moves to the front while preserving the relative order of all other
-        // accounts.
-        std::rotate(accounts.begin(), it, it + 1);
-      }
-    }
-  }
-
-  return accounts;
-}
-
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 AccountInfo GetSingleAccountForPromos(
     const signin::IdentityManager* identity_manager,
     const signin::AccountPreviewDataService* account_preview_data_service) {
-  std::vector<AccountInfo> accounts = GetOrderedAccountsForDisplay(
-      identity_manager, account_preview_data_service,
-      /*restrict_to_accounts_eligible_for_signin=*/true);
+  std::vector<AccountInfo> accounts = signin::GetOrderedAccountsForDisplay(
+      CHECK_DEREF(identity_manager), account_preview_data_service,
+      g_browser_process->local_state());
   return accounts.empty() ? AccountInfo() : accounts[0];
 }
 

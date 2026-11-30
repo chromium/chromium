@@ -49,7 +49,6 @@
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/skills/skills_service_factory.h"
 #include "chrome/browser/subscription_eligibility/subscription_eligibility_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
@@ -2432,9 +2431,9 @@ std::string GetPeopleSignInPromptSecondaryWithAccount(Profile* profile) {
       signin::IdentityManager* identity_manager =
           IdentityManagerFactory::GetForProfile(profile);
       std::vector<AccountInfo> ordered_accounts =
-          signin_ui_util::GetOrderedAccountsForDisplay(
-              identity_manager, account_preview_data_service,
-              /*restrict_to_accounts_eligible_for_signin=*/true);
+          signin::GetOrderedAccountsForDisplay(
+              CHECK_DEREF(identity_manager), account_preview_data_service,
+              g_browser_process->local_state());
       std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
           preferred_account =
               account_preview_data_service->GetPreferredAccountForSignin();

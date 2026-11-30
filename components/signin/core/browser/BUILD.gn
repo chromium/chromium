@@ -115,6 +115,7 @@ source_set("unit_tests") {
     "account_metrics_id_allocator_unittest.cc",
     "account_preview_data_fetcher_unittest.cc",
     "account_preview_data_service_impl_unittest.cc",
+    "account_preview_data_service_unittest.cc",
     "account_preview_data_test_util.cc",
     "account_preview_data_test_util.h",
     "account_preview_heuristic_unittest.cc",
