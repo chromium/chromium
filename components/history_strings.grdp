@@ -5,7 +5,7 @@
   <message name="IDS_HISTORY_ACTION_MENU_DESCRIPTION" desc="Text used to identify the history entry drop-down menu for screen readers">
     Actions
   </message>
-  <message name="IDS_HISTORY_ACTOR_FILTER_ALL_ACTORS" desc="The default option in a dropdown on the Chrome history page that filters the browsing history by who did the browsing. The other options are 'You' (the user's own browsing) and 'Auto browse' or 'Gemini' (browsing that an AI assistant did for the user). This option shows both, i.e. the history is not filtered. 'Browsing' is a noun here, short for 'browsing activity'.">
+  <message name="IDS_HISTORY_ACTOR_FILTER_ALL_ACTORS" desc="The default option in a dropdown on the Chrome history page that filters the browsing history by who did the browsing. The other options are 'You' (the user's own browsing) and 'Gemini' (browsing that an AI assistant did for the user). This option shows both, i.e. the history is not filtered. 'Browsing' is a noun here, short for 'browsing activity'.">
     All browsing
   </message>
   <message name="IDS_HISTORY_ACTOR_TASK_TOOLTIP" desc="This string indicates entries in Chrome history that are the result of Gemini in Chrome browsing while performing an auto browse task for the user. When users view their Chrome history, this string appears as a tooltip on an auto browse history entry. This is a shortened version of the sentence: 'Auto browse worked on this task for you'. The tone should be short and telegraphic.">
@@ -168,10 +168,7 @@
   <message name="IDS_HISTORY_SOURCE_FILTER_CHIPS_ARIA_LABEL" desc="This string is the ARIA label of the filter chips that filter the history results when the user selects them; they sit next to each other on top of the Chrome history page, where users can see their browsing history.">
     Auto browse filters
   </message>
-  <message name="IDS_HISTORY_SOURCE_FILTER_CHIP_ACTOR" desc="This string is found on a chip that filters the history results when the user selects it; it sits next to its opposite filter: 'You' (the user's browsing activity). It is at the top of the Chrome history page, where users can see their browsing history. This text is a noun and is short for the longer phrase 'Browsing history that AUTO BROWSE performed.' The users will then see entries in Chrome history that are the result of Gemini in Chrome browsing while performing an auto browse task for the user. The tone should be short and telegraphic.">
-    Auto browse
-  </message>
-  <message name="IDS_HISTORY_SOURCE_FILTER_CHIP_USER" desc="This string is found on a chip that filters the history results when the user selects it; it sits next to its opposite filter: 'Auto browse' (browsing activity from an auto browse task). It is at the top of the Chrome history page, where users can see their browsing history. This text is a noun and is short for the longer phrase 'Browsing history that YOU performed.' The tone should be short and telegraphic.">
+  <message name="IDS_HISTORY_SOURCE_FILTER_CHIP_USER" desc="This string is found on a chip that filters the history results when the user selects it; it sits next to its opposite filter: 'Gemini' (browsing activity that Gemini performed for the user). It is at the top of the Chrome history page, where users can see their browsing history. This text is a noun and is short for the longer phrase 'Browsing history that YOU performed.' The tone should be short and telegraphic.">
     You
   </message>
   <message name="IDS_HISTORY_RESET_FILTERS" desc="Text used in the button to reset all applied history filters.">
