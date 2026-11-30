@@ -2092,6 +2092,59 @@ suite('OmniboxEverywhereComposeboxTest', () => {
       });
 
   test(
+      'setting animationState before rAF cancels pending playGlowAnimation',
+      async () => {
+        composebox.playGlowAnimation(/*timeoutMs=*/ 50);
+        assertEquals(GlowAnimationState.NONE, composebox.animationState);
+
+        composebox.animationState = GlowAnimationState.DRAGGING;
+        await microtasksFinished();
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        await microtasksFinished();
+
+        assertEquals(GlowAnimationState.DRAGGING, composebox.animationState);
+
+        // Returning to NONE afterwards must not trigger the cancelled rAF.
+        composebox.animationState = GlowAnimationState.NONE;
+        await microtasksFinished();
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        await microtasksFinished();
+
+        assertEquals(GlowAnimationState.NONE, composebox.animationState);
+
+        // A synchronous same-turn toggle away from and back to NONE must also
+        // cancel a pending playGlowAnimation() rAF.
+        composebox.playGlowAnimation(/*timeoutMs=*/ 50);
+        composebox.animationState = GlowAnimationState.DRAGGING;
+        composebox.animationState = GlowAnimationState.NONE;
+        await microtasksFinished();
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        await microtasksFinished();
+
+        assertEquals(GlowAnimationState.NONE, composebox.animationState);
+      });
+
+  test(
+      'changing animationState from EXPANDING cancels pending timeout',
+      async () => {
+        composebox.playGlowAnimation(/*timeoutMs=*/ 40);
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        await microtasksFinished();
+        assertEquals(GlowAnimationState.EXPANDING, composebox.animationState);
+
+        // Transitioning away from EXPANDING should cancel the 40ms reset timer
+        // so it cannot prematurely clear a subsequent EXPANDING state.
+        composebox.animationState = GlowAnimationState.DRAGGING;
+        await microtasksFinished();
+        composebox.animationState = GlowAnimationState.EXPANDING;
+        await microtasksFinished();
+
+        await new Promise(r => setTimeout(r, 60));
+        await microtasksFinished();
+        assertEquals(GlowAnimationState.EXPANDING, composebox.animationState);
+      });
+
+  test(
       'clicking contextEntrypoint triggers showContextActionMenu', async () => {
         const entrypoint =
             composebox.shadowRoot

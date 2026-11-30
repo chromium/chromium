@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 
 #include "base/command_line.h"
 #include "base/test/scoped_feature_list.h"
@@ -10,6 +11,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
 #include "components/omnibox/common/omnibox_features.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/scoped_page_focus_override.h"
 #include "ui/gfx/switches.h"
@@ -28,20 +30,30 @@ class OmniboxEverywhereWebUITest : public WebUIMochaBrowserTest {
     command_line->AppendSwitch(switches::kForcePrefersNoReducedMotion);
   }
 
-  // Emulates page focus so OS window activation changes from parallel browser
-  // tests do not dispatch spurious focusout/blur events mid-test.
+  // Emulates page focus and ignores native OS input events so window activation
+  // changes and stray SendInput keystrokes from parallel browser tests do not
+  // dispatch spurious blur or input events mid-test.
+  // Note: `IgnoreInputEvents()` drops all input routed through
+  // `RenderWidgetHostImpl` (including `content::Simulate*`,
+  // `ui_test_utils::Send*`, and DevTools `Input.*`), so tests in this fixture
+  // must dispatch synthetic DOM events in JS.
   void OnWebContentsAvailable(content::WebContents* web_contents) override {
     focus_override_ =
         std::make_unique<content::ScopedPageFocusOverride>(web_contents);
+    ignore_input_events_ =
+        web_contents->IgnoreInputEvents(/*audit_callback=*/std::nullopt);
   }
 
   void TearDownOnMainThread() override {
+    ignore_input_events_.reset();
     focus_override_.reset();
     WebUIMochaBrowserTest::TearDownOnMainThread();
   }
 
  private:
   std::unique_ptr<content::ScopedPageFocusOverride> focus_override_;
+  std::optional<content::WebContents::ScopedIgnoreInputEvents>
+      ignore_input_events_;
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
