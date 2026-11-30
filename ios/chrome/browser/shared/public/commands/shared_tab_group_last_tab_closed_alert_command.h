@@ -31,7 +31,8 @@ class WebStateID;
                       closing:(BOOL)closing;
 - (instancetype)init NS_UNAVAILABLE;
 
-// Group to potentially delete, leave or keep.
+// Group to potentially delete, leave or keep. `nullptr` if the group was
+// deleted since the command was created (e.g. via Sync or from another window).
 @property(nonatomic, readonly) const TabGroup* group;
 // The title of the group.
 @property(nonatomic, readonly, copy) NSString* groupTitle;

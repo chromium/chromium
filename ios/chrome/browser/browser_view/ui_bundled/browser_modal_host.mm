@@ -2643,11 +2643,18 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
 #pragma mark - SharedTabGroupLastTabAlertCommands helpers
 
-// Runs `leaveOrDeleteCompletion`. If not nil, calls it with `kSuccess`.
+// Starts the `CollaborationService` leave-or-delete flow for `group`,
+// confirming it right away as the user already confirmed through the alert.
+// No-op if `group` was deleted while the alert was presented (`nullptr`).
 // TODO(crbug.com/545566706): This should be done in
 // TabGroupConfirmationCoordinator if possible.
 - (void)runLeaveOrDeleteCompletion:(const TabGroup*)group
                     viewController:(UIViewController*)viewController {
+  if (!group) {
+    _lastTabClosingAlert = nil;
+    return;
+  }
+
   __weak BrowserModalHost* weakSelf = self;
   base::OnceCallback<void(
       collaboration::CollaborationControllerDelegate::ResultCallback)>
@@ -2683,13 +2690,19 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   _lastTabClosingAlert = nil;
 }
 
-// Replaces the last tab with a New Tab Page (NTP).
+// Replaces the last tab with a New Tab Page (NTP). No-op if `group` was
+// deleted (`nullptr`), or is not part of this browser's `WebStateList`.
 // TODO(crbug.com/545566706): This should be done in
 // TabGroupConfirmationCoordinator if possible.
 - (void)runKeepGroup:(const TabGroup*)group lastTabID:(web::WebStateID)tabID {
+  WebStateList* webStateList = _browser->GetWebStateList();
+  if (!group || !webStateList->ContainsGroup(group)) {
+    _lastTabClosingAlert = nil;
+    return;
+  }
+
   TabGroupService* groupService =
       TabGroupServiceFactory::GetForProfile(_browser->GetProfile());
-  WebStateList* webStateList = _browser->GetWebStateList();
   std::unique_ptr<web::WebState> webState =
       groupService->WebStateToAddToEmptyGroup();
   webStateList->InsertWebState(
