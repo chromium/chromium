@@ -10,14 +10,19 @@
 
 #include "base/check_op.h"
 #include "base/containers/span.h"
-#include "base/hash/sha1.h"
 #include "base/numerics/byte_conversions.h"
 #include "base/rand_util.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "components/variations/variations_murmur_hash.h"
+#include "crypto/obsolete/sha1.h"
 
 namespace variations {
+
+uint64_t Sha1ForEntropyProvider(std::string_view input) {
+  return base::U64FromLittleEndian(
+      base::span(crypto::obsolete::Sha1::Hash(input)).first<8u>());
+}
 
 SHA1EntropyProvider::SHA1EntropyProvider(std::string_view entropy_source)
     : entropy_source_(entropy_source) {}
@@ -40,8 +45,7 @@ double SHA1EntropyProvider::GetEntropyForTrial(
                             ? trial_name
                             : base::NumberToString(randomization_seed)});
 
-  base::SHA1Digest sha1_hash = base::SHA1Hash(base::as_byte_span(input));
-  uint64_t bits = base::U64FromLittleEndian(base::span(sha1_hash).first<8u>());
+  uint64_t bits = Sha1ForEntropyProvider(input);
 
   return base::BitsToOpenEndedUnitInterval(bits);
 }
