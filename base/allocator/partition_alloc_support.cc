@@ -1549,11 +1549,6 @@ void PartitionAllocSupport::ReconfigureAfterTaskRunnerInit(
 #endif
 #endif
 
-  partition_alloc::PartitionRoot::SetStraightenLargerSlotSpanFreeListsMode(
-      base::FeatureList::IsEnabled(
-          base::features::kPartitionAllocStraightenLargerSlotSpanFreeLists)
-          ? features::kPartitionAllocStraightenLargerSlotSpanFreeListsMode.Get()
-          : partition_alloc::StraightenLargerSlotSpanFreeListsMode::kNever);
   partition_alloc::PartitionRoot::SetSortActiveSlotSpansEnabled(
       base::FeatureList::IsEnabled(
           base::features::kPartitionAllocSortActiveSlotSpans));

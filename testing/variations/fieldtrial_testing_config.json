@@ -15498,12 +15498,10 @@
                 {
                     "name": "Interval_8sec",
                     "params": {
-                        "interval": "8s",
-                        "mode": "only-when-unprovisioning"
+                        "interval": "8s"
                     },
                     "enable_features": [
-                        "PartitionAllocMemoryReclaimer",
-                        "PartitionAllocStraightenLargerSlotSpanFreeLists"
+                        "PartitionAllocMemoryReclaimer"
                     ],
                     "disable_features": [
                         "PartitionAllocSortActiveSlotSpans"

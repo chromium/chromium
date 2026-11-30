@@ -11,8 +11,8 @@
 #include "build/build_config.h"
 #include "build/chromecast_buildflags.h"
 #include "partition_alloc/buildflags.h"
+#include "partition_alloc/partition_alloc_base/time/time.h"
 #include "partition_alloc/partition_alloc_constants.h"
-#include "partition_alloc/partition_root.h"
 #include "partition_alloc/shim/allocator_shim_dispatch_to_noop_on_free.h"
 
 namespace base::features {
@@ -344,29 +344,6 @@ BASE_FEATURE_PARAM(int,
 // frame, similar to the limit that is already done for backgrounded renderers.
 BASE_FEATURE(kLowerPAMemoryLimitForNonMainRenderers,
              FEATURE_DISABLED_BY_DEFAULT);
-
-// Whether to straighten free lists for larger slot spans in PurgeMemory() ->
-// ... -> PartitionPurgeSlotSpan().
-BASE_FEATURE(kPartitionAllocStraightenLargerSlotSpanFreeLists,
-             FEATURE_ENABLED_BY_DEFAULT);
-const FeatureParam<partition_alloc::StraightenLargerSlotSpanFreeListsMode>::
-    Option kPartitionAllocStraightenLargerSlotSpanFreeListsModeOption[] = {
-        {partition_alloc::StraightenLargerSlotSpanFreeListsMode::
-             kOnlyWhenUnprovisioning,
-         "only-when-unprovisioning"},
-        {partition_alloc::StraightenLargerSlotSpanFreeListsMode::kAlways,
-         "always"},
-};
-// Note: Do not use the prepared macro as of no need for a local cache.
-constinit const FeatureParam<
-    partition_alloc::StraightenLargerSlotSpanFreeListsMode>
-    kPartitionAllocStraightenLargerSlotSpanFreeListsMode = {
-        &kPartitionAllocStraightenLargerSlotSpanFreeLists,
-        "mode",
-        partition_alloc::StraightenLargerSlotSpanFreeListsMode::
-            kOnlyWhenUnprovisioning,
-        &kPartitionAllocStraightenLargerSlotSpanFreeListsModeOption,
-};
 
 // Whether to sort the active slot spans in PurgeMemory().
 BASE_FEATURE(kPartitionAllocSortActiveSlotSpans, FEATURE_DISABLED_BY_DEFAULT);

@@ -296,11 +296,6 @@ PA_ALWAYS_INLINE bool PartitionRoot::brp_enabled() const {
 #endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT) ||
         // PA_BUILDFLAG(USE_ASAN_BACKUP_REF_PTR)
 
-PA_ALWAYS_INLINE StraightenLargerSlotSpanFreeListsMode
-PartitionRoot::GetStraightenLargerSlotSpanFreeListsMode() {
-  return straighten_larger_slot_span_free_lists_;
-}
-
 #if PA_CONFIG(MOVE_METADATA_OUT_OF_GIGACAGE)
 PA_ALWAYS_INLINE std::ptrdiff_t PartitionRoot::MetadataOffset() const {
   return settings_.metadata_offset_;
