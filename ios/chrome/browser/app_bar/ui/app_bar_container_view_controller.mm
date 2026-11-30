@@ -283,9 +283,14 @@
 
 // Returns the portrait App Bar height above the bottom safe area inset, since
 // the bottom safe area inset is owned and reported by `BrowserViewController`.
+// Reads from `rootViewController.viewIfLoaded` rather than `UIWindow` to match
+// `SafeAreaProvider` and avoid `-[UIWindow safeAreaInsets]` dynamically
+// recomputing window/scene safe area insets on every fullscreen update.
 - (CGFloat)appBarHeightAboveSafeAreaPortrait {
-  return std::max<CGFloat>(0.0, [self appBarHeightPortrait] -
-                                    self.view.window.safeAreaInsets.bottom);
+  CGFloat bottomSafeAreaInset = self.viewIfLoaded.window.rootViewController
+                                    .viewIfLoaded.safeAreaInsets.bottom;
+  return std::max<CGFloat>(0.0,
+                           [self appBarHeightPortrait] - bottomSafeAreaInset);
 }
 
 @end

@@ -57,14 +57,28 @@
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
 
-// Window subclass that returns configurable `safeAreaInsets` for testing.
+// Window subclass that tracks `safeAreaInsets` calls and returns configurable
+// insets for testing.
 @interface AppBarCoordinatorTestSafeAreaWindow : UIWindow
 @property(nonatomic, assign) UIEdgeInsets fakeSafeAreaInsets;
+@property(nonatomic, assign) int safeAreaInsetsCallCount;
 @end
 
 @implementation AppBarCoordinatorTestSafeAreaWindow
 - (UIEdgeInsets)safeAreaInsets {
-  return _fakeSafeAreaInsets;
+  self.safeAreaInsetsCallCount++;
+  return self.fakeSafeAreaInsets;
+}
+@end
+
+// View subclass that returns configurable `safeAreaInsets` for testing.
+@interface AppBarCoordinatorTestSafeAreaView : UIView
+@property(nonatomic, assign) UIEdgeInsets fakeSafeAreaInsets;
+@end
+
+@implementation AppBarCoordinatorTestSafeAreaView
+- (UIEdgeInsets)safeAreaInsets {
+  return self.fakeSafeAreaInsets;
 }
 @end
 
@@ -307,16 +321,27 @@ TEST_F(AppBarCoordinatorTest,
   AppBarCoordinatorTestSafeAreaWindow* window =
       [[AppBarCoordinatorTestSafeAreaWindow alloc]
           initWithWindowScene:chrome_test_util::GetAnyWindowScene()];
-  window.fakeSafeAreaInsets =
+  // Use a distinct window inset so a fallback to `window.safeAreaInsets` fails.
+  window.fakeSafeAreaInsets = UIEdgeInsetsMake(kSafeAreaTop, 0.0, 10.0, 0.0);
+  UIViewController* root_view_controller = [[UIViewController alloc] init];
+  AppBarCoordinatorTestSafeAreaView* root_view =
+      [[AppBarCoordinatorTestSafeAreaView alloc] init];
+  root_view.fakeSafeAreaInsets =
       UIEdgeInsetsMake(kSafeAreaTop, 0.0, kSafeAreaBottom, 0.0);
-  [window addSubview:coordinator_.viewController.view];
+  root_view_controller.view = root_view;
+  window.rootViewController = root_view_controller;
+  [window addSubview:root_view];
+  [root_view addSubview:coordinator_.viewController.view];
+  ASSERT_EQ(coordinator_.viewController.view.window, window);
 
   FullscreenBrowserAgent* fullscreen_agent =
       FullscreenBrowserAgent::FromBrowser(regular_browser_.get());
   ASSERT_TRUE(fullscreen_agent);
+  window.safeAreaInsetsCallCount = 0;
   fullscreen_agent->InvalidateInsetRange();
 
   CGFloat expected_max_inset = AppBarHeightPortrait() - kSafeAreaBottom;
+  EXPECT_EQ(window.safeAreaInsetsCallCount, 0);
   EXPECT_EQ(fullscreen_agent->min_insets().bottom, 0.0);
   EXPECT_EQ(fullscreen_agent->max_insets().bottom, expected_max_inset);
   EXPECT_EQ(fullscreen_agent->insets().bottom, expected_max_inset);
