@@ -2178,6 +2178,28 @@ def main():
           bolt_profiles_dir,
         ]
       )
+      bolt_opt_flags = [
+        '-reorder-blocks=ext-tsp',
+        '-reorder-functions=cdsort',
+        '-split-functions',
+        '-split-all-cold',
+        '-split-eh',
+        '-dyno-stats',
+        '-icf=all',
+        '-peepholes=all',
+        '-use-gnu-stack',
+        '-use-old-text',
+      ]
+      if platform.machine() == 'x86_64':
+        # cdsplit is incompatible with LongJmp on AArch64, and ICP is not
+        # implemented on AArch64. -inline-small-functions is paired with ICP
+        # because it mainly helps by inlining newly-promoted indirect calls.
+        bolt_opt_flags += [
+          '-split-strategy=cdsplit',
+          '-indirect-call-promotion=all',
+          '-icp-topn=1',
+          '-inline-small-functions',
+        ]
       RunCommand(
         [
           'bin/llvm-bolt',
@@ -2186,16 +2208,8 @@ def main():
           'bin/clang-bolt.opt',
           '-data',
           'merged.fdata',
-          '-reorder-blocks=ext-tsp',
-          '-reorder-functions=hfsort+',
-          '-split-functions',
-          '-split-all-cold',
-          '-split-eh',
-          '-dyno-stats',
-          '-icf=1',
-          '-use-gnu-stack',
-          '-use-old-text',
         ]
+        + bolt_opt_flags
       )
 
     # Overwrite clang, preserving its timestamp so ninja doesn't rebuild it.
