@@ -546,7 +546,11 @@ suite('<history-item> integration test', function() {
     const timeGapSeparator =
         items[1]!.shadowRoot.querySelector<HTMLElement>('#time-gap-separator');
     // <if expr="not is_android">
-    assertTrue(isVisible(timeGapSeparator));
+    // The time gap separator is removed when the history page refresh is
+    // enabled.
+    const showsSeparator =
+        !loadTimeData.getBoolean('isHistoryPageRefreshEnabled');
+    assertEquals(showsSeparator, isVisible(timeGapSeparator));
     // </if>
 
     actorExpandBtn!.click();
@@ -622,7 +626,7 @@ suite('<history-item> integration test', function() {
     await microtasksFinished();
     assertFalse(collapse.hasAttribute('opened'));
     // <if expr="not is_android">
-    assertTrue(isVisible(timeGapSeparator));
+    assertEquals(showsSeparator, isVisible(timeGapSeparator));
     // </if>
     assertEquals(
         1, testProxy.actionMap['HistoryPage_CriticalActionsCollapsed']);

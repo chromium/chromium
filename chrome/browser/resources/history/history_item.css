@@ -36,6 +36,10 @@
 :host([is-critical-actions-enabled_]) {
   --website-title-margin-start: 24px;
 }
+
+:host-context([history-page-refresh-enabled]) {
+  --item-container-padding-start: 10px;
+}
 </if>
 
 #main-container {
@@ -45,6 +49,22 @@
 :host([is-card-end]) #main-container {
   margin-bottom: var(--card-padding-between);
 }
+
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) #main-container {
+  margin-bottom: 2px;
+}
+
+:host([is-session-end]):host-context([history-page-refresh-enabled])
+    #main-container {
+  margin-bottom: 8px;
+}
+
+:host([is-card-end]):host-context([history-page-refresh-enabled])
+    #main-container {
+  margin-bottom: 24px;
+}
+</if>
 
 :host([is-card-start][is-card-end]) #main-container {
   border-radius: var(--cr-card-border-radius);
@@ -74,6 +94,12 @@
 <if expr="not is_android">
 :host([is-card-start][is-card-collapsed]) #date-accessed {
   padding-bottom: 23px;
+}
+
+:host([is-card-start]):host-context([history-page-refresh-enabled])
+    #date-accessed {
+  border-bottom: none;
+  padding: 16px 20px;
 }
 </if>
 
@@ -113,6 +139,27 @@
   border-end-start-radius: var(--cr-card-border-radius);
 </if>
 }
+
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) #item-container {
+  background-color: var(--cr-card-background-color);
+  border-radius: 4px;
+  box-shadow: var(--cr-card-shadow);
+  padding-block: var(--card-first-last-item-padding);
+}
+
+:host([is-session-start]):host-context([history-page-refresh-enabled])
+    #item-container {
+  border-start-end-radius: 16px;
+  border-start-start-radius: 16px;
+}
+
+:host([is-session-end]):host-context([history-page-refresh-enabled])
+    #item-container {
+  border-end-end-radius: 16px;
+  border-end-start-radius: 16px;
+}
+</if>
 
 #checkbox-cell {
   align-items: center;
@@ -419,6 +466,12 @@
 </if>
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) #time-gap-separator {
+  display: none;
+}
+</if>
+
 @media (prefers-color-scheme: dark) {
   #time-gap-separator {
     border-color: var(--google-grey-500);
@@ -447,6 +500,13 @@
   top: 56px;
 </if>
 }
+
+<if expr="not is_android">
+/* Each row paints its own box. */
+:host-context([history-page-refresh-enabled]) #background-clip {
+  display: none;
+}
+</if>
 
 #background {
   background-color: var(--cr-card-background-color);

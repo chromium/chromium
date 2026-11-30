@@ -13,7 +13,7 @@ import {pressAndReleaseKeyOn} from 'chrome://webui-test/keyboard_mock_interactio
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
-import {createHistoryEntry, createHistoryInfo, shiftClick, waitForEvent} from './test_util.js';
+import {createHistoryEntry, createHistoryInfo, createSearchEntry, shiftClick, waitForEvent} from './test_util.js';
 
 suite('HistoryListTest', function() {
   let app: HistoryAppElement;
@@ -275,6 +275,62 @@ suite('HistoryListTest', function() {
 
     assertTrue(items[7]!.isCardStart);
     assertTrue(items[7]!.isCardEnd);
+  });
+
+  test('SessionBoundaries', async function() {
+    await finishSetup([
+      // A day with a single visit.
+      createHistoryEntry('2016-03-15 10:00', 'https://www.google.com'),
+      // A day with two visits more than 15 minutes apart.
+      createHistoryEntry('2016-03-14 10:00', 'https://www.example.com'),
+      createHistoryEntry('2016-03-14 9:00', 'https://www.google.com'),
+      // A day with three visits in one session.
+      createHistoryEntry('2016-03-13 10:05', 'https://en.wikipedia.org'),
+      createHistoryEntry('2016-03-13 10:00', 'https://en.wikipedia.org'),
+      createHistoryEntry('2016-03-13 9:50', 'https://www.youtube.com'),
+    ]);
+    const items = element.shadowRoot.querySelectorAll('history-item');
+    assertTrue(items[0]!.isSessionStart);
+    assertTrue(items[0]!.isSessionEnd);
+
+    assertTrue(items[1]!.isSessionStart);
+    assertTrue(items[1]!.isSessionEnd);
+    assertTrue(items[2]!.isSessionStart);
+    assertTrue(items[2]!.isSessionEnd);
+
+    assertTrue(items[3]!.isSessionStart);
+    assertFalse(items[3]!.isSessionEnd);
+    assertFalse(items[4]!.isSessionStart);
+    assertFalse(items[4]!.isSessionEnd);
+    assertFalse(items[5]!.isSessionStart);
+    assertTrue(items[5]!.isSessionEnd);
+
+    // Deleting the first and the last visit of that session makes the visit
+    // between them both the start and the end of the session.
+    element.removeItemsByIndexForTesting([3, 5]);
+    await microtasksFinished();
+    const remainingItems = element.shadowRoot.querySelectorAll('history-item');
+    assertEquals(4, remainingItems.length);
+    assertTrue(remainingItems[3]!.isSessionStart);
+    assertTrue(remainingItems[3]!.isSessionEnd);
+  });
+
+  test('SessionBoundariesInSearchResults', async function() {
+    await finishSetup([
+      createSearchEntry('2016-03-14 11:00', 'https://www.google.com'),
+      createSearchEntry('2016-03-14 10:00', 'https://www.google.com'),
+      createSearchEntry('2016-03-13 10:00', 'https://www.google.com'),
+    ]);
+    element.searchedTerm = 'Google';
+    await microtasksFinished();
+    const items = element.shadowRoot.querySelectorAll('history-item');
+    // The results of a day form one session however far apart they are.
+    assertTrue(items[0]!.isSessionStart);
+    assertFalse(items[0]!.isSessionEnd);
+    assertFalse(items[1]!.isSessionStart);
+    assertTrue(items[1]!.isSessionEnd);
+    assertTrue(items[2]!.isSessionStart);
+    assertTrue(items[2]!.isSessionEnd);
   });
 
   test('DeletingMultipleItemsFromView', async function() {

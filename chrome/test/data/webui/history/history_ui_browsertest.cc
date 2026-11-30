@@ -161,6 +161,14 @@ IN_PROC_BROWSER_TEST_F(HistoryListTest, UpdatingHistoryResults) {
   RunTestCase("UpdatingHistoryResults");
 }
 
+IN_PROC_BROWSER_TEST_F(HistoryListTest, SessionBoundaries) {
+  RunTestCase("SessionBoundaries");
+}
+
+IN_PROC_BROWSER_TEST_F(HistoryListTest, SessionBoundariesInSearchResults) {
+  RunTestCase("SessionBoundariesInSearchResults");
+}
+
 IN_PROC_BROWSER_TEST_F(HistoryListTest, DeletingMultipleItemsFromView) {
   RunTestCase("DeletingMultipleItemsFromView");
 }
@@ -369,5 +377,9 @@ class HistoryPageRefreshDisabledTest : public HistoryUIBrowserTest {
 IN_PROC_BROWSER_TEST_F(HistoryPageRefreshDisabledTest, Tabs) {
   RunTest("history/history_app_test.js",
           "runMochaSuite('HistoryPageRefreshDisabled')");
+}
+
+IN_PROC_BROWSER_TEST_F(HistoryPageRefreshDisabledTest, Item) {
+  RunTest("history/history_item_test.js", "mocha.run()");
 }
 #endif  // !BUILDFLAG(IS_ANDROID)

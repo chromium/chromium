@@ -168,6 +168,12 @@ export class HistoryListElement extends HistoryListElementBase {
 
   protected readonly canDeleteHistory_: boolean =
       loadTimeData.getBoolean('allowDeletingHistory');
+  // When HistoryPageRefresh is enabled, a history-item is 54px tall (36px row
+  // + 2 * 8px padding + 2px gap). cr-infinite-list expects this height in its
+  // itemSize property; left at 36px, it would take the list for shorter than
+  // it is and render and load more visits than fit on screen.
+  protected readonly itemSize_: number =
+      loadTimeData.getBoolean('isHistoryPageRefreshEnabled') ? 54 : 36;
 
   private onHistoryDeletedListenerId_: number|null = null;
   private collapsedDays_: Set<string> = new Set();
@@ -794,6 +800,34 @@ export class HistoryListElement extends HistoryListElementBase {
     return i === length - 1 ||
         this.historyData_[i]!.dateRelativeDay !==
         this.historyData_[i + 1]!.dateRelativeDay;
+  }
+
+  /**
+   * True if the visits at |i| and |i + 1| belong to the same browsing session:
+   * the same day with at most BROWSING_GAP_TIME between them. Search results
+   * are grouped by `dateShort` regardless of the time gap.
+   */
+  private isSameSession_(i: number): boolean {
+    const visit = this.historyData_[i];
+    const nextVisit = this.historyData_[i + 1];
+    if (!visit || !nextVisit) {
+      return false;
+    }
+    if (this.searchedTerm) {
+      return visit.dateShort === nextVisit.dateShort;
+    }
+    return visit.dateRelativeDay === nextVisit.dateRelativeDay &&
+        Math.abs(visit.time - nextVisit.time) <= BROWSING_GAP_TIME;
+  }
+
+  /** True if the visit at |i| is the first one of its browsing session. */
+  protected isSessionStart_(i: number): boolean {
+    return !this.isSameSession_(i - 1);
+  }
+
+  /** True if the visit at |i| is the last one of its browsing session. */
+  protected isSessionEnd_(i: number): boolean {
+    return !this.isSameSession_(i);
   }
 
   protected hasResults_(): boolean {

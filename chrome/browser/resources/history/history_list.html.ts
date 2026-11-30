@@ -26,9 +26,10 @@ export function getHtml(this: HistoryListElement) {
 </div>
 
 <cr-infinite-list id="infiniteList" class="history-cards"
-    .items="${this.historyData_}" item-size="36" chunk-size="50" role="grid"
-    aria-rowcount="${this.historyData_.length}" ?hidden="${!this.hasResults_()}"
-    .scrollTarget="${this.scrollTarget}" .scrollOffset="${this.scrollOffset}"
+    .items="${this.historyData_}" .itemSize="${this.itemSize_}" chunk-size="50"
+    role="grid" aria-rowcount="${this.historyData_.length}"
+    ?hidden="${!this.hasResults_()}" .scrollTarget="${this.scrollTarget}"
+    .scrollOffset="${this.scrollOffset}"
     @restore-list-focus="${this.onRestoreListFocus_}"
     @viewport-filled="${this.onViewportFilled_}"
     .template="${(item: HistoryEntry, index: number, tabindex: number) =>
@@ -37,6 +38,8 @@ export function getHtml(this: HistoryListElement) {
           ?selected="${item.selected}"
           ?is-card-start="${this.isCardStart_(item, index)}"
           ?is-card-end="${this.isCardEnd_(item, index)}"
+          ?is-session-start="${this.isSessionStart_(index)}"
+          ?is-session-end="${this.isSessionEnd_(index)}"
           ?is-card-collapsed="${this.isCardCollapsed_(item)}"
           ?has-time-gap="${this.needsTimeGap_(item, index)}"
           ?is-search="${this.searchedTerm !== ''}"
