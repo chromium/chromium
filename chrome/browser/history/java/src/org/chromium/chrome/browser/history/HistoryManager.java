@@ -25,7 +25,6 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.history.FilterSheetCoordinator.FilterItem;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
@@ -626,7 +625,9 @@ public class HistoryManager
         mIsSearching = false;
     }
 
-    /** @return The SelectableListLayout that displays HistoryItems. */
+    /**
+     * @return The SelectableListLayout that displays HistoryItems.
+     */
     public @Nullable SelectableListLayout<HistoryItem> getSelectableListLayout() {
         return mSelectableListLayout;
     }
