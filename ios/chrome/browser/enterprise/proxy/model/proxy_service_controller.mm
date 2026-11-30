@@ -58,6 +58,14 @@ constexpr int64_t kUnknownNavigationId = 0;
 // `EnterpriseProxyErrorService` records for the navigation.
 constexpr NSInteger kEnterpriseProxyErrorCode = 1;
 
+constexpr char kProxyAuthChallengeResultHistogram[] =
+    "Enterprise.SecureGateway.ProxyAuthChallengeResult";
+
+void RecordProxyAuthChallengeResult(
+    SecureGatewayProxyAuthChallengeResult result) {
+  base::UmaHistogramEnumeration(kProxyAuthChallengeResultHistogram, result);
+}
+
 // Returns whether `navigation_id` is the pending main-frame navigation of
 // `web_state`.
 bool IsPendingNavigation(web::WebState* web_state, int64_t navigation_id) {
@@ -111,14 +119,21 @@ int64_t GetNavigationIdForChallenge(web::WebState* web_state,
 // error if it is still pending and enterprise proxy error handling is enabled.
 // If that navigation is no longer pending, the disguised error recorded for it
 // is dropped instead. Challenges that are not attributed to a pending
-// navigation, e.g. for subresources, are cancelled.
+// navigation, e.g. for subresources, are cancelled. Records the result of the
+// challenge, which came with a proposed credential if
+// `has_proposed_credential`.
 void RunProxyAuthCallback(
     enterprise_net::EnterpriseProxyErrorService* enterprise_proxy_error_service,
     base::WeakPtr<web::WebState> web_state,
     int64_t navigation_id,
+    bool has_proposed_credential,
     web::WebStateDelegate::ProxyAuthCallback callback,
     const std::optional<net::AuthCredentials>& credentials) {
   if (credentials.has_value()) {
+    RecordProxyAuthChallengeResult(
+        has_proposed_credential
+            ? SecureGatewayProxyAuthChallengeResult::kCredentialsGivenAgain
+            : SecureGatewayProxyAuthChallengeResult::kCredentialsGiven);
     std::move(callback).Run(base::SysUTF16ToNSString(credentials->username()),
                             base::SysUTF16ToNSString(credentials->password()),
                             /*error=*/nil);
@@ -126,6 +141,8 @@ void RunProxyAuthCallback(
   }
 
   if (navigation_id == kUnknownNavigationId) {
+    RecordProxyAuthChallengeResult(
+        SecureGatewayProxyAuthChallengeResult::kNotAttributed);
     CancelProxyAuthChallenge(std::move(callback));
     return;
   }
@@ -136,6 +153,8 @@ void RunProxyAuthCallback(
   // dropped instead, along with the disguised error just recorded for it.
   if (!IsPendingNavigation(web_state.get(), navigation_id)) {
     enterprise_proxy_error_service->RemoveDisguisedError(navigation_id);
+    RecordProxyAuthChallengeResult(
+        SecureGatewayProxyAuthChallengeResult::kErrorDropped);
     CancelProxyAuthChallenge(std::move(callback));
     return;
   }
@@ -144,10 +163,14 @@ void RunProxyAuthCallback(
   // credentials, and `EnterpriseProxyTabHelper` drops the disguised error when
   // the navigation finishes.
   if (!enterprise_net::IsEnterpriseProxyErrorHandlingEnabled()) {
+    RecordProxyAuthChallengeResult(
+        SecureGatewayProxyAuthChallengeResult::kErrorHandlingDisabled);
     CancelProxyAuthChallenge(std::move(callback));
     return;
   }
 
+  RecordProxyAuthChallengeResult(
+      SecureGatewayProxyAuthChallengeResult::kSecureGatewayError);
   std::move(callback).Run(
       /*username=*/nil, /*password=*/nil,
       [NSError errorWithDomain:kEnterpriseProxyErrorDomain
@@ -217,6 +240,8 @@ bool ProxyServiceController::MaybeHandleProxyAuthChallenge(
       CreateAuthChallengeInfoFromProtectionSpace(protection_space,
                                                  response_headers);
   if (!auth_info.has_value()) {
+    RecordProxyAuthChallengeResult(
+        SecureGatewayProxyAuthChallengeResult::kNotSecureGateway);
     return false;
   }
 
@@ -229,6 +254,8 @@ bool ProxyServiceController::MaybeHandleProxyAuthChallenge(
           enterprise_proxy_error_service_->EvaluateProxyAuthChallenge(
               *auth_info, destination_url, response_headers, navigation_id);
   if (!interception.has_value()) {
+    RecordProxyAuthChallengeResult(
+        SecureGatewayProxyAuthChallengeResult::kNotSecureGateway);
     return false;
   }
 
@@ -240,7 +267,8 @@ bool ProxyServiceController::MaybeHandleProxyAuthChallenge(
       *std::move(interception),
       base::BindOnce(&RunProxyAuthCallback,
                      base::Unretained(enterprise_proxy_error_service_.get()),
-                     source->GetWeakPtr(), navigation_id, std::move(callback)));
+                     source->GetWeakPtr(), navigation_id,
+                     proposed_credential != nil, std::move(callback)));
   return true;
 }
 

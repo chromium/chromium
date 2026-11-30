@@ -77,6 +77,8 @@ constexpr std::string_view kSecondDestinationPattern = "corp2.example.com";
 constexpr std::string_view kThirdDestinationPattern = "corp3.example.com";
 constexpr char16_t kUsername[] = u"test-user";
 constexpr char16_t kPassword[] = u"test-password";
+constexpr char kProxyAuthChallengeResultHistogram[] =
+    "Enterprise.SecureGateway.ProxyAuthChallengeResult";
 
 // Histograms of the routing rules given to WebKit.
 constexpr char kRoutingRuleCountHistogram[] =
@@ -291,10 +293,11 @@ class ProxyServiceControllerTest : public PlatformTest {
   // by enterprise proxy logic. Values passed to the callback, if any, are
   // stored in `credentials_future_`.
   bool HandleChallenge(NSURLProtectionSpace* protection_space,
-                       NSURLResponse* failure_response) {
+                       NSURLResponse* failure_response,
+                       NSURLCredential* proposed_credential = nil) {
     return controller_->MaybeHandleProxyAuthChallenge(
-        &web_state_, protection_space, /*proposed_credential=*/nil,
-        failure_response, credentials_future_.GetCallback());
+        &web_state_, protection_space, proposed_credential, failure_response,
+        credentials_future_.GetCallback());
   }
 
   bool HandleDefaultChallenge() {
@@ -767,11 +770,16 @@ TEST_F(ProxyServiceControllerTest, RejectNilProtectionSpace) {
 // Test that a proxy type without a standard URL scheme is rejected before
 // reaching the enterprise proxy service.
 TEST_F(ProxyServiceControllerTest, RejectSOCKSProxyChallenge) {
+  base::HistogramTester histogram_tester;
+
   EXPECT_FALSE(HandleChallenge(
       MakeProxyProtectionSpace(kProxyPort, NSURLProtectionSpaceSOCKSProxy),
       Make407Response()));
   EXPECT_FALSE(credentials_future_.IsReady());
   EXPECT_FALSE(proxy_service_->last_auth_info().has_value());
+  histogram_tester.ExpectUniqueSample(
+      kProxyAuthChallengeResultHistogram,
+      SecureGatewayProxyAuthChallengeResult::kNotSecureGateway, 1);
 }
 
 // Test that a challenge for a proxy with no matching routing rule is not
@@ -779,10 +787,14 @@ TEST_F(ProxyServiceControllerTest, RejectSOCKSProxyChallenge) {
 // The callback must be left unrun: the caller owns a second half of it and
 // runs the default flow with it.
 TEST_F(ProxyServiceControllerTest, NotApplicableChallengeIsNotHandled) {
+  base::HistogramTester histogram_tester;
   proxy_service_->SetDecision(Decision::kNotApplicable);
 
   EXPECT_FALSE(HandleDefaultChallenge());
   EXPECT_FALSE(credentials_future_.IsReady());
+  histogram_tester.ExpectUniqueSample(
+      kProxyAuthChallengeResultHistogram,
+      SecureGatewayProxyAuthChallengeResult::kNotSecureGateway, 1);
 }
 
 // Tests that the decisions which resolve an unattributed challenge without ever
@@ -838,6 +850,7 @@ TEST_F(ProxyServiceControllerTest, FailedCredentialFetchCancelsAuthentication) {
 
 // Test that fetched credentials are forwarded back to WebKit as strings.
 TEST_F(ProxyServiceControllerTest, FetchedCredentialsAreForwarded) {
+  base::HistogramTester histogram_tester;
   proxy_service_->SetDecision(Decision::kNeedsCredentials);
   proxy_service_->SetFetchResult(CredentialFetchOutcome::kSuccess,
                                  net::AuthCredentials(kUsername, kPassword));
@@ -847,6 +860,54 @@ TEST_F(ProxyServiceControllerTest, FetchedCredentialsAreForwarded) {
   EXPECT_NSEQ(@"test-user", credentials_future_.Get<0>());
   EXPECT_NSEQ(@"test-password", credentials_future_.Get<1>());
   EXPECT_NSEQ(nil, credentials_future_.Get<2>());
+  histogram_tester.ExpectUniqueSample(
+      kProxyAuthChallengeResultHistogram,
+      SecureGatewayProxyAuthChallengeResult::kCredentialsGiven, 1);
+}
+
+// Tests that credentials given for a challenge with a proposed credential, e.g.
+// because the proxy rejected the previous credentials, are recorded apart.
+TEST_F(ProxyServiceControllerTest,
+       ChallengeWithProposedCredentialRecordsCredentialsGivenAgain) {
+  base::HistogramTester histogram_tester;
+  proxy_service_->SetDecision(Decision::kNeedsCredentials);
+  proxy_service_->SetFetchResult(CredentialFetchOutcome::kSuccess,
+                                 net::AuthCredentials(kUsername, kPassword));
+  NSURLCredential* proposed_credential =
+      [NSURLCredential credentialWithUser:@"stale-user"
+                                 password:@"stale-password"
+                              persistence:NSURLCredentialPersistenceForSession];
+
+  EXPECT_TRUE(HandleChallenge(MakeProxyProtectionSpace(), Make407Response(),
+                              proposed_credential));
+  ASSERT_TRUE(credentials_future_.IsReady());
+  EXPECT_NSEQ(@"test-user", credentials_future_.Get<0>());
+  histogram_tester.ExpectUniqueSample(
+      kProxyAuthChallengeResultHistogram,
+      SecureGatewayProxyAuthChallengeResult::kCredentialsGivenAgain, 1);
+}
+
+// Tests that a disguised error for the pending navigation, which the proxy
+// reports by challenging again after accepting the credentials, records its
+// result even though WebKit proposes the accepted credentials.
+TEST_F(ProxyServiceControllerTest,
+       DisguisedErrorWithProposedCredentialRecordsSecureGatewayError) {
+  base::HistogramTester histogram_tester;
+  proxy_service_->SetDecision(Decision::kDisguisedError);
+  std::unique_ptr<web::FakeNavigationContext> context =
+      StartNavigation(GURL(base::SysNSStringToUTF8(kDestinationURL)));
+  NSURLCredential* accepted_credential =
+      [NSURLCredential credentialWithUser:@"accepted-user"
+                                 password:@"accepted-password"
+                              persistence:NSURLCredentialPersistenceForSession];
+
+  EXPECT_TRUE(HandleChallenge(MakeProxyProtectionSpace(), Make407Response(),
+                              accepted_credential));
+  ASSERT_TRUE(credentials_future_.IsReady());
+  EXPECT_NSEQ(kEnterpriseProxyErrorDomain, credentials_future_.Get<2>().domain);
+  histogram_tester.ExpectUniqueSample(
+      kProxyAuthChallengeResultHistogram,
+      SecureGatewayProxyAuthChallengeResult::kSecureGatewayError, 1);
 }
 
 // Test that a challenge claimed but answered later, which is the production
@@ -865,6 +926,18 @@ TEST_F(ProxyServiceControllerTest, DeferredReplyForwardsCredentials) {
   ASSERT_TRUE(credentials_future_.IsReady());
   EXPECT_NSEQ(@"test-user", credentials_future_.Get<0>());
   EXPECT_NSEQ(@"test-password", credentials_future_.Get<1>());
+}
+
+// Tests that a challenge received after `Shutdown()` is not handled, and that
+// nothing is recorded for it.
+TEST_F(ProxyServiceControllerTest, ChallengeAfterShutdownIsNotRecorded) {
+  base::HistogramTester histogram_tester;
+  proxy_service_->SetDecision(Decision::kNeedsCredentials);
+  controller_->Shutdown();
+
+  EXPECT_FALSE(HandleDefaultChallenge());
+  EXPECT_FALSE(credentials_future_.IsReady());
+  histogram_tester.ExpectTotalCount(kProxyAuthChallengeResultHistogram, 0);
 }
 
 // Test that the challenge is translated into the `net::` types expected by the
@@ -918,6 +991,7 @@ TEST_F(ProxyServiceControllerTest, ChallengeWithoutFailureResponse) {
 // Test that a challenge for the pending navigation's URL that gets no
 // credentials fails the navigation and records the error for it.
 TEST_F(ProxyServiceControllerTest, PendingNavigationChallengeFailsNavigation) {
+  base::HistogramTester histogram_tester;
   proxy_service_->SetDecision(Decision::kDisguisedError);
   std::unique_ptr<web::FakeNavigationContext> context =
       StartNavigation(GURL(base::SysNSStringToUTF8(kDestinationURL)));
@@ -927,6 +1001,9 @@ TEST_F(ProxyServiceControllerTest, PendingNavigationChallengeFailsNavigation) {
   EXPECT_NSEQ(kEnterpriseProxyErrorDomain, credentials_future_.Get<2>().domain);
   EXPECT_TRUE(error_service_->TakeDisguisedError(context->GetNavigationId())
                   .has_value());
+  histogram_tester.ExpectUniqueSample(
+      kProxyAuthChallengeResultHistogram,
+      SecureGatewayProxyAuthChallengeResult::kSecureGatewayError, 1);
 }
 
 // Tests that with enterprise proxy error handling disabled, a challenge for the
@@ -937,6 +1014,7 @@ TEST_F(ProxyServiceControllerTest, ErrorHandlingDisabledDoesNotFailNavigation) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndDisableFeature(
       enterprise_net::kEnterpriseProxyErrorHandling);
+  base::HistogramTester histogram_tester;
   proxy_service_->SetDecision(Decision::kDisguisedError);
   std::unique_ptr<web::FakeNavigationContext> context =
       StartNavigation(GURL(base::SysNSStringToUTF8(kDestinationURL)));
@@ -946,6 +1024,9 @@ TEST_F(ProxyServiceControllerTest, ErrorHandlingDisabledDoesNotFailNavigation) {
   EXPECT_TRUE(IsCancellationError(credentials_future_.Get<2>()));
   EXPECT_TRUE(error_service_->TakeDisguisedError(context->GetNavigationId())
                   .has_value());
+  histogram_tester.ExpectUniqueSample(
+      kProxyAuthChallengeResultHistogram,
+      SecureGatewayProxyAuthChallengeResult::kErrorHandlingDisabled, 1);
 }
 
 // Test that a challenge for the pending navigation that is resolved after an
@@ -984,6 +1065,7 @@ TEST_F(ProxyServiceControllerTest, AttributionIgnoresFragment) {
 // Test that a challenge for another URL than the pending navigation's, e.g. a
 // subresource of the previous page, is not attributed to the navigation.
 TEST_F(ProxyServiceControllerTest, OtherURLChallengeIsNotAttributed) {
+  base::HistogramTester histogram_tester;
   proxy_service_->SetDecision(Decision::kDisguisedError);
   std::unique_ptr<web::FakeNavigationContext> context =
       StartNavigation(GURL(kOtherURL));
@@ -993,6 +1075,9 @@ TEST_F(ProxyServiceControllerTest, OtherURLChallengeIsNotAttributed) {
   EXPECT_TRUE(IsCancellationError(credentials_future_.Get<2>()));
   EXPECT_FALSE(error_service_->TakeDisguisedError(context->GetNavigationId())
                    .has_value());
+  histogram_tester.ExpectUniqueSample(
+      kProxyAuthChallengeResultHistogram,
+      SecureGatewayProxyAuthChallengeResult::kNotAttributed, 1);
 }
 
 // Test that a challenge received after the navigation committed is not
@@ -1028,6 +1113,7 @@ TEST_F(ProxyServiceControllerTest, ChallengeWithoutURLIsNotAttributed) {
 // Test that a challenge resolved after its navigation stopped being pending
 // drops the error recorded for that navigation.
 TEST_F(ProxyServiceControllerTest, ResolvedAfterNavigationFinishedDropsError) {
+  base::HistogramTester histogram_tester;
   proxy_service_->SetDecision(Decision::kNeedsCredentials);
   proxy_service_->SetFetchResult(CredentialFetchOutcome::kSignInRequired);
   proxy_service_->DeferReply();
@@ -1042,6 +1128,9 @@ TEST_F(ProxyServiceControllerTest, ResolvedAfterNavigationFinishedDropsError) {
   EXPECT_TRUE(IsCancellationError(credentials_future_.Get<2>()));
   EXPECT_FALSE(error_service_->TakeDisguisedError(context->GetNavigationId())
                    .has_value());
+  histogram_tester.ExpectUniqueSample(
+      kProxyAuthChallengeResultHistogram,
+      SecureGatewayProxyAuthChallengeResult::kErrorDropped, 1);
 }
 
 // Test that a challenge resolved after its navigation was replaced by a new one
@@ -1070,6 +1159,7 @@ TEST_F(ProxyServiceControllerTest, ResolvedAfterNavigationReplacedDropsError) {
 // Test that a challenge resolved after its WebState was destroyed drops the
 // error recorded for the WebState's navigation.
 TEST_F(ProxyServiceControllerTest, ResolvedAfterWebStateDestroyedDropsError) {
+  base::HistogramTester histogram_tester;
   proxy_service_->SetDecision(Decision::kNeedsCredentials);
   proxy_service_->SetFetchResult(CredentialFetchOutcome::kSignInRequired);
   proxy_service_->DeferReply();
@@ -1092,6 +1182,9 @@ TEST_F(ProxyServiceControllerTest, ResolvedAfterWebStateDestroyedDropsError) {
   EXPECT_TRUE(IsCancellationError(credentials_future_.Get<2>()));
   EXPECT_FALSE(error_service_->TakeDisguisedError(context.GetNavigationId())
                    .has_value());
+  histogram_tester.ExpectUniqueSample(
+      kProxyAuthChallengeResultHistogram,
+      SecureGatewayProxyAuthChallengeResult::kErrorDropped, 1);
 }
 
 }  // namespace

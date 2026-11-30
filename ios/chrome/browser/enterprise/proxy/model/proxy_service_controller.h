@@ -32,6 +32,41 @@ namespace web {
 class WebState;
 }  // namespace web
 
+// Results of the proxy authentication challenges that WebKit gives to
+// `ProxyServiceController`, recorded in the
+// "Enterprise.SecureGateway.ProxyAuthChallengeResult" histogram.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(SecureGatewayProxyAuthChallengeResult)
+enum class SecureGatewayProxyAuthChallengeResult {
+  // The challenge isn't for a Secure Gateway proxy, so it falls back to the
+  // default authentication handling.
+  kNotSecureGateway = 0,
+  // Credentials are given to WebKit, for a challenge without a proposed
+  // credential.
+  kCredentialsGiven = 1,
+  // Credentials are given to WebKit, for a challenge with a proposed
+  // credential, e.g. because the proxy rejected the previous credentials. Only
+  // this result is split by the proposed credential: the proxy also challenges
+  // again after accepting the credentials, to report a disguised error.
+  kCredentialsGivenAgain = 2,
+  // No credentials, and the navigation fails with the Secure Gateway error.
+  kSecureGatewayError = 3,
+  // No credentials, and the challenged navigation is no longer pending, so its
+  // error is dropped, and the challenge is cancelled.
+  kErrorDropped = 4,
+  // No credentials for the pending navigation, but enterprise proxy error
+  // handling is disabled, so the challenge is cancelled without failing the
+  // navigation.
+  kErrorHandlingDisabled = 5,
+  // No credentials, and the challenge isn't for the pending main-frame
+  // navigation, e.g. it's for a subresource, so the challenge is cancelled.
+  kNotAttributed = 6,
+  kMaxValue = kNotAttributed,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterpriseSecureGatewayProxyAuthChallengeResult)
+
 // Profile-scoped `KeyedService` responsible for managing web-layer proxy
 // configuration and observing enterprise proxy route updates.
 class ProxyServiceController
@@ -70,9 +105,13 @@ class ProxyServiceController
   // when enterprise proxy error handling is enabled. Otherwise, the request
   // continues without authenticating, as the protection space is rejected.
   //
-  // `proposed_credential` is ignored: a credential is only proposed after a
-  // previous attempt failed, and repeated failures are already bounded by the
-  // retry limit that `CRWWKNavigationHandler` enforces before delegating.
+  // `proposed_credential` doesn't change how the challenge is handled, as
+  // repeated failures are already bounded by the retry limit that
+  // `CRWWKNavigationHandler` enforces before delegating.
+  //
+  // Records the result of the challenge in
+  // "Enterprise.SecureGateway.ProxyAuthChallengeResult". Challenges received
+  // after `Shutdown()` aren't recorded.
   virtual bool MaybeHandleProxyAuthChallenge(
       web::WebState* source,
       NSURLProtectionSpace* protection_space,

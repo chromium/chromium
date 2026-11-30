@@ -5124,6 +5124,33 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Enterprise.SecureGateway.ProxyAuthChallengeResult"
+    enum="EnterpriseSecureGatewayProxyAuthChallengeResult"
+    expires_after="2027-11-01">
+  <owner>dmytriievd@google.com</owner>
+  <owner>bling-enterprise@google.com</owner>
+  <summary>
+    Records what happens to a proxy authentication challenge that WebKit gives
+    to Chrome, once per challenge: whether it's for a Secure Gateway proxy, and
+    if so, whether WebKit gets credentials, or what happens to the challenge
+    without them. Picks up where
+    Enterprise.SecureGateway.ProxyAuthChallengeDecision and
+    Enterprise.SecureGateway.ProxyAuthCredentialFetchOutcome stop, as those
+    count an access token that the proxy rejects as a success. Recorded for
+    regular profiles on iOS 18.1+, when dynamic route fetching is enabled.
+
+    Credentials given for a challenge with a proposed credential, e.g. because
+    the proxy rejected the previous credentials, are recorded as
+    &quot;Credentials given again&quot;. The proxy challenges again each time it
+    rejects credentials, so one page load can record that bucket many times:
+    compare client counts rather than sample counts. Other results don't depend
+    on the proposed credential, as the proxy also challenges again after
+    accepting the credentials, to report a disguised error.
+
+    Only recorded on iOS.
+  </summary>
+</histogram>
+
 <histogram
     name="Enterprise.SecureGateway.ProxyAuthCredentialFetchLatency.{Outcome}"
     units="ms" expires_after="2027-11-01">
