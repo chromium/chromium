@@ -6,14 +6,12 @@
 #define EXTENSIONS_BROWSER_EXTENSION_UTIL_H_
 
 #include <string>
-#include <vector>
 
-#include "content/public/browser/render_process_host.h"
 #include "content/public/common/child_process_id.h"
-#include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/manifest.h"
-#include "url/gurl.h"
+
+class GURL;
 
 namespace base {
 class FilePath;
@@ -25,11 +23,12 @@ class ImageSkia;
 
 namespace content {
 class BrowserContext;
+class RenderFrameHost;
+class RenderProcessHost;
 class ServiceWorkerContext;
 class SiteInstance;
 class StoragePartition;
 class StoragePartitionConfig;
-class RenderFrameHost;
 class WebContents;
 }  // namespace content
 
