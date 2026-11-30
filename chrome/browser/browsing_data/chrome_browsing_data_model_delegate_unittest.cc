@@ -17,6 +17,8 @@
 #include "chrome/browser/media/webrtc/media_device_salt_service_factory.h"
 #include "chrome/browser/private_verification_tokens/private_verification_tokens_service.h"
 #include "chrome/browser/private_verification_tokens/private_verification_tokens_service_factory.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/webid/federated_identity_permission_context.h"
 #include "chrome/browser/webid/federated_identity_permission_context_factory.h"
 #include "chrome/common/pref_names.h"
@@ -27,6 +29,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_database.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_token.h"
+#include "components/supervised_user/core/browser/supervised_user_test_environment.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/browsing_data_remover.h"
 #include "content/public/test/browser_task_environment.h"
@@ -78,7 +81,9 @@ class ChromeBrowsingDataModelDelegateTest : public testing::Test {
     profile_manager_ = std::make_unique<TestingProfileManager>(
         TestingBrowserProcess::GetGlobal());
     ASSERT_TRUE(profile_manager_->SetUp(temp_dir_.GetPath()));
-    profile_ = profile_manager_->CreateTestingProfile("test_profile");
+    profile_ = profile_manager_->CreateTestingProfile(
+        "test_profile", IdentityTestEnvironmentProfileAdaptor::
+                            GetIdentityTestEnvironmentFactories());
 
     delegate_ = ChromeBrowsingDataModelDelegate::CreateForProfile(profile_);
 
@@ -228,7 +233,8 @@ TEST_F(ChromeBrowsingDataModelDelegateTest, RemoveIsolatedWebAppData) {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ChromeBrowsingDataModelDelegateTest, CookieDeletionFilterChildUser) {
-  profile_->SetIsSupervisedProfile(true);
+  supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
+      IdentityManagerFactory::GetForProfile(profile_.get()));
 
   EXPECT_FALSE(
       delegate()->IsCookieDeletionDisabled(GURL("https://google.com")));
@@ -240,7 +246,8 @@ TEST_F(ChromeBrowsingDataModelDelegateTest, CookieDeletionFilterChildUser) {
 }
 
 TEST_F(ChromeBrowsingDataModelDelegateTest, CookieDeletionFilterNormalUser) {
-  profile_->SetIsSupervisedProfile(false);
+  supervised_user::SupervisedUserTestEnvironment::EnableRegularAccount(
+      IdentityManagerFactory::GetForProfile(profile_.get()));
 
   EXPECT_FALSE(
       delegate()->IsCookieDeletionDisabled(GURL("https://google.com")));
@@ -282,7 +289,8 @@ TEST_F(ChromeBrowsingDataModelDelegateTest, CookieDeletionFilterPolicyEnabled) {
 
 TEST_F(ChromeBrowsingDataModelDelegateTest,
        CookieDeletionFilterPolicyDisabledForChildUser) {
-  profile_->SetIsSupervisedProfile(true);
+  supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
+      IdentityManagerFactory::GetForProfile(profile_.get()));
   profile_->GetTestingPrefService()->SetManagedPref(
       prefs::kRestrictYouTubeCookiesDeletion, base::Value(false));
 
