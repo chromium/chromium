@@ -142,8 +142,41 @@ TEST_F(AutofillUtilTest, ExtractFillingResults) {
 
   NSString* invalid_results1 = @"{\"1\":\"username\"\"2\":\"adress\"}";
   EXPECT_FALSE(ExtractFillingResults(invalid_results1, &extracted_results));
-  NSString* invalid_results2 = @"{\"1\":\"username\"\"2\":100}";
+  NSString* invalid_results2 = @"{\"1\":\"username\",\"2\":100}";
   EXPECT_FALSE(ExtractFillingResults(invalid_results2, &extracted_results));
+}
+
+TEST_F(AutofillUtilTest, ExtractFillingResults_InvalidEntries) {
+  const std::map<uint32_t, std::u16string> kInitialResults = {{42, u"initial"}};
+
+  // Dictionary entries with non-string values should be rejected without
+  // modifying the output map.
+  NSArray<NSString*>* invalid_value_cases = @[
+    @"{\"1\":\"username\",\"2\":100}",
+    @"{\"1\":null}",
+    @"{\"1\":true}",
+    @"{\"1\":[]}",
+    @"{\"1\":{}}",
+  ];
+  for (NSString* json in invalid_value_cases) {
+    std::map<uint32_t, std::u16string> extracted_results = kInitialResults;
+    EXPECT_FALSE(ExtractFillingResults(json, &extracted_results));
+    EXPECT_EQ(extracted_results, kInitialResults);
+  }
+
+  // Dictionary keys that cannot be parsed as uint32_t should be rejected
+  // without modifying the output map.
+  NSArray<NSString*>* invalid_key_cases = @[
+    @"{\"1\":\"username\",\"not_a_number\":\"value\"}",
+    @"{\"4294967296\":\"username\"}",
+    @"{\"-1\":\"username\"}",
+    @"{\"\":\"username\"}",
+  ];
+  for (NSString* json in invalid_key_cases) {
+    std::map<uint32_t, std::u16string> extracted_results = kInitialResults;
+    EXPECT_FALSE(ExtractFillingResults(json, &extracted_results));
+    EXPECT_EQ(extracted_results, kInitialResults);
+  }
 }
 
 // Tests that out-of-range max_length values fall back to the default so that

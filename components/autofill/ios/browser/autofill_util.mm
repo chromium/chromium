@@ -525,12 +525,15 @@ bool ExtractFillingResults(
     return false;
   }
 
-  for (const auto result : ids_value->GetDict()) {
-    std::string id_string = result.first;
+  std::map<uint32_t, std::u16string> results;
+  for (const auto [id_string, value] : ids_value->GetDict()) {
     uint32_t id_num = 0;
-    StringToUint(id_string, &id_num);
-    (*filling_results)[id_num] = base::UTF8ToUTF16(result.second.GetString());
+    if (!base::StringToUint(id_string, &id_num) || !value.is_string()) {
+      return false;
+    }
+    results[id_num] = base::UTF8ToUTF16(value.GetString());
   }
+  *filling_results = std::move(results);
   return true;
 }
 
