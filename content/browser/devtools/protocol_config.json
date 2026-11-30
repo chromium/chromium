@@ -210,7 +210,7 @@
             },
             {
                 "domain": "Tracing",
-                "async": ["start", "getCategories", "requestMemoryDump", "getTrackEventDescriptor"]
+                "async": ["start", "getCategories", "requestMemoryDump", "getTrackEventDescriptor", "clone", "flush"]
             },
             {
                 "domain": "VisualDebugger",

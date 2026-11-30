@@ -69,8 +69,27 @@ domain Tracing
       chrome
       system
 
+  # Returns a snapshot of the trace data recorded so far by the active tracing
+  # session, without stopping it. Data sources are flushed before the snapshot
+  # is taken.
+  experimental command clone
+    returns
+      # A handle of the stream that holds the snapshot as an uncompressed
+      # Perfetto protobuf trace, regardless of the session's `streamFormat` and
+      # `streamCompression`.
+      IO.StreamHandle stream
+
   # Stop trace events collection.
   command end
+
+  # Flushes the data sources of the active tracing session into its trace
+  # buffer, e.g. to make data sources that only emit data when flushed (such as
+  # heap profilers) take a snapshot. The flushed data is part of the trace
+  # returned by `end` or `clone`.
+  experimental command flush
+    returns
+      # Whether all data sources acknowledged the flush before it timed out.
+      boolean success
 
   # Gets supported tracing categories.
   experimental command getCategories

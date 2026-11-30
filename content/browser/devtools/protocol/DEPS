@@ -12,3 +12,10 @@ include_rules = [
   "+content/services/devtools_media_encoding_service/public/mojom",
 ]
 
+specific_include_rules = {
+  "devtools_protocol_browsertest\\.cc": [
+    # For writing test trace packets from a test Perfetto data source.
+    "+third_party/perfetto/protos/perfetto/trace",
+  ],
+}
+

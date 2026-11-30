@@ -27,6 +27,7 @@
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/no_destructor.h"
 #include "base/run_loop.h"
 #include "base/strings/safe_sprintf.h"
 #include "base/strings/string_number_conversions.h"
@@ -39,6 +40,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
+#include "base/thread_annotations.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/download/public/common/download_file_factory.h"
@@ -127,6 +129,9 @@
 #include "third_party/inspector_protocol/crdtp/cbor.h"
 #include "third_party/inspector_protocol/crdtp/dispatch.h"
 #include "third_party/inspector_protocol/crdtp/json.h"
+#include "third_party/perfetto/include/perfetto/tracing/data_source.h"
+#include "third_party/perfetto/protos/perfetto/trace/test_event.pbzero.h"
+#include "third_party/perfetto/protos/perfetto/trace/trace_packet.pbzero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/zlib/google/compression_utils.h"
@@ -6117,6 +6122,263 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, TracingWithPerfettoConfig) {
   EXPECT_TRUE(SendCommandSync("Tracing.end"));
 
   WaitForNotification("Tracing.tracingComplete", true);
+}
+
+namespace {
+
+constexpr char kFlushTestDataSourceName[] = "org.chromium.devtools_flush_test";
+constexpr char kFlushTestMarker[] = "devtools_flush_test_marker";
+
+// A data source that only writes data when it is flushed, like the native heap
+// profiler data source.
+class FlushTestDataSource : public perfetto::DataSource<FlushTestDataSource> {
+ public:
+  struct State {
+    base::Lock lock;
+    int flush_count GUARDED_BY(lock) = 0;
+    bool stopped GUARDED_BY(lock) = false;
+    base::OnceClosure on_start GUARDED_BY(lock);
+  };
+
+  static State& state() {
+    static base::NoDestructor<State> state;
+    return *state;
+  }
+
+  void OnStart(const StartArgs&) override {
+    base::OnceClosure on_start;
+    {
+      base::AutoLock lock(state().lock);
+      on_start = std::move(state().on_start);
+    }
+    if (on_start) {
+      std::move(on_start).Run();
+    }
+  }
+
+  void OnFlush(const FlushArgs&) override {
+    {
+      base::AutoLock lock(state().lock);
+      ++state().flush_count;
+    }
+    Trace([](TraceContext ctx) {
+      ctx.NewTracePacket()->set_for_testing()->set_str(kFlushTestMarker);
+      ctx.Flush();
+    });
+  }
+
+  void OnStop(const StopArgs&) override {
+    base::AutoLock lock(state().lock);
+    state().stopped = true;
+  }
+};
+
+}  // namespace
+
+class DevToolsTracingFlushTest : public DevToolsProtocolTest {
+ protected:
+  void SetUpOnMainThread() override {
+    DevToolsProtocolTest::SetUpOnMainThread();
+    // Each browser test runs in its own process, so this registers the data
+    // source exactly once per process.
+    perfetto::DataSourceDescriptor dsd;
+    dsd.set_name(kFlushTestDataSourceName);
+    ASSERT_TRUE(FlushTestDataSource::Register(dsd));
+  }
+
+  // Returns a config that traces the flush test data source.
+  static perfetto::TraceConfig GetTraceConfig() {
+    perfetto::TraceConfig perfetto_config;
+    perfetto_config.add_buffers()->set_size_kb(1024);
+    perfetto_config.add_data_sources()->mutable_config()->set_name(
+        kFlushTestDataSourceName);
+    // Also enable track_event, which the tracing service uses to determine the
+    // processes it waits for before acking the start of tracing.
+    perfetto_config.add_data_sources()->mutable_config()->set_name(
+        "track_event");
+    return perfetto_config;
+  }
+
+  // Starts tracing over CDP and waits for the flush test data source to start.
+  void StartTracing(
+      const perfetto::TraceConfig& perfetto_config = GetTraceConfig()) {
+    base::DictValue params;
+    params.Set("perfettoConfig",
+               base::Base64Encode(perfetto_config.SerializeAsString()));
+    params.Set("transferMode", "ReturnAsStream");
+
+    base::RunLoop wait_for_start;
+    {
+      base::AutoLock lock(FlushTestDataSource::state().lock);
+      FlushTestDataSource::state().on_start = wait_for_start.QuitClosure();
+    }
+    ASSERT_TRUE(SendCommandSync("Tracing.start", std::move(params)));
+    wait_for_start.Run();
+  }
+
+  // Ends tracing over CDP and returns the (proto) trace data.
+  std::string EndTracingAndReadTrace() {
+    EXPECT_TRUE(SendCommandSync("Tracing.end"));
+    base::DictValue complete =
+        WaitForNotification("Tracing.tracingComplete", true);
+    std::optional<std::string_view> stream_handle = complete.FindStr("stream");
+    if (!stream_handle) {
+      ADD_FAILURE() << "Missing stream handle in Tracing.tracingComplete";
+      return std::string();
+    }
+    return ReadStream(*stream_handle);
+  }
+
+  // Reads the IO stream with the given handle until EOF.
+  std::string ReadStream(std::string_view stream_handle) {
+    std::string trace;
+    bool eof = false;
+    while (!eof) {
+      base::DictValue read_params;
+      read_params.Set("handle", stream_handle);
+      const base::DictValue* response =
+          SendCommandSync("IO.read", std::move(read_params));
+      if (!response) {
+        ADD_FAILURE() << "IO.read failed";
+        break;
+      }
+      if (std::optional<std::string_view> data = response->FindStr("data")) {
+        if (response->FindBool("base64Encoded").value_or(false)) {
+          std::string decoded;
+          EXPECT_TRUE(base::Base64Decode(*data, &decoded));
+          trace += decoded;
+        } else {
+          trace += *data;
+        }
+      }
+      eof = response->FindBool("eof").value_or(false);
+    }
+    return trace;
+  }
+
+  static size_t CountFlushTestMarkers(std::string_view trace) {
+    size_t count = 0;
+    for (size_t pos = trace.find(kFlushTestMarker);
+         pos != std::string_view::npos;
+         pos = trace.find(kFlushTestMarker, pos + 1)) {
+      ++count;
+    }
+    return count;
+  }
+
+  // Clones the active tracing session over CDP and returns the (proto) trace
+  // data of the clone.
+  std::string CloneAndReadTrace() {
+    const base::DictValue* result = SendCommandSync("Tracing.clone");
+    if (!result) {
+      ADD_FAILURE() << "Tracing.clone failed";
+      return std::string();
+    }
+    std::optional<std::string_view> stream_handle = result->FindStr("stream");
+    if (!stream_handle) {
+      ADD_FAILURE() << "Missing stream handle in Tracing.clone result";
+      return std::string();
+    }
+    // Copy the handle, as reading the stream replaces |result|.
+    return ReadStream(std::string(*stream_handle));
+  }
+
+  static int GetFlushCount() {
+    base::AutoLock lock(FlushTestDataSource::state().lock);
+    return FlushTestDataSource::state().flush_count;
+  }
+
+  static bool WasStopped() {
+    base::AutoLock lock(FlushTestDataSource::state().lock);
+    return FlushTestDataSource::state().stopped;
+  }
+};
+
+// Tracing.clone returns a snapshot of the active session, which includes data
+// emitted by data sources when they're flushed for the clone, without stopping
+// the session.
+IN_PROC_BROWSER_TEST_F(DevToolsTracingFlushTest,
+                       TracingCloneSnapshotsWithoutStopping) {
+  NavigateToURLBlockUntilNavigationsComplete(shell(), GURL("about:blank"), 1);
+  Attach();
+
+  StartTracing();
+
+  std::string first_clone = CloneAndReadTrace();
+  EXPECT_EQ(1, GetFlushCount());
+  EXPECT_EQ(1u, CountFlushTestMarkers(first_clone));
+  EXPECT_FALSE(WasStopped());
+
+  // The data flushed for the first clone remains in the session's buffer.
+  std::string second_clone = CloneAndReadTrace();
+  EXPECT_EQ(2, GetFlushCount());
+  EXPECT_EQ(2u, CountFlushTestMarkers(second_clone));
+  EXPECT_FALSE(WasStopped());
+
+  std::string trace = EndTracingAndReadTrace();
+  EXPECT_EQ(2, GetFlushCount());
+  EXPECT_EQ(2u, CountFlushTestMarkers(trace));
+}
+
+// Tracing.clone works when the config specifies an empty unique session name.
+IN_PROC_BROWSER_TEST_F(DevToolsTracingFlushTest,
+                       TracingCloneWithEmptyUniqueSessionName) {
+  NavigateToURLBlockUntilNavigationsComplete(shell(), GURL("about:blank"), 1);
+  Attach();
+
+  perfetto::TraceConfig perfetto_config = GetTraceConfig();
+  perfetto_config.set_unique_session_name("");
+  StartTracing(perfetto_config);
+
+  std::string clone = CloneAndReadTrace();
+  EXPECT_EQ(1u, CountFlushTestMarkers(clone));
+
+  EndTracingAndReadTrace();
+}
+
+// Tracing.flush flushes data sources into the active session's buffer, so that
+// multiple snapshots end up in one trace.
+IN_PROC_BROWSER_TEST_F(DevToolsTracingFlushTest,
+                       TracingFlushIntoActiveSession) {
+  NavigateToURLBlockUntilNavigationsComplete(shell(), GURL("about:blank"), 1);
+  Attach();
+
+  StartTracing();
+
+  for (int i = 1; i <= 3; ++i) {
+    const base::DictValue* result = SendCommandSync("Tracing.flush");
+    ASSERT_TRUE(result);
+    EXPECT_THAT(result->FindBool("success"), testing::Optional(true));
+    EXPECT_EQ(i, GetFlushCount());
+  }
+  EXPECT_FALSE(WasStopped());
+
+  std::string trace = EndTracingAndReadTrace();
+  EXPECT_EQ(3, GetFlushCount());
+  EXPECT_EQ(3u, CountFlushTestMarkers(trace));
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsTracingFlushTest,
+                       TracingCloneAndFlushRequireActiveSession) {
+  NavigateToURLBlockUntilNavigationsComplete(shell(), GURL("about:blank"), 1);
+  Attach();
+
+  EXPECT_FALSE(SendCommandSync("Tracing.clone"));
+  EXPECT_THAT(error()->FindStr("message"),
+              testing::Optional(std::string_view("Tracing is not started")));
+  EXPECT_FALSE(SendCommandSync("Tracing.flush"));
+  EXPECT_THAT(error()->FindStr("message"),
+              testing::Optional(std::string_view("Tracing is not started")));
+
+  StartTracing();
+  EXPECT_TRUE(SendCommandSync("Tracing.end"));
+  // Tracing is being stopped until Tracing.tracingComplete.
+  EXPECT_FALSE(SendCommandSync("Tracing.flush"));
+  EXPECT_FALSE(SendCommandSync("Tracing.clone"));
+  EXPECT_FALSE(SendCommandSync("Tracing.end"));
+  WaitForNotification("Tracing.tracingComplete", true);
+  // Neither the rejected commands nor Tracing.end flushed.
+  EXPECT_EQ(0, GetFlushCount());
 }
 
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,

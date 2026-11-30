@@ -666,6 +666,7 @@ class ConsumerEndpoint : public perfetto::ConsumerEndpoint,
           .success = false,
           .error = "Session name is not an UnguessableToken",
       });
+      return;
     }
 
     consumer_host_->CloneSession(

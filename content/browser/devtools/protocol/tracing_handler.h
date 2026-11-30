@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <unordered_set>
@@ -16,6 +17,7 @@
 
 #include "base/containers/circular_deque.h"
 #include "base/gtest_prod_util.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/timer/timer.h"
 #include "content/browser/devtools/protocol/devtools_domain_handler.h"
@@ -49,6 +51,7 @@ class FrameTreeNode;
 class DevToolsAgentHostImpl;
 class DevToolsVideoConsumer;
 class DevToolsIOContext;
+class DevToolsStreamFile;
 class DevToolsSession;
 class NavigationRequest;
 class TracingProcessSetMonitor;
@@ -104,6 +107,8 @@ class TracingHandler : public DevToolsDomainHandler,
              std::optional<int> screenshot_max_count,
              std::unique_ptr<StartCallback> callback) override;
   Response End() override;
+  void Clone(std::unique_ptr<CloneCallback> callback) override;
+  void Flush(std::unique_ptr<FlushCallback> callback) override;
   void GetCategories(std::unique_ptr<GetCategoriesCallback> callback) override;
   void GetTrackEventDescriptor(
       std::unique_ptr<GetTrackEventDescriptorCallback> callback) override;
@@ -143,6 +148,11 @@ class TracingHandler : public DevToolsDomainHandler,
       std::unique_ptr<RequestMemoryDumpCallback> callback,
       memory_instrumentation::mojom::RequestOutcome outcome,
       uint64_t dump_id);
+  // Returns an error unless a tracing session is recording.
+  Response CheckIsRecording() const;
+  void OnTraceCloned(std::unique_ptr<CloneCallback> callback,
+                     scoped_refptr<DevToolsStreamFile> stream,
+                     std::optional<std::string> error);
   void OnFrameFromVideoConsumer(scoped_refptr<media::VideoFrame> frame);
   struct PendingFrameMetadata {
     base::TimeDelta timestamp;
