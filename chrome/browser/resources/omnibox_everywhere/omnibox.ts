@@ -47,9 +47,9 @@ import type {OmniboxEverywhereProfileIconElement} from './profile_icon.js';
 const LOUPE_ICON = '//resources/cr_components/searchbox/icons/search_cr23.svg';
 
 // Default hold and cross-fade durations for rotating placeholder hints,
-// matching `NTPComposeboxConfig_PlaceholderConfig` defaults (4000ms hold, 250ms
+// aligned with NTP Realbox's cycling placeholder config (2000ms hold, 250ms
 // fade).
-const DEFAULT_PLACEHOLDER_CHANGE_INTERVAL_MS = 4000;
+const DEFAULT_PLACEHOLDER_CHANGE_INTERVAL_MS = 2000;
 const DEFAULT_PLACEHOLDER_FADE_DURATION_MS = 250;
 
 export interface OmniboxEverywhereOmniboxElement {
@@ -281,6 +281,8 @@ export class OmniboxEverywhereOmniboxElement extends
     this.updateDarkMode_();
     this.eventTracker_.add(
         this.darkModeMediaQuery_, 'change', () => this.updateDarkMode_());
+    this.eventTracker_.add(
+        document, 'visibilitychange', () => this.updatePlaceholderCycler_());
     this.autocompleteResultChangedListenerId_ =
         this.callbackRouter_.autocompleteResultChanged.addListener(
             this.onAutocompleteResultChanged.bind(this));
@@ -603,11 +605,11 @@ export class OmniboxEverywhereOmniboxElement extends
   }
 
   private canCyclePlaceholders_(): boolean {
-    // Only cycle in the collapsed 1-line pill state; stop cycling and show the
-    // static placeholder once suggestions open (`!this.dropdownIsVisible`) or a
-    // match is selected (`!this.selectedMatch`).
+    // Only cycle in the collapsed 1-line pill state while visible and active;
+    // stop cycling and reset to the default placeholder when hidden (e.g.
+    // closed via Escape), once suggestions open, or when a match is selected.
     return !this.placeholderText && this.isFuseboxEnabled && this.isActive &&
-        !this.dropdownIsVisible && !this.hasUserInput_ &&
+        !document.hidden && !this.dropdownIsVisible && !this.hasUserInput_ &&
         !this.selectedMatch && !this.inKeywordMode && !this.inVoiceSearchMode;
   }
 

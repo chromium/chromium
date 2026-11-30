@@ -1593,6 +1593,10 @@ suite('OmniboxEverywhereOmniboxTest', () => {
 
         assertEquals('Ask Google or type a URL', inputEl.placeholder);
         assertTrue(lensPlaceholder.hidden);
+        const initialAnim =
+            omnibox.$.input.$.mirrorContainer.getAnimations()[0];
+        assertTrue(!!initialAnim);
+        assertEquals(2000, initialAnim.effect?.getComputedTiming().duration);
 
         await advanceToNextPlaceholder();
         assertEquals(
@@ -1618,6 +1622,57 @@ suite('OmniboxEverywhereOmniboxTest', () => {
         await advanceToNextPlaceholder();
         assertEquals('Ask Google or type a URL', inputEl.placeholder);
         assertTrue(lensPlaceholder.hidden);
+      });
+
+  test(
+      'stops placeholder cycling on document hidden and resets to default on ' +
+          'show',
+      async () => {
+        const inputEl = omnibox.$.input.inputElement;
+        const animTarget = omnibox.$.input.$.mirrorContainer;
+        const lensPlaceholder = omnibox.$.lensPlaceholder;
+
+        for (let i = 0; i < 3; i++) {
+          const anim = animTarget.getAnimations()[0];
+          assertTrue(!!anim);
+          const finished = eventToPromise('finish', anim);
+          anim.finish();
+          await finished;
+        }
+        assertEquals(
+            'Ask about your screen with Google Lens', inputEl.placeholder);
+        assertFalse(lensPlaceholder.hidden);
+
+        const originalHiddenDescriptor =
+            Object.getOwnPropertyDescriptor(document, 'hidden');
+        let hiddenValue = false;
+        Object.defineProperty(document, 'hidden', {
+          configurable: true,
+          get: () => hiddenValue,
+        });
+        try {
+          hiddenValue = true;
+          document.dispatchEvent(new Event('visibilitychange'));
+          await microtasksFinished();
+          assertEquals('Ask Google or type a URL', inputEl.placeholder);
+          assertTrue(lensPlaceholder.hidden);
+          assertEquals(0, animTarget.getAnimations().length);
+
+          hiddenValue = false;
+          document.dispatchEvent(new Event('visibilitychange'));
+          await microtasksFinished();
+          assertEquals('Ask Google or type a URL', inputEl.placeholder);
+          const restartedAnim = animTarget.getAnimations()[0];
+          assertTrue(!!restartedAnim);
+          assertEquals(
+              2000, restartedAnim.effect?.getComputedTiming().duration);
+        } finally {
+          if (originalHiddenDescriptor) {
+            Object.defineProperty(document, 'hidden', originalHiddenDescriptor);
+          } else {
+            delete (document as {hidden?: boolean}).hidden;
+          }
+        }
       });
 
   test(
