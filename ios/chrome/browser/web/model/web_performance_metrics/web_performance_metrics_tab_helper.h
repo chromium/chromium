@@ -10,7 +10,6 @@
 #include <optional>
 #include <set>
 #include <string>
-#include <vector>
 
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
@@ -80,9 +79,7 @@ class WebPerformanceMetricsTabHelper
   // Sets Interaction to Next Paint timing data reported for a frame.
   void SetFrameInteractionData(
       const std::string& frame_id,
-      const std::vector<base::TimeDelta>& longest_durations,
-      int interaction_count,
-      bool is_main_frame);
+      web_performance_metrics::FrameInteractionData data);
 
   // Flushes the Interaction to Next Paint metrics to UMA for all pages that
   // have pending data. Must only be called when no more messages can arrive

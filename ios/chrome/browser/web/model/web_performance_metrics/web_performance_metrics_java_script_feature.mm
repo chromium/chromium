@@ -152,12 +152,20 @@ void WebPerformanceMetricsJavaScriptFeature::LogInteractionToNextPaint(
 
   const std::string* frame_id =
       body_dict.FindString(web_performance_metrics::kFrameIdKey);
+  const bool loaded_from_cache =
+      body_dict.FindBool(web_performance_metrics::kCachedKey).value_or(false);
 
   // Store the per-frame INP metrics in the TabHelper.
   if (WebPerformanceMetricsTabHelper* tab_helper =
           WebPerformanceMetricsTabHelper::FromWebState(web_state)) {
-    tab_helper->SetFrameInteractionData(frame_id ? *frame_id : "", durations,
-                                        interaction_count, is_main_frame);
+    tab_helper->SetFrameInteractionData(
+        frame_id ? *frame_id : "",
+        {
+            .longest_durations = std::move(durations),
+            .interaction_count = interaction_count,
+            .is_main_frame = is_main_frame,
+            .loaded_from_cache = loaded_from_cache,
+        });
   }
 }
 

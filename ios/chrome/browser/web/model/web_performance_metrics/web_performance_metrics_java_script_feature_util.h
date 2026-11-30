@@ -39,6 +39,18 @@ inline constexpr std::string_view kInteractionToNextPaintSubFrameHistogram =
     "IOS.Frame.InteractionToNextPaint.SubFrame";
 inline constexpr std::string_view kAggregateInteractionToNextPaintHistogram =
     "IOS.Frame.InteractionToNextPaint.Aggregate";
+inline constexpr std::string_view
+    kInteractionToNextPaintMainFrameAfterBackForwardCacheRestoreHistogram =
+        "IOS.Frame.InteractionToNextPaint.MainFrame."
+        "AfterBackForwardCacheRestore";
+inline constexpr std::string_view
+    kInteractionToNextPaintSubFrameAfterBackForwardCacheRestoreHistogram =
+        "IOS.Frame.InteractionToNextPaint.SubFrame."
+        "AfterBackForwardCacheRestore";
+inline constexpr std::string_view
+    kAggregateInteractionToNextPaintAfterBackForwardCacheRestoreHistogram =
+        "IOS.Frame.InteractionToNextPaint.Aggregate."
+        "AfterBackForwardCacheRestore";
 
 // Histogram constants for First Contentful Paint (FCP).
 inline constexpr base::TimeDelta kTimeRangePaintHistogramMin =
@@ -105,6 +117,8 @@ struct FrameInteractionData {
   int interaction_count = 0;
   // Whether the frame is the main frame.
   bool is_main_frame = false;
+  // Whether the frame was restored from the back/forward cache.
+  bool loaded_from_cache = false;
 };
 
 // The function calculates the First Contentful Paint

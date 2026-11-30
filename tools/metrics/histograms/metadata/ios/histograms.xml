@@ -3078,8 +3078,8 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="IOS.Frame.InteractionToNextPaint.{FrameType}" units="ms"
-    expires_after="2027-03-30">
+<histogram name="IOS.Frame.InteractionToNextPaint.{FrameType}{NavigationType}"
+    units="ms" expires_after="2027-03-30">
   <owner>jfle@google.com</owner>
   <owner>bling-fundamentals@google.com</owner>
   <summary>
@@ -3088,7 +3088,9 @@ chromium-metrics-reviews@google.com.
     interactions throughout a user's visit to a page, capturing the 98th
     percentile latency (discarding outliers).
 
-    This histogram records the INP {FrameType}.
+    This histogram records the INP {FrameType} {NavigationType}. For
+    AfterBackForwardCacheRestore variants, only interactions after restore are
+    measured.
 
     Measured via the JavaScript PerformanceObserver API, where event timing
     entries have a minimum duration threshold of 16ms. As a result, interactions
@@ -3106,6 +3108,11 @@ chromium-metrics-reviews@google.com.
     but with less precision due to PerformanceObserver.
   </summary>
   <token key="FrameType" variants="IOSFrameType"/>
+  <token key="NavigationType">
+    <variant name="" summary="for normal page loads"/>
+    <variant name=".AfterBackForwardCacheRestore"
+        summary="after a back/forward cache restore"/>
+  </token>
 </histogram>
 
 <histogram name="IOS.Fullscreen.State" enum="CrFullscreenState"

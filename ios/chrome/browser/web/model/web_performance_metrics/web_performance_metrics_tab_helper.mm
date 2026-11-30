@@ -4,7 +4,7 @@
 
 #import "ios/chrome/browser/web/model/web_performance_metrics/web_performance_metrics_tab_helper.h"
 
-#import <algorithm>
+#import <string_view>
 
 #import "base/metrics/histogram_functions.h"
 #import "ios/chrome/browser/web/model/web_performance_metrics/web_performance_metrics_java_script_feature.h"
@@ -119,15 +119,7 @@ void WebPerformanceMetricsTabHelper::SetFirstInputDelayLoggingStatus(
 
 void WebPerformanceMetricsTabHelper::SetFrameInteractionData(
     const std::string& frame_id,
-    const std::vector<base::TimeDelta>& longest_durations,
-    int interaction_count,
-    bool is_main_frame) {
-  web_performance_metrics::FrameInteractionData data = {
-      .longest_durations = longest_durations,
-      .interaction_count = interaction_count,
-      .is_main_frame = is_main_frame,
-  };
-
+    web_performance_metrics::FrameInteractionData data) {
   // On cross-site navigations, WebKit can deliver the previous page's last
   // message after the new page has committed.
   if (current_frame_ids_.contains(frame_id)) {
@@ -163,22 +155,14 @@ void WebPerformanceMetricsTabHelper::LogPageInteractionToNextPaint(
     return;
   }
 
-  // Page-wide INP metric.
-  std::optional<base::TimeDelta> aggregate_inp =
-      web_performance_metrics::CalculateAggregateInteractionToNextPaint(
-          page_interactions);
-  if (aggregate_inp.has_value()) {
-    UmaHistogramCustomTimes(
-        web_performance_metrics::kAggregateInteractionToNextPaintHistogram,
-        aggregate_inp.value(),
-        web_performance_metrics::kTimeRangeInteractionTimingHistogramMin,
-        web_performance_metrics::kTimeRangeInteractionTimingHistogramMax,
-        web_performance_metrics::
-            kTimeRangeInteractionTimingHistogramBucketCount);
-  }
-
   // Per-frame INP metric.
+  // Consider the page restored from the back/forward cache if any frame was
+  // restored. Note that if interactions occur exclusively in a subframe
+  // created after restore, the aggregate metric will be recorded as a normal
+  // load.
+  bool page_loaded_from_cache = false;
   for (const auto& [id, data] : page_interactions) {
+    page_loaded_from_cache |= data.loaded_from_cache;
     std::optional<base::TimeDelta> frame_inp =
         web_performance_metrics::CalculateInteractionToNextPaint(
             data.longest_durations, data.interaction_count);
@@ -186,22 +170,46 @@ void WebPerformanceMetricsTabHelper::LogPageInteractionToNextPaint(
       continue;
     }
 
+    std::string_view frame_histogram;
     if (data.is_main_frame) {
-      UmaHistogramCustomTimes(
-          web_performance_metrics::kInteractionToNextPaintMainFrameHistogram,
-          frame_inp.value(),
-          web_performance_metrics::kTimeRangeInteractionTimingHistogramMin,
-          web_performance_metrics::kTimeRangeInteractionTimingHistogramMax,
-          web_performance_metrics::
-              kTimeRangeInteractionTimingHistogramBucketCount);
+      frame_histogram =
+          data.loaded_from_cache
+              ? web_performance_metrics::
+                    kInteractionToNextPaintMainFrameAfterBackForwardCacheRestoreHistogram
+              : web_performance_metrics::
+                    kInteractionToNextPaintMainFrameHistogram;
     } else {
-      UmaHistogramCustomTimes(
-          web_performance_metrics::kInteractionToNextPaintSubFrameHistogram,
-          frame_inp.value(),
-          web_performance_metrics::kTimeRangeInteractionTimingHistogramMin,
-          web_performance_metrics::kTimeRangeInteractionTimingHistogramMax,
-          web_performance_metrics::
-              kTimeRangeInteractionTimingHistogramBucketCount);
+      frame_histogram =
+          data.loaded_from_cache
+              ? web_performance_metrics::
+                    kInteractionToNextPaintSubFrameAfterBackForwardCacheRestoreHistogram
+              : web_performance_metrics::
+                    kInteractionToNextPaintSubFrameHistogram;
     }
+    UmaHistogramCustomTimes(
+        frame_histogram, frame_inp.value(),
+        web_performance_metrics::kTimeRangeInteractionTimingHistogramMin,
+        web_performance_metrics::kTimeRangeInteractionTimingHistogramMax,
+        web_performance_metrics::
+            kTimeRangeInteractionTimingHistogramBucketCount);
+  }
+
+  // Page-wide INP metric.
+  std::optional<base::TimeDelta> aggregate_inp =
+      web_performance_metrics::CalculateAggregateInteractionToNextPaint(
+          page_interactions);
+  if (aggregate_inp.has_value()) {
+    const std::string_view aggregate_histogram =
+        page_loaded_from_cache
+            ? web_performance_metrics::
+                  kAggregateInteractionToNextPaintAfterBackForwardCacheRestoreHistogram
+            : web_performance_metrics::
+                  kAggregateInteractionToNextPaintHistogram;
+    UmaHistogramCustomTimes(
+        aggregate_histogram, aggregate_inp.value(),
+        web_performance_metrics::kTimeRangeInteractionTimingHistogramMin,
+        web_performance_metrics::kTimeRangeInteractionTimingHistogramMax,
+        web_performance_metrics::
+            kTimeRangeInteractionTimingHistogramBucketCount);
   }
 }

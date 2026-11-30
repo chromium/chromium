@@ -249,6 +249,39 @@ TEST_F(WebPerformanceMetricsJavaScriptFeatureTest,
       web_performance_metrics::kSubThresholdInteractionDuration, 1);
 }
 
+// Tests that `LogInteractionToNextPaint` records INP under the
+// AfterBackForwardCacheRestore histograms when the payload is marked as cached.
+TEST_F(WebPerformanceMetricsJavaScriptFeatureTest,
+       LogInteractionToNextPaint_AfterBackForwardCacheRestore) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kIOSWebPerformanceMetricsINP);
+
+  base::HistogramTester histogram_tester;
+  web::FakeWebState fake_web_state;
+  SetUpWebStateWithTabHelper(fake_web_state);
+
+  base::DictValue main_dict;
+  base::ListValue durations;
+  durations.Append(base::Milliseconds(90).InMillisecondsF());
+  main_dict.Set(web_performance_metrics::kDurationsKey, std::move(durations));
+  main_dict.Set(web_performance_metrics::kInteractionCountKey, 1.0);
+  main_dict.Set(web_performance_metrics::kFrameIdKey, web::kMainFakeFrameId);
+  main_dict.Set(web_performance_metrics::kCachedKey, true);
+
+  WebPerformanceMetricsJavaScriptFeature::GetInstance()
+      ->LogInteractionToNextPaint(&fake_web_state, main_dict,
+                                  /*is_main_frame=*/true);
+  WebPerformanceMetricsTabHelper::FromWebState(&fake_web_state)
+      ->FlushInteractionToNextPaintMetrics();
+
+  histogram_tester.ExpectUniqueTimeSample(
+      web_performance_metrics::
+          kInteractionToNextPaintMainFrameAfterBackForwardCacheRestoreHistogram,
+      base::Milliseconds(90), 1);
+  histogram_tester.ExpectTotalCount(
+      web_performance_metrics::kInteractionToNextPaintMainFrameHistogram, 0);
+}
+
 class MockObserver : public WebPerformanceMetricsTabHelper::Observer {
  public:
   MOCK_METHOD(void,

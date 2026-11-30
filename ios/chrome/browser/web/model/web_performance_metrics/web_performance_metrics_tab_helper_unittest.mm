@@ -85,10 +85,15 @@ class WebPerformanceMetricsTabHelperFrameAttributionTest : public PlatformTest {
 
   // Reports one interaction of `duration` from the frame `frame_id`.
   void ReportInteraction(const std::string& frame_id,
-                         base::TimeDelta duration) {
-    tab_helper_->SetFrameInteractionData(frame_id, {duration},
-                                         /*interaction_count=*/1,
-                                         /*is_main_frame=*/true);
+                         base::TimeDelta duration,
+                         bool loaded_from_cache = false) {
+    tab_helper_->SetFrameInteractionData(
+        frame_id, {
+                      .longest_durations = {duration},
+                      .interaction_count = 1,
+                      .is_main_frame = true,
+                      .loaded_from_cache = loaded_from_cache,
+                  });
   }
 
   // Destroys the WebState, as when its tab is closed.
@@ -105,6 +110,18 @@ class WebPerformanceMetricsTabHelperFrameAttributionTest : public PlatformTest {
         web_performance_metrics::kInteractionToNextPaintMainFrameHistogram, 0);
     histogram_tester_.ExpectTotalCount(
         web_performance_metrics::kInteractionToNextPaintSubFrameHistogram, 0);
+    histogram_tester_.ExpectTotalCount(
+        web_performance_metrics::
+            kAggregateInteractionToNextPaintAfterBackForwardCacheRestoreHistogram,
+        0);
+    histogram_tester_.ExpectTotalCount(
+        web_performance_metrics::
+            kInteractionToNextPaintMainFrameAfterBackForwardCacheRestoreHistogram,
+        0);
+    histogram_tester_.ExpectTotalCount(
+        web_performance_metrics::
+            kInteractionToNextPaintSubFrameAfterBackForwardCacheRestoreHistogram,
+        0);
   }
 
   base::HistogramTester histogram_tester_;
@@ -123,10 +140,12 @@ TEST_F(WebPerformanceMetricsTabHelperTest,
   WebPerformanceMetricsTabHelper* tab_helper =
       WebPerformanceMetricsTabHelper::FromWebState(&fake_web_state);
 
-  tab_helper->SetFrameInteractionData(web::kMainFakeFrameId,
-                                      {base::Milliseconds(120)},
-                                      /*interaction_count=*/1,
-                                      /*is_main_frame=*/true);
+  tab_helper->SetFrameInteractionData(
+      web::kMainFakeFrameId, {
+                                 .longest_durations = {base::Milliseconds(120)},
+                                 .interaction_count = 1,
+                                 .is_main_frame = true,
+                             });
 
   // Simulate the next navigation starting.
   web::FakeNavigationContext navigation_context;
@@ -164,14 +183,17 @@ TEST_F(WebPerformanceMetricsTabHelperTest,
   WebPerformanceMetricsTabHelper* tab_helper =
       WebPerformanceMetricsTabHelper::FromWebState(fake_web_state.get());
 
-  tab_helper->SetFrameInteractionData(web::kMainFakeFrameId,
-                                      {base::Milliseconds(95)},
-                                      /*interaction_count=*/1,
-                                      /*is_main_frame=*/true);
-  tab_helper->SetFrameInteractionData(web::kChildFakeFrameId,
-                                      {base::Milliseconds(60)},
-                                      /*interaction_count=*/1,
-                                      /*is_main_frame=*/false);
+  tab_helper->SetFrameInteractionData(
+      web::kMainFakeFrameId, {
+                                 .longest_durations = {base::Milliseconds(95)},
+                                 .interaction_count = 1,
+                                 .is_main_frame = true,
+                             });
+  tab_helper->SetFrameInteractionData(
+      web::kChildFakeFrameId, {
+                                  .longest_durations = {base::Milliseconds(60)},
+                                  .interaction_count = 1,
+                              });
 
   // Destroy WebState (tab closure).
   fake_web_state.reset();
@@ -200,16 +222,21 @@ TEST_F(WebPerformanceMetricsTabHelperTest,
   // Main frame has 100 interactions with worst latency 45ms.
   // We only need to set the 45ms interaction. The other 99 will be synthesized
   // by the calculation directly from the interaction count.
-  tab_helper->SetFrameInteractionData(web::kMainFakeFrameId,
-                                      {base::Milliseconds(45)},
-                                      /*interaction_count=*/100,
-                                      /*is_main_frame=*/true);
+  tab_helper->SetFrameInteractionData(
+      web::kMainFakeFrameId, {
+                                 .longest_durations = {base::Milliseconds(45)},
+                                 .interaction_count = 100,
+                                 .is_main_frame = true,
+                             });
 
   // Subframe has 2 interactions: 300ms and 200ms.
   tab_helper->SetFrameInteractionData(
       web::kChildFakeFrameId,
-      {base::Milliseconds(300), base::Milliseconds(200)},
-      /*interaction_count=*/2, /*is_main_frame=*/false);
+      {
+          .longest_durations = {base::Milliseconds(300),
+                                base::Milliseconds(200)},
+          .interaction_count = 2,
+      });
 
   // Flush the tab helper to verify that the message was recorded.
   tab_helper->FlushInteractionToNextPaintMetrics();
@@ -263,10 +290,12 @@ TEST_F(WebPerformanceMetricsTabHelperTest,
   WebPerformanceMetricsTabHelper* tab_helper =
       WebPerformanceMetricsTabHelper::FromWebState(&fake_web_state);
 
-  tab_helper->SetFrameInteractionData(web::kMainFakeFrameId,
-                                      {base::Milliseconds(90)},
-                                      /*interaction_count=*/1,
-                                      /*is_main_frame=*/true);
+  tab_helper->SetFrameInteractionData(
+      web::kMainFakeFrameId, {
+                                 .longest_durations = {base::Milliseconds(90)},
+                                 .interaction_count = 1,
+                                 .is_main_frame = true,
+                             });
   tab_helper->SetFirstInputDelayLoggingStatus(true);
   tab_helper->SetAggregateAbsoluteFirstContentfulPaint(
       kFirstContentfulPaintTime);
@@ -293,10 +322,12 @@ TEST_F(WebPerformanceMetricsTabHelperTest,
   EXPECT_TRUE(tab_helper->HasBeenHiddenSinceNavigationStarted());
 
   // More interactions on the same document replace the frame's data.
-  tab_helper->SetFrameInteractionData(web::kMainFakeFrameId,
-                                      {base::Milliseconds(130)},
-                                      /*interaction_count=*/2,
-                                      /*is_main_frame=*/true);
+  tab_helper->SetFrameInteractionData(
+      web::kMainFakeFrameId, {
+                                 .longest_durations = {base::Milliseconds(130)},
+                                 .interaction_count = 2,
+                                 .is_main_frame = true,
+                             });
 
   // Perform a cross-document navigation. Starting it resets FID, FCP, and
   // hidden state; committing it defers logging the outgoing page's INP.
@@ -339,16 +370,19 @@ TEST_F(WebPerformanceMetricsTabHelperTest,
   WebPerformanceMetricsTabHelper* tab_helper =
       WebPerformanceMetricsTabHelper::FromWebState(&fake_web_state);
 
-  tab_helper->SetFrameInteractionData(web::kMainFakeFrameId,
-                                      {base::Milliseconds(70)},
-                                      /*interaction_count=*/1,
-                                      /*is_main_frame=*/true);
+  tab_helper->SetFrameInteractionData(
+      web::kMainFakeFrameId, {
+                                 .longest_durations = {base::Milliseconds(70)},
+                                 .interaction_count = 1,
+                                 .is_main_frame = true,
+                             });
   // The subframe data is not updated after the uncommitted navigation, so it is
   // only logged if the buffered pre-navigation data survives.
-  tab_helper->SetFrameInteractionData(web::kChildFakeFrameId,
-                                      {base::Milliseconds(50)},
-                                      /*interaction_count=*/1,
-                                      /*is_main_frame=*/false);
+  tab_helper->SetFrameInteractionData(
+      web::kChildFakeFrameId, {
+                                  .longest_durations = {base::Milliseconds(50)},
+                                  .interaction_count = 1,
+                              });
 
   web::FakeNavigationContext uncommitted_context;
   uncommitted_context.SetHasCommitted(false);
@@ -365,10 +399,12 @@ TEST_F(WebPerformanceMetricsTabHelperTest,
   // The page keeps accumulating interactions, and the buffered data (including
   // interactions recorded before the uncommitted navigation) is logged once
   // after a later navigation commits.
-  tab_helper->SetFrameInteractionData(web::kMainFakeFrameId,
-                                      {base::Milliseconds(140)},
-                                      /*interaction_count=*/2,
-                                      /*is_main_frame=*/true);
+  tab_helper->SetFrameInteractionData(
+      web::kMainFakeFrameId, {
+                                 .longest_durations = {base::Milliseconds(140)},
+                                 .interaction_count = 2,
+                                 .is_main_frame = true,
+                             });
 
   web::FakeNavigationContext committed_context;
   committed_context.SetHasCommitted(true);
@@ -464,30 +500,91 @@ TEST_F(WebPerformanceMetricsTabHelperFrameAttributionTest,
 }
 
 // Tests that a frame restored from the back/forward cache (reusing its frame
-// ID) is attributed to the restored page once it becomes available again.
+// ID) is attributed to the restored page once it becomes available again and
+// logged separately from the initial visit.
 TEST_F(WebPerformanceMetricsTabHelperFrameAttributionTest,
        FrameRestoredFromBackForwardCache_AttributedToRestoredPage) {
   ReportInteraction(kPageAMainFrameId, base::Milliseconds(80));
   NavigateTo(kPageBMainFrameId);
 
   // Navigating back restores page A with the same frame ID, logging the first
-  // visit of page A.
+  // visit of page A to the default histogram.
   NavigateTo(kPageAMainFrameId);
   histogram_tester_.ExpectUniqueTimeSample(
       web_performance_metrics::kAggregateInteractionToNextPaintHistogram,
       base::Milliseconds(80), 1);
 
-  ReportInteraction(kPageAMainFrameId, base::Milliseconds(120));
+  ReportInteraction(kPageAMainFrameId, base::Milliseconds(120),
+                    /*loaded_from_cache=*/true);
   DestroyWebState();
 
-  histogram_tester_.ExpectTimeBucketCount(
+  histogram_tester_.ExpectUniqueTimeSample(
       web_performance_metrics::kAggregateInteractionToNextPaintHistogram,
       base::Milliseconds(80), 1);
-  histogram_tester_.ExpectTimeBucketCount(
-      web_performance_metrics::kAggregateInteractionToNextPaintHistogram,
+  histogram_tester_.ExpectUniqueTimeSample(
+      web_performance_metrics::
+          kAggregateInteractionToNextPaintAfterBackForwardCacheRestoreHistogram,
       base::Milliseconds(120), 1);
-  histogram_tester_.ExpectTotalCount(
-      web_performance_metrics::kAggregateInteractionToNextPaintHistogram, 2);
+}
+
+// Tests that back/forward cache restored frames log to the
+// AfterBackForwardCacheRestore histograms, while a newly inserted (non-cached)
+// subframe still logs its per-frame metric under the default subframe
+// histogram.
+TEST_F(WebPerformanceMetricsTabHelperTest,
+       InteractionToNextPaint_AfterBackForwardCacheRestore) {
+  base::HistogramTester histogram_tester;
+  web::FakeWebState fake_web_state;
+  web::FakeWebFramesManager* web_frames_manager =
+      SetUpWebStateWithTabHelper(fake_web_state);
+  WebPerformanceMetricsTabHelper* tab_helper =
+      WebPerformanceMetricsTabHelper::FromWebState(&fake_web_state);
+
+  constexpr char kDynamicSubframeId[] = "2222";
+  web_frames_manager->AddWebFrame(
+      web::FakeWebFrame::Create(kDynamicSubframeId, /*is_main_frame=*/false));
+
+  tab_helper->SetFrameInteractionData(
+      web::kMainFakeFrameId, {
+                                 .longest_durations = {base::Milliseconds(90)},
+                                 .interaction_count = 1,
+                                 .is_main_frame = true,
+                                 .loaded_from_cache = true,
+                             });
+  tab_helper->SetFrameInteractionData(
+      web::kChildFakeFrameId,
+      {
+          .longest_durations = {base::Milliseconds(120)},
+          .interaction_count = 1,
+          .loaded_from_cache = true,
+      });
+  tab_helper->SetFrameInteractionData(
+      kDynamicSubframeId, {
+                              .longest_durations = {base::Milliseconds(160)},
+                              .interaction_count = 1,
+                          });
+
+  tab_helper->FlushInteractionToNextPaintMetrics();
+
+  histogram_tester.ExpectUniqueTimeSample(
+      web_performance_metrics::
+          kAggregateInteractionToNextPaintAfterBackForwardCacheRestoreHistogram,
+      base::Milliseconds(160), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      web_performance_metrics::
+          kInteractionToNextPaintMainFrameAfterBackForwardCacheRestoreHistogram,
+      base::Milliseconds(90), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      web_performance_metrics::
+          kInteractionToNextPaintSubFrameAfterBackForwardCacheRestoreHistogram,
+      base::Milliseconds(120), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      web_performance_metrics::kInteractionToNextPaintSubFrameHistogram,
+      base::Milliseconds(160), 1);
+  histogram_tester.ExpectTotalCount(
+      web_performance_metrics::kAggregateInteractionToNextPaintHistogram, 0);
+  histogram_tester.ExpectTotalCount(
+      web_performance_metrics::kInteractionToNextPaintMainFrameHistogram, 0);
 }
 
 // Tests that a subsequent cumulative snapshot from the same frame replaces the
@@ -495,16 +592,21 @@ TEST_F(WebPerformanceMetricsTabHelperFrameAttributionTest,
 TEST_F(WebPerformanceMetricsTabHelperFrameAttributionTest,
        HiddenSnapshotThenLaterSnapshot_LoggedOnceWithLatestValues) {
   // Snapshot sent when the tab was hidden.
-  tab_helper_->SetFrameInteractionData(kPageAMainFrameId,
-                                       {base::Milliseconds(300)},
-                                       /*interaction_count=*/60,
-                                       /*is_main_frame=*/true);
+  tab_helper_->SetFrameInteractionData(
+      kPageAMainFrameId, {
+                             .longest_durations = {base::Milliseconds(300)},
+                             .interaction_count = 60,
+                             .is_main_frame = true,
+                         });
   // The user returned to the tab and interacted more before leaving the page.
   tab_helper_->SetFrameInteractionData(
-      kPageAMainFrameId,
-      {base::Milliseconds(300), base::Milliseconds(200),
-       base::Milliseconds(100)},
-      /*interaction_count=*/99, /*is_main_frame=*/true);
+      kPageAMainFrameId, {
+                             .longest_durations = {base::Milliseconds(300),
+                                                   base::Milliseconds(200),
+                                                   base::Milliseconds(100)},
+                             .interaction_count = 99,
+                             .is_main_frame = true,
+                         });
 
   NavigateTo(kPageBMainFrameId);
   NavigateTo(kPageCMainFrameId);

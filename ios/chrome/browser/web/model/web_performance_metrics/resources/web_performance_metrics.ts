@@ -17,6 +17,10 @@ const WEB_PERFORMANCE_METRICS_HANDLER_NAME = 'WebPerformanceMetricsHandler';
 
 let loadedFromCache = false;
 
+// `performance.interactionCount` captured on BFCache restore `pageshow` so
+// restored visits only count interactions that occurred after restore.
+let interactionCountAtPageShow = 0;
+
 // Placeholder replaced at script injection time based on the state of
 // `kIOSWebPerformanceMetricsINP`.
 declare const gCrWebPlaceholderWebPerformanceMetricsINP: boolean;
@@ -75,9 +79,11 @@ function sendINPData(): void {
   // `performance.interactionCount` is undefined on WebKit versions prior to iOS
   // 26.2. Note that this property counts interactions under 16ms which
   // `PerformanceObserver` ignores, so `durations` may be empty when
-  // `interactionCount > 0`.
-  const interactionCount = performance.interactionCount ?? 0;
-  if (interactionCount === 0) {
+  // `interactionCount > 0`. Subtract the count captured on BFCache restore
+  // `pageshow` so only interactions from the current visit are counted.
+  const interactionCount =
+      (performance.interactionCount ?? 0) - interactionCountAtPageShow;
+  if (interactionCount <= 0) {
     return;
   }
   const response = {
@@ -85,6 +91,7 @@ function sendINPData(): void {
     'durations': interactionManager.getLongestDurations(),
     'interactionCount': interactionCount,
     'frameId': gCrWeb.getFrameId(),
+    'cached': loadedFromCache,
   };
   sendWebKitMessage(WEB_PERFORMANCE_METRICS_HANDLER_NAME, response);
 }
@@ -119,6 +126,10 @@ function processPageShowEvent(pageshow: PageTransitionEvent): void {
   if (pageshow.persisted) {
     loadedFromCache = true;
     registerInputEventListeners();
+    if (isWebPerformanceMetricsINPEnabled()) {
+      interactionManager.clear();
+      interactionCountAtPageShow = performance.interactionCount ?? 0;
+    }
   }
 }
 
@@ -127,7 +138,6 @@ function processPageHideEvent(): void {
   EVENT_TYPES.forEach((type) => {
     window.removeEventListener(type, processInputEvent, { capture: true });
   });
-  loadedFromCache = false;
 }
 
 // Sends INP data when the page visibility changes to hidden
