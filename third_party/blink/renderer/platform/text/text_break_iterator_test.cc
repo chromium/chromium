@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/platform/text/text_break_iterator.h"
 
+#include <cstdint>
+
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -89,16 +91,16 @@ TEST_F(TextBreakIteratorTest, PooledBreakIterator) {
   PooledBreakIterator it1 = AcquireLineBreakIterator(str, locale);
 
   // Get another and release. It should be a different instance than `it1`.
-  TextBreakIterator* ptr2;
+  uintptr_t ptr2_address;
   {
     PooledBreakIterator it2 = AcquireLineBreakIterator(str, locale);
     EXPECT_NE(it2.get(), it1.get());
-    ptr2 = it2.get();
+    ptr2_address = reinterpret_cast<uintptr_t>(it2.get());
   }
 
   // Because `it2` is released, `it3` should be the same instance as `it2`.
   PooledBreakIterator it3 = AcquireLineBreakIterator(str, locale);
-  EXPECT_EQ(it3.get(), ptr2);
+  EXPECT_EQ(reinterpret_cast<uintptr_t>(it3.get()), ptr2_address);
 }
 
 TEST_F(TextBreakIteratorTest, PooledCharacterBreakIterator) {
@@ -130,18 +132,18 @@ TEST_F(TextBreakIteratorTest, PooledCharacterBreakIterator) {
   ASSERT_TRUE(it1.iterator_);
 
   // Get another and release. It should be a different instance than `it1`.
-  TextBreakIterator* ptr2;
+  uintptr_t ptr2_address;
   {
     CharacterBreakIterator it2(str16);
     EXPECT_EQ(2, it2.Next());
     EXPECT_NE(it2.iterator_.get(), it1.iterator_.get());
-    ptr2 = it2.iterator_.get();
+    ptr2_address = reinterpret_cast<uintptr_t>(it2.iterator_.get());
   }
 
   // Because `it2` is released, `it3` should be the same instance as `it2`.
   CharacterBreakIterator it3(str16);
   EXPECT_EQ(2, it3.Next());
-  EXPECT_EQ(it3.iterator_.get(), ptr2);
+  EXPECT_EQ(reinterpret_cast<uintptr_t>(it3.iterator_.get()), ptr2_address);
 }
 
 static const LineBreakType all_break_types[] = {
