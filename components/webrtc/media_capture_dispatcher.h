@@ -9,6 +9,7 @@
 #include "base/observer_list.h"
 #include "content/public/browser/media_request_state.h"
 #include "content/public/browser/media_stream_request.h"
+#include "content/public/common/child_process_id.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 
@@ -52,8 +53,9 @@ class COMPONENT_EXPORT(COMPONENTS_WEBRTC_MEDIA_CAPTURE_DISPATCHER)
                                  const content::MediaRequestState state) {}
 
     // Handle an information update that a new stream is being created.
-    virtual void OnCreatingAudioStream(int render_process_id,
-                                       int render_frame_id) {}
+    virtual void OnCreatingAudioStream(
+        content::ChildProcessId render_process_id,
+        int render_frame_id) {}
   };
 
   // Returns the instance, or null if the embedder has not created it yet.

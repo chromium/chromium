@@ -40,6 +40,7 @@
 #include "content/public/browser/media_observer.h"
 #include "content/public/browser/media_request_state.h"
 #include "content/public/common/buildflags.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
@@ -228,7 +229,7 @@ class MockMediaObserver : public MediaObserver {
                     const GURL&,
                     blink::mojom::MediaStreamType,
                     MediaRequestState));
-  MOCK_METHOD2(OnCreatingAudioStream, void(int, int));
+  MOCK_METHOD2(OnCreatingAudioStream, void(ChildProcessId, int));
   MOCK_METHOD5(OnSetCapturingLinkSecured,
                void(int, int, int, blink::mojom::MediaStreamType, bool));
 };

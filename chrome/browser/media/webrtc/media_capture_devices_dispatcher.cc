@@ -307,8 +307,9 @@ void MediaCaptureDevicesDispatcher::OnMediaRequestStateChanged(
           page_request_id, stream_type, state));
 }
 
-void MediaCaptureDevicesDispatcher::OnCreatingAudioStream(int render_process_id,
-                                                          int render_frame_id) {
+void MediaCaptureDevicesDispatcher::OnCreatingAudioStream(
+    content::ChildProcessId render_process_id,
+    int render_frame_id) {
   if (BrowserThread::CurrentlyOn(BrowserThread::UI)) {
     OnCreatingAudioStreamOnUIThread(render_process_id, render_frame_id);
     return;
@@ -360,7 +361,7 @@ void MediaCaptureDevicesDispatcher::UpdateMediaRequestStateOnUIThread(
 }
 
 void MediaCaptureDevicesDispatcher::OnCreatingAudioStreamOnUIThread(
-    int render_process_id,
+    content::ChildProcessId render_process_id,
     int render_frame_id) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   for (auto& observer : observers()) {

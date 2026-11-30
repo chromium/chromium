@@ -6,6 +6,7 @@
 #define CONTENT_PUBLIC_BROWSER_MEDIA_OBSERVER_H_
 
 #include "content/public/browser/media_request_state.h"
+#include "content/public/common/child_process_id.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 
 class GURL;
@@ -32,7 +33,7 @@ class MediaObserver {
       MediaRequestState state) = 0;
 
   // Called when an audio stream is being created.
-  virtual void OnCreatingAudioStream(int render_process_id,
+  virtual void OnCreatingAudioStream(ChildProcessId render_process_id,
                                      int render_frame_id) = 0;
 
   // Called when the secure display link status of one or more consumers of this
