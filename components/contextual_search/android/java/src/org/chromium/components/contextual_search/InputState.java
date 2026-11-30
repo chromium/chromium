@@ -128,7 +128,10 @@ public class InputState {
 
     /** Returns the {@link InputTypeConfig} matching {@code inputSource}, or null if absent. */
     public @Nullable InputTypeConfig getInputTypeConfig(@InputSource int inputSource) {
-        for (InputTypeConfig config : getInputTypeConfigs()) {
+        // Index directly to avoid UnmodifiableList iterator allocations on each lookup.
+        List<InputTypeConfig> configs = getInputTypeConfigs();
+        for (int i = 0, size = configs.size(); i < size; i++) {
+            InputTypeConfig config = configs.get(i);
             if (config.getInputSourceValue() == inputSource) {
                 return config;
             }
@@ -146,7 +149,9 @@ public class InputState {
 
     /** Returns the {@link ToolConfig} matching {@code toolMode}, or null if absent. */
     public @Nullable ToolConfig getToolConfig(@ToolMode int toolMode) {
-        for (ToolConfig config : getToolConfigs()) {
+        List<ToolConfig> configs = getToolConfigs();
+        for (int i = 0, size = configs.size(); i < size; i++) {
+            ToolConfig config = configs.get(i);
             if (config.getToolValue() == toolMode) {
                 return config;
             }
@@ -172,7 +177,9 @@ public class InputState {
 
     /** Returns the {@link ModelConfig} matching {@code modelMode}, or null if absent. */
     public @Nullable ModelConfig getModelConfig(@ModelMode int modelMode) {
-        for (ModelConfig config : getModelConfigs()) {
+        List<ModelConfig> configs = getModelConfigs();
+        for (int i = 0, size = configs.size(); i < size; i++) {
+            ModelConfig config = configs.get(i);
             if (config.getModelValue() == modelMode) {
                 return config;
             }
