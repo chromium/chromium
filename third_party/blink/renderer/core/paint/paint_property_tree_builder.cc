@@ -56,7 +56,7 @@
 #include "third_party/blink/renderer/core/layout/table/layout_table_row.h"
 #include "third_party/blink/renderer/core/layout/table/layout_table_section.h"
 #include "third_party/blink/renderer/core/layout/transform_utils.h"
-#include "third_party/blink/renderer/core/overscroll/overscroll_area_tracker.h"
+#include "third_party/blink/renderer/core/overscroll/overscroll_utils.h"
 #include "third_party/blink/renderer/core/page/link_highlight.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/page/scrolling/snap_coordinator.h"
@@ -3610,45 +3610,15 @@ void FragmentPaintPropertyTreeBuilder::UpdateContentTranslation() {
     DCHECK(NeedsScrollAndScrollTranslation(
         object_, full_context_.direct_compositing_reasons));
 
-    Element* overscroll_container = box->IsOverscrollAreaParent()
-                                        ? To<PseudoElement>(box->GetNode())
-                                              ->UltimateOriginatingElement()
-                                              .GetOverscrollContainer()
-                                        : To<Element>(box->GetNode());
-    OverscrollAreaTracker* overscroll_area_tracker =
-        overscroll_container->GetOverscrollAreaTracker();
-    if (!overscroll_area_tracker ||
-        !overscroll_container->GetLayoutBox()
-             ->IsContentMovingOverscrollContainer()) {
+    std::optional<gfx::Point> scroll_origin =
+        OverscrollUtils::FindPrecedingPushScrollOrigin(*box);
+    if (!scroll_origin.has_value()) {
       OnClearTransform(properties_->ClearContentTranslation());
       return;
-    }
-
-    wtf_size_t index =
-        box->IsOverscrollAreaParent()
-            ? overscroll_area_tracker->DOMSortedElements().Find(
-                  To<PseudoElement>(box->GetNode())
-                      ->UltimateOriginatingElement())
-            : overscroll_area_tracker->DOMSortedElements().size();
-    // Offset by nearest non-overlay area parent origin.
-    if (index == 0) {
-      OnClearTransform(properties_->ClearContentTranslation());
-      return;
-    }
-
-    gfx::Point scroll_origin;
-    for (wtf_size_t i = index; i > 0; --i) {
-      PseudoElement* pseudo =
-          overscroll_area_tracker->DOMSortedElements()[i - 1]->GetPseudoElement(
-              kPseudoIdOverscrollAreaParent);
-      if (LayoutBox* layout_box = pseudo ? pseudo->GetLayoutBox() : nullptr) {
-        scroll_origin = layout_box->ScrollOrigin();
-        break;
-      }
     }
 
     TransformPaintPropertyNode::State state{
-        {gfx::Transform::MakeTranslation(scroll_origin.OffsetFromOrigin())}};
+        {gfx::Transform::MakeTranslation(scroll_origin->OffsetFromOrigin())}};
     auto effective_change_type = properties_->UpdateContentTranslation(
         *context_.current.transform, std::move(state));
     OnUpdateContentTranslation(effective_change_type);

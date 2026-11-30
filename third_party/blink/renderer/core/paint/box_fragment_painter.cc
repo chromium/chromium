@@ -41,7 +41,7 @@
 #include "third_party/blink/renderer/core/layout/pointer_events_hit_rules.h"
 #include "third_party/blink/renderer/core/layout/table/layout_table.h"
 #include "third_party/blink/renderer/core/layout/table/layout_table_cell.h"
-#include "third_party/blink/renderer/core/overscroll/overscroll_area_tracker.h"
+#include "third_party/blink/renderer/core/overscroll/overscroll_utils.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/paint/border_shape_utils.h"
 #include "third_party/blink/renderer/core/paint/box_background_paint_context.h"
@@ -3335,16 +3335,12 @@ gfx::Vector2d BoxFragmentPainter::PixelSnappedOverscrollOffset() const {
   gfx::Vector2d offset;
   const auto* layout_object = box_fragment_.GetLayoutObject();
   CHECK(layout_object);
-  if (auto* tracker =
-          To<Element>(layout_object->GetNode())->GetOverscrollAreaTracker()) {
-    for (const Element* element : tracker->DOMSortedElements()) {
-      PseudoElement* pseudo =
-          element->GetPseudoElement(kPseudoIdOverscrollAreaParent);
-      if (LayoutBox* layout_box = pseudo ? pseudo->GetLayoutBox() : nullptr) {
-        offset += layout_box->GetScrollableArea()->PixelSnappedScrollOffset();
-      }
-    }
-  }
+  OverscrollUtils::ForEachPushAreaParent(
+      *To<Element>(layout_object->GetNode()),
+      [&](const LayoutBox& area_parent_box) {
+        offset +=
+            area_parent_box.GetScrollableArea()->PixelSnappedScrollOffset();
+      });
   return offset;
 }
 

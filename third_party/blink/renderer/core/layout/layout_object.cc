@@ -136,6 +136,7 @@
 #include "third_party/blink/renderer/core/layout/table/layout_table_section.h"
 #include "third_party/blink/renderer/core/layout/unpositioned_float.h"
 #include "third_party/blink/renderer/core/overscroll/overscroll_area_tracker.h"
+#include "third_party/blink/renderer/core/overscroll/overscroll_utils.h"
 #include "third_party/blink/renderer/core/page/autoscroll_controller.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/paint/clip_path_clipper.h"
@@ -4505,31 +4506,21 @@ PhysicalOffset LayoutObject::OffsetFromOverscrollContainer(
     return PhysicalOffset();
   }
 
-  OverscrollAreaTracker* tracker =
-      To<Element>(container->GetNode())->GetOverscrollAreaTracker();
-  if (!tracker) {
-    return PhysicalOffset();
-  }
-  const VectorOf<Element>& overscroll_areas = tracker->DOMSortedElements();
   // If we have a non-overlay overscroll area, the content is shifted by the
   // scroll of all overscroll areas, and each individual overscroll area is
   // shifted by each one before it.
-  wtf_size_t affecting_overscroll_areas =
+  const Element* stop_before =
       IsOverscrollAreaParent()
-          ? overscroll_areas.Find(
-                &To<PseudoElement>(GetNode())->UltimateOriginatingElement())
-          : overscroll_areas.size();
-  CHECK_LE(affecting_overscroll_areas, overscroll_areas.size());
+          ? &To<PseudoElement>(GetNode())->UltimateOriginatingElement()
+          : nullptr;
 
   PhysicalOffset offset;
-  for (wtf_size_t i = 0; i < affecting_overscroll_areas; ++i) {
-    auto* area_parent =
-        overscroll_areas[i]->GetPseudoElement(kPseudoIdOverscrollAreaParent);
-    if (auto* area_parent_object =
-            area_parent ? area_parent->GetLayoutObject() : nullptr) {
-      offset += OffsetFromScrollableContainer(area_parent_object, mode);
-    }
-  }
+  OverscrollUtils::ForEachPushAreaParent(
+      *To<Element>(container->GetNode()),
+      [&](const LayoutBox& area_parent_box) {
+        offset += OffsetFromScrollableContainer(&area_parent_box, mode);
+      },
+      stop_before);
   return offset;
 }
 
