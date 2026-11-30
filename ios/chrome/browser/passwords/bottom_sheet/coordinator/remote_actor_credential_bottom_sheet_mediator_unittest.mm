@@ -38,6 +38,7 @@
 #import "ios/chrome/browser/passwords/model/remote_actor/proto/remote_actor_password_upload_request.pb.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_credential_sharing_delegate_bridge.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/test/fake_remote_actor_credential_sharing_service.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
@@ -81,22 +82,6 @@ struct MediatorDependencies {
   raw_ptr<password_manager::PasswordManagerClient> client = nullptr;
   raw_ptr<password_manager::RemoteActorCredentialSharingService>
       sharing_service = nullptr;
-};
-
-// Sharing service that hands each share's completion callback to the test.
-class FakeRemoteActorCredentialSharingService
-    : public password_manager::RemoteActorCredentialSharingService {
- public:
-  void SharePassword(const ShareParameters& params,
-                     SharePasswordCallback callback) override {
-    last_actor_oauth_client_id = params.actor_oauth_client_id;
-    last_task_namespace_id = params.task_namespace_id;
-    share_callback = std::move(callback);
-  }
-
-  std::string last_actor_oauth_client_id;
-  std::optional<int> last_task_namespace_id;
-  SharePasswordCallback share_callback;
 };
 
 }  // namespace
@@ -164,8 +149,8 @@ class RemoteActorCredentialBottomSheetMediatorTest : public PlatformTest {
                       .sharing_service = sharing_service});
   }
 
-  // Starts a mediator with a saved credential and selects it, leaving
-  // `sharing_service_.share_callback` pending.
+  // Starts a mediator with a saved credential and selects it, leaving a pending
+  // share in `sharing_service_`.
   void StartShareAndSelectCredential() {
     base::test::TestFuture<void> added_future;
     account_store_->AddLogin(password_manager::FromPasswordForm(
@@ -190,7 +175,7 @@ class RemoteActorCredentialBottomSheetMediatorTest : public PlatformTest {
 
     OCMExpect([consumer_ setLoading:YES]);
     [mediator_ didSelectCredentialAtIndex:0];
-    ASSERT_TRUE(sharing_service_.share_callback);
+    ASSERT_TRUE(sharing_service_.HasPendingShare());
     EXPECT_OCMOCK_VERIFY(consumer_);
   }
 
@@ -205,7 +190,7 @@ class RemoteActorCredentialBottomSheetMediatorTest : public PlatformTest {
     }
 
     OCMExpect([consumer_ showConfirmationState]);
-    std::move(sharing_service_.share_callback).Run(/*success=*/true);
+    sharing_service_.CompleteShare(/*success=*/true);
     EXPECT_OCMOCK_VERIFY(consumer_);
   }
 
@@ -292,9 +277,10 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
   password_manager::RemoteActorConfig expected_config =
       password_manager::GetRemoteActorConfig(
           password_manager::RemoteActorType::kGemini);
-  EXPECT_EQ(sharing_service_.last_actor_oauth_client_id,
+  ASSERT_TRUE(sharing_service_.last_params().has_value());
+  EXPECT_EQ(sharing_service_.last_params()->actor_oauth_client_id,
             expected_config.oauth_client_id);
-  EXPECT_EQ(sharing_service_.last_task_namespace_id,
+  EXPECT_EQ(sharing_service_.last_params()->task_namespace_id,
             expected_config.task_namespace_id);
   EXPECT_OCMOCK_VERIFY(delegate_);
 
@@ -340,7 +326,7 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
                                     kUserCancelledDialog]);
   [mediator_ didCancel];
   [mediator_ disconnect];
-  std::move(sharing_service_.share_callback).Run(/*success=*/true);
+  sharing_service_.CompleteShare(/*success=*/true);
   task_environment_.FastForwardUntilNoTasksRemain();
 
   histogram_tester.ExpectUniqueSample(

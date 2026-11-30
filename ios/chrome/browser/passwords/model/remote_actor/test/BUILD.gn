@@ -23,3 +23,16 @@ source_set("test_support") {
     "Security.framework",
   ]
 }
+
+source_set("fake_remote_actor_credential_sharing_service") {
+  testonly = true
+  sources = [
+    "fake_remote_actor_credential_sharing_service.h",
+    "fake_remote_actor_credential_sharing_service.mm",
+  ]
+  public_deps = [
+    "//base/test:test_support",
+    "//components/password_manager/core/browser/remote_actor",
+  ]
+  deps = [ "//base" ]
+}
