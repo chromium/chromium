@@ -62,9 +62,8 @@ class ContextualTasksEligibilityManager
   static ContextualTasksEligibilityManager* GetForProfile(Profile* profile);
 
   // Returns true if the Contextual Tasks side panel is available to the user
-  // (when the Contextual Tasks UI feature and page content sharing settings
-  // are enabled; on Android, signed-out users also require
-  // `kAllowSignedOutUserInDesktopAndroid`).
+  // (either meeting eligibility criteria without requiring AIM eligibility, or
+  // when Lens side panel unification is enabled for signed-out users).
   virtual bool IsSidePanelAvailable() const;
 
   // Runs `callback` with the eligibility status when the eligibility changes.

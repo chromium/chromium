@@ -247,8 +247,10 @@ bool IsContentSharingEnabled(
 bool IsCreateImagesEnabled(Profile* profile);
 bool IsDeepSearchEnabled(Profile* profile);
 
-// Returns true on non-Android platforms if `profile` is non-null and
-// Contextual Tasks UI is enabled.
+// Returns true if Contextual Tasks experiments are enabled and the user meets
+// the required authentication criteria (signed in with valid credentials and
+// synchronized primary account in cookie jar, or signed-out usage is explicitly
+// allowed).
 bool AreContextualTasksEligible(Profile* profile);
 
 // Helper to create a QueryControllerConfigParams object from the feature
