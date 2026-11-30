@@ -188,7 +188,7 @@ TEST_F(WidgetDelegateTest, RotatePaneFocusFromView) {
   auto* v4 = pane2->AddChildView(std::make_unique<View>());
   v4->SetFocusBehavior(View::FocusBehavior::ALWAYS);
 
-  std::vector<raw_ptr<views::View, DanglingUntriaged>> panes;
+  View::Views panes;
   panes.push_back(pane1);
   panes.push_back(pane2);
   delegate.SetAccessiblePanes(panes);

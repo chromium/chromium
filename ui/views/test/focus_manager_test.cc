@@ -105,8 +105,7 @@ void FocusManagerTest::RemoveNativeViewFocusChangeListener(
   widget_focus_change_listener_ = nullptr;
 }
 
-void FocusManagerTest::SetAccessiblePanes(
-    const std::vector<raw_ptr<View>>& panes) {
+void FocusManagerTest::SetAccessiblePanes(const View::Views& panes) {
   accessible_panes_ = panes;
 }
 

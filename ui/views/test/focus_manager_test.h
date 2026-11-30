@@ -13,6 +13,7 @@
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/focus/native_view_focus_manager.h"
 #include "ui/views/test/views_test_base.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 
@@ -55,14 +56,14 @@ class FocusManagerTest : public ViewsTestBase, public WidgetDelegate {
   void RemoveNativeViewFocusChangeListener(NativeViewFocusChangeListener* listener);
 
   // For testing FocusManager::RotatePaneFocus().
-  void SetAccessiblePanes(const std::vector<raw_ptr<View>>& panes);
+  void SetAccessiblePanes(const View::Views& panes);
 
  private:
   std::unique_ptr<Widget> widget_;
   raw_ptr<View> contents_view_ = nullptr;
   raw_ptr<FocusChangeListener> focus_change_listener_ = nullptr;
   raw_ptr<NativeViewFocusChangeListener> widget_focus_change_listener_ = nullptr;
-  std::vector<raw_ptr<View>> accessible_panes_;
+  View::Views accessible_panes_;
 };
 
 using ViewPair = std::pair<View*, View*>;
