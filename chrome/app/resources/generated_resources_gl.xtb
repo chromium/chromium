@@ -2584,6 +2584,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="3771721161825963003">Mostrar pestanas en vertical</translation>
 <translation id="3771851622616482156">Pecharase sesión neste sitio, aínda que o teñas aberto en pestanas</translation>
 <translation id="3772951945682043324">Non hai ningunha pestana pechada recentemente</translation>
+<translation id="3775389358290351377">Cambiar de provedor (Tabulador)</translation>
 <translation id="3775432569830822555">Certificado do servidor SSL</translation>
 <translation id="3776508619697147021">Os sitios poden pedirche permiso para descargar automaticamente varios ficheiros</translation>
 <translation id="3776796446459804932">Esta extensión infrinxe a política de Chrome Web Store.</translation>
@@ -3049,6 +3050,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="429530814437327574">Mostrar en pilla</translation>
 <translation id="4296632172536745000">O teu contrasinal orixinal para este sitio atopouse nunha violación da seguranza dos datos pública. O <ph name="DATE" /> pedícheslle ao <ph name="BRAND" /> que che cambiase automaticamente o contrasinal.</translation>
 <translation id="42981349822642051">Ampliar</translation>
+<translation id="4298381759837744019">Buscar "<ph name="QUERY" />" na configuración</translation>
 <translation id="4298660926525614540">Nomes dos dispositivos de almacenamento extraíbles</translation>
 <translation id="4299022904780065004">Nova ventá do modo de &amp;incógnito</translation>
 <translation id="4301231341924904092">Cambiar por min</translation>
@@ -4285,6 +4287,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="5689516760719285838">Localización</translation>
 <translation id="568984110402742489">Non se puideron enviar os comentarios</translation>
 <translation id="5691772641933328258">Non se recoñeceu a impresión dixital</translation>
+<translation id="5693100627879528952">Máis información sobre a configuración do buscador e da busca en sitios</translation>
 <translation id="5693255400847650006">Estase utilizando o micrófono</translation>
 <translation id="5693806089748511108">As túas habilidades</translation>
 <translation id="5694689722959820210">Crear grupo de pestanas</translation>
