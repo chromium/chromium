@@ -131,8 +131,10 @@ struct NavigateParams {
   // The frame name to be used for the main frame.
   std::string frame_name;
 
-  // The browser-global ID of the frame to navigate, or the default invalid
-  // value for the main frame.
+  // The browser-global ID of the frame to navigate. The default invalid value
+  // denotes the primary main frame; the primary main frame may also be
+  // designated by its explicit ID (e.g. by
+  // `OpenURLParams::FromNavigationHandle()`).
   content::FrameTreeNodeId frame_tree_node_id;
 
   // Any redirect URLs that occurred for this navigation before |url|.

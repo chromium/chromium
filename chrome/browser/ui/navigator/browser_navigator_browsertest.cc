@@ -68,6 +68,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
@@ -3107,6 +3108,77 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
   EXPECT_TRUE(tab_strip_model->IsTabSelected(0));
   EXPECT_TRUE(tab_strip_model->IsTabSelected(1));
   EXPECT_FALSE(tab_strip_model->IsTabSelected(2));
+}
+
+// Verifies that re-issuing an in-flight main-frame navigation via
+// `OpenURLParams::FromNavigationHandle()` and `WebContents::OpenURL()` (which
+// populates an explicit primary main frame `FrameTreeNodeId` and routes
+// through `Navigate()` -> `LoadURLParamsFromNavigateParams()`) preserves
+// allowlisted `ChromeNavigationUIData` fields while resetting single-attempt
+// caller-supplied fields.
+IN_PROC_BROWSER_TEST_F(
+    BrowserNavigatorTest,
+    ReissuedMainFrameNavigationCarriesAllowlistedNavigationUIData) {
+  constexpr int64_t kBookmarkId = 42;
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL initial_url = embedded_test_server()->GetURL("/title1.html");
+  const GURL reissued_url = embedded_test_server()->GetURL("/title2.html");
+
+  content::WebContents* active_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_NE(nullptr, active_contents);
+
+  content::TestNavigationManager initial_navigation(active_contents,
+                                                    initial_url);
+  NavigateParams initial_params(MakeNavigateParams());
+  initial_params.url = initial_url;
+  initial_params.disposition = ui::mojom::WindowOpenDisposition::kCurrentTab;
+  initial_params.navigation_ui_data =
+      std::make_unique<ChromeNavigationUIData>();
+  initial_params.navigation_ui_data->set_bookmark_id(kBookmarkId);
+  initial_params.navigation_ui_data->set_force_no_https_upgrade(true);
+#if !BUILDFLAG(IS_ANDROID)
+  initial_params.navigation_ui_data->set_navigation_initiated_from_sync(true);
+#endif
+  Navigate(&initial_params);
+
+  ASSERT_TRUE(initial_navigation.WaitForRequestStart());
+  content::NavigationHandle* initial_handle =
+      initial_navigation.GetNavigationHandle();
+  ASSERT_NE(nullptr, initial_handle);
+  const auto* initial_ui_data = static_cast<const ChromeNavigationUIData*>(
+      initial_handle->GetNavigationUIData());
+  ASSERT_NE(nullptr, initial_ui_data);
+  EXPECT_EQ(kBookmarkId, initial_ui_data->bookmark_id());
+  EXPECT_FALSE(initial_ui_data->is_using_https_as_default_scheme());
+  EXPECT_TRUE(initial_ui_data->force_no_https_upgrade());
+#if !BUILDFLAG(IS_ANDROID)
+  EXPECT_TRUE(initial_ui_data->navigation_initiated_from_sync());
+#endif
+
+  content::OpenURLParams reissued_open_url_params =
+      content::OpenURLParams::FromNavigationHandle(initial_handle);
+  reissued_open_url_params.url = reissued_url;
+  EXPECT_EQ(active_contents->GetPrimaryMainFrame()->GetFrameTreeNodeId(),
+            reissued_open_url_params.frame_tree_node_id);
+
+  ASSERT_TRUE(initial_navigation.WaitForNavigationFinished());
+
+  TestNavigationUIDataObserver reissued_observer(reissued_url);
+  active_contents->OpenURL(reissued_open_url_params,
+                           /*navigation_handle_callback=*/{});
+  reissued_observer.Wait();
+  EXPECT_TRUE(reissued_observer.last_navigation_succeeded());
+
+  const ChromeNavigationUIData* reissued_ui_data =
+      reissued_observer.last_navigation_ui_data();
+  ASSERT_NE(nullptr, reissued_ui_data);
+  EXPECT_EQ(std::nullopt, reissued_ui_data->bookmark_id());
+  EXPECT_FALSE(reissued_ui_data->is_using_https_as_default_scheme());
+  EXPECT_FALSE(reissued_ui_data->force_no_https_upgrade());
+#if !BUILDFLAG(IS_ANDROID)
+  EXPECT_TRUE(reissued_ui_data->navigation_initiated_from_sync());
+#endif
 }
 
 class BrowserNavigatorTestAlwaysOnTop : public BrowserNavigatorTest {

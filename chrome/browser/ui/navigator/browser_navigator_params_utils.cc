@@ -117,15 +117,34 @@ content::NavigationController::LoadURLParams LoadURLParamsFromNavigateParams(
     content::WebContents* target_contents,
     NavigateParams* params) {
   auto load_url_params = LoadURLParamsFromNavigateParams(params);
-  if (target_contents && params->frame_tree_node_id.is_null()) {
-    load_url_params.navigation_ui_data =
-        CreateMainFrameNavigationUIData(*params);
+  if (target_contents) {
+    // `frame_tree_node_id` designates the frame to navigate in
+    // `target_contents`: null denotes the primary main frame, and a non-null ID
+    // denotes a specific frame, which can itself be the primary main frame
+    // (e.g. `OpenURLParams::FromNavigationHandle()` copies the ID of the source
+    // navigation). Both forms target the primary main frame.
+    //
+    // TODO(https://crbug.com/517725655): Move this check into a
+    // `NavigateParams` method (e.g. `TargetsPrimaryMainFrameOf(const
+    // content::WebContents&)`) so that the frame-targeting rule lives next to
+    // `frame_tree_node_id`, and decide whether it should also account for
+    // `frame_name`.
+    const bool is_main_frame =
+        params->frame_tree_node_id.is_null() ||
+        params->frame_tree_node_id ==
+            target_contents->GetPrimaryMainFrame()->GetFrameTreeNodeId();
+    if (is_main_frame) {
+      load_url_params.navigation_ui_data =
+          CreateMainFrameNavigationUIData(*params);
+    }
 
 #if BUILDFLAG(IS_ANDROID)
-    TabAndroid* tab_android = TabAndroid::FromWebContents(target_contents);
-    if (tab_android) {
-      load_url_params.override_user_agent =
-          tab_android->CalculateUserAgentOverrideOption(params->url);
+    if (params->frame_tree_node_id.is_null()) {
+      TabAndroid* tab_android = TabAndroid::FromWebContents(target_contents);
+      if (tab_android) {
+        load_url_params.override_user_agent =
+            tab_android->CalculateUserAgentOverrideOption(params->url);
+      }
     }
 #endif
   }

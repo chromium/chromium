@@ -17,7 +17,9 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/page_navigator.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -38,8 +40,6 @@
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "content/public/browser/navigation_entry.h"
-#include "content/public/browser/render_frame_host.h"
-#include "content/public/test/test_renderer_host.h"
 #endif
 
 using ::testing::_;
@@ -316,6 +316,69 @@ TEST_F(BrowserNavigatorParamsUtilsTest,
 #endif
 }
 
+// Verifies re-issued main-frame navigations carrying an explicit primary main
+// frame `FrameTreeNodeId` and `MaybeCreateForRedispatchedNavigation()` output
+// (as produced by `OpenURLParams::FromNavigationHandle()`) forward allowlisted
+// fields through `FillNavigateParamsFromOpenURLParams()` and
+// `LoadURLParamsFromNavigateParams()`.
+TEST_F(BrowserNavigatorParamsUtilsTest,
+       ForwardsClonedNavigationUIDataOnPrimaryMainFrameFallback) {
+  constexpr int64_t kBookmarkId = 123;
+
+  auto original_ui_data = std::make_unique<ChromeNavigationUIData>();
+  original_ui_data->set_bookmark_id(kBookmarkId);
+  original_ui_data->set_is_using_https_as_default_scheme(true);
+  original_ui_data->set_navigation_initiated_from_sync(true);
+
+  content::OpenURLParams fallback_open_url_params(
+      GURL(kUrl3), content::Referrer(),
+      web_contents()->GetPrimaryMainFrame()->GetFrameTreeNodeId(),
+      WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_TYPED,
+      /*is_renderer_initiated=*/false);
+  fallback_open_url_params.navigation_ui_data =
+      original_ui_data->MaybeCreateForRedispatchedNavigation();
+  ASSERT_NE(nullptr, fallback_open_url_params.navigation_ui_data);
+
+  NavigateParams fallback_params = NavigateParamsForTest(GURL(kUrl3));
+  fallback_params.FillNavigateParamsFromOpenURLParams(fallback_open_url_params);
+  ASSERT_FALSE(fallback_params.frame_tree_node_id.is_null());
+
+  auto fallback_load_params =
+      LoadURLParamsFromNavigateParams(web_contents(), &fallback_params);
+  ASSERT_NE(nullptr, fallback_load_params.navigation_ui_data);
+  const auto* fallback_ui_data = static_cast<const ChromeNavigationUIData*>(
+      fallback_load_params.navigation_ui_data.get());
+  EXPECT_FALSE(fallback_ui_data->is_bound_for_testing());
+  EXPECT_EQ(std::nullopt, fallback_ui_data->bookmark_id());
+  EXPECT_FALSE(fallback_ui_data->is_using_https_as_default_scheme());
+  EXPECT_FALSE(fallback_ui_data->force_no_https_upgrade());
+  EXPECT_TRUE(fallback_ui_data->navigation_initiated_from_sync());
+}
+
+// Verifies `LoadURLParamsFromNavigateParams()` does not populate
+// `navigation_ui_data` for subframe navigations.
+TEST_F(BrowserNavigatorParamsUtilsTest,
+       DoesNotPopulateNavigationUIDataForSubframeNavigations) {
+  auto main_params = NavigateParamsForTest(GURL(kUrl1));
+  auto main_load_url_params =
+      LoadURLParamsFromNavigateParams(web_contents(), &main_params);
+  web_contents()->GetController().LoadURLWithParams(main_load_url_params);
+  content::WebContentsTester::For(web_contents())->CommitPendingNavigation();
+
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+          ->AppendChild("subframe");
+  ASSERT_NE(nullptr, subframe);
+
+  auto subframe_params = NavigateParamsForTest(GURL(kUrl3));
+  subframe_params.frame_tree_node_id = subframe->GetFrameTreeNodeId();
+  subframe_params.is_using_https_as_default_scheme = true;
+
+  auto subframe_load_url_params =
+      LoadURLParamsFromNavigateParams(web_contents(), &subframe_params);
+  EXPECT_EQ(nullptr, subframe_load_url_params.navigation_ui_data);
+}
+
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(BrowserNavigatorParamsUtilsTest, OverridesUserAgentOnAndroid) {
   ASSERT_NE(tab_android(), nullptr);
@@ -334,6 +397,36 @@ TEST_F(BrowserNavigatorParamsUtilsTest, OverridesUserAgentOnAndroid) {
   EXPECT_EQ(LoadURLParamsFromNavigateParams(web_contents(), &params)
                 .override_user_agent,
             content::NavigationController::UA_OVERRIDE_TRUE);
+}
+
+// Verifies that Android's `override_user_agent` stays `UA_OVERRIDE_INHERIT`
+// when `frame_tree_node_id` explicitly names the primary main frame (so
+// widening the main-frame check only affects `ChromeNavigationUIData`
+// forwarding).
+TEST_F(BrowserNavigatorParamsUtilsTest,
+       DoesNotOverrideUserAgentForExplicitPrimaryMainFrameOnAndroid) {
+  ASSERT_NE(tab_android(), nullptr);
+  tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
+                                                       tab_android());
+  ASSERT_EQ(TabAndroid::FromWebContents(web_contents()), tab_android());
+
+  HostContentSettingsMap* content_settings =
+      HostContentSettingsMapFactory::GetForProfile(profile());
+  ASSERT_TRUE(content_settings);
+  content_settings->SetContentSettingDefaultScope(
+      GURL(kUrl1), GURL(kUrl1), ContentSettingsType::REQUEST_DESKTOP_SITE,
+      CONTENT_SETTING_ALLOW);
+
+  auto params = NavigateParamsForTest(GURL(kUrl1));
+  params.frame_tree_node_id =
+      web_contents()->GetPrimaryMainFrame()->GetFrameTreeNodeId();
+  ASSERT_FALSE(params.frame_tree_node_id.is_null());
+
+  auto load_url_params =
+      LoadURLParamsFromNavigateParams(web_contents(), &params);
+  EXPECT_NE(nullptr, load_url_params.navigation_ui_data);
+  EXPECT_EQ(load_url_params.override_user_agent,
+            content::NavigationController::UA_OVERRIDE_INHERIT);
 }
 
 TEST_F(BrowserNavigatorParamsUtilsTest,
