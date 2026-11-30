@@ -215,6 +215,13 @@ const CGFloat kButtonImageInset = 3;
 
 - (void)initializeButton {
   self.translatesAutoresizingMaskIntoConstraints = NO;
+  // The toolbar updates its buttons' visibility on its own trait changes, which
+  // can come before the buttons' traits update (e.g. when an iPhone Duo
+  // unfolds). Catch up once they do.
+  [self registerForTraitChanges:@[
+    [UITraitHorizontalSizeClass class], [UITraitVerticalSizeClass class]
+  ]
+                     withAction:@selector(updateHiddenInCurrentSizeClass)];
 }
 
 // Creates spotlightView if not done yet.

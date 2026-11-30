@@ -8,6 +8,7 @@
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/buttons_constants.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/legacy_toolbar_button.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/toolbar_button_visibility_configuration.h"
+#import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/toolbar_component_options.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/toolbar_configuration.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
@@ -261,4 +262,33 @@ TEST_F(ToolbarButtonTest, UnforcedButtonStaysHiddenForStateOrSizeClass) {
   toolbar_button_.forceHidden = NO;
   EXPECT_TRUE(toolbar_button_.hidden);
   EXPECT_FALSE([layout_guide_center referencedViewUnderName:kToolsMenuGuide]);
+}
+
+// Tests that a button updates its visibility, both ways, when either of its own
+// size classes changes, which can come after its toolbar's (e.g. when an iPhone
+// Duo unfolds).
+TEST_F(ToolbarButtonTest, VisibilityFollowsOwnSizeClassChanges) {
+  toolbar_button_.visibilityMask =
+      ToolbarComponentVisibilityCompactWidthRegularHeight;
+  id<UITraitOverrides> trait_overrides = toolbar_button_.traitOverrides;
+  trait_overrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  trait_overrides.verticalSizeClass = UIUserInterfaceSizeClassRegular;
+  [toolbar_button_ updateTraitsIfNeeded];
+  ASSERT_FALSE(toolbar_button_.hidden);
+
+  trait_overrides.horizontalSizeClass = UIUserInterfaceSizeClassRegular;
+  [toolbar_button_ updateTraitsIfNeeded];
+  EXPECT_TRUE(toolbar_button_.hidden);
+
+  trait_overrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  [toolbar_button_ updateTraitsIfNeeded];
+  EXPECT_FALSE(toolbar_button_.hidden);
+
+  trait_overrides.verticalSizeClass = UIUserInterfaceSizeClassCompact;
+  [toolbar_button_ updateTraitsIfNeeded];
+  EXPECT_TRUE(toolbar_button_.hidden);
+
+  trait_overrides.verticalSizeClass = UIUserInterfaceSizeClassRegular;
+  [toolbar_button_ updateTraitsIfNeeded];
+  EXPECT_FALSE(toolbar_button_.hidden);
 }
