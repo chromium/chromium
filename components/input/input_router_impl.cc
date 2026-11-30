@@ -820,6 +820,16 @@ void InputRouterImpl::FilterAndSendWebInputEvent(
   base::TaskAnnotator::MarkCurrentTaskAsInterestingForTracing();
 }
 
+bool InputRouterImpl::DecrementInFlightEventCountIfNeeded(
+    blink::mojom::InputEventResultSource source) {
+  if (source == blink::mojom::InputEventResultSource::kBrowser) {
+    return true;
+  }
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
+  client_->DecrementInFlightEventCount(source);
+  return static_cast<bool>(weak_this);
+}
+
 void InputRouterImpl::KeyboardEventHandled(
     const NativeWebKeyboardEventWithLatencyInfo& event,
     KeyboardEventCallback event_result_callback,
@@ -832,8 +842,9 @@ void InputRouterImpl::KeyboardEventHandled(
                WebInputEvent::GetName(event.event.GetType()), "ack",
                InputEventResultStateToString(state));
 
-  if (source != blink::mojom::InputEventResultSource::kBrowser)
-    client_->DecrementInFlightEventCount(source);
+  if (!DecrementInFlightEventCountIfNeeded(source)) {
+    return;
+  }
   event.latency.AddNewLatencyFrom(latency);
   std::move(event_result_callback).Run(event, source, state);
 
@@ -855,8 +866,9 @@ void InputRouterImpl::MouseEventHandled(
                WebInputEvent::GetName(event.event.GetType()), "ack",
                InputEventResultStateToString(state));
 
-  if (source != blink::mojom::InputEventResultSource::kBrowser)
-    client_->DecrementInFlightEventCount(source);
+  if (!DecrementInFlightEventCountIfNeeded(source)) {
+    return;
+  }
   event.latency.AddNewLatencyFrom(latency);
   std::move(event_result_callback).Run(event, source, state);
 }
@@ -879,8 +891,9 @@ void InputRouterImpl::TouchEventHandled(
                     InputEventResultStateToProto(state));
               });
 
-  if (source != blink::mojom::InputEventResultSource::kBrowser)
-    client_->DecrementInFlightEventCount(source);
+  if (!DecrementInFlightEventCountIfNeeded(source)) {
+    return;
+  }
   touch_event.latency.AddNewLatencyFrom(latency);
 
   // The SetTouchAction IPC occurs on a different channel so always
@@ -923,8 +936,9 @@ void InputRouterImpl::GestureEventHandled(
                     InputEventResultStateToProto(state));
               });
 
-  if (source != blink::mojom::InputEventResultSource::kBrowser)
-    client_->DecrementInFlightEventCount(source);
+  if (!DecrementInFlightEventCountIfNeeded(source)) {
+    return;
+  }
 
   if (overscroll) {
     DCHECK_EQ(WebInputEvent::Type::kGestureScrollUpdate,
@@ -952,8 +966,9 @@ void InputRouterImpl::MouseWheelEventHandled(
   TRACE_EVENT2("input", "InputRouterImpl::MouseWheelEventHandled", "type",
                WebInputEvent::GetName(event.event.GetType()), "ack",
                InputEventResultStateToString(state));
-  if (source != blink::mojom::InputEventResultSource::kBrowser)
-    client_->DecrementInFlightEventCount(source);
+  if (!DecrementInFlightEventCountIfNeeded(source)) {
+    return;
+  }
   event.latency.AddNewLatencyFrom(latency);
 
   if (overscroll) {

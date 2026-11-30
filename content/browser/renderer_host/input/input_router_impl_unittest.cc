@@ -10,9 +10,11 @@
 
 #include <memory>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -3151,6 +3153,251 @@ TEST_F(InputRouterImplTest,
           base::DoNothing(), dispatch_callback.callback);
 
   EXPECT_EQ(nullptr, input_router_);
+}
+
+TEST_F(InputRouterImplTest,
+       SynchronousDestructionDuringGestureEventDecrementInFlightCount) {
+  SimulateGestureEvent(WebInputEvent::Type::kGestureScrollBegin,
+                       blink::WebGestureDevice::kSyntheticAutoscroll);
+  SimulateGestureEvent(WebInputEvent::Type::kGestureScrollUpdate,
+                       blink::WebGestureDevice::kSyntheticAutoscroll);
+  DispatchedMessages dispatched_messages = GetAndResetDispatchedMessages();
+  ASSERT_EQ(2U, dispatched_messages.size());
+  ASSERT_TRUE(dispatched_messages[0]->ToEvent());
+  ASSERT_TRUE(dispatched_messages[1]->ToEvent());
+  ASSERT_EQ(2, client_->in_flight_event_count());
+
+  // Normal ack without destruction still delivers the gesture ack.
+  dispatched_messages[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kCompositorThread,
+      ui::LatencyInfo(), blink::mojom::InputEventResultState::kNotConsumed,
+      nullptr, nullptr);
+  ASSERT_NE(nullptr, input_router_);
+  ASSERT_EQ(1, client_->in_flight_event_count());
+  ASSERT_EQ(1U, disposition_handler_->GetAndResetAckCount());
+
+  // Synchronous destruction during DecrementInFlightEventCount must return
+  // before accessing gesture_event_queue_.
+  client_->set_on_decrement_in_flight_event_count_closure(base::BindOnce(
+      &InputRouterImplTestBase::DestroyInputRouter, base::Unretained(this)));
+  dispatched_messages[1]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kCompositorThread,
+      ui::LatencyInfo(), blink::mojom::InputEventResultState::kNotConsumed,
+      nullptr, nullptr);
+
+  EXPECT_EQ(nullptr, input_router_);
+  EXPECT_EQ(0, client_->in_flight_event_count());
+  EXPECT_EQ(0U, disposition_handler_->GetAndResetAckCount());
+}
+
+TEST_F(
+    InputRouterImplTest,
+    SynchronousDestructionDuringGestureEventWithOverscrollDecrementInFlightCount) {
+  SimulateGestureEvent(WebInputEvent::Type::kGestureScrollBegin,
+                       blink::WebGestureDevice::kTouchscreen);
+  DispatchedMessages dispatched_messages = GetAndResetDispatchedMessages();
+  ASSERT_EQ(1U, dispatched_messages.size());
+  ASSERT_TRUE(dispatched_messages[0]->ToEvent());
+  dispatched_messages[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kCompositorThread,
+      ui::LatencyInfo(), blink::mojom::InputEventResultState::kNotConsumed,
+      nullptr, nullptr);
+  ASSERT_EQ(1U, disposition_handler_->GetAndResetAckCount());
+
+  SimulateGestureEvent(WebInputEvent::Type::kGestureScrollUpdate,
+                       blink::WebGestureDevice::kTouchscreen);
+  dispatched_messages = GetAndResetDispatchedMessages();
+  // TouchScrollStarted is prepended before the first touchscreen
+  // GestureScrollUpdate.
+  ASSERT_EQ(2U, dispatched_messages.size());
+  ASSERT_TRUE(dispatched_messages[1]->ToEvent());
+  ASSERT_EQ(WebInputEvent::Type::kGestureScrollUpdate,
+            dispatched_messages[1]->ToEvent()->Event()->Event().GetType());
+  ASSERT_EQ(1, client_->in_flight_event_count());
+
+  client_->set_on_decrement_in_flight_event_count_closure(base::BindOnce(
+      &InputRouterImplTestBase::DestroyInputRouter, base::Unretained(this)));
+
+  auto overscroll = blink::mojom::DidOverscrollParams::New();
+  overscroll->accumulated_overscroll = gfx::Vector2dF(10.f, 0.f);
+  overscroll->latest_overscroll_delta = gfx::Vector2dF(10.f, 0.f);
+  dispatched_messages[1]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kCompositorThread,
+      ui::LatencyInfo(), blink::mojom::InputEventResultState::kNotConsumed,
+      std::move(overscroll), nullptr);
+
+  EXPECT_EQ(nullptr, input_router_);
+  EXPECT_EQ(0, client_->in_flight_event_count());
+  EXPECT_EQ(0U, disposition_handler_->GetAndResetAckCount());
+  EXPECT_EQ(gfx::Vector2dF(),
+            client_->GetAndResetOverscroll().accumulated_overscroll);
+}
+
+TEST_F(
+    InputRouterImplTest,
+    SynchronousDestructionDuringTouchEventWithTouchActionDecrementInFlightCount) {
+  auto touch_event_consumers = blink::mojom::TouchEventConsumers::New(
+      HasTouchEventHandlers(true), HasHitTestableScrollbar(false));
+  OnHasTouchEventConsumers(std::move(touch_event_consumers));
+  PressTouchPoint(1, 1);
+  SendTouchEvent();
+  DispatchedMessages dispatched_messages = GetAndResetDispatchedMessages();
+  ASSERT_EQ(1U, dispatched_messages.size());
+  ASSERT_TRUE(dispatched_messages[0]->ToEvent());
+  ASSERT_EQ(1, client_->in_flight_event_count());
+
+  client_->set_on_decrement_in_flight_event_count_closure(base::BindOnce(
+      &InputRouterImplTestBase::DestroyInputRouter, base::Unretained(this)));
+  dispatched_messages[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kCompositorThread,
+      ui::LatencyInfo(), blink::mojom::InputEventResultState::kNotConsumed,
+      nullptr, blink::mojom::TouchActionOptional::New(cc::TouchAction::kNone));
+
+  EXPECT_EQ(nullptr, input_router_);
+  EXPECT_EQ(0, client_->in_flight_event_count());
+  EXPECT_EQ(0U, disposition_handler_->GetAndResetAckCount());
+  EXPECT_EQ(cc::TouchAction::kAuto,
+            client_->GetAndResetCompositorAllowedTouchAction());
+}
+
+TEST_F(
+    InputRouterImplTest,
+    SynchronousDestructionDuringTouchEventWithoutTouchActionDecrementInFlightCount) {
+  auto touch_event_consumers = blink::mojom::TouchEventConsumers::New(
+      HasTouchEventHandlers(true), HasHitTestableScrollbar(false));
+  OnHasTouchEventConsumers(std::move(touch_event_consumers));
+  PressTouchPoint(1, 1);
+  SendTouchEvent();
+  MoveTouchPoint(0, 10, 10);
+  SendTouchEvent();
+  DispatchedMessages dispatched_messages = GetAndResetDispatchedMessages();
+  ASSERT_EQ(2U, dispatched_messages.size());
+  ASSERT_TRUE(dispatched_messages[0]->ToEvent());
+  ASSERT_TRUE(dispatched_messages[1]->ToEvent());
+  ASSERT_EQ(2, client_->in_flight_event_count());
+
+  // Normal ack without destruction delivers normally.
+  dispatched_messages[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kMainThread, ui::LatencyInfo(),
+      blink::mojom::InputEventResultState::kNotConsumed, nullptr, nullptr);
+  ASSERT_NE(nullptr, input_router_);
+  ASSERT_EQ(1, client_->in_flight_event_count());
+  ASSERT_EQ(1U, disposition_handler_->GetAndResetAckCount());
+
+  // Synchronous destruction with null touch_action must return before touching
+  // touch_event_queue_.ProcessTouchAck().
+  client_->set_on_decrement_in_flight_event_count_closure(base::BindOnce(
+      &InputRouterImplTestBase::DestroyInputRouter, base::Unretained(this)));
+  dispatched_messages[1]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kMainThread, ui::LatencyInfo(),
+      blink::mojom::InputEventResultState::kNotConsumed, nullptr, nullptr);
+
+  EXPECT_EQ(nullptr, input_router_);
+  EXPECT_EQ(0, client_->in_flight_event_count());
+  EXPECT_EQ(0U, disposition_handler_->GetAndResetAckCount());
+}
+
+TEST_F(
+    InputRouterImplTest,
+    SynchronousDestructionDuringMouseWheelEventWithOverscrollDecrementInFlightCount) {
+  SimulateWheelEvent(10, 10, 0, -5, 0, false, WebMouseWheelEvent::kPhaseBegan);
+  DispatchedMessages dispatched_messages = GetAndResetDispatchedMessages();
+  ASSERT_EQ(1U, dispatched_messages.size());
+  ASSERT_TRUE(dispatched_messages[0]->ToEvent());
+  ASSERT_EQ(1, client_->in_flight_event_count());
+
+  client_->set_on_decrement_in_flight_event_count_closure(base::BindOnce(
+      &InputRouterImplTestBase::DestroyInputRouter, base::Unretained(this)));
+
+  auto overscroll = blink::mojom::DidOverscrollParams::New();
+  overscroll->accumulated_overscroll = gfx::Vector2dF(0.f, 15.f);
+  overscroll->latest_overscroll_delta = gfx::Vector2dF(0.f, 5.f);
+  dispatched_messages[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kCompositorThread,
+      ui::LatencyInfo(), blink::mojom::InputEventResultState::kNotConsumed,
+      std::move(overscroll), nullptr);
+
+  EXPECT_EQ(nullptr, input_router_);
+  EXPECT_EQ(0, client_->in_flight_event_count());
+  EXPECT_EQ(0U, disposition_handler_->GetAndResetAckCount());
+  EXPECT_EQ(gfx::Vector2dF(),
+            client_->GetAndResetOverscroll().accumulated_overscroll);
+}
+
+TEST_F(
+    InputRouterImplTest,
+    SynchronousDestructionDuringMouseWheelEventWithoutOverscrollDecrementInFlightCount) {
+  SimulateWheelEvent(10, 10, 0, -5, 0, false, WebMouseWheelEvent::kPhaseBegan);
+  DispatchedMessages dispatched_messages = GetAndResetDispatchedMessages();
+  ASSERT_EQ(1U, dispatched_messages.size());
+  ASSERT_TRUE(dispatched_messages[0]->ToEvent());
+  ASSERT_EQ(1, client_->in_flight_event_count());
+
+  // Normal ack without destruction delivers normally.
+  dispatched_messages[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kCompositorThread,
+      ui::LatencyInfo(), blink::mojom::InputEventResultState::kConsumed,
+      nullptr, nullptr);
+  ASSERT_NE(nullptr, input_router_);
+  ASSERT_EQ(0, client_->in_flight_event_count());
+  ASSERT_EQ(1U, disposition_handler_->GetAndResetAckCount());
+
+  // Send a second blocking wheel event and destroy during decrement without
+  // overscroll params.
+  SimulateWheelEvent(10, 10, 0, -5, 0, false, WebMouseWheelEvent::kPhaseBegan);
+  dispatched_messages = GetAndResetDispatchedMessages();
+  ASSERT_EQ(1U, dispatched_messages.size());
+  ASSERT_TRUE(dispatched_messages[0]->ToEvent());
+  ASSERT_EQ(1, client_->in_flight_event_count());
+
+  client_->set_on_decrement_in_flight_event_count_closure(base::BindOnce(
+      &InputRouterImplTestBase::DestroyInputRouter, base::Unretained(this)));
+  dispatched_messages[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kCompositorThread,
+      ui::LatencyInfo(), blink::mojom::InputEventResultState::kNotConsumed,
+      nullptr, nullptr);
+
+  EXPECT_EQ(nullptr, input_router_);
+  EXPECT_EQ(0, client_->in_flight_event_count());
+  EXPECT_EQ(0U, disposition_handler_->GetAndResetAckCount());
+}
+
+TEST_F(InputRouterImplTest,
+       SynchronousDestructionDuringKeyboardEventDecrementInFlightCount) {
+  SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown);
+  DispatchedMessages dispatched_messages = GetAndResetDispatchedMessages();
+  ASSERT_EQ(1U, dispatched_messages.size());
+  ASSERT_TRUE(dispatched_messages[0]->ToEvent());
+  ASSERT_EQ(1, client_->in_flight_event_count());
+
+  client_->set_on_decrement_in_flight_event_count_closure(base::BindOnce(
+      &InputRouterImplTestBase::DestroyInputRouter, base::Unretained(this)));
+  dispatched_messages[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kMainThread, ui::LatencyInfo(),
+      blink::mojom::InputEventResultState::kNotConsumed, nullptr, nullptr);
+
+  EXPECT_EQ(nullptr, input_router_);
+  EXPECT_EQ(0, client_->in_flight_event_count());
+  EXPECT_EQ(0U, disposition_handler_->GetAndResetAckCount());
+}
+
+TEST_F(InputRouterImplTest,
+       SynchronousDestructionDuringMouseEventDecrementInFlightCount) {
+  SimulateMouseEvent(WebInputEvent::Type::kMouseDown, 10, 10);
+  DispatchedMessages dispatched_messages = GetAndResetDispatchedMessages();
+  ASSERT_EQ(1U, dispatched_messages.size());
+  ASSERT_TRUE(dispatched_messages[0]->ToEvent());
+  ASSERT_EQ(1, client_->in_flight_event_count());
+
+  client_->set_on_decrement_in_flight_event_count_closure(base::BindOnce(
+      &InputRouterImplTestBase::DestroyInputRouter, base::Unretained(this)));
+  dispatched_messages[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kMainThread, ui::LatencyInfo(),
+      blink::mojom::InputEventResultState::kNotConsumed, nullptr, nullptr);
+
+  EXPECT_EQ(nullptr, input_router_);
+  EXPECT_EQ(0, client_->in_flight_event_count());
+  EXPECT_EQ(0U, disposition_handler_->GetAndResetAckCount());
 }
 
 }  // namespace content

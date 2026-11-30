@@ -4,6 +4,8 @@
 
 #include "content/browser/renderer_host/input/mock_input_router_client.h"
 
+#include <utility>
+
 #include "components/input/input_router.h"
 #include "content/browser/scheduler/browser_ui_thread_scheduler.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -43,6 +45,9 @@ void MockInputRouterClient::IncrementInFlightEventCount() {
 void MockInputRouterClient::DecrementInFlightEventCount(
     blink::mojom::InputEventResultSource ack_source) {
   --in_flight_event_count_;
+  if (on_decrement_in_flight_event_count_closure_) {
+    std::move(on_decrement_in_flight_event_count_closure_).Run();
+  }
 }
 
 void MockInputRouterClient::DidOverscroll(
