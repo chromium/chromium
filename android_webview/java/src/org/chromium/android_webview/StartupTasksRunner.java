@@ -82,7 +82,6 @@ public final class StartupTasksRunner {
         public final long startTimeMs;
         public final long totalTimeTakenMs;
         public final long longestUiBlockingTaskTimeMs;
-        public final long wallClockTimeMs;
         public final @StartupMode int startupMode;
         public final @StartupCallSite int startCallSite;
         public final @StartupCallSite int finishCallSite;
@@ -91,7 +90,6 @@ public final class StartupTasksRunner {
             this.startTimeMs = runner.mStartupTimeMs;
             this.totalTimeTakenMs = runner.mTotalTimeTakenMs;
             this.longestUiBlockingTaskTimeMs = runner.mLongestUiBlockingTaskTimeMs;
-            this.wallClockTimeMs = SystemClock.uptimeMillis() - runner.mStartupTimeMs;
             this.startupMode = runner.calculateStartupMode();
             this.startCallSite = runner.mStartCallSite;
             this.finishCallSite = runner.mFinishCallSite;

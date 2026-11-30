@@ -38,8 +38,6 @@ public final class StartupMetrics {
             "Android.WebView.Startup.ChromiumInitTime.StartupMode";
     private static final String HISTOGRAM_INIT_REASON2 =
             "Android.WebView.Startup.CreationTime.InitReason2";
-    private static final String HISTOGRAM_WALL_CLOCK_TIME =
-            "Android.WebView.Startup.ChromiumInitTime.WallClockTime";
 
     // =========================================================================
     // Provider Init Creation Time Histograms
@@ -98,9 +96,6 @@ public final class StartupMetrics {
         RecordHistogram.recordTimesHistogram(
                 HISTOGRAM_LONGEST_UI_BLOCKING_TASK_TIME + startupModeSuffix,
                 timings.longestUiBlockingTaskTimeMs);
-        RecordHistogram.recordTimesHistogram(HISTOGRAM_WALL_CLOCK_TIME, timings.wallClockTimeMs);
-        RecordHistogram.recordTimesHistogram(
-                HISTOGRAM_WALL_CLOCK_TIME + startupModeSuffix, timings.wallClockTimeMs);
 
         // Record traces
         TraceEvent.webViewStartupStartChromiumLocked(
