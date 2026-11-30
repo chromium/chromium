@@ -760,8 +760,11 @@ inline constexpr char kContextualTasksSearchCapabilitiesHeaderName[] =
 //              the tab picker based on eligible open tabs.
 // Version 1.2: Adds `has_explicit_context` on `OnContextStateChanged` to
 //              distinguish explicit user context from auto-attached context.
+// Version 1.3: `lens_button.html` omits the host hover layer so the AIM host
+//              can expand the iframe to 46px to unclip the native keyboard
+//              focus ring.
 inline constexpr char kContextualTasksSearchCapabilitiesDefaultVersion[] =
-    "1.2";
+    "1.3";
 
 extern const base::FeatureParam<std::string>
     kContextualTasksSearchCapabilitiesVersion;
