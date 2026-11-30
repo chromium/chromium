@@ -6,6 +6,7 @@
 #include <string>
 
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/path_service.h"
@@ -49,6 +50,7 @@
 #include "components/search_engines/template_url_service.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/preloading.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
@@ -83,7 +85,13 @@
 #include "chrome/browser/ui/omnibox/omnibox_view.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
-#endif  // BUILDFLAG(IS_ANDROID)
+#else
+#include "chrome/browser/android/tab_android.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace page_load_metrics {
 
@@ -404,10 +412,30 @@ class SearchPreloadUnifiedBrowserTest : public PlatformBrowserTest,
           content::TestNavigationObserver::WaitEvent::kLoadStopped) {
     content::TestNavigationObserver observer(GetActiveWebContents());
     observer.set_wait_event(wait_event);
+#if BUILDFLAG(IS_ANDROID)
+    // TODO(crbug.com/590448781): Remove this workaround once
+    // `TabWebContentsDelegateAndroid::OpenURLFromTab()` applies
+    // `TabAndroid::CalculateUserAgentOverrideOption()` for browser-initiated
+    // in-tab navigations.
+    content::NavigationController::LoadURLParams params(expected_prerender_url);
+    params.transition_type = ui::PageTransitionFromInt(
+        ui::PAGE_TRANSITION_GENERATED | ui::PAGE_TRANSITION_FROM_ADDRESS_BAR);
+    if (base::FeatureList::IsEnabled(
+            features::kPreloadingRespectUserAgentOverride)) {
+      if (TabAndroid* tab =
+              TabAndroid::FromWebContents(GetActiveWebContents())) {
+        params.override_user_agent =
+            tab->CalculateUserAgentOverrideOption(expected_prerender_url);
+      }
+    }
+
+    GetActiveWebContents()->GetController().LoadURLWithParams(params);
+#else
     prerender_helper().NavigatePrimaryPageAsync(
         expected_prerender_url,
         ui::PageTransitionFromInt(ui::PAGE_TRANSITION_GENERATED |
                                   ui::PAGE_TRANSITION_FROM_ADDRESS_BAR));
+#endif
     observer.Wait();
   }
 
@@ -1056,15 +1084,7 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
 // Tests the prerender works well when running in the
 // `StreamingSearchPrefetchURLLoader::serving_from_data_` mode, even if the
 // server is slow.
-// TODO(crbug.com/590448781): Re-enable once Android Desktop UA override
-// mismatch (b/587601601) is resolved.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_ChunkedResponseBody DISABLED_ChunkedResponseBody
-#else
-#define MAYBE_ChunkedResponseBody ChunkedResponseBody
-#endif
-IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
-                       MAYBE_ChunkedResponseBody) {
+IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest, ChunkedResponseBody) {
   base::HistogramTester histogram_tester;
   set_service_deferral_type(
       SearchPreloadTestResponseDeferralType::kDeferChunkedResponseBody);
@@ -1119,6 +1139,51 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
   EXPECT_EQ(0, prerender_helper().GetRequestCount(expected_prerender_url));
   EXPECT_EQ(1, prerender_helper().GetRequestCount(expected_prefetch_url));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+// Verifies that prerender activation succeeds when
+// `ContentSettingsType::REQUEST_DESKTOP_SITE` is explicitly allowed for the
+// search URL (which triggers a User-Agent override on Android).
+//
+// Regression test for crbug.com/590448781.
+IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
+                       ActivateWithRequestDesktopSite) {
+  const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(GetActiveWebContents());
+  ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), kInitialUrl));
+  SetUpContext();
+
+  std::string search_query = "pre";
+  std::string prerender_query = "prerender";
+  GURL expected_prerender_url =
+      GetSearchUrl(prerender_query, UrlType::kPrerender);
+
+  HostContentSettingsMap* content_settings =
+      HostContentSettingsMapFactory::GetForProfile(GetProfile());
+  ASSERT_TRUE(content_settings);
+  content_settings->SetContentSettingDefaultScope(
+      expected_prerender_url, expected_prerender_url,
+      ContentSettingsType::REQUEST_DESKTOP_SITE, CONTENT_SETTING_ALLOW);
+
+  content::test::PrerenderHostRegistryObserver registry_observer(
+      *GetActiveWebContents());
+  ChangeAutocompleteResult(search_query, prerender_query,
+                           PrerenderHint::kEnabled, PrefetchHint::kEnabled);
+  registry_observer.WaitForTrigger(expected_prerender_url);
+  content::test::PrerenderHostObserver prerender_observer(
+      *GetActiveWebContents(), expected_prerender_url);
+
+  NavigateToPrerenderedResult(expected_prerender_url);
+  prerender_observer.WaitForActivation();
+
+  content::NavigationEntry* committed_entry =
+      GetActiveWebContents()->GetController().GetLastCommittedEntry();
+  ASSERT_TRUE(committed_entry);
+  EXPECT_EQ(base::FeatureList::IsEnabled(
+                features::kPreloadingRespectUserAgentOverride),
+            committed_entry->GetIsOverridingUserAgent());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 // Tests prerender is cancelled after SearchPrefetchService cancels prefetch
 // requests.

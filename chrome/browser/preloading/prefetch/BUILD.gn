@@ -41,6 +41,8 @@ source_set("test_support") {
   ]
 
   deps = [
+    "//components/content_settings/core/browser",
+    "//components/content_settings/core/common",
     "//components/omnibox/browser",
     "//content/public/browser",
   ]
@@ -68,6 +70,7 @@ source_set("platform_browser_tests") {
     ":test_support",
     "//chrome/browser:browser_features",
     "//chrome/browser/autocomplete",
+    "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/page_load_metrics",
     "//chrome/browser/preloading",
     "//chrome/browser/preloading:test_support",
@@ -97,7 +100,9 @@ source_set("platform_browser_tests") {
     "//chrome/test/data/simple.html",
     "//chrome/test/data/title1.html",
   ]
-  if (!is_android) {
+  if (is_android) {
+    deps += [ "//chrome/browser/android:tabs_public" ]
+  } else {
     deps += [
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui/location_bar",
