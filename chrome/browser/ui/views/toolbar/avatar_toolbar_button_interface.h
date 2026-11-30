@@ -16,7 +16,6 @@
 #include "components/signin/public/base/signin_buildflags.h"
 #include "ui/views/bubble/bubble_anchor.h"
 
-class BrowserWindowInterface;
 class Profile;
 
 namespace views {
@@ -68,11 +67,6 @@ class AvatarToolbarButtonInterface {
   // `keep_visible` while the avatar button itself stays hidden. If `this` is
   // destroyed before becoming visible, `callback` is not invoked.
   virtual void RunWhenVisible(WhenVisibleCallback callback) = 0;
-
-  // Returns the anchor to use for avatar button bubbles.
-  // TODO(crbug.com/580760684): Remove once all callers are migrated to
-  // RunWhenVisible().
-  static views::BubbleAnchor GetBubbleAnchor(BrowserWindowInterface& browser);
 
   virtual void ButtonPressed(bool is_source_accelerator) = 0;
 
