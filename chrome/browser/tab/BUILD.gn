@@ -190,6 +190,7 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/tab/StorageLoadedDataUnitTest.java",
     "java/src/org/chromium/chrome/browser/tab/TabArchiveSettingsTest.java",
     "java/src/org/chromium/chrome/browser/tab/TabAssociatedAppTest.java",
+    "java/src/org/chromium/chrome/browser/tab/TabAttributesTest.java",
     "java/src/org/chromium/chrome/browser/tab/TabContextMenuDataUnitTest.java",
     "java/src/org/chromium/chrome/browser/tab/TabDragStateDataTest.java",
     "java/src/org/chromium/chrome/browser/tab/TabIdManagerTest.java",
