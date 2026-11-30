@@ -31,7 +31,6 @@
 #include "components/optimization_guide/core/delivery/prediction_model_store.h"
 #include "components/optimization_guide/optimization_guide_internals/webui/optimization_guide_internals.mojom.h"
 #include "components/optimization_guide/proto/models.pb.h"
-#include "url/origin.h"
 
 namespace network {
 class SharedURLLoaderFactory;
@@ -47,6 +46,7 @@ using UnzipperFactory =
     base::RepeatingCallback<mojo::PendingRemote<mojom::Unzipper>()>;
 }  // namespace unzip
 
+class GURL;
 class OptimizationGuideLogger;
 class PrefService;
 
@@ -234,7 +234,8 @@ class PredictionManager : public PredictionModelDownloadObserver,
   // version already exists in the model store.
   bool ShouldDownloadNewModel(const proto::PredictionModel& model) const;
 
-  // Starts the model download for |optimization_target| from |download_url|.
+  // Starts the model download for `optimization_target` from `download_url`,
+  // provided `download_url` is a valid HTTPS URL.
   void StartModelDownload(proto::OptimizationTarget optimization_target,
                           const GURL& download_url);
 

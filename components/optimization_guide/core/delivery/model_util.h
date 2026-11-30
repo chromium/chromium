@@ -17,6 +17,8 @@
 #include "components/optimization_guide/core/delivery/model_enums.h"
 #include "components/optimization_guide/proto/models.pb.h"
 
+class GURL;
+
 namespace optimization_guide {
 
 // Returns the string than can be used to record histograms for the optimization
@@ -78,6 +80,9 @@ bool IsPredictionModelVersionInKillSwitch(
 // Returns the model info parsed from `model_info_path`.
 std::optional<proto::ModelInfo> ParseModelInfoFromFile(
     const base::FilePath& model_info_path);
+
+// Returns whether `url` is a valid URL for downloading a prediction model.
+bool IsValidModelDownloadURL(const GURL& url);
 
 }  // namespace optimization_guide
 
