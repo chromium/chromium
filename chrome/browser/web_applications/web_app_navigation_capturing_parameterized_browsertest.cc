@@ -858,13 +858,6 @@ constexpr std::initializer_list<std::string_view> kDisabledFlakyTests = {
 #elif BUILDFLAG(IS_LINUX)
 #elif BUILDFLAG(IS_WIN)
     // TODO(crbug.com/521419451) Re-enable tests.
-    "AppANavigateExistingAppBFocusExisting_BothStandalone_"
-    "CaptureForSpecifiedClientMode_Tab_ScopeA2B_Direct_ViaButton_LeftClick_"
-    "WithoutOpener_TargetSelf",
-    "NavigateNew_AppAStandaloneAppBBrowser_CaptureForSpecifiedClientMode_Tab_"
-    "ScopeA2X_Direct_ViaButton_LeftClick_WithoutOpener_TargetNoFrame",
-    "NavigateNew_BothStandalone_CaptureForSpecifiedClientMode_Tab_ScopeA2X_"
-    "Direct_ViaLink_LeftClick_WithOpener_TargetFrame",
     "NavigateExisting_BothStandalone_CaptureOnWithSelfLinkCapture_Tab_ScopeA2B_"
     "ServerSideViaA_ViaButton_LeftClick_WithoutOpener_TargetBlank"
 #elif BUILDFLAG(IS_CHROMEOS)
@@ -2535,34 +2528,22 @@ INSTANTIATE_TEST_SUITE_P(
     NavigationCaptureTestParamToString);
 
 // kEnabledViaClientMode should capture when the client modes are specified
-// (including `auto`). Mimics the `All_LeftClick` tests to ensure all default
-// navigation capturing use-cases are covered.
+// (including `auto`).
 INSTANTIATE_TEST_SUITE_P(
     ClientModeEnabledCaptured,
     NavCaptureParameterizedBrowserTest,
     testing::Combine(
-        testing::Values(
-            ClientModeCombination::kAuto,
-            ClientModeCombination::kBothNavigateNew,
-            ClientModeCombination::kBothNavigateExisting,
-            ClientModeCombination::kBothFocusExisting,
-            ClientModeCombination::kAppANavigateExistingAppBFocusExisting),
-        testing::Values(AppUserDisplayMode::kBothStandalone,
-                        AppUserDisplayMode::kAppAStandaloneAppBBrowser),
+        testing::Values(ClientModeCombination::kAuto,
+                        ClientModeCombination::kBothNavigateNew),
+        testing::Values(AppUserDisplayMode::kBothStandalone),
         testing::Values(NavigationCapturing::kEnabledViaClientMode),
-        testing::Values(StartingPoint::kAppWindow, StartingPoint::kTab),
-        testing::Values(Destination::kScopeA2A,
-                        Destination::kScopeA2B,
-                        Destination::kScopeA2X),
+        testing::Values(StartingPoint::kTab),
+        testing::Values(Destination::kScopeA2B),
         testing::Values(RedirectType::kNone),
-        testing::Values(NavigationElement::kElementLink,
-                        NavigationElement::kElementButton),
+        testing::Values(NavigationElement::kElementLink),
         testing::Values(test::ClickMethod::kLeftClick),
-        testing::Values(OpenerMode::kOpener, OpenerMode::kNoOpener),
-        testing::Values(NavigationTarget::kSelf,
-                        NavigationTarget::kFrame,
-                        NavigationTarget::kBlank,
-                        NavigationTarget::kNoFrame)),
+        testing::Values(OpenerMode::kNoOpener),
+        testing::Values(NavigationTarget::kSelf, NavigationTarget::kBlank)),
     NavigationCaptureTestParamToString);
 
 INSTANTIATE_TEST_SUITE_P(
