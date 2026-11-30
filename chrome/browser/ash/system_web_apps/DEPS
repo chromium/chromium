@@ -19,7 +19,6 @@ include_rules = [
   "+chrome/browser/devtools",
   "+chrome/browser/extensions/component_loader.h",
   "+chrome/browser/metrics",
-  "+chrome/browser/platform_util.h",
   "+chrome/browser/policy",
   "+chrome/browser/profiles",
   "+chrome/browser/ui/ash",
@@ -66,6 +65,7 @@ specific_include_rules = {
     "+chrome/common/chrome_paths.h",
   ],
   ".*_browsertest\\.cc": [
+    "+chrome/browser/platform_util.h",
     "+chrome/browser/ui/browser_commands.h",
   ],
   "system_web_app_manager_factory\\.cc": [

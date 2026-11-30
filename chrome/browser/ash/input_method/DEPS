@@ -12,7 +12,6 @@ include_rules = [
   "+chrome/browser/ash/profiles",
   "+chrome/browser/browser_process_platform_part_ash.h",
   "+chrome/browser/extensions/component_loader.h",
-  "+chrome/browser/metrics",
   "+chrome/browser/profiles",
   "+chrome/browser/ui/ash/input_method",
   "+chrome/browser/ui/ash/keyboard",
@@ -48,8 +47,8 @@ specific_include_rules = {
 
   # For testing.
   ".*(_browsertest|_browsertests|_unittest|_test_helper)\\.(h|cc)": [
-    "+chrome/common/chrome_constants.h",
     "+chrome/browser",
+    "+chrome/common/chrome_constants.h",
     "+chrome/test",
     "+content/public",
     "+mojo/core/embedder/embedder.h",

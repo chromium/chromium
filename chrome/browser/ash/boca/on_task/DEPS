@@ -12,6 +12,7 @@ include_rules = [
 
 specific_include_rules = {
   ".*_(browser|interactive_ui_)test\\.cc": [
+    "+chrome/browser/platform_util.h",
     "+chrome/browser/preloading/scoped_prewarm_feature_list.h",
     "+chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h",
     "+chrome/browser/ui/browser_command_controller.h",
