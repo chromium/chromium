@@ -8,13 +8,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <bit>
 #include <functional>
 #include <limits>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
-#include "base/bits.h"
 #include "base/check_op.h"
 #include "base/numerics/safe_conversions.h"
 
@@ -190,11 +190,7 @@ class ClosedHashMap {
   // factor between 1/4 and 1/2 for the number of distinct keys given by
   // |capacity|.
   static uint32_t CalculateHashTableSizeFor(uint32_t capacity) {
-    // TODO(pkalinnikov): Implement base::bits::Log2Ceiling for arbitrary types.
-    const uint32_t capacity_32 = base::checked_cast<uint32_t>(capacity);
-    const int power_of_two = base::bits::Log2Ceiling(capacity_32) + 1;
-    CHECK_LT(power_of_two, std::numeric_limits<uint32_t>::digits);
-    return static_cast<uint32_t>(1) << power_of_two;
+    return base::checked_cast<uint32_t>(std::bit_ceil(uint64_t{capacity} * 2));
   }
 
   // Adds a new |key|-|value| pair to the structure. Returns the index of the

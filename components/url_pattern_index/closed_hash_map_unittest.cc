@@ -164,4 +164,19 @@ TEST(ClosedHashMapTest, ManualRehash) {
   }
 }
 
+TEST(ClosedHashMapTest, TableSizeForCapacity) {
+  HashMap<int, int> zero_map(0);
+  EXPECT_EQ(1u, zero_map.table_size());
+  EXPECT_EQ(nullptr, zero_map.Get(42));
+  EXPECT_TRUE(zero_map.Insert(42, 7));
+  EXPECT_EQ(2u, zero_map.table_size());
+  ExpectHashMapIntegrity(zero_map, 1);
+
+  EXPECT_EQ(2u, (HashMap<int, int>(1)).table_size());
+  EXPECT_EQ(4u, (HashMap<int, int>(2)).table_size());
+  EXPECT_EQ(8u, (HashMap<int, int>(3)).table_size());
+  EXPECT_EQ(8u, (HashMap<int, int>(4)).table_size());
+  EXPECT_EQ(16u, (HashMap<int, int>(5)).table_size());
+}
+
 }  // namespace url_pattern_index
