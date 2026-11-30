@@ -8,7 +8,6 @@ found in the LICENSE file.
     <dimen name="autofill_dropdown_item_height">50dp</dimen>
     <dimen name="autofill_dropdown_item_divider_height">1dp</dimen>
     <dimen name="autofill_dropdown_item_label_margin">10dp</dimen>
-    <dimen name="autofill_dropdown_icon_margin">8dp</dimen>
 
     <!-- Preferences dimensions
       pref_autofill_field_horizontal_padding exists because TextInputLayouts have an internal
@@ -28,15 +27,12 @@ found in the LICENSE file.
     <dimen name="pref_autofill_touch_target_padding">15dp</dimen>
 
     <!-- Editor dialog UI -->
-    <dimen name="editor_dialog_checkbox_min_height">48dp</dimen>
     <dimen name="editor_dialog_textview_min_height">48dp</dimen>
     <dimen name="editor_dialog_textview_margin_bottom">5dp</dimen>
     <dimen name="editor_dialog_section_small_spacing">8dp</dimen>
     <dimen name="editor_dialog_section_large_spacing">16dp</dimen>
     <dimen name="editor_dialog_section_buttons_vertical_padding">10dp</dimen>
     <dimen name="editable_option_section_logo_width">48dp</dimen>
-    <dimen name="editable_option_section_logo_horizontal_padding">5dp</dimen>
-    <dimen name="editable_option_section_logo_vertical_padding">13dp</dimen>
 
     <!-- Settings page -->
     <dimen name="settings_page_card_icon_end_margin">20dp</dimen>

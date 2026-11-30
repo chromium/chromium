@@ -259,7 +259,6 @@ if (current_toolchain == default_toolchain) {
       "java/res/drawable-hdpi/color_picker_advanced_select_handle.png",
       "java/res/drawable-mdpi/color_picker_advanced_select_handle.png",
       "java/res/drawable-xhdpi/color_picker_advanced_select_handle.png",
-      "java/res/drawable/color_button_background.xml",
       "java/res/drawable/color_picker_border.xml",
       "java/res/drawable/ic_content_copy.xml",
       "java/res/drawable/ic_link.xml",

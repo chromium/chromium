@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<resources>
+    <!-- Context Menu Dimensions -->
+    <dimen name="context_menu_list_vertical_padding">16dp</dimen>
+    <dimen name="context_menu_popup_border_radius">16dp</dimen>
+    <dimen name="context_menu_popup_max_width">300dp</dimen>
+    <dimen name="context_menu_small_vertical_margin">10dp</dimen>
+    <dimen name="context_menu_small_width">268dp</dimen>
+</resources>
