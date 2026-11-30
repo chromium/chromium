@@ -381,10 +381,13 @@ void ClientLayerTreeHostImpl::
   pending_invalidation_raster_inducing_scrolls_.clear();
 
   // This frame's animations have already ticked, so the sync tree gets the
-  // progress they just set.
-  // TODO(crbug.com/582257806): Invalidate the returned keys on the sync tree.
-  std::ignore = mutator_host_->UpdateDeferredValues(
-      sync_tree()->deferred_values_mutable());
+  // progress they just set, then invalidates the returned keys.
+  //
+  // Unlike paint worklets below, this doesn't request a commit under
+  // PropertyChangeForcesCommitCriteria::kAny. Deferred values only change
+  // colors, which can't change IntersectionObserver visibility.
+  sync_tree()->InvalidateDeferredValues(mutator_host_->UpdateDeferredValues(
+      sync_tree()->deferred_values_mutable()));
 
   base::flat_map<PaintWorkletInput::PropertyKey,
                  std::pair<PaintWorkletInput::PropertyValue,

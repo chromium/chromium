@@ -14,6 +14,7 @@
 #include <set>
 #include <utility>
 
+#include "base/containers/map_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/system/sys_info.h"
@@ -925,9 +926,30 @@ ScrollOffsetMap PictureLayerImpl::GetRasterInducingScrollOffsets() const {
   return map;
 }
 
+DeferredValueMap PictureLayerImpl::GetDeferredValues() const {
+  // Unpack all fields so adding a new one fails to compile until handled here.
+  const auto& [tree_colors] = layer_tree_impl()->deferred_values();
+  if (tree_colors.empty() || !raster_source_ ||
+      !raster_source_->GetDisplayItemList()) {
+    return {};
+  }
+
+  // Copy only the values painted in this layer.
+  DeferredValueMap result;
+  for (const auto& [key, _] :
+       raster_source_->GetDisplayItemList()->deferred_property_keys()) {
+    if (const SkColor4f* color = base::FindOrNull(tree_colors, key)) {
+      // Keys are visited in sorted order, so append directly to the end.
+      result.colors.emplace_hint(result.colors.end(), key, *color);
+    }
+  }
+  return result;
+}
+
 RasterInducingValues PictureLayerImpl::GetRasterInducingValues() const {
   RasterInducingValues values;
   values.scroll_offsets = GetRasterInducingScrollOffsets();
+  values.compositor_animated_values = GetDeferredValues();
   return values;
 }
 
@@ -1947,6 +1969,40 @@ void PictureLayerImpl::InvalidateRasterInducingScrolls(
     tilings_->Invalidate(invalidation);
     SetNeedsPushProperties(kChangedGeneralProperty);
   }
+}
+
+bool PictureLayerImpl::InvalidateDeferredValues(
+    const base::flat_set<DeferredPropertyKey>& keys_to_invalidate) {
+  // Skip layers with no painted deferred property keys.
+  if (!raster_source_ || !raster_source_->GetDisplayItemList()) {
+    return false;
+  }
+  const auto& deferred_property_keys =
+      raster_source_->GetDisplayItemList()->deferred_property_keys();
+  if (deferred_property_keys.empty()) {
+    return false;
+  }
+
+  // Union the painted visual rects of any changed keys used by this layer.
+  Region invalidation;
+  for (const DeferredPropertyKey& key : keys_to_invalidate) {
+    if (const auto* info = base::FindOrNull(deferred_property_keys, key)) {
+      invalidation.Union(info->visual_rect);
+    }
+  }
+  if (invalidation.IsEmpty()) {
+    return false;
+  }
+
+  // Mark damage as non-animated-image content so refresh rate isn't throttled.
+  UnionUpdateRect(invalidation.bounds());
+  has_non_animated_image_update_rect_ = true;
+
+  // Invalidate affected tiles and push the update to the active tree.
+  invalidation_.Union(invalidation);
+  tilings_->Invalidate(invalidation);
+  SetNeedsPushProperties(kChangedGeneralProperty);
+  return true;
 }
 
 void PictureLayerImpl::SetPaintWorkletRecord(

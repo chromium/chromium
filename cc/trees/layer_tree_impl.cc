@@ -496,6 +496,26 @@ void LayerTreeImpl::InvalidateRasterInducingScrolls(
   }
 }
 
+void LayerTreeImpl::InvalidateDeferredValues(
+    const base::flat_set<DeferredPropertyKey>& keys_to_invalidate) {
+  DCHECK(IsSyncTree());
+  if (keys_to_invalidate.empty()) {
+    return;
+  }
+
+  // Invalidate tiles on each picture layer that paints any changed key.
+  bool invalidated = false;
+  for (PictureLayerImpl* picture_layer : picture_layers()) {
+    invalidated |= picture_layer->InvalidateDeferredValues(keys_to_invalidate);
+  }
+
+  // PrepareTiles() skips work when tile priorities are clean, so mark them
+  // dirty to make sure the invalidated tiles get rasterized.
+  if (invalidated && !is_in_resourceless_software_draw_mode()) {
+    DidModifyTilePriorities(/*pending_update_tiles=*/false);
+  }
+}
+
 void LayerTreeImpl::UpdateViewportContainerSizes() {
   auto* inner_viewport_scroll_node = InnerViewportScrollNode();
   auto* outer_viewport_scroll_node = OuterViewportScrollNode();
