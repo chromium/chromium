@@ -428,6 +428,31 @@ TEST_F(CTLogVerifierTest, FailsInvalidLogID) {
   EXPECT_FALSE(log_->Verify(cert_entry, *cert_sct.get()));
 }
 
+TEST_F(CTLogVerifierTest, FailsMismatchedHashAlgorithm) {
+  ct::SignedEntryData cert_entry;
+  ct::GetX509CertSignedEntry(&cert_entry);
+
+  for (const auto hash_algo : {
+           ct::DigitallySigned::HASH_ALGO_NONE,
+           ct::DigitallySigned::HASH_ALGO_MD5,
+           ct::DigitallySigned::HASH_ALGO_SHA1,
+           ct::DigitallySigned::HASH_ALGO_SHA224,
+           ct::DigitallySigned::HASH_ALGO_SHA384,
+           ct::DigitallySigned::HASH_ALGO_SHA512,
+       }) {
+    SCOPED_TRACE(hash_algo);
+    scoped_refptr<ct::SignedCertificateTimestamp> cert_sct;
+    ct::GetX509CertSCT(&cert_sct);
+    cert_sct->signature.hash_algorithm = hash_algo;
+    EXPECT_FALSE(log_->Verify(cert_entry, *cert_sct));
+
+    ct::SignedTreeHead sth;
+    ASSERT_TRUE(ct::GetSampleSignedTreeHead(&sth));
+    sth.signature.hash_algorithm = hash_algo;
+    EXPECT_FALSE(log_->VerifySignedTreeHead(sth));
+  }
+}
+
 TEST_F(CTLogVerifierTest, VerifiesValidSTH) {
   ct::SignedTreeHead sth;
   ASSERT_TRUE(ct::GetSampleSignedTreeHead(&sth));

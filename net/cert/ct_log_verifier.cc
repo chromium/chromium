@@ -36,12 +36,6 @@ constexpr std::array<uint8_t, ct::kSthRootHashLength> kSHA256EmptyStringHash = {
 
 const EVP_MD* GetEvpAlg(ct::DigitallySigned::HashAlgorithm alg) {
   switch (alg) {
-    case ct::DigitallySigned::HASH_ALGO_MD5:
-      return EVP_md5();
-    case ct::DigitallySigned::HASH_ALGO_SHA1:
-      return EVP_sha1();
-    case ct::DigitallySigned::HASH_ALGO_SHA224:
-      return EVP_sha224();
     case ct::DigitallySigned::HASH_ALGO_SHA256:
       return EVP_sha256();
     case ct::DigitallySigned::HASH_ALGO_SHA384:
@@ -49,9 +43,12 @@ const EVP_MD* GetEvpAlg(ct::DigitallySigned::HashAlgorithm alg) {
     case ct::DigitallySigned::HASH_ALGO_SHA512:
       return EVP_sha512();
     case ct::DigitallySigned::HASH_ALGO_NONE:
-    default:
+    case ct::DigitallySigned::HASH_ALGO_MD5:
+    case ct::DigitallySigned::HASH_ALGO_SHA1:
+    case ct::DigitallySigned::HASH_ALGO_SHA224:
       NOTREACHED();
   }
+  NOTREACHED();
 }
 
 }  // namespace
