@@ -22,6 +22,8 @@ BASE_FEATURE(kSkills1PDisabledForNonEnLocales,
              base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kSkillsSubheadersEnabled, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kSkillsWebViewV2Enabled, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kSkillsNoWebviewDialog, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kSkillsNoWebviewTab, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kSkillsServiceApi, base::FEATURE_ENABLED_BY_DEFAULT);
 const base::FeatureParam<std::string> kSkillsServiceApiUrl{

@@ -19,6 +19,13 @@ BASE_DECLARE_FEATURE(kSkills1PDisabledForNonEnLocales);
 BASE_DECLARE_FEATURE(kSkillsSubheadersEnabled);
 BASE_DECLARE_FEATURE(kSkillsWebViewV2Enabled);
 
+// Hosts the Skills v2 (kSkillsWebViewV2Enabled) create/edit dialog in a
+// PrivilegedWebContents instead of a <webview>.
+BASE_DECLARE_FEATURE(kSkillsNoWebviewDialog);
+// Hosts the Skills v2 (kSkillsWebViewV2Enabled) chrome://skills tab in a
+// PrivilegedWebContents instead of a <webview>.
+BASE_DECLARE_FEATURE(kSkillsNoWebviewTab);
+
 BASE_DECLARE_FEATURE(kSkillsServiceApi);
 extern const base::FeatureParam<std::string> kSkillsServiceApiUrl;
 extern const base::FeatureParam<std::string> kSkillsServiceApiOAuth2Scope;
