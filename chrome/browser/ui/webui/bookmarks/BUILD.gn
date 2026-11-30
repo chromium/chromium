@@ -2,8 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//components/signin/features.gni")
 import("//extensions/buildflags/buildflags.gni")
+import("//ui/webui/webui_features.gni")
 
 if (!is_android) {
   source_set("bookmarks") {
@@ -135,5 +135,76 @@ if (is_android) {
       "//chrome/app/theme:theme_resources",
       "//ui/base",
     ]
+  }
+
+  if (enable_webui_bookmarks) {
+    source_set("bookmarks_ui_helper_android") {
+      sources = [ "bookmarks_ui_helper_android.cc" ]
+      public = [ "bookmarks_ui_helper_android.h" ]
+      public_deps = [
+        "//base",
+        "//components/bookmarks/browser",
+        "//components/browser_apis/bookmarks:mojom",
+        "//mojo/public/cpp/bindings",
+        "//ui/base/mojom",
+      ]
+      deps = [
+        "//chrome/browser/bookmarks",
+        "//chrome/browser/prefs",
+        "//chrome/browser/profiles:profile",
+        "//chrome/browser/tab_list",
+        "//chrome/browser/ui:incognito_allowed_url",
+        "//chrome/browser/ui/android/tab_model",
+        "//chrome/browser/ui/browser_window",
+        "//chrome/browser/ui/browser_window:create_browser_window",
+        "//components/browser_apis/bookmarks",
+        "//components/browser_apis/bookmarks:impl",
+        "//components/policy/core/common",
+        "//components/tab_groups",
+        "//components/tabs:public",
+        "//content/public/browser",
+        "//ui/base",
+        "//url",
+      ]
+    }
+
+    source_set("unit_tests") {
+      testonly = true
+      sources = [ "bookmarks_ui_helper_android_unittest.cc" ]
+      deps = [
+        ":bookmarks_ui_helper_android",
+        "//base",
+        "//base/test:test_support",
+        "//chrome/browser/bookmarks",
+        "//chrome/browser/profiles:profile",
+        "//chrome/browser/tab_list",
+        "//chrome/browser/tab_list:test_support",
+        "//chrome/browser/ui/android/tab_model",
+        "//chrome/browser/ui/android/tab_model:test_support",
+        "//chrome/browser/ui/browser_window",
+        "//chrome/browser/ui/browser_window:create_browser_window",
+        "//chrome/browser/ui/browser_window/test:test_support",
+        "//chrome/test:test_support",
+        "//components/bookmarks/browser",
+        "//components/bookmarks/test",
+        "//components/browser_apis/bookmarks:mojom",
+        "//components/keyed_service/core",
+        "//components/policy/core/common",
+        "//components/sync_preferences:test_support",
+        "//components/tab_groups",
+        "//components/tabs:public",
+        "//components/tabs:test_support",
+        "//content/public/browser",
+        "//content/test:test_support",
+        "//mojo/public/cpp/bindings",
+        "//testing/gmock",
+        "//testing/gtest",
+        "//ui/base",
+        "//ui/base:test_support",
+        "//ui/base/mojom",
+        "//ui/base/unowned_user_data",
+        "//url",
+      ]
+    }
   }
 }

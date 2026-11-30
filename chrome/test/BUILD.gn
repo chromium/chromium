@@ -2978,6 +2978,10 @@ test("unit_tests") {
       data += [ "data/extensions/" ]
     }
 
+    if (enable_webui_bookmarks) {
+      deps += [ "//chrome/browser/ui/webui/bookmarks:unit_tests" ]
+    }
+
     if (enable_webui_history) {
       deps += [ "//chrome/browser/ui/webui/history:unit_tests" ]
     }
