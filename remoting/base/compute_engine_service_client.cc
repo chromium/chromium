@@ -61,6 +61,7 @@ constexpr net::NetworkTrafficAnnotationTag kInstanceIdentityTrafficAnnotation =
             "the identity token is used to verify the origin of the request."
           data: "Arbitrary payload data used to prevent replay attacks."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "http://metadata.google.internal/computeMetadata/v1"
           internal {
             contacts {
               email: "chromoting-team@google.com"
@@ -95,6 +96,7 @@ constexpr net::NetworkTrafficAnnotationTag kAccessTokenTrafficAnnotation =
             "using the default service account for the Compute Engine Instance."
           data: "None"
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "http://metadata.google.internal/computeMetadata/v1"
           internal {
             contacts {
               email: "chromoting-team@google.com"
@@ -130,6 +132,7 @@ constexpr net::NetworkTrafficAnnotationTag kAccessTokenScopesTrafficAnnotation =
             "service account has been configured properly to access our API."
           data: "None"
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "http://metadata.google.internal/computeMetadata/v1"
           internal {
             contacts {
               email: "chromoting-team@google.com"
