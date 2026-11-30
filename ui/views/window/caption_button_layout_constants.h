@@ -27,6 +27,9 @@ enum class CaptionButtonLayoutSize {
 // Default radius of caption button ink drop highlight and mask.
 constexpr int kCaptionButtonInkDropDefaultCornerRadius = 14;
 
+// Icon size in DIP for caption buttons when RoundedIcons is enabled.
+inline constexpr int kRoundedCaptionButtonIconSize = 16;
+
 // Returns default caption button width.
 VIEWS_EXPORT int GetCaptionButtonWidth();
 

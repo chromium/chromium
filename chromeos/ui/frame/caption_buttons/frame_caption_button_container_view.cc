@@ -51,6 +51,7 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/views/window/caption_button_layout_constants.h"
 #include "ui/views/window/caption_button_types.h"
 #include "ui/views/window/frame_caption_button.h"
 #include "ui/views/window/vector_icons/vector_icons.h"
@@ -58,8 +59,6 @@
 namespace chromeos {
 
 namespace {
-
-constexpr int kRoundedCaptionButtonSize = 16;
 
 // Duration of the animation of the position of buttons to the left of
 // |size_button_|.
@@ -351,11 +350,11 @@ void FrameCaptionButtonContainerView::SetButtonImage(
                                           close_button_};
   for (views::FrameCaptionButton* button : buttons) {
     if (button && button->GetIcon() == icon) {
-      button->SetImage(icon, views::FrameCaptionButton::Animate::kNo,
-                       icon_definition,
-                       ::features::IsRoundedIconsEnabled()
-                           ? std::make_optional<int>(kRoundedCaptionButtonSize)
-                           : std::nullopt);
+      button->SetImage(
+          icon, views::FrameCaptionButton::Animate::kNo, icon_definition,
+          ::features::IsRoundedIconsEnabled()
+              ? std::make_optional<int>(views::kRoundedCaptionButtonIconSize)
+              : std::nullopt);
     }
   }
 }
@@ -630,10 +629,11 @@ void FrameCaptionButtonContainerView::SetButtonIcon(
                                  : views::FrameCaptionButton::Animate::kNo;
   auto it = button_icon_map_.find(icon);
   if (it != button_icon_map_.end()) {
-    button->SetImage(icon, fcb_animate, *it->second,
-                     ::features::IsRoundedIconsEnabled()
-                         ? std::make_optional<int>(kRoundedCaptionButtonSize)
-                         : std::nullopt);
+    button->SetImage(
+        icon, fcb_animate, *it->second,
+        ::features::IsRoundedIconsEnabled()
+            ? std::make_optional<int>(views::kRoundedCaptionButtonIconSize)
+            : std::nullopt);
   }
 }
 

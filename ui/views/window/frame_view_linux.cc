@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "third_party/skia/include/core/SkRRect.h"
@@ -28,6 +29,7 @@
 #include "ui/views/views_delegate.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/views/window/caption_button_layout_constants.h"
 #include "ui/views/window/caption_button_types.h"
 #include "ui/views/window/client_view.h"
 #include "ui/views/window/frame_background.h"
@@ -79,7 +81,11 @@ void FrameViewLinux::CreateCaptionButtons() {
              int accessibility_string_id) -> FrameCaptionButton* {
     auto* button = AddChildView(std::make_unique<FrameCaptionButton>(
         std::move(callback), icon, hit_test_type));
-    button->SetImage(icon, FrameCaptionButton::Animate::kNo, image);
+    button->SetImage(
+        icon, FrameCaptionButton::Animate::kNo, image,
+        features::IsRoundedIconsEnabled()
+            ? std::make_optional<int>(kRoundedCaptionButtonIconSize)
+            : std::nullopt);
     button->GetViewAccessibility().SetName(
         l10n_util::GetStringUTF16(accessibility_string_id));
     return button;

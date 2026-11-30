@@ -53,6 +53,7 @@
 #include "ui/views/resources/grit/views_resources.h"
 #include "ui/views/vector_icons.h"
 #include "ui/views/views_delegate.h"
+#include "ui/views/window/caption_button_layout_constants.h"
 #include "ui/views/window/frame_background.h"
 #include "ui/views/window/frame_caption_button.h"
 #include "ui/views/window/vector_icons/vector_icons.h"
@@ -69,8 +70,6 @@
 using content::WebContents;
 
 namespace {
-
-constexpr int kRoundedCaptionButtonSize = 16;
 
 class CaptionButtonBackgroundImageSource : public gfx::CanvasImageSource {
  public:
@@ -729,11 +728,11 @@ views::Button* OpaqueBrowserFrameView::CreateFrameCaptionButton(
     const gfx::VectorIcon& icon_image) {
   views::FrameCaptionButton* button = new views::FrameCaptionButton(
       views::Button::PressedCallback(), icon_type, ht_component);
-  button->SetImage(button->GetIcon(), views::FrameCaptionButton::Animate::kNo,
-                   icon_image,
-                   features::IsRoundedIconsEnabled()
-                       ? std::make_optional<int>(kRoundedCaptionButtonSize)
-                       : std::nullopt);
+  button->SetImage(
+      button->GetIcon(), views::FrameCaptionButton::Animate::kNo, icon_image,
+      features::IsRoundedIconsEnabled()
+          ? std::make_optional<int>(views::kRoundedCaptionButtonIconSize)
+          : std::nullopt);
   return button;
 }
 
