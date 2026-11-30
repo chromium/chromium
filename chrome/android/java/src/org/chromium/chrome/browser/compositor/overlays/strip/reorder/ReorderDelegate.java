@@ -458,8 +458,8 @@ public class ReorderDelegate {
         final float dragRange = REORDER_EDGE_SCROLL_START_MAX_DP - REORDER_EDGE_SCROLL_START_MIN_DP;
         final float leftMinX = REORDER_EDGE_SCROLL_START_MIN_DP + leftBound;
         final float leftMaxX = REORDER_EDGE_SCROLL_START_MAX_DP + leftBound;
-        final float rightMinX = rightBound - leftBound - REORDER_EDGE_SCROLL_START_MIN_DP;
-        final float rightMaxX = rightBound - leftBound - REORDER_EDGE_SCROLL_START_MAX_DP;
+        final float rightMinX = rightBound - REORDER_EDGE_SCROLL_START_MIN_DP;
+        final float rightMaxX = rightBound - REORDER_EDGE_SCROLL_START_MAX_DP;
 
         // 3. See if the current draw position is in one of the gutters and figure out how far in.
         // Note that we only allow scrolling in each direction if the user has already manually

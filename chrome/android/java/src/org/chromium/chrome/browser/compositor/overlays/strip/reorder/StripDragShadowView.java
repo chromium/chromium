@@ -433,8 +433,9 @@ public class StripDragShadowView extends FrameLayout {
         // Otherwise, use the default max width and max height to determine the size.
         int width = (int) (density * WIDTH_DP);
         int height = TabUtils.deriveGridCardHeight(width, context, mBrowserControlStateProvider);
-        if (height > HEIGHT_DP) {
-            height = (int) (density * HEIGHT_DP);
+        int maxHeight = (int) (density * HEIGHT_DP);
+        if (height > maxHeight) {
+            height = maxHeight;
             width = TabUtils.deriveGridCardWidth(height, context, mBrowserControlStateProvider);
         }
         return new Size(width, height);

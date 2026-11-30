@@ -7316,6 +7316,54 @@ public class StripLayoutHelperTest {
     }
 
     @Test
+    public void testReorderAutoScroll_RightGutterWithPinnedTab_RespectsRightBound() {
+        initializeTest(/* tabIndex= */ 0, /* numTabs= */ 15);
+        when(mModel.getTabAt(0).getIsPinned()).thenReturn(true);
+        mStripLayoutHelper.setStripLayoutTabsForTesting(new StripLayoutTab[0]);
+        mStripLayoutHelper.onTabStateInitialized();
+        resizeStripAndUpdateLayout(STRIP_WIDTH);
+
+        float leftBound = mStripLayoutHelper.getFullyVisibleLeftUnpinnedBound();
+        float rightBound = mStripLayoutHelper.getFullyVisibleRightUnpinnedBound();
+        assertTrue(
+                "Expected positive leftBound with pinned tab.",
+                leftBound > PADDING_LEFT + PINNED_TAB_WIDTH_DP);
+
+        // Start reorder on an unpinned tab near the right edge and drag right so its right edge is
+        // between the buggy bound (rightBound - leftBound - 87.4) and the true bound (rightBound -
+        // 87.4).
+        mStripLayoutHelper.startReorderModeAtIndexForTesting(7);
+        StripLayoutTab tab = mStripLayoutHelper.getStripLayoutTabsForTesting()[7];
+        float dragX = mStripLayoutHelper.getLastReorderXForTesting();
+        float deltaX = (rightBound - 87.4f - 10f) - (tab.getDrawX() + tab.getWidth());
+        dragX += deltaX;
+        mStripLayoutHelper.drag(dragX, 0f, deltaX);
+
+        mStripLayoutHelper.updateLayout(TIMESTAMP);
+        mStripLayoutHelper.updateLayout(TIMESTAMP + 100);
+        mStripLayoutHelper.updateLayout(TIMESTAMP + 150);
+        assertTrue(tab.getDrawX() + tab.getWidth() > rightBound - leftBound - 87.4f);
+        assertTrue(tab.getDrawX() + tab.getWidth() < rightBound - 87.4f);
+        assertEquals(
+                "Should not auto-scroll before reaching right gutter.",
+                0f,
+                mStripLayoutHelper.getScrollOffset(),
+                EPSILON);
+
+        // Drag into the true right gutter (> rightBound - 87.4) and verify auto-scroll starts.
+        dragX += 20f;
+        mStripLayoutHelper.drag(dragX, 0f, 20f);
+        mStripLayoutHelper.updateLayout(TIMESTAMP + 200);
+        mStripLayoutHelper.updateLayout(TIMESTAMP + 300);
+        mStripLayoutHelper.updateLayout(TIMESTAMP + 400);
+        assertNotEquals(
+                "Should auto-scroll once inside right gutter.",
+                0f,
+                mStripLayoutHelper.getScrollOffset(),
+                EPSILON);
+    }
+
+    @Test
     @Feature("Pinned Tabs")
     public void testTabsDrawXAndWidth_PinnedTabs() {
         doTestTabsDrawXAndWidth_PinnedTabs(/* rtl= */ false);
