@@ -80,7 +80,10 @@ constexpr CGFloat kStackViewHorizontalMargin = 8;
 constexpr CGFloat kFiveButtonStackViewLandscapeHorizontalMargin = 4;
 // The vertical offset of the stack view in portrait.
 constexpr CGFloat kStackViewPortraitVerticalOffset = 2;
-constexpr CGFloat kFiveButtonStackViewPortraitVerticalOffset = 24;
+// Bottom inset reserved for the iOS Home Indicator (5 pt height + 8 pt bottom
+// margin) in the five-button portrait layout so icons sit equidistant from the
+// top of the App Bar and the Home Indicator.
+constexpr CGFloat kFiveButtonHomeIndicatorBottomInset = 13;
 
 // The inner padding of the buttons.
 constexpr CGFloat kButtonHorizontalPadding = 4;
@@ -421,12 +424,9 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
     _leadingSpacer.hidden = YES;
     _trailingSpacer.hidden = YES;
     _heightConstraint.constant = [self currentAppBarHeightPortrait];
-    if (IsFiveButtonAppBarLayoutEnabled()) {
-      _stackViewBottomConstraint.constant =
-          -kFiveButtonStackViewPortraitVerticalOffset;
-    } else {
-      _stackViewBottomConstraint.constant = 0;
-    }
+    _stackViewBottomConstraint.constant =
+        IsFiveButtonAppBarLayoutEnabled() ? -kFiveButtonHomeIndicatorBottomInset
+                                          : 0;
     _stackViewLeadingConstraint.constant = kStackViewHorizontalMargin;
     _stackViewTrailingConstraint.constant = -kStackViewHorizontalMargin;
     if (IsGlassToolbarEnabled()) {
@@ -601,14 +601,11 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
 
   [_buttonsContainerView addSubview:_stackView];
 
-  if (IsFiveButtonAppBarLayoutEnabled()) {
-    _stackViewBottomConstraint = [_stackView.bottomAnchor
-        constraintEqualToAnchor:_buttonsContainerView.bottomAnchor
-                       constant:-kFiveButtonStackViewPortraitVerticalOffset];
-  } else {
-    _stackViewBottomConstraint = [_stackView.bottomAnchor
-        constraintEqualToAnchor:_buttonsContainerView.bottomAnchor];
-  }
+  _stackViewBottomConstraint = [_stackView.bottomAnchor
+      constraintEqualToAnchor:_buttonsContainerView.bottomAnchor
+                     constant:IsFiveButtonAppBarLayoutEnabled()
+                                  ? -kFiveButtonHomeIndicatorBottomInset
+                                  : 0];
   _stackViewLeadingConstraint = [_stackView.leadingAnchor
       constraintEqualToAnchor:_buttonsContainerView.leadingAnchor
                      constant:kStackViewHorizontalMargin];
@@ -638,7 +635,7 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   [self registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
                      withAction:@selector(updateForUserInterfaceStyle)];
 
-  [self.layoutGuideCenter referenceView:_stackView underName:kAppBarGuide];
+  [self.layoutGuideCenter referenceView:view underName:kAppBarGuide];
   [self updateAssistantButtonGuide];
 }
 
@@ -1148,7 +1145,14 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   CGFloat topInset = kButtonVerticalPadding;
   CGFloat bottomInset = kButtonVerticalPadding;
   if (portrait) {
-    if ([self shouldHideButtonLabels]) {
+    if (IsFiveButtonAppBarLayoutEnabled()) {
+      // Keep vertical insets symmetric at zero because bottom clearance is
+      // reserved on `_stackViewBottomConstraint`; asymmetric insets or the
+      // 3-button fullscreen formula cause UIKit to clamp
+      // `SymbolPlusCircleFill` downward relative to the other four icons.
+      topInset = 0;
+      bottomInset = 0;
+    } else if ([self shouldHideButtonLabels]) {
       topInset = (kAppBarHeightFullscreen - kButtonImageSize) / 2.0;
       bottomInset = topInset;
     } else {

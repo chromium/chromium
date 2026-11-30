@@ -17,6 +17,8 @@
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/disabled_buttons_tap_gesture_recognizer.h"
+#import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
+#import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -1111,6 +1113,94 @@ TEST_F(AppBarViewControllerTestManual,
     EXPECT_FALSE(
         [recognizer isKindOfClass:[DisabledButtonsTapGestureRecognizer class]]);
   }
+}
+
+// Expected bottom inset in the five-button portrait layout.
+constexpr CGFloat kExpectedFiveButtonBottomInset = 13.0;
+// Portrait test App Bar width and icon vertical center tolerance (in points).
+constexpr CGFloat kTestAppBarWidth = 390.0;
+constexpr CGFloat kIconCenterTolerance = 1.0;
+
+// Tests that the five-button layout reserves bottom clearance in portrait,
+// keeps `kAppBarGuide` at full height, centers all five button icons, and
+// clears the inset in landscape.
+TEST_F(AppBarViewControllerTestManual, TestFiveButtonPortraitBottomInset) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout}, {});
+
+  LayoutGuideCenter* layout_guide_center = [[LayoutGuideCenter alloc] init];
+  AppBarViewController* view_controller = [[AppBarViewController alloc] init];
+  view_controller.layoutGuideCenter = layout_guide_center;
+
+  UIView* app_bar_view = view_controller.view;
+  app_bar_view.frame =
+      CGRectMake(0, 0, kTestAppBarWidth, AppBarHeightPortrait());
+  [view_controller updateForAngle:0];
+  [app_bar_view layoutIfNeeded];
+
+  NSLayoutConstraint* bottom_constraint =
+      [view_controller valueForKey:@"stackViewBottomConstraint"];
+  UIView* guide_view =
+      [layout_guide_center referencedViewUnderName:kAppBarGuide];
+  EXPECT_EQ(CGRectGetHeight(guide_view.bounds), AppBarHeightPortrait());
+  EXPECT_EQ(bottom_constraint.constant, -kExpectedFiveButtonBottomInset);
+
+  CGFloat expected_center_y =
+      (AppBarHeightPortrait() - kExpectedFiveButtonBottomInset) / 2.0;
+  NSArray<UIButton*>* buttons = @[
+    [view_controller valueForKey:@"backButton"],
+    [view_controller valueForKey:@"forwardButton"],
+    [view_controller valueForKey:@"openNewTabButton"],
+    [view_controller valueForKey:@"tabGridButton"],
+    [view_controller valueForKey:@"assistantButton"],
+  ];
+  for (UIButton* button in buttons) {
+    EXPECT_EQ(button.configuration.contentInsets.top, 0.0);
+    EXPECT_EQ(button.configuration.contentInsets.bottom, 0.0);
+    CGRect image_frame = [button.imageView convertRect:button.imageView.bounds
+                                                toView:app_bar_view];
+    EXPECT_NEAR(CGRectGetMidY(image_frame), expected_center_y,
+                kIconCenterTolerance);
+  }
+
+  // Landscape clears the bottom inset and restores symmetric vertical padding.
+  [view_controller updateForAngle:M_PI_2];
+  [app_bar_view layoutIfNeeded];
+  EXPECT_EQ(bottom_constraint.constant, 0.0);
+  for (UIButton* button in buttons) {
+    [button layoutIfNeeded];
+    EXPECT_GT(button.configuration.contentInsets.top, 0.0);
+    EXPECT_EQ(button.configuration.contentInsets.top,
+              button.configuration.contentInsets.bottom);
+  }
+}
+
+// Tests that the three-button portrait layout does not apply the five-button
+// bottom inset.
+TEST_F(AppBarViewControllerTestManual, TestThreeButtonPortraitBottomInset) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kChromeNextIa, kNextOldDesign},
+                                       {kFiveButtonAppBarLayout});
+
+  SceneLayoutState* layout_state = [[SceneLayoutState alloc] init];
+  [layout_state
+      setAppBarPosition:AppBarPosition::kBottom
+                passKey:LayoutStateTestPassKeyFactory::CreateSceneKey()];
+
+  AppBarViewController* view_controller = [[AppBarViewController alloc] init];
+  view_controller.layoutState = layout_state;
+  [view_controller updateForAngle:0];
+  [view_controller.view layoutIfNeeded];
+
+  NSLayoutConstraint* bottom_constraint =
+      [view_controller valueForKey:@"stackViewBottomConstraint"];
+  UIButton* open_new_tab_button =
+      [view_controller valueForKey:@"openNewTabButton"];
+  EXPECT_EQ(bottom_constraint.constant, 0.0);
+  EXPECT_GT(open_new_tab_button.configuration.contentInsets.top, 0.0);
+  EXPECT_GT(open_new_tab_button.configuration.contentInsets.bottom,
+            open_new_tab_button.configuration.contentInsets.top);
 }
 
 }  // namespace
