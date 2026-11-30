@@ -4,7 +4,6 @@
 
 #include "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 
-#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -55,9 +54,14 @@ namespace autofill {
 
 namespace {
 
-using testing::ElementsAre;
-using testing::Pointee;
-using testing::UnorderedElementsAre;
+using ::testing::AllOf;
+using ::testing::ElementsAre;
+using ::testing::IsEmpty;
+using ::testing::NiceMock;
+using ::testing::Pointee;
+using ::testing::Property;
+using ::testing::SizeIs;
+using ::testing::UnorderedElementsAre;
 
 constexpr auto kArbitraryTime =
     base::Time::FromSecondsSinceUnixEpoch(86400 * 365 * 2);
@@ -110,7 +114,7 @@ class AddressDataManagerTest : public testing::Test {
   AddressDataManager& address_data_manager() { return *address_data_manager_; }
 
   void WaitForOnAddressDataChanged() {
-    testing::NiceMock<MockAddressDataManagerObserver> observer;
+    NiceMock<MockAddressDataManagerObserver> observer;
     base::RunLoop run_loop;
     ON_CALL(observer, OnAddressDataChanged)
         .WillByDefault(base::test::RunClosure(run_loop.QuitClosure()));
@@ -136,7 +140,7 @@ class AddressDataManagerTest : public testing::Test {
     // When trying to add a duplicate profile, observers are notified
     // synchronously, which is why calling `WaitForOnAddressDataChanged()`
     // after `AddProfile()` doesn't suffice.
-    testing::NiceMock<MockAddressDataManagerObserver> observer;
+    NiceMock<MockAddressDataManagerObserver> observer;
     base::RunLoop run_loop;
     ON_CALL(observer, OnAddressDataChanged)
         .WillByDefault(base::test::RunClosure(run_loop.QuitClosure()));
@@ -150,7 +154,7 @@ class AddressDataManagerTest : public testing::Test {
   void UpdateProfileOnAddressDataManager(const AutofillProfile& profile) {
     // Like in `AddProfileToAddressDataManager()`, observers are notified
     // synchronously when trying to perform a no-op update.
-    testing::NiceMock<MockAddressDataManagerObserver> observer;
+    NiceMock<MockAddressDataManagerObserver> observer;
     base::RunLoop run_loop;
     ON_CALL(observer, OnAddressDataChanged)
         .WillByDefault(base::test::RunClosure(run_loop.QuitClosure()));
@@ -185,10 +189,8 @@ TEST_F(AddressDataManagerTest, AddProfile) {
   profile0.SetRawInfo(EMAIL_ADDRESS, u"j@s.com");
   AddProfileToAddressDataManager(profile0);
   // Verify the addition.
-  const std::vector<const AutofillProfile*>& results1 =
-      address_data_manager().GetProfiles();
-  ASSERT_EQ(results1.size(), 1U);
-  EXPECT_EQ(profile0.Compare(*results1[0]), 0);
+  EXPECT_THAT(address_data_manager().GetProfiles(),
+              ElementsAre(Pointee(profile0)));
 
   // Add profile with identical values.  Duplicates should not get saved.
   AutofillProfile profile0a = profile0;
@@ -196,10 +198,8 @@ TEST_F(AddressDataManagerTest, AddProfile) {
 
   AddProfileToAddressDataManager(profile0a);
   // Verify the non-addition.
-  const std::vector<const AutofillProfile*>& results2 =
-      address_data_manager().GetProfiles();
-  ASSERT_EQ(results2.size(), 1U);
-  EXPECT_EQ(profile0.Compare(*results2[0]), 0);
+  EXPECT_THAT(address_data_manager().GetProfiles(),
+              ElementsAre(Pointee(profile0)));
 
   // New profile with different email.
   AutofillProfile profile1 = profile0;
@@ -298,22 +298,22 @@ TEST_F(AddressDataManagerTest, GetProfiles_Order) {
   // `profile3` is first, since it has a much higher use count.
   // `profile1` and `profile2` have the same use count, so `profile2` with later
   // use date is second.
-  EXPECT_THAT(address_data_manager().GetProfiles(
-                  AddressDataManager::ProfileOrder::kHighestFrecencyDesc),
-              testing::ElementsAre(Pointee(profile3), Pointee(profile2),
-                                   Pointee(profile1)));
+  EXPECT_THAT(
+      address_data_manager().GetProfiles(
+          AddressDataManager::ProfileOrder::kHighestFrecencyDesc),
+      ElementsAre(Pointee(profile3), Pointee(profile2), Pointee(profile1)));
 
   // Ordered by `use_date()`.
-  EXPECT_THAT(address_data_manager().GetProfiles(
-                  AddressDataManager::ProfileOrder::kMostRecentlyUsedFirstDesc),
-              testing::ElementsAre(Pointee(profile2), Pointee(profile3),
-                                   Pointee(profile1)));
+  EXPECT_THAT(
+      address_data_manager().GetProfiles(
+          AddressDataManager::ProfileOrder::kMostRecentlyUsedFirstDesc),
+      ElementsAre(Pointee(profile2), Pointee(profile3), Pointee(profile1)));
 
   // Ordered by `modification_date()`.
-  EXPECT_THAT(address_data_manager().GetProfiles(
-                  AddressDataManager::ProfileOrder::kMostRecentlyModifiedDesc),
-              testing::ElementsAre(Pointee(profile1), Pointee(profile2),
-                                   Pointee(profile3)));
+  EXPECT_THAT(
+      address_data_manager().GetProfiles(
+          AddressDataManager::ProfileOrder::kMostRecentlyModifiedDesc),
+      ElementsAre(Pointee(profile1), Pointee(profile2), Pointee(profile3)));
 }
 
 TEST_F(AddressDataManagerTest, GetProfilesToSuggest_NameEmailOrder) {
@@ -334,11 +334,10 @@ TEST_F(AddressDataManagerTest, GetProfilesToSuggest_NameEmailOrder) {
 
   // Based solely on the default suggestion order, the `profile_name_email`
   // should be placed in the middle.
-  ASSERT_THAT(
-      address_data_manager().GetProfiles(
-          AddressDataManager::ProfileOrder::kHighestFrecencyDesc),
-      testing::ElementsAre(Pointee(profile2), Pointee(profile_name_email),
-                           Pointee(profile1)));
+  ASSERT_THAT(address_data_manager().GetProfiles(
+                  AddressDataManager::ProfileOrder::kHighestFrecencyDesc),
+              ElementsAre(Pointee(profile2), Pointee(profile_name_email),
+                          Pointee(profile1)));
   ASSERT_EQ(
       prefs_->GetInteger(prefs::kAutofillNameAndEmailProfileNotSelectedCounter),
       0);
@@ -346,23 +345,23 @@ TEST_F(AddressDataManagerTest, GetProfilesToSuggest_NameEmailOrder) {
   // will make the `profile_name_email` to be suggested first, because
   // `prefs::kAutofillNameAndEmailProfileNotSelectedCounter` is 0.
   EXPECT_THAT(address_data_manager().GetProfilesToSuggest(),
-              testing::ElementsAre(Pointee(profile_name_email),
-                                   Pointee(profile2), Pointee(profile1)));
+              ElementsAre(Pointee(profile_name_email), Pointee(profile2),
+                          Pointee(profile1)));
 
   prefs_->SetInteger(prefs::kAutofillNameAndEmailProfileNotSelectedCounter, 1);
   // After the pref changes to a non zero value the kAccountNameEmail should be
   // last.
   EXPECT_THAT(address_data_manager().GetProfilesToSuggest(),
-              testing::ElementsAre(Pointee(profile2), Pointee(profile1),
-                                   Pointee(profile_name_email)));
+              ElementsAre(Pointee(profile2), Pointee(profile1),
+                          Pointee(profile_name_email)));
 
   prefs_->ClearPref(prefs::kAutofillNameAndEmailProfileNotSelectedCounter);
   prefs_->SetBoolean(prefs::kAutofillWasNameAndEmailProfileUsed, true);
   // If the profile suggestion was accepted after the first time it was shown,
   // the profile should albo be moved to the last place.
   EXPECT_THAT(address_data_manager().GetProfilesToSuggest(),
-              testing::ElementsAre(Pointee(profile2), Pointee(profile1),
-                                   Pointee(profile_name_email)));
+              ElementsAre(Pointee(profile2), Pointee(profile1),
+                          Pointee(profile_name_email)));
 }
 
 // Test that profiles are not shown if |kAutofillProfileEnabled| is set to
@@ -392,10 +391,10 @@ TEST_F(AddressDataManagerTest, GetProfilesToSuggest_ProfileAutofillDisabled) {
   WaitForOnAddressDataChanged();
 
   // Check that profiles were saved.
-  const size_t expected_profiles = 1;
-  EXPECT_EQ(expected_profiles, address_data_manager().GetProfiles().size());
+  EXPECT_THAT(address_data_manager().GetProfiles(),
+              ElementsAre(Pointee(local_profile)));
   // Expect no autofilled values or suggestions.
-  EXPECT_EQ(address_data_manager().GetProfilesToSuggest().size(), 0U);
+  EXPECT_THAT(address_data_manager().GetProfilesToSuggest(), IsEmpty());
 }
 
 // Test that local and server profiles are not loaded into memory on start-up if
@@ -425,16 +424,16 @@ TEST_F(AddressDataManagerTest,
   WaitForOnAddressDataChanged();
 
   // Expect that all profiles are suggested.
-  const size_t expected_profiles = 1;
-  EXPECT_EQ(expected_profiles, address_data_manager().GetProfiles().size());
-  EXPECT_EQ(expected_profiles,
-            address_data_manager().GetProfilesToSuggest().size());
+  EXPECT_THAT(address_data_manager().GetProfiles(),
+              ElementsAre(Pointee(local_profile)));
+  EXPECT_THAT(address_data_manager().GetProfilesToSuggest(),
+              ElementsAre(Pointee(local_profile)));
 
   // Disable Profile autofill.
   prefs::SetAutofillProfileEnabled(prefs_.get(), false);
 
   // Expect no profile values or suggestions were loaded.
-  EXPECT_EQ(address_data_manager().GetProfilesToSuggest().size(), 0U);
+  EXPECT_THAT(address_data_manager().GetProfilesToSuggest(), IsEmpty());
 }
 
 // Test that profiles are not added if `kAutofillProfileEnabled` is set to
@@ -442,7 +441,7 @@ TEST_F(AddressDataManagerTest,
 TEST_F(AddressDataManagerTest, GetProfilesToSuggest_NoProfilesAddedIfDisabled) {
   prefs::SetAutofillProfileEnabled(prefs_.get(), false);
   AddProfileToAddressDataManager(test::GetFullProfile());
-  EXPECT_TRUE(address_data_manager().GetProfiles().empty());
+  EXPECT_THAT(address_data_manager().GetProfiles(), IsEmpty());
 }
 
 // Tests that `GetProfilesForSettings()` orders by descending modification
@@ -460,9 +459,8 @@ TEST_F(AddressDataManagerTest, GetProfilesForSettings) {
   local_profile.usage_history().set_modification_date(kSomeLaterTime);
   AddProfileToAddressDataManager(local_profile);
 
-  EXPECT_THAT(
-      address_data_manager().GetProfilesForSettings(),
-      testing::ElementsAre(Pointee(local_profile), Pointee(account_profile)));
+  EXPECT_THAT(address_data_manager().GetProfilesForSettings(),
+              ElementsAre(Pointee(local_profile), Pointee(account_profile)));
 }
 
 // Adding, updating, removing operations without waiting in between.
@@ -474,25 +472,22 @@ TEST_F(AddressDataManagerTest, AddRemoveUpdateProfileSequence) {
   address_data_manager().UpdateProfile(profile);
   WaitForOnAddressDataChanged();
 
-  auto profiles = address_data_manager().GetProfiles();
-  ASSERT_EQ(profiles.size(), 0U);
+  EXPECT_THAT(address_data_manager().GetProfiles(), IsEmpty());
 
   address_data_manager().AddProfile(profile);
   address_data_manager().RemoveProfile(profile.guid());
   address_data_manager().RemoveProfile(profile.guid());
   WaitForOnAddressDataChanged();
 
-  profiles = address_data_manager().GetProfiles();
-  ASSERT_EQ(profiles.size(), 0U);
+  EXPECT_THAT(address_data_manager().GetProfiles(), IsEmpty());
 
   address_data_manager().AddProfile(profile);
   profile.SetRawInfo(EMAIL_ADDRESS, u"new@email.com");
   address_data_manager().UpdateProfile(profile);
   WaitForOnAddressDataChanged();
 
-  profiles = address_data_manager().GetProfiles();
-  ASSERT_EQ(profiles.size(), 1U);
-  EXPECT_EQ(profiles[0]->GetRawInfo(EMAIL_ADDRESS), u"new@email.com");
+  EXPECT_THAT(address_data_manager().GetProfiles(),
+              ElementsAre(Pointee(profile)));
 
   profile.SetRawInfo(EMAIL_ADDRESS, u"newer@email.com");
   address_data_manager().UpdateProfile(profile);
@@ -500,9 +495,8 @@ TEST_F(AddressDataManagerTest, AddRemoveUpdateProfileSequence) {
   address_data_manager().UpdateProfile(profile);
   WaitForOnAddressDataChanged();
 
-  profiles = address_data_manager().GetProfiles();
-  ASSERT_EQ(profiles.size(), 1U);
-  EXPECT_EQ(profiles[0]->GetRawInfo(EMAIL_ADDRESS), u"newest@email.com");
+  EXPECT_THAT(address_data_manager().GetProfiles(),
+              ElementsAre(Pointee(profile)));
 }
 
 // Test that a new profile has its basic information set.
@@ -634,11 +628,11 @@ TEST_F(AddressDataManagerTest, AddProfile_CrazyCharacters) {
   for (const AutofillProfile& profile : profiles) {
     AddProfileToAddressDataManager(profile);
   }
-  ASSERT_EQ(profiles.size(), address_data_manager().GetProfiles().size());
-  for (size_t i = 0; i < profiles.size(); ++i) {
-    EXPECT_TRUE(std::ranges::contains(
-        profiles, *address_data_manager().GetProfiles()[i]));
-  }
+  EXPECT_THAT(address_data_manager().GetProfiles(),
+              UnorderedElementsAre(Pointee(profile1), Pointee(profile2),
+                                   Pointee(profile3), Pointee(profile4),
+                                   Pointee(profile5), Pointee(profile6),
+                                   Pointee(profile7)));
 }
 
 // Test filling in invalid values for profiles are saved as-is. Phone
@@ -779,7 +773,7 @@ TEST_F(AddressDataManagerTest, HideAccountProfile) {
 
   // Expect that local profiles or permanent account deletions, result in
   // `AutofillProfileChange::REMOVE`.
-  testing::NiceMock<MockWebDataServiceObserver> observer;
+  NiceMock<MockWebDataServiceObserver> observer;
   profile_database_service_->AddObserver(&observer);
   EXPECT_CALL(observer,
               AutofillProfileChanged(AutofillProfileChangeHasCorrectType(
@@ -852,9 +846,9 @@ TEST_F(AddressDataManagerTest, UpdateProfile_ResetObservations) {
 
   // Expect that only the observations for NAME_LAST remain.
   profile = *address_data_manager().GetProfileByGUID(profile.guid());
-  EXPECT_TRUE(profile.token_quality()
-                  .GetObservationTypesForFieldType(NAME_FIRST)
-                  .empty());
+  EXPECT_THAT(
+      profile.token_quality().GetObservationTypesForFieldType(NAME_FIRST),
+      IsEmpty());
   EXPECT_THAT(
       profile.token_quality().GetObservationTypesForFieldType(NAME_LAST),
       UnorderedElementsAre(
@@ -905,10 +899,8 @@ TEST_F(AddressDataManagerTest, PopulateUniqueIDsOnLoad) {
   AddProfileToAddressDataManager(profile0);
 
   // Verify that we've loaded the profiles from the web database.
-  const std::vector<const AutofillProfile*>& results2 =
-      address_data_manager().GetProfiles();
-  ASSERT_EQ(results2.size(), 1U);
-  EXPECT_EQ(profile0.Compare(*results2[0]), 0);
+  EXPECT_THAT(address_data_manager().GetProfiles(),
+              ElementsAre(Pointee(profile0)));
 
   // Add a new profile.
   AutofillProfile profile1(i18n_model_definition::kLegacyHierarchyCountryCode);
@@ -918,12 +910,12 @@ TEST_F(AddressDataManagerTest, PopulateUniqueIDsOnLoad) {
   AddProfileToAddressDataManager(profile1);
 
   // Make sure the two profiles have different GUIDs, both valid.
-  const std::vector<const AutofillProfile*>& results3 =
+  const std::vector<const AutofillProfile*> results =
       address_data_manager().GetProfiles();
-  ASSERT_EQ(results3.size(), 2U);
-  EXPECT_NE(results3[0]->guid(), results3[1]->guid());
-  EXPECT_TRUE(base::Uuid::ParseCaseInsensitive(results3[0]->guid()).is_valid());
-  EXPECT_TRUE(base::Uuid::ParseCaseInsensitive(results3[1]->guid()).is_valid());
+  ASSERT_THAT(results, SizeIs(2));
+  EXPECT_NE(results[0]->guid(), results[1]->guid());
+  EXPECT_TRUE(base::Uuid::ParseCaseInsensitive(results[0]->guid()).is_valid());
+  EXPECT_TRUE(base::Uuid::ParseCaseInsensitive(results[1]->guid()).is_valid());
 }
 
 TEST_F(AddressDataManagerTest, SetEmptyProfile) {
@@ -939,7 +931,7 @@ TEST_F(AddressDataManagerTest, SetEmptyProfile) {
   RecreateAddressDataManager();
 
   // Verify that we've loaded the profiles from the web database.
-  ASSERT_EQ(address_data_manager().GetProfiles().size(), 0U);
+  EXPECT_THAT(address_data_manager().GetProfiles(), IsEmpty());
 }
 
 TEST_F(AddressDataManagerTest, Refresh) {
@@ -1014,9 +1006,8 @@ TEST_F(AddressDataManagerTest, Refresh) {
   address_data_manager().LoadProfiles();
   WaitForOnAddressDataChanged();
 
-  auto results = address_data_manager().GetProfiles();
-  ASSERT_EQ(results.size(), 1U);
-  EXPECT_EQ(profile0, *results[0]);
+  EXPECT_THAT(address_data_manager().GetProfiles(),
+              ElementsAre(Pointee(profile0)));
 
   profile0.SetRawInfo(NAME_FIRST, u"Mar");
   profile_database_service_->UpdateAutofillProfile(profile0, base::DoNothing());
@@ -1024,9 +1015,8 @@ TEST_F(AddressDataManagerTest, Refresh) {
   address_data_manager().LoadProfiles();
   WaitForOnAddressDataChanged();
 
-  results = address_data_manager().GetProfiles();
-  ASSERT_EQ(results.size(), 1U);
-  EXPECT_EQ(profile0, *results[0]);
+  EXPECT_THAT(address_data_manager().GetProfiles(),
+              ElementsAre(Pointee(profile0)));
 }
 
 TEST_F(AddressDataManagerTest, UpdateLanguageCodeInProfile) {
@@ -1048,17 +1038,15 @@ TEST_F(AddressDataManagerTest, UpdateLanguageCodeInProfile) {
   AddProfileToAddressDataManager(profile);
 
   // Make sure everything is set up correctly.
-  EXPECT_EQ(address_data_manager().GetProfiles().size(), 1U);
-  EXPECT_EQ(address_data_manager().GetProfiles().size(), 1U);
+  ASSERT_THAT(address_data_manager().GetProfiles(),
+              ElementsAre(Pointee(profile)));
 
   profile.set_language_code("en");
   UpdateProfileOnAddressDataManager(profile);
 
-  const std::vector<const AutofillProfile*>& results =
-      address_data_manager().GetProfiles();
-  ASSERT_EQ(results.size(), 1U);
-  EXPECT_EQ(profile.Compare(*results[0]), 0);
-  EXPECT_EQ(results[0]->language_code(), "en");
+  EXPECT_THAT(address_data_manager().GetProfiles(),
+              ElementsAre(Pointee(AllOf(
+                  profile, Property(&AutofillProfile::language_code, "en")))));
 }
 
 // Tests updating a profile in a way that creates a duplicate. Expect that both
@@ -1070,7 +1058,8 @@ TEST_F(AddressDataManagerTest, CreateDuplicateWithAnUpdate_BothProfilesExists) {
   AddProfileToAddressDataManager(profile1);
   AddProfileToAddressDataManager(profile2);
 
-  ASSERT_EQ(address_data_manager().GetProfiles().size(), 2U);
+  ASSERT_THAT(address_data_manager().GetProfiles(),
+              UnorderedElementsAre(Pointee(profile1), Pointee(profile2)));
 
   // Now make an update to `profile2` that makes it a duplicate of `profile1`.
   AutofillProfile updated_profile2 = profile1;
@@ -1297,10 +1286,10 @@ TEST_F(AddressDataManagerTest, CreateAccountNameEmailProfileAfterInitialLoad) {
       "Full", "en-US", "");
   RecreateAddressDataManager();
 
-  EXPECT_THAT(address_data_manager().GetProfiles(),
-              ElementsAre(testing::Property(
-                  &AutofillProfile::record_type,
-                  AutofillProfile::RecordType::kAccountNameEmail)));
+  EXPECT_THAT(
+      address_data_manager().GetProfiles(),
+      ElementsAre(Property(&AutofillProfile::record_type,
+                           AutofillProfile::RecordType::kAccountNameEmail)));
 }
 
 // Tests the race condition where the user signs out while the profiles are
@@ -1321,7 +1310,7 @@ TEST_F(AddressDataManagerTest, RemoveNameEmailProfileOnSignOutWhileLoading) {
   WaitForOnAddressDataChanged();
 
   // Verify the profile is gone.
-  EXPECT_TRUE(address_data_manager().GetProfiles().empty());
+  EXPECT_THAT(address_data_manager().GetProfiles(), IsEmpty());
 }
 
 TEST_F(AddressDataManagerTest, IsAutofillProfileEnabled_EnterprisePolicy) {
