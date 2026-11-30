@@ -371,9 +371,9 @@ found in the LICENSE file.
     <dimen name="navigation_bubble_text_bottom_padding">5dp</dimen>
     <dimen name="navigation_bubble_text_start_padding">2dp</dimen>
     <dimen name="navigation_bubble_text_end_padding">8dp</dimen>
-    <dimen name="navigation_sheet_content_top_padding">18dp</dimen>
+    <dimen name="navigation_sheet_content_top_padding">8dp</dimen>
     <dimen name="navigation_sheet_content_bottom_padding">4dp</dimen>
-    <dimen name="navigation_sheet_peek_height">120dp</dimen>
+    <dimen name="navigation_sheet_peek_height">110dp</dimen>
 
     <!-- RadioButtonWithDescriptionLayout dimensions -->
     <dimen name="radio_button_accessory_view_padding_start">60dp</dimen>

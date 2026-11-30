@@ -28,6 +28,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.Stat
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
 import org.chromium.content_public.browser.NavigationHistory;
+import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.modelutil.LayoutViewBuilder;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.ModelListAdapter;
@@ -66,7 +67,16 @@ class NavigationSheetCoordinator implements BottomSheetContent, NavigationSheet 
     // his finger. Any delta smaller than (or equal to) than this are ignored.
     private static final float DELTA_IGNORE = 2.f;
 
-    private final View mToolbarView;
+    // Height components of BottomSheetView's built-in @id/handlebar:
+    // - bottom_sheet.xml: 6dp paddingTop + 4dp @drawable/drag_handlebar.
+    // - bottom_sheet_desktop.xml: 2 * bottom_sheet_handlebar_padding_vertical_desktop
+    //   + 4dp @drawable/drag_handlebar.
+    // These literals must be kept in sync with bottom_sheet.xml and drag_handlebar.xml.
+    // TODO(crbug.com/582307863): Query the handlebar height from BottomSheetController once
+    // exposed.
+    private static final float PHONE_HANDLEBAR_PADDING_TOP_DP = 6f;
+    private static final float HANDLEBAR_DRAWABLE_HEIGHT_DP = 4f;
+
     private final LayoutInflater mLayoutInflater;
     private final Supplier<@Nullable BottomSheetController> mBottomSheetController;
     private final NavigationSheetMediator mMediator;
@@ -87,6 +97,8 @@ class NavigationSheetCoordinator implements BottomSheetContent, NavigationSheet 
 
     private final int mItemHeight;
     private final int mContentPadding;
+    private final int mPhoneHandlebarHeight;
+    private final int mDesktopHandlebarHeight;
     private final View mParentView;
 
     private NavigationSheet.Delegate mDelegate;
@@ -125,7 +137,6 @@ class NavigationSheetCoordinator implements BottomSheetContent, NavigationSheet 
         mParentView = parent;
         mBottomSheetController = bottomSheetController;
         mLayoutInflater = LayoutInflater.from(context);
-        mToolbarView = mLayoutInflater.inflate(R.layout.navigation_sheet_toolbar, null);
         mProfile = profile;
         mMediator =
                 new NavigationSheetMediator(
@@ -160,6 +171,12 @@ class NavigationSheetCoordinator implements BottomSheetContent, NavigationSheet 
         mContentPadding =
                 getSizePx(context, R.dimen.navigation_sheet_content_top_padding)
                         + getSizePx(context, R.dimen.navigation_sheet_content_bottom_padding);
+        int handlebarDrawableHeight = ViewUtils.dpToPx(context, HANDLEBAR_DRAWABLE_HEIGHT_DP);
+        mPhoneHandlebarHeight =
+                ViewUtils.dpToPx(context, PHONE_HANDLEBAR_PADDING_TOP_DP) + handlebarDrawableHeight;
+        mDesktopHandlebarHeight =
+                2 * getSizePx(context, R.dimen.bottom_sheet_handlebar_padding_vertical_desktop)
+                        + handlebarDrawableHeight;
     }
 
     private static int getSizePx(Context context, @DimenRes int id) {
@@ -306,8 +323,8 @@ class NavigationSheetCoordinator implements BottomSheetContent, NavigationSheet 
     }
 
     @Override
-    public View getToolbarView() {
-        return mToolbarView;
+    public @Nullable View getToolbarView() {
+        return null;
     }
 
     @Override
@@ -337,6 +354,11 @@ class NavigationSheetCoordinator implements BottomSheetContent, NavigationSheet 
     }
 
     @Override
+    public boolean showHandlebar() {
+        return true;
+    }
+
+    @Override
     public int getPeekHeight() {
         if (mBottomSheetController.get() == null || mOpenedAsPopup) {
             return BottomSheetContent.HeightMode.DISABLED;
@@ -362,8 +384,17 @@ class NavigationSheetCoordinator implements BottomSheetContent, NavigationSheet 
 
     private float getCappedHeightRatio(float maxHeight) {
         int entryCount = mModelAdapter.getCount();
-        return Math.min(maxHeight, entryCount * mItemHeight + mContentPadding)
+        return Math.min(
+                        maxHeight,
+                        entryCount * mItemHeight + mContentPadding + getHandlebarHeightPx())
                 / mParentView.getHeight();
+    }
+
+    private int getHandlebarHeightPx() {
+        BottomSheetController controller = mBottomSheetController.get();
+        return (controller != null && controller.isLargeFormFactorUiEnabled(this))
+                ? mDesktopHandlebarHeight
+                : mPhoneHandlebarHeight;
     }
 
     @Override

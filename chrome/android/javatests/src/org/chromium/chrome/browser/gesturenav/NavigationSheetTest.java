@@ -9,6 +9,8 @@ import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getO
 
 import android.graphics.Bitmap;
 import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup.MarginLayoutParams;
 import android.widget.ListView;
 
 import androidx.test.filters.MediumTest;
@@ -47,6 +49,7 @@ import org.chromium.content_public.browser.NavigationHistory;
 import org.chromium.content_public.browser.test.mock.MockNavigationController;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
+import org.chromium.ui.util.AttrUtils;
 import org.chromium.url.GURL;
 
 import java.util.concurrent.ExecutionException;
@@ -358,6 +361,67 @@ public class NavigationSheetTest {
                     }
                     Assert.assertTrue(doesNewTabItemPresent);
                     Assert.assertTrue(doesShowFullHistoryItemPresent);
+                });
+    }
+
+    @Test
+    @MediumTest
+    public void testBuiltInHandlebar() throws ExecutionException {
+        TestNavigationController controller = new TestNavigationController();
+        NavigationSheetCoordinator sheet =
+                (NavigationSheetCoordinator) showPopup(controller, false);
+
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(
+                            mBottomSheetController.getSheetState(),
+                            Matchers.is(BottomSheetController.SheetState.FULL));
+                });
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Assert.assertTrue(sheet.showHandlebar());
+                    Assert.assertNull(sheet.getToolbarView());
+
+                    ChromeTabbedActivity activity = mActivityTestRule.getActivity();
+                    View bottomSheet = activity.findViewById(R.id.bottom_sheet);
+                    View handlebar = bottomSheet.findViewById(R.id.handlebar);
+                    Assert.assertNotNull(handlebar);
+                    Assert.assertEquals(View.VISIBLE, handlebar.getVisibility());
+                    int handlebarHeight = handlebar.getMeasuredHeight();
+                    Assert.assertTrue(handlebarHeight > 0);
+
+                    View contentContainer = bottomSheet.findViewById(R.id.bottom_sheet_content);
+                    MarginLayoutParams params =
+                            (MarginLayoutParams) contentContainer.getLayoutParams();
+                    Assert.assertEquals(handlebarHeight, params.topMargin);
+
+                    ListView listview =
+                            sheet.getContentView().findViewById(R.id.navigation_entries);
+                    int topPadding =
+                            activity.getResources()
+                                    .getDimensionPixelSize(
+                                            R.dimen.navigation_sheet_content_top_padding);
+                    int bottomPadding =
+                            activity.getResources()
+                                    .getDimensionPixelSize(
+                                            R.dimen.navigation_sheet_content_bottom_padding);
+                    Assert.assertEquals(topPadding, listview.getPaddingTop());
+
+                    int itemHeight =
+                            AttrUtils.getDimensionPixelSize(activity, R.attr.listItemHeightLarge);
+                    int parentHeight =
+                            activity.getActivityTabProvider().get().getContentView().getHeight();
+                    int entryCount = listview.getAdapter().getCount();
+                    float expectedFullRatio =
+                            Math.min(
+                                            parentHeight,
+                                            entryCount * itemHeight
+                                                    + topPadding
+                                                    + bottomPadding
+                                                    + handlebarHeight)
+                                    / (float) parentHeight;
+                    Assert.assertEquals(expectedFullRatio, sheet.getFullHeightRatio(), 0.001f);
                 });
     }
 
