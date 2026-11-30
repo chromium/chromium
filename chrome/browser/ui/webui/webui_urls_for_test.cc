@@ -9,6 +9,7 @@
 #include "base/containers/span.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "components/bidi_mapper/buildflags.h"
 #include "components/on_device_translation/buildflags/buildflags.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "device/vr/buildflags/buildflags.h"
@@ -38,6 +39,10 @@ base::span<const std::string_view> GetChromeUrlsForTest() {
       "chrome://autofill-internals",
 
       "chrome://batch-upload",
+
+#if BUILDFLAG(ENABLE_BIDI_MAPPER)
+      "chrome-untrusted://bidi-mapper",
+#endif
 
       "chrome://bookmarks",
       "chrome://bookmarks-side-panel.top-chrome",
@@ -293,10 +298,6 @@ base::span<const std::string_view> GetUntestedChromeUrlsForTest() {
   // exempted from these basic checks.
   static constexpr std::string_view kChromeUntestedUrls[] = {
       "chrome-untrusted://ai-overlay-dialog",
-      // Only exists when the ChromeDriverExtensionApi feature is enabled from
-      // the command line. This will be moved to GetChromeUrlsForTest() in a
-      // follow up CL http://crrev.com/c/8849991.
-      "chrome-untrusted://bidi-mapper",
       "chrome-untrusted://compose",
       "chrome-untrusted://data-sharing",
       "chrome-untrusted://drive-picker-host",

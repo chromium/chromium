@@ -1077,6 +1077,7 @@ if (!is_android) {
         "//chrome/browser/ui/webui/iwa_dev",
         "//chrome/browser/ui/webui/whats_new",
         "//chrome/test/data/webui:browser_tests",
+        "//components/bidi_mapper:buildflags",
         "//components/collaboration/public",
         "//components/enterprise:test_support",
         "//components/history_clusters/core",
@@ -1091,6 +1092,10 @@ if (!is_android) {
         "//components/signin/public/base:signin_switches",
         "//components/variations",
       ]
+
+      if (enable_bidi_mapper) {
+        deps += [ "//components/bidi_mapper/host:features" ]
+      }
 
       if (is_chromeos) {
         deps += [

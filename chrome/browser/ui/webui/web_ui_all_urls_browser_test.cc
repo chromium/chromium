@@ -13,6 +13,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/bidi_mapper/buildflags.h"
 #include "components/collaboration/public/features.h"
 #include "components/history_clusters/core/features.h"
 #include "components/omnibox/common/omnibox_features.h"
@@ -31,6 +32,10 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
+#endif
+
+#if BUILDFLAG(ENABLE_BIDI_MAPPER)
+#include "components/bidi_mapper/host/features.h"
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -79,6 +84,10 @@ WebUIAllUrlsBrowserTest::WebUIAllUrlsBrowserTest() {
   enable_feature(features::kCraft);
   enable_feature(features::kIsolatedWebApps);
   enable_feature(organizer_panel::kOrganizerPanel);
+#endif
+
+#if BUILDFLAG(ENABLE_BIDI_MAPPER)
+  enable_feature(bidi_mapper::features::kChromeDriverExtensionApi);
 #endif
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
