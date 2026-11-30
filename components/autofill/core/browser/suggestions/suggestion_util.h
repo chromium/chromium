@@ -41,10 +41,9 @@ bool SuppressSuggestionsForAutocompleteUnrecognizedField(
     const AutofillField& field,
     AutocompleteUnrecognizedBehavior behavior);
 
-// Returns the main filling product based on the `trigger_source` and `types`.
+// Returns the main filling product based on `types`.
 FillingProduct GetFillingProductFromSuggestionTypes(
-    base::span<const SuggestionType> types,
-    AutofillSuggestionTriggerSource trigger_source);
+    base::span<const SuggestionType> types);
 
 // Updates and returns `current_suggestions` such that a root-level suggestion
 // is marked as "loading" if either it is `selected_suggestion` or any of its

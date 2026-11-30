@@ -744,7 +744,7 @@ void AutofillKeyboardAccessoryControllerImpl::Show(
   SetSelectedSuggestionIndex(std::nullopt);
   ui_session_id_ = ui_session_id;
   suggestions_filling_product_ = GetFillingProductFromSuggestionTypes(
-      base::ToVector(suggestions, &Suggestion::type), trigger_source);
+      base::ToVector(suggestions, &Suggestion::type));
   if (auto* rwhv = web_contents_->GetRenderWidgetHostView();
       !rwhv || !rwhv->HasFocus()) {
     Hide(SuggestionHidingReason::kNoFrameHasFocus);

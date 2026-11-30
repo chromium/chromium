@@ -1446,8 +1446,7 @@ void AutofillExternalDelegate::ClearPreviewedForm() {
 }
 
 FillingProduct AutofillExternalDelegate::GetMainFillingProduct() const {
-  return GetFillingProductFromSuggestionTypes(shown_suggestion_types_,
-                                              trigger_source_);
+  return GetFillingProductFromSuggestionTypes(shown_suggestion_types_);
 }
 
 base::WeakPtr<AutofillExternalDelegate> AutofillExternalDelegate::GetWeakPtr() {

@@ -4760,10 +4760,10 @@ Called by update_autofill_enums.py.-->
   <int value="20" label="Proactive password recovery"/>
   <int value="21" label="Glic"/>
   <int value="22" label="(Obsolete) AtMemory trigger string"/>
-  <int value="23" label="AtMemory context menu"/>
-  <int value="24" label="AtMemory inactivity nudge"/>
-  <int value="25" label="AtMemory keyboard shortcut"/>
-  <int value="26" label="AtMemory double Ctrl"/>
+  <int value="23" label="(Obsolete) AtMemory context menu"/>
+  <int value="24" label="(Obsolete) AtMemory inactivity nudge"/>
+  <int value="25" label="(Obsolete) AtMemory keyboard shortcut"/>
+  <int value="26" label="(Obsolete) AtMemory double Ctrl"/>
   <int value="27" label="Gmail One-Time Password Available"/>
 </enum>
 

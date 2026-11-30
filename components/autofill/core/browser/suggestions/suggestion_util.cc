@@ -13,7 +13,6 @@
 #include "components/autofill/core/browser/filling/form_autofill_history.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
-#include "components/autofill/core/common/autofill_util.h"
 #include "components/strings/grit/components_strings.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -63,11 +62,7 @@ bool SuppressSuggestionsForAutocompleteUnrecognizedField(
 }
 
 FillingProduct GetFillingProductFromSuggestionTypes(
-    base::span<const SuggestionType> types,
-    AutofillSuggestionTriggerSource trigger_source) {
-  if (IsAtMemoryTriggerSource(trigger_source)) {
-    return FillingProduct::kAtMemory;
-  }
+    base::span<const SuggestionType> types) {
   for (SuggestionType type : types) {
     if (FillingProduct product = GetFillingProductFromSuggestionType(type);
         product != FillingProduct::kNone) {

@@ -288,16 +288,10 @@ bool ShouldLogAutofillSuggestionShown(
     case AutofillSuggestionTriggerSource::kManualFallbackPasswords:
     case AutofillSuggestionTriggerSource::kProactivePasswordRecovery:
     case AutofillSuggestionTriggerSource::kGmailOneTimePasswordAvailable:
-    case AutofillSuggestionTriggerSource::kAtMemoryInactivityNudge:
       return true;
     case AutofillSuggestionTriggerSource::kTextFieldValueChanged:
     case AutofillSuggestionTriggerSource::kComposeDelayedProactiveNudge:
     case AutofillSuggestionTriggerSource::kGlic:
-    // Initial trigger of AtMemory shows a search bar rather than actual
-    // suggestions. Logging it would skew the standard Autofill funnel metrics.
-    case AutofillSuggestionTriggerSource::kAtMemoryContextMenu:
-    case AutofillSuggestionTriggerSource::kAtMemoryDoubleCtrl:
-    case AutofillSuggestionTriggerSource::kAtMemoryKeyboardShortcut:
       return false;
   }
 }

@@ -79,9 +79,6 @@ GURL StripAuthAndParams(const GURL& gurl);
 IsPasswordRequestManuallyTriggered IsPasswordsAutofillManuallyTriggered(
     AutofillSuggestionTriggerSource trigger_source);
 
-// Checks if the user triggered AtMemory on a field.
-bool IsAtMemoryTriggerSource(AutofillSuggestionTriggerSource trigger_source);
-
 // Returns whether the feature `kAutofillPaymentsFieldSwapping` is enabled
 // or not.
 // TODO(crbug.com/354175563): Remove when launched on all platforms.

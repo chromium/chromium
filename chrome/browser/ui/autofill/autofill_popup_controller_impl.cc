@@ -23,7 +23,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/ui/autofill/autofill_popup_view.h"
@@ -83,10 +82,6 @@ bool ShouldEnforcePaintChecks(AutofillSuggestionTriggerSource trigger_source) {
     // already restricted to sender-affiliated, PhishGuard-verified origins.
     case AutofillSuggestionTriggerSource::kGmailOneTimePasswordAvailable:
       return false;
-    case AutofillSuggestionTriggerSource::kAtMemoryContextMenu:
-    case AutofillSuggestionTriggerSource::kAtMemoryDoubleCtrl:
-    case AutofillSuggestionTriggerSource::kAtMemoryInactivityNudge:
-    case AutofillSuggestionTriggerSource::kAtMemoryKeyboardShortcut:
     case AutofillSuggestionTriggerSource::kUnspecified:
     case AutofillSuggestionTriggerSource::kFormControlElementClicked:
     case AutofillSuggestionTriggerSource::kTextareaFocusedWithoutClick:
@@ -129,10 +124,6 @@ std::optional<AutofillPopupView::SearchBarConfig> GetSearchBarConfig(
     case AutofillSuggestionTriggerSource::kProactivePasswordRecovery:
     case AutofillSuggestionTriggerSource::kGmailOneTimePasswordAvailable:
     case AutofillSuggestionTriggerSource::kGlic:
-    case AutofillSuggestionTriggerSource::kAtMemoryContextMenu:
-    case AutofillSuggestionTriggerSource::kAtMemoryDoubleCtrl:
-    case AutofillSuggestionTriggerSource::kAtMemoryInactivityNudge:
-    case AutofillSuggestionTriggerSource::kAtMemoryKeyboardShortcut:
     case AutofillSuggestionTriggerSource::kUnspecified:
       return std::nullopt;
   }
@@ -221,36 +212,6 @@ void MaybeRecordAddressDeletedMetric(content::WebContents* web_contents,
   }
 }
 
-std::optional<AutofillPopupView::SubPopupConfig> GetSubPopupConfig(
-    AutofillSuggestionTriggerSource trigger_source) {
-  switch (trigger_source) {
-    case AutofillSuggestionTriggerSource::kAtMemoryContextMenu:
-    case AutofillSuggestionTriggerSource::kAtMemoryDoubleCtrl:
-    case AutofillSuggestionTriggerSource::kAtMemoryInactivityNudge:
-    case AutofillSuggestionTriggerSource::kAtMemoryKeyboardShortcut:
-      return AutofillPopupView::SubPopupConfig{.no_selection_hide_delay =
-                                                   base::Seconds(1)};
-    case AutofillSuggestionTriggerSource::kManualFallbackPasswords:
-    case AutofillSuggestionTriggerSource::kFormControlElementClicked:
-    case AutofillSuggestionTriggerSource::kTextareaFocusedWithoutClick:
-    case AutofillSuggestionTriggerSource::kContentEditableClicked:
-    case AutofillSuggestionTriggerSource::kTextFieldValueChanged:
-    case AutofillSuggestionTriggerSource::kTextFieldDidReceiveKeyDown:
-    case AutofillSuggestionTriggerSource::kOpenTextDataListChooser:
-    case AutofillSuggestionTriggerSource::kPasswordManager:
-    case AutofillSuggestionTriggerSource::kiOS:
-    case AutofillSuggestionTriggerSource::kComposeDialogLostFocus:
-    case AutofillSuggestionTriggerSource::kComposeDelayedProactiveNudge:
-    case AutofillSuggestionTriggerSource::kPasswordManagerProcessedFocusedField:
-    case AutofillSuggestionTriggerSource::kProactivePasswordRecovery:
-    case AutofillSuggestionTriggerSource::kGmailOneTimePasswordAvailable:
-    case AutofillSuggestionTriggerSource::kGlic:
-    case AutofillSuggestionTriggerSource::kUnspecified:
-      return std::nullopt;
-  }
-  NOTREACHED();
-}
-
 }  // namespace
 
 bool AutofillPopupControllerImpl::MayRecycle(
@@ -299,7 +260,7 @@ void AutofillPopupControllerImpl::Show(
   ignore_focus_loss_ = ignore_focus_loss;
   trigger_source_ = trigger_source;
   suggestions_filling_product_ = GetFillingProductFromSuggestionTypes(
-      base::ToVector(suggestions, &Suggestion::type), trigger_source_);
+      base::ToVector(suggestions, &Suggestion::type));
 
   if (!suggestions.empty() &&
       suggestions[0].type == SuggestionType::kDatalistEntry) {
@@ -386,8 +347,7 @@ void AutofillPopupControllerImpl::Show(
                 ? parent_controller_->get()->CreateSubPopupView(GetWeakPtr())
                 : AutofillPopupView::Create(GetWeakPtr(),
                                             GetSearchBarConfig(trigger_source),
-                                            std::move(tabbed_pane_config),
-                                            GetSubPopupConfig(trigger_source));
+                                            std::move(tabbed_pane_config));
 
     // It is possible to fail to create the popup, in this case
     // treat the popup as hiding right away.

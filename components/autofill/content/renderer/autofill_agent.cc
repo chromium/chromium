@@ -1411,9 +1411,6 @@ void AutofillAgent::TriggerSuggestions(
     switch (trigger_source) {
       case kComposeDialogLostFocus:
       case kComposeDelayedProactiveNudge:
-      case kAtMemoryContextMenu:
-      case kAtMemoryDoubleCtrl:
-      case kAtMemoryKeyboardShortcut:
         return true;
       case kUnspecified:
       case kFormControlElementClicked:
@@ -1429,7 +1426,6 @@ void AutofillAgent::TriggerSuggestions(
       case kProactivePasswordRecovery:
       case kGmailOneTimePasswordAvailable:
       case kGlic:
-      case kAtMemoryInactivityNudge:
         return false;
     }
     NOTREACHED();
@@ -1650,10 +1646,6 @@ bool AutofillAgent::ShouldThrottleAskForValuesToFill(
   auto may_throttle = [](AutofillSuggestionTriggerSource trigger_source) {
     using enum AutofillSuggestionTriggerSource;
     switch (trigger_source) {
-      case kAtMemoryContextMenu:
-      case kAtMemoryDoubleCtrl:
-      case kAtMemoryInactivityNudge:
-      case kAtMemoryKeyboardShortcut:
       case kComposeDelayedProactiveNudge:
       case kComposeDialogLostFocus:
       case kManualFallbackPasswords:
