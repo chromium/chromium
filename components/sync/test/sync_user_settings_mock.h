@@ -77,6 +77,7 @@ class SyncUserSettingsMock : public SyncUserSettings {
 #endif
 
   MOCK_METHOD(bool, IsCustomPassphraseAllowed, (), (const override));
+  MOCK_METHOD(bool, IsTrustedVaultPassphraseAllowed, (), (const override));
   MOCK_METHOD(bool, IsEncryptEverythingEnabled, (), (const override));
   MOCK_METHOD(DataTypeSet, GetAllEncryptedDataTypes, (), (const override));
   MOCK_METHOD(bool, IsPassphraseRequired, (), (const override));

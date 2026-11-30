@@ -3318,6 +3318,65 @@ class SyncServiceImplTrustedVaultEnrollmentTest : public SyncServiceImplTest {
 };
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
+       IsTrustedVaultPassphraseAllowedTrueWhenCapabilityTrue) {
+  SignInWithoutSyncConsent();
+  InitializeService();
+  service()->GetEncryptionObserverForTest()->OnPassphraseTypeChanged(
+      PassphraseType::kKeystorePassphrase, base::Time());
+  SetTrustedVaultPassphraseEligibilityCapability(true);
+
+  EXPECT_TRUE(service()->GetUserSettings()->IsTrustedVaultPassphraseAllowed());
+}
+
+TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
+       IsTrustedVaultPassphraseAllowedFalseWhenCapabilityUnknown) {
+  SignInWithoutSyncConsent();
+  InitializeService();
+  service()->GetEncryptionObserverForTest()->OnPassphraseTypeChanged(
+      PassphraseType::kKeystorePassphrase, base::Time());
+
+  EXPECT_FALSE(service()->GetUserSettings()->IsTrustedVaultPassphraseAllowed());
+}
+
+TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
+       IsTrustedVaultPassphraseAllowedFalseWhenCapabilityFalse) {
+  SignInWithoutSyncConsent();
+  InitializeService();
+  service()->GetEncryptionObserverForTest()->OnPassphraseTypeChanged(
+      PassphraseType::kKeystorePassphrase, base::Time());
+  SetTrustedVaultPassphraseEligibilityCapability(false);
+
+  EXPECT_FALSE(service()->GetUserSettings()->IsTrustedVaultPassphraseAllowed());
+}
+
+TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
+       IsTrustedVaultPassphraseAllowedFalseWhenPassphraseTypeUnknown) {
+  SignInWithoutSyncConsent();
+  InitializeService();
+  SetTrustedVaultPassphraseEligibilityCapability(true);
+
+  EXPECT_FALSE(service()->GetUserSettings()->IsTrustedVaultPassphraseAllowed());
+}
+
+TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
+       IsTrustedVaultPassphraseAllowedFalseWhenSignedOut) {
+  InitializeService();
+  service()->GetEncryptionObserverForTest()->OnPassphraseTypeChanged(
+      PassphraseType::kKeystorePassphrase, base::Time());
+
+  EXPECT_FALSE(service()->GetUserSettings()->IsTrustedVaultPassphraseAllowed());
+}
+
+TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
+       IsTrustedVaultPassphraseAllowedFalseForLocalSync) {
+  InitializeServiceWithLocalSyncBackend();
+  service()->GetEncryptionObserverForTest()->OnPassphraseTypeChanged(
+      PassphraseType::kKeystorePassphrase, base::Time());
+
+  EXPECT_FALSE(service()->GetUserSettings()->IsTrustedVaultPassphraseAllowed());
+}
+
+TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        IsTrustedVaultEnrollmentPossibleWhenEligible) {
   InitializeEligibleService();
   // Eligibility is scoped to passphrase and account state rather than whether
@@ -3554,6 +3613,15 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
 class SyncServiceImplTrustedVaultIneligiblePassphraseTest
     : public SyncServiceImplTrustedVaultEnrollmentTest,
       public testing::WithParamInterface<PassphraseType> {};
+
+TEST_P(SyncServiceImplTrustedVaultIneligiblePassphraseTest,
+       IsTrustedVaultPassphraseAllowedFalseForNonKeystorePassphrase) {
+  InitializeEligibleService();
+  service()->GetEncryptionObserverForTest()->OnPassphraseTypeChanged(
+      GetParam(), base::Time());
+
+  EXPECT_FALSE(service()->GetUserSettings()->IsTrustedVaultPassphraseAllowed());
+}
 
 TEST_P(SyncServiceImplTrustedVaultIneligiblePassphraseTest,
        IsTrustedVaultEnrollmentPossibleFalseForNonKeystorePassphrase) {

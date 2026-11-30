@@ -1515,6 +1515,28 @@ bool SyncServiceImpl::IsCustomPassphraseAllowed() const {
   return sync_client_->IsCustomPassphraseAllowed();
 }
 
+bool SyncServiceImpl::IsTrustedVaultPassphraseAllowed() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (IsLocalSyncEnabled()) {
+    return false;
+  }
+  if (crypto_.GetPassphraseType() != PassphraseType::kKeystorePassphrase) {
+    return false;
+  }
+  CHECK(identity_manager_);
+  CoreAccountInfo primary_account = GetAccountInfo();
+  if (primary_account.IsEmpty()) {
+    return false;
+  }
+  AccountInfo account_info =
+      identity_manager_->FindExtendedAccountInfo(primary_account);
+  if (account_info.IsEmpty()) {
+    return false;
+  }
+  return account_info.GetAccountCapabilities()
+             .is_trusted_vault_passphrase_eligible() == signin::Tribool::kTrue;
+}
+
 void SyncServiceImpl::IsTrustedVaultEnrollmentPossible(
     base::OnceCallback<void(bool)> callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -2527,22 +2549,8 @@ void SyncServiceImpl::GetLocalDataDescriptionsImpl(
 bool SyncServiceImpl::SatisfiesLocalTrustedVaultEnrollmentPrerequisites()
     const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (IsLocalSyncEnabled() || GetTransportState() != TransportState::ACTIVE ||
-      crypto_.GetPassphraseType() != PassphraseType::kKeystorePassphrase) {
-    return false;
-  }
-  CHECK(identity_manager_);
-  CoreAccountInfo primary_account = GetAccountInfo();
-  if (primary_account.IsEmpty()) {
-    return false;
-  }
-  AccountInfo account_info =
-      identity_manager_->FindExtendedAccountInfo(primary_account);
-  if (account_info.IsEmpty()) {
-    return false;
-  }
-  return account_info.GetAccountCapabilities()
-             .is_trusted_vault_passphrase_eligible() == signin::Tribool::kTrue;
+  return GetTransportState() == TransportState::ACTIVE &&
+         IsTrustedVaultPassphraseAllowed();
 }
 
 void SyncServiceImpl::TriggerLocalDataMigration(DataTypeSet types) {

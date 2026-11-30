@@ -284,6 +284,10 @@ bool SyncUserSettingsImpl::IsCustomPassphraseAllowed() const {
   return delegate_->IsCustomPassphraseAllowed();
 }
 
+bool SyncUserSettingsImpl::IsTrustedVaultPassphraseAllowed() const {
+  return delegate_->IsTrustedVaultPassphraseAllowed();
+}
+
 bool SyncUserSettingsImpl::IsEncryptEverythingEnabled() const {
   return crypto_->IsEncryptEverythingEnabled();
 }

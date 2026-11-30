@@ -113,6 +113,12 @@ class SyncUserSettings {
   // Whether the user is allowed to set a custom passphrase to encrypt all
   // their Sync data. For example, child accounts aren't allowed to do.
   virtual bool IsCustomPassphraseAllowed() const = 0;
+  // Whether the user is allowed to switch to a Trusted Vault passphrase (i.e.
+  // on-device encryption). For example, this returns false for ineligible
+  // accounts, when not using a keystore passphrase, or when local Sync is
+  // enabled. If false, UI entry points and promos for Trusted Vault enrollment
+  // should not be shown.
+  virtual bool IsTrustedVaultPassphraseAllowed() const = 0;
 
   // Whether an explicit passphrase is in use, which means either a custom
   // passphrase or a legacy frozen implicit passphrase.

@@ -32,6 +32,7 @@ class SyncUserSettingsImpl : public SyncUserSettings, public SyncPrefObserver {
     virtual ~Delegate() = default;
 
     virtual bool IsCustomPassphraseAllowed() const = 0;
+    virtual bool IsTrustedVaultPassphraseAllowed() const = 0;
     virtual void IsTrustedVaultEnrollmentPossible(
         base::OnceCallback<void(bool)> callback) = 0;
     virtual void EnrollInTrustedVault(
@@ -104,6 +105,7 @@ class SyncUserSettingsImpl : public SyncUserSettings, public SyncPrefObserver {
   UserSelectableOsTypeSet GetRegisteredSelectableOsTypes() const override;
 #endif  // BUILDFLAG(IS_CHROMEOS)
   bool IsCustomPassphraseAllowed() const override;
+  bool IsTrustedVaultPassphraseAllowed() const override;
   bool IsEncryptEverythingEnabled() const override;
   DataTypeSet GetAllEncryptedDataTypes() const override;
   bool IsPassphraseRequired() const override;
