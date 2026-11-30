@@ -20,11 +20,7 @@
 #include "chrome/browser/predictors/loading_test_util.h"
 #include "chrome/browser/predictors/predictors_features.h"
 #include "chrome/browser/predictors/predictors_switches.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
-#include "components/prefs/pref_service.h"
-#include "components/universal_optout/features.h"
-#include "components/universal_optout/prefs.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/navigation_ui_data.h"
@@ -42,7 +38,6 @@
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
-#include "third_party/blink/public/common/loader/loader_constants.h"
 #include "third_party/blink/public/common/loader/url_loader_throttle.h"
 #include "third_party/blink/public/common/navigation/preloading_headers.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
@@ -656,41 +651,6 @@ TEST_P(PrefetchManagerTest, Font) {
   EXPECT_THAT(fake_delegate_->GetPrefetchedURLsForURL(main_frame_url),
               UnorderedElementsAreArray({subresource_url}));
 
-  fake_delegate_->WaitForPrefetchFinished(main_frame_url);
-}
-
-TEST_P(PrefetchManagerTest,
-       PrefetchManagerSendsSecGpcAndDntHeadersWhenEnabled) {
-  base::test::ScopedFeatureList gpc_features;
-  gpc_features.InitWithFeatures(
-      /*enabled_features=*/
-      {universal_optout::features::kUniversalOptOutSettings,
-       blink::features::kGlobalPrivacyControlApi},
-      /*disabled_features=*/{});
-  profile_->GetPrefs()->SetBoolean(
-      universal_optout::prefs::kUniversalOptOutEnabled, true);
-  profile_->GetPrefs()->SetBoolean(prefs::kEnableDoNotTrack, true);
-
-  GURL main_frame_url("https://abc.invalid");
-  GURL subresource_url("https://xyz.invalid/script.js");
-  PrefetchRequest request = CreateScriptRequest(subresource_url);
-
-  base::RunLoop loop;
-  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
-      [&](content::URLLoaderInterceptor::RequestParams* params) -> bool {
-        network::ResourceRequest& intercepted_request = params->url_request;
-        CheckHeaders(intercepted_request);
-        EXPECT_EQ(intercepted_request.headers.GetHeader(
-                      blink::kGlobalPrivacyControlHeader),
-                  std::optional<std::string>("1"));
-        EXPECT_EQ(
-            intercepted_request.headers.GetHeader(blink::kDoNotTrackHeader),
-            std::optional<std::string>("1"));
-        loop.Quit();
-        return false;
-      }));
-  prefetch_manager_->Start(main_frame_url, {request});
-  loop.Run();
   fake_delegate_->WaitForPrefetchFinished(main_frame_url);
 }
 

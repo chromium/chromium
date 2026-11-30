@@ -60,7 +60,6 @@
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
-#include "components/universal_optout/features.h"
 #include "components/universal_optout/prefs.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_controller.h"
@@ -106,7 +105,6 @@
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_client.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/loader/loader_constants.h"
 #include "third_party/blink/public/common/loader/url_loader_throttle.h"
 #include "third_party/blink/public/common/navigation/preloading_headers.h"
@@ -942,22 +940,7 @@ IN_PROC_BROWSER_TEST_F(SearchPrefetchServiceEnabledBrowserTest,
   }
 }
 
-class SearchPrefetchPrivacyHeadersEnabledBrowserTest
-    : public SearchPrefetchServiceEnabledBrowserTest {
- public:
-  SearchPrefetchPrivacyHeadersEnabledBrowserTest() {
-    feature_list_.InitWithFeatures(
-        /*enabled_features=*/
-        {universal_optout::features::kUniversalOptOutSettings,
-         blink::features::kGlobalPrivacyControlApi},
-        /*disabled_features=*/{});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(SearchPrefetchPrivacyHeadersEnabledBrowserTest,
+IN_PROC_BROWSER_TEST_F(SearchPrefetchServiceEnabledBrowserTest,
                        PrefetchSendsSecGpcHeaderWhenEnabled) {
   auto* search_prefetch_service =
       SearchPrefetchServiceFactory::GetForProfile(browser()->GetProfile());
@@ -989,11 +972,7 @@ class SearchPrefetchPrivacyHeadersDisabledBrowserTest
     : public SearchPrefetchServiceEnabledBrowserTest {
  public:
   SearchPrefetchPrivacyHeadersDisabledBrowserTest() {
-    feature_list_.InitWithFeatures(
-        /*enabled_features=*/
-        {universal_optout::features::kUniversalOptOutSettings,
-         blink::features::kGlobalPrivacyControlApi},
-        /*disabled_features=*/{features::kPrefetchPrivacyHeaders});
+    feature_list_.InitAndDisableFeature(features::kPrefetchPrivacyHeaders);
   }
 
  private:
