@@ -51,6 +51,23 @@ class AsyncTabParamsManagerImpl internal constructor() : AsyncTabParamsManager {
   }
 
   @SuppressWarnings("UseKtx")
+  override fun destroyParamsForRecreation(recreationToken: Long): Int {
+    if (recreationToken == AsyncTabParams.NO_RECREATION_TOKEN) return 0
+    val orphaned = ArrayList<AsyncTabParams>()
+    // Iterate in reverse because removeAt() shifts later indices.
+    for (i in mAsyncTabParams.size() - 1 downTo 0) {
+      val params = mAsyncTabParams.valueAt(i)
+      if (params.recreationToken != recreationToken) continue
+      mAsyncTabParams.removeAt(i)
+      orphaned.add(params)
+    }
+    // Destroy after the loop so that a destroy that reaches back into this map cannot shift
+    // indices.
+    for (params in orphaned) params.destroy()
+    return orphaned.size
+  }
+
+  @SuppressWarnings("UseKtx")
   private inline fun forEachTab(action: (tab: Tab) -> Unit) {
     val params = mAsyncTabParams
     for (i in 0 until params.size()) {

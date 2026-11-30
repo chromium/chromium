@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.app.tab_activity_glue;
 import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParamsManager;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -17,6 +18,7 @@ import org.chromium.content_public.browser.WebContents;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.function.Supplier;
 
 /**
@@ -57,8 +59,12 @@ public class TabReparentingController {
      * <p>On app restart, the tabs from {@link AsyncTabParamsManager} are detached from the old
      * {@link TabModelSelector} via {@link TabReparentingParams}'s finalize callback before
      * reattachment in {@link ChromeTabCreator}.
+     *
+     * @param recreationToken Tags the parked tabs so that the activities taking part in this
+     *     recreation can destroy them if the recreation is abandoned. Tabs that are already parked
+     *     keep the token they were parked with.
      */
-    public void prepareTabsForReparenting() {
+    public void prepareTabsForReparenting(long recreationToken) {
         TabModelSelector selector = mTabModelSelectorSupplier.get();
         if (selector == null) return;
 
@@ -112,7 +118,8 @@ public class TabReparentingController {
                                 if (destroyStore != null) {
                                     destroyStore.run();
                                 }
-                            });
+                            },
+                            recreationToken);
             mAsyncTabParamsManager.add(tab.getId(), params);
             ReparentingTask.from(tab).detach();
 
@@ -127,6 +134,18 @@ public class TabReparentingController {
                         + tabsAwaitingReparenting
                         + ", num tabs still loading: "
                         + tabsStillLoading);
+    }
+
+    /**
+     * Returns a new token for {@link #prepareTabsForReparenting(long)}. It is random rather than a
+     * counter because it is carried in saved instance state, which can outlive the process.
+     */
+    public static long newRecreationToken() {
+        long token;
+        do {
+            token = new Random().nextLong();
+        } while (token == AsyncTabParams.NO_RECREATION_TOKEN);
+        return token;
     }
 
     protected static void populateComprehensiveTabsFromModel(TabModel model, List<Tab> outputTabs) {

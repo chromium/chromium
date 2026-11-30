@@ -347,7 +347,7 @@ public abstract class AsyncInitializationActivity extends ChromeBaseAppCompatAct
         onPreCreate();
         boolean willCreate = onCreateInternal(savedInstanceState);
         if (!willCreate) {
-            onAbortCreate();
+            onAbortCreate(savedInstanceState);
         } else {
             onPostCreate();
         }
@@ -388,8 +388,11 @@ public abstract class AsyncInitializationActivity extends ChromeBaseAppCompatAct
     /**
      * Override to perform operations after the activity's creation is aborted by {@link
      * #onCreateInternal}.
+     *
+     * @param savedInstanceState The saved state the framework passed to {@link #onCreate}. An
+     *     aborted launch never exposes it through {@link #getSavedInstanceState()}.
      */
-    protected void onAbortCreate() {}
+    protected void onAbortCreate(@Nullable Bundle savedInstanceState) {}
 
     /**
      * Override to perform operations after the framework successfully calls {@link

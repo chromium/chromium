@@ -28,6 +28,7 @@ import org.chromium.chrome.browser.customtabs.PopupCreatorFactory;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabDelegateFactory;
+import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabReparentingParams;
 import org.chromium.content_public.browser.WebContents;
@@ -130,7 +131,8 @@ public class ReparentingTask implements UserData {
                                 mTab,
                                 /* sourceSelector= */ null,
                                 /* shouldReload= */ false,
-                                finalizeCallback));
+                                finalizeCallback,
+                                /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN));
 
         detach();
     }

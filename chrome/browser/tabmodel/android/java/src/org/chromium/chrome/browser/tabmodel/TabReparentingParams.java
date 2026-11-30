@@ -21,6 +21,7 @@ public class TabReparentingParams implements AsyncTabParams {
     private final @Nullable WeakReference<TabModelSelector> mSourceSelector;
     private final boolean mShouldReload;
     private final @Nullable Runnable mFinalizeCallback;
+    private final long mRecreationToken;
 
     /**
      * Constructs parameters for reparenting a tab across activities.
@@ -38,15 +39,20 @@ public class TabReparentingParams implements AsyncTabParams {
      *     stay deferred, and any active/foreground tab needing a reload restores naturally via
      *     {@code Tab#show} when selected.
      * @param finalizeCallback Run once reparenting has finished. Null if there is nothing to do.
+     * @param recreationToken The token of the activity recreation the tab is parked for, or {@link
+     *     AsyncTabParams#NO_RECREATION_TOKEN} if this is not an activity recreation. See {@link
+     *     AsyncTabParams#getRecreationToken()}.
      */
     public TabReparentingParams(
             Tab tabToReparent,
             @Nullable TabModelSelector sourceSelector,
             boolean shouldReload,
-            @Nullable Runnable finalizeCallback) {
+            @Nullable Runnable finalizeCallback,
+            long recreationToken) {
         mTabToReparent = tabToReparent;
         mSourceSelector = sourceSelector != null ? new WeakReference<>(sourceSelector) : null;
         mShouldReload = shouldReload;
+        mRecreationToken = recreationToken;
         mFinalizeCallback =
                 sourceSelector == null
                         ? finalizeCallback
@@ -89,6 +95,11 @@ public class TabReparentingParams implements AsyncTabParams {
     @Override
     public @Nullable Runnable getFinalizeCallback() {
         return mFinalizeCallback;
+    }
+
+    @Override
+    public long getRecreationToken() {
+        return mRecreationToken;
     }
 
     @Override

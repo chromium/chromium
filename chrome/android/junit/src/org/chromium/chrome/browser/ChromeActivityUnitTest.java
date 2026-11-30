@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
@@ -808,6 +809,6 @@ public class ChromeActivityUnitTest {
 
         assertFalse(chromeActivity.doRecreateActivity());
         verify(mRootUiCoordinatorMock, never()).prepareUiState();
-        verify(reparentingController, never()).prepareTabsForReparenting();
+        verify(reparentingController, never()).prepareTabsForReparenting(anyLong());
     }
 }

@@ -212,6 +212,7 @@ import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab.TabState;
 import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
+import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.browser.tabmodel.PinnedTabClosureManagerFactory;
 import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
@@ -332,6 +333,9 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                 UmaActivityObserver.UmaSessionAwareActivity {
     public static final String UNFOLD_LATENCY_BEGIN_TIMESTAMP = "unfold_latency_begin_timestamp";
     public static final String IS_FROM_RECREATING = "is_from_recreating";
+
+    /** Saved-state key carrying {@link #mRecreationToken} to the recreated activity. */
+    private static final String RECREATION_TOKEN = "recreation_token";
 
     private static final String TAG = "ChromeActivity";
     private static final int CONTENT_VIS_DELAY_MS = 5;
@@ -472,6 +476,13 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
     /** Track whether {@link #mTabReparentingController} has prepared tab reparenting. */
     private boolean mIsTabReparentingPrepared;
 
+    /**
+     * Token of the activity recreation this activity takes part in, either as the activity that
+     * parked its tabs or as the activity recreated from it. Tabs parked under it that are still
+     * parked when this activity is destroyed while finishing are destroyed with it.
+     */
+    private long mRecreationToken = AsyncTabParams.NO_RECREATION_TOKEN;
+
     /** Listen to display change and start tab-reparenting if necessary. */
     private @Nullable DisplayAndroidObserver mDisplayAndroidObserver;
 
@@ -553,9 +564,12 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
     }
 
     @Override
-    protected void onAbortCreate() {
-        super.onAbortCreate();
+    protected void onAbortCreate(@Nullable Bundle savedInstanceState) {
+        super.onAbortCreate(savedInstanceState);
         CachedFlagsSafeMode.getInstance().onPauseCheckpoint();
+        // An aborted launch discards the saved instance state, so this is the only chance to
+        // inherit the token.
+        maybeReadRecreationToken(savedInstanceState);
     }
 
     @Override
@@ -600,6 +614,8 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
     @Initializer
     @Override
     public void performPreInflationStartup() {
+        // Read before subclasses reset the saved instance state.
+        maybeReadRecreationToken(getSavedInstanceState());
         mUmaActivityObserver =
                 new UmaActivityObserver(this, getLifecycleDispatcher(), getActivityType());
         setupUnownedUserDataSuppliers();
@@ -2021,6 +2037,9 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                     UNFOLD_LATENCY_BEGIN_TIMESTAMP, getOnPauseBeforeFoldRecreateTimestampMs());
         }
         outState.putBoolean(IS_FROM_RECREATING, mIsRecreating);
+        if (mRecreationToken != AsyncTabParams.NO_RECREATION_TOKEN) {
+            outState.putLong(RECREATION_TOKEN, mRecreationToken);
+        }
         mRootUiCoordinator.onSaveInstanceState(outState);
     }
 
@@ -2146,6 +2165,9 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         }
 
         @TabDestroyStatus int status = destroyTabModels();
+        // After destroyTabModels(): the models skip tabs that are still parked, and detaching a
+        // parked tab from a live model would leave its pending-closure state inconsistent.
+        destroyOrphanedReparentingTabs();
         if (status == TabDestroyStatus.SLOW_SHUTDOWN) {
             GracefulShutdownServiceImpl.maybeStartGracefulShutdown(
                     ContextUtils.getApplicationContext());
@@ -2209,6 +2231,39 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
 
         super.onDestroy();
         onPostDestroy();
+    }
+
+    /**
+     * Inherits the recreation token from the given saved instance state, if this activity was
+     * recreated by an activity that parked its tabs and has no token yet.
+     */
+    private void maybeReadRecreationToken(@Nullable Bundle savedInstanceState) {
+        if (mRecreationToken != AsyncTabParams.NO_RECREATION_TOKEN) return;
+        if (savedInstanceState == null) return;
+        mRecreationToken =
+                savedInstanceState.getLong(RECREATION_TOKEN, AsyncTabParams.NO_RECREATION_TOKEN);
+    }
+
+    /**
+     * Destroys the tabs parked for this activity's recreation that no activity adopted. Only runs
+     * when this activity is finishing: on a relaunch, the next activity inherits the token and
+     * adopts the tabs.
+     */
+    private void destroyOrphanedReparentingTabs() {
+        if (!isFinishing()) return;
+        // An activity finished during onCreate() never runs performPreInflationStartup().
+        maybeReadRecreationToken(getSavedInstanceState());
+        if (mRecreationToken == AsyncTabParams.NO_RECREATION_TOKEN) return;
+        if (!ChromeFeatureList.sDestroyOrphanedReparentingTabs.isEnabled()) return;
+        int destroyed =
+                AsyncTabParamsManagerSingleton.getInstance()
+                        .destroyParamsForRecreation(mRecreationToken);
+        if (destroyed > 0) {
+            Log.i(
+                    TAG,
+                    "#onDestroy, destroyed %d tabs parked for an abandoned recreation",
+                    destroyed);
+        }
     }
 
     /**
@@ -3884,7 +3939,12 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
             // Must happen before tabs are detached, since detaching destroys tab-scoped views
             // (e.g. the side panel's ThinWebView), losing their focus.
             mRootUiCoordinator.prepareUiState();
-            mTabReparentingControllerSupplier.get().prepareTabsForReparenting();
+            // Reuse an inherited token, so that tabs parked for an earlier recreation that this
+            // activity has not adopted yet stay owned by this lineage.
+            if (mRecreationToken == AsyncTabParams.NO_RECREATION_TOKEN) {
+                mRecreationToken = TabReparentingController.newRecreationToken();
+            }
+            mTabReparentingControllerSupplier.get().prepareTabsForReparenting(mRecreationToken);
             mIsTabReparentingPrepared = true;
             mIsRecreatingForTabletModeChange = tabletMode.changed;
             // Store the OnPause timestamp before recreation to capture unfold latency metric

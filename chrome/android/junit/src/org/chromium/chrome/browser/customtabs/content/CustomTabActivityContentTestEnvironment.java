@@ -70,6 +70,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.AsyncTabCreationParams;
+import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelInitializer;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorImpl;
@@ -307,7 +308,8 @@ public class CustomTabActivityContentTestEnvironment extends TestWatcher {
                                 tab,
                                 /* sourceSelector= */ null,
                                 /* shouldReload= */ false,
-                                /* finalizeCallback= */ null));
+                                /* finalizeCallback= */ null,
+                                /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN));
         IntentHandler.setTabId(mIntent, tabId);
         IntentUtils.setForceIsTrustedIntentForTesting(true);
         return tab;
@@ -326,7 +328,8 @@ public class CustomTabActivityContentTestEnvironment extends TestWatcher {
                                 tab,
                                 /* sourceSelector= */ null,
                                 /* shouldReload= */ false,
-                                /* finalizeCallback= */ null));
+                                /* finalizeCallback= */ null,
+                                /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN));
     }
 
     /** Makes {@code getOffTheRecordProfile(false)} return the off-the-record profile. */

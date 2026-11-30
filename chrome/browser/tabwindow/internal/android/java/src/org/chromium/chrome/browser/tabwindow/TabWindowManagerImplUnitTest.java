@@ -66,6 +66,7 @@ import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
+import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParamsManager;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParamsManagerFactory;
 import org.chromium.chrome.browser.tabmodel.EmptyTabModel;
@@ -622,7 +623,8 @@ public class TabWindowManagerImplUnitTest {
                         new MockTab(0, mProfile),
                         /* sourceSelector= */ null,
                         /* shouldReload= */ false,
-                        /* finalizeCallback= */ null);
+                        /* finalizeCallback= */ null,
+                        /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN);
         assertNull(mSubject.getTabById(asyncTabId));
         mAsyncTabParamsManager.add(asyncTabId, placeholderParams);
         try {
@@ -680,7 +682,8 @@ public class TabWindowManagerImplUnitTest {
                         new MockTab(0, mProfile),
                         /* sourceSelector= */ null,
                         /* shouldReload= */ false,
-                        /* finalizeCallback= */ null);
+                        /* finalizeCallback= */ null,
+                        /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN);
         assertNull(mSubject.getTabById(asyncTabId));
         mAsyncTabParamsManager.add(asyncTabId, placeholderParams);
         try {

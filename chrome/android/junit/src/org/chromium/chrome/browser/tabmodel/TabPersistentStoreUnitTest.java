@@ -421,7 +421,8 @@ public class TabPersistentStoreUnitTest {
                                 tabToReparent,
                                 /* sourceSelector= */ null,
                                 /* shouldReload= */ false,
-                                /* finalizeCallback= */ null));
+                                /* finalizeCallback= */ null,
+                                /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN));
         when(mNormalTabCreator.isReparenting(1)).thenReturn(true);
         when(mNormalTabCreator.createFrozenTab(
                         eq(expectedTabState), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE)))
@@ -518,7 +519,8 @@ public class TabPersistentStoreUnitTest {
                                 tabToReparent,
                                 /* sourceSelector= */ null,
                                 /* shouldReload= */ false,
-                                /* finalizeCallback= */ null));
+                                /* finalizeCallback= */ null,
+                                /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN));
         when(mIncognitoTabCreator.isReparenting(1)).thenReturn(true);
         mPersistentStore =
                 new TabPersistentStoreImpl(

@@ -42,4 +42,12 @@ public interface AsyncTabParamsManager {
 
     /** Retrieves and removes the {@link AsyncTabParams} for the given tab ID. */
     AsyncTabParams remove(int tabId);
+
+    /**
+     * Removes and destroys every {@link AsyncTabParams} parked for the activity recreation with the
+     * given token. Does nothing for {@link AsyncTabParams#NO_RECREATION_TOKEN}.
+     *
+     * @return The number of params destroyed.
+     */
+    int destroyParamsForRecreation(long recreationToken);
 }

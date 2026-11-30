@@ -140,7 +140,8 @@ public class AsyncTabParamsManagerImplUnitTest {
                         mRegularTab,
                         sourceSelector,
                         /* shouldReload= */ false,
-                        /* finalizeCallback= */ null);
+                        /* finalizeCallback= */ null,
+                        /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN);
 
         mManager.add(/* tabId= */ 1, params1);
         mManager.add(/* tabId= */ 1, params1);
@@ -148,6 +149,42 @@ public class AsyncTabParamsManagerImplUnitTest {
 
         mManager.add(/* tabId= */ 1, mRegularParams);
         verify(sourceSelector).detachTabForReparenting(mRegularTab);
+    }
+
+    @Test
+    public void testDestroyParamsForRecreation_destroysOnlyMatchingToken() {
+        AsyncTabParams matching1 = mock(AsyncTabParams.class);
+        AsyncTabParams matching2 = mock(AsyncTabParams.class);
+        AsyncTabParams otherToken = mock(AsyncTabParams.class);
+        when(matching1.getRecreationToken()).thenReturn(42L);
+        when(matching2.getRecreationToken()).thenReturn(42L);
+        when(otherToken.getRecreationToken()).thenReturn(7L);
+        mManager.add(/* tabId= */ 1, matching1);
+        mManager.add(/* tabId= */ 2, otherToken);
+        mManager.add(/* tabId= */ 3, matching2);
+        mManager.add(/* tabId= */ 4, mRegularParams);
+
+        assertEquals(2, mManager.destroyParamsForRecreation(42L));
+
+        verify(matching1).destroy();
+        verify(matching2).destroy();
+        verify(otherToken, never()).destroy();
+        verify(mRegularParams, never()).destroy();
+        assertFalse(mManager.hasParamsForTabId(/* tabId= */ 1));
+        assertTrue(mManager.hasParamsForTabId(/* tabId= */ 2));
+        assertFalse(mManager.hasParamsForTabId(/* tabId= */ 3));
+        assertTrue(mManager.hasParamsForTabId(/* tabId= */ 4));
+    }
+
+    @Test
+    public void testDestroyParamsForRecreation_noTokenIsNoOp() {
+        // mRegularParams reports NO_RECREATION_TOKEN, like every non-recreation params.
+        mManager.add(/* tabId= */ 1, mRegularParams);
+
+        assertEquals(0, mManager.destroyParamsForRecreation(AsyncTabParams.NO_RECREATION_TOKEN));
+
+        verify(mRegularParams, never()).destroy();
+        assertTrue(mManager.hasParamsForTabId(/* tabId= */ 1));
     }
 
     @Test

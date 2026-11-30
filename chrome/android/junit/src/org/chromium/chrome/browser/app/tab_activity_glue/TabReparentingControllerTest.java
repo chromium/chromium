@@ -48,6 +48,8 @@ import java.util.Map;
 /** Unit tests for {@link TabReparentingControllerTest}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabReparentingControllerTest {
+    private static final long TOKEN = 42L;
+
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Mock TabModelSelector mTabModelSelector;
     @Mock Runnable mDestroyTabPersistentStoreRunnable;
@@ -93,7 +95,7 @@ public class TabReparentingControllerTest {
     @Test
     public void testReparenting_singleTab() {
         mForegroundTab = createAndAddMockTab(1, false);
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
 
         AsyncTabParams params = mRealAsyncTabParamsManager.getAsyncTabParams().get(1);
         Assert.assertNotNull(params);
@@ -109,7 +111,7 @@ public class TabReparentingControllerTest {
     @Test
     public void testReparenting_singleTab_NTP() {
         mForegroundTab = createAndAddMockTab(1, /* incognito= */ false, JUnitTestGURLs.NTP_URL);
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
 
         AsyncTabParams params = mRealAsyncTabParamsManager.getAsyncTabParams().get(1);
         Assert.assertNotNull(params);
@@ -124,9 +126,9 @@ public class TabReparentingControllerTest {
     @Test
     public void testReparenting_singleTab_reparentingAttemptedTwice() {
         mForegroundTab = createAndAddMockTab(1, false);
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
         // Simulate the theme being changed twice before the application is recreated.
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
 
         AsyncTabParams params = mRealAsyncTabParamsManager.getAsyncTabParams().get(1);
         Assert.assertNotNull(params);
@@ -142,7 +144,7 @@ public class TabReparentingControllerTest {
     public void testReparenting_multipleTabs() {
         mForegroundTab = createAndAddMockTab(1, false);
         createAndAddMockTab(2, false);
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
 
         TabReparentingParams trp =
                 (TabReparentingParams) mRealAsyncTabParamsManager.getAsyncTabParams().get(1);
@@ -160,7 +162,7 @@ public class TabReparentingControllerTest {
     public void testReparenting_twoTabsOutOfOrder() {
         createAndAddMockTab(1, false);
         mForegroundTab = createAndAddMockTab(2, false);
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
 
         AsyncTabParams params = mRealAsyncTabParamsManager.getAsyncTabParams().get(2);
         Assert.assertNotNull(params);
@@ -177,7 +179,7 @@ public class TabReparentingControllerTest {
     public void testReparenting_twoTabsOneIncognito() {
         createAndAddMockTab(1, false);
         mForegroundTab = createAndAddMockTab(2, true);
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
 
         AsyncTabParams params = mRealAsyncTabParamsManager.getAsyncTabParams().get(2);
         Assert.assertNotNull(params);
@@ -196,7 +198,7 @@ public class TabReparentingControllerTest {
         createAndAddMockTab(3, false);
         mForegroundTab = createAndAddMockTab(2, false);
         createAndAddMockTab(1, false);
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
 
         // Check the foreground tab.
         TabReparentingParams trp =
@@ -217,7 +219,7 @@ public class TabReparentingControllerTest {
         mForegroundTab = createAndAddMockTab(1, false);
         doReturn(true).when(mForegroundTab).isLoading();
 
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
 
         verify(mForegroundTab).stopLoading();
         verify(mForegroundTab.getWebContents().getNavigationController()).setNeedsReload();
@@ -245,7 +247,7 @@ public class TabReparentingControllerTest {
 
         doReturn(true).when(tab3).needsReload();
 
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
         Assert.assertFalse(tab2.isLoading());
         Assert.assertFalse(
                 ((TabReparentingParams) mRealAsyncTabParamsManager.getAsyncTabParams().get(1))
@@ -260,7 +262,7 @@ public class TabReparentingControllerTest {
                 ((TabReparentingParams) mRealAsyncTabParamsManager.getAsyncTabParams().get(4))
                         .shouldReload());
 
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
         Assert.assertTrue(
                 ((TabReparentingParams) mRealAsyncTabParamsManager.getAsyncTabParams().get(2))
                         .shouldReload());
@@ -273,7 +275,7 @@ public class TabReparentingControllerTest {
     public void testReparenting_finalizeCallbackDetachesTabFromOldSelector() {
         mForegroundTab = createAndAddMockTab(1, /* incognito= */ false);
 
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
 
         TabReparentingParams trp =
                 (TabReparentingParams) mRealAsyncTabParamsManager.getAsyncTabParams().get(1);
@@ -291,7 +293,7 @@ public class TabReparentingControllerTest {
     @Test
     public void testReparenting_overwrittenParamsDetachesFromOldSelector() {
         mForegroundTab = createAndAddMockTab(1, /* incognito= */ false);
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
 
         mRealAsyncTabParamsManager.add(
                 1,
@@ -299,7 +301,8 @@ public class TabReparentingControllerTest {
                         mForegroundTab,
                         /* sourceSelector= */ null,
                         /* shouldReload= */ false,
-                        /* finalizeCallback= */ null));
+                        /* finalizeCallback= */ null,
+                        /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN));
 
         verify(mTabModelSelector).detachTabForReparenting(mForegroundTab);
         verify(mDestroyTabPersistentStoreRunnable, never()).run();
@@ -309,7 +312,7 @@ public class TabReparentingControllerTest {
     public void testReparenting_closeAllIncognitoTabsDetachesBeforeDestroy() {
         Tab incognitoTab = createAndAddMockTab(1, /* incognito= */ true);
         doReturn(true).when(incognitoTab).isIncognitoBranded();
-        mController.prepareTabsForReparenting();
+        mController.prepareTabsForReparenting(TOKEN);
 
         IncognitoTabHostUtils.closeAllIncognitoTabs();
 
@@ -317,6 +320,30 @@ public class TabReparentingControllerTest {
         inOrder.verify(mTabModelSelector).detachTabForReparenting(incognitoTab);
         inOrder.verify(incognitoTab).destroy();
         verify(mDestroyTabPersistentStoreRunnable, never()).run();
+    }
+
+    @Test
+    public void testReparenting_paramsCarryToken() {
+        createAndAddMockTab(1, /* incognito= */ false);
+        createAndAddMockTab(2, /* incognito= */ true);
+
+        mController.prepareTabsForReparenting(TOKEN);
+
+        Assert.assertEquals(
+                TOKEN, mRealAsyncTabParamsManager.getAsyncTabParams().get(1).getRecreationToken());
+        Assert.assertEquals(
+                TOKEN, mRealAsyncTabParamsManager.getAsyncTabParams().get(2).getRecreationToken());
+    }
+
+    @Test
+    public void testReparenting_alreadyParkedTabKeepsToken() {
+        createAndAddMockTab(1, /* incognito= */ false);
+        mController.prepareTabsForReparenting(TOKEN);
+
+        mController.prepareTabsForReparenting(TOKEN + 1);
+
+        Assert.assertEquals(
+                TOKEN, mRealAsyncTabParamsManager.getAsyncTabParams().get(1).getRecreationToken());
     }
 
     /**

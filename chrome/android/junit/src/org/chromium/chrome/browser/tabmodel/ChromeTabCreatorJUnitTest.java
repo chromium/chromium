@@ -327,7 +327,8 @@ public class ChromeTabCreatorJUnitTest {
                         mockTab,
                         /* sourceSelector= */ null,
                         /* shouldReload= */ false,
-                        () -> finalizeRan[0] = true);
+                        () -> finalizeRan[0] = true,
+                        /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN);
         AsyncTabParamsManagerSingleton.getInstance().add(tabId, params);
 
         doAnswer(
@@ -445,7 +446,8 @@ public class ChromeTabCreatorJUnitTest {
                         mockTab,
                         /* sourceSelector= */ null,
                         /* shouldReload= */ false,
-                        /* finalizeCallback= */ null);
+                        /* finalizeCallback= */ null,
+                        /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN);
         AsyncTabParamsManagerSingleton.getInstance().add(tabId, params);
 
         Intent intent = new Intent();
@@ -554,7 +556,8 @@ public class ChromeTabCreatorJUnitTest {
                         mockTab,
                         /* sourceSelector= */ null,
                         /* shouldReload= */ false,
-                        /* finalizeCallback= */ null);
+                        /* finalizeCallback= */ null,
+                        /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN);
         AsyncTabParamsManagerSingleton.getInstance().add(tabId, params);
 
         assertNull(
@@ -629,7 +632,8 @@ public class ChromeTabCreatorJUnitTest {
                         mockTab,
                         /* sourceSelector= */ null,
                         /* shouldReload= */ false,
-                        /* finalizeCallback= */ null);
+                        /* finalizeCallback= */ null,
+                        /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN);
         AsyncTabParamsManagerSingleton.getInstance().add(tabId, params);
 
         Intent intent = new Intent();
@@ -675,7 +679,8 @@ public class ChromeTabCreatorJUnitTest {
                                 tab,
                                 /* sourceSelector= */ null,
                                 shouldReload,
-                                /* finalizeCallback= */ null));
+                                /* finalizeCallback= */ null,
+                                /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN));
 
         assertEquals(
                 tab,

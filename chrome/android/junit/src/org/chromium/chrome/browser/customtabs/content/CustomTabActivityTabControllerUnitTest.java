@@ -63,6 +63,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabObserver;
+import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabReparentingParams;
 import org.chromium.components.prefs.PrefService;
@@ -626,7 +627,11 @@ public class CustomTabActivityTabControllerUnitTest {
                 .add(
                         tab.getId(),
                         new TabReparentingParams(
-                                tab, sourceSelector, /* shouldReload= */ false, finalizeCallback));
+                                tab,
+                                sourceSelector,
+                                /* shouldReload= */ false,
+                                finalizeCallback,
+                                /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN));
         doAnswer(
                         invocation -> {
                             Runnable callback = invocation.getArgument(3);

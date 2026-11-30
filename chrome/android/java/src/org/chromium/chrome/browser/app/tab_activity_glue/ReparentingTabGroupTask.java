@@ -20,6 +20,7 @@ import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.crash.ChromePureJavaExceptionReporter;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
 import org.chromium.chrome.browser.tabmodel.TabReparentingParams;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -138,7 +139,8 @@ public class ReparentingTabGroupTask {
                                     tab,
                                     /* sourceSelector= */ null,
                                     /* shouldReload= */ false,
-                                    finalizeCallback));
+                                    finalizeCallback,
+                                    /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN));
             ReparentingTask.from(tab).detach();
         }
 
