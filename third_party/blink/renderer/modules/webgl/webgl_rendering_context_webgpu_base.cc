@@ -4423,7 +4423,12 @@ void WebGLRenderingContextWebGPUBase::Reshape(gfx::Size old_size,
 }
 
 void WebGLRenderingContextWebGPUBase::Stop() {
-  NOTIMPLEMENTED();
+  Destroy();
+}
+
+void WebGLRenderingContextWebGPUBase::Dispose() {
+  Destroy();
+  CanvasRenderingContext::Dispose();
 }
 
 void WebGLRenderingContextWebGPUBase::FinalizeFrame(FlushReason) {
@@ -4789,7 +4794,9 @@ void WebGLRenderingContextWebGPUBase::UpdateDynamicBindings() {
 void WebGLRenderingContextWebGPUBase::Destroy() {
   if (swap_buffers_) {
     swap_buffers_->Neuter();
+    swap_buffers_ = nullptr;
   }
+  current_swap_buffer_ = nullptr;
 
   if (driver_.context) {
     DCHECK(driver_.display != EGL_NO_DISPLAY);
@@ -4813,7 +4820,17 @@ void WebGLRenderingContextWebGPUBase::Destroy() {
     driver_.display = EGL_NO_DISPLAY;
   }
   driver_.driver_egl.ClearBindings();
+
+  if (device_) {
+    device_.Destroy();
+    device_ = nullptr;
+  }
   proxy_instance_ = nullptr;
+  instance_ = nullptr;
+  if (dawn_control_client_) {
+    dawn_control_client_->Destroy();
+    dawn_control_client_ = nullptr;
+  }
 }
 
 bool WebGLRenderingContextWebGPUBase::ValidateFitsNonNegInt32(
