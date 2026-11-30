@@ -1885,7 +1885,12 @@ suite('TabPickerTest', () => {
       assertEquals(
           tab0.title, item.querySelector('.tab-title')!.textContent.trim());
       assertFalse(isVisible(item.querySelector('.share-tabs-check')));
-      assertTrue(isVisible(item.querySelector('cr-composebox-tab-favicon')));
+      const favicon = item.querySelector('cr-composebox-tab-favicon');
+      assertTrue(isVisible(favicon));
+      assert(favicon);
+      const faviconStyle = window.getComputedStyle(favicon);
+      assertEquals('16px', faviconStyle.width);
+      assertEquals('16px', faviconStyle.height);
 
       const itemStyle = window.getComputedStyle(item);
       assertEquals('Arial, sans-serif', itemStyle.fontFamily);

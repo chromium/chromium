@@ -86,10 +86,13 @@
   width: 100%;
 }
 
-#singleTabItem > cr-composebox-tab-favicon,
+#singleTabItem > cr-composebox-tab-favicon {
+  height: 16px;
+  margin: 11px;
+  width: 16px;
+}
+
 #shareTabsTrigger > cr-icon:first-child {
-  --iron-icon-height: 20px;
-  --iron-icon-width: 20px;
   height: 20px;
   margin: 9px;
   width: 20px;
