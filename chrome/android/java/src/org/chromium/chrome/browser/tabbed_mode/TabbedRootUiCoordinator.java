@@ -428,6 +428,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     private @Nullable ForegroundPromoController mForegroundPromoController;
     private @Nullable StartupEnterpriseSignalsDisclaimerController
             mEnterpriseSignalsDisclaimerController;
+    // Whether the App Rating promo is waiting on its segmentation result at startup.
+    private boolean mAppRatingPromoPending;
     private final OneshotSupplier<ChromeInactivityTracker> mInactivityTrackerSupplier;
     private @Nullable CrossDeviceSettingImporter mCrossDeviceSettingImporter;
     private @Nullable SideUiCoordinator mSideUiCoordinator;
@@ -1868,8 +1870,55 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                         menuButtonView,
                         mAppMenuCoordinator.getAppMenuHandler()));
 
-        boolean didTriggerPromo =
-                maybeShowRequiredPromptsAndPromos(profile, intentWithEffect)
+        if (mOfflineIndicatorController != null) {
+            // Initialize the OfflineIndicatorInProductHelpController if the
+            // mOfflineIndicatorController is enabled and initialized. For example, it wouldn't be
+            // initialized if the OfflineIndicatorV2 feature is disabled.
+            assert mOfflineIndicatorInProductHelpController == null;
+            assert mStatusIndicatorCoordinator != null;
+
+            mOfflineIndicatorInProductHelpController =
+                    new OfflineIndicatorInProductHelpController(
+                            mActivity,
+                            profile,
+                            toolbarManager,
+                            mAppMenuCoordinator.getAppMenuHandler(),
+                            mStatusIndicatorCoordinator);
+        }
+
+        mLinkToTextIphController =
+                new LinkToTextIphController(
+                        mActivityTabProvider.asObservable(),
+                        mTabModelSelectorSupplier.asNonNull().get(),
+                        mProfileSupplier);
+
+        boolean didTriggerPromo = maybeShowRequiredPromptsAndPromos(profile, intentWithEffect);
+        // While App Rating waits on its segmentation result, onAppRatingPromoResult finishes this.
+        if (!mAppRatingPromoPending) {
+            finishStartupPromoFlow(profile, didTriggerPromo);
+        }
+    }
+
+    /**
+     * Runs the startup work that depends on whether a promo was shown, such as cold-start IPHs.
+     *
+     * @param profile The current profile.
+     * @param didTriggerPromo Whether a startup promo was shown.
+     */
+    private void finishStartupPromoFlow(Profile profile, boolean didTriggerPromo) {
+        if (mActivity == null) return;
+        ToolbarManager toolbarManager = mToolbarManager;
+        if (toolbarManager == null) return;
+
+        var menuButtonView = toolbarManager.getMenuButtonView();
+        assert menuButtonView != null;
+        assert mAppMenuCoordinator != null;
+        assert mMessageDispatcher != null;
+        assert mToolbarButtonInProductHelpController != null;
+        assert mReadLaterIphController != null;
+
+        didTriggerPromo =
+                didTriggerPromo
                         || RequestDesktopUtils.maybeShowDefaultEnableGlobalSettingMessage(
                                 profile, mMessageDispatcher, mActivity);
 
@@ -1949,28 +1998,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
             }
         }
         mPromoShownOneshotSupplier.set(didTriggerPromo);
-
-        if (mOfflineIndicatorController != null) {
-            // Initialize the OfflineIndicatorInProductHelpController if the
-            // mOfflineIndicatorController is enabled and initialized. For example, it wouldn't be
-            // initialized if the OfflineIndicatorV2 feature is disabled.
-            assert mOfflineIndicatorInProductHelpController == null;
-            assert mStatusIndicatorCoordinator != null;
-
-            mOfflineIndicatorInProductHelpController =
-                    new OfflineIndicatorInProductHelpController(
-                            mActivity,
-                            profile,
-                            toolbarManager,
-                            mAppMenuCoordinator.getAppMenuHandler(),
-                            mStatusIndicatorCoordinator);
-        }
-
-        mLinkToTextIphController =
-                new LinkToTextIphController(
-                        mActivityTabProvider.asObservable(),
-                        mTabModelSelectorSupplier.asNonNull().get(),
-                        mProfileSupplier);
 
         Tab tab = mActivityTabProvider.get();
 
@@ -3256,16 +3283,34 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
             return true;
         }
 
-        if (AppRatingPromoController.maybeShowPromo(
-                profile,
-                mActivity,
-                ChromeActivitySessionTracker.getInstance().getVariationsLatestCountry())) {
+        @AppRatingPromoController.PromoResult
+        int appRatingResult =
+                AppRatingPromoController.maybeShowPromo(
+                        profile,
+                        mActivity,
+                        ChromeActivitySessionTracker.getInstance().getVariationsLatestCountry(),
+                        mCallbackController.makeCancelable(
+                                shown -> onAppRatingPromoResult(profile, shown)));
+        if (appRatingResult == AppRatingPromoController.PromoResult.SHOWN) {
             UserEducationUtils.recordOptionalPromoType(OptionalPromoType.APP_RATING_PROMPT);
             return true;
+        }
+        if (appRatingResult == AppRatingPromoController.PromoResult.PENDING) {
+            mAppRatingPromoPending = true;
+            return false;
         }
 
         UserEducationUtils.recordOptionalPromoType(OptionalPromoType.NONE_SHOWN);
         return false;
+    }
+
+    /** Records the App Rating outcome and finishes the startup promo flow it held back. */
+    private void onAppRatingPromoResult(Profile profile, boolean shown) {
+        mAppRatingPromoPending = false;
+        UserEducationUtils.recordOptionalPromoType(
+                shown ? OptionalPromoType.APP_RATING_PROMPT : OptionalPromoType.NONE_SHOWN);
+        if (mActivity == null || mActivity.isFinishing() || mActivity.isDestroyed()) return;
+        finishStartupPromoFlow(profile, shown);
     }
 
     private void createBookmarkBarIfNecessary() {

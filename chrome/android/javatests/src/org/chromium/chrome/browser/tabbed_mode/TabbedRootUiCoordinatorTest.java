@@ -81,6 +81,7 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.segmentation_platform.SegmentationPlatformServiceFactory;
 import org.chromium.chrome.browser.share.send_tab_to_self.EntryPointDisplayReason;
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridgeJni;
@@ -89,7 +90,10 @@ import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
 import org.chromium.chrome.browser.toolbar.top.TopToolbarCoordinator;
 import org.chromium.chrome.browser.toolbar.top.tab_strip.TabStripTransitionCoordinator;
 import org.chromium.chrome.browser.toolbar.top.tab_strip.TabStripTransitionCoordinator.TabStripTransitionObserver;
+import org.chromium.chrome.browser.ui.app_rating.AppRatingManager;
+import org.chromium.chrome.browser.ui.app_rating.AppRatingManagerFactory;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
+import org.chromium.chrome.browser.user_education.UserEducationUtils.OptionalPromoType;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -100,12 +104,17 @@ import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.externalauth.ExternalAuthUtils;
+import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.policy.test.annotations.Policies;
 import org.chromium.components.policy.test.annotations.Policies.Add;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.SearchEngineChoiceService;
+import org.chromium.components.segmentation_platform.ClassificationResult;
+import org.chromium.components.segmentation_platform.SegmentationPlatformConstants;
+import org.chromium.components.segmentation_platform.SegmentationPlatformService;
+import org.chromium.components.segmentation_platform.prediction_status.PredictionStatus;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.variations.SyntheticTrialAnnotationMode;
@@ -123,6 +132,8 @@ import java.util.concurrent.TimeoutException;
 @Batch(Batch.PER_CLASS)
 @CommandLineFlags.Add({ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE})
 public class TabbedRootUiCoordinatorTest {
+    private static final String OPTIONAL_PROMO_HISTOGRAM = "Startup.Android.OptionalPromoTypeShown";
+
     @Rule public SigninTestRule mSigninTestRule = new SigninTestRule();
     @Rule public FakeTimeTestRule mFakeTimeTestRule = new FakeTimeTestRule();
 
@@ -136,11 +147,14 @@ public class TabbedRootUiCoordinatorTest {
 
     private WebPageStation mPage;
     private TabbedRootUiCoordinator mTabbedRootUiCoordinator;
+    private @Nullable Callback<ClassificationResult> mSegmentationCallback;
 
     @Mock private BookmarkBarSceneLayer.Natives mBookmarkBarSceneLayerJni;
     @Mock private SearchEngineChoiceService mSearchEngineChoiceService;
     @Mock private Tracker mTracker;
     @Mock private UmaSessionStats.Natives mUmaSessionStatsJniMock;
+    @Mock private SegmentationPlatformService mSegmentationService;
+    @Mock private AppRatingManager mAppRatingManager;
 
     @Before
     public void setUp() {
@@ -283,6 +297,132 @@ public class TabbedRootUiCoordinatorTest {
         mSigninTestRule.signOut();
         assertEquals(
                 ActivityState.RESUMED, ApplicationStatus.getStateForActivity(mPage.getActivity()));
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
+    @CommandLineFlags.Remove({ChromeSwitches.DISABLE_STARTUP_PROMOS})
+    @CommandLineFlags.Add({"variations-override-country=ca"})
+    public void testAppRatingPromoPending_FinishesStartupFlowWhenShown() {
+        startWithAppRatingPromoPending();
+
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        OPTIONAL_PROMO_HISTOGRAM, OptionalPromoType.APP_RATING_PROMPT);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertNotNull(mSegmentationCallback);
+                    mSegmentationCallback.onResult(
+                            new ClassificationResult(
+                                    PredictionStatus.SUCCEEDED,
+                                    new String[] {
+                                        SegmentationPlatformConstants.SEARCH_USER_MODEL_LABEL_HIGH
+                                    },
+                                    /* requestId= */ 0L));
+                    verify(mTracker).notifyEvent(EventConstants.ANDROID_STARTUP_PROMO_SHOWN);
+                    verify(mAppRatingManager).requestAndShowReviewFlow(any(), any());
+                    verify(mTracker, never())
+                            .shouldTriggerHelpUi(
+                                    FeatureConstants.READ_LATER_APP_MENU_BOOKMARKS_FEATURE);
+                });
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
+    @CommandLineFlags.Remove({ChromeSwitches.DISABLE_STARTUP_PROMOS})
+    @CommandLineFlags.Add({"variations-override-country=ca"})
+    public void testAppRatingPromoPending_FinishesStartupFlowWhenNotShown() {
+        startWithAppRatingPromoPending();
+
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        OPTIONAL_PROMO_HISTOGRAM, OptionalPromoType.NONE_SHOWN);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertNotNull(mSegmentationCallback);
+                    mSegmentationCallback.onResult(
+                            new ClassificationResult(
+                                    PredictionStatus.FAILED,
+                                    /* orderedLabels= */ new String[] {},
+                                    /* requestId= */ 0L));
+                    verify(mTracker, never())
+                            .notifyEvent(EventConstants.ANDROID_STARTUP_PROMO_SHOWN);
+                    // The cold-start IPHs held back while App Rating was pending now run.
+                    verify(mTracker)
+                            .shouldTriggerHelpUi(
+                                    FeatureConstants.READ_LATER_APP_MENU_BOOKMARKS_FEATURE);
+                });
+        histogramWatcher.assertExpected();
+    }
+
+    /** Starts Chrome so the App Rating promo is waiting on its segmentation result. */
+    private void startWithAppRatingPromoPending() {
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(
+                        ChromePreferenceKeys.PROMOS_SKIPPED_ON_FIRST_START, /* value= */ true);
+        ResettersForTesting.register(
+                () -> {
+                    ChromeSharedPreferences.getInstance()
+                            .removeKey(ChromePreferenceKeys.PROMOS_SKIPPED_ON_FIRST_START);
+                    AppRatingManagerFactory.setInstanceForTesting(null);
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> {
+                                if (ProfileManager.isInitialized()) {
+                                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                                            .clearPref(Pref.APP_RATING_PROMPT_SHOWN);
+                                }
+                            });
+                });
+
+        doReturn(true).when(mTracker).isInitialized();
+        doAnswer(
+                        invocation -> {
+                            invocation
+                                    .<Callback<Boolean>>getArgument(0)
+                                    .onResult(/* result= */ true);
+                            return null;
+                        })
+                .when(mTracker)
+                .addOnInitializedCallback(any());
+        doReturn(true)
+                .when(mTracker)
+                .wouldTriggerHelpUi(eq(FeatureConstants.APP_RATING_PROMPT_FEATURE), any());
+        doReturn(true)
+                .when(mTracker)
+                .shouldTriggerHelpUi(eq(FeatureConstants.APP_RATING_PROMPT_FEATURE), any());
+        TrackerFactory.setTrackerForTests(mTracker);
+
+        doAnswer(
+                        invocation -> {
+                            mSegmentationCallback = invocation.getArgument(3);
+                            return null;
+                        })
+                .when(mSegmentationService)
+                .getClassificationResult(
+                        eq(SegmentationPlatformConstants.POWER_USER_KEY), any(), any(), any());
+        SegmentationPlatformServiceFactory.setForTests(mSegmentationService);
+        AppRatingManagerFactory.setInstanceForTesting(mAppRatingManager);
+
+        HistogramWatcher noRecordWatcher =
+                HistogramWatcher.newBuilder().expectNoRecords(OPTIONAL_PROMO_HISTOGRAM).build();
+        mActivityTestRule.startFromLauncherAtNtp();
+        CriteriaHelper.pollUiThread(
+                () -> mSegmentationCallback != null, "App Rating never asked for segmentation.");
+
+        // While App Rating is pending, startup must not record a shown promo, show cold-start IPHs,
+        // or log the histogram.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    verify(mTracker, never())
+                            .notifyEvent(EventConstants.ANDROID_STARTUP_PROMO_SHOWN);
+                    verify(mTracker, never())
+                            .shouldTriggerHelpUi(
+                                    FeatureConstants.READ_LATER_APP_MENU_BOOKMARKS_FEATURE);
+                });
+        noRecordWatcher.assertExpected();
     }
 
     private void testTopControlsHeightWithBookmarkBar(boolean expectBookmarkBar) {

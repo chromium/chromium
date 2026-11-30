@@ -28,12 +28,14 @@ import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.prefs.LocalStatePrefs;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.segmentation_platform.SegmentationPlatformServiceFactory;
+import org.chromium.chrome.browser.ui.app_rating.AppRatingPromoController.PromoResult;
 import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.FeatureProperties;
 import org.chromium.components.feature_engagement.Tracker;
@@ -61,6 +63,7 @@ public class AppRatingPromoControllerTest {
     @Mock private AppRatingManager mAppRatingManager;
     @Mock private PrefService mPrefService;
     @Mock private Tracker mTracker;
+    @Mock private Callback<Boolean> mPromoShownCallback;
     @Captor private ArgumentCaptor<Callback<ClassificationResult>> mCallbackCapturer;
     @Captor private ArgumentCaptor<Runnable> mRunnableCapturer;
 
@@ -83,12 +86,18 @@ public class AppRatingPromoControllerTest {
                 .thenReturn(true);
     }
 
+    private @PromoResult int maybeShowPromo(@Nullable String countryCode) {
+        return AppRatingPromoController.maybeShowPromo(
+                mProfile, mActivity, countryCode, mPromoShownCallback);
+    }
+
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     public void testMaybeShowPromo_FeatureDisabled() {
-        Assert.assertFalse(
+        Assert.assertEquals(
                 "Promo should not be shown when feature is disabled.",
-                AppRatingPromoController.maybeShowPromo(mProfile, mActivity, ALLOWED_COUNTRY));
+                PromoResult.NOT_SHOWN,
+                maybeShowPromo(ALLOWED_COUNTRY));
         verify(mSegmentationService, never()).getClassificationResult(any(), any(), any(), any());
         verify(mAppRatingManager, never()).requestAndShowReviewFlow(any(), any());
     }
@@ -97,9 +106,10 @@ public class AppRatingPromoControllerTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     public void testMaybeShowPromo_PolicyDisabled() {
         LocalStatePrefs.get().setBoolean(Pref.APP_RATING_POLICY_ENABLED, false);
-        Assert.assertFalse(
+        Assert.assertEquals(
                 "Promo should not be shown when enterprise policy is disabled.",
-                AppRatingPromoController.maybeShowPromo(mProfile, mActivity, ALLOWED_COUNTRY));
+                PromoResult.NOT_SHOWN,
+                maybeShowPromo(ALLOWED_COUNTRY));
         verify(mSegmentationService, never()).getClassificationResult(any(), any(), any(), any());
         verify(mAppRatingManager, never()).requestAndShowReviewFlow(any(), any());
     }
@@ -107,9 +117,10 @@ public class AppRatingPromoControllerTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     public void testMaybeShowPromo_DisallowedCountry() {
-        Assert.assertFalse(
+        Assert.assertEquals(
                 "Promo should not be shown outside of Canada.",
-                AppRatingPromoController.maybeShowPromo(mProfile, mActivity, DISALLOWED_COUNTRY));
+                PromoResult.NOT_SHOWN,
+                maybeShowPromo(DISALLOWED_COUNTRY));
         verify(mSegmentationService, never()).getClassificationResult(any(), any(), any(), any());
         verify(mAppRatingManager, never()).requestAndShowReviewFlow(any(), any());
     }
@@ -117,10 +128,10 @@ public class AppRatingPromoControllerTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     public void testMaybeShowPromo_NullCountry() {
-        Assert.assertFalse(
+        Assert.assertEquals(
                 "Promo should not be shown when country is null.",
-                AppRatingPromoController.maybeShowPromo(
-                        mProfile, mActivity, /* countryCode= */ null));
+                PromoResult.NOT_SHOWN,
+                maybeShowPromo(/* countryCode= */ null));
         verify(mSegmentationService, never()).getClassificationResult(any(), any(), any(), any());
         verify(mAppRatingManager, never()).requestAndShowReviewFlow(any(), any());
     }
@@ -129,9 +140,10 @@ public class AppRatingPromoControllerTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     public void testMaybeShowPromo_AlreadyShown() {
         when(mPrefService.getBoolean(Pref.APP_RATING_PROMPT_SHOWN)).thenReturn(true);
-        Assert.assertFalse(
+        Assert.assertEquals(
                 "Promo should not be shown when already shown before.",
-                AppRatingPromoController.maybeShowPromo(mProfile, mActivity, ALLOWED_COUNTRY));
+                PromoResult.NOT_SHOWN,
+                maybeShowPromo(ALLOWED_COUNTRY));
         verify(mSegmentationService, never()).getClassificationResult(any(), any(), any(), any());
     }
 
@@ -142,7 +154,7 @@ public class AppRatingPromoControllerTest {
         // it.
         when(mPrefService.getBoolean(Pref.APP_RATING_PROMPT_SHOWN)).thenReturn(true);
 
-        AppRatingPromoController.maybeShowPromo(mProfile, mActivity, DISALLOWED_COUNTRY);
+        Assert.assertEquals(PromoResult.SHOWN, maybeShowPromo(DISALLOWED_COUNTRY));
 
         // Should bypass segmentation entirely.
         verify(mSegmentationService, never()).getClassificationResult(any(), any(), any(), any());
@@ -158,9 +170,10 @@ public class AppRatingPromoControllerTest {
                         eq(FeatureConstants.APP_RATING_PROMPT_FEATURE),
                         eq(new FeatureProperties(UiFormat.DIALOG))))
                 .thenReturn(false);
-        Assert.assertFalse(
+        Assert.assertEquals(
                 "Promo should not be shown if Tracker says it would not trigger.",
-                AppRatingPromoController.maybeShowPromo(mProfile, mActivity, ALLOWED_COUNTRY));
+                PromoResult.NOT_SHOWN,
+                maybeShowPromo(ALLOWED_COUNTRY));
         verify(mTracker)
                 .wouldTriggerHelpUi(
                         eq(FeatureConstants.APP_RATING_PROMPT_FEATURE),
@@ -171,13 +184,11 @@ public class AppRatingPromoControllerTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     public void testMaybeShowPromo_QueriesSegmentation() {
-        Assert.assertTrue(
-                "Promo should potentially be shown if all conditions are met.",
-                AppRatingPromoController.maybeShowPromo(mProfile, mActivity, ALLOWED_COUNTRY));
+        Assert.assertEquals(PromoResult.PENDING, maybeShowPromo(ALLOWED_COUNTRY));
         verify(mSegmentationService)
                 .getClassificationResult(
                         eq(SegmentationPlatformConstants.POWER_USER_KEY),
-                        any(PredictionOptions.class),
+                        eq(PredictionOptions.forCached(/* canFallbackToExecution= */ false)),
                         any(),
                         any());
     }
@@ -186,9 +197,7 @@ public class AppRatingPromoControllerTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     @DisableFeatures(ChromeFeatureList.USER_EDUCATION_INTERRUPTIVE_COOLDOWN_GROUP)
     public void testOnSegmentationResultReceived_HighEngagement() {
-        Assert.assertTrue(
-                "Promo should potentially be shown if all conditions are met.",
-                AppRatingPromoController.maybeShowPromo(mProfile, mActivity, ALLOWED_COUNTRY));
+        Assert.assertEquals(PromoResult.PENDING, maybeShowPromo(ALLOWED_COUNTRY));
         verify(mSegmentationService)
                 .getClassificationResult(any(), any(), any(), mCallbackCapturer.capture());
 
@@ -208,6 +217,7 @@ public class AppRatingPromoControllerTest {
         verify(mPrefService).setBoolean(Pref.APP_RATING_PROMPT_SHOWN, true);
         verify(mAppRatingManager)
                 .requestAndShowReviewFlow(eq(mActivity), mRunnableCapturer.capture());
+        verify(mPromoShownCallback).onResult(/* result= */ true);
 
         // Complete the review flow
         mRunnableCapturer.getValue().run();
@@ -221,9 +231,7 @@ public class AppRatingPromoControllerTest {
         ChromeFeatureList.USER_EDUCATION_INTERRUPTIVE_COOLDOWN_GROUP
     })
     public void testOnSegmentationResultReceived_HighEngagement_CooldownGroupEnabled() {
-        Assert.assertTrue(
-                "Promo should potentially be shown if all conditions are met.",
-                AppRatingPromoController.maybeShowPromo(mProfile, mActivity, ALLOWED_COUNTRY));
+        Assert.assertEquals(PromoResult.PENDING, maybeShowPromo(ALLOWED_COUNTRY));
         verify(mSegmentationService)
                 .getClassificationResult(any(), any(), any(), mCallbackCapturer.capture());
 
@@ -246,9 +254,7 @@ public class AppRatingPromoControllerTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     public void testOnSegmentationResultReceived_LowEngagement() {
-        Assert.assertTrue(
-                "Promo should potentially be shown if all conditions are met.",
-                AppRatingPromoController.maybeShowPromo(mProfile, mActivity, ALLOWED_COUNTRY));
+        Assert.assertEquals(PromoResult.PENDING, maybeShowPromo(ALLOWED_COUNTRY));
         verify(mSegmentationService)
                 .getClassificationResult(any(), any(), any(), mCallbackCapturer.capture());
 
@@ -264,14 +270,35 @@ public class AppRatingPromoControllerTest {
         verify(mAppRatingManager, never()).requestAndShowReviewFlow(any(), any());
         verify(mTracker, never())
                 .shouldTriggerHelpUi(eq(FeatureConstants.APP_RATING_PROMPT_FEATURE), any());
+        verify(mPromoShownCallback).onResult(/* result= */ false);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
+    public void testOnSegmentationResultReceived_CacheMiss() {
+        Assert.assertEquals(PromoResult.PENDING, maybeShowPromo(ALLOWED_COUNTRY));
+        verify(mSegmentationService)
+                .getClassificationResult(any(), any(), any(), mCallbackCapturer.capture());
+
+        // A cached read with no stored result comes back as FAILED.
+        ClassificationResult result =
+                new ClassificationResult(
+                        PredictionStatus.FAILED,
+                        /* orderedLabels= */ new String[] {},
+                        /* requestId= */ 0L);
+
+        mCallbackCapturer.getValue().onResult(result);
+
+        verify(mAppRatingManager, never()).requestAndShowReviewFlow(any(), any());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(eq(FeatureConstants.APP_RATING_PROMPT_FEATURE), any());
+        verify(mPromoShownCallback).onResult(/* result= */ false);
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     public void testOnSegmentationResultReceived_ShouldNotTriggerHelpUi() {
-        Assert.assertTrue(
-                "Promo should potentially be shown if all conditions are met.",
-                AppRatingPromoController.maybeShowPromo(mProfile, mActivity, ALLOWED_COUNTRY));
+        Assert.assertEquals(PromoResult.PENDING, maybeShowPromo(ALLOWED_COUNTRY));
         verify(mSegmentationService)
                 .getClassificationResult(any(), any(), any(), mCallbackCapturer.capture());
 
@@ -288,14 +315,13 @@ public class AppRatingPromoControllerTest {
 
         // Verify the review flow is NOT triggered if the tracker rejects the UI trigger.
         verify(mAppRatingManager, never()).requestAndShowReviewFlow(any(), any());
+        verify(mPromoShownCallback).onResult(/* result= */ false);
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     public void testOnSegmentationResultReceived_ActivityDestroyed() {
-        Assert.assertTrue(
-                "Promo should potentially be shown if all conditions are met.",
-                AppRatingPromoController.maybeShowPromo(mProfile, mActivity, ALLOWED_COUNTRY));
+        Assert.assertEquals(PromoResult.PENDING, maybeShowPromo(ALLOWED_COUNTRY));
         verify(mSegmentationService)
                 .getClassificationResult(any(), any(), any(), mCallbackCapturer.capture());
 
@@ -312,5 +338,6 @@ public class AppRatingPromoControllerTest {
         // Verify the review flow is NOT triggered if activity is finishing.
         verify(mAppRatingManager, never()).requestAndShowReviewFlow(any(), any());
         verify(mTracker, never()).shouldTriggerHelpUi(any(), any());
+        verify(mPromoShownCallback).onResult(/* result= */ false);
     }
 }

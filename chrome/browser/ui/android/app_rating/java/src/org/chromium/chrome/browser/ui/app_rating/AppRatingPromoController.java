@@ -6,6 +6,9 @@ package org.chromium.chrome.browser.ui.app_rating;
 
 import android.app.Activity;
 
+import androidx.annotation.IntDef;
+
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -26,6 +29,10 @@ import org.chromium.components.segmentation_platform.SegmentationPlatformService
 import org.chromium.components.segmentation_platform.prediction_status.PredictionStatus;
 import org.chromium.components.user_prefs.UserPrefs;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.lang.ref.WeakReference;
 import java.util.Locale;
 
@@ -36,13 +43,27 @@ import java.util.Locale;
  */
 @NullMarked
 public class AppRatingPromoController {
+    /** Result of {@link #maybeShowPromo}. */
+    @IntDef({PromoResult.NOT_SHOWN, PromoResult.SHOWN, PromoResult.PENDING})
+    @Retention(RetentionPolicy.SOURCE)
+    @Target(ElementType.TYPE_USE)
+    public @interface PromoResult {
+        int NOT_SHOWN = 0;
+        int SHOWN = 1;
+        // The segmentation check is running, and the outcome is reported through the callback.
+        int PENDING = 2;
+    }
+
     private final Profile mProfile;
     private final WeakReference<Activity> mActivityRef;
+    private final Callback<Boolean> mPromoShownCallback;
     private @Nullable Tracker mTracker;
 
-    private AppRatingPromoController(Profile profile, Activity activity) {
+    private AppRatingPromoController(
+            Profile profile, Activity activity, Callback<Boolean> promoShownCallback) {
         mProfile = profile;
         mActivityRef = new WeakReference<>(activity);
+        mPromoShownCallback = promoShownCallback;
     }
 
     /**
@@ -51,36 +72,41 @@ public class AppRatingPromoController {
      * @param profile The current user profile.
      * @param activity The current activity.
      * @param countryCode The variations country code, or null if unavailable.
-     * @return Whether we launched an asynchronous process to check the segmentation result and show
-     *     the promo if the user is eligible.
+     * @param promoShownCallback Called once with whether the prompt was shown, only when this
+     *     returns {@link PromoResult#PENDING}.
+     * @return Whether the prompt was shown, not shown, or is waiting on the segmentation check.
      */
-    public static boolean maybeShowPromo(
-            Profile profile, Activity activity, @Nullable String countryCode) {
+    public static @PromoResult int maybeShowPromo(
+            Profile profile,
+            Activity activity,
+            @Nullable String countryCode,
+            Callback<Boolean> promoShownCallback) {
         if (!ChromeFeatureList.sAndroidAppRatingPrompt.isEnabled()
                 || !UserPrefs.areNativePrefsLoaded(profile)) {
-            return false;
+            return PromoResult.NOT_SHOWN;
         }
 
         // Bypasses all eligibility checks (country, Segmentation, prefs, etc.) for manual QA.
         if (ChromeFeatureList.sAndroidAppRatingPromptBypassChecks.getValue()) {
-            if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
-                triggerAppRatingReviewFlow(activity, profile, /* tracker= */ null);
+            if (activity.isFinishing() || activity.isDestroyed()) {
+                return PromoResult.NOT_SHOWN;
             }
-            return true;
+            triggerAppRatingReviewFlow(activity, profile, /* tracker= */ null);
+            return PromoResult.SHOWN;
         }
 
         // Check if the enterprise policy AppStoreRatingEnabled is disabled.
         if (!LocalStatePrefs.get().getBoolean(Pref.APP_RATING_POLICY_ENABLED)) {
-            return false;
+            return PromoResult.NOT_SHOWN;
         }
 
         if (!Locale.CANADA.getCountry().equalsIgnoreCase(countryCode)) {
-            return false;
+            return PromoResult.NOT_SHOWN;
         }
 
         // Ensure the prompt is only shown once.
         if (UserPrefs.get(profile).getBoolean(Pref.APP_RATING_PROMPT_SHOWN)) {
-            return false;
+            return PromoResult.NOT_SHOWN;
         }
 
         Tracker tracker = TrackerFactory.getTrackerForProfile(profile);
@@ -89,13 +115,14 @@ public class AppRatingPromoController {
         FeatureProperties featureProperties = new FeatureProperties(UiFormat.DIALOG);
         if (!tracker.wouldTriggerHelpUi(
                 FeatureConstants.APP_RATING_PROMPT_FEATURE, featureProperties)) {
-            return false;
+            return PromoResult.NOT_SHOWN;
         }
 
-        AppRatingPromoController controller = new AppRatingPromoController(profile, activity);
+        AppRatingPromoController controller =
+                new AppRatingPromoController(profile, activity, promoShownCallback);
         controller.mTracker = tracker;
         controller.checkSegmentationResult();
-        return true;
+        return PromoResult.PENDING;
     }
 
     /** Queries the Segmentation Platform for the user's engagement level. */
@@ -103,8 +130,10 @@ public class AppRatingPromoController {
         SegmentationPlatformService segmentationService =
                 SegmentationPlatformServiceFactory.getForProfile(mProfile);
 
-        // We use cached results to keep startup impact minimal.
-        PredictionOptions predictionOptions = new PredictionOptions(true);
+        // Read the cached result (refreshed in the background on a 7-day TTL) to avoid running the
+        // model at startup, and skip this launch if nothing is cached yet.
+        PredictionOptions predictionOptions =
+                PredictionOptions.forCached(/* canFallbackToExecution= */ false);
 
         segmentationService.getClassificationResult(
                 SegmentationPlatformConstants.POWER_USER_KEY,
@@ -113,11 +142,16 @@ public class AppRatingPromoController {
                 this::onSegmentationResultReceived);
     }
 
-    /** Evaluates the engagement classification result and triggers the prompt if eligible. */
+    /** Reports to startup exactly once whether the prompt was shown. */
     private void onSegmentationResultReceived(ClassificationResult result) {
+        mPromoShownCallback.onResult(maybeShowPromoForPowerUser(result));
+    }
+
+    /** Shows the prompt if the user is a power user and the tracker allows it. */
+    private boolean maybeShowPromoForPowerUser(ClassificationResult result) {
         Activity activity = mActivityRef.get();
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
-            return;
+            return false;
         }
 
         // Verify that the user meets the high engagement "power user" criteria.
@@ -128,7 +162,7 @@ public class AppRatingPromoController {
                 || result.orderedLabels.isEmpty()
                 || !SegmentationPlatformConstants.SEARCH_USER_MODEL_LABEL_HIGH.equals(
                         result.orderedLabels.get(0))) {
-            return;
+            return false;
         }
 
         // Double-check eligibility and officially claim the UI state.
@@ -138,11 +172,12 @@ public class AppRatingPromoController {
             FeatureProperties featureProperties = new FeatureProperties(UiFormat.DIALOG);
             if (!mTracker.shouldTriggerHelpUi(
                     FeatureConstants.APP_RATING_PROMPT_FEATURE, featureProperties)) {
-                return;
+                return false;
             }
         }
 
         triggerAppRatingReviewFlow(activity, mProfile, mTracker);
+        return true;
     }
 
     private static void triggerAppRatingReviewFlow(
