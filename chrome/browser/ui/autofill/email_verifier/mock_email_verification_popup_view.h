@@ -39,8 +39,14 @@ class MockEmailVerificationPopupView : public EmailVerificationPopupView {
     std::move(decision_callback_).Run(confirmed);
   }
 
+  void set_settings_link_callback(base::RepeatingClosure callback) {
+    settings_link_callback_ = std::move(callback);
+  }
+  void RunSettingsLinkCallback() { settings_link_callback_.Run(); }
+
  private:
   base::OnceCallback<void(bool)> decision_callback_;
+  base::RepeatingClosure settings_link_callback_;
   base::WeakPtrFactory<MockEmailVerificationPopupView> weak_ptr_factory_{this};
 };
 

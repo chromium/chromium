@@ -75,7 +75,8 @@ void EmailVerificationPopupController::Show(
     const std::u16string& email,
     base::OnceCallback<
         void(AutofillClient::EmailVerificationPermissionUiStatus)> callback,
-    base::OnceClosure on_dismissed) {
+    base::OnceClosure on_dismissed,
+    base::RepeatingClosure on_settings_link_clicked) {
   if (!web_contents()) {
     std::move(callback).Run(EmailVerificationPermissionUiStatus::kOther);
     return;
@@ -96,6 +97,7 @@ void EmailVerificationPopupController::Show(
   element_bounds_ = element_bounds;
   callback_ = std::move(callback);
   on_dismissed_ = std::move(on_dismissed);
+  on_settings_link_clicked_ = std::move(on_settings_link_clicked);
 
   auto on_view_decision = base::BindOnce(
       [](base::WeakPtr<EmailVerificationPopupController> self, bool confirmed) {
@@ -110,17 +112,20 @@ void EmailVerificationPopupController::Show(
       },
       GetWeakPtr());
 
+  base::RepeatingClosure on_view_settings_link = base::BindRepeating(
+      &EmailVerificationPopupController::OnSettingsLinkClicked, GetWeakPtr());
+
   views::Widget* parent_widget =
       views::Widget::GetTopLevelWidgetForNativeView(container_view());
 
   base::WeakPtr<EmailVerificationPopupView> view =
       view_factory_for_testing_
-          ? view_factory_for_testing_.Run(GetWeakPtr(), parent_widget,
-                                          issuer_origin, issuer_logo, email,
-                                          std::move(on_view_decision))
-          : EmailVerificationPopupView::Show(GetWeakPtr(), parent_widget,
-                                             issuer_origin, issuer_logo, email,
-                                             std::move(on_view_decision));
+          ? view_factory_for_testing_.Run(
+                GetWeakPtr(), parent_widget, issuer_origin, issuer_logo, email,
+                std::move(on_view_decision), std::move(on_view_settings_link))
+          : EmailVerificationPopupView::Show(
+                GetWeakPtr(), parent_widget, issuer_origin, issuer_logo, email,
+                std::move(on_view_decision), std::move(on_view_settings_link));
   if (!view || !callback_) {
     if (view) {
       view->Hide();
@@ -252,6 +257,7 @@ void EmailVerificationPopupController::HideImpl(
   base::OnceCallback<void(AutofillClient::EmailVerificationPermissionUiStatus)>
       callback = std::move(callback_);
   base::OnceClosure on_dismissed = std::move(on_dismissed_);
+  on_settings_link_clicked_.Reset();
   popup_hide_helper_.reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
   if (base::WeakPtr<EmailVerificationPopupView> view =
@@ -296,6 +302,13 @@ void EmailVerificationPopupController::OnConfirm() {
 
 void EmailVerificationPopupController::OnCancel() {
   HideImpl(EmailVerificationPermissionUiStatus::kDeclined);
+}
+
+void EmailVerificationPopupController::OnSettingsLinkClicked() {
+  CHECK(on_settings_link_clicked_);
+  // TODO(crbug.com/590890540): Preserve the prompt across opening Settings and
+  // record settings-link click metrics.
+  on_settings_link_clicked_.Run();
 }
 
 }  // namespace autofill

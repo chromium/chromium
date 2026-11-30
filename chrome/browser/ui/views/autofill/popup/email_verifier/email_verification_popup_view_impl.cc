@@ -39,6 +39,7 @@
 #include "ui/views/controls/button/md_text_button_with_spinner.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/controls/styled_label.h"
 #include "ui/views/controls/throbber.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/box_layout_view.h"
@@ -87,7 +88,8 @@ EmailVerificationPopupViewImpl::EmailVerificationPopupViewImpl(
     const url::Origin& issuer_origin,
     const gfx::Image& issuer_logo,
     const std::u16string& email,
-    base::OnceCallback<void(bool)> callback)
+    base::OnceCallback<void(bool)> callback,
+    base::RepeatingClosure on_settings_link_clicked)
     : PopupBaseView(controller,
                     parent_widget,
                     views::Widget::InitParams::Activatable::kYes),
@@ -137,19 +139,20 @@ EmailVerificationPopupViewImpl::EmailVerificationPopupViewImpl(
   // Body (explanatory text)
   auto* body = AddChildView(
       views::Builder<views::BoxLayoutView>()
-          .SetOrientation(views::BoxLayout::Orientation::kHorizontal)
+          .SetOrientation(views::BoxLayout::Orientation::kVertical)
+          .SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kStretch)
           .SetBorder(views::CreateEmptyBorder(gfx::Insets::TLBR(
               kVerticalPadding / 2, kHorizontalMargin, 0, kHorizontalMargin)))
           .Build());
 
-  body->AddChildView(
-      views::Builder<views::Label>()
-          .SetText(l10n_util::GetStringFUTF16(
-              IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_BODY, issuer_site_string,
-              email))
-          .SetMultiLine(true)
-          .SetTextStyle(views::style::TextStyle::STYLE_BODY_4)
-          .SetEnabledColor(ui::kColorLabelForegroundSecondary)
+  const std::u16string description_text = l10n_util::GetStringFUTF16(
+      IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_BODY, issuer_site_string, email);
+
+  description_label_ = body->AddChildView(
+      views::Builder<views::StyledLabel>()
+          .SetText(description_text)
+          .SetDefaultTextStyle(views::style::TextStyle::STYLE_BODY_4)
+          .SetDefaultEnabledColorId(ui::kColorLabelForegroundSecondary)
           .SetHorizontalAlignment(gfx::HorizontalAlignment::ALIGN_LEFT)
           .Build());
 
@@ -282,10 +285,11 @@ base::WeakPtr<EmailVerificationPopupView> EmailVerificationPopupView::Show(
     const url::Origin& issuer_origin,
     const gfx::Image& issuer_logo,
     const std::u16string& email,
-    base::OnceCallback<void(bool)> callback) {
-  return EmailVerificationPopupViewImpl::Show(controller, parent_widget,
-                                              issuer_origin, issuer_logo, email,
-                                              std::move(callback));
+    base::OnceCallback<void(bool)> callback,
+    base::RepeatingClosure on_settings_link_clicked) {
+  return EmailVerificationPopupViewImpl::Show(
+      controller, parent_widget, issuer_origin, issuer_logo, email,
+      std::move(callback), std::move(on_settings_link_clicked));
 }
 
 // static
@@ -296,10 +300,11 @@ EmailVerificationPopupViewImpl::Show(
     const url::Origin& issuer_origin,
     const gfx::Image& issuer_logo,
     const std::u16string& email,
-    base::OnceCallback<void(bool)> callback) {
-  auto* view = new EmailVerificationPopupViewImpl(controller, parent_widget,
-                                                  issuer_origin, issuer_logo,
-                                                  email, std::move(callback));
+    base::OnceCallback<void(bool)> callback,
+    base::RepeatingClosure on_settings_link_clicked) {
+  auto* view = new EmailVerificationPopupViewImpl(
+      controller, parent_widget, issuer_origin, issuer_logo, email,
+      std::move(callback), std::move(on_settings_link_clicked));
   view->Show();
   return view->weak_ptr_factory_.GetWeakPtr();
 }

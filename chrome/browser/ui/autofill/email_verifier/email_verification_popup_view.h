@@ -48,7 +48,8 @@ class EmailVerificationPopupView {
       const url::Origin& issuer_origin,
       const gfx::Image& issuer_logo,
       const std::u16string& email,
-      base::OnceCallback<void(bool)> callback);
+      base::OnceCallback<void(bool)> callback,
+      base::RepeatingClosure on_settings_link_clicked);
 
   // Hides and destroys the popup view.
   virtual void Hide() = 0;

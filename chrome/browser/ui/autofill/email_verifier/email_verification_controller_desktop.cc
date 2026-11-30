@@ -42,7 +42,7 @@ void EmailVerificationControllerDesktop::ShowPopupImpl(
       element_bounds + client_area.OffsetFromOrigin();
   popup_controller_.Show(bounds_in_screen_space, issuer_origin, issuer_logo,
                          email, std::move(decision_callback),
-                         std::move(on_dismissed));
+                         std::move(on_dismissed), open_settings_callback());
 }
 
 void EmailVerificationControllerDesktop::HidePopupImpl() {

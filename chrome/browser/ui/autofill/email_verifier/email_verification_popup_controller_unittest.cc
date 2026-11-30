@@ -13,6 +13,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/weak_ptr.h"
+#include "base/test/mock_callback.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/ui/autofill/email_verifier/email_verification_popup_view.h"
 #include "chrome/browser/ui/autofill/email_verifier/mock_email_verification_popup_view.h"
@@ -75,9 +76,11 @@ class EmailVerificationPopupControllerTest
            base::WeakPtr<EmailVerificationPopupController> delegate,
            views::Widget* parent_widget, const url::Origin& issuer_origin,
            const gfx::Image& issuer_logo, const std::u16string& email,
-           base::OnceCallback<void(bool)> callback)
+           base::OnceCallback<void(bool)> callback,
+           base::RepeatingClosure on_settings_link_clicked)
             -> base::WeakPtr<EmailVerificationPopupView> {
           view->set_decision_callback(std::move(callback));
+          view->set_settings_link_callback(std::move(on_settings_link_clicked));
           return view->GetWeakPtr();
         },
         mock_view->GetWeakPtr()));
@@ -108,7 +111,8 @@ TEST_F(EmailVerificationPopupControllerTest, ShowInvokesViewFactory) {
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, future.GetCallback());
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
 
   EXPECT_EQ(controller().element_bounds(), kDefaultBounds);
   EXPECT_FALSE(controller().is_loading());
@@ -127,7 +131,8 @@ TEST_F(EmailVerificationPopupControllerTest, HasFocusReflectsViewFocus) {
   std::unique_ptr<MockEmailVerificationPopupView> mock_view =
       SetupMockViewFactory();
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, base::DoNothing());
+                    kDefaultEmail, base::DoNothing(), base::DoNothing(),
+                    base::DoNothing());
 
   EXPECT_CALL(*mock_view, IsActive)
       .WillOnce(Return(true))
@@ -149,7 +154,7 @@ TEST_F(EmailVerificationPopupControllerTest,
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller->Show(kDefaultBounds, DefaultOrigin(), gfx::Image(), kDefaultEmail,
-                   future.GetCallback());
+                   future.GetCallback(), base::DoNothing(), base::DoNothing());
 
   ASSERT_TRUE(future.IsReady());
   EXPECT_EQ(future.Get(), EmailVerificationPermissionUiStatus::kOther);
@@ -161,14 +166,15 @@ TEST_F(EmailVerificationPopupControllerTest,
   controller().set_view_factory_for_testing(base::BindRepeating(
       [](base::WeakPtr<EmailVerificationPopupController>, views::Widget*,
          const url::Origin&, const gfx::Image&, const std::u16string&,
-         base::OnceCallback<void(bool)>)
-          -> base::WeakPtr<EmailVerificationPopupView> {
+         base::OnceCallback<void(bool)>,
+         base::RepeatingClosure) -> base::WeakPtr<EmailVerificationPopupView> {
         return base::WeakPtr<EmailVerificationPopupView>();
       }));
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, future.GetCallback());
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
 
   ASSERT_TRUE(future.IsReady());
   EXPECT_EQ(future.Get(), EmailVerificationPermissionUiStatus::kOther);
@@ -182,7 +188,8 @@ TEST_F(EmailVerificationPopupControllerTest,
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, future.GetCallback());
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
 
   EXPECT_CALL(*mock_view, ShowLoadingState);
   EXPECT_CALL(*mock_view, Hide).Times(0);
@@ -207,7 +214,8 @@ TEST_F(EmailVerificationPopupControllerTest,
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, future.GetCallback());
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
 
   EXPECT_CALL(*mock_view, Hide);
   mock_view->RunDecisionCallback(false);
@@ -225,7 +233,8 @@ TEST_F(EmailVerificationPopupControllerTest,
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, future.GetCallback());
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
 
   EXPECT_CALL(*mock_view, Hide);
   blink::WebMouseEvent mouse_event;
@@ -244,7 +253,8 @@ TEST_F(EmailVerificationPopupControllerTest,
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, future.GetCallback());
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
 
   EXPECT_CALL(*mock_view, ShowLoadingState);
   mock_view->RunDecisionCallback(true);
@@ -305,7 +315,8 @@ TEST_F(EmailVerificationPopupControllerTest, HideReasonsMappingWhenNotLoading) {
 
     TestFuture<EmailVerificationPermissionUiStatus> future;
     controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                      kDefaultEmail, future.GetCallback());
+                      kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                      base::DoNothing());
 
     EXPECT_CALL(*mock_view, Hide);
     controller().Hide(test_case.reason);
@@ -336,7 +347,8 @@ TEST_F(EmailVerificationPopupControllerTest,
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, future.GetCallback());
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
 
   EXPECT_CALL(*mock_view, ShowLoadingState);
   EXPECT_CALL(*mock_view, Hide).Times(0);
@@ -372,7 +384,8 @@ TEST_F(EmailVerificationPopupControllerTest,
 
     TestFuture<EmailVerificationPermissionUiStatus> future;
     controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                      kDefaultEmail, future.GetCallback());
+                      kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                      base::DoNothing());
 
     EXPECT_CALL(*mock_view, ShowLoadingState);
     mock_view->RunDecisionCallback(true);
@@ -392,7 +405,8 @@ TEST_F(EmailVerificationPopupControllerTest, DismissWhileShowingResolvesOther) {
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, future.GetCallback());
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
 
   EXPECT_CALL(*mock_view, Hide);
   controller().Dismiss();
@@ -409,7 +423,8 @@ TEST_F(EmailVerificationPopupControllerTest, DismissWhileLoadingResetsLoading) {
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, future.GetCallback());
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
 
   EXPECT_CALL(*mock_view, ShowLoadingState);
   mock_view->RunDecisionCallback(true);
@@ -436,14 +451,16 @@ TEST_F(EmailVerificationPopupControllerTest,
 
   TestFuture<EmailVerificationPermissionUiStatus> first_future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, first_future.GetCallback());
+                    kDefaultEmail, first_future.GetCallback(),
+                    base::DoNothing(), base::DoNothing());
 
   auto second_view = SetupMockViewFactory();
   EXPECT_CALL(*first_view, Hide);
 
   TestFuture<EmailVerificationPermissionUiStatus> second_future;
   controller().Show(gfx::RectF(20, 20, 10, 10), DefaultOrigin(), gfx::Image(),
-                    u"second@example.com", second_future.GetCallback());
+                    u"second@example.com", second_future.GetCallback(),
+                    base::DoNothing(), base::DoNothing());
   EXPECT_EQ(controller().element_bounds(), gfx::RectF(20, 20, 10, 10));
 
   ASSERT_TRUE(first_future.IsReady());
@@ -465,7 +482,8 @@ TEST_F(EmailVerificationPopupControllerTest,
 
   TestFuture<EmailVerificationPermissionUiStatus> first_future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, first_future.GetCallback());
+                    kDefaultEmail, first_future.GetCallback(),
+                    base::DoNothing(), base::DoNothing());
 
   EXPECT_CALL(*mock_view, ShowLoadingState);
   mock_view->RunDecisionCallback(true);
@@ -476,7 +494,8 @@ TEST_F(EmailVerificationPopupControllerTest,
   EXPECT_CALL(*mock_view, Hide).Times(0);
   TestFuture<EmailVerificationPermissionUiStatus> second_future;
   controller().Show(gfx::RectF(20, 20, 10, 10), DefaultOrigin(), gfx::Image(),
-                    u"second@example.com", second_future.GetCallback());
+                    u"second@example.com", second_future.GetCallback(),
+                    base::DoNothing(), base::DoNothing());
 
   EXPECT_EQ(second_future.Get(),
             EmailVerificationPermissionUiStatus::kOverlappingPrompt);
@@ -497,7 +516,8 @@ TEST_F(EmailVerificationPopupControllerTest,
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, future.GetCallback());
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
 
   controller().ViewDestroyed();
   ASSERT_TRUE(future.IsReady());
@@ -513,7 +533,8 @@ TEST_F(EmailVerificationPopupControllerTest,
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, future.GetCallback());
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
 
   EXPECT_CALL(*mock_view, ShowLoadingState);
   mock_view->RunDecisionCallback(true);
@@ -539,13 +560,58 @@ TEST_F(EmailVerificationPopupControllerTest,
 
   TestFuture<EmailVerificationPermissionUiStatus> future;
   controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
-                    kDefaultEmail, future.GetCallback());
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
 
   EXPECT_CALL(*mock_view, Hide);
   ResetController();
 
   ASSERT_TRUE(future.IsReady());
   EXPECT_EQ(future.Get(), EmailVerificationPermissionUiStatus::kOther);
+}
+
+// Tests that clicking the settings link invokes the callback and ignores stale
+// clicks after the popup is dismissed.
+TEST_F(EmailVerificationPopupControllerTest,
+       SettingsLinkClickInvokesCallbackAndIgnoresStaleClicksAfterDismiss) {
+  auto mock_view = SetupMockViewFactory();
+  base::MockCallback<base::RepeatingClosure> on_settings_link_clicked;
+
+  controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
+                    kDefaultEmail, base::DoNothing(), base::DoNothing(),
+                    on_settings_link_clicked.Get());
+
+  EXPECT_CALL(on_settings_link_clicked, Run).Times(1);
+  mock_view->RunSettingsLinkCallback();
+
+  EXPECT_CALL(*mock_view, Hide);
+  controller().Dismiss();
+
+  // Stale clicks after HideImpl() invalidates weak pointers must be ignored.
+  EXPECT_CALL(on_settings_link_clicked, Run).Times(0);
+  mock_view->RunSettingsLinkCallback();
+}
+
+// Tests that synchronously dismissing the popup inside the settings link
+// callback (e.g. when opening settings switches tabs) is safe.
+TEST_F(EmailVerificationPopupControllerTest,
+       SettingsLinkClickSafeOnReentrantDismiss) {
+  auto mock_view = SetupMockViewFactory();
+  base::MockCallback<base::RepeatingClosure> on_settings_link_clicked;
+
+  TestFuture<EmailVerificationPermissionUiStatus> future;
+  controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    on_settings_link_clicked.Get());
+
+  EXPECT_CALL(on_settings_link_clicked, Run).WillOnce([&]() {
+    controller().Hide(SuggestionHidingReason::kTabGone);
+  });
+  EXPECT_CALL(*mock_view, Hide);
+  mock_view->RunSettingsLinkCallback();
+
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(future.Get(), EmailVerificationPermissionUiStatus::kTabGone);
 }
 
 }  // namespace

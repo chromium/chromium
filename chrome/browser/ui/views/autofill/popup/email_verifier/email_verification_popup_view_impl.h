@@ -30,6 +30,7 @@ namespace views {
 class Widget;
 class ImageView;
 class MdTextButton;
+class StyledLabel;
 class Throbber;
 }  // namespace views
 
@@ -54,7 +55,8 @@ class EmailVerificationPopupViewImpl : public EmailVerificationPopupView,
       const url::Origin& issuer_origin,
       const gfx::Image& issuer_logo,
       const std::u16string& email,
-      base::OnceCallback<void(bool)> callback);
+      base::OnceCallback<void(bool)> callback,
+      base::RepeatingClosure on_settings_link_clicked);
 
   EmailVerificationPopupViewImpl(
       base::WeakPtr<EmailVerificationPopupController> controller,
@@ -62,7 +64,8 @@ class EmailVerificationPopupViewImpl : public EmailVerificationPopupView,
       const url::Origin& issuer_origin,
       const gfx::Image& issuer_logo,
       const std::u16string& email,
-      base::OnceCallback<void(bool)> callback);
+      base::OnceCallback<void(bool)> callback,
+      base::RepeatingClosure on_settings_link_clicked);
   EmailVerificationPopupViewImpl(const EmailVerificationPopupViewImpl&) =
       delete;
   EmailVerificationPopupViewImpl& operator=(
@@ -82,6 +85,9 @@ class EmailVerificationPopupViewImpl : public EmailVerificationPopupView,
 
   views::Throbber* throbber_for_testing();
   views::ImageView* icon_view_for_testing() { return icon_view_; }
+  views::StyledLabel* description_label_for_testing() {
+    return description_label_;
+  }
   views::MdTextButton* confirm_button_for_testing() { return confirm_button_; }
   views::MdTextButton* cancel_button_for_testing() { return cancel_button_; }
 
@@ -93,6 +99,7 @@ class EmailVerificationPopupViewImpl : public EmailVerificationPopupView,
   base::OnceCallback<void(bool)> callback_;
   views::InputEventActivationProtector input_protector_;
   raw_ptr<views::ImageView> icon_view_ = nullptr;
+  raw_ptr<views::StyledLabel> description_label_ = nullptr;
   raw_ptr<views::MdTextButtonWithSpinner> confirm_button_ = nullptr;
   raw_ptr<views::MdTextButton> cancel_button_ = nullptr;
   base::WeakPtrFactory<EmailVerificationPopupViewImpl> weak_ptr_factory_{this};

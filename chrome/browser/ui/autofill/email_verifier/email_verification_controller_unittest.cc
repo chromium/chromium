@@ -14,6 +14,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/mock_callback.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/autofill/email_verifier/email_verification_controller_desktop.h"
@@ -61,7 +62,7 @@ class EmailVerificationControllerTest : public ChromeRenderViewHostTestHarness {
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
     controller_ = std::make_unique<EmailVerificationControllerDesktop>(
-        web_contents(), base::DoNothing());
+        web_contents(), open_settings_callback_.Get());
   }
 
   void TearDown() override {
@@ -77,6 +78,10 @@ class EmailVerificationControllerTest : public ChromeRenderViewHostTestHarness {
 
   void ResetController() { controller_.reset(); }
 
+  base::MockCallback<base::RepeatingClosure>& open_settings_callback() {
+    return open_settings_callback_;
+  }
+
   void SetupMockViewFactory(
       std::unique_ptr<MockEmailVerificationPopupView>& mock_view_out) {
     popup_controller().set_view_factory_for_testing(base::BindRepeating(
@@ -84,16 +89,20 @@ class EmailVerificationControllerTest : public ChromeRenderViewHostTestHarness {
            base::WeakPtr<EmailVerificationPopupController> delegate,
            views::Widget* parent_widget, const url::Origin& issuer_origin,
            const gfx::Image& issuer_logo, const std::u16string& email,
-           base::OnceCallback<void(bool)> callback)
+           base::OnceCallback<void(bool)> callback,
+           base::RepeatingClosure on_settings_link_clicked)
             -> base::WeakPtr<EmailVerificationPopupView> {
           *mock_view_ptr = std::make_unique<MockEmailVerificationPopupView>();
           (*mock_view_ptr)->set_decision_callback(std::move(callback));
+          (*mock_view_ptr)
+              ->set_settings_link_callback(std::move(on_settings_link_clicked));
           return (*mock_view_ptr)->GetWeakPtr();
         },
         base::Unretained(&mock_view_out)));
   }
 
  private:
+  base::MockCallback<base::RepeatingClosure> open_settings_callback_;
   std::unique_ptr<EmailVerificationController> controller_;
 };
 
@@ -859,6 +868,24 @@ TEST_F(EmailVerificationControllerTest,
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.PermissionUi.Status",
       EmailVerificationPermissionUiStatus::kAllowed, 1);
+}
+
+// Tests that clicking the settings link in the Desktop permission popup
+// routes through EmailVerificationController to `open_settings_callback_`.
+TEST_F(EmailVerificationControllerTest,
+       PopupSettingsLinkInvokesOpenSettingsCallback) {
+  std::unique_ptr<MockEmailVerificationPopupView> mock_view;
+  SetupMockViewFactory(mock_view);
+
+  controller().ShowPopup(kDefaultBounds, DefaultOrigin(), gfx::Image(),
+                         kDefaultEmail, base::DoNothing());
+  ASSERT_TRUE(mock_view);
+
+  EXPECT_CALL(open_settings_callback(), Run);
+  mock_view->RunSettingsLinkCallback();
+
+  EXPECT_CALL(*mock_view, Hide);
+  popup_controller().Dismiss();
 }
 
 // A `WebContentsViewDelegate` that records calls to `WebContents::Focus()`. It
