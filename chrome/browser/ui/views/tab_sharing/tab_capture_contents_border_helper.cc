@@ -75,8 +75,9 @@ void TabCaptureContentsBorderHelper::OnRegionCaptureRectChanged(
     CaptureSessionId capture_session_id,
     const std::optional<gfx::Rect>& region_capture_rect) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
-  CHECK(session_to_bounds_.contains(capture_session_id),
-        base::NotFatalUntil::M162);
+  // TODO(crbug.com/591482578): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(session_to_bounds_.contains(capture_session_id));
 
   if (region_capture_rect &&
       region_capture_rect->width() >= kMinContentsBorderWidth &&
