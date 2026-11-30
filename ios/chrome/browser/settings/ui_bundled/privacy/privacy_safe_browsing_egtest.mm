@@ -107,6 +107,8 @@ void PressInfoButtonForCell(NSString* cellId) {
 }
 
 - (void)tearDownHelper {
+  [EarlGrey setRootMatcherForSubsequentInteractions:nil];
+  [ChromeEarlGrey closeAllExtraWindows];
   // Reset preferences back to default values.
   [ChromeEarlGrey setBoolValue:YES forUserPref:prefs::kSafeBrowsingEnabled];
   [ChromeEarlGrey setBoolValue:NO forUserPref:prefs::kSafeBrowsingEnhanced];
