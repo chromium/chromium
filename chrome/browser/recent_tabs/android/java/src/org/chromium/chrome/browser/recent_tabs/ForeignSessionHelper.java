@@ -15,6 +15,7 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
@@ -115,10 +116,24 @@ public class ForeignSessionHelper {
         public final int id;
         public final boolean pinned;
 
+        /**
+         * Lowercase UUID matching {@code SavedTabGroupTab.syncId}, or null if no valid saved tab
+         * GUID was synced for this tab (for example, it is ungrouped or came from an older client).
+         * May be stale if the tab or group was deleted or ungrouped since the session was synced.
+         */
+        public final @Nullable String savedTabGuid;
+
         @VisibleForTesting
         public ForeignSessionTab(
                 GURL url, String title, long timestamp, long lastActiveTime, int id) {
-            this(url, title, timestamp, lastActiveTime, id, /* pinned= */ false);
+            this(
+                    url,
+                    title,
+                    timestamp,
+                    lastActiveTime,
+                    id,
+                    /* pinned= */ false,
+                    /* savedTabGuid= */ null);
         }
 
         @VisibleForTesting
@@ -128,13 +143,15 @@ public class ForeignSessionHelper {
                 long timestamp,
                 long lastActiveTime,
                 int id,
-                boolean pinned) {
+                boolean pinned,
+                @Nullable String savedTabGuid) {
             this.url = url;
             this.title = title;
             this.timestamp = timestamp;
             this.lastActiveTime = lastActiveTime;
             this.id = id;
             this.pinned = pinned;
+            this.savedTabGuid = savedTabGuid;
         }
     }
 
@@ -166,9 +183,11 @@ public class ForeignSessionHelper {
             long timestamp,
             long lastActiveTime,
             int sessionId,
-            boolean pinned) {
+            boolean pinned,
+            @JniType("std::optional<std::string>") @Nullable String savedTabGuid) {
         ForeignSessionTab tab =
-                new ForeignSessionTab(url, title, timestamp, lastActiveTime, sessionId, pinned);
+                new ForeignSessionTab(
+                        url, title, timestamp, lastActiveTime, sessionId, pinned, savedTabGuid);
         window.tabs.add(tab);
     }
 

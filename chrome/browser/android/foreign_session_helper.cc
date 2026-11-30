@@ -7,12 +7,16 @@
 #include <jni.h>
 #include <stddef.h>
 
+#include <optional>
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/uuid.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_restore.h"
@@ -101,11 +105,15 @@ static void JNI_ForeignSessionHelper_CopyTabToJava(
   const sessions::SerializedNavigationEntry& current_navigation =
       tab.navigations.at(selected_index);
 
+  std::optional<std::string> saved_tab_guid;
+  if (tab.saved_tab_guid.has_value() && tab.saved_tab_guid->is_valid()) {
+    saved_tab_guid = tab.saved_tab_guid->AsLowercaseString();
+  }
   Java_ForeignSessionHelper_pushTab(
       env, j_window, current_navigation.virtual_url(),
       current_navigation.title(), tab.timestamp.InMillisecondsSinceUnixEpoch(),
       tab.last_active_time.InMillisecondsSinceUnixEpoch(), tab.tab_id.id(),
-      tab.pinned);
+      tab.pinned, saved_tab_guid);
 }
 
 static void JNI_ForeignSessionHelper_CopyWindowToJava(
