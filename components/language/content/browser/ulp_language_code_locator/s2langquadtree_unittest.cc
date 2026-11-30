@@ -117,4 +117,24 @@ TEST(S2LangQuadTreeTest, RootThenAllLeaves_ParentIsAbsent) {
   EXPECT_EQ(level, -1);
 }
 
+TEST(S2LangQuadTreeTest, GetBitsPerLanguageIndex) {
+  EXPECT_EQ(BitsetSerializedLanguageTree<1>({}, std::bitset<1>())
+                .GetBitsPerLanguageIndex(),
+            0);
+  EXPECT_EQ(BitsetSerializedLanguageTree<1>({"en"}, std::bitset<1>())
+                .GetBitsPerLanguageIndex(),
+            1);
+  EXPECT_EQ(BitsetSerializedLanguageTree<1>({"en", "fr"}, std::bitset<1>())
+                .GetBitsPerLanguageIndex(),
+            2);
+  EXPECT_EQ(
+      BitsetSerializedLanguageTree<1>({"en", "fr", "de"}, std::bitset<1>())
+          .GetBitsPerLanguageIndex(),
+      2);
+  EXPECT_EQ(BitsetSerializedLanguageTree<1>({"en", "fr", "de", "es"},
+                                            std::bitset<1>())
+                .GetBitsPerLanguageIndex(),
+            3);
+}
+
 }  // namespace language

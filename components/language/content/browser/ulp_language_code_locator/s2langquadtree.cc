@@ -5,6 +5,7 @@
 
 #include <string>
 
+#include "base/check.h"
 #include "third_party/s2cellid/src/s2/s2cellid.h"
 
 S2LangQuadTreeNode::S2LangQuadTreeNode() = default;

@@ -6,11 +6,10 @@
 #define COMPONENTS_LANGUAGE_CONTENT_BROWSER_ULP_LANGUAGE_CODE_LOCATOR_S2LANGQUADTREE_H_
 
 #include <algorithm>
+#include <bit>
 #include <bitset>
 #include <string>
 #include <vector>
-
-#include "base/bits.h"
 
 class S2CellId;
 
@@ -30,7 +29,7 @@ class SerializedLanguageTree {
   virtual bool GetBitAt(const size_t pos) const = 0;
 
   int GetBitsPerLanguageIndex() const {
-    return base::bits::Log2Ceiling(GetNumLanguages() + 1);
+    return std::bit_width(GetNumLanguages());
   }
 };
 
