@@ -9,8 +9,10 @@
 #include <memory>
 #include <optional>
 #include <queue>
+#include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
@@ -26,6 +28,8 @@
 #include "chrome/test/chromedriver/chrome/devtools_client.h"
 #include "chrome/test/chromedriver/chrome/devtools_event_listener.h"
 #include "chrome/test/chromedriver/chrome/status.h"
+#include "chrome/test/chromedriver/chrome/stub_devtools_client.h"
+#include "chrome/test/chromedriver/chrome/web_view_impl.h"
 #include "chrome/test/chromedriver/net/stub_sync_websocket.h"
 #include "chrome/test/chromedriver/net/sync_websocket.h"
 #include "chrome/test/chromedriver/net/timeout.h"
@@ -2505,6 +2509,524 @@ TEST_F(DevToolsClientImplTest, RoutingWithEvent) {
 
   EXPECT_EQ(71, blue_listener.Ping());
   EXPECT_EQ(71, blue_listener.Pong());
+}
+
+namespace {
+
+// Like FrameTracker, waits for a command response when its client connects.
+class WaitingConnectListener : public DevToolsEventListener {
+ public:
+  WaitingConnectListener(int* depth,
+                         int* max_depth,
+                         int* attempted_count,
+                         int* succeeded_count)
+      : depth_(depth),
+        max_depth_(max_depth),
+        attempted_count_(attempted_count),
+        succeeded_count_(succeeded_count) {}
+  ~WaitingConnectListener() override = default;
+
+  bool ListensToConnections() const override { return true; }
+
+  Status OnConnected(DevToolsClient* client) override {
+    ++*depth_;
+    *max_depth_ = std::max(*max_depth_, *depth_);
+    Status status = client->SendCommand("Target.setAutoAttach", {});
+    --*depth_;
+    ++*attempted_count_;
+    if (status.IsOk()) {
+      ++*succeeded_count_;
+    }
+    return status;
+  }
+
+ private:
+  raw_ptr<int> depth_;
+  raw_ptr<int> max_depth_;
+  raw_ptr<int> attempted_count_;
+  raw_ptr<int> succeeded_count_;
+};
+
+// Emulates the browser auto-attaching a tree of nested OOPIFs (or a flat burst
+// when |depth| is 1): the targets nested in a target are attached, by
+// Target.attachedToTarget events sent to its session, when the session enables
+// auto-attach. As in Chrome, these events are sent before the
+// Target.setAutoAttach response.
+class AttachTreeSyncWebSocket : public StubSyncWebSocket {
+ public:
+  AttachTreeSyncWebSocket(int depth, int fanout)
+      : depth_(depth), fanout_(fanout) {
+    // The page session, already attached, finds its children.
+    EnqueueAttachedTargets(std::string(), "s");
+  }
+  ~AttachTreeSyncWebSocket() override = default;
+
+  bool Send(const std::string& message) override {
+    int cmd_id;
+    std::string method;
+    base::DictValue params;
+    std::string session_id;
+    if (!ParseMessage(message, &cmd_id, &method, &params, &session_id)) {
+      return false;
+    }
+    sent_sessions_.insert(session_id);
+    // Session "s1.0.2" is nested 3 levels deep (levels are 1-based).
+    int level = std::count(session_id.begin(), session_id.end(), '.') + 1;
+    if (method == "Target.setAutoAttach" && level < depth_) {
+      EnqueueAttachedTargets(session_id, session_id + ".");
+    }
+    base::DictValue response;
+    EXPECT_TRUE(StatusOk(
+        CreateCdpResponse(cmd_id, base::DictValue(), session_id, &response)));
+    Enqueue(response);
+    return true;
+  }
+
+  SyncWebSocket::StatusCode ReceiveNextMessage(
+      std::string* message,
+      const Timeout& timeout) override {
+    if (queued_messages_.empty()) {
+      return SyncWebSocket::StatusCode::kTimeout;
+    }
+    *message = std::move(queued_messages_.front());
+    queued_messages_.pop();
+    return SyncWebSocket::StatusCode::kOk;
+  }
+
+  bool HasNextMessage() override { return !queued_messages_.empty(); }
+
+  bool HasSentCommandForSession(const std::string& session_id) const {
+    return sent_sessions_.contains(session_id);
+  }
+
+ protected:
+  void EnqueueEvent(const std::string& method,
+                    const std::string& session_id,
+                    base::DictValue params) {
+    base::DictValue evt;
+    EXPECT_TRUE(
+        StatusOk(CreateCdpEvent(method, std::move(params), session_id, &evt)));
+    Enqueue(evt);
+  }
+
+  void Enqueue(const base::DictValue& dict) {
+    std::string message;
+    EXPECT_TRUE(StatusOk(SerializeAsJson(dict, &message)));
+    queued_messages_.push(std::move(message));
+  }
+
+ private:
+  void EnqueueAttachedTargets(const std::string& parent_session_id,
+                              const std::string& child_session_prefix) {
+    for (int i = 0; i < fanout_; ++i) {
+      base::DictValue params;
+      params.Set("sessionId", child_session_prefix + base::ToString(i));
+      EnqueueEvent("Target.attachedToTarget", parent_session_id,
+                   std::move(params));
+    }
+  }
+
+  const int depth_;
+  const int fanout_;
+  std::queue<std::string> queued_messages_;
+  std::set<std::string> sent_sessions_;
+};
+
+// Like FrameTracker, attaches a child session on Target.attachedToTarget
+// events received by the root session or any of the child sessions. Unlike
+// FrameTracker, which ignores the status of the attachment, it returns
+// AttachTo()'s status so that tests can observe it.
+class TreeAttachingListener : public DevToolsEventListener {
+ public:
+  static constexpr char kDestroyTargetTestEvent[] = "Test.destroyTarget";
+  static constexpr char kDetachTargetTestEvent[] = "Test.detachTarget";
+
+  TreeAttachingListener() = default;
+  ~TreeAttachingListener() override = default;
+
+  Status OnEvent(DevToolsClient* client,
+                 const std::string& method,
+                 const base::DictValue& params) override {
+    if (method != "Target.attachedToTarget" &&
+        method != kDestroyTargetTestEvent && method != kDetachTargetTestEvent) {
+      return Status{kOk};
+    }
+    const std::string* session_id = params.FindString("sessionId");
+    EXPECT_NE(nullptr, session_id);
+    if (!session_id) {
+      return Status{kUnknownError, "missing sessionId"};
+    }
+    if (method == kDestroyTargetTestEvent) {
+      // Emulates a target detached and destroyed, e.g. by FrameTracker.
+      for (auto& child : children_) {
+        if (child && child->SessionId() == *session_id) {
+          child.reset();
+        }
+      }
+      return Status{kOk};
+    }
+    if (method == kDetachTargetTestEvent) {
+      // Emulates a target marked detached while an outer WebViewImplHolder
+      // keeps it alive.
+      for (auto& child : children_) {
+        if (child && child->SessionId() == *session_id) {
+          detached_owners_.push_back(WebViewImpl::CreateServiceWorkerWebView(
+              *session_id, true, nullptr,
+              std::make_unique<StubDevToolsClient>()));
+          detached_owners_.back()->SetDetached();
+          child->SetOwner(detached_owners_.back().get());
+        }
+      }
+      return Status{kOk};
+    }
+    DevToolsClient* root_client = client;
+    while (root_client->GetParentClient() != nullptr) {
+      root_client = root_client->GetParentClient();
+    }
+    listeners_.push_back(std::make_unique<WaitingConnectListener>(
+        &depth_, &max_depth_, &attempted_count_, &succeeded_count_));
+    children_.push_back(
+        std::make_unique<DevToolsClientImpl>(*session_id, *session_id));
+    children_.back()->AddListener(this);
+    children_.back()->AddListener(listeners_.back().get());
+    return children_.back()->AttachTo(root_client);
+  }
+
+  int max_depth() const { return max_depth_; }
+  int attempted_count() const { return attempted_count_; }
+  int succeeded_count() const { return succeeded_count_; }
+  size_t attached_count() const { return children_.size(); }
+
+ private:
+  int depth_ = 0;
+  int max_depth_ = 0;
+  int attempted_count_ = 0;
+  int succeeded_count_ = 0;
+  std::vector<std::unique_ptr<WaitingConnectListener>> listeners_;
+  std::vector<std::unique_ptr<WebViewImpl>> detached_owners_;
+  std::vector<std::unique_ptr<DevToolsClientImpl>> children_;
+};
+
+// Like AttachTreeSyncWebSocket(1, attached_target_count), but the browser
+// connection is lost once all initial Target.attachedToTarget events have been
+// delivered and |disconnect_session_id| waits for its Target.setAutoAttach
+// response.
+class DisconnectingAttachBurstSyncWebSocket : public AttachTreeSyncWebSocket {
+ public:
+  DisconnectingAttachBurstSyncWebSocket(
+      int attached_target_count,
+      const std::string& disconnect_session_id)
+      : AttachTreeSyncWebSocket(1, attached_target_count),
+        remaining_initial_events_(attached_target_count),
+        disconnect_session_id_(disconnect_session_id) {}
+
+  bool IsConnected() override {
+    return !disconnected_ && AttachTreeSyncWebSocket::IsConnected();
+  }
+
+  bool Send(const std::string& message) override {
+    if (disconnected_) {
+      return false;
+    }
+    int cmd_id;
+    std::string method;
+    base::DictValue params;
+    std::string session_id;
+    if (ParseMessage(message, &cmd_id, &method, &params, &session_id) &&
+        session_id == disconnect_session_id_ &&
+        method == "Target.setAutoAttach") {
+      disconnect_after_initial_events_ = true;
+    }
+    return AttachTreeSyncWebSocket::Send(message);
+  }
+
+  SyncWebSocket::StatusCode ReceiveNextMessage(
+      std::string* message,
+      const Timeout& timeout) override {
+    if (disconnect_after_initial_events_ && remaining_initial_events_ == 0) {
+      disconnected_ = true;
+    }
+    if (disconnected_) {
+      return SyncWebSocket::StatusCode::kDisconnected;
+    }
+    if (remaining_initial_events_ > 0) {
+      --remaining_initial_events_;
+    }
+    return AttachTreeSyncWebSocket::ReceiveNextMessage(message, timeout);
+  }
+
+  bool HasNextMessage() override {
+    return !disconnected_ && AttachTreeSyncWebSocket::HasNextMessage();
+  }
+
+ private:
+  int remaining_initial_events_;
+  const std::string disconnect_session_id_;
+  bool disconnect_after_initial_events_ = false;
+  bool disconnected_ = false;
+};
+
+// Like AttachTreeSyncWebSocket(1, attached_target_count), but emits an extra
+// test event for |target_session_id| while |trigger_session_id| is being
+// connected, i.e. before the Target.setAutoAttach response of that session.
+class TargetEventAttachBurstSyncWebSocket : public AttachTreeSyncWebSocket {
+ public:
+  TargetEventAttachBurstSyncWebSocket(int attached_target_count,
+                                      const std::string& event_method,
+                                      const std::string& target_session_id,
+                                      const std::string& trigger_session_id)
+      : AttachTreeSyncWebSocket(1, attached_target_count),
+        event_method_(event_method),
+        target_session_id_(target_session_id),
+        trigger_session_id_(trigger_session_id) {}
+
+  bool Send(const std::string& message) override {
+    int cmd_id;
+    std::string method;
+    base::DictValue params;
+    std::string session_id;
+    if (ParseMessage(message, &cmd_id, &method, &params, &session_id) &&
+        session_id == trigger_session_id_ && method == "Target.setAutoAttach") {
+      base::DictValue event_params;
+      event_params.Set("sessionId", target_session_id_);
+      EnqueueEvent(event_method_, std::string(), std::move(event_params));
+    }
+    return AttachTreeSyncWebSocket::Send(message);
+  }
+
+ private:
+  const std::string event_method_;
+  const std::string target_session_id_;
+  const std::string trigger_session_id_;
+};
+
+// Like AttachTreeSyncWebSocket(1, attached_target_count), but answers the
+// Target.setAutoAttach command of |failing_session_id| with a CDP error, as
+// Chrome does for a target detached in the meantime, and stays connected.
+class FailingAttachBurstSyncWebSocket : public AttachTreeSyncWebSocket {
+ public:
+  FailingAttachBurstSyncWebSocket(int attached_target_count,
+                                  const std::string& failing_session_id)
+      : AttachTreeSyncWebSocket(1, attached_target_count),
+        failing_session_id_(failing_session_id) {}
+
+  bool Send(const std::string& message) override {
+    int cmd_id;
+    std::string method;
+    base::DictValue params;
+    std::string session_id;
+    if (!ParseMessage(message, &cmd_id, &method, &params, &session_id)) {
+      return false;
+    }
+    if (session_id != failing_session_id_ || method != "Target.setAutoAttach") {
+      return AttachTreeSyncWebSocket::Send(message);
+    }
+    base::DictValue error;
+    error.Set("code", -32001);
+    error.Set("message", "Session with given id not found.");
+    base::DictValue response;
+    response.Set("id", cmd_id);
+    response.Set("error", std::move(error));
+    response.Set("sessionId", session_id);
+    Enqueue(response);
+    return true;
+  }
+
+ private:
+  const std::string failing_session_id_;
+};
+
+}  // namespace
+
+// Regression test for crbug.com/574174045: the targets attached while another
+// child session is connecting must be connected one after another instead of
+// recursively, otherwise ChromeDriver overflows the stack on pages with many
+// OOPIFs.
+TEST_F(DevToolsClientImplTest, AttachBurstDoesNotNestConnections) {
+  const int kAttachedTargetCount = 200;
+  SocketHolder<AttachTreeSyncWebSocket> socket_holder{1, kAttachedTargetCount};
+  DevToolsClientImpl root_client(
+      DevToolsClientImpl::kBrowserwideDevToolsClientId, "");
+  TreeAttachingListener attaching_listener;
+  root_client.AddListener(&attaching_listener);
+  ASSERT_TRUE(socket_holder.ConnectSocket());
+  ASSERT_TRUE(StatusOk(root_client.SetSocket(socket_holder.Wrapper())));
+
+  ASSERT_TRUE(StatusOk(root_client.HandleReceivedEvents()));
+
+  EXPECT_EQ(static_cast<size_t>(kAttachedTargetCount),
+            attaching_listener.attached_count());
+  EXPECT_EQ(kAttachedTargetCount, attaching_listener.succeeded_count());
+  EXPECT_EQ(1, attaching_listener.max_depth());
+  // A session that wasn't registered with RegisterSessionHandler() can't be
+  // connected.
+  EXPECT_TRUE(StatusCodeIs<kUnknownError>(
+      root_client.ConnectChildSession("unknown_session")));
+  root_client.RemoveListener(&attaching_listener);
+}
+
+// The sessions queued while connecting a child session must not be connected
+// once the browser connection is lost, whether the disconnect happens on the
+// outermost session ("s0") or on a queued session ("s1").
+TEST_F(DevToolsClientImplTest, AttachBurstDisconnectDropsQueuedConnections) {
+  const int kAttachedTargetCount = 5;
+  for (const auto& [disconnect_session_id, expected_attempted] :
+       {std::pair<std::string, int>{"s0", 1},
+        std::pair<std::string, int>{"s1", 2}}) {
+    SCOPED_TRACE(disconnect_session_id);
+    SocketHolder<DisconnectingAttachBurstSyncWebSocket> socket_holder{
+        kAttachedTargetCount, disconnect_session_id};
+    DevToolsClientImpl root_client(
+        DevToolsClientImpl::kBrowserwideDevToolsClientId, "");
+    TreeAttachingListener attaching_listener;
+    root_client.AddListener(&attaching_listener);
+    ASSERT_TRUE(socket_holder.ConnectSocket());
+    ASSERT_TRUE(StatusOk(root_client.SetSocket(socket_holder.Wrapper())));
+
+    EXPECT_TRUE(
+        StatusCodeIs<kDisconnected>(root_client.HandleReceivedEvents()));
+
+    // All the targets got attached while the first one was connecting, but no
+    // connection was attempted for the remaining queued ones once the
+    // connection was lost. The attempt that lost it failed.
+    EXPECT_EQ(static_cast<size_t>(kAttachedTargetCount),
+              attaching_listener.attached_count());
+    EXPECT_EQ(expected_attempted, attaching_listener.attempted_count());
+    EXPECT_EQ(expected_attempted - 1, attaching_listener.succeeded_count());
+    // The queue was drained: a new connection fails right away.
+    EXPECT_TRUE(StatusCodeIs<kDisconnected>(
+        root_client.ConnectChildSession("unknown_session")));
+    root_client.RemoveListener(&attaching_listener);
+  }
+}
+
+// A session failing to connect while the browser stays connected, e.g. an OOPIF
+// detached mid-burst, must not stop the remaining queued sessions from being
+// connected. The failure of the caller's own session ("s0") is returned by its
+// AttachTo(), and so by TreeAttachingListener, but the failure of a queued
+// session ("s2") isn't.
+TEST_F(DevToolsClientImplTest, AttachBurstContinuesAfterFailedConnection) {
+  const int kAttachedTargetCount = 5;
+  for (const auto& [failing_session_id, expected_code] :
+       {std::pair<std::string, StatusCode>{"s0", kNoSuchFrame},
+        std::pair<std::string, StatusCode>{"s2", kOk}}) {
+    SCOPED_TRACE(failing_session_id);
+    SocketHolder<FailingAttachBurstSyncWebSocket> socket_holder{
+        kAttachedTargetCount, failing_session_id};
+    DevToolsClientImpl root_client(
+        DevToolsClientImpl::kBrowserwideDevToolsClientId, "");
+    TreeAttachingListener attaching_listener;
+    root_client.AddListener(&attaching_listener);
+    ASSERT_TRUE(socket_holder.ConnectSocket());
+    ASSERT_TRUE(StatusOk(root_client.SetSocket(socket_holder.Wrapper())));
+
+    EXPECT_EQ(expected_code, root_client.HandleReceivedEvents().code());
+
+    EXPECT_TRUE(root_client.IsConnected());
+    EXPECT_EQ(static_cast<size_t>(kAttachedTargetCount),
+              attaching_listener.attached_count());
+    EXPECT_EQ(kAttachedTargetCount, attaching_listener.attempted_count());
+    EXPECT_EQ(kAttachedTargetCount - 1, attaching_listener.succeeded_count());
+    root_client.RemoveListener(&attaching_listener);
+  }
+}
+
+// A queued session destroyed before its turn must be skipped.
+TEST_F(DevToolsClientImplTest, AttachBurstSkipsDestroyedQueuedSession) {
+  const int kAttachedTargetCount = 5;
+  SocketHolder<TargetEventAttachBurstSyncWebSocket> socket_holder{
+      kAttachedTargetCount,
+      std::string(TreeAttachingListener::kDestroyTargetTestEvent), "s2", "s0"};
+  DevToolsClientImpl root_client(
+      DevToolsClientImpl::kBrowserwideDevToolsClientId, "");
+  TreeAttachingListener attaching_listener;
+  root_client.AddListener(&attaching_listener);
+  ASSERT_TRUE(socket_holder.ConnectSocket());
+  ASSERT_TRUE(StatusOk(root_client.SetSocket(socket_holder.Wrapper())));
+
+  ASSERT_TRUE(StatusOk(root_client.HandleReceivedEvents()));
+
+  EXPECT_EQ(static_cast<size_t>(kAttachedTargetCount),
+            attaching_listener.attached_count());
+  EXPECT_EQ(kAttachedTargetCount - 1, attaching_listener.succeeded_count());
+  EXPECT_FALSE(socket_holder.Socket().HasSentCommandForSession("s2"));
+  EXPECT_EQ(1, attaching_listener.max_depth());
+  root_client.RemoveListener(&attaching_listener);
+}
+
+// A queued session whose owner is already detached before its turn must be
+// skipped without sending setup commands to the dead session.
+TEST_F(DevToolsClientImplTest, AttachBurstSkipsDetachedQueuedSession) {
+  const int kAttachedTargetCount = 5;
+  SocketHolder<TargetEventAttachBurstSyncWebSocket> socket_holder{
+      kAttachedTargetCount,
+      std::string(TreeAttachingListener::kDetachTargetTestEvent), "s2", "s0"};
+  DevToolsClientImpl root_client(
+      DevToolsClientImpl::kBrowserwideDevToolsClientId, "");
+  TreeAttachingListener attaching_listener;
+  root_client.AddListener(&attaching_listener);
+  ASSERT_TRUE(socket_holder.ConnectSocket());
+  ASSERT_TRUE(StatusOk(root_client.SetSocket(socket_holder.Wrapper())));
+
+  ASSERT_TRUE(StatusOk(root_client.HandleReceivedEvents()));
+
+  EXPECT_EQ(static_cast<size_t>(kAttachedTargetCount),
+            attaching_listener.attached_count());
+  EXPECT_EQ(kAttachedTargetCount - 1, attaching_listener.succeeded_count());
+  EXPECT_FALSE(socket_holder.Socket().HasSentCommandForSession("s2"));
+  EXPECT_EQ(1, attaching_listener.max_depth());
+  root_client.RemoveListener(&attaching_listener);
+}
+
+// The client whose AttachTo() connects the queued sessions ("s0") can be
+// destroyed by an event handler while a queued session ("s1") connects. The
+// remaining queued sessions must still be connected, without using anything
+// of the destroyed client.
+TEST_F(DevToolsClientImplTest,
+       AttachBurstToleratesCallerDestroyedWhileDraining) {
+  const int kAttachedTargetCount = 5;
+  SocketHolder<TargetEventAttachBurstSyncWebSocket> socket_holder{
+      kAttachedTargetCount,
+      std::string(TreeAttachingListener::kDestroyTargetTestEvent), "s0", "s1"};
+  DevToolsClientImpl root_client(
+      DevToolsClientImpl::kBrowserwideDevToolsClientId, "");
+  TreeAttachingListener attaching_listener;
+  root_client.AddListener(&attaching_listener);
+  ASSERT_TRUE(socket_holder.ConnectSocket());
+  ASSERT_TRUE(StatusOk(root_client.SetSocket(socket_holder.Wrapper())));
+
+  ASSERT_TRUE(StatusOk(root_client.HandleReceivedEvents()));
+
+  EXPECT_EQ(static_cast<size_t>(kAttachedTargetCount),
+            attaching_listener.attached_count());
+  EXPECT_EQ(kAttachedTargetCount, attaching_listener.succeeded_count());
+  EXPECT_EQ(1, attaching_listener.max_depth());
+  root_client.RemoveListener(&attaching_listener);
+}
+
+// Regression test for crbug.com/574174045: on ad-supported pages the nested
+// cross-site "user sync" iframes form trees of OOPIFs. Their sessions must be
+// connected one after another instead of recursively, otherwise ChromeDriver
+// overflows the stack.
+TEST_F(DevToolsClientImplTest, AttachTreeDoesNotNestConnections) {
+  const int kDepth = 4;
+  const int kFanout = 3;
+  const int kTargetCount = 3 + 3 * 3 + 3 * 3 * 3 + 3 * 3 * 3 * 3;
+  SocketHolder<AttachTreeSyncWebSocket> socket_holder{kDepth, kFanout};
+  DevToolsClientImpl root_client(
+      DevToolsClientImpl::kBrowserwideDevToolsClientId, "");
+  TreeAttachingListener attaching_listener;
+  root_client.AddListener(&attaching_listener);
+  ASSERT_TRUE(socket_holder.ConnectSocket());
+  ASSERT_TRUE(StatusOk(root_client.SetSocket(socket_holder.Wrapper())));
+
+  ASSERT_TRUE(StatusOk(root_client.HandleReceivedEvents()));
+
+  EXPECT_EQ(static_cast<size_t>(kTargetCount),
+            attaching_listener.attached_count());
+  EXPECT_EQ(kTargetCount, attaching_listener.succeeded_count());
+  EXPECT_EQ(1, attaching_listener.max_depth());
+  root_client.RemoveListener(&attaching_listener);
 }
 
 namespace {

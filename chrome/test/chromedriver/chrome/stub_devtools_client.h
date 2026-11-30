@@ -71,6 +71,7 @@ class StubDevToolsClient : public DevToolsClient {
   void RegisterSessionHandler(const std::string& session_id,
                               DevToolsClient* client) override;
   void UnregisterSessionHandler(const std::string& session_id) override;
+  Status ConnectChildSession(const std::string& session_id) override;
   Status OnConnected() override;
   Status ProcessEvent(InspectorEvent event) override;
   Status ProcessCommandResponse(InspectorCommandResponse response) override;

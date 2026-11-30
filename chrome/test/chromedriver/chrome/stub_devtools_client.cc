@@ -172,6 +172,10 @@ void StubDevToolsClient::RegisterSessionHandler(const std::string& session_id,
 void StubDevToolsClient::UnregisterSessionHandler(
     const std::string& session_id) {}
 
+Status StubDevToolsClient::ConnectChildSession(const std::string& session_id) {
+  return Status{kOk};
+}
+
 Status StubDevToolsClient::OnConnected() {
   return Status{kOk};
 }

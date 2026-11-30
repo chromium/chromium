@@ -137,6 +137,15 @@ class DevToolsClient {
 
   virtual void UnregisterSessionHandler(const std::string& session_id) = 0;
 
+  // Connects the child session previously registered under |session_id| with
+  // RegisterSessionHandler.
+  // If the call is nested in the connection of another child session (e.g. a
+  // target got attached while the client of a previously attached target was
+  // waiting for a command response), the connection is deferred until the
+  // outermost connection completes. This keeps the stack depth bounded when
+  // many targets get attached in a burst.
+  virtual Status ConnectChildSession(const std::string& session_id) = 0;
+
   virtual Status OnConnected() = 0;
 
   virtual Status ProcessEvent(InspectorEvent event) = 0;

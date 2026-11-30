@@ -9,6 +9,7 @@
 #include <sstream>
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
@@ -472,15 +473,12 @@ Status DevToolsClientImpl::AttachTo(DevToolsClient* parent) {
     return Status{kUnknownError, "cannot attach to a disconnected parent"};
   }
 
-  Status status{kOk};
-
   parent_ = parent;
   parent_->RegisterSessionHandler(session_id_, this);
 
-  if (parent->IsConnected())
-    status = OnConnected();
-
-  return status;
+  // The parent connects this session either right away or, if it is busy
+  // connecting another child session, once that connection completes.
+  return parent_->ConnectChildSession(session_id_);
 }
 
 void DevToolsClientImpl::RegisterSessionHandler(const std::string& session_id,
@@ -491,6 +489,77 @@ void DevToolsClientImpl::RegisterSessionHandler(const std::string& session_id,
 void DevToolsClientImpl::UnregisterSessionHandler(
     const std::string& session_id) {
   children_.erase(session_id);
+}
+
+Status DevToolsClientImpl::ConnectChildSession(const std::string& session_id) {
+  if (is_connecting_child_) {
+    // This call is nested in the connection of another child session: a
+    // connecting child is waiting for a command response and the events
+    // processed meanwhile attach new targets. Connecting the new child here
+    // would wait for responses again, nesting one level deeper for every
+    // attached target, and overflow the stack on pages with many OOPIFs
+    // (crbug.com/574174045). Let the outermost call connect it instead.
+    pending_child_connections_.push_back(session_id);
+    return Status{kOk};
+  }
+  // Only nested calls queue connections, and the outermost call drains the
+  // queue before returning.
+  DCHECK(pending_child_connections_.empty());
+  if (!IsConnected()) {
+    return Status{kDisconnected, "not connected to DevTools"};
+  }
+  auto it = children_.find(session_id);
+  if (it == children_.end()) {
+    return Status{kUnknownError, "unknown child session " + session_id};
+  }
+
+  base::AutoReset<bool> is_connecting_child(&is_connecting_child_, true);
+  // Connect the caller's session first. |session_id| may alias a member of the
+  // caller, which the event handlers run while connecting the queued sessions
+  // below can destroy, so it isn't used after this.
+  Status result{kOk};
+  {
+    DevToolsClient* child = it->second;
+    // Prevent the child from being destroyed while it is being connected.
+    WebViewImplHolder child_holder(child->GetOwner());
+    result = child->OnConnected();
+  }
+  // Then connect the sessions queued meanwhile by nested calls, which already
+  // returned kOk to their callers.
+  while (!pending_child_connections_.empty()) {
+    std::string pending_session_id =
+        std::move(pending_child_connections_.front());
+    pending_child_connections_.pop_front();
+    if (!IsConnected()) {
+      // The browser connection was lost while connecting a previous child
+      // session, e.g. the browser crashed. None of the remaining sessions can
+      // be connected: drop them instead of calling OnConnected() on each.
+      pending_child_connections_.clear();
+      break;
+    }
+    auto pending_it = children_.find(pending_session_id);
+    if (pending_it == children_.end()) {
+      // The child session was detached and destroyed before its turn.
+      continue;
+    }
+    DevToolsClient* child = pending_it->second;
+    if (child->GetOwner() && child->GetOwner()->IsDetached()) {
+      // The child's target was detached before its turn, while an outer
+      // WebViewImplHolder kept it alive.
+      continue;
+    }
+    // Prevent the child from being destroyed while it is being connected.
+    WebViewImplHolder child_holder(child->GetOwner());
+    Status status = child->OnConnected();
+    if (status.IsError()) {
+      VLOG(1) << "Failed to connect child session " << pending_session_id
+              << ": " << status.message();
+    }
+  }
+  if (result.IsOk() && !IsConnected()) {
+    return Status{kDisconnected, "not connected to DevTools"};
+  }
+  return result;
 }
 
 Status DevToolsClientImpl::SetSocket(std::unique_ptr<SyncWebSocket> socket) {

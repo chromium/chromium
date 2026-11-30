@@ -4,6 +4,7 @@
 
 import http.server
 import os
+import socket
 import socketserver
 import ssl
 import sys  # noqa: F401
@@ -127,7 +128,11 @@ class _BaseServer(http.server.HTTPServer):
 class _ThreadingServer(socketserver.ThreadingMixIn, _BaseServer):
   """_BaseServer enhanced to handle multiple requests simultaneously"""
 
-  pass
+  daemon_threads = True
+  # socketserver.TCPServer defaults request_queue_size to 5; on Windows, Winsock
+  # immediately rejects excess concurrent loopback connections with
+  # WSAECONNREFUSED when a page loads many cross-origin iframes at once.
+  request_queue_size = max(socket.SOMAXCONN, 256)
 
 
 class WebServer(object):

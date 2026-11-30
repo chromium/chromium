@@ -291,6 +291,8 @@ _ANDROID_NEGATIVE_FILTER['chrome'] = _NEGATIVE_FILTER + [
   'ChromeLogPathCapabilityTest.testChromeLogPath',
   # Connecting to running browser is not supported on Android.
   'RemoteBrowserTest.*',
+  # Android does not support command line switches, which this test needs.
+  'ChromeDriverSiteIsolation.testNestedCrossSiteIframeTreesAfterConsent',
   # Don't enable perf testing on Android yet.
   'PerfTest.*',
   # Android doesn't support multiple sessions on one device.
@@ -7102,7 +7104,14 @@ class ChromeDriverSiteIsolation(ChromeDriverBaseTestWithWebServer):
   """
 
   def setUp(self):
-    self._driver = self.CreateDriver(chrome_switches=['--site-per-process'])
+    self._driver = self.CreateDriver(
+      chrome_switches=[
+        '--site-per-process',
+        # Any host name resolves to the test server, e.g. to load cross-site
+        # frames from made-up hosts.
+        '--host-resolver-rules=MAP * 127.0.0.1',
+      ]
+    )
 
   def testCanClickOOPIF(self):
     """Test that you can click into an Out of Process I-Frame (OOPIF).
@@ -7146,6 +7155,105 @@ class ChromeDriverSiteIsolation(ChromeDriverBaseTestWithWebServer):
     a_inner.Click()
     frame_url = self._driver.ExecuteScript('return window.location.href')
     self.assertTrue(frame_url.endswith('#two'))
+
+  def testNestedCrossSiteIframeTreesAfterConsent(self):
+    """Regression test for crbug.com/574174045.
+
+    Emulates an ad-supported page once its cookie consent is accepted: the
+    consent unlocks ad "user sync" scripts, each creating a tree of nested
+    cross-site iframes. ChromeDriver auto-attaches to the nested OOPIFs only
+    after connecting to their parent OOPIF, and it used to connect to them
+    recursively, overflowing the stack.
+    """
+    # 16 trees of 15 OOPIFs: 240 OOPIFs, well above the ~190 nesting levels
+    # that overflowed the 1 MiB stack of the session thread on Windows.
+    top_level_count, depth, fanout = 16, 3, 2
+    frame_count = top_level_count * sum(fanout**d for d in range(depth + 1))
+    # Number of frames whose document ran, i.e. that were committed. The web
+    # server runs the callback for one request at a time.
+    loaded_frame_count = 0
+
+    def OnFrameLoaded(request):
+      nonlocal loaded_frame_count
+      loaded_frame_count += 1
+      return {'Cache-Control': 'no-store'}, b'ok'
+
+    self._http_server.SetCallbackForPath('/frame_loaded', OnFrameLoaded)
+    self.addCleanup(self._http_server.SetCallbackForPath, '/frame_loaded', None)
+    self._http_server.SetDataForPath(
+      '/sync_frame.html',
+      b'''<!DOCTYPE html>
+      <html><body><script>
+      const params = new URLSearchParams(location.search);
+      const depth = Number(params.get('depth'));
+      const fanout = Number(params.get('fanout'));
+      for (let i = 0; depth > 0 && i < fanout; ++i) {
+        // The host depends on the depth: every frame is cross-site with its
+        // parent, hence out-of-process.
+        const host = `sync${i}.level${depth - 1}.test`;
+        const iframe = document.createElement('iframe');
+        iframe.src = `http://${host}:${location.port}/sync_frame.html` +
+            `?depth=${depth - 1}&fanout=${fanout}`;
+        document.body.appendChild(iframe);
+      }
+      fetch('/frame_loaded', {cache: 'no-store'});
+      </script></body></html>''',
+    )
+    self._http_server.SetDataForPath(
+      '/consent_page.html',
+      bytes(
+        '''<!DOCTYPE html>
+      <html><body>
+      <button id="consent"
+          onclick="document.cookie = 'consent=1'">Accept all</button>
+      <script>
+      window.addEventListener('load', () => setTimeout(() => {
+        if (!document.cookie.includes('consent=1')) {
+          return;
+        }
+        for (let i = 0; i < %d; ++i) {
+          const iframe = document.createElement('iframe');
+          iframe.src = `http://ads${i}.test:${location.port}/sync_frame.html` +
+              '?depth=%d&fanout=%d';
+          document.body.appendChild(iframe);
+        }
+      }, 100));
+      </script>
+      </body></html>'''
+        % (top_level_count, depth, fanout),
+        'utf-8',
+      ),
+    )
+    url = self._http_server.GetUrl('www.publisher.test') + '/consent_page.html'
+    self._driver.Load(url)
+    self._driver.FindElement('css selector', '#consent').Click()
+    self._driver.Load(url)
+    # The crash needs the whole tree attached before ChromeDriver handles the
+    # attach burst, so wait for every frame to load while ChromeDriver is idle:
+    # any driver command would handle the burst of the frames loaded so far.
+    if not self.WaitForCondition(
+      lambda: loaded_frame_count >= frame_count, timeout=30
+    ):
+      self.fail(
+        'Expected %d frames to load, got %d' % (frame_count, loaded_frame_count)
+      )
+    window_handle = self._driver.GetCurrentWindowHandle()
+    for _ in range(3):
+      self._driver.SwitchToWindow(window_handle)
+      self._driver.GetTitle()
+      self.assertRaises(chromedriver.NoSuchAlert, self._driver.GetAlertMessage)
+    self.assertEqual(window_handle, self._driver.GetCurrentWindowHandle())
+    # The sessions of the nested OOPIFs were connected one after another while
+    # handling the burst. They must be usable: run a script in a frame at the
+    # deepest level.
+    for _ in range(depth + 1):
+      self._driver.SwitchToFrame(self._driver.FindElement('tag name', 'iframe'))
+    self.assertEqual(
+      0,
+      self._driver.ExecuteScript(
+        'return Number(new URLSearchParams(location.search).get("depth"))'
+      ),
+    )
 
   def testClickOnOverlayOverCrossOriginIframe(self):
     """Regression test for crbug.com/42321834 and duplicate 42322220."""

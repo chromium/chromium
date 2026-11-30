@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 
+#include "base/containers/circular_deque.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
@@ -66,6 +67,10 @@ class DevToolsClientImpl : public DevToolsClient {
   // Make this DevToolsClient a child of 'parent'.
   // All the commands of the child are routed via the parent.
   // The parent demultiplexes the incoming events to the appropriate children.
+  // If |parent| is busy connecting another child session (e.g. AttachTo() is
+  // called from an event handler while that child waits for a response), this
+  // client is connected once that connection completes, and the returned
+  // status doesn't reflect it. See ConnectChildSession().
   // Precondition: parent != nullptr
   // Precondition: parent.IsConnected()
   // Precondition: IsNull()
@@ -158,6 +163,7 @@ class DevToolsClientImpl : public DevToolsClient {
   void RegisterSessionHandler(const std::string& session_id,
                               DevToolsClient* client) override;
   void UnregisterSessionHandler(const std::string& session_id) override;
+  Status ConnectChildSession(const std::string& session_id) override;
   Status OnConnected() override;
   Status ProcessEvent(InspectorEvent event) override;
   Status ProcessCommandResponse(InspectorCommandResponse response) override;
@@ -225,6 +231,11 @@ class DevToolsClientImpl : public DevToolsClient {
   // which send/receive messages via the socket_ of their parent.
   raw_ptr<DevToolsClient> parent_ = nullptr;
   std::map<std::string, raw_ptr<DevToolsClient, DanglingUntriaged>> children_;
+  // Session ids of the child sessions waiting to be connected by the
+  // outermost ConnectChildSession call. See ConnectChildSession.
+  base::circular_deque<std::string> pending_child_connections_;
+  // Whether a child session is being connected by ConnectChildSession.
+  bool is_connecting_child_ = false;
   bool crashed_ = false;
   bool detached_ = false;
   // For the top-level session, this is the target id.
