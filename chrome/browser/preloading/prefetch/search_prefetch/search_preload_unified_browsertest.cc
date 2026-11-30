@@ -559,7 +559,7 @@ class SearchPreloadUnifiedBrowserTest : public PlatformBrowserTest,
 // Tests that the SearchSuggestionService can trigger prerendering after the
 // corresponding prefetch request succeeds.
 // TODO(crbug.com/40943413): enable the flaky test.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_PrerenderHintReceivedBeforeSucceed \
   DISABLED_PrerenderHintReceivedBeforeSucceed
 #else
@@ -695,16 +695,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
 
 // Tests that the SearchSuggestionService can trigger prerendering if it
 // receives prerender hints after the previous prefetch request succeeds.
-// TODO(crbug.com/578809890): Deflake and re-enable on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_PrerenderHintReceivedAfterSucceed \
-  DISABLED_PrerenderHintReceivedAfterSucceed
-#else
-#define MAYBE_PrerenderHintReceivedAfterSucceed \
-  PrerenderHintReceivedAfterSucceed
-#endif
 IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
-                       MAYBE_PrerenderHintReceivedAfterSucceed) {
+                       PrerenderHintReceivedAfterSucceed) {
   base::HistogramTester histogram_tester;
   const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(GetActiveWebContents());
@@ -1711,17 +1703,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
 
 // Tests prerender is not cancelled after SearchPrefetchService cancels prefetch
 // requests.
-// TODO(crbug.com/584572708): Fails consistently on
-// android-14-tablet-landscape-arm64-rel.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_SuggestionChangeAfterStartPrerender \
-  DISABLED_SuggestionChangeAfterStartPrerender
-#else
-#define MAYBE_SuggestionChangeAfterStartPrerender \
-  SuggestionChangeAfterStartPrerender
-#endif
 IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
-                       MAYBE_SuggestionChangeAfterStartPrerender) {
+                       SuggestionChangeAfterStartPrerender) {
   base::HistogramTester histogram_tester;
   const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(GetActiveWebContents());
@@ -1897,14 +1880,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
 
 // Tests that prefetched response can be served to prerender client
 // successfully.
-// TODO(crbug.com/370067813): enable the flaky test.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_FetchPrerenderActivated DISABLED_FetchPrerenderActivated
-#else
-#define MAYBE_FetchPrerenderActivated FetchPrerenderActivated
-#endif
 IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
-                       MAYBE_FetchPrerenderActivated) {
+                       FetchPrerenderActivated) {
   base::HistogramTester histogram_tester;
   const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
   const GURL kNavigatedUrl = embedded_test_server()->GetURL("/title1.html");
@@ -1960,16 +1937,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
 
 // Tests that the SearchSuggestionService can trigger prerendering if it
 // receives prerender hints after the previous prefetch request succeeds.
-// TODO(crbug.com/442469525): Deflake and re-enable on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_PrerenderHintReceivedAfterCompletion \
-  DISABLED_PrerenderHintReceivedAfterCompletion
-#else
-#define MAYBE_PrerenderHintReceivedAfterCompletion \
-  PrerenderHintReceivedAfterCompletion
-#endif
 IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
-                       MAYBE_PrerenderHintReceivedAfterCompletion) {
+                       PrerenderHintReceivedAfterCompletion) {
   base::HistogramTester histogram_tester;
   const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(GetActiveWebContents());
@@ -2200,16 +2169,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
 
 // Edge case: when the prerendering navigation is still reading from the cache,
 // the loader would not be deleted until finishing reading.
-//  TODO(crbug.com/498955649): Flaky on Android device Pixel Tablet
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_ServingToPrerenderingUntilCompletion \
-  DISABLED_ServingToPrerenderingUntilCompletion
-#else
-#define MAYBE_ServingToPrerenderingUntilCompletion \
-  ServingToPrerenderingUntilCompletion
-#endif
 IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
-                       MAYBE_ServingToPrerenderingUntilCompletion) {
+                       ServingToPrerenderingUntilCompletion) {
   base::HistogramTester histogram_tester;
   set_service_deferral_type(
       SearchPreloadTestResponseDeferralType::kDeferChunkedResponseBody);
@@ -2286,17 +2247,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
 
 // It is possible that one prefetched response is served to multiple prerender
 // in the current design.
-// TODO(crbug.com/587601601): Fails on Android when landing on index 0 of a
-// 64-test sub-batch due to Desktop UA mismatch.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_ServingToPrerenderNavigationTwice \
-  DISABLED_ServingToPrerenderNavigationTwice
-#else
-#define MAYBE_ServingToPrerenderNavigationTwice \
-  ServingToPrerenderNavigationTwice
-#endif
 IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
-                       MAYBE_ServingToPrerenderNavigationTwice) {
+                       ServingToPrerenderNavigationTwice) {
   base::HistogramTester histogram_tester;
   const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
   const GURL kNavigatedUrl = embedded_test_server()->GetURL("/title1.html");
@@ -2731,18 +2683,8 @@ IN_PROC_BROWSER_TEST_F(SearchPrefetchActivationBeaconBrowserTest,
   WaitForActivationBeacon();
 }
 
-// TODO(crbug.com/393195683): Same as the FetchPrerenderActivated test, the
-// user agent mismatch will cause the test to fail on Android desktop.
-#if BUILDFLAG(IS_DESKTOP_ANDROID)
-#define MAYBE_SearchPrefetchToPrerenderUpgradeActivationBeaconSent \
-  DISABLED_SearchPrefetchToPrerenderUpgradeActivationBeaconSent
-#else
-#define MAYBE_SearchPrefetchToPrerenderUpgradeActivationBeaconSent \
-  SearchPrefetchToPrerenderUpgradeActivationBeaconSent
-#endif
-IN_PROC_BROWSER_TEST_F(
-    SearchPrefetchActivationBeaconBrowserTest,
-    MAYBE_SearchPrefetchToPrerenderUpgradeActivationBeaconSent) {
+IN_PROC_BROWSER_TEST_F(SearchPrefetchActivationBeaconBrowserTest,
+                       SearchPrefetchToPrerenderUpgradeActivationBeaconSent) {
   const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), kInitialUrl));
   SetUpContext();
