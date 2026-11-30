@@ -9,6 +9,7 @@ assert(toolkit_views)
 source_set("ttc") {
   public = [
     "pointer_mark.h",
+    "ttc_confirmation_view.h",
     "ttc_fre_dialog.h",
     "ttc_view.h",
     "ttc_view_delegate.h",
@@ -16,6 +17,7 @@ source_set("ttc") {
   ]
   sources = [
     "pointer_mark.cc",
+    "ttc_confirmation_view.cc",
     "ttc_fre_dialog.cc",
     "ttc_voice_plate.cc",
   ]
@@ -27,6 +29,7 @@ source_set("ttc") {
     "//ui/base",
     "//ui/base/interaction",
     "//ui/gfx",
+    "//ui/gfx/geometry",
     "//ui/views",
   ]
 
@@ -50,14 +53,17 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "pointer_mark_unittest.cc",
+    "ttc_confirmation_view_unittest.cc",
     "ttc_voice_plate_unittest.cc",
   ]
   deps = [
     ":ttc",
     "//base",
+    "//base/test:test_support",
     "//chrome/app:generated_resources",
     "//chrome/browser/ui/views/voice",
     "//chrome/test:test_support",
+    "//testing/gmock",
     "//testing/gtest",
     "//ui/accessibility",
     "//ui/base",
