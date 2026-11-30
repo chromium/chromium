@@ -28,8 +28,8 @@ typedef NS_ENUM(NSInteger, CWVFaviconType) {
 CWV_EXPORT
 @interface CWVFavicon : NSObject
 
-// URL of the icon.
-@property(nonatomic, copy, readonly) NSURL* URL;
+// URL of the icon. nil when the URL is invalid.
+@property(nonatomic, copy, nullable, readonly) NSURL* URL;
 // Type of icon.
 @property(nonatomic, readonly) CWVFaviconType type;
 // Boxed values of CGSizes.
