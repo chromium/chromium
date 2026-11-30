@@ -55,6 +55,14 @@ struct ServiceWorkerFindRegistrationResult {
   array<ServiceWorkerResourceRecord> resources;
 };
 
+// Represents a persisted synthetic response entry stored in
+// `ServiceWorkerDatabase`.
+struct ServiceWorkerSyntheticResponseEntry {
+  url.mojom.Url scope;
+  mojo_base.mojom.Time captured_time;
+  network.mojom.URLResponseHead response_head;
+};
+
 // Used to tell the browser process or embedders if there are registrations
 // after ServiceWorkerStorageControl::DeleteRegistration().
 enum ServiceWorkerStorageStorageKeyState {
@@ -338,6 +346,34 @@ interface ServiceWorkerStorageControl {
   // Applies changes to data retention policy which are relevant at shutdown.
   // This is analogous to LocalStorageControl::ApplyPolicyUpdates.
   ApplyPolicyUpdates(array<StoragePolicyUpdate> policy_updates) =>
+      (ServiceWorkerDatabaseStatus status);
+
+  // Synthetic response entries hold the response head that a synthetic
+  // response is created from. At most one entry is stored per `StorageKey`,
+  // independently of registrations.
+  //
+  // Stores `response_head`, captured for `scope`, as the entry of `key`,
+  // replacing an existing one. `key` must be a first-party key.
+  StoreSyntheticResponseEntry(blink.mojom.StorageKey key,
+                              url.mojom.Url scope,
+                              network.mojom.URLResponseHead response_head) =>
+      (ServiceWorkerDatabaseStatus status);
+
+  // Gets the persisted entry of `key` without modifying storage. Returns
+  // `kErrorNotFound` and null when no entry exists or the stored entry cannot
+  // be decoded. Scope and age validation are the caller's responsibility.
+  GetSyntheticResponseEntry(blink.mojom.StorageKey key) =>
+      (ServiceWorkerDatabaseStatus status,
+       ServiceWorkerSyntheticResponseEntry? entry);
+
+  // Gets all `StorageKey`s that currently have a persisted entry in storage,
+  // regardless of age. Used for shutdown retention policy tracking and
+  // browsing-data deletion.
+  GetSyntheticResponseStorageKeys() =>
+      (ServiceWorkerDatabaseStatus status, array<blink.mojom.StorageKey> keys);
+
+  // Deletes the entries of `keys`.
+  DeleteSyntheticResponseEntries(array<blink.mojom.StorageKey> keys) =>
       (ServiceWorkerDatabaseStatus status);
 
   // Gets resource ids which are scheduled to purge.

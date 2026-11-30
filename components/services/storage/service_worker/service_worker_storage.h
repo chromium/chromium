@@ -365,6 +365,28 @@ class ServiceWorkerStorage {
       const std::vector<mojom::StoragePolicyUpdatePtr>& policy_updates,
       DatabaseStatusCallback callback);
 
+  using GetSyntheticResponseEntryCallback = base::OnceCallback<void(
+      ServiceWorkerDatabase::Status status,
+      mojom::ServiceWorkerSyntheticResponseEntryPtr entry)>;
+  using GetSyntheticResponseStorageKeysCallback =
+      base::OnceCallback<void(ServiceWorkerDatabase::Status status,
+                              const std::vector<blink::StorageKey>& keys)>;
+  // Synthetic response entry operations. Each runs the corresponding
+  // `ServiceWorkerDatabase` method once the storage is initialized, and reports
+  // `kErrorDisabled` when the storage is disabled.
+  void StoreSyntheticResponseEntry(
+      const blink::StorageKey& key,
+      const GURL& scope,
+      network::mojom::URLResponseHeadPtr response_head,
+      DatabaseStatusCallback callback);
+  void GetSyntheticResponseEntry(const blink::StorageKey& key,
+                                 GetSyntheticResponseEntryCallback callback);
+  void GetSyntheticResponseStorageKeys(
+      GetSyntheticResponseStorageKeysCallback callback);
+  void DeleteSyntheticResponseEntries(
+      const std::vector<blink::StorageKey>& keys,
+      DatabaseStatusCallback callback);
+
   void LazyInitializeForTest();
 
   void SetPurgingCompleteCallbackForTest(base::OnceClosure callback);

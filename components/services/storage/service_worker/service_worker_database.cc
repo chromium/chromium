@@ -354,29 +354,24 @@ bool ReadSyntheticResponseCapturedTime(base::PickleIterator& iter,
   return true;
 }
 
-// Returns the response head held by the synthetic response entry `value` if it
-// was captured for `scope` no more than `max_age` ago. Returns null otherwise,
-// including when `value` is in an unknown format.
-network::mojom::URLResponseHeadPtr ParseSyntheticResponseEntry(
-    std::string_view value,
-    const GURL& scope,
-    base::TimeDelta max_age) {
+// Decodes a persisted synthetic response entry `value`. Returns null when
+// `value` is in an unknown format or contains invalid fields.
+mojom::ServiceWorkerSyntheticResponseEntryPtr ParseSyntheticResponseEntry(
+    std::string_view value) {
   auto iter = base::PickleIterator::WithData(base::as_byte_span(value));
   base::Time captured_time;
   std::string_view stored_scope;
   int response_type = 0;
   bool timing_allow_passed = false;
-  // Reject entries in an unknown pickle version, expired entries (`magnitude()`
-  // also expires an entry whose capture time is far in the future, e.g. after
-  // the clock was set back), entries captured for another scope, or entries
-  // with an unknown `FetchResponseType` enum value.
   if (!ReadSyntheticResponseCapturedTime(iter, &captured_time) ||
-      (base::Time::Now() - captured_time).magnitude() > max_age ||
-      !iter.ReadStringPiece(&stored_scope) || stored_scope != scope.spec() ||
-      !iter.ReadInt(&response_type) ||
+      !iter.ReadStringPiece(&stored_scope) || !iter.ReadInt(&response_type) ||
       !network::mojom::IsKnownEnumValue(
           static_cast<network::mojom::FetchResponseType>(response_type)) ||
       !iter.ReadBool(&timing_allow_passed)) {
+    return nullptr;
+  }
+  GURL scope(stored_scope);
+  if (!scope.is_valid()) {
     return nullptr;
   }
   std::optional<base::span<const uint8_t>> http_info_bytes = iter.ReadData();
@@ -391,7 +386,8 @@ network::mojom::URLResponseHeadPtr ParseSyntheticResponseEntry(
   response_head->response_type =
       static_cast<network::mojom::FetchResponseType>(response_type);
   response_head->timing_allow_passed = timing_allow_passed;
-  return response_head;
+  return mojom::ServiceWorkerSyntheticResponseEntry::New(
+      std::move(scope), captured_time, std::move(response_head));
 }
 
 base::ByteSize AccumulateResourceSizeInBytes(
@@ -2588,12 +2584,10 @@ ServiceWorkerDatabase::WriteSyntheticResponseEntry(
 
 ServiceWorkerDatabase::Status ServiceWorkerDatabase::ReadSyntheticResponseEntry(
     const blink::StorageKey& key,
-    const GURL& scope,
-    base::TimeDelta max_age,
-    network::mojom::URLResponseHeadPtr* response_head) {
+    mojom::ServiceWorkerSyntheticResponseEntryPtr* entry) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(response_head);
-  *response_head = nullptr;
+  DCHECK(entry);
+  *entry = nullptr;
 
   Status status = LazyOpen(/*create_if_missing=*/false);
   if (IsNewOrNonexistentDatabase(status)) {
@@ -2613,16 +2607,8 @@ ServiceWorkerDatabase::Status ServiceWorkerDatabase::ReadSyntheticResponseEntry(
     return status;
   }
 
-  *response_head = ParseSyntheticResponseEntry(value, scope, max_age);
-  if (*response_head) {
-    return Status::kOk;
-  }
-  // The entry is too old, was captured for another scope or is in an unknown
-  // format, so it can no longer be used.
-  leveldb::WriteBatch batch;
-  batch.Delete(entry_key);
-  status = WriteBatch(&batch);
-  return status == Status::kOk ? Status::kErrorNotFound : status;
+  *entry = ParseSyntheticResponseEntry(value);
+  return *entry ? Status::kOk : Status::kErrorNotFound;
 }
 
 ServiceWorkerDatabase::Status

@@ -178,6 +178,19 @@ class ServiceWorkerStorageControlImpl
   void ApplyPolicyUpdates(
       const std::vector<mojom::StoragePolicyUpdatePtr> policy_updates,
       ApplyPolicyUpdatesCallback callback) override;
+  void StoreSyntheticResponseEntry(
+      const blink::StorageKey& key,
+      const GURL& scope,
+      network::mojom::URLResponseHeadPtr response_head,
+      StoreSyntheticResponseEntryCallback callback) override;
+  void GetSyntheticResponseEntry(
+      const blink::StorageKey& key,
+      GetSyntheticResponseEntryCallback callback) override;
+  void GetSyntheticResponseStorageKeys(
+      GetSyntheticResponseStorageKeysCallback callback) override;
+  void DeleteSyntheticResponseEntries(
+      const std::vector<blink::StorageKey>& keys,
+      DeleteSyntheticResponseEntriesCallback callback) override;
   void GetPurgingResourceIdsForTest(
       GetPurgingResourceIdsForTestCallback callback) override;
   void GetPurgingResourceIdsForLiveVersionForTest(

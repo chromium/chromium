@@ -312,14 +312,12 @@ class ServiceWorkerDatabase {
       const GURL& scope,
       const network::mojom::URLResponseHead& response_head);
 
-  // Reads the entry of `key` into `response_head`. Unless the entry was
-  // captured for `scope` no more than `max_age` ago, deletes it and returns
-  // kErrorNotFound, as when there is no entry.
+  // Reads the persisted entry of `key` into `entry` without modifying the
+  // database. Returns kErrorNotFound (with `*entry` set to null) when no entry
+  // exists or the stored entry cannot be decoded.
   Status ReadSyntheticResponseEntry(
       const blink::StorageKey& key,
-      const GURL& scope,
-      base::TimeDelta max_age,
-      network::mojom::URLResponseHeadPtr* response_head);
+      mojom::ServiceWorkerSyntheticResponseEntryPtr* entry);
 
   // Populates `keys` with the `StorageKey`s that have an entry.
   Status GetSyntheticResponseStorageKeys(std::vector<blink::StorageKey>* keys);

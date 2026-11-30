@@ -9,6 +9,7 @@
 #include "components/services/storage/service_worker/service_worker_resource_ops.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_database.mojom-forward.h"
 
@@ -416,6 +417,32 @@ void ServiceWorkerStorageControlImpl::ApplyPolicyUpdates(
     const std::vector<mojom::StoragePolicyUpdatePtr> policy_updates,
     ApplyPolicyUpdatesCallback callback) {
   storage_->ApplyPolicyUpdates(std::move(policy_updates), std::move(callback));
+}
+
+void ServiceWorkerStorageControlImpl::StoreSyntheticResponseEntry(
+    const blink::StorageKey& key,
+    const GURL& scope,
+    network::mojom::URLResponseHeadPtr response_head,
+    StoreSyntheticResponseEntryCallback callback) {
+  storage_->StoreSyntheticResponseEntry(key, scope, std::move(response_head),
+                                        std::move(callback));
+}
+
+void ServiceWorkerStorageControlImpl::GetSyntheticResponseEntry(
+    const blink::StorageKey& key,
+    GetSyntheticResponseEntryCallback callback) {
+  storage_->GetSyntheticResponseEntry(key, std::move(callback));
+}
+
+void ServiceWorkerStorageControlImpl::GetSyntheticResponseStorageKeys(
+    GetSyntheticResponseStorageKeysCallback callback) {
+  storage_->GetSyntheticResponseStorageKeys(std::move(callback));
+}
+
+void ServiceWorkerStorageControlImpl::DeleteSyntheticResponseEntries(
+    const std::vector<blink::StorageKey>& keys,
+    DeleteSyntheticResponseEntriesCallback callback) {
+  storage_->DeleteSyntheticResponseEntries(keys, std::move(callback));
 }
 
 void ServiceWorkerStorageControlImpl::GetPurgingResourceIdsForTest(

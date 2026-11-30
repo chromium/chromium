@@ -12,6 +12,7 @@
 #include "base/containers/lru_cache.h"
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/feature_list.h"
+#include "base/functional/callback_helpers.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -291,6 +292,32 @@ class CONTENT_EXPORT ServiceWorkerRegistry {
       const std::string& key_prefix,
       GetUserDataForAllRegistrationsCallback callback);
 
+  // Synthetic response entries hold the response head that a synthetic
+  // response is created from. `ServiceWorkerDatabase` stores at most one entry
+  // per `StorageKey`, independently of registrations.
+  using GetSyntheticResponseEntryCallback = base::OnceCallback<void(
+      storage::mojom::ServiceWorkerSyntheticResponseEntryPtr entry)>;
+  using GetSyntheticResponseStorageKeysCallback =
+      base::OnceCallback<void(const std::vector<blink::StorageKey>& keys)>;
+  // Stores `response_head`, captured for `scope`, as the entry of `key`. The
+  // result of the write is not reported.
+  void StoreSyntheticResponseEntry(
+      const blink::StorageKey& key,
+      const GURL& scope,
+      network::mojom::URLResponseHeadPtr response_head);
+  // Reads the persisted entry of `key` without modifying storage. `callback`
+  // receives null if no decodable entry exists.
+  void GetSyntheticResponseEntry(const blink::StorageKey& key,
+                                 GetSyntheticResponseEntryCallback callback);
+  // Reads the `StorageKey`s that have an entry.
+  void GetSyntheticResponseStorageKeys(
+      GetSyntheticResponseStorageKeysCallback callback);
+  // Deletes the entries of `keys`. `done_callback` runs when the deletion
+  // finishes, also if it fails or is dropped.
+  void DeleteSyntheticResponseEntries(
+      const std::vector<blink::StorageKey>& keys,
+      base::OnceClosure done_callback = base::DoNothing());
+
   // Returns a set of storage keys which have at least one stored registration.
   // The set doesn't include installing/uninstalling/uninstalled registrations.
   void GetRegisteredStorageKeys(GetRegisteredStorageKeysCallback callback);
@@ -494,6 +521,11 @@ class CONTENT_EXPORT ServiceWorkerRegistry {
   void DidDisable();
   void DidApplyPolicyUpdates(
       storage::mojom::ServiceWorkerDatabaseStatus status);
+  // Starts tracking the origins of `keys` in `storage_policy_observer_`, so
+  // that the synthetic response entries of session-only origins are purged at
+  // shutdown even when the origin has no registration.
+  void TrackSyntheticResponseStorageKeys(
+      const std::vector<blink::StorageKey>& keys);
   void DidGetRegisteredStorageKeysOnStartup(
       base::TimeTicks start_time,
       const std::vector<blink::StorageKey>& storage_keys);
@@ -626,6 +658,10 @@ class CONTENT_EXPORT ServiceWorkerRegistry {
 
   base::flat_set<std::unique_ptr<InflightCall>, base::UniquePtrComparator>
       inflight_calls_;
+
+  // Origins tracked by `TrackSyntheticResponseStorageKeys()`. Deleting the
+  // last registration of such an origin must not stop tracking it.
+  base::flat_set<url::Origin> synthetic_response_tracked_origins_;
 
   base::WeakPtrFactory<ServiceWorkerRegistry> weak_factory_{this};
 };

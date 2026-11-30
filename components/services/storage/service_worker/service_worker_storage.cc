@@ -27,6 +27,7 @@
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "net/base/completion_once_callback.h"
 #include "net/base/net_errors.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/service_worker/service_worker_scope_match.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_object.mojom.h"
@@ -1324,6 +1325,81 @@ void ServiceWorkerStorage::ApplyPolicyUpdates(
   }
 
   std::move(callback).Run(ServiceWorkerDatabase::Status::kOk);
+}
+
+void ServiceWorkerStorage::StoreSyntheticResponseEntry(
+    const blink::StorageKey& key,
+    const GURL& scope,
+    network::mojom::URLResponseHeadPtr response_head,
+    DatabaseStatusCallback callback) {
+  if (state_ == STORAGE_STATE_DISABLED) {
+    std::move(callback).Run(ServiceWorkerDatabase::Status::kErrorDisabled);
+    return;
+  }
+  if (state_ != STORAGE_STATE_INITIALIZED) {
+    LazyInitialize(
+        base::BindOnce(&ServiceWorkerStorage::StoreSyntheticResponseEntry,
+                       weak_factory_.GetWeakPtr(), key, scope,
+                       std::move(response_head), std::move(callback)));
+    return;
+  }
+  std::move(callback).Run(
+      database_->WriteSyntheticResponseEntry(key, scope, *response_head));
+}
+
+void ServiceWorkerStorage::GetSyntheticResponseEntry(
+    const blink::StorageKey& key,
+    GetSyntheticResponseEntryCallback callback) {
+  if (state_ == STORAGE_STATE_DISABLED) {
+    std::move(callback).Run(ServiceWorkerDatabase::Status::kErrorDisabled,
+                            nullptr);
+    return;
+  }
+  if (state_ != STORAGE_STATE_INITIALIZED) {
+    LazyInitialize(
+        base::BindOnce(&ServiceWorkerStorage::GetSyntheticResponseEntry,
+                       weak_factory_.GetWeakPtr(), key, std::move(callback)));
+    return;
+  }
+  mojom::ServiceWorkerSyntheticResponseEntryPtr entry;
+  ServiceWorkerDatabase::Status status =
+      database_->ReadSyntheticResponseEntry(key, &entry);
+  std::move(callback).Run(status, std::move(entry));
+}
+
+void ServiceWorkerStorage::GetSyntheticResponseStorageKeys(
+    GetSyntheticResponseStorageKeysCallback callback) {
+  std::vector<blink::StorageKey> keys;
+  if (state_ == STORAGE_STATE_DISABLED) {
+    std::move(callback).Run(ServiceWorkerDatabase::Status::kErrorDisabled,
+                            keys);
+    return;
+  }
+  if (state_ != STORAGE_STATE_INITIALIZED) {
+    LazyInitialize(
+        base::BindOnce(&ServiceWorkerStorage::GetSyntheticResponseStorageKeys,
+                       weak_factory_.GetWeakPtr(), std::move(callback)));
+    return;
+  }
+  ServiceWorkerDatabase::Status status =
+      database_->GetSyntheticResponseStorageKeys(&keys);
+  std::move(callback).Run(status, keys);
+}
+
+void ServiceWorkerStorage::DeleteSyntheticResponseEntries(
+    const std::vector<blink::StorageKey>& keys,
+    DatabaseStatusCallback callback) {
+  if (state_ == STORAGE_STATE_DISABLED) {
+    std::move(callback).Run(ServiceWorkerDatabase::Status::kErrorDisabled);
+    return;
+  }
+  if (state_ != STORAGE_STATE_INITIALIZED) {
+    LazyInitialize(
+        base::BindOnce(&ServiceWorkerStorage::DeleteSyntheticResponseEntries,
+                       weak_factory_.GetWeakPtr(), keys, std::move(callback)));
+    return;
+  }
+  std::move(callback).Run(database_->DeleteSyntheticResponseEntries(keys));
 }
 
 ServiceWorkerStorage::ServiceWorkerStorage(

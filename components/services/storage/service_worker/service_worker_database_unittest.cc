@@ -4173,7 +4173,7 @@ TEST(ServiceWorkerDatabaseTest, SyntheticResponseEntries) {
       blink::StorageKey::CreateFromStringForTesting("https://c.example");
   const GURL scope_a("https://a.example/app");
   const GURL scope_b("https://b.example/app");
-  const base::TimeDelta kMaxAge = base::Hours(1);
+  const base::Time write_time = base::Time::Now();
 
   auto response_head = network::mojom::URLResponseHead::New();
   response_head->headers = base::MakeRefCounted<net::HttpResponseHeaders>(
@@ -4214,37 +4214,40 @@ TEST(ServiceWorkerDatabaseTest, SyntheticResponseEntries) {
   EXPECT_THAT(keys, ElementsAreArray({key_a, key_b}));
 
   // Cookie headers are dropped. The other headers, including hop-by-hop ones,
-  // and the fields stored outside the headers are restored.
-  network::mojom::URLResponseHeadPtr stored_head;
+  // metadata (`scope`, `captured_time`), and the fields stored outside the
+  // headers are restored without modifying the database.
+  mojom::ServiceWorkerSyntheticResponseEntryPtr entry;
   ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
-            database->ReadSyntheticResponseEntry(key_a, scope_a, kMaxAge,
-                                                 &stored_head));
-  EXPECT_FALSE(stored_head->headers->HasHeader("Set-Cookie"));
-  EXPECT_FALSE(stored_head->headers->HasHeader("Set-Cookie2"));
-  EXPECT_FALSE(stored_head->headers->HasHeader("Clear-Site-Data"));
-  EXPECT_TRUE(stored_head->headers->HasHeaderValue("Connection", "keep-alive"));
-  EXPECT_TRUE(stored_head->headers->HasHeaderValue("Content-Security-Policy",
-                                                   "script-src 'self'"));
-  EXPECT_EQ("text/html", stored_head->mime_type);
+            database->ReadSyntheticResponseEntry(key_a, &entry));
+  ASSERT_TRUE(entry);
+  EXPECT_EQ(scope_a, entry->scope);
+  EXPECT_EQ(write_time, entry->captured_time);
+  ASSERT_TRUE(entry->response_head);
+  EXPECT_FALSE(entry->response_head->headers->HasHeader("Set-Cookie"));
+  EXPECT_FALSE(entry->response_head->headers->HasHeader("Set-Cookie2"));
+  EXPECT_FALSE(entry->response_head->headers->HasHeader("Clear-Site-Data"));
+  EXPECT_TRUE(entry->response_head->headers->HasHeaderValue("Connection",
+                                                            "keep-alive"));
+  EXPECT_TRUE(entry->response_head->headers->HasHeaderValue(
+      "Content-Security-Policy", "script-src 'self'"));
+  EXPECT_EQ("text/html", entry->response_head->mime_type);
   EXPECT_EQ(network::mojom::FetchResponseType::kBasic,
-            stored_head->response_type);
-  EXPECT_TRUE(stored_head->timing_allow_passed);
-  ASSERT_TRUE(stored_head->ssl_info.has_value());
-  EXPECT_TRUE(stored_head->ssl_info->is_valid());
+            entry->response_head->response_type);
+  EXPECT_TRUE(entry->response_head->timing_allow_passed);
+  ASSERT_TRUE(entry->response_head->ssl_info.has_value());
+  EXPECT_TRUE(entry->response_head->ssl_info->is_valid());
   histogram_tester.ExpectTotalCount("Net.HttpResponseCode2", 0);
 
-  // An entry captured for another scope, or longer ago than the maximum age,
-  // is deleted instead of returned.
-  EXPECT_EQ(ServiceWorkerDatabase::Status::kErrorNotFound,
-            database->ReadSyntheticResponseEntry(
-                key_a, GURL("https://a.example/other"), kMaxAge, &stored_head));
-  clock.Advance(kMaxAge + base::Seconds(1));
-  EXPECT_EQ(ServiceWorkerDatabase::Status::kErrorNotFound,
-            database->ReadSyntheticResponseEntry(key_b, scope_b, kMaxAge,
-                                                 &stored_head));
+  // Reading is side-effect-free regardless of elapsed time.
+  clock.Advance(base::Days(30));
+  ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->ReadSyntheticResponseEntry(key_b, &entry));
+  ASSERT_TRUE(entry);
+  EXPECT_EQ(scope_b, entry->scope);
+  EXPECT_EQ(write_time, entry->captured_time);
   EXPECT_EQ(ServiceWorkerDatabase::Status::kOk,
             database->GetSyntheticResponseStorageKeys(&keys));
-  EXPECT_THAT(keys, IsEmpty());
+  EXPECT_THAT(keys, ElementsAreArray({key_a, key_b}));
 
   // `DeleteSyntheticResponseEntries()` and `DeleteAllDataForOrigins()` delete
   // only the entries of the given keys and origins.
@@ -4297,8 +4300,8 @@ TEST(ServiceWorkerDatabaseTest, SyntheticResponseEntries) {
   EXPECT_THAT(keys, Contains(key_for(32)));
 }
 
-// An entry in an unknown format is treated as absent and deleted, both when
-// it is read and when another entry is written.
+// An entry in an unknown format is treated as absent on read (without modifying
+// the database) and swept when another entry is written.
 TEST(ServiceWorkerDatabaseTest, SyntheticResponseEntries_UnknownFormat) {
   std::unique_ptr<ServiceWorkerDatabase> database(CreateDatabaseInMemory());
 
@@ -4321,14 +4324,14 @@ TEST(ServiceWorkerDatabaseTest, SyntheticResponseEntries_UnknownFormat) {
   batch.Put("SYNTHETIC_RESPONSE_HEADER:" + key_c.Serialize(), "unknown");
   ASSERT_EQ(ServiceWorkerDatabase::Status::kOk, database->WriteBatch(&batch));
 
-  network::mojom::URLResponseHeadPtr stored_head;
+  mojom::ServiceWorkerSyntheticResponseEntryPtr entry;
   EXPECT_EQ(ServiceWorkerDatabase::Status::kErrorNotFound,
-            database->ReadSyntheticResponseEntry(key_a, key_a.origin().GetURL(),
-                                                 base::Hours(1), &stored_head));
+            database->ReadSyntheticResponseEntry(key_a, &entry));
+  EXPECT_FALSE(entry);
   std::vector<blink::StorageKey> keys;
   EXPECT_EQ(ServiceWorkerDatabase::Status::kOk,
             database->GetSyntheticResponseStorageKeys(&keys));
-  EXPECT_THAT(keys, ElementsAreArray({key_b, key_c}));
+  EXPECT_THAT(keys, ElementsAreArray({key_a, key_b, key_c}));
 
   EXPECT_EQ(
       ServiceWorkerDatabase::Status::kOk,
