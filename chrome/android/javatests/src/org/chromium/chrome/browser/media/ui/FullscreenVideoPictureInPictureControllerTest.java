@@ -168,17 +168,13 @@ public class FullscreenVideoPictureInPictureControllerTest {
     /** Tests that we can enter PiP. */
     @Test
     @MediumTest
-    @DisabledTest(message = "https://crbug.com/339501283")
     public void testEnterPip() throws Throwable {
         enterFullscreen();
         triggerAutoPiPAndWait();
+        Assert.assertTrue(ThreadUtils.runOnUiThreadBlocking(mActivity::isInPictureInPictureMode));
 
         // Exit Picture in Picture.
-        AsyncInitializationActivity.interceptMoveTaskToBackForTesting();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> InstrumentationRegistry.getInstrumentation().callActivityOnStop(mActivity));
-        CriteriaHelper.pollUiThread(
-                AsyncInitializationActivity::wasMoveTaskToBackInterceptedForTesting);
+        exitPipAndFullscreenAndWait();
     }
 
     /** Tests that PiP is not entered when the feature is disabled. */
