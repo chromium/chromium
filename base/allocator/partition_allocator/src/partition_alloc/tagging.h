@@ -17,6 +17,7 @@
 #include "partition_alloc/partition_alloc_base/component_export.h"
 #include "partition_alloc/partition_alloc_check.h"
 #include "partition_alloc/partition_alloc_config.h"
+#include "partition_alloc/untagged_addr.h"
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_ANDROID)
 #include <csignal>
@@ -44,16 +45,6 @@ void ChangeMemoryTaggingModeForCurrentThread(TagViolationReportingMode);
 namespace internal {
 
 inline constexpr uint64_t kMemTagGranuleSize = 16u;
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-inline constexpr uint64_t kPtrTagMask = 0xff00000000000000uLL;
-inline constexpr size_t kPtrTagShift = 56;
-static_assert(kPtrTagMask == (0xffULL << kPtrTagShift),
-              "kPtrTagMask and kPtrTagShift must be consistent");
-#else
-inline constexpr uint64_t kPtrTagMask = 0;
-inline constexpr size_t kPtrTagShift = 0;
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-inline constexpr uint64_t kPtrUntagMask = ~kPtrTagMask;
 
 #if PA_BUILDFLAG(IS_ANDROID)
 // Changes the memory tagging mode for all threads in the current process.
@@ -144,15 +135,6 @@ PA_ALWAYS_INLINE void* TagAddr(uintptr_t address) {
   return TagPtr(reinterpret_cast<void*>(address));
 }
 
-// Strips the tag bits off |address|.
-PA_ALWAYS_INLINE constexpr uintptr_t UntagAddr(uintptr_t address) {
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  return address & internal::kPtrUntagMask;
-#else
-  return address;
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-}
-
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 template <typename T>
 inline uint8_t ExtractTagFromPtr(T* ptr) {
@@ -162,22 +144,17 @@ inline uint8_t ExtractTagFromPtr(T* ptr) {
 
 }  // namespace internal
 
-// Strips the tag bits off |ptr|.
-template <typename T>
-PA_ALWAYS_INLINE constexpr uintptr_t UntagPtr(T* ptr) {
-  return internal::UntagAddr(reinterpret_cast<uintptr_t>(ptr));
-}
-
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_ANDROID)
 class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PermissiveMte {
  public:
   static void SetEnabled(bool enabled);
+  [[nodiscard]] static bool IsEnabled();
   static bool HandleCrash(int signo, siginfo_t* siginfo, ucontext_t* context);
 
  private:
   static bool enabled_;
 };
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_ANDROID)
 
 // Stops MTE tag checking for the current thread while this is alive. This does
 // not affect the return value for GetMemoryTaggingModeForCurrentThread().

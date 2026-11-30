@@ -12,33 +12,45 @@
 
 // *** HOUSEKEEPING RULES ***
 //
-// Throughout PartitionAlloc code, we avoid using generic variable names like
-// |ptr| or |address|, and prefer names like |object|, |slot_start|, instead.
-// This helps emphasize that terms like "object" and "slot" represent two
-// different worlds. "Slot" is an indivisible allocation unit, internal to
-// PartitionAlloc. It is generally represented as an address (uintptr_t), since
-// arithmetic operations on it aren't uncommon, and for that reason it isn't
-// MTE-tagged either. "Object" is the allocated memory that the app is given via
-// interfaces like Alloc(), Free(), etc. An object is fully contained within a
-// slot, and may be followed by internal PartitionAlloc structures or empty
-// space. Is is generally represented as a pointer to its beginning (most
-// commonly void*), and is MTE-tagged so it's safe to access.
+// Throughout PartitionAlloc code, we avoid generic variable names like `ptr` or
+// `address` and prefer names like `object` and `slot_start` to keep the
+// "object" and "slot" worlds distinct:
+// - "Object" is the memory handed to the caller via `Alloc()`, `Free()`, etc.,
+//   contained within a slot and possibly surrounded by PartitionAlloc extras.
+// - "Slot" is PartitionAlloc's indivisible allocation unit.
 //
-// The best way to transition between these to worlds is via
-// SlotStart::Checked() and SlotStart::ToObject(). These take care
-// of shifting between slot/object start, MTE-tagging/untagging and the cast for
-// you. There are cases where these functions are insufficient. Internal
-// PartitionAlloc structures, like free-list pointers, BRP ref-count, cookie,
-// etc. are located in-slot thus accessing them requires an MTE tag.
-// SlotStartPtr2Addr() and SlotStartAddr2Ptr() take care of this.
-// There are cases where we have to do pointer arithmetic on an object pointer
-// (like check belonging to a pool, etc.), in which case we want to strip MTE
-// tag. ObjectInnerPtr2Addr() and ObjectPtr2Addr() take care of that.
+// Under Memory Tagging Extension (MTE), pointers carry a hardware tag in their
+// upper bits while integer addresses do not. Use these four types consistently:
 //
-// Avoid using UntagPtr/Addr() and TagPtr/Addr() directly, if possible. And
-// definitely avoid using reinterpret_cast between uintptr_t and pointer worlds.
-// When you do, add a comment explaining why it's safe from the point of MTE
-// tagging.
+// 1. `T*` / `void*` (tagged pointer):
+//    Any dereferenceable object or in-slot structure (`FreelistEntry*`,
+//    `InSlotMetadata*`). Carries the allocation's MTE tag.
+//
+// 2. `SlotStart` / `UntaggedSlotStart` (slot-start boundary):
+//    Use when the "start of a slot" invariant matters. `SlotStart` carries the
+//    tag (e.g. from `Free(object)` or the freelist) and has no `.value()`;
+//    convert it to a pointer via `ToObject<T>()` or `Offset<T>(n)`, or strip
+//    its tag via `Untag()`. `UntaggedSlotStart` is used when computing a slot
+//    boundary from span/page math without forcing a memory-tag load (`LDG`);
+//    attach a known tag via `WithTag(tag)` or load from memory via `Tag()`.
+//
+// 3. `tagging::UntaggedAddr` (tag-stripped boundary receipt):
+//    Returned by `tagging::StripTag(ptr)` and required at internal pool,
+//    reservation-table, and metadata lookup entry points so callers cannot
+//    accidentally pass a tagged pointer cast to `uintptr_t`.
+//
+// 4. `uintptr_t` (internal untagged address math):
+//    Used inside page, super-page, extent, and offset arithmetic. Unwrap
+//    `UntaggedAddr` or `UntaggedSlotStart` with `.value()` for bit-masking and
+//    alignment math; wrap known-untagged page bases at lookup boundaries with
+//    `UntaggedAddr::FromUntaggedValue(addr)`.
+//
+// Golden rules:
+// - Never write `reinterpret_cast<uintptr_t>(ptr)`: strip general/inner
+//   pointers with `tagging::StripTag(ptr)` and slot-start pointers with
+//   `SlotStart`. Note that x86-64 DCHECK top-byte poisoning only covers
+//   `SlotStart` and pool offsets, not raw `T*` pointers.
+// - Never store a tagged address in `uintptr_t`.
 
 namespace partition_alloc {
 

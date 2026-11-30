@@ -4,6 +4,7 @@
 
 #include "partition_alloc/tagging.h"
 
+#include <concepts>
 #include <cstdint>
 
 #include "partition_alloc/build_config.h"
@@ -232,5 +233,69 @@ TEST(PartitionAllocMemoryTaggingTest, ChangeMemoryTaggingModeForCurrentThread) {
   ChangeMemoryTaggingModeForCurrentThread(original_mode);
 }
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+
+template <typename T>
+concept ImplicitlyFromUintptr = std::convertible_to<uintptr_t, T>;
+
+template <typename T>
+concept ImplicitlyToUintptr = std::convertible_to<T, uintptr_t>;
+
+static_assert(!ImplicitlyFromUintptr<tagging::UntaggedAddr>);
+static_assert(!ImplicitlyToUintptr<tagging::UntaggedAddr>);
+static_assert(!std::equality_comparable_with<tagging::UntaggedAddr, uintptr_t>);
+
+TEST(PartitionAllocMemoryTaggingTest, StripTagAndUntagPtrAcceptSentinels) {
+  EXPECT_EQ(tagging::StripTag(nullptr).value(), 0u);
+  EXPECT_EQ(UntagPtr(nullptr), 0u);
+
+  // `StripTag()` and `UntagPtr()` must be total across arbitrary pointer-shaped
+  // values, including `-1` sentinels and poison patterns with non-zero top
+  // bytes (`raw_ptr.md`).
+  void* minus_one = reinterpret_cast<void*>(static_cast<uintptr_t>(-1));
+  const auto stripped_minus_one = tagging::StripTag(minus_one);
+  EXPECT_EQ(UntagPtr(minus_one), stripped_minus_one.value());
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  EXPECT_EQ(stripped_minus_one.value(),
+            static_cast<uintptr_t>(-1) & ~tagging::kTopByteMask);
+#else
+  EXPECT_EQ(stripped_minus_one.value(), static_cast<uintptr_t>(-1));
+#endif
+}
+
+#if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
+TEST(PartitionAllocMemoryTaggingTest, UntaggedAddrAndTagSpec) {
+  using MteSpec = tagging::MteTagSpec;
+  using AltSpec = tagging::TagSpec<44, 4>;
+
+  constexpr uintptr_t kBase = 0x0000123456780000ULL;
+  const auto untagged =
+      tagging::BasicUntaggedAddr<MteSpec>::FromUntaggedValue(kBase);
+  EXPECT_TRUE(static_cast<bool>(untagged));
+  EXPECT_EQ(untagged.value(), kBase);
+  EXPECT_EQ((untagged + 0x20u) - untagged, 0x20);
+  EXPECT_LT(untagged, untagged + 0x10u);
+
+  // Wraparound arithmetic for OOB bounds checks must not DCHECK.
+  const auto underflowed = untagged - (uintptr_t{512} << 30);
+  EXPECT_NE(underflowed, untagged);
+
+  auto* tagged_ptr = untagged.WithTag<uint8_t>(0x0c);
+  const auto tagged_raw = reinterpret_cast<uintptr_t>(tagged_ptr);
+  EXPECT_EQ(MteSpec::Extract(tagged_raw), 0x0cu);
+  EXPECT_EQ(MteSpec::Strip(tagged_raw), kBase);
+  EXPECT_EQ(tagging::StripTag<MteSpec>(tagged_ptr), untagged);
+
+  // Verify `TagSpec` also supports non-top-byte tag positions (e.g. bits
+  // [47:44]).
+  constexpr uintptr_t kAltBase = 0x0000012345670000ULL;
+  const auto alt_untagged =
+      tagging::BasicUntaggedAddr<AltSpec>::FromUntaggedValue(kAltBase);
+  const auto alt_tagged =
+      reinterpret_cast<uintptr_t>(alt_untagged.WithTag(0x09));
+  EXPECT_EQ(AltSpec::Extract(alt_tagged), 0x09u);
+  EXPECT_EQ(AltSpec::Strip(alt_tagged), kAltBase);
+  EXPECT_EQ(tagging::StripTag<AltSpec>(alt_tagged), alt_untagged);
+}
+#endif  // PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
 
 }  // namespace partition_alloc::internal

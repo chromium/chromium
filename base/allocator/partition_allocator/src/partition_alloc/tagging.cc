@@ -290,6 +290,11 @@ void PermissiveMte::SetEnabled(bool enabled) {
 }
 
 // static
+bool PermissiveMte::IsEnabled() {
+  return PermissiveMte::enabled_;
+}
+
+// static
 bool PermissiveMte::HandleCrash(int signo,
                                 siginfo_t* siginfo,
                                 ucontext_t* context) {
