@@ -309,6 +309,7 @@ if (is_android) {
       "java/src/org/chromium/chrome/browser/history/HistoryDesktopNavigationMediatorUnitTest.java",
       "java/src/org/chromium/chrome/browser/history/HistoryFeaturesUnitTest.java",
       "java/src/org/chromium/chrome/browser/history/HistoryFilterChipUnitTest.java",
+      "java/src/org/chromium/chrome/browser/history/HistoryPaneUnitTest.java",
       "java/src/org/chromium/chrome/browser/history/IncognitoHistoryDisclaimerCoordinatorAnchorUnitTest.java",
       "java/src/org/chromium/chrome/browser/history/IncognitoHistoryDisclaimerCoordinatorUnitTest.java",
     ]
@@ -324,6 +325,8 @@ if (is_android) {
       "//chrome/browser/feature_engagement:java",
       "//chrome/browser/flags:java",
       "//chrome/browser/glic:public_java",
+      "//chrome/browser/hub:java",
+      "//chrome/browser/incognito:java",
       "//chrome/browser/profiles/android:java",
       "//chrome/browser/signin/services/android:java",
       "//chrome/browser/sync/android:java",
