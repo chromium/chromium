@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 
+#include "base/auto_reset.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/test/mock_callback.h"
@@ -147,6 +148,48 @@ TEST_F(PasswordChangeToastTest, AutoDismissesAfterDelay) {
   testing::Mock::VerifyAndClearExpectations(&auto_dismiss_callback);
 
   EXPECT_CALL(auto_dismiss_callback, Run);
+  task_environment()->FastForwardBy(base::Milliseconds(1));
+}
+
+TEST_F(PasswordChangeToastTest, AutoDismissDelayOverriddenForTesting) {
+  {
+    const base::AutoReset<base::TimeDelta> auto_dismiss_delay =
+        PasswordChangeToast::SetAutoDismissDelayForTesting(base::Seconds(1));
+    base::MockOnceClosure auto_dismiss_callback;
+    EXPECT_CALL(auto_dismiss_callback, Run).Times(0);
+
+    PasswordChangeToast::ToastOptions options(
+        u"Password changed",
+        features::IsRoundedIconsEnabled()
+            ? vector_icons::kPasswordManagerIcon
+            : vector_icons::kPasswordManagerOldIcon,
+        base::DoNothing(), u"Details", base::DoNothing(),
+        auto_dismiss_callback.Get());
+    ShowToast(std::move(options));
+
+    task_environment()->FastForwardBy(base::Milliseconds(999));
+    testing::Mock::VerifyAndClearExpectations(&auto_dismiss_callback);
+
+    EXPECT_CALL(auto_dismiss_callback, Run);
+    task_environment()->FastForwardBy(base::Milliseconds(1));
+  }
+
+  base::MockOnceClosure restored_callback;
+  EXPECT_CALL(restored_callback, Run).Times(0);
+
+  PasswordChangeToast::ToastOptions options(
+      u"Password changed",
+      features::IsRoundedIconsEnabled() ? vector_icons::kPasswordManagerIcon
+                                        : vector_icons::kPasswordManagerOldIcon,
+      base::DoNothing(), u"Details", base::DoNothing(),
+      restored_callback.Get());
+  ShowToast(std::move(options));
+
+  task_environment()->FastForwardBy(PasswordChangeToast::kAutoDismissDelay -
+                                    base::Milliseconds(1));
+  testing::Mock::VerifyAndClearExpectations(&restored_callback);
+
+  EXPECT_CALL(restored_callback, Run);
   task_environment()->FastForwardBy(base::Milliseconds(1));
 }
 

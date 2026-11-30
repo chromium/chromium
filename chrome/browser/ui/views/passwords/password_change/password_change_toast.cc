@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/passwords/password_change/password_change_toast.h"
 
+#include "base/check.h"
+#include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
@@ -35,6 +37,9 @@
 #include "ui/views/window/dialog_client_view.h"
 
 namespace {
+
+constinit base::TimeDelta g_auto_dismiss_delay =
+    PasswordChangeToast::kAutoDismissDelay;
 
 gfx::Insets GetLeftMargin(const int left_margin) {
   return gfx::Insets::TLBR(0, left_margin, 0, 0);
@@ -184,7 +189,7 @@ void PasswordChangeToast::UpdateLayout(ToastOptions configuration) {
         FROM_HERE,
         base::BindOnce(&PasswordChangeToast::OnAutoDismissed,
                        weak_ptr_factory_.GetWeakPtr()),
-        kAutoDismissDelay);
+        g_auto_dismiss_delay);
   }
   base::WeakPtr<PasswordChangeToast> weak_this = weak_ptr_factory_.GetWeakPtr();
 
@@ -266,6 +271,13 @@ void PasswordChangeToast::OnCloseButtonClicked() {
 
 void PasswordChangeToast::OnAutoDismissed() {
   std::move(auto_dismiss_closure_).Run();
+}
+
+base::AutoReset<base::TimeDelta>
+PasswordChangeToast::SetAutoDismissDelayForTesting(base::TimeDelta delay) {
+  CHECK_IS_TEST();
+  CHECK(!delay.is_negative());
+  return base::AutoReset<base::TimeDelta>(&g_auto_dismiss_delay, delay);
 }
 
 BEGIN_METADATA(PasswordChangeToast)

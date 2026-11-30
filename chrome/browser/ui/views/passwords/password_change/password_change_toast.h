@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "base/auto_reset.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -33,6 +34,11 @@ class PasswordChangeToast : public views::View {
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kPasswordChangeCloseButton);
 
   static constexpr base::TimeDelta kAutoDismissDelay = base::Seconds(8);
+
+  // Overrides the auto-dismiss delay for testing and restores the previous
+  // delay when the returned `AutoReset` is destroyed.
+  [[nodiscard]] static base::AutoReset<base::TimeDelta>
+  SetAutoDismissDelayForTesting(base::TimeDelta delay);
 
   // Helper structure which allows to customize toast according to the
   // requirements.

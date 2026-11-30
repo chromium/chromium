@@ -5,6 +5,7 @@
 #include <optional>
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/stringprintf.h"
@@ -14,6 +15,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
+#include "base/time/time.h"
 #include "chrome/browser/affiliations/affiliation_service_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
@@ -30,6 +32,7 @@
 #include "chrome/browser/password_manager/password_change_delegate.h"
 #include "chrome/browser/password_manager/password_change_delegate_impl.h"
 #include "chrome/browser/password_manager/password_change_service_factory.h"
+#include "chrome/browser/password_manager/password_field_classification_model_handler_factory.h"
 #include "chrome/browser/password_manager/password_manager_test_base.h"
 #include "chrome/browser/password_manager/password_manager_test_util.h"
 #include "chrome/browser/password_manager/passwords_navigation_observer.h"
@@ -56,6 +59,7 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_test_util.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/keyed_service/content/browser_context_keyed_service_factory.h"
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
 #include "components/optimization_guide/core/model_execution/optimization_guide_model_execution_error.h"
 #include "components/optimization_guide/core/model_execution/test/mock_remote_model_executor.h"
@@ -240,6 +244,10 @@ class PasswordChangeBrowserTest : public base::test::WithFeatureOverride,
                       ->SetTestingFactory(
                           context,
                           base::BindRepeating(&CreateOptimizationService));
+                  PasswordFieldClassificationModelHandlerFactory::GetInstance()
+                      ->SetTestingFactory(
+                          context,
+                          BrowserContextKeyedServiceFactory::TestingFactory());
                 }));
   }
 
@@ -719,6 +727,8 @@ IN_PROC_BROWSER_TEST_P(PasswordChangeBrowserTest,
 
 // Verify that clicking cancel on the toast, stops the flow
 IN_PROC_BROWSER_TEST_P(PasswordChangeBrowserTest, CancelFromToast) {
+  const base::AutoReset<base::TimeDelta> auto_dismiss_delay =
+      PasswordChangeToast::SetAutoDismissDelayForTesting(base::TimeDelta());
   SetPrivacyNoticeAcceptedPref();
   PasswordChangeDelegateImpl* delegate = OfferUiAndStartFlow(
       CreatePasswordForm(WebContents()->GetLastCommittedURL(), u"test",
@@ -982,6 +992,8 @@ IN_PROC_BROWSER_TEST_P(PasswordChangeBrowserTest,
 
 IN_PROC_BROWSER_TEST_P(PasswordChangeBrowserTest,
                        FlowInterruptedDuringOpenFormStep) {
+  const base::AutoReset<base::TimeDelta> auto_dismiss_delay =
+      PasswordChangeToast::SetAutoDismissDelayForTesting(base::TimeDelta());
   SetPrivacyNoticeAcceptedPref();
 
   PasswordChangeDelegateImpl* delegate = OfferUiAndStartFlow(
@@ -1021,6 +1033,8 @@ IN_PROC_BROWSER_TEST_P(PasswordChangeBrowserTest,
 
 IN_PROC_BROWSER_TEST_P(PasswordChangeBrowserTest,
                        FlowInterruptedAfterOpenFormStep) {
+  const base::AutoReset<base::TimeDelta> auto_dismiss_delay =
+      PasswordChangeToast::SetAutoDismissDelayForTesting(base::TimeDelta());
   SetPrivacyNoticeAcceptedPref();
   PasswordChangeDelegateImpl* delegate = OfferUiAndStartFlow(CreatePasswordForm(
       WebContents()->GetLastCommittedURL(), u"test", u"pa$$word",
@@ -1064,6 +1078,8 @@ IN_PROC_BROWSER_TEST_P(PasswordChangeBrowserTest,
 
 IN_PROC_BROWSER_TEST_P(PasswordChangeBrowserTest,
                        FlowInterruptedAfterSubmitFormStep) {
+  const base::AutoReset<base::TimeDelta> auto_dismiss_delay =
+      PasswordChangeToast::SetAutoDismissDelayForTesting(base::TimeDelta());
   SetPrivacyNoticeAcceptedPref();
   PasswordChangeDelegateImpl* delegate = OfferUiAndStartFlow(CreatePasswordForm(
       WebContents()->GetLastCommittedURL(), u"test", u"pa$$word",
@@ -1271,6 +1287,8 @@ IN_PROC_BROWSER_TEST_P(PasswordChangeBrowserTest,
     GTEST_SKIP() << "Login check is performed before flow starts when "
                     "PasswordChangeWithPrivateInferenceLoginCheck is enabled.";
   }
+  const base::AutoReset<base::TimeDelta> auto_dismiss_delay =
+      PasswordChangeToast::SetAutoDismissDelayForTesting(base::TimeDelta());
   SetPrivacyNoticeAcceptedPref();
   password_change_service()->OfferPasswordChangeUi(
       CreateLeakedPasswordDetails(
