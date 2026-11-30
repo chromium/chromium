@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Povoleno • Přibližná</translation>
 <translation id="1323433172918577554">Zobrazit více</translation>
 <translation id="1333965224356556482">Nepovolovat webům přístup k poloze</translation>
+<translation id="1352358548984352201">Přidejte karty, obrázky a další položky jako kontext k vylepšení vyhledávání</translation>
 <translation id="1369915414381695676">Byl přidán web <ph name="SITE_NAME" /></translation>
 <translation id="1371239764779356792">Povolit webu ukládat data do zařízení</translation>
 <translation id="1383876407941801731">Vyhledávání</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Bezpatkové písmo</translation>
 <translation id="1861244985839668297">Když je tato možnost zapnutá, weby mohou žádat o použití zařízení HID. Když je vypnutá, weby zařízení HID používat nemohou.</translation>
 <translation id="1861262398884155592">Tato složka je prázdná</translation>
+<translation id="1871213582159462941">Zeptejte se na stránku nebo fotku</translation>
 <translation id="1881806992065048905">Spodní panelu vzhledu stránky Nová karta</translation>
 <translation id="1887786770086287077">Přístup k poloze je v tomto zařízení vypnut. Zapnete jej v <ph name="BEGIN_LINK" />Nastavení Android<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Weby obvykle využívají přístup k souborům a složkám v zařízení k funkcím, jako je automatické ukládání práce</translation>

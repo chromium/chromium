@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">허용됨 • 대략적인 위치</translation>
 <translation id="1323433172918577554">더보기</translation>
 <translation id="1333965224356556482">사이트에서 내 위치를 확인하도록 허용하지 않음</translation>
+<translation id="1352358548984352201">탭, 이미지 등을 컨텍스트로 추가하여 검색 결과를 개선하세요.</translation>
 <translation id="1369915414381695676"><ph name="SITE_NAME" /> 사이트 추가됨</translation>
 <translation id="1371239764779356792">사이트에서 기기에 데이터를 저장하도록 허용</translation>
 <translation id="1383876407941801731">검색</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Sans Serif 글꼴</translation>
 <translation id="1861244985839668297">사용 설정하면 사이트에서 HID 기기 사용을 요청할 수 있습니다. 사용 중지하면 사이트에서 HID 기기를 사용할 수 없습니다.</translation>
 <translation id="1861262398884155592">폴더가 비어 있습니다.</translation>
+<translation id="1871213582159462941">페이지 또는 사진에 관해 물어보기</translation>
 <translation id="1881806992065048905">새 탭 페이지 모양 하단 시트</translation>
 <translation id="1887786770086287077">이 기기의 위치 액세스가 사용 중지되었습니다. <ph name="BEGIN_LINK" />Android 설정<ph name="END_LINK" />에서 사용 설정하세요.</translation>
 <translation id="1906181697255754968">사이트에서는 일반적으로 작업 자동 저장 등의 기능을 위해 기기의 파일과 폴더에 액세스합니다.</translation>
