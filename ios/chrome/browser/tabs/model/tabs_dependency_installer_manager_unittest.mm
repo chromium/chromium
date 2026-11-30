@@ -56,11 +56,63 @@ TEST_F(TabsDependencyInstallerManagerTest, AddAndRemoveInstaller) {
 
   EXPECT_CALL(installer, OnWebStateInserted(&web_state));
   manager_->InstallDependencies(&web_state);
+  testing::Mock::VerifyAndClearExpectations(&installer);
 
+  EXPECT_CALL(installer, OnWebStateRemoved(&web_state));
+  manager_->RemoveInstaller(&installer);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  // Removing again or uninstalling dependencies must not notify the installer.
+  EXPECT_CALL(installer, OnWebStateRemoved(&web_state)).Times(0);
+  manager_->RemoveInstaller(&installer);
+  manager_->UninstallDependencies(&web_state);
+}
+
+// Tests that removing an installer notifies it for all installed WebStates
+// without affecting remaining installers.
+TEST_F(TabsDependencyInstallerManagerTest, RemoveInstallerMultipleWebStates) {
+  MockTabsDependencyInstaller installer1;
+  MockTabsDependencyInstaller installer2;
+  manager_->AddInstaller(&installer1);
+  manager_->AddInstaller(&installer2);
+
+  web::FakeWebState web_state1;
+  web::FakeWebState web_state2;
+  EXPECT_CALL(installer1, OnWebStateInserted(&web_state1));
+  EXPECT_CALL(installer2, OnWebStateInserted(&web_state1));
+  manager_->InstallDependencies(&web_state1);
+
+  EXPECT_CALL(installer1, OnWebStateInserted(&web_state2));
+  EXPECT_CALL(installer2, OnWebStateInserted(&web_state2));
+  manager_->InstallDependencies(&web_state2);
+  testing::Mock::VerifyAndClearExpectations(&installer1);
+  testing::Mock::VerifyAndClearExpectations(&installer2);
+
+  EXPECT_CALL(installer1, OnWebStateRemoved(&web_state1));
+  EXPECT_CALL(installer1, OnWebStateRemoved(&web_state2));
+  EXPECT_CALL(installer2, OnWebStateRemoved(&web_state1)).Times(0);
+  EXPECT_CALL(installer2, OnWebStateRemoved(&web_state2)).Times(0);
+  manager_->RemoveInstaller(&installer1);
+  testing::Mock::VerifyAndClearExpectations(&installer1);
+  testing::Mock::VerifyAndClearExpectations(&installer2);
+
+  EXPECT_CALL(installer1, OnWebStateRemoved(&web_state1)).Times(0);
+  EXPECT_CALL(installer1, OnWebStateRemoved(&web_state2)).Times(0);
+  EXPECT_CALL(installer2, OnWebStateRemoved(&web_state1));
+  manager_->UninstallDependencies(&web_state1);
+  EXPECT_CALL(installer2, OnWebStateRemoved(&web_state2));
+  manager_->UninstallDependencies(&web_state2);
+}
+
+// Tests that RemoveInstaller is a no-op if the installer was never added.
+TEST_F(TabsDependencyInstallerManagerTest, RemoveInstallerNeverAdded) {
+  MockTabsDependencyInstaller installer;
+  web::FakeWebState web_state;
+  manager_->InstallDependencies(&web_state);
+
+  EXPECT_CALL(installer, OnWebStateRemoved(&web_state)).Times(0);
   manager_->RemoveInstaller(&installer);
 
-  // After removing, the installer should not be called.
-  EXPECT_CALL(installer, OnWebStateRemoved(&web_state)).Times(0);
   manager_->UninstallDependencies(&web_state);
 }
 

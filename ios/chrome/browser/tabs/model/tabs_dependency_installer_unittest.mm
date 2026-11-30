@@ -331,8 +331,8 @@ TEST_F(TabsDependencyInstallerTest, Disconnect) {
   EXPECT_FALSE(installer_.WasInstalled(web_state_2_id));
 }
 
-// Verifies that stopping the observation for an installer will uninstall it
-// from the TabsDependencyInstallerManager.
+// Verifies that stopping the observation for an installer uninstalls
+// manager-tracked WebStates once and does not notify again afterwards.
 TEST_F(TabsDependencyInstallerTest, UninstallForManagerAfterDisconnect) {
   TabsDependencyInstallerManager::CreateForBrowser(browser_.get());
   TabsDependencyInstallerManager* manager =
@@ -350,10 +350,12 @@ TEST_F(TabsDependencyInstallerTest, UninstallForManagerAfterDisconnect) {
 
   installer_.StopObserving();
 
+  EXPECT_TRUE(installer_.WasUninstalled(web_state_id));
+  EXPECT_EQ(1u, installer_.UninstallCount(web_state_id));
+
   manager->UninstallDependencies(web_state.get());
 
-  // The uninstall should not be performed since the test installer stops
-  // observing before the manager starts uninstalling dependencies.
-  EXPECT_FALSE(installer_.WasUninstalled(web_state_id));
-  EXPECT_EQ(0u, installer_.UninstallCount(web_state_id));
+  // The uninstall should not be performed a second time since the test
+  // installer already stopped observing.
+  EXPECT_EQ(1u, installer_.UninstallCount(web_state_id));
 }

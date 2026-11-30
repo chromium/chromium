@@ -24,10 +24,13 @@ class TabsDependencyInstallerManager
  public:
   ~TabsDependencyInstallerManager() override;
 
-  // Adds an installer to the list of installers.
+  // Adds an installer to the list of installers and calls `OnWebStateInserted`
+  // for all currently installed WebStates.
   void AddInstaller(TabsDependencyInstaller* installer);
 
-  // Removes an installer from the list of installers.
+  // Removes an installer from the list of installers and calls
+  // `OnWebStateRemoved` for all currently installed WebStates. No-op if
+  // `installer` is not registered.
   void RemoveInstaller(TabsDependencyInstaller* installer);
 
   // The following methods are for WebStates that are not part of a

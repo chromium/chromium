@@ -30,7 +30,13 @@ void TabsDependencyInstallerManager::AddInstaller(
 void TabsDependencyInstallerManager::RemoveInstaller(
     TabsDependencyInstaller* installer) {
   CHECK(installer);
+  if (!installers_.HasObserver(installer)) {
+    return;
+  }
   installers_.RemoveObserver(installer);
+  for (web::WebState* web_state : installed_web_states_) {
+    installer->OnWebStateRemoved(web_state);
+  }
 }
 
 void TabsDependencyInstallerManager::InstallDependencies(
