@@ -1063,7 +1063,6 @@ public class CustomTabActivityTest {
 
     @Test
     @SmallTest
-    @DisabledTest(message = "https://crbug.com/40828831")
     public void testLoadNewUrlWithSession() throws Exception {
         final Context context = ApplicationProvider.getApplicationContext();
         final Intent intent =
@@ -1085,26 +1084,10 @@ public class CustomTabActivityTest {
                             ChromeTabUtils.getUrlStringOnUiThread(getActivity().getActivityTab()),
                             is(mTestPage));
                 });
+        intent.setData(Uri.parse(mTestPage2));
         Assert.assertTrue(
                 "CustomTabContentHandler can't handle intent with same session",
-                ThreadUtils.runOnUiThreadBlocking(
-                        () -> {
-                            intent.setData(Uri.parse(mTestPage2));
-                            return SessionDataHolder.getInstance().handleIntent(intent);
-                        }));
-        final Tab tab = getActivity().getActivityTab();
-        final CallbackHelper pageLoadFinishedHelper = new CallbackHelper();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    tab.addObserver(
-                            new TabObserver() {
-                                @Override
-                                public void onPageLoadFinished(Tab tab, GURL url) {
-                                    pageLoadFinishedHelper.notifyCalled();
-                                }
-                            });
-                });
-        pageLoadFinishedHelper.waitForCallback(0);
+                handleIntentAndWaitForPageLoad(getActivity().getActivityTab(), intent));
         CriteriaHelper.pollInstrumentationThread(
                 () -> {
                     Criteria.checkThat(
@@ -2823,6 +2806,28 @@ public class CustomTabActivityTest {
         intentWithSession.setData(Uri.parse(mTestPage));
         mCustomTabActivityTestRule.startCustomTabActivityWithIntent(intentWithSession);
         return token;
+    }
+
+    private boolean handleIntentAndWaitForPageLoad(Tab tab, Intent intent) throws TimeoutException {
+        CallbackHelper helper = new CallbackHelper();
+        TabObserver observer =
+                new TabObserver() {
+                    @Override
+                    public void onPageLoadFinished(Tab t, GURL url) {
+                        t.removeObserver(this);
+                        helper.notifyCalled();
+                    }
+                };
+        boolean handled =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            tab.addObserver(observer);
+                            if (SessionDataHolder.getInstance().handleIntent(intent)) return true;
+                            tab.removeObserver(observer);
+                            return false;
+                        });
+        if (handled) helper.waitForCallback(0);
+        return handled;
     }
 
     private SessionHolder warmUpAndLaunchUrlWithSession() throws Exception {
