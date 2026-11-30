@@ -126,9 +126,8 @@ class OmniboxPopupWebUIBaseContent : public views::WebView,
   virtual void Clear() = 0;
 
   // The counterpart of `ShowUI()` for a host that hides this content: marks
-  // the WebContents hidden (with `omnibox::kOmniboxWebUIPopupMarkAsHidden`) so
-  // that the compositor can evict its frame, then calls `Clear()`, which
-  // detaches the WebContents once the page has cleared.
+  // the WebContents hidden so that the compositor can evict its frame, then
+  // calls `Clear()`, which detaches the WebContents once the page has cleared.
   void HideUI();
 
   // Returns whether the page has completed its first visually non-empty paint.

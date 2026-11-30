@@ -177,8 +177,7 @@ class OmniboxPopupLocationBarHostTest : public InProcessBrowserTest {
          {omnibox::internal::kWebUIOmniboxPopup, {}},
          {omnibox::internal::kWebUIOmniboxAimPopup, {}},
          {omnibox::kOmniboxFullWebUIEvictOnHide, {}},
-         {omnibox::kOmniboxFullWebUIDetachWebContentsOnHide, {}},
-         {omnibox::kOmniboxWebUIPopupMarkAsHidden, {}}},
+         {omnibox::kOmniboxFullWebUIDetachWebContentsOnHide, {}}},
         {omnibox::kOmniboxAimPopupRequireEligibility,
          // Avoid macOS menu bar NSStatusItem setup stalling
          // PreRunTestOnMainThread.

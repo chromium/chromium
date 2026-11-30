@@ -699,13 +699,12 @@ class OmniboxPopupViewWebUIFrameCacheTest
   OmniboxPopupViewWebUIFrameCacheTest() {
     if (GetParam()) {
       feature_list_.InitWithFeatures(
-          {omnibox::kOmniboxWebUIPopupMarkAsHidden,
-           ::features::kHideDelegatedFrameHostMac},
+          {::features::kHideDelegatedFrameHostMac},
           {omnibox::kOmniboxWebUIDeferShowUntilVisualStateReady,
            omnibox::kOmniboxWebUIDetachWebContentsOnHide});
     } else {
       feature_list_.InitWithFeatures(
-          {omnibox::kOmniboxWebUIPopupMarkAsHidden},
+          /*enabled_features=*/{},
           {omnibox::kOmniboxWebUIDeferShowUntilVisualStateReady,
            omnibox::kOmniboxWebUIDetachWebContentsOnHide,
            ::features::kHideDelegatedFrameHostMac});

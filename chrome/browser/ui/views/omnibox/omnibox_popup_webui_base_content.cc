@@ -620,9 +620,7 @@ void OmniboxPopupWebUIBaseContent::BindContentsToWindow() {
   permissions::PermissionRequestManager::CreateForWebContents(GetWebContents());
 
   OnLocationBarBoundsChanged();
-  if (base::FeatureList::IsEnabled(omnibox::kOmniboxWebUIPopupMarkAsHidden)) {
-    GetWebContents()->WasHidden();
-  }
+  GetWebContents()->WasHidden();
 }
 
 #if BUILDFLAG(IS_MAC)
@@ -691,10 +689,8 @@ content::WebContents* OmniboxPopupWebUIBaseContent::GetWrappedWebContents() {
 }
 
 void OmniboxPopupWebUIBaseContent::HideUI() {
-  if (base::FeatureList::IsEnabled(omnibox::kOmniboxWebUIPopupMarkAsHidden)) {
-    if (content::WebContents* web_contents = GetWrappedWebContents()) {
-      web_contents->WasHidden();
-    }
+  if (content::WebContents* web_contents = GetWrappedWebContents()) {
+    web_contents->WasHidden();
   }
   Clear();
 }
