@@ -9,17 +9,16 @@ zip archives.
 Chromium commit 8d71305 in libunwindstack.git.
 
 diff --git a/src/libdexfile/dex/dex_file_loader.cc b/src/libdexfile/dex/dex_file_loader.cc
-index daefa2f..3ceb754 100644
+index 96b3e5e..302179d 100644
 --- a/src/libdexfile/dex/dex_file_loader.cc
 +++ b/src/libdexfile/dex/dex_file_loader.cc
-@@ -27,30 +27,15 @@
+@@ -29,29 +29,14 @@
  #include "base/mem_map.h"
  #include "base/os.h"
  #include "base/stl_util.h"
 -#include "base/systrace.h"
  #include "base/unix_file/fd_file.h"
 -#include "base/zip_archive.h"
- #include "compact_dex_file.h"
  #include "dex_file.h"
  #include "dex_file_verifier.h"
  #include "standard_dex_file.h"
@@ -43,7 +42,7 @@ index daefa2f..3ceb754 100644
  using android::base::StringPrintf;
  
  class VectorContainer : public DexFileContainer {
-@@ -173,32 +158,7 @@ bool DexFileLoader::GetMultiDexChecksum(std::optional<uint32_t>* checksum,
+@@ -188,32 +173,7 @@ bool DexFileLoader::GetMultiDexChecksums(
    }
  
    if (IsZipMagic(magic)) {
@@ -60,7 +59,7 @@ index daefa2f..3ceb754 100644
 -      *only_contains_uncompressed_dex = true;
 -    }
 -    for (size_t i = 0;; ++i) {
--      std::string name = GetMultiDexClassesDexName(i);
+-      std::string name = GetMultiDexZipEntryName(i);
 -      std::unique_ptr<ZipEntry> zip_entry(zip_archive->Find(name.c_str(), error_msg));
 -      if (zip_entry == nullptr) {
 -        break;
@@ -70,14 +69,14 @@ index daefa2f..3ceb754 100644
 -          *only_contains_uncompressed_dex = false;
 -        }
 -      }
--      *checksum = checksum->value_or(kEmptyMultiDexChecksum) ^ zip_entry->GetCrc32();
+-      checksums->emplace_back(zip_entry->GetCrc32());
 -    }
 -    return true;
 +    return false;
    }
    if (!MapRootContainer(error_msg)) {
      return false;
-@@ -262,8 +222,6 @@ std::unique_ptr<const DexFile> DexFileLoader::OpenOne(size_t header_offset,
+@@ -297,8 +257,6 @@ std::unique_ptr<const DexFile> DexFileLoader::OpenOne(size_t header_offset,
                                                        bool verify,
                                                        bool verify_checksum,
                                                        std::string* error_msg) {
@@ -86,7 +85,7 @@ index daefa2f..3ceb754 100644
    uint32_t magic;
    if (!InitAndReadMagic(header_offset, &magic, error_msg) || !MapRootContainer(error_msg)) {
      DCHECK(!error_msg->empty());
-@@ -352,8 +310,6 @@ bool DexFileLoader::Open(bool verify,
+@@ -387,8 +345,6 @@ bool DexFileLoader::Open(bool verify,
                           DexFileLoaderErrorCode* error_code,
                           std::string* error_msg,
                           std::vector<std::unique_ptr<const DexFile>>* dex_files) {
@@ -95,7 +94,7 @@ index daefa2f..3ceb754 100644
    DCHECK(dex_files != nullptr) << "DexFile::Open: out-param is nullptr";
  
    uint32_t magic;
-@@ -362,41 +318,7 @@ bool DexFileLoader::Open(bool verify,
+@@ -397,41 +353,7 @@ bool DexFileLoader::Open(bool verify,
    }
  
    if (IsZipMagic(magic)) {
@@ -110,7 +109,7 @@ index daefa2f..3ceb754 100644
 -    }
 -    size_t multidex_count = 0;
 -    for (size_t i = 0;; ++i) {
--      std::string name = GetMultiDexClassesDexName(i);
+-      std::string name = GetMultiDexZipEntryName(i);
 -      bool ok = OpenFromZipEntry(*zip_archive,
 -                                 name.c_str(),
 -                                 location_,
@@ -138,15 +137,15 @@ index daefa2f..3ceb754 100644
    }
    if (IsMagicValid(magic)) {
      if (!MapRootContainer(error_msg)) {
-@@ -476,7 +398,6 @@ std::unique_ptr<DexFile> DexFileLoader::OpenCommon(std::shared_ptr<DexFileContai
+@@ -507,7 +429,6 @@ std::unique_ptr<DexFile> DexFileLoader::OpenCommon(std::shared_ptr<DexFileContai
+     return nullptr;
    }
-   // NB: Dex verifier does not understand the compact dex format.
-   if (verify && !dex_file->IsCompactDexFile()) {
+   if (verify) {
 -    DEXFILE_SCOPED_TRACE(std::string("Verify dex file ") + location);
      if (!dex::Verify(dex_file.get(), location.c_str(), verify_checksum, error_msg)) {
        if (error_code != nullptr) {
          *error_code = DexFileLoaderErrorCode::kVerifyError;
-@@ -499,92 +420,7 @@ bool DexFileLoader::OpenFromZipEntry(const ZipArchive& zip_archive,
+@@ -530,88 +451,7 @@ bool DexFileLoader::OpenFromZipEntry(const ZipArchive& zip_archive,
                                       DexFileLoaderErrorCode* error_code,
                                       std::string* error_msg,
                                       std::vector<std::unique_ptr<const DexFile>>* dex_files) const {
@@ -205,10 +204,10 @@ index daefa2f..3ceb754 100644
 -  }
 -
 -  size_t header_offset = 0;
--  for (size_t i = 0;; i++) {
--    std::string multidex_location = GetMultiDexLocation(*multidex_count, location.c_str());
+-  while (true) {
+-    std::string multidex_location = GetMultiDexLocation(location.c_str(), *multidex_count);
 -    ++(*multidex_count);
--    uint32_t multidex_checksum = zip_entry->GetCrc32() + i;
+-    uint32_t multidex_checksum = zip_entry->GetCrc32();
 -    std::unique_ptr<const DexFile> dex_file = OpenCommon(container,
 -                                                         container->Begin() + header_offset,
 -                                                         container->Size() - header_offset,
@@ -220,10 +219,6 @@ index daefa2f..3ceb754 100644
 -                                                         error_msg,
 -                                                         error_code);
 -    if (dex_file == nullptr) {
--      return false;
--    }
--    if (dex_file->IsCompactDexFile()) {
--      *error_msg = StringPrintf("Can not open compact dex file from zip '%s'", location.c_str());
 -      return false;
 -    }
 -    CHECK(dex_file->IsReadOnly()) << multidex_location;

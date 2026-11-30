@@ -40,7 +40,6 @@ namespace art {
 
 class ClassDataItemIterator;
 class ClassIterator;
-class CompactDexFile;
 class DexInstructionIterator;
 enum InvokeType : uint32_t;
 template <typename Iter> class IterationRange;
@@ -76,10 +75,6 @@ class DexFileContainer {
   virtual const uint8_t* End() const = 0;
   size_t Size() const { return End() - Begin(); }
 
-  // TODO: Remove. This is only used by dexlayout to override the data section of the dex header,
-  //       and redirect it to intermediate memory buffer at completely unrelated memory location.
-  virtual ArrayRef<const uint8_t> Data() const { return {}; }
-
   bool IsZip() const { return is_zip_; }
   void SetIsZip() { is_zip_ = true; }
   virtual bool IsFileMap() const { return false; }
@@ -105,11 +100,9 @@ class MemoryDexFileContainer : public DexFileContainer {
   DISALLOW_COPY_AND_ASSIGN(MemoryDexFileContainer);
 };
 
-// Dex file is the API that exposes native dex files (ordinary dex files) and CompactDex.
-// Originally, the dex file format used by ART was mostly the same as APKs. The only change was
-// quickened opcodes and layout optimizations.
-// Since ART needs to support both native dex files and CompactDex files, the DexFile interface
-// provides an abstraction to facilitate this.
+// Dex file is the API that exposes native dex files (ordinary dex files).
+// The dex file format used by ART is mostly the same as APKs, but this
+// abstraction is present to allow ART internal dex files.
 class DexFile {
  public:
   // Number of bytes in the dex file magic.
@@ -131,7 +124,8 @@ class DexFile {
   using Magic = std::array<uint8_t, 8>;
 
   struct Sha1 : public std::array<uint8_t, kSha1DigestSize> {
-    std::string ToString() const;
+    std::array<char, kSha1DigestSize * 2 + 1> ToHex() const;
+    std::string ToString() const { return std::string(DexFile::Sha1::ToHex().data()); }
   };
 
   static_assert(std::is_standard_layout_v<Sha1>);
@@ -231,11 +225,13 @@ class DexFile {
   };
 
   // Annotation constants.
-  enum {
-    kDexVisibilityBuild         = 0x00,     /* annotation visibility */
-    kDexVisibilityRuntime       = 0x01,
-    kDexVisibilitySystem        = 0x02,
+  enum class DexVisibility : uint8_t {
+    kBuild         = 0x00,
+    kRuntime       = 0x01,
+    kSystem        = 0x02,
+  };
 
+  enum {
     kDexAnnotationByte          = 0x00,
     kDexAnnotationShort         = 0x02,
     kDexAnnotationChar          = 0x03,
@@ -340,29 +336,24 @@ class DexFile {
     return dex::StringIndex(&string_id - string_ids_);
   }
 
-  int32_t GetStringLength(const dex::StringId& string_id) const;
-
   // Returns a pointer to the UTF-8 string data referred to by the given string_id as well as the
   // length of the string when decoded as a UTF-16 string. Note the UTF-16 length is not the same
   // as the string length of the string data.
   const char* GetStringDataAndUtf16Length(const dex::StringId& string_id,
                                           uint32_t* utf16_length) const;
+  const char* GetStringDataAndUtf16Length(dex::StringIndex string_idx,
+                                          uint32_t* utf16_length) const;
+
+  uint32_t GetStringUtf16Length(const dex::StringId& string_id) const;
 
   const char* GetStringData(const dex::StringId& string_id) const;
+  const char* GetStringData(dex::StringIndex string_idx) const;
 
-  // Index version of GetStringDataAndUtf16Length.
-  const char* StringDataAndUtf16LengthByIdx(dex::StringIndex idx, uint32_t* utf16_length) const;
-
-  const char* StringDataByIdx(dex::StringIndex idx) const;
-  std::string_view StringViewByIdx(dex::StringIndex idx) const;
+  std::string_view GetStringView(const dex::StringId& string_id) const;
+  std::string_view GetStringView(dex::StringIndex string_idx) const;
 
   // Looks up a string id for a given modified utf8 string.
   const dex::StringId* FindStringId(const char* string) const;
-
-  const dex::TypeId* FindTypeId(const char* string) const;
-  const dex::TypeId* FindTypeId(std::string_view string) const {
-    return FindTypeId(std::string(string).c_str());
-  }
 
   // Returns the number of type identifiers in the .dex file.
   uint32_t NumTypeIds() const {
@@ -388,14 +379,13 @@ class DexFile {
     return dex::TypeIndex(static_cast<uint16_t>(result));
   }
 
-  // Get the descriptor string associated with a given type index.
-  const char* StringByTypeIdx(dex::TypeIndex idx, uint32_t* unicode_length) const;
-
-  const char* StringByTypeIdx(dex::TypeIndex idx) const;
-
   // Returns the type descriptor string of a type id.
   const char* GetTypeDescriptor(const dex::TypeId& type_id) const;
+  const char* GetTypeDescriptor(dex::TypeIndex type_idx) const;
   std::string_view GetTypeDescriptorView(const dex::TypeId& type_id) const;
+  std::string_view GetTypeDescriptorView(dex::TypeIndex type_idx) const;
+
+  const dex::TypeId* FindTypeId(std::string_view descriptor) const;
 
   // Looks up a type for the given string index
   const dex::TypeId* FindTypeId(dex::StringIndex string_idx) const;
@@ -436,18 +426,22 @@ class DexFile {
   virtual uint32_t GetCodeItemSize(const dex::CodeItem& disk_code_item) const = 0;
 
   // Returns the declaring class descriptor string of a field id.
-  const char* GetFieldDeclaringClassDescriptor(const dex::FieldId& field_id) const {
-    const dex::TypeId& type_id = GetTypeId(field_id.class_idx_);
-    return GetTypeDescriptor(type_id);
-  }
+  const char* GetFieldDeclaringClassDescriptor(const dex::FieldId& field_id) const;
+  const char* GetFieldDeclaringClassDescriptor(uint32_t field_idx) const;
+  std::string_view GetFieldDeclaringClassDescriptorView(const dex::FieldId& field_id) const;
+  std::string_view GetFieldDeclaringClassDescriptorView(uint32_t field_idx) const;
 
   // Returns the class descriptor string of a field id.
   const char* GetFieldTypeDescriptor(const dex::FieldId& field_id) const;
+  const char* GetFieldTypeDescriptor(uint32_t field_idx) const;
   std::string_view GetFieldTypeDescriptorView(const dex::FieldId& field_id) const;
+  std::string_view GetFieldTypeDescriptorView(uint32_t field_idx) const;
 
   // Returns the name of a field id.
   const char* GetFieldName(const dex::FieldId& field_id) const;
+  const char* GetFieldName(uint32_t field_idx) const;
   std::string_view GetFieldNameView(const dex::FieldId& field_id) const;
+  std::string_view GetFieldNameView(uint32_t field_idx) const;
 
   // Returns the number of method identifiers in the .dex file.
   size_t NumMethodIds() const {
@@ -478,6 +472,9 @@ class DexFile {
 
   // Returns the declaring class descriptor string of a method id.
   const char* GetMethodDeclaringClassDescriptor(const dex::MethodId& method_id) const;
+  const char* GetMethodDeclaringClassDescriptor(uint32_t method_idx) const;
+  std::string_view GetMethodDeclaringClassDescriptorView(const dex::MethodId& method_id) const;
+  std::string_view GetMethodDeclaringClassDescriptorView(uint32_t method_idx) const;
 
   // Returns the prototype of a method id.
   const dex::ProtoId& GetMethodPrototype(const dex::MethodId& method_id) const {
@@ -493,13 +490,14 @@ class DexFile {
   // Returns the name of a method id.
   const char* GetMethodName(const dex::MethodId& method_id) const;
   const char* GetMethodName(const dex::MethodId& method_id, uint32_t* utf_length) const;
-  const char* GetMethodName(uint32_t idx) const;
-  const char* GetMethodName(uint32_t idx, uint32_t* utf_length) const;
+  const char* GetMethodName(uint32_t method_idx) const;
+  const char* GetMethodName(uint32_t method_idx, uint32_t* utf_length) const;
   std::string_view GetMethodNameView(const dex::MethodId& method_id) const;
-  std::string_view GetMethodNameView(uint32_t idx) const;
+  std::string_view GetMethodNameView(uint32_t method_idx) const;
 
   // Returns the shorty of a method by its index.
   const char* GetMethodShorty(uint32_t idx) const;
+  std::string_view GetMethodShortyView(uint32_t idx) const;
 
   // Returns the shorty of a method id.
   const char* GetMethodShorty(const dex::MethodId& method_id) const;
@@ -589,7 +587,7 @@ class DexFile {
                              uint32_t signature_length) const;
   const dex::ProtoId* FindProtoId(dex::TypeIndex return_type_idx,
                                   const std::vector<dex::TypeIndex>& signature_type_idxs) const {
-    return FindProtoId(return_type_idx, &signature_type_idxs[0], signature_type_idxs.size());
+    return FindProtoId(return_type_idx, signature_type_idxs.data(), signature_type_idxs.size());
   }
 
   // Given a signature place the type ids into the given vector, returns true on success
@@ -703,12 +701,14 @@ class DexFile {
 
   const dex::AnnotationSetItem* GetFieldAnnotationSetItem(
       const dex::FieldAnnotationsItem& anno_item) const {
-    return DataPointer<dex::AnnotationSetItem>(anno_item.annotations_off_);
+    // `DexFileVerifier` checks that the offset is not zero.
+    return NonNullDataPointer<dex::AnnotationSetItem>(anno_item.annotations_off_);
   }
 
   const dex::AnnotationSetItem* GetMethodAnnotationSetItem(
       const dex::MethodAnnotationsItem& anno_item) const {
-    return DataPointer<dex::AnnotationSetItem>(anno_item.annotations_off_);
+    // `DexFileVerifier` checks that the offset is not zero.
+    return NonNullDataPointer<dex::AnnotationSetItem>(anno_item.annotations_off_);
   }
 
   const dex::AnnotationSetRefList* GetParameterAnnotationSetRefList(
@@ -787,14 +787,14 @@ class DexFile {
   // Returns false if there is no debugging information or if it cannot be decoded.
   template<typename DexDebugNewPosition, typename IndexToStringData>
   static bool DecodeDebugPositionInfo(const uint8_t* stream,
-                                      const IndexToStringData& index_to_string_data,
-                                      const DexDebugNewPosition& position_functor);
+                                      IndexToStringData&& index_to_string_data,
+                                      DexDebugNewPosition&& position_functor);
 
   const char* GetSourceFile(const dex::ClassDef& class_def) const {
     if (!class_def.source_file_idx_.IsValid()) {
       return nullptr;
     } else {
-      return StringDataByIdx(class_def.source_file_idx_);
+      return GetStringData(class_def.source_file_idx_);
     }
   }
 
@@ -820,8 +820,14 @@ class DexFile {
 
   template <typename T>
   const T* DataPointer(size_t offset) const {
+    return (offset != 0u) ? NonNullDataPointer<T>(offset) : nullptr;
+  }
+
+  template <typename T>
+  const T* NonNullDataPointer(size_t offset) const {
+    DCHECK_NE(offset, 0u);
     DCHECK_LT(offset, DataSize()) << "Offset past end of data section";
-    return (offset != 0u) ? reinterpret_cast<const T*>(DataBegin() + offset) : nullptr;
+    return reinterpret_cast<const T*>(DataBegin() + offset);
   }
 
   const OatDexFile* GetOatDexFile() const {
@@ -866,15 +872,7 @@ class DexFile {
     return result;
   }
 
-  // Not virtual for performance reasons.
-  ALWAYS_INLINE bool IsCompactDexFile() const {
-    return is_compact_dex_;
-  }
-  ALWAYS_INLINE bool IsStandardDexFile() const {
-    return !is_compact_dex_;
-  }
   ALWAYS_INLINE const StandardDexFile* AsStandardDexFile() const;
-  ALWAYS_INLINE const CompactDexFile* AsCompactDexFile() const;
 
   hiddenapi::Domain GetHiddenapiDomain() const { return hiddenapi_domain_; }
   void SetHiddenapiDomain(hiddenapi::Domain value) const { hiddenapi_domain_ = value; }
@@ -893,10 +891,32 @@ class DexFile {
 
   template <typename Visitor>
   static uint32_t DecodeDebugInfoParameterNames(const uint8_t** debug_info,
-                                                const Visitor& visitor);
+                                                Visitor&& visitor);
 
   static inline bool StringEquals(const DexFile* df1, dex::StringIndex sidx1,
                                   const DexFile* df2, dex::StringIndex sidx2);
+
+  static int CompareDescriptors(std::string_view lhs, std::string_view rhs);
+  static int CompareMemberNames(std::string_view lhs, std::string_view rhs);
+
+  static size_t Utf8Length(const char* utf8_data, size_t utf16_length);
+  static std::string_view StringViewFromUtf16Length(const char* utf8_data, size_t utf16_length);
+
+  static constexpr size_t DataBeginOffset() {
+    return OFFSETOF_MEMBER(DexFile, data_) + decltype(data_)::ArrayOffset();
+  }
+
+  static constexpr size_t StringIdsOffset() {
+    return OFFSETOF_MEMBER(DexFile, string_ids_);
+  }
+
+  static constexpr size_t MethodIdsOffset() {
+    return OFFSETOF_MEMBER(DexFile, method_ids_);
+  }
+
+  static constexpr size_t ProtoIdsOffset() {
+    return OFFSETOF_MEMBER(DexFile, proto_ids_);
+  }
 
  protected:
   // First Dex format version supporting default methods.
@@ -907,8 +927,7 @@ class DexFile {
           uint32_t location_checksum,
           const OatDexFile* oat_dex_file,
           // Shared since several dex files may be stored in the same logical container.
-          std::shared_ptr<DexFileContainer> container,
-          bool is_compact_dex);
+          std::shared_ptr<DexFileContainer> container);
 
   template <typename T>
   const T* GetSection(const uint32_t* offset, DexFileContainer* container);
@@ -935,7 +954,22 @@ class DexFile {
   // This is different to the "data section" in the standard dex header.
   ArrayRef<const uint8_t> const data_;
 
-  // Typically the dex file name when available, alternatively some identifying string.
+  // The full absolute path to the dex file, if it was loaded from disk.
+  //
+  // Can also be a path to a multidex container (typically apk), followed by
+  // DexFileLoader.kMultiDexSeparator (i.e. '!') and the file inside the
+  // container.
+  //
+  // When dex2oat runs this may be a canonical location where the file is
+  // supposed to be (coming from -Xbootclasspath-locations), rather than where
+  // it actually is. In such cases they won't incorporate a prefix from
+  // ANDROID_ROOT and other path environment variables.
+  //
+  // On host this may not be an absolute path.
+  //
+  // On device libnativeloader uses this to determine the location of the java
+  // package or shared library, which decides where to load native libraries
+  // from.
   //
   // The ClassLinker will use this to match DexFiles the boot class
   // path to DexCache::GetLocation when loading from an image.
@@ -988,9 +1022,6 @@ class DexFile {
   // Manages the underlying memory allocation.
   std::shared_ptr<DexFileContainer> container_;
 
-  // If the dex file is a compact dex file. If false then the dex file is a standard dex file.
-  const bool is_compact_dex_;
-
   // The domain this dex file belongs to for hidden API access checks.
   // It is decleared `mutable` because the domain is assigned after the DexFile
   // has been created and can be changed later by the runtime.
@@ -1020,7 +1051,7 @@ class DexFileParameterIterator {
     return type_list_->GetTypeItem(pos_).type_idx_;
   }
   const char* GetDescriptor() {
-    return dex_file_.StringByTypeIdx(dex::TypeIndex(GetTypeIdx()));
+    return dex_file_.GetTypeDescriptor(dex::TypeIndex(GetTypeIdx()));
   }
  private:
   const DexFile& dex_file_;

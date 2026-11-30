@@ -24,7 +24,6 @@
 #include "base/leb128.h"
 #include "base/utils.h"
 #include "class_iterator.h"
-#include "compact_dex_file.h"
 #include "dex_instruction_iterator.h"
 #include "invoke_type.h"
 #include "signature.h"
@@ -32,16 +31,29 @@
 
 namespace art {
 
-inline std::string_view StringViewFromUtf16Length(const char* utf8_data, size_t utf16_length) {
-  size_t utf8_length = LIKELY(utf8_data[utf16_length] == 0)  // Is ASCII?
-                           ? utf16_length
-                           : utf16_length + strlen(utf8_data + utf16_length);
-  return std::string_view(utf8_data, utf8_length);
+inline int DexFile::CompareDescriptors(std::string_view lhs, std::string_view rhs) {
+  // Note: `std::string_view::compare()` uses lexicographical comparison and treats the `char`
+  // as unsigned; for Modified-UTF-8 without embedded nulls this is consistent with the
+  // `CompareModifiedUtf8ToModifiedUtf8AsUtf16CodePointValues()` ordering.
+  return lhs.compare(rhs);
 }
 
-inline int32_t DexFile::GetStringLength(const dex::StringId& string_id) const {
-  const uint8_t* ptr = DataBegin() + string_id.string_data_off_;
-  return DecodeUnsignedLeb128(&ptr);
+inline int DexFile::CompareMemberNames(std::string_view lhs, std::string_view rhs) {
+  // Note: `std::string_view::compare()` uses lexicographical comparison and treats the `char`
+  // as unsigned; for Modified-UTF-8 without embedded nulls this is consistent with the
+  // `CompareModifiedUtf8ToModifiedUtf8AsUtf16CodePointValues()` ordering.
+  return lhs.compare(rhs);
+}
+
+inline size_t DexFile::Utf8Length(const char* utf8_data, size_t utf16_length) {
+  return LIKELY(utf8_data[utf16_length] == 0)  // Is ASCII?
+             ? utf16_length
+             : utf16_length + strlen(utf8_data + utf16_length);
+}
+
+inline std::string_view DexFile::StringViewFromUtf16Length(const char* utf8_data,
+                                                           size_t utf16_length) {
+  return std::string_view(utf8_data, Utf8Length(utf8_data, utf16_length));
 }
 
 ALWAYS_INLINE
@@ -54,81 +66,122 @@ inline const char* DexFile::GetStringDataAndUtf16Length(const dex::StringId& str
 }
 
 ALWAYS_INLINE
+inline const char* DexFile::GetStringDataAndUtf16Length(const dex::StringIndex string_idx,
+                                                        uint32_t* utf16_length) const {
+  return GetStringDataAndUtf16Length(GetStringId(string_idx), utf16_length);
+}
+
+ALWAYS_INLINE
+inline uint32_t DexFile::GetStringUtf16Length(const dex::StringId& string_id) const {
+  uint32_t utf16_length;
+  GetStringDataAndUtf16Length(string_id, &utf16_length);
+  return utf16_length;
+}
+
+ALWAYS_INLINE
 inline const char* DexFile::GetStringData(const dex::StringId& string_id) const {
   uint32_t ignored;
   return GetStringDataAndUtf16Length(string_id, &ignored);
 }
 
 ALWAYS_INLINE
-inline const char* DexFile::StringDataAndUtf16LengthByIdx(dex::StringIndex idx,
-                                                          uint32_t* utf16_length) const {
-  if (!idx.IsValid()) {
-    *utf16_length = 0;
-    return nullptr;
-  }
-  const dex::StringId& string_id = GetStringId(idx);
-  return GetStringDataAndUtf16Length(string_id, utf16_length);
+inline const char* DexFile::GetStringData(dex::StringIndex string_idx) const {
+  return GetStringData(GetStringId(string_idx));
 }
 
 ALWAYS_INLINE
-inline const char* DexFile::StringDataByIdx(dex::StringIndex idx) const {
-  uint32_t unicode_length;
-  return StringDataAndUtf16LengthByIdx(idx, &unicode_length);
+inline std::string_view DexFile::GetStringView(const dex::StringId& string_id) const {
+  uint32_t utf16_length;
+  const char* data = GetStringDataAndUtf16Length(string_id, &utf16_length);
+  return StringViewFromUtf16Length(data, utf16_length);
 }
 
 ALWAYS_INLINE
-inline std::string_view DexFile::StringViewByIdx(dex::StringIndex idx) const {
-  uint32_t unicode_length;
-  const char* data = StringDataAndUtf16LengthByIdx(idx, &unicode_length);
-  return data != nullptr ? StringViewFromUtf16Length(data, unicode_length) : std::string_view("");
-}
-
-inline const char* DexFile::StringByTypeIdx(dex::TypeIndex idx, uint32_t* unicode_length) const {
-  if (!idx.IsValid()) {
-    return nullptr;
-  }
-  const dex::TypeId& type_id = GetTypeId(idx);
-  return StringDataAndUtf16LengthByIdx(type_id.descriptor_idx_, unicode_length);
-}
-
-inline const char* DexFile::StringByTypeIdx(dex::TypeIndex idx) const {
-  if (!idx.IsValid()) {
-    return nullptr;
-  }
-  const dex::TypeId& type_id = GetTypeId(idx);
-  return StringDataByIdx(type_id.descriptor_idx_);
+inline std::string_view DexFile::GetStringView(dex::StringIndex string_idx) const {
+  return GetStringView(GetStringId(string_idx));
 }
 
 inline const char* DexFile::GetTypeDescriptor(const dex::TypeId& type_id) const {
-  return StringDataByIdx(type_id.descriptor_idx_);
+  return GetStringData(type_id.descriptor_idx_);
+}
+
+inline const char* DexFile::GetTypeDescriptor(dex::TypeIndex type_idx) const {
+  return GetTypeDescriptor(GetTypeId(type_idx));
 }
 
 inline std::string_view DexFile::GetTypeDescriptorView(const dex::TypeId& type_id) const {
-  return StringViewByIdx(type_id.descriptor_idx_);
+  return GetStringView(type_id.descriptor_idx_);
+}
+
+inline std::string_view DexFile::GetTypeDescriptorView(dex::TypeIndex type_idx) const {
+  return GetTypeDescriptorView(GetTypeId(type_idx));
+}
+
+inline const char* DexFile::GetFieldDeclaringClassDescriptor(const dex::FieldId& field_id) const {
+  return GetTypeDescriptor(field_id.class_idx_);
+}
+
+inline const char* DexFile::GetFieldDeclaringClassDescriptor(uint32_t field_idx) const {
+  return GetFieldDeclaringClassDescriptor(GetFieldId(field_idx));
+}
+
+inline std::string_view DexFile::GetFieldDeclaringClassDescriptorView(
+    const dex::FieldId& field_id) const {
+  return GetTypeDescriptorView(field_id.class_idx_);
+}
+
+inline std::string_view DexFile::GetFieldDeclaringClassDescriptorView(uint32_t field_idx) const {
+  return GetFieldDeclaringClassDescriptorView(GetFieldId(field_idx));
 }
 
 inline const char* DexFile::GetFieldTypeDescriptor(const dex::FieldId& field_id) const {
-  const dex::TypeId& type_id = GetTypeId(field_id.type_idx_);
-  return GetTypeDescriptor(type_id);
+  return GetTypeDescriptor(field_id.type_idx_);
+}
+
+inline const char* DexFile::GetFieldTypeDescriptor(uint32_t field_idx) const {
+  return GetFieldTypeDescriptor(GetFieldId(field_idx));
 }
 
 inline std::string_view DexFile::GetFieldTypeDescriptorView(const dex::FieldId& field_id) const {
-  const dex::TypeId& type_id = GetTypeId(field_id.type_idx_);
-  return GetTypeDescriptorView(type_id);
+  return GetTypeDescriptorView(field_id.type_idx_);
+}
+
+inline std::string_view DexFile::GetFieldTypeDescriptorView(uint32_t field_idx) const {
+  return GetFieldTypeDescriptorView(GetFieldId(field_idx));
 }
 
 inline const char* DexFile::GetFieldName(const dex::FieldId& field_id) const {
-  return StringDataByIdx(field_id.name_idx_);
+  return GetStringData(field_id.name_idx_);
+}
+
+inline const char* DexFile::GetFieldName(uint32_t field_idx) const {
+  return GetFieldName(GetFieldId(field_idx));
 }
 
 inline std::string_view DexFile::GetFieldNameView(const dex::FieldId& field_id) const {
-  return StringViewByIdx(field_id.name_idx_);
+  return GetStringView(field_id.name_idx_);
 }
 
-inline const char* DexFile::GetMethodDeclaringClassDescriptor(const dex::MethodId& method_id)
-    const {
-  const dex::TypeId& type_id = GetTypeId(method_id.class_idx_);
-  return GetTypeDescriptor(type_id);
+inline std::string_view DexFile::GetFieldNameView(uint32_t field_idx) const {
+  return GetFieldNameView(GetFieldId(field_idx));
+}
+
+inline const char* DexFile::GetMethodDeclaringClassDescriptor(
+    const dex::MethodId& method_id) const {
+  return GetTypeDescriptor(method_id.class_idx_);
+}
+
+inline const char* DexFile::GetMethodDeclaringClassDescriptor(uint32_t method_idx) const {
+  return GetMethodDeclaringClassDescriptor(GetMethodId(method_idx));
+}
+
+inline std::string_view DexFile::GetMethodDeclaringClassDescriptorView(
+    const dex::MethodId& method_id) const {
+  return GetTypeDescriptorView(method_id.class_idx_);
+}
+
+inline std::string_view DexFile::GetMethodDeclaringClassDescriptorView(uint32_t method_idx) const {
+  return GetMethodDeclaringClassDescriptorView(GetMethodId(method_idx));
 }
 
 inline const Signature DexFile::GetMethodSignature(const dex::MethodId& method_id) const {
@@ -140,44 +193,48 @@ inline const Signature DexFile::GetProtoSignature(const dex::ProtoId& proto_id) 
 }
 
 inline const char* DexFile::GetMethodName(const dex::MethodId& method_id) const {
-  return StringDataByIdx(method_id.name_idx_);
+  return GetStringData(method_id.name_idx_);
 }
 
 inline const char* DexFile::GetMethodName(const dex::MethodId& method_id, uint32_t* utf_length)
     const {
-  return StringDataAndUtf16LengthByIdx(method_id.name_idx_, utf_length);
+  return GetStringDataAndUtf16Length(method_id.name_idx_, utf_length);
 }
 
-inline const char* DexFile::GetMethodName(uint32_t idx) const {
-  return StringDataByIdx(GetMethodId(idx).name_idx_);
+inline const char* DexFile::GetMethodName(uint32_t method_idx) const {
+  return GetStringData(GetMethodId(method_idx).name_idx_);
 }
 
 inline const char* DexFile::GetMethodName(uint32_t idx, uint32_t* utf_length) const {
-  return StringDataAndUtf16LengthByIdx(GetMethodId(idx).name_idx_, utf_length);
+  return GetStringDataAndUtf16Length(GetMethodId(idx).name_idx_, utf_length);
 }
 
 ALWAYS_INLINE
 inline std::string_view DexFile::GetMethodNameView(const dex::MethodId& method_id) const {
-  return StringViewByIdx(method_id.name_idx_);
+  return GetStringView(method_id.name_idx_);
 }
 
 ALWAYS_INLINE
-inline std::string_view DexFile::GetMethodNameView(uint32_t idx) const {
-  return GetMethodNameView(GetMethodId(idx));
+inline std::string_view DexFile::GetMethodNameView(uint32_t method_idx) const {
+  return GetMethodNameView(GetMethodId(method_idx));
 }
 
 inline const char* DexFile::GetMethodShorty(uint32_t idx) const {
-  return StringDataByIdx(GetProtoId(GetMethodId(idx).proto_idx_).shorty_idx_);
+  return GetMethodShorty(GetMethodId(idx));
+}
+
+inline std::string_view DexFile::GetMethodShortyView(uint32_t idx) const {
+  return GetMethodShortyView(GetMethodId(idx));
 }
 
 inline const char* DexFile::GetMethodShorty(const dex::MethodId& method_id) const {
-  return StringDataByIdx(GetProtoId(method_id.proto_idx_).shorty_idx_);
+  return GetStringData(GetProtoId(method_id.proto_idx_).shorty_idx_);
 }
 
 inline const char* DexFile::GetMethodShorty(const dex::MethodId& method_id, uint32_t* length)
     const {
   // Using the UTF16 length is safe here as shorties are guaranteed to be ASCII characters.
-  return StringDataAndUtf16LengthByIdx(GetProtoId(method_id.proto_idx_).shorty_idx_, length);
+  return GetStringDataAndUtf16Length(GetProtoId(method_id.proto_idx_).shorty_idx_, length);
 }
 
 inline std::string_view DexFile::GetMethodShortyView(const dex::MethodId& method_id) const {
@@ -185,16 +242,16 @@ inline std::string_view DexFile::GetMethodShortyView(const dex::MethodId& method
 }
 
 inline const char* DexFile::GetClassDescriptor(const dex::ClassDef& class_def) const {
-  return StringByTypeIdx(class_def.class_idx_);
+  return GetTypeDescriptor(class_def.class_idx_);
 }
 
 inline const char* DexFile::GetReturnTypeDescriptor(const dex::ProtoId& proto_id) const {
-  return StringByTypeIdx(proto_id.return_type_idx_);
+  return GetTypeDescriptor(proto_id.return_type_idx_);
 }
 
 inline const char* DexFile::GetShorty(dex::ProtoIndex proto_idx) const {
   const dex::ProtoId& proto_id = GetProtoId(proto_idx);
-  return StringDataByIdx(proto_id.shorty_idx_);
+  return GetStringData(proto_id.shorty_idx_);
 }
 
 ALWAYS_INLINE
@@ -205,7 +262,7 @@ inline std::string_view DexFile::GetShortyView(dex::ProtoIndex proto_idx) const 
 ALWAYS_INLINE
 inline std::string_view DexFile::GetShortyView(const dex::ProtoId& proto_id) const {
   uint32_t shorty_len;
-  const char* shorty_data = StringDataAndUtf16LengthByIdx(proto_id.shorty_idx_, &shorty_len);
+  const char* shorty_data = GetStringDataAndUtf16Length(proto_id.shorty_idx_, &shorty_len);
   DCHECK_EQ(shorty_data[shorty_len], '\0');  // For a shorty utf16 length == mutf8 length.
   return std::string_view(shorty_data, shorty_len);
 }
@@ -220,9 +277,9 @@ inline const dex::TryItem* DexFile::GetTryItems(const DexInstructionIterator& co
 inline bool DexFile::StringEquals(const DexFile* df1, dex::StringIndex sidx1,
                                   const DexFile* df2, dex::StringIndex sidx2) {
   uint32_t s1_len;  // Note: utf16 length != mutf8 length.
-  const char* s1_data = df1->StringDataAndUtf16LengthByIdx(sidx1, &s1_len);
+  const char* s1_data = df1->GetStringDataAndUtf16Length(sidx1, &s1_len);
   uint32_t s2_len;
-  const char* s2_data = df2->StringDataAndUtf16LengthByIdx(sidx2, &s2_len);
+  const char* s2_data = df2->GetStringDataAndUtf16Length(sidx2, &s2_len);
   return (s1_len == s2_len) && (strcmp(s1_data, s2_data) == 0);
 }
 
@@ -338,7 +395,7 @@ bool DexFile::DecodeDebugLocalInfo(const uint8_t* stream,
         }
 
         local_in_reg[reg].name_ = index_to_string_data(name_idx);
-        local_in_reg[reg].descriptor_ = type_index_to_string_data(descriptor_idx);;
+        local_in_reg[reg].descriptor_ = type_index_to_string_data(descriptor_idx);
         local_in_reg[reg].signature_ = index_to_string_data(signature_idx);
         local_in_reg[reg].start_address_ = address;
         local_in_reg[reg].reg_ = reg;
@@ -416,19 +473,20 @@ bool DexFile::DecodeDebugLocalInfo(uint32_t registers_size,
                               ins_size,
                               insns_size_in_code_units,
                               [this](uint32_t idx) {
-                                return StringDataByIdx(dex::StringIndex(idx));
+                                dex::StringIndex string_idx(idx);
+                                return string_idx.IsValid() ? GetStringData(string_idx) : nullptr;
                               },
-                              [this](uint32_t idx) {
-                                return StringByTypeIdx(dex::TypeIndex(
-                                    dchecked_integral_cast<uint16_t>(idx)));
+                              [this](uint16_t idx) {
+                                dex::TypeIndex type_idx(idx);
+                                return type_idx.IsValid() ? GetTypeDescriptor(type_idx) : nullptr;
                               },
                               new_local_callback);
 }
 
 template<typename DexDebugNewPosition, typename IndexToStringData>
 bool DexFile::DecodeDebugPositionInfo(const uint8_t* stream,
-                                      const IndexToStringData& index_to_string_data,
-                                      const DexDebugNewPosition& position_functor) {
+                                      IndexToStringData&& index_to_string_data,
+                                      DexDebugNewPosition&& position_functor) {
   if (stream == nullptr) {
     return false;
   }
@@ -488,13 +546,7 @@ bool DexFile::DecodeDebugPositionInfo(const uint8_t* stream,
   }
 }
 
-inline const CompactDexFile* DexFile::AsCompactDexFile() const {
-  DCHECK(IsCompactDexFile());
-  return down_cast<const CompactDexFile*>(this);
-}
-
 inline const StandardDexFile* DexFile::AsStandardDexFile() const {
-  DCHECK(IsStandardDexFile());
   return down_cast<const StandardDexFile*>(this);
 }
 
@@ -514,7 +566,7 @@ inline IterationRange<ClassIterator> DexFile::GetClasses() const {
 // Returns the line number
 template <typename Visitor>
 inline uint32_t DexFile::DecodeDebugInfoParameterNames(const uint8_t** debug_info,
-                                                       const Visitor& visitor) {
+                                                       Visitor&& visitor) {
   uint32_t line = DecodeUnsignedLeb128(debug_info);
   const uint32_t parameters_size = DecodeUnsignedLeb128(debug_info);
   for (uint32_t i = 0; i < parameters_size; ++i) {

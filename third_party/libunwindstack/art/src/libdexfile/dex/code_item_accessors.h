@@ -30,7 +30,6 @@ struct CodeItem;
 struct TryItem;
 }  // namespace dex
 
-class ArtMethod;
 class DexFile;
 class DexInstructionIterator;
 template <typename Iter>
@@ -42,8 +41,6 @@ class CodeItemInstructionAccessor {
  public:
   ALWAYS_INLINE CodeItemInstructionAccessor(const DexFile& dex_file,
                                             const dex::CodeItem* code_item);
-
-  ALWAYS_INLINE explicit CodeItemInstructionAccessor(ArtMethod* method);
 
   ALWAYS_INLINE DexInstructionIterator begin() const;
 
@@ -155,8 +152,6 @@ class CodeItemDebugInfoAccessor : public CodeItemDataAccessor {
                           const dex::CodeItem* code_item,
                           uint32_t dex_method_index);
 
-  ALWAYS_INLINE explicit CodeItemDebugInfoAccessor(ArtMethod* method);
-
   uint32_t DebugInfoOffset() const {
     return debug_info_offset_;
   }
@@ -164,15 +159,15 @@ class CodeItemDebugInfoAccessor : public CodeItemDataAccessor {
   template<typename NewLocalVisitor>
   bool DecodeDebugLocalInfo(bool is_static,
                             uint32_t method_idx,
-                            const NewLocalVisitor& new_local) const;
+                            NewLocalVisitor&& new_local) const;
 
   // Visit each parameter in the debug information. Returns the line number.
   // The argument of the Visitor is dex::StringIndex.
   template <typename Visitor>
-  uint32_t VisitParameterNames(const Visitor& visitor) const;
+  uint32_t VisitParameterNames(Visitor&& visitor) const;
 
   template <typename Visitor>
-  bool DecodeDebugPositionInfo(const Visitor& visitor) const;
+  bool DecodeDebugPositionInfo(Visitor&& visitor) const;
 
   bool GetLineNumForPc(const uint32_t pc, uint32_t* line_num) const;
 

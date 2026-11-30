@@ -191,7 +191,7 @@ class HashSet {
 
   static constexpr double kDefaultMinLoadFactor = 0.4;
   static constexpr double kDefaultMaxLoadFactor = 0.7;
-  static constexpr size_t kMinBuckets = 1000;
+  static constexpr size_t kMinBuckets = 10;
 
   // If we don't own the data, this will create a new array which owns the data.
   void clear() {
@@ -745,7 +745,7 @@ class HashSet {
     data_ = allocfn_.allocate(num_buckets_);
     owns_data_ = true;
     for (size_t i = 0; i < num_buckets_; ++i) {
-      std::allocator_traits<Alloc>::construct(allocfn_, std::addressof(data_[i]));
+      std::allocator_traits<allocator_type>::construct(allocfn_, std::addressof(data_[i]));
       emptyfn_.MakeEmpty(data_[i]);
     }
   }
@@ -753,7 +753,7 @@ class HashSet {
   void DeallocateStorage() {
     if (owns_data_) {
       for (size_t i = 0; i < NumBuckets(); ++i) {
-        std::allocator_traits<Alloc>::destroy(allocfn_, std::addressof(data_[i]));
+        std::allocator_traits<allocator_type>::destroy(allocfn_, std::addressof(data_[i]));
       }
       if (data_ != nullptr) {
         allocfn_.deallocate(data_, NumBuckets());
@@ -788,7 +788,7 @@ class HashSet {
         data_[FirstAvailableSlot(IndexForHash(hashfn_(element)))] = std::move(element);
       }
       if (owned_data) {
-        std::allocator_traits<Alloc>::destroy(allocfn_, std::addressof(element));
+        std::allocator_traits<allocator_type>::destroy(allocfn_, std::addressof(element));
       }
     }
     if (owned_data) {

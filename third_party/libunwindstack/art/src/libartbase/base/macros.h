@@ -21,6 +21,7 @@
 #include <unistd.h>  // for TEMP_FAILURE_RETRY
 
 #include "android-base/macros.h"
+#include "android-base/stringify.h"
 #include "android-base/thread_annotations.h"
 
 // Declare a friend relationship in a class with a test. Used rather that FRIEND_TEST to avoid
@@ -59,10 +60,6 @@ template<typename T> ART_FRIEND_TEST(test_set_name, individual_test)
 #define ALIGNED(x) __attribute__ ((__aligned__(x)))
 #define PACKED(x) __attribute__ ((__aligned__(x), __packed__))
 
-// Stringify the argument.
-#define QUOTE(x) #x
-#define STRINGIFY(x) QUOTE(x)
-
 // Append tokens after evaluating.
 #define APPEND_TOKENS_AFTER_EVAL_2(a, b) a ## b
 #define APPEND_TOKENS_AFTER_EVAL(a, b) APPEND_TOKENS_AFTER_EVAL_2(a, b)
@@ -76,6 +73,7 @@ template<typename T> ART_FRIEND_TEST(test_set_name, individual_test)
 #endif
 
 #define NO_STACK_PROTECTOR __attribute__ ((no_stack_protector))
+#define SINGLE_CALLER      ALWAYS_INLINE
 
 // clang doesn't like attributes on lambda functions. It would be nice to say:
 //   #define ALWAYS_INLINE_LAMBDA ALWAYS_INLINE
@@ -113,10 +111,22 @@ template<typename T> ART_FRIEND_TEST(test_set_name, individual_test)
 // when changing the exported symbols.
 #ifdef NDEBUG
 #define HIDDEN __attribute__((visibility("hidden")))
+#define PROTECTED __attribute__((visibility("protected")))
 #define EXPORT __attribute__((visibility("default")))
 #else
 #define HIDDEN
+#define PROTECTED
 #define EXPORT
+#endif
+
+// Protected symbols must be declared with "protected" visibility attribute when
+// building the library and "default" visibility when referred to from external
+// libraries/binaries. Otherwise, the external code will expect the symbol to be
+// defined locally and fail to link.
+#ifdef BUILDING_LIBART
+#define LIBART_PROTECTED PROTECTED
+#else
+#define LIBART_PROTECTED EXPORT
 #endif
 
 // Some global variables shouldn't be visible outside libraries declaring them.

@@ -26,6 +26,28 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 
 namespace art {
 
+// Forward declaration for the friend statement below.
+namespace fuzzer {
+ALWAYS_INLINE std::unique_ptr<StandardDexFile> VerifyDexFile(const uint8_t* data,
+                                                             size_t size,
+                                                             const std::string& location);
+
+class FuzzerCompilerCallbacks;
+template <typename CompilerOrCompilerOptions, typename CompileFn>
+ALWAYS_INLINE int FuzzerTestOneInputCommon(
+    const uint8_t* data,
+    size_t size,
+    CompilerOrCompilerOptions* compiler_or_compiler_options,
+    FuzzerCompilerCallbacks* callbacks,
+    int* skipped_gc_iterations,
+    int max_skip_gc_iterations,
+    bool debug_prints,
+    std::vector<std::unique_ptr<uint8_t[]>>& data_to_delete,
+    std::vector<std::unique_ptr<StandardDexFile>>& dex_files_to_delete,
+    CompileFn compile_fn);
+
+}  // namespace fuzzer
+
 class OatDexFile;
 
 // Standard dex file. This is the format that is packaged in APKs and produced by tools.
@@ -125,17 +147,31 @@ class StandardDexFile : public DexFile {
                 location,
                 location_checksum,
                 oat_dex_file,
-                std::move(container),
-                /*is_compact_dex*/ false) {}
+                std::move(container)) {}
 
   friend class DexFileLoader;
   friend class DexFileVerifierTest;
-  friend class FuzzerCorpusTest;  // for constructor
 
   ART_FRIEND_TEST(ClassLinkerTest, RegisterDexFileName);  // for constructor
   friend class OptimizingUnitTestHelper;  // for constructor
   friend int ::LLVMFuzzerTestOneInput(const uint8_t*, size_t);  // for constructor
+  friend ALWAYS_INLINE std::unique_ptr<StandardDexFile> fuzzer::VerifyDexFile(
+      const uint8_t* data,
+      size_t size,
+      const std::string& location);  // for constructor
 
+  template <typename CompilerOrCompilerOptions, typename CompileFn>
+  friend ALWAYS_INLINE int fuzzer::FuzzerTestOneInputCommon(
+      const uint8_t* data,
+      size_t size,
+      CompilerOrCompilerOptions* compiler_or_compiler_options,
+      fuzzer::FuzzerCompilerCallbacks* callbacks,
+      int* skipped_gc_iterations,
+      int max_skip_gc_iterations,
+      bool debug_prints,
+      std::vector<std::unique_ptr<uint8_t[]>>& data_to_delete,
+      std::vector<std::unique_ptr<StandardDexFile>>& dex_files_to_delete,
+      CompileFn compile_fn);  // for constructor
   DISALLOW_COPY_AND_ASSIGN(StandardDexFile);
 };
 

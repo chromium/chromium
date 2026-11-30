@@ -31,10 +31,9 @@
 #include <memory>
 #include <sstream>
 
+#include "allocator.h"
 #include "android-base/stringprintf.h"
 #include "android-base/unique_fd.h"
-
-#include "allocator.h"
 #include "bit_utils.h"
 #include "globals.h"
 #include "logging.h"  // For VLOG_IS_ON.
@@ -269,6 +268,33 @@ void* MemMap::TryMemMapLow4GB(void* ptr,
 }
 #endif
 
+std::string MemMap::FormatDebugName(const char* name) {
+  // If the combined debug name exceeds the kernel limit, we ellipsize the
+  // name interior; we want to keep the end of the name to ensure preservation
+  // of any file extensions that might be used in bookkeeping.
+  // TODO(b/494278476): Also sanitize any invalid characters (e.g., `\`, `$`).
+  static constexpr std::string_view kPrefix = "dalvik-";
+  static constexpr std::string_view kEllipsis = "...";
+  static constexpr size_t kMaxKernelLen = 79;  // 80 bytes total - 1 for '\0'
+  static constexpr size_t kHeadLen = 20;
+  static constexpr size_t kTailLen =
+      kMaxKernelLen - kPrefix.length() - kEllipsis.length() - kHeadLen;
+
+  const std::string_view name_sv = (name != nullptr) ? name : "";
+  std::string debug_friendly_name;
+  if (kPrefix.length() + name_sv.length() <= kMaxKernelLen) {
+    debug_friendly_name.reserve(kPrefix.length() + name_sv.length());
+    debug_friendly_name.append(kPrefix).append(name_sv);
+  } else {
+    debug_friendly_name.reserve(kMaxKernelLen);
+    debug_friendly_name.append(kPrefix)
+        .append(name_sv.substr(0, kHeadLen))
+        .append(kEllipsis)
+        .append(name_sv.substr(name_sv.length() - kTailLen));
+  }
+  return debug_friendly_name;
+}
+
 void MemMap::SetDebugName(void* map_ptr, const char* name, size_t size) {
   // Debug naming is only used for Android target builds. For Linux targets,
   // we'll still call prctl but it wont do anything till we upstream the prctl.
@@ -276,11 +302,10 @@ void MemMap::SetDebugName(void* map_ptr, const char* name, size_t size) {
     return;
   }
 
+  const std::string debug_friendly_name = FormatDebugName(name);
+
   // lock as std::map is not thread-safe
   std::lock_guard<std::mutex> mu(*mem_maps_lock_);
-
-  std::string debug_friendly_name("dalvik-");
-  debug_friendly_name += name;
 
   // A map containing unique strings used for indentifying anonymous mappings
   static auto& debugStrMap GUARDED_BY(MemMap::GetMemMapsLock()) = *new std::map<std::string, int>;
@@ -340,13 +365,23 @@ MemMap MemMap::MapAnonymous(const char* name,
   // We need to store and potentially set an error number for pretty printing of errors
   int saved_errno = 0;
 
-  void* actual = MapInternal(addr,
-                             page_aligned_byte_count,
-                             prot,
-                             flags,
-                             fd.get(),
-                             0,
-                             low_4gb);
+  void* actual = nullptr;
+
+#if defined(__linux__)
+  // Recent kernels have a bug where the address hint might be ignored.
+  // See https://lore.kernel.org/all/20241115215256.578125-1-kaleshsingh@google.com/
+  // We use MAP_FIXED_NOREPLACE to tell the kernel it must allocate at the address or fail.
+  // If the fixed-address allocation fails, we fallback to the default path (random address).
+  // Therefore, non-null 'addr' still behaves as hint-only as far as ART api is concerned.
+  if ((flags & MAP_FIXED) == 0 && addr != nullptr && IsKernelVersionAtLeast(4, 17)) {
+    actual = MapInternal(
+        addr, page_aligned_byte_count, prot, flags | MAP_FIXED_NOREPLACE, fd.get(), 0, low_4gb);
+  }
+#endif  // __linux__
+
+  if (actual == nullptr || actual == MAP_FAILED) {
+    actual = MapInternal(addr, page_aligned_byte_count, prot, flags, fd.get(), 0, low_4gb);
+  }
   saved_errno = errno;
 
   if (actual == MAP_FAILED) {
@@ -519,10 +554,9 @@ MemMap MemMap::MapFileAtAddress(uint8_t* expected_ptr,
 
   // Note that we do not allow MAP_FIXED unless reuse == true or we have an existing
   // reservation, i.e we expect this mapping to be contained within an existing map.
-  if (reuse) {
+  if (reuse && expected_ptr != nullptr) {
     // reuse means it is okay that it overlaps an existing page mapping.
     // Only use this if you actually made the page reservation yourself.
-    CHECK(expected_ptr != nullptr);
     DCHECK(reservation == nullptr);
     DCHECK(error_msg != nullptr);
     DCHECK(ContainedWithinExistingMap(expected_ptr, byte_count, error_msg))
@@ -1105,7 +1139,7 @@ void* MemMap::MapInternalArtLow4GBAllocator(size_t length,
       return actual;
     }
 
-    if (4U * GB - ptr < length) {
+    if (4U * GB - ptr <= length) {
       // Not enough memory until 4GB.
       if (first_run) {
         // Try another time from the bottom;
@@ -1131,11 +1165,10 @@ void* MemMap::MapInternalArtLow4GBAllocator(size_t length,
       }
     }
 
-    next_mem_pos_ = tail_ptr;  // update early, as we break out when we found and mapped a region
-
     if (safe == true) {
       actual = TryMemMapLow4GB(reinterpret_cast<void*>(ptr), length, prot, flags, fd, offset);
       if (actual != MAP_FAILED) {
+        next_mem_pos_ = tail_ptr;
         return actual;
       }
     } else {
@@ -1145,7 +1178,7 @@ void* MemMap::MapInternalArtLow4GBAllocator(size_t length,
   }
 
   if (actual == MAP_FAILED) {
-    LOG(ERROR) << "Could not find contiguous low-memory space.";
+    LOG(ERROR) << "Could not find contiguous " << PrettySize(length) << " low-memory space.";
     errno = ENOMEM;
   }
   return actual;

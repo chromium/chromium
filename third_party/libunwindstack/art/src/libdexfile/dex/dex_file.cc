@@ -29,14 +29,14 @@
 #include <type_traits>
 
 #include "android-base/stringprintf.h"
-#include "base/enums.h"
 #include "base/hiddenapi_domain.h"
 #include "base/leb128.h"
+#include "base/pointer_size.h"
 #include "base/stl_util.h"
 #include "class_accessor-inl.h"
-#include "compact_dex_file.h"
 #include "descriptors_names.h"
 #include "dex_file-inl.h"
+#include "dex_file_loader.h"
 #include "standard_dex_file.h"
 #include "utf-inl.h"
 
@@ -62,11 +62,17 @@ static_assert(std::is_trivially_copyable<dex::StringIndex>::value, "StringIndex 
 static_assert(sizeof(dex::TypeIndex) == sizeof(uint16_t), "TypeIndex size is wrong");
 static_assert(std::is_trivially_copyable<dex::TypeIndex>::value, "TypeIndex not trivial");
 
-// Print the SHA1 as 20-byte hexadecimal string.
-std::string DexFile::Sha1::ToString() const {
-  auto data = this->data();
-  auto part = [d = data](int i) { return d[i] << 24 | d[i + 1] << 16 | d[i + 2] << 8 | d[i + 3]; };
-  return StringPrintf("%08x%08x%08x%08x%08x", part(0), part(4), part(8), part(12), part(16));
+std::array<char, DexFile::kSha1DigestSize * 2 + 1> DexFile::Sha1::ToHex() const {
+  std::array<char, DexFile::kSha1DigestSize * 2 + 1> result;
+  char* dst = result.data();
+  const char* to_hex = "0123456789abcdef";
+  for (size_t i = 0; i < DexFile::kSha1DigestSize; ++i) {
+    *dst++ = to_hex[this->data()[i] >> 4];
+    *dst++ = to_hex[this->data()[i] & 15];
+  }
+  *dst++ = '\0';
+  DCHECK_EQ(dst, result.data() + result.size());
+  return result;
 }
 
 uint32_t DexFile::CalculateChecksum() const {
@@ -103,9 +109,6 @@ uint32_t DexFile::Header::GetExpectedHeaderSize() const {
 }
 
 bool DexFile::Header::HasDexContainer() const {
-  if (CompactDexFile::IsMagicValid(magic_.data())) {
-    return false;
-  }
   DCHECK_EQ(header_size_, GetExpectedHeaderSize());
   return header_size_ >= sizeof(HeaderV41);
 }
@@ -140,12 +143,6 @@ ALWAYS_INLINE const T* DexFile::GetSection(const uint32_t* offset, DexFileContai
   if (size < sizeof(Header)) {
     return nullptr;  // Invalid dex file.
   }
-  // Compact dex is inconsistent: section offsets are relative to the
-  // header as opposed to the data section like all other its offsets.
-  if (CompactDexFile::IsMagicValid(begin_)) {
-    const uint8_t* data = reinterpret_cast<const uint8_t*>(header_);
-    return reinterpret_cast<const T*>(data + *offset);
-  }
   return reinterpret_cast<const T*>(data_.data() + *offset);
 }
 
@@ -153,8 +150,7 @@ DexFile::DexFile(const uint8_t* base,
                  const std::string& location,
                  uint32_t location_checksum,
                  const OatDexFile* oat_dex_file,
-                 std::shared_ptr<DexFileContainer> container,
-                 bool is_compact_dex)
+                 std::shared_ptr<DexFileContainer> container)
     : begin_(base),
       data_(GetDataRange(base, container.get())),
       location_(location),
@@ -173,7 +169,6 @@ DexFile::DexFile(const uint8_t* base,
       hiddenapi_class_data_(nullptr),
       oat_dex_file_(oat_dex_file),
       container_(std::move(container)),
-      is_compact_dex_(is_compact_dex),
       hiddenapi_domain_(hiddenapi::Domain::kApplication) {
   CHECK(begin_ != nullptr) << GetLocation();
   // Check base (=header) alignment.
@@ -207,15 +202,13 @@ bool DexFile::Init(std::string* error_msg) {
   if (!CheckMagicAndVersion(error_msg)) {
     return false;
   }
-  if (!IsCompactDexFile()) {
-    uint32_t expected_header_size = header_->GetExpectedHeaderSize();
-    if (header_->header_size_ != expected_header_size) {
-      *error_msg = StringPrintf("Unable to open '%s' : Header size is %u but %u was expected",
-                                location_.c_str(),
-                                header_->header_size_,
-                                expected_header_size);
-      return false;
-    }
+  uint32_t expected_header_size = header_->GetExpectedHeaderSize();
+  if (header_->header_size_ != expected_header_size) {
+    *error_msg = StringPrintf("Unable to open '%s' : Header size is %u but %u was expected",
+                              location_.c_str(),
+                              header_->header_size_,
+                              expected_header_size);
+    return false;
   }
   if (container_size < header_->file_size_) {
     *error_msg = StringPrintf("Unable to open '%s' : File size is %zu but the header expects %u",
@@ -259,7 +252,6 @@ ArrayRef<const uint8_t> DexFile::GetDataRange(const uint8_t* data, DexFileContai
   size_t size = container->End() - data;
   if (size >= sizeof(StandardDexFile::Header) && StandardDexFile::IsMagicValid(data)) {
     auto header = reinterpret_cast<const DexFile::Header*>(data);
-    CHECK_EQ(container->Data().size(), 0u) << "Unsupported for standard dex";
     if (size >= sizeof(HeaderV41) && header->header_size_ >= sizeof(HeaderV41)) {
       auto headerV41 = reinterpret_cast<const DexFile::HeaderV41*>(data);
       data -= headerV41->header_offset_;  // Allow underflow and later overflow.
@@ -267,16 +259,6 @@ ArrayRef<const uint8_t> DexFile::GetDataRange(const uint8_t* data, DexFileContai
     } else {
       size = header->file_size_;
     }
-  } else if (size >= sizeof(CompactDexFile::Header) && CompactDexFile::IsMagicValid(data)) {
-    auto header = reinterpret_cast<const CompactDexFile::Header*>(data);
-    // TODO: Remove. This is a hack. See comment of the Data method.
-    ArrayRef<const uint8_t> separate_data = container->Data();
-    if (separate_data.size() > 0) {
-      return separate_data;
-    }
-    // Shared compact dex data is located at the end after all dex files.
-    data += std::min<size_t>(header->data_off_, size);
-    size = header->data_size_;
   }
   // The returned range is guaranteed to be in bounds of the container memory.
   return {data, std::min<size_t>(size, container->End() - data)};
@@ -317,7 +299,7 @@ void DexFile::InitializeSectionsFromMapList() {
       num_call_site_ids_ = map_item.size_;
     } else if (map_item.type_ == kDexTypeHiddenapiClassData) {
       hiddenapi_class_data_ =
-          reinterpret_cast<const dex::HiddenapiClassData*>(DataBegin() + map_item.offset_);
+          GetSection<dex::HiddenapiClassData>(&map_item.offset_, container_.get());
     } else {
       // Pointers to other sections are not necessary to retain in the DexFile struct.
       // Other items have pointers directly into their data.
@@ -463,15 +445,14 @@ const StringId* DexFile::FindStringId(const char* string) const {
   return nullptr;
 }
 
-const TypeId* DexFile::FindTypeId(const char* string) const {
+const TypeId* DexFile::FindTypeId(std::string_view descriptor) const {
   int32_t lo = 0;
   int32_t hi = NumTypeIds() - 1;
   while (hi >= lo) {
     int32_t mid = (hi + lo) / 2;
     const TypeId& type_id = GetTypeId(dex::TypeIndex(mid));
-    const StringId& str_id = GetStringId(type_id.descriptor_idx_);
-    const char* str = GetStringData(str_id);
-    int compare = CompareModifiedUtf8ToModifiedUtf8AsUtf16CodePointValues(string, str);
+    std::string_view mid_descriptor = GetTypeDescriptorView(type_id);
+    int compare = CompareDescriptors(descriptor, mid_descriptor);
     if (compare > 0) {
       lo = mid + 1;
     } else if (compare < 0) {
@@ -571,9 +552,8 @@ bool DexFile::CreateTypeList(std::string_view signature,
         offset++;
       } while (c != ';');
     }
-    // TODO: avoid creating a std::string just to get a 0-terminated char array
-    std::string descriptor(signature.data() + start_offset, offset - start_offset);
-    const TypeId* type_id = FindTypeId(descriptor.c_str());
+    std::string_view descriptor(signature.data() + start_offset, offset - start_offset);
+    const TypeId* type_id = FindTypeId(descriptor);
     if (type_id == nullptr) {
       return false;
     }
@@ -666,7 +646,7 @@ void DexFile::AppendPrettyMethod(uint32_t method_idx,
   const MethodId& method_id = GetMethodId(method_idx);
   const ProtoId* proto_id = with_signature ? &GetProtoId(method_id.proto_idx_) : nullptr;
   if (with_signature) {
-    AppendPrettyDescriptor(StringByTypeIdx(proto_id->return_type_idx_), result);
+    AppendPrettyDescriptor(GetTypeDescriptor(proto_id->return_type_idx_), result);
     result->push_back(' ');
   }
   AppendPrettyDescriptor(GetMethodDeclaringClassDescriptor(method_id), result);
@@ -680,7 +660,7 @@ void DexFile::AppendPrettyMethod(uint32_t method_idx,
       for (uint32_t i = 0u, size = params->Size(); i != size; ++i) {
         result->append(separator);
         separator = ", ";
-        AppendPrettyDescriptor(StringByTypeIdx(params->GetTypeItem(i).type_idx_), result);
+        AppendPrettyDescriptor(GetTypeDescriptor(params->GetTypeItem(i).type_idx_), result);
       }
     }
     result->push_back(')');
@@ -694,7 +674,7 @@ std::string DexFile::PrettyField(uint32_t field_idx, bool with_type) const {
   const FieldId& field_id = GetFieldId(field_idx);
   std::string result;
   if (with_type) {
-    result += GetFieldTypeDescriptor(field_id);
+    AppendPrettyDescriptor(GetFieldTypeDescriptor(field_id), &result);
     result += ' ';
   }
   AppendPrettyDescriptor(GetFieldDeclaringClassDescriptor(field_id), &result);

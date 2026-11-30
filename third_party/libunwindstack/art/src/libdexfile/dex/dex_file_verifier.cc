@@ -21,11 +21,11 @@
 #include <bitset>
 #include <limits>
 #include <memory>
+#include <stack>
 
 #include "android-base/logging.h"
 #include "android-base/macros.h"
 #include "android-base/stringprintf.h"
-
 #include "base/hash_map.h"
 #include "base/leb128.h"
 #include "base/safe_map.h"
@@ -112,12 +112,10 @@ constexpr bool IsDataSectionType(DexFile::MapItemType map_item_type) {
 // Fields and methods may have only one of public/protected/private.
 ALWAYS_INLINE
 constexpr bool CheckAtMostOneOfPublicProtectedPrivate(uint32_t flags) {
-  // Semantically we want 'return POPCOUNT(flags & kAcc) <= 1;'.
-  static_assert(IsPowerOfTwo(0), "0 not marked as power of two");
   static_assert(IsPowerOfTwo(kAccPublic), "kAccPublic not marked as power of two");
   static_assert(IsPowerOfTwo(kAccProtected), "kAccProtected not marked as power of two");
   static_assert(IsPowerOfTwo(kAccPrivate), "kAccPrivate not marked as power of two");
-  return IsPowerOfTwo(flags & (kAccPublic | kAccProtected | kAccPrivate));
+  return POPCOUNT(flags & (kAccPublic | kAccProtected | kAccPrivate)) <= 1;
 }
 
 }  // namespace
@@ -139,7 +137,6 @@ class DexFileVerifier {
                       std::numeric_limits<size_t>::max(),
                       std::numeric_limits<size_t>::max(),
                       std::numeric_limits<size_t>::max()} {
-    CHECK(!dex_file->IsCompactDexFile()) << "Not supported";
   }
 
   bool Verify();
@@ -256,14 +253,15 @@ class DexFileVerifier {
   bool CheckHeader();
   bool CheckMap();
 
-  uint32_t ReadUnsignedLittleEndian(uint32_t size) {
-    uint32_t result = 0;
-    if (LIKELY(CheckListSize(ptr_, size, sizeof(uint8_t), "encoded_value"))) {
-      for (uint32_t i = 0; i < size; i++) {
-        result |= ((uint32_t) *(ptr_++)) << (i * 8);
-      }
+  ALWAYS_INLINE bool ReadUnsignedLittleEndian(uint32_t size, /*out*/ uint32_t* result) {
+    if (!CheckListSize(ptr_, size, sizeof(uint8_t), "encoded_value")) {
+      return false;
     }
-    return result;
+    *result = 0;
+    for (uint32_t i = 0; i < size; i++) {
+      *result |= ((uint32_t) * (ptr_++)) << (i * 8);
+    }
+    return true;
   }
   bool CheckAndGetHandlerOffsets(const dex::CodeItem* code_item,
                                  uint32_t* handler_offsets, uint32_t handlers_size);
@@ -291,9 +289,21 @@ class DexFileVerifier {
   bool CheckStaticFieldTypes(const dex::ClassDef& class_def);
 
   bool CheckPadding(uint32_t aligned_offset, DexFile::MapItemType type);
+
+  // The encoded values, arrays and annotations are allowed to be very deeply nested,
+  // so use heap todo-list instead of stack recursion (the work is done in LIFO order).
+  struct ToDoItem {
+    uint32_t array_size = 0;          // CheckArrayElement.
+    uint32_t annotation_size = 0;     // CheckAnnotationElement.
+    uint32_t last_idx = kDexNoIndex;  // CheckAnnotationElement.
+  };
+  using ToDoList = std::stack<ToDoItem>;
   bool CheckEncodedValue();
   bool CheckEncodedArray();
+  bool CheckArrayElement();
   bool CheckEncodedAnnotation();
+  bool CheckAnnotationElement(/*inout*/ uint32_t* last_idx);
+  bool FlushToDoList();
 
   bool CheckIntraTypeIdItem();
   bool CheckIntraProtoIdItem();
@@ -303,8 +313,11 @@ class DexFileVerifier {
   bool CheckIntraMethodHandleItem();
   bool CheckIntraTypeList();
   // Check all fields of the given type, reading `encoded_field` entries from `ptr_`.
+  // Check instance fields against duplicates with static fields.
   template <bool kStatic>
-  bool CheckIntraClassDataItemFields(size_t count);
+  bool CheckIntraClassDataItemFields(size_t num_fields,
+                                     ClassAccessor::Field* static_fields,
+                                     size_t num_static_fields);
   // Check direct or virtual methods, reading `encoded_method` entries from `ptr_`.
   // Check virtual methods against duplicates with direct methods.
   bool CheckIntraClassDataItemMethods(size_t num_methods,
@@ -345,6 +358,7 @@ class DexFileVerifier {
   bool CheckInterAnnotationSetItem();
   bool CheckInterClassDataItem();
   bool CheckInterAnnotationsDirectoryItem();
+  bool CheckInterCodeItem();
 
   bool CheckInterSectionIterate(size_t offset, uint32_t count, DexFile::MapItemType type);
   bool CheckInterSection();
@@ -454,6 +468,9 @@ class DexFileVerifier {
 
   // Class definition indexes, valid only if corresponding `defined_classes_[.]` is true.
   std::vector<uint16_t> defined_class_indexes_;
+
+  // Used by CheckEncodedValue to avoid recursion. Field so we can reuse allocated memory.
+  ToDoList todo_;
 };
 
 template <typename ExtraCheckFn>
@@ -466,14 +483,14 @@ bool DexFileVerifier::VerifyTypeDescriptor(dex::TypeIndex idx,
   char cached_char = verified_type_descriptors_[idx.index_];
   if (cached_char != 0) {
     if (!extra_check(cached_char)) {
-      const char* descriptor = dex_file_->StringByTypeIdx(idx);
+      const char* descriptor = dex_file_->GetTypeDescriptor(idx);
       ErrorStringPrintf("%s: '%s'", error_msg, descriptor);
       return false;
     }
     return true;
   }
 
-  const char* descriptor = dex_file_->StringByTypeIdx(idx);
+  const char* descriptor = dex_file_->GetTypeDescriptor(idx);
   if (UNLIKELY(!IsValidDescriptor(descriptor))) {
     ErrorStringPrintf("%s: '%s'", error_msg, descriptor);
     return false;
@@ -653,12 +670,25 @@ bool DexFileVerifier::CheckHeader() {
 
   if (dex_version_ >= 41) {
     auto headerV41 = reinterpret_cast<const DexFile::HeaderV41*>(header_);
+
+    // Container size smaller than header.
     if (headerV41->container_size_ <= headerV41->header_offset_) {
       ErrorStringPrintf("Dex container is too small: size=%ud header_offset=%ud",
                         headerV41->container_size_,
                         headerV41->header_offset_);
       return false;
     }
+
+    // Claimed container size vs actual.
+    size_t actual_container_size = dex_file_->GetContainer()->Size();
+    if (headerV41->container_size_ > actual_container_size) {
+      ErrorStringPrintf("Claimed container size (%ud) exceeds actual container size (%zu)",
+                        headerV41->container_size_,
+                        actual_container_size);
+      return false;
+    }
+
+    // Check that the DEX file is within the container.
     uint32_t remainder = headerV41->container_size_ - headerV41->header_offset_;
     if (headerV41->file_size_ > remainder) {
       ErrorStringPrintf(
@@ -763,6 +793,29 @@ bool DexFileVerifier::CheckMap() {
                           static_cast<size_t>(item_type));
         return false;
       }
+
+      size_t alignment;
+      switch (item_type) {
+        case DexFile::kDexTypeClassDataItem:
+        case DexFile::kDexTypeStringDataItem:
+        case DexFile::kDexTypeDebugInfoItem:
+        case DexFile::kDexTypeAnnotationItem:
+        case DexFile::kDexTypeEncodedArrayItem:
+          alignment = sizeof(uint8_t);
+          break;
+        default:
+          alignment = sizeof(uint32_t);
+          break;
+      }
+
+      if (!IsAlignedParam(item->offset_, alignment)) {
+        ErrorStringPrintf("Offset(%d) should be aligned by %zu for maplist item of type %hu.",
+                          item->offset_,
+                          alignment,
+                          item->type_);
+        return false;
+      }
+
       data_items_left -= icount;
       data_item_count += icount;
     }
@@ -1016,39 +1069,58 @@ bool DexFileVerifier::CheckEncodedValue() {
   uint32_t value_arg = header_byte >> DexFile::kDexAnnotationValueArgShift;
 
   switch (value_type) {
-    case DexFile::kDexAnnotationByte:
+    case DexFile::kDexAnnotationByte: {
       if (UNLIKELY(value_arg != 0)) {
         ErrorStringPrintf("Bad encoded_value byte size %x", value_arg);
         return false;
       }
-      ptr_++;
+      uint32_t value;
+      if (!ReadUnsignedLittleEndian(value_arg + 1, &value)) {
+        return false;
+      }
       break;
+    }
     case DexFile::kDexAnnotationShort:
-    case DexFile::kDexAnnotationChar:
+    case DexFile::kDexAnnotationChar: {
       if (UNLIKELY(value_arg > 1)) {
         ErrorStringPrintf("Bad encoded_value char/short size %x", value_arg);
         return false;
       }
-      ptr_ += value_arg + 1;
+      uint32_t value;
+      if (!ReadUnsignedLittleEndian(value_arg + 1, &value)) {
+        return false;
+      }
       break;
+    }
     case DexFile::kDexAnnotationInt:
-    case DexFile::kDexAnnotationFloat:
+    case DexFile::kDexAnnotationFloat: {
       if (UNLIKELY(value_arg > 3)) {
         ErrorStringPrintf("Bad encoded_value int/float size %x", value_arg);
         return false;
       }
-      ptr_ += value_arg + 1;
+      uint32_t value;
+      if (!ReadUnsignedLittleEndian(value_arg + 1, &value)) {
+        return false;
+      }
       break;
+    }
     case DexFile::kDexAnnotationLong:
-    case DexFile::kDexAnnotationDouble:
-      ptr_ += value_arg + 1;
+    case DexFile::kDexAnnotationDouble: {
+      uint32_t value;
+      if (!ReadUnsignedLittleEndian(value_arg + 1, &value)) {
+        return false;
+      }
       break;
+    }
     case DexFile::kDexAnnotationString: {
       if (UNLIKELY(value_arg > 3)) {
         ErrorStringPrintf("Bad encoded_value string size %x", value_arg);
         return false;
       }
-      uint32_t idx = ReadUnsignedLittleEndian(value_arg + 1);
+      uint32_t idx;
+      if (!ReadUnsignedLittleEndian(value_arg + 1, &idx)) {
+        return false;
+      }
       if (!CheckIndex(idx, header_->string_ids_size_, "encoded_value string")) {
         return false;
       }
@@ -1059,7 +1131,10 @@ bool DexFileVerifier::CheckEncodedValue() {
         ErrorStringPrintf("Bad encoded_value type size %x", value_arg);
         return false;
       }
-      uint32_t idx = ReadUnsignedLittleEndian(value_arg + 1);
+      uint32_t idx;
+      if (!ReadUnsignedLittleEndian(value_arg + 1, &idx)) {
+        return false;
+      }
       if (!CheckIndex(idx, header_->type_ids_size_, "encoded_value type")) {
         return false;
       }
@@ -1071,7 +1146,10 @@ bool DexFileVerifier::CheckEncodedValue() {
         ErrorStringPrintf("Bad encoded_value field/enum size %x", value_arg);
         return false;
       }
-      uint32_t idx = ReadUnsignedLittleEndian(value_arg + 1);
+      uint32_t idx;
+      if (!ReadUnsignedLittleEndian(value_arg + 1, &idx)) {
+        return false;
+      }
       if (!CheckIndex(idx, header_->field_ids_size_, "encoded_value field")) {
         return false;
       }
@@ -1082,7 +1160,10 @@ bool DexFileVerifier::CheckEncodedValue() {
         ErrorStringPrintf("Bad encoded_value method size %x", value_arg);
         return false;
       }
-      uint32_t idx = ReadUnsignedLittleEndian(value_arg + 1);
+      uint32_t idx;
+      if (!ReadUnsignedLittleEndian(value_arg + 1, &idx)) {
+        return false;
+      }
       if (!CheckIndex(idx, header_->method_ids_size_, "encoded_value method")) {
         return false;
       }
@@ -1123,7 +1204,10 @@ bool DexFileVerifier::CheckEncodedValue() {
         ErrorStringPrintf("Bad encoded_value method type size %x", value_arg);
         return false;
       }
-      uint32_t idx = ReadUnsignedLittleEndian(value_arg + 1);
+      uint32_t idx;
+      if (!ReadUnsignedLittleEndian(value_arg + 1, &idx)) {
+        return false;
+      }
       if (!CheckIndex(idx, header_->proto_ids_size_, "method_type value")) {
         return false;
       }
@@ -1134,7 +1218,10 @@ bool DexFileVerifier::CheckEncodedValue() {
         ErrorStringPrintf("Bad encoded_value method handle size %x", value_arg);
         return false;
       }
-      uint32_t idx = ReadUnsignedLittleEndian(value_arg + 1);
+      uint32_t idx;
+      if (!ReadUnsignedLittleEndian(value_arg + 1, &idx)) {
+        return false;
+      }
       if (!CheckIndex(idx, dex_file_->NumMethodHandles(), "method_handle value")) {
         return false;
       }
@@ -1150,12 +1237,15 @@ bool DexFileVerifier::CheckEncodedValue() {
 
 bool DexFileVerifier::CheckEncodedArray() {
   DECODE_UNSIGNED_CHECKED_FROM(ptr_, size);
+  todo_.emplace(ToDoItem{.array_size = size});
+  return true;
+}
 
-  for (; size != 0u; --size) {
-    if (!CheckEncodedValue()) {
-      failure_reason_ = StringPrintf("Bad encoded_array value: %s", failure_reason_.c_str());
-      return false;
-    }
+// Always called directly from FlushToDoList, which avoids recursion.
+bool DexFileVerifier::CheckArrayElement() {
+  if (!CheckEncodedValue()) {
+    failure_reason_ = StringPrintf("Bad encoded_array value: %s", failure_reason_.c_str());
+    return false;
   }
   return true;
 }
@@ -1167,25 +1257,44 @@ bool DexFileVerifier::CheckEncodedAnnotation() {
   }
 
   DECODE_UNSIGNED_CHECKED_FROM(ptr_, size);
-  uint32_t last_idx = 0;
+  todo_.emplace(ToDoItem{.annotation_size = size, .last_idx = kDexNoIndex});
+  return true;
+}
 
-  for (uint32_t i = 0; i < size; i++) {
-    DECODE_UNSIGNED_CHECKED_FROM(ptr_, idx);
-    if (!CheckIndex(idx, header_->string_ids_size_, "annotation_element name_idx")) {
-      return false;
+// Always called directly from FlushToDoList, which avoids recursion.
+bool DexFileVerifier::CheckAnnotationElement(/*inout*/ uint32_t* last_idx) {
+  DECODE_UNSIGNED_CHECKED_FROM(ptr_, idx);
+  if (!CheckIndex(idx, header_->string_ids_size_, "annotation_element name_idx")) {
+    return false;
+  }
+
+  if (UNLIKELY(*last_idx >= idx && *last_idx != kDexNoIndex)) {
+    ErrorStringPrintf("Out-of-order annotation_element name_idx: %x then %x", *last_idx, idx);
+    return false;
+  }
+  *last_idx = idx;
+
+  return CheckEncodedValue();
+}
+
+// Keep processing the rest of the to-do list until we are finished or encounter an error.
+bool DexFileVerifier::FlushToDoList() {
+  while (!todo_.empty()) {
+    ToDoItem& item = todo_.top();
+    DCHECK(item.array_size == 0u || item.annotation_size == 0u);
+    if (item.array_size > 0) {
+      item.array_size--;
+      if (!CheckArrayElement()) {
+        return false;
+      }
+    } else if (item.annotation_size > 0) {
+      item.annotation_size--;
+      if (!CheckAnnotationElement(&item.last_idx)) {
+        return false;
+      }
+    } else {
+      todo_.pop();
     }
-
-    if (UNLIKELY(last_idx >= idx && i != 0)) {
-      ErrorStringPrintf("Out-of-order annotation_element name_idx: %x then %x",
-                        last_idx, idx);
-      return false;
-    }
-
-    if (!CheckEncodedValue()) {
-      return false;
-    }
-
-    last_idx = idx;
   }
   return true;
 }
@@ -1364,6 +1473,11 @@ bool DexFileVerifier::CheckIntraClassDefItem(uint32_t class_def_index) {
   if (!CheckIndex(class_def->class_idx_.index_, header_->type_ids_size_, "class_def.class")) {
     return false;
   }
+  if (class_def->source_file_idx_.IsValid() &&
+      !CheckIndex(
+          class_def->source_file_idx_.index_, header_->string_ids_size_, "class_def.source_file")) {
+    return false;
+  }
 
   // Check superclass, if any.
   if (UNLIKELY(class_def->pad2_ != 0u)) {
@@ -1451,14 +1565,23 @@ bool DexFileVerifier::CheckIntraTypeList() {
 }
 
 template <bool kStatic>
-bool DexFileVerifier::CheckIntraClassDataItemFields(size_t count) {
+bool DexFileVerifier::CheckIntraClassDataItemFields(size_t num_fields,
+                                                    ClassAccessor::Field* static_fields,
+                                                    size_t num_static_fields) {
   constexpr const char* kTypeDescr = kStatic ? "static field" : "instance field";
 
   // We cannot use ClassAccessor::Field yet as it could read beyond the end of the data section.
   const uint8_t* ptr = ptr_;
 
+  // Load the first static field for the check below.
+  size_t remaining_static_fields = num_static_fields;
+  if (remaining_static_fields != 0u) {
+    DCHECK(static_fields != nullptr);
+    static_fields->Read();
+  }
+
   uint32_t prev_index = 0;
-  for (size_t i = 0; i != count; ++i) {
+  for (size_t i = 0; i != num_fields; ++i) {
     uint32_t field_idx_diff, access_flags;
     if (UNLIKELY(!DecodeUnsignedLeb128Checked(&ptr, data_.end(), &field_idx_diff)) ||
         UNLIKELY(!DecodeUnsignedLeb128Checked(&ptr, data_.end(), &access_flags))) {
@@ -1478,6 +1601,29 @@ bool DexFileVerifier::CheckIntraClassDataItemFields(size_t count) {
     if (UNLIKELY(is_static != kStatic)) {
       ErrorStringPrintf("Static/instance field not in expected list");
       return false;
+    }
+
+    // For instance fields, we cross reference the field index to make sure
+    // it doesn't match any static fields.
+    if (remaining_static_fields != 0) {
+      // The static fields are already known to be in ascending index order.
+      // So just keep up with the current index.
+      while (true) {
+        const uint32_t static_idx = static_fields->GetIndex();
+        if (static_idx > curr_index) {
+          break;
+        }
+        if (static_idx == curr_index) {
+          ErrorStringPrintf("Found instance field with same index as static field: %u",
+                            curr_index);
+          return false;
+        }
+        --remaining_static_fields;
+        if (remaining_static_fields == 0u) {
+          break;
+        }
+        static_fields->Read();
+      }
     }
 
     prev_index = curr_index;
@@ -1565,10 +1711,17 @@ bool DexFileVerifier::CheckIntraClassDataItem() {
   ptr_ = ptr;
 
   // Check fields.
-  if (!CheckIntraClassDataItemFields</*kStatic=*/ true>(static_fields_size)) {
+  const uint8_t* static_fields_ptr = ptr_;
+  if (!CheckIntraClassDataItemFields</*kStatic=*/ true>(static_fields_size,
+                                                        /*static_fields=*/ nullptr,
+                                                        /*num_static_fields=*/ 0u)) {
     return false;
   }
-  if (!CheckIntraClassDataItemFields</*kStatic=*/ false>(instance_fields_size)) {
+  // Static fields have been checked, so we can now use ClassAccessor::Field to read them again.
+  ClassAccessor::Field static_fields(*dex_file_, static_fields_ptr);
+  if (!CheckIntraClassDataItemFields</*kStatic=*/ false>(instance_fields_size,
+                                                         &static_fields,
+                                                         static_fields_size)) {
     return false;
   }
 
@@ -1591,7 +1744,6 @@ bool DexFileVerifier::CheckIntraClassDataItem() {
 bool DexFileVerifier::CheckIntraCodeItem() {
   const dex::CodeItem* code_item = reinterpret_cast<const dex::CodeItem*>(ptr_);
 
-  DCHECK(dex_file_->IsStandardDexFile());
   if (!CheckListSize(code_item, 1, sizeof(StandardDexFile::CodeItem), "code")) {
     return false;
   }
@@ -1619,6 +1771,17 @@ bool DexFileVerifier::CheckIntraCodeItem() {
   uint32_t insns_size = accessor.InsnsSizeInCodeUnits();
   if (!CheckListSize(insns, insns_size, sizeof(uint16_t), "insns size")) {
     return false;
+  }
+
+  CodeItemDebugInfoAccessor debug_accessor(*dex_file_, code_item, /*unused*/0);
+  uint32_t debug_info_off = debug_accessor.DebugInfoOffset();
+  const size_t data_start = PtrToOffset(data_.begin());
+  const size_t data_end = PtrToOffset(data_.end());
+  if (debug_info_off != 0) {
+    if (debug_info_off < data_start || debug_info_off >= data_end) {
+      ErrorStringPrintf("Invalid debug_info_off: %x", debug_info_off);
+      return false;
+    }
   }
 
   // Grab the end of the insns if there are no try_items.
@@ -1705,13 +1868,16 @@ bool DexFileVerifier::CheckIntraStringDataItem() {
   DECODE_UNSIGNED_CHECKED_FROM(ptr_, size);
   const uint8_t* file_end = EndOfFile();
 
+  size_t available_bytes = static_cast<size_t>(file_end - ptr_);
+  if (available_bytes < size) {
+    ErrorStringPrintf("String data would go beyond end-of-file");
+    return false;
+  }
+  // Eagerly subtract one byte per character.
+  available_bytes -= size;
+
   for (uint32_t i = 0; i < size; i++) {
     CHECK_LT(i, size);  // b/15014252 Prevents hitting the impossible case below
-    if (UNLIKELY(ptr_ >= file_end)) {
-      ErrorStringPrintf("String data would go beyond end-of-file");
-      return false;
-    }
-
     uint8_t byte = *(ptr_++);
 
     // Switch on the high 4 bits.
@@ -1745,6 +1911,12 @@ bool DexFileVerifier::CheckIntraStringDataItem() {
       case 0x0c:
       case 0x0d: {
         // Bit pattern 110x has an additional byte.
+        if (available_bytes < 1u) {
+          ErrorStringPrintf("String data would go beyond end-of-file");
+          return false;
+        }
+        available_bytes -= 1u;
+
         uint8_t byte2 = *(ptr_++);
         if (UNLIKELY((byte2 & 0xc0) != 0x80)) {
           ErrorStringPrintf("Illegal continuation byte %x in string data", byte2);
@@ -1759,6 +1931,12 @@ bool DexFileVerifier::CheckIntraStringDataItem() {
       }
       case 0x0e: {
         // Bit pattern 1110 has 2 additional bytes.
+        if (available_bytes < 2u) {
+          ErrorStringPrintf("String data would go beyond end-of-file");
+          return false;
+        }
+        available_bytes -= 2u;
+
         uint8_t byte2 = *(ptr_++);
         if (UNLIKELY((byte2 & 0xc0) != 0x80)) {
           ErrorStringPrintf("Illegal continuation byte %x in string data", byte2);
@@ -1779,11 +1957,18 @@ bool DexFileVerifier::CheckIntraStringDataItem() {
     }
   }
 
+  if (available_bytes < 1u) {
+    ErrorStringPrintf("String data would go beyond end-of-file");
+    return false;
+  }
+  available_bytes -= 1u;
+
   if (UNLIKELY(*(ptr_++) != '\0')) {
     ErrorStringPrintf("String longer than indicated size %x", size);
     return false;
   }
 
+  DCHECK_EQ(available_bytes, static_cast<size_t>(file_end - ptr_));
   return true;
 }
 
@@ -1903,17 +2088,19 @@ bool DexFileVerifier::CheckIntraAnnotationItem() {
   }
 
   // Check visibility
-  switch (*(ptr_++)) {
-    case DexFile::kDexVisibilityBuild:
-    case DexFile::kDexVisibilityRuntime:
-    case DexFile::kDexVisibilitySystem:
+  uint8_t visibility = *(ptr_++);
+  switch (static_cast<DexFile::DexVisibility>(visibility)) {
+    case DexFile::DexVisibility::kBuild:
+    case DexFile::DexVisibility::kRuntime:
+    case DexFile::DexVisibility::kSystem:
       break;
     default:
-      ErrorStringPrintf("Bad annotation visibility: %x", *ptr_);
+      ErrorStringPrintf("Bad annotation visibility: %x", visibility);
       return false;
   }
 
-  if (!CheckEncodedAnnotation()) {
+  CHECK(todo_.empty());
+  if (!CheckEncodedAnnotation() || !FlushToDoList()) {
     return false;
   }
 
@@ -2165,7 +2352,8 @@ bool DexFileVerifier::CheckIntraSectionIterate(uint32_t section_count) {
         break;
       }
       case DexFile::kDexTypeEncodedArrayItem: {
-        if (!CheckEncodedArray()) {
+        CHECK(todo_.empty());
+        if (!CheckEncodedArray() || !FlushToDoList()) {
           return false;
         }
         break;
@@ -2522,7 +2710,7 @@ bool DexFileVerifier::CheckInterHiddenapiClassData() {
         failure = true;
         return;
       }
-      if (!hiddenapi::ApiList(decoded_flags).IsValid()) {
+      if (!hiddenapi::ApiList::FromDexFlags(decoded_flags).IsValid()) {
         ErrorStringPrintf("Hiddenapi class data flags invalid (%u) for %s %i",
                           decoded_flags, member_type, member.GetIndex());
         failure = true;
@@ -2602,7 +2790,7 @@ bool DexFileVerifier::CheckInterTypeIdItem() {
 bool DexFileVerifier::CheckInterProtoIdItem() {
   const dex::ProtoId* item = reinterpret_cast<const dex::ProtoId*>(ptr_);
 
-  const char* shorty = dex_file_->StringDataByIdx(item->shorty_idx_);
+  const char* shorty = dex_file_->GetStringData(item->shorty_idx_);
 
   if (item->parameters_off_ != 0 &&
       !CheckOffsetToTypeMap(item->parameters_off_, DexFile::kDexTypeTypeList)) {
@@ -2616,7 +2804,7 @@ bool DexFileVerifier::CheckInterProtoIdItem() {
     return false;
   }
   // Check the return type and advance the shorty.
-  const char* return_type = dex_file_->StringByTypeIdx(item->return_type_idx_);
+  const char* return_type = dex_file_->GetTypeDescriptor(item->return_type_idx_);
   if (!CheckShortyDescriptorMatch(*shorty, return_type, true)) {
     return false;
   }
@@ -2698,7 +2886,7 @@ bool DexFileVerifier::CheckInterFieldIdItem() {
   }
 
   // Check that the name is valid.
-  const char* field_name = dex_file_->StringDataByIdx(item->name_idx_);
+  const char* field_name = dex_file_->GetStringData(item->name_idx_);
   if (UNLIKELY(!IsValidMemberName(field_name))) {
     ErrorStringPrintf("Invalid field name: '%s'", field_name);
     return false;
@@ -2738,7 +2926,7 @@ bool DexFileVerifier::CheckInterMethodIdItem() {
   }
 
   // Check that the name is valid.
-  const char* method_name = dex_file_->StringDataByIdx(item->name_idx_);
+  const char* method_name = dex_file_->GetStringData(item->name_idx_);
   if (UNLIKELY(!IsValidMemberName(method_name))) {
     ErrorStringPrintf("Invalid method name: '%s'", method_name);
     return false;
@@ -2901,7 +3089,7 @@ bool DexFileVerifier::CheckInterClassDefItem() {
       for (uint32_t j =0; j < i; j++) {
         dex::TypeIndex idx2 = interfaces->GetTypeItem(j).type_idx_;
         if (UNLIKELY(idx1 == idx2)) {
-          ErrorStringPrintf("Duplicate interface: '%s'", dex_file_->StringByTypeIdx(idx1));
+          ErrorStringPrintf("Duplicate interface: '%s'", dex_file_->GetTypeDescriptor(idx1));
           return false;
         }
       }
@@ -3024,7 +3212,7 @@ bool DexFileVerifier::CheckInterAnnotationSetItem() {
   uint32_t last_idx = 0;
 
   for (uint32_t i = 0; i < count; i++) {
-    if (*offsets != 0 && !CheckOffsetToTypeMap(*offsets, DexFile::kDexTypeAnnotationItem)) {
+    if (!CheckOffsetToTypeMap(*offsets, DexFile::kDexTypeAnnotationItem)) {
       return false;
     }
 
@@ -3051,12 +3239,14 @@ bool DexFileVerifier::CheckInterClassDataItem() {
   uint32_t defining_class = FindFirstClassDataDefiner(accessor);
   DCHECK(IsUint<16>(defining_class) || defining_class == kDexNoIndex) << defining_class;
   if (defining_class == kDexNoIndex) {
-    return true;  // Empty definitions are OK (but useless) and could be shared by multiple classes.
+    // Empty definitions are OK and could be shared by multiple classes.
+    ptr_ = accessor.ptr_pos_;  // Move over the empty `class_data_item`.
+    return true;
   }
   if (!defined_classes_[defining_class]) {
-      // Should really have a class definition for this class data item.
-      ErrorStringPrintf("Could not find declaring class for non-empty class data item.");
-      return false;
+    // Should really have a class definition for this class data item.
+    ErrorStringPrintf("Could not find declaring class for non-empty class data item.");
+    return false;
   }
   const dex::TypeIndex class_type_index(defining_class);
   const dex::ClassDef& class_def = dex_file_->GetClassDef(defined_class_indexes_[defining_class]);
@@ -3182,6 +3372,18 @@ bool DexFileVerifier::CheckInterAnnotationsDirectoryItem() {
   return true;
 }
 
+bool DexFileVerifier::CheckInterCodeItem() {
+  const dex::CodeItem* code_item = reinterpret_cast<const dex::CodeItem*>(ptr_);
+  CodeItemDebugInfoAccessor debug_accessor(*dex_file_, code_item, /*unused*/0);
+  uint32_t debug_info_off = debug_accessor.DebugInfoOffset();
+  if (debug_info_off != 0) {
+    if (!CheckOffsetToTypeMap(debug_info_off, DexFile::kDexTypeDebugInfoItem)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool DexFileVerifier::CheckInterSectionIterate(size_t offset,
                                                uint32_t count,
                                                DexFile::MapItemType type) {
@@ -3214,12 +3416,17 @@ bool DexFileVerifier::CheckInterSectionIterate(size_t offset,
       case DexFile::kDexTypeMethodHandleItem:
       case DexFile::kDexTypeMapList:
       case DexFile::kDexTypeTypeList:
-      case DexFile::kDexTypeCodeItem:
       case DexFile::kDexTypeStringDataItem:
       case DexFile::kDexTypeDebugInfoItem:
       case DexFile::kDexTypeAnnotationItem:
       case DexFile::kDexTypeEncodedArrayItem:
         break;
+      case DexFile::kDexTypeCodeItem: {
+        if (!CheckInterCodeItem()) {
+          return false;
+        }
+        break;
+      }
       case DexFile::kDexTypeHiddenapiClassData: {
         if (!CheckIntraHiddenapiClassData()) {
           return false;
@@ -3327,14 +3534,12 @@ bool DexFileVerifier::CheckInterSection() {
 
   const dex::MapList* map = OffsetToPtr<dex::MapList>(header_->map_off_);
   const dex::MapItem* item = map->list_;
-  uint32_t count = map->size_;
 
   // Cross check the items listed in the map.
-  for (; count != 0u; --count) {
+  for (uint32_t count = map->size_; count != 0u; --count) {
     uint32_t section_offset = item->offset_;
     uint32_t section_count = item->size_;
     DexFile::MapItemType type = static_cast<DexFile::MapItemType>(item->type_);
-    bool found = false;
 
     if (type == DexFile::kDexTypeClassDataItem) {
       FindStringRangesForMethodNames();
@@ -3349,7 +3554,6 @@ bool DexFileVerifier::CheckInterSection() {
       case DexFile::kDexTypeDebugInfoItem:
       case DexFile::kDexTypeAnnotationItem:
       case DexFile::kDexTypeEncodedArrayItem:
-        found = true;
         break;
       case DexFile::kDexTypeStringIdItem:
       case DexFile::kDexTypeTypeIdItem:
@@ -3367,14 +3571,11 @@ bool DexFileVerifier::CheckInterSection() {
         if (!CheckInterSectionIterate(section_offset, section_count, type)) {
           return false;
         }
-        found = true;
         break;
       }
-    }
-
-    if (!found) {
-      ErrorStringPrintf("Unknown map item type %x", item->type_);
-      return false;
+      default:
+        ErrorStringPrintf("Unknown map item type %x", item->type_);
+        return false;
     }
 
     item++;
@@ -3408,6 +3609,7 @@ bool DexFileVerifier::Verify() {
     return false;
   }
 
+  CHECK(todo_.empty());  // No unprocessed work left over.
   return true;
 }
 

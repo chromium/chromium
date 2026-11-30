@@ -26,12 +26,16 @@ namespace art {
 template <typename Key, typename Value, typename HashFn>
 class HashMapHashWrapper {
  public:
-  size_t operator()(const Key& key) const {
-    return hash_fn_(key);
-  }
+  HashMapHashWrapper() : hash_fn_(HashFn()) {}
+  explicit HashMapHashWrapper(const HashFn& hashfn) : hash_fn_(hashfn) {}
 
   size_t operator()(const std::pair<Key, Value>& pair) const {
     return hash_fn_(pair.first);
+  }
+
+  template <typename K>
+  size_t operator()(const K& key) const {
+    return hash_fn_(key);
   }
 
  private:
@@ -41,13 +45,16 @@ class HashMapHashWrapper {
 template <typename Key, typename Value, typename PredFn>
 class HashMapPredWrapper {
  public:
-  bool operator()(const std::pair<Key, Value>& a, const std::pair<Key, Value>& b) const {
-    return pred_fn_(a.first, b.first);
+  HashMapPredWrapper() : pred_fn_(PredFn()) {}
+  explicit HashMapPredWrapper(const PredFn& predfn) : pred_fn_(predfn) {}
+
+  bool operator()(const std::pair<Key, Value>& lhs, const std::pair<Key, Value>& rhs) const {
+    return pred_fn_(lhs.first, rhs.first);
   }
 
-  template <typename Element>
-  bool operator()(const std::pair<Key, Value>& a, const Element& element) const {
-    return pred_fn_(a.first, element);
+  template <typename K>
+  bool operator()(const std::pair<Key, Value>& lhs, const K& rhs) const {
+    return pred_fn_(lhs.first, rhs);
   }
 
  private:
@@ -86,6 +93,9 @@ class HashMap : public HashSet<std::pair<Key, Value>,
  public:
   // Inherit constructors.
   using Base::Base;
+  HashMap(HashFn hashfn, Pred pred)
+      : Base(HashMapHashWrapper<Key, Value, HashFn>(hashfn),
+             HashMapPredWrapper<Key, Value, Pred>(pred)) {}
 
   // Used to insert a new mapping.
   typename Base::iterator Overwrite(const Key& k, const Value& v) {

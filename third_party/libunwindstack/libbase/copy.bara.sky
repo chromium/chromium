@@ -11,6 +11,7 @@ crowbar_workflow(
         "include/android-base/mapped_file.h",
         "include/android-base/off64_t.h",
         "include/android-base/parseint.h",
+        "include/android-base/stringify.h",
         "include/android-base/stringprintf.h",
         "include/android-base/strings.h",
         "include/android-base/thread_annotations.h",

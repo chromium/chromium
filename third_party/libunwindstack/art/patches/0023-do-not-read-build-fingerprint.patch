@@ -1,0 +1,38 @@
+Do not read ro.product.build.fingerprint in fd_file.cc
+
+b376814207() turns off sparse writes on Samsung devices below Android
+API 35 by reading a system property with android-base/properties.h,
+which Chromium does not import, so the build fails:
+  fd_file.cc:43:10: fatal error: 'android-base/properties.h' file not
+  found
+Always allow sparse writes, as fd_file.cc did before upstream 7a0ce58.
+Chromium never reaches this code: only FdFile::Copy() leads to
+SparseWrite(), and nothing in Chromium calls it.
+
+diff --git a/src/libartbase/base/unix_file/fd_file.cc b/src/libartbase/base/unix_file/fd_file.cc
+index 9d218b3..4710ea3 100644
+--- a/src/libartbase/base/unix_file/fd_file.cc
++++ b/src/libartbase/base/unix_file/fd_file.cc
+@@ -40,7 +40,6 @@
+ 
+ #include <android-base/file.h>
+ #include <android-base/logging.h>
+-#include <android-base/properties.h>
+ 
+ // Includes needed for FdFile::Copy().
+ #include "base/globals.h"
+@@ -57,13 +56,7 @@ namespace unix_file {
+ 
+ // f2fs decompress issue.
+ static bool b376814207() {
+-#ifdef __BIONIC__
+-  if (android_get_device_api_level() >= 35) {
+-    return false;
+-  }
+-#endif
+-  std::string property = android::base::GetProperty("ro.product.build.fingerprint", "");
+-  return property.starts_with("samsung");
++  return false;
+ }
+ 
+ // Used to work around kernel bugs.

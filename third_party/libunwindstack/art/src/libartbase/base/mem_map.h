@@ -29,15 +29,17 @@
 #include "globals.h"
 #include "macros.h"
 
+#ifndef __BIONIC__
+#ifndef MAP_FIXED_NOREPLACE
+#define MAP_FIXED_NOREPLACE 0x100000
+#endif
+#endif  // __BIONIC__
+
 namespace art {
 
-#if defined(__LP64__) && !defined(__Fuchsia__) && \
-    (defined(__aarch64__) || defined(__riscv) || defined(__APPLE__))
+#if defined(__LP64__) && !defined(__Fuchsia__) && !defined(_WINDOWS_)
 #define USE_ART_LOW_4G_ALLOCATOR 1
 #else
-#if defined(__LP64__) && !defined(__Fuchsia__) && !defined(__x86_64__)
-#error "Unrecognized 64-bit architecture."
-#endif
 #define USE_ART_LOW_4G_ALLOCATOR 0
 #endif
 
@@ -210,6 +212,28 @@ class MemMap {
                             /*low_4gb=*/ low_4gb,
                             filename,
                             /*reuse=*/ false,
+                            /*reservation=*/ nullptr,
+                            error_msg);
+  }
+
+  static MemMap MapFile(size_t byte_count,
+                        int prot,
+                        int flags,
+                        int fd,
+                        off_t start,
+                        bool low_4gb,
+                        const char* filename,
+                        bool reuse,
+                        std::string* error_msg) {
+    return MapFileAtAddress(nullptr,
+                            byte_count,
+                            prot,
+                            flags,
+                            fd,
+                            start,
+                            /*low_4gb=*/ low_4gb,
+                            filename,
+                            reuse,
                             /*reservation=*/ nullptr,
                             error_msg);
   }
@@ -411,6 +435,10 @@ class MemMap {
                                const MemMap& reservation,
                                /*out*/std::string* error_msg);
 
+  // Formats the requested debug name into a variant suitable for the current
+  // environment, e.g., narrowing to system limits.
+  static std::string FormatDebugName(const char* name);
+
   std::string name_;
   uint8_t* begin_ = nullptr;    // Start of data. May be changed by AlignBy.
   size_t size_ = 0u;            // Length of data.
@@ -419,8 +447,8 @@ class MemMap {
   size_t base_size_ = 0u;       // Length of mapping. May be changed by RemapAtEnd (ie Zygote).
   int prot_ = 0;                // Protection of the map.
 
-  // When reuse_ is true, this is just a view of an existing mapping
-  // and we do not take ownership and are not responsible for
+  // When reuse_ is true, this is a view of a mapping on which
+  // we do not take ownership and are not responsible for
   // unmapping.
   bool reuse_ = false;
 
@@ -451,6 +479,7 @@ class MemMap {
 #endif
 
   friend class MemMapTest;  // To allow access to base_begin_ and base_size_.
+  ART_FRIEND_TEST(MemMapTest, FormatDebugName);
 };
 
 inline void swap(MemMap& lhs, MemMap& rhs) {

@@ -69,7 +69,7 @@ inline void ClassAccessor::Method::Read() {
   code_off_ = DecodeUnsignedLeb128(&ptr_pos_);
   if (hiddenapi_ptr_pos_ != nullptr) {
     hiddenapi_flags_ = DecodeUnsignedLeb128(&hiddenapi_ptr_pos_);
-    DCHECK(hiddenapi::ApiList(hiddenapi_flags_).IsValid());
+    DCHECK(hiddenapi::ApiList::FromDexFlags(hiddenapi_flags_).IsValid());
   }
 }
 
@@ -83,7 +83,7 @@ inline void ClassAccessor::Field::Read() {
   access_flags_ = DecodeUnsignedLeb128(&ptr_pos_);
   if (hiddenapi_ptr_pos_ != nullptr) {
     hiddenapi_flags_ = DecodeUnsignedLeb128(&hiddenapi_ptr_pos_);
-    DCHECK(hiddenapi::ApiList(hiddenapi_flags_).IsValid());
+    DCHECK(hiddenapi::ApiList::FromDexFlags(hiddenapi_flags_).IsValid());
   }
 }
 
@@ -151,7 +151,11 @@ inline CodeItemDataAccessor ClassAccessor::Method::GetInstructionsAndData() cons
 }
 
 inline const char* ClassAccessor::GetDescriptor() const {
-  return dex_file_.StringByTypeIdx(GetClassIdx());
+  return dex_file_.GetTypeDescriptor(GetClassIdx());
+}
+
+inline std::string_view ClassAccessor::GetDescriptorView() const {
+  return dex_file_.GetTypeDescriptorView(GetClassIdx());
 }
 
 inline const dex::CodeItem* ClassAccessor::Method::GetCodeItem() const {

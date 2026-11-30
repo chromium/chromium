@@ -1,7 +1,7 @@
 Name: ART libdexfile and libartbase
 URL: https://android.googlesource.com/platform/art
-Version: N/A
-Revision: ddd4776acaa0a4fb0e6027cd063ec450f518c7d7
+Version: android-17.0.0_r1
+Revision: b753cf97923c3695338d21466fa14c57b480a59a
 Update Mechanism: Manual
 License: Apache-2.0
 License File: src/NOTICE
@@ -25,8 +25,6 @@ Local Modifications:
 The patches are in patches/; copy.bara.sky applies them in this order.
 - 0001-disable-fdsan.patch: use fdsan in fd_file.cc only from Android
   API 29.
-- 0008-replace-allocator-destroy-construct-calls.patch: use
-  std::allocator_traits in hash_set.h.
 - 0009-do-not-redefine-ADDRESS_SANITIZER.patch: do not define
   ADDRESS_SANITIZER in memory_tool.h.
 - 0010-remove-art-format.patch: no ART_FORMAT, so no fmtlib.
@@ -38,8 +36,12 @@ The patches are in patches/; copy.bara.sky applies them in this order.
   mem_map.cc in NDK builds.
 - 0016-remove-static-initializers.patch: no static initializers in
   dex_file_loader and mem_map.
-- 0021-add-missing-includes.patch: add <algorithm> and <alloca.h>
-  includes.
+- 0021-add-missing-includes.patch: add <algorithm>, <alloca.h>,
+  <array> and <vector> includes.
+- 0022-compare-sha1-hex-end-as-pointer.patch: compare a pointer with a
+  pointer in DexFile::Sha1::ToHex().
+- 0023-do-not-read-build-fingerprint.patch: no system property read in
+  fd_file.cc.
 
 Update instructions:
 Update commit hashes in crowbar.txtpb, then run from this directory:

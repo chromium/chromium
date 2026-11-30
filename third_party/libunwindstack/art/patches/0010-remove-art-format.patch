@@ -6,7 +6,7 @@ libartbase needs no fmtlib.
 Chromium commit 8d71305 in libunwindstack.git.
 
 diff --git a/src/libartbase/base/macros.h b/src/libartbase/base/macros.h
-index ee28018..1fbbe5b 100644
+index fb8165a..58952bc 100644
 --- a/src/libartbase/base/macros.h
 +++ b/src/libartbase/base/macros.h
 @@ -20,7 +20,6 @@
@@ -15,9 +15,9 @@ index ee28018..1fbbe5b 100644
  
 -#include "android-base/format.h"
  #include "android-base/macros.h"
+ #include "android-base/stringify.h"
  #include "android-base/thread_annotations.h"
- 
-@@ -33,9 +32,6 @@ friend class test_set_name##_##individual_test##_Test
+@@ -34,9 +33,6 @@ friend class test_set_name##_##individual_test##_Test
  #define ART_FRIEND_TYPED_TEST(test_set_name, individual_test)\
  template<typename T> ART_FRIEND_TEST(test_set_name, individual_test)
  

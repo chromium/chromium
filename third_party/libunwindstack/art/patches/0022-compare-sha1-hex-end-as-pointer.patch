@@ -1,0 +1,21 @@
+Compare against result.data() + result.size() in DexFile::Sha1::ToHex()
+
+DCHECK_EQ(dst, result.end()) compares a char* with a std::array
+iterator. That iterator is a plain pointer in Android's libc++, but not
+in Chromium's, so the build fails:
+  dex_file.cc:74:3: error: invalid operands to binary expression
+  ('char *const' and 'const std::__wrap_iter<char *>')
+
+diff --git a/src/libdexfile/dex/dex_file.cc b/src/libdexfile/dex/dex_file.cc
+index 6e8200b..9fa839c 100644
+--- a/src/libdexfile/dex/dex_file.cc
++++ b/src/libdexfile/dex/dex_file.cc
+@@ -71,7 +71,7 @@ std::array<char, DexFile::kSha1DigestSize * 2 + 1> DexFile::Sha1::ToHex() const
+     *dst++ = to_hex[this->data()[i] & 15];
+   }
+   *dst++ = '\0';
+-  DCHECK_EQ(dst, result.end());
++  DCHECK_EQ(dst, result.data() + result.size());
+   return result;
+ }
+ 

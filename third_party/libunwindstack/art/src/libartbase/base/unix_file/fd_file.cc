@@ -17,6 +17,7 @@
 #include "fd_file.h"
 
 #include <errno.h>
+#include <stdio.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -27,6 +28,7 @@
 
 #if defined(FDSAN_AVAILABLE)
 #include <android/fdsan.h>
+#include <android/api-level.h>
 #endif
 
 #if defined(_WIN32)
@@ -34,20 +36,34 @@
 #endif
 
 #include <limits>
+#include <vector>
 
 #include <android-base/file.h>
 #include <android-base/logging.h>
 
 // Includes needed for FdFile::Copy().
+#include "base/globals.h"
 #ifdef __linux__
-#include <sys/sendfile.h>
+#include "base/bit_utils.h"
+#include "base/mem_map.h"
+#include "sys/mman.h"
 #else
 #include <algorithm>
-#include "base/globals.h"
 #include "base/stl_util.h"
 #endif
 
 namespace unix_file {
+
+// f2fs decompress issue.
+static bool b376814207() {
+  return false;
+}
+
+// Used to work around kernel bugs.
+bool AllowSparseFiles() {
+  static bool allow = !b376814207();
+  return allow;
+}
 
 #if defined(_WIN32)
 // RAII wrapper for an event object to allow asynchronous I/O to correctly signal completion.
@@ -345,11 +361,16 @@ int FdFile::Close() {
   return 0;
 }
 
-int FdFile::Flush() {
-  DCHECK(!read_only_mode_);
+int FdFile::Flush(bool flush_metadata) {
+  DCHECK(flush_metadata || !read_only_mode_);
 
 #ifdef __linux__
-  int rc = TEMP_FAILURE_RETRY(fdatasync(fd_));
+  int rc;
+  if (flush_metadata) {
+    rc = TEMP_FAILURE_RETRY(fsync(fd_));
+  } else {
+    rc = TEMP_FAILURE_RETRY(fdatasync(fd_));
+  }
 #else
   int rc = TEMP_FAILURE_RETRY(fsync(fd_));
 #endif
@@ -416,8 +437,7 @@ bool FdFile::IsOpened() const {
   return FdFile::IsOpenFd(fd_);
 }
 
-static ssize_t ReadIgnoreOffset(int fd, void *buf, size_t count, off_t offset) {
-  DCHECK_EQ(offset, 0);
+static ssize_t ReadIgnoreOffset(int fd, void* buf, size_t count, [[maybe_unused]] off_t offset) {
   return read(fd, buf, count);
 }
 
@@ -474,6 +494,120 @@ bool FdFile::WriteFully(const void* buffer, size_t byte_count) {
   return WriteFullyGeneric<false>(buffer, byte_count, 0u);
 }
 
+bool FdFile::Rename(const std::string& new_path) {
+  if (kCheckSafeUsage) {
+    // Filesystems that use delayed allocation (e.g., ext4) may journal a rename before a data
+    // update is written to disk. Therefore on system crash, the data update may not persist.
+    // Guard against this by ensuring the file has been flushed prior to rename.
+    if (guard_state_ < GuardState::kFlushed) {
+      LOG(ERROR) << "File " << file_path_ << " has not been flushed before renaming.";
+    }
+    DCHECK_GE(guard_state_, GuardState::kFlushed);
+  }
+
+  if (!FilePathMatchesFd()) {
+    LOG(ERROR) << "Failed rename because the file descriptor is not backed by the expected file "
+               << "path: " << file_path_;
+    return false;
+  }
+
+  std::string old_path = file_path_;
+  int rc = std::rename(old_path.c_str(), new_path.c_str());
+  if (rc != 0) {
+    LOG(ERROR) << "Rename from '" << old_path << "' to '" << new_path << "' failed.";
+    return false;
+  }
+  file_path_ = new_path;
+
+  // Rename modifies the directory entries mapped within the parent directory file descriptor(s),
+  // rather than the file, so flushing the file will not persist the change to disk. Therefore, we
+  // flush the parent directory file descriptor(s).
+  std::string old_dir = android::base::Dirname(old_path);
+  std::string new_dir = android::base::Dirname(new_path);
+  std::vector<std::string> sync_dirs = {new_dir};
+  if (new_dir != old_dir) {
+    sync_dirs.emplace_back(old_dir);
+  }
+  for (auto& dirname : sync_dirs) {
+    FdFile dir = FdFile(dirname, O_RDONLY, /*check_usage=*/false);
+    rc = dir.Flush(/*flush_metadata=*/true);
+    if (rc != 0) {
+      LOG(ERROR) << "Flushing directory '" << dirname << "' during rename failed.";
+      return false;
+    }
+    rc = dir.Close();
+    if (rc != 0) {
+      LOG(ERROR) << "Closing directory '" << dirname << "' during rename failed.";
+      return false;
+    }
+  }
+  return true;
+}
+
+#ifdef __linux__
+bool FdFile::SparseWrite(const uint8_t* data,
+                         size_t size,
+                         const std::vector<uint8_t>& zeroes) {
+  DCHECK_GE(zeroes.size(), size);
+  if (memcmp(zeroes.data(), data, size) == 0 && AllowSparseFiles()) {
+    // These bytes are all zeroes, skip them by moving the file offset via lseek SEEK_CUR (available
+    // since linux kernel 3.1).
+    if (TEMP_FAILURE_RETRY(lseek(Fd(), size, SEEK_CUR)) < 0) {
+      return false;
+    }
+  } else {
+    if (!WriteFully(data, size)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool FdFile::UserspaceSparseCopy(const FdFile* input_file,
+                                 off_t off,
+                                 size_t size,
+                                 size_t fs_blocksize) {
+  // Map the input file. We will begin the copy 'off' bytes into the map.
+  art::MemMap::Init();
+  std::string error_msg;
+  art::MemMap mmap = art::MemMap::MapFile(off + size,
+                                          PROT_READ,
+                                          MAP_PRIVATE,
+                                          input_file->Fd(),
+                                          /*start=*/0,
+                                          /*low_4gb=*/false,
+                                          input_file->GetPath().c_str(),
+                                          &error_msg);
+  if (!mmap.IsValid()) {
+    LOG(ERROR) << "Failed to mmap " << input_file->GetPath() << " for copying: " << error_msg;
+    return false;
+  }
+
+  std::vector<uint8_t> zeroes(/*n=*/fs_blocksize, /*val=*/0);
+
+  // Iterate through each fs_blocksize of the copy region.
+  uint8_t* input_ptr = mmap.Begin() + off;
+  for (; (input_ptr + fs_blocksize) <= mmap.End(); input_ptr += fs_blocksize) {
+    if (!SparseWrite(input_ptr, fs_blocksize, zeroes)) {
+      return false;
+    }
+  }
+  // Finish copying any remaining bytes.
+  const size_t remaining_bytes = size % fs_blocksize;
+  if (remaining_bytes > 0) {
+    if (!SparseWrite(input_ptr, remaining_bytes, zeroes)) {
+      return false;
+    }
+  }
+  // Update the input file FD offset to the end of the copy region.
+  off_t input_offset = TEMP_FAILURE_RETRY(lseek(input_file->Fd(), off + size, SEEK_SET));
+  if (input_offset != (off + static_cast<off_t>(size))) {
+    return false;
+  }
+  return true;
+}
+#endif
+
 bool FdFile::Copy(FdFile* input_file, int64_t offset, int64_t size) {
   DCHECK(!read_only_mode_);
   off_t off = static_cast<off_t>(offset);
@@ -488,82 +622,38 @@ bool FdFile::Copy(FdFile* input_file, int64_t offset, int64_t size) {
     return true;
   }
 
-  off_t out_length = lseek(Fd(), 0, SEEK_END);
-  if (out_length != 0) {
-    // Output file is not empty.
-    //
-    // Currently there is no use-case for copying into non-empty files. To support the use-case,
-    // when needed, the implementation should handle the case in which the input file has an empty
-    // block whereas the corresponding location in the output file already contains some data. The
-    // current implementation would preserve that data instead of overwriting it with zeroes.
+#ifdef __linux__
+  off_t current_offset = TEMP_FAILURE_RETRY(lseek(Fd(), 0, SEEK_CUR));
+  if (GetLength() > current_offset) {
+    // Copying to an existing region of the destination file is not supported. The current
+    // implementation would incorrectly preserve all existing data regions within the output file
+    // which match the locations of holes within the input file.
+    LOG(ERROR) << "Cannot copy into an existing region of the destination file.";
     errno = EINVAL;
     return false;
   }
-#ifdef __linux__
-  // Use sendfile(), available for files since linux kernel 2.6.33.
-  // Use lseek with SEEK_HOLE/SEEK_DATA to skip empty blocks, available since kernel 3.1.
-  int64_t offset_diff = -off;
-  off_t end = off + sz;
-  off_t out_offset = 0;
-  while (off != end) {
-    off = lseek(input_file->Fd(), off, SEEK_DATA);
-    if (off == -1) {
-      if (errno != ENXIO) {
-        return false;
-      }
-
-      // This is only expected to happen when there is no non-empty block between the current
-      // position and the end of the input file. In this case, no more copying is to be done, and
-      // the output file length going to be adjusted by `SetLength` below.
-      off = end;
-    }
-    DCHECK_GE(off, 0);
-
-    if (off >= end) {
-      // Next non-empty block is beyond the location pointed by `end` - no more data to be copied.
-      // Update the offsets for both files and set the output file length as expected - as in, to
-      // the values which would have been set if the block at the end of output file would have
-      // been non-empty.
-      off = lseek(input_file->Fd(), end, SEEK_SET);
-      if (off == -1) {
-        return false;
-      }
-      DCHECK_EQ(off, end);
-
-      out_offset = lseek(Fd(), end + offset_diff, SEEK_SET);
-      if (out_offset == -1) {
-        return false;
-      }
-      DCHECK_EQ(out_offset, end + offset_diff);
-
-      if (SetLength(out_offset) != 0) {
-        return false;
-      }
-    } else {
-      // Find the position of the next empty block.
-      // It could be a gap within the input file or the implicit empty block at the end of the file.
-      off_t hole_offset = lseek(input_file->Fd(), off, SEEK_HOLE);
-      if (hole_offset == -1) {
-        return false;
-      }
-      DCHECK_GT(hole_offset, off);
-
-      // Update output position to match the position of the data to be written from the input file.
-      out_offset = lseek(Fd(), off + offset_diff, SEEK_SET);
-      if (out_offset == -1) {
-        return false;
-      }
-      DCHECK_EQ(out_offset, off + offset_diff);
-
-      // Write the data. If end points in the middle of the current data block, only write the data
-      // until that position.
-      int result = TEMP_FAILURE_RETRY(
-          sendfile(Fd(), input_file->Fd(), &off, std::min(end, hole_offset) - off));
-      if (result == -1) {
-        return false;
-      }
-      // Ignore the number of bytes in `result`, sendfile() already updated `off`.
-    }
+  struct stat output_stat;
+  if (TEMP_FAILURE_RETRY(fstat(Fd(), &output_stat)) < 0) {
+    return false;
+  }
+  const off_t fs_blocksize = output_stat.st_blksize;
+  if (!art::IsAlignedParam(current_offset, fs_blocksize)) {
+    // The input region is copied (skipped or written) in chunks of the output file's blocksize. For
+    // those chunks to be represented as holes or data, they should land as aligned blocks in the
+    // output file. Therefore, here we enforce that the current output offset is aligned.
+    LOG(ERROR) << "Copy destination FD offset (" << current_offset << ") must be aligned with"
+               << " blocksize (" << fs_blocksize << ").";
+    errno = EINVAL;
+    return false;
+  }
+  const size_t end_length = GetLength() + sz;
+  if (!UserspaceSparseCopy(input_file, off, sz, fs_blocksize)) {
+    return false;
+  }
+  // In case the last blocks of the input file were a hole, fix the length to what would have been
+  // set if they had been data.
+  if (SetLength(end_length) != 0) {
+    return false;
   }
 #else
   if (lseek(input_file->Fd(), off, SEEK_SET) != off) {
@@ -588,26 +678,27 @@ bool FdFile::Copy(FdFile* input_file, int64_t offset, int64_t size) {
   return true;
 }
 
-bool FdFile::Unlink() {
+bool FdFile::FilePathMatchesFd() {
   if (file_path_.empty()) {
     return false;
   }
-
-  // Try to figure out whether this file is still referring to the one on disk.
+  // Try to figure out whether file_path_ is still referring to the one on disk.
   bool is_current = false;
-  {
-    struct stat this_stat, current_stat;
-    int cur_fd = TEMP_FAILURE_RETRY(open(file_path_.c_str(), O_RDONLY | O_CLOEXEC));
-    if (cur_fd > 0) {
-      // File still exists.
-      if (fstat(fd_, &this_stat) == 0 && fstat(cur_fd, &current_stat) == 0) {
-        is_current = (this_stat.st_dev == current_stat.st_dev) &&
-                     (this_stat.st_ino == current_stat.st_ino);
-      }
-      close(cur_fd);
+  struct stat this_stat, current_stat;
+  int cur_fd = TEMP_FAILURE_RETRY(open(file_path_.c_str(), O_RDONLY | O_CLOEXEC));
+  if (cur_fd > 0) {
+    // File still exists.
+    if (fstat(fd_, &this_stat) == 0 && fstat(cur_fd, &current_stat) == 0) {
+      is_current = (this_stat.st_dev == current_stat.st_dev) &&
+                   (this_stat.st_ino == current_stat.st_ino);
     }
+    close(cur_fd);
   }
+  return is_current;
+}
 
+bool FdFile::Unlink() {
+  bool is_current = FilePathMatchesFd();
   if (is_current) {
     unlink(file_path_.c_str());
   }

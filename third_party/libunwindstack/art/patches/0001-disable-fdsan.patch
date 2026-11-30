@@ -6,10 +6,10 @@ use it only when __ANDROID_API__ >= 29.
 Chromium commit 8d71305 in libunwindstack.git.
 
 diff --git a/src/libartbase/base/unix_file/fd_file.cc b/src/libartbase/base/unix_file/fd_file.cc
-index bb34b75..d8befde 100644
+index 01dcec4..9d218b3 100644
 --- a/src/libartbase/base/unix_file/fd_file.cc
 +++ b/src/libartbase/base/unix_file/fd_file.cc
-@@ -21,7 +21,11 @@
+@@ -22,7 +22,11 @@
  #include <sys/types.h>
  #include <unistd.h>
  
@@ -20,9 +20,9 @@ index bb34b75..d8befde 100644
 +
 +#if defined(FDSAN_AVAILABLE)
  #include <android/fdsan.h>
+ #include <android/api-level.h>
  #endif
- 
-@@ -135,7 +139,7 @@ static int fsync(int fd) {
+@@ -158,7 +162,7 @@ static int fsync(int fd) {
  }
  #endif
  
@@ -31,7 +31,7 @@ index bb34b75..d8befde 100644
  static uint64_t GetFdFileOwnerTag(FdFile* fd_file) {
    return android_fdsan_create_owner_tag(ANDROID_FDSAN_OWNER_TYPE_ART_FDFILE,
                                          reinterpret_cast<uint64_t>(fd_file));
-@@ -154,7 +158,7 @@ FdFile::FdFile(int fd, const std::string& path, bool check_usage,
+@@ -177,7 +181,7 @@ FdFile::FdFile(int fd, const std::string& path, bool check_usage,
        fd_(fd),
        file_path_(path),
        read_only_mode_(read_only_mode) {
@@ -40,7 +40,7 @@ index bb34b75..d8befde 100644
    if (fd >= 0) {
      android_fdsan_exchange_owner_tag(fd, 0, GetFdFileOwnerTag(this));
    }
-@@ -191,7 +195,7 @@ FdFile::FdFile(FdFile&& other) noexcept
+@@ -214,7 +218,7 @@ FdFile::FdFile(FdFile&& other) noexcept
        fd_(other.fd_),
        file_path_(std::move(other.file_path_)),
        read_only_mode_(other.read_only_mode_) {
@@ -49,7 +49,7 @@ index bb34b75..d8befde 100644
    if (fd_ >= 0) {
      android_fdsan_exchange_owner_tag(fd_, GetFdFileOwnerTag(&other), GetFdFileOwnerTag(this));
    }
-@@ -214,7 +218,7 @@ FdFile& FdFile::operator=(FdFile&& other) noexcept {
+@@ -237,7 +241,7 @@ FdFile& FdFile::operator=(FdFile&& other) noexcept {
    file_path_ = std::move(other.file_path_);
    read_only_mode_ = other.read_only_mode_;
  
@@ -58,7 +58,7 @@ index bb34b75..d8befde 100644
    if (fd_ >= 0) {
      android_fdsan_exchange_owner_tag(fd_, GetFdFileOwnerTag(&other), GetFdFileOwnerTag(this));
    }
-@@ -232,7 +236,7 @@ int FdFile::Release() {
+@@ -255,7 +259,7 @@ int FdFile::Release() {
    int tmp_fd = fd_;
    fd_ = kInvalidFd;
    guard_state_ = GuardState::kNoCheck;
@@ -67,7 +67,7 @@ index bb34b75..d8befde 100644
    if (tmp_fd >= 0) {
      android_fdsan_exchange_owner_tag(tmp_fd, GetFdFileOwnerTag(this), 0);
    }
-@@ -248,7 +252,7 @@ void FdFile::Reset(int fd, bool check_usage) {
+@@ -271,7 +275,7 @@ void FdFile::Reset(int fd, bool check_usage) {
    }
    fd_ = fd;
  
@@ -76,7 +76,7 @@ index bb34b75..d8befde 100644
    if (fd_ >= 0) {
      android_fdsan_exchange_owner_tag(fd_, 0, GetFdFileOwnerTag(this));
    }
-@@ -297,7 +301,7 @@ bool FdFile::Open(const std::string& path, int flags, mode_t mode) {
+@@ -320,7 +324,7 @@ bool FdFile::Open(const std::string& path, int flags, mode_t mode) {
      return false;
    }
  
@@ -85,7 +85,7 @@ index bb34b75..d8befde 100644
    android_fdsan_exchange_owner_tag(fd_, 0, GetFdFileOwnerTag(this));
  #endif
  
-@@ -314,7 +318,7 @@ bool FdFile::Open(const std::string& path, int flags, mode_t mode) {
+@@ -337,7 +341,7 @@ bool FdFile::Open(const std::string& path, int flags, mode_t mode) {
  }
  
  int FdFile::Close() {

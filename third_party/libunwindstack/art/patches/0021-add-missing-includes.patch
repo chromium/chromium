@@ -1,14 +1,22 @@
 Add missing system #includes in libartbase and libdexfile
 
-Add <algorithm> to libartbase/base/mem_map.cc (std::max, std::fill),
-libdexfile/dex/compact_dex_file.cc and standard_dex_file.cc
-(std::copy_n), and <alloca.h> to libdexfile/dex/dex_file_verifier.cc
-(alloca()). These files did not include them (crbug.com/40263312).
+Add <algorithm> to libartbase/base/mem_map.cc (std::max, std::fill)
+and libdexfile/dex/standard_dex_file.cc (std::copy_n), and <alloca.h>
+to libdexfile/dex/dex_file_verifier.cc (alloca()); Chromium commits
+dcd4e94 and 0928ad0 in libunwindstack.git (crbug.com/40263312).
 
-Chromium commits dcd4e94 and 0928ad0 in libunwindstack.git.
+Add <array> to libdexfile/dex/dex_instruction.h and <vector> to
+libartbase/base/unix_file/fd_file.h, which android-17.0.0_r1 uses
+without including them. With Chromium's libc++ modules the build fails:
+  dex_instruction.h:718:59: error: definition of 'array' must be
+  imported from module '//build/modules:system.std.array' before it is
+  required
+  fd_file.h:212:31: error: default argument of 'vector' must be
+  imported from module '//build/modules:system.std.vector.fwd' before
+  it is required
 
 diff --git a/src/libartbase/base/mem_map.cc b/src/libartbase/base/mem_map.cc
-index 730a27c..0e8f6ad 100644
+index 9fefe5c..ac5e361 100644
 --- a/src/libartbase/base/mem_map.cc
 +++ b/src/libartbase/base/mem_map.cc
 @@ -26,6 +26,7 @@
@@ -19,20 +27,20 @@ index 730a27c..0e8f6ad 100644
  #include <map>
  #include <memory>
  #include <sstream>
-diff --git a/src/libdexfile/dex/compact_dex_file.cc b/src/libdexfile/dex/compact_dex_file.cc
-index 9bc38f3..0b68402 100644
---- a/src/libdexfile/dex/compact_dex_file.cc
-+++ b/src/libdexfile/dex/compact_dex_file.cc
-@@ -16,6 +16,7 @@
+diff --git a/src/libartbase/base/unix_file/fd_file.h b/src/libartbase/base/unix_file/fd_file.h
+index 8edc94b..9fbbab2 100644
+--- a/src/libartbase/base/unix_file/fd_file.h
++++ b/src/libartbase/base/unix_file/fd_file.h
+@@ -20,6 +20,7 @@
+ #include <fcntl.h>
  
- #include "compact_dex_file.h"
+ #include <string>
++#include <vector>
  
-+#include <algorithm>
- #include <memory>
- 
- #include "base/leb128.h"
+ #include "base/macros.h"
+ #include "random_access_file.h"
 diff --git a/src/libdexfile/dex/dex_file_verifier.cc b/src/libdexfile/dex/dex_file_verifier.cc
-index f15dc50..caefe2b 100644
+index a6ff8e2..4b74f70 100644
 --- a/src/libdexfile/dex/dex_file_verifier.cc
 +++ b/src/libdexfile/dex/dex_file_verifier.cc
 @@ -17,6 +17,7 @@
@@ -43,6 +51,19 @@ index f15dc50..caefe2b 100644
  #include <bitset>
  #include <limits>
  #include <memory>
+diff --git a/src/libdexfile/dex/dex_instruction.h b/src/libdexfile/dex/dex_instruction.h
+index 062327b..c3c5b89 100644
+--- a/src/libdexfile/dex/dex_instruction.h
++++ b/src/libdexfile/dex/dex_instruction.h
+@@ -17,6 +17,8 @@
+ #ifndef ART_LIBDEXFILE_DEX_DEX_INSTRUCTION_H_
+ #define ART_LIBDEXFILE_DEX_DEX_INSTRUCTION_H_
+ 
++#include <array>
++
+ #include <android-base/logging.h>
+ 
+ #include "base/globals.h"
 diff --git a/src/libdexfile/dex/standard_dex_file.cc b/src/libdexfile/dex/standard_dex_file.cc
 index 4dc96d4..7d696d5 100644
 --- a/src/libdexfile/dex/standard_dex_file.cc
