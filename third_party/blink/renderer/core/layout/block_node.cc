@@ -82,6 +82,7 @@
 #include "third_party/blink/renderer/core/mathml/mathml_under_over_element.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/text/writing_mode.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
@@ -1175,13 +1176,16 @@ BlockNode BlockNode::NextBlockSibling() const {
   // We may have some LayoutInline(s) still within the tree (due to treating
   // inline-level floats and/or OOF-positioned nodes as block-level), we need
   // to skip them and clear layout.
-  while (next_sibling && next_sibling->IsInline()) {
+  while (
+      next_sibling && next_sibling->IsInline() &&
+      (!RuntimeEnabledFeatures::LayoutNoInlineForOutOfFlowOrFloatingEnabled() ||
+       !next_sibling->IsFloatingOrOutOfFlowPositioned())) {
 #if DCHECK_IS_ON()
     if (!next_sibling->IsText()) {
       next_sibling->ShowLayoutTreeForThis();
     }
-    DCHECK(next_sibling->IsText());
 #endif
+    CHECK(next_sibling->IsText());
     // TODO(layout-dev): Clearing needs-layout within this accessor is an
     // unexpected side-effect. There may be additional invalidations that need
     // to be performed.
@@ -1223,11 +1227,14 @@ LayoutInputNode BlockNode::FirstChild() const {
   // We may have some LayoutInline(s) still within the tree (due to treating
   // inline-level floats and/or OOF-positioned nodes as block-level), we need
   // to skip them and clear layout.
-  while (child && child->IsInline()) {
+  while (
+      child && child->IsInline() &&
+      (!RuntimeEnabledFeatures::LayoutNoInlineForOutOfFlowOrFloatingEnabled() ||
+       !child->IsFloatingOrOutOfFlowPositioned())) {
     // TODO(layout-dev): Clearing needs-layout within this accessor is an
     // unexpected side-effect. There may be additional invalidations that need
     // to be performed.
-    DCHECK(child->IsText());
+    CHECK(child->IsText());
     child->ClearNeedsLayout();
     child = child->NextSibling();
   }

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Animated out-of-flow child inside display:ruby button should not crash</title>
+<link rel="help" href="https://drafts.csswg.org/css-ruby-1/#anon-gen-inlinize">
+<link rel="help" href="https://drafts.csswg.org/css-display-4/#inlinify">
+
+<style>
+@keyframes make-abs {
+  from, to { position: absolute; }
+}
+@keyframes make-fixed {
+  from, to { position: fixed; }
+}
+button {
+  display: ruby;
+}
+.oof {
+  position: absolute;
+  width: 50px;
+}
+.on .existing-abs,
+.new-abs {
+  position: static;
+  animation: make-abs 1000s;
+}
+.on .existing-fixed {
+  position: static;
+  animation: make-fixed 1000s;
+}
+.container {
+  container-type: inline-size;
+}
+</style>
+
+<button id="btn-existing-abs"><div class="oof existing-abs"><div class="container"><div></div></div></div></button>
+<button id="btn-new-abs"><div class="oof new-abs"><div class="container"><div></div></div></div></button>
+<button id="btn-existing-fixed"><div class="oof existing-fixed"><div class="container"><div></div></div></div></button>
+<button id="btn-multiple"><div class="oof new-abs"><div class="container"></div></div><div class="oof new-abs"><div class="container"><div></div></div></div></button>
+
+<script>
+const flush = () => document.body.offsetTop;
+
+for (const id of [
+    'btn-existing-abs', 'btn-new-abs', 'btn-existing-fixed', 'btn-multiple']) {
+  const btn = document.getElementById(id);
+  const target = btn.lastElementChild;
+  const container = target.firstElementChild;
+  flush();
+  btn.className = 'on';
+  flush();
+  btn.style.width = '70px';
+  flush();
+  container.style.width = '9px';
+  flush();
+  const added = document.createElement('div');
+  added.style.height = '7px';
+  target.appendChild(added);
+  flush();
+}
+</script>

@@ -4341,6 +4341,11 @@
       name: "LayoutIgnoreMarginsForSticky",
     },
     {
+      // crbug.com/591012099
+      name: "LayoutNoInlineForOutOfFlowOrFloating",
+      status: "stable",
+    },
+    {
       name: "LayoutOOFCollectInlinesFix",
       status: "stable",
     },
