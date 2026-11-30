@@ -2,12 +2,11 @@ use super::layout::*;
 use super::map::{budget_spend, AatMap, AatMapBuilder, RangeFlags};
 use super::AatData;
 use crate::aat::common::{
-    extended_class_count, set_digest, set_heap_bytes, AatApplyContext, ClassCache,
-    SafeToBreakAccel, SafeToBreakSubtable, TypedCollectGlyphs, START_OF_TEXT,
+    advance_state_machine, extended_class_count, set_digest, set_heap_bytes, AatApplyContext,
+    ClassCache, SafeToBreakAccel, SafeToBreakSubtable, TypedCollectGlyphs, START_OF_TEXT,
 };
 use crate::ot::layout::MAX_CONTEXT_LENGTH;
 use crate::set_digest::SetDigest;
-use crate::tag::lang_matches;
 use crate::Language;
 use crate::U32Set;
 use alloc::{vec, vec::Vec};
@@ -83,9 +82,6 @@ pub fn compile_flags(aat: &AatData, builder: &AatMapBuilder, map: &mut AatMap) -
         let Some(index) = setting.checked_sub(1) else {
             return false;
         };
-        let Some(requested) = builder.language.as_ref() else {
-            return false;
-        };
         let Some(ltag) = aat.ltag.as_ref() else {
             return false;
         };
@@ -95,24 +91,12 @@ pub fn compile_flags(aat: &AatData, builder: &AatMapBuilder, map: &mut AatMap) -
         let Some(range) = ltag.tag_ranges().get(usize::from(index)) else {
             return false;
         };
-        // A tag longer than the requested language cannot be a prefix of it.
         let len = usize::from(range.length());
-        if len > requested.as_bytes().len() {
-            return false;
-        }
         let start = usize::from(range.offset());
-        let Some(tag) = ltag
-            .offset_data()
-            .as_bytes()
-            .get(start..start + len)
-            .and_then(|bytes| core::str::from_utf8(bytes).ok())
-        else {
+        let Some(tag) = ltag.offset_data().as_bytes().get(start..start + len) else {
             return false;
         };
-        let Some(language) = Language::new(tag) else {
-            return false;
-        };
-        lang_matches(requested.as_bytes(), language.as_bytes())
+        Language::matches_raw(tag, builder.language.as_ref())
     };
 
     fn compile_chain(
@@ -287,6 +271,8 @@ fn apply_table<'a>(
         c.subtable_flags = desc.sub_feature_flags;
         c.first_set = Some(&subtable_cache.glyph_set);
         c.first_digest = subtable_cache.glyph_digest.clone();
+        c.second_set = subtable_cache.second_set.as_ref();
+        c.second_set_gates = subtable_cache.second_set.is_some();
         c.machine_class_cache = Some(&subtable_cache.class_cache);
         c.start_end_safe_to_break = subtable_cache.start_end_safe_to_break;
         c.safe_to_break = safe_to_break.subtable(subtable_cache.safe_to_break)?;
@@ -295,6 +281,15 @@ fn apply_table<'a>(
             message!(
                 c,
                 "skipped chainsubtable {} because no glyph matches",
+                subtable_idx
+            );
+            continue;
+        }
+
+        if !c.buffer_intersects_second() {
+            message!(
+                c,
+                "skipped chainsubtable {} because no completer glyph matches",
                 subtable_idx
             );
             continue;
@@ -326,6 +321,10 @@ fn apply_table<'a>(
             None => {}
         }
         message!(c, "end chainsubtable {}", subtable_idx);
+
+        if !c.buffer.successful {
+            break;
+        }
     }
     if c.buffer_is_reversed {
         c.reverse_buffer();
@@ -349,6 +348,13 @@ where
         num_glyphs: u32,
         filter: impl Fn(u16) -> bool,
     );
+    fn collect_second_glyphs(
+        &self,
+        _num_glyphs: u32,
+        _is_actionable: &dyn Fn(&StateEntry<T>) -> bool,
+    ) -> Option<U32Set> {
+        None
+    }
     fn build_safe_to_break(
         &self,
         accel: &mut SafeToBreakAccel,
@@ -392,6 +398,14 @@ where
         can_advance: &dyn Fn(&StateEntry<T>) -> bool,
     ) -> SafeToBreakSubtable {
         accel.build_extended(self, data, is_actionable, can_advance)
+    }
+
+    fn collect_second_glyphs(
+        &self,
+        num_glyphs: u32,
+        is_actionable: &dyn Fn(&StateEntry<T>) -> bool,
+    ) -> Option<U32Set> {
+        crate::aat::common::collect_second_glyphs(self, num_glyphs, is_actionable)
     }
 }
 
@@ -702,13 +716,8 @@ where
             break;
         }
 
-        if Ctx::can_advance(&entry) {
-            ac.buffer.next_glyph();
-        } else {
-            if ac.buffer.max_ops <= 0 {
-                ac.buffer.next_glyph();
-            }
-            ac.buffer.max_ops -= 1;
+        if !advance_state_machine(ac.buffer, Ctx::can_advance(&entry)) {
+            break;
         }
     }
 
@@ -823,11 +832,9 @@ fn apply_noncontextual(lookup: &aat::LookupU16, ac: &mut AatApplyContext) -> Opt
         if let Some(range_flags) = ac.range_flags.as_ref() {
             if let Some(last_range) = last_range.as_mut() {
                 let mut range = *last_range;
-                if ac.buffer.idx < ac.buffer.len {
-                    let cluster = ac.buffer.cur(0)?.cluster;
-                    range = range_for_cluster(range_flags, range, cluster);
-                    *last_range = range;
-                }
+                let cluster = ac.buffer.info.get(i)?.cluster;
+                range = range_for_cluster(range_flags, range, cluster);
+                *last_range = range;
 
                 if range_flags[range].flags & ac.subtable_flags == 0 {
                     continue;
@@ -1551,6 +1558,7 @@ pub(crate) struct MorphSubtableCache<'a> {
     safe_to_break: SafeToBreakSubtable,
     glyph_set: U32Set,
     glyph_digest: SetDigest,
+    second_set: Option<U32Set>,
     class_cache: ClassCache,
     /// The parsed subtable, or `None` if it is unreadable.
     kind: Option<MorphSubtableKind<'a>>,
@@ -1564,7 +1572,8 @@ fn accelerate_state_machine<T, M, Ctx>(
     start_end_safe_to_break: &mut u64,
     safe_to_break_subtable: &mut SafeToBreakSubtable,
     glyph_set: &mut U32Set,
-) where
+) -> Option<U32Set>
+where
     T: FixedSize + bytemuck::AnyBitPattern,
     M: MorphStateTable<T>,
     Ctx: DriverContext<T>,
@@ -1573,6 +1582,7 @@ fn accelerate_state_machine<T, M, Ctx>(
     *safe_to_break_subtable =
         machine.build_safe_to_break(safe_to_break, data, &Ctx::is_actionable, &Ctx::can_advance);
     collect_initial_glyphs::<T, M, Ctx>(machine, data, glyph_set, num_glyphs);
+    machine.collect_second_glyphs(num_glyphs, &Ctx::is_actionable)
 }
 
 impl<'a> MorphSubtableCache<'a> {
@@ -1608,11 +1618,12 @@ impl<'a> MorphSubtableCache<'a> {
         let mut start_end_safe_to_break = 0u64;
         let mut safe_to_break_subtable = safe_to_break.empty_subtable();
         let mut glyph_set = U32Set::default();
+        let mut second_set = None;
         let kind = subtable.kind().ok();
         if let Some(kind) = &kind {
             match kind {
                 morx::SubtableKind::Rearrangement(table) => {
-                    accelerate_state_machine::<_, _, RearrangementCtx>(
+                    second_set = accelerate_state_machine::<_, _, RearrangementCtx>(
                         table,
                         subtable.data(),
                         num_glyphs,
@@ -1623,7 +1634,11 @@ impl<'a> MorphSubtableCache<'a> {
                     );
                 }
                 morx::SubtableKind::Contextual(table) => {
-                    accelerate_state_machine::<_, _, ContextualCtx<morx::ContextualSubtable<'_>>>(
+                    second_set = accelerate_state_machine::<
+                        _,
+                        _,
+                        ContextualCtx<morx::ContextualSubtable<'_>>,
+                    >(
                         &table.state_table,
                         subtable.data(),
                         num_glyphs,
@@ -1634,21 +1649,22 @@ impl<'a> MorphSubtableCache<'a> {
                     );
                 }
                 morx::SubtableKind::Ligature(table) => {
-                    accelerate_state_machine::<_, _, LigatureCtx<morx::LigatureSubtable<'_>>>(
-                        &table.state_table,
-                        subtable.data(),
-                        num_glyphs,
-                        safe_to_break,
-                        &mut start_end_safe_to_break,
-                        &mut safe_to_break_subtable,
-                        &mut glyph_set,
-                    );
+                    second_set =
+                        accelerate_state_machine::<_, _, LigatureCtx<morx::LigatureSubtable<'_>>>(
+                            &table.state_table,
+                            subtable.data(),
+                            num_glyphs,
+                            safe_to_break,
+                            &mut start_end_safe_to_break,
+                            &mut safe_to_break_subtable,
+                            &mut glyph_set,
+                        );
                 }
                 morx::SubtableKind::NonContextual(ref lookup) => {
                     lookup.collect_glyphs(&mut glyph_set, num_glyphs);
                 }
                 morx::SubtableKind::Insertion(table) => {
-                    accelerate_state_machine::<_, _, InsertionCtx<'_>>(
+                    second_set = accelerate_state_machine::<_, _, InsertionCtx<'_>>(
                         &table.state_table,
                         subtable.data(),
                         num_glyphs,
@@ -1665,6 +1681,7 @@ impl<'a> MorphSubtableCache<'a> {
             safe_to_break: safe_to_break_subtable,
             glyph_digest: set_digest(&glyph_set),
             glyph_set,
+            second_set,
             class_cache: ClassCache::new(),
             kind: kind.map(MorphSubtableKind::Morx),
         }
@@ -1678,11 +1695,12 @@ impl<'a> MorphSubtableCache<'a> {
         let mut start_end_safe_to_break = 0u64;
         let mut safe_to_break_subtable = safe_to_break.empty_subtable();
         let mut glyph_set = U32Set::default();
+        let mut second_set = None;
         let kind = subtable.kind().ok();
         if let Some(kind) = &kind {
             match kind {
                 mort::SubtableKind::Rearrangement(table) => {
-                    accelerate_state_machine::<_, _, RearrangementCtx>(
+                    second_set = accelerate_state_machine::<_, _, RearrangementCtx>(
                         table,
                         subtable.data(),
                         num_glyphs,
@@ -1693,7 +1711,11 @@ impl<'a> MorphSubtableCache<'a> {
                     );
                 }
                 mort::SubtableKind::Contextual(table) => {
-                    accelerate_state_machine::<_, _, ContextualCtx<mort::ContextualSubtable<'_>>>(
+                    second_set = accelerate_state_machine::<
+                        _,
+                        _,
+                        ContextualCtx<mort::ContextualSubtable<'_>>,
+                    >(
                         &table.state_table,
                         subtable.data(),
                         num_glyphs,
@@ -1704,21 +1726,22 @@ impl<'a> MorphSubtableCache<'a> {
                     );
                 }
                 mort::SubtableKind::Ligature(table) => {
-                    accelerate_state_machine::<_, _, LigatureCtx<mort::LigatureSubtable<'_>>>(
-                        &table.state_table,
-                        subtable.data(),
-                        num_glyphs,
-                        safe_to_break,
-                        &mut start_end_safe_to_break,
-                        &mut safe_to_break_subtable,
-                        &mut glyph_set,
-                    );
+                    second_set =
+                        accelerate_state_machine::<_, _, LigatureCtx<mort::LigatureSubtable<'_>>>(
+                            &table.state_table,
+                            subtable.data(),
+                            num_glyphs,
+                            safe_to_break,
+                            &mut start_end_safe_to_break,
+                            &mut safe_to_break_subtable,
+                            &mut glyph_set,
+                        );
                 }
                 mort::SubtableKind::NonContextual(ref lookup) => {
                     lookup.collect_glyphs(&mut glyph_set, num_glyphs);
                 }
                 mort::SubtableKind::Insertion(table) => {
-                    accelerate_state_machine::<_, _, InsertionCtx<'_>>(
+                    second_set = accelerate_state_machine::<_, _, InsertionCtx<'_>>(
                         &table.state_table,
                         subtable.data(),
                         num_glyphs,
@@ -1735,6 +1758,7 @@ impl<'a> MorphSubtableCache<'a> {
             safe_to_break: safe_to_break_subtable,
             glyph_digest: set_digest(&glyph_set),
             glyph_set,
+            second_set,
             class_cache: ClassCache::new(),
             kind: kind.map(MorphSubtableKind::Mort),
         }
@@ -1743,7 +1767,10 @@ impl<'a> MorphSubtableCache<'a> {
     /// The bytes this entry keeps for the life of the font. Its glyph set
     /// and safe-to-break data can be far larger than the subtable.
     pub(crate) fn retained_bytes(&self) -> usize {
-        size_of::<Self>() + set_heap_bytes(&self.glyph_set) + self.safe_to_break.accel_bytes()
+        size_of::<Self>()
+            + set_heap_bytes(&self.glyph_set)
+            + self.second_set.as_ref().map_or(0, set_heap_bytes)
+            + self.safe_to_break.accel_bytes()
     }
 }
 
@@ -1751,6 +1778,153 @@ impl<'a> MorphSubtableCache<'a> {
 mod tests {
     use super::*;
     use read_fonts::{FontData, FontRead};
+
+    #[test]
+    fn non_advancing_machine_fails_the_buffer_when_the_budget_is_spent() {
+        use crate::{font::Font, shape, Buffer, ShapeOptions, ShaperFont, Tag};
+        use alloc::sync::Arc;
+        use read_fonts::{
+            model::{Blob, TableFunction},
+            FontRef, TableProvider,
+        };
+
+        // One Contextual subtable. On `a`, glyph 1, its machine replaces the
+        // glyph by itself and goes from the start state back to the start
+        // state without advancing: a loop that only the buffer's work budget
+        // ends. `b`, glyph 2, is out of the machine's classes.
+        #[rustfmt::skip]
+        let morx: Vec<u8> = vec![
+            0, 2, 0, 0,  0, 0, 0, 1, // version 2, one chain
+            0, 0, 0, 1,  0, 0, 0, 104,  0, 0, 0, 0,  0, 0, 0, 1, // default flags, length, no features, one subtable
+            0, 0, 0, 88,  0x20, 0, 0, 1,  0, 0, 0, 1, // length, Contextual in any direction, flags
+            0, 0, 0, 5,  0, 0, 0, 20,  0, 0, 0, 28,  0, 0, 0, 48, // nClasses, class, state, entry offsets
+            0, 0, 0, 64, // substitution tables at 64
+            0, 8,  0, 1,  0, 1,  0, 4, // class lookup format 8: glyph 1 is class 4
+            0, 0,  0, 0,  0, 0,  0, 0,  0, 1, // state 0: class 4 takes entry 1
+            0, 0,  0, 0,  0, 0,  0, 0,  0, 1, // state 1: class 4 takes entry 1
+            0, 0,  0x00, 0,  0xFF, 0xFF,  0xFF, 0xFF, // entry 0: to state 0
+            0, 0,  0x40, 0,  0xFF, 0xFF,  0, 0, // entry 1: to state 0, DontAdvance, substitute current by table 0
+            0, 0, 0, 4, // substitution table 0 at 4
+            0, 8,  0, 1,  0, 1,  0, 1, // lookup format 8: glyph 1 becomes glyph 1
+        ];
+
+        // Glyphs .notdef, a, b, c, d.
+        let source = FontRef::new(include_bytes!(
+            "../../tests/fonts/in-house/e671efb00d233d04699b796e0495015fa4e73335.ttf"
+        ))
+        .unwrap();
+        let tables = TableFunction::new(Arc::new(move |tag| {
+            if tag == Tag::new(b"morx") {
+                Some(Blob::from(morx.clone()))
+            } else {
+                source
+                    .data_for_tag(tag)
+                    .map(|data| Blob::from(data.as_bytes().to_vec()))
+            }
+        }));
+        let font = Font::new(tables, 0).unwrap();
+        let shaper = ShaperFont::new(&font);
+
+        // A machine that stops advancing spends the buffer's work budget.
+        // The buffer must then report failure, as it does when OpenType
+        // lookups run the budget out, so that the caller can tell.
+        for (text, successful) in [("b", true), ("ab", false)] {
+            let mut buffer = Buffer::new();
+            buffer.push_str(text);
+            buffer.guess_segment_properties();
+            let _ = shape(&shaper, &mut buffer, ShapeOptions::new());
+            assert_eq!(buffer.successful, successful, "{text}");
+        }
+    }
+
+    #[test]
+    fn second_gate_skips_incomplete_rearrangements_and_preserves_output() {
+        #[rustfmt::skip]
+        let words = [
+            0u16, 6, 0, 16, 0, 26, 0, 50, // extended header
+            8, 1, 2, 4, 5, // glyphs 1, 2 -> classes 4, 5
+            0, 0, 0, 0, 1, 0, // state 0
+            0, 0, 0, 0, 1, 2, // state 1
+            0, 0, // entry 0: return to start
+            1, 0x8000, // entry 1: mark first
+            0, 0x2003, // entry 2: mark last, swap first and last
+        ];
+        let data: Vec<_> = words.iter().flat_map(|word| word.to_be_bytes()).collect();
+        let mut bytes = Vec::new();
+        bytes.extend((12 + data.len() as u32).to_be_bytes());
+        bytes.extend(0u32.to_be_bytes()); // Rearrangement coverage.
+        bytes.extend(1u32.to_be_bytes()); // Feature flags.
+        bytes.extend(data);
+        let subtable = morx::Subtable::read(FontData::new(&bytes)).unwrap();
+        let mut accel = SafeToBreakAccel::default();
+        let cache = MorphSubtableCache::new_morx(&subtable, 4, &mut accel);
+        assert_eq!(
+            cache
+                .second_set
+                .as_ref()
+                .unwrap()
+                .iter()
+                .collect::<Vec<_>>(),
+            [2]
+        );
+        let mut caches = [cache];
+        let descriptors = [MorphSubtableCache::descriptor_morx(0, &subtable)];
+        let map = AatMap {
+            chain_flags: vec![vec![RangeFlags {
+                flags: 1,
+                cluster_first: 0,
+                cluster_last: u32::MAX,
+            }]],
+            ..AatMap::default()
+        };
+        let font = crate::Font::new(
+            include_bytes!("../../tests/fonts/text-rendering-tests/TestMORXOne.ttf").to_vec(),
+            0,
+        )
+        .unwrap();
+        let shaper_font = crate::ShaperFont::new(&font);
+        let plan = crate::ShapePlan::new(&font, crate::Direction::LeftToRight, None, None, &[]);
+        let mut gated_output = Vec::new();
+        for gated in [true, false] {
+            if !gated {
+                caches[0].second_set = None;
+            }
+            for glyphs in [&[1, 3][..], &[1, 3, 3, 3], &[1, 2], &[1, 2, 3, 3]] {
+                let mut buffer = crate::Buffer::new();
+                buffer.push_codepoints(glyphs);
+                buffer.set_direction(crate::Direction::LeftToRight);
+                buffer.set_flags(crate::BufferFlags::PRODUCE_UNSAFE_TO_CONCAT);
+                buffer.unsafe_to_concat(None, None);
+                let mut c = AatApplyContext::new(
+                    &plan,
+                    shaper_font.layout(),
+                    crate::Scale::default(),
+                    &mut buffer,
+                    #[cfg(feature = "tracing")]
+                    &shaper_font,
+                );
+                c.setup_buffer_glyph_set();
+                apply_table(&mut c, &map, &accel, &caches, &descriptors).unwrap();
+                let skipped = gated && !glyphs.contains(&2);
+                assert_eq!(c.buffer.idx, if skipped { 0 } else { glyphs.len() });
+                let output: Vec<_> = c
+                    .buffer
+                    .glyph_infos()
+                    .iter()
+                    .map(|info| (info.glyph_id, info.cluster, info.flags()))
+                    .collect();
+                if glyphs.contains(&2) {
+                    assert_eq!(output[0].0, 2);
+                    assert_eq!(output[1].0, 1);
+                }
+                if gated {
+                    gated_output.push(output);
+                } else {
+                    assert_eq!(gated_output.remove(0), output);
+                }
+            }
+        }
+    }
 
     #[test]
     fn legacy_negative_states_rearrange_and_check_end_of_text() {
@@ -1774,6 +1948,12 @@ mod tests {
                 0, 14, 0x20, 3, // entry 2: swap first/last, stay in state -1
             ];
             let machine = StateTable::<NoPayload>::read(FontData::new(&data)).unwrap();
+            assert!(MorphStateTable::collect_second_glyphs(
+                &machine,
+                4,
+                &RearrangementCtx::is_actionable,
+            )
+            .is_none());
             let mut accel = SafeToBreakAccel::default();
             let subtable = accel.build_legacy(
                 &machine,
@@ -1836,6 +2016,7 @@ mod tests {
         let subtable = morx::Subtable::read(FontData::new(&bytes)).unwrap();
         let mut accel = SafeToBreakAccel::default();
         let cache = MorphSubtableCache::new_morx(&subtable, 65535, &mut accel);
+        assert!(cache.second_set.is_none());
         assert_eq!(cache.glyph_set.len(), 65535);
         assert!(cache.glyph_set.contains(0));
         assert!(cache.glyph_set.contains(65534));
@@ -1855,6 +2036,7 @@ mod tests {
         bytes.extend(legacy_lookup);
         let subtable = mort::Subtable::read(FontData::new(&bytes)).unwrap();
         let cache = MorphSubtableCache::new_mort(&subtable, 1000, &mut accel);
+        assert!(cache.second_set.is_none());
         assert_eq!(cache.glyph_set.len(), 1000);
         assert!((0..1000).all(|glyph| cache.glyph_set.contains(glyph)));
         assert!(!cache.glyph_set.contains(1000));

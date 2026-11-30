@@ -9,11 +9,12 @@ use crate::budget::{Budget, Exhausted};
 use crate::buffer::{Buffer, GlyphPosition, HB_BUFFER_SCRATCH_FLAG_HAS_GPOS_ATTACHMENT};
 use crate::hint::{Likely, LikelyOk};
 use crate::ot::apply::{ApplyContext, MappingCache, MatchResult, SkippingIterator};
-use crate::ot::gpos::attach_type;
+use crate::ot::gpos::{attach_type, cross_offset};
 use crate::ot::layout::MAX_NESTING_LEVEL;
 use crate::ot::lookup_flags;
 use crate::set_digest::SetDigest;
 use crate::Direction;
+use crate::Scale;
 use alloc::{boxed::Box, vec::Vec};
 use core::ops::Range;
 use read_fonts::tables::gpos::{
@@ -967,8 +968,19 @@ impl<'a> CursivePos1<'a> {
             ctx.buffer.successful = false;
             return None;
         };
-        let (exit_x, exit_y) = (ctx.scale_x(exit_x), ctx.scale_y(exit_y));
-        let (entry_x, entry_y) = (ctx.scale_x(entry_x), ctx.scale_y(entry_y));
+        let (exit_x, exit_y) = (
+            ctx.scale.scale_x_unrounded(exit_x),
+            ctx.scale.scale_y_unrounded(exit_y),
+        );
+        let (entry_x, entry_y) = (
+            ctx.scale.scale_x_unrounded(entry_x),
+            ctx.scale.scale_y_unrounded(entry_y),
+        );
+        // Round the difference, rather than subtracting rounded anchors.
+        let mut x_offset = Scale::round(entry_x - exit_x);
+        let mut y_offset = Scale::round(entry_y - exit_y);
+        let (exit_x, exit_y) = (Scale::round(exit_x), Scale::round(exit_y));
+        let (entry_x, entry_y) = (Scale::round(entry_x), Scale::round(entry_y));
 
         let direction = ctx.buffer.direction;
         let j = ctx.buffer.idx;
@@ -1013,8 +1025,6 @@ impl<'a> CursivePos1<'a> {
         // stays on the baseline; right to left, the common Arabic case, the
         // later glyph is the parent.
         let (mut child, mut parent) = (i, j);
-        let mut x_offset = entry_x.saturating_sub(exit_x);
-        let mut y_offset = entry_y.saturating_sub(exit_y);
         // The low 16 bits of the props are the lookup flags.
         if ctx.lookup_props as u16 & lookup_flags::RIGHT_TO_LEFT == 0 {
             core::mem::swap(&mut child, &mut parent);
@@ -1134,7 +1144,7 @@ fn attach_mark(
     let x_offset = ctx.scale_x(base_x - mark_x);
     let y_offset = ctx.scale_y(base_y - mark_y);
     // Resolve the base first so a bad index leaves the buffer untouched.
-    let base_offset = cross_offset(ctx.buffer, base_pos)?;
+    let base_offset = cross_offset(ctx.buffer, base_pos, false)?;
     ctx.buffer
         .unsafe_to_break(Some(base_pos), Some(ctx.buffer.idx + 1));
     let horizontal = ctx.buffer.direction.is_horizontal();
@@ -1173,40 +1183,6 @@ fn attach_mark(
     Some(())
 }
 
-/// The cross-direction offset of the glyph at `index`, summed along its
-/// cursive chain.
-fn cross_offset(buffer: &Buffer, mut index: usize) -> Option<i32> {
-    let direction = buffer.direction;
-    let pos = buffer.pos.get(..buffer.len).unwrap_or_default();
-    let cross = |p: &GlyphPosition| {
-        if direction.is_horizontal() {
-            p.y_offset
-        } else {
-            p.x_offset
-        }
-    };
-    let mut this = pos.get(index).likely()?;
-    let mut offset = cross(this);
-    // An acyclic chain has at most len - 1 links. Cursive lookups with
-    // different flags can form a cycle, so bound the walk by the glyph
-    // count, as HarfBuzz does.
-    for _ in 1..pos.len() {
-        if this.attach_type() & attach_type::CURSIVE == 0 || this.attach_chain() == 0 {
-            break;
-        }
-        // Stop at a parent outside the buffer.
-        let Some(parent) = index
-            .checked_add_signed(isize::from(this.attach_chain()))
-            .and_then(|parent| Some((parent, pos.get(parent)?)))
-        else {
-            break;
-        };
-        (index, this) = parent;
-        offset = offset.saturating_add(cross(this));
-    }
-    Some(offset)
-}
-
 /// Searches back from the current glyph for the base a mark attaches to,
 /// remembering the result for the marks that follow.
 fn find_mark_base(
@@ -1225,7 +1201,7 @@ fn find_mark_base(
     iter.set_lookup_props(u32::from(lookup_flags::IGNORE_MARKS));
     let mut j = iter.buffer.idx;
     while j > last_base_until as usize {
-        let mut matched = iter.match_at(j - 1);
+        let mut matched = iter.match_at(j - 1, 0);
         // https://github.com/harfbuzz/harfbuzz/issues/4124
         if matched == MatchResult::Match
             && accept(iter.buffer, j - 1) != Some(true)
@@ -1237,8 +1213,12 @@ fn find_mark_base(
         {
             matched = MatchResult::Skip;
         }
-        if matched == MatchResult::Match {
-            last_base = j as i32 - 1;
+        if matched != MatchResult::Skip {
+            last_base = if matched == MatchResult::Match {
+                j as i32 - 1
+            } else {
+                -1
+            };
             break;
         }
         j -= 1;
@@ -1693,11 +1673,15 @@ mod tests {
             buffer.pos[i].set_attach_chain(chain);
         }
 
-        assert_eq!(cross_offset(&buffer, 2), Some(40));
+        assert_eq!(cross_offset(&buffer, 2, false), Some(40));
 
         // A chain that ends is summed once per link.
         buffer.pos[0].set_attach_chain(0);
-        assert_eq!(cross_offset(&buffer, 2), Some(30));
+        assert_eq!(cross_offset(&buffer, 2, false), Some(30));
+
+        // AAT stores attachment chains in the original buffer order.
+        buffer.pos[..buffer.len].reverse();
+        assert_eq!(cross_offset(&buffer, 1, true), Some(30));
     }
 
     #[test]

@@ -23,11 +23,21 @@ use read_fonts::{ReadError, TableProvider};
 use crate::common::hr_glyph_extents_t;
 use crate::common::{
     hr_bool_t, hr_direction_t, hr_language_t, hr_position_t, hr_script_t, hr_tag_t, ot_round,
-    script_to_rust, tag_from_rust, tag_to_rust, HR_DIRECTION_LTR, HR_DIRECTION_RTL,
+    script_to_rust, tag_from_rust, tag_to_rust, write_out, Page, HR_DIRECTION_LTR,
+    HR_DIRECTION_RTL,
+};
+use crate::common::{
+    HR_SCRIPT_BENGALI, HR_SCRIPT_DEVANAGARI, HR_SCRIPT_DOGRA, HR_SCRIPT_GUJARATI,
+    HR_SCRIPT_GUNJALA_GONDI, HR_SCRIPT_GURMUKHI, HR_SCRIPT_LIMBU, HR_SCRIPT_MARCHEN,
+    HR_SCRIPT_MEETEI_MAYEK, HR_SCRIPT_MODI, HR_SCRIPT_NANDINAGARI, HR_SCRIPT_NEWA,
+    HR_SCRIPT_PHAGS_PA, HR_SCRIPT_SHARADA, HR_SCRIPT_SIDDHAM, HR_SCRIPT_SOYOMBO,
+    HR_SCRIPT_SYLOTI_NAGRI, HR_SCRIPT_TAKRI, HR_SCRIPT_TIBETAN, HR_SCRIPT_TIRHUTA,
+    HR_SCRIPT_ZANABAZAR_SQUARE,
 };
 use crate::face::hr_face_t;
 use crate::font::{hr_font_get_glyph_extents, hr_font_get_nominal_glyph, hr_font_t};
 use crate::object;
+use crate::ot_tag::script_from_ot_tag;
 use crate::set::hr_set_t;
 
 /// The OpenType substitution table tag.
@@ -73,7 +83,7 @@ fn feature_list(face: &hr_face_t, table_tag: hr_tag_t) -> Option<FeatureList<'_>
 /// writes `HR_OT_LAYOUT_NO_SCRIPT_INDEX` and a zero tag to the outputs.
 ///
 /// # Safety
-/// `face` must be null or live; `script_tags` must hold `script_count` tags
+/// `face` must be live; `script_tags` must hold `script_count` tags
 /// when non-null. Both output pointers must be null or writable.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_layout_table_select_script(
@@ -84,12 +94,19 @@ pub unsafe extern "C" fn hr_ot_layout_table_select_script(
     script_index: *mut c_uint,
     chosen_script: *mut hr_tag_t,
 ) -> hr_bool_t {
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     let list = script_list(face, table_tag);
     let records = list.as_ref().map_or(&[][..], |list| list.script_records());
     let requested = if script_tags.is_null() {
         &[][..]
     } else {
+        // SAFETY: `from_raw_parts` needs `script_tags` non-null, aligned, and
+        // pointing to `script_count` tags that are set, lie in one
+        // allocation, and are not written while the slice is used. It is
+        // not null in this branch, and this function's contract has it hold
+        // `script_count` tags. This call writes only the two outputs, and
+        // only after the slice's last use, in working out `selected`.
         unsafe { core::slice::from_raw_parts(script_tags, script_count as usize) }
     };
     let fallbacks = [
@@ -108,12 +125,11 @@ pub unsafe extern "C" fn hr_ot_layout_table_select_script(
                 .map(|index| (index as c_uint, tag, requested))
         });
     let (index, tag, requested) = selected.unwrap_or((HR_OT_LAYOUT_NO_SCRIPT_INDEX, 0, false));
-    if let Some(output) = unsafe { script_index.as_mut() } {
-        *output = index;
-    }
-    if let Some(output) = unsafe { chosen_script.as_mut() } {
-        *output = tag;
-    }
+    // SAFETY: `script_index` is `NULL` or writable by this function's contract.
+    unsafe { write_out(script_index, index) };
+    // SAFETY: `chosen_script` is `NULL` or writable by this function's
+    // contract.
+    unsafe { write_out(chosen_script, tag) };
     requested.into()
 }
 
@@ -121,10 +137,11 @@ pub unsafe extern "C" fn hr_ot_layout_table_select_script(
 ///
 /// Copies tags starting at `start_offset`, including duplicates. When both
 /// array and count are non-null, the count gives capacity on entry and the
-/// number written on return. A null array leaves the count unchanged.
+/// number written on return. A null array sets the count to zero without
+/// reading it; the README has the rule for a count and its array.
 ///
 /// # Safety
-/// `face` must be null or live; `feature_count` must be null or writable;
+/// `face` must be live; `feature_count` must be null or writable;
 /// `feature_tags` must hold the input capacity when non-null.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_layout_table_get_feature_tags(
@@ -134,27 +151,23 @@ pub unsafe extern "C" fn hr_ot_layout_table_get_feature_tags(
     feature_count: *mut c_uint,
     feature_tags: *mut hr_tag_t,
 ) -> c_uint {
+    // SAFETY: `Page::new` needs the count null or writable, and, with
+    // neither pointer null, set to a number of tags the array is writable
+    // for, until the page is dropped, which is before this returns. This
+    // function's contract has `feature_count` null or writable and a
+    // non-null `feature_tags` hold the capacity it gives on entry, which
+    // the README has the caller set before the call.
+    let page = unsafe { Page::new(feature_count, feature_tags) };
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     let list = feature_list(face, table_tag);
     let records = list.as_ref().map_or(&[][..], |list| list.feature_records());
-    if !feature_tags.is_null() {
-        if let Some(count) = unsafe { feature_count.as_mut() } {
-            let mut written = 0;
-            for record in records
-                .iter()
-                .skip(start_offset as usize)
-                .take(*count as usize)
-            {
-                unsafe {
-                    feature_tags
-                        .add(written)
-                        .write(tag_from_rust(record.feature_tag()));
-                };
-                written += 1;
-            }
-            *count = written as c_uint;
-        }
-    }
+    page.fill(
+        records
+            .iter()
+            .skip(start_offset as usize)
+            .map(|record| tag_from_rust(record.feature_tag())),
+    );
     records.len() as c_uint
 }
 
@@ -165,7 +178,7 @@ pub unsafe extern "C" fn hr_ot_layout_table_get_feature_tags(
 /// table-wide index, or `HR_OT_LAYOUT_NO_FEATURE_INDEX` on failure.
 ///
 /// # Safety
-/// `face` must be null or live; `feature_index` must be null or writable.
+/// `face` must be live; `feature_index` must be null or writable.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_layout_language_find_feature(
     face: *mut hr_face_t,
@@ -175,6 +188,7 @@ pub unsafe extern "C" fn hr_ot_layout_language_find_feature(
     feature_tag: hr_tag_t,
     feature_index: *mut c_uint,
 ) -> hr_bool_t {
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     let found = (|| {
         let scripts = script_list(face, table_tag)?;
@@ -202,18 +216,20 @@ pub unsafe extern "C" fn hr_ot_layout_language_find_feature(
             (tag == feature_tag).then_some(index as c_uint)
         })
     })();
-    if let Some(output) = unsafe { feature_index.as_mut() } {
-        *output = found.unwrap_or(HR_OT_LAYOUT_NO_FEATURE_INDEX);
-    }
+    let index = found.unwrap_or(HR_OT_LAYOUT_NO_FEATURE_INDEX);
+    // SAFETY: `feature_index` is `NULL` or writable by this function's
+    // contract.
+    unsafe { write_out(feature_index, index) };
     found.is_some().into()
 }
 
 /// Returns whether the face has a readable GSUB table.
 ///
 /// # Safety
-/// `face` must be `NULL` or live.
+/// `face` must be live.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_layout_has_substitution(face: *mut hr_face_t) -> hr_bool_t {
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     face.font()
         .is_some_and(|font| font.tables().gsub().is_ok())
@@ -223,9 +239,10 @@ pub unsafe extern "C" fn hr_ot_layout_has_substitution(face: *mut hr_face_t) -> 
 /// Returns whether the face has a readable GPOS table.
 ///
 /// # Safety
-/// `face` must be `NULL` or live.
+/// `face` must be live.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_layout_has_positioning(face: *mut hr_face_t) -> hr_bool_t {
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     face.font()
         .is_some_and(|font| font.tables().gpos().is_ok())
@@ -235,12 +252,13 @@ pub unsafe extern "C" fn hr_ot_layout_has_positioning(face: *mut hr_face_t) -> h
 /// Returns the number of lookups in GSUB or GPOS.
 ///
 /// # Safety
-/// `face` must be `NULL` or live.
+/// `face` must be live.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_layout_table_get_lookup_count(
     face: *mut hr_face_t,
     table_tag: hr_tag_t,
 ) -> c_uint {
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     let Some(font) = face.font() else { return 0 };
     match table_tag {
@@ -261,16 +279,47 @@ pub unsafe extern "C" fn hr_ot_layout_table_get_lookup_count(
 }
 
 #[derive(Clone, Copy)]
-struct SetTarget(*mut hr_set_t);
+struct SetTarget(
+    // Safety invariant: `NULL`, or a live set. If the set is not marked
+    // immutable and its reference count is above zero, nothing else holds a
+    // reference to it while a method of this type runs.
+    *mut hr_set_t,
+);
 
 impl SetTarget {
+    /// A target that collects nothing.
+    fn none() -> Self {
+        // `NULL` always satisfies the invariant.
+        Self(core::ptr::null_mut())
+    }
+
+    /// # Safety
+    ///
+    /// `set` must be `NULL` or a live set, and must stay live for as long as
+    /// the target or a copy of it is used.
+    ///
+    /// If the set accepts changes, nothing else may hold a reference to it
+    /// while a method of either runs. A set that does not may be shared:
+    /// one marked immutable or whose reference count is not above zero,
+    /// which is the empty set, and any set releasing its last reference.
+    unsafe fn new(set: *mut hr_set_t) -> Self {
+        Self(set)
+    }
+
     fn add(self, glyph: u32) {
+        // SAFETY: `as_mutable` takes `NULL` or a live set, which the
+        // invariant gives it, and what it returns must not be aliased. It
+        // returns `None`, before making any exclusive reference, for a set
+        // marked immutable or whose reference count is not above zero. For
+        // any other set the invariant leaves no reference but this one,
+        // which ends with the call.
         if let Some(set) = unsafe { object::as_mutable(self.0) } {
             set.add(glyph);
         }
     }
 
     fn include_all_glyphs(self) {
+        // SAFETY: as in `add`.
         if let Some(set) = unsafe { object::as_mutable(self.0) } {
             // An inverted empty set represents a conservative superset in
             // constant space, including IDs not backed by MAXP or metrics.
@@ -436,9 +485,9 @@ fn collect_nested_substitutions(
         if !collect_substitution(
             nested,
             lookup_list,
-            SetTarget(core::ptr::null_mut()),
-            SetTarget(core::ptr::null_mut()),
-            SetTarget(core::ptr::null_mut()),
+            SetTarget::none(),
+            SetTarget::none(),
+            SetTarget::none(),
             output,
             budget,
             nested_seen,
@@ -911,7 +960,8 @@ fn collect_positioning(
 /// include every set value, represented by an inverted empty set.
 ///
 /// # Safety
-/// `face` and each non-`NULL` set must be live. Output sets may be the same.
+/// `face` must be live, and each non-`NULL` set must be live. Output
+/// sets may be the same.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_layout_lookup_collect_glyphs(
     face: *mut hr_face_t,
@@ -922,13 +972,25 @@ pub unsafe extern "C" fn hr_ot_layout_lookup_collect_glyphs(
     glyphs_after: *mut hr_set_t,
     glyphs_output: *mut hr_set_t,
 ) {
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     let Some(font) = face.font() else { return };
     // Each insertion borrows its destination separately, so output pointers may alias.
-    let before = SetTarget(glyphs_before);
-    let input = SetTarget(glyphs_input);
-    let after = SetTarget(glyphs_after);
-    let output = SetTarget(glyphs_output);
+    // SAFETY: by this function's contract each pointer is `NULL` or a live
+    // set, and stays so for this call, which is all the targets are used
+    // for. A set that accepts changes is modified here, and a set must not
+    // be modified while another thread accesses it, so nothing elsewhere
+    // holds a reference to it; nothing in this call takes one but the
+    // targets' own methods, one call at a time. A set that accepts none,
+    // like the empty set, may be in use anywhere, which the targets allow.
+    let (before, input, after, output) = unsafe {
+        (
+            SetTarget::new(glyphs_before),
+            SetTarget::new(glyphs_input),
+            SetTarget::new(glyphs_after),
+            SetTarget::new(glyphs_output),
+        )
+    };
     let complete = match table_tag {
         GSUB_TAG => font.tables().gsub().ok().and_then(|table| {
             let list = table.lookup_list().ok()?;
@@ -1046,7 +1108,7 @@ fn baseline(
 /// Returns false without changing `coord` when the font has no such baseline.
 ///
 /// # Safety
-/// `font` must be `NULL` or a live font, and `coord` must be `NULL` or writable.
+/// `font` must be a live font, and `coord` must be `NULL` or writable.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_layout_get_baseline(
     font: *mut hr_font_t,
@@ -1056,13 +1118,13 @@ pub unsafe extern "C" fn hr_ot_layout_get_baseline(
     _language_tag: hr_tag_t,
     coord: *mut hr_position_t,
 ) -> hr_bool_t {
+    // SAFETY: `font` is `NULL`, or live by this function's contract.
     let font = unsafe { object::or_empty(font.cast_const()) };
     let Some(value) = baseline(font, baseline_tag, direction, script_tag) else {
         return 0;
     };
-    if let Some(coord) = unsafe { coord.as_mut() } {
-        *coord = value;
-    }
+    // SAFETY: `coord` is `NULL` or writable by this function's contract.
+    unsafe { write_out(coord, value) };
     1
 }
 
@@ -1103,12 +1165,12 @@ pub unsafe extern "C" fn hr_ot_layout_get_baseline2(
     _language: hr_language_t,
     coord: *mut hr_position_t,
 ) -> hr_bool_t {
+    // SAFETY: `font` is `NULL`, or live by this function's contract.
     let state = unsafe { object::or_empty(font.cast_const()) };
     let selected = selected_base_script(state, direction, script);
     if let Some(value) = baseline(state, baseline_tag, direction, tag_from_rust(selected)) {
-        if let Some(coord) = unsafe { coord.as_mut() } {
-            *coord = value;
-        }
+        // SAFETY: `coord` is `NULL` or writable by this function's contract.
+        unsafe { write_out(coord, value) };
         1
     } else {
         0
@@ -1140,12 +1202,23 @@ fn extents(font: &hr_font_t, direction: hr_direction_t) -> (i32, i32) {
     }
 }
 
+/// The extents of the glyph the font has for a character, as the font's
+/// callbacks give them when it has any.
+///
+/// # Safety
+///
+/// `font` must be `NULL` or a live font.
 unsafe fn glyph_top(font: *mut hr_font_t, ch: u32) -> Option<hr_glyph_extents_t> {
     let mut glyph = 0;
+    // SAFETY: `hr_font_get_nominal_glyph` takes a `NULL` or live font, which
+    // this function requires `font` to be, and a `NULL` or writable `glyph`,
+    // which a pointer to the local is.
     if unsafe { hr_font_get_nominal_glyph(font, ch, &raw mut glyph) } == 0 {
         return None;
     }
     let mut extents = hr_glyph_extents_t::default();
+    // SAFETY: as above, with `hr_font_get_glyph_extents` asking the same of
+    // `font` and of `extents`, which also points to a local.
     if unsafe { hr_font_get_glyph_extents(font, glyph, &raw mut extents) } == 0 {
         return None;
     }
@@ -1153,12 +1226,20 @@ unsafe fn glyph_top(font: *mut hr_font_t, ch: u32) -> Option<hr_glyph_extents_t>
 }
 
 /// Synthesizes a baseline when `BASE` does not provide one.
+///
+/// # Safety
+///
+/// `font_ptr` must be `NULL` or a live font.
 unsafe fn baseline_with_fallback(
     font_ptr: *mut hr_font_t,
     baseline_tag: hr_ot_layout_baseline_tag_t,
     direction: hr_direction_t,
     script_tag: hr_tag_t,
 ) -> hr_position_t {
+    // SAFETY: `font_ptr` is `NULL` or a live font, as this function requires.
+    // The reference is used before and after `glyph_top` runs the font's
+    // callbacks; the README forbids a callback to modify or free the font
+    // it is handed.
     let font = unsafe { object::or_empty(font_ptr.cast_const()) };
     if let Some(value) = baseline(font, baseline_tag, direction, script_tag) {
         return value;
@@ -1173,6 +1254,9 @@ unsafe fn baseline_with_fallback(
         HR_OT_LAYOUT_BASELINE_TAG_ROMAN => 0,
         HR_OT_LAYOUT_BASELINE_TAG_MATH => {
             if horizontal {
+                // SAFETY: both calls to `glyph_top` take `font_ptr`, which
+                // this function requires to be what `glyph_top` asks for:
+                // `NULL` or a live font.
                 if let Some(extents) = unsafe {
                     glyph_top(font_ptr, 0x2212).or_else(|| glyph_top(font_ptr, b'-' as u32))
                 } {
@@ -1213,6 +1297,8 @@ unsafe fn baseline_with_fallback(
         }
         HR_OT_LAYOUT_BASELINE_TAG_IDEO_FACE_TOP_OR_RIGHT
         | HR_OT_LAYOUT_BASELINE_TAG_IDEO_FACE_BOTTOM_OR_LEFT => {
+            // SAFETY: the call takes the `font_ptr` this one was given,
+            // which this function requires to be `NULL` or a live font.
             let top = unsafe {
                 baseline_with_fallback(
                     font_ptr,
@@ -1221,6 +1307,7 @@ unsafe fn baseline_with_fallback(
                     script_tag,
                 )
             };
+            // SAFETY: as for `top`.
             let bottom = unsafe {
                 baseline_with_fallback(
                     font_ptr,
@@ -1257,26 +1344,52 @@ unsafe fn baseline_with_fallback(
                         HR_OT_LAYOUT_BASELINE_TAG_IDEO_FACE_BOTTOM_OR_LEFT,
                     )
                 };
+            // SAFETY: the call takes the `font_ptr` this one was given,
+            // which this function requires to be `NULL` or a live font.
             let top = unsafe { baseline_with_fallback(font_ptr, top_tag, direction, script_tag) };
+            // SAFETY: as for `top`.
             let bottom =
                 unsafe { baseline_with_fallback(font_ptr, bottom_tag, direction, script_tag) };
             ((i64::from(top) + i64::from(bottom)) / 2) as i32
         }
         HR_OT_LAYOUT_BASELINE_TAG_HANGING => {
-            let ch = match script_tag.to_be_bytes() {
-                [b'B', b'e', b'n', b'g'] => 0x0995,
-                [b'D', b'e', b'v', b'a'] => 0x0915,
-                [b'G', b'u', b'j', b'r'] => 0x0a95,
-                [b'G', b'u', b'r', b'u'] => 0x0a15,
-                [b'T', b'i', b'b', b't'] => 0x0f40,
+            // The top of a letter of the script stands in for its hanging
+            // baseline. The list is HarfBuzz's, and matches the scripts
+            // `hr_ot_layout_get_horizontal_baseline_tag_for_script` gives a
+            // hanging baseline.
+            let ch = match script_from_ot_tag(script_tag) {
+                HR_SCRIPT_BENGALI => 0x0995,
+                HR_SCRIPT_DEVANAGARI => 0x0915,
+                HR_SCRIPT_GUJARATI => 0x0a95,
+                HR_SCRIPT_GURMUKHI => 0x0a15,
+                HR_SCRIPT_TIBETAN => 0x0f40,
+                HR_SCRIPT_LIMBU => 0x1901,
+                HR_SCRIPT_SYLOTI_NAGRI => 0xa807,
+                HR_SCRIPT_PHAGS_PA => 0xa840,
+                HR_SCRIPT_MEETEI_MAYEK => 0xabc0,
+                HR_SCRIPT_SHARADA => 0x11191,
+                HR_SCRIPT_TAKRI => 0x1168c,
+                HR_SCRIPT_MODI => 0x1160e,
+                HR_SCRIPT_SIDDHAM => 0x11590,
+                HR_SCRIPT_TIRHUTA => 0x1148f,
+                HR_SCRIPT_MARCHEN => 0x11c72,
+                HR_SCRIPT_NEWA => 0x1140e,
+                HR_SCRIPT_SOYOMBO => 0x11a5c,
+                HR_SCRIPT_ZANABAZAR_SQUARE => 0x11a0b,
+                HR_SCRIPT_DOGRA => 0x1180a,
+                HR_SCRIPT_GUNJALA_GONDI => 0x11d6c,
+                HR_SCRIPT_NANDINAGARI => 0x119b0,
                 _ => 0,
             };
             if horizontal && ch != 0 {
+                // SAFETY: `glyph_top` takes a `NULL` or live font, which this
+                // function requires `font_ptr` to be.
                 if let Some(extents) = unsafe { glyph_top(font_ptr, ch) } {
                     return extents.y_bearing;
                 }
             }
-            span.saturating_mul(6) / 10
+            // Six tenths of the em. Wide enough not to overflow at any scale.
+            (i64::from(span) * 6 / 10) as i32
         }
         _ => 0,
     }
@@ -1285,7 +1398,7 @@ unsafe fn baseline_with_fallback(
 /// Reads a baseline or synthesizes one when absent from `BASE`.
 ///
 /// # Safety
-/// `font` must be `NULL` or a live font; `coord` must point to writable storage.
+/// `font` must be a live font; `coord` must point to writable storage.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_layout_get_baseline_with_fallback(
     font: *mut hr_font_t,
@@ -1295,9 +1408,14 @@ pub unsafe extern "C" fn hr_ot_layout_get_baseline_with_fallback(
     _language_tag: hr_tag_t,
     coord: *mut hr_position_t,
 ) {
-    if let Some(coord) = unsafe { coord.as_mut() } {
-        *coord = unsafe { baseline_with_fallback(font, baseline_tag, direction, script_tag) };
+    if coord.is_null() {
+        return;
     }
+    // SAFETY: `font` is `NULL`, or live by this function's contract,
+    // which is all `baseline_with_fallback` asks.
+    let value = unsafe { baseline_with_fallback(font, baseline_tag, direction, script_tag) };
+    // SAFETY: `coord` is writable by this function's contract.
+    unsafe { write_out(coord, value) };
 }
 
 /// Reads or synthesizes a baseline using a Unicode script.
@@ -1313,16 +1431,19 @@ pub unsafe extern "C" fn hr_ot_layout_get_baseline_with_fallback2(
     _language: hr_language_t,
     coord: *mut hr_position_t,
 ) {
-    let Some(coord) = (unsafe { coord.as_mut() }) else {
-        return;
-    };
-    let state = unsafe { object::or_empty(font.cast_const()) };
-    let selected = selected_base_script(state, direction, script);
-    if let Some(value) = baseline(state, baseline_tag, direction, tag_from_rust(selected)) {
-        *coord = value;
+    if coord.is_null() {
         return;
     }
-    *coord = unsafe { baseline_with_fallback(font, baseline_tag, direction, script) };
+    // SAFETY: `font` is `NULL`, or live by this function's contract.
+    let state = unsafe { object::or_empty(font.cast_const()) };
+    // From here on the script is an OpenType tag, the one `BASE` is asked
+    // for, as it is for `hr_ot_layout_get_baseline_with_fallback`.
+    let selected = tag_from_rust(selected_base_script(state, direction, script));
+    // SAFETY: `font` is `NULL`, or live by this function's contract,
+    // which is all `baseline_with_fallback` asks.
+    let value = unsafe { baseline_with_fallback(font, baseline_tag, direction, selected) };
+    // SAFETY: `coord` is writable by this function's contract.
+    unsafe { write_out(coord, value) };
 }
 
 #[cfg(test)]
@@ -1382,7 +1503,7 @@ mod budget_tests {
             limit,
             spent: &spent,
         };
-        let none = SetTarget(core::ptr::null_mut());
+        let none = SetTarget::none();
         let result = collect_substitution(
             lookup_list.lookups().get(0).unwrap(),
             &lookup_list,
@@ -1398,6 +1519,7 @@ mod budget_tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "only counts collection steps, slowly under Miri")]
     fn null_contextual_rule_sets_consume_collection_work() {
         for lookup_type in [5, 6] {
             for format in [1, 2] {
@@ -1446,8 +1568,9 @@ mod budget_tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "only counts collection steps, slowly under Miri")]
     fn reversed_coverage_ranges_consume_collection_work() {
-        let none = SetTarget(core::ptr::null_mut());
+        let none = SetTarget::none();
         for format in [2, 4] {
             let data = reversed_ranges(format, false);
             let coverage = CoverageTable::read(FontData::new(&data)).unwrap();
@@ -1485,12 +1608,13 @@ mod budget_tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "only counts collection steps, slowly under Miri")]
     fn reversed_class_ranges_and_overflowed_glyphs_consume_collection_work() {
         let mut overflowed = vec![0, 3, 0xFF, 0xFF, 0xFF, 0, 3, 0xE8];
         for _ in 0..1000 {
             overflowed.extend([0, 0, 1]);
         }
-        let none = SetTarget(core::ptr::null_mut());
+        let none = SetTarget::none();
         for data in [
             reversed_ranges(2, true),
             reversed_ranges(4, true),
@@ -1522,6 +1646,7 @@ mod budget_tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "only counts collection steps, slowly under Miri")]
     fn unreadable_extension_headers_consume_collection_work() {
         let count = 1000u16;
         for positioning in [false, true] {
@@ -1541,8 +1666,7 @@ mod budget_tests {
                         limit,
                         spent: &spent,
                     };
-                    let result =
-                        collect_positioning(lookup, SetTarget(core::ptr::null_mut()), &budget);
+                    let result = collect_positioning(lookup, SetTarget::none(), &budget);
                     (result, spent.get())
                 } else {
                     let mut list = vec![0, 1, 0, 4];

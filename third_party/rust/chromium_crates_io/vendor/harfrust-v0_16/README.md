@@ -17,7 +17,10 @@ HarfRust started as a fork of [RustyBuzz](https://docs.rs/rustybuzz) to explore 
 multiple implementations of core font parsing for [`skrifa`](https://docs.rs/skrifa) consumers.
 Further context in https://github.com/googlefonts/fontations/issues/956.
 
-Matches HarfBuzz [v15.1.0](https://github.com/harfbuzz/harfbuzz/releases/tag/15.1.0).
+Matches HarfBuzz 15.2.0.
+
+The opt-in `wasm` feature adds an experimental [WebAssembly shaper](docs/wasm-shaper.md)
+for fonts with a `Wasm` table. OpenType is the default shaper.
 
 ## Why?
 
@@ -41,8 +44,16 @@ The following conformance issues need to be fixed:
 
 ## Performance
 
-HarfRust is less than 25% slower than HarfBuzz on most common fonts. For a comparison see this [spreadsheet][3].
-You can run `cargo bench` to see the performance of HarfRust on your machine.
+Performance depends on the font, text, compiler, and build configuration. Recent
+comparisons show similar performance on common Latin workloads, with HarfRust
+faster on some workloads and HarfBuzz faster on others; there is no single
+percentage that describes all fonts and scripts.
+
+For comparisons through both libraries' C APIs using the same C++ harness, use
+[benchmark-harf](https://github.com/harfbuzz/benchmark-harf). See
+[HARFBUZZ.md](./HARFBUZZ.md#comparing-the-c-apis-with-benchmark-harf) for build,
+measurement, and correctness checks. `cargo bench` also runs HarfRust's Rust
+benchmark suite against HarfBuzz bindings.
 
 
 ## Tracing shaping
@@ -50,7 +61,7 @@ You can run `cargo bench` to see the performance of HarfRust on your machine.
 Enable the opt-in `tracing` Cargo feature to receive HarfBuzz shaping messages:
 
 ```toml
-harfrust = { version = "0.16", features = ["tracing"] }
+harfrust = { version = "0.16.2", features = ["tracing"] }
 ```
 
 Install a callback before shaping with
@@ -125,6 +136,7 @@ There are no `unsafe` in this library and in most of its dependencies (excluding
     version files in crates.io might turn into text files showing the symlink's target.
   * `cargo publish -p harfrust`
   * `cargo publish -p hr-shape`
+  * `cargo publish -p harfrust_capi`
 * Go to GitHub releases page, copy commit message and release tagged version.
 
 ## Developer documents
@@ -141,9 +153,10 @@ The following HarfBuzz _studies_ are relevant to HarfRust development:
 ## License
 
 HarfRust is licensed under the **MIT** license.
+The Unicode data used to generate its tables is covered by the
+[Unicode License v3](LICENSE-UNICODE).
 
 HarfBuzz is [licensed](https://github.com/harfbuzz/harfbuzz/blob/main/COPYING) under the **Old MIT**
 
 [1]: https://docs.google.com/document/d/1_VgObf6Je0J8byMLsi7HCQHnKo2emGnx_ib_sHo-bt4/preview
 [2]: https://docs.google.com/document/d/1aH_waagdEM5UhslQxCeFEb82ECBhPlZjy5_MwLNLBYo/preview
-[3]: https://docs.google.com/spreadsheets/d/1lyPPZHXIF8gE0Tpx7_IscwhwaZa4KOpdt7vnV0jQT9o/preview

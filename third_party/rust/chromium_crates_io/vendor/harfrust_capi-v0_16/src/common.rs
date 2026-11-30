@@ -64,14 +64,26 @@ pub(crate) fn tag_from_rust(tag: Tag) -> hr_tag_t {
 /// # Safety
 ///
 /// `ptr` must be `NULL`, or point to `len` readable bytes, or to a
-/// NUL-terminated string when `len` is negative.
+/// NUL-terminated string when `len` is negative. The bytes must stay readable
+/// and unchanged for as long as the returned string is used.
 pub(crate) unsafe fn str_from_raw<'a>(ptr: *const c_char, len: c_int) -> Option<&'a str> {
     if ptr.is_null() {
         return None;
     }
     let bytes = if len < 0 {
+        // SAFETY: `from_ptr` needs `ptr` non-null and pointing to a
+        // NUL-terminated string that stays readable and unchanged while the
+        // result is used. `ptr` is not null, as checked above, and with `len`
+        // negative this function's contract has it point to such a string for
+        // as long as what is returned is used.
         unsafe { core::ffi::CStr::from_ptr(ptr) }.to_bytes()
     } else {
+        // SAFETY: `from_raw_parts` needs `ptr` non-null, with `len`
+        // initialized bytes readable and unchanged there while the slice is
+        // used. `ptr` is not null, as checked above, `len` is not negative on
+        // this branch, and this function's contract has `ptr` point to that
+        // many readable bytes for as long as what is returned is used. A byte
+        // needs no alignment.
         unsafe { core::slice::from_raw_parts(ptr.cast::<u8>(), len as usize) }
     };
     // Stop at an embedded NUL, as HarfBuzz does.
@@ -100,6 +112,14 @@ pub unsafe extern "C" fn hr_tag_from_string(str_: *const c_char, len: c_int) -> 
     for (index, slot) in tag[..len].iter_mut().enumerate() {
         // Tags are four raw bytes. Do not scan or validate the rest of a
         // C string, which neither this tag nor a script parsed from it uses.
+        // SAFETY: `add` needs byte `index` to lie in what `str_` points to,
+        // and `read` needs a byte there. `str_` is not null, as checked above,
+        // and `index` is below `len`. When the caller gave a length, `len` is
+        // no more than it, and this function's contract has that many bytes
+        // readable. When the caller gave a negative one, the contract has a
+        // NUL-terminated string instead; this loop ends at the first NUL it
+        // reads, so every byte before `index` was not one and the terminator
+        // is at `index` or beyond it.
         let byte = unsafe { str_.cast::<u8>().add(index).read() };
         if byte == 0 {
             if index == 0 {
@@ -123,6 +143,12 @@ pub unsafe extern "C" fn hr_tag_to_string(tag: hr_tag_t, buf: *mut c_char) {
         return;
     }
     let bytes = tag.to_be_bytes();
+    // SAFETY: `copy_nonoverlapping` needs four bytes readable at the source
+    // and writable at `buf`, and the two not to overlap. The source is
+    // `bytes`, a local array of four, which nothing of the caller's can
+    // overlap. `buf` is not null, as checked above, and points to at least
+    // four writable bytes by this function's contract. Bytes need no
+    // alignment.
     unsafe { core::ptr::copy_nonoverlapping(bytes.as_ptr().cast::<c_char>(), buf, 4) };
 }
 
@@ -174,6 +200,9 @@ pub unsafe extern "C" fn hr_direction_from_string(
     str_: *const c_char,
     len: c_int,
 ) -> hr_direction_t {
+    // SAFETY: `str_from_raw` is handed this function's own `str_` and `len`,
+    // under the contract this function takes from it. The string is used only
+    // until this returns.
     let Some(s) = (unsafe { str_from_raw(str_, len) }) else {
         return HR_DIRECTION_INVALID;
     };
@@ -631,6 +660,8 @@ pub unsafe extern "C" fn hr_script_from_string(str_: *const c_char, len: c_int) 
     // The name as a tag, and then the script that tag names: the two steps
     // HarfBuzz takes, so that a name which is no tag is no script either
     // rather than the `Zzzz` standing for a script known to be unknown.
+    // SAFETY: `hr_tag_from_string` is handed this function's own `str_` and
+    // `len`, and the two functions take the same contract from `str_from_raw`.
     hr_script_from_iso15924_tag(unsafe { hr_tag_from_string(str_, len) })
 }
 
@@ -710,14 +741,25 @@ fn intern_language(lang: &Language) -> hr_language_t {
 
 /// # Safety
 ///
-/// `language` must be `NULL` or a value returned by `hr_language_from_string`.
+/// `language` must be `NULL` or an interned language returned by this API.
 pub(crate) unsafe fn language_to_rust(language: hr_language_t) -> Option<Language> {
+    // SAFETY: `as_ref` needs `language` to be null, or aligned and pointing to
+    // a live `hr_language_impl_t` that nothing writes while the reference is
+    // used. This function's contract has it `NULL` or an interned language.
+    // Those are the `&'static` entries of `LANGUAGES` handed out as pointers:
+    // live for the life of the process, and never written.
     unsafe { language.as_ref() }.map(|entry| entry.lang.clone())
 }
 
 /// # Safety
 /// `language` must be `NULL` or an interned language returned by this API.
 pub(crate) unsafe fn language_ref(language: hr_language_t) -> Option<&'static Language> {
+    // SAFETY: `as_ref` needs `language` to be null, or aligned and pointing to
+    // a live `hr_language_impl_t` that nothing writes while the reference is
+    // used, which the `'static` lifetime says may be for good. This function's
+    // contract has it `NULL` or an interned language. Those are the `&'static`
+    // entries of `LANGUAGES` handed out as pointers: live for the life of the
+    // process, and never written.
     unsafe { language.as_ref() }.map(|entry| &entry.lang)
 }
 
@@ -739,6 +781,9 @@ pub(crate) fn language_from_rust(language: Option<&Language>) -> hr_language_t {
 /// See [`str_from_raw`].
 #[no_mangle]
 pub unsafe extern "C" fn hr_language_from_string(str_: *const c_char, len: c_int) -> hr_language_t {
+    // SAFETY: `str_from_raw` is handed this function's own `str_` and `len`,
+    // under the contract this function takes from it. The string is used only
+    // until this returns.
     let Some(s) = (unsafe { str_from_raw(str_, len) }) else {
         return core::ptr::null();
     };
@@ -769,9 +814,15 @@ fn canonical_language(tag: &str) -> String {
 /// language is unset.
 /// # Safety
 ///
-/// `language` must be `NULL` or a value returned by `hr_language_from_string`.
+/// `language` must be `NULL` or an interned language returned by this API.
 #[no_mangle]
 pub unsafe extern "C" fn hr_language_to_string(language: hr_language_t) -> *const c_char {
+    // SAFETY: `as_ref` needs `language` to be null, or aligned and pointing to
+    // a live `hr_language_impl_t` that nothing writes while the reference is
+    // used. This function's contract has it `NULL` or a value
+    // `hr_language_from_string` returned, which is `NULL` or an interned
+    // language. Those are the `&'static` entries of `LANGUAGES` handed out as
+    // pointers: live for the life of the process, and never written.
     unsafe { language.as_ref() }.map_or(core::ptr::null(), |entry| {
         entry.name.as_ptr().cast::<c_char>()
     })
@@ -808,8 +859,7 @@ pub(crate) fn default_language() -> Language {
 /// `specific`.
 /// # Safety
 ///
-/// Both arguments must be `NULL` or values returned by
-/// `hr_language_from_string`.
+/// Both arguments must be `NULL` or interned languages returned by this API.
 #[no_mangle]
 pub unsafe extern "C" fn hr_language_matches(
     language: hr_language_t,
@@ -818,6 +868,13 @@ pub unsafe extern "C" fn hr_language_matches(
     if language == specific {
         return true.into();
     }
+    // SAFETY: each `as_ref` needs its pointer to be null, or aligned and
+    // pointing to a live `hr_language_impl_t` that nothing writes while the
+    // reference is used. This function's contract has `language` and
+    // `specific` each `NULL` or a value `hr_language_from_string` returned,
+    // which is `NULL` or an interned language. Those are the `&'static`
+    // entries of `LANGUAGES` handed out as pointers: live for the life of the
+    // process, and never written.
     let (Some(language), Some(specific)) =
         (unsafe { language.as_ref() }, unsafe { specific.as_ref() })
     else {
@@ -872,7 +929,8 @@ impl From<Feature> for hr_feature_t {
 /// Parses a feature from its string form, such as `kern`, `-liga` or
 /// `aalt[3:5]=2`.
 ///
-/// Returns false, leaving `feature` untouched, if the string does not parse.
+/// Returns false, and zeroes `feature`, if the string does not parse, as
+/// HarfBuzz does.
 ///
 /// # Safety
 ///
@@ -885,18 +943,19 @@ pub unsafe extern "C" fn hr_feature_from_string(
 ) -> hr_bool_t {
     // Nothing parsed is nothing described: the destination says so rather
     // than keeping whatever the caller happened to leave in it.
-    if let Some(out) = unsafe { feature.as_mut() } {
-        *out = hr_feature_t::default();
-    }
+    // SAFETY: `feature` is `NULL` or writable by this function's contract.
+    unsafe { write_out(feature, hr_feature_t::default()) };
+    // SAFETY: `str_from_raw` is handed this function's own `str_` and `len`,
+    // under the contract this function takes from it. The string is used only
+    // until this returns.
     let Some(s) = (unsafe { str_from_raw(str_, len) }) else {
         return false.into();
     };
     let Ok(parsed) = Feature::from_str(s) else {
         return false.into();
     };
-    if let Some(out) = unsafe { feature.as_mut() } {
-        *out = parsed.into();
-    }
+    // SAFETY: `feature` is `NULL` or writable by this function's contract.
+    unsafe { write_out(feature, parsed.into()) };
     true.into()
 }
 
@@ -912,6 +971,10 @@ pub unsafe extern "C" fn hr_feature_to_string(
     buf: *mut c_char,
     size: c_uint,
 ) {
+    // SAFETY: `as_ref` needs `feature` to be null, or aligned and pointing to
+    // an initialized feature that nothing writes while the reference is used,
+    // which is until the string is built and before `buf` is written. This
+    // function's contract has it `NULL` or readable.
     let Some(feature) = (unsafe { feature.as_ref() }) else {
         return;
     };
@@ -939,6 +1002,8 @@ pub unsafe extern "C" fn hr_feature_to_string(
         s.push('=');
         s.push_str(&feature.value.to_string());
     }
+    // SAFETY: `buf` points to `size` writable bytes by this function's
+    // contract, which is what `write_c_string` needs.
     unsafe { write_c_string(&s, buf, size) };
 }
 
@@ -972,7 +1037,8 @@ impl From<Variation> for hr_variation_t {
 
 /// Parses a variation from its string form, such as `wght=700`.
 ///
-/// Returns false, leaving `variation` untouched, if the string does not parse.
+/// Returns false, and zeroes `variation`, if the string does not parse, as
+/// HarfBuzz does.
 ///
 /// # Safety
 ///
@@ -985,18 +1051,19 @@ pub unsafe extern "C" fn hr_variation_from_string(
 ) -> hr_bool_t {
     // Nothing parsed is nothing described: the destination says so rather
     // than keeping whatever the caller happened to leave in it.
-    if let Some(out) = unsafe { variation.as_mut() } {
-        *out = hr_variation_t::default();
-    }
+    // SAFETY: `variation` is `NULL` or writable by this function's contract.
+    unsafe { write_out(variation, hr_variation_t::default()) };
+    // SAFETY: `str_from_raw` is handed this function's own `str_` and `len`,
+    // under the contract this function takes from it. The string is used only
+    // until this returns.
     let Some(s) = (unsafe { str_from_raw(str_, len) }) else {
         return false.into();
     };
     let Ok(parsed) = Variation::parse_setting(s) else {
         return false.into();
     };
-    if let Some(out) = unsafe { variation.as_mut() } {
-        *out = parsed.into();
-    }
+    // SAFETY: `variation` is `NULL` or writable by this function's contract.
+    unsafe { write_out(variation, parsed.into()) };
     true.into()
 }
 
@@ -1012,6 +1079,10 @@ pub unsafe extern "C" fn hr_variation_to_string(
     buf: *mut c_char,
     size: c_uint,
 ) {
+    // SAFETY: `as_ref` needs `variation` to be null, or aligned and pointing
+    // to an initialized variation that nothing writes while the reference is
+    // used, which is until the string is built and before `buf` is written.
+    // This function's contract has it `NULL` or readable.
     let Some(variation) = (unsafe { variation.as_ref() }) else {
         return;
     };
@@ -1020,6 +1091,8 @@ pub unsafe extern "C" fn hr_variation_to_string(
         tag_to_rust(variation.tag).to_string().trim_end(),
         variation.value
     );
+    // SAFETY: `buf` points to `size` writable bytes by this function's
+    // contract, which is what `write_c_string` needs.
     unsafe { write_c_string(&s, buf, size) };
 }
 
@@ -1035,6 +1108,220 @@ pub struct hr_glyph_extents_t {
     pub width: hr_position_t,
     /// Height of the ink box, measured downwards.
     pub height: hr_position_t,
+}
+
+/// Writes `value` to an output parameter, which a caller that does not want
+/// the value may pass as `NULL`.
+///
+/// The write goes through the pointer itself and no reference is made to the
+/// destination: a parameter that only returns a value need not have been set
+/// by the caller, and a reference to it would claim that it holds one. An
+/// exported function that says an output must be `NULL` or writable asks its
+/// caller for what this needs.
+///
+/// # Safety
+///
+/// `out` must be `NULL`, or valid for writes of a `T` and properly aligned
+/// for one. What it points to is not read, and need not be initialized.
+pub(crate) unsafe fn write_out<T: Copy>(out: *mut T, value: T) {
+    if !out.is_null() {
+        // SAFETY: `ptr::write` needs `out` valid for writes and properly
+        // aligned. It is not null, as just checked, so this function's
+        // contract gives both.
+        unsafe { out.write(value) };
+    }
+}
+
+/// The page of an array that a getter fills for its caller, and the count
+/// that comes with the array.
+///
+/// The count is the array's capacity on entry and the number of items
+/// written on return, while the getter itself returns the total there is to
+/// fetch. Every such pair goes through this type, so that one rule holds for
+/// them all. It is the rule the README gives:
+///
+/// | `count`  | `array`  | What happens                                     |
+/// |----------|----------|--------------------------------------------------|
+/// | null     | any      | Nothing is read or written through `count`. No items are written. |
+/// | non-null | null     | `count` is not read. Zero is written to it. No items are written. |
+/// | non-null | non-null | `count` is read once, as the capacity. At most that many items are written, and the number written is then stored in `count`. |
+///
+/// The count is read when the page is made and written when it is dropped,
+/// through the pointer both times, and the items are written through the
+/// array pointer. No reference is made to either. A count that comes with no
+/// array may therefore be storage that was never set, and a count may lie
+/// in its own array: whichever write to the bytes they share comes last is
+/// what those bytes hold.
+#[must_use]
+pub(crate) struct Page<T: Copy> {
+    // Safety invariant: null, or valid for writes of a `c_uint` and aligned
+    // for one, until this is dropped.
+    count: *mut c_uint,
+    // Safety invariant: valid for writes of `capacity` items, and of one more
+    // when there is a `terminator`, and aligned for them, until this is
+    // dropped. `written` is no more than `capacity`.
+    array: *mut T,
+    /// The number of items there is room for: none, unless both pointers
+    /// were given.
+    capacity: usize,
+    /// The number of items written so far.
+    written: usize,
+    /// What is written after the items when the page is dropped, without
+    /// being counted as one.
+    terminator: Option<T>,
+}
+
+impl<T: Copy> Page<T> {
+    /// Makes the page for a count and an array, as a getter was passed them.
+    ///
+    /// # Safety
+    ///
+    /// `count` must be null, or valid for writes of a `c_uint` and aligned
+    /// for one, until the page is dropped.
+    ///
+    /// If neither pointer is null, `count` must also be valid for reads and
+    /// point to an initialized `c_uint` when this is called, and `array`
+    /// must be valid for writes of that many items and aligned for them,
+    /// until the page is dropped.
+    ///
+    /// Nothing else is asked of either: not of an `array` that comes with a
+    /// null `count`, not that a `count` that comes with a null `array` be
+    /// initialized, and not that the two be apart.
+    pub(crate) unsafe fn new(count: *mut c_uint, array: *mut T) -> Self {
+        let capacity = if count.is_null() || array.is_null() {
+            0
+        } else {
+            // SAFETY: `read` needs `count` valid for reads, aligned, and
+            // pointing to an initialized `c_uint`. Neither pointer is null
+            // on this branch, for which the caller gives all three.
+            let capacity = unsafe { count.read() };
+            capacity as usize
+        };
+        // This upholds the invariants. `count` is as the caller has it,
+        // null or valid for writes and aligned until the page is dropped.
+        // `capacity` is zero, or what the count said with neither pointer
+        // null, which the caller has `array` valid for writes of and aligned
+        // for until then. Nothing is written yet, and there is no terminator.
+        Self {
+            count,
+            array,
+            capacity,
+            written: 0,
+            terminator: None,
+        }
+    }
+
+    /// Makes the page for the size and the buffer of a string getter.
+    ///
+    /// The last item the buffer has room for is kept for `terminator`, which
+    /// is written after the items of the page and is not counted as one. A
+    /// buffer with no room at all is not terminated.
+    ///
+    /// # Safety
+    ///
+    /// As [`Page::new`].
+    pub(crate) unsafe fn terminated(count: *mut c_uint, array: *mut T, terminator: T) -> Self {
+        // SAFETY: the caller gives this function what `new` asks for.
+        let mut page = unsafe { Self::new(count, array) };
+        if page.capacity != 0 {
+            // This upholds the invariant on `array`, which was valid for
+            // writes of the old capacity: that is the new one, and one more
+            // for the terminator there now is.
+            page.capacity -= 1;
+            page.terminator = Some(terminator);
+        }
+        page
+    }
+
+    /// The number of items the page still has room for.
+    pub(crate) fn room(&self) -> usize {
+        self.capacity - self.written
+    }
+
+    /// Writes `item` as the next of the page, if there is room for it, and
+    /// returns whether there was.
+    pub(crate) fn push(&mut self, item: T) -> bool {
+        if self.written == self.capacity {
+            return false;
+        }
+        // SAFETY: `add` needs item `written` to lie in the allocation `array`
+        // points into, and `write` needs it valid for writes and aligned.
+        // `written` is below `capacity`, as just checked, and by the
+        // invariant on `array` it is valid for writes of `capacity` items
+        // and aligned for them. The item only returns a value: it is written
+        // through the pointer, and not read.
+        unsafe { self.array.add(self.written).write(item) };
+        // This upholds the invariant on `array`: `written` was below
+        // `capacity`, so one more is no more than it.
+        self.written += 1;
+        true
+    }
+
+    /// Writes `items` to the page until either runs out. No item is taken
+    /// from `items` that is not written, so one that is costly to produce is
+    /// produced only if there is room for it.
+    pub(crate) fn fill(mut self, items: impl IntoIterator<Item = T>) {
+        for item in items.into_iter().take(self.room()) {
+            self.push(item);
+        }
+    }
+
+    /// Has `fill` write the page, for a getter that passes its count and
+    /// array on to a callback, and returns what `fill` returns.
+    ///
+    /// `fill` is handed a count and an array to pass on in place of the
+    /// caller's. Both are null if either of the caller's was, so that the
+    /// callback is asked only for its total and never sees a count that may
+    /// not have been set. Otherwise the array is the caller's, from the
+    /// first item not yet written, and the count is one of this function's
+    /// own that holds the room the page has. What `fill` leaves in that
+    /// count is taken for the number of items it wrote, up to the room
+    /// there was.
+    ///
+    /// # Safety-usable invariant
+    ///
+    /// The count and the array that `fill` is handed are both null, or else,
+    /// for as long as `fill` runs, the count is valid for reads and writes
+    /// of a `c_uint`, aligned for one, and initialized on entry with a
+    /// number of items that the array is valid for writes of and aligned
+    /// for.
+    pub(crate) fn fill_from<R>(mut self, fill: impl FnOnce(*mut c_uint, *mut T) -> R) -> R {
+        if self.count.is_null() || self.array.is_null() {
+            return fill(core::ptr::null_mut(), core::ptr::null_mut());
+        }
+        let room = self.room();
+        // `capacity` came out of a `c_uint`, so the room fits in one.
+        let mut reported = room as c_uint;
+        // This is what the invariant above promises of the two. `reported`
+        // is a local holding `room`, lent out for the call alone. The array
+        // is valid for writes of `capacity` items and aligned for them, by
+        // the invariant on `array`, until this page is dropped on return.
+        // Of those, `written` lie before the pointer handed over and `room`
+        // from it on, so the offset stays inside what `array` points into.
+        let result = fill(&raw mut reported, self.array.wrapping_add(self.written));
+        // This upholds the invariant on `array`: no more is added to
+        // `written` than brings it to `capacity`.
+        self.written += (reported as usize).min(room);
+        result
+    }
+}
+
+impl<T: Copy> Drop for Page<T> {
+    fn drop(&mut self) {
+        if let Some(terminator) = self.terminator {
+            // SAFETY: `add` needs item `written` to lie in the allocation
+            // `array` points into, and `write` needs it valid for writes and
+            // aligned. `written` is no more than `capacity`, and with a
+            // terminator the invariant on `array` has it valid for writes of
+            // one item more than `capacity`, and aligned for them.
+            unsafe { self.array.add(self.written).write(terminator) };
+        }
+        // SAFETY: `write_out` needs `count` null, or valid for writes of a
+        // `c_uint` and aligned for one, which the invariant on `count` has
+        // it. It does not read what `count` points to, which without an
+        // array may never have been set.
+        unsafe { write_out(self.count, self.written as c_uint) };
+    }
 }
 
 /// Copies `s` into `buf`, truncating to `size` bytes and always writing a
@@ -1053,6 +1340,17 @@ pub(crate) unsafe fn write_c_string(s: &str, buf: *mut c_char, size: c_uint) {
     while len > 0 && !s.is_char_boundary(len) {
         len -= 1;
     }
+    // SAFETY: `buf` is not null, as checked above, so this function's contract
+    // has it point to `size` writable bytes. `size` is at least one, as also
+    // checked, and `len` was capped at `size - 1` above and has only gone down
+    // since.
+    // - `copy_nonoverlapping` needs `len` bytes readable at the source and
+    //   writable at `buf`, and the two not to overlap. `len` is no more than
+    //   `s.len()`, so the source bytes are in `s`. It is less than `size`, so
+    //   they fit in `buf`. And `s` is borrowed shared for all of this call, so
+    //   no byte the caller has made writable through `buf` is part of it.
+    // - `add` and `write` need byte `len` to be in `buf` and writable, which
+    //   `len < size` makes it.
     unsafe {
         core::ptr::copy_nonoverlapping(s.as_ptr().cast::<c_char>(), buf, len);
         buf.add(len).write(0);

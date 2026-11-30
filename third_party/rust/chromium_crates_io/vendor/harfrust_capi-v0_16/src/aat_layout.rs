@@ -1,4 +1,5 @@
 //! AAT feat-table feature and selector metadata.
+use crate::common::{write_out, Page};
 use crate::face::hr_face_t;
 use crate::object;
 use crate::ot_name::hr_ot_name_id_t;
@@ -541,10 +542,11 @@ fn settings_bounded(table: &Feat) -> bool {
 /// Returns the total number of feature types in the face's AAT feat table.
 ///
 /// When both output pointers are non-null, `feature_count` gives capacity on
-/// entry and the number written on return. A null array leaves the count
-/// unchanged. Results preserve the order in the table.
+/// entry and the number written on return. A null array sets the count to
+/// zero without reading it; the README has the rule for a count and its
+/// array. Results preserve the order in the table.
 /// # Safety
-/// `face` must be null or live; `feature_count` must be null or writable;
+/// `face` must be live; `feature_count` must be null or writable;
 /// `features` must hold the input capacity when non-null.
 #[no_mangle]
 pub unsafe extern "C" fn hr_aat_layout_get_feature_types(
@@ -553,23 +555,23 @@ pub unsafe extern "C" fn hr_aat_layout_get_feature_types(
     feature_count: *mut c_uint,
     features: *mut hr_aat_layout_feature_type_t,
 ) -> c_uint {
+    // SAFETY: `Page::new` needs the count null or writable, and, with
+    // neither pointer null, set to a number of feature types the array is
+    // writable for, until the page is dropped, which is before this
+    // returns. This function's contract has `feature_count` null or
+    // writable and a non-null `features` hold the capacity it gives on
+    // entry, which the README has the caller set before the call.
+    let page = unsafe { Page::new(feature_count, features) };
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     let table = feat(face);
     let records = table.as_ref().map_or(&[][..], |table| table.names());
-    if !features.is_null() {
-        if let Some(count) = unsafe { feature_count.as_mut() } {
-            let mut written = 0;
-            for record in records
-                .iter()
-                .skip(start_offset as usize)
-                .take(*count as usize)
-            {
-                unsafe { features.add(written).write(record.feature() as c_uint) };
-                written += 1;
-            }
-            *count = written as c_uint;
-        }
-    }
+    page.fill(
+        records
+            .iter()
+            .skip(start_offset as usize)
+            .map(|record| record.feature() as c_uint),
+    );
     records.len() as c_uint
 }
 
@@ -578,9 +580,12 @@ pub unsafe extern "C" fn hr_aat_layout_get_feature_types(
 /// For exclusive features, `default_index` is relative to the entire selector
 /// array and each disable value is the default selector's value. Otherwise
 /// the index is `HR_AAT_LAYOUT_NO_SELECTOR_INDEX` and each disable value is
-/// its enable value plus one. A null selector array leaves the count unchanged.
+/// its enable value plus one. `selector_count` gives the capacity of
+/// `selectors` on entry and the number written on return. A null selector
+/// array sets the count to zero without reading it; the README has the rule
+/// for a count and its array.
 /// # Safety
-/// `face` must be null or live; `selector_count` and `default_index` must be
+/// `face` must be live; `selector_count` and `default_index` must be
 /// null or writable; `selectors` must hold the input capacity when non-null.
 #[no_mangle]
 pub unsafe extern "C" fn hr_aat_layout_feature_type_get_selector_infos(
@@ -591,6 +596,16 @@ pub unsafe extern "C" fn hr_aat_layout_feature_type_get_selector_infos(
     selectors: *mut hr_aat_layout_feature_selector_info_t,
     default_index: *mut c_uint,
 ) -> c_uint {
+    // The page is made before `default_index` is written, so that the
+    // capacity is the one the caller gave even if the two share storage.
+    // SAFETY: `Page::new` needs the count null or writable, and, with
+    // neither pointer null, set to a number of selectors the array is
+    // writable for, until the page is dropped, which is before this
+    // returns. This function's contract has `selector_count` null or
+    // writable and a non-null `selectors` hold the capacity it gives on
+    // entry, which the README has the caller set before the call.
+    let page = unsafe { Page::new(selector_count, selectors) };
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     let feature = feat(face).and_then(|table| {
         let feature = table.find(u16::try_from(feature_type).ok()?)?;
@@ -611,32 +626,20 @@ pub unsafe extern "C" fn hr_aat_layout_feature_type_get_selector_infos(
                 (index, Some(disable))
             },
         );
-    if let Some(output) = unsafe { default_index.as_mut() } {
-        *output = index;
-    }
+    // SAFETY: `default_index` is `NULL` or writable by this function's
+    // contract.
+    unsafe { write_out(default_index, index) };
     let records = feature
         .as_ref()
         .map_or(&[][..], |(_, settings)| settings.settings());
-    if !selectors.is_null() {
-        if let Some(count) = unsafe { selector_count.as_mut() } {
-            let mut written = 0;
-            for setting in records
-                .iter()
-                .skip(start_offset as usize)
-                .take(*count as usize)
-            {
-                let enable = setting.setting() as c_uint;
-                let info = hr_aat_layout_feature_selector_info_t {
-                    name_id: setting.name_index().to_u16() as c_uint,
-                    enable,
-                    disable: disable.unwrap_or(enable + 1),
-                    reserved: 0,
-                };
-                unsafe { selectors.add(written).write(info) };
-                written += 1;
-            }
-            *count = written as c_uint;
+    page.fill(records.iter().skip(start_offset as usize).map(|setting| {
+        let enable = setting.setting() as c_uint;
+        hr_aat_layout_feature_selector_info_t {
+            name_id: setting.name_index().to_u16() as c_uint,
+            enable,
+            disable: disable.unwrap_or(enable + 1),
+            reserved: 0,
         }
-    }
+    }));
     records.len() as c_uint
 }

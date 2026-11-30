@@ -1,7 +1,7 @@
 //! OpenType CPAL palette queries.
 
 use crate::color::hr_color_t;
-use crate::common::hr_bool_t;
+use crate::common::{hr_bool_t, Page};
 use crate::face::hr_face_t;
 use crate::object;
 use core::ffi::c_uint;
@@ -22,9 +22,10 @@ fn cpal(face: &hr_face_t) -> Option<Cpal<'_>> {
 
 /// Returns whether the face has a CPAL table with any palettes.
 /// # Safety
-/// `face` must be null or live.
+/// `face` must be live.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_color_has_palettes(face: *mut hr_face_t) -> hr_bool_t {
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     cpal(face)
         .is_some_and(|table| table.num_palettes() != 0)
@@ -33,21 +34,23 @@ pub unsafe extern "C" fn hr_ot_color_has_palettes(face: *mut hr_face_t) -> hr_bo
 
 /// Returns the number of palettes in CPAL, or zero if absent.
 /// # Safety
-/// `face` must be null or live.
+/// `face` must be live.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_color_palette_get_count(face: *mut hr_face_t) -> c_uint {
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     cpal(face).map_or(0, |table| table.num_palettes() as c_uint)
 }
 
 /// Returns a palette's background flags, or the default flags if unavailable.
 /// # Safety
-/// `face` must be null or live.
+/// `face` must be live.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_color_palette_get_flags(
     face: *mut hr_face_t,
     palette_index: c_uint,
 ) -> hr_ot_color_palette_flags_t {
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     cpal(face)
         .and_then(|table| table.palette_types_array()?.ok())
@@ -59,11 +62,12 @@ pub unsafe extern "C" fn hr_ot_color_palette_get_flags(
 ///
 /// Colors are unpremultiplied sRGB values in `hr_color_t` packing. When both
 /// output pointers are non-null, `color_count` gives capacity on entry and
-/// the number written on return. A null array leaves the count unchanged for
-/// a valid palette. An invalid palette index returns zero and clears the count.
+/// the number written on return. A null array sets the count to zero without
+/// reading it; the README has the rule for a count and its array. An invalid
+/// palette index returns zero and clears the count.
 ///
 /// # Safety
-/// `face` must be null or live; `color_count` must be null or writable;
+/// `face` must be live; `color_count` must be null or writable;
 /// `colors` must hold the input capacity when non-null.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_color_palette_get_colors(
@@ -73,6 +77,14 @@ pub unsafe extern "C" fn hr_ot_color_palette_get_colors(
     color_count: *mut c_uint,
     colors: *mut hr_color_t,
 ) -> c_uint {
+    // SAFETY: `Page::new` needs the count null or writable, and, with
+    // neither pointer null, set to a number of colors the array is writable
+    // for, until the page is dropped, which is before this returns. This
+    // function's contract has `color_count` null or writable and a non-null
+    // `colors` hold the capacity it gives on entry, which the README has
+    // the caller set before the call.
+    let page = unsafe { Page::new(color_count, colors) };
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     let palette = cpal(face).and_then(|table| {
         let start = table
@@ -86,30 +98,12 @@ pub unsafe extern "C" fn hr_ot_color_palette_get_colors(
         Some((entries as c_uint, &records[start..end]))
     });
     let Some((total, records)) = palette else {
-        if let Some(count) = unsafe { color_count.as_mut() } {
-            *count = 0;
-        }
+        // There is no such palette. The page is dropped with nothing
+        // written, which is what the count then says.
         return 0;
     };
-    if !colors.is_null() {
-        if let Some(count) = unsafe { color_count.as_mut() } {
-            let mut written = 0;
-            for record in records
-                .iter()
-                .skip(start_offset as usize)
-                .take(*count as usize)
-            {
-                let color = u32::from_be_bytes([
-                    record.blue(),
-                    record.green(),
-                    record.red(),
-                    record.alpha(),
-                ]);
-                unsafe { colors.add(written).write(color) };
-                written += 1;
-            }
-            *count = written as c_uint;
-        }
-    }
+    page.fill(records.iter().skip(start_offset as usize).map(|record| {
+        u32::from_be_bytes([record.blue(), record.green(), record.red(), record.alpha()])
+    }));
     total
 }

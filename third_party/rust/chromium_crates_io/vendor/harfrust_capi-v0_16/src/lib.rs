@@ -20,14 +20,24 @@ Drawing and painting callbacks are outside this API.
 Objects are reference counted. Constructors return a new reference the caller
 owns; `hr_*_reference` takes another, and `hr_*_destroy` gives one back. The
 `hr_*_create` functions never return `NULL`: on failure they return an
-immortal empty object, and the `_or_fail` variants return `NULL` instead. Every
-getter also accepts `NULL`, behaving as though it were passed the empty object.
+immortal empty object, and the `_or_fail` variants return `NULL` instead.
+
+An object passed to a function must be live. `NULL` in place of one is not a
+conforming call, here as in HarfBuzz, though it is treated as the empty object
+rather than dereferenced. The README says which arguments may be `NULL`.
+
+A reference taken to an object from one of its own destroy callbacks, while
+its last reference is being released, does not keep it alive. It must be given
+back, along with anything that holds it, before that callback returns.
 */
 
 // The whole point of this crate is to look like C.
 #![allow(non_camel_case_types)]
 #![allow(non_upper_case_globals)]
 #![allow(clippy::missing_safety_doc)]
+// Every `unsafe` block says why it is sound. The tests are built into this
+// crate and are not held to that.
+#![cfg_attr(not(test), warn(clippy::undocumented_unsafe_blocks))]
 
 pub mod aat_layout;
 pub mod blob;
@@ -90,6 +100,32 @@ pub use shape_plan::*;
 #[cfg(feature = "subset")]
 pub use subset::*;
 pub use unicode::*;
+
+// The documentation says which objects may be used from several threads at
+// once. Every use of one goes through a raw pointer, so the compiler is never
+// asked whether that holds. This asks it, about the Rust types those objects
+// keep their contents in. It says nothing about what an object holds through
+// a raw pointer, nor about a type that is not listed here.
+const _: () = {
+    const fn shared_between_threads<T: Send + Sync>() {}
+
+    // A face and its fonts are shaped with from several threads at once.
+    shared_between_threads::<harfrust::font::Font>();
+    // The plans in a face's cache are read by every thread shaping through it.
+    shared_between_threads::<harfrust::ShapePlan>();
+    // That cache is added to by whichever of those threads misses.
+    shared_between_threads::<plan::PlanCache>();
+    // A set that nothing is modifying is read from several threads at once.
+    shared_between_threads::<SetValues>();
+    // So is a map, which keeps its entries in fields of its own.
+    shared_between_threads::<hr_map_t>();
+    // A face's outlines are built once, by whichever thread draws first.
+    #[cfg(feature = "draw")]
+    shared_between_threads::<rendering::RenderData>();
+    // A subset plan may be executed from several threads at once.
+    #[cfg(feature = "subset")]
+    shared_between_threads::<skera::Plan>();
+};
 
 #[cfg(test)]
 #[path = "../tests/capi.rs"]

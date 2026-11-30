@@ -147,14 +147,61 @@ available without enabling painting.
 Objects are reference counted. Constructors return a new reference the caller
 owns; `hr_*_reference` takes another, and `hr_*_destroy` gives one back.
 
+The exception is an object whose last reference has been released. Its
+destroy callbacks may still use it, and may take references to it, but a
+reference taken then does not keep the object alive: it is freed once those
+callbacks have run. Each such reference, and anything that holds one, must be
+given back before the callback that took it returns. This goes for every
+object type, the subset input and plan among them.
+
+What a destroy callback finds is an object that can still be queried, and
+that has already let go of whatever the callback releases: user data is no
+longer there to get, a blob reads as empty while its data is released, and a
+font has the empty face while it releases its face. The one exception is a
+font's `font_data`, which the font's callbacks are still handed until its
+destroy callback returns, as in HarfBuzz.
+
 `hr_*_create` never returns `NULL`: on failure it returns an immortal empty
-object, and the `_or_fail` variants return `NULL` instead. Getters accept
-`NULL` too, behaving as though passed the empty object. As in HarfBuzz this
+object, and the `_or_fail` variants return `NULL` instead. As in HarfBuzz this
 means a chain of calls can be written without checking every result, and the
 error surfaces as an empty shaping result rather than a crash.
 
+An object passed to a function must be live: one this API returned, and that
+has not been freed. `NULL` in place of an object is not a conforming call, in
+HarfRust as in HarfBuzz. HarfRust treats it as the empty object instead of
+dereferencing it, so such a call does nothing or gives the empty answer.
+Where `NULL` is a conforming argument, the function's documentation says so.
+As in HarfBuzz, that goes for `hr_*_reference`, `hr_*_destroy`,
+`hr_*_get_user_data` and `hr_*_set_user_data` (but not
+`hr_font_set_user_data`); for what a constructor is built from, such as the
+blob of `hr_face_create`, the face of `hr_font_create` and the parent of
+`hr_font_create_sub_font`; and for a few optional arguments, such as the
+callbacks of `hr_font_set_funcs`, the font of `hr_buffer_serialize_glyphs`
+and the output sets of `hr_ot_layout_lookup_collect_glyphs`.
+
 Objects can carry `user_data` keyed by the address of an `hr_user_data_key_t`,
 and can be frozen with `hr_*_make_immutable`, after which setters are ignored.
+
+A parameter that only returns a value may point to uninitialised memory: it is
+only ever written. One that also carries a value in, such as the count giving
+the capacity of an array, or an iteration cursor, must be set before the call.
+
+A function that copies items into an array of the caller's takes a count with
+it: the array's capacity on the way in, the number of items written on the way
+out. Most such functions return the total there is to copy, whatever they were
+passed. Call one with an array and its capacity, or with `NULL` for both to
+ask only for the total. Every such count and array are treated alike:
+
+| Count      | Array      | What happens                                      |
+|------------|------------|---------------------------------------------------|
+| `NULL`     | any        | Nothing is read or written through the count. No items are written. |
+| not `NULL` | `NULL`     | The count is not read, so it need not have been set. It is set to zero. No items are written. |
+| not `NULL` | not `NULL` | The count is read once, as the capacity. At most that many items are written, and the count is then set to the number written. |
+
+A count with no array is not one of the two ways to make the call. It is
+tolerated, and the zero it comes back with says that nothing was written.
+Where the items are the units of a string, a terminating zero is written
+after them: the capacity includes it, and the count that comes back does not.
 
 ## What is covered
 
@@ -253,13 +300,11 @@ The following HarfBuzz APIs are not exposed:
   `hr_shape` carries on; `hr_buffer_allocation_successful` is what reports
   the condition. `hr_shape_full` returns false only when no shaper could be
   run at all, or when the shaper panicked -- a bug in this library -- in
-  which case the buffer comes back cleared rather than half shaped.
+  which case the buffer comes back cleared rather than half shaped. A
+  library built with `panic=abort` aborts on such a panic instead.
 
 - **Only the text serialization format** is supported by
   `hr_buffer_serialize_glyphs`; asking for JSON serializes nothing.
-
-- **The plan cache is bounded** at 32 entries per face, where HarfBuzz's list
-  is unbounded.
 
 - **`hr_shape` fills in unset segment properties** rather than failing, since
   building a plan requires a direction.
@@ -267,12 +312,13 @@ The following HarfBuzz APIs are not exposed:
 ## Threading
 
 Blobs, faces and fonts may be shaped with from several threads at once.
-Reference counts are atomic, the per-face plan cache and the user data on every
-object are behind read-write locks, and the caches HarfRust fills in while
-shaping -- lazily loaded tables, glyph lookups, layout lookups -- are atomics
-and one-shot cells. There are tests that shape through one shared face, and
-through one shared font, from several threads; they run under Miri's data race
-detector across a spread of thread interleavings.
+Reference counts are atomic, the user data on every object is behind a lock,
+and the per-face plan cache and the caches HarfRust fills in while shaping --
+lazily loaded tables, glyph lookups, layout lookups -- are atomics and
+one-shot cells. There are tests that shape through one shared face, and
+through one shared font, from several threads. CI runs them under Miri, whose
+data race detector watches them over sixteen runs that each schedule those
+threads differently; how to do the same is at the end of this section.
 
 What is not shared is anything being written:
 
@@ -290,9 +336,33 @@ What is not shared is anything being written:
 - **The same goes for a set of callbacks.** Populate an `hr_font_funcs_t`
   before installing it, and `hr_font_funcs_make_immutable` to hold it that way.
 
-Callbacks are handed the font they were installed on so they can read its
-scale and variation settings. They must not modify it, nor free it, nor touch
-the buffer being shaped.
+What a caller attaches to an object is shared along with it. User data, font
+data and callback data, and the `destroy` functions given with them, must be
+safe to use and to release from any thread that uses the object.
+
+A callback may query the object it is handed, as a font callback reads the
+scale and variation settings of its font. It must not modify that object, nor
+free it, and a font callback must not touch the buffer being shaped or
+serialized.
+
+The `miri` job in `.github/workflows/main.yml` runs this crate's tests under
+Miri. To do the same, with the latest nightly or with the dated one that job
+pins:
+
+```sh
+rustup toolchain install nightly --component miri
+MIRIFLAGS=-Zmiri-disable-isolation \
+  cargo +nightly miri test -p harfrust_capi --features subset,paint --lib
+```
+
+The tests read font files, which Miri allows only with its isolation off. Add
+`-Zmiri-tree-borrows` to `MIRIFLAGS` to check against the other of its two
+aliasing models. Add `-Zmiri-many-seeds=0..16`, and `several_threads` after
+`--lib` to pick the tests that share objects between threads, to run those
+sixteen times with the threads scheduled differently each time. A test that
+Miri cannot run, or would take too long over, is marked
+`#[cfg_attr(miri, ignore)]` with the reason, and some run a smaller case
+under it.
 
 ## License
 
@@ -308,7 +378,7 @@ for OpenType APIs, and `hr-hb-aat.h` for AAT feature metadata. The core header a
 existing callers. The compatibility headers may be included in either order.
 
 `HB_VERSION_*` and `hb_version*` report the HarfBuzz shaping release matched
-by HarfRust, currently 15.1.0. `HR_VERSION_*` and `hr_version*` continue to
+by HarfRust, currently 15.2.0. `HR_VERSION_*` and `hr_version*` continue to
 report the HarfRust package version. This lets source compatibility users
 select HarfBuzz API paths with version checks. It does not imply that every
 API from that HarfBuzz release is available; see the exclusions above.

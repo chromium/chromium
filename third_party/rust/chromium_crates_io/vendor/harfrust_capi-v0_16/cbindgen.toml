@@ -25,6 +25,17 @@ header = """
 """
 
 trailer = """
+/* Keep the ABI entry point available when the function address is taken. */
+#ifndef HARFRUST_GLYPH_FLAGS_INLINE
+#define HARFRUST_GLYPH_FLAGS_INLINE
+static inline hr_glyph_flags_t
+harfrust_glyph_info_flags_inline(const hr_glyph_info_t *info)
+{
+    return info ? (hr_glyph_flags_t)(info->mask & HR_GLYPH_FLAG_DEFINED) : 0;
+}
+#define hr_glyph_info_get_glyph_flags(info) harfrust_glyph_info_flags_inline(info)
+#endif
+
 /* Convenience macros with no Rust counterpart, matching HarfBuzz's. */
 
 /** Builds a tag from four characters. */
@@ -51,13 +62,13 @@ trailer = """
 #define HR_DIRECTION_REVERSE(dir) ((hr_direction_t) (((unsigned int) (dir)) ^ 1U))
 
 /** The version of this library, as a string. */
-#define HR_VERSION_STRING "0.16.0"
+#define HR_VERSION_STRING "0.16.2"
 
 /** True if this library is at least the given version. */
 #define HR_VERSION_ATLEAST(major, minor, micro) ((major) < HR_VERSION_MAJOR || ((major) == HR_VERSION_MAJOR && ((minor) < HR_VERSION_MINOR || ((minor) == HR_VERSION_MINOR && (micro) <= HR_VERSION_MICRO))))
 
 /** The HarfBuzz release matched by the shaping implementation. */
-#define HR_HARFBUZZ_VERSION_STRING "15.1.0"
+#define HR_HARFBUZZ_VERSION_STRING "15.2.0"
 
 /** True if the matched HarfBuzz version is at least the given version. */
 #define HR_HARFBUZZ_VERSION_ATLEAST(major, minor, micro) ((major) < HR_HARFBUZZ_VERSION_MAJOR || ((major) == HR_HARFBUZZ_VERSION_MAJOR && ((minor) < HR_HARFBUZZ_VERSION_MINOR || ((minor) == HR_HARFBUZZ_VERSION_MINOR && (micro) <= HR_HARFBUZZ_VERSION_MICRO))))

@@ -8,13 +8,18 @@ use harfrust::{shape, Buffer, Direction, Feature, ShapeOptions};
 use smallvec::SmallVec;
 
 use crate::buffer::{hr_buffer_t, CStrArray};
-use crate::common::{hr_bool_t, hr_feature_t};
+use crate::common::{hr_bool_t, hr_feature_t, write_out};
 use crate::font::hr_font_t;
 use crate::font_funcs::FontFuncsAdapter;
 use crate::object;
 
 /// Runs `f` over `buffer`, catching any panic rather than letting it unwind
-/// into C, which would be undefined behaviour. Returns `None` if it panicked.
+/// out of an `extern "C"` function, which would abort the process. Returns
+/// `None` if it panicked, for the caller to report as a `false` return.
+///
+/// That only happens where panics unwind, which is Cargo's default. In a
+/// build with `panic=abort` a panic aborts where it is raised, and nothing
+/// here runs.
 ///
 /// A panic also clears the buffer. The shaper rewrites it in place, labelling
 /// it as glyphs long before it is done, so what an unwind leaves behind is
@@ -41,7 +46,11 @@ pub(crate) unsafe fn collect_features(
     if features.is_null() || num_features == 0 {
         return SmallVec::new();
     }
-    // SAFETY: the caller guarantees the array is readable.
+    // SAFETY: `from_raw_parts` needs `features` non-null and aligned, with
+    // `num_features` initialized entries readable there while the slice is
+    // used, which is for the copy made here. `features` is not null, as
+    // checked above, so this function's contract has it point to
+    // `num_features` readable entries.
     unsafe { core::slice::from_raw_parts(features, num_features as usize) }
         .iter()
         .map(|feature| Feature::from(*feature))
@@ -50,22 +59,36 @@ pub(crate) unsafe fn collect_features(
 
 /// Shapes a buffer with a plan the caller has already chosen.
 ///
-/// `font` is the pointer the font callbacks are handed; `font_ref` is that same
-/// font, borrowed.
-pub(crate) fn shape_with_plan(
+/// `font` is the pointer the font callbacks are handed.
+///
+/// # Safety
+///
+/// `font` must be `NULL` or a live font, and until this returns it must stay
+/// live and must not be modified.
+pub(crate) unsafe fn shape_with_plan(
     font: *mut hr_font_t,
     buffer_ref: &mut hr_buffer_t,
     features: &[Feature],
     plan: &harfrust::ShapePlan,
 ) -> hr_bool_t {
+    // SAFETY: the borrow needs `font` to be `NULL` or a font that stays
+    // allocated and unwritten while it is used, which is no longer than this
+    // call. The contract above has `font` `NULL` or live and unmodified for
+    // all of it.
     let Some(font_ref) = (unsafe { font.as_ref() }) else {
         return false.into();
     };
-    let Some(shaper) = font_ref.shaper() else {
+    // SAFETY: the view, and the clone made of it below when there are
+    // callbacks to attach, are locals of this call, and `font_ref` is
+    // borrowed for all of it.
+    let Some(shaper) = (unsafe { font_ref.shaper() }) else {
         return false.into();
     };
     let has_funcs = font_ref.has_callbacks();
-    let adapter = FontFuncsAdapter::new(font, font_ref);
+    // SAFETY: the adapter takes a live font's pointer with a borrow of that
+    // font. `font_ref` was borrowed from `font` above, where it was not
+    // `NULL`, and the contract above has `font` live.
+    let adapter = unsafe { FontFuncsAdapter::new(font, font_ref) };
 
     guard(&mut buffer_ref.buffer, |buffer| {
         // The prepared view already has this font's scale. Only callbacks
@@ -98,7 +121,7 @@ pub(crate) fn shape_with_plan(
 ///
 /// # Safety
 ///
-/// `font` and `buffer` must be `NULL` or live, and `features` must point to
+/// `font` and `buffer` must be live, and `features` must point to
 /// `num_features` readable entries.
 #[no_mangle]
 pub unsafe extern "C" fn hr_shape(
@@ -107,6 +130,9 @@ pub unsafe extern "C" fn hr_shape(
     features: *const hr_feature_t,
     num_features: c_uint,
 ) {
+    // SAFETY: `hr_shape_full` asks of `font`, `buffer`, `features` and
+    // `num_features` what this function's contract asks of them, and takes
+    // `NULL` for a shaper list.
     unsafe { hr_shape_full(font, buffer, features, num_features, ptr::null()) };
 }
 
@@ -118,7 +144,8 @@ pub unsafe extern "C" fn hr_shape(
 /// `NULL` asks for no particular shaper and always succeeds.
 ///
 /// Returns false only when no shaper could be run: `shaper_list` names none
-/// that this library provides, or there is nothing to shape with. Shaping
+/// that this library provides, there is nothing to shape with, or the buffer
+/// cannot be changed because its last reference is being released. Shaping
 /// itself never fails the call, which is what HarfBuzz does -- its
 /// `hb_shape_full` reports failure only when it cannot find or instantiate a
 /// shaper, and every shaper it does run returns true whatever became of the
@@ -129,7 +156,9 @@ pub unsafe extern "C" fn hr_shape(
 /// bug in this library rather than a property of the input, and the buffer
 /// comes back cleared, as by `hr_buffer_clear_contents`: what the shaper
 /// left in it was neither the text nor glyphs for it, and a buffer still
-/// labelled as glyphs could not be shaped again.
+/// labelled as glyphs could not be shaped again. That is so where panics
+/// unwind, which is Cargo's default; a library built with `panic=abort`
+/// aborts the process instead.
 ///
 /// # Aborts
 ///
@@ -140,7 +169,7 @@ pub unsafe extern "C" fn hr_shape(
 ///
 /// # Safety
 ///
-/// `font` and `buffer` must be `NULL` or live, `features` must point to
+/// `font` and `buffer` must be live, `features` must point to
 /// `num_features` readable entries, and `shaper_list` must be `NULL` or a
 /// `NULL`-terminated array of NUL-terminated strings.
 #[no_mangle]
@@ -151,35 +180,69 @@ pub unsafe extern "C" fn hr_shape_full(
     num_features: c_uint,
     shaper_list: *const *const c_char,
 ) -> hr_bool_t {
-    let Some(buffer_ro) = (unsafe { buffer.as_ref() }) else {
-        return false.into();
-    };
     // Nothing to shape is nothing to fail at, whatever else was asked for:
     // HarfBuzz answers an empty buffer before it looks at anything else.
-    if buffer_ro.buffer.is_empty() {
-        return true.into();
+    //
+    // This looks at the buffer without taking it exclusively. The immortal
+    // empty buffer is one object shared by every thread, and any number of
+    // them may be here with it at once.
+    //
+    // SAFETY: `as_ref` needs `buffer` to be null, or aligned and pointing to
+    // a live `hr_buffer_t` that nothing writes while the reference is used.
+    // `buffer` is null, or live by this function's contract, and a buffer
+    // that is being changed belongs to the one thread changing it. The
+    // reference is used for this one read and not kept.
+    match unsafe { buffer.as_ref() } {
+        None => return false.into(),
+        Some(buffer) if buffer.buffer.is_empty() => return true.into(),
+        Some(_) => {}
     }
+    // SAFETY: `as_mutable` needs `buffer` to be null or live, and the
+    // reference it returns not to be aliased. `buffer` is not null, as just
+    // seen, so it is live by this function's contract. `as_mutable` refuses
+    // the two buffers something else can still be looking at: the immortal
+    // empty one, and one whose last reference is being released while its
+    // user data destructors run. Any other buffer is this caller's alone
+    // for the call, and the shared reference above is gone.
     let Some(buffer_ref) = (unsafe { object::as_mutable(buffer) }) else {
         return false.into();
     };
+    // SAFETY: `shaper_list` is `NULL` or a `NULL`-terminated array of
+    // NUL-terminated strings by this function's contract, which is what
+    // `shaper_list_allows_ot` needs.
     if !unsafe { shaper_list_allows_ot(shaper_list) } {
         return false.into();
     }
+    // SAFETY: `collect_features` needs `features` to be `NULL` or point to
+    // `num_features` readable entries, which this function's contract
+    // requires.
     let features = unsafe { collect_features(features, num_features) };
 
+    // SAFETY: `as_ref` needs `font` to be null, or aligned and pointing to a
+    // live `hr_font_t` that nothing writes while the reference is used, which
+    // is until this returns. It is `NULL`, or live by this function's
+    // contract. A font being shaped with must not be modified or freed, by
+    // its callbacks or from another thread (README, "Threading"), so it stays
+    // as it is until shaping is done.
     let Some(font_ref) = (unsafe { font.as_ref() }) else {
         return false.into();
     };
     let Some(instance) = font_ref.instance() else {
         return false.into();
     };
-    let Some(shaper) = font_ref.shaper() else {
+    // SAFETY: the view, and the clone made of it below when there are
+    // callbacks to attach, are locals of this call, and `font_ref` is
+    // borrowed for all of it.
+    let Some(shaper) = (unsafe { font_ref.shaper() }) else {
         return false.into();
     };
     // The plan cache lives on the face, which outlives the font.
     let face = font_ref.face();
     let has_funcs = font_ref.has_callbacks();
-    let adapter = FontFuncsAdapter::new(font, font_ref);
+    // SAFETY: the adapter takes a live font's pointer with a borrow of that
+    // font. `font_ref` was borrowed from `font` above, where it was not
+    // `NULL`, and this function's contract has `font` live.
+    let adapter = unsafe { FontFuncsAdapter::new(font, font_ref) };
 
     let outcome = guard(&mut buffer_ref.buffer, |buffer| {
         // Building a plan requires a direction; HarfBuzz tolerates an unset one,
@@ -189,6 +252,13 @@ pub unsafe extern "C" fn hr_shape_full(
         }
 
         // Reuse a plan from the face's cache, as HarfBuzz's `hb_shape` does.
+        //
+        // SAFETY: `as_ref` needs `face` to be null, or aligned and pointing to
+        // a live `hr_face_t` that nothing writes while the reference is used,
+        // which is until shaping is done. `face` is the pointer `font_ref`
+        // keeps for its face. The font owns a reference to it, so it is live
+        // for as long as the font is, and a face is frozen once a font is made
+        // over it, as `hr_font_create` documents, so no setter writes to it.
         let plan = unsafe { face.as_ref() }.map(|face| {
             face.plans.get(
                 instance,
@@ -245,15 +315,28 @@ pub(crate) unsafe fn shaper_list_allows_ot(shaper_list: *const *const c_char) ->
     // whose provenance would not cover the rest of the array.
     let mut entry = shaper_list;
     loop {
+        // SAFETY: the read needs `entry` to point to an entry of the array. It
+        // starts at the first: `shaper_list` is not null, as checked above, so
+        // this function's contract has it a `NULL`-terminated array, which has
+        // at least its terminator. It moves on only past an entry that was not
+        // `NULL`, so it has not passed the terminator.
         let name = unsafe { *entry };
         if name.is_null() {
             break;
         }
+        // SAFETY: `from_ptr` needs `name` non-null and pointing to a
+        // NUL-terminated string that stays readable and unchanged while the
+        // result is used, which is for this comparison. `name` is an entry of
+        // the array and is not null, as just checked, so this function's
+        // contract has it such a string.
         if let Ok(name) = unsafe { core::ffi::CStr::from_ptr(name) }.to_str() {
             if name == "ot" {
                 return true;
             }
         }
+        // SAFETY: `add` needs the next entry to be inside the array or just
+        // past its end. The entry `entry` points to was not `NULL`, so it is
+        // not the terminator, which is still to come.
         entry = unsafe { entry.add(1) };
     }
     // A list that named shapers, none of them ours, rules us out -- and so
@@ -278,14 +361,14 @@ pub const HR_VERSION_MAJOR: c_uint = 0;
 /// The minor version of this library.
 pub const HR_VERSION_MINOR: c_uint = 16;
 /// The micro version of this library.
-pub const HR_VERSION_MICRO: c_uint = 0;
+pub const HR_VERSION_MICRO: c_uint = 2;
 /// The version of this library, as a string.
-pub const HR_VERSION_STRING: &str = "0.16.0";
+pub const HR_VERSION_STRING: &str = "0.16.2";
 
 /// The HarfBuzz release matched by the shaping implementation.
 pub const HR_HARFBUZZ_VERSION_MAJOR: c_uint = 15;
 /// The minor version of the matched HarfBuzz release.
-pub const HR_HARFBUZZ_VERSION_MINOR: c_uint = 1;
+pub const HR_HARFBUZZ_VERSION_MINOR: c_uint = 2;
 /// The micro version of the matched HarfBuzz release.
 pub const HR_HARFBUZZ_VERSION_MICRO: c_uint = 0;
 
@@ -307,16 +390,16 @@ pub unsafe extern "C" fn hr_harfbuzz_version(
         (minor, HR_HARFBUZZ_VERSION_MINOR),
         (micro, HR_HARFBUZZ_VERSION_MICRO),
     ] {
-        if let Some(out) = unsafe { out.as_mut() } {
-            *out = value;
-        }
+        // SAFETY: each of `major`, `minor` and `micro` is `NULL` or writable
+        // by this function's contract.
+        unsafe { write_out(out, value) };
     }
 }
 
 /// Returns the matched HarfBuzz version as a zero-terminated string.
 #[no_mangle]
 pub extern "C" fn hr_harfbuzz_version_string() -> *const c_char {
-    c"15.1.0".as_ptr()
+    c"15.2.0".as_ptr()
 }
 
 /// Returns whether the matched HarfBuzz version is at least the given version.
@@ -349,9 +432,9 @@ pub unsafe extern "C" fn hr_version(major: *mut c_uint, minor: *mut c_uint, micr
         parts.next().map_or(0, parse),
     ];
     for (out, value) in [major, minor, micro].into_iter().zip(values) {
-        if let Some(out) = unsafe { out.as_mut() } {
-            *out = value;
-        }
+        // SAFETY: each of `major`, `minor` and `micro` is `NULL` or writable
+        // by this function's contract.
+        unsafe { write_out(out, value) };
     }
 }
 
@@ -368,7 +451,9 @@ pub extern "C" fn hr_version_string() -> *const c_char {
 #[no_mangle]
 pub extern "C" fn hr_version_atleast(major: c_uint, minor: c_uint, micro: c_uint) -> hr_bool_t {
     let mut have = [0; 3];
-    // SAFETY: all three pointers are valid.
+    // SAFETY: `hr_version` needs each pointer to be `NULL` or writable. Each
+    // is to its own element of `have`, a local that nothing else touches
+    // until the call has returned.
     unsafe {
         hr_version(
             ptr::from_mut(&mut have[0]),
@@ -415,6 +500,7 @@ mod tests {
 
     /// The header is generated and committed, so it can fall behind the crate.
     #[test]
+    #[cfg_attr(miri, ignore = "only reads the committed header, minutes under Miri")]
     fn generated_header_matches_the_crate_version() {
         let header = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/include/hr.h"))
             .expect("include/hr.h should be committed alongside the crate");

@@ -9,7 +9,9 @@ use harfrust::{
     SerializeFlags,
 };
 
-use crate::common::{direction_from_rust, direction_to_rust, hr_direction_t, write_c_string};
+use crate::common::{
+    direction_from_rust, direction_to_rust, hr_direction_t, write_c_string, write_out,
+};
 use crate::common::{
     hr_bool_t, hr_codepoint_t, hr_language_t, hr_mask_t, hr_position_t, hr_script_t, hr_tag_t,
     language_from_rust, language_to_rust, script_from_rust, script_to_rust, HR_CODEPOINT_INVALID,
@@ -254,10 +256,17 @@ pub extern "C" fn hr_buffer_create() -> *mut hr_buffer_t {
 ///
 /// # Safety
 ///
-/// `src` must be `NULL` or a live buffer.
+/// `src` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_create_similar(src: *mut hr_buffer_t) -> *mut hr_buffer_t {
     let created = hr_buffer_create();
+    // SAFETY: both make a reference, which needs the pointer to be null, or
+    // aligned and pointing to a live `hr_buffer_t` that nothing else writes,
+    // or for `as_mut` touches at all, while the reference is used. `src` is
+    // `NULL`, or live by this function's contract, and a buffer that is being
+    // changed belongs to the one thread changing it (README, "Threading").
+    // `created` is the buffer `hr_buffer_create` just made: a new one, which
+    // nothing else has been handed yet. Both references end with this call.
     let (Some(src), Some(dst)) = (unsafe { src.as_ref() }, unsafe { created.as_mut() }) else {
         return created;
     };
@@ -285,6 +294,8 @@ pub extern "C" fn hr_buffer_get_empty() -> *mut hr_buffer_t {
 /// `buffer` must be `NULL` or a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_reference(buffer: *mut hr_buffer_t) -> *mut hr_buffer_t {
+    // SAFETY: `buffer` is `NULL` or a live buffer by this function's contract,
+    // which is what `reference` needs.
     unsafe { object::reference(buffer) }
 }
 
@@ -296,6 +307,8 @@ pub unsafe extern "C" fn hr_buffer_reference(buffer: *mut hr_buffer_t) -> *mut h
 /// reference being released.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_destroy(buffer: *mut hr_buffer_t) {
+    // SAFETY: `destroy` needs `buffer` to be `NULL` or live, and the reference
+    // given up to be the caller's own. This function's contract requires both.
     unsafe { object::destroy(buffer) };
 }
 
@@ -312,6 +325,10 @@ pub unsafe extern "C" fn hr_buffer_set_user_data(
     destroy: hr_destroy_func_t,
     replace: hr_bool_t,
 ) -> hr_bool_t {
+    // SAFETY: `set_user_data` needs `buffer` to be `NULL` or live and `key` to
+    // outlive it, which this function's contract requires. `destroy` is kept
+    // to be called with `data` later, and the README ("Threading") has the
+    // caller make that safe from any thread that uses the buffer.
     unsafe { object::set_user_data(buffer, key, data, destroy, replace != 0) }.into()
 }
 
@@ -325,6 +342,9 @@ pub unsafe extern "C" fn hr_buffer_get_user_data(
     buffer: *mut hr_buffer_t,
     key: *const hr_user_data_key_t,
 ) -> *mut c_void {
+    // SAFETY: `buffer` is `NULL` or a live buffer by this function's contract,
+    // which is what `get_user_data` needs. `key` is compared by address and
+    // never read.
     unsafe { object::get_user_data(buffer, key) }
 }
 
@@ -332,9 +352,12 @@ pub unsafe extern "C" fn hr_buffer_get_user_data(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_reset(buffer: *mut hr_buffer_t) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         buffer.buffer.reset();
     }
@@ -344,9 +367,12 @@ pub unsafe extern "C" fn hr_buffer_reset(buffer: *mut hr_buffer_t) {
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_clear_contents(buffer: *mut hr_buffer_t) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         buffer.buffer.clear();
     }
@@ -356,12 +382,15 @@ pub unsafe extern "C" fn hr_buffer_clear_contents(buffer: *mut hr_buffer_t) {
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_pre_allocate(
     buffer: *mut hr_buffer_t,
     size: c_uint,
 ) -> hr_bool_t {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
         return false.into();
     };
@@ -372,9 +401,10 @@ pub unsafe extern "C" fn hr_buffer_pre_allocate(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_allocation_successful(buffer: *mut hr_buffer_t) -> hr_bool_t {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
     unsafe { object::or_empty(buffer.cast_const()) }
         .buffer
         .allocation_successful()
@@ -385,13 +415,16 @@ pub unsafe extern "C" fn hr_buffer_allocation_successful(buffer: *mut hr_buffer_
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_add(
     buffer: *mut hr_buffer_t,
     codepoint: hr_codepoint_t,
     cluster: c_uint,
 ) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         buffer.buffer.push(codepoint, cluster);
         // Whatever followed the text before now follows something else, and
@@ -428,6 +461,7 @@ fn append_utf8(buffer: &mut Buffer, text: &str, cluster_offset: c_uint) {
 
 // Decode just one codepoint at a time so context past HarfBuzz's five-codepoint
 // limit is never scanned. Like hb_utf8_t::next, consume one byte per error.
+#[inline]
 fn next_utf8(bytes: &[u8], index: &mut usize) -> u32 {
     let first = bytes[*index];
     *index += 1;
@@ -435,6 +469,10 @@ fn next_utf8(bytes: &[u8], index: &mut usize) -> u32 {
         return first.into();
     }
 
+    next_utf8_multibyte(bytes, index, first)
+}
+
+fn next_utf8_multibyte(bytes: &[u8], index: &mut usize, first: u8) -> u32 {
     let continuation = |byte: u8| (byte & 0xC0) == 0x80;
     if (0xC2..=0xDF).contains(&first) {
         if *index < bytes.len() && continuation(bytes[*index]) {
@@ -485,8 +523,13 @@ fn decode_pre_context_utf8(bytes: &[u8], codepoints: &mut [u32; MAX_CONTEXT_CODE
         }
 
         let mut next = start;
-        let codepoint = next_utf8(&bytes[..end], &mut next);
+        let mut codepoint = next_utf8(&bytes[..end], &mut next);
         if next != end {
+            // What was walked back over is not one character ending here:
+            // one was decoded, but it stops short. The last byte is then
+            // ill formed on its own, and is all this step takes, as in
+            // HarfBuzz.
+            codepoint = char::REPLACEMENT_CHARACTER.into();
             start = end - 1;
         }
         codepoints[len] = codepoint;
@@ -557,7 +600,9 @@ fn set_post_context_utf16(buffer: &mut Buffer, units: &[u16]) {
 ///
 /// # Safety
 ///
-/// `text` must point to `text_length` readable code units, or be zero-terminated.
+/// `buffer` must be a live buffer. `text` must point to
+/// `text_length` readable code units, or be zero-terminated when
+/// `text_length` is negative.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_add_utf16(
     buffer: *mut hr_buffer_t,
@@ -566,6 +611,9 @@ pub unsafe extern "C" fn hr_buffer_add_utf16(
     item_offset: c_uint,
     item_length: c_int,
 ) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
         return;
     };
@@ -574,6 +622,11 @@ pub unsafe extern "C" fn hr_buffer_add_utf16(
     }
     let len = if text_length < 0 {
         let mut len = 0;
+        // SAFETY: `add` needs unit `len` to lie in the array `text` points
+        // into, and the read needs a code unit there. `text` is not null, as
+        // checked above, and with `text_length` negative this function's
+        // contract has it zero-terminated. Every unit before `len` was read as
+        // non-zero, so the terminator is at `len` or beyond it.
         while unsafe { *text.add(len) } != 0 {
             len += 1;
         }
@@ -581,28 +634,19 @@ pub unsafe extern "C" fn hr_buffer_add_utf16(
     } else {
         text_length as usize
     };
+    // SAFETY: `from_raw_parts` needs `text` non-null and aligned, with `len`
+    // initialized code units readable there while the slice is used, which is
+    // no longer than this call. `text` is not null, as checked above. When
+    // `text_length` is not negative it is `len`, and this function's contract
+    // has `text` point to that many readable code units. Otherwise `len`
+    // counts the units the loop above read before the terminator.
     let units = unsafe { core::slice::from_raw_parts(text, len) };
     let (start, end) = item_range(len, item_offset, item_length);
     if buffer.buffer.is_empty() && start > 0 {
         set_pre_context_utf16(&mut buffer.buffer, &units[..start]);
     }
     set_post_context_utf16(&mut buffer.buffer, &units[end..]);
-    let item = &units[start..end];
-    // One code unit per glyph is an upper bound. Reserving it avoids
-    // decoding the same text once to count and again to append it.
-    let capacity = buffer.buffer.len().saturating_add(item.len());
-    if !buffer.buffer.reserve(capacity) {
-        return;
-    }
-    let mut cluster = start;
-    for decoded in char::decode_utf16(item.iter().copied()) {
-        let (codepoint, width) = match decoded {
-            Ok(character) => (character as u32, character.len_utf16()),
-            Err(_) => (char::REPLACEMENT_CHARACTER as u32, 1),
-        };
-        buffer.buffer.push(codepoint, cluster as c_uint);
-        cluster += width;
-    }
+    buffer.buffer.push_utf16(&units[start..end], start as u32);
 }
 
 /// Appends Latin-1 text. Offsets and clusters count bytes.
@@ -611,7 +655,9 @@ pub unsafe extern "C" fn hr_buffer_add_utf16(
 ///
 /// # Safety
 ///
-/// `text` must point to `text_length` readable bytes, or be zero-terminated.
+/// `buffer` must be a live buffer. `text` must point to
+/// `text_length` readable bytes, or be zero-terminated when `text_length` is
+/// negative.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_add_latin1(
     buffer: *mut hr_buffer_t,
@@ -620,6 +666,9 @@ pub unsafe extern "C" fn hr_buffer_add_latin1(
     item_offset: c_uint,
     item_length: c_int,
 ) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
         return;
     };
@@ -627,8 +676,19 @@ pub unsafe extern "C" fn hr_buffer_add_latin1(
         return;
     }
     let bytes = if text_length < 0 {
+        // SAFETY: `from_ptr` needs `text` non-null and pointing to a
+        // zero-terminated string that stays readable and unchanged while the
+        // result is used, which is no longer than this call. `text` is not
+        // null, as checked above, and with `text_length` negative this
+        // function's contract has it zero-terminated.
         unsafe { core::ffi::CStr::from_ptr(text.cast()) }.to_bytes()
     } else {
+        // SAFETY: `from_raw_parts` needs `text` non-null, with `text_length`
+        // initialized bytes readable there while the slice is used, which is
+        // no longer than this call. `text` is not null, as checked above,
+        // `text_length` is not negative on this branch, and this function's
+        // contract has `text` point to that many readable bytes. A byte needs
+        // no alignment.
         unsafe { core::slice::from_raw_parts(text, text_length as usize) }
     };
     let (start, end) = item_range(bytes.len(), item_offset, item_length);
@@ -646,14 +706,10 @@ pub unsafe extern "C" fn hr_buffer_add_latin1(
         *slot = u32::from(byte);
     }
     buffer.buffer.set_post_context_codepoints(&post[..len]);
-    let capacity = buffer.buffer.len().saturating_add(end - start);
-    if !buffer.buffer.reserve(capacity) {
-        return;
-    }
-    for (index, &byte) in bytes[start..end].iter().enumerate() {
+    if start < end {
         buffer
             .buffer
-            .push(u32::from(byte), (start + index) as c_uint);
+            .push_latin1(&bytes[start..end], start as c_uint);
     }
 }
 
@@ -666,8 +722,9 @@ pub unsafe extern "C" fn hr_buffer_add_latin1(
 ///
 /// # Safety
 ///
-/// `text` must point to `text_length` readable bytes, or be NUL-terminated
-/// when `text_length` is negative.
+/// `buffer` must be a live buffer. `text` must point to
+/// `text_length` readable bytes, or be NUL-terminated when `text_length` is
+/// negative.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_add_utf8(
     buffer: *mut hr_buffer_t,
@@ -676,6 +733,9 @@ pub unsafe extern "C" fn hr_buffer_add_utf8(
     item_offset: c_uint,
     item_length: c_int,
 ) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
         return;
     };
@@ -683,8 +743,19 @@ pub unsafe extern "C" fn hr_buffer_add_utf8(
         return;
     }
     let bytes = if text_length < 0 {
+        // SAFETY: `from_ptr` needs `text` non-null and pointing to a
+        // NUL-terminated string that stays readable and unchanged while the
+        // result is used, which is no longer than this call. `text` is not
+        // null, as checked above, and with `text_length` negative this
+        // function's contract has it NUL-terminated.
         unsafe { core::ffi::CStr::from_ptr(text) }.to_bytes()
     } else {
+        // SAFETY: `from_raw_parts` needs `text` non-null, with `text_length`
+        // initialized bytes readable there while the slice is used, which is
+        // no longer than this call. `text` is not null, as checked above,
+        // `text_length` is not negative on this branch, and this function's
+        // contract has `text` point to that many readable bytes. A byte needs
+        // no alignment.
         unsafe { core::slice::from_raw_parts(text.cast::<u8>(), text_length as usize) }
     };
     let (start, end) = item_range(bytes.len(), item_offset, item_length);
@@ -699,15 +770,11 @@ pub unsafe extern "C" fn hr_buffer_add_utf8(
     // earlier call cannot outlive the text it followed. An item running to
     // the end of the text has nothing after it, and says so.
     set_post_context_utf8(&mut buffer.buffer, &bytes[end..]);
-    // Cluster values are offsets into the whole text, not into the item.
-    //
-    // Well-formed text is the overwhelmingly common case, and validating it
-    // outright is faster than the lossy decoder, which walks the bytes once to
-    // find the ill-formed sequences and then again to yield the characters.
     let item = &bytes[start..end];
-    if let Ok(text) = core::str::from_utf8(item) {
-        // Well-formed text, which is the whole point: this is the hottest
-        // call in the API and it should not allocate.
+    if item.is_ascii() {
+        // Each byte is one codepoint and one cluster.
+        buffer.buffer.push_latin1(item, start as c_uint);
+    } else if let Ok(text) = core::str::from_utf8(item) {
         append_utf8(&mut buffer.buffer, text, start as c_uint);
     } else {
         // Ill-formed text goes one codepoint at a time, so that each bad
@@ -731,8 +798,9 @@ pub unsafe extern "C" fn hr_buffer_add_utf8(
 ///
 /// # Safety
 ///
-/// `text` must point to `text_length` readable codepoints, or be terminated
-/// by a zero when `text_length` is negative.
+/// `buffer` must be a live buffer. `text` must point to
+/// `text_length` readable codepoints, or be terminated by a zero when
+/// `text_length` is negative.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_add_utf32(
     buffer: *mut hr_buffer_t,
@@ -741,13 +809,24 @@ pub unsafe extern "C" fn hr_buffer_add_utf32(
     item_offset: c_uint,
     item_length: c_int,
 ) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
         return;
     };
     if text.is_null() {
         return;
     }
+    // SAFETY: `utf32_len` needs `text` to hold `text_length` readable entries,
+    // or be zero terminated. `text` is not null, as checked above, and this
+    // function's contract has it point to `text_length` readable codepoints,
+    // or to a zero-terminated run of them when `text_length` is negative.
     let len = unsafe { utf32_len(text, text_length) };
+    // SAFETY: `add_utf32_items` needs `text` to point to `len` readable
+    // entries. `len` is `text_length` when that is not negative, and this
+    // function's contract has `text` point to that many; otherwise it is the
+    // count `utf32_len` made of the entries before the terminator.
     unsafe { add_utf32_items(buffer, text, len, item_offset, item_length, true) };
 }
 
@@ -762,7 +841,11 @@ unsafe fn utf32_len(text: *const hr_codepoint_t, text_length: c_int) -> usize {
         return text_length as usize;
     }
     let mut len = 0usize;
-    // SAFETY: the caller guarantees a zero terminator.
+    // SAFETY: `add` needs entry `len` to lie in the array `text` points into,
+    // and the read needs an entry there. This is reached only with
+    // `text_length` negative, so this function's contract has `text` zero
+    // terminated. Every entry before `len` was read as non-zero, so the
+    // terminator is at `len` or beyond it.
     while unsafe { *text.add(len) } != 0 {
         len += 1;
     }
@@ -783,6 +866,10 @@ unsafe fn add_utf32_items(
     item_length: c_int,
     validate: bool,
 ) {
+    // SAFETY: `from_raw_parts` needs `text` non-null and aligned, with `len`
+    // initialized entries readable there while the slice is used, which is no
+    // longer than this call. This function's contract has `text` point to
+    // `len` readable entries.
     let items = unsafe { core::slice::from_raw_parts(text, len) };
     let (start, end) = item_range(len, item_offset, item_length);
 
@@ -838,13 +925,26 @@ pub unsafe extern "C" fn hr_buffer_add_codepoints(
     item_offset: c_uint,
     item_length: c_int,
 ) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract,
+    // which is `hr_buffer_add_utf32`'s. The reference is not aliased:
+    // `as_mutable` refuses the empty buffer and one being freed, and the
+    // README has any other belong to one thread.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
         return;
     };
     if text.is_null() {
         return;
     }
+    // SAFETY: `utf32_len` needs `text` to hold `text_length` readable entries,
+    // or be zero terminated. `text` is not null, as checked above, and this
+    // function's contract, which is `hr_buffer_add_utf32`'s, has it point to
+    // `text_length` readable codepoints, or to a zero-terminated run of them
+    // when `text_length` is negative.
     let len = unsafe { utf32_len(text, text_length) };
+    // SAFETY: `add_utf32_items` needs `text` to point to `len` readable
+    // entries. `len` is `text_length` when that is not negative, and this
+    // function's contract has `text` point to that many; otherwise it is the
+    // count `utf32_len` made of the entries before the terminator.
     unsafe { add_utf32_items(buffer, text, len, item_offset, item_length, false) };
 }
 
@@ -852,7 +952,7 @@ pub unsafe extern "C" fn hr_buffer_add_codepoints(
 ///
 /// # Safety
 ///
-/// Both buffers must be `NULL` or live, and must not be the same buffer.
+/// Both buffers must be live, and must not be the same buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_append(
     buffer: *mut hr_buffer_t,
@@ -863,9 +963,18 @@ pub unsafe extern "C" fn hr_buffer_append(
     if core::ptr::eq(buffer.cast_const(), source) {
         return;
     }
+    // SAFETY: `as_ref` needs `source` to be null, or aligned and pointing to a
+    // live `hr_buffer_t` that nothing writes while the reference is used. It
+    // is `NULL`, or live by this function's contract. It is not `buffer`, as
+    // checked above, so nothing here writes to it, and a buffer that is being
+    // changed belongs to the one thread changing it (README, "Threading").
     let Some(source) = (unsafe { source.as_ref() }) else {
         return;
     };
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, the README has any other belong to one thread, and
+    // `source` is a different buffer, as checked above.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
         return;
     };
@@ -968,12 +1077,13 @@ pub unsafe extern "C" fn hr_buffer_append(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_get_content_type(
     buffer: *mut hr_buffer_t,
 ) -> hr_buffer_content_type_t {
     content_type_from_rust(
+        // SAFETY: `buffer` is `NULL`, or live by this function's contract.
         unsafe { object::or_empty(buffer.cast_const()) }
             .buffer
             .content_type(),
@@ -984,12 +1094,15 @@ pub unsafe extern "C" fn hr_buffer_get_content_type(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_set_content_type(
     buffer: *mut hr_buffer_t,
     content_type: hr_buffer_content_type_t,
 ) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         buffer
             .buffer
@@ -1001,12 +1114,15 @@ pub unsafe extern "C" fn hr_buffer_set_content_type(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_set_direction(
     buffer: *mut hr_buffer_t,
     direction: hr_direction_t,
 ) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         buffer.buffer.set_direction(direction_to_rust(direction));
     }
@@ -1016,10 +1132,11 @@ pub unsafe extern "C" fn hr_buffer_set_direction(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_get_direction(buffer: *mut hr_buffer_t) -> hr_direction_t {
     direction_from_rust(
+        // SAFETY: `buffer` is `NULL`, or live by this function's contract.
         unsafe { object::or_empty(buffer.cast_const()) }
             .buffer
             .direction(),
@@ -1030,9 +1147,12 @@ pub unsafe extern "C" fn hr_buffer_get_direction(buffer: *mut hr_buffer_t) -> hr
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_set_script(buffer: *mut hr_buffer_t, script: hr_script_t) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
         return;
     };
@@ -1045,11 +1165,12 @@ pub unsafe extern "C" fn hr_buffer_set_script(buffer: *mut hr_buffer_t, script: 
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_get_script(buffer: *mut hr_buffer_t) -> hr_script_t {
     // A buffer that was never given a script reports none, rather than the
     // `Zzzz` that stands for a script known to be unknown.
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
     unsafe { object::or_empty(buffer.cast_const()) }
         .buffer
         .script()
@@ -1060,16 +1181,22 @@ pub unsafe extern "C" fn hr_buffer_get_script(buffer: *mut hr_buffer_t) -> hr_sc
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer, and `language` must be `NULL` or
-/// a value returned by `hr_language_from_string`.
+/// `buffer` must be a live buffer, and `language` must be `NULL` or
+/// an interned language returned by this API.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_set_language(buffer: *mut hr_buffer_t, language: hr_language_t) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
         return;
     };
     // As with the script, `NULL` clears rather than does nothing.
     buffer
         .buffer
+        // SAFETY: `language_to_rust` needs `language` to be `NULL` or an
+        // interned language. This function's contract has it `NULL` or a value
+        // `hr_language_from_string` returned, which is one or the other.
         .set_language(unsafe { language_to_rust(language) });
 }
 
@@ -1077,10 +1204,11 @@ pub unsafe extern "C" fn hr_buffer_set_language(buffer: *mut hr_buffer_t, langua
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_get_language(buffer: *mut hr_buffer_t) -> hr_language_t {
     language_from_rust(
+        // SAFETY: `buffer` is `NULL`, or live by this function's contract.
         unsafe { object::or_empty(buffer.cast_const()) }
             .buffer
             .language(),
@@ -1091,9 +1219,12 @@ pub unsafe extern "C" fn hr_buffer_get_language(buffer: *mut hr_buffer_t) -> hr_
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_set_flags(buffer: *mut hr_buffer_t, flags: hr_buffer_flags_t) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         buffer
             .buffer
@@ -1105,9 +1236,10 @@ pub unsafe extern "C" fn hr_buffer_set_flags(buffer: *mut hr_buffer_t, flags: hr
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_get_flags(buffer: *mut hr_buffer_t) -> hr_buffer_flags_t {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
     unsafe { object::or_empty(buffer.cast_const()) }
         .buffer
         .flags()
@@ -1118,12 +1250,15 @@ pub unsafe extern "C" fn hr_buffer_get_flags(buffer: *mut hr_buffer_t) -> hr_buf
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_set_cluster_level(
     buffer: *mut hr_buffer_t,
     cluster_level: hr_buffer_cluster_level_t,
 ) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         buffer
             .buffer
@@ -1135,12 +1270,13 @@ pub unsafe extern "C" fn hr_buffer_set_cluster_level(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_get_cluster_level(
     buffer: *mut hr_buffer_t,
 ) -> hr_buffer_cluster_level_t {
     cluster_level_from_rust(
+        // SAFETY: `buffer` is `NULL`, or live by this function's contract.
         unsafe { object::or_empty(buffer.cast_const()) }
             .buffer
             .cluster_level(),
@@ -1151,9 +1287,10 @@ pub unsafe extern "C" fn hr_buffer_get_cluster_level(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_get_length(buffer: *mut hr_buffer_t) -> c_uint {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
     unsafe { object::or_empty(buffer.cast_const()) }
         .buffer
         .len() as c_uint
@@ -1163,12 +1300,15 @@ pub unsafe extern "C" fn hr_buffer_get_length(buffer: *mut hr_buffer_t) -> c_uin
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_set_length(
     buffer: *mut hr_buffer_t,
     length: c_uint,
 ) -> hr_bool_t {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
         return false.into();
     };
@@ -1188,13 +1328,18 @@ pub unsafe extern "C" fn hr_buffer_set_length(
 
 /// Returns a buffer's items, writing their count to `length`.
 ///
-/// Before shaping, each item's `codepoint` holds an input character. The
-/// pointer stays valid until the buffer's contents change.
+/// Before shaping, each item's `codepoint` holds an input character.
+///
+/// The pointer stays valid until the buffer's contents change, as in
+/// HarfBuzz. Asking for it again, or for the positions, leaves it valid, and
+/// so does any call that only reads the buffer. The one call that changes
+/// nothing and still invalidates it is [`hr_buffer_pre_allocate`], which can
+/// move the items to make room for more: ask again after it.
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer, and `length` must be `NULL` or
-/// writable.
+/// `buffer` must be a live buffer. `length` must be `NULL` or point
+/// to an `unsigned int` that can be written; it need not hold a value yet.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_get_glyph_infos(
     buffer: *mut hr_buffer_t,
@@ -1202,29 +1347,58 @@ pub unsafe extern "C" fn hr_buffer_get_glyph_infos(
 ) -> *mut hr_glyph_info_t {
     // The pointer handed out is writable, which the immortal empty buffer,
     // shared by every thread, must never be. It has no items to give anyway.
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread. A
+    // pointer handed out earlier is to the items or the positions, which are
+    // held outside the `hr_buffer_t` this reference is to.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
-        if let Some(out) = unsafe { length.as_mut() } {
-            *out = 0;
+        if !length.is_null() {
+            // SAFETY: `write` needs `length` valid for writes and properly
+            // aligned. It is not null here, so by this function's contract it
+            // points to an `unsigned int`, which `c_uint` is, that can be
+            // written. `write` neither reads nor drops what was there, which
+            // need not be a value, and leaves the count of zero in its place.
+            unsafe { length.write(0) };
         }
         return core::ptr::null_mut();
     };
-    let infos = buffer.buffer.glyph_infos_mut();
-    if let Some(out) = unsafe { length.as_mut() } {
-        *out = infos.len() as c_uint;
+    // The raw view, not a slice: a pointer taken from a slice is good only
+    // until the items are next borrowed, which a second call here would do.
+    // This one is the vector's own, and `Vec` documents that taking it again
+    // leaves it valid.
+    //
+    // The caller is promised more, as HarfBuzz promises it: that the pointer
+    // also outlasts a call that reads the items through a slice, as
+    // serializing does. That rests on Rust's aliasing rules and not on
+    // anything `Vec` says. Such a borrow ends with the call that made it,
+    // and this pointer was never derived from one. The tests hold pointers
+    // across those calls, for Miri to say if that ever stops being so.
+    let (infos, len) = buffer.buffer.glyph_infos_raw();
+    if !length.is_null() {
+        // SAFETY: `write` needs `length` valid for writes and properly
+        // aligned. It is not null here, so by this function's contract it
+        // points to an `unsigned int`, which `c_uint` is, that can be
+        // written. `write` neither reads nor drops what was there, which
+        // need not be a value, and leaves the count in its place.
+        unsafe { length.write(len as c_uint) };
     }
     // The layouts are asserted to match above.
-    infos.as_mut_ptr().cast::<hr_glyph_info_t>()
+    infos.cast::<hr_glyph_info_t>()
 }
 
 /// Returns a buffer's glyph positions, writing their count to `length`.
 ///
 /// Positions are allocated and zeroed on demand if the buffer has not been
-/// shaped. The pointer stays valid until the buffer's contents change.
+/// shaped.
+///
+/// The pointer stays valid on the same terms as the one
+/// [`hr_buffer_get_glyph_infos`] returns.
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer, and `length` must be `NULL` or
-/// writable.
+/// `buffer` must be a live buffer. `length` must be `NULL` or point
+/// to an `unsigned int` that can be written; it need not hold a value yet.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_get_glyph_positions(
     buffer: *mut hr_buffer_t,
@@ -1232,31 +1406,48 @@ pub unsafe extern "C" fn hr_buffer_get_glyph_positions(
 ) -> *mut hr_glyph_position_t {
     // Allocating positions on demand writes to the buffer, which the immortal
     // empty one, shared by every thread, must never see. It has none to give.
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread. A
+    // pointer handed out earlier is to the items or the positions, which are
+    // held outside the `hr_buffer_t` this reference is to.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
-        if let Some(out) = unsafe { length.as_mut() } {
-            *out = 0;
+        if !length.is_null() {
+            // SAFETY: `write` needs `length` valid for writes and properly
+            // aligned. It is not null here, so by this function's contract it
+            // points to an `unsigned int`, which `c_uint` is, that can be
+            // written. `write` neither reads nor drops what was there, which
+            // need not be a value, and leaves the count of zero in its place.
+            unsafe { length.write(0) };
         }
         return core::ptr::null_mut();
     };
-    let positions = buffer.buffer.glyph_positions_mut();
-    if let Some(out) = unsafe { length.as_mut() } {
-        *out = positions.len() as c_uint;
+    // The raw view, not a slice, for the same reason as the items above.
+    let (positions, len) = buffer.buffer.glyph_positions_raw();
+    if !length.is_null() {
+        // SAFETY: `write` needs `length` valid for writes and properly
+        // aligned. It is not null here, so by this function's contract it
+        // points to an `unsigned int`, which `c_uint` is, that can be
+        // written. `write` neither reads nor drops what was there, which
+        // need not be a value, and leaves the count in its place.
+        unsafe { length.write(len as c_uint) };
     }
-    positions.as_mut_ptr().cast::<hr_glyph_position_t>()
+    positions.cast::<hr_glyph_position_t>()
 }
 
 /// Returns whether a buffer has glyph positions, which is true after shaping.
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_has_positions(buffer: *mut hr_buffer_t) -> hr_bool_t {
-    (!unsafe { object::or_empty(buffer.cast_const()) }
-        .buffer
-        .glyph_positions()
-        .is_empty())
-    .into()
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    let buffer = &unsafe { object::or_empty(buffer.cast_const()) }.buffer;
+    // Asked of the buffer and not of the positions: looking at those would
+    // borrow them, and a caller holding a pointer to them is told that this
+    // call leaves it valid. A buffer with no items has no positions either.
+    (buffer.has_positions() && !buffer.is_empty()).into()
 }
 
 /// Returns the flags shaping attached to one item.
@@ -1268,6 +1459,10 @@ pub unsafe extern "C" fn hr_buffer_has_positions(buffer: *mut hr_buffer_t) -> hr
 pub unsafe extern "C" fn hr_glyph_info_get_glyph_flags(
     info: *const hr_glyph_info_t,
 ) -> hr_glyph_flags_t {
+    // SAFETY: `as_ref` needs `info` to be null, or aligned and pointing to an
+    // initialized item that nothing writes while the reference is used, which
+    // is for this one read. This function's contract has it `NULL` or pointing
+    // to a readable item.
     unsafe { info.as_ref() }.map_or(0, |info| info.mask & HR_GLYPH_FLAG_DEFINED)
 }
 
@@ -1275,12 +1470,15 @@ pub unsafe extern "C" fn hr_glyph_info_get_glyph_flags(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_set_invisible_glyph(
     buffer: *mut hr_buffer_t,
     invisible: hr_codepoint_t,
 ) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         let glyph = (invisible != 0).then(|| harfrust::GlyphId::from(invisible));
         buffer.buffer.set_invisible_glyph(glyph);
@@ -1291,9 +1489,10 @@ pub unsafe extern "C" fn hr_buffer_set_invisible_glyph(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_get_invisible_glyph(buffer: *mut hr_buffer_t) -> hr_codepoint_t {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
     unsafe { object::or_empty(buffer.cast_const()) }
         .buffer
         .invisible_glyph()
@@ -1304,12 +1503,15 @@ pub unsafe extern "C" fn hr_buffer_get_invisible_glyph(buffer: *mut hr_buffer_t)
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_set_not_found_variation_selector_glyph(
     buffer: *mut hr_buffer_t,
     glyph: hr_codepoint_t,
 ) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         buffer
             .buffer
@@ -1325,11 +1527,12 @@ pub unsafe extern "C" fn hr_buffer_set_not_found_variation_selector_glyph(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_get_not_found_variation_selector_glyph(
     buffer: *mut hr_buffer_t,
 ) -> hr_codepoint_t {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
     unsafe { object::or_empty(buffer.cast_const()) }
         .buffer
         .not_found_variation_selector_glyph()
@@ -1342,18 +1545,19 @@ pub unsafe extern "C" fn hr_buffer_get_not_found_variation_selector_glyph(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer, and `props` must be `NULL` or
+/// `buffer` must be a live buffer, and `props` must be `NULL` or
 /// writable.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_get_segment_properties(
     buffer: *mut hr_buffer_t,
     props: *mut crate::shape_plan::hr_segment_properties_t,
 ) {
-    let Some(out) = (unsafe { props.as_mut() }) else {
+    if props.is_null() {
         return;
-    };
+    }
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
     let buffer = unsafe { object::or_empty(buffer.cast_const()) };
-    *out = crate::shape_plan::hr_segment_properties_t {
+    let value = crate::shape_plan::hr_segment_properties_t {
         direction: direction_from_rust(buffer.buffer.direction()),
         script: buffer
             .buffer
@@ -1363,19 +1567,28 @@ pub unsafe extern "C" fn hr_buffer_get_segment_properties(
         reserved1: core::ptr::null_mut(),
         reserved2: core::ptr::null_mut(),
     };
+    // SAFETY: `props` is `NULL` or writable by this function's contract.
+    unsafe { write_out(props, value) };
 }
 
 /// Sets a buffer's direction, script and language at once.
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer, and `props` must be `NULL` or
-/// readable.
+/// `buffer` must be a live buffer, and `props` must be `NULL` or
+/// readable. The language in `props` must be `NULL` or an interned language
+/// returned by this API.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_set_segment_properties(
     buffer: *mut hr_buffer_t,
     props: *const crate::shape_plan::hr_segment_properties_t,
 ) {
+    // SAFETY: for `as_mutable`, `buffer` is `NULL`, or live by this function's
+    // contract, and the reference is not aliased: `as_mutable` refuses the
+    // empty buffer and one being freed, and the README has any other belong to
+    // one thread. For `as_ref`, which needs `props` to be null, or aligned and
+    // pointing to initialized properties that nothing writes while they are
+    // read here, the same contract has `props` `NULL` or readable.
     let (Some(buffer), Some(props)) = (unsafe { object::as_mutable(buffer) }, unsafe {
         props.as_ref()
     }) else {
@@ -1384,7 +1597,10 @@ pub unsafe extern "C" fn hr_buffer_set_segment_properties(
     // Every property is assigned, including the absent ones: this overwrites
     // what the buffer held rather than filling in around it, so that a reused
     // buffer cannot keep a script or language from its last life.
-    let (direction, script, language) = props.to_rust();
+    // SAFETY: `to_rust` needs the language in `props` to be `NULL` or an
+    // interned language returned by this API, which this function's contract
+    // requires of it.
+    let (direction, script, language) = unsafe { props.to_rust() };
     buffer.buffer.set_direction(direction);
     buffer.buffer.set_script(script);
     buffer.buffer.set_language(language);
@@ -1395,9 +1611,12 @@ pub unsafe extern "C" fn hr_buffer_set_segment_properties(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_guess_segment_properties(buffer: *mut hr_buffer_t) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         guess_segment_properties(&mut buffer.buffer);
     }
@@ -1419,9 +1638,12 @@ pub(crate) fn guess_segment_properties(buffer: &mut Buffer) {
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_reverse(buffer: *mut hr_buffer_t) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         buffer.buffer.reverse();
     }
@@ -1431,13 +1653,16 @@ pub unsafe extern "C" fn hr_buffer_reverse(buffer: *mut hr_buffer_t) {
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_reverse_range(
     buffer: *mut hr_buffer_t,
     start: c_uint,
     end: c_uint,
 ) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     let Some(buffer) = (unsafe { object::as_mutable(buffer) }) else {
         return;
     };
@@ -1451,9 +1676,12 @@ pub unsafe extern "C" fn hr_buffer_reverse_range(
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_reverse_clusters(buffer: *mut hr_buffer_t) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         buffer.buffer.reverse_clusters();
     }
@@ -1463,9 +1691,12 @@ pub unsafe extern "C" fn hr_buffer_reverse_clusters(buffer: *mut hr_buffer_t) {
 ///
 /// # Safety
 ///
-/// `buffer` must be `NULL` or a live buffer.
+/// `buffer` must be a live buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hr_buffer_reset_clusters(buffer: *mut hr_buffer_t) {
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract.
+    // The reference is not aliased: `as_mutable` refuses the empty buffer and
+    // one being freed, and the README has any other belong to one thread.
     if let Some(buffer) = unsafe { object::as_mutable(buffer) } {
         buffer.buffer.reset_clusters();
     }
@@ -1485,6 +1716,8 @@ pub unsafe extern "C" fn hr_buffer_serialize_format_from_string(
     // cases. A name this library does not know still comes back as itself,
     // as it does in HarfBuzz, rather than collapsing to the invalid format:
     // it is the caller's value to hold and hand back.
+    // SAFETY: `hr_tag_from_string` is handed this function's own arguments,
+    // and this function's contract is that one's.
     unsafe { crate::common::hr_tag_from_string(str_, len) & !0x2020_2020 }
 }
 
@@ -1519,8 +1752,13 @@ pub extern "C" fn hr_buffer_serialize_list_formats() -> *const *const c_char {
 ///
 /// # Safety
 ///
-/// `buffer` and `font` must be `NULL` or live, `buf` must point to `buf_size`
-/// writable bytes, and `buf_consumed` must be `NULL` or writable.
+/// `buffer` must be live, `font` must be `NULL` or live, `buf` must point to
+/// `buf_size` writable bytes, and `buf_consumed` must be `NULL` or writable.
+///
+/// Glyph names and glyph extents are asked of `font`, which may call its
+/// callbacks. Those must not change `buffer`, as for the buffer being shaped:
+/// its glyphs are being read for as long as this runs. HarfBuzz reads them
+/// the same way.
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn hr_buffer_serialize_glyphs(
@@ -1535,19 +1773,25 @@ pub unsafe extern "C" fn hr_buffer_serialize_glyphs(
     flags: hr_buffer_serialize_flags_t,
 ) -> c_uint {
     let write_consumed = |len: c_uint| {
-        if let Some(out) = unsafe { buf_consumed.as_mut() } {
-            *out = len;
-        }
+        // SAFETY: `buf_consumed` is `NULL` or writable by this function's
+        // contract.
+        unsafe { write_out(buf_consumed, len) };
     };
     write_consumed(0);
 
     if format != HR_BUFFER_SERIALIZE_FORMAT_TEXT {
         return 0;
     }
+    // SAFETY: `buffer` is `NULL`, or live by this function's contract. The
+    // reference, and the glyph arrays borrowed through it, are used until
+    // this returns, across the font callbacks the loop below reaches. The
+    // contract bars those from changing the buffer, and the README bars
+    // other threads from doing so while this call reads it.
     let buffer = unsafe { object::or_empty(buffer.cast_const()) };
     // Kept as passed as well: callbacks are handed the font they were
     // installed on.
     let font_ptr = font;
+    // SAFETY: `font` is `NULL` or a live font by this function's contract.
     let font = unsafe { object::or_empty(font.cast_const()) };
 
     let infos = buffer.buffer.glyph_infos();
@@ -1555,6 +1799,8 @@ pub unsafe extern "C" fn hr_buffer_serialize_glyphs(
     let end = (end as usize).clamp(start, infos.len());
     // Nothing to write, but the destination is still terminated.
     if start == end {
+        // SAFETY: `buf` points to `buf_size` writable bytes by this function's
+        // contract, which is what `write_c_string` needs.
         unsafe { write_c_string("", buf, buf_size) };
         return 0;
     }
@@ -1590,7 +1836,9 @@ pub unsafe extern "C" fn hr_buffer_serialize_glyphs(
     // item is written when the whole of it fits and the count reports what
     // was written, which is what lets a caller serialize in several passes.
     let capacity = buf_size as usize;
-    let serializer_font = font.shaper().cloned();
+    // SAFETY: the clone is a local of this call, used only by the loop
+    // below, and `font` is borrowed for all of it.
+    let serializer_font = unsafe { font.shaper() }.cloned();
     let mut out = String::new();
     let mut written = 0;
     let mut single = Buffer::new();
@@ -1626,7 +1874,10 @@ pub unsafe extern "C" fn hr_buffer_serialize_glyphs(
         chunk.push_str(item);
         // Last in an item, after everything the serializer writes.
         if wants_extents {
-            if let Some(extents) = font.glyph_extents(font_ptr, info.glyph_id) {
+            // SAFETY: `font` is `font_ptr` through `or_empty`: the font it
+            // points to, live by this function's contract, or the empty font
+            // if it is `NULL`. `glyph_extents` takes either pair.
+            if let Some(extents) = unsafe { font.glyph_extents(font_ptr, info.glyph_id) } {
                 use core::fmt::Write;
                 let _ = write!(
                     chunk,
@@ -1653,6 +1904,8 @@ pub unsafe extern "C" fn hr_buffer_serialize_glyphs(
         }
     }
 
+    // SAFETY: `buf` points to `buf_size` writable bytes by this function's
+    // contract, which is what `write_c_string` needs.
     unsafe { write_c_string(&out, buf, buf_size) };
     write_consumed(out.len() as c_uint);
     written as c_uint
@@ -1663,6 +1916,25 @@ mod tests {
     use super::*;
 
     const REPLACEMENT: u32 = char::REPLACEMENT_CHARACTER as u32;
+
+    #[test]
+    fn ascii_item_uses_absolute_clusters_and_utf8_context() {
+        let text = "€abc𐍈";
+        let buffer = hr_buffer_create();
+        unsafe {
+            hr_buffer_add_utf8(buffer, text.as_ptr().cast(), text.len() as c_int, 3, 3);
+            let contents = &(*buffer).buffer;
+            assert_eq!(contents.pre_context_codepoints(), &['€' as u32]);
+            assert_eq!(contents.post_context_codepoints(), &['𐍈' as u32]);
+            let infos = contents.glyph_infos();
+            assert_eq!(infos.len(), 3);
+            for (i, info) in infos.iter().enumerate() {
+                assert_eq!(info.glyph_id, u32::from(b'a') + i as u32);
+                assert_eq!(info.cluster, 3 + i as u32);
+            }
+            hr_buffer_destroy(buffer);
+        }
+    }
 
     #[test]
     fn decodes_bounded_utf8_context() {
@@ -1710,6 +1982,21 @@ mod tests {
                 'a' as u32,
             ]
         );
+    }
+
+    #[test]
+    fn replaces_a_context_byte_left_over_after_a_character() {
+        // Walking back from a stray continuation byte reaches the character
+        // before it, which decodes but does not reach the byte. The byte is
+        // then replaced on its own, and the character is found by the next
+        // step back.
+        let mut codepoints = [0; MAX_CONTEXT_CODEPOINTS];
+
+        let len = decode_pre_context_utf8(&[b'a', 0x80], &mut codepoints);
+        assert_eq!(&codepoints[..len], &[REPLACEMENT, 'a' as u32]);
+
+        let len = decode_pre_context_utf8(&[0xC3, 0xA9, 0x80], &mut codepoints);
+        assert_eq!(&codepoints[..len], &[REPLACEMENT, 'é' as u32]);
     }
 
     #[test]

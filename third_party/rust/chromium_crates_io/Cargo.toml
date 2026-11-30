@@ -70,13 +70,13 @@ version = "1"
 artifact = "bin"
 
 [dependencies.harfrust]
-version = "0.16.0"
+version = "0.16.2"
 features = [
     "icu",
 ]
 
 [dependencies.harfrust_capi]
-version = "0.16.0"
+version = "0.16.2"
 features = ["subset"]
 
 [dependencies.icu_capi]

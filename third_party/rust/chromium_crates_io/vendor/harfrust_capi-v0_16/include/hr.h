@@ -72,7 +72,7 @@
 /**
  * The micro version of this library.
  */
-#define HR_VERSION_MICRO 0
+#define HR_VERSION_MICRO 2
 
 /**
  * The HarfBuzz release matched by the shaping implementation.
@@ -82,7 +82,7 @@
 /**
  * The minor version of the matched HarfBuzz release.
  */
-#define HR_HARFBUZZ_VERSION_MINOR 1
+#define HR_HARFBUZZ_VERSION_MINOR 2
 
 /**
  * The micro version of the matched HarfBuzz release.
@@ -429,6 +429,11 @@ typedef struct hr_blob_t *(*hr_reference_table_func_t)(struct hr_face_t *face,
  *
  * `table_count` gives the output capacity on entry and the number written
  * on return. A null output array asks only for the total.
+ *
+ * [`hr_face_get_table_tags`] calls this with a count and an array, or with
+ * `NULL` for both: a count its own caller passed without an array is kept
+ * from the callback. The count is one of the library's own, and the
+ * callback is not believed to have written more than the capacity it gave.
  */
 typedef unsigned int (*hr_get_table_tags_func_t)(const struct hr_face_t *face,
                                                  unsigned int start_offset,
@@ -2584,10 +2589,11 @@ extern "C" {
  * Returns the total number of feature types in the face's AAT feat table.
  *
  * When both output pointers are non-null, `feature_count` gives capacity on
- * entry and the number written on return. A null array leaves the count
- * unchanged. Results preserve the order in the table.
+ * entry and the number written on return. A null array sets the count to
+ * zero without reading it; the README has the rule for a count and its
+ * array. Results preserve the order in the table.
  * # Safety
- * `face` must be null or live; `feature_count` must be null or writable;
+ * `face` must be live; `feature_count` must be null or writable;
  * `features` must hold the input capacity when non-null.
  */
 unsigned int hr_aat_layout_get_feature_types(struct hr_face_t *face,
@@ -2601,9 +2607,12 @@ unsigned int hr_aat_layout_get_feature_types(struct hr_face_t *face,
  * For exclusive features, `default_index` is relative to the entire selector
  * array and each disable value is the default selector's value. Otherwise
  * the index is `HR_AAT_LAYOUT_NO_SELECTOR_INDEX` and each disable value is
- * its enable value plus one. A null selector array leaves the count unchanged.
+ * its enable value plus one. `selector_count` gives the capacity of
+ * `selectors` on entry and the number written on return. A null selector
+ * array sets the count to zero without reading it; the README has the rule
+ * for a count and its array.
  * # Safety
- * `face` must be null or live; `selector_count` and `default_index` must be
+ * `face` must be live; `selector_count` and `default_index` must be
  * null or writable; `selectors` must hold the input capacity when non-null.
  */
 unsigned int hr_aat_layout_feature_type_get_selector_infos(struct hr_face_t *face,
@@ -2624,8 +2633,11 @@ unsigned int hr_aat_layout_feature_type_get_selector_infos(struct hr_face_t *fac
  *
  * # Safety
  *
- * `data` must point to `length` readable bytes. `destroy`, if given, must be
- * safe to call from any thread.
+ * `data` must point to `length` readable bytes. Unless they are copied,
+ * they must stay readable and unchanged until `destroy` is invoked, or with
+ * no `destroy`, for as long as the blob or anything made from it exists.
+ * `destroy`, if given, must be safe to call once with `user_data`, from any
+ * thread.
  */
 struct hr_blob_t *hr_blob_create(const char *data,
                                  unsigned int length,
@@ -2687,7 +2699,7 @@ struct hr_blob_t *hr_blob_create_sub_blob(struct hr_blob_t *parent,
  *
  * # Safety
  *
- * `blob` must be `NULL` or a live blob.
+ * `blob` must be a live blob.
  */
 struct hr_blob_t *hr_blob_copy_writable_or_fail(struct hr_blob_t *blob);
 
@@ -2721,6 +2733,8 @@ void hr_blob_destroy(struct hr_blob_t *blob);
  * # Safety
  *
  * `blob` must be `NULL` or a live blob, and `key` must outlive it.
+ * `destroy`, if given, must be safe to call once with `data`, on whichever
+ * thread releases it.
  */
 hr_bool_t hr_blob_set_user_data(struct hr_blob_t *blob,
                                 const struct hr_user_data_key_t *key,
@@ -2742,7 +2756,7 @@ void *hr_blob_get_user_data(struct hr_blob_t *blob, const struct hr_user_data_ke
  *
  * # Safety
  *
- * `blob` must be `NULL` or a live blob.
+ * `blob` must be a live blob.
  */
 void hr_blob_make_immutable(struct hr_blob_t *blob);
 
@@ -2751,7 +2765,7 @@ void hr_blob_make_immutable(struct hr_blob_t *blob);
  *
  * # Safety
  *
- * `blob` must be `NULL` or a live blob.
+ * `blob` must be a live blob.
  */
 hr_bool_t hr_blob_is_immutable(struct hr_blob_t *blob);
 
@@ -2760,16 +2774,20 @@ hr_bool_t hr_blob_is_immutable(struct hr_blob_t *blob);
  *
  * # Safety
  *
- * `blob` must be `NULL` or a live blob.
+ * `blob` must be a live blob.
  */
 unsigned int hr_blob_get_length(struct hr_blob_t *blob);
 
 /**
  * Returns a blob's data, writing its length to `length` when non-`NULL`.
  *
+ * A blob with no data returns `NULL`, as in HarfBuzz. The exception, also
+ * as in HarfBuzz, is one that [`hr_blob_create_or_fail`] made over a buffer
+ * of no length without copying it, which returns the address it was given.
+ *
  * # Safety
  *
- * `blob` must be `NULL` or a live blob, and `length` must be `NULL` or
+ * `blob` must be a live blob, and `length` must be `NULL` or
  * writable.
  */
 const char *hr_blob_get_data(struct hr_blob_t *blob, unsigned int *length);
@@ -2797,7 +2815,7 @@ struct hr_buffer_t *hr_buffer_create(void);
  *
  * # Safety
  *
- * `src` must be `NULL` or a live buffer.
+ * `src` must be a live buffer.
  */
 struct hr_buffer_t *hr_buffer_create_similar(struct hr_buffer_t *src);
 
@@ -2852,7 +2870,7 @@ void *hr_buffer_get_user_data(struct hr_buffer_t *buffer, const struct hr_user_d
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_reset(struct hr_buffer_t *buffer);
 
@@ -2861,7 +2879,7 @@ void hr_buffer_reset(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_clear_contents(struct hr_buffer_t *buffer);
 
@@ -2870,7 +2888,7 @@ void hr_buffer_clear_contents(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 hr_bool_t hr_buffer_pre_allocate(struct hr_buffer_t *buffer, unsigned int size);
 
@@ -2879,7 +2897,7 @@ hr_bool_t hr_buffer_pre_allocate(struct hr_buffer_t *buffer, unsigned int size);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 hr_bool_t hr_buffer_allocation_successful(struct hr_buffer_t *buffer);
 
@@ -2888,7 +2906,7 @@ hr_bool_t hr_buffer_allocation_successful(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_add(struct hr_buffer_t *buffer, hr_codepoint_t codepoint, unsigned int cluster);
 
@@ -2899,7 +2917,9 @@ void hr_buffer_add(struct hr_buffer_t *buffer, hr_codepoint_t codepoint, unsigne
  *
  * # Safety
  *
- * `text` must point to `text_length` readable code units, or be zero-terminated.
+ * `buffer` must be a live buffer. `text` must point to
+ * `text_length` readable code units, or be zero-terminated when
+ * `text_length` is negative.
  */
 void hr_buffer_add_utf16(struct hr_buffer_t *buffer,
                          const uint16_t *text,
@@ -2914,7 +2934,9 @@ void hr_buffer_add_utf16(struct hr_buffer_t *buffer,
  *
  * # Safety
  *
- * `text` must point to `text_length` readable bytes, or be zero-terminated.
+ * `buffer` must be a live buffer. `text` must point to
+ * `text_length` readable bytes, or be zero-terminated when `text_length` is
+ * negative.
  */
 void hr_buffer_add_latin1(struct hr_buffer_t *buffer,
                           const uint8_t *text,
@@ -2932,8 +2954,9 @@ void hr_buffer_add_latin1(struct hr_buffer_t *buffer,
  *
  * # Safety
  *
- * `text` must point to `text_length` readable bytes, or be NUL-terminated
- * when `text_length` is negative.
+ * `buffer` must be a live buffer. `text` must point to
+ * `text_length` readable bytes, or be NUL-terminated when `text_length` is
+ * negative.
  */
 void hr_buffer_add_utf8(struct hr_buffer_t *buffer,
                         const char *text,
@@ -2949,8 +2972,9 @@ void hr_buffer_add_utf8(struct hr_buffer_t *buffer,
  *
  * # Safety
  *
- * `text` must point to `text_length` readable codepoints, or be terminated
- * by a zero when `text_length` is negative.
+ * `buffer` must be a live buffer. `text` must point to
+ * `text_length` readable codepoints, or be terminated by a zero when
+ * `text_length` is negative.
  */
 void hr_buffer_add_utf32(struct hr_buffer_t *buffer,
                          const uint32_t *text,
@@ -2981,7 +3005,7 @@ void hr_buffer_add_codepoints(struct hr_buffer_t *buffer,
  *
  * # Safety
  *
- * Both buffers must be `NULL` or live, and must not be the same buffer.
+ * Both buffers must be live, and must not be the same buffer.
  */
 void hr_buffer_append(struct hr_buffer_t *buffer,
                       const struct hr_buffer_t *source,
@@ -2993,7 +3017,7 @@ void hr_buffer_append(struct hr_buffer_t *buffer,
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 hr_buffer_content_type_t hr_buffer_get_content_type(struct hr_buffer_t *buffer);
 
@@ -3002,7 +3026,7 @@ hr_buffer_content_type_t hr_buffer_get_content_type(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_set_content_type(struct hr_buffer_t *buffer, hr_buffer_content_type_t content_type);
 
@@ -3011,7 +3035,7 @@ void hr_buffer_set_content_type(struct hr_buffer_t *buffer, hr_buffer_content_ty
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_set_direction(struct hr_buffer_t *buffer, hr_direction_t direction);
 
@@ -3020,7 +3044,7 @@ void hr_buffer_set_direction(struct hr_buffer_t *buffer, hr_direction_t directio
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 hr_direction_t hr_buffer_get_direction(struct hr_buffer_t *buffer);
 
@@ -3029,7 +3053,7 @@ hr_direction_t hr_buffer_get_direction(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_set_script(struct hr_buffer_t *buffer, hr_script_t script);
 
@@ -3038,7 +3062,7 @@ void hr_buffer_set_script(struct hr_buffer_t *buffer, hr_script_t script);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 hr_script_t hr_buffer_get_script(struct hr_buffer_t *buffer);
 
@@ -3047,8 +3071,8 @@ hr_script_t hr_buffer_get_script(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer, and `language` must be `NULL` or
- * a value returned by `hr_language_from_string`.
+ * `buffer` must be a live buffer, and `language` must be `NULL` or
+ * an interned language returned by this API.
  */
 void hr_buffer_set_language(struct hr_buffer_t *buffer, hr_language_t language);
 
@@ -3057,7 +3081,7 @@ void hr_buffer_set_language(struct hr_buffer_t *buffer, hr_language_t language);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 hr_language_t hr_buffer_get_language(struct hr_buffer_t *buffer);
 
@@ -3066,7 +3090,7 @@ hr_language_t hr_buffer_get_language(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_set_flags(struct hr_buffer_t *buffer, hr_buffer_flags_t flags);
 
@@ -3075,7 +3099,7 @@ void hr_buffer_set_flags(struct hr_buffer_t *buffer, hr_buffer_flags_t flags);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 hr_buffer_flags_t hr_buffer_get_flags(struct hr_buffer_t *buffer);
 
@@ -3084,7 +3108,7 @@ hr_buffer_flags_t hr_buffer_get_flags(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_set_cluster_level(struct hr_buffer_t *buffer,
                                  hr_buffer_cluster_level_t cluster_level);
@@ -3094,7 +3118,7 @@ void hr_buffer_set_cluster_level(struct hr_buffer_t *buffer,
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 hr_buffer_cluster_level_t hr_buffer_get_cluster_level(struct hr_buffer_t *buffer);
 
@@ -3103,7 +3127,7 @@ hr_buffer_cluster_level_t hr_buffer_get_cluster_level(struct hr_buffer_t *buffer
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 unsigned int hr_buffer_get_length(struct hr_buffer_t *buffer);
 
@@ -3112,20 +3136,25 @@ unsigned int hr_buffer_get_length(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 hr_bool_t hr_buffer_set_length(struct hr_buffer_t *buffer, unsigned int length);
 
 /**
  * Returns a buffer's items, writing their count to `length`.
  *
- * Before shaping, each item's `codepoint` holds an input character. The
- * pointer stays valid until the buffer's contents change.
+ * Before shaping, each item's `codepoint` holds an input character.
+ *
+ * The pointer stays valid until the buffer's contents change, as in
+ * HarfBuzz. Asking for it again, or for the positions, leaves it valid, and
+ * so does any call that only reads the buffer. The one call that changes
+ * nothing and still invalidates it is [`hr_buffer_pre_allocate`], which can
+ * move the items to make room for more: ask again after it.
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer, and `length` must be `NULL` or
- * writable.
+ * `buffer` must be a live buffer. `length` must be `NULL` or point
+ * to an `unsigned int` that can be written; it need not hold a value yet.
  */
 struct hr_glyph_info_t *hr_buffer_get_glyph_infos(struct hr_buffer_t *buffer, unsigned int *length);
 
@@ -3133,12 +3162,15 @@ struct hr_glyph_info_t *hr_buffer_get_glyph_infos(struct hr_buffer_t *buffer, un
  * Returns a buffer's glyph positions, writing their count to `length`.
  *
  * Positions are allocated and zeroed on demand if the buffer has not been
- * shaped. The pointer stays valid until the buffer's contents change.
+ * shaped.
+ *
+ * The pointer stays valid on the same terms as the one
+ * [`hr_buffer_get_glyph_infos`] returns.
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer, and `length` must be `NULL` or
- * writable.
+ * `buffer` must be a live buffer. `length` must be `NULL` or point
+ * to an `unsigned int` that can be written; it need not hold a value yet.
  */
 struct hr_glyph_position_t *hr_buffer_get_glyph_positions(struct hr_buffer_t *buffer,
                                                           unsigned int *length);
@@ -3148,7 +3180,7 @@ struct hr_glyph_position_t *hr_buffer_get_glyph_positions(struct hr_buffer_t *bu
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 hr_bool_t hr_buffer_has_positions(struct hr_buffer_t *buffer);
 
@@ -3166,7 +3198,7 @@ hr_glyph_flags_t hr_glyph_info_get_glyph_flags(const struct hr_glyph_info_t *inf
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_set_invisible_glyph(struct hr_buffer_t *buffer, hr_codepoint_t invisible);
 
@@ -3175,7 +3207,7 @@ void hr_buffer_set_invisible_glyph(struct hr_buffer_t *buffer, hr_codepoint_t in
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 hr_codepoint_t hr_buffer_get_invisible_glyph(struct hr_buffer_t *buffer);
 
@@ -3184,7 +3216,7 @@ hr_codepoint_t hr_buffer_get_invisible_glyph(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_set_not_found_variation_selector_glyph(struct hr_buffer_t *buffer,
                                                       hr_codepoint_t glyph);
@@ -3194,7 +3226,7 @@ void hr_buffer_set_not_found_variation_selector_glyph(struct hr_buffer_t *buffer
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 hr_codepoint_t hr_buffer_get_not_found_variation_selector_glyph(struct hr_buffer_t *buffer);
 
@@ -3203,7 +3235,7 @@ hr_codepoint_t hr_buffer_get_not_found_variation_selector_glyph(struct hr_buffer
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer, and `props` must be `NULL` or
+ * `buffer` must be a live buffer, and `props` must be `NULL` or
  * writable.
  */
 void hr_buffer_get_segment_properties(struct hr_buffer_t *buffer,
@@ -3214,8 +3246,9 @@ void hr_buffer_get_segment_properties(struct hr_buffer_t *buffer,
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer, and `props` must be `NULL` or
- * readable.
+ * `buffer` must be a live buffer, and `props` must be `NULL` or
+ * readable. The language in `props` must be `NULL` or an interned language
+ * returned by this API.
  */
 void hr_buffer_set_segment_properties(struct hr_buffer_t *buffer,
                                       const struct hr_segment_properties_t *props);
@@ -3226,7 +3259,7 @@ void hr_buffer_set_segment_properties(struct hr_buffer_t *buffer,
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_guess_segment_properties(struct hr_buffer_t *buffer);
 
@@ -3235,7 +3268,7 @@ void hr_buffer_guess_segment_properties(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_reverse(struct hr_buffer_t *buffer);
 
@@ -3244,7 +3277,7 @@ void hr_buffer_reverse(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_reverse_range(struct hr_buffer_t *buffer, unsigned int start, unsigned int end);
 
@@ -3253,7 +3286,7 @@ void hr_buffer_reverse_range(struct hr_buffer_t *buffer, unsigned int start, uns
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_reverse_clusters(struct hr_buffer_t *buffer);
 
@@ -3262,7 +3295,7 @@ void hr_buffer_reverse_clusters(struct hr_buffer_t *buffer);
  *
  * # Safety
  *
- * `buffer` must be `NULL` or a live buffer.
+ * `buffer` must be a live buffer.
  */
 void hr_buffer_reset_clusters(struct hr_buffer_t *buffer);
 
@@ -3296,8 +3329,13 @@ const char *const *hr_buffer_serialize_list_formats(void);
  *
  * # Safety
  *
- * `buffer` and `font` must be `NULL` or live, `buf` must point to `buf_size`
- * writable bytes, and `buf_consumed` must be `NULL` or writable.
+ * `buffer` must be live, `font` must be `NULL` or live, `buf` must point to
+ * `buf_size` writable bytes, and `buf_consumed` must be `NULL` or writable.
+ *
+ * Glyph names and glyph extents are asked of `font`, which may call its
+ * callbacks. Those must not change `buffer`, as for the buffer being shaped:
+ * its glyphs are being read for as long as this runs. HarfBuzz reads them
+ * the same way.
  */
 unsigned int hr_buffer_serialize_glyphs(struct hr_buffer_t *buffer,
                                         unsigned int start,
@@ -3435,7 +3473,7 @@ hr_language_t hr_language_from_string(const char *str_, int len);
  * language is unset.
  * # Safety
  *
- * `language` must be `NULL` or a value returned by `hr_language_from_string`.
+ * `language` must be `NULL` or an interned language returned by this API.
  */
 const char *hr_language_to_string(hr_language_t language);
 
@@ -3449,8 +3487,7 @@ hr_language_t hr_language_get_default(void);
  * `specific`.
  * # Safety
  *
- * Both arguments must be `NULL` or values returned by
- * `hr_language_from_string`.
+ * Both arguments must be `NULL` or interned languages returned by this API.
  */
 hr_bool_t hr_language_matches(hr_language_t language, hr_language_t specific);
 
@@ -3458,7 +3495,8 @@ hr_bool_t hr_language_matches(hr_language_t language, hr_language_t specific);
  * Parses a feature from its string form, such as `kern`, `-liga` or
  * `aalt[3:5]=2`.
  *
- * Returns false, leaving `feature` untouched, if the string does not parse.
+ * Returns false, and zeroes `feature`, if the string does not parse, as
+ * HarfBuzz does.
  *
  * # Safety
  *
@@ -3479,7 +3517,8 @@ void hr_feature_to_string(const struct hr_feature_t *feature, char *buf, unsigne
 /**
  * Parses a variation from its string form, such as `wght=700`.
  *
- * Returns false, leaving `variation` untouched, if the string does not parse.
+ * Returns false, and zeroes `variation`, if the string does not parse, as
+ * HarfBuzz does.
  *
  * # Safety
  *
@@ -3540,7 +3579,8 @@ struct hr_face_t *hr_face_create_or_fail(struct hr_blob_t *blob, unsigned int in
  *
  * `reference_table_func` must be safe to call with `user_data` from any
  * thread, and must return either `NULL` or a blob reference it gives up
- * ownership of.
+ * ownership of. `destroy`, if given, must be safe to call once with
+ * `user_data`, from any thread.
  */
 struct hr_face_t *hr_face_create_for_tables(hr_reference_table_func_t reference_table_func,
                                             void *user_data,
@@ -3576,6 +3616,8 @@ void hr_face_destroy(struct hr_face_t *face);
  * # Safety
  *
  * `face` must be `NULL` or a live face, and `key` must outlive it.
+ * `destroy`, if given, must be safe to call once with `data`, on whichever
+ * thread releases it.
  */
 hr_bool_t hr_face_set_user_data(struct hr_face_t *face,
                                 const struct hr_user_data_key_t *key,
@@ -3597,7 +3639,7 @@ void *hr_face_get_user_data(struct hr_face_t *face, const struct hr_user_data_ke
  *
  * # Safety
  *
- * `face` must be `NULL` or a live face.
+ * `face` must be a live face.
  */
 void hr_face_make_immutable(struct hr_face_t *face);
 
@@ -3606,7 +3648,7 @@ void hr_face_make_immutable(struct hr_face_t *face);
  *
  * # Safety
  *
- * `face` must be `NULL` or a live face.
+ * `face` must be a live face.
  */
 hr_bool_t hr_face_is_immutable(struct hr_face_t *face);
 
@@ -3615,7 +3657,7 @@ hr_bool_t hr_face_is_immutable(struct hr_face_t *face);
  *
  * # Safety
  *
- * `face` must be `NULL` or a live face.
+ * `face` must be a live face.
  */
 unsigned int hr_face_get_index(struct hr_face_t *face);
 
@@ -3626,7 +3668,7 @@ unsigned int hr_face_get_index(struct hr_face_t *face);
  * face ignores the assignment.
  *
  * # Safety
- * `face` must be `NULL` or live, and must not be accessed concurrently.
+ * `face` must be live, and must not be accessed concurrently.
  */
 void hr_face_set_index(struct hr_face_t *face, unsigned int index);
 
@@ -3637,8 +3679,10 @@ void hr_face_set_index(struct hr_face_t *face, unsigned int index);
  * and release the supplied data immediately.
  *
  * # Safety
- * `face` must be `NULL` or live and must not be accessed concurrently.
- * The callback and its data must be safe to invoke from any thread.
+ * `face` must be live and must not be accessed concurrently.
+ * The callback and its data must be safe to invoke from any thread, with
+ * what [`hr_face_get_table_tags`] is given. `destroy`, if given, must be
+ * safe to call once with `user_data`, from any thread.
  */
 void hr_face_set_get_table_tags_func(struct hr_face_t *face,
                                      hr_get_table_tags_func_t func,
@@ -3648,13 +3692,17 @@ void hr_face_set_get_table_tags_func(struct hr_face_t *face,
 /**
  * Lists the table tags of a face, beginning at `start_offset`.
  *
- * Returns the total number of tags. A null output array asks only for the
- * total, without changing `table_count`. Callback-created faces require a
- * callback installed with [`hr_face_set_get_table_tags_func`].
+ * Returns the total number of tags. `table_count` gives the capacity of
+ * `table_tags` on entry and the number written on return. A null output
+ * array asks only for the total, and sets a count passed with it to zero
+ * without reading it; the README has the rule for a count and its array.
+ * Callback-created faces require a callback installed with
+ * [`hr_face_set_get_table_tags_func`].
  *
  * # Safety
- * `face` must be `NULL` or live. Non-null outputs must be writable for their
- * advertised capacity.
+ * `face` must be live. `table_count` must be `NULL` or writable,
+ * and a non-null `table_tags` must be writable for the capacity that
+ * `table_count` holds on entry.
  */
 unsigned int hr_face_get_table_tags(const struct hr_face_t *face,
                                     unsigned int start_offset,
@@ -3666,7 +3714,7 @@ unsigned int hr_face_get_table_tags(const struct hr_face_t *face,
  *
  * # Safety
  *
- * `face` must be `NULL` or a live face.
+ * `face` must be a live face.
  */
 unsigned int hr_face_get_upem(struct hr_face_t *face);
 
@@ -3675,7 +3723,7 @@ unsigned int hr_face_get_upem(struct hr_face_t *face);
  *
  * # Safety
  *
- * `face` must be `NULL` or a live face.
+ * `face` must be a live face.
  */
 unsigned int hr_face_get_glyph_count(struct hr_face_t *face);
 
@@ -3687,7 +3735,7 @@ unsigned int hr_face_get_glyph_count(struct hr_face_t *face);
  *
  * # Safety
  *
- * `face` must be `NULL` or a live face.
+ * `face` must be a live face.
  */
 struct hr_blob_t *hr_face_reference_blob(struct hr_face_t *face);
 
@@ -3701,7 +3749,7 @@ struct hr_blob_t *hr_face_reference_blob(struct hr_face_t *face);
  *
  * # Safety
  *
- * `face` must be `NULL` or a live face.
+ * `face` must be a live face.
  */
 struct hr_blob_t *hr_face_reference_table(struct hr_face_t *face, hr_tag_t tag);
 
@@ -3712,7 +3760,7 @@ struct hr_blob_t *hr_face_reference_table(struct hr_face_t *face, hr_tag_t tag);
  * fallback or Mac Roman conversion applied by nominal glyph lookup. Variation
  * sequences are not included. A missing cmap adds nothing.
  * # Safety
- * `face` must be null or live; `out` must be null or live and must not be
+ * `face` must be live; `out` must be live and must not be
  * accessed concurrently while it is being modified.
  */
 void hr_face_collect_unicodes(struct hr_face_t *face, struct hr_set_t *out);
@@ -3720,9 +3768,11 @@ void hr_face_collect_unicodes(struct hr_face_t *face, struct hr_set_t *out);
 /**
  * Creates a font over a face.
  *
- * The font takes its own reference to the face. Its scale starts at the
- * face's units per em, so positions come out in font units until
- * [`hr_font_set_scale`] says otherwise.
+ * The font takes its own reference to the face, and makes the face
+ * immutable, as HarfBuzz does: a font reads its face from whichever thread
+ * it is used on, so the face has to hold still once a font exists. Its
+ * scale starts at the face's units per em, so positions come out in font
+ * units until [`hr_font_set_scale`] says otherwise.
  *
  * Never returns `NULL`; a face with no font data yields the empty font.
  *
@@ -3774,7 +3824,7 @@ void hr_font_destroy(struct hr_font_t *font);
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `key` must outlive it.
+ * `font` must be a live font, and `key` must outlive it.
  */
 hr_bool_t hr_font_set_user_data(struct hr_font_t *font,
                                 const struct hr_user_data_key_t *key,
@@ -3800,7 +3850,7 @@ void *hr_font_get_user_data(struct hr_font_t *font, const struct hr_user_data_ke
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 void hr_font_make_immutable(struct hr_font_t *font);
 
@@ -3809,7 +3859,7 @@ void hr_font_make_immutable(struct hr_font_t *font);
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 hr_bool_t hr_font_is_immutable(struct hr_font_t *font);
 
@@ -3818,7 +3868,7 @@ hr_bool_t hr_font_is_immutable(struct hr_font_t *font);
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 struct hr_face_t *hr_font_get_face(struct hr_font_t *font);
 
@@ -3827,7 +3877,7 @@ struct hr_face_t *hr_font_get_face(struct hr_font_t *font);
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 struct hr_font_t *hr_font_get_parent(struct hr_font_t *font);
 
@@ -3840,7 +3890,7 @@ struct hr_font_t *hr_font_get_parent(struct hr_font_t *font);
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 void hr_font_set_scale(struct hr_font_t *font, int x_scale, int y_scale);
 
@@ -3849,7 +3899,7 @@ void hr_font_set_scale(struct hr_font_t *font, int x_scale, int y_scale);
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font; `x_scale` and `y_scale` must be
+ * `font` must be a live font; `x_scale` and `y_scale` must be
  * `NULL` or writable.
  */
 void hr_font_get_scale(struct hr_font_t *font, int *x_scale, int *y_scale);
@@ -3859,7 +3909,7 @@ void hr_font_get_scale(struct hr_font_t *font, int *x_scale, int *y_scale);
  * unset. `BASE` device adjustments use the ppem for their coordinate axis.
  *
  * # Safety
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 void hr_font_set_ppem(struct hr_font_t *font, unsigned int x_ppem, unsigned int y_ppem);
 
@@ -3867,7 +3917,7 @@ void hr_font_set_ppem(struct hr_font_t *font, unsigned int x_ppem, unsigned int 
  * Returns a font's horizontal and vertical pixels per em.
  *
  * # Safety
- * `font` must be `NULL` or a live font; output pointers must be `NULL` or writable.
+ * `font` must be a live font; output pointers must be `NULL` or writable.
  */
 void hr_font_get_ppem(struct hr_font_t *font, unsigned int *x_ppem, unsigned int *y_ppem);
 
@@ -3878,7 +3928,7 @@ void hr_font_get_ppem(struct hr_font_t *font, unsigned int *x_ppem, unsigned int
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 void hr_font_set_ptem(struct hr_font_t *font, float ptem);
 
@@ -3887,7 +3937,7 @@ void hr_font_set_ptem(struct hr_font_t *font, float ptem);
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 float hr_font_get_ptem(struct hr_font_t *font);
 
@@ -3899,7 +3949,7 @@ float hr_font_get_ptem(struct hr_font_t *font);
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `variations` must point to
+ * `font` must be a live font, and `variations` must point to
  * `variations_length` readable entries.
  */
 void hr_font_set_variations(struct hr_font_t *font,
@@ -3914,7 +3964,7 @@ void hr_font_set_variations(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `coords` must point to
+ * `font` must be a live font, and `coords` must point to
  * `coords_length` readable entries.
  */
 void hr_font_set_var_coords_normalized(struct hr_font_t *font,
@@ -3925,11 +3975,12 @@ void hr_font_set_var_coords_normalized(struct hr_font_t *font,
  * Returns a font's normalized coordinates, writing their count to `length`.
  *
  * The returned pointer stays valid until the font's variation settings change
- * or the font is freed.
+ * or the font is freed. A font with no coordinates returns `NULL`, as in
+ * HarfBuzz.
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `length` must be `NULL` or
+ * `font` must be a live font, and `length` must be `NULL` or
  * writable.
  */
 const int *hr_font_get_var_coords_normalized(struct hr_font_t *font, unsigned int *length);
@@ -3941,7 +3992,7 @@ const int *hr_font_get_var_coords_normalized(struct hr_font_t *font, unsigned in
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 void hr_font_set_var_named_instance(struct hr_font_t *font, unsigned int instance);
 
@@ -3966,7 +4017,7 @@ void hr_font_set_var_named_instance(struct hr_font_t *font, unsigned int instanc
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, `ffuncs` must be `NULL` or live, and
+ * `font` must be a live font, `ffuncs` must be `NULL` or live, and
  * the callbacks must be safe to call with `font_data` from any thread.
  */
 void hr_font_set_funcs(struct hr_font_t *font,
@@ -3987,7 +4038,7 @@ void hr_font_set_funcs(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 void hr_ot_font_set_funcs(struct hr_font_t *font);
 
@@ -4001,7 +4052,7 @@ void hr_ot_font_set_funcs(struct hr_font_t *font);
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `glyph` must be `NULL` or
+ * `font` must be a live font, and `glyph` must be `NULL` or
  * writable.
  */
 hr_bool_t hr_font_get_nominal_glyph(struct hr_font_t *font,
@@ -4015,8 +4066,9 @@ hr_bool_t hr_font_get_nominal_glyph(struct hr_font_t *font,
  * strides may be used to read or write the same location repeatedly.
  *
  * # Safety
- * `font` must be `NULL` or live. The arrays must be valid for `count`
- * entries at their respective byte strides.
+ * `font` must be live. The arrays must be valid for `count`
+ * entries at their respective byte strides, `first_unicode` to read and
+ * `first_glyph` to write.
  */
 unsigned int hr_font_get_nominal_glyphs(struct hr_font_t *font,
                                         unsigned int count,
@@ -4035,7 +4087,7 @@ unsigned int hr_font_get_nominal_glyphs(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `glyph` must be `NULL` or
+ * `font` must be a live font, and `glyph` must be `NULL` or
  * writable.
  */
 hr_bool_t hr_font_get_variation_glyph(struct hr_font_t *font,
@@ -4047,13 +4099,13 @@ hr_bool_t hr_font_get_variation_glyph(struct hr_font_t *font,
  * Maps a Unicode scalar value to a glyph, with or without a variation
  * selector, returning false if the font has none.
  *
- * A variation selector of zero asks for the plain mapping. A selector the
- * font has no glyph for falls back to the plain mapping, which is what
- * HarfBuzz does.
+ * A zero selector calls [`hr_font_get_nominal_glyph`]. A nonzero selector
+ * calls [`hr_font_get_variation_glyph`], which returns false and writes
+ * glyph zero for an unsupported sequence.
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `glyph` must be `NULL` or
+ * `font` must be a live font, and `glyph` must be `NULL` or
  * writable.
  */
 hr_bool_t hr_font_get_glyph(struct hr_font_t *font,
@@ -4070,7 +4122,7 @@ hr_bool_t hr_font_get_glyph(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 hr_position_t hr_font_get_glyph_h_advance(struct hr_font_t *font, hr_codepoint_t glyph);
 
@@ -4079,7 +4131,7 @@ hr_position_t hr_font_get_glyph_h_advance(struct hr_font_t *font, hr_codepoint_t
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 hr_position_t hr_font_get_glyph_v_advance(struct hr_font_t *font, hr_codepoint_t glyph);
 
@@ -4091,7 +4143,7 @@ hr_position_t hr_font_get_glyph_v_advance(struct hr_font_t *font, hr_codepoint_t
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font. `first_glyph` must be `NULL` or
+ * `font` must be a live font. `first_glyph` must be `NULL` or
  * point at `count` glyphs `glyph_stride` bytes apart, and `first_advance`
  * must be `NULL` or point at `count` writable advances `advance_stride`
  * bytes apart.
@@ -4125,7 +4177,7 @@ void hr_font_get_glyph_v_advances(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `x` and `y` must be `NULL` or
+ * `font` must be a live font, and `x` and `y` must be `NULL` or
  * writable.
  */
 hr_bool_t hr_font_get_glyph_h_origin(struct hr_font_t *font,
@@ -4138,7 +4190,7 @@ hr_bool_t hr_font_get_glyph_h_origin(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 hr_position_t hr_font_get_glyph_h_kerning(struct hr_font_t *font,
                                           hr_codepoint_t first_glyph,
@@ -4149,7 +4201,7 @@ hr_position_t hr_font_get_glyph_h_kerning(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font.
+ * `font` must be a live font.
  */
 hr_position_t hr_font_get_glyph_v_kerning(struct hr_font_t *font,
                                           hr_codepoint_t first_glyph,
@@ -4165,7 +4217,7 @@ hr_position_t hr_font_get_glyph_v_kerning(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `x` and `y` must be `NULL` or
+ * `font` must be a live font, and `x` and `y` must be `NULL` or
  * writable.
  */
 hr_bool_t hr_font_get_glyph_v_origin(struct hr_font_t *font,
@@ -4182,7 +4234,7 @@ hr_bool_t hr_font_get_glyph_v_origin(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `extents` must be `NULL` or
+ * `font` must be a live font, and `extents` must be `NULL` or
  * writable.
  */
 hr_bool_t hr_font_get_glyph_extents(struct hr_font_t *font,
@@ -4195,7 +4247,7 @@ hr_bool_t hr_font_get_glyph_extents(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `x` and `y` must be `NULL` or
+ * `font` must be a live font, and `x` and `y` must be `NULL` or
  * writable.
  */
 void hr_font_get_glyph_advance_for_direction(struct hr_font_t *font,
@@ -4222,12 +4274,13 @@ void hr_font_get_glyph_advances_for_direction(struct hr_font_t *font,
 /**
  * Where a glyph hangs from in the given direction.
  *
- * A font that cannot say where a glyph hangs from vertically has one guessed
- * for it from the horizontal origin, as HarfBuzz does.
+ * If the requested origin is unavailable, derives it from the other origin
+ * using the horizontal advance and ascender. Writes (0, 0) if both origins
+ * are unavailable.
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `x` and `y` must be `NULL` or
+ * `font` must be a live font, and `x` and `y` must be `NULL` or
  * writable.
  */
 void hr_font_get_glyph_origin_for_direction(struct hr_font_t *font,
@@ -4241,7 +4294,7 @@ void hr_font_get_glyph_origin_for_direction(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `x` and `y` must be `NULL` or
+ * `font` must be a live font, and `x` and `y` must be `NULL` or
  * readable and writable.
  */
 void hr_font_add_glyph_origin_for_direction(struct hr_font_t *font,
@@ -4269,7 +4322,7 @@ void hr_font_subtract_glyph_origin_for_direction(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `extents` must be `NULL` or
+ * `font` must be a live font, and `extents` must be `NULL` or
  * writable.
  */
 hr_bool_t hr_font_get_glyph_extents_for_origin(struct hr_font_t *font,
@@ -4284,7 +4337,7 @@ hr_bool_t hr_font_get_glyph_extents_for_origin(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, and `name` must be `NULL` or point
+ * `font` must be a live font, and `name` must be `NULL` or point
  * at `size` writable bytes.
  */
 hr_bool_t hr_font_get_glyph_name(struct hr_font_t *font,
@@ -4299,7 +4352,7 @@ hr_bool_t hr_font_get_glyph_name(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` must be `NULL` or a live font, `name` must be `NULL` or readable
+ * `font` must be a live font, `name` must be `NULL` or readable
  * for its length, and `glyph` must be `NULL` or writable.
  */
 hr_bool_t hr_font_get_glyph_from_name(struct hr_font_t *font,
@@ -4390,7 +4443,7 @@ void *hr_font_funcs_get_user_data(struct hr_font_funcs_t *ffuncs,
  *
  * # Safety
  *
- * `ffuncs` must be `NULL` or live.
+ * `ffuncs` must be live.
  */
 void hr_font_funcs_make_immutable(struct hr_font_funcs_t *ffuncs);
 
@@ -4399,7 +4452,7 @@ void hr_font_funcs_make_immutable(struct hr_font_funcs_t *ffuncs);
  *
  * # Safety
  *
- * `ffuncs` must be `NULL` or live.
+ * `ffuncs` must be live.
  */
 hr_bool_t hr_font_funcs_is_immutable(struct hr_font_funcs_t *ffuncs);
 
@@ -4416,7 +4469,7 @@ hr_bool_t hr_font_funcs_is_immutable(struct hr_font_funcs_t *ffuncs);
  *
  * # Safety
  *
- * `ffuncs` must be `NULL` or live, and the callback must be safe to call with
+ * `ffuncs` must be live, and the callback must be safe to call with
  * `user_data` from any thread.
  */
 void hr_font_funcs_set_nominal_glyph_func(struct hr_font_funcs_t *ffuncs,
@@ -4432,7 +4485,7 @@ void hr_font_funcs_set_nominal_glyph_func(struct hr_font_funcs_t *ffuncs,
  * A missing batch callback uses the scalar callback before asking the parent.
  *
  * # Safety
- * `ffuncs` must be `NULL` or live, and the callback and data must be safe
+ * `ffuncs` must be live, and the callback and data must be safe
  * to invoke from any thread.
  */
 void hr_font_funcs_set_nominal_glyphs_func(struct hr_font_funcs_t *ffuncs,
@@ -4454,7 +4507,7 @@ void hr_font_funcs_set_nominal_glyphs_func(struct hr_font_funcs_t *ffuncs,
  *
  * # Safety
  *
- * `ffuncs` must be `NULL` or live, and the callback must be safe to call with
+ * `ffuncs` must be live, and the callback must be safe to call with
  * `user_data` from any thread.
  */
 void hr_font_funcs_set_variation_glyph_func(struct hr_font_funcs_t *ffuncs,
@@ -4475,7 +4528,7 @@ void hr_font_funcs_set_variation_glyph_func(struct hr_font_funcs_t *ffuncs,
  *
  * # Safety
  *
- * `ffuncs` must be `NULL` or live, and the callback must be safe to call with
+ * `ffuncs` must be live, and the callback must be safe to call with
  * `user_data` from any thread.
  */
 void hr_font_funcs_set_glyph_h_advance_func(struct hr_font_funcs_t *ffuncs,
@@ -4489,7 +4542,7 @@ void hr_font_funcs_set_glyph_h_advance_func(struct hr_font_funcs_t *ffuncs,
  *
  * # Safety
  *
- * `ffuncs` must be `NULL` or live; the callback and its data must be thread safe.
+ * `ffuncs` must be live; the callback and its data must be thread safe.
  */
 void hr_font_funcs_set_glyph_h_advances_func(struct hr_font_funcs_t *ffuncs,
                                              hr_font_get_glyph_h_advances_func_t func,
@@ -4502,7 +4555,7 @@ void hr_font_funcs_set_glyph_h_advances_func(struct hr_font_funcs_t *ffuncs,
  *
  * # Safety
  *
- * `ffuncs` must be `NULL` or live; the callback and its data must be thread safe.
+ * `ffuncs` must be live; the callback and its data must be thread safe.
  */
 void hr_font_funcs_set_glyph_h_origin_func(struct hr_font_funcs_t *ffuncs,
                                            hr_font_get_glyph_h_origin_func_t func,
@@ -4515,7 +4568,7 @@ void hr_font_funcs_set_glyph_h_origin_func(struct hr_font_funcs_t *ffuncs,
  *
  * # Safety
  *
- * `ffuncs` must be `NULL` or live; the callback and its data must be thread safe.
+ * `ffuncs` must be live; the callback and its data must be thread safe.
  */
 void hr_font_funcs_set_glyph_h_kerning_func(struct hr_font_funcs_t *ffuncs,
                                             hr_font_get_glyph_h_kerning_func_t func,
@@ -4528,7 +4581,7 @@ void hr_font_funcs_set_glyph_h_kerning_func(struct hr_font_funcs_t *ffuncs,
  *
  * # Safety
  *
- * `ffuncs` must be `NULL` or live; the callback and its data must be thread safe.
+ * `ffuncs` must be live; the callback and its data must be thread safe.
  */
 void hr_font_funcs_set_glyph_v_kerning_func(struct hr_font_funcs_t *ffuncs,
                                             hr_font_get_glyph_v_kerning_func_t func,
@@ -4548,7 +4601,7 @@ void hr_font_funcs_set_glyph_v_kerning_func(struct hr_font_funcs_t *ffuncs,
  *
  * # Safety
  *
- * `ffuncs` must be `NULL` or live, and the callback must be safe to call with
+ * `ffuncs` must be live, and the callback must be safe to call with
  * `user_data` from any thread.
  */
 void hr_font_funcs_set_glyph_v_advance_func(struct hr_font_funcs_t *ffuncs,
@@ -4569,7 +4622,7 @@ void hr_font_funcs_set_glyph_v_advance_func(struct hr_font_funcs_t *ffuncs,
  *
  * # Safety
  *
- * `ffuncs` must be `NULL` or live, and the callback must be safe to call with
+ * `ffuncs` must be live, and the callback must be safe to call with
  * `user_data` from any thread.
  */
 void hr_font_funcs_set_glyph_v_origin_func(struct hr_font_funcs_t *ffuncs,
@@ -4590,7 +4643,7 @@ void hr_font_funcs_set_glyph_v_origin_func(struct hr_font_funcs_t *ffuncs,
  *
  * # Safety
  *
- * `ffuncs` must be `NULL` or live, and the callback must be safe to call with
+ * `ffuncs` must be live, and the callback must be safe to call with
  * `user_data` from any thread.
  */
 void hr_font_funcs_set_glyph_extents_func(struct hr_font_funcs_t *ffuncs,
@@ -4634,7 +4687,7 @@ void *hr_map_get_user_data(const struct hr_map_t *map, const struct hr_user_data
  * Returns false for the inert empty singleton. Rust allocation failures abort.
  *
  * # Safety
- * `map` must be `NULL` or live.
+ * `map` must be live.
  */
 hr_bool_t hr_map_allocation_successful(const struct hr_map_t *map);
 
@@ -4642,31 +4695,31 @@ hr_bool_t hr_map_allocation_successful(const struct hr_map_t *map);
  * Copies the contents, without copying user data.
  *
  * # Safety
- * `map` must be `NULL` or live.
+ * `map` must be live.
  */
 struct hr_map_t *hr_map_copy(const struct hr_map_t *map);
 
 /**
  * # Safety
- * `map` must be `NULL` or live.
+ * `map` must be live.
  */
 void hr_map_clear(struct hr_map_t *map);
 
 /**
  * # Safety
- * `map` must be `NULL` or live.
+ * `map` must be live.
  */
 hr_bool_t hr_map_is_empty(const struct hr_map_t *map);
 
 /**
  * # Safety
- * `map` must be `NULL` or live.
+ * `map` must be live.
  */
 unsigned int hr_map_get_population(const struct hr_map_t *map);
 
 /**
  * # Safety
- * Both maps must be `NULL` or live.
+ * Both maps must be live.
  */
 hr_bool_t hr_map_is_equal(const struct hr_map_t *map, const struct hr_map_t *other);
 
@@ -4675,7 +4728,7 @@ hr_bool_t hr_map_is_equal(const struct hr_map_t *map, const struct hr_map_t *oth
  * value is implementation dependent.
  *
  * # Safety
- * `map` must be `NULL` or live.
+ * `map` must be live.
  */
 unsigned int hr_map_hash(const struct hr_map_t *map);
 
@@ -4684,7 +4737,7 @@ unsigned int hr_map_hash(const struct hr_map_t *map);
  * values are accepted, including `HR_MAP_VALUE_INVALID`.
  *
  * # Safety
- * `map` must be `NULL` or live.
+ * `map` must be live.
  */
 void hr_map_set(struct hr_map_t *map, hr_codepoint_t key, hr_codepoint_t value);
 
@@ -4693,19 +4746,19 @@ void hr_map_set(struct hr_map_t *map, hr_codepoint_t key, hr_codepoint_t value);
  * `hr_map_has` to distinguish an absent key from a stored invalid value.
  *
  * # Safety
- * `map` must be `NULL` or live.
+ * `map` must be live.
  */
 hr_codepoint_t hr_map_get(const struct hr_map_t *map, hr_codepoint_t key);
 
 /**
  * # Safety
- * `map` must be `NULL` or live.
+ * `map` must be live.
  */
 void hr_map_del(struct hr_map_t *map, hr_codepoint_t key);
 
 /**
  * # Safety
- * `map` must be `NULL` or live.
+ * `map` must be live.
  */
 hr_bool_t hr_map_has(const struct hr_map_t *map, hr_codepoint_t key);
 
@@ -4713,7 +4766,7 @@ hr_bool_t hr_map_has(const struct hr_map_t *map, hr_codepoint_t key);
  * Adds the source's entries, replacing values for keys already present.
  *
  * # Safety
- * Both maps must be `NULL` or live.
+ * Both maps must be live.
  */
 void hr_map_update(struct hr_map_t *map, const struct hr_map_t *other);
 
@@ -4722,7 +4775,7 @@ void hr_map_update(struct hr_map_t *map, const struct hr_map_t *other);
  * exhaustion resets it to -1 and leaves key and value unchanged.
  *
  * # Safety
- * `map` must be `NULL` or live and must not be modified during iteration.
+ * `map` must be live and must not be modified during iteration.
  * `idx`, `key` and `value` must point to writable, nonoverlapping storage.
  */
 hr_bool_t hr_map_next(const struct hr_map_t *map,
@@ -4734,7 +4787,7 @@ hr_bool_t hr_map_next(const struct hr_map_t *map,
  * Adds the map's keys to the supplied set, preserving existing members.
  *
  * # Safety
- * `map` and `keys` must be `NULL` or live.
+ * `map` and `keys` must be live.
  */
 void hr_map_keys(const struct hr_map_t *map, struct hr_set_t *keys);
 
@@ -4742,28 +4795,28 @@ void hr_map_keys(const struct hr_map_t *map, struct hr_set_t *keys);
  * Adds the map's values to the supplied set, preserving existing members.
  *
  * # Safety
- * `map` and `values` must be `NULL` or live.
+ * `map` and `values` must be live.
  */
 void hr_map_values(const struct hr_map_t *map, struct hr_set_t *values);
 
 /**
  * Returns whether the face has a CPAL table with any palettes.
  * # Safety
- * `face` must be null or live.
+ * `face` must be live.
  */
 hr_bool_t hr_ot_color_has_palettes(struct hr_face_t *face);
 
 /**
  * Returns the number of palettes in CPAL, or zero if absent.
  * # Safety
- * `face` must be null or live.
+ * `face` must be live.
  */
 unsigned int hr_ot_color_palette_get_count(struct hr_face_t *face);
 
 /**
  * Returns a palette's background flags, or the default flags if unavailable.
  * # Safety
- * `face` must be null or live.
+ * `face` must be live.
  */
 hr_ot_color_palette_flags_t hr_ot_color_palette_get_flags(struct hr_face_t *face,
                                                           unsigned int palette_index);
@@ -4773,11 +4826,12 @@ hr_ot_color_palette_flags_t hr_ot_color_palette_get_flags(struct hr_face_t *face
  *
  * Colors are unpremultiplied sRGB values in `hr_color_t` packing. When both
  * output pointers are non-null, `color_count` gives capacity on entry and
- * the number written on return. A null array leaves the count unchanged for
- * a valid palette. An invalid palette index returns zero and clears the count.
+ * the number written on return. A null array sets the count to zero without
+ * reading it; the README has the rule for a count and its array. An invalid
+ * palette index returns zero and clears the count.
  *
  * # Safety
- * `face` must be null or live; `color_count` must be null or writable;
+ * `face` must be live; `color_count` must be null or writable;
  * `colors` must hold the input capacity when non-null.
  */
 unsigned int hr_ot_color_palette_get_colors(struct hr_face_t *face,
@@ -4794,7 +4848,7 @@ unsigned int hr_ot_color_palette_get_colors(struct hr_face_t *face,
  * writes `HR_OT_LAYOUT_NO_SCRIPT_INDEX` and a zero tag to the outputs.
  *
  * # Safety
- * `face` must be null or live; `script_tags` must hold `script_count` tags
+ * `face` must be live; `script_tags` must hold `script_count` tags
  * when non-null. Both output pointers must be null or writable.
  */
 hr_bool_t hr_ot_layout_table_select_script(struct hr_face_t *face,
@@ -4809,10 +4863,11 @@ hr_bool_t hr_ot_layout_table_select_script(struct hr_face_t *face,
  *
  * Copies tags starting at `start_offset`, including duplicates. When both
  * array and count are non-null, the count gives capacity on entry and the
- * number written on return. A null array leaves the count unchanged.
+ * number written on return. A null array sets the count to zero without
+ * reading it; the README has the rule for a count and its array.
  *
  * # Safety
- * `face` must be null or live; `feature_count` must be null or writable;
+ * `face` must be live; `feature_count` must be null or writable;
  * `feature_tags` must hold the input capacity when non-null.
  */
 unsigned int hr_ot_layout_table_get_feature_tags(struct hr_face_t *face,
@@ -4829,7 +4884,7 @@ unsigned int hr_ot_layout_table_get_feature_tags(struct hr_face_t *face,
  * table-wide index, or `HR_OT_LAYOUT_NO_FEATURE_INDEX` on failure.
  *
  * # Safety
- * `face` must be null or live; `feature_index` must be null or writable.
+ * `face` must be live; `feature_index` must be null or writable.
  */
 hr_bool_t hr_ot_layout_language_find_feature(struct hr_face_t *face,
                                              hr_tag_t table_tag,
@@ -4842,7 +4897,7 @@ hr_bool_t hr_ot_layout_language_find_feature(struct hr_face_t *face,
  * Returns whether the face has a readable GSUB table.
  *
  * # Safety
- * `face` must be `NULL` or live.
+ * `face` must be live.
  */
 hr_bool_t hr_ot_layout_has_substitution(struct hr_face_t *face);
 
@@ -4850,7 +4905,7 @@ hr_bool_t hr_ot_layout_has_substitution(struct hr_face_t *face);
  * Returns whether the face has a readable GPOS table.
  *
  * # Safety
- * `face` must be `NULL` or live.
+ * `face` must be live.
  */
 hr_bool_t hr_ot_layout_has_positioning(struct hr_face_t *face);
 
@@ -4858,7 +4913,7 @@ hr_bool_t hr_ot_layout_has_positioning(struct hr_face_t *face);
  * Returns the number of lookups in GSUB or GPOS.
  *
  * # Safety
- * `face` must be `NULL` or live.
+ * `face` must be live.
  */
 unsigned int hr_ot_layout_table_get_lookup_count(struct hr_face_t *face, hr_tag_t table_tag);
 
@@ -4868,7 +4923,8 @@ unsigned int hr_ot_layout_table_get_lookup_count(struct hr_face_t *face, hr_tag_
  * include every set value, represented by an inverted empty set.
  *
  * # Safety
- * `face` and each non-`NULL` set must be live. Output sets may be the same.
+ * `face` must be live, and each non-`NULL` set must be live. Output
+ * sets may be the same.
  */
 void hr_ot_layout_lookup_collect_glyphs(struct hr_face_t *face,
                                         hr_tag_t table_tag,
@@ -4888,7 +4944,7 @@ hr_ot_layout_baseline_tag_t hr_ot_layout_get_horizontal_baseline_tag_for_script(
  * Returns false without changing `coord` when the font has no such baseline.
  *
  * # Safety
- * `font` must be `NULL` or a live font, and `coord` must be `NULL` or writable.
+ * `font` must be a live font, and `coord` must be `NULL` or writable.
  */
 hr_bool_t hr_ot_layout_get_baseline(struct hr_font_t *font,
                                     hr_ot_layout_baseline_tag_t baseline_tag,
@@ -4914,7 +4970,7 @@ hr_bool_t hr_ot_layout_get_baseline2(struct hr_font_t *font,
  * Reads a baseline or synthesizes one when absent from `BASE`.
  *
  * # Safety
- * `font` must be `NULL` or a live font; `coord` must point to writable storage.
+ * `font` must be a live font; `coord` must point to writable storage.
  */
 void hr_ot_layout_get_baseline_with_fallback(struct hr_font_t *font,
                                              hr_ot_layout_baseline_tag_t baseline_tag,
@@ -4939,28 +4995,28 @@ void hr_ot_layout_get_baseline_with_fallback2(struct hr_font_t *font,
 /**
  * Whether a face has a MATH table with a nonzero version.
  * # Safety
- * `face` must be null or a live face.
+ * `face` must be a live face.
  */
 hr_bool_t hr_ot_math_has_data(struct hr_face_t *face);
 
 /**
  * Returns a MATH constant, scaled on its specified axis.
  * # Safety
- * `font` must be null or a live font.
+ * `font` must be a live font.
  */
 hr_position_t hr_ot_math_get_constant(struct hr_font_t *font, hr_ot_math_constant_t constant);
 
 /**
  * Returns the glyph's MATH italics correction, or zero.
  * # Safety
- * `font` must be null or a live font.
+ * `font` must be a live font.
  */
 hr_position_t hr_ot_math_get_glyph_italics_correction(struct hr_font_t *font, hr_codepoint_t glyph);
 
 /**
  * Returns the top accent attachment, falling back to half the glyph advance.
  * # Safety
- * `font` must be null or a live font.
+ * `font` must be a live font.
  */
 hr_position_t hr_ot_math_get_glyph_top_accent_attachment(struct hr_font_t *font,
                                                          hr_codepoint_t glyph);
@@ -4968,14 +5024,14 @@ hr_position_t hr_ot_math_get_glyph_top_accent_attachment(struct hr_font_t *font,
 /**
  * Whether the glyph is covered by MATH's extended-shape set.
  * # Safety
- * `face` must be null or a live face.
+ * `face` must be a live face.
  */
 hr_bool_t hr_ot_math_is_glyph_extended_shape(struct hr_face_t *face, hr_codepoint_t glyph);
 
 /**
  * Returns a MATH kern selected in the font's scaled coordinate space.
  * # Safety
- * `font` must be null or a live font.
+ * `font` must be a live font.
  */
 hr_position_t hr_ot_math_get_glyph_kerning(struct hr_font_t *font,
                                            hr_codepoint_t glyph,
@@ -4984,8 +5040,13 @@ hr_position_t hr_ot_math_get_glyph_kerning(struct hr_font_t *font,
 
 /**
  * Returns paginated raw MATH kern entries and their total count.
+ *
+ * When both output pointers are non-null, `entries_count` gives capacity on
+ * entry and the number written on return. A null array sets the count to
+ * zero without reading it; the README has the rule for a count and its
+ * array.
  * # Safety
- * `font` must be null or live; `entries_count` must be null or writable;
+ * `font` must be live; `entries_count` must be null or writable;
  * `kern_entries` must hold its input capacity when non-null.
  */
 unsigned int hr_ot_math_get_glyph_kernings(struct hr_font_t *font,
@@ -4997,8 +5058,13 @@ unsigned int hr_ot_math_get_glyph_kernings(struct hr_font_t *font,
 
 /**
  * Returns paginated MATH size variants and their total count.
+ *
+ * When both output pointers are non-null, `variants_count` gives capacity on
+ * entry and the number written on return. A null array sets the count to
+ * zero without reading it; the README has the rule for a count and its
+ * array.
  * # Safety
- * `font` must be null or live; `variants_count` must be null or writable;
+ * `font` must be live; `variants_count` must be null or writable;
  * `variants` must hold its input capacity when non-null.
  */
 unsigned int hr_ot_math_get_glyph_variants(struct hr_font_t *font,
@@ -5011,15 +5077,20 @@ unsigned int hr_ot_math_get_glyph_variants(struct hr_font_t *font,
 /**
  * Returns the minimum overlap needed between MATH assembly parts.
  * # Safety
- * `font` must be null or a live font.
+ * `font` must be a live font.
  */
 hr_position_t hr_ot_math_get_min_connector_overlap(struct hr_font_t *font,
                                                    hr_direction_t direction);
 
 /**
  * Returns paginated MATH assembly parts and their total count.
+ *
+ * When both output pointers are non-null, `parts_count` gives capacity on
+ * entry and the number written on return. A null array sets the count to
+ * zero without reading it; the README has the rule for a count and its
+ * array.
  * # Safety
- * `font` must be null or live; `parts_count` and `italics_correction` must be
+ * `font` must be live; `parts_count` and `italics_correction` must be
  * null or writable; `parts` must hold the input capacity when non-null.
  */
 unsigned int hr_ot_math_get_glyph_assembly(struct hr_font_t *font,
@@ -5037,12 +5108,14 @@ unsigned int hr_ot_math_get_glyph_assembly(struct hr_font_t *font,
  * over a matching parent language. With nonzero input capacity, copies a
  * complete-codepoint prefix, reserves one unit for a terminating zero, and
  * sets `text_size` to the units written, excluding that zero. With zero
- * capacity or a null count, only returns the required length.
+ * capacity or a null count, only returns the required length. A null text
+ * array copies no units and sets `text_size` to zero without reading it;
+ * the README has the rule for a count and its array.
  *
  * # Safety
- * `face` must be null or live; `language` must be null or interned;
+ * `face` must be live; `language` must be null or interned;
  * `text_size` must be null or writable; `text` must hold the input capacity
- * when non-null. A null text array does not copy any units.
+ * when non-null.
  */
 unsigned int hr_ot_name_get_utf16(struct hr_face_t *face,
                                   hr_ot_name_id_t name_id,
@@ -5058,9 +5131,15 @@ hr_language_t hr_ot_tag_to_language(hr_tag_t tag);
 /**
  * Converts a script and language to their preferred OpenType tags.
  *
+ * Each array comes with a count of its own, which gives its capacity on
+ * entry and the number of tags written on return. A count whose array is
+ * NULL is set to zero without being read; the README has the rule for a
+ * count and its array.
+ *
  * # Safety
  * `language` must be NULL or an interned language returned by this API.
- * Each non-NULL output array must have the capacity in its associated count.
+ * Each count must be NULL or writable, and each non-NULL output array must
+ * have the capacity in its associated count.
  */
 void hr_ot_tags_from_script_and_language(hr_script_t script,
                                          hr_language_t language,
@@ -5072,7 +5151,7 @@ void hr_ot_tags_from_script_and_language(hr_script_t script,
 /**
  * Returns the number of variation axes, or zero without readable `fvar` data.
  * # Safety
- * `face` must be null or live.
+ * `face` must be live.
  */
 unsigned int hr_ot_var_get_axis_count(struct hr_face_t *face);
 
@@ -5080,10 +5159,11 @@ unsigned int hr_ot_var_get_axis_count(struct hr_face_t *face);
  * Returns the total axis count and copies axis metadata from `start_offset`.
  *
  * When both output pointers are non-null, `axes_count` gives the capacity on
- * entry and the number written on return. A null array leaves the count
- * unchanged. Axis indices remain relative to the full `fvar` axis array.
+ * entry and the number written on return. A null array sets the count to
+ * zero without reading it; the README has the rule for a count and its
+ * array. Axis indices remain relative to the full `fvar` axis array.
  * # Safety
- * `face` must be null or live; `axes_count` must be null or writable;
+ * `face` must be live; `axes_count` must be null or writable;
  * `axes_array` must hold the input capacity when non-null.
  */
 unsigned int hr_ot_var_get_axis_infos(struct hr_face_t *face,
@@ -5125,25 +5205,25 @@ void *hr_set_get_user_data(const struct hr_set_t *set, const struct hr_user_data
 
 /**
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 void hr_set_clear(struct hr_set_t *set);
 
 /**
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 void hr_set_add(struct hr_set_t *set, hr_codepoint_t value);
 
 /**
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 hr_bool_t hr_set_has(const struct hr_set_t *set, hr_codepoint_t value);
 
 /**
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 hr_bool_t hr_set_is_empty(const struct hr_set_t *set);
 
@@ -5151,7 +5231,7 @@ hr_bool_t hr_set_is_empty(const struct hr_set_t *set);
  * Returns false for the inert empty singleton. Rust allocation failures abort.
  *
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 hr_bool_t hr_set_allocation_successful(const struct hr_set_t *set);
 
@@ -5159,19 +5239,19 @@ hr_bool_t hr_set_allocation_successful(const struct hr_set_t *set);
  * Copies the contents, without copying user data.
  *
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 struct hr_set_t *hr_set_copy(const struct hr_set_t *set);
 
 /**
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 void hr_set_invert(struct hr_set_t *set);
 
 /**
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 hr_bool_t hr_set_is_inverted(const struct hr_set_t *set);
 
@@ -5180,7 +5260,7 @@ hr_bool_t hr_set_is_inverted(const struct hr_set_t *set);
  * is ignored for ordinary sets and extends to the end for inverted sets.
  *
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 void hr_set_add_range(struct hr_set_t *set, hr_codepoint_t first, hr_codepoint_t last);
 
@@ -5188,7 +5268,7 @@ void hr_set_add_range(struct hr_set_t *set, hr_codepoint_t first, hr_codepoint_t
  * Adds codepoints supplied in increasing order.
  *
  * # Safety
- * `set` must be `NULL` or live. `sorted_codepoints` must point to
+ * `set` must be live. `sorted_codepoints` must point to
  * `num_codepoints` readable elements, or be `NULL` when the count is zero.
  */
 void hr_set_add_sorted_array(struct hr_set_t *set,
@@ -5197,7 +5277,7 @@ void hr_set_add_sorted_array(struct hr_set_t *set,
 
 /**
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 void hr_set_del(struct hr_set_t *set, hr_codepoint_t value);
 
@@ -5206,19 +5286,19 @@ void hr_set_del(struct hr_set_t *set, hr_codepoint_t value);
  * ordinary sets and is ignored for inverted sets.
  *
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 void hr_set_del_range(struct hr_set_t *set, hr_codepoint_t first, hr_codepoint_t last);
 
 /**
  * # Safety
- * Both sets must be `NULL` or live.
+ * Both sets must be live.
  */
 hr_bool_t hr_set_is_equal(const struct hr_set_t *set, const struct hr_set_t *other);
 
 /**
  * # Safety
- * Both sets must be `NULL` or live.
+ * Both sets must be live.
  */
 hr_bool_t hr_set_intersects(const struct hr_set_t *set, const struct hr_set_t *other);
 
@@ -5226,13 +5306,13 @@ hr_bool_t hr_set_intersects(const struct hr_set_t *set, const struct hr_set_t *o
  * Equal sets have equal hashes. The hash value is implementation dependent.
  *
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 unsigned int hr_set_hash(const struct hr_set_t *set);
 
 /**
  * # Safety
- * Both sets must be `NULL` or live.
+ * Both sets must be live.
  */
 hr_bool_t hr_set_is_subset(const struct hr_set_t *set, const struct hr_set_t *larger_set);
 
@@ -5240,37 +5320,37 @@ hr_bool_t hr_set_is_subset(const struct hr_set_t *set, const struct hr_set_t *la
  * Replaces the contents, retaining the destination's user data.
  *
  * # Safety
- * Both sets must be `NULL` or live.
+ * Both sets must be live.
  */
 void hr_set_set(struct hr_set_t *set, const struct hr_set_t *other);
 
 /**
  * # Safety
- * Both sets must be `NULL` or live.
+ * Both sets must be live.
  */
 void hr_set_union(struct hr_set_t *set, const struct hr_set_t *other);
 
 /**
  * # Safety
- * Both sets must be `NULL` or live.
+ * Both sets must be live.
  */
 void hr_set_intersect(struct hr_set_t *set, const struct hr_set_t *other);
 
 /**
  * # Safety
- * Both sets must be `NULL` or live.
+ * Both sets must be live.
  */
 void hr_set_subtract(struct hr_set_t *set, const struct hr_set_t *other);
 
 /**
  * # Safety
- * Both sets must be `NULL` or live.
+ * Both sets must be live.
  */
 void hr_set_symmetric_difference(struct hr_set_t *set, const struct hr_set_t *other);
 
 /**
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 unsigned int hr_set_get_population(const struct hr_set_t *set);
 
@@ -5278,7 +5358,7 @@ unsigned int hr_set_get_population(const struct hr_set_t *set);
  * Returns the smallest value, or `HR_SET_VALUE_INVALID` if empty.
  *
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 hr_codepoint_t hr_set_get_min(const struct hr_set_t *set);
 
@@ -5286,7 +5366,7 @@ hr_codepoint_t hr_set_get_min(const struct hr_set_t *set);
  * Returns the largest value, or `HR_SET_VALUE_INVALID` if empty.
  *
  * # Safety
- * `set` must be `NULL` or live.
+ * `set` must be live.
  */
 hr_codepoint_t hr_set_get_max(const struct hr_set_t *set);
 
@@ -5295,7 +5375,7 @@ hr_codepoint_t hr_set_get_max(const struct hr_set_t *set);
  * that value again.
  *
  * # Safety
- * `set` must be `NULL` or live. `codepoint` must be writable.
+ * `set` must be live. `codepoint` must be writable.
  */
 hr_bool_t hr_set_next(const struct hr_set_t *set, hr_codepoint_t *codepoint);
 
@@ -5304,7 +5384,7 @@ hr_bool_t hr_set_next(const struct hr_set_t *set, hr_codepoint_t *codepoint);
  * writes that value again.
  *
  * # Safety
- * `set` must be `NULL` or live. `codepoint` must be writable.
+ * `set` must be live. `codepoint` must be writable.
  */
 hr_bool_t hr_set_previous(const struct hr_set_t *set, hr_codepoint_t *codepoint);
 
@@ -5313,7 +5393,7 @@ hr_bool_t hr_set_previous(const struct hr_set_t *set, hr_codepoint_t *codepoint)
  * `HR_SET_VALUE_INVALID`; exhaustion writes it to both outputs.
  *
  * # Safety
- * `set` must be `NULL` or live. `first` and `last` must be writable.
+ * `set` must be live. `first` and `last` must be writable.
  */
 hr_bool_t hr_set_next_range(const struct hr_set_t *set,
                             hr_codepoint_t *first,
@@ -5324,7 +5404,7 @@ hr_bool_t hr_set_next_range(const struct hr_set_t *set,
  * `HR_SET_VALUE_INVALID`; exhaustion writes it to both outputs.
  *
  * # Safety
- * `set` must be `NULL` or live. `first` and `last` must be writable.
+ * `set` must be live. `first` and `last` must be writable.
  */
 hr_bool_t hr_set_previous_range(const struct hr_set_t *set,
                                 hr_codepoint_t *first,
@@ -5335,7 +5415,7 @@ hr_bool_t hr_set_previous_range(const struct hr_set_t *set,
  * `HR_SET_VALUE_INVALID`. Returns the number written.
  *
  * # Safety
- * `set` must be `NULL` or live. `out` must point to `size` writable elements,
+ * `set` must be live. `out` must point to `size` writable elements,
  * or be `NULL` when `size` is zero.
  */
 unsigned int hr_set_next_many(const struct hr_set_t *set,
@@ -5360,7 +5440,7 @@ unsigned int hr_set_next_many(const struct hr_set_t *set,
  *
  * # Safety
  *
- * `font` and `buffer` must be `NULL` or live, and `features` must point to
+ * `font` and `buffer` must be live, and `features` must point to
  * `num_features` readable entries.
  */
 void hr_shape(struct hr_font_t *font,
@@ -5377,7 +5457,8 @@ void hr_shape(struct hr_font_t *font,
  * `NULL` asks for no particular shaper and always succeeds.
  *
  * Returns false only when no shaper could be run: `shaper_list` names none
- * that this library provides, or there is nothing to shape with. Shaping
+ * that this library provides, there is nothing to shape with, or the buffer
+ * cannot be changed because its last reference is being released. Shaping
  * itself never fails the call, which is what HarfBuzz does -- its
  * `hb_shape_full` reports failure only when it cannot find or instantiate a
  * shaper, and every shaper it does run returns true whatever became of the
@@ -5388,7 +5469,9 @@ void hr_shape(struct hr_font_t *font,
  * bug in this library rather than a property of the input, and the buffer
  * comes back cleared, as by `hr_buffer_clear_contents`: what the shaper
  * left in it was neither the text nor glyphs for it, and a buffer still
- * labelled as glyphs could not be shaped again.
+ * labelled as glyphs could not be shaped again. That is so where panics
+ * unwind, which is Cargo's default; a library built with `panic=abort`
+ * aborts the process instead.
  *
  * # Aborts
  *
@@ -5399,7 +5482,7 @@ void hr_shape(struct hr_font_t *font,
  *
  * # Safety
  *
- * `font` and `buffer` must be `NULL` or live, `features` must point to
+ * `font` and `buffer` must be live, `features` must point to
  * `num_features` readable entries, and `shaper_list` must be `NULL` or a
  * `NULL`-terminated array of NUL-terminated strings.
  */
@@ -5495,7 +5578,8 @@ void hr_segment_properties_overlay(struct hr_segment_properties_t *p,
  * `face` must be `NULL` or a live face, `props` must be `NULL` or readable,
  * `user_features` must point to `num_user_features` readable entries, and
  * `shaper_list` must be `NULL` or a `NULL`-terminated array of NUL-terminated
- * strings.
+ * strings. The language in `props` must be `NULL` or an interned language
+ * returned by this API.
  */
 struct hr_shape_plan_t *hr_shape_plan_create(struct hr_face_t *face,
                                              const struct hr_segment_properties_t *props,
@@ -5610,7 +5694,7 @@ void *hr_shape_plan_get_user_data(struct hr_shape_plan_t *shape_plan,
  *
  * # Safety
  *
- * `shape_plan` must be `NULL` or a live plan.
+ * `shape_plan` must be a live plan.
  */
 const char *hr_shape_plan_get_shaper(struct hr_shape_plan_t *shape_plan);
 
@@ -5619,7 +5703,7 @@ const char *hr_shape_plan_get_shaper(struct hr_shape_plan_t *shape_plan);
  *
  * # Safety
  *
- * `shape_plan` must be `NULL` or a live plan, and `props` must be `NULL` or
+ * `shape_plan` must be a live plan, and `props` must be `NULL` or
  * writable.
  */
 void hr_shape_plan_get_segment_properties(struct hr_shape_plan_t *shape_plan,
@@ -5628,10 +5712,11 @@ void hr_shape_plan_get_segment_properties(struct hr_shape_plan_t *shape_plan,
 /**
  * Shapes a buffer using a plan that was built beforehand.
  *
- * Returns false without shaping if the plan is the empty one, or if `font` or
- * `buffer` is `NULL`. An empty buffer returns true, having nothing to do.
+ * Returns false without shaping if the plan is the empty one, or if the
+ * buffer's last reference is being released.
+ * An empty buffer returns true, having nothing to do.
  * If the shaper panics, this returns false and clears the buffer, as
- * `hr_shape_full` does.
+ * `hr_shape_full` does, and like it only where panics unwind.
  *
  * # Aborts
  *
@@ -5647,7 +5732,7 @@ void hr_shape_plan_get_segment_properties(struct hr_shape_plan_t *shape_plan,
  *
  * # Safety
  *
- * `shape_plan`, `font` and `buffer` must be `NULL` or live, and `features`
+ * `shape_plan`, `font` and `buffer` must be live, and `features`
  * must point to `num_features` readable entries.
  */
 hr_bool_t hr_shape_plan_execute(struct hr_shape_plan_t *shape_plan,
@@ -5675,6 +5760,17 @@ hr_script_t hr_unicode_script(struct hr_unicode_funcs_t *_ufuncs, hr_codepoint_t
 
 #endif  /* HARFRUST_H */
 
+/* Keep the ABI entry point available when the function address is taken. */
+#ifndef HARFRUST_GLYPH_FLAGS_INLINE
+#define HARFRUST_GLYPH_FLAGS_INLINE
+static inline hr_glyph_flags_t
+harfrust_glyph_info_flags_inline(const hr_glyph_info_t *info)
+{
+    return info ? (hr_glyph_flags_t)(info->mask & HR_GLYPH_FLAG_DEFINED) : 0;
+}
+#define hr_glyph_info_get_glyph_flags(info) harfrust_glyph_info_flags_inline(info)
+#endif
+
 /* Convenience macros with no Rust counterpart, matching HarfBuzz's. */
 
 /** Builds a tag from four characters. */
@@ -5701,13 +5797,13 @@ hr_script_t hr_unicode_script(struct hr_unicode_funcs_t *_ufuncs, hr_codepoint_t
 #define HR_DIRECTION_REVERSE(dir) ((hr_direction_t) (((unsigned int) (dir)) ^ 1U))
 
 /** The version of this library, as a string. */
-#define HR_VERSION_STRING "0.16.0"
+#define HR_VERSION_STRING "0.16.2"
 
 /** True if this library is at least the given version. */
 #define HR_VERSION_ATLEAST(major, minor, micro) ((major) < HR_VERSION_MAJOR || ((major) == HR_VERSION_MAJOR && ((minor) < HR_VERSION_MINOR || ((minor) == HR_VERSION_MINOR && (micro) <= HR_VERSION_MICRO))))
 
 /** The HarfBuzz release matched by the shaping implementation. */
-#define HR_HARFBUZZ_VERSION_STRING "15.1.0"
+#define HR_HARFBUZZ_VERSION_STRING "15.2.0"
 
 /** True if the matched HarfBuzz version is at least the given version. */
 #define HR_HARFBUZZ_VERSION_ATLEAST(major, minor, micro) ((major) < HR_HARFBUZZ_VERSION_MAJOR || ((major) == HR_HARFBUZZ_VERSION_MAJOR && ((minor) < HR_HARFBUZZ_VERSION_MINOR || ((minor) == HR_HARFBUZZ_VERSION_MINOR && (micro) <= HR_HARFBUZZ_VERSION_MICRO))))

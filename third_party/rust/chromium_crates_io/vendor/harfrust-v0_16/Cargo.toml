@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.85"
 name = "harfrust"
-version = "0.16.0"
+version = "0.16.2"
 build = false
 exclude = [
     "benches/",
@@ -50,6 +50,7 @@ libm = [
 ]
 std = ["read-fonts/std"]
 tracing = []
+wasm = ["dep:wasmi"]
 
 [lib]
 name = "harfrust"
@@ -91,6 +92,12 @@ features = ["once"]
 optional = true
 default-features = false
 
+[dependencies.wasmi]
+version = "0.41.3"
+features = ["prefer-btree-collections"]
+optional = true
+default-features = false
+
 [dependencies.yoke]
 version = "0.8.0"
 features = [
@@ -101,6 +108,9 @@ default-features = false
 
 [dev-dependencies.criterion]
 version = "0.8.0"
+
+[dev-dependencies.wat]
+version = "1"
 
 [target.'cfg(target_vendor = "apple")'.dev-dependencies.objc2-core-foundation]
 version = "0.3.1"
@@ -128,6 +138,7 @@ large_stack_arrays = "allow"
 many_single_char_names = "allow"
 match_same_arms = "allow"
 missing_panics_doc = "allow"
+multiple_crate_versions = "allow"
 must_use_candidate = "allow"
 needless_continue = "allow"
 needless_pass_by_value = "allow"

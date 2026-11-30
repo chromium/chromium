@@ -3,27 +3,16 @@
 // The C drawing/painting ABI uses f32 coordinates, including integer font scales.
 #![allow(clippy::cast_precision_loss)]
 use super::*;
-use crate::common::ot_round;
+use crate::common::{ot_round, Page};
 use read_fonts::types::GlyphId;
 use skrifa::color::{Brush, ColorPainter, ColorStop, CompositeMode, Extend, Transform};
 use skrifa::metrics::BoundingBox;
 use skrifa::raw::tables::cpal::ColorRecord;
-use std::cell::Cell;
-
-// A color glyph callback may paint the glyph it is handed, which starts another
-// Skrifa traversal with fresh cycle detection, depth limit and node budget. So
-// nested traversals are bounded per thread: how deeply they nest, and how many
-// one outermost paint may start. At either limit the callback is not offered
-// the glyph and Skrifa paints it within the current traversal, under that
-// traversal's own limits.
-const MAX_PAINT_DEPTH: u32 = 8;
-const MAX_NESTED_PAINTS: u32 = 256;
-thread_local! {
-    static PAINT_DEPTH: Cell<u32> = const { Cell::new(0) };
-    static NESTED_PAINTS: Cell<u32> = const { Cell::new(0) };
-}
 
 struct HrColorPainter<'a> {
+    // Safety invariant: for as long as the painter exists, `font` and
+    // `paint_funcs` are `NULL` or live and unmodified, and `paint_data` is
+    // paint data the callbacks of `paint_funcs` may be called with.
     font: *mut hr_font_t,
     paint_funcs: *mut hr_paint_funcs_t,
     paint_data: *mut c_void,
@@ -44,6 +33,11 @@ impl Drop for HrColorPainter<'_> {
     fn drop(&mut self) {
         // Malformed paint graphs may fail before Skrifa calls the matching pops.
         while let Some(scope) = self.scopes.pop() {
+            // SAFETY: whichever of the three pops runs takes callbacks that
+            // are `NULL` or live and unmodified while it runs, and paint
+            // data to call them with. The invariant on the painter's
+            // pointers gives both for as long as the painter exists, and it
+            // is only now being dropped.
             unsafe {
                 match scope {
                     Scope::Transform => hr_paint_pop_transform(self.paint_funcs, self.paint_data),
@@ -67,6 +61,10 @@ impl HrColorPainter<'_> {
         }
 
         let mut custom = 0;
+        // SAFETY: by the invariant on the painter's pointers, `paint_funcs`
+        // is `NULL`, or live and unmodified and `paint_data` is its paint
+        // data, as `hr_paint_custom_palette_color` requires, and `custom` is
+        // a local for it to write the color to.
         if unsafe {
             hr_paint_custom_palette_color(
                 self.paint_funcs,
@@ -92,6 +90,8 @@ impl HrColorPainter<'_> {
     }
 
     fn font_transform(&mut self, inverse: bool) {
+        // SAFETY: `scale` needs `font` to be `NULL` or live, which the
+        // invariant on the painter's pointers has it be.
         let (mut x, mut y) = unsafe { crate::rendering::scale(self.font) };
         if inverse {
             x = if x == 0.0 { 0.0 } else { x.recip() };
@@ -104,6 +104,10 @@ impl HrColorPainter<'_> {
         });
     }
     fn clip_glyph(&mut self, glyph: GlyphId) {
+        // SAFETY: by the invariant on the painter's pointers, `paint_funcs`
+        // is `NULL`, or live and unmodified, `paint_data` is its paint data
+        // and `font` is `NULL`, or live, as `hr_paint_push_clip_glyph`
+        // requires. It hands its callback the empty font for a `NULL` one.
         unsafe {
             hr_paint_push_clip_glyph(self.paint_funcs, self.paint_data, glyph.to_u32(), self.font);
         }
@@ -111,11 +115,18 @@ impl HrColorPainter<'_> {
     }
     fn end_clip(&mut self) {
         self.scopes.pop();
+        // SAFETY: by the invariant on the painter's pointers, `paint_funcs`
+        // is `NULL`, or live and unmodified and `paint_data` is its paint
+        // data, as `hr_paint_pop_clip` requires.
         unsafe {
             hr_paint_pop_clip(self.paint_funcs, self.paint_data);
         }
     }
     fn make_color_line(color_line: &ColorLineData) -> hr_color_line_t {
+        // SAFETY: `zeroed` needs all-zero bytes to be a valid
+        // `hr_color_line_t`. Its fields are raw pointers, singly and in an
+        // array, for which that is null, and `Option`s of function pointers,
+        // for which it is `None`.
         let mut cl = unsafe { std::mem::zeroed::<hr_color_line_t>() };
         cl.data = std::ptr::from_ref::<ColorLineData>(color_line) as *mut ::std::os::raw::c_void;
         cl.get_color_stops = Some(skrifa_get_color_stops);
@@ -129,7 +140,13 @@ struct ColorLineData<'a> {
     color_stops: &'a [ColorStop],
     extend: Extend,
 }
-extern "C" fn skrifa_get_color_stops(
+/// # Safety
+///
+/// `color_line_data` must point to the live `ColorLineData` this was
+/// installed with. `count_out` must be null or writable. When
+/// `color_stops_out` is non-null, `count_out` must be null or hold the
+/// number of stops `color_stops_out` is writable for.
+unsafe extern "C" fn skrifa_get_color_stops(
     _color_line: *mut hr_color_line_t,
     color_line_data: *mut ::std::os::raw::c_void,
     start: ::std::os::raw::c_uint,
@@ -137,39 +154,39 @@ extern "C" fn skrifa_get_color_stops(
     color_stops_out: *mut hr_color_stop_t,
     _user_data: *mut ::std::os::raw::c_void,
 ) -> ::std::os::raw::c_uint {
+    // SAFETY: `make_color_line` installs this function together with a
+    // pointer to a `ColorLineData` that lives for the paint callback the
+    // color line is handed to, which is the only time it may be called.
     let color_line_data = unsafe { &*(color_line_data as *const ColorLineData) };
     let color_stops = &color_line_data.color_stops;
-    if count_out.is_null() {
-        return color_stops.len() as u32;
-    }
-    let available = color_stops.len().saturating_sub(start as usize);
-    let count = (unsafe { *count_out } as usize).min(available);
-    unsafe { *count_out = count as u32 };
-    if !color_stops_out.is_null() {
-        for (i, stop) in color_stops
-            .iter()
-            .skip(start as usize)
-            .take(count)
-            .enumerate()
-        {
-            unsafe {
-                color_stops_out.add(i).write(hr_color_stop_t {
-                    offset: stop.offset,
-                    color: color_line_data
-                        .painter
-                        .lookup_color(stop.palette_index, stop.alpha),
-                    is_foreground: i32::from(stop.palette_index == 0xFFFF),
-                });
-            };
+    // SAFETY: `Page::new` needs the count null or writable, and, with
+    // neither pointer null, set to a number of stops the array is writable
+    // for, until the page is dropped, which is before this returns. This
+    // function's contract has `count_out` null or writable, and with a
+    // non-null `color_stops_out` holding the number of stops that is
+    // writable for.
+    let page = unsafe { Page::new(count_out, color_stops_out) };
+    page.fill(color_stops.iter().skip(start as usize).map(|stop| {
+        hr_color_stop_t {
+            offset: stop.offset,
+            color: color_line_data
+                .painter
+                .lookup_color(stop.palette_index, stop.alpha),
+            is_foreground: i32::from(stop.palette_index == 0xFFFF),
         }
-    }
+    }));
     color_stops.len() as u32
 }
-extern "C" fn skrifa_get_extend(
+/// # Safety
+///
+/// `color_line_data` must point to the live `ColorLineData` this was
+/// installed with.
+unsafe extern "C" fn skrifa_get_extend(
     _color_line: *mut hr_color_line_t,
     color_line_data: *mut ::std::os::raw::c_void,
     _user_data: *mut ::std::os::raw::c_void,
 ) -> hr_paint_extend_t {
+    // SAFETY: as in `skrifa_get_color_stops`.
     let color_line_data = unsafe { &*(color_line_data as *const ColorLineData) };
     color_line_data.extend as hr_paint_extend_t // They are the same
 }
@@ -205,6 +222,9 @@ pub fn skrifa_unreduce_anchors(
 impl ColorPainter for HrColorPainter<'_> {
     fn push_transform(&mut self, transform: Transform) {
         self.scopes.push(Scope::Transform);
+        // SAFETY: by the invariant on the painter's pointers, `paint_funcs`
+        // is `NULL`, or live and unmodified and `paint_data` is its paint
+        // data, as `hr_paint_push_transform` requires.
         unsafe {
             hr_paint_push_transform(
                 self.paint_funcs,
@@ -220,6 +240,9 @@ impl ColorPainter for HrColorPainter<'_> {
     }
     fn pop_transform(&mut self) {
         self.scopes.pop();
+        // SAFETY: by the invariant on the painter's pointers, `paint_funcs`
+        // is `NULL`, or live and unmodified and `paint_data` is its paint
+        // data, as `hr_paint_pop_transform` requires.
         unsafe {
             hr_paint_pop_transform(self.paint_funcs, self.paint_data);
         }
@@ -240,6 +263,11 @@ impl ColorPainter for HrColorPainter<'_> {
             {
                 let is_foreground = color_index == 0xFFFF;
                 let color = self.lookup_color(color_index, alpha);
+                // SAFETY: by the invariant on the painter's pointers,
+                // `paint_funcs` is `NULL`, or live and unmodified,
+                // `paint_data` is its paint data and `font` is `NULL`, or
+                // live, as `hr_paint_fill_glyph` requires. It hands its
+                // callback the empty font for a `NULL` one.
                 unsafe {
                     hr_paint_fill_glyph(
                         self.paint_funcs,
@@ -277,6 +305,9 @@ impl ColorPainter for HrColorPainter<'_> {
     fn push_clip_box(&mut self, bbox: BoundingBox) {
         self.glyph_clips.push(false);
         self.scopes.push(Scope::Clip);
+        // SAFETY: by the invariant on the painter's pointers, `paint_funcs`
+        // is `NULL`, or live and unmodified and `paint_data` is its paint
+        // data, as `hr_paint_push_clip_rectangle` requires.
         unsafe {
             hr_paint_push_clip_rectangle(
                 self.paint_funcs,
@@ -307,6 +338,10 @@ impl ColorPainter for HrColorPainter<'_> {
                 alpha,
             } => {
                 let is_foreground = color_index == 0xFFFF;
+                // SAFETY: by the invariant on the painter's pointers,
+                // `paint_funcs` is `NULL`, or live and unmodified and
+                // `paint_data` is its paint data, as `hr_paint_color`
+                // requires.
                 unsafe {
                     hr_paint_color(
                         self.paint_funcs,
@@ -331,6 +366,18 @@ impl ColorPainter for HrColorPainter<'_> {
 
                 let (x0, y0, x1, y1, x2, y2) = skrifa_unreduce_anchors(p0.x, p0.y, p1.x, p1.y);
 
+                // SAFETY: by the invariant on the painter's pointers,
+                // `paint_funcs` is `NULL`, or live and unmodified and
+                // `paint_data` is its paint data, as
+                // `hr_paint_linear_gradient` requires. It also requires a
+                // color line that stays as `hr_color_line_get_color_stops`
+                // requires until it returns. `color_line` is a local that
+                // outlives the call, and nothing here modifies it meanwhile.
+                // Its two callbacks, from `make_color_line`, require of a
+                // count and array what `hr_color_line_get_color_stops` does,
+                // and of the line only that its `data` point to the live
+                // `ColorLineData` they were installed with. That is
+                // `color_stops`, a local that outlives the call too.
                 unsafe {
                     hr_paint_linear_gradient(
                         self.paint_funcs,
@@ -359,6 +406,10 @@ impl ColorPainter for HrColorPainter<'_> {
                     extend,
                 };
                 let mut color_line = Self::make_color_line(&color_stops);
+                // SAFETY: as for the linear gradient above. The invariant
+                // on the painter's pointers covers `paint_funcs` and
+                // `paint_data`, and `color_line` and the `color_stops` its
+                // callbacks read are locals that outlive the call.
                 unsafe {
                     hr_paint_radial_gradient(
                         self.paint_funcs,
@@ -397,6 +448,10 @@ impl ColorPainter for HrColorPainter<'_> {
                 let (start_angle, end_angle) = (360. - start_angle, 360. - end_angle);
                 let start_angle = start_angle.to_radians();
                 let end_angle = end_angle.to_radians();
+                // SAFETY: as for the linear gradient above. The invariant
+                // on the painter's pointers covers `paint_funcs` and
+                // `paint_data`, and `color_line` and the `color_stops` its
+                // callbacks read are locals that outlive the call.
                 unsafe {
                     hr_paint_sweep_gradient(
                         self.paint_funcs,
@@ -415,10 +470,16 @@ impl ColorPainter for HrColorPainter<'_> {
         &mut self,
         glyph: GlyphId,
     ) -> Result<skrifa::color::PaintCachedColorGlyph, skrifa::color::PaintError> {
-        if PAINT_DEPTH.get() >= MAX_PAINT_DEPTH || NESTED_PAINTS.get() >= MAX_NESTED_PAINTS {
-            return Ok(skrifa::color::PaintCachedColorGlyph::Unimplemented);
-        }
+        // A callback that paints the glyph itself starts another traversal,
+        // with cycle detection and limits of its own. How those nest is the
+        // callback's to bound, as `hr_paint_color_glyph_func_t` says: nothing
+        // here can tell that one paint was begun from inside another. A
+        // callback that declines leaves the glyph to this traversal.
         self.font_transform(true);
+        // SAFETY: by the invariant on the painter's pointers, `paint_funcs`
+        // is `NULL`, or live and unmodified, `paint_data` is its paint data
+        // and `font` is `NULL`, or live, as `hr_paint_color_glyph` requires.
+        // It hands its callback the empty font for a `NULL` one.
         let painted = unsafe {
             hr_paint_color_glyph(self.paint_funcs, self.paint_data, glyph.to_u32(), self.font)
         };
@@ -432,6 +493,9 @@ impl ColorPainter for HrColorPainter<'_> {
     fn push_layer(&mut self, mode: CompositeMode) {
         let mode = mode as hr_paint_composite_mode_t;
         self.scopes.push(Scope::Group(mode));
+        // SAFETY: by the invariant on the painter's pointers, `paint_funcs`
+        // is `NULL`, or live and unmodified and `paint_data` is its paint
+        // data, as `hr_paint_push_group_for` requires.
         unsafe {
             hr_paint_push_group_for(self.paint_funcs, self.paint_data, mode);
         }
@@ -439,12 +503,19 @@ impl ColorPainter for HrColorPainter<'_> {
     fn pop_layer_with_mode(&mut self, mode: CompositeMode) {
         self.scopes.pop();
         let mode = mode as hr_paint_composite_mode_t; // They are the same
+
+        // SAFETY: by the invariant on the painter's pointers, `paint_funcs`
+        // is `NULL`, or live and unmodified and `paint_data` is its paint
+        // data, as `hr_paint_pop_group` requires.
         unsafe {
             hr_paint_pop_group(self.paint_funcs, self.paint_data, mode);
         }
     }
 }
 
+/// # Safety
+///
+/// As [`hr_font_paint_glyph_or_fail`].
 pub(super) unsafe fn paint(
     font: *mut hr_font_t,
     glyph: u32,
@@ -454,13 +525,27 @@ pub(super) unsafe fn paint(
     foreground: hr_color_t,
 ) -> hr_bool_t {
     use read_fonts::TableProvider;
+    // SAFETY: `hr_font_get_face` takes `NULL` or a live font, and `font` is
+    // `NULL`, or live by this function's contract. `as_ref` needs what it
+    // returns to be null, or aligned and pointing to a live `hr_face_t` that
+    // nothing writes while `render_face` is used, which is until this
+    // returns. A font owns its reference to its face, and a `font` that is
+    // not `NULL` is live and unmodified until then, so the face is live as
+    // long; a `NULL` font answers with the empty font's face, which is
+    // immortal. A face that has a font is immutable, as `hr_font_create`
+    // documents, so no setter writes to it.
     let Some(render_face) = (unsafe { crate::hr_font_get_face(font).as_ref() }) else {
         return 0;
     };
+    // SAFETY: `font_ref` reads the face's tables, and needs a live face of
+    // this API to read them from. `render_face` borrows the one `font` owns.
     let Some(face) = (unsafe { crate::rendering::font_ref(render_face) }) else {
         return 0;
     };
     let glyph = GlyphId::new(glyph);
+    // SAFETY: `coords` needs `font` to be `NULL` or live, and its variation
+    // settings left alone while it copies them. `font` is `NULL`, or live by
+    // this function's contract, and unmodified until it returns.
     let coords = unsafe { crate::rendering::coords(font) };
     if let Some(color) = skrifa::color::ColorGlyphCollection::new(&face).get(glyph) {
         let cpal = face.cpal().ok();
@@ -480,6 +565,10 @@ pub(super) unsafe fn paint(
                 records.as_ref()?.get(start..end)
             })
             .unwrap_or(&[]);
+        // This upholds the invariant on the painter's pointers: `font` and
+        // `funcs` are each `NULL`, or live by this function's contract, which
+        // has both unmodified, and `data` paint data for the callbacks of
+        // `funcs`, until it returns, and the painter is dropped before then.
         let mut painter = HrColorPainter {
             font,
             paint_funcs: funcs,
@@ -489,21 +578,23 @@ pub(super) unsafe fn paint(
             glyph_clips: Vec::new(),
             scopes: Vec::new(),
         };
-        let depth = PAINT_DEPTH.get();
-        NESTED_PAINTS.set(if depth == 0 {
-            0
-        } else {
-            NESTED_PAINTS.get().saturating_add(1)
-        });
-        PAINT_DEPTH.set(depth + 1);
+        // SAFETY: until this returns, `funcs` is `NULL`, or live and
+        // unmodified by this function's contract with `data` its paint data,
+        // and `font` is `NULL`, or live by the same contract, as
+        // `hr_paint_push_font_transform` requires.
         unsafe { hr_paint_push_font_transform(funcs, data, font) };
         let result = color.paint(coords.as_slice(), &mut painter);
         drop(painter);
+        // SAFETY: `funcs` is `NULL`, or live and unmodified until this
+        // returns by this function's contract, and `data` is its paint data,
+        // as `hr_paint_pop_transform` requires.
         unsafe { hr_paint_pop_transform(funcs, data) };
-        PAINT_DEPTH.set(depth);
         return i32::from(result.is_ok());
     }
     if let Some(svg) = face.svg().ok().and_then(|svg| svg.glyph_data(glyph)) {
+        // SAFETY: `funcs` is `NULL`, or live and unmodified until this
+        // returns by this function's contract, and `data` is its paint data,
+        // as `image` requires, and it accepts `NULL` for the extents.
         if unsafe {
             image(
                 render_face,
@@ -524,6 +615,8 @@ pub(super) unsafe fn paint(
     use skrifa::instance::Size;
     let mut x_ppem = 0;
     let mut y_ppem = 0;
+    // SAFETY: `font` is `NULL`, or live by this function's contract, and the
+    // two outputs are locals for `hr_font_get_ppem` to write.
     unsafe { crate::hr_font_get_ppem(font, &raw mut x_ppem, &raw mut y_ppem) };
     let ppem = x_ppem.max(y_ppem);
     let size = if ppem == 0 {
@@ -551,7 +644,13 @@ pub(super) unsafe fn paint(
         {
             continue;
         }
+        // SAFETY: `hr_font_get_face` takes `NULL` or a live font, and `font`
+        // is `NULL`, or live by this function's contract. `hr_face_get_upem`
+        // needs a live face, and the face a font owns is live while the font
+        // is, as the empty font's is for a `NULL` one.
         let upem = unsafe { crate::hr_face_get_upem(crate::hr_font_get_face(font)) } as f32;
+        // SAFETY: `scale` needs `font` to be `NULL` or live. It is `NULL`, or
+        // live by this function's contract.
         let (sx, sy) = unsafe { crate::rendering::scale(font) };
         let mx = upem / bitmap.ppem_x;
         let my = upem / bitmap.ppem_y;
@@ -565,14 +664,22 @@ pub(super) unsafe fn paint(
         let by = ot_round(bitmap.bearing_y + inner * my) as f32;
         let w = ot_round(bitmap.width as f32 * mx) as f32;
         let h = ot_round(-(bitmap.height as f32 * my)) as f32;
+        // Round outward even when scaling reverses an axis.
+        let (x1, y1, x2, y2) = (bx * sx, by * sy, (bx + w) * sx, (by + h) * sy);
+        let x_forward = x1 <= x2;
+        let y_forward = y1 >= y2;
         let mut extents = hr_glyph_extents_t {
-            x_bearing: (bx * sx).floor() as i32,
-            y_bearing: (by * sy).floor() as i32,
-            width: ((bx + w) * sx).ceil() as i32,
-            height: ((by + h) * sy).ceil() as i32,
+            x_bearing: if x_forward { x1.floor() } else { x1.ceil() } as i32,
+            y_bearing: if y_forward { y1.ceil() } else { y1.floor() } as i32,
+            width: if x_forward { x2.ceil() } else { x2.floor() } as i32,
+            height: if y_forward { y2.floor() } else { y2.ceil() } as i32,
         };
         extents.width = extents.width.saturating_sub(extents.x_bearing);
         extents.height = extents.height.saturating_sub(extents.y_bearing);
+        // SAFETY: `funcs` is `NULL`, or live and unmodified until this
+        // returns by this function's contract, and `data` is its paint data,
+        // as `image` requires, and `extents` is a local that can be read and
+        // written while it runs.
         if unsafe {
             image(
                 render_face,
@@ -591,6 +698,10 @@ pub(super) unsafe fn paint(
     }
     0
 }
+/// # Safety
+///
+/// `funcs`, `data` and `extents` must be as [`hr_paint_image`] requires
+/// `funcs`, `paint_data` and `extents` to be.
 #[allow(clippy::too_many_arguments)]
 unsafe fn image(
     face: &crate::hr_face_t,
@@ -610,6 +721,9 @@ unsafe fn image(
     // out a sub-blob sharing that storage, as HarfBuzz does with its table
     // blob, rather than a copy: one SVG document may cover every glyph of a
     // font, and copying it per paint costs glyphs x document bytes.
+    //
+    // SAFETY: `render_blob` reads the face's tables, and needs a live face
+    // of this API to read them from, which `face` borrows.
     let Some(render) = (unsafe { crate::rendering::render_blob(face) }) else {
         return 0;
     };
@@ -623,7 +737,14 @@ unsafe fn image(
         return 0;
     };
     let blob = hr_blob_t::sub_shared(render, start, end);
+    // SAFETY: this function's contract has `funcs`, `data` and `extents` as
+    // `hr_paint_image` requires them, and `blob` is what `sub_shared`
+    // returned: a new blob or the empty one, live either way.
     let result = unsafe { hr_paint_image(funcs, data, blob, width, height, format, 0.0, extents) };
+    // SAFETY: `hr_blob_destroy` needs a live blob and a reference that is
+    // the caller's to give up. A new blob's one reference is this
+    // function's, and still held: a callback that keeps the image takes a
+    // reference of its own. The empty blob is immortal, and is left alone.
     unsafe { crate::hr_blob_destroy(blob) };
     result
 }

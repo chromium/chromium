@@ -51,7 +51,7 @@ cargo_crate("lib") {
   cargo_pkg_name = "harfrust_capi"
   cargo_pkg_description = "C API for the HarfRust text shaping library, mirroring HarfBuzz's shaping API."
   cargo_pkg_repository = "https://github.com/harfbuzz/harfrust"
-  cargo_pkg_version = "0.16.0"
+  cargo_pkg_version = "0.16.2"
 
   allow_unsafe = true
 

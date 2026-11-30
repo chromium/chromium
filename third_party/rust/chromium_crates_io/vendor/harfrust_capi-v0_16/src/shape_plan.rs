@@ -18,7 +18,7 @@ use harfrust::{Direction, Language, Script, ShapePlan};
 use crate::buffer::hr_buffer_t;
 use crate::common::{
     direction_from_rust, direction_to_rust, hr_bool_t, hr_direction_t, hr_feature_t, hr_language_t,
-    hr_script_t, language_from_rust, language_to_rust, script_from_rust, script_to_rust,
+    hr_script_t, language_from_rust, language_to_rust, script_from_rust, script_to_rust, write_out,
     HR_DIRECTION_INVALID,
 };
 use crate::face::hr_face_t;
@@ -46,12 +46,17 @@ pub struct hr_segment_properties_t {
 }
 
 impl hr_segment_properties_t {
-    pub(crate) fn to_rust(self) -> (Direction, Option<Script>, Option<Language>) {
+    /// # Safety
+    ///
+    /// The `language` field must be `NULL` or an interned language returned by
+    /// this API.
+    pub(crate) unsafe fn to_rust(self) -> (Direction, Option<Script>, Option<Language>) {
         (
             direction_to_rust(self.direction),
             script_to_rust(self.script),
-            // SAFETY: documented as `NULL` or a value from
-            // `hr_language_from_string`, which is interned for the process.
+            // SAFETY: `language_to_rust` takes `NULL` or an interned language
+            // returned by this API, which is what the contract above requires
+            // the field to be.
             unsafe { language_to_rust(self.language) },
         )
     }
@@ -67,6 +72,11 @@ pub unsafe extern "C" fn hr_segment_properties_equal(
     a: *const hr_segment_properties_t,
     b: *const hr_segment_properties_t,
 ) -> hr_bool_t {
+    // SAFETY: each `as_ref` needs its pointer to be null, or aligned and
+    // pointing to initialized properties that nothing writes while the
+    // reference is used, which is for the comparison below. This function's
+    // contract has `a` and `b` each `NULL` or readable. They may be the same
+    // properties, which two shared references may be too.
     let (Some(a), Some(b)) = (unsafe { a.as_ref() }, unsafe { b.as_ref() }) else {
         return core::ptr::eq(a, b).into();
     };
@@ -87,6 +97,10 @@ pub unsafe extern "C" fn hr_segment_properties_equal(
 /// `p` must be `NULL` or readable.
 #[no_mangle]
 pub unsafe extern "C" fn hr_segment_properties_hash(p: *const hr_segment_properties_t) -> c_uint {
+    // SAFETY: `as_ref` needs `p` to be null, or aligned and pointing to
+    // initialized properties that nothing writes while the reference is used,
+    // which is for the reads below. This function's contract has it `NULL` or
+    // readable.
     let Some(p) = (unsafe { p.as_ref() }) else {
         return 0;
     };
@@ -114,9 +128,16 @@ pub unsafe extern "C" fn hr_segment_properties_overlay(
     // Read before the destination is borrowed: nothing stops a caller from
     // passing the same properties as both, which HarfBuzz allows and which
     // holding a shared and an exclusive reference to at once would not be.
-    // SAFETY: checked non-null above, and the caller guarantees readable.
+    // SAFETY: `read` needs `src` valid for reads, aligned and pointing to
+    // initialized properties. It is not null, as checked above, so this
+    // function's contract has it readable. The type is `Copy`, so the copy
+    // owns nothing the original also owns.
     let src = unsafe { core::ptr::read(src) };
-    // SAFETY: as above, and the caller guarantees `p` is writable.
+    // SAFETY: making the reference needs `p` non-null, aligned and pointing to
+    // initialized properties that nothing else accesses while it is used. `p`
+    // is not null, as checked above, so this function's contract has it
+    // readable and writable. The caller's `src` may be the same pointer, and
+    // it was read through for the last time above.
     let p = unsafe { &mut *p };
     // Each property is filled in only while the two still agree on everything
     // before it: text the source describes differently is not text these
@@ -142,6 +163,8 @@ pub unsafe extern "C" fn hr_segment_properties_overlay(
 pub struct hr_shape_plan_t {
     header: ObjectHeader,
     /// Owned reference to the face the plan was built over.
+    // Safety invariant: a live face returned by this API, on which this plan
+    // owns one reference.
     face: *mut hr_face_t,
     /// `None` only for the immortal empty plan.
     pub(crate) plan: Option<Arc<ShapePlan>>,
@@ -149,7 +172,10 @@ pub struct hr_shape_plan_t {
 
 impl Drop for hr_shape_plan_t {
     fn drop(&mut self) {
-        // SAFETY: the plan owns this reference.
+        // SAFETY: `destroy` needs a face that is `NULL` or live, and a
+        // reference to it that is the caller's to give up. The invariant on
+        // `face` has it live with one reference that is this plan's, and a
+        // plan being dropped gives it up once, here.
         unsafe { object::destroy(self.face) };
     }
 }
@@ -161,11 +187,46 @@ impl Object for hr_shape_plan_t {
         &self.header
     }
 
+    unsafe fn finalize(ptr: *mut Self) {
+        // The face goes here rather than when the plan is dropped. The
+        // plan's reference to it may be the last, and releasing that runs
+        // the destroy functions of everything the face was given. Those are
+        // the caller's code, and may ask this plan a question. Here nothing
+        // borrows the plan. Inside its drop, the drop does.
+        //
+        // The plan is left holding the empty face, as the empty plan does,
+        // which `Drop` then releases to no effect.
+        //
+        // SAFETY: this names the `face` field through `ptr` and swaps the
+        // empty face into it with `replace`.
+        // - Naming the field needs `ptr` to point into an allocation that
+        //   holds a `Self`. `replace` needs the field to be aligned, to hold
+        //   an initialized value, and to be valid for reads and writes, with
+        //   nothing else using it meanwhile.
+        // - This function's contract has `ptr` live, which makes the field
+        //   in bounds, aligned and initialized, and has nothing else using
+        //   the plan. None of the caller's code runs before `replace` has
+        //   returned, so no reference into the plan is in use while the
+        //   field is written.
+        // Afterwards `face` is the plan's reference to its face, and the
+        // field no longer lays claim to it.
+        let face = unsafe { (&raw mut (*ptr).face).replace(hr_face_t::empty()) };
+        // SAFETY: `destroy` needs a null or live face, and the reference
+        // being released to be the caller's own. `face` came out of the
+        // field that holds the plan's owned reference to its face, which
+        // kept the face live until now, and the field has given that
+        // reference up to this function. Nothing has released it since.
+        unsafe { object::destroy(face) };
+    }
+
     fn empty() -> *mut Self {
         EMPTY_SHAPE_PLAN
             .get_or_init(|| {
                 Empty::new(hr_shape_plan_t {
                     header: ObjectHeader::immortal(),
+                    // Upholds the invariant on `face`: the empty face is
+                    // immortal, so it is always live, and taking or giving
+                    // up a reference to it does nothing.
                     face: hr_face_t::empty(),
                     plan: None,
                 })
@@ -183,7 +244,11 @@ unsafe fn collect_coords(coords: *const i32, num_coords: c_uint) -> Vec<Normaliz
     if coords.is_null() || num_coords == 0 {
         return Vec::new();
     }
-    // SAFETY: the caller guarantees the array is readable.
+    // SAFETY: `from_raw_parts` needs `coords` non-null and aligned, with
+    // `num_coords` initialized entries readable there while the slice is
+    // used, which is for the copy made here. `coords` is not null, as
+    // checked above, so this function's contract has it point to
+    // `num_coords` readable entries.
     unsafe { core::slice::from_raw_parts(coords, num_coords as usize) }
         .iter()
         .map(|coord| NormalizedCoord::from_bits(*coord as i16))
@@ -191,8 +256,13 @@ unsafe fn collect_coords(coords: *const i32, num_coords: c_uint) -> Vec<Normaliz
 }
 
 /// Builds the font instance a plan is compiled against.
-fn instance_for(face: &hr_face_t, coords: &[NormalizedCoord]) -> Option<Font> {
+fn instance_for(face: &hr_face_t, coords: &[NormalizedCoord], cached: bool) -> Option<Font> {
     let font = face.font()?;
+    // Empty coordinates select the default instance. Nondefault cached plans
+    // also use it when the layout cannot vary with the location.
+    if cached && (coords.is_empty() || !face.plans.has_layout_variations(font)) {
+        return Some(font.default_instance());
+    }
     Some(
         font.instance_builder()
             .normalized_coords(coords.iter().copied())
@@ -202,7 +272,8 @@ fn instance_for(face: &hr_face_t, coords: &[NormalizedCoord]) -> Option<Font> {
 
 /// # Safety
 ///
-/// See [`hr_shape_plan_create2`].
+/// As [`hr_shape_plan_create`] for the pointers this takes. The coordinates
+/// arrive as a slice, already read.
 unsafe fn create_plan(
     face: *mut hr_face_t,
     props: *const hr_segment_properties_t,
@@ -212,23 +283,40 @@ unsafe fn create_plan(
     shaper_list: *const *const c_char,
     cached: bool,
 ) -> *mut hr_shape_plan_t {
+    // SAFETY: `shaper_list_allows_ot` needs `shaper_list` to be `NULL` or a
+    // `NULL`-terminated array of NUL-terminated strings. This function's
+    // contract is `hr_shape_plan_create`'s for it, which requires that.
     if !unsafe { shaper_list_allows_ot(shaper_list) } {
         return hr_shape_plan_t::empty();
     }
+    // SAFETY: each `as_ref` needs its pointer to be null, or aligned and
+    // pointing to a live value that nothing writes while the reference is
+    // used, which is no longer than this call. This function's contract is
+    // `hr_shape_plan_create`'s for both. It has `face` `NULL` or a live face,
+    // and the README ("Threading") keeps a face that is being written from
+    // being shared, and a callback from modifying the face it is handed. It
+    // has `props` `NULL` or readable.
     let (Some(face_ref), Some(props)) = (unsafe { face.as_ref() }, unsafe { props.as_ref() })
     else {
         return hr_shape_plan_t::empty();
     };
-    let (direction, script, language) = props.to_rust();
+    // SAFETY: `to_rust` needs the language in `props` to be `NULL` or an
+    // interned language returned by this API. This function's contract is
+    // `hr_shape_plan_create2`'s, and so `hr_shape_plan_create`'s, which
+    // requires exactly that.
+    let (direction, script, language) = unsafe { props.to_rust() };
     // Compiling a plan requires a direction; HarfBuzz's own planner assumes one
     // too, so refuse rather than guess on the caller's behalf.
     if direction == Direction::Invalid {
         return hr_shape_plan_t::empty();
     }
 
-    let Some(instance) = instance_for(face_ref, coords) else {
+    let Some(instance) = instance_for(face_ref, coords, cached) else {
         return hr_shape_plan_t::empty();
     };
+    // SAFETY: `collect_features` needs `user_features` to be `NULL` or point
+    // to `num_user_features` readable entries. This function's contract is
+    // `hr_shape_plan_create`'s for them, which requires that.
     let features = unsafe { collect_features(user_features, num_user_features) };
 
     let plan = if cached {
@@ -248,6 +336,10 @@ unsafe fn create_plan(
 
     object::create(hr_shape_plan_t {
         header: ObjectHeader::new(),
+        // SAFETY: `reference` needs `face` to be `NULL` or live. It is not
+        // null, `face_ref` having been made from it, and it is live by this
+        // function's contract. The reference taken is the new plan's own, as
+        // the invariant on its `face` field requires.
         face: unsafe { object::reference(face) },
         plan: Some(plan),
     })
@@ -263,7 +355,8 @@ unsafe fn create_plan(
 /// `face` must be `NULL` or a live face, `props` must be `NULL` or readable,
 /// `user_features` must point to `num_user_features` readable entries, and
 /// `shaper_list` must be `NULL` or a `NULL`-terminated array of NUL-terminated
-/// strings.
+/// strings. The language in `props` must be `NULL` or an interned language
+/// returned by this API.
 #[no_mangle]
 pub unsafe extern "C" fn hr_shape_plan_create(
     face: *mut hr_face_t,
@@ -272,6 +365,9 @@ pub unsafe extern "C" fn hr_shape_plan_create(
     num_user_features: c_uint,
     shaper_list: *const *const c_char,
 ) -> *mut hr_shape_plan_t {
+    // SAFETY: `create_plan` asks of `face`, `props`, `user_features`,
+    // `num_user_features` and `shaper_list` what this function's contract asks
+    // of them.
     unsafe {
         create_plan(
             face,
@@ -307,6 +403,10 @@ pub unsafe extern "C" fn hr_shape_plan_create2(
     num_coords: c_uint,
     shaper_list: *const *const c_char,
 ) -> *mut hr_shape_plan_t {
+    // SAFETY: `collect_coords` needs `coords` to be `NULL` or point to
+    // `num_coords` readable entries, which this function's contract requires.
+    // `create_plan` asks of the other arguments what `hr_shape_plan_create`
+    // asks of them, which this function's contract requires too.
     unsafe {
         create_plan(
             face,
@@ -337,6 +437,9 @@ pub unsafe extern "C" fn hr_shape_plan_create_cached(
     num_user_features: c_uint,
     shaper_list: *const *const c_char,
 ) -> *mut hr_shape_plan_t {
+    // SAFETY: `create_plan` asks of `face`, `props`, `user_features`,
+    // `num_user_features` and `shaper_list` what `hr_shape_plan_create` asks
+    // of them, and this function's contract is that one's.
     unsafe {
         create_plan(
             face,
@@ -367,6 +470,10 @@ pub unsafe extern "C" fn hr_shape_plan_create_cached2(
     num_coords: c_uint,
     shaper_list: *const *const c_char,
 ) -> *mut hr_shape_plan_t {
+    // SAFETY: this function's contract is `hr_shape_plan_create2`'s. That has
+    // `coords` `NULL` or pointing to `num_coords` readable entries, which is
+    // what `collect_coords` needs, and asks of the other arguments what
+    // `hr_shape_plan_create` asks of them, which is what `create_plan` needs.
     unsafe {
         create_plan(
             face,
@@ -395,6 +502,8 @@ pub extern "C" fn hr_shape_plan_get_empty() -> *mut hr_shape_plan_t {
 pub unsafe extern "C" fn hr_shape_plan_reference(
     shape_plan: *mut hr_shape_plan_t,
 ) -> *mut hr_shape_plan_t {
+    // SAFETY: `shape_plan` is `NULL` or a live plan by this function's
+    // contract, which is what `reference` needs.
     unsafe { object::reference(shape_plan) }
 }
 
@@ -406,6 +515,9 @@ pub unsafe extern "C" fn hr_shape_plan_reference(
 /// reference being released.
 #[no_mangle]
 pub unsafe extern "C" fn hr_shape_plan_destroy(shape_plan: *mut hr_shape_plan_t) {
+    // SAFETY: `destroy` needs `shape_plan` to be `NULL` or live, and the
+    // reference given up to be the caller's own. This function's contract
+    // requires both.
     unsafe { object::destroy(shape_plan) };
 }
 
@@ -422,6 +534,10 @@ pub unsafe extern "C" fn hr_shape_plan_set_user_data(
     destroy: hr_destroy_func_t,
     replace: hr_bool_t,
 ) -> hr_bool_t {
+    // SAFETY: `set_user_data` needs `shape_plan` to be `NULL` or live and
+    // `key` to outlive it, which this function's contract requires. `destroy`
+    // is kept to be called with `data` later, and the README ("Threading") has
+    // the caller make that safe from any thread that uses the plan.
     unsafe { object::set_user_data(shape_plan, key, data, destroy, replace != 0) }.into()
 }
 
@@ -435,6 +551,9 @@ pub unsafe extern "C" fn hr_shape_plan_get_user_data(
     shape_plan: *mut hr_shape_plan_t,
     key: *const hr_user_data_key_t,
 ) -> *mut c_void {
+    // SAFETY: `shape_plan` is `NULL` or a live plan by this function's
+    // contract, which is what `get_user_data` needs. `key` is compared by
+    // address and never read.
     unsafe { object::get_user_data(shape_plan, key) }
 }
 
@@ -443,11 +562,12 @@ pub unsafe extern "C" fn hr_shape_plan_get_user_data(
 ///
 /// # Safety
 ///
-/// `shape_plan` must be `NULL` or a live plan.
+/// `shape_plan` must be a live plan.
 #[no_mangle]
 pub unsafe extern "C" fn hr_shape_plan_get_shaper(
     shape_plan: *mut hr_shape_plan_t,
 ) -> *const c_char {
+    // SAFETY: `shape_plan` is `NULL`, or live by this function's contract.
     let plan = unsafe { object::or_empty(shape_plan.cast_const()) };
     if plan.plan.is_none() {
         return core::ptr::null();
@@ -459,28 +579,31 @@ pub unsafe extern "C" fn hr_shape_plan_get_shaper(
 ///
 /// # Safety
 ///
-/// `shape_plan` must be `NULL` or a live plan, and `props` must be `NULL` or
+/// `shape_plan` must be a live plan, and `props` must be `NULL` or
 /// writable.
 #[no_mangle]
 pub unsafe extern "C" fn hr_shape_plan_get_segment_properties(
     shape_plan: *mut hr_shape_plan_t,
     props: *mut hr_segment_properties_t,
 ) {
-    let Some(out) = (unsafe { props.as_mut() }) else {
+    if props.is_null() {
         return;
-    };
+    }
+    // SAFETY: `shape_plan` is `NULL`, or live by this function's contract.
     let plan = unsafe { object::or_empty(shape_plan.cast_const()) };
     let Some(inner) = plan.plan.as_ref() else {
-        *out = hr_segment_properties_t {
+        let unset = hr_segment_properties_t {
             direction: HR_DIRECTION_INVALID,
             script: crate::common::HR_SCRIPT_INVALID,
             language: core::ptr::null(),
             reserved1: core::ptr::null_mut(),
             reserved2: core::ptr::null_mut(),
         };
+        // SAFETY: `props` is `NULL` or writable by this function's contract.
+        unsafe { write_out(props, unset) };
         return;
     };
-    *out = hr_segment_properties_t {
+    let value = hr_segment_properties_t {
         direction: direction_from_rust(inner.direction()),
         script: inner
             .script()
@@ -489,14 +612,17 @@ pub unsafe extern "C" fn hr_shape_plan_get_segment_properties(
         reserved1: core::ptr::null_mut(),
         reserved2: core::ptr::null_mut(),
     };
+    // SAFETY: `props` is `NULL` or writable by this function's contract.
+    unsafe { write_out(props, value) };
 }
 
 /// Shapes a buffer using a plan that was built beforehand.
 ///
-/// Returns false without shaping if the plan is the empty one, or if `font` or
-/// `buffer` is `NULL`. An empty buffer returns true, having nothing to do.
+/// Returns false without shaping if the plan is the empty one, or if the
+/// buffer's last reference is being released.
+/// An empty buffer returns true, having nothing to do.
 /// If the shaper panics, this returns false and clears the buffer, as
-/// `hr_shape_full` does.
+/// `hr_shape_full` does, and like it only where panics unwind.
 ///
 /// # Aborts
 ///
@@ -512,7 +638,7 @@ pub unsafe extern "C" fn hr_shape_plan_get_segment_properties(
 ///
 /// # Safety
 ///
-/// `shape_plan`, `font` and `buffer` must be `NULL` or live, and `features`
+/// `shape_plan`, `font` and `buffer` must be live, and `features`
 /// must point to `num_features` readable entries.
 #[no_mangle]
 pub unsafe extern "C" fn hr_shape_plan_execute(
@@ -525,9 +651,23 @@ pub unsafe extern "C" fn hr_shape_plan_execute(
     // Nothing to shape is nothing to fail at, whatever plan was handed over
     // and whatever it was built for: HarfBuzz answers an empty buffer before
     // it looks at anything else, the empty plan included.
+    //
+    // SAFETY: `as_ref` needs `buffer` to be null, or aligned and pointing to a
+    // live `hr_buffer_t` that nothing writes while the reference is used. It
+    // is `NULL`, or live by this function's contract, and a buffer that is
+    // being changed belongs to the one thread changing it (README,
+    // "Threading"). The reference is used for this one read and not kept.
     if unsafe { buffer.as_ref() }.is_some_and(|buffer| buffer.buffer.is_empty()) {
         return true.into();
     }
+    // SAFETY: each `as_ref` needs its pointer to be null, or aligned and
+    // pointing to a live object that nothing writes while the reference is
+    // used. `shape_plan` and `font` are each `NULL`, or live by this
+    // function's contract. A plan's fields are set when it is made and not
+    // written again, and `plan_ref` is not used past the share of the plan
+    // taken below, before any callback could release it. A font being shaped
+    // with must not be modified or freed, by its callbacks or from another
+    // thread (README, "Threading").
     let (Some(plan_ref), Some(font_ref)) =
         (unsafe { shape_plan.as_ref() }, unsafe { font.as_ref() })
     else {
@@ -551,6 +691,13 @@ pub unsafe extern "C" fn hr_shape_plan_execute(
     // Take a share of the plan, so that a callback destroying it during
     // shaping cannot pull it out from under the call.
     let plan = Arc::clone(plan);
+    // SAFETY: `as_mutable` needs `buffer` to be null or live, and the
+    // reference it returns not to be aliased. `buffer` is null, or live by
+    // this function's contract. `as_mutable` refuses a buffer whose last
+    // reference is being released while its user data destructors run, and
+    // the immortal empty buffer, which the test at the top has already
+    // answered for. Any other buffer is this caller's alone for the call,
+    // and the shared reference taken for that test is gone.
     let Some(buffer_ref) = (unsafe { object::as_mutable(buffer) }) else {
         return false.into();
     };
@@ -570,8 +717,17 @@ pub unsafe extern "C" fn hr_shape_plan_execute(
         buffer_ref.buffer.language(),
     );
 
+    // SAFETY: `collect_features` needs `features` to be `NULL` or point to
+    // `num_features` readable entries, which this function's contract
+    // requires.
     let features = unsafe { collect_features(features, num_features) };
-    crate::shape::shape_with_plan(font, buffer_ref, &features, &plan)
+    // SAFETY: `shape_with_plan` needs `font` to be `NULL` or a live font that
+    // stays live and unmodified until it returns. It is `NULL`, or live by
+    // this function's contract, and nothing above releases or writes to it.
+    // A font being shaped with must not be modified or freed, by its
+    // callbacks or from another thread, so it stays as it is until shaping
+    // is done.
+    unsafe { crate::shape::shape_with_plan(font, buffer_ref, &features, &plan) }
 }
 
 /// Returns whether a buffer carries the properties a plan was built for.
@@ -583,4 +739,75 @@ fn plan_matches_buffer(plan: &ShapePlan, buffer: &harfrust::Buffer) -> bool {
     plan.direction() == buffer.direction()
         && plan.script().unwrap_or(unset) == buffer.script().unwrap_or(unset)
         && plan.language() == buffer.language()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cached_instance_skips_coords_only_without_layout_variations() {
+        let cases: &[(&[u8], i16, bool)] = &[
+            (
+                include_bytes!("../../harfrust/tests/fonts/in-house/NotoSans-VF.abc.ttf"),
+                8192,
+                false,
+            ),
+            (
+                include_bytes!(
+                    "../../harfrust/tests/fonts/text-rendering-tests/AdobeVFPrototype-Subset.otf"
+                ),
+                -8192,
+                true,
+            ),
+            (
+                include_bytes!("../../harfrust/tests/fonts/default-gpos-variations.ttf"),
+                8192,
+                true,
+            ),
+        ];
+        for &(bytes, coordinate, has_variations) in cases {
+            unsafe {
+                let blob = crate::hr_blob_create(
+                    bytes.as_ptr().cast(),
+                    bytes.len() as u32,
+                    crate::HR_MEMORY_MODE_READONLY,
+                    core::ptr::null_mut(),
+                    None,
+                );
+                let face = crate::hr_face_create(blob, 0);
+                let coords = [NormalizedCoord::from_bits(coordinate)];
+                let varied = instance_for(&*face, &coords, false).unwrap();
+                // A present table may select no record at this location.
+                let selected = varied.feature_variations();
+                assert!(selected.gsub.is_none() && selected.gpos.is_none());
+                assert_eq!((*face).plans.has_layout_variations(&varied), has_variations);
+                assert_eq!(varied.normalized_coords()[0], coords[0]);
+                let cached = instance_for(&*face, &coords, true).unwrap();
+                assert_eq!(
+                    cached.normalized_coords(),
+                    if has_variations {
+                        varied.normalized_coords()
+                    } else {
+                        &[]
+                    }
+                );
+                let default = instance_for(&*face, &[], true).unwrap();
+                assert_eq!(default.normalized_coords(), []);
+                let selection = default.feature_variations();
+                assert_eq!(
+                    selection.gsub.is_some() || selection.gpos.is_some(),
+                    has_variations
+                );
+                assert_eq!(
+                    selection,
+                    instance_for(&*face, &[], false)
+                        .unwrap()
+                        .feature_variations()
+                );
+                crate::hr_face_destroy(face);
+                crate::hr_blob_destroy(blob);
+            }
+        }
+    }
 }

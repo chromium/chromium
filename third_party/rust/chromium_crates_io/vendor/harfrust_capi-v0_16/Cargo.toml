@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.85"
 name = "harfrust_capi"
-version = "0.16.0"
+version = "0.16.2"
 build = false
 autolib = false
 autobins = false
@@ -52,7 +52,7 @@ path = "src/lib.rs"
 bench = false
 
 [dependencies.harfrust]
-version = "0.16.0"
+version = "0.16.2"
 features = ["std"]
 default-features = false
 
@@ -92,6 +92,7 @@ large_stack_arrays = "allow"
 many_single_char_names = "allow"
 match_same_arms = "allow"
 missing_panics_doc = "allow"
+multiple_crate_versions = "allow"
 must_use_candidate = "allow"
 needless_continue = "allow"
 needless_pass_by_value = "allow"

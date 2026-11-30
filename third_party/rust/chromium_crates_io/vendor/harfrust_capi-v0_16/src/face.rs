@@ -13,7 +13,7 @@ use read_fonts::{
 };
 
 use crate::blob::hr_blob_t;
-use crate::common::{hr_bool_t, hr_tag_t, tag_from_rust, tag_to_rust};
+use crate::common::{hr_bool_t, hr_tag_t, tag_from_rust, tag_to_rust, Page};
 use crate::object::{self, hr_destroy_func_t, hr_user_data_key_t, Empty, Object, ObjectHeader};
 use crate::plan::PlanCache;
 use crate::set::hr_set_t;
@@ -34,6 +34,11 @@ pub type hr_reference_table_func_t = Option<
 ///
 /// `table_count` gives the output capacity on entry and the number written
 /// on return. A null output array asks only for the total.
+///
+/// [`hr_face_get_table_tags`] calls this with a count and an array, or with
+/// `NULL` for both: a count its own caller passed without an array is kept
+/// from the callback. The count is one of the library's own, and the
+/// callback is not believed to have written more than the capacity it gave.
 pub type hr_get_table_tags_func_t = Option<
     unsafe extern "C" fn(
         face: *const hr_face_t,
@@ -45,14 +50,22 @@ pub type hr_get_table_tags_func_t = Option<
 >;
 
 struct TableTagsFunc {
+    // Safety invariant: `func`, if any, is safe to call from any thread with
+    // `user_data`, a live face, and a count and an array as
+    // `hr_face_get_table_tags` takes them.
     func: hr_get_table_tags_func_t,
     user_data: *mut c_void,
+    // Safety invariant: `destroy`, if any, is safe to call once with
+    // `user_data`, on any thread.
     destroy: hr_destroy_func_t,
 }
 
 impl Drop for TableTagsFunc {
     fn drop(&mut self) {
         if let Some(destroy) = self.destroy {
+            // SAFETY: by the invariant on `destroy`, one call with
+            // `user_data` is sound on whichever thread drops this, and it
+            // is dropped once.
             unsafe { destroy(self.user_data) };
         }
     }
@@ -60,8 +73,13 @@ impl Drop for TableTagsFunc {
 
 /// A table callback together with the data it was registered with.
 struct TableFunc {
+    // Safety invariant: `func`, if any, is safe to call from any thread with
+    // `user_data`, and returns `NULL` or a live blob along with a reference
+    // to it that it gives up.
     func: hr_reference_table_func_t,
     user_data: *mut c_void,
+    // Safety invariant: `destroy`, if any, is safe to call once with
+    // `user_data`, on any thread.
     destroy: hr_destroy_func_t,
     /// Filled in once the face exists, so the callback can be handed the face
     /// it is being asked about. Tables are only ever fetched lazily, well
@@ -73,6 +91,9 @@ struct TableFunc {
 // data must be safe to use from any thread. `read-fonts` requires this because
 // it may load a table from whichever thread first touches it.
 unsafe impl Send for TableFunc {}
+// SAFETY: as for `Send`. Shared, this is called from several threads at
+// once, which is the use that requirement is there for, and the face pointer
+// it hands the callback is an atomic.
 unsafe impl Sync for TableFunc {}
 
 impl TableFunc {
@@ -101,7 +122,9 @@ impl TableFunc {
 impl Drop for TableFunc {
     fn drop(&mut self) {
         if let Some(destroy) = self.destroy {
-            // SAFETY: `destroy` was supplied alongside `user_data`.
+            // SAFETY: by the invariant on `destroy`, one call with
+            // `user_data` is sound on whichever thread drops this, and it
+            // is dropped once.
             unsafe { destroy(self.user_data) };
         }
     }
@@ -109,10 +132,13 @@ impl Drop for TableFunc {
 
 /// How a face gets at its table data.
 enum FaceSource {
-    /// No data at all; only the immortal empty face uses this.
+    /// No data at all; only the immortal empty face uses this, and a face
+    /// being freed once it has let go of its data.
     Empty,
     /// A blob, over which this face owns a reference.
     Blob {
+        // Safety invariant: a live blob, one reference to which this owns
+        // until it is dropped.
         blob: *mut hr_blob_t,
         /// The selected font is independent of the writable index metadata.
         index: c_uint,
@@ -135,6 +161,12 @@ impl FaceSource {
         else {
             return None;
         };
+        // SAFETY: `as_ref` needs `blob` to be null, or a live blob that
+        // nothing writes while the reference is used. By the invariant on
+        // `blob` it is live for as long as this source exists, which the
+        // borrow of `self` that the reference is handed back under ends
+        // before. Whoever writes a live object answers for no reference to
+        // it being in use (see "Exclusive access" in `object`).
         let blob = unsafe { blob.as_ref() }?;
         let directory = directory
             .get_or_init(|| BlobDirectory::new(blob.bytes(), *index))
@@ -192,7 +224,8 @@ impl BlobDirectory {
 impl Drop for FaceSource {
     fn drop(&mut self) {
         if let FaceSource::Blob { blob, .. } = *self {
-            // SAFETY: the face owns this reference.
+            // SAFETY: by the invariant on `blob` it is live and this owns a
+            // reference to it, which it gives up here, once.
             unsafe { object::destroy(blob) };
         }
     }
@@ -201,7 +234,8 @@ impl Drop for FaceSource {
 /// A font face: the tables of one font, before any size or variation settings.
 pub struct hr_face_t {
     header: ObjectHeader,
-    /// `None` only for the immortal empty face.
+    /// `None` only for the immortal empty face, and for a face being freed
+    /// once it has let go of its tables.
     pub(crate) font: Option<Font>,
     index: c_uint,
     source: FaceSource,
@@ -238,8 +272,13 @@ impl hr_face_t {
     pub(crate) fn blob_len(&self) -> Option<usize> {
         match &self.source {
             FaceSource::Empty => Some(0),
-            // SAFETY: the face owns a reference to its blob.
             FaceSource::Blob { blob, .. } => {
+                // SAFETY: `as_ref` needs `blob` to be null, or a live blob
+                // that nothing writes while the reference is used, which is
+                // for this one read. By the invariant on `blob` it is live
+                // for as long as the source exists, and whoever writes a
+                // live object answers for no reference to it being in use
+                // (see "Exclusive access" in `object`).
                 Some(unsafe { blob.as_ref() }.map_or(0, |blob| blob.bytes().len()))
             }
             FaceSource::Function(_) => None,
@@ -260,6 +299,65 @@ static EMPTY_FACE: OnceLock<Empty<hr_face_t>> = OnceLock::new();
 impl Object for hr_face_t {
     fn header(&self) -> &ObjectHeader {
         &self.header
+    }
+
+    unsafe fn finalize(ptr: *mut Self) {
+        // What the face holds for the caller goes here rather than when the
+        // face is dropped. Letting go of it runs destroy functions: of the
+        // tables a table callback returned, of that callback, of the blob,
+        // of the tags callback. Those are the caller's code, and may ask the
+        // face they are being released from a question. Here the face is
+        // whole and nothing borrows it. Inside its drop, part of it has gone
+        // already and the rest is borrowed by the drop.
+        //
+        // Each piece is taken out of the face before it is released, so a
+        // destroy function finds the face without it, and never finds
+        // something that is on its way out. The pieces go in the order the
+        // fields are declared, which is the order dropping the face released
+        // them in:
+        //
+        // - The font, and with it the tables it kept. It goes first because
+        //   it reads bytes that the table callback or the blob keeps alive.
+        //   What this releases finds a face with no tables, whose table
+        //   callback still answers.
+        // - The table callback, or the blob. What this releases finds a
+        //   face with nowhere to get a table from.
+        // - The tags callback, which then finds a face that lists no tables.
+        //
+        // The rest of the face holds nothing of the caller's: its plans and
+        // rendering data are this library's own, and its user data has been
+        // released already.
+        //
+        // SAFETY: each statement names a field through `ptr` and swaps an
+        // empty value into it with `replace`.
+        // - Naming a field needs `ptr` to point into an allocation that
+        //   holds a `Self`. `replace` needs the field to be aligned, to hold
+        //   an initialized value, and to be valid for reads and writes, with
+        //   nothing else using it meanwhile.
+        // - This function's contract has `ptr` live, which makes each field
+        //   in bounds, aligned and initialized, and has nothing else using
+        //   the face: no reference into it is in use when a field is
+        //   written.
+        // - Dropping what came out runs destroy functions, between one
+        //   `replace` and the next. They may read the face, which is sound:
+        //   `replace` has returned, and the field it emptied holds a value
+        //   every reader of the face allows for, being what the empty face
+        //   holds. They cannot leave the face unfit for the next statement.
+        //   A face releasing its last reference takes no changes, which is
+        //   what `object::as_mutable` goes by, and a reference taken to it
+        //   then does not free it when it is given back. Whatever they
+        //   borrowed ended when they returned.
+        // Afterwards the three fields are empty, and stay that way for the
+        // same reason, so dropping the face runs no caller code.
+        let font = unsafe { (&raw mut (*ptr).font).replace(None) };
+        drop(font);
+        // SAFETY: as for `font`. Every destroy function run since has
+        // returned, and none can have changed what that rests on.
+        let source = unsafe { (&raw mut (*ptr).source).replace(FaceSource::Empty) };
+        drop(source);
+        // SAFETY: as for `font`, and likewise now that `source` has gone.
+        let table_tags = unsafe { (&raw mut (*ptr).table_tags).replace(None) };
+        drop(table_tags);
     }
 
     fn empty() -> *mut Self {
@@ -288,6 +386,11 @@ impl Object for hr_face_t {
 /// `blob` must be `NULL` or a live blob.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_count(blob: *mut hr_blob_t) -> c_uint {
+    // SAFETY: `as_ref` needs `blob` to be null, or a live blob that nothing
+    // writes while the reference is used, which is within this call. This
+    // function's contract has `blob` `NULL` or live, and whoever writes a
+    // live object answers for no reference to it being in use (see
+    // "Exclusive access" in `object`).
     let Some(blob) = (unsafe { blob.as_ref() }) else {
         return 0;
     };
@@ -307,6 +410,8 @@ pub unsafe extern "C" fn hr_face_count(blob: *mut hr_blob_t) -> c_uint {
 /// `blob` must be `NULL` or a live blob.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_create(blob: *mut hr_blob_t, index: c_uint) -> *mut hr_face_t {
+    // SAFETY: `hr_face_create_or_fail` takes `NULL` or a live blob, which
+    // this function's contract has `blob` be.
     let face = unsafe { hr_face_create_or_fail(blob, index) };
     if face.is_null() {
         return hr_face_t::empty();
@@ -324,6 +429,11 @@ pub unsafe extern "C" fn hr_face_create_or_fail(
     blob: *mut hr_blob_t,
     index: c_uint,
 ) -> *mut hr_face_t {
+    // SAFETY: `as_ref` needs `blob` to be null, or a live blob that nothing
+    // writes while `blob_ref` is used, which is within this call. This
+    // function's contract has `blob` `NULL` or live, and whoever writes a
+    // live object answers for no reference to it being in use (see
+    // "Exclusive access" in `object`).
     let Some(blob_ref) = (unsafe { blob.as_ref() }) else {
         return core::ptr::null_mut();
     };
@@ -331,6 +441,13 @@ pub unsafe extern "C" fn hr_face_create_or_fail(
         return core::ptr::null_mut();
     };
     // Keep the blob alive for as long as the face.
+    //
+    // SAFETY: `reference` needs `blob` to be `NULL` or live, which this
+    // function's contract has it. The reference taken goes to the face's
+    // source below, as the invariant on `FaceSource::Blob` asks. One taken
+    // while `blob` is releasing its last keeps nothing alive, and then it is
+    // for whoever asked for the face to give it back before `blob` is freed
+    // (see "Owning a reference" in `object`).
     let owned = unsafe { object::reference(blob) };
     object::create(hr_face_t {
         header: ObjectHeader::new(),
@@ -361,7 +478,8 @@ pub unsafe extern "C" fn hr_face_create_or_fail(
 ///
 /// `reference_table_func` must be safe to call with `user_data` from any
 /// thread, and must return either `NULL` or a blob reference it gives up
-/// ownership of.
+/// ownership of. `destroy`, if given, must be safe to call once with
+/// `user_data`, from any thread.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_create_for_tables(
     reference_table_func: hr_reference_table_func_t,
@@ -372,11 +490,18 @@ pub unsafe extern "C" fn hr_face_create_for_tables(
     // handed over to be released either way.
     if reference_table_func.is_none() {
         if let Some(destroy) = destroy {
-            // SAFETY: `destroy` was supplied alongside `user_data`.
+            // SAFETY: this function's contract has `destroy` safe to call
+            // once with `user_data`, on this thread as on any. This is that
+            // call: nothing is built that would make another.
             unsafe { destroy(user_data) };
         }
         return hr_face_t::empty();
     }
+    // This upholds the invariants on `TableFunc`: this function's contract
+    // has `reference_table_func` safe to call with `user_data` from any
+    // thread and returning `NULL` or a blob reference it gives up, and
+    // `destroy` safe to call once with `user_data` on any thread, which
+    // nothing but dropping this does.
     let state = Arc::new(TableFunc {
         func: reference_table_func,
         user_data,
@@ -420,6 +545,8 @@ pub extern "C" fn hr_face_get_empty() -> *mut hr_face_t {
 /// `face` must be `NULL` or a live face.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_reference(face: *mut hr_face_t) -> *mut hr_face_t {
+    // SAFETY: `face` is `NULL` or live by this function's contract. The
+    // reference taken is the caller's.
     unsafe { object::reference(face) }
 }
 
@@ -431,6 +558,8 @@ pub unsafe extern "C" fn hr_face_reference(face: *mut hr_face_t) -> *mut hr_face
 /// reference being released.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_destroy(face: *mut hr_face_t) {
+    // SAFETY: by this function's contract `face` is `NULL` or live, and the
+    // caller owns the reference it gives up here.
     unsafe { object::destroy(face) };
 }
 
@@ -439,6 +568,8 @@ pub unsafe extern "C" fn hr_face_destroy(face: *mut hr_face_t) {
 /// # Safety
 ///
 /// `face` must be `NULL` or a live face, and `key` must outlive it.
+/// `destroy`, if given, must be safe to call once with `data`, on whichever
+/// thread releases it.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_set_user_data(
     face: *mut hr_face_t,
@@ -447,6 +578,9 @@ pub unsafe extern "C" fn hr_face_set_user_data(
     destroy: hr_destroy_func_t,
     replace: hr_bool_t,
 ) -> hr_bool_t {
+    // SAFETY: by this function's contract `face` is `NULL` or live, `key`
+    // outlives it, and `destroy` may be called once with `data` wherever
+    // the face comes to release it.
     unsafe { object::set_user_data(face, key, data, destroy, replace != 0) }.into()
 }
 
@@ -460,6 +594,7 @@ pub unsafe extern "C" fn hr_face_get_user_data(
     face: *mut hr_face_t,
     key: *const hr_user_data_key_t,
 ) -> *mut c_void {
+    // SAFETY: `face` is `NULL` or live by this function's contract.
     unsafe { object::get_user_data(face, key) }
 }
 
@@ -467,9 +602,10 @@ pub unsafe extern "C" fn hr_face_get_user_data(
 ///
 /// # Safety
 ///
-/// `face` must be `NULL` or a live face.
+/// `face` must be a live face.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_make_immutable(face: *mut hr_face_t) {
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     unsafe { object::make_immutable(face) };
 }
 
@@ -477,9 +613,10 @@ pub unsafe extern "C" fn hr_face_make_immutable(face: *mut hr_face_t) {
 ///
 /// # Safety
 ///
-/// `face` must be `NULL` or a live face.
+/// `face` must be a live face.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_is_immutable(face: *mut hr_face_t) -> hr_bool_t {
+    // SAFETY: `face` is `NULL`, or live by this function's contract.
     unsafe { object::is_immutable(face.cast_const()) }.into()
 }
 
@@ -487,9 +624,11 @@ pub unsafe extern "C" fn hr_face_is_immutable(face: *mut hr_face_t) -> hr_bool_t
 ///
 /// # Safety
 ///
-/// `face` must be `NULL` or a live face.
+/// `face` must be a live face.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_get_index(face: *mut hr_face_t) -> c_uint {
+    // SAFETY: `face` is `NULL`, or live by this function's contract, and the
+    // reference is not used past this call.
     unsafe { object::or_empty(face.cast_const()) }.index
 }
 
@@ -499,9 +638,13 @@ pub unsafe extern "C" fn hr_face_get_index(face: *mut hr_face_t) -> c_uint {
 /// face ignores the assignment.
 ///
 /// # Safety
-/// `face` must be `NULL` or live, and must not be accessed concurrently.
+/// `face` must be live, and must not be accessed concurrently.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_set_index(face: *mut hr_face_t, index: c_uint) {
+    // SAFETY: `as_mutable` needs `face` to be `NULL` or live and, if it
+    // takes changes, nothing else using it while the reference is used,
+    // which is within this call. `face` is `NULL`, or live by this function's
+    // contract, and not accessed by anything else meanwhile.
     if let Some(face) = unsafe { object::as_mutable(face) } {
         face.index = index;
     }
@@ -513,8 +656,10 @@ pub unsafe extern "C" fn hr_face_set_index(face: *mut hr_face_t, index: c_uint) 
 /// and release the supplied data immediately.
 ///
 /// # Safety
-/// `face` must be `NULL` or live and must not be accessed concurrently.
-/// The callback and its data must be safe to invoke from any thread.
+/// `face` must be live and must not be accessed concurrently.
+/// The callback and its data must be safe to invoke from any thread, with
+/// what [`hr_face_get_table_tags`] is given. `destroy`, if given, must be
+/// safe to call once with `user_data`, from any thread.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_set_get_table_tags_func(
     face: *mut hr_face_t,
@@ -522,11 +667,22 @@ pub unsafe extern "C" fn hr_face_set_get_table_tags_func(
     user_data: *mut c_void,
     destroy: hr_destroy_func_t,
 ) {
+    // This upholds the invariants on `TableTagsFunc`: this function's
+    // contract has `func` safe to invoke from any thread with `user_data`
+    // and what `hr_face_get_table_tags` is given, and `destroy` safe to call
+    // once with `user_data` on any thread, which nothing but dropping this
+    // does.
     let callback = TableTagsFunc {
         func,
         user_data,
         destroy,
     };
+    // SAFETY: `as_mutable` needs `face` to be `NULL` or live and, if it
+    // takes changes, nothing else using it while the reference is used.
+    // `face` is `NULL`, or live by this function's contract, and not accessed
+    // by anything else meanwhile. The reference is last used to put the
+    // callback in place, before the one it displaces is dropped and the
+    // caller's destructor runs.
     if let Some(face) = unsafe { object::as_mutable(face) } {
         let old = face.table_tags.replace(callback);
         drop(old);
@@ -535,13 +691,17 @@ pub unsafe extern "C" fn hr_face_set_get_table_tags_func(
 
 /// Lists the table tags of a face, beginning at `start_offset`.
 ///
-/// Returns the total number of tags. A null output array asks only for the
-/// total, without changing `table_count`. Callback-created faces require a
-/// callback installed with [`hr_face_set_get_table_tags_func`].
+/// Returns the total number of tags. `table_count` gives the capacity of
+/// `table_tags` on entry and the number written on return. A null output
+/// array asks only for the total, and sets a count passed with it to zero
+/// without reading it; the README has the rule for a count and its array.
+/// Callback-created faces require a callback installed with
+/// [`hr_face_set_get_table_tags_func`].
 ///
 /// # Safety
-/// `face` must be `NULL` or live. Non-null outputs must be writable for their
-/// advertised capacity.
+/// `face` must be live. `table_count` must be `NULL` or writable,
+/// and a non-null `table_tags` must be writable for the capacity that
+/// `table_count` holds on entry.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_get_table_tags(
     face: *const hr_face_t,
@@ -549,36 +709,41 @@ pub unsafe extern "C" fn hr_face_get_table_tags(
     table_count: *mut c_uint,
     table_tags: *mut hr_tag_t,
 ) -> c_uint {
+    // SAFETY: `Page::new` needs the count null or writable, and, with
+    // neither pointer null, set to a number of tags the array is writable
+    // for, until the page is dropped, which is before this returns. This
+    // function's contract has `table_count` `NULL` or writable, and a
+    // non-null `table_tags` writable for the capacity it holds on entry.
+    let page = unsafe { Page::new(table_count, table_tags) };
+    // SAFETY: `face` is `NULL`, or live by this function's contract, and the
+    // reference is not used past this call.
     let state = unsafe { object::or_empty(face) };
     if let Some(callback) = &state.table_tags {
         if let Some(func) = callback.func {
-            return unsafe {
-                func(
-                    face,
-                    start_offset,
-                    table_count,
-                    table_tags,
-                    callback.user_data,
-                )
-            };
+            return page.fill_from(|count, tags| {
+                // SAFETY: by the invariant on `TableTagsFunc::func`, it may
+                // be called on this thread with `user_data`, a live face,
+                // and a count and an array as this function takes them.
+                // `face` is not `NULL`, since the empty face has no
+                // callback, so it is live by this function's contract. By
+                // the invariant `fill_from` documents, the count and the
+                // array are both null, or the count is writable and holds a
+                // number of tags the array is writable for, which is how
+                // this function's contract has its own.
+                unsafe { func(face, start_offset, count, tags, callback.user_data) }
+            });
         }
     } else if let Some((_, directory)) = state.source.blob_directory() {
         let tags = &directory.tags;
-        if !table_tags.is_null() {
-            if let Some(count) = unsafe { table_count.as_mut() } {
-                let start = (start_offset as usize).min(tags.len());
-                let len = (*count as usize).min(tags.len() - start);
-                for (i, &tag) in tags[start..start + len].iter().enumerate() {
-                    unsafe { table_tags.add(i).write(tag_from_rust(tag)) };
-                }
-                *count = len as c_uint;
-            }
-        }
+        page.fill(
+            tags.iter()
+                .skip(start_offset as usize)
+                .map(|&tag| tag_from_rust(tag)),
+        );
         return tags.len() as c_uint;
     }
-    if let Some(count) = unsafe { table_count.as_mut() } {
-        *count = 0;
-    }
+    // There are no tags to list. The page is dropped with nothing written,
+    // which is what the count then says.
     0
 }
 
@@ -586,9 +751,11 @@ pub unsafe extern "C" fn hr_face_get_table_tags(
 ///
 /// # Safety
 ///
-/// `face` must be `NULL` or a live face.
+/// `face` must be a live face.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_get_upem(face: *mut hr_face_t) -> c_uint {
+    // SAFETY: `face` is `NULL`, or live by this function's contract, and the
+    // reference is not used past this call.
     unsafe { object::or_empty(face.cast_const()) }.upem()
 }
 
@@ -596,9 +763,11 @@ pub unsafe extern "C" fn hr_face_get_upem(face: *mut hr_face_t) -> c_uint {
 ///
 /// # Safety
 ///
-/// `face` must be `NULL` or a live face.
+/// `face` must be a live face.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_get_glyph_count(face: *mut hr_face_t) -> c_uint {
+    // SAFETY: `face` is `NULL`, or live by this function's contract, and the
+    // reference is not used past this call.
     unsafe { object::or_empty(face.cast_const()) }.glyph_count()
 }
 
@@ -609,11 +778,16 @@ pub unsafe extern "C" fn hr_face_get_glyph_count(face: *mut hr_face_t) -> c_uint
 ///
 /// # Safety
 ///
-/// `face` must be `NULL` or a live face.
+/// `face` must be a live face.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_reference_blob(face: *mut hr_face_t) -> *mut hr_blob_t {
+    // SAFETY: `face` is `NULL`, or live by this function's contract, and the
+    // reference is not used past this call.
     let face = unsafe { object::or_empty(face.cast_const()) };
     match &face.source {
+        // SAFETY: `reference` needs `blob` to be `NULL` or live, and by the
+        // invariant on `FaceSource::Blob` it is live for as long as the
+        // source exists. The reference taken is the caller's.
         FaceSource::Blob { blob, .. } => unsafe { object::reference(*blob) },
         FaceSource::Empty => hr_blob_t::empty(),
         // The whole font is what the none tag asks a table callback for,
@@ -634,12 +808,14 @@ pub unsafe extern "C" fn hr_face_reference_blob(face: *mut hr_face_t) -> *mut hr
 ///
 /// # Safety
 ///
-/// `face` must be `NULL` or a live face.
+/// `face` must be a live face.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_reference_table(
     face: *mut hr_face_t,
     tag: hr_tag_t,
 ) -> *mut hr_blob_t {
+    // SAFETY: `face` is `NULL`, or live by this function's contract, and the
+    // reference is not used past this call.
     let face_ref = unsafe { object::or_empty(face.cast_const()) };
     // The none tag names the whole font rather than a table in it, and is
     // `hr_face_reference_blob`'s business; there is no table to look up here.
@@ -660,7 +836,9 @@ pub unsafe extern "C" fn hr_face_reference_table(
                 return hr_blob_t::empty();
             };
             // `sub` answers a range outside the blob with the empty blob.
-            // SAFETY: the face owns a reference to `blob`, so it is live.
+            // SAFETY: `sub` takes `NULL` or a live blob, and by the
+            // invariant on `FaceSource::Blob` this one is live for as long
+            // as the source exists.
             unsafe { hr_blob_t::sub(*blob, start, end) }
         }
     }
@@ -672,10 +850,12 @@ pub unsafe extern "C" fn hr_face_reference_table(
 /// fallback or Mac Roman conversion applied by nominal glyph lookup. Variation
 /// sequences are not included. A missing cmap adds nothing.
 /// # Safety
-/// `face` must be null or live; `out` must be null or live and must not be
+/// `face` must be live; `out` must be live and must not be
 /// accessed concurrently while it is being modified.
 #[no_mangle]
 pub unsafe extern "C" fn hr_face_collect_unicodes(face: *mut hr_face_t, out: *mut hr_set_t) {
+    // SAFETY: `face` is `NULL`, or live by this function's contract, and the
+    // reference is not used past this call.
     let face = unsafe { object::or_empty(face.cast_const()) };
     let Some(font) = face.font() else { return };
     let Some((_, _, subtable)) = font
@@ -686,6 +866,11 @@ pub unsafe extern "C" fn hr_face_collect_unicodes(face: *mut hr_face_t, out: *mu
     else {
         return;
     };
+    // SAFETY: `as_mutable` needs `out` to be `NULL` or live and, if it takes
+    // changes, nothing else using it while the reference is used, which is
+    // within this call. `out` is `NULL`, or live by this function's contract,
+    // and not accessed by anything else while it is modified. The face
+    // borrowed above is another object.
     let Some(out) = (unsafe { object::as_mutable(out) }) else {
         return;
     };

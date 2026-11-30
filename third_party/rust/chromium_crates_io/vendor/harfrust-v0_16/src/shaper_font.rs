@@ -2,6 +2,7 @@
 
 use alloc::boxed::Box;
 use core::{mem::size_of, ops::Deref, ptr, slice};
+use read_fonts::tables::cmap::{MapVariant, UvsSubtable};
 use read_fonts::types::GlyphId;
 use read_fonts::TableProvider;
 
@@ -35,6 +36,7 @@ pub struct ShaperFont<'a, 'f> {
     cmap_cache: Option<&'a CharmapCache>,
     glyph_names: Option<&'a GlyphNameCache>,
     symbol_font_page: Once<u16>,
+    legacy_uvs: Once<Box<[Option<UvsSubtable<'a>>; 2]>>,
     pub(crate) scale: Scale,
     funcs: Option<&'f dyn FontFuncs>,
 }
@@ -76,6 +78,7 @@ impl<'a, 'f> ShaperFont<'a, 'f> {
             cmap_cache,
             glyph_names,
             symbol_font_page: Once::new(),
+            legacy_uvs: Once::new(),
             scale,
             funcs: None,
         }
@@ -197,7 +200,32 @@ impl<'a, 'f> ShaperFont<'a, 'f> {
 
     /// Maps a variation sequence using the font's own charmap.
     pub fn default_variation_glyph(&self, codepoint: u32, selector: u32) -> Option<GlyphId> {
-        self.charmap.map_unicode_variant(codepoint, selector)
+        if !self.charmap.has_unicode_variants() {
+            return None;
+        }
+        if !matches!(self.symbol_font_page(), 0xB200 | 0xB300) {
+            return self.charmap.map_unicode_variant(codepoint, selector);
+        }
+        // A default UVS uses the same legacy Arabic remapping as a nominal
+        // lookup. Keep the raw DMAP and cmap subtables in precedence order so
+        // we can distinguish a default entry from an absent sequence.
+        let subtables = self.legacy_uvs.get_or_init(|| {
+            let tables = self.font.tables();
+            let dmap = tables.dmap().ok().map(|table| table.as_cmap());
+            Box::new([dmap, tables.cmap().ok()].map(|table| {
+                table
+                    .and_then(|cmap| cmap.uvs_subtable())
+                    .map(|(_, subtable)| subtable)
+            }))
+        });
+        match subtables
+            .iter()
+            .flatten()
+            .find_map(|t| t.map_variant(codepoint, selector))?
+        {
+            MapVariant::UseDefault => self.default_nominal_glyph(codepoint),
+            MapVariant::Variant(glyph) => (glyph != GlyphId::NOTDEF).then_some(glyph),
+        }
     }
 
     /// Returns the effective horizontal advance.
@@ -241,6 +269,16 @@ impl<'a, 'f> ShaperFont<'a, 'f> {
 
     /// Returns the scaled vertical advance from the font's own tables.
     pub fn default_glyph_v_advance(&self, glyph: GlyphId) -> i32 {
+        if !self
+            .font
+            .tables()
+            .vmtx()
+            .is_ok_and(|table| !table.v_metrics().is_empty())
+        {
+            if let Some(line) = self.font.metrics().scaled(self.scale).h_line() {
+                return line.descender.saturating_sub(line.ascender);
+            }
+        }
         self.scale
             .clamp_y_advance(self.glyph_metrics().v_advance(glyph))
             .saturating_neg()
@@ -473,9 +511,11 @@ pub struct RawNominalGlyphs {
     pub codepoints: *const u32,
     /// Pointer to output glyphs (writable).
     pub glyphs: *mut u32,
-    /// Byte stride between successive codepoints.
+    /// Byte stride between successive codepoints. Positive: the size of the
+    /// record each one sits in.
     pub codepoint_stride: isize,
-    /// Byte stride between successive glyphs.
+    /// Byte stride between successive glyphs. Positive: the size of the
+    /// record each one sits in.
     pub glyph_stride: isize,
 }
 
@@ -580,9 +620,11 @@ pub struct RawAdvances {
     /// See "Metrics scaling" in the [FontFuncs] for details
     /// on what value this method should return.
     pub advances: *mut i32,
-    /// Byte stride between successive glyphs.
+    /// Byte stride between successive glyphs. Positive: the size of the
+    /// record each one sits in.
     pub gid_stride: isize,
-    /// Byte stride between successive advances.
+    /// Byte stride between successive advances. Positive: the size of the
+    /// record each one sits in.
     pub advance_stride: isize,
 }
 
@@ -628,6 +670,9 @@ pub(crate) struct LayoutCache {
     pub glyph_names: GlyphNameCache,
     /// True if the font has both `trak` and `STAT` tables.
     pub apply_trak: bool,
+    /// Compiled WebAssembly shaper module, when the font has a `Wasm` table.
+    #[cfg(feature = "wasm")]
+    pub(crate) wasm: Once<crate::wasm::WasmModuleSlot>,
 }
 
 impl LayoutCache {
@@ -643,13 +688,15 @@ impl LayoutCache {
             cmap: CharmapCache::new(),
             glyph_names: Once::new(),
             apply_trak,
+            #[cfg(feature = "wasm")]
+            wasm: Once::new(),
         }
     }
 }
 
 /// Returns cached layout data, or `None` if the read-fonts interop slot
 /// contains an unexpected type.
-fn layout_cache(font: &Font) -> Option<&LayoutCache> {
+pub(crate) fn layout_cache(font: &Font) -> Option<&LayoutCache> {
     let data = crate::font::_font_interop::_get_or_init_shaping_data(font, || {
         Box::new(LayoutCache::new(font))
     });
@@ -867,21 +914,67 @@ mod tests {
     }
 
     #[test]
+    fn legacy_arabic_default_uvs_uses_the_nominal_mapping() {
+        let source =
+            FontRef::new(include_bytes!("../tests/fonts/in-house/SimpArabicTest.ttf")).unwrap();
+        let tables = TableFunction::new(Arc::new(move |tag| {
+            if tag == Tag::new(b"DMAP") {
+                return Some(Blob::from(vec![
+                    0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 12, // One Unicode UVS subtable.
+                    0, 14, 0, 0, 0, 38, 0, 0, 0, 1, // Format 14, one selector.
+                    0, 0xFE, 0, 0, 0, 0, 21, 0, 0, 0, 29, // FE00, both mapping offsets.
+                    0, 0, 0, 1, 0, 6, 0x27, 0, // Default: U+0627.
+                    0, 0, 0, 1, 0, 6, 0x28, 0, 5, // Non-default: U+0628 -> glyph 5.
+                ]));
+            }
+            source
+                .data_for_tag(tag)
+                .map(|data| Blob::from(data.as_bytes().to_vec()))
+        }));
+        let font = Font::new(tables, 0).unwrap();
+        let shaper = ShaperFont::new(&font);
+        assert_eq!(
+            shaper.default_variation_glyph(0x0627, 0xFE00),
+            Some(GlyphId::new(45))
+        );
+        assert_eq!(
+            shaper.default_variation_glyph(0x0628, 0xFE00),
+            Some(GlyphId::new(5))
+        );
+        assert_eq!(shaper.default_variation_glyph(0x0627, 0xFE01), None);
+    }
+
+    #[test]
     fn extents_scale_from_corners_like_harfbuzz() {
-        // HarfBuzz scales corners in floating point, floors the bearings,
-        // ceils the far corners, and then derives width/height from them.
-        let scale = Scale::new(Some((1500, 1500)), 1000);
+        // HarfBuzz scales corners in floating point, rounds each of them
+        // outward, and then derives width/height from them.
         let extents = GlyphExtents {
             x_bearing: 1,
             y_bearing: 4,
             width: 3,
-            height: -2,
+            height: -3,
         };
-        let scaled = scale.scale_extents(extents);
-        assert_eq!(scaled.x_bearing, 1);
-        assert_eq!(scaled.y_bearing, 6);
-        assert_eq!(scaled.width, 5);
-        assert_eq!(scaled.height, -3);
+        for (x_scale, y_scale, expected) in [
+            (1500, 1500, (1, 6, 5, -5)),
+            (-1500, 1500, (-1, 6, -5, -5)),
+            (1500, -1500, (1, -6, 5, 5)),
+            (-1500, -1500, (-1, -6, -5, 5)),
+            (0, 1500, (0, 6, 0, -5)),
+            (1500, 0, (1, 0, 5, 0)),
+            (0, 0, (0, 0, 0, 0)),
+        ] {
+            let scaled = Scale::new(Some((x_scale, y_scale)), 1000).scale_extents(extents);
+            assert_eq!(
+                (
+                    scaled.x_bearing,
+                    scaled.y_bearing,
+                    scaled.width,
+                    scaled.height
+                ),
+                expected,
+                "scale {x_scale}x{y_scale}"
+            );
+        }
     }
 
     #[test]

@@ -7,7 +7,7 @@ use read_fonts::types::GlyphId;
 use read_fonts::TableProvider;
 
 use crate::common::{
-    hr_bool_t, hr_codepoint_t, hr_direction_t, hr_position_t, hr_tag_t, HR_DIRECTION_BTT,
+    hr_bool_t, hr_codepoint_t, hr_direction_t, hr_position_t, hr_tag_t, Page, HR_DIRECTION_BTT,
     HR_DIRECTION_TTB,
 };
 use crate::face::hr_face_t;
@@ -168,9 +168,10 @@ fn axis(direction: hr_direction_t) -> StretchAxis {
 
 /// Whether a face has a MATH table with a nonzero version.
 /// # Safety
-/// `face` must be null or a live face.
+/// `face` must be a live face.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_math_has_data(face: *mut hr_face_t) -> hr_bool_t {
+    // SAFETY: `face` is null, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     face_math(face).is_some_and(|math| math.version().major != 0 || math.version().minor != 0)
         as hr_bool_t
@@ -178,12 +179,13 @@ pub unsafe extern "C" fn hr_ot_math_has_data(face: *mut hr_face_t) -> hr_bool_t 
 
 /// Returns a MATH constant, scaled on its specified axis.
 /// # Safety
-/// `font` must be null or a live font.
+/// `font` must be a live font.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_math_get_constant(
     font: *mut hr_font_t,
     constant: hr_ot_math_constant_t,
 ) -> hr_position_t {
+    // SAFETY: `font` is null, or live by this function's contract.
     let font = unsafe { object::or_empty(font.cast_const()) };
     let Some(math) = font_math(font) else {
         return 0;
@@ -211,12 +213,13 @@ pub unsafe extern "C" fn hr_ot_math_get_constant(
 
 /// Returns the glyph's MATH italics correction, or zero.
 /// # Safety
-/// `font` must be null or a live font.
+/// `font` must be a live font.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_math_get_glyph_italics_correction(
     font: *mut hr_font_t,
     glyph: hr_codepoint_t,
 ) -> hr_position_t {
+    // SAFETY: `font` is null, or live by this function's contract.
     let font = unsafe { object::or_empty(font.cast_const()) };
     font_math(font)
         .and_then(|math| math.math_glyph_info().ok())
@@ -227,31 +230,36 @@ pub unsafe extern "C" fn hr_ot_math_get_glyph_italics_correction(
 
 /// Returns the top accent attachment, falling back to half the glyph advance.
 /// # Safety
-/// `font` must be null or a live font.
+/// `font` must be a live font.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_math_get_glyph_top_accent_attachment(
     font: *mut hr_font_t,
     glyph: hr_codepoint_t,
 ) -> hr_position_t {
+    // SAFETY: `font` is null, or live by this function's contract.
     let state = unsafe { object::or_empty(font.cast_const()) };
     let value = font_math(state)
         .and_then(|math| math.math_glyph_info().ok())
         .and_then(|info| info.math_top_accent_attachment()?.ok())
         .and_then(|info| info.attachment_for_ppem(GlyphId::new(glyph), ppem(state, true)));
     value.map_or_else(
-        || state.glyph_h_advance(font, glyph) / 2,
+        // SAFETY: `state` is `font` through `or_empty`: the font it points
+        // to, live by this function's contract, or the empty font if it is
+        // null. `glyph_h_advance` takes either pair.
+        || unsafe { state.glyph_h_advance(font, glyph) } / 2,
         |value| position(state, value, true),
     )
 }
 
 /// Whether the glyph is covered by MATH's extended-shape set.
 /// # Safety
-/// `face` must be null or a live face.
+/// `face` must be a live face.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_math_is_glyph_extended_shape(
     face: *mut hr_face_t,
     glyph: hr_codepoint_t,
 ) -> hr_bool_t {
+    // SAFETY: `face` is null, or live by this function's contract.
     let face = unsafe { object::or_empty(face.cast_const()) };
     face_math(face)
         .and_then(|math| math.math_glyph_info().ok())
@@ -260,7 +268,7 @@ pub unsafe extern "C" fn hr_ot_math_is_glyph_extended_shape(
 
 /// Returns a MATH kern selected in the font's scaled coordinate space.
 /// # Safety
-/// `font` must be null or a live font.
+/// `font` must be a live font.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_math_get_glyph_kerning(
     font: *mut hr_font_t,
@@ -268,6 +276,7 @@ pub unsafe extern "C" fn hr_ot_math_get_glyph_kerning(
     kern: hr_ot_math_kern_t,
     correction_height: hr_position_t,
 ) -> hr_position_t {
+    // SAFETY: `font` is null, or live by this function's contract.
     let state = unsafe { object::or_empty(font.cast_const()) };
     let Some(corner) = corner(kern) else { return 0 };
     let Some(table) = font_math(state)
@@ -297,8 +306,13 @@ pub unsafe extern "C" fn hr_ot_math_get_glyph_kerning(
 }
 
 /// Returns paginated raw MATH kern entries and their total count.
+///
+/// When both output pointers are non-null, `entries_count` gives capacity on
+/// entry and the number written on return. A null array sets the count to
+/// zero without reading it; the README has the rule for a count and its
+/// array.
 /// # Safety
-/// `font` must be null or live; `entries_count` must be null or writable;
+/// `font` must be live; `entries_count` must be null or writable;
 /// `kern_entries` must hold its input capacity when non-null.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_math_get_glyph_kernings(
@@ -309,11 +323,14 @@ pub unsafe extern "C" fn hr_ot_math_get_glyph_kernings(
     entries_count: *mut c_uint,
     kern_entries: *mut hr_ot_math_kern_entry_t,
 ) -> c_uint {
-    let capacity = if kern_entries.is_null() {
-        0
-    } else {
-        unsafe { entries_count.as_ref() }.copied().unwrap_or(0) as usize
-    };
+    // SAFETY: `Page::new` needs the count null or writable, and, with
+    // neither pointer null, set to a number of entries the array is
+    // writable for, until the page is dropped, which is before this
+    // returns. This function's contract has `entries_count` null or
+    // writable and a non-null `kern_entries` hold the capacity it gives on
+    // entry, which the README has the caller set before the call.
+    let page = unsafe { Page::new(entries_count, kern_entries) };
+    // SAFETY: `font` is null, or live by this function's contract.
     let state = unsafe { object::or_empty(font.cast_const()) };
     let table = corner(kern).and_then(|corner| {
         font_math(state)
@@ -321,45 +338,41 @@ pub unsafe extern "C" fn hr_ot_math_get_glyph_kernings(
             .and_then(|info| info.math_kern_info()?.ok())
             .and_then(|info| info.kern(GlyphId::new(glyph), corner))
     });
-    let found = table.is_some();
-    let mut written = 0;
-    let mut total = 0;
-    if let Some(table) = table {
-        total = table.kern_values().len() as c_uint;
-        if !kern_entries.is_null() {
-            // Read only the entries written: each height at the y size and
-            // each kern at the x size, skipping the records before the page
-            // rather than reading them.
-            let data = table.offset_data();
-            let heights = table.correction_height();
-            let (x_ppem, y_ppem) = (ppem(state, true), ppem(state, false));
-            for (i, kern) in table
-                .kern_values()
-                .iter()
-                .enumerate()
-                .skip(start_offset as usize)
-                .take(capacity)
-            {
-                let value = hr_ot_math_kern_entry_t {
-                    max_correction_height: heights.get(i).map_or(i32::MAX, |height| {
-                        position(state, height.value_for_ppem(data, y_ppem), false)
-                    }),
-                    kern_value: position(state, kern.value_for_ppem(data, x_ppem), true),
-                };
-                unsafe { kern_entries.add(written).write(value) };
-                written += 1;
-            }
-        }
-    }
-    if (!kern_entries.is_null() || !found) && !entries_count.is_null() {
-        unsafe { entries_count.write(written as c_uint) };
-    }
-    total
+    let Some(table) = table else {
+        // The glyph has no such kern table. The page is dropped with
+        // nothing written, which is what the count then says.
+        return 0;
+    };
+    // Read only the entries written: each height at the y size and each
+    // kern at the x size, skipping the records before the page rather than
+    // reading them.
+    let data = table.offset_data();
+    let heights = table.correction_height();
+    let (x_ppem, y_ppem) = (ppem(state, true), ppem(state, false));
+    page.fill(
+        table
+            .kern_values()
+            .iter()
+            .enumerate()
+            .skip(start_offset as usize)
+            .map(|(i, kern)| hr_ot_math_kern_entry_t {
+                max_correction_height: heights.get(i).map_or(i32::MAX, |height| {
+                    position(state, height.value_for_ppem(data, y_ppem), false)
+                }),
+                kern_value: position(state, kern.value_for_ppem(data, x_ppem), true),
+            }),
+    );
+    table.kern_values().len() as c_uint
 }
 
 /// Returns paginated MATH size variants and their total count.
+///
+/// When both output pointers are non-null, `variants_count` gives capacity on
+/// entry and the number written on return. A null array sets the count to
+/// zero without reading it; the README has the rule for a count and its
+/// array.
 /// # Safety
-/// `font` must be null or live; `variants_count` must be null or writable;
+/// `font` must be live; `variants_count` must be null or writable;
 /// `variants` must hold its input capacity when non-null.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_math_get_glyph_variants(
@@ -370,51 +383,46 @@ pub unsafe extern "C" fn hr_ot_math_get_glyph_variants(
     variants_count: *mut c_uint,
     variants: *mut hr_ot_math_glyph_variant_t,
 ) -> c_uint {
-    let capacity = if variants.is_null() {
-        0
-    } else {
-        unsafe { variants_count.as_ref() }.copied().unwrap_or(0) as usize
-    };
+    // SAFETY: `Page::new` needs the count null or writable, and, with
+    // neither pointer null, set to a number of variants the array is
+    // writable for, until the page is dropped, which is before this
+    // returns. This function's contract has `variants_count` null or
+    // writable and a non-null `variants` hold the capacity it gives on
+    // entry, which the README has the caller set before the call.
+    let page = unsafe { Page::new(variants_count, variants) };
+    // SAFETY: `font` is null, or live by this function's contract.
     let state = unsafe { object::or_empty(font.cast_const()) };
     let construction = font_math(state)
         .and_then(|math| math.math_variants().ok())
         .and_then(|table| table.glyph_construction(GlyphId::new(glyph), axis(direction)));
-    let found = construction.is_some();
-    let mut written = 0;
-    let mut total = 0;
-    if let Some(construction) = construction {
-        let records = construction.math_glyph_variant_records();
-        total = records.len() as c_uint;
-        if !variants.is_null() {
-            for record in records.iter().skip(start_offset as usize).take(capacity) {
-                unsafe {
-                    variants.add(written).write(hr_ot_math_glyph_variant_t {
-                        glyph: record.variant_glyph().to_u32(),
-                        advance: scale(
-                            state,
-                            record.advance_measurement().to_u16() as i32,
-                            horizontal(direction),
-                        ),
-                    });
-                };
-                written += 1;
-            }
+    let Some(construction) = construction else {
+        // The glyph has no variants this way. The page is dropped with
+        // nothing written, which is what the count then says.
+        return 0;
+    };
+    let records = construction.math_glyph_variant_records();
+    page.fill(records.iter().skip(start_offset as usize).map(|record| {
+        hr_ot_math_glyph_variant_t {
+            glyph: record.variant_glyph().to_u32(),
+            advance: scale(
+                state,
+                record.advance_measurement().to_u16() as i32,
+                horizontal(direction),
+            ),
         }
-    }
-    if (!variants.is_null() || !found) && !variants_count.is_null() {
-        unsafe { variants_count.write(written as c_uint) };
-    }
-    total
+    }));
+    records.len() as c_uint
 }
 
 /// Returns the minimum overlap needed between MATH assembly parts.
 /// # Safety
-/// `font` must be null or a live font.
+/// `font` must be a live font.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_math_get_min_connector_overlap(
     font: *mut hr_font_t,
     direction: hr_direction_t,
 ) -> hr_position_t {
+    // SAFETY: `font` is null, or live by this function's contract.
     let font = unsafe { object::or_empty(font.cast_const()) };
     font_math(font)
         .and_then(|math| math.math_variants().ok())
@@ -428,8 +436,13 @@ pub unsafe extern "C" fn hr_ot_math_get_min_connector_overlap(
 }
 
 /// Returns paginated MATH assembly parts and their total count.
+///
+/// When both output pointers are non-null, `parts_count` gives capacity on
+/// entry and the number written on return. A null array sets the count to
+/// zero without reading it; the README has the rule for a count and its
+/// array.
 /// # Safety
-/// `font` must be null or live; `parts_count` and `italics_correction` must be
+/// `font` must be live; `parts_count` and `italics_correction` must be
 /// null or writable; `parts` must hold the input capacity when non-null.
 #[no_mangle]
 pub unsafe extern "C" fn hr_ot_math_get_glyph_assembly(
@@ -441,18 +454,21 @@ pub unsafe extern "C" fn hr_ot_math_get_glyph_assembly(
     parts: *mut hr_ot_math_glyph_part_t,
     italics_correction: *mut hr_position_t,
 ) -> c_uint {
-    let capacity = if parts.is_null() {
-        0
-    } else {
-        unsafe { parts_count.as_ref() }.copied().unwrap_or(0) as usize
-    };
+    // SAFETY: `Page::new` needs the count null or writable, and, with
+    // neither pointer null, set to a number of parts the array is writable
+    // for, until the page is dropped, which is before this returns. This
+    // function's contract has `parts_count` null or writable and a non-null
+    // `parts` hold the capacity it gives on entry, which the README has the
+    // caller set before the call.
+    let page = unsafe { Page::new(parts_count, parts) };
+    // SAFETY: `font` is null, or live by this function's contract.
     let state = unsafe { object::or_empty(font.cast_const()) };
     let assembly = font_math(state)
         .and_then(|math| math.math_variants().ok())
         .and_then(|table| table.glyph_construction(GlyphId::new(glyph), axis(direction)))
         .and_then(|construction| construction.glyph_assembly()?.ok());
-    let found = assembly.is_some();
-    let mut written = 0;
+    // A glyph with no assembly leaves the page to be dropped with nothing
+    // written, which is what the count then says.
     let mut total = 0;
     let mut correction = 0;
     if let Some(assembly) = assembly {
@@ -464,33 +480,29 @@ pub unsafe extern "C" fn hr_ot_math_get_glyph_assembly(
         );
         let records = assembly.part_records();
         total = records.len() as c_uint;
-        if !parts.is_null() {
-            for record in records.iter().skip(start_offset as usize).take(capacity) {
-                unsafe {
-                    parts.add(written).write(hr_ot_math_glyph_part_t {
-                        glyph: record.glyph_id().to_u32(),
-                        start_connector_length: scale(
-                            state,
-                            record.start_connector_length().to_u16() as i32,
-                            x_axis,
-                        ),
-                        end_connector_length: scale(
-                            state,
-                            record.end_connector_length().to_u16() as i32,
-                            x_axis,
-                        ),
-                        full_advance: scale(state, record.full_advance().to_u16() as i32, x_axis),
-                        flags: c_uint::from(record.part_flags().bits()),
-                    });
-                };
-                written += 1;
+        page.fill(records.iter().skip(start_offset as usize).map(|record| {
+            hr_ot_math_glyph_part_t {
+                glyph: record.glyph_id().to_u32(),
+                start_connector_length: scale(
+                    state,
+                    record.start_connector_length().to_u16() as i32,
+                    x_axis,
+                ),
+                end_connector_length: scale(
+                    state,
+                    record.end_connector_length().to_u16() as i32,
+                    x_axis,
+                ),
+                full_advance: scale(state, record.full_advance().to_u16() as i32, x_axis),
+                flags: c_uint::from(record.part_flags().bits()),
             }
-        }
-    }
-    if (!parts.is_null() || !found) && !parts_count.is_null() {
-        unsafe { parts_count.write(written as c_uint) };
+        }));
     }
     if !italics_correction.is_null() {
+        // SAFETY: `italics_correction` is non-null and, by this function's
+        // contract, writable. It only returns a value, so it is written
+        // through the pointer and not a reference: the caller need not have
+        // set it.
         unsafe { italics_correction.write(correction) };
     }
     total
