@@ -132,6 +132,7 @@ chromium-metrics-reviews@google.com.
   <int value="69" label="TTC speaker muted"/>
   <int value="70" label="TTC speaker volume low"/>
   <int value="71" label="Contextual tasks citation not found"/>
+  <int value="72" label="TTC safety blocked error"/>
 </enum>
 
 <!-- LINT.ThenChange(/chrome/browser/ui/toasts/api/toast_id.h:ToastId) -->

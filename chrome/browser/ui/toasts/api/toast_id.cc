@@ -148,6 +148,8 @@ std::string_view GetToastName(ToastId toast_id) {
       return "TtcSpeakerVolumeLow";
     case ToastId::kContextualTasksCitationNotFound:
       return "ContextualTasksCitationNotFound";
+    case ToastId::kTtcSafetyBlockedError:
+      return "TtcSafetyBlockedError";
   }
 
   NOTREACHED();

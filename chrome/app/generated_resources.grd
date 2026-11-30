@@ -14412,6 +14412,9 @@ Please help our engineers fix this problem. Tell us what happened right before y
       <message name="IDS_TTC_PERMISSION_DENIED_TOAST" translateable="false" desc="Text shown in a toast notification when the user's Google Account does not have access to use TTC.">
         Permission denied
       </message>
+      <message name="IDS_TTC_SAFETY_BLOCKED_ERROR_TOAST" translateable="false" desc="Text shown in a toast notification when a TTC session is terminated due to a detected security risk.">
+        We identified a security risk in this session. The session has been terminated.
+      </message>
       <message name="IDS_TTC_SPEAKER_MUTED_TOAST" translateable="false" desc="Text shown in a toast notification when the system's audio output is muted during a TTC session, so the user can't hear the spoken replies.">
         Your speaker is muted
       </message>

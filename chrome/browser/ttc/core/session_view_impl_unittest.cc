@@ -20,7 +20,7 @@ TEST(SessionViewImplTest, ErrorsMapToToasts) {
   } kTestCases[] = {
       {ErrorCode::kUnknown, ToastId::kTtcGenericError},
       {ErrorCode::kRateLimited, ToastId::kTtcGenericError},
-      {ErrorCode::kSafetyBlocked, ToastId::kTtcGenericError},
+      {ErrorCode::kSafetyBlocked, ToastId::kTtcSafetyBlockedError},
       {ErrorCode::kInternalBackendError, ToastId::kTtcGenericError},
       {ErrorCode::kSessionExpired, ToastId::kTtcGenericError},
       {ErrorCode::kOptimizationGuideUnavailable, ToastId::kTtcGenericError},

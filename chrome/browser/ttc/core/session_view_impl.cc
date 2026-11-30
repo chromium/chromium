@@ -30,7 +30,6 @@ ToastId GetToastIdForError(ErrorCode error) {
   switch (error) {
     case ErrorCode::kUnknown:
     case ErrorCode::kRateLimited:
-    case ErrorCode::kSafetyBlocked:
     case ErrorCode::kInternalBackendError:
     case ErrorCode::kSessionExpired:
     case ErrorCode::kOptimizationGuideUnavailable:
@@ -38,6 +37,9 @@ ToastId GetToastIdForError(ErrorCode error) {
     case ErrorCode::kAudioUnknownError:
     case ErrorCode::kSetupTimeout:
       return ToastId::kTtcGenericError;
+
+    case ErrorCode::kSafetyBlocked:
+      return ToastId::kTtcSafetyBlockedError;
 
     case ErrorCode::kAudioNoMicrophoneDetected:
     case ErrorCode::kAudioMicrophoneInUse:
