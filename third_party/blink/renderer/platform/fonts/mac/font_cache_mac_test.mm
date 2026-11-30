@@ -131,6 +131,20 @@ TEST_F(FontCacheMacTest, UnavailableFontCaching) {
   EXPECT_FALSE(font_cache.IsFontFamilyUnavailable(non_existent_family));
 }
 
+TEST_F(FontCacheMacTest, UnavailableFontCacheClearedOnReleaseMemory) {
+  FontCache& font_cache = FontCache::Get();
+  AtomicString non_existent_family("NonExistentFontFamilyReleaseMemoryXYZ");
+
+  EXPECT_FALSE(font_cache.IsFontFamilyUnavailable(non_existent_family));
+
+  MatchFontFamily(non_existent_family, kNormalWeightValue, kNormalSlopeValue,
+                  kNormalWidthValue, 12.0f);
+  EXPECT_TRUE(font_cache.IsFontFamilyUnavailable(non_existent_family));
+
+  font_cache.ReleaseMemory();
+  EXPECT_FALSE(font_cache.IsFontFamilyUnavailable(non_existent_family));
+}
+
 TEST_F(FontCacheMacTest, NonIdeographicCharacterFallbackCache) {
   FontCache& font_cache = FontCache::Get();
   font_cache.Invalidate();

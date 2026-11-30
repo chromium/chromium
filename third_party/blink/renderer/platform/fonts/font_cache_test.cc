@@ -18,6 +18,8 @@
 #include "third_party/blink/renderer/platform/fonts/font_platform_data.h"
 #include "third_party/blink/renderer/platform/fonts/font_unique_name_lookup.h"
 #include "third_party/blink/renderer/platform/fonts/simple_font_data.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/font_test_base.h"
 #include "third_party/blink/renderer/platform/testing/font_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -413,8 +415,8 @@ TEST_F(FontCacheTest, LocalUniqueFaceTypefaceSharedAcrossFontSizes) {
   EXPECT_EQ(1u, lookup.MatchCount());
 }
 
-// The typeface cache must not outlive a font cache invalidation, which is also
-// how it is purged under memory pressure.
+// The typeface cache must not outlive a font cache invalidation or memory
+// release under memory pressure.
 TEST_F(FontCacheTest, LocalUniqueFaceTypefaceCacheClearedOnInvalidate) {
   ScopedFontUniqueNameTypefaceCacheForTest enable_cache(true);
 
@@ -431,6 +433,32 @@ TEST_F(FontCacheTest, LocalUniqueFaceTypefaceCacheClearedOnInvalidate) {
 
   ASSERT_TRUE(GetUniqueNameFontData(unique_name, 16.0f));
   EXPECT_EQ(2u, lookup.MatchCount());
+}
+
+TEST_F(FontCacheTest, LocalUniqueFaceTypefaceCacheClearedOnReleaseMemory) {
+  ScopedFontUniqueNameTypefaceCacheForTest enable_cache(true);
+
+  sk_sp<SkTypeface> typeface = AnyTypeface();
+  ASSERT_TRUE(typeface);
+
+  ScopedCountingFontUniqueNameLookup lookup(typeface);
+  const AtomicString unique_name("TestFontCacheUniqueName");
+
+  ASSERT_TRUE(GetUniqueNameFontData(unique_name, 16.0f));
+  EXPECT_EQ(1u, lookup.MatchCount());
+
+  // ReleaseMemory() clears unique_name_typeface_cache_ immediately while
+  // leaving weak FontPlatformData entries to Oilpan GC: a new font size must
+  // re-query FontUniqueNameLookup immediately, and after Oilpan GC the
+  // unreferenced 16px entry is swept as well.
+  FontCache::Get().ReleaseMemory();
+  ASSERT_TRUE(GetUniqueNameFontData(unique_name, 24.0f));
+  EXPECT_EQ(2u, lookup.MatchCount());
+
+  FontCache::Get().ReleaseMemory();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  ASSERT_TRUE(GetUniqueNameFontData(unique_name, 16.0f));
+  EXPECT_EQ(3u, lookup.MatchCount());
 }
 
 // With the feature disabled, the unique name is resolved once per font size,
@@ -454,5 +482,37 @@ TEST_F(FontCacheTest, LocalUniqueFaceTypefaceNotCachedWhenDisabled) {
 
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+
+TEST_F(FontCacheTest, ReleaseMemoryReclaimsUnreferencedFontsAndPreservesLive) {
+  FontCache& font_cache = FontCache::Get();
+
+  FontDescription live_desc;
+  live_desc.SetComputedSize(16.0f);
+  FontDescription unused_desc;
+  unused_desc.SetComputedSize(24.0f);
+
+  Persistent<const SimpleFontData> live_font =
+      font_cache.GetLastResortFallbackFont(live_desc);
+  WeakPersistent<const SimpleFontData> unused_font =
+      font_cache.GetLastResortFallbackFont(unused_desc);
+  ASSERT_TRUE(live_font);
+  ASSERT_TRUE(unused_font);
+  ASSERT_NE(live_font.Get(), unused_font.Get());
+
+  // Before ReleaseMemory(), FontDataCache::strong_reference_lru_ pins
+  // `unused_font` across Oilpan GC.
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_TRUE(live_font);
+  EXPECT_TRUE(unused_font);
+
+  // ReleaseMemory() drops strong_reference_lru_, allowing Oilpan GC to reclaim
+  // unreferenced fonts while live fonts remain pinned and deduplicated in the
+  // weak caches.
+  font_cache.ReleaseMemory();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_TRUE(live_font);
+  EXPECT_FALSE(unused_font);
+  EXPECT_EQ(live_font.Get(), font_cache.GetLastResortFallbackFont(live_desc));
+}
 
 }  // namespace blink

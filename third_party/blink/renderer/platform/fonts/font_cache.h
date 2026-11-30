@@ -135,7 +135,14 @@ class PLATFORM_EXPORT FontCache final {
 
   void AddClient(FontCacheClient*);
 
+  // Invalidates all font caches and notifies registered FontCacheClients. Use
+  // when the set of available system fonts changes.
   void Invalidate();
+
+  // Releases strong non-document font pins and unbounded negative lookup caches
+  // under memory pressure without notifying FontCacheClients. Unreferenced
+  // entries in weak maps are reclaimed on the next Oilpan GC.
+  void ReleaseMemory();
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
   static WebFontPrewarmer* GetFontPrewarmer() { return prewarmer_; }

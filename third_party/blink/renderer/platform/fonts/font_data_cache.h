@@ -70,6 +70,7 @@ class FontDataCache final {
     cache_.clear();
     strong_reference_lru_.clear();
   }
+  void ClearStrongReferences() { strong_reference_lru_.clear(); }
 
  private:
   HeapHashMap<Member<const FontPlatformData>,

@@ -2,6 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+
+#include "base/memory_coordinator/memory_consumer_registry.h"
+#include "base/memory_coordinator/memory_limit.h"
+#include "base/test/scoped_feature_list.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
@@ -9,6 +14,12 @@
 #include "third_party/blink/renderer/core/svg/svg_text_element.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/fonts/font_cache.h"
+#include "third_party/blink/renderer/platform/fonts/font_description.h"
+#include "third_party/blink/renderer/platform/fonts/font_global_context.h"
+#include "third_party/blink/renderer/platform/fonts/simple_font_data.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 
 namespace blink {
@@ -18,7 +29,10 @@ namespace blink {
 // only.
 class FontUpdateInvalidationTest : public SimTest {
  public:
-  FontUpdateInvalidationTest() = default;
+  explicit FontUpdateInvalidationTest(
+      std::optional<base::test::TaskEnvironment::TimeSource> time_source =
+          std::nullopt)
+      : SimTest(time_source) {}
 
  protected:
   static Vector<char> ReadAhemWoff2() {
@@ -316,5 +330,151 @@ TEST_F(FontUpdateInvalidationTest, NoRedundantLoadingForSegmentedFont) {
 
   // Test finishes without triggering a redundant load of font1.woff.
 }
+
+namespace {
+
+class FontMemoryConsumerNotifier : public base::MemoryConsumerRegistry {
+ public:
+  using base::MemoryConsumerRegistry::NotifyReleaseMemory;
+  using base::MemoryConsumerRegistry::NotifyUpdateMemoryLimit;
+};
+
+}  // namespace
+
+// Uses MOCK_TIME so real-time font-display: auto LCP/block timers cannot fire
+// under bot load and trigger a general font invalidation before
+// font_resource.Complete().
+class FontUpdateInvalidationMemoryPurgeTest
+    : public FontUpdateInvalidationTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  FontUpdateInvalidationMemoryPurgeTest()
+      : FontUpdateInvalidationTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
+    feature_list_.InitWithFeatureState(
+        kFontCacheReleaseMemoryWithoutClientInvalidation, GetParam());
+  }
+
+ protected:
+  void TearDown() override {
+    FontMemoryConsumerNotifier::NotifyUpdateMemoryLimit(
+        &FontGlobalContext::Get(), base::MemoryLimit::Default());
+    FontUpdateInvalidationTest::TearDown();
+  }
+
+  static void TriggerMemoryRelease(base::MemoryLimit limit) {
+    FontGlobalContext& font_ctx = FontGlobalContext::Get();
+    FontMemoryConsumerNotifier::NotifyUpdateMemoryLimit(&font_ctx, limit);
+    FontMemoryConsumerNotifier::NotifyReleaseMemory(&font_ctx);
+    FontMemoryConsumerNotifier::NotifyUpdateMemoryLimit(
+        &font_ctx, base::MemoryLimit::Default());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_P(FontUpdateInvalidationMemoryPurgeTest,
+       MemoryPurgePreservesDocumentFontFallbackAndLayout) {
+  SimRequest main_resource("https://example.com", "text/html");
+  SimSubresourceRequest font_resource("https://example.com/Ahem.woff2",
+                                      "font/woff2");
+  LoadURL("https://example.com");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <style>
+      @font-face {
+        font-family: custom-font;
+        src: url(https://example.com/Ahem.woff2) format("woff2");
+      }
+      #webfont {
+        font: 25px/1 custom-font, monospace;
+      }
+    </style>
+    <div style="font: 16px monospace">
+      <span id="target" style="padding-left: 1ch">Hello font purge world</span>
+    </div>
+    <div><span id="webfont">0123456789</span></div>
+  )HTML");
+  Compositor().BeginFrame();
+
+  Element* target = GetElementById("target");
+  Element* webfont = GetElementById("webfont");
+  EXPECT_TRUE(target->firstChild()->GetLayoutObject()->IsFontFallbackValid());
+  EXPECT_FALSE(target->GetLayoutObject()->NeedsLayout());
+  EXPECT_EQ(kNoStyleChange, target->GetStyleChangeType());
+  EXPECT_GT(250, webfont->OffsetWidth());
+
+  FontDescription unused_desc;
+  unused_desc.SetComputedSize(37.0f);
+  WeakPersistent<const SimpleFontData> unused_font =
+      FontCache::Get().GetLastResortFallbackFont(unused_desc);
+  EXPECT_TRUE(unused_font);
+
+  // Before pressure, FontDataCache::strong_reference_lru_ pins `unused_font`
+  // across Oilpan GC.
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_TRUE(unused_font);
+
+  // Above ModeratePressureThreshold(), OnReleaseMemory() is a no-op.
+  TriggerMemoryRelease(base::MemoryLimit::NoPressureThreshold());
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_TRUE(unused_font);
+  EXPECT_TRUE(target->firstChild()->GetLayoutObject()->IsFontFallbackValid());
+  EXPECT_FALSE(target->GetLayoutObject()->NeedsLayout());
+
+  const unsigned style_count_before =
+      GetDocument().GetStyleEngine().StyleForElementCount();
+
+  TriggerMemoryRelease(base::MemoryLimit::ModeratePressureThreshold());
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_FALSE(unused_font);
+
+  TriggerMemoryRelease(base::MemoryLimit::CriticalPressureThreshold());
+
+  if (GetParam()) {
+    // Memory purge must NOT mark active document fonts/layout dirty.
+    EXPECT_TRUE(target->firstChild()->GetLayoutObject()->IsFontFallbackValid());
+    EXPECT_FALSE(target->GetLayoutObject()->NeedsLayout());
+    GetDocument().UpdateStyleAndLayoutTree();
+    EXPECT_EQ(kNoStyleChange, target->GetStyleChangeType());
+    EXPECT_FALSE(target->GetLayoutObject()->NeedsLayout());
+    EXPECT_EQ(style_count_before,
+              GetDocument().GetStyleEngine().StyleForElementCount());
+
+    // Subsequent @font-face loads must still invalidate affected elements.
+    font_resource.Complete(ReadAhemWoff2());
+    GetDocument().GetStyleEngine().InvalidateStyleAndLayoutForFontUpdates();
+    EXPECT_TRUE(webfont->GetLayoutObject()->NeedsLayout());
+    EXPECT_FALSE(target->GetLayoutObject()->NeedsLayout());
+    Compositor().BeginFrame();
+    EXPECT_EQ(250, webfont->OffsetWidth());
+
+    // Explicit FontCache::Invalidate() (e.g., OS font installation change) MUST
+    // still notify FontCacheClient instances.
+    const unsigned style_count_before_invalidate =
+        GetDocument().GetStyleEngine().StyleForElementCount();
+    FontCache::Get().Invalidate();
+    EXPECT_FALSE(
+        target->firstChild()->GetLayoutObject()->IsFontFallbackValid());
+    GetDocument().UpdateStyleAndLayoutTree();
+    EXPECT_GT(GetDocument().GetStyleEngine().StyleForElementCount(),
+              style_count_before_invalidate);
+  } else {
+    // Flag-off fallback still takes FontCache::Invalidate().
+    EXPECT_FALSE(
+        target->firstChild()->GetLayoutObject()->IsFontFallbackValid());
+    GetDocument().UpdateStyleAndLayoutTree();
+    EXPECT_GT(GetDocument().GetStyleEngine().StyleForElementCount(),
+              style_count_before);
+    font_resource.Complete(ReadAhemWoff2());
+  }
+
+  main_resource.Finish();
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         FontUpdateInvalidationMemoryPurgeTest,
+                         testing::Bool());
 
 }  // namespace blink

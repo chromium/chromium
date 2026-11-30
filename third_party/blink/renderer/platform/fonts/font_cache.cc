@@ -280,6 +280,15 @@ void FontCache::Invalidate() {
   }
 }
 
+void FontCache::ReleaseMemory() {
+  TRACE_EVENT0("fonts,ui", "FontCache::ReleaseMemory");
+  font_data_cache_.ClearStrongReferences();
+  unique_name_typeface_cache_.clear();
+#if BUILDFLAG(IS_MAC)
+  unavailable_font_families_.clear();
+#endif
+}
+
 void FontCache::CrashWithFontInfo(const FontDescription* font_description) {
   int num_families = std::numeric_limits<int>::min();
   FontUniqueNameLookup::FontServiceConnectionState

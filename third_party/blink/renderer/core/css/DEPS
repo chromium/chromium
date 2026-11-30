@@ -8,4 +8,8 @@ specific_include_rules = {
   "css_default_style_sheets\\.cc": [
     "+base/command_line.h",
   ],
+  "font_update_invalidation_test\\.cc": [
+    "+base/memory_coordinator/memory_consumer_registry.h",
+    "+base/memory_coordinator/memory_limit.h",
+  ],
 }
