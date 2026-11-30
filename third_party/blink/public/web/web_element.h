@@ -194,7 +194,8 @@ class BLINK_EXPORT WebElement : public WebNode {
   gfx::Rect BoundsInWidget() const;
 
   // Same as above but this method will clip the bounds based on any of the
-  // element's ancestor overflow or frame boxes.
+  // element's ancestor overflow or frame boxes. This function will also update
+  // the layout if required.
   gfx::Rect VisibleBoundsInWidget() const;
 
   // Returns the client rects of this Element relative to the RenderWidget

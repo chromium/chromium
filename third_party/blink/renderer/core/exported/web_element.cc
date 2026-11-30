@@ -532,6 +532,9 @@ gfx::Rect WebElement::BoundsInWidget() const {
 
 gfx::Rect WebElement::VisibleBoundsInWidget() const {
   const Element* element = ConstUnwrap<Element>();
+  // Computing the bounds requires up-to-date layout, e.g. for inline elements.
+  element->GetDocument().UpdateStyleAndLayoutForNode(
+      element, DocumentUpdateReason::kUnknown);
   LocalFrame* frame = element->GetDocument().GetFrame();
   if (!frame || !frame->View()) {
     return gfx::Rect();

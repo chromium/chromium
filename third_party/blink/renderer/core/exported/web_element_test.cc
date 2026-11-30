@@ -688,4 +688,22 @@ TEST_F(WebElementTest, IsCanvasOriginClean) {
   EXPECT_FALSE(TestElement().IsCanvasOriginClean());
 }
 
+// Ensures that VisibleBoundsInWidget() updates layout before computing the
+// bounds of an inline element, rather than returning stale bounds.
+TEST_F(WebElementTest, VisibleBoundsInWidgetUpdatesLayout) {
+  InsertHTML(R"HTML(
+    <div id="container"><a id="testElement" href="#">Link</a></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+  const gfx::Rect initial_bounds = TestElement().VisibleBoundsInWidget();
+  ASSERT_FALSE(initial_bounds.IsEmpty());
+
+  GetElementById("container")
+      ->setAttribute(html_names::kStyleAttr,
+                     AtomicString("padding-left: 100px"));
+
+  EXPECT_EQ(TestElement().VisibleBoundsInWidget().x(),
+            initial_bounds.x() + 100);
+}
+
 }  // namespace blink
