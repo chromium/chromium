@@ -685,6 +685,7 @@ if (!is_android) {
         "//chrome/browser/ui/passwords",
         "//chrome/browser/ui/passwords:impl",
         "//chrome/common:constants",
+        "//chrome/test/base:interactive_test_utils",
         "//chrome/test/base:ui_test_utils",
         "//chrome/test/user_education:impl",
         "//components/autofill/content/browser",
@@ -713,6 +714,30 @@ if (!is_android) {
         "//url",
       ]
 
+      if (is_win || is_mac || is_linux || is_chromeos) {
+        sources += [ "trusted_vault_unlock_signin_interactive_uitest.cc" ]
+        deps += [
+          "//chrome/browser/trusted_vault",
+          "//chrome/browser/ui/tabs:tab_enums",
+          "//chrome/browser/ui/tabs:tab_strip",
+          "//components/autofill/core/browser",
+          "//components/signin/public/base",
+          "//components/signin/public/identity_manager",
+          "//components/signin/public/identity_manager:test_support",
+          "//components/strings:components_strings",
+          "//components/sync/base",
+          "//components/trusted_vault",
+          "//google_apis",
+          "//ui/base",
+        ]
+        if (is_mac) {
+          deps += [ "//chrome/browser/ui/omnibox" ]
+        }
+        if (is_chromeos) {
+          deps += [ "//components/user_manager" ]
+        }
+      }
+
       if (!is_chromeos) {
         sources += [ "web_app_profile_switcher_interactive_uitest.cc" ]
         deps += [
@@ -725,7 +750,6 @@ if (!is_android) {
           "//chrome/browser/web_applications",
           "//chrome/browser/web_applications:web_applications_test_support",
           "//chrome/test/base:chrome_test_utils",
-          "//chrome/test/base:interactive_test_utils",
         ]
       }
     }
