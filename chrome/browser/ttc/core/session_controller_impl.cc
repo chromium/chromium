@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/dcheck_is_on.h"
 #include "base/feature_list.h"
@@ -35,7 +36,6 @@
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ttc/core/ttc_page_context_monitor.h"
 #include "chrome/browser/ttc/core/voice_focused_contents_tracker.h"
-#include "chrome/services/speech/buildflags/buildflags.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/ttc/app/public/conversation.h"
@@ -46,10 +46,6 @@
 #include "content/public/browser/web_contents.h"
 #include "ui/gfx/geometry/point.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
-#include "chrome/browser/ttc/core/hotl/soda_hotl_installer.h"
-#endif
 
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
@@ -125,7 +121,8 @@ SessionControllerImpl::SessionControllerImpl(
       journal_(CHECK_DEREF(actor::ActorKeyedService::Get(service.profile()))
                    .GetJournal(),
                actor_task_holder_.task_id()),
-      tool_controller_(*this) {
+      tool_controller_(*this),
+      hotl_manager_(*this) {
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
   if (TtcDebugToolsService* debug_tools =
           TtcDebugToolsService::Get(service.profile())) {
@@ -150,9 +147,6 @@ SessionControllerImpl::SessionControllerImpl(
     pointer_tracker_ = std::make_unique<PointerTracker>(
         PointerTrackerConfigFromFeatureParams());
   }
-#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
-  hotl::PrecacheSodaForHotl(CHECK_DEREF(service.profile()));
-#endif
   voice_focused_contents_tracker_observation_.Observe(
       voice_focused_contents_tracker_.get());
 
@@ -252,6 +246,8 @@ void SessionControllerImpl::SetSessionLifecycle(SessionLifecycle lifecycle) {
                 &SessionControllerImpl::NotifySpeakerVolumeWarning,
                 weak_ptr_factory_.GetWeakPtr()),
             GetDebugSink());
+  } else if (session_lifecycle_ == SessionLifecycle::kFinished) {
+    hotl_manager_.OnSessionFinished(base::PassKey<SessionControllerImpl>());
   }
 }
 
@@ -391,6 +387,12 @@ ToolResponse SessionControllerImpl::NotifyToolExecutionCompleted(
     observer.OnToolExecutionCompleted(tool_request.name, tool_request.arguments,
                                       response.Ok());
   }
+  // TODO(b/591792774): Split SessionController::Observer into category-specific
+  // observer lists (e.g. a dedicated HotlManager observer list) so HotlManager
+  // can observe SessionController directly without reentrancy instead of manual
+  // hooks here and in SetSessionLifecycle().
+  hotl_manager_.OnToolExecutionCompleted(base::PassKey<SessionControllerImpl>(),
+                                         response);
   return response;
 }
 
@@ -398,6 +400,23 @@ void SessionControllerImpl::NotifyPointerLocationsReported(
     base::span<const gfx::Point> points) {
   for (SessionController::Observer& observer : observers_) {
     observer.OnPointerLocationsReported(points);
+  }
+}
+
+void SessionControllerImpl::NotifyHotlConfirmationRequested(
+    base::PassKey<HotlManager>,
+    const HotlConfirmationArgs& args) {
+  for (SessionController::Observer& observer : observers_) {
+    observer.OnHotlConfirmationRequested(args);
+    // Observers must not synchronously resolve or cancel the confirmation.
+    CHECK(hotl_manager_.HasPendingConfirmation());
+  }
+}
+
+void SessionControllerImpl::NotifyHotlConfirmationEnded(
+    base::PassKey<HotlManager>) {
+  for (SessionController::Observer& observer : observers_) {
+    observer.OnHotlConfirmationEnded();
   }
 }
 
@@ -459,6 +478,10 @@ bool SessionControllerImpl::SetMicMuted(bool muted) {
 
 bool SessionControllerImpl::IsMicMuted() const {
   return app_mic_muted_;
+}
+
+void SessionControllerImpl::AnswerHotlConfirmationAsync(bool approved) {
+  hotl_manager_.AnswerConfirmationAsync(approved);
 }
 
 void SessionControllerImpl::EndSessionAsync() {

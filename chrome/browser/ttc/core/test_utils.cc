@@ -54,6 +54,8 @@ bool FakeSessionViewDelegate::CanSaveDebugTrace() const {
 
 void FakeSessionViewDelegate::SaveDebugTrace() {}
 
+void FakeSessionViewDelegate::AnswerHotlConfirmationAsync(bool approved) {}
+
 void TinyWait() {
   base::RunLoop run_loop;
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(

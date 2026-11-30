@@ -32,6 +32,10 @@ class TtcViewDelegate {
   // Prompts the user for a destination file and saves the in-memory debug
   // trace. Only used for developer debugging.
   virtual void SaveDebugTrace() = 0;
+
+  // Resolves the pending HOTL confirmation asynchronously. Does nothing if no
+  // confirmation is pending.
+  virtual void AnswerHotlConfirmationAsync(bool approved) = 0;
 };
 
 }  // namespace ttc

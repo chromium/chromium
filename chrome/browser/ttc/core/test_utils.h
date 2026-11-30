@@ -64,6 +64,7 @@ class FakeSessionViewDelegate : public SessionViewDelegate {
   Speaker GetSpeaker() const override;
   bool CanSaveDebugTrace() const override;
   void SaveDebugTrace() override;
+  void AnswerHotlConfirmationAsync(bool approved) override;
 
  private:
   raw_ptr<Profile> profile_ = nullptr;

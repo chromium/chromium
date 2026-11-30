@@ -72,6 +72,11 @@ CreateProfileContextBinder(Profile& profile) {
 
 }  // namespace
 
+// static
+bool SodaHotlSpeechRecognizer::IsAvailableForProfile(Profile& profile) {
+  return GetSpeechRecognitionService(&profile) != nullptr;
+}
+
 SodaHotlSpeechRecognizer::SodaHotlSpeechRecognizer(Profile& profile)
     : SodaHotlSpeechRecognizer(CreateProfileContextBinder(profile)) {}
 

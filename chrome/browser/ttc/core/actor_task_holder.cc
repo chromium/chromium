@@ -85,6 +85,10 @@ actor::TaskId ActorTaskHolder::EnsureTaskCreated() {
   }
 
   if (is_replacement) {
+    // TODO(b/552544497): Remove once task replacement is removed.
+    // HotlValidator relies on the session's actor task not changing while
+    // pending.
+    CHECK(!session_controller_->hotl_manager().HasPendingConfirmation());
     session_controller_->GetJournal().SetTaskId(task_id_);
   }
 

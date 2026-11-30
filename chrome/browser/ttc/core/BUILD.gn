@@ -71,6 +71,7 @@ if (enable_ttc_webui) {
 source_set("core") {
   public = [
     "eval_audio_controller.h",
+    "hotl/hotl_confirmation_args.h",
     "hotl/hotl_speech_recognizer.h",
     "page_context.h",
     "session_controller.h",
@@ -99,9 +100,11 @@ source_set("core") {
     "//components/optimization_guide/core",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/page_content_annotations/content",
+    "//components/tabs:public",
     "//components/ttc/app/public",
     "//content/public/browser",
     "//media",
+    "//ui/gfx/geometry",
     "//url",
   ]
   if (!is_android) {
@@ -126,6 +129,8 @@ source_set("impl") {
     "get_pointer_metrics.h",
     "get_pointer_tool.cc",
     "get_pointer_tool.h",
+    "hotl/hotl_manager.cc",
+    "hotl/hotl_manager.h",
     "hotl/hotl_transcript_matcher.cc",
     "hotl/hotl_transcript_matcher.h",
     "hotl/hotl_validator.cc",

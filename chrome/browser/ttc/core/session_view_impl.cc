@@ -143,6 +143,10 @@ void SessionViewImpl::SaveDebugTrace() {
   delegate().SaveDebugTrace();
 }
 
+void SessionViewImpl::AnswerHotlConfirmationAsync(bool approved) {
+  delegate().AnswerHotlConfirmationAsync(approved);
+}
+
 void SessionViewImpl::OnUiStateChanged(UiState state) {
   overlay_controller_->ApplyUiState(state);
 }

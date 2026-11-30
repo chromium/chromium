@@ -31,6 +31,9 @@ class SodaHotlSpeechRecognizer
   using SpeechRecognitionContextBinder = base::RepeatingCallback<void(
       mojo::PendingReceiver<media::mojom::SpeechRecognitionContext>)>;
 
+  // Returns whether `profile` has a `SpeechRecognitionService` to bind to.
+  static bool IsAvailableForProfile(Profile& profile);
+
   explicit SodaHotlSpeechRecognizer(Profile& profile);
   // Test-only constructor allowing injection of a fake speech recognition
   // context binder without spinning up KeyedServices or testing profiles.

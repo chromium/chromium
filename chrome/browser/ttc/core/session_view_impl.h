@@ -53,6 +53,7 @@ class SessionViewImpl : public SessionView, public TtcViewDelegate {
   void ToggleMicMuted() override;
   bool CanSaveDebugTrace() const override;
   void SaveDebugTrace() override;
+  void AnswerHotlConfirmationAsync(bool approved) override;
 
   OverlayController& overlay_controller_for_testing() {
     return *overlay_controller_;

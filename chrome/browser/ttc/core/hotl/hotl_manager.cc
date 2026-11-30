@@ -1,0 +1,141 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ttc/core/hotl/hotl_manager.h"
+
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+
+#include "base/check.h"
+#include "base/check_deref.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/types/pass_key.h"
+#include "chrome/browser/ttc/core/session_controller_impl.h"
+#include "chrome/browser/ttc/core/states.h"
+#include "chrome/services/speech/buildflags/buildflags.h"
+#include "components/actor/core/journal_details_builder.h"
+#include "components/actor/public/mojom/actor_types.mojom.h"
+#include "components/ttc/app/public/tool_types.h"
+
+#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
+#include "chrome/browser/ttc/core/hotl/soda_hotl_installer.h"
+#endif
+
+namespace ttc {
+
+HotlManager::HotlManager(SessionControllerImpl& session_controller)
+    : session_controller_(session_controller) {
+#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
+  hotl::PrecacheSodaForHotl(CHECK_DEREF(session_controller_->GetProfile()));
+#endif
+}
+
+HotlManager::~HotlManager() = default;
+
+void HotlManager::RequestConfirmation(const HotlConfirmationArgs& args,
+                                      HotlValidator::ResultCallback callback) {
+  if (session_controller_->GetSessionLifecycle() ==
+      SessionLifecycle::kFinished) {
+    session_controller_->GetJournal().Log("TtcHotlConfirmationRejected",
+                                          actor::JournalDetailsBuilder()
+                                              .Add("reason", "session_finished")
+                                              .Build());
+    std::move(callback).Run(HotlValidator::Result::kDenied);
+    return;
+  }
+  CHECK(!validator_);
+  ++confirmation_id_;
+  session_controller_->GetJournal().Log(
+      "TtcHotlConfirmationRequested",
+      actor::JournalDetailsBuilder()
+          .Add("tab_id", args.tab.raw_value())
+          .Add("target_bounds", args.target_bounds.ToString())
+          .Build());
+  validator_ = CreateValidator(
+      base::BindOnce(&HotlManager::OnConfirmationResolved,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+  session_controller_->NotifyHotlConfirmationRequested(
+      base::PassKey<HotlManager>(), args);
+}
+
+void HotlManager::AnswerConfirmationAsync(bool approved) {
+  if (!validator_) {
+    return;
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&HotlManager::AnswerConfirmation,
+                                weak_ptr_factory_.GetWeakPtr(),
+                                confirmation_id_, approved));
+}
+
+void HotlManager::OnSessionFinished(base::PassKey<SessionControllerImpl>) {
+  CancelPendingConfirmation("session_finished");
+}
+
+void HotlManager::OnToolExecutionCompleted(base::PassKey<SessionControllerImpl>,
+                                           const ToolResponse& response) {
+  // A kExecutorBusy response means ToolController rejected an overlapping batch
+  // without running it because another call is still in flight.
+  if (!response.Ok() &&
+      response.error().code == actor::mojom::ActionResultCode::kExecutorBusy) {
+    return;
+  }
+  CancelPendingConfirmation("tool_completed");
+}
+
+void HotlManager::SetValidatorFactoryForTesting(ValidatorFactory factory) {
+  CancelPendingConfirmation("replaced_for_testing");
+  validator_factory_for_testing_ = std::move(factory);
+}
+
+std::unique_ptr<HotlValidator> HotlManager::CreateValidator(
+    HotlValidator::ResultCallback callback) {
+  if (validator_factory_for_testing_) {
+    return validator_factory_for_testing_.Run(
+        session_controller_->conversation(), session_controller_->GetJournal(),
+        std::move(callback));
+  }
+  std::optional<HotlValidator::RecognizerOptions> recognizer_options;
+#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
+  recognizer_options = hotl::MaybeCreateSodaRecognizerOptions(
+      CHECK_DEREF(session_controller_->GetProfile()),
+      session_controller_->conversation());
+#endif
+  return std::make_unique<HotlValidator>(session_controller_->GetJournal(),
+                                         std::move(callback),
+                                         std::move(recognizer_options));
+}
+
+void HotlManager::AnswerConfirmation(uint64_t confirmation_id, bool approved) {
+  if (!validator_ || confirmation_id_ != confirmation_id) {
+    return;
+  }
+  validator_->Answer(approved);
+}
+
+void HotlManager::OnConfirmationResolved(HotlValidator::ResultCallback callback,
+                                         HotlValidator::Result result) {
+  validator_.reset();
+  session_controller_->NotifyHotlConfirmationEnded(
+      base::PassKey<HotlManager>());
+  std::move(callback).Run(result);
+}
+
+void HotlManager::CancelPendingConfirmation(std::string_view reason) {
+  if (!validator_) {
+    return;
+  }
+  session_controller_->GetJournal().Log(
+      "TtcHotlConfirmationCancelled",
+      actor::JournalDetailsBuilder().Add("reason", reason).Build());
+  validator_.reset();
+  session_controller_->NotifyHotlConfirmationEnded(
+      base::PassKey<HotlManager>());
+}
+
+}  // namespace ttc

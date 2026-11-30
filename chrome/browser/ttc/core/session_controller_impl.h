@@ -17,10 +17,12 @@
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "base/types/pass_key.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
 #include "chrome/browser/ttc/app/public/audio_envelope.h"
 #include "chrome/browser/ttc/core/actor_task_holder.h"
 #include "chrome/browser/ttc/core/buildflags.h"
+#include "chrome/browser/ttc/core/hotl/hotl_manager.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/session_end_condition_detector.h"
 #include "chrome/browser/ttc/core/session_journal_impl.h"
@@ -98,6 +100,7 @@ class SessionControllerImpl : public SessionController,
   Speaker GetSpeaker() const override;
   bool CanSaveDebugTrace() const override;
   void SaveDebugTrace() override;
+  void AnswerHotlConfirmationAsync(bool approved) override;
 
   // VoiceFocusedContentsTracker::Observer implementation:
   void OnVoiceFocusedContentsChanged(
@@ -117,6 +120,11 @@ class SessionControllerImpl : public SessionController,
   // pointing. See Observer::OnPointerLocationsReported().
   void NotifyPointerLocationsReported(base::span<const gfx::Point> points);
 
+  // Notifies observers of Human-on-the-Loop (HOTL) confirmation prompts.
+  void NotifyHotlConfirmationRequested(base::PassKey<HotlManager>,
+                                       const HotlConfirmationArgs& args);
+  void NotifyHotlConfirmationEnded(base::PassKey<HotlManager>);
+
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
   // Traces tool calls for the TTC debug tools. Null unless they're enabled.
   TtcToolCallTracer* tool_call_tracer() { return tool_call_tracer_.get(); }
@@ -124,6 +132,7 @@ class SessionControllerImpl : public SessionController,
 
   SessionView& session_view() { return CHECK_DEREF(session_view_.get()); }
   Conversation& conversation() { return CHECK_DEREF(conversation_.get()); }
+  HotlManager& hotl_manager() { return hotl_manager_; }
   TtcPageContextMonitor* page_context_monitor_for_testing() {
     return page_context_monitor_.get();
   }
@@ -202,6 +211,10 @@ class SessionControllerImpl : public SessionController,
 
   // The transcripts of the current exchange.
   TranscriptTracker transcript_tracker_;
+
+  // Declared after `conversation_` and `journal_` so any active HotlValidator
+  // clears its audio sink and ends its journal entry before they are destroyed.
+  HotlManager hotl_manager_;
 
   // Declared after `observers_` because they hold `ScopedObservation`s on
   // `this` whose destructors call `RemoveObserver()`, accessing `observers_`.

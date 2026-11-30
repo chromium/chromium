@@ -5,6 +5,7 @@
 #include "chrome/browser/ttc/core/hotl/soda_hotl_installer.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -19,6 +20,7 @@
 #include "chrome/browser/speech/speech_recognition_service.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
 #include "chrome/browser/ttc/core/features.h"
+#include "chrome/browser/ttc/core/hotl/hotl_validator.h"
 #include "chrome/browser/ttc/core/hotl/soda_hotl_speech_recognizer.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/test_utils.h"
@@ -257,6 +259,58 @@ TEST_F(SodaHotlInstallerTest, SkipsSodaInstallWhenHotlFlagDisabled) {
 
   service_->StartSession();
   service_->EndSession();
+}
+
+TEST_F(SodaHotlInstallerTest,
+       MaybeCreateSodaRecognizerOptionsChecksAvailabilityAndLanguageMatch) {
+  if (!speech::IsOnDeviceSpeechRecognitionSupported()) {
+    GTEST_SKIP();
+  }
+  ProfileKeyedServiceFactory* speech_factory = nullptr;
+#if BUILDFLAG(ENABLE_BROWSER_SPEECH_SERVICE)
+  speech_factory = SpeechRecognitionServiceFactory::GetInstanceForTest();
+#elif BUILDFLAG(IS_CHROMEOS)
+  speech_factory = CrosSpeechRecognitionServiceFactory::GetInstanceForTest();
+#else
+  GTEST_SKIP();
+#endif
+
+  const std::string original_locale =
+      TestingBrowserProcess::GetGlobal()->GetApplicationLocale();
+  base::ScopedClosureRunner restore_locale(base::BindOnce(
+      [](std::string locale) {
+        TestingBrowserProcess::GetGlobal()->SetApplicationLocale(locale);
+      },
+      original_locale));
+  TestingBrowserProcess::GetGlobal()->SetApplicationLocale("en-US");
+
+  testing::NiceMock<MockConversation> conversation;
+
+  // Missing SpeechRecognitionService falls back to button-only mode.
+  speech_factory->SetTestingFactory(&profile_, {});
+  profile_.GetPrefs()->SetString(prefs::kLiveCaptionLanguageCode, "en-GB");
+  EXPECT_FALSE(SodaHotlSpeechRecognizer::IsAvailableForProfile(profile_));
+  EXPECT_FALSE(
+      MaybeCreateSodaRecognizerOptions(profile_, conversation).has_value());
+
+  speech_factory->SetTestingFactoryAndUse(
+      &profile_,
+      base::BindRepeating(
+          [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            return std::make_unique<StubSpeechRecognitionService>();
+          }));
+
+  // Matching language subtag ("en-GB" vs "en-US") enables speech recognition.
+  std::optional<HotlValidator::RecognizerOptions> matching =
+      MaybeCreateSodaRecognizerOptions(profile_, conversation);
+  ASSERT_TRUE(matching.has_value());
+  EXPECT_EQ(matching->locale, "en-GB");
+  EXPECT_NE(matching->recognizer, nullptr);
+
+  // Mismatched language ("fr-CA" vs "en-US") falls back to button-only mode.
+  profile_.GetPrefs()->SetString(prefs::kLiveCaptionLanguageCode, "fr-CA");
+  EXPECT_FALSE(
+      MaybeCreateSodaRecognizerOptions(profile_, conversation).has_value());
 }
 
 }  // namespace

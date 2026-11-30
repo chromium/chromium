@@ -58,6 +58,7 @@ class FakeTtcViewDelegate : public TtcViewDelegate {
   void ToggleMicMuted() override { ++toggle_mic_muted_count_; }
   bool CanSaveDebugTrace() const override { return false; }
   void SaveDebugTrace() override {}
+  void AnswerHotlConfirmationAsync(bool approved) override {}
 
  private:
   int end_session_count_ = 0;

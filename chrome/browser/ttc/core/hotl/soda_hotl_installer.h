@@ -5,8 +5,10 @@
 #ifndef CHROME_BROWSER_TTC_CORE_HOTL_SODA_HOTL_INSTALLER_H_
 #define CHROME_BROWSER_TTC_CORE_HOTL_SODA_HOTL_INSTALLER_H_
 
+#include <optional>
 #include <string>
 
+#include "chrome/browser/ttc/core/hotl/hotl_validator.h"
 #include "chrome/services/speech/buildflags/buildflags.h"
 
 #if !BUILDFLAG(ENABLE_SPEECH_SERVICE)
@@ -15,6 +17,10 @@
 #endif
 
 class Profile;
+
+namespace ttc {
+class Conversation;
+}  // namespace ttc
 
 namespace ttc::hotl {
 
@@ -29,6 +35,11 @@ std::string GetHotlRecognitionLanguage(Profile& profile);
 // on-device speech recognition is supported. If the target language pack is
 // already installed, refreshes its 30-day uninstallation timer.
 void PrecacheSodaForHotl(Profile& profile);
+
+// Returns SODA speech-recognition options for `HotlValidator` when on-device
+// speech recognition is available for `profile` and matches the UI language.
+std::optional<HotlValidator::RecognizerOptions>
+MaybeCreateSodaRecognizerOptions(Profile& profile, Conversation& conversation);
 
 }  // namespace ttc::hotl
 
