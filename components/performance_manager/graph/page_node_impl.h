@@ -381,10 +381,9 @@ class PageNodeImpl
       loading_state_ GUARDED_BY_CONTEXT(sequence_checker_);
   // Whether the current (or most recent) load was initiated by the browser or
   // by a renderer with transient user activation, or is a client redirect that
-  // continues such a load. Maintained by
-  // PerformanceManagerTabHelper from primary main frame navigations. Defaults
-  // to true so that a page whose load start wasn't observed keeps being treated
-  // as a user-intended load.
+  // continues such a load. Maintained by PageLoadTrackerDecorator from primary
+  // main frame navigations. Defaults to true so that a page whose load start
+  // wasn't observed keeps being treated as a user-intended load.
   ObservedProperty::NotifiesOnlyOnChanges<
       bool,
       &PageNodeObserver::OnIsUserOrBrowserInitiatedLoadChanged>

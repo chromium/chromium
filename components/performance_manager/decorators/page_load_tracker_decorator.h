@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_PERFORMANCE_MANAGER_DECORATORS_PAGE_LOAD_TRACKER_DECORATOR_H_
 #define COMPONENTS_PERFORMANCE_MANAGER_DECORATORS_PAGE_LOAD_TRACKER_DECORATOR_H_
 
+#include "base/time/tick_clock.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "components/performance_manager/decorators/page_load_tracker_decorator_data.h"
@@ -55,6 +56,10 @@ class PageLoadTrackerDecorator : public FrameNodeObserver,
 
   // ProcessNodeObserver implementation:
   void OnMainThreadTaskLoadIsLow(const ProcessNode* process_node) override;
+
+  // Overrides the clock used to detect client redirects. Passing nullptr
+  // restores the default clock.
+  static void SetTickClockForTesting(const base::TickClock* tick_clock);
 
  protected:
   friend class PageLoadTrackerDecoratorTest;

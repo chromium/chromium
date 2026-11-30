@@ -4,6 +4,8 @@
 
 #include "components/performance_manager/decorators/page_load_tracker_decorator.h"
 
+#include <string>
+
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "components/performance_manager/graph/frame_node_impl.h"
@@ -13,6 +15,8 @@
 #include "components/performance_manager/test_support/performance_manager_test_harness.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/test_renderer_host.h"
+#include "net/base/net_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -319,6 +323,222 @@ TEST_F(PageLoadTrackerDecoratorTest, IsIdling) {
   // And should stay false if main thread task also goes low again.
   proc_node->SetMainThreadTaskLoadIsLow(false);
   EXPECT_FALSE(IsIdling(page_node));
+}
+
+namespace {
+
+constexpr char kUrl1[] = "https://example1.com/";
+constexpr char kUrl2[] = "https://example2.com/";
+constexpr char kUrl3[] = "https://example3.com/";
+constexpr char kUrl4[] = "https://example4.com/";
+constexpr char kUrl5[] = "https://example5.com/";
+
+// Longer than the window during which a renderer-initiated navigation is
+// treated as a client redirect of the current document.
+constexpr base::TimeDelta kLongerThanClientRedirectWindow = base::Seconds(11);
+
+// Shorter than that window.
+constexpr base::TimeDelta kShorterThanClientRedirectWindow = base::Seconds(5);
+
+}  // namespace
+
+TEST_F(PageLoadTrackerDecoratorTest, UserOrBrowserInitiatedLoad) {
+  auto* page_node = GetPageNode();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             GURL(kUrl1));
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+  task_environment()->FastForwardBy(kLongerThanClientRedirectWindow);
+
+  // A renderer-initiated navigation without user activation is not
+  // user-initiated, as soon as it starts.
+  auto navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kUrl2), main_rfh());
+  navigation->SetHasUserGesture(false);
+  navigation->Start();
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
+  navigation->Commit();
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
+
+  // A renderer-initiated navigation with user activation is user-initiated.
+  navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kUrl3), main_rfh());
+  navigation->SetHasUserGesture(true);
+  navigation->Start();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+  navigation->Commit();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+
+  // A browser-initiated navigation is user-initiated, even without a gesture.
+  task_environment()->FastForwardBy(kLongerThanClientRedirectWindow);
+  navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kUrl4), main_rfh());
+  navigation->SetHasUserGesture(false);
+  navigation->Commit();
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
+  navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL(kUrl5), web_contents());
+  navigation->SetHasUserGesture(false);
+  navigation->Commit();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+}
+
+TEST_F(PageLoadTrackerDecoratorTest, UserOrBrowserInitiatedLoadRevertsOnAbort) {
+  auto* page_node = GetPageNode();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             GURL(kUrl1));
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+  task_environment()->FastForwardBy(kLongerThanClientRedirectWindow);
+
+  // An aborted navigation restores the value of the current document.
+  auto navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kUrl2), main_rfh());
+  navigation->SetHasUserGesture(false);
+  navigation->Start();
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
+  navigation->AbortFromRenderer();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+}
+
+// Tests that when navigations overlap, the page follows the most recently
+// started one, even if an older one commits in the meantime.
+TEST_F(PageLoadTrackerDecoratorTest,
+       UserOrBrowserInitiatedLoadFollowsLatestNavigation) {
+  auto* page_node = GetPageNode();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             GURL(kUrl1));
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+  task_environment()->FastForwardBy(kLongerThanClientRedirectWindow);
+
+  // An unsolicited renderer-initiated navigation gets ready to commit.
+  auto older_navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kUrl2), main_rfh());
+  older_navigation->SetHasUserGesture(false);
+  older_navigation->ReadyToCommit();
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
+
+  // A browser-initiated navigation starts before the older one commits.
+  auto newer_navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL(kUrl3), web_contents());
+  newer_navigation->Start();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+
+  // The older navigation committing doesn't affect the newer navigation's
+  // value.
+  older_navigation->Commit();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+
+  // When the newer navigation doesn't commit, the page reverts to the value of
+  // the document committed by the older navigation.
+  newer_navigation->Fail(net::ERR_ABORTED);
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
+}
+
+// Tests that when the newest of overlapping navigations fails while an older
+// one is still pending, the page follows the older one.
+TEST_F(PageLoadTrackerDecoratorTest,
+       UserOrBrowserInitiatedLoadFallsBackToOlderPendingNavigation) {
+  auto* page_node = GetPageNode();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             GURL(kUrl1));
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+  task_environment()->FastForwardBy(kLongerThanClientRedirectWindow);
+
+  // An unsolicited renderer-initiated navigation gets ready to commit.
+  auto older_navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kUrl2), main_rfh());
+  older_navigation->SetHasUserGesture(false);
+  older_navigation->ReadyToCommit();
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
+
+  // A browser-initiated navigation starts, then fails while the older one is
+  // still pending.
+  auto newer_navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL(kUrl3), web_contents());
+  newer_navigation->Start();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+  newer_navigation->Fail(net::ERR_ABORTED);
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
+
+  older_navigation->Commit();
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
+}
+
+TEST_F(PageLoadTrackerDecoratorTest,
+       UserOrBrowserInitiatedLoadIgnoresSameDocumentAndSubframes) {
+  auto* page_node = GetPageNode();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             GURL(kUrl1));
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+  task_environment()->FastForwardBy(kLongerThanClientRedirectWindow);
+
+  // A same-document navigation without user activation doesn't load a page.
+  auto navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(std::string(kUrl1) + "#ref"), main_rfh());
+  navigation->SetHasUserGesture(false);
+  navigation->CommitSameDocument();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+
+  // Neither does a subframe navigation.
+  content::RenderFrameHost* child =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("child");
+  navigation =
+      content::NavigationSimulator::CreateRendererInitiated(GURL(kUrl2), child);
+  navigation->SetHasUserGesture(false);
+  navigation->Commit();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+}
+
+// Tests that a renderer-initiated navigation without user activation that
+// starts shortly after a user- or browser-initiated document committed is
+// treated as a client redirect, and inherits that document's value. This also
+// applies to each hop of a chain of client redirects.
+TEST_F(PageLoadTrackerDecoratorTest,
+       UserOrBrowserInitiatedLoadInheritedByClientRedirects) {
+  auto* page_node = GetPageNode();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             GURL(kUrl1));
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+
+  // First hop.
+  task_environment()->FastForwardBy(kShorterThanClientRedirectWindow);
+  auto navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kUrl2), main_rfh());
+  navigation->SetHasUserGesture(false);
+  navigation->Start();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+  navigation->Commit();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+
+  // Second hop. The window restarts when each hop commits.
+  task_environment()->FastForwardBy(kShorterThanClientRedirectWindow);
+  navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kUrl3), main_rfh());
+  navigation->SetHasUserGesture(false);
+  navigation->Start();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+  navigation->Commit();
+  EXPECT_TRUE(page_node->IsUserOrBrowserInitiatedLoad());
+
+  // A navigation that starts after the window isn't a client redirect.
+  task_environment()->FastForwardBy(kLongerThanClientRedirectWindow);
+  navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kUrl4), main_rfh());
+  navigation->SetHasUserGesture(false);
+  navigation->Start();
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
+  navigation->Commit();
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
+
+  // A client redirect of a document that wasn't user- or browser-initiated
+  // inherits that document's value.
+  task_environment()->FastForwardBy(kShorterThanClientRedirectWindow);
+  navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kUrl5), main_rfh());
+  navigation->SetHasUserGesture(false);
+  navigation->Start();
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
+  navigation->Commit();
+  EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
 }
 
 }  // namespace performance_manager
