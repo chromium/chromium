@@ -101,7 +101,6 @@
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
 #include "components/safe_browsing/core/browser/db/fake_database_manager.h"
-#include "components/safe_browsing/core/common/features.h"
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -1414,27 +1413,10 @@ class ExecutionEngineUrlGatingSafeBrowsingBrowserTest
         dangerous_url, safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_MALWARE);
   }
 
-  void AddPhishingUrl(const GURL& phishing_url) {
-    fake_safe_browsing_database_manager_->AddDangerousUrl(
-        phishing_url, safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_PHISHING);
-  }
-
  private:
   scoped_refptr<safe_browsing::FakeSafeBrowsingDatabaseManager>
       fake_safe_browsing_database_manager_;
   safe_browsing::TestSafeBrowsingServiceFactory safe_browsing_factory_;
-};
-
-class ExecutionEngineUrlGatingDelayedWarningBrowserTest
-    : public ExecutionEngineUrlGatingSafeBrowsingBrowserTest {
- public:
-  ExecutionEngineUrlGatingDelayedWarningBrowserTest() {
-    scoped_feature_list_.InitAndEnableFeature(safe_browsing::kDelayedWarnings);
-  }
-  ~ExecutionEngineUrlGatingDelayedWarningBrowserTest() override = default;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 class ExecutionEngineUrlGatingNoSafetyChecksBrowserTest
@@ -1453,14 +1435,6 @@ IN_PROC_BROWSER_TEST_F(ExecutionEngineUrlGatingSafeBrowsingBrowserTest,
       embedded_https_test_server().GetURL("c.com", "/title1.html");
   AddDangerousUrl(dangerous_url);
   CheckUrl(dangerous_url, false);
-}
-
-IN_PROC_BROWSER_TEST_F(ExecutionEngineUrlGatingDelayedWarningBrowserTest,
-                       BlockPhishingSiteWithDelayedWarning) {
-  const GURL phishing_url =
-      embedded_https_test_server().GetURL("c.com", "/title1.html");
-  AddPhishingUrl(phishing_url);
-  CheckUrl(phishing_url, false);
 }
 
 IN_PROC_BROWSER_TEST_F(ExecutionEngineUrlGatingSafeBrowsingBrowserTest,

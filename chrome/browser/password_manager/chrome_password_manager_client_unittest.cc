@@ -36,8 +36,6 @@
 #include "chrome/browser/password_manager/mock_chrome_password_change_service.h"
 #include "chrome/browser/password_manager/password_change_delegate_mock.h"
 #include "chrome/browser/password_manager/password_change_service_factory.h"
-#include "chrome/browser/safe_browsing/interstitials/user_interaction_observer.h"
-#include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
 #include "chrome/browser/ui/passwords/password_cross_domain_confirmation_popup_controller_impl.h"
@@ -84,7 +82,6 @@
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/sessions/content/content_record_password_state.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -450,9 +447,7 @@ class ChromePasswordManagerClientTest : public ChromeRenderViewHostTestHarness {
  public:
   ChromePasswordManagerClientTest()
       : ChromeRenderViewHostTestHarness(
-            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
-    scoped_feature_list_.InitAndEnableFeature(safe_browsing::kDelayedWarnings);
-  }
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
   ~ChromePasswordManagerClientTest() override = default;
 
   void SetUp() override;
@@ -509,7 +504,6 @@ class ChromePasswordManagerClientTest : public ChromeRenderViewHostTestHarness {
  private:
   autofill::test::AutofillUnitTestEnvironment autofill_environment_{
       {.disable_server_communication = true}};
-  base::test::ScopedFeatureList scoped_feature_list_;
 #if BUILDFLAG(IS_ANDROID)
   std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting>
       window_android_ = ui::WindowAndroid::CreateForTesting();
@@ -1895,35 +1889,6 @@ TEST_F(ChromePasswordManagerClientTest,
   PasswordManagerClient* mojom_client = client;
   mojom_client->CheckSafeBrowsingReputation(GURL("http://foo.com/submit"),
                                             GURL("http://foo.com/iframe.html"));
-}
-
-// SafeBrowsing Delayed Warnings experiment can delay certain SafeBrowsing
-// warnings until user interaction. This test checks that when a SafeBrowsing
-// warning is delayed, password saving and filling is disabled on the page.
-TEST_F(ChromePasswordManagerClientTest,
-       SavingAndFillingDisabledConditionsDelayedWarnings) {
-  std::unique_ptr<WebContents> test_web_contents(
-      content::WebContentsTester::CreateTestWebContents(
-          web_contents()->GetBrowserContext(), nullptr));
-
-  // Warnings are delayed until the user interacts with the page. This is
-  // achieved by attaching an observer (SafeBrowsingUserInteractionObserver) to
-  // the current WebContents. Create an observer and attach it to simulate a
-  // delayed warning.
-  auto ui_manager =
-      base::MakeRefCounted<safe_browsing::TestSafeBrowsingUIManager>();
-  security_interstitials::UnsafeResource resource;
-  safe_browsing::SafeBrowsingUserInteractionObserver::CreateForWebContents(
-      test_web_contents.get(), resource, ui_manager);
-  autofill::ChromeAutofillClient::CreateForWebContents(test_web_contents.get());
-  MockChromePasswordManagerClient* client =
-      MockChromePasswordManagerClient::CreateForWebContentsAndGet(
-          test_web_contents.get());
-  ON_CALL(*client, GetMainFrameCertStatus()).WillByDefault(Return(0));
-  // Saving is disabled when the page has a delayed SafeBrowsing warning.
-  const GURL kUrlOn("https://accounts.google.com");
-  EXPECT_FALSE(client->IsSavingAndFillingEnabled(url::Origin::Create(kUrlOn)));
-  EXPECT_FALSE(client->IsFillingEnabled(url::Origin::Create(kUrlOn)));
 }
 #endif
 

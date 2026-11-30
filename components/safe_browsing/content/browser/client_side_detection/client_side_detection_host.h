@@ -177,8 +177,6 @@ class ClientSideDetectionHost
    public:
     virtual ~Delegate() = default;
 
-    // Returns whether there is a SafeBrowsingUserInteractionObserver available.
-    virtual bool HasSafeBrowsingUserInteractionObserver() = 0;
     virtual scoped_refptr<SafeBrowsingDatabaseManager>
     GetSafeBrowsingDBManager() = 0;
     virtual scoped_refptr<BaseUIManager> GetSafeBrowsingUIManager() = 0;

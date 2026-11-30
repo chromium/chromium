@@ -882,7 +882,6 @@ void UserMediaRequest::Fail(Result error, const String& message) {
     case Result::PERMISSION_DENIED:
     case Result::PERMISSION_DENIED_BY_SYSTEM:
     case Result::PERMISSION_DISMISSED:
-    case Result::SAFE_BROWSING_OBSERVER:
     case Result::INVALID_DEVICE_TYPE_REQUEST:
     case Result::ANDROID_CANT_REQUEST_PERMISSION:
     case Result::PERMISSION_DENIED_BY_EMBEDDER_CONTEXT:

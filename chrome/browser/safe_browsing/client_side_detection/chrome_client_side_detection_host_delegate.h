@@ -36,7 +36,6 @@ class ChromeClientSideDetectionHostDelegate
   ~ChromeClientSideDetectionHostDelegate() override;
 
   // ClientSideDetectionHost::Delegate implementation.
-  bool HasSafeBrowsingUserInteractionObserver() override;
   scoped_refptr<SafeBrowsingDatabaseManager> GetSafeBrowsingDBManager()
       override;
   scoped_refptr<BaseUIManager> GetSafeBrowsingUIManager() override;

@@ -287,7 +287,6 @@ String ErrorCodeToString(MediaStreamRequestResult result) {
     case MediaStreamRequestResult::CAPTURE_NOT_ALLOWED_BY_POLICY:
     case MediaStreamRequestResult::PERMISSION_DENIED_BY_EMBEDDER_CONTEXT:
     case MediaStreamRequestResult::DLP_PERMISSION_DENIED:
-    case MediaStreamRequestResult::SAFE_BROWSING_OBSERVER:
     case MediaStreamRequestResult::PERMISSION_DENIED_BY_CONTROLLER:
       return "Permission denied";
     case MediaStreamRequestResult::PERMISSION_DISMISSED:

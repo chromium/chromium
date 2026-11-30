@@ -22811,7 +22811,7 @@ from previous Chrome versions.
   <int value="34" label="Invalid Extension type request (AbortError)"/>
   <int value="35" label="Captured tab destroyed (AbortError)"/>
   <int value="36" label="Capture not enabled (AbortError)"/>
-  <int value="37" label="Safe browsing observer (NotAllowedError)"/>
+  <int value="37" label="(Obsolete) Safe browsing observer (NotAllowedError)"/>
   <int value="38"
       label="Capture from background page (Mac) (InvalidStateError)"/>
   <int value="39" label="Capture not allowed for long domains (AbortError)"/>

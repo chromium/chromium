@@ -151,9 +151,9 @@ class ExecutionEngine : public ToolDelegate,
     kAllowBySafetyChecksDisabled = 9,
     // Blocked because the destination was an error document.
     kBlockByTabErrorDocument = 10,
-    // Blocked by SafeBrowsing tab observer.
-    kBlockByTabSafeBrowsingObserver = 11,
-    kMaxValue = kBlockByTabSafeBrowsingObserver,
+    // Deprecated: Blocked by SafeBrowsing tab observer.
+    kDeprecatedBlockByTabSafeBrowsingObserver = 11,
+    kMaxValue = kDeprecatedBlockByTabSafeBrowsingObserver,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:GatingDecision)
 

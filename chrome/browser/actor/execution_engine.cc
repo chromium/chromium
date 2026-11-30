@@ -122,7 +122,6 @@
 #include "url/origin.h"
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/interstitials/user_interaction_observer.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #endif
 
@@ -149,7 +148,6 @@ enum class ActorCustomPredicate {
   kSafeBrowsing,
   kSafetyChecksDisabled,
   kTabErrorDocument,
-  kTabSafeBrowsingObserver,
   kDangerousMimeType,
   kRequireHttpsOrHttpOrNtp,
 };
@@ -178,8 +176,6 @@ constexpr std::string_view ActorCustomPredicateToString(
       return "actor_safety_checks_disabled";
     case ActorCustomPredicate::kTabErrorDocument:
       return "actor_tab_error_document_check";
-    case ActorCustomPredicate::kTabSafeBrowsingObserver:
-      return "actor_tab_safe_browsing_observer_check";
     case ActorCustomPredicate::kDangerousMimeType:
       return "actor_dangerous_mime_type_check";
     case ActorCustomPredicate::kRequireHttpsOrHttpOrNtp:
@@ -276,9 +272,8 @@ struct NavigationResponseContext : public OriginGatingDecisionContext {
   std::optional<std::string> response_mime_type;
 };
 
-// Context for page-action gating. Carries the tab's WebContents so that the
-// tab-specific predicates (error document, SafeBrowsing observer) can inspect
-// it.
+// Context for page-action gating. Carries the tab's `WebContents` so that
+// tab-specific predicates (e.g., error document) can inspect it.
 struct PageActionGatingContext : public OriginGatingDecisionContext {
   explicit PageActionGatingContext(
       base::WeakPtr<content::WebContents> web_contents,
@@ -314,25 +309,6 @@ origin_gating::Decision RequireHttpsOrHttpOrNtp(
     return origin_gating::Decision::kNoDecision;
   }
   return origin_gating::Decision::kBlocked;
-}
-
-// Blocks acting on a tab that has a pending SafeBrowsing delayed warning. The
-// SafeBrowsing Delayed Warnings experiment can delay some SafeBrowsing warnings
-// until user interaction; such a page has a user interaction observer attached.
-origin_gating::Decision BlockSafeBrowsingWarningIfSafetyChecksEnabled(
-    origin_gating::GatingDecisionContext* context,
-    const GateableEvent& event) {
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  content::WebContents* web_contents =
-      static_cast<const PageActionGatingContext*>(context)->web_contents.get();
-  if (web_contents &&
-      safe_browsing::SafeBrowsingUserInteractionObserver::FromWebContents(
-          web_contents) &&
-      !IsActorSafetyCheckDisabled()) {
-    return origin_gating::Decision::kBlocked;
-  }
-#endif
-  return origin_gating::Decision::kNoDecision;
 }
 
 bool IsDangerousMimeType(std::string_view mime_type) {
@@ -724,9 +700,6 @@ ExecutionEngine::GatingDecision MapGatingDecisionToEngineDecision(
           return ExecutionEngine::GatingDecision::kAllowBySafetyChecksDisabled;
         case ActorCustomPredicate::kTabErrorDocument:
           return ExecutionEngine::GatingDecision::kBlockByTabErrorDocument;
-        case ActorCustomPredicate::kTabSafeBrowsingObserver:
-          return ExecutionEngine::GatingDecision::
-              kBlockByTabSafeBrowsingObserver;
         case ActorCustomPredicate::kRequireHttpsOrHttpOrNtp:
           // Unreachable because `MapGatingDecisionToEngineDecision` is only
           // called for navigation response events, while
@@ -786,8 +759,6 @@ MayActOnUrlBlockReason MapGatingDecisionToBlockReason(
           return MayActOnUrlBlockReason::kSafeBrowsing;
         case ActorCustomPredicate::kTabErrorDocument:
           return MayActOnUrlBlockReason::kTabIsErrorDocument;
-        case ActorCustomPredicate::kTabSafeBrowsingObserver:
-          return MayActOnUrlBlockReason::kSafeBrowsing;
         case ActorCustomPredicate::kRequireHttpsOrHttpOrNtp:
           return ProfileIOData::IsHandledURL(url)
                      ? MayActOnUrlBlockReason::kWrongScheme
@@ -895,10 +866,6 @@ std::vector<origin_gating::PredicateConfiguration> CreateOriginGatingPredicates(
   std::vector<origin_gating::PredicateConfiguration> predicates({
       {CustomPredicate(base::BindRepeating(&BlockTabErrorDocument),
                        ActorCustomPredicate::kTabErrorDocument),
-       {GateableEvent::kPageAction}},
-      {CustomPredicate(
-           base::BindRepeating(&BlockSafeBrowsingWarningIfSafetyChecksEnabled),
-           ActorCustomPredicate::kTabSafeBrowsingObserver),
        {GateableEvent::kPageAction}},
       // If localhost should be treated as sensitive, only
       // auto-allow for navigation requests.

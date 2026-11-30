@@ -363,13 +363,6 @@ class ClientSideDetectionHost::ShouldClassifyUrlRequest {
           PreClassificationCheckResult::NO_CLASSIFY_ALLOWLISTED_BY_POLICY);
     }
 
-    // If the tab has a delayed warning, ignore this second verdict. We don't
-    // want to immediately undelay a page that's already blocked as phishy.
-    if (host_ && host_->delegate_->HasSafeBrowsingUserInteractionObserver()) {
-      DontClassifyForPhishing(
-          PreClassificationCheckResult::NO_CLASSIFY_HAS_DELAYED_WARNING);
-    }
-
     // We lookup the csd-allowlist before we lookup the cache because
     // a URL may have recently been allowlisted.  If the URL matches
     // the csd-allowlist we won't start phishing classification.

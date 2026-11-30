@@ -15,7 +15,6 @@
 #include "chrome/browser/safe_browsing/client_side_detection/intelligent_scan_delegate/client_side_detection_intelligent_scan_delegate_factory.h"
 #include "chrome/browser/safe_browsing/gemini_antiscam_protection/gemini_antiscam_protection_service.h"
 #include "chrome/browser/safe_browsing/gemini_antiscam_protection/gemini_antiscam_protection_service_factory.h"
-#include "chrome/browser/safe_browsing/interstitials/user_interaction_observer.h"
 #include "chrome/browser/safe_browsing/navigation_observer/safe_browsing_navigation_observer_manager_factory.h"
 #include "chrome/browser/safe_browsing/safe_browsing_service.h"
 #include "chrome/browser/safe_browsing/verdict_cache_manager_factory.h"
@@ -23,6 +22,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/content/browser/client_side_detection/client_side_detection_host.h"
 #include "components/safe_browsing/content/browser/client_side_detection/client_side_detection_service.h"
+#include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
 #include "components/safe_browsing/content/browser/navigation_observer/safe_browsing_navigation_observer_manager.h"
 #include "components/safe_browsing/core/browser/db/database_manager.h"
 #include "components/safe_browsing/core/browser/sync/safe_browsing_primary_account_token_fetcher.h"
@@ -139,11 +139,6 @@ ChromeClientSideDetectionHostDelegate::ChromeClientSideDetectionHostDelegate(
     : web_contents_(web_contents) {}
 ChromeClientSideDetectionHostDelegate::
     ~ChromeClientSideDetectionHostDelegate() = default;
-
-bool ChromeClientSideDetectionHostDelegate::
-    HasSafeBrowsingUserInteractionObserver() {
-  return SafeBrowsingUserInteractionObserver::FromWebContents(web_contents_);
-}
 
 scoped_refptr<SafeBrowsingDatabaseManager>
 ChromeClientSideDetectionHostDelegate::GetSafeBrowsingDBManager() {

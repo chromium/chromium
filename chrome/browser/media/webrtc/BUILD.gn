@@ -152,10 +152,10 @@ source_set("webrtc") {
     "//chrome/browser/media/prefs",
     "//chrome/browser/permissions/system",
     "//chrome/browser/picture_in_picture",
+    "//chrome/browser/policy",
     "//chrome/browser/policy:policy_util",
     "//chrome/browser/profiles:profile_manager",
     "//chrome/browser/profiles:profile_util",
-    "//chrome/browser/safe_browsing",
     "//chrome/browser/status_icons",
     "//chrome/browser/ui:screen_capture_notification_ui",
     "//chrome/browser/ui:simple_message_box_headers",
@@ -339,6 +339,10 @@ source_set("webrtc") {
       "multi_capture/multi_capture_usage_indicator_service_factory.cc",
       "multi_capture/multi_capture_usage_indicator_service_factory.h",
       "window_icon_util_chromeos.cc",
+    ]
+    public_deps += [
+      "//chrome/browser/notifications",
+      "//components/session_manager/core",
     ]
     deps += [
       "//ash",

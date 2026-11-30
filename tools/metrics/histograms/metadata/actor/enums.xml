@@ -513,7 +513,7 @@ chromium-metrics-reviews@google.com.
   <int value="8" label="kSafeBrowsing"/>
   <int value="9" label="kSafetyChecksDisabled"/>
   <int value="10" label="kTabErrorDocument"/>
-  <int value="11" label="kTabSafeBrowsingObserver"/>
+  <int value="11" label="(Obsolete) kTabSafeBrowsingObserver"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/actor/execution_engine.h:GatingDecision) -->
