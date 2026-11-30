@@ -56,6 +56,7 @@
 #include "extensions/common/extension_set.h"
 #include "extensions/common/extension_urls.h"
 #include "extensions/common/mojom/context_type.mojom.h"
+#include "extensions/common/mojom/extra_response_data.mojom.h"
 #include "extensions/common/mojom/response_wrapper.mojom.h"
 #include "extensions/common/trace_util.h"
 #include "mojo/public/cpp/bindings/message.h"

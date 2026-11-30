@@ -22,6 +22,7 @@
 #include "extensions/browser/background_script_executor.h"
 #include "extensions/browser/extension_host_test_helper.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/mojom/view_type.mojom-shared.h"
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"

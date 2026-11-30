@@ -27,6 +27,7 @@
 #include "extensions/common/api/messaging/port_context.h"
 #include "extensions/common/api/messaging/signing_certificate.h"
 #include "extensions/common/constants.h"
+#include "extensions/common/mojom/extra_response_data.mojom.h"
 #include "extensions/common/mojom/frame.mojom.h"
 #include "extensions/common/mojom/response_wrapper.mojom.h"
 #include "extensions/common/permissions/permissions_data.h"

@@ -33,6 +33,7 @@
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/mojom/context_type.mojom.h"
+#include "extensions/common/mojom/extra_response_data.mojom.h"
 #include "extensions/common/mojom/frame.mojom.h"
 #include "extensions/common/mojom/response_wrapper.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"

@@ -23,6 +23,7 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension_builder.h"
+#include "extensions/common/mojom/extra_response_data.mojom.h"
 #include "extensions/common/mojom/response_wrapper.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 

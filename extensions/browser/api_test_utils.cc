@@ -22,6 +22,7 @@
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_function_dispatcher.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/common/mojom/extra_response_data.mojom.h"
 #include "extensions/common/mojom/response_wrapper.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 

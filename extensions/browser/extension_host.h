@@ -23,7 +23,7 @@
 #include "extensions/browser/extension_function_dispatcher.h"
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/common/extension_id.h"
-#include "extensions/common/mojom/view_type.mojom.h"
+#include "extensions/common/mojom/view_type.mojom-forward.h"
 #include "extensions/common/stack_frame.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 

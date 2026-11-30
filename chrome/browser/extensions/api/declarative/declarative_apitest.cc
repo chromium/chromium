@@ -33,6 +33,7 @@
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/mojom/context_type.mojom.h"
+#include "extensions/common/mojom/extra_response_data.mojom.h"
 #include "extensions/common/mojom/frame.mojom.h"
 #include "extensions/common/mojom/response_wrapper.mojom.h"
 #include "extensions/test/extension_test_message_listener.h"
