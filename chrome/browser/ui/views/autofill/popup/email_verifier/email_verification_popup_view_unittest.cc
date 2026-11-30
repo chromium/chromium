@@ -12,10 +12,12 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/ui/autofill/email_verifier/email_verification_popup_controller.h"
 #include "chrome/browser/ui/views/autofill/popup/email_verifier/email_verification_popup_view_impl.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/test_renderer_host.h"
@@ -25,6 +27,9 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_id.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/events/test/event_generator.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size.h"
@@ -38,13 +43,18 @@
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/controls/throbber.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/test/widget_test.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_utils.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
 namespace autofill {
 namespace {
+
+using EmailVerificationPermissionUiStatus =
+    AutofillClient::EmailVerificationPermissionUiStatus;
 
 class EmailVerificationPopupViewTest : public ChromeViewsTestBase {
  public:
@@ -148,9 +158,10 @@ TEST_F(EmailVerificationPopupViewTest, ShowLoadingStateRealView) {
 }
 
 // An `EmailVerificationPopupController::ViewFactoryForTesting` that shows a
-// real popup view in `parent_widget` and stores it in `view_out`. The
-// controller's decision callback is stored in `decision_callback_out` instead
-// of being passed to the view, so that tests can confirm the popup directly.
+// real popup view in `parent_widget` and stores it in `view_out`. If
+// `decision_callback_out` is non-null, the controller's decision callback is
+// stored there instead of being passed to the view, so that tests can confirm
+// the popup directly.
 base::WeakPtr<EmailVerificationPopupView> ShowPopupViewForTesting(
     views::Widget* parent_widget,
     base::WeakPtr<EmailVerificationPopupViewImpl>* view_out,
@@ -162,10 +173,13 @@ base::WeakPtr<EmailVerificationPopupView> ShowPopupViewForTesting(
     const std::u16string& email,
     base::OnceCallback<void(bool)> decision_callback,
     base::RepeatingClosure on_settings_link_clicked) {
-  *decision_callback_out = std::move(decision_callback);
+  if (decision_callback_out) {
+    *decision_callback_out = std::move(decision_callback);
+    decision_callback = base::DoNothing();
+  }
   *view_out = EmailVerificationPopupViewImpl::Show(
       controller, parent_widget, issuer_origin, issuer_logo, email,
-      base::DoNothing(), std::move(on_settings_link_clicked));
+      std::move(decision_callback), std::move(on_settings_link_clicked));
   return *view_out;
 }
 
@@ -196,6 +210,60 @@ TEST_F(EmailVerificationPopupViewTest, IsActiveReflectsWidgetActivation) {
   widget_->Activate();
   ASSERT_TRUE(view);
   EXPECT_FALSE(view->IsActive());
+
+  view->GetWidget()->CloseNow();
+}
+
+// Tests that Esc dismisses the popup without declining it. The popup takes
+// focus when it's shown, so it handles Esc itself rather than relying on the
+// platform to forward the key to the browser window, which Mac doesn't do.
+TEST_F(EmailVerificationPopupViewTest, EscapeDismissesPopup) {
+  EmailVerificationPopupController controller(web_contents());
+  base::WeakPtr<EmailVerificationPopupViewImpl> view;
+  controller.set_view_factory_for_testing(
+      base::BindRepeating(&ShowPopupViewForTesting, widget_.get(), &view,
+                          /*decision_callback_out=*/nullptr));
+  base::test::TestFuture<EmailVerificationPermissionUiStatus> status;
+  controller.Show(gfx::RectF(10, 10, 100, 20) +
+                      web_contents()->GetContainerBounds().OffsetFromOrigin(),
+                  url::Origin::Create(GURL("https://issuer.com")), gfx::Image(),
+                  u"user@example.com", status.GetCallback(), base::DoNothing(),
+                  base::DoNothing());
+  ASSERT_TRUE(view);
+  views::test::WidgetDestroyedWaiter popup_destroyed(view->GetWidget());
+
+  ui::test::EventGenerator generator(GetRootWindow(view->GetWidget()));
+  generator.PressKey(ui::VKEY_ESCAPE, ui::EF_NONE);
+
+  EXPECT_EQ(status.Get(), EmailVerificationPermissionUiStatus::kUserAborted);
+  // The popup's widget closes asynchronously. Wait for it, so that it doesn't
+  // outlive its parent widget.
+  popup_destroyed.Wait();
+}
+
+// Tests that Esc doesn't dismiss the popup while it's loading, like the other
+// dismissals, so that the verification in progress keeps its spinner.
+TEST_F(EmailVerificationPopupViewTest, EscapeIgnoredWhileLoading) {
+  EmailVerificationPopupController controller(web_contents());
+  base::WeakPtr<EmailVerificationPopupViewImpl> view;
+  base::OnceCallback<void(bool)> decision_callback;
+  controller.set_view_factory_for_testing(base::BindRepeating(
+      &ShowPopupViewForTesting, widget_.get(), &view, &decision_callback));
+  controller.Show(gfx::RectF(10, 10, 100, 20) +
+                      web_contents()->GetContainerBounds().OffsetFromOrigin(),
+                  url::Origin::Create(GURL("https://issuer.com")), gfx::Image(),
+                  u"user@example.com", base::DoNothing(), base::DoNothing(),
+                  base::DoNothing());
+  ASSERT_TRUE(view);
+  std::move(decision_callback).Run(/*confirmed=*/true);
+  ASSERT_TRUE(controller.is_loading());
+  ASSERT_TRUE(view->IsActive());
+
+  ui::test::EventGenerator generator(GetRootWindow(view->GetWidget()));
+  generator.PressKey(ui::VKEY_ESCAPE, ui::EF_NONE);
+
+  ASSERT_TRUE(view);
+  EXPECT_TRUE(controller.is_loading());
 
   view->GetWidget()->CloseNow();
 }

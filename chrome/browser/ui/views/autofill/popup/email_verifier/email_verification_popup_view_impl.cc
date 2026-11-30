@@ -13,18 +13,22 @@
 #include "chrome/browser/ui/views/autofill/popup/popup_view_utils.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/elide_url.h"
 #include "components/vector_icons/vector_icons.h"
 #include "net/base/schemeful_site.h"
 #include "skia/ext/image_operations.h"
 #include "ui/accessibility/ax_enums.mojom-shared.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/color/color_id.h"
 #include "ui/events/event.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image.h"
@@ -95,6 +99,10 @@ EmailVerificationPopupViewImpl::EmailVerificationPopupViewImpl(
                     views::Widget::InitParams::Activatable::kYes),
       callback_(std::move(callback)) {
   SetBackground(views::CreateSolidBackground(ui::kColorDropdownBackground));
+  // The popup is activatable, so key presses go to its widget rather than to
+  // the page. Handle Esc here so that it dismisses the popup on every
+  // platform.
+  AddAccelerator(ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE));
 
   views::BoxLayout* box_layout =
       SetLayoutManager(std::make_unique<views::BoxLayout>(
@@ -257,6 +265,17 @@ gfx::Size EmailVerificationPopupViewImpl::CalculatePreferredSize(
                kEmailVerificationMaxWidth);
   return gfx::Size(width,
                    GetLayoutManager()->GetPreferredHeightForWidth(this, width));
+}
+
+bool EmailVerificationPopupViewImpl::AcceleratorPressed(
+    const ui::Accelerator& accelerator) {
+  if (accelerator.key_code() == ui::VKEY_ESCAPE) {
+    // Esc dismisses the popup without declining. The controller ignores this
+    // while the popup is loading, like other dismissals.
+    HideController(SuggestionHidingReason::kUserAborted);
+    return true;
+  }
+  return PopupBaseView::AcceleratorPressed(accelerator);
 }
 
 void EmailVerificationPopupViewImpl::OnConfirm(const ui::Event& event) {

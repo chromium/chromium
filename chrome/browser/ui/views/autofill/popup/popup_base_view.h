@@ -91,6 +91,10 @@ class PopupBaseView : public PopupRowView::AccessibilitySelectionDelegate,
   // Hide the widget and delete |this|.
   void DoHide();
 
+  // Hide the controller of this view. This assumes that doing so will
+  // eventually hide this view in the process.
+  void HideController(SuggestionHidingReason reason);
+
   // Ensure the child views are not rendered beyond the popup border
   // boundaries.
   void UpdateClipPath();
@@ -152,10 +156,6 @@ class PopupBaseView : public PopupRowView::AccessibilitySelectionDelegate,
 
   // Stop observing the widget.
   void RemoveWidgetObservers();
-
-  // Hide the controller of this view. This assumes that doing so will
-  // eventually hide this view in the process.
-  void HideController(SuggestionHidingReason reason);
 
   // Return the web contents related to this.
   content::WebContents* GetWebContents() const;

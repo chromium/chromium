@@ -23,6 +23,7 @@ class Image;
 }
 
 namespace ui {
+class Accelerator;
 class Event;
 }
 
@@ -82,6 +83,7 @@ class EmailVerificationPopupViewImpl : public EmailVerificationPopupView,
   // PopupBaseView:
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
+  bool AcceleratorPressed(const ui::Accelerator& accelerator) override;
 
   views::Throbber* throbber_for_testing();
   views::ImageView* icon_view_for_testing() { return icon_view_; }
