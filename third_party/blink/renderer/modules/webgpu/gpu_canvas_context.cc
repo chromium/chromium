@@ -249,7 +249,6 @@ GPUCanvasContext::GetOrCreateCanvasNon2DResourceProvider() {
         resource_provider_ = CanvasNon2DResourceProvider::Create(
             Host()->Size(), GetSharedImageFormat(), GetAlphaType(),
             GetColorSpace(), swap_buffers_->GetHDRMetadata(),
-            SharedGpuContext::ContextProviderWrapper(),
             swap_buffers_->GetSharedImageUsagesForDisplay() |
                 gpu::SHARED_IMAGE_USAGE_WEBGPU_READ |
                 gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE,

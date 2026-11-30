@@ -473,7 +473,6 @@ ImageBitmapRenderingContext::GetResourceForPushFrame(
       resource_provider_for_offscreen_canvas_ =
           CanvasNon2DResourceProvider::Create(
               image->Size(), format, alpha_type, color_space, hdr_metadata,
-              SharedGpuContext::ContextProviderWrapper(),
               gpu::SHARED_IMAGE_USAGE_DISPLAY_READ,
               blink::BindOnce(&CanvasRenderingContextHost::NotifyGpuContextLost,
                               WrapWeakPersistent(Host())));
