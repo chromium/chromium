@@ -30,6 +30,7 @@ import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.chromium.base.Callback;
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
@@ -186,6 +187,7 @@ public class BookmarkBarCoordinator
         mTabObscuringHandler = tabObscuringHandler;
         mTabObscuringHandler.addObserver(this);
         mResourceManager = resourceManager;
+        mTopControlsStacker = topControlsStacker;
         mFullscreenManager = fullscreenManager;
         mFullscreenManager.addObserver(this);
         mActivityLifecycleDispatcher = activityLifecycleDispatcher;
@@ -341,7 +343,6 @@ public class BookmarkBarCoordinator
                         mBookmarkBarSceneLayer,
                         BookmarkBarSceneLayer::bind);
 
-        mTopControlsStacker = topControlsStacker;
         mTopControlsStacker.addControl(this);
 
         mMediator.setTopMargin(
@@ -381,8 +382,14 @@ public class BookmarkBarCoordinator
         mBookmarkBarSceneLayer.destroy();
     }
 
+    private boolean isCapturingDisabled() {
+        return DeviceInfo.isDesktop()
+                && !ChromeFeatureList.sAndroidToolbarCaptureOnDesktop.isEnabled()
+                && mTopControlsStacker.isScrollingDisabled();
+    }
+
     private void registerResource() {
-        if (mIsResourceRegistered) return;
+        if (mIsResourceRegistered || isCapturingDisabled()) return;
         mResourceManager
                 .getBitmapDynamicResourceLoader()
                 .registerResource(mViewResourceFrameLayout.getId(), mViewResourceAdapter);
@@ -404,6 +411,7 @@ public class BookmarkBarCoordinator
      * has changed, such as after bookmarks are added/removed or reordered.
      */
     public void handleBookmarkBarChange() {
+        if (isCapturingDisabled()) return;
         mViewResourceAdapter.triggerBitmapCapture();
         mViewResourceAdapter.invalidate(null);
         mRequestUpdate.run();
@@ -773,8 +781,9 @@ public class BookmarkBarCoordinator
     }
 
     private void updateSceneLayerVisibility() {
-        // The SceneLayer should never be visible when the bookmark bar is hidden by the user.
-        if (!mShouldBookmarkBarBeShown) {
+        // Keep the SceneLayer hidden when capturing is disabled (top controls are locked on
+        // Desktop, so the live Android View stays visible) or when the user hides the bar.
+        if (isCapturingDisabled() || !mShouldBookmarkBarBeShown) {
             mBookmarkBarSceneLayer.setVisibility(false);
             return;
         }
