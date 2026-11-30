@@ -19,6 +19,14 @@
   width: var(--side-bar-width);
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) {
+  box-sizing: border-box;
+  padding-block-start: 10px;
+  padding-inline-start: 12px;
+}
+</if>
+
 .separator {
   background-color: var(--separator-color);
   flex-shrink: 0;
@@ -26,19 +34,54 @@
   margin: 8px 0;
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) .separator {
+  margin-inline: 16px 26px;
+}
+</if>
+
 cr-menu-selector {
   padding-top: 8px;
   user-select: none;
 }
+
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) cr-menu-selector {
+  padding-top: 0;
+}
+</if>
 
 cr-menu-selector > a[disabled] {
   opacity: 0.65;
   pointer-events: none;
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) .cr-nav-menu-item {
+  --cr-nav-menu-item-background-color-selected:
+      var(--color-sys-tonal-container);
+  --cr-nav-menu-item-color-selected: var(--color-sys-on-tonal-container);
+  --cr-nav-menu-item-icon-color-selected: var(--color-sys-on-tonal-container);
+  border-radius: 999px;
+  line-height: 20px;
+  padding-block: 14px;
+  padding-inline: 16px 24px;
+}
+
+:host-context([history-page-refresh-enabled]) .cr-nav-menu-item:focus {
+  border-radius: 999px;
+}
+</if>
+
 #spacer {
   flex: 1;
 }
+
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) #spacer {
+  flex: none;
+}
+</if>
 
 #footer {
   color: var(--sidebar-footer-text-color);
@@ -51,6 +94,13 @@ cr-menu-selector > a[disabled] {
 </if>
   width: var(--side-bar-width);
 }
+
+<if expr="not is_android">
+/* The side bar is padded, so a footer as wide as the side bar overflows. */
+:host-context([history-page-refresh-enabled]) #footer {
+  width: auto;
+}
+</if>
 
 #footer a {
   color: var(--cr-link-color);
@@ -71,6 +121,13 @@ managed-footnote {
   padding-inline-start: 24px;
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) managed-footnote,
+:host-context([history-page-refresh-enabled]) #google-account-footer {
+  padding-inline: 16px 26px;
+}
+</if>
+
 #google-account-footer cr-icon {
   align-self: flex-start;
   flex-shrink: 0;
@@ -89,6 +146,12 @@ cr-icon {
   margin-inline-end: 20px;
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) .cr-nav-menu-item cr-icon {
+  margin-inline-end: 16px;
+}
+</if>
+
 #clear-browsing-data {
   justify-content: normal;
 }
@@ -97,6 +160,12 @@ cr-icon {
   margin-inline-end: 0;
   margin-inline-start: 9px;
 }
+
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) #clear-browsing-data .cr-icon {
+  margin-inline-start: 8px;
+}
+</if>
 
 <if expr="is_android">
 .cr-nav-menu-item {

@@ -93,10 +93,10 @@
   position-anchor: --main-container;
 }
 
-<if expr="is_android">
 cr-drawer {
+<if expr="is_android">
   --cr-drawer-background-color: var(--color-sys-surface-container,
       var(--md-background-color));
+</if>
   --cr-drawer-width: var(--side-bar-width);
 }
-</if>

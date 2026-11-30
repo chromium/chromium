@@ -59,6 +59,12 @@ html[webui-refresh-2026] {
   --sidebar-footer-text-color: var(--cr-color-history-page-text);
 }
 
+<if expr="not is_android">
+history-app[history-page-refresh-enabled] {
+  --side-bar-width: 262px;
+}
+</if>
+
 <if expr="is_android">
 @media (min-width: 600px) {
   html {
