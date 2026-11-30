@@ -40,8 +40,10 @@ luci.bucket(
             roles = acl.SCHEDULER_TRIGGERER,
             groups = "project-chromium-scheduler-triggerers",
         ),
-        acl.entry(
-            roles = acl.SCHEDULER_OWNER,
+    ],
+    bindings = [
+        luci.binding(
+            roles = "role/scheduler.operator",
             groups = [
                 "mdb/chrome-troopers",
             ],
