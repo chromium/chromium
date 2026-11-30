@@ -2347,6 +2347,7 @@ source_set("browser_tests") {
     if (ozone_platform_x11) {
       sources += [ "browser_native_widget_aura_linux_browsertest.cc" ]
       deps += [
+        ":browser_native_widget",
         "//chrome/browser:shell_integration_linux",
         "//chrome/browser/profiles:profile",
         "//chrome/browser/ui:browser_window_header",

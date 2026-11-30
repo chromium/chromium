@@ -11,12 +11,17 @@
 #include "chrome/browser/shell_integration_linux.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/views/frame/browser_native_widget.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/common/chrome_switches.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tree_host.h"
@@ -111,6 +116,39 @@ IN_PROC_BROWSER_TEST_F(BrowserNativeWidgetAuraLinuxWmClassSwitchTest,
       GetWmClass(browser()),
       (std::vector<std::string>{shell_integration_linux::GetProgramClassName(),
                                 "CustomClass", ""}));
+}
+
+class BrowserNativeWidgetAuraLinuxWebAppFrameTest
+    : public InProcessBrowserTest {
+ private:
+  web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
+};
+
+// Web app windows follow the "Use system title bar and borders" preference,
+// like browser windows.
+IN_PROC_BROWSER_TEST_F(BrowserNativeWidgetAuraLinuxWebAppFrameTest,
+                       FollowsCustomFramePref) {
+  if (!ui::OzonePlatform::GetInstance()
+           ->GetPlatformRuntimeProperties()
+           .supports_server_side_window_decorations) {
+    GTEST_SKIP() << "The platform does not support system decorations";
+  }
+  Profile* const profile = browser()->GetProfile();
+  const webapps::AppId app_id = web_app::test::InstallDummyWebApp(
+      profile, "Test App", GURL("https://app.test/"));
+  BrowserWindowInterface* const app_browser =
+      web_app::LaunchWebAppBrowser(profile, app_id);
+  ASSERT_TRUE(app_browser);
+  const BrowserNativeWidget* const native_widget =
+      BrowserView::GetBrowserViewForBrowser(app_browser)
+          ->browser_widget()
+          ->browser_native_widget();
+
+  for (const bool use_custom_frame : {false, true}) {
+    profile->GetPrefs()->SetBoolean(prefs::kUseCustomChromeFrame,
+                                    use_custom_frame);
+    EXPECT_EQ(native_widget->UseCustomFrame(), use_custom_frame);
+  }
 }
 
 }  // namespace

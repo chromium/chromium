@@ -155,15 +155,22 @@ bool BrowserNativeWidgetAuraLinux::UseCustomFrame() const {
     return true;
   }
 
-  // Normal browser windows get a custom frame (per the user's preference).
-  if (use_custom_frame_pref_.GetValue() && browser_view()->GetIsNormalType()) {
+  // Floating windows always get a custom frame.
+  if (browser_view()->GetIsFloatingType()) {
     return true;
   }
 
-  // Hosted app windows get a custom frame (if the desktop PWA experimental
-  // feature is enabled), or if the window is a floating window.
-  return browser_view()->GetIsWebAppType() ||
-         browser_view()->GetIsFloatingType();
+  // Web apps that draw into the title bar area need a custom frame.
+  if (browser_view()->AppUsesWindowControlsOverlay() ||
+      browser_view()->AppUsesUnframedMode()) {
+    return true;
+  }
+
+  // Normal browser windows and web app windows get a custom frame per the
+  // user's preference.
+  return use_custom_frame_pref_.GetValue() &&
+         (browser_view()->GetIsNormalType() ||
+          browser_view()->GetIsWebAppType());
 }
 
 void BrowserNativeWidgetAuraLinux::TabDraggingKindChanged(
