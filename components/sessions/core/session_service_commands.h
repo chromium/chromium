@@ -165,13 +165,16 @@ enum class SessionReplayResult {
 // the window system level session id, on platforms that support it.
 //
 // Returns how the replay went. Note that a kCorruptedCommand result can still
-// be accompanied by a non-empty `valid_windows`.
+// be accompanied by a non-empty `valid_windows`. If `corrupted_command_id` is
+// non-null, sets it to the ID of the command that caused replay to abort on
+// `kCorruptedCommand`, or `std::nullopt` otherwise.
 SESSIONS_EXPORT SessionReplayResult RestoreSessionFromCommands(
     const std::vector<std::unique_ptr<SessionCommand>>& commands,
     std::vector<std::unique_ptr<SessionWindow>>* valid_windows,
     SessionID* active_window_id,
     std::string* platform_session_id,
-    std::set<SessionID>* discarded_window_ids);
+    std::set<SessionID>* discarded_window_ids,
+    std::optional<SessionCommand::id_type>* corrupted_command_id = nullptr);
 
 }  // namespace sessions
 

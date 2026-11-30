@@ -5,6 +5,7 @@
 #include "components/sessions/core/session_service_commands.h"
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -24,13 +25,14 @@ namespace {
 // out-params the caller of this helper does not care about.
 SessionReplayResult ReplayCommands(
     const std::vector<std::unique_ptr<SessionCommand>>& commands,
-    std::vector<std::unique_ptr<SessionWindow>>* valid_windows) {
+    std::vector<std::unique_ptr<SessionWindow>>* valid_windows,
+    std::optional<SessionCommand::id_type>* corrupted_command_id = nullptr) {
   SessionID active_window_id = SessionID::InvalidValue();
   std::string platform_session_id;
   std::set<SessionID> discarded_window_ids;
   return RestoreSessionFromCommands(commands, valid_windows, &active_window_id,
-                                    &platform_session_id,
-                                    &discarded_window_ids);
+                                    &platform_session_id, &discarded_window_ids,
+                                    corrupted_command_id);
 }
 
 // Builds the commands describing one normal window holding one tab that has a
@@ -63,10 +65,12 @@ TEST(SessionServiceCommandsTest, ReplayResultSuccess) {
   std::vector<std::unique_ptr<SessionCommand>> commands =
       BuildRestorableSession(SessionID::NewUnique(), SessionID::NewUnique());
   std::vector<std::unique_ptr<SessionWindow>> valid_windows;
+  std::optional<SessionCommand::id_type> corrupted_command_id = 99;
 
   EXPECT_EQ(SessionReplayResult::kSuccess,
-            ReplayCommands(commands, &valid_windows));
+            ReplayCommands(commands, &valid_windows, &corrupted_command_id));
   EXPECT_EQ(1u, valid_windows.size());
+  EXPECT_EQ(std::nullopt, corrupted_command_id);
 }
 
 TEST(SessionServiceCommandsTest, ReplayResultAllCommandsClosed) {
@@ -116,10 +120,41 @@ TEST(SessionServiceCommandsTest, ReplayResultCorruptedCommand) {
   // An id no version of Chrome writes, so replay aborts here.
   commands.push_back(std::make_unique<SessionCommand>(250, base::Pickle()));
   std::vector<std::unique_ptr<SessionWindow>> valid_windows;
+  std::optional<SessionCommand::id_type> corrupted_command_id;
 
   EXPECT_EQ(SessionReplayResult::kCorruptedCommand,
-            ReplayCommands(commands, &valid_windows));
+            ReplayCommands(commands, &valid_windows, &corrupted_command_id));
   EXPECT_TRUE(valid_windows.empty());
+  EXPECT_EQ(250, corrupted_command_id);
+}
+
+TEST(SessionServiceCommandsTest, ReplayResultTruncatedNavigationCommand) {
+  const SessionID window_id = SessionID::NewUnique();
+  const SessionID tab_id = SessionID::NewUnique();
+  std::vector<std::unique_ptr<SessionCommand>> commands;
+  commands.push_back(
+      CreateSetWindowTypeCommand(window_id, SessionWindow::TYPE_NORMAL));
+  commands.push_back(CreateSetTabWindowCommand(window_id, tab_id));
+  commands.push_back(CreateSetTabIndexInWindowCommand(tab_id, 0));
+
+  SerializedNavigationEntry nav;
+  nav.set_index(0);
+  nav.set_virtual_url(GURL("http://example.com"));
+  std::unique_ptr<SessionCommand> full_nav_cmd =
+      CreateUpdateTabNavigationCommand(tab_id, nav);
+  const SessionCommand::id_type nav_cmd_id = full_nav_cmd->id();
+  // Cut off the navigation command's pickle payload mid-stream.
+  auto truncated_nav_cmd = std::make_unique<SessionCommand>(nav_cmd_id, 4u);
+  truncated_nav_cmd->contents().copy_from(full_nav_cmd->contents().first(4u));
+  commands.push_back(std::move(truncated_nav_cmd));
+
+  std::vector<std::unique_ptr<SessionWindow>> valid_windows;
+  std::optional<SessionCommand::id_type> corrupted_command_id;
+
+  EXPECT_EQ(SessionReplayResult::kCorruptedCommand,
+            ReplayCommands(commands, &valid_windows, &corrupted_command_id));
+  EXPECT_TRUE(valid_windows.empty());
+  EXPECT_EQ(nav_cmd_id, corrupted_command_id);
 }
 
 // Corruption is reported even when the commands replayed before the bad one
