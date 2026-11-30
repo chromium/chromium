@@ -31,11 +31,7 @@ import org.chromium.components.browser_ui.widget.MenuOrKeyboardActionController;
 
 import java.util.function.Supplier;
 
-/**
- * Main entrypoint for providing core Hub objects to Chrome.
- *
- * <p>Part of chrome/android/ to use {@link HubManagerFactory} and to use as glue code.
- */
+/** Main entrypoint for providing core Hub objects to Chrome. */
 @NullMarked
 public class HubProvider {
     private final LazyOneshotSupplier<HubManager> mHubManagerSupplier;
