@@ -80,6 +80,13 @@ domain Target
     parameters
       TargetID targetId
 
+  # Starts loading an unloaded tab target without focusing it and returns
+  # without waiting for the load to finish. Does nothing if the tab is already
+  # loaded, is loading, or crashed.
+  experimental command loadTarget
+    parameters
+      TargetID targetId
+
   # Attaches to the target with given id.
   command attachToTarget
     parameters

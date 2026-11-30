@@ -406,14 +406,23 @@ bool WebContentsDevToolsAgentHost::Activate() {
   const bool activated = host->Activate();
   // Activation does not always load a tab without a page, so load it here.
   // The activation can start the load itself, so check the state again.
-  if (web_contents() && HasNoPage()) {
+  Load();
+  return activated;
+}
+
+bool WebContentsDevToolsAgentHost::Load() {
+  scoped_refptr<WebContentsDevToolsAgentHost> protect(this);
+  if (!web_contents()) {
+    return false;
+  }
+  if (HasNoPage()) {
     NavigationController& controller = web_contents()->GetController();
     if (!controller.NeedsReload()) {
       controller.SetNeedsReload();
     }
     controller.LoadIfNecessary();
   }
-  return activated;
+  return true;
 }
 
 void WebContentsDevToolsAgentHost::Reload() {
@@ -535,7 +544,7 @@ DevToolsSession::Mode WebContentsDevToolsAgentHost::GetSessionMode() {
 bool WebContentsDevToolsAgentHost::AttachSession(DevToolsSession* session) {
   // Do not load a tab without a page. The auto-attacher does not attach to its
   // page until the tab starts to load, and clients can load the tab with
-  // Target.activateTarget.
+  // Target.activateTarget or Target.loadTarget.
   auto* wc = web_contents();
   if (wc && !RenderFrameDevToolsAgentHost::ShouldAllowSession(
                 wc->GetPrimaryMainFrame(), session)) {

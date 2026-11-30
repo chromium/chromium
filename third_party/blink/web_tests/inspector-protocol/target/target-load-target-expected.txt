@@ -1,0 +1,45 @@
+Tests Target.loadTarget validation and no-op behavior on loaded tabs.
+Load already-loaded tab from browser session:
+{
+    id : <number>
+    result : {
+    }
+    sessionId : <string>
+}
+Marker after browser loadTarget: alive
+Load already-loaded tab from regular page session:
+{
+    id : <number>
+    result : {
+    }
+    sessionId : <string>
+}
+Marker after page loadTarget: alive
+Load page target (unsupported):
+{
+    error : {
+        code : -32602
+        message : Specified target doesn't support loading
+    }
+    id : <number>
+    sessionId : <string>
+}
+Load browser target (unsupported):
+{
+    error : {
+        code : -32602
+        message : Specified target doesn't support loading
+    }
+    id : <number>
+    sessionId : <string>
+}
+Load unknown target:
+{
+    error : {
+        code : -32602
+        message : No target with given id found
+    }
+    id : <number>
+    sessionId : <string>
+}
+

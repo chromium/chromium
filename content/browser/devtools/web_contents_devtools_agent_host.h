@@ -80,6 +80,7 @@ class CONTENT_EXPORT WebContentsDevToolsAgentHost
 
   // DevToolsAgentHostImpl overrides.
   std::string GetSubtype() override;
+  bool Load() override;
   DevToolsSession::Mode GetSessionMode() override;
   bool AttachSession(DevToolsSession* session) override;
 

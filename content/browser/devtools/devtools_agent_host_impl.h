@@ -120,6 +120,11 @@ class CONTENT_EXPORT DevToolsAgentHostImpl : public DevToolsAgentHost {
   virtual protocol::TargetAutoAttacher* auto_attacher();
   virtual std::string GetSubtype();
 
+  // Loads an unloaded target without focusing it. Returns true if the target
+  // type supports loading (including when it is already loaded, is loading,
+  // or crashed), and false otherwise.
+  virtual bool Load();
+
   base::ProcessId GetProcessId() const { return process_id_; }
 
   DevToolsSession* GetSessionByIdForTesting(const std::string& session_id);

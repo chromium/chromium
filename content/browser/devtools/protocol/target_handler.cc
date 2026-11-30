@@ -1364,6 +1364,21 @@ Response TargetHandler::ActivateTarget(const std::string& target_id) {
   return Response::Success();
 }
 
+Response TargetHandler::LoadTarget(const std::string& target_id) {
+  if (access_mode_ == AccessMode::kAutoAttachOnly) {
+    return Response::ServerError(kNotAllowedError);
+  }
+  scoped_refptr<DevToolsAgentHostImpl> agent_host =
+      DevToolsAgentHostImpl::GetForId(target_id);
+  if (!agent_host) {
+    return Response::InvalidParams(kTargetNotFound);
+  }
+  if (!agent_host->Load()) {
+    return Response::InvalidParams("Specified target doesn't support loading");
+  }
+  return Response::Success();
+}
+
 Response TargetHandler::CloseTarget(const std::string& target_id,
                                     bool* out_success) {
   scoped_refptr<DevToolsAgentHost> agent_host =

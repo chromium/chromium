@@ -860,4 +860,120 @@ IN_PROC_BROWSER_TEST_F(TabTargetNoLoadOnAttachBrowserTest,
   }
 }
 
+// Target.loadTarget loads a discarded tab without activating it, and is a
+// no-op when called on an already-loaded tab.
+IN_PROC_BROWSER_TEST_F(TabTargetNoLoadOnAttachBrowserTest,
+                       LoadTargetLoadsDiscardedTab) {
+  WebContents* web_contents = shell()->web_contents();
+  ASSERT_TRUE(NavigateToURL(shell(), PageURL()));
+  DiscardInPlace(web_contents);
+  AttachAndDiscoverTabs();
+  const std::string target_id = GetTargetId(web_contents);
+  const std::string tab_session_id = AttachToTab(target_id);
+  ClearNotifications();
+  SetAutoAttach(tab_session_id, /*wait_for_debugger_on_start=*/false);
+  EXPECT_EQ(kUnloaded, GetSubtype(target_id));
+  EXPECT_FALSE(HasPageAttached());
+
+  TestNavigationObserver observer(web_contents, 1);
+  base::DictValue params;
+  params.Set("targetId", target_id);
+  ASSERT_TRUE(SendCommandSync("Target.loadTarget", std::move(params)));
+  WaitForPageAttached();
+  observer.Wait();
+  EXPECT_TRUE(observer.last_navigation_succeeded());
+  WaitForSubtypeChanged(target_id, "");
+  EXPECT_EQ("", GetSubtype(target_id));
+
+  // Calling Target.loadTarget on an already-loaded tab succeeds as a no-op.
+  base::DictValue second_params;
+  second_params.Set("targetId", target_id);
+  ASSERT_TRUE(SendCommandSync("Target.loadTarget", std::move(second_params)));
+  EXPECT_FALSE(web_contents->HasUncommittedNavigationInPrimaryMainFrame());
+  EXPECT_FALSE(web_contents->IsLoading());
+}
+
+// Target.loadTarget loads a restored tab that has no live renderer, pauses for
+// waitForDebuggerOnStart, and treats a second call while loading as a no-op.
+IN_PROC_BROWSER_TEST_F(TabTargetNoLoadOnAttachBrowserTest,
+                       LoadTargetLoadsRestoredTabAndPausesForDebugger) {
+  std::unique_ptr<WebContents> web_contents =
+      CreateRestoredNotLoadedWebContents();
+  AttachAndDiscoverTabs();
+  const std::string target_id = GetTargetId(web_contents.get());
+  const std::string tab_session_id = AttachToTab(target_id);
+  ClearNotifications();
+  SetAutoAttach(tab_session_id, /*wait_for_debugger_on_start=*/true);
+  EXPECT_FALSE(HasPageAttached());
+  EXPECT_FALSE(web_contents->GetPrimaryMainFrame()->IsRenderFrameLive());
+
+  TestNavigationObserver observer(web_contents.get(), 1);
+  base::DictValue params;
+  params.Set("targetId", target_id);
+  ASSERT_TRUE(SendCommandSync("Target.loadTarget", std::move(params)));
+  base::DictValue attached = WaitForPageAttached();
+  EXPECT_EQ(true, attached.FindBool("waitingForDebugger"));
+  const std::string page_session_id(*attached.FindStr("sessionId"));
+
+  EXPECT_EQ(kUnloaded, GetSubtype(target_id));
+  NavigationRequest* request = static_cast<WebContentsImpl*>(web_contents.get())
+                                   ->GetPrimaryFrameTree()
+                                   .root()
+                                   ->navigation_request();
+  ASSERT_TRUE(request);
+  EXPECT_EQ(NavigationRequest::WILL_START_REQUEST, request->state());
+
+  // Calling Target.loadTarget again while the load is in progress is a no-op.
+  base::DictValue second_params;
+  second_params.Set("targetId", target_id);
+  ASSERT_TRUE(SendCommandSync("Target.loadTarget", std::move(second_params)));
+  EXPECT_EQ(request, static_cast<WebContentsImpl*>(web_contents.get())
+                         ->GetPrimaryFrameTree()
+                         .root()
+                         ->navigation_request());
+  EXPECT_EQ(NavigationRequest::WILL_START_REQUEST, request->state());
+
+  RunIfWaitingForDebugger(page_session_id);
+  observer.Wait();
+  EXPECT_TRUE(observer.last_navigation_succeeded());
+  WaitForSubtypeChanged(target_id, "");
+}
+
+// Target.loadTarget succeeds as a no-op for a crashed tab target.
+IN_PROC_BROWSER_TEST_F(TabTargetNoLoadOnAttachBrowserTest,
+                       LoadTargetDoesNotReloadCrashedTab) {
+  WebContents* web_contents = shell()->web_contents();
+  ASSERT_TRUE(NavigateToURL(shell(), PageURL()));
+  CrashTab(web_contents);
+  AttachAndDiscoverTabs();
+  const std::string target_id = GetTargetId(web_contents);
+  EXPECT_EQ(kUnloaded, GetSubtype(target_id));
+
+  base::DictValue params;
+  params.Set("targetId", target_id);
+  ASSERT_TRUE(SendCommandSync("Target.loadTarget", std::move(params)));
+  EXPECT_TRUE(web_contents->IsCrashed());
+  EXPECT_FALSE(web_contents->HasUncommittedNavigationInPrimaryMainFrame());
+  EXPECT_EQ(kUnloaded, GetSubtype(target_id));
+}
+
+// Untrusted clients (kAutoAttachOnly) cannot call Target.loadTarget.
+IN_PROC_BROWSER_TEST_F(TabTargetNoLoadOnAttachBrowserTest,
+                       LoadTargetDisallowedForUntrustedClient) {
+  WebContents* web_contents = shell()->web_contents();
+  ASSERT_TRUE(NavigateToURL(shell(), PageURL()));
+  DiscardInPlace(web_contents);
+  const std::string target_id = GetTargetId(web_contents);
+
+  SetIsTrusted(false);
+  AttachToTabTarget(web_contents);
+  base::DictValue params;
+  params.Set("targetId", target_id);
+  EXPECT_FALSE(SendCommandSync("Target.loadTarget", std::move(params)));
+  ASSERT_TRUE(error());
+  EXPECT_EQ("Not allowed", error()->FindStr("message"));
+  EXPECT_FALSE(web_contents->HasUncommittedNavigationInPrimaryMainFrame());
+  EXPECT_FALSE(web_contents->IsLoading());
+}
+
 }  // namespace content

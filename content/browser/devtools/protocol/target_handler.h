@@ -97,6 +97,7 @@ class TargetHandler : public DevToolsDomainHandler,
       std::optional<std::string> target_id,
       std::unique_ptr<Target::TargetInfo>* target_info) override;
   Response ActivateTarget(const std::string& target_id) override;
+  Response LoadTarget(const std::string& target_id) override;
   Response CloseTarget(const std::string& target_id,
                        bool* out_success) override;
   void ExposeDevToolsProtocol(
