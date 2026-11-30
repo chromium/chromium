@@ -728,11 +728,6 @@ PromptInTab に設定した場合は、ユーザーの認証が期限切れに�
 <translation id="1523587744262636189">ポート 10080（ブロックの解除は 2022 年 4 月 1 日まで可能）</translation>
 <translation id="1523774894176285446">設定したウェブサイトに対して起動する代替ブラウザ。</translation>
 <translation id="152657506688053119">デフォルトの検索プロバイダが使用する代替 URL のリスト</translation>
-<translation id="1532928374875633053">ウィンドウの配置に関する権限を自動的に許可するサイトの URL パターンのリストを指定できます。これらのサイトでは、デバイスの画面に関する情報の取得や、その情報を使用したウィンドウの表示と配置、特定の画面での全画面表示のリクエストといった機能が有効になります。
-
-      有効なサイトの URL パターンについて詳しくは、https://chromeenterprise.google/policies/url-patterns をご覧ください。ワイルドカード（<ph name="WILDCARD_VALUE" />）を使用できます。このポリシーでは、オリジンのみが照合されるため、URL パターンのパスは無視されます。
-
-      このポリシーでサイトを指定しない場合は、<ph name="DEFAULT_WINDOW_PLACEMENT_SETTING_POLICY_NAME" /> のポリシーが適用されます。このポリシーでサイトを指定した場合は、ブラウザのデフォルトの権限設定が適用され、ユーザーはサイトごとに権限を選択できます。</translation>
 <translation id="1533353321560451784">Vids（バージョン 143 以降でサポート）</translation>
 <translation id="1534007181698071943">サポート終了までの移行中、unload イベント ハンドラをデフォルトで無効にすることを許可する</translation>
 <translation id="1534485784652519884">このポリシーでは、JavaScript の実行を許可するサイトの URL パターンリストを指定できます。
@@ -2916,7 +2911,6 @@ WebSocket 以外のリクエストの上限を変更するには、<ph name="MAX
 <translation id="2853757230661166968">デフォルトのシステム ショートカットの取得とオーバーライドをアプリケーションに許可する。</translation>
 <translation id="285480231336205327">ハイ コントラスト モードを有効にする</translation>
 <translation id="285627849510728211">詳細なバッテリー充電モードの曜日の設定を行う</translation>
-<translation id="2856348870384508185">Chrome の提案を無効にする</translation>
 <translation id="2856932965866813330">他のユーザーとのユーザー認証情報の共有を有効にする</translation>
 <translation id="28600673996840076">ユーザーが Google のプロフィール画像やローカルの画像を使用してアバター画像をカスタマイズできるようにする。</translation>
 <translation id="2864207379891420023">拡張機能インストールの許可リストを設定する</translation>
@@ -4329,11 +4323,6 @@ Protected Audience API のサポート終了により、このポリシーは <p
 <translation id="3758249152301468420">デベロッパー ツールを無効にする</translation>
 <translation id="3758910737665387561">デバイスでの PluginVm の使用を許可する</translation>
 <translation id="3759342194253299115">ユーザーがデバイスでシークレット モードでの <ph name="PRIVACY_SANDBOX_NAME" /> のフィンガープリント保護機能の設定をオンまたはオフに切り替えられるようにする。</translation>
-<translation id="3759650373178711405"><ph name="RESTORE_ON_STARTUP_POLICY_NAME" /> ポリシーで前のセッションの URL を完全復元するように設定されていない場合は、<ph name="COOKIES_SESSION_ONLY_FOR_URLS_POLICY_NAME" /> を使って URL パターンのリストを作成し、1 回のセッションで Cookie の設定を許可するサイトと禁止するサイトを指定できます。
-
-      このポリシーを未設定のままにした場合、<ph name="DEFAULT_COOKIES_SETTINGS_POLICY_NAME" /> が設定されていればその設定がすべてのサイトで使用され、設定されていなければユーザーの個人設定が適用されます。指定したパターンに URL が一致しない場合もデフォルトの設定が使用されます。
-
-      特定のポリシーが優先されることはありませんが、<ph name="COOKIES_BLOCKED_FOR_URLS_POLICY_NAME" /> と <ph name="COOKIES_ALLOWED_FOR_URLS_POLICY_NAME" /> を確認して、これらの 3 つのポリシー間で URL パターンに矛盾がないようにしてください。</translation>
 <translation id="3760148113224469113">ユーザーに外部プロトコルの確認メッセージを毎回表示する</translation>
 <translation id="3760231600118073732">現在のセッションをロックする。</translation>
 <translation id="3761222804122755011">WebRTC は公開インターネットに接続されているインターフェースのみを使用し、接続にプライベート IP アドレスを使用できる。</translation>
@@ -5653,15 +5642,6 @@ URL パターンは、<ph name="CONTROLLED_FRAME_BLOCKED_FOR_URLS_POLICY_NAME" /
 <translation id="46321462262887935">最上段のキーをファンクション キーとして使用するが、ユーザーによる変更を許可する</translation>
 <translation id="4635757219046879316"><ph name="YOUTUBE_PRODUCT_NAME" /> で制限付きモード「中」以上を強制的に適用する</translation>
 <translation id="4636354638176939375">監視対象ユーザーを作成できないようにする</translation>
-<translation id="4637701328641064644">このポリシーでは、Blob URL を取得および処理する際にパーティション化するかどうかを制御します。
-このポリシーを有効に設定するか未設定のままにした場合、Blob URL はパーティション化されます。
-このポリシーを無効に設定した場合、Blob URL はパーティション化されません。
-
-このポリシーを使用する必要がある場合は、<ph name="BUG_URL" /> でユースケースをご説明のうえバグを報告してください。このポリシーは、<ph name="PRODUCT_NAME" /> バージョン 146 まで提供されます。その後、古い実装は削除されます。
-
-注: ブラウザの実行中にこのポリシーを変更した場合は、新たに開始したレンダラ プロセスにのみ変更が反映されます。
-
-サードパーティのストレージ パーティションについて詳しくは、https://developers.google.com/privacy-sandbox/cookies/storage-partitioning をご覧ください。</translation>
 <translation id="46383668315040154">このデバイスを固定するリリース チャンネルを指定します。
 
 <ph name="CHROME_OS_RELEASE_CHANNEL_POLICY_NAME" /> の設定は、<ph name="CHROME_OS_RELEASE_CHANNEL_DELEGATED_POLICY_NAME" /> が False に設定されている場合にのみ適用されます。</translation>
@@ -7670,11 +7650,6 @@ URL がリスト内の複数のパターンに一致する場合は、一致す�
       このポリシーを設定した場合、指定したアプリの種類について、アプリ使用状況のテレメトリーを報告します。
       未設定のままにした場合、アプリ使用状況のテレメトリーは報告されません。</translation>
 <translation id="5897234314586602143">印刷プレビューにヘッダーとフッターを表示する</translation>
-<translation id="5897293532952702216">ウィンドウの配置に関する権限を自動的に拒否するサイトの URL パターンのリストを指定できます。デバイスの画面に関する情報の取得や、その情報を使用したウィンドウの表示と配置、特定の画面での全画面表示のリクエストといったサイトの機能が制限されます。
-
-      有効なサイトの URL パターンについて詳しくは、https://chromeenterprise.google/policies/url-patterns をご覧ください。ワイルドカード（<ph name="WILDCARD_VALUE" />）を使用できます。このポリシーでは、オリジンのみが照合されるため、URL パターンのパスは無視されます。
-
-      このポリシーでサイトを指定しない場合は、<ph name="DEFAULT_WINDOW_PLACEMENT_SETTING_POLICY_NAME" /> のポリシーが適用されます。このポリシーでサイトを指定した場合は、ブラウザのデフォルトの権限設定が適用され、ユーザーはサイトごとに権限を選択できます。</translation>
 <translation id="5897913798715600338">急速充電でバッテリーを充電する。</translation>
 <translation id="5898486742390981550">複数のユーザーがログインしている場合は、メインユーザーのみが Android アプリを使用できます。</translation>
 <translation id="5899751601113377553"><ph name="LACROS_NAME" /> の使用を許可しない</translation>
@@ -8881,17 +8856,6 @@ M157 より前では、<ph name="AL_HEADER_NAME" /> HTTP リクエスト ヘッ�
 注: ブラウザの実行中にこのポリシーを変更した場合は、新たに開始したレンダラ プロセスにのみ変更が反映されます。</translation>
 <translation id="6665670272107384733">ロックのクイック解除機能を使用するために必要なパスワード入力の頻度を設定する</translation>
 <translation id="6667586534922258705">ログイン画面とロック画面にパスワード表示ボタンを表示する</translation>
-<translation id="6668559639284945695">このポリシーでは、Cookie のスコープを従来の動作に戻すことができます。
-
-つまり、特定のプロトコル（HTTPS など）またはポートで設定された Cookie に別のプロトコルまたはポートからアクセスできるようにします。
-
-このポリシーを有効に設定した場合、Cookie は元のスキームとポートにバインドされません。
-
-このポリシーを無効に設定するか未設定のままにした場合、Cookie はオリジン バインドのスコープで動作します。
-
-この構成はトップレベル ドメイン（例: example.com）にのみ適用され、サブドメイン（例: sub.example.com）には適用されません。
-
-このポリシーは将来的には削除されます。</translation>
 <translation id="6669244130218275293">シークレット モードで <ph name="PRIVACY_SANDBOX_NAME" /> のフィンガープリント保護機能を有効にするかどうかを選択する。</translation>
 <translation id="6669691206059842248">拡張機能ごとに追加の OAuth リダイレクト URL を設定する</translation>
 <translation id="6669700740683748046">この機能は、アドレスバーに URL 全体を表示できるようにします。
@@ -9383,7 +9347,6 @@ SkyVault ユーザーのみ、つまり LocalUserFilesAllowed が false の場�
 <translation id="7019805045859631636">速い</translation>
 <translation id="7021590945154530517">デバイスの稼働状況の監視を有効にする</translation>
 <translation id="7021952112057614674">HTTPS 優先モードを無効にする</translation>
-<translation id="7025153290982655996">従来の Cookie スコープの動作に戻す</translation>
 <translation id="7025332601572838001">CCT の初回実行時の利用規約処理を設定します</translation>
 <translation id="7026351325994257733">Wi-Fi ネットワーク設定を <ph name="PRODUCT_OS_NAME" /> デバイスと接続された Android スマートフォンとの間で同期できるようにします。</translation>
 <translation id="7026488120383693794">WebSocket に対するバックフォワード キャッシュを許可する</translation>
@@ -9521,7 +9484,6 @@ SkyVault ユーザーのみ、つまり LocalUserFilesAllowed が false の場�
 
       このポリシーを false に設定するか未設定のままにした場合、この情報は報告されません。
       このポリシーを true に設定した場合、デバイスのファンに関する情報が報告されます。</translation>
-<translation id="7097146706461004834">オリジン バインドの Cookie スコープの動作を使用する</translation>
 <translation id="710003290625031750">拡張スキーマの説明:</translation>
 <translation id="7101550508196914704">ブックマーク バーにアプリのショートカットを表示しない</translation>
 <translation id="7105084505972468353">このポリシーでは、有効にする拡大鏡のタイプを管理します。
@@ -11245,19 +11207,6 @@ false に設定した場合、管理対象のネットワークに接続され�
 <translation id="8269238942896230153">管理対象アカウントをメイン アカウントのみとする（プロフィールの作成時に既存の閲覧データをインポートできる）</translation>
 <translation id="8270320981823560179">ドライブ</translation>
 <translation id="827054846390793641">接続がアクティブなときにホスト デスクトップで接続関連の UI を有効にする</translation>
-<translation id="8272422063636310696">レガシー テクノロジーを使用しているページのレポートを作成するかどうかを URL に基づいて制御します。
-
-このポリシーを設定した場合、許可リストのエントリと接頭辞が一致する URL について、レポートが作成され、アップロードされます。一致しない URL は無視されます。
-このポリシーを未設定のままにするか空のリストを設定した場合、レポートは作成されません。
-
-一致パターンは、「<ph name="URL_BLOCKLIST_POLICY_NAME" />」ポリシーと同様の形式で指定します。詳しくは、https://support.google.com/chrome/a?p=url_blocklist_filter_format をご覧ください。ただし、以下のようにいくつか例外があります。
-*ワイルドカード「*」はサポートされません。
-*スキーマ、ポート、クエリは無視されます。
-*許可リストには最大 100 件の URL を追加できます。
-
-<ph name="PRODUCT_NAME" /> については、デバイスが <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> を使用して登録されている場合のみ、このポリシーが有効になります。
-
-レガシー テクノロジーについて詳しくは、https://chromestatus.com/features をご覧ください。</translation>
 <translation id="8273183018575414926">プログレッシブ ウェブアプリ</translation>
 <translation id="8274603902181597201">ユーザーの ecryptfs ホーム ディレクトリのデータをワイプして、ext4 で暗号化された新規のホーム ディレクトリから開始する。</translation>
 <translation id="8274926413890711289">詳細なレポート コントロールを有効にする</translation>
@@ -11509,7 +11458,6 @@ M159 までは、この機能により、アプリやウェブページなどの
 
       このポリシーを設定した場合は、制限を超えないように、古いスナップショットが必要に応じて削除されます。このポリシーを 0 に設定した場合、スナップショットは作成されません。</translation>
 <translation id="8446679541472571487">ログイン時に AI の紹介画面を表示する</translation>
-<translation id="8451205236854734195">Chrome の提案を許可する</translation>
 <translation id="8451988835943702790">新しいタブ ページをホームページとして使用する</translation>
 <translation id="8452787853105404870">ChromeOS Flex の改善に役立てるため、Google にハードウェア データを送信する</translation>
 <translation id="8453218444172088993">ユーザーが <ph name="PRIVACY_SANDBOX_NAME" /> の広告トピック設定を変更できないようにする。</translation>

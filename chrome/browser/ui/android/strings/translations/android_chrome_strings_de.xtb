@@ -386,6 +386,7 @@ Nur Personen, die deine Passphrase kennen, können deine verschlüsselten Daten 
 <translation id="2496180316473517155">Browserverlauf</translation>
 <translation id="250020030759455918">Du kannst deinen Anmeldestatus für <ph name="SITE_NAME" />, Browserdaten und Websitedaten in Chrome einsehen</translation>
 <translation id="2501278716633472235">Zurück</translation>
+<translation id="2505742559092758182">{COUNT,plural, =1{# Download wird durchgeführt}other{# Downloads werden durchgeführt}}</translation>
 <translation id="2510106555128151389">„<ph name="WEBAPK_NAME" />“ wird installiert…</translation>
 <translation id="2512234228327349533">Kaufoptionen suchen</translation>
 <translation id="2513403576141822879">Weitere Einstellungen in Verbindung mit Datenschutz, Sicherheit und der Erhebung von Daten findest du unter <ph name="BEGIN_LINK" />Synchronisierung und Google-Dienste<ph name="END_LINK" /></translation>
@@ -698,6 +699,7 @@ Nur Personen, die deine Passphrase kennen, können deine verschlüsselten Daten 
 <translation id="3740290940447881599">Vergewissere dich, dass du dieser Website vertrauen kannst</translation>
 <translation id="3740525748616366977">Die Sprachsuche ist auf diesem Gerät nicht verfügbar</translation>
 <translation id="3749289110408117711">Dateiname</translation>
+<translation id="3751708358601675711">Preis-Tracking bearbeiten</translation>
 <translation id="3756823472711156529">Gruppe wiederherstellen</translation>
 <translation id="3759306015475526475">Einstellungen für Nutzungs- und Absturzdaten verwalten</translation>
 <translation id="3763110477555836428">Beim Bezahlen mit dieser Karte wird eine virtuelle Kartennummer eingegeben, um deine tatsächlichen Kartendetails zu schützen. Du kannst diese Einstellung in Google Wallet verwalten. <ph name="BEGIN_LINK1" />Weitere Informationen zu virtuellen Karten<ph name="END_LINK1" /></translation>

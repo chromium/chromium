@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="nl">
 <translation id="1001534784610492198">Het archief van het installatieprogramma is beschadigd of ongeldig. Download Google Chrome opnieuw.</translation>
+<translation id="1003032879891166432">Als je je opgeslagen wachtwoorden op verschillende apparaten wilt gebruiken, scan je de QR-code met de camera van je telefoon om in te loggen bij Chrome.</translation>
 <translation id="1006034097353797313">Ga verder waar je gebleven was: Chrome herstelt je tabbladen elke keer dat je de browser opnieuw opstart. Als je dit wilt uitzetten, ga je naar</translation>
 <translation id="1018937009655463387">Als je je venster wilt delen, sta je schermopname voor Chrome toe in Systeeminstellingen.</translation>
 <translation id="1026101648481255140">Installatie hervatten</translation>
@@ -490,6 +491,7 @@ Sommige functies zijn wellicht niet beschikbaar. Geef een andere profieldirector
 <translation id="5947104538377036631">Chrome-snelkoppeling</translation>
 <translation id="5960071705175224773">Je instellingen zijn gewijzigd door een onbekende app</translation>
 <translation id="5980111191913430208">Extensies, apps en thema's van onbekende bronnen kunnen schadelijk zijn voor je apparaat. Chrome raadt je aan ze alleen te installeren vanuit de <ph name="IDS_EXTENSION_WEB_STORE_TITLE" />.</translation>
+<translation id="5985355560468572884">Als je altijd terug wilt gaan naar sites die je hebt gebookmarkt, scan je de QR-code met de camera van je telefoon om in te loggen bij Chrome.</translation>
 <translation id="6004427865367382148">{COUNT,plural, =1{Je beheerder vereist dat je Chrome opnieuw start om een update uit te voeren. Er is een incognito- of geïsoleerd venster geopend. Het wordt niet opnieuw geopend na de herstart.}other{Je beheerder vereist dat je Chrome opnieuw start om een update uit te voeren. Er zijn # incognito- en geïsoleerde vensters geopend in verschillende profielen. Ze worden niet opnieuw geopend na de herstart.}}</translation>
 <translation id="6009821354356307391">Stel een vervolgvraag</translation>
 <translation id="6014316319780893079">Met <ph name="BEGIN_LINK" />tools van Chrome<ph name="END_LINK" /> kun je beveiligd browsen en de controle behouden</translation>

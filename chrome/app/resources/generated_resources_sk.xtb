@@ -2584,6 +2584,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="3771721161825963003">Zobrazovať karty zvisle</translation>
 <translation id="3771851622616482156">Systém vás odhlási z tohto webu (aj v otvorených kartách)</translation>
 <translation id="3772951945682043324">Žiadne nedávno zavreté karty</translation>
+<translation id="3775389358290351377">Prepnúť poskytovateľa (Tab)</translation>
 <translation id="3775432569830822555">Certifikát servera SSL</translation>
 <translation id="3776508619697147021">Weby môžu žiadať o automatické sťahovanie viacerých súborov</translation>
 <translation id="3776796446459804932">Toto rozšírenie porušuje pravidlá Internetového obchodu Chrome.</translation>
@@ -3049,6 +3050,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="429530814437327574">Zobraziť zoskupené</translation>
 <translation id="4296632172536745000">Vaše pôvodné heslo pre tento web bolo nájdené v zozname hesiel odhalených pri verejnom porušení ochrany údajov. <ph name="DATE" /> ste požiadali službu <ph name="BRAND" />, aby vám automaticky zmenila heslo.</translation>
 <translation id="42981349822642051">Rozbaliť</translation>
+<translation id="4298381759837744019">Hľadať v nastaveniach výraz „<ph name="QUERY" />“</translation>
 <translation id="4298660926525614540">Názvy odstrániteľných úložísk</translation>
 <translation id="4299022904780065004">Nové okno &amp;inkognito</translation>
 <translation id="4301231341924904092">Zmeniť</translation>
@@ -4285,6 +4287,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="5689516760719285838">Poloha</translation>
 <translation id="568984110402742489">Spätná väzba sa nedá odoslať</translation>
 <translation id="5691772641933328258">Odtlačok prsta nebol rozpoznaný</translation>
+<translation id="5693100627879528952">Ďalšie informácie o nastaveniach vyhľadávača a vyhľadávania na webe</translation>
 <translation id="5693255400847650006">Mikrofón sa používa</translation>
 <translation id="5693806089748511108">Vaše zručnosti</translation>
 <translation id="5694689722959820210">Vytvoriť skupinu kariet</translation>

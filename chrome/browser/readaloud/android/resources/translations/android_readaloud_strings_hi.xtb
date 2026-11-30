@@ -13,11 +13,13 @@
 <translation id="1807863182207623884">रूबी</translation>
 <translation id="1921351128855867012"><ph name="NUMBER_OF_SECONDS" /> सेकंड आगे जाएं</translation>
 <translation id="1984328900355667246">प्लेबैक की सुविधा उपलब्ध नहीं है</translation>
+<translation id="2009730553732772041">आप जिस पेज पर हैं उसका कॉन्टेंट और यूआरएल, Google के साथ शेयर किया जाएगा, ताकि ऑडियो जनरेट किया जा सके. सेटिंग में जाकर, इस विकल्प को किसी भी समय बदला जा सकता है.</translation>
 <translation id="2019727681730021602">स्टैंडर्ड प्लेबैक</translation>
 <translation id="2224347680315897176">स्थिर टोन वाली आवाज़</translation>
 <translation id="2575502321843437554">ज़्यादा दिलचस्प नहीं है</translation>
 <translation id="2611765907167846862">मन को शांत करने वाली आवाज़</translation>
 <translation id="3023502830214299618">माफ़ करें, फ़िलहाल इस पेज पर प्लेबैक की सुविधा उपलब्ध नहीं है. कृपया बाद में कोशिश करें.</translation>
+<translation id="3431227249425330101">जारी रखने के लिए, क्या Chrome को 'इस पेज का कॉन्टेंट सुनें' सुविधा के लिए, पेज का कॉन्टेंट इस्तेमाल करने की अनुमति देनी है?</translation>
 <translation id="3493899379487634969">क्या गड़बड़ी हुई?</translation>
 <translation id="3730775656877876887">एआई की मदद से प्लेबैक जनरेट किया जा रहा है</translation>
 <translation id="3778044272390020426">खराब फ़ीडबैक देने वाले विकल्पों का मेन्यू</translation>
@@ -55,6 +57,7 @@
 <translation id="6889157801232138307">“इस पेज का कॉन्टेंट सुनें” प्लेयर</translation>
 <translation id="7051308646573997571">मूंगे जैसा रंग</translation>
 <translation id="7138678301420049075">अन्य</translation>
+<translation id="7161867604252594316">“इस पेज का कॉन्टेंट सुनें” सुविधा बंद है</translation>
 <translation id="7221920857098237570">विनम्र आवाज़</translation>
 <translation id="7237590978482584900">ताज़गी भरी आवाज़</translation>
 <translation id="7282547042039404307">निर्बाध</translation>

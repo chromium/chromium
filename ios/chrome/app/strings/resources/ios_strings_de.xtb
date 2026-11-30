@@ -1787,6 +1787,7 @@ Handoff muss auch im Abschnitt „Allgemein“ deiner Einstellungen aktiviert se
 <translation id="6504541289630702018">Einfacher Zugriff auf deine Desktop-Tabgruppen</translation>
 <translation id="6505334220040167806">Tabgruppe minimieren.</translation>
 <translation id="6506996418997555004">Tabgruppe „<ph name="GROUP_NAME" />“ teilen</translation>
+<translation id="650770261448122895">Mit Lens suchen, was du gerade siehst</translation>
 <translation id="6507973708545996744">Melde dich an, um deine Lesezeichen auf allen deinen Geräten abrufen zu können.</translation>
 <translation id="6518133107902771759">Bestätigen</translation>
 <translation id="6523575793810663688">Anleitung</translation>
@@ -2430,6 +2431,7 @@ Du kannst „Level Up“ jederzeit wieder aktivieren.</translation>
 <translation id="8439758443371991593">„Zur Leseliste hinzufügen“ ausblenden</translation>
 <translation id="8443986842926457191">Die URL ist länger als 2048 Zeichen.</translation>
 <translation id="8449869326050867919">Passwort geteilt</translation>
+<translation id="8473367210869452063">Wenn du mit dieser Website interagieren möchtest, beende die aktuelle Aufgabe oder warte, bis Gemini fertig ist</translation>
 <translation id="8473815223723723001">Bild mit Gemini bearbeiten</translation>
 <translation id="8473863474539038330">Adressen und andere Daten</translation>
 <translation id="8474378002946546633">Benachrichtigungen zulassen</translation>

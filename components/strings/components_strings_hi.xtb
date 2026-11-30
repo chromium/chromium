@@ -78,6 +78,7 @@
 <translation id="1131264053432022307">आपकी कॉपी की हुई इमेज</translation>
 <translation id="1132735979845538847"><ph name="ORIGIN" /> – फ़ुल स्क्रीन से बाहर निकलने के लिए, विंडो को स्क्रीन के सबसे ऊपरी हिस्से से खींचकर नीचे की ओर छोड़ें और 'वापस जाएं' बटन पर टैप करें</translation>
 <translation id="1132789342529761192">अपलोड करने का सुझाव नहीं दिया गया</translation>
+<translation id="1136582904187541177"><ph name="ITEM_LABEL" />, चुना गया, मेन्यू आइटम. शेयर करने की सुविधा बंद करने के लिए चुनें</translation>
 <translation id="11370190534773372">कार्ड की जानकारी भरी गई</translation>
 <translation id="1138458427267715730">पूरे वेब पर मौजूद किसी भी साइट पर, कीमत में गिरावट होने पर सूचना पाएं</translation>
 <translation id="1142713751288681188">पेपर टाइप</translation>
@@ -929,6 +930,7 @@
 <translation id="2526062290525841862">इस ऐप्लिकेशन को चलाने के लिए, आइसोलेटेड वेब ऐप्लिकेशन डेवलपर मोड को फिर से चालू करें</translation>
 <translation id="2526280916094749336">सेव किए गए पतों का इस्तेमाल, Google के सभी प्रॉडक्ट के लिए किया जा सकता है. यह पता, आपके Google खाते <ph name="ACCOUNT" /> में सेव किया जाएगा.</translation>
 <translation id="2527451058878391043">आपका सीवीसी आपके कार्ड के सामने वाले हिस्से पर होता है. यह आपके कार्ड नंबर के ऊपर दाईं ओर मौजूद, चार अंकों का कोड होता है.</translation>
+<translation id="2527614414460013324"><ph name="ITEM_LABEL" />, चुना गया</translation>
 <translation id="2529899080962247600">इस फ़ील्ड में <ph name="MAX_ITEMS_LIMIT" /> से ज़्यादा एंट्री नहीं हो सकती. इसके बाद हुई सभी एंट्री को नज़रअंदाज़ किया जाएगा.</translation>
 <translation id="2530042584066815841">माउस लॉक और उसका इस्तेमाल</translation>
 <translation id="2535585790302968248">निजी तौर पर ब्राउज़ करने के लिए, एक नया गुप्त टैब खोलें</translation>
@@ -1013,6 +1015,7 @@
 <translation id="2666092431469916601">शीर्ष</translation>
 <translation id="2666117266261740852">दूसरे टैब या ऐप्लिकेशन बंद करें</translation>
 <translation id="266935134738038806">साइट पर जाएं</translation>
+<translation id="2670682833829583790"><ph name="ITEM_LABEL" />, मेन्यू आइटम. शेयर करने की सुविधा चालू करने के लिए चुनें</translation>
 <translation id="2672201172023654893">आपका ब्राउज़र प्रबंधित नहीं है.</translation>
 <translation id="2674170444375937751">क्या आप वाकई अपने इतिहास से इन पेजों को मिटाना चाहते हैं?</translation>
 <translation id="2675716371350192683">एआई को बेहतर बनाने के लिए, आपके कॉन्टेंट का इस्तेमाल नहीं किया जाएगा. आपका संगठन इन सेटिंग को किसी भी समय बदल सकता है.</translation>
@@ -1991,6 +1994,7 @@
 <translation id="4297502707443874121">पेज <ph name="THUMBNAIL_PAGE" /> का थंबनेल</translation>
 <translation id="4297937944457164390"><ph name="ATTRIBUTE_NAME" /> अपडेट हो गया है</translation>
 <translation id="4298148761711700950">क्यूआर कोड अपलोड किए बिना तुरंत पेमेंट करें</translation>
+<translation id="4298297436255194165"><ph name="WEEKDAY" /> • <ph name="DATE" /></translation>
 <translation id="4298925811540301889">इस साइट की कुकी, आपके ChromeOS डिवाइसों पर सिंक की जाती हैं. सिंक किए गए डेटा को मैनेज करने के लिए, <ph name="SYNC_SETTINGS" /> पर जाएं.</translation>
 <translation id="4299360487321267760"><ph name="APP_NAME" /> सोर्स <ph name="SOURCE_INDEX" /></translation>
 <translation id="4299919199185766032">शॉर्टकट के नाम में, तय सीमा <ph name="MAX_LENGTH" /> से ज़्यादा वर्ण नहीं हो सकते.</translation>
@@ -2200,6 +2204,7 @@
 <translation id="4682496302933121474">पेज का अनुवाद पाना है?</translation>
 <translation id="468314109939257734">अपना वर्चुअल कार्ड नंबर देखें</translation>
 <translation id="4686942373615810936">अभी-अभी बनाया गया</translation>
+<translation id="468826602575103388">शेयर करने की सुविधा बंद करने के लिए चुनें</translation>
 <translation id="4690205240253392065">बाद में पेमेंट करने की सुविधा देने वाली कोई कंपनी चुनें</translation>
 <translation id="469028408546145398">'गुप्त विंडो बंद करें' बटन, खुली हुई सभी गुप्त विंडो को बंद करने के लिए इसे चालू करें</translation>
 <translation id="4692623383562244444">सर्च इंजन</translation>
@@ -4171,6 +4176,7 @@
 <translation id="7942349550061667556">लाल</translation>
 <translation id="7943397946612013052">फ़ाइल को डाउनलोड करने की अनुमति नहीं है</translation>
 <translation id="7943893128817522649">साइट, कई फ़ाइलों को अपने-आप डाउनलोड करने की अनुमति मांग सकती है</translation>
+<translation id="7947144323420971076">शेयर करने की सुविधा चालू करने के लिए चुनें</translation>
 <translation id="7947285636476623132">अपने क्रेडिट कार्ड की समय सीमा खत्म होने का साल जांचें और फिर से कोशिश करें</translation>
 <translation id="7947813448670013867"><ph name="SEE_CHROME_TIPS_FOCUSED_FRIENDLY_MATCH_TEXT" />, Chrome की सुविधाओं के बारे में जानने के लिए, पहले Tab दबाएं और फिर Enter दबाएं</translation>
 <translation id="7947964969544524438">नोन ट्रैवलर नंबर को सुरक्षित तरीके से सेव करें</translation>
@@ -4298,6 +4304,7 @@
 <translation id="8172809706700703589">यात्रा के लिए ज़रूरी सामान की एक सूची बनाओ</translation>
 <translation id="8174047975335711832">डिवाइस जानकारी</translation>
 <translation id="8175053171643471349">लॉयल्टी कार्ड मैनेज करें</translation>
+<translation id="817536628389054635">संपर्क जानकारी भरी गई: <ph name="FILLED_TYPES" /></translation>
 <translation id="8175796834047840627">आपके साइन इन किए होने की वजह से Chrome आपको Google खाते में कार्ड सेव करने की सुविधा देता है. आप सेटिंग में जाकर इसे बदल सकते हैं.</translation>
 <translation id="8176440868214972690">इस डिवाइस के एडमिन ने नीचे दी गई वेबसाइटों को सेटिंग या नीतियों वगैरह के बारे में कुछ जानकारी भेजी है.</translation>
 <translation id="818254048113802060">{0,plural, =1{कॉन्टेंट की वजह से <ph name="FILE_NAME" /> को रोका गया है}one{कॉन्टेंट की वजह से <ph name="FILE_COUNT" /> फ़ाइल रोका गया है}other{कॉन्टेंट की वजह से <ph name="FILE_COUNT" /> फ़ाइलों को रोका गया है}}</translation>
@@ -4576,6 +4583,7 @@
 <translation id="8663226718884576429">ऑर्डर की खास बातें, <ph name="TOTAL_LABEL" />, ज़्यादा जानकारी</translation>
 <translation id="8663909737634214500">ऑप्टिकल डिस्क</translation>
 <translation id="8664326323360157684">ब्राउज़िंग डेटा मिटाएं...</translation>
+<translation id="8671317591140346153">सभी ब्राउज़िंग गतिविधि</translation>
 <translation id="8671519637524426245"><ph name="SECURE_DNS_SALT" /> वैल्यू, साइज़ की ज़रूरी शर्तों को पूरा नहीं करती.</translation>
 <translation id="867224526087042813">हस्ताक्षर</translation>
 <translation id="8675446170353411473">आपकी फ़ाइलें <ph name="CLOUD_PROVIDER" /> में अपलोड की जा रही हैं</translation>

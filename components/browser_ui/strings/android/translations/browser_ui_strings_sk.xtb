@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Povolená • Približná</translation>
 <translation id="1323433172918577554">Zobraziť viac</translation>
 <translation id="1333965224356556482">Nepovoliť webom zobrazovať polohu</translation>
+<translation id="1352358548984352201">Pridajte karty, obrázky a ďalší obsah ako kontext a zlepšite tak vyhľadávanie</translation>
 <translation id="1369915414381695676">Boli pridané stránky <ph name="SITE_NAME" /></translation>
 <translation id="1371239764779356792">Povolenie ukladania údajov webom vo vašom zariadení</translation>
 <translation id="1383876407941801731">Vyhľadávanie</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Bezpätkové písmo</translation>
 <translation id="1861244985839668297">Keď je táto možnosť zapnutá, weby môžu žiadať o povolenie používať zariadenia s ľudským rozhraním. Keď je táto možnosť vypnutá, weby nemôžu používať zariadenia s ľudským rozhraním.</translation>
 <translation id="1861262398884155592">Tento priečinok je prázdny</translation>
+<translation id="1871213582159462941">Spýtajte sa na stránku alebo fotku</translation>
 <translation id="1881806992065048905">Dolný hárok vzhľadu stránky na novej karte</translation>
 <translation id="1887786770086287077">Prístup k polohe je v tomto zariadení vypnutý. Zapnite ho v <ph name="BEGIN_LINK" />Nastaveniach Androidu<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Weby zvyčajne získavajú prístup k súborom a priečinkom vo vašom zariadení, aby mohli poskytovať funkcie, ako je automatické ukladanie vašej práce</translation>
