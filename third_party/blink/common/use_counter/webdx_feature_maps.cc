@@ -475,6 +475,7 @@ std::optional<WebDXFeature> MapWebFeatureToWebDXFeature(WebFeature feature) {
        WebDXFeature::kContainerTiming},
       {WebFeature::kGeolocationAccuracyModeApproximate,
        WebDXFeature::kDRAFT_GeolocationAccuracyModeApproximate},
+      {WebFeature::kAudioVideoTracks, WebDXFeature::kAudioVideoTracks},
       // Add new features above this line.
   });
 

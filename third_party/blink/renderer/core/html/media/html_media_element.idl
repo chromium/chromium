@@ -88,8 +88,8 @@ enum CanPlayTypeResult { "" /* empty string */, "maybe", "probably" };
     [CEReactions, Reflect=muted] attribute boolean defaultMuted;
 
     // tracks
-    [SameObject, RuntimeEnabled=AudioVideoTracks] readonly attribute AudioTrackList audioTracks;
-    [SameObject, RuntimeEnabled=AudioVideoTracks] readonly attribute VideoTrackList videoTracks;
+    [SameObject, RuntimeEnabled=AudioVideoTracks, MeasureAs=AudioVideoTracks] readonly attribute AudioTrackList audioTracks;
+    [SameObject, RuntimeEnabled=AudioVideoTracks, MeasureAs=AudioVideoTracks] readonly attribute VideoTrackList videoTracks;
     [SameObject] readonly attribute TextTrackList textTracks;
     [RaisesException] TextTrack addTextTrack(TextTrackKind kind, optional DOMString label = "", optional DOMString language = "");
 

@@ -6938,6 +6938,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="6163" label="MediaElementPlayingWhileContentVisibilityHidden"/>
   <int value="6164" label="JSSelfProfilingInDedicatedWorker"/>
   <int value="6165" label="HTMLAlignAttributeNonSpecListedElement"/>
+  <int value="6166" label="AudioVideoTracks"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom:WebFeature) -->
@@ -9452,6 +9453,7 @@ Called by update_use_counter_feature_enum.py.-->
       label="SameSiteCookieInclusionChangedByCrossSiteRedirectNoInitiator"/>
   <int value="456" label="DRAFT_GeolocationAccuracyModeApproximate"/>
   <int value="457" label="DRAFT_InputCheckboxDefaultIndeterminate"/>
+  <int value="458" label="AudioVideoTracks"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom:WebDXFeature) -->
