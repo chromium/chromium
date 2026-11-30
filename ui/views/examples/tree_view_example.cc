@@ -156,7 +156,7 @@ void TreeViewExample::RemoveSelectedNode() {
   ui::TreeModelNode* selected_node = tree_view_->GetSelectedNode();
   CHECK(selected_node, base::NotFatalUntil::M163);
   CHECK_NE(model_.GetRoot(), selected_node, base::NotFatalUntil::M163);
-  model_.Remove(selected_node->parent(), selected_node);
+  model_.Remove(selected_node);
 }
 
 void TreeViewExample::SetSelectedNodeTitle() {
@@ -220,7 +220,7 @@ void TreeViewExample::ExecuteCommand(int command_id, int event_flags) {
       tree_view_->StartEditing(selected_node);
       break;
     case ID_REMOVE:
-      model_.Remove(selected_node->parent(), selected_node);
+      model_.Remove(selected_node);
       break;
     case ID_ADD:
       AddNewNode();

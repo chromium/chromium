@@ -15,26 +15,10 @@ TreeModelNode::TreeModelNode() = default;
 
 TreeModelNode::TreeModelNode(const std::u16string& title) : title_(title) {}
 
-TreeModelNode::~TreeModelNode() = default;
-
-std::unique_ptr<TreeModelNode> TreeModelNode::Remove(size_t index) {
-  CHECK_LT(index, children_.size());
-  children_[index]->parent_ = nullptr;
-  std::unique_ptr<TreeModelNode> ptr = std::move(children_[index]);
-  children_.erase(children_.begin() + static_cast<ptrdiff_t>(index));
-  return ptr;
-}
-
-void TreeModelNode::DeleteAll() {
-  children_.clear();
-}
-
-size_t TreeModelNode::GetTotalNodeCount() const {
-  size_t count = 1;
-  for (const auto& child : children_) {
-    count += child->GetTotalNodeCount();
+TreeModelNode::~TreeModelNode() {
+  for (auto& child : children_) {
+    child->parent_ = nullptr;
   }
-  return count;
 }
 
 std::optional<size_t> TreeModelNode::GetIndexOf(
@@ -45,16 +29,6 @@ std::optional<size_t> TreeModelNode::GetIndexOf(
   return i != children_.end()
              ? std::make_optional(static_cast<size_t>(i - children_.begin()))
              : std::nullopt;
-}
-
-bool TreeModelNode::HasAncestor(const TreeModelNode* ancestor) const {
-  if (ancestor == this) {
-    return true;
-  }
-  if (!ancestor) {
-    return false;
-  }
-  return parent_ ? parent_->HasAncestor(ancestor) : false;
 }
 
 void TreeModelNode::SetTitle(const std::u16string& title) {
@@ -83,6 +57,14 @@ void TreeModelNode::AddImpl(std::unique_ptr<TreeModelNode> node, size_t index) {
                    std::move(node));
 }
 
+std::unique_ptr<TreeModelNode> TreeModelNode::RemoveChild(size_t index) {
+  CHECK_LT(index, children_.size());
+  children_[index]->parent_ = nullptr;
+  std::unique_ptr<TreeModelNode> ptr = std::move(children_[index]);
+  children_.erase(children_.begin() + static_cast<ptrdiff_t>(index));
+  return ptr;
+}
+
 TreeModelObserver::~TreeModelObserver() = default;
 
 TreeModel::TreeModel(std::unique_ptr<TreeModelNode> root)
@@ -98,19 +80,15 @@ const TreeModelNode* TreeModel::GetRoot() const {
   return root_.get();
 }
 
-std::unique_ptr<TreeModelNode> TreeModel::Remove(TreeModelNode* parent,
-                                                 size_t index) {
+std::unique_ptr<TreeModelNode> TreeModel::Remove(TreeModelNode* node) {
+  CHECK(node);
+  TreeModelNode* parent = node->parent();
   CHECK(parent);
-  std::unique_ptr<TreeModelNode> owned_node = parent->Remove(index);
+  const size_t index = parent->GetIndexOf(node).value();
+  std::unique_ptr<TreeModelNode> owned_node = parent->RemoveChild(index);
   observer_list_.Notify(&TreeModelObserver::TreeNodeRemoved, this, parent,
                         index);
   return owned_node;
-}
-
-std::unique_ptr<TreeModelNode> TreeModel::Remove(TreeModelNode* parent,
-                                                 TreeModelNode* node) {
-  CHECK(parent);
-  return Remove(parent, parent->GetIndexOf(node).value());
 }
 
 void TreeModel::AddObserver(TreeModelObserver* observer) {

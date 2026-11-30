@@ -47,18 +47,11 @@ class COMPONENT_EXPORT(UI_BASE) TreeModelNode {
     return Add(std::move(node), children_.size());
   }
 
-  std::unique_ptr<TreeModelNode> Remove(size_t index);
-
-  void DeleteAll();
-
   const TreeModelNode* parent() const { return parent_; }
   TreeModelNode* parent() { return parent_; }
-  bool is_root() const { return parent_ == nullptr; }
   const TreeNodes& children() const { return children_; }
 
-  size_t GetTotalNodeCount() const;
   std::optional<size_t> GetIndexOf(const TreeModelNode* node) const;
-  bool HasAncestor(const TreeModelNode* ancestor) const;
 
   void SetTitle(const std::u16string& title);
 
@@ -72,7 +65,10 @@ class COMPONENT_EXPORT(UI_BASE) TreeModelNode {
       std::u16string placeholder_accessible_title);
 
  private:
+  friend class TreeModel;
+
   void AddImpl(std::unique_ptr<TreeModelNode> node, size_t index);
+  std::unique_ptr<TreeModelNode> RemoveChild(size_t index);
 
   std::u16string title_;
   std::u16string placeholder_accessible_title_;
@@ -131,9 +127,9 @@ class COMPONENT_EXPORT(UI_BASE) TreeModel {
     return Add(parent, std::move(node), parent->children().size());
   }
 
-  std::unique_ptr<TreeModelNode> Remove(TreeModelNode* parent, size_t index);
-  std::unique_ptr<TreeModelNode> Remove(TreeModelNode* parent,
-                                        TreeModelNode* node);
+  // Removes `node` from its parent and returns ownership of it. `node` must
+  // not be the root of the model.
+  std::unique_ptr<TreeModelNode> Remove(TreeModelNode* node);
 
   // Adds an observer of the model.
   void AddObserver(TreeModelObserver* observer);

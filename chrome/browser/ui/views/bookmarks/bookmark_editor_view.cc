@@ -825,7 +825,7 @@ void BookmarkEditorView::ExecuteCommandDelete(
     }
     deletes_.push_back(bookmark_node_id);
   }
-  tree_model_->Remove(node->parent(), node);
+  tree_model_->Remove(node);
 }
 
 BookmarkEditorView::EditorNode::EditorNode(const std::u16string& title,
