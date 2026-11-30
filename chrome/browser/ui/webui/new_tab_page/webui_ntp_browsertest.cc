@@ -11,6 +11,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/preloading/scoped_prewarm_feature_list.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/search/search.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/common/webui_url_constants.h"
@@ -18,7 +19,6 @@
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_process_host.h"
-#include "content/public/browser/security_principal.h"
 #include "content/public/browser/spare_render_process_host_manager.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/child_process_id.h"
@@ -166,11 +166,10 @@ IN_PROC_BROWSER_TEST_F(WebUiNtpBrowserTest, VerifySiteInstance) {
   ASSERT_TRUE(content::NavigateToURL(web_contents, ntp_url));
   ASSERT_EQ(ntp_url, web_contents->GetLastCommittedURL());
 
-  const GURL& webui_ntp_url = chrome::ChromeUINewTabPageURLAsGURL();
-  ASSERT_EQ(webui_ntp_url, web_contents->GetPrimaryMainFrame()
-                               ->GetSiteInstance()
-                               ->GetSecurityPrincipal()
-                               .GetDeprecatedSiteURL());
+  ASSERT_TRUE(
+      search::IsNewTabPageSecurityPrincipal(web_contents->GetPrimaryMainFrame()
+                                                ->GetSiteInstance()
+                                                ->GetSecurityPrincipal()));
 }
 
 // Verify that the WebUI NTP uses process-per-site.

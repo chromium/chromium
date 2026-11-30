@@ -289,22 +289,26 @@ IN_PROC_BROWSER_TEST_F(IsolatedOriginNTPBrowserTest,
       InstantServiceFactory::GetForProfile(browser()->GetProfile());
   EXPECT_TRUE(instant_service->IsInstantProcess(
       contents->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID()));
-  EXPECT_EQ(contents->GetPrimaryMainFrame()
-                ->GetSiteInstance()
-                ->GetSecurityPrincipal()
-                .GetDeprecatedSiteURL(),
-            ntp_site_instance->GetSecurityPrincipal().GetDeprecatedSiteURL());
+  const content::SecurityPrincipal& ntp_principal =
+      contents->GetPrimaryMainFrame()
+          ->GetSiteInstance()
+          ->GetSecurityPrincipal();
+  EXPECT_TRUE(ntp_principal.SchemeIs(chrome::kChromeSearchScheme));
+  EXPECT_EQ(ntp_site_instance->GetSecurityPrincipal().GetHost(),
+            ntp_principal.GetHost());
 
   // Navigating to a non-NTP URL on ntp.com should not result in an Instant
   // process.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), isolated_url));
   EXPECT_FALSE(instant_service->IsInstantProcess(
       contents->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID()));
-  EXPECT_EQ(contents->GetPrimaryMainFrame()
-                ->GetSiteInstance()
-                ->GetSecurityPrincipal()
-                .GetDeprecatedSiteURL(),
-            site_instance->GetSecurityPrincipal().GetDeprecatedSiteURL());
+  const content::SecurityPrincipal& isolated_principal =
+      contents->GetPrimaryMainFrame()
+          ->GetSiteInstance()
+          ->GetSecurityPrincipal();
+  EXPECT_TRUE(isolated_principal.SchemeIs(isolated_url.scheme()));
+  EXPECT_EQ(site_instance->GetSecurityPrincipal().GetHost(),
+            isolated_principal.GetHost());
 }
 
 // Helper class to test window creation from NTP.

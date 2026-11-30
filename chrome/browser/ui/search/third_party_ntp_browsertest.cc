@@ -11,6 +11,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/instant_service.h"
 #include "chrome/browser/search/instant_service_factory.h"
+#include "chrome/browser/search/search.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/search/instant_test_base.h"
@@ -20,7 +21,6 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
-#include "content/public/browser/security_principal.h"
 #include "content/public/browser/spare_render_process_host_manager.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -398,11 +398,10 @@ IN_PROC_BROWSER_TEST_P(ThirdPartyNTPBrowserTest, VerifySiteInstance) {
   EXPECT_EQ(ntp_url, content::EvalJs(web_contents, "window.location.href"));
 
   // Verify that NTP committed in remote NTP SiteInstance.
-  EXPECT_EQ(GURL("chrome-search://remote-ntp/"),
-            web_contents->GetPrimaryMainFrame()
-                ->GetSiteInstance()
-                ->GetSecurityPrincipal()
-                .GetDeprecatedSiteURL());
+  EXPECT_TRUE(
+      search::IsRemoteNTPSecurityPrincipal(web_contents->GetPrimaryMainFrame()
+                                               ->GetSiteInstance()
+                                               ->GetSecurityPrincipal()));
 }
 
 // Verify that a third-party NTP can use the spare renderer when we enable

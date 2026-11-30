@@ -306,6 +306,17 @@ bool IsThirdPartyNewTabPageSecurityPrincipal(
              chrome::kChromeUINewTabPageThirdPartyHost;
 }
 
+bool IsRemoteNTPOrigin(const GURL& url) {
+  return url.is_valid() && url.SchemeIs(chrome::kChromeSearchScheme) &&
+         url.host() == chrome::kChromeSearchRemoteNtpHost;
+}
+
+bool IsRemoteNTPSecurityPrincipal(
+    const content::SecurityPrincipal& security_principal) {
+  return security_principal.SchemeIs(chrome::kChromeSearchScheme) &&
+         security_principal.GetHost() == chrome::kChromeSearchRemoteNtpHost;
+}
+
 bool IsWebUINewTabPageOrigin(const GURL& url) {
   return IsNewTabOrigin(url) || IsNewTabPageOrigin(url) ||
          IsThirdPartyNewTabPageOrigin(url);
@@ -324,8 +335,7 @@ bool IsNTPOrRelatedURL(const GURL& url, Profile* profile) {
 }
 
 bool IsNTPURL(const GURL& url) {
-  if (url.SchemeIs(chrome::kChromeSearchScheme) &&
-      url.host() == chrome::kChromeSearchRemoteNtpHost) {
+  if (IsRemoteNTPOrigin(url)) {
     return true;
   }
 #if BUILDFLAG(IS_ANDROID)
@@ -338,6 +348,26 @@ bool IsNTPURL(const GURL& url) {
          url.host() == chrome::kChromeUINewTabHost;
 #else
   return IsNewTabPageOrigin(url) || IsThirdPartyNewTabPageOrigin(url);
+#endif
+}
+
+bool IsNTPSecurityPrincipal(
+    const content::SecurityPrincipal& security_principal) {
+  if (IsRemoteNTPSecurityPrincipal(security_principal)) {
+    return true;
+  }
+#if BUILDFLAG(IS_ANDROID)
+  if (IsWebUiNtpEnabledForDesktopAndroid()) {
+    if (IsNewTabPageSecurityPrincipal(security_principal) ||
+        IsThirdPartyNewTabPageSecurityPrincipal(security_principal)) {
+      return true;
+    }
+  }
+  return security_principal.SchemeIs(chrome::kChromeNativeScheme) &&
+         security_principal.GetHost() == chrome::kChromeUINewTabHost;
+#else
+  return IsNewTabPageSecurityPrincipal(security_principal) ||
+         IsThirdPartyNewTabPageSecurityPrincipal(security_principal);
 #endif
 }
 
@@ -425,7 +455,7 @@ bool ShouldUseProcessPerSiteForSecurityPrincipal(
     Profile* profile) {
   return ShouldAssignSecurityPrincipalToInstantRenderer(security_principal,
                                                         profile) &&
-         security_principal.GetHost() == chrome::kChromeSearchRemoteNtpHost;
+         IsRemoteNTPSecurityPrincipal(security_principal);
 }
 
 std::optional<GURL> GetEffectiveURLForInstant(const GURL& url,

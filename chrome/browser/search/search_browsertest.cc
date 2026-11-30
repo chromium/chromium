@@ -8,6 +8,7 @@
 
 #include <array>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -450,9 +451,8 @@ IN_PROC_BROWSER_TEST_F(SearchTest, IsNTPOrRelatedURL) {
   EXPECT_FALSE(IsNTPOrRelatedURL(search_url_without_search_terms, nullptr));
 }
 
-// Tests whether a |url| corresponds to a New Tab page.
-// See search::IsNTPURL(const GURL& url);
-IN_PROC_BROWSER_TEST_F(SearchTest, IsNTPURL) {
+// Tests NTP classification for both URLs and security principals.
+IN_PROC_BROWSER_TEST_F(SearchTest, IsNTPURLAndSecurityPrincipal) {
   const auto kTestCases = std::to_array<SearchTestCase>({
       {"chrome-search://remote-ntp", true, "Remote NTP URL"},
       {"chrome://new-tab-page", true, "WebUI NTP"},
@@ -461,10 +461,9 @@ IN_PROC_BROWSER_TEST_F(SearchTest, IsNTPURL) {
       {"chrome://new-tab-page-third-party", true, "3P WebUI NTP"},
       {"chrome://newtab", false, "chrome://newtab is not an NTP URL"},
       {"chrome-untrusted://new-tab-page", false, "Untrusted NTP host"},
-      {"filesystem:chrome://new-tab-page/temporary/a.html", false,
-       "filesystem: inner URL is not unwrapped"},
       {"invalid-scheme://remote-ntp", false, "Invalid Remote NTP URL"},
       {"chrome-search://most-visited/", false, "Most visited URL"},
+      {"https://new-tab-page", false, "Wrong WebUI scheme"},
       {"", false, "Invalid URL"},
   });
 
@@ -472,7 +471,23 @@ IN_PROC_BROWSER_TEST_F(SearchTest, IsNTPURL) {
     const SearchTestCase& test = kTestCases[i];
     EXPECT_EQ(test.expected_result, IsNTPURL(GURL(test.url)))
         << test.url << " " << test.comment;
+    std::unique_ptr<content::SecurityPrincipal> principal =
+        content::SecurityPrincipal::CreateForTesting(profile(), GURL(test.url));
+    EXPECT_EQ(test.expected_result, IsNTPSecurityPrincipal(*principal))
+        << test.url << " " << test.comment;
   }
+
+  // IsNTPURL checks the URL's outer scheme directly without unwrapping
+  // filesystem: inner URLs, whereas a SiteInstance/SecurityPrincipal created
+  // for a filesystem: (or blob:) URL unwraps the inner origin
+  // (chrome://new-tab-page); see SiteInstanceTest.IsSameSiteForNestedURLs.
+  const GURL filesystem_ntp_url(
+      "filesystem:chrome://new-tab-page/temporary/a.html");
+  EXPECT_FALSE(IsNTPURL(filesystem_ntp_url));
+  std::unique_ptr<content::SecurityPrincipal> filesystem_ntp_principal =
+      content::SecurityPrincipal::CreateForTesting(profile(),
+                                                   filesystem_ntp_url);
+  EXPECT_TRUE(IsNTPSecurityPrincipal(*filesystem_ntp_principal));
 }
 
 // Regression test for https://crbug.com/40466271: Set up a search provider

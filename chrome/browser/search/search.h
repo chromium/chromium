@@ -36,13 +36,13 @@ bool DefaultSearchProviderIsGoogle(Profile* profile);
 // the permission embedding-origin bypass and DSE canonicalization, the
 // permission-prompt omnibox-state bypass, one-time-permission exclusion,
 // webRequest hiding, the Unbounded Element allowlist, process-per-site and
-// actor gating. IsNTPURL() and IsInstantNTPURL() are built from the GURL
-// predicates, so changing those also changes site-isolation and navigation
-// decisions such as
+// actor gating. IsNTPURL(), IsInstantNTPURL(), and IsNTPSecurityPrincipal()
+// compose these predicates, so changing them also changes site-isolation and
+// navigation decisions such as
 // ChromeContentBrowserClient::ShouldStayInParentProcessForNTP() and
 // OverrideNavigationParams().
-//  - `GURL` overloads compare `url`'s own scheme (`chrome://`) and host. They
-//    do not unwrap `blob:` or `filesystem:` inner URLs.
+//  - `GURL` overloads compare `url`'s own scheme and host. They do not unwrap
+//    `blob:` or `filesystem:` inner URLs.
 //  - `url::Origin` overloads (chrome://newtab and chrome://new-tab-page only)
 //    return false for every opaque origin, including opaque origins whose
 //    precursor is an NTP origin.
@@ -76,6 +76,12 @@ bool IsThirdPartyNewTabPageOrigin(const GURL& url);
 bool IsThirdPartyNewTabPageSecurityPrincipal(
     const content::SecurityPrincipal& security_principal);
 
+// Returns true if `url` or `security_principal` has the remote New Tab Page
+// scheme and host (`chrome-search://remote-ntp`).
+bool IsRemoteNTPOrigin(const GURL& url);
+bool IsRemoteNTPSecurityPrincipal(
+    const content::SecurityPrincipal& security_principal);
+
 // Returns true if `url` has any of the three top-level `chrome://` WebUI New
 // Tab Page hosts (`chrome://newtab`, `chrome://new-tab-page`, or
 // `chrome://new-tab-page-third-party`). Does not match `chrome-untrusted://`.
@@ -86,6 +92,11 @@ bool IsNTPOrRelatedURL(const GURL& url, Profile* profile);
 
 // Returns whether a |url| corresponds to a New Tab page.
 bool IsNTPURL(const GURL& url);
+
+// Returns whether |security_principal|'s effective site represents a New Tab
+// page.
+bool IsNTPSecurityPrincipal(
+    const content::SecurityPrincipal& security_principal);
 
 // Returns true if the active navigation entry of |contents| is a New Tab page
 // rendered in an Instant process. This is the last committed entry if it
