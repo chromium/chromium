@@ -36,6 +36,7 @@
 #include "base/task/current_thread.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
+#include "build/buildflag.h"
 #include "skia/ext/codec_utils.h"
 #include "skia/ext/font_utils.h"
 #include "third_party/abseil-cpp/absl/container/inlined_vector.h"
@@ -47,6 +48,7 @@
 #include "third_party/skia/include/core/SkString.h"
 #include "third_party/skia/include/core/SkTypeface.h"
 #include "ui/gfx/bidi_line_iterator.h"
+#include "ui/gfx/buildflags.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/decorated_text.h"
 #include "ui/gfx/font.h"
@@ -70,7 +72,11 @@
 #include "base/i18n/android_locale.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(USE_HARFRUST_GFX)
+#include <hr-hb.h>
+#else
 #include <hb.h>
+#endif
 
 namespace gfx {
 

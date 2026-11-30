@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/buildflag_header.gni")
 import("//build/config/features.gni")
 import("//build/config/ozone.gni")
 import("//build/config/ui.gni")
@@ -9,6 +10,20 @@ import("//device/vr/buildflags/buildflags.gni")
 import("//gpu/vulkan/features.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
 import("//testing/test.gni")
+import("//third_party/harfbuzz/harfbuzz.gni")
+
+declare_args() {
+  # Controls whether //ui/gfx uses HarfRust via harfrust_capi instead of
+  # HarfBuzz. Only takes effect when `enable_harfrust` is also true.
+  enable_harfrust_gfx = false
+}
+
+_use_harfrust_gfx = enable_harfrust && enable_harfrust_gfx
+
+buildflag_header("buildflags") {
+  header = "buildflags.h"
+  flags = [ "USE_HARFRUST_GFX=$_use_harfrust_gfx" ]
+}
 
 if (is_ios) {
   import("//build/config/apple/mobile_config.gni")
@@ -184,6 +199,7 @@ component("gfx") {
     "//ui/gfx/range",
   ]
   deps = [
+    ":buildflags",
     "//base",
     "//base:base_static",
     "//base:i18n",
@@ -395,7 +411,11 @@ component("gfx") {
     ]
 
     public_deps += [ "//cc/paint" ]
-    deps += [ "//third_party/harfbuzz" ]
+    if (_use_harfrust_gfx) {
+      deps += [ "//third_party/rust/harfrust_capi" ]
+    } else {
+      deps += [ "//third_party/harfbuzz" ]
+    }
 
     if (is_android || is_fuchsia || is_ios) {
       sources += [
@@ -731,8 +751,6 @@ static_library("test_support") {
 
   if (use_blink) {
     sources += [ "render_text_test_api.h" ]
-
-    deps += [ "//third_party/harfbuzz" ]
   }
 }
 
@@ -895,10 +913,6 @@ test("gfx_unittests") {
     "//ui/gfx/geometry",
     "//ui/gfx/range",
   ]
-
-  if (use_blink) {
-    deps += [ "//third_party/harfbuzz" ]
-  }
 
   data_deps = [ "//ui/resources:ui_test_pak_data" ]
 

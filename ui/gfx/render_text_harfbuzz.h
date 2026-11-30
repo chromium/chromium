@@ -5,7 +5,6 @@
 #ifndef UI_GFX_RENDER_TEXT_HARFBUZZ_H_
 #define UI_GFX_RENDER_TEXT_HARFBUZZ_H_
 
-#include <hb.h>
 #include <stddef.h>
 #include <stdint.h>
 
