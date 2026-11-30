@@ -57,18 +57,22 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParamsManager;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParamsManagerFactory;
+import org.chromium.chrome.browser.tabmodel.EmptyTabModel;
 import org.chromium.chrome.browser.tabmodel.MismatchedIndicesHandler;
 import org.chromium.chrome.browser.tabmodel.NextTabPolicy;
 import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
+import org.chromium.chrome.browser.tabmodel.StubTabModel;
 import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
@@ -85,6 +89,7 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -1424,6 +1429,89 @@ public class TabWindowManagerImplUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
+    public void testForProfile_findWindowIdForTabGroup() {
+        TestProfile profileA = TestProfile.createRegular("Profile 1");
+        TestProfile profileB = TestProfile.createRegular("Profile 2");
+        TestProfile otrProfileA = TestProfile.createIncognito(profileA);
+        TestProfile otrProfileB = TestProfile.createIncognito(profileB);
+        TabGroupId groupA = TabGroupId.fromRawToken(new Token(1, 1));
+        TabGroupId groupB = TabGroupId.fromRawToken(new Token(2, 2));
+        TabGroupId groupOtrA = TabGroupId.fromRawToken(new Token(3, 3));
+        TabGroupId closingGroupB = TabGroupId.fromRawToken(new Token(4, 4));
+        TabGroupId uninitGroupA = TabGroupId.fromRawToken(new Token(5, 5));
+
+        TabModelSelector selectorA =
+                createInitializedSelector(
+                        createModelWithGroup(profileA, groupA, null),
+                        createModelWithGroup(otrProfileA, groupOtrA, null));
+        TabModelSelector selectorB =
+                createInitializedSelector(
+                        createModelWithGroup(profileB, groupB, closingGroupB),
+                        new StubTabModel(true, otrProfileB));
+        TabModelSelector uninitSelectorA =
+                createSelectorWithModels(
+                        createModelWithGroup(profileA, uninitGroupA, uninitGroupA),
+                        EmptyTabModel.getInstance(true));
+
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(1), any()))
+                .thenReturn(Pair.create(selectorA, mDestroyable));
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(2), any()))
+                .thenReturn(Pair.create(selectorB, mDestroyable));
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(3), any()))
+                .thenReturn(Pair.create(uninitSelectorA, mDestroyable));
+
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        tabWindowManager.requestSelectorWithoutActivity(1, profileA);
+        tabWindowManager.requestSelectorWithoutActivity(2, profileB);
+        tabWindowManager.requestSelectorWithoutActivity(3, profileA);
+
+        ProfileTabWindowLookup lookupA = tabWindowManager.forProfile(profileA);
+        ProfileTabWindowLookup lookupB = tabWindowManager.forProfile(profileB);
+        ProfileTabWindowLookup lookupOtrA = tabWindowManager.forProfile(otrProfileA);
+        ProfileTabWindowLookup lookupOtrB = tabWindowManager.forProfile(otrProfileB);
+
+        assertEquals(1, lookupA.findWindowIdForTabGroup(groupA));
+        assertEquals(INVALID_WINDOW_ID, lookupB.findWindowIdForTabGroup(groupA));
+        assertEquals(INVALID_WINDOW_ID, lookupOtrA.findWindowIdForTabGroup(groupA));
+
+        assertEquals(2, lookupB.findWindowIdForTabGroup(groupB));
+        assertEquals(INVALID_WINDOW_ID, lookupA.findWindowIdForTabGroup(groupB));
+
+        assertEquals(1, lookupOtrA.findWindowIdForTabGroup(groupOtrA));
+        assertEquals(INVALID_WINDOW_ID, lookupA.findWindowIdForTabGroup(groupOtrA));
+        assertEquals(INVALID_WINDOW_ID, lookupOtrB.findWindowIdForTabGroup(groupOtrA));
+
+        assertEquals(INVALID_WINDOW_ID, lookupB.findWindowIdForTabGroup(closingGroupB));
+        assertEquals(INVALID_WINDOW_ID, lookupB.findWindowIdForTabGroup(closingGroupB, false));
+        assertEquals(2, lookupB.findWindowIdForTabGroup(closingGroupB, true));
+        assertEquals(INVALID_WINDOW_ID, lookupA.findWindowIdForTabGroup(closingGroupB, true));
+
+        assertEquals(INVALID_WINDOW_ID, lookupA.findWindowIdForTabGroup(uninitGroupA));
+        assertEquals(INVALID_WINDOW_ID, lookupA.findWindowIdForTabGroup(uninitGroupA, true));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
+    public void testForProfile_findWindowIdForTabGroup_incognito_flagDisabled() {
+        TabModelSelector selector =
+                createInitializedSelector(
+                        new StubTabModel(false, mProfile),
+                        createModelWithGroup(
+                                mIncognitoProfile, TabGroupId.fromRawToken(GROUP_ID), null));
+        when(mTabModelSelectorFactory.buildHeadlessSelector(anyInt(), any()))
+                .thenReturn(new Pair<>(selector, mDestroyable));
+
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        tabWindowManager.requestSelectorWithoutActivity(1, mProfile);
+        assertEquals(
+                INVALID_WINDOW_ID,
+                tabWindowManager
+                        .forProfile(mIncognitoProfile)
+                        .findWindowIdForTabGroup(TabGroupId.fromRawToken(GROUP_ID)));
+    }
+
+    @Test
     public void testGetTabWindowInfoById() {
         ActivityController<Activity> activityController0 = createActivity();
         Activity activity0 = activityController0.get();
@@ -2048,5 +2136,174 @@ public class TabWindowManagerImplUnitTest {
         ShadowLooper.idleMainLooper(2000, TimeUnit.MILLISECONDS);
         assertTrue(mSubject.getAllTabModelSelectors().isEmpty());
         assertNull(mSubject.getArchivedTabModelSelector());
+    }
+
+    @Test
+    public void testForProfile_getAllTabModels() {
+        TestProfile regularA = TestProfile.createRegular("Profile 1");
+        TestProfile regularB = TestProfile.createRegular("Profile 2");
+        TestProfile otrA = TestProfile.createIncognito(regularA);
+        TestProfile otrB = TestProfile.createIncognito(regularB);
+
+        MockTabModel standardRegA = new MockTabModel(regularA, null);
+        MockTabModel standardOtrA = new MockTabModel(otrA, null);
+        MockTabModel headlessRegA = new MockTabModel(regularA, null, TabModelType.HEADLESS);
+        MockTabModel headlessOtrA = new MockTabModel(otrA, null, TabModelType.HEADLESS);
+        MockTabModel standardRegB = new MockTabModel(regularB, null);
+        MockTabModel standardOtrB = new MockTabModel(otrB, null);
+
+        TabModelSelector selectorStandardA = createSelectorWithModels(standardRegA, standardOtrA);
+        TabModelSelector selectorHeadlessA = createSelectorWithModels(headlessRegA, headlessOtrA);
+        TabModelSelector selectorStandardB = createSelectorWithModels(standardRegB, standardOtrB);
+        TabModelSelector selectorStubA =
+                createSelectorWithModels(
+                        new StubTabModel(false, regularA), new StubTabModel(true, otrA));
+        TabModelSelector selectorEmpty =
+                createSelectorWithModels(
+                        EmptyTabModel.getInstance(false), EmptyTabModel.getInstance(true));
+
+        ActivityController<Activity> activityController = createActivity();
+        Activity activity = activityController.get();
+        when(mTabModelSelectorFactory.buildTabbedSelector(
+                        eq(activity), any(), any(), any(), any(), anyInt()))
+                .thenReturn(selectorStandardA);
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(1), any()))
+                .thenReturn(Pair.create(selectorHeadlessA, mDestroyable));
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(2), any()))
+                .thenReturn(Pair.create(selectorStandardB, mDestroyable));
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(3), any()))
+                .thenReturn(Pair.create(selectorStubA, mDestroyable));
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(4), any()))
+                .thenReturn(Pair.create(selectorEmpty, mDestroyable));
+
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        tabWindowManager.requestSelector(
+                activity,
+                mModalDialogManager,
+                mProfileProviderSupplier,
+                mTabCreatorManager,
+                mNextTabPolicySupplier,
+                mMismatchedIndicesHandler0,
+                0,
+                SupportedProfileType.MIXED);
+        tabWindowManager.requestSelectorWithoutActivity(1, regularA);
+        tabWindowManager.requestSelectorWithoutActivity(2, regularB);
+        tabWindowManager.requestSelectorWithoutActivity(3, regularA);
+        tabWindowManager.requestSelectorWithoutActivity(4, regularA);
+        tabWindowManager.setArchivedTabModelSelector(
+                new MockTabModelSelector(regularA, otrA, 0, 0, null));
+        tabWindowManager.registerCustomTabsTabModelSelector(
+                99, new MockTabModelSelector(regularA, otrA, 0, 0, null));
+
+        List<TabModel> modelsRegA = tabWindowManager.forProfile(regularA).getAllTabModels();
+        assertEquals(2, modelsRegA.size());
+        assertEquals(Set.of(standardRegA, headlessRegA), new HashSet<>(modelsRegA));
+        assertEquals(
+                List.of(standardRegB), tabWindowManager.forProfile(regularB).getAllTabModels());
+
+        List<TabModel> modelsOtrA = tabWindowManager.forProfile(otrA).getAllTabModels();
+        assertEquals(2, modelsOtrA.size());
+        assertEquals(Set.of(standardOtrA, headlessOtrA), new HashSet<>(modelsOtrA));
+        assertEquals(List.of(standardOtrB), tabWindowManager.forProfile(otrB).getAllTabModels());
+
+        destroyActivity(activityController);
+    }
+
+    @Test
+    public void testForProfile_getTabModelByWindowId() {
+        TestProfile regularA = TestProfile.createRegular("Profile 1");
+        TestProfile regularB = TestProfile.createRegular("Profile 2");
+        TestProfile otrA = TestProfile.createIncognito(regularA);
+
+        MockTabModel standardRegA = new MockTabModel(regularA, null);
+        MockTabModel uninitRegA = new MockTabModel(regularA, null, TabModelType.HEADLESS);
+
+        TabModelSelector selectorStandardA =
+                createInitializedSelector(standardRegA, new MockTabModel(otrA, null));
+        TabModelSelector selectorUninitA =
+                createSelectorWithModels(uninitRegA, EmptyTabModel.getInstance(true));
+        TabModelSelector selectorStubA =
+                createInitializedSelector(
+                        new StubTabModel(false, regularA), new StubTabModel(true, otrA));
+        TabModelSelector selectorEmpty =
+                createInitializedSelector(
+                        EmptyTabModel.getInstance(false), EmptyTabModel.getInstance(true));
+
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(1), any()))
+                .thenReturn(Pair.create(selectorStandardA, mDestroyable));
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(2), any()))
+                .thenReturn(Pair.create(selectorUninitA, mDestroyable));
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(3), any()))
+                .thenReturn(Pair.create(selectorStubA, mDestroyable));
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(4), any()))
+                .thenReturn(Pair.create(selectorEmpty, mDestroyable));
+
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        for (int windowId = 1; windowId <= 4; windowId++) {
+            tabWindowManager.requestSelectorWithoutActivity(windowId, regularA);
+        }
+
+        ProfileTabWindowLookup lookupRegA = tabWindowManager.forProfile(regularA);
+        assertSame(standardRegA, lookupRegA.getTabModelByWindowId(1));
+        assertNull(tabWindowManager.forProfile(regularB).getTabModelByWindowId(1));
+        // Uninitialized selectors still return their non-empty TabModel so callers can inspect
+        // TabModel#isTabStateInitialized().
+        assertSame(uninitRegA, lookupRegA.getTabModelByWindowId(2));
+        assertNull(lookupRegA.getTabModelByWindowId(3));
+        assertNull(lookupRegA.getTabModelByWindowId(4));
+        assertNull(lookupRegA.getTabModelByWindowId(INVALID_WINDOW_ID));
+    }
+
+    @Test
+    public void testForProfile_afterProfileShutdown_returnsSafeDefaults() {
+        TabGroupId groupId = TabGroupId.fromRawToken(GROUP_ID);
+        MockTabModel model = createModelWithGroup(mProfile, groupId, null);
+        TabModelSelector selector =
+                createInitializedSelector(model, EmptyTabModel.getInstance(true));
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(1), any()))
+                .thenReturn(Pair.create(selector, mDestroyable));
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        tabWindowManager.requestSelectorWithoutActivity(1, mProfile);
+
+        ProfileTabWindowLookup lookup = tabWindowManager.forProfile(mProfile);
+        assertEquals(List.of(model), lookup.getAllTabModels());
+        assertSame(model, lookup.getTabModelByWindowId(1));
+        assertEquals(1, lookup.findWindowIdForTabGroup(groupId));
+
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        assertTrue(lookup.getAllTabModels().isEmpty());
+        assertNull(lookup.getTabModelByWindowId(1));
+        assertEquals(INVALID_WINDOW_ID, lookup.findWindowIdForTabGroup(groupId));
+    }
+
+    private TabModelSelector createSelectorWithModels(
+            TabModel regularModel, TabModel incognitoModel) {
+        TabModelSelector selector = mock(TabModelSelector.class);
+        when(selector.getModel(false)).thenReturn(regularModel);
+        when(selector.getModel(true)).thenReturn(incognitoModel);
+        return selector;
+    }
+
+    private TabModelSelector createInitializedSelector(
+            TabModel regularModel, TabModel incognitoModel) {
+        TabModelSelector selector = createSelectorWithModels(regularModel, incognitoModel);
+        when(selector.isTabStateInitialized()).thenReturn(true);
+        return selector;
+    }
+
+    private MockTabModel createModelWithGroup(
+            Profile profile, TabGroupId activeGroupId, @Nullable TabGroupId closingGroupId) {
+        MockTabModel model =
+                new MockTabModel(profile, null) {
+                    @Override
+                    public boolean containsTabGroup(@Nullable TabGroupId tabGroupId) {
+                        return activeGroupId.equals(tabGroupId);
+                    }
+                };
+        if (closingGroupId != null) {
+            MockTab closingTab = model.addTab(1);
+            closingTab.setTabGroupId(closingGroupId.getToken());
+        }
+        return model;
     }
 }

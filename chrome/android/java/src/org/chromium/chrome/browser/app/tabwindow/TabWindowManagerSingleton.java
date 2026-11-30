@@ -11,6 +11,8 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
 import org.chromium.chrome.browser.app.tabmodel.DefaultTabModelSelectorFactory;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabModelSelectorFactory;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tabwindow.TabWindowManagerFactory;
@@ -43,6 +45,16 @@ public class TabWindowManagerSingleton {
                             maxSelectors);
         }
         return sInstance;
+    }
+
+    /**
+     * Returns a {@link ProfileTabWindowLookup} scoped to {@code profile} backed by the singleton
+     * {@link TabWindowManager}.
+     *
+     * @param profile The {@link Profile} to scope queries to.
+     */
+    public static ProfileTabWindowLookup getForProfile(Profile profile) {
+        return getInstance().forProfile(profile);
     }
 
     /**

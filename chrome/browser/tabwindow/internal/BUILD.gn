@@ -12,6 +12,8 @@ android_library("java") {
   ]
 
   sources = [
+    "android/java/src/org/chromium/chrome/browser/tabwindow/ProfileTabWindowLookupImpl.java",
+
     # This factory needs to stay as a Java file for the
     # //chrome/browser/tabwindow:factory_javafactory target.
     "android/java/src/org/chromium/chrome/browser/tabwindow/TabWindowManagerFactory.java",
@@ -51,6 +53,7 @@ robolectric_library("junit") {
     "//base/test:test_support_java",
     "//chrome/browser/flags:java",
     "//chrome/browser/profiles/android:java",
+    "//chrome/browser/profiles/android:test_support_java",
     "//chrome/browser/tab:java",
     "//chrome/browser/tab_group_sync:factory_java",
     "//chrome/browser/tabmodel:factory_java",

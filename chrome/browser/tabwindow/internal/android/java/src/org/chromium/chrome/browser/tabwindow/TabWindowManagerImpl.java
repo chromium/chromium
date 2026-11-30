@@ -603,7 +603,7 @@ public class TabWindowManagerImpl implements TabWindowManager {
         return tabModelSelector.getModel(isIncognito).getTabsInGroup(tabGroupId);
     }
 
-    private static boolean hasGroupInComprehensiveModel(TabModel tabModel, Token tabGroupId) {
+    static boolean hasGroupInComprehensiveModel(TabModel tabModel, Token tabGroupId) {
         for (Tab tab : tabModel.getComprehensiveModel()) {
             if (tabGroupId.equals(tab.getTabGroupId())) {
                 return true;
@@ -627,6 +627,11 @@ public class TabWindowManagerImpl implements TabWindowManager {
     @Override
     public Collection<TabModelSelector> getAllTabModelSelectors() {
         return mSelectorsToWindowId.keySet();
+    }
+
+    @Override
+    public ProfileTabWindowLookup forProfile(Profile profile) {
+        return new ProfileTabWindowLookupImpl(this, profile);
     }
 
     @Override
