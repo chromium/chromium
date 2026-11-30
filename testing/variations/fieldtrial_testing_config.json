@@ -18173,6 +18173,26 @@
             ]
         }
     ],
+    "ScrollJankV4MetricRoundPercentageUpHoldback": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Holdback_20261130",
+                    "disable_features": [
+                        "ScrollJankV4MetricRoundPercentageUp"
+                    ]
+                }
+            ]
+        }
+    ],
     "ScrollPredictorEnhancements": [
         {
             "platforms": [
