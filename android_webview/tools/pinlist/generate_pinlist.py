@@ -8,6 +8,7 @@ residency."""
 import argparse
 import logging
 import pathlib
+import struct
 import sys
 import re
 import time
@@ -19,6 +20,14 @@ sys.path.append(str(_SRC_PATH / 'third_party/catapult/devil'))
 from devil.android import device_utils  # noqa: E402
 
 _MAX_INITIAL_RESIDENCY_PERCENTAGE = 3.0
+
+# Android PinnerService format: big-endian (offset, length) int32 pairs.
+_PIN_RANGE = struct.Struct('>ii')
+
+# Normal startup pins ~11 MiB; far less suggests WebView didn't start. There is
+# no upper bound: PinnerService pins the ranges in order until its quota (20 MiB
+# by default for WebView) is used up and ignores the rest.
+_MIN_PINNED_BYTES = 5 * 1024 * 1024
 
 
 def _GetWebViewProviderPackage(device):
@@ -287,6 +296,32 @@ def _RunStartupWorkloadAndGetResidency(device, webview_apk_path):
   return _GetLibWebViewChromiumResidency(device, webview_apk_path)
 
 
+def _ValidatePinlist(data):
+  """Checks that the pinlist is well-formed and pins a plausible amount."""
+  if not data:
+    raise RuntimeError('pinlist.meta is empty')
+  if len(data) % _PIN_RANGE.size:
+    raise RuntimeError(
+      f'pinlist.meta size ({len(data)} bytes) is not a multiple of '
+      f'{_PIN_RANGE.size} bytes'
+    )
+  ranges = list(_PIN_RANGE.iter_unpack(data))
+  invalid_ranges = [(o, n) for o, n in ranges if o < 0 or n <= 0]
+  if invalid_ranges:
+    raise RuntimeError(f'invalid (offset, length) ranges: {invalid_ranges[:5]}')
+  pinned_bytes = sum(n for _, n in ranges)
+  if pinned_bytes < _MIN_PINNED_BYTES:
+    raise RuntimeError(
+      f'pinlist.meta pins {pinned_bytes} bytes, fewer than the minimum of '
+      f'{_MIN_PINNED_BYTES}'
+    )
+  logging.info(
+    'Pinlist has %d ranges that pin %.2f MB',
+    len(ranges),
+    pinned_bytes / (1024 * 1024),
+  )
+
+
 def _GeneratePinlist(device, apk_path, resident_ranges, out_dir):
   """Generates the pinlist from the resident ranges."""
   pinconfig_content = 'file lib/arm64-v8a/libwebviewchromium.so\n'
@@ -299,26 +334,38 @@ def _GeneratePinlist(device, apk_path, resident_ranges, out_dir):
     f.write(pinconfig_content)
   pinconfig_device_path = '/data/local/tmp/pinconfig.txt'
   pinlist_device_path = '/data/local/tmp/pinlist.meta'
-  logging.info('Pushing %s to %s', pinconfig_host_path, pinconfig_device_path)
-  device.adb.Push(str(pinconfig_host_path), pinconfig_device_path)
-  logging.info('Generating pinlist...')
-  pintool_cmd = [
-    'pintool',
-    'file',
-    apk_path,
-    '--zip',
-    '--pinconfig',
-    pinconfig_device_path,
-    '--dump',
-    '-o',
-    pinlist_device_path,
-  ]
-  logging.info('Running pintool command: %s', ' '.join(pintool_cmd))
-  device.RunShellCommand(pintool_cmd, as_root=True, check_return=True)
   pinlist_host_path = out_dir / 'pinlist.meta'
-  logging.info('Pulling %s to %s', pinlist_device_path, pinlist_host_path)
-  device.adb.Pull(pinlist_device_path, str(pinlist_host_path))
+  try:
+    logging.info('Pushing %s to %s', pinconfig_host_path, pinconfig_device_path)
+    device.adb.Push(str(pinconfig_host_path), pinconfig_device_path)
+    logging.info('Generating pinlist...')
+    pintool_cmd = [
+      'pintool',
+      'file',
+      apk_path,
+      '--zip',
+      '--pinconfig',
+      pinconfig_device_path,
+      '--dump',
+      '-o',
+      pinlist_device_path,
+    ]
+    logging.info('Running pintool command: %s', ' '.join(pintool_cmd))
+    device.RunShellCommand(pintool_cmd, as_root=True, check_return=True)
+    logging.info('Pulling %s to %s', pinlist_device_path, pinlist_host_path)
+    device.adb.Pull(pinlist_device_path, str(pinlist_host_path))
+  finally:
+    logging.info('Cleaning up temporary files from device...')
+    device.RemovePath(pinconfig_device_path, force=True, as_root=True)
+    device.RemovePath(pinlist_device_path, force=True, as_root=True)
+
   logging.info('Pinlist generated at %s', pinlist_host_path)
+  try:
+    _ValidatePinlist(pinlist_host_path.read_bytes())
+  except RuntimeError:
+    # Keep the builder from collecting an invalid pinlist.
+    pinlist_host_path.unlink()
+    raise
 
   pinlist_target_dir = _SRC_PATH / 'android_webview/pinlist'
   pinlist_target_dir.mkdir(parents=True, exist_ok=True)
@@ -332,10 +379,6 @@ def _GeneratePinlist(device, apk_path, resident_ranges, out_dir):
     ['cp', str(pinlist_host_path), str(target_pinlist_path)], check=True
   )
   logging.info('Copied %s to %s', pinlist_host_path, target_pinlist_path)
-
-  logging.info('Cleaning up temporary files from device...')
-  device.RemovePath(pinconfig_device_path, as_root=True)
-  device.RemovePath(pinlist_device_path, as_root=True)
 
 
 def main():
