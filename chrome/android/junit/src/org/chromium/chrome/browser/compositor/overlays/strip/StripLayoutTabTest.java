@@ -429,4 +429,31 @@ public class StripLayoutTabTest {
         assertFalse(mNormalTab.getIsActivated());
         assertFalse(mNormalTab.shouldBeVisible());
     }
+
+    @Test
+    public void testTouchTargetBounds() {
+        LocalizationUtils.setRtlForTesting(false);
+        StripLayoutTab ltrTab = createStripLayoutTab(false);
+        ltrTab.setDrawX(10f);
+        ltrTab.setWidth(100f);
+        assertEquals(
+                10f + FOLIO_FOOT_LENGTH_DP, ltrTab.getTouchTargetBounds().left, /* delta= */ 0.f);
+        assertEquals(
+                10f + 100f - ltrTab.getTabTouchTargetEndOffsetX(),
+                ltrTab.getTouchTargetBounds().right,
+                /* delta= */ 0.f);
+
+        LocalizationUtils.setRtlForTesting(true);
+        StripLayoutTab rtlTab = createStripLayoutTab(false);
+        rtlTab.setDrawX(10f);
+        rtlTab.setWidth(100f);
+        assertEquals(
+                10f + rtlTab.getTabTouchTargetEndOffsetX(),
+                rtlTab.getTouchTargetBounds().left,
+                /* delta= */ 0.f);
+        assertEquals(
+                10f + 100f - FOLIO_FOOT_LENGTH_DP,
+                rtlTab.getTouchTargetBounds().right,
+                /* delta= */ 0.f);
+    }
 }
