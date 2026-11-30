@@ -6,8 +6,6 @@
 
 #import <UIKit/UIKit.h>
 
-#import "base/power_monitor/power_monitor_features.h"
-
 namespace base {
 
 PowerStateObserver::BatteryPowerStatus
@@ -28,10 +26,6 @@ PowerMonitorDeviceSource::GetBatteryPowerStatus() const {
 }
 
 void PowerMonitorDeviceSource::PlatformInit() {
-  if (FeatureList::IsEnabled(kRemoveIOSPowerEventNotifications)) {
-    return;
-  }
-
   NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
   id foreground =
       [nc addObserverForName:UIApplicationWillEnterForegroundNotification
