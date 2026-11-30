@@ -982,7 +982,9 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
   NSNumber* fileSize =
       [[nsURL resourceValuesForKeys:@[ NSURLFileSizeKey ]
                               error:&error] objectForKey:NSURLFileSizeKey];
-  if (fileSize && [fileSize unsignedLongLongValue] > kMaxFileAttachmentSize) {
+  BOOL failedToGetFileSize = error != nil || fileSize == nil;
+  if (failedToGetFileSize ||
+      [fileSize unsignedLongLongValue] > kMaxFileAttachmentSize) {
     [self.delegate showSnackbarForItemUploadDidFail];
     if (completion) {
       completion();

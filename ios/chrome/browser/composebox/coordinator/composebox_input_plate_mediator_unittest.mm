@@ -10,6 +10,7 @@
 #import <unordered_set>
 #import <vector>
 
+#import "base/files/file.h"
 #import "base/files/file_util.h"
 #import "base/files/scoped_temp_dir.h"
 #import "base/functional/callback_helpers.h"
@@ -50,6 +51,7 @@
 #import "ios/chrome/browser/cobrowse/model/cobrowse_context.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_recorder.h"
+#import "ios/chrome/browser/composebox/coordinator/composebox_constants.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_input_plate_mediator+testing.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_url_loader.h"
 #import "ios/chrome/browser/composebox/debugger/composebox_debugger_event.h"
@@ -651,6 +653,19 @@ class ComposeboxInputPlateMediatorTest : public PlatformTest {
     }
   }
 
+  // Writes `contents` to `file_name` inside `temp_dir` (creating it if needed)
+  // and returns the corresponding file URL.
+  NSURL* WriteTempFile(base::ScopedTempDir& temp_dir,
+                       std::string_view file_name,
+                       std::string_view contents) {
+    if (!temp_dir.IsValid()) {
+      EXPECT_TRUE(temp_dir.CreateUniqueTempDir());
+    }
+    base::FilePath file_path = temp_dir.GetPath().AppendASCII(file_name);
+    EXPECT_TRUE(base::WriteFile(file_path, contents));
+    return [NSURL fileURLWithPath:base::SysUTF8ToNSString(file_path.value())];
+  }
+
   // Creates a `ComposeboxInputPlateMediator` configured with `session`,
   // `entrypoint`, and `mode`. The caller is responsible for calling
   // `-disconnect` on the returned mediator before teardown.
@@ -1189,6 +1204,63 @@ TEST_F(ComposeboxInputPlateMediatorTest, UploadsPDFFilesWithPDFMimeType) {
   [test_mediator disconnect];
 }
 
+// Tests that `processFileURL:isPDF:completion:` rejects a file whose
+// `NSURLFileSizeKey` lookup fails, shows the upload-failed snackbar, and
+// invokes the completion handler without attaching an item.
+TEST_F(ComposeboxInputPlateMediatorTest, ProcessFileURLRejectsMissingFileSize) {
+  TestComposeboxInputPlateMediatorDelegate* delegate =
+      [[TestComposeboxInputPlateMediatorDelegate alloc] init];
+  mediator_.delegate = delegate;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath missing_path = temp_dir.GetPath().AppendASCII("missing.pdf");
+  NSURL* missing_url =
+      [NSURL fileURLWithPath:base::SysUTF8ToNSString(missing_path.value())];
+
+  __block BOOL completion_called = NO;
+  [mediator_ processFileURL:net::GURLWithNSURL(missing_url)
+                      isPDF:YES
+                 completion:^{
+                   completion_called = YES;
+                 }];
+
+  EXPECT_TRUE(delegate.showedSnackbarForItemUploadDidFail);
+  EXPECT_TRUE(completion_called);
+  EXPECT_EQ(consumer_.items.count, 0U);
+}
+
+// Tests that `processFileURL:isPDF:completion:` rejects a file larger than
+// `kMaxFileAttachmentSize`, shows the upload-failed snackbar, and invokes the
+// completion handler without attaching an item.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       ProcessFileURLRejectsFileExceedingMaxSize) {
+  TestComposeboxInputPlateMediatorDelegate* delegate =
+      [[TestComposeboxInputPlateMediatorDelegate alloc] init];
+  mediator_.delegate = delegate;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath oversized_path =
+      temp_dir.GetPath().AppendASCII("oversized.pdf");
+  base::File file(oversized_path,
+                  base::File::FLAG_CREATE | base::File::FLAG_WRITE);
+  ASSERT_TRUE(file.IsValid());
+  ASSERT_TRUE(file.SetLength(kMaxFileAttachmentSize + 1));
+  file.Close();
+  NSURL* oversized_url =
+      [NSURL fileURLWithPath:base::SysUTF8ToNSString(oversized_path.value())];
+
+  __block BOOL completion_called = NO;
+  [mediator_ processFileURL:net::GURLWithNSURL(oversized_url)
+                      isPDF:YES
+                 completion:^{
+                   completion_called = YES;
+                 }];
+
+  EXPECT_TRUE(delegate.showedSnackbarForItemUploadDidFail);
+  EXPECT_TRUE(completion_called);
+  EXPECT_EQ(consumer_.items.count, 0U);
+}
+
 // Tests that raw files are uploaded with their dynamically computed MIME type.
 TEST_F(ComposeboxInputPlateMediatorTest, UploadsRawFilesWithDynamicMimeType) {
   auto config_params = std::make_unique<
@@ -1265,7 +1337,8 @@ TEST_F(ComposeboxInputPlateMediatorTest, AwaitingSignalsClearedOnItemRemoval) {
   SetAIMEligible(true);
   SetDSEGoogle(true);
 
-  NSURL* url = [NSURL fileURLWithPath:@"/tmp/test.pdf"];
+  base::ScopedTempDir temp_dir;
+  NSURL* url = WriteTempFile(temp_dir, "test.pdf", "dummy pdf content");
   ComposeboxAttachmentSelection* selection =
       [[ComposeboxAttachmentSelection alloc] initWithTabSelection:{}
                                                            images:@[]
@@ -1302,7 +1375,8 @@ TEST_F(ComposeboxInputPlateMediatorTest, AwaitingSignalsClearedOnItemError) {
   SetAIMEligible(true);
   SetDSEGoogle(true);
 
-  NSURL* url = [NSURL fileURLWithPath:@"/tmp/test.pdf"];
+  base::ScopedTempDir temp_dir;
+  NSURL* url = WriteTempFile(temp_dir, "test.pdf", "dummy pdf content");
   ComposeboxAttachmentSelection* selection =
       [[ComposeboxAttachmentSelection alloc] initWithTabSelection:{}
                                                            images:@[]
@@ -1340,7 +1414,8 @@ TEST_F(ComposeboxInputPlateMediatorTest,
   SetAIMEligible(true);
   SetDSEGoogle(true);
 
-  NSURL* url = [NSURL fileURLWithPath:@"/tmp/test.pdf"];
+  base::ScopedTempDir temp_dir;
+  NSURL* url = WriteTempFile(temp_dir, "test.pdf", "dummy pdf content");
   ComposeboxAttachmentSelection* selection =
       [[ComposeboxAttachmentSelection alloc] initWithTabSelection:{}
                                                            images:@[]
