@@ -10,6 +10,7 @@
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "components/device_signals/core/common/signals_features.h"
+#include "components/enterprise/browser/reporting/report_generation_config.h"
 #include "components/enterprise/browser/reporting/report_type.h"
 #include "components/enterprise/browser/reporting/report_util.h"
 #include "components/policy/core/common/cloud/cloud_policy_client.h"
@@ -23,6 +24,16 @@ namespace {
 
 void RecordReportResponseMetrics(ReportResponseMetricsStatus status) {
   base::UmaHistogramEnumeration("Enterprise.CloudReportingResponse", status);
+}
+
+void RecordReportUploadResultMetric(const ReportGenerationConfig& config,
+                                    ReportUploader::ReportStatus status) {
+  base::UmaHistogramEnumeration(
+      base::StrCat(
+          {"Enterprise.CloudReporting.ReportUploadResult.",
+           GetReportTypeMetricSuffix(config.report_type),
+           GetSecuritySignalsModeMetricSuffix(config.security_signals_mode)}),
+      status);
 }
 
 enum class EnterpriseCloudReportingPolicyStatus {
@@ -132,7 +143,8 @@ void ReportUploader::SetRequestAndUpload(const ReportGenerationConfig& config,
 
 void ReportUploader::Upload() {
   if (requests_.empty()) {
-    SendResponse(ReportStatus::kSuccess);
+    // Skip metrics because no upload was attempted for an empty queue.
+    SendResponse(ReportStatus::kSuccess, /*record_metric=*/false);
     return;
   }
 
@@ -298,7 +310,12 @@ bool ReportUploader::HasRetriedTooOften() {
   return backoff_entry_.failure_count() > maximum_number_of_retries_;
 }
 
-void ReportUploader::SendResponse(const ReportStatus status) {
+void ReportUploader::SendResponse(ReportStatus status, bool record_metric) {
+  if (record_metric) {
+    // Record before invoking `callback_`, which may synchronously destroy
+    // `this`.
+    RecordReportUploadResultMetric(config_, status);
+  }
   listener_ = nullptr;
   if (callback_) {
     std::move(callback_).Run(status);
@@ -307,7 +324,8 @@ void ReportUploader::SendResponse(const ReportStatus status) {
 
 void ReportUploader::NextRequest() {
   if (requests_.empty()) {
-    SendResponse(ReportStatus::kSuccess);
+    // Skip metrics because the queue is already empty (nothing uploaded).
+    SendResponse(ReportStatus::kSuccess, /*record_metric=*/false);
     return;
   }
   // We don't reset the backoff in case there are multiple requests in a row

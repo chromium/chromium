@@ -448,6 +448,12 @@ chromium-metrics-reviews@google.com.
       summary="Metadata upload step of a Resumable request."/>
 </variants>
 
+<variants name="SecuritySignalsMode">
+  <variant name="NoSignals" summary="No security signals attached"/>
+  <variant name="SignalsAttached" summary="Security signals attached"/>
+  <variant name="SignalsOnly" summary="Security signals only"/>
+</variants>
+
 <variants name="StateDeterminationDmRequestTypes">
   <variant name="PsmRlweOprf" summary="PSM RLWE OPRF"/>
   <variant name="PsmRlweQuery" summary="PSM RLWE Query"/>
@@ -1322,11 +1328,25 @@ chromium-metrics-reviews@google.com.
     it successfully finishes uploading or returns a final network error.
   </summary>
   <token key="ReportType" variants="ReportingScope"/>
-  <token key="SecuritySignalsMode">
-    <variant name="NoSignals" summary="No security signals attached"/>
-    <variant name="SignalsAttached" summary="Security signals attached"/>
-    <variant name="SignalsOnly" summary="Security signals only"/>
-  </token>
+  <token key="SecuritySignalsMode" variants="SecuritySignalsMode"/>
+</histogram>
+
+<histogram
+    name="Enterprise.CloudReporting.ReportUploadResult.{ReportType}{SecuritySignalsMode}"
+    enum="EnterpriseCloudReportingUploadResult" expires_after="2027-06-01">
+  <owner>pmorgen@google.com</owner>
+  <owner>cbe-eng@google.com</owner>
+  <summary>
+    Records the final upload outcome once per upload cycle for {ReportType}
+    ({SecuritySignalsMode}): succeeded, dropped after transient retries were
+    exhausted, or stopped reporting due to a non-retryable error. Browser
+    includes version-only (kBrowserVersion) reports. Note that
+    DM_STATUS_REQUEST_TOO_LARGE is treated as Success by ReportUploader (unlike
+    Enterprise.CloudReportingResponse). Report generation failures, empty
+    request queues, cancelled uploads, and aborted retries are not recorded.
+  </summary>
+  <token key="ReportType" variants="ReportingScope"/>
+  <token key="SecuritySignalsMode" variants="SecuritySignalsMode"/>
 </histogram>
 
 <histogram name="Enterprise.CloudReporting.SchedulerOverrun" enum="Boolean"
@@ -1362,11 +1382,7 @@ chromium-metrics-reviews@google.com.
     profile report. Recorded when a profile report is going to be uploaded with
     security signals mode {SecuritySignalsMode}.
   </summary>
-  <token key="SecuritySignalsMode">
-    <variant name="NoSignals" summary="No security signals attached"/>
-    <variant name="SignalsAttached" summary="Security signals attached"/>
-    <variant name="SignalsOnly" summary="Security signals only"/>
-  </token>
+  <token key="SecuritySignalsMode" variants="SecuritySignalsMode"/>
 </histogram>
 
 <histogram
@@ -1379,11 +1395,7 @@ chromium-metrics-reviews@google.com.
     report. Recorded when a profile report is going to be uploaded with security
     signals mode {SecuritySignalsMode}.
   </summary>
-  <token key="SecuritySignalsMode">
-    <variant name="NoSignals" summary="No security signals attached"/>
-    <variant name="SignalsAttached" summary="Security signals attached"/>
-    <variant name="SignalsOnly" summary="Security signals only"/>
-  </token>
+  <token key="SecuritySignalsMode" variants="SecuritySignalsMode"/>
 </histogram>
 
 <histogram name="Enterprise.CloudReportingReportGenerationError"

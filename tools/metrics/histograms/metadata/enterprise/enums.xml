@@ -693,6 +693,17 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="Other error"/>
 </enum>
 
+<!-- LINT.IfChange(EnterpriseCloudReportingUploadResult) -->
+
+<enum name="EnterpriseCloudReportingUploadResult">
+  <summary>Final outcome of an enterprise cloud report upload cycle.</summary>
+  <int value="0" label="Success"/>
+  <int value="1" label="Dropped after retries"/>
+  <int value="2" label="Stopped by permanent error"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/enterprise/browser/reporting/report_uploader.h:ReportStatus) -->
+
 <enum name="EnterpriseCrdSessionResultCode">
   <summary>Types of CRD sessions connection request result code.</summary>
   <int value="0" label="SUCCESS"/>

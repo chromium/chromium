@@ -32,13 +32,18 @@ namespace enterprise_reporting {
 class ReportUploader {
  public:
   // Request upload result.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(ReportStatus)
   enum ReportStatus {
-    kSuccess,
-    kTransientError,   // Report can't be uploaded due to transient error like
-                       // network error or server side error.
-    kPersistentError,  // Report can't be uploaded due to persistent error like
-                       // invalid dm token.
+    kSuccess = 0,
+    kTransientError = 1,   // Report can't be uploaded due to transient error
+                           // like network error or server side error.
+    kPersistentError = 2,  // Report can't be uploaded due to persistent error
+                           // like invalid dm token.
+    kMaxValue = kPersistentError,
   };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterpriseCloudReportingUploadResult)
 
   // A callback to notify the upload result.
   using ReportCallback = base::OnceCallback<void(ReportStatus status)>;
@@ -91,8 +96,9 @@ class ReportUploader {
   void OnRetryTimerFired();
   bool HasRetriedTooOften();
 
-  // Notifies the upload result.
-  void SendResponse(const ReportStatus status);
+  // Records the final upload result metric (unless `record_metric` is false,
+  // e.g. for an empty queue) and notifies the upload result.
+  void SendResponse(ReportStatus status, bool record_metric = true);
 
   // Moves to the next request if exist, or notifies the accomplishments.
   void NextRequest();

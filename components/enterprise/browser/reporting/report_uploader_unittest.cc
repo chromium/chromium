@@ -5,8 +5,11 @@
 #include "components/enterprise/browser/reporting/report_uploader.h"
 
 #include <array>
+#include <memory>
 #include <utility>
 
+#include "base/containers/span.h"
+#include "base/functional/callback_helpers.h"
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -15,6 +18,7 @@
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "components/device_signals/core/common/signals_features.h"
+#include "components/enterprise/browser/reporting/report_generation_config.h"
 #include "components/enterprise/browser/reporting/report_request.h"
 #include "components/enterprise/browser/reporting/report_type.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
@@ -36,6 +40,13 @@ namespace {
 constexpr const auto kBrowserVersionNames =
     std::to_array<const char*>({"name1", "name2"});
 constexpr char kResponseMetricsName[] = "Enterprise.CloudReportingResponse";
+constexpr std::pair<ReportType, SecuritySignalsMode>
+    kUploadResultSuffixTestParams[] = {
+        {ReportType::kBrowser, SecuritySignalsMode::kNoSignals},
+        {ReportType::kBrowserVersion, SecuritySignalsMode::kNoSignals},
+        {ReportType::kProfileReport, SecuritySignalsMode::kNoSignals},
+        {ReportType::kProfileReport, SecuritySignalsMode::kSignalsAttached},
+        {ReportType::kProfileReport, SecuritySignalsMode::kSignalsOnly}};
 
 // Returns a function that schedules a callback it is passed as second parameter
 // with the given result. Useful to test `UploadReport` function.
@@ -770,5 +781,118 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(SecuritySignalsMode::kNoSignals,
                       SecuritySignalsMode::kSignalsAttached,
                       SecuritySignalsMode::kSignalsOnly));
+
+class ReportUploaderUploadResultTest : public ReportUploaderTest {
+ public:
+  using ClientResult = policy::CloudPolicyClient::Result;
+
+  static constexpr char kHistogramName[] =
+      "Enterprise.CloudReporting.ReportUploadResult.BrowserNoSignals";
+
+  // Runs an upload cycle for a queue of `number_of_requests` reports, replaying
+  // `responses` in order for each `UploadReport()` attempt.
+  // `number_of_requests` is specified separately from `responses.size()`
+  // because retried attempts produce multiple responses for a single request.
+  void RunUpload(base::span<const ClientResult> responses,
+                 int number_of_requests = 1,
+                 int retry_count = 1) {
+    CreateUploader(retry_count);
+    {
+      InSequence s;
+      for (const auto& response : responses) {
+        EXPECT_CALL(client_, UploadReport).WillOnce(ScheduleResponse(response));
+      }
+    }
+    ReportRequestQueue requests;
+    for (int i = 0; i < number_of_requests; ++i) {
+      requests.push(std::make_unique<ReportRequest>(GetReportType()));
+    }
+    uploader_->SetRequestAndUpload(
+        ReportGenerationConfig(ReportTrigger::kTriggerNone, GetReportType(),
+                               SecuritySignalsMode::kNoSignals, use_cookies_),
+        std::move(requests), base::DoNothing());
+    task_environment_.FastForwardUntilNoTasksRemain();
+  }
+};
+
+TEST_F(ReportUploaderUploadResultTest, MultiRequestQueueRecordsOnce) {
+  RunUpload({ClientResult(policy::DM_STATUS_SUCCESS),
+             ClientResult(policy::DM_STATUS_SUCCESS)},
+            /*number_of_requests=*/2);
+  histogram_tester_.ExpectUniqueSample(
+      kHistogramName, ReportUploader::ReportStatus::kSuccess, 1);
+}
+
+TEST_F(ReportUploaderUploadResultTest, RetryThenSuccessRecordsOnce) {
+  RunUpload({ClientResult(policy::DM_STATUS_TEMPORARY_UNAVAILABLE),
+             ClientResult(policy::DM_STATUS_SUCCESS)});
+  histogram_tester_.ExpectUniqueSample(
+      kHistogramName, ReportUploader::ReportStatus::kSuccess, 1);
+}
+
+TEST_F(ReportUploaderUploadResultTest, RequestTooLargeRecordsSuccess) {
+  RunUpload({ClientResult(policy::DM_STATUS_REQUEST_TOO_LARGE)});
+  histogram_tester_.ExpectUniqueSample(
+      kHistogramName, ReportUploader::ReportStatus::kSuccess, 1);
+}
+
+TEST_F(ReportUploaderUploadResultTest, RetriesExhaustedRecordsTransientError) {
+  RunUpload({ClientResult(policy::DM_STATUS_TEMPORARY_UNAVAILABLE),
+             ClientResult(policy::DM_STATUS_TEMPORARY_UNAVAILABLE)});
+  histogram_tester_.ExpectUniqueSample(
+      kHistogramName, ReportUploader::ReportStatus::kTransientError, 1);
+}
+
+TEST_F(ReportUploaderUploadResultTest, NotRegisteredRecordsPersistentError) {
+  RunUpload({ClientResult(policy::CloudPolicyClient::NotRegistered())});
+  histogram_tester_.ExpectUniqueSample(
+      kHistogramName, ReportUploader::ReportStatus::kPersistentError, 1);
+}
+
+TEST_F(ReportUploaderUploadResultTest, PersistentError) {
+  RunUpload({ClientResult(policy::DM_STATUS_SERVICE_DEVICE_NOT_FOUND)});
+  histogram_tester_.ExpectUniqueSample(
+      kHistogramName, ReportUploader::ReportStatus::kPersistentError, 1);
+}
+
+TEST_F(ReportUploaderUploadResultTest, EmptyQueueDoesNotRecordMetric) {
+  RunUpload({}, /*number_of_requests=*/0);
+  histogram_tester_.ExpectTotalCount(kHistogramName, 0);
+}
+
+class ReportUploaderUploadResultSuffixTest
+    : public ReportUploaderTest,
+      public ::testing::WithParamInterface<
+          std::pair<ReportType, SecuritySignalsMode>> {};
+
+TEST_P(ReportUploaderUploadResultSuffixTest, RecordsMetricWithConfigSuffix) {
+  const auto [report_type, signals_mode] = GetParam();
+  const auto success =
+      policy::CloudPolicyClient::Result(policy::DM_STATUS_SUCCESS);
+  if (report_type == ReportType::kProfileReport) {
+    EXPECT_CALL(client_, UploadChromeProfileReport(use_cookies_, _, _))
+        .WillOnce(ScheduleProfileResponse(success));
+  } else {
+    EXPECT_CALL(client_, UploadReport).WillOnce(ScheduleResponse(success));
+  }
+
+  ReportRequestQueue requests;
+  requests.push(std::make_unique<ReportRequest>(report_type));
+  uploader_->SetRequestAndUpload(
+      ReportGenerationConfig(ReportTrigger::kTriggerNone, report_type,
+                             signals_mode, use_cookies_),
+      std::move(requests), base::DoNothing());
+  task_environment_.FastForwardUntilNoTasksRemain();
+
+  histogram_tester_.ExpectUniqueSample(
+      base::StrCat({"Enterprise.CloudReporting.ReportUploadResult.",
+                    GetReportTypeMetricSuffix(report_type),
+                    GetSecuritySignalsModeMetricSuffix(signals_mode)}),
+      ReportUploader::ReportStatus::kSuccess, 1);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ReportUploaderUploadResultSuffixTest,
+                         ::testing::ValuesIn(kUploadResultSuffixTestParams));
 
 }  // namespace enterprise_reporting
