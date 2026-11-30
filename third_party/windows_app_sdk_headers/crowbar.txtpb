@@ -1,0 +1,22 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# When updating the version, file an issue under component 1457062
+# (Chromium > Security (Use Subcomponents) > Fuzzing > ClusterFuzz) to update
+# the preinstalled runtime version used for testing.
+upstream {
+  version: "2.7.0"
+  artifacts {
+    git {
+      repository: "https://github.com/microsoft/WindowsAppSDK"
+      commit: "c5fbfa2932a43874120698ab1610b6705042292b"
+    }
+  }
+}
+stages {
+  input {
+    patch { copybara {} }
+  }
+  publish { git {} }
+}
