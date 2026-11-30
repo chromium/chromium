@@ -125,6 +125,11 @@ public class CustomTabActivityTabFactory {
         return assertNonNull(orchestrator.getTabModelSelector());
     }
 
+    /** Returns the {@link TabModelSelector} if it has already been initialized, or null. */
+    public @Nullable TabModelSelectorBase getTabModelSelectorIfInitialized() {
+        return mTabModelOrchestrator != null ? mTabModelOrchestrator.getTabModelSelector() : null;
+    }
+
     /** Returns the previously created {@link CustomTabsTabModelOrchestrator}. */
     public TabModelOrchestrator getTabModelOrchestrator() {
         TabModelOrchestrator ret = mTabModelOrchestrator;

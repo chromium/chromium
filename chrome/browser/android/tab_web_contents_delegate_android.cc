@@ -345,7 +345,9 @@ void OnMediaAccessPermissionResponse(
     blink::mojom::MediaStreamRequestResult result,
     std::unique_ptr<content::MediaStreamUI> ui) {
   if (result == blink::mojom::MediaStreamRequestResult::OK &&
-      (!web_contents || TabAndroid::IsWebContentsClosing(web_contents.get()))) {
+      (!web_contents ||
+       media_capture_devices_dispatcher_android::IsMediaCaptureBlocked(
+           web_contents.get()))) {
     if (web_contents) {
       media_capture_devices_dispatcher_android::NotifyStopped(
           web_contents.get());
@@ -480,15 +482,15 @@ void TabWebContentsDelegateAndroid::NavigationStateChanged(
     WebContents* source,
     content::InvalidateTypes changed_flags) {
   if ((changed_flags & content::INVALIDATE_TYPE_TAB) &&
-      TabAndroid::IsWebContentsClosing(source)) {
+      media_capture_devices_dispatcher_android::IsMediaCaptureBlocked(source)) {
     // Post asynchronously so stopping capture does not re-enter
     // MediaStreamCaptureIndicator while it is notifying navigation state.
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(
             [](base::WeakPtr<content::WebContents> weak_source) {
-              if (weak_source &&
-                  TabAndroid::IsWebContentsClosing(weak_source.get())) {
+              if (weak_source && media_capture_devices_dispatcher_android::
+                                     IsMediaCaptureBlocked(weak_source.get())) {
                 media_capture_devices_dispatcher_android::NotifyStopped(
                     weak_source.get());
               }
@@ -613,7 +615,9 @@ void TabWebContentsDelegateAndroid::RequestMediaAccessPermission(
     content::WebContents* web_contents,
     const content::MediaStreamRequest& request,
     content::MediaResponseCallback callback) {
-  if (!web_contents || TabAndroid::IsWebContentsClosing(web_contents)) {
+  if (!web_contents ||
+      media_capture_devices_dispatcher_android::IsMediaCaptureBlocked(
+          web_contents)) {
     std::move(callback).Run(
         blink::mojom::StreamDevicesSet(),
         blink::mojom::MediaStreamRequestResult::FAILED_DUE_TO_SHUTDOWN_OTHER,
@@ -631,7 +635,7 @@ bool TabWebContentsDelegateAndroid::CheckMediaAccessPermission(
     content::RenderFrameHost* render_frame_host,
     const url::Origin& security_origin,
     blink::mojom::MediaStreamType type) {
-  if (TabAndroid::IsWebContentsClosing(
+  if (media_capture_devices_dispatcher_android::IsMediaCaptureBlocked(
           content::WebContents::FromRenderFrameHost(render_frame_host))) {
     return false;
   }

@@ -42,6 +42,14 @@ public class MediaCapturePickerInvoker {
                 ServiceLoaderUtil.maybeCreate(MediaCapturePickerDelegate.class);
         if (impl != null) {
             Activity activity = ContextUtils.activityFromContext(context);
+            if (params.webContents.isDestroyed()
+                    || delegate.isRequestDestroyed()
+                    || MediaCaptureDevicesDispatcherAndroid.isMediaCaptureBlocked(
+                            params.webContents)
+                    || (activity != null && (activity.isFinishing() || activity.isDestroyed()))) {
+                delegate.onCancel();
+                return;
+            }
             // We should always get a non-null ChromeActivity which is a FragmentActivity.
             // Crash here if this is not true for investigation.
             MediaCapturePickerHeadlessFragment fragment =
@@ -91,18 +99,27 @@ public class MediaCapturePickerInvoker {
             MediaCapturePickerManager.Delegate delegate,
             MediaCapturePickerDelegate impl) {
         Log.d(TAG, "PickerInvoker: AndroidCapturePrompt received user action %d", action);
-        // Cancel if the user dismissed the prompt or the request/tab died while it was open, so we
-        // do not start a projection or arm ScreenCapture with no live requester.
+        // Cancel if the user dismissed the prompt or the request/WebContents died, is closing,
+        // or became blocked while it was open, so we do not start a projection or arm
+        // ScreenCapture with no live requester.
         boolean shouldCancel =
                 action == CaptureAction.CAPTURE_CANCELLED
                         || webContents.isDestroyed()
-                        || delegate.isRequestDestroyed();
+                        || delegate.isRequestDestroyed()
+                        || MediaCaptureDevicesDispatcherAndroid.isMediaCaptureBlocked(webContents);
         if (shouldCancel) {
             delegate.onCancel();
             MediaCapturePickerManager.recordResult(MediaCapturePickerManager.Result.CANCELLED);
         } else {
             Tab tab = (action == CaptureAction.CAPTURE_WINDOW) ? impl.getPickedTab() : null;
             if (tab != null) {
+                if (tab.isClosing()
+                        || tab.isDestroyed()
+                        || MediaCaptureDevicesDispatcherAndroid.isMediaCaptureBlocked(
+                                tab.getWebContents())) {
+                    cancelPickedTabRequest(webContents, delegate, impl);
+                    return;
+                }
                 // User selected from app provided contents, i.e. a tab.
                 Log.d(
                         TAG,
@@ -114,12 +131,11 @@ public class MediaCapturePickerInvoker {
                 // The picked tab comes from picker delegate state, not this request. Don't share
                 // it if it's gone or this request's filter excludes it.
                 if (pickedTabwebContents == null
+                        || pickedTabwebContents.isDestroyed()
+                        || MediaCaptureDevicesDispatcherAndroid.isMediaCaptureBlocked(
+                                pickedTabwebContents)
                         || delegate.shouldFilterWebContents(pickedTabwebContents)) {
-                    Log.w(TAG, "PickerInvoker: Picked tab can't be shared, cancel request");
-                    delegate.onCancel();
-                    MediaCapturePickerManager.recordResult(
-                            MediaCapturePickerManager.Result.CANCELLED);
-                    impl.onFinish(webContents);
+                    cancelPickedTabRequest(webContents, delegate, impl);
                     return;
                 }
 
@@ -162,6 +178,16 @@ public class MediaCapturePickerInvoker {
                 }
             }
         }
+        impl.onFinish(webContents);
+    }
+
+    private static void cancelPickedTabRequest(
+            WebContents webContents,
+            MediaCapturePickerManager.Delegate delegate,
+            MediaCapturePickerDelegate impl) {
+        Log.w(TAG, "PickerInvoker: Picked tab can't be shared, cancel request");
+        delegate.onCancel();
+        MediaCapturePickerManager.recordResult(MediaCapturePickerManager.Result.CANCELLED);
         impl.onFinish(webContents);
     }
 }
