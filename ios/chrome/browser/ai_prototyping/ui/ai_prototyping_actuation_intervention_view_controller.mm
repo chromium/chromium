@@ -6,6 +6,7 @@
 
 #import <array>
 
+#import "base/notreached.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_intervention_view.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -82,6 +83,8 @@ NSString* LayoutName(ActuationInterventionType layout) {
       return @"Row";
     case ActuationInterventionType::kColumn:
       return @"Column";
+    case ActuationInterventionType::kInput:
+      NOTREACHED();
   }
 }
 
@@ -275,6 +278,8 @@ NSString* LayoutName(ActuationInterventionType layout) {
                                toArray:actions];
       return [ActuationInterventionData columnItemWithActions:actions];
     }
+    case ActuationInterventionType::kInput:
+      NOTREACHED();
   }
 }
 

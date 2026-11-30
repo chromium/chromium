@@ -7,6 +7,7 @@
 #import <optional>
 
 #import "base/check.h"
+#import "base/check_op.h"
 #import "base/ios/crb_protocol_observers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/not_fatal_until.h"
@@ -182,16 +183,18 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
   actor::ActorTaskState _taskState;
   // Entries of the worklog, in display order.
   NSMutableArray<ActuationWorklogEntry*>* _entries;
-  // Latest appended task update, used to drop consecutive duplicates and shown
-  // as the current step in the header.
+  // Latest appended task update, shown as the current step in the header.
   NSString* _latestTaskUpdate;
   // Pending intervention, if any.
   ActuationInterventionData* _intervention;
-  // Completion of a non-suggestions `_intervention`, called with the identifier
-  // of the action the user resolves it with.
+  // Completion of an action-based non-suggestions `_intervention`, called with
+  // the identifier of the action the user resolves it with.
   void (^_interventionCompletion)(InterventionActionIdentifier);
   // Completion of a suggestions `_intervention`.
   ActorSuggestionSelectionCallback _suggestionsCompletion;
+  // Completion of a clarification `_intervention`, called with the user's
+  // answer.
+  ActorClarificationCallback _clarificationCompletion;
   // Suggestions selectable for `_suggestionsEntry`, if any.
   NSArray<ActorFormSuggestion*>* _suggestions;
   // Entry for which `_suggestions` are selectable.
@@ -314,6 +317,7 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
   CHECK(!_intervention, base::NotFatalUntil::M165);
   CHECK(!_interventionCompletion, base::NotFatalUntil::M165);
   CHECK(!_suggestionsCompletion, base::NotFatalUntil::M165);
+  CHECK(!_clarificationCompletion, base::NotFatalUntil::M165);
 
   CHECK_GT(suggestions.count, 0u);
   ActorFormSuggestion* suggestion = suggestions.firstObject;
@@ -438,15 +442,22 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
 - (void)actorTask:(actor::ActorTaskId)taskID
     requestClarificationWithMessage:(NSString*)message
                            callback:(ActorClarificationCallback)callback {
-  // TODO(crbug.com/567036896): Ask the user `message`.
   CHECK(callback);
-  callback(base::unexpected(actor::InterventionDelegateError::kUnsupported));
+  CHECK(!_intervention, base::NotFatalUntil::M165);
+  CHECK(!_interventionCompletion, base::NotFatalUntil::M165);
+  CHECK(!_suggestionsCompletion, base::NotFatalUntil::M165);
+  CHECK(!_clarificationCompletion, base::NotFatalUntil::M165);
+  [self appendQuestion:message];
+  _clarificationCompletion = callback;
+  _intervention = [ActuationInterventionData inputItem];
+  [self publishState];
 }
 
 #pragma mark - ActorTaskActionHandler
 
 - (void)resolveInterventionWithAction:(ActuationInterventionAction*)action {
-  if (!_intervention) {
+  if (!_intervention || !action ||
+      [_intervention.actions indexOfObjectIdenticalTo:action] == NSNotFound) {
     return;
   }
   ActorSuggestionSelectionCallback suggestionsCompletion =
@@ -472,6 +483,22 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
   } else if (interventionCompletion) {
     interventionCompletion(action.identifier);
   }
+}
+
+- (void)resolveIntervention:(ActuationInterventionData*)intervention
+                  withReply:(NSString*)reply {
+  // Ignore text typed for an ended or non-input intervention.
+  if (!intervention || _intervention != intervention ||
+      !_clarificationCompletion) {
+    return;
+  }
+  CHECK_GT(reply.length, 0u);
+  NSString* answer = [reply copy];
+  ActorClarificationCallback clarificationCompletion = _clarificationCompletion;
+  [self discardIntervention];
+  [self publishState];
+  // Called last, as it may synchronously resume the task.
+  clarificationCompletion(answer);
 }
 
 - (void)selectSuggestionAtIndex:(NSInteger)index {
@@ -590,14 +617,16 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
   }
 }
 
-// Appends an item for `taskUpdate` unless empty or a consecutive duplicate.
-// Returns whether an item was appended.
+// Appends a simple item for `taskUpdate` unless it is empty or matches the last
+// worklog entry. Returns whether an item was appended.
 - (BOOL)appendTaskUpdate:(NSString*)taskUpdate
                 toolType:(std::optional<actor::ToolType>)toolType {
   // TODO(crbug.com/555839522): Support updating the tool chip even when the
   // `taskUpdate` is empty or deduplicated.
+  ActuationWorklogItem* lastItem = _entries.lastObject.item;
   if (taskUpdate.length == 0 ||
-      [_latestTaskUpdate isEqualToString:taskUpdate]) {
+      (lastItem && lastItem.style == ActuationWorklogItemStyle::kSimple &&
+       [lastItem.title isEqualToString:taskUpdate])) {
     return NO;
   }
   _latestTaskUpdate = [taskUpdate copy];
@@ -614,6 +643,18 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
               chip:ActuationWorklogChipForToolType(toolType)];
   [_entries addObject:entry];
   return entry;
+}
+
+// Appends an item for the clarification `question` unless it repeats the last
+// entry, e.g. when the question is asked again after a pause.
+- (void)appendQuestion:(NSString*)question {
+  ActuationWorklogItem* lastItem = _entries.lastObject.item;
+  if (lastItem && lastItem.style == ActuationWorklogItemStyle::kFreeform &&
+      [lastItem.title isEqualToString:question]) {
+    return;
+  }
+  [self appendItem:[ActuationWorklogItem freeformItemWithText:question]
+          toolType:std::nullopt];
 }
 
 // Drops any pending suggestion selection without calling its completion, along
@@ -640,6 +681,7 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
   }
   _interventionCompletion = nil;
   _suggestionsCompletion = nil;
+  _clarificationCompletion = nil;
   _intervention = nil;
   _suggestions = nil;
   _suggestionsEntry = nil;

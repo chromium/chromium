@@ -152,6 +152,8 @@ enum class ActuationInterventionType {
   kRow,
   // Column of one to three action buttons, without `title` or `subtitle`.
   kColumn,
+  // Text input for the user's answer, without `title`, `subtitle` or `actions`.
+  kInput,
 };
 
 // Identifiers of the actions of an `ActuationInterventionData`.
@@ -197,7 +199,8 @@ enum class InterventionActionIdentifier : NSInteger {
 // Optional subtitle text (used if `type == kCard`).
 @property(nonatomic, copy, readonly) NSString* subtitle;
 
-// Actions of the intervention, in display order. Never empty.
+// Actions of the intervention, in display order. Empty only if
+// `type == kInput`.
 @property(nonatomic, copy, readonly)
     NSArray<ActuationInterventionAction*>* actions;
 
@@ -218,6 +221,9 @@ enum class InterventionActionIdentifier : NSInteger {
 // order.
 + (instancetype)columnItemWithActions:
     (NSArray<ActuationInterventionAction*>*)actions;
+
+// Creates an intervention with a text input for the user's answer.
++ (instancetype)inputItem;
 
 @end
 

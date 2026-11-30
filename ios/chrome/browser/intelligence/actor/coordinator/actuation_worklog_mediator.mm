@@ -136,6 +136,11 @@
   [_actionHandler resolveInterventionWithAction:action];
 }
 
+- (void)didSubmitText:(NSString*)text
+      forIntervention:(ActuationInterventionData*)intervention {
+  [_actionHandler resolveIntervention:intervention withReply:text];
+}
+
 #pragma mark - ActuationSuggestionsDelegate
 
 - (void)suggestionsCoordinator:(ActuationSuggestionsCoordinator*)coordinator

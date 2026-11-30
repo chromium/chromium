@@ -197,4 +197,18 @@ TEST_F(ActuationInterventionViewTest, TestNilDataCollapsesView) {
   EXPECT_EQ([view_ systemLayoutSizeFittingSize:size].height, 0.0);
 }
 
+// Tests that passing an input intervention hides the view and collapses it to
+// zero height until input plate presentation is wired.
+TEST_F(ActuationInterventionViewTest, TestInputDataCollapsesView) {
+  [view_ configureWithData:[ActuationInterventionData
+                               rowItemWithActions:@[ Action(@"Done") ]]];
+  EXPECT_FALSE(view_.hidden);
+  CGSize size = UILayoutFittingCompressedSize;
+  EXPECT_GT([view_ systemLayoutSizeFittingSize:size].height, 0.0);
+
+  [view_ configureWithData:[ActuationInterventionData inputItem]];
+  EXPECT_TRUE(view_.hidden);
+  EXPECT_EQ([view_ systemLayoutSizeFittingSize:size].height, 0.0);
+}
+
 }  // namespace

@@ -67,6 +67,10 @@ using intelligence::actor::kSpacingSmall;
         [self showButtonsForActions:data.actions
                                axis:UILayoutConstraintAxisVertical];
         break;
+      case ActuationInterventionType::kInput:
+        // TODO(crbug.com/567036046): Render the input plate for `kInput`.
+        hasIntervention = NO;
+        break;
     }
   }
 

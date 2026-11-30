@@ -23,6 +23,11 @@
 - (void)didTriggerInterventionAction:(ActuationInterventionAction*)action {
   _triggeredAction = action;
 }
+
+- (void)didSubmitText:(NSString*)text
+      forIntervention:(ActuationInterventionData*)intervention {
+  // No-op.
+}
 @end
 
 @interface FakeActuationInterventionViewControllerDelegate

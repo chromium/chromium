@@ -8,6 +8,7 @@
 #import <Foundation/Foundation.h>
 
 @class ActuationInterventionAction;
+@class ActuationInterventionData;
 @class ActuationWorklogState;
 @protocol ActorTaskDataSource;
 
@@ -42,8 +43,16 @@
 // Handles the user actions on the worklog of a single actor task.
 @protocol ActorTaskActionHandler <NSObject>
 
-// Resolves the pending intervention with `action`. No-op if none is pending.
+// Resolves the pending intervention with `action`. No-op unless `action` is one
+// of the actions of the pending intervention, e.g. if it belongs to an
+// intervention that was since replaced.
 - (void)resolveInterventionWithAction:(ActuationInterventionAction*)action;
+
+// Resolves `intervention`, an input intervention, with the user's non-empty
+// `reply`. No-op unless `intervention` is the pending intervention, e.g. if it
+// was since replaced.
+- (void)resolveIntervention:(ActuationInterventionData*)intervention
+                  withReply:(NSString*)reply;
 
 // Selects the suggestion at `index` for the pending suggestions intervention,
 // replacing the card of the previously selected suggestion. No-op if no

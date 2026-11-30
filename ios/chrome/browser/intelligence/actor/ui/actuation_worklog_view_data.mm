@@ -175,17 +175,21 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
                        title:(NSString*)title
                     subtitle:(NSString*)subtitle
                      actions:(NSArray<ActuationInterventionAction*>*)actions {
-  CHECK_GT(actions.count, 0u);
   switch (type) {
     case ActuationInterventionType::kCard:
       CHECK(title);
       CHECK_EQ(actions.count, 1u);
       break;
     case ActuationInterventionType::kRow:
+      CHECK_GT(actions.count, 0u);
       CHECK_LE(actions.count, kMaxRowActionCount);
       break;
     case ActuationInterventionType::kColumn:
+      CHECK_GT(actions.count, 0u);
       CHECK_LE(actions.count, kMaxColumnActionCount);
+      break;
+    case ActuationInterventionType::kInput:
+      CHECK_EQ(actions.count, 0u);
       break;
   }
 
@@ -228,6 +232,14 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
              title:nil
           subtitle:nil
            actions:actions];
+}
+
++ (instancetype)inputItem {
+  return [[ActuationInterventionData alloc]
+      initWithType:ActuationInterventionType::kInput
+             title:nil
+          subtitle:nil
+           actions:@[]];
 }
 
 @end

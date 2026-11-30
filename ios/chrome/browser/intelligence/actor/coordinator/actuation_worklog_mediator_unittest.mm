@@ -112,6 +112,11 @@ ActuationInterventionData* CreateIntervention() {
 @property(nonatomic, weak, readonly) id<ActorTaskDataSourceObserver> observer;
 @property(nonatomic, strong, readonly)
     ActuationInterventionAction* resolvedAction;
+// Latest answer to an input intervention, if any.
+@property(nonatomic, copy, readonly) NSString* answer;
+// Intervention `answer` was typed for, if any.
+@property(nonatomic, strong, readonly)
+    ActuationInterventionData* answeredIntervention;
 @property(nonatomic, assign, readonly) NSInteger selectedSuggestionIndex;
 @property(nonatomic, assign, readonly) BOOL taskStopped;
 @property(nonatomic, assign, readonly) BOOL taskPaused;
@@ -144,6 +149,12 @@ ActuationInterventionData* CreateIntervention() {
 
 - (void)resolveInterventionWithAction:(ActuationInterventionAction*)action {
   _resolvedAction = action;
+}
+
+- (void)resolveIntervention:(ActuationInterventionData*)intervention
+                  withReply:(NSString*)reply {
+  _answeredIntervention = intervention;
+  _answer = [reply copy];
 }
 
 - (void)selectSuggestionAtIndex:(NSInteger)index {
@@ -426,13 +437,18 @@ TEST_F(ActuationWorklogMediatorTest, TestUserActionsAreForwarded) {
   StartObserving();
   ActuationInterventionAction* action =
       CreateIntervention().actions.firstObject;
+  ActuationInterventionData* input_intervention =
+      [ActuationInterventionData inputItem];
 
   [mediator_ didTriggerInterventionAction:action];
+  [mediator_ didSubmitText:@"Medium" forIntervention:input_intervention];
   [mediator_ suggestionsCoordinator:nil didSelectSuggestionAtIndex:2];
   [mediator_ pauseActuation];
   [mediator_ stopActuation];
 
   EXPECT_EQ(data_source_.resolvedAction, action);
+  EXPECT_NSEQ(data_source_.answer, @"Medium");
+  EXPECT_EQ(data_source_.answeredIntervention, input_intervention);
   EXPECT_EQ(data_source_.selectedSuggestionIndex, 2);
   EXPECT_TRUE(data_source_.taskPaused);
   EXPECT_TRUE(data_source_.taskStopped);
