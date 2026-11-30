@@ -40,7 +40,9 @@ class NET_EXPORT ReportingUploader {
   // |url|, and calls |callback| when complete (whether successful or not).
   // All of the reports in |json| must describe requests to the same origin;
   // |report_origin| must be that origin. Credentials may be sent with the
-  // upload if |eligible_for_credentials| is true.
+  // upload if |eligible_for_credentials| is true. Embedded URL credentials are
+  // never used, and cross-origin or CORS-tainted redirects to URLs with
+  // embedded credentials fail.
   virtual void StartUpload(const url::Origin& report_origin,
                            const GURL& url,
                            const IsolationInfo& isolation_info,

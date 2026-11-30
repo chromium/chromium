@@ -4,9 +4,12 @@
 
 #include "net/reporting/reporting_uploader.h"
 
+#include <atomic>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -15,16 +18,23 @@
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
+#include "net/base/auth.h"
 #include "net/base/features.h"
 #include "net/base/isolation_info.h"
+#include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
 #include "net/base/network_anonymization_key.h"
 #include "net/base/network_isolation_partition.h"
 #include "net/base/schemeful_site.h"
+#include "net/base/url_util.h"
 #include "net/cookies/cookie_access_result.h"
 #include "net/cookies/cookie_store.h"
 #include "net/cookies/cookie_store_test_callbacks.h"
+#include "net/http/http_auth.h"
+#include "net/http/http_auth_cache.h"
+#include "net/http/http_network_session.h"
 #include "net/http/http_status_code.h"
+#include "net/http/http_transaction_factory.h"
 #include "net/socket/socket_test_util.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
@@ -39,6 +49,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/scheme_host_port.h"
 
 namespace net {
 namespace {
@@ -538,6 +549,476 @@ TEST_F(ReportingUploaderTest, DontFollowHttpRedirect) {
 
   EXPECT_FALSE(followed);
   EXPECT_EQ(ReportingUploader::Outcome::FAILURE, callback.outcome());
+}
+
+// Returns `url` with its username and password replaced. Empty strings clear
+// the corresponding component.
+GURL ReplaceUrlCredentials(const GURL& url,
+                           std::string_view username,
+                           std::string_view password) {
+  GURL::Replacements replacements;
+  if (username.empty()) {
+    replacements.ClearUsername();
+  } else {
+    replacements.SetUsernameStr(username);
+  }
+  if (password.empty()) {
+    replacements.ClearPassword();
+  } else {
+    replacements.SetPasswordStr(password);
+  }
+  return url.ReplaceComponents(replacements);
+}
+
+std::unique_ptr<test_server::HttpResponse> MakeRedirectResponse(
+    HttpStatusCode code,
+    std::string_view location) {
+  auto response = std::make_unique<test_server::BasicHttpResponse>();
+  response->set_code(code);
+  response->AddCustomHeader("Location", location);
+  response->set_content_type("text/plain");
+  return response;
+}
+
+// Responds to requests that have an `Authorization` header with a 200, and to
+// all other requests with a Basic auth challenge. Counts all requests, and (if
+// `authorized_request_count_out` is non-null) those with `Authorization`.
+std::unique_ptr<test_server::HttpResponse> ReturnAuthChallenge(
+    std::atomic<int>* request_count_out,
+    std::atomic<int>* authorized_request_count_out,
+    const test_server::HttpRequest& request) {
+  request_count_out->fetch_add(1, std::memory_order_relaxed);
+  auto response = std::make_unique<test_server::BasicHttpResponse>();
+  if (request.headers.contains("Authorization")) {
+    if (authorized_request_count_out) {
+      authorized_request_count_out->fetch_add(1, std::memory_order_relaxed);
+    }
+    response->set_code(HTTP_OK);
+  } else {
+    response->set_code(HTTP_UNAUTHORIZED);
+    response->AddCustomHeader("WWW-Authenticate", "Basic realm=\"test\"");
+  }
+  response->set_content("");
+  response->set_content_type("text/plain");
+  return response;
+}
+
+// Per Fetch HTTP-redirect fetch steps 9 and 10, cross-origin and CORS-tainted
+// redirects to URLs with embedded credentials must fail without contacting the
+// redirect target or modifying `HttpAuthCache`.
+TEST_F(ReportingUploaderTest, DontFollowRedirectToUrlWithCredentials) {
+  std::atomic<int> target_request_count = 0;
+  std::atomic<int> target_bounce_count = 0;
+  test_server::EmbeddedTestServer target_server(
+      test_server::EmbeddedTestServer::TYPE_HTTPS);
+  // Bounces a cross-origin hop back to a non-credentialed path on the
+  // collector's origin (`/bounce_final`), which then redirects to a
+  // credentialed same-origin URL. This ensures the final redirect has both
+  // `request->url()` and `new_url` same-origin with `report_origin`, isolating
+  // interior `url_chain()` tainting (Fetch step 10).
+  target_server.RegisterRequestHandler(base::BindRepeating(
+      [](std::atomic<int>* bounce_count,
+         const test_server::HttpRequest& request)
+          -> std::unique_ptr<test_server::HttpResponse> {
+        if (request.GetURL().GetPath() != "/bounce_back") {
+          return nullptr;
+        }
+        std::string collector_port;
+        if (!GetValueForKeyInQuery(request.GetURL(), "port", &collector_port)) {
+          return nullptr;
+        }
+        bounce_count->fetch_add(1, std::memory_order_relaxed);
+        GURL::Replacements replacements;
+        replacements.SetPortStr(collector_port);
+        replacements.SetPathStr("/bounce_final");
+        replacements.ClearQuery();
+        const GURL target = request.base_url.ReplaceComponents(replacements);
+        return MakeRedirectResponse(HTTP_TEMPORARY_REDIRECT, target.spec());
+      },
+      &target_bounce_count));
+  target_server.RegisterRequestHandler(base::BindRepeating(
+      &ReturnAuthChallenge, &target_request_count, nullptr));
+  ASSERT_TRUE(target_server.Start());
+
+  const GURL target_url = target_server.GetURL(kRedirectPath);
+  struct RedirectCase {
+    std::string path;
+    HttpStatusCode status_code;
+    std::string location;
+  };
+  const std::vector<RedirectCase> cross_origin_redirect_cases = {
+      {"/307_user_pass", HTTP_TEMPORARY_REDIRECT,
+       ReplaceUrlCredentials(target_url, "user", "pass").spec()},
+      {"/302_user_pass", HTTP_FOUND,
+       ReplaceUrlCredentials(target_url, "user", "pass").spec()},
+      {"/307_user_only", HTTP_TEMPORARY_REDIRECT,
+       ReplaceUrlCredentials(target_url, "user", "").spec()},
+      {"/307_pass_only", HTTP_TEMPORARY_REDIRECT,
+       ReplaceUrlCredentials(target_url, "", "pass").spec()},
+      {"/307_scheme_relative", HTTP_TEMPORARY_REDIRECT,
+       "//user:pass@" + target_server.host_port_pair().ToString() +
+           kRedirectPath},
+  };
+
+  std::atomic<int> redirect_response_count = 0;
+  std::atomic<int> bounce_final_count = 0;
+
+  // Registered before `AllowPreflight` so the OPTIONS preflight itself gets
+  // redirected.
+  server_.RegisterRequestHandler(base::BindRepeating(
+      [](std::atomic<int>* redirect_count, const std::string& location,
+         const test_server::HttpRequest& request)
+          -> std::unique_ptr<test_server::HttpResponse> {
+        if (request.relative_url != "/preflight_redirect") {
+          return nullptr;
+        }
+        redirect_count->fetch_add(1, std::memory_order_relaxed);
+        return MakeRedirectResponse(HTTP_TEMPORARY_REDIRECT, location);
+      },
+      &redirect_response_count, cross_origin_redirect_cases[0].location));
+  server_.RegisterRequestHandler(base::BindRepeating(&AllowPreflight));
+  server_.RegisterRequestHandler(base::BindRepeating(
+      [](std::atomic<int>* redirect_count, std::atomic<int>* bounce_final,
+         const std::vector<RedirectCase>& cases,
+         const GURL& target_bounce_base_url,
+         const test_server::HttpRequest& request)
+          -> std::unique_ptr<test_server::HttpResponse> {
+        for (const auto& test_case : cases) {
+          if (request.relative_url == test_case.path) {
+            redirect_count->fetch_add(1, std::memory_order_relaxed);
+            return MakeRedirectResponse(test_case.status_code,
+                                        test_case.location);
+          }
+        }
+        if (request.relative_url == "/307_collector_origin" ||
+            request.relative_url == "/bounce_final") {
+          if (request.relative_url == "/bounce_final") {
+            bounce_final->fetch_add(1, std::memory_order_relaxed);
+          }
+          redirect_count->fetch_add(1, std::memory_order_relaxed);
+          return MakeRedirectResponse(
+              HTTP_TEMPORARY_REDIRECT,
+              ReplaceUrlCredentials(request.base_url.Resolve(kRedirectPath),
+                                    "user", "pass")
+                  .spec());
+        }
+        if (request.relative_url == "/bounce") {
+          redirect_count->fetch_add(1, std::memory_order_relaxed);
+          const std::string query = "port=" + request.base_url.GetPort();
+          GURL::Replacements replacements;
+          replacements.SetQueryStr(query);
+          const GURL bounce_url =
+              target_bounce_base_url.ReplaceComponents(replacements);
+          return MakeRedirectResponse(HTTP_TEMPORARY_REDIRECT,
+                                      bounce_url.spec());
+        }
+        return nullptr;
+      },
+      &redirect_response_count, &bounce_final_count,
+      cross_origin_redirect_cases, target_server.GetURL("/bounce_back")));
+
+  std::atomic<int> same_origin_target_count = 0;
+  server_.RegisterRequestHandler(base::BindRepeating(
+      [](std::atomic<int>* count, const test_server::HttpRequest& request)
+          -> std::unique_ptr<test_server::HttpResponse> {
+        if (request.relative_url != kRedirectPath) {
+          return nullptr;
+        }
+        return ReturnAuthChallenge(count, nullptr, request);
+      },
+      &same_origin_target_count));
+  ASSERT_TRUE(server_.Start());
+
+  const url::Origin collector_origin = url::Origin::Create(server_.base_url());
+  const IsolationInfo same_origin_isolation = IsolationInfo::Create(
+      IsolationInfo::RequestType::kOther, collector_origin, collector_origin,
+      SiteForCookies::FromOrigin(collector_origin));
+
+  // Seed an existing entry in `HttpAuthCache` in the upload's partition to
+  // verify it remains unchanged.
+  HttpAuthCache* auth_cache =
+      context_->http_transaction_factory()->GetSession()->http_auth_cache();
+  const url::SchemeHostPort target_scheme_host_port(target_server.base_url());
+  auth_cache->Add(target_scheme_host_port, HttpAuth::AUTH_SERVER, "test",
+                  HttpAuth::AUTH_SCHEME_BASIC,
+                  same_origin_isolation.network_anonymization_key(),
+                  "Basic realm=\"test\"",
+                  AuthCredentials(u"existing_user", u"existing_pass"), "/");
+
+  for (const auto& test_case : cross_origin_redirect_cases) {
+    SCOPED_TRACE(test_case.path);
+    const GURL collector_url = server_.GetURL(test_case.path);
+
+    // Same-origin credentialed upload (skips preflight) redirecting
+    // cross-origin to a credentialed URL (Fetch step 9).
+    TestUploadCallback same_origin_callback;
+    uploader_->StartUpload(
+        collector_origin, collector_url, same_origin_isolation, kUploadBody, 0,
+        /*eligible_for_credentials=*/true, same_origin_callback.callback());
+    same_origin_callback.WaitForCall();
+    EXPECT_EQ(ReportingUploader::Outcome::FAILURE,
+              same_origin_callback.outcome());
+
+    // Cross-origin upload (POST redirected after 200 OK preflight).
+    TestUploadCallback cross_origin_callback;
+    uploader_->StartUpload(
+        kOrigin, collector_url,
+        IsolationInfo::CreateTransient(/*nonce=*/std::nullopt), kUploadBody, 0,
+        /*eligible_for_credentials=*/false, cross_origin_callback.callback());
+    cross_origin_callback.WaitForCall();
+    EXPECT_EQ(ReportingUploader::Outcome::FAILURE,
+              cross_origin_callback.outcome());
+  }
+
+  // Cross-origin upload redirecting to the collector's own origin with
+  // embedded credentials (Fetch step 10: response tainting is already "cors").
+  {
+    TestUploadCallback callback;
+    uploader_->StartUpload(
+        kOrigin, server_.GetURL("/307_collector_origin"),
+        IsolationInfo::CreateTransient(/*nonce=*/std::nullopt), kUploadBody, 0,
+        /*eligible_for_credentials=*/false, callback.callback());
+    callback.WaitForCall();
+    EXPECT_EQ(ReportingUploader::Outcome::FAILURE, callback.outcome());
+  }
+
+  // Same-origin upload redirected through a cross-origin URL and back to a
+  // same-origin non-credentialed URL, then to a credentialed same-origin URL
+  // (Fetch step 10: interior hop in `url_chain()` tainted the response).
+  {
+    TestUploadCallback bounce_callback;
+    uploader_->StartUpload(collector_origin, server_.GetURL("/bounce"),
+                           same_origin_isolation, kUploadBody, 0,
+                           /*eligible_for_credentials=*/true,
+                           bounce_callback.callback());
+    bounce_callback.WaitForCall();
+    EXPECT_EQ(ReportingUploader::Outcome::FAILURE, bounce_callback.outcome());
+  }
+
+  // Cross-origin upload where the OPTIONS preflight itself redirects to a URL
+  // containing embedded credentials.
+  {
+    TestUploadCallback preflight_callback;
+    uploader_->StartUpload(
+        kOrigin, server_.GetURL("/preflight_redirect"),
+        IsolationInfo::CreateTransient(/*nonce=*/std::nullopt), kUploadBody, 0,
+        /*eligible_for_credentials=*/false, preflight_callback.callback());
+    preflight_callback.WaitForCall();
+    EXPECT_EQ(ReportingUploader::Outcome::FAILURE,
+              preflight_callback.outcome());
+  }
+
+  ASSERT_TRUE(server_.ShutdownAndWaitUntilComplete());
+  ASSERT_TRUE(target_server.ShutdownAndWaitUntilComplete());
+
+  EXPECT_EQ(static_cast<int>(2 * cross_origin_redirect_cases.size()) + 4,
+            redirect_response_count.load(std::memory_order_relaxed));
+  EXPECT_EQ(0, target_request_count.load(std::memory_order_relaxed));
+  EXPECT_EQ(1, target_bounce_count.load(std::memory_order_relaxed));
+  EXPECT_EQ(1, bounce_final_count.load(std::memory_order_relaxed));
+  EXPECT_EQ(0, same_origin_target_count.load(std::memory_order_relaxed));
+
+  // Verify only the pre-seeded cache entry exists and its credentials are
+  // intact.
+  EXPECT_EQ(1u, auth_cache->GetEntriesSizeForTesting());
+  HttpAuthCache::Entry* entry =
+      auth_cache->Lookup(target_scheme_host_port, HttpAuth::AUTH_SERVER, "test",
+                         HttpAuth::AUTH_SCHEME_BASIC,
+                         same_origin_isolation.network_anonymization_key());
+  ASSERT_TRUE(entry);
+  EXPECT_EQ(u"existing_user", entry->credentials().username());
+  EXPECT_EQ(u"existing_pass", entry->credentials().password());
+}
+
+// Per Fetch HTTP-redirect fetch steps 9-10, a same-origin redirect to a URL
+// with embedded credentials is allowed if the request has never left
+// `report_origin`, but the embedded credentials must still never be used to
+// authenticate or written to `HttpAuthCache`.
+TEST_F(ReportingUploaderTest,
+       FollowSameOriginRedirectToUrlWithCredentialsWithoutUsingThem) {
+  std::atomic<int> ok_request_count = 0;
+  std::atomic<int> ok_authorized_count = 0;
+  std::atomic<int> auth_request_count = 0;
+  std::atomic<int> auth_authorized_count = 0;
+
+  server_.RegisterRequestHandler(
+      base::BindRepeating([](const test_server::HttpRequest& request)
+                              -> std::unique_ptr<test_server::HttpResponse> {
+        std::string target_path;
+        if (request.relative_url == "/redirect_to_ok") {
+          target_path = "/ok";
+        } else if (request.relative_url == "/redirect_to_auth") {
+          target_path = "/auth";
+        } else {
+          return nullptr;
+        }
+        return MakeRedirectResponse(
+            HTTP_TEMPORARY_REDIRECT,
+            ReplaceUrlCredentials(request.base_url.Resolve(target_path), "user",
+                                  "pass")
+                .spec());
+      }));
+  server_.RegisterRequestHandler(base::BindRepeating(
+      [](std::atomic<int>* ok_count, std::atomic<int>* ok_auth_count,
+         std::atomic<int>* auth_count, std::atomic<int>* auth_auth_count,
+         const test_server::HttpRequest& request)
+          -> std::unique_ptr<test_server::HttpResponse> {
+        if (request.relative_url == "/ok") {
+          ok_count->fetch_add(1, std::memory_order_relaxed);
+          if (request.headers.contains("Authorization")) {
+            ok_auth_count->fetch_add(1, std::memory_order_relaxed);
+          }
+          return ReturnResponse(HTTP_OK, request);
+        }
+        if (request.relative_url == "/auth") {
+          return ReturnAuthChallenge(auth_count, auth_auth_count, request);
+        }
+        return nullptr;
+      },
+      &ok_request_count, &ok_authorized_count, &auth_request_count,
+      &auth_authorized_count));
+  ASSERT_TRUE(server_.Start());
+
+  const url::Origin server_origin = url::Origin::Create(server_.base_url());
+  const IsolationInfo same_origin_isolation = IsolationInfo::Create(
+      IsolationInfo::RequestType::kOther, server_origin, server_origin,
+      SiteForCookies::FromOrigin(server_origin));
+
+  // Redirect to a 200 OK target succeeds without sending `Authorization`.
+  {
+    TestUploadCallback callback;
+    uploader_->StartUpload(
+        server_origin, server_.GetURL("/redirect_to_ok"), same_origin_isolation,
+        kUploadBody, 0, /*eligible_for_credentials=*/true, callback.callback());
+    callback.WaitForCall();
+    EXPECT_EQ(ReportingUploader::Outcome::SUCCESS, callback.outcome());
+  }
+
+  // Redirect to a 401 target is followed, but
+  // `LOAD_DO_NOT_USE_EMBEDDED_IDENTITY` persists across the redirect so the
+  // embedded credentials are not used or cached.
+  {
+    TestUploadCallback callback;
+    uploader_->StartUpload(server_origin, server_.GetURL("/redirect_to_auth"),
+                           same_origin_isolation, kUploadBody, 0,
+                           /*eligible_for_credentials=*/true,
+                           callback.callback());
+    callback.WaitForCall();
+    EXPECT_EQ(ReportingUploader::Outcome::FAILURE, callback.outcome());
+  }
+
+  ASSERT_TRUE(server_.ShutdownAndWaitUntilComplete());
+
+  EXPECT_EQ(1, ok_request_count.load(std::memory_order_relaxed));
+  EXPECT_EQ(0, ok_authorized_count.load(std::memory_order_relaxed));
+  EXPECT_EQ(1, auth_request_count.load(std::memory_order_relaxed));
+  EXPECT_EQ(0, auth_authorized_count.load(std::memory_order_relaxed));
+  EXPECT_EQ(0u, context_->http_transaction_factory()
+                    ->GetSession()
+                    ->http_auth_cache()
+                    ->GetEntriesSizeForTesting());
+}
+
+TEST_F(ReportingUploaderTest, FollowHttpsRedirectWithAtSignInPathAndQuery) {
+  static constexpr char kTargetPath[] = "/path@segment?param=a@b";
+  std::atomic<bool> followed = false;
+  server_.RegisterRequestHandler(base::BindRepeating(&AllowPreflight));
+  server_.RegisterRequestHandler(base::BindRepeating(
+      [](const std::string& location, const test_server::HttpRequest& request)
+          -> std::unique_ptr<test_server::HttpResponse> {
+        if (request.relative_url != "/") {
+          return nullptr;
+        }
+        return MakeRedirectResponse(HTTP_TEMPORARY_REDIRECT, location);
+      },
+      std::string(kTargetPath)));
+  server_.RegisterRequestHandler(base::BindRepeating(
+      [](std::atomic<bool>* followed_out, const std::string& expected_path,
+         const test_server::HttpRequest& request)
+          -> std::unique_ptr<test_server::HttpResponse> {
+        if (request.relative_url != expected_path) {
+          return nullptr;
+        }
+        followed_out->store(true, std::memory_order_relaxed);
+        return ReturnResponse(HTTP_OK, request);
+      },
+      &followed, std::string(kTargetPath)));
+  ASSERT_TRUE(server_.Start());
+
+  // Use a cross-origin upload (where credentialed redirects would be rejected)
+  // to verify `@` in the path and query is not treated as embedded credentials.
+  TestUploadCallback callback;
+  uploader_->StartUpload(kOrigin, server_.GetURL("/"),
+                         IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
+                         kUploadBody, 0, /*eligible_for_credentials=*/false,
+                         callback.callback());
+  callback.WaitForCall();
+
+  ASSERT_TRUE(server_.ShutdownAndWaitUntilComplete());
+
+  EXPECT_TRUE(followed.load(std::memory_order_relaxed));
+  EXPECT_EQ(ReportingUploader::Outcome::SUCCESS, callback.outcome());
+}
+
+// Uploads must never respond to an auth challenge with credentials embedded in
+// the URL, nor add those credentials to the `HttpAuthCache`.
+TEST_F(ReportingUploaderTest, DontUseEmbeddedCredentials) {
+  std::atomic<int> request_count = 0;
+  std::atomic<int> authorized_request_count = 0;
+  server_.RegisterRequestHandler(base::BindRepeating(
+      &ReturnAuthChallenge, &request_count, &authorized_request_count));
+  ASSERT_TRUE(server_.Start());
+
+  // Upload a report about the collector's own origin, so that the upload skips
+  // the preflight and includes credentials.
+  const url::Origin server_origin = url::Origin::Create(server_.base_url());
+  TestUploadCallback callback;
+  uploader_->StartUpload(
+      server_origin, ReplaceUrlCredentials(server_.GetURL("/"), "user", "pass"),
+      IsolationInfo::Create(IsolationInfo::RequestType::kOther, server_origin,
+                            server_origin,
+                            SiteForCookies::FromOrigin(server_origin)),
+      kUploadBody, 0, /*eligible_for_credentials=*/true, callback.callback());
+  callback.WaitForCall();
+
+  ASSERT_TRUE(server_.ShutdownAndWaitUntilComplete());
+
+  EXPECT_EQ(ReportingUploader::Outcome::FAILURE, callback.outcome());
+  EXPECT_EQ(1, request_count.load(std::memory_order_relaxed));
+  EXPECT_EQ(0, authorized_request_count.load(std::memory_order_relaxed));
+  EXPECT_EQ(0u, context_->http_transaction_factory()
+                    ->GetSession()
+                    ->http_auth_cache()
+                    ->GetEntriesSizeForTesting());
+}
+
+// Both the OPTIONS preflight and the POST payload request must set
+// `LOAD_DO_NOT_USE_EMBEDDED_IDENTITY`.
+TEST_F(ReportingUploaderTest, PreflightAndPayloadDisallowEmbeddedIdentity) {
+  server_.RegisterRequestHandler(base::BindRepeating(&AllowPreflight));
+  server_.RegisterRequestHandler(base::BindRepeating(&ReturnResponse, HTTP_OK));
+  ASSERT_TRUE(server_.Start());
+
+  std::vector<std::string> observed_methods;
+  auto uploader = ReportingUploader::Create(
+      context_.get(),
+      base::BindRepeating(
+          [](std::vector<std::string>* methods, URLRequest* request) {
+            methods->push_back(request->method());
+            EXPECT_TRUE(request->load_flags() &
+                        LOAD_DO_NOT_USE_EMBEDDED_IDENTITY);
+          },
+          &observed_methods));
+
+  TestUploadCallback callback;
+  uploader->StartUpload(kOrigin, server_.GetURL("/"),
+                        IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
+                        kUploadBody, 0, /*eligible_for_credentials=*/false,
+                        callback.callback());
+  callback.WaitForCall();
+
+  EXPECT_EQ(ReportingUploader::Outcome::SUCCESS, callback.outcome());
+  EXPECT_EQ((std::vector<std::string>{"OPTIONS", "POST"}), observed_methods);
 }
 
 void CheckNoCookie(const test_server::HttpRequest& request) {
