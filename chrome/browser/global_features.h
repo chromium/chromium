@@ -122,6 +122,10 @@ class PlatformRuntimeHost;
 }
 #endif
 
+namespace enterprise_reporting {
+class BrowserHistogramReportingCoordinator;
+}  // namespace enterprise_reporting
+
 // This class owns the core controllers for features that are globally
 // scoped on desktop and Android. It can be subclassed by tests to perform
 // dependency injection.
@@ -285,6 +289,11 @@ class GlobalFeatures {
 #endif
 #endif
 
+  enterprise_reporting::BrowserHistogramReportingCoordinator*
+  browser_histogram_reporting_coordinator() {
+    return browser_histogram_reporting_coordinator_.get();
+  }
+
  protected:
   GlobalFeatures();
 
@@ -410,6 +419,9 @@ class GlobalFeatures {
       platform_runtime_host_;
 #endif
 #endif
+
+  std::unique_ptr<enterprise_reporting::BrowserHistogramReportingCoordinator>
+      browser_histogram_reporting_coordinator_;
 };
 
 #endif  // CHROME_BROWSER_GLOBAL_FEATURES_H_

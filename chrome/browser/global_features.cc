@@ -14,6 +14,7 @@
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/enterprise/reporting/browser_histogram/browser_histogram_reporting_coordinator.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/host/glic_synthetic_trial_manager.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -29,6 +30,7 @@
 #include "chrome/browser/ui/views/frame/glass_frame_service.h"
 #include "components/application_locale_storage/application_locale_storage.h"
 #include "components/browser_apis/tab_drag/sessions/tab_drag_session_manager.h"
+#include "components/enterprise/browser/reporting/reporting_features.h"
 #include "components/on_device_translation/buildflags/buildflags.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "media/base/media_switches.h"
@@ -313,9 +315,19 @@ void GlobalFeatures::PreMainMessageLoopRun() {
             *g_browser_process, *g_browser_process);
   }
 #endif
+
+  if (base::FeatureList::IsEnabled(
+          enterprise_reporting::kChromeEnterpriseUMAMetricsCollection) &&
+      g_browser_process->local_state()) {
+    browser_histogram_reporting_coordinator_ = std::make_unique<
+        enterprise_reporting::BrowserHistogramReportingCoordinator>(
+        g_browser_process->local_state(), g_browser_process->profile_manager());
+  }
 }
 
 void GlobalFeatures::PostMainMessageLoopRun() {
+  browser_histogram_reporting_coordinator_.reset();
+
 #if !BUILDFLAG(IS_ANDROID)
   smart_restart_manager_.reset();
   smart_restart_metrics_observer_.reset();
