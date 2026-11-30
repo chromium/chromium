@@ -1479,7 +1479,9 @@ SkBitmap ClipboardWin::ReadBitmapInternal(ClipboardBuffer buffer,
 
 void ClipboardWin::WriteToClipboard(ClipboardFormatType format, HANDLE handle) {
   UINT cf_format = format.ToFormatEtc().cfFormat;
-  CHECK_NE(clipboard_owner_->hwnd(), nullptr, base::NotFatalUntil::M163);
+  // TODO(crbug.com/587612996): CHECK-exclusion: Convert to a CHECK once we
+  // are confident it won't be triggered.
+  DCHECK_NE(clipboard_owner_->hwnd(), nullptr);
   if (handle && !::SetClipboardData(cf_format, handle)) {
     // TODO(crbug.com/583027040): CHECK-exclusion: Convert to a CHECK once we
     // are confident it won't be triggered.
