@@ -829,8 +829,10 @@ void StyleAdjuster::AdjustStyleForDisplay(
       }
     }
     DCHECK(!builder.IsFloating());
-    builder.SetIsInInlinifyingDisplay();
+    builder.SetIsInInlinifyingDisplay(true);
     builder.SetDisplay(EquivalentInlineDisplay(builder.Display()));
+  } else {
+    builder.SetIsInInlinifyingDisplay(false);
   }
 
   if (builder.StyleType() == kPseudoIdScrollMarkerGroup) {
@@ -1266,6 +1268,8 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
       builder.SetBackdropFilter(FilterOperations());
       builder.ClearAnimatedSource(CSSPropertyID::kBackdropFilter);
     }
+  } else {
+    builder.SetIsInInlinifyingDisplay(false);
   }
 
   // We don't adjust the first letter style earlier because we may change the
@@ -1444,6 +1448,9 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
   if (builder.ContentVisibility() == EContentVisibility::kAuto) {
     builder.SetContainIntrinsicSizeAuto();
   }
+
+  DCHECK(!builder.IsInInlinifyingDisplay() ||
+         (!builder.HasOutOfFlowPosition() && !builder.IsFloating()));
 }
 
 bool StyleAdjuster::MayAdjustStyleForTheme(const ComputedStyle& style) {
