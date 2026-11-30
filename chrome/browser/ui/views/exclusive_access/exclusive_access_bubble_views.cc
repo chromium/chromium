@@ -129,7 +129,9 @@ ExclusiveAccessBubbleViews::ExclusiveAccessBubbleViews(
   bool got_accelerator =
       bubble_view_context_->GetAcceleratorProvider()
           ->GetAcceleratorForCommandId(IDC_FULLSCREEN, &accelerator);
-  CHECK(got_accelerator, base::NotFatalUntil::M162);
+  // TODO(crbug.com/591416690): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(got_accelerator);
   browser_fullscreen_exit_accelerator_ = accelerator.GetShortcutText();
 #endif
 
