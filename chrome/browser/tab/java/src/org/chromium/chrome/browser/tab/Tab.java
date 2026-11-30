@@ -24,6 +24,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelType;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.DetachReason;
 import org.chromium.components.tabs.TabAlert;
 import org.chromium.content_public.browser.LoadUrlParams;
@@ -469,10 +470,10 @@ public interface Tab extends TabLifecycle {
     /**
      * Sets the tab group ID of the {@link Tab}.
      *
-     * @param tabGroupId The {@link Token} to use as the tab group ID or null if not part of a tab
-     *     group.
+     * @param tabGroupId The {@link TabGroupId} to use as the tab group ID or null if not part of a
+     *     tab group.
      */
-    void setTabGroupId(@Nullable Token tabGroupId);
+    void setTabGroupId(@Nullable TabGroupId tabGroupId);
 
     /**
      * Returns the {@link SplitTabId} of the Split View this tab belongs to, or {@code null} if this

@@ -27,7 +27,6 @@ import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -48,12 +47,10 @@ public class TabGroupSyncUtilsUnitTest {
     private static final int TAB_ID_1 = 1;
     private static final int TAB_ID_2 = 2;
     private static final int TAB_ID_3 = 2;
-    private static final Token TOKEN_1 = new Token(2, 3);
-    private static final Token TOKEN_2 = new Token(5, 8);
-    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 =
-            new LocalTabGroupId(TabGroupId.fromRawToken(TOKEN_1));
-    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_2 =
-            new LocalTabGroupId(TabGroupId.fromRawToken(TOKEN_2));
+    private static final TabGroupId TAB_GROUP_ID_1 = TabGroupId.generateNew();
+    private static final TabGroupId TAB_GROUP_ID_2 = TabGroupId.generateNew();
+    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 = new LocalTabGroupId(TAB_GROUP_ID_1);
+    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_2 = new LocalTabGroupId(TAB_GROUP_ID_2);
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -70,7 +67,7 @@ public class TabGroupSyncUtilsUnitTest {
 
         mTab1 = mTabModel.addTab(TAB_ID_1);
         mTab2 = mTabModel.addTab(TAB_ID_2);
-        createTabGroup(List.of(mTab1, mTab2), TOKEN_1);
+        createTabGroup(List.of(mTab1, mTab2), TAB_GROUP_ID_1);
     }
 
     @Test
@@ -95,8 +92,8 @@ public class TabGroupSyncUtilsUnitTest {
                 .thenReturn(new String[] {SYNC_GROUP_ID1, SYNC_GROUP_ID2});
         when(mTabGroupSyncService.getGroup(SYNC_GROUP_ID1)).thenReturn(group1);
         when(mTabGroupSyncService.getGroup(SYNC_GROUP_ID2)).thenReturn(group2);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(true);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TOKEN_2))).thenReturn(false);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_2)).thenReturn(false);
 
         TabGroupSyncUtils.unmapLocalIdsNotInTabModel(mTabGroupSyncService, mTabModel);
 
@@ -170,12 +167,11 @@ public class TabGroupSyncUtilsUnitTest {
                 TabGroupSyncUtils.getFilteredUrlAndTitle(new GURL(inputUrl), inputTitle));
     }
 
-    private void createTabGroup(List<Tab> tabs, Token tabGroupId) {
+    private void createTabGroup(List<Tab> tabs, TabGroupId tabGroupId) {
         for (Tab tab : tabs) {
             tab.setTabGroupId(tabGroupId);
         }
-        when(mTabModel.getTabsInGroup(eq(TabGroupId.fromOptionalToken(tabGroupId))))
-                .thenReturn(tabs);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId))).thenReturn(true);
+        when(mTabModel.getTabsInGroup(eq(tabGroupId))).thenReturn(tabs);
+        when(mTabModel.containsTabGroup(tabGroupId)).thenReturn(true);
     }
 }

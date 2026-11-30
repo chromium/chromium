@@ -32,6 +32,7 @@ import org.chromium.chrome.browser.tabmodel.TabGroupObserver.DidRemoveTabGroupRe
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataObserver.PayloadType;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.List;
 
@@ -830,7 +831,7 @@ public class GroupedTabListDataProviderUnitTest extends TabListDataProviderTestB
 
         // Moving mTab2 directly into TAB_GROUP_ID_2 fires didMoveTabOutOfGroup with non-null
         // tabGroupId before didMergeTabToGroup.
-        mTab2.setTabGroupId(TAB_GROUP_ID_2);
+        mTab2.setTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID_2));
         mTabGroupObserver.didMoveTabOutOfGroup(mTab2, TAB_GROUP_ID);
 
         verify(mObserver)
@@ -847,7 +848,7 @@ public class GroupedTabListDataProviderUnitTest extends TabListDataProviderTestB
         setUpProviderWithTabs(/* supportsGroupExpansion= */ false, mTab1, mTab2);
 
         removingTabGroup(TAB_GROUP_ID);
-        mTab1.setTabGroupId(TAB_GROUP_ID_2);
+        mTab1.setTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID_2));
         moveTab(mTab1, /* newIndex= */ 1);
         mTabGroupObserver.didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
         mTabGroupObserver.didMergeTabToGroup(mTab1, /* isDestinationTab= */ false);
@@ -867,7 +868,7 @@ public class GroupedTabListDataProviderUnitTest extends TabListDataProviderTestB
         // Mirrors TabCollectionTabModelImpl merging mTab1 into TAB_GROUP_ID_2: TAB_GROUP_ID's
         // header stays in the list with no tabs until didRemoveTabGroup fires after the merge.
         removingTabGroup(TAB_GROUP_ID);
-        mTab1.setTabGroupId(TAB_GROUP_ID_2);
+        mTab1.setTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID_2));
         moveTab(mTab1, /* newIndex= */ 1);
         mTabGroupObserver.didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
         mTabGroupObserver.didMergeTabToGroup(mTab1, /* isDestinationTab= */ false);

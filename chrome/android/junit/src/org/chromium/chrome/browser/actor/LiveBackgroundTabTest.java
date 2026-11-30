@@ -136,7 +136,7 @@ public class LiveBackgroundTabTest {
         Tab attached = mLiveBackgroundTab.attachTab(mTabModel, 2, placeholderState);
 
         assertSame(mTab, attached);
-        verify(mTab).setTabGroupId(placeholderGroupToken);
+        verify(mTab).setTabGroupId(TabGroupId.fromOptionalToken(placeholderGroupToken));
         assertNull(placeholderState.contentsState);
         verify(mTabModel).pinTab(TAB_ID, /* showUngroupDialog= */ false);
         verify(mTabModel).moveTab(TAB_ID, 2);

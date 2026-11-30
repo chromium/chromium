@@ -246,7 +246,8 @@ class TabAndroid : public tabs::TabInterface,
                                            std::u16string jtitle);
   void OnShow();
   void NotifyPinnedStateChanged(bool is_pinned);
-  void NotifyTabGroupChanged(std::optional<base::Token> tab_group_id);
+  void NotifyTabGroupChanged(
+      std::optional<tab_groups::TabGroupId> tab_group_id);
   bool IsDragging() const;
   void OnDraggingStateChanged(bool is_dragging);
   using DraggingChangedCallback =

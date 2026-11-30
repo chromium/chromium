@@ -30,11 +30,11 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.TabStateAttributes.DirtinessState;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.WebContentsObserver;
@@ -265,7 +265,7 @@ public class TabStateAttributesTest {
         assertEquals(DirtinessState.CLEAN, getAttributes().getDirtinessState());
 
         mTab.setUrl(new GURL(getOriginalNativeNtpUrl()));
-        mTab.setTabGroupId(new Token(1L, 2L));
+        mTab.setTabGroupId(TabGroupId.generateNew());
 
         for (TabObserver observer : TabTestUtils.getTabObservers(mTab)) {
             observer.onLoadStopped(mTab, /* toDifferentDocument= */ true);
@@ -417,7 +417,7 @@ public class TabStateAttributesTest {
         getAttributes().addObserver(mAttributesObserver);
         assertEquals(DirtinessState.CLEAN, getAttributes().getDirtinessState());
 
-        mTab.setTabGroupId(new Token(1L, 2L));
+        mTab.setTabGroupId(TabGroupId.generateNew());
         assertEquals(DirtinessState.DIRTY, getAttributes().getDirtinessState());
         verify(mAttributesObserver).onTabStateDirtinessChanged(mTab, DirtinessState.DIRTY);
         getAttributes().clearTabStateDirtiness();
@@ -430,7 +430,7 @@ public class TabStateAttributesTest {
         getAttributes().clearTabStateDirtiness();
 
         mTab.setUrl(new GURL(UrlConstants.CONTENT_SCHEME + "://hello_world"));
-        mTab.setTabGroupId(new Token(2L, 1L));
+        mTab.setTabGroupId(TabGroupId.generateNew());
         assertEquals(DirtinessState.CLEAN, getAttributes().getDirtinessState());
     }
 
@@ -626,7 +626,7 @@ public class TabStateAttributesTest {
 
         getAttributes().beginBatchEdit();
         mTab.setRootId(1);
-        mTab.setTabGroupId(Token.createRandom());
+        mTab.setTabGroupId(TabGroupId.generateNew());
         mTab.setRootId(2);
         mTab.setTabGroupId(null);
         verify(mAttributesObserver, never()).onTabStateDirtinessChanged(eq(mTab), anyInt());

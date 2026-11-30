@@ -108,6 +108,7 @@ import org.chromium.components.prefs.PrefService;
 import org.chromium.components.security_state.ConnectionSecurityLevel;
 import org.chromium.components.security_state.SecurityStateModel;
 import org.chromium.components.security_state.SecurityStateModelJni;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.DetachReason;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
@@ -294,7 +295,7 @@ public class TabUnitTest {
     }
 
     private void checkTabGroupIdChange(@Nullable Token token) {
-        mTab.setTabGroupId(token);
+        mTab.setTabGroupId(TabGroupId.fromOptionalToken(token));
 
         verify(mObserver).onTabGroupIdChanged(mTab, token);
 

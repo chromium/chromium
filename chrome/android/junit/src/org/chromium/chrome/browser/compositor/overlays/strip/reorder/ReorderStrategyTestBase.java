@@ -238,7 +238,7 @@ public abstract class ReorderStrategyTestBase {
         List<Tab> tabList = List.of(tabs);
         for (Tab tab : tabList) {
             when(mModel.isTabInTabGroup(tab)).thenReturn(true);
-            tab.setTabGroupId(groupId);
+            tab.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
         }
         when(mModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(tabList);
         when(mModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupId)))

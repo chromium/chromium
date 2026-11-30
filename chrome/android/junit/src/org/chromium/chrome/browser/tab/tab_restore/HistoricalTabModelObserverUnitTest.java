@@ -781,7 +781,7 @@ public class HistoricalTabModelObserverUnitTest {
         when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(tabGroupId)))
                 .thenReturn(color);
         for (MockTab tab : tabList) {
-            tab.setTabGroupId(tabGroupId);
+            tab.setTabGroupId(TabGroupId.fromOptionalToken(tabGroupId));
             when(mTabModel.isTabInTabGroup(tab)).thenReturn(true);
         }
     }

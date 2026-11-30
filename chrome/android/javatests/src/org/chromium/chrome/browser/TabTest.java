@@ -60,6 +60,7 @@ import org.chromium.chrome.test.transit.page.RecentTabsPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeApplicationTestUtils;
 import org.chromium.chrome.test.util.ChromeTabUtils;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
@@ -112,7 +113,7 @@ public class TabTest {
                     // Reset root id and tab group id to what it was at the start, as it can be
                     // modified in the tests.
                     mTab.setRootId(mRootIdForReset);
-                    mTab.setTabGroupId(mTabGroupIdForReset);
+                    mTab.setTabGroupId(TabGroupId.fromOptionalToken(mTabGroupIdForReset));
                     mTab.removeObserver(mTabObserver);
 
                     // Remove any extra tabs created by the test so their entries are cleared

@@ -40,6 +40,7 @@ import org.chromium.chrome.browser.tabmodel.TabGroupObserver;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataObserver.PayloadType;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.Comparator;
 import java.util.List;
@@ -1090,8 +1091,8 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
 
     @Test
     public void testComparator_MoveWithinGroup_KeepsCardInPlace() {
-        mTab1.setTabGroupId(TAB_GROUP_ID);
-        mTab2.setTabGroupId(TAB_GROUP_ID);
+        mTab1.setTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mTab2.setTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID));
         mModelTabs.addAll(List.of(mTab1, mTab2, mTab3));
         setUpProviderWithComparator((a, b) -> 0, mTabModel);
 

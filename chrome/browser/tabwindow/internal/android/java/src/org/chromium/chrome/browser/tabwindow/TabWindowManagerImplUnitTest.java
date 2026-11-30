@@ -2305,7 +2305,7 @@ public class TabWindowManagerImplUnitTest {
                 };
         if (closingGroupId != null) {
             MockTab closingTab = model.addTab(1);
-            closingTab.setTabGroupId(closingGroupId.getToken());
+            closingTab.setTabGroupId(closingGroupId);
         }
         return model;
     }

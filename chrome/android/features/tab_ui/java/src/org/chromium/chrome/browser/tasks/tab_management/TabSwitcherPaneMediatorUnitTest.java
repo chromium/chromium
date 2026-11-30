@@ -159,11 +159,11 @@ public class TabSwitcherPaneMediatorUnitTest {
         mUngroupedTab = mTabModel.getTabAt(0);
         mGroupedTab1 = mTabModel.getTabAt(1);
         mGroupedTab2 = mTabModel.getTabAt(2);
-        mGroupedTab1.setTabGroupId(GROUP_ID);
-        mGroupedTab2.setTabGroupId(GROUP_ID);
+        mGroupedTab1.setTabGroupId(TabGroupId.fromRawToken(GROUP_ID));
+        mGroupedTab2.setTabGroupId(TabGroupId.fromRawToken(GROUP_ID));
         mTabList = List.of(mUngroupedTab, mGroupedTab1);
         when(mTabModel.getRepresentativeTabList()).thenReturn(mTabList);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(GROUP_ID)))
+        when(mTabModel.getTabsInGroup(TabGroupId.fromRawToken(GROUP_ID)))
                 .thenReturn(List.of(mGroupedTab1, mGroupedTab2));
         when(mTabModel.isTabInTabGroup(mUngroupedTab)).thenReturn(false);
         when(mTabModel.isTabInTabGroup(mGroupedTab1)).thenReturn(true);
@@ -401,11 +401,10 @@ public class TabSwitcherPaneMediatorUnitTest {
 
     @Test
     public void testOnTabGroupClicked_SingleTabGroup() {
-        Token singleTabGroupId = new Token(3L, 4L);
+        TabGroupId singleTabGroupId = TabGroupId.generateNew();
         mUngroupedTab.setTabGroupId(singleTabGroupId);
         when(mTabModel.isTabInTabGroup(mUngroupedTab)).thenReturn(true);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(singleTabGroupId)))
-                .thenReturn(List.of(mUngroupedTab));
+        when(mTabModel.getTabsInGroup(singleTabGroupId)).thenReturn(List.of(mUngroupedTab));
 
         TabActionListener listener = mMediator.onTabGroupClicked(mUngroupedTab);
         assertNotNull(listener);

@@ -110,7 +110,7 @@ public class TabCollectionTabModelImplUnitTest {
     private static final long TAB_COLLECTION_TAB_MODEL_IMPL_PTR = 378492L;
     private static final @TabRestoreEntryId int ENTRY_ID = 42;
     private static final Token HIDDEN_GROUP_ID = new Token(1L, 2L);
-    private static final Token REOPENED_GROUP_ID = new Token(3L, 4L);
+    private static final TabGroupId REOPENED_GROUP_ID = TabGroupId.generateNew();
     private static final String HIDDEN_GROUP_SYNC_ID = "sync-hidden-1";
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
@@ -210,7 +210,7 @@ public class TabCollectionTabModelImplUnitTest {
                             TabGroupId newGroupId = invocation.getArgument(3);
                             Tab tab = mTabs.get(oldIndex);
                             mTabs.remove(oldIndex);
-                            tab.setTabGroupId(TabGroupId.toOptionalToken(newGroupId));
+                            tab.setTabGroupId(newGroupId);
                             mTabs.add(newIndex, tab);
                             return newIndex;
                         });
@@ -436,7 +436,7 @@ public class TabCollectionTabModelImplUnitTest {
 
         MockTab tab = createMockTab(tabId, mProfile);
         tab.setRootId(rootId);
-        tab.setTabGroupId(tabGroupId);
+        tab.setTabGroupId(TabGroupId.fromRawToken(tabGroupId));
         tab.setIsInitialized(true);
 
         mTabModel.addTab(
@@ -523,7 +523,7 @@ public class TabCollectionTabModelImplUnitTest {
         MockTab tab = createMockTab(123, mProfile);
         tab.setIsInitialized(true);
         assertFalse(mTabModel.isTabInTabGroup(tab));
-        tab.setTabGroupId(new Token(1L, 2L));
+        tab.setTabGroupId(TabGroupId.generateNew());
         assertTrue(mTabModel.isTabInTabGroup(tab));
     }
 
@@ -565,8 +565,8 @@ public class TabCollectionTabModelImplUnitTest {
         MockTab tab3 = createMockTab(3, mProfile);
         MockTab tab4 = createMockTab(4, mProfile);
         MockTab tab5 = createMockTab(5, mProfile);
-        tab2.setTabGroupId(groupId);
-        tab3.setTabGroupId(groupId);
+        tab2.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
+        tab3.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
         mTabs.addAll(List.of(tab0, tab1, tab2, tab3, tab4, tab5));
 
         when(mTabCollectionTabModelImplJni.tabGroupExists(
@@ -1999,8 +1999,7 @@ public class TabCollectionTabModelImplUnitTest {
         verify(mTabModelDelegate, never()).restoreForUndo(any(), anyInt(), any());
         verify(mTabGroupUiActionHandler)
                 .openTabGroup(HIDDEN_GROUP_SYNC_ID, OpeningSource.OPENED_FROM_REVISIT_UI);
-        verify(mTabCollectionTabModelImplJni)
-                .moveTabGroupTo(any(), eq(TabGroupId.fromRawToken(REOPENED_GROUP_ID)), eq(1));
+        verify(mTabCollectionTabModelImplJni).moveTabGroupTo(any(), eq(REOPENED_GROUP_ID), eq(1));
         assertEquals(reopenedTab2, mTabModel.getCurrentTabSupplier().get());
         verify(mTabModelObserver)
                 .didSelectTab(
@@ -2112,7 +2111,7 @@ public class TabCollectionTabModelImplUnitTest {
         doAnswer(
                         inv -> {
                             when(mTabCollectionTabModelImplJni.tabGroupExists(
-                                            any(), eq(TabGroupId.fromRawToken(REOPENED_GROUP_ID))))
+                                            any(), eq(REOPENED_GROUP_ID)))
                                     .thenReturn(true);
                             for (MockTab reopenedTab : reopenedTabs) {
                                 reopenedTab.setTabGroupId(REOPENED_GROUP_ID);
@@ -2122,8 +2121,7 @@ public class TabCollectionTabModelImplUnitTest {
                                         TabLaunchType.FROM_SYNC_BACKGROUND,
                                         TabCreationState.LIVE_IN_BACKGROUND);
                             }
-                            savedGroup.localId =
-                                    new LocalTabGroupId(TabGroupId.fromRawToken(REOPENED_GROUP_ID));
+                            savedGroup.localId = new LocalTabGroupId(REOPENED_GROUP_ID);
                             return true;
                         })
                 .when(mTabGroupUiActionHandler)

@@ -41,7 +41,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -70,6 +69,7 @@ import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabCreatorManager;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -354,10 +354,7 @@ public class TabModelSelectorImplTest {
                 .getCurrentTabModelSupplier()
                 .addSyncObserverAndCallIfNonNull(mTabModelSupplierObserverMock);
 
-        InOrder order =
-                inOrder(
-                        mIncognitoReauthDialogDelegateMock,
-                        mTabModelSupplierObserverMock);
+        InOrder order = inOrder(mIncognitoReauthDialogDelegateMock, mTabModelSupplierObserverMock);
         mTabModelSelector.selectModel(/* incognito= */ true);
 
         order.verify(mIncognitoReauthDialogDelegateMock).onBeforeIncognitoTabModelSelected();
@@ -465,7 +462,7 @@ public class TabModelSelectorImplTest {
         assertEquals(TabModel.INVALID_TAB_INDEX, regularTabModel.indexOf(tab1));
 
         // Simulate the tab being ungrouped.
-        tab0.setTabGroupId(new Token(1, 1));
+        tab0.setTabGroupId(TabGroupId.generateNew());
         when(regularTabModel.isTabInTabGroup(tab0)).thenReturn(true);
 
         for (TabObserver observer : tab0.getObservers()) {

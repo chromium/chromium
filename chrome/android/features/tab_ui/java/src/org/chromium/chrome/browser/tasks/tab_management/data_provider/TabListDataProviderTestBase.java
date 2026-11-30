@@ -246,7 +246,7 @@ abstract class TabListDataProviderTestBase {
 
     void mergeTabToGroup(Tab tab, Token groupId, int newIndex, boolean isDestinationTab) {
         int curIndex = mModelTabs.indexOf(tab);
-        tab.setTabGroupId(groupId);
+        tab.setTabGroupId(TabGroupId.fromRawToken(groupId));
         if (curIndex != newIndex) {
             mModelTabs.remove(curIndex);
             mModelTabs.add(newIndex, tab);
@@ -311,7 +311,7 @@ abstract class TabListDataProviderTestBase {
 
     static void groupTabs(@Nullable Token groupId, Tab... tabs) {
         for (Tab tab : tabs) {
-            tab.setTabGroupId(groupId);
+            tab.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
         }
     }
 

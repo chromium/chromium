@@ -19,7 +19,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -237,12 +236,12 @@ public class TabOpenerTrackerHelperUnitTest {
 
     @Test
     public void testFindHierarchicalNextTab_SkipsCollapsedGroup() {
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab parentTab = createTab(Tab.INVALID_TAB_ID);
         Tab currentTab = createTab(parentTab.getId());
         Tab childTab = createTab(currentTab.getId());
         childTab.setTabGroupId(groupId);
-        doReturn(true).when(mTabModel).getTabGroupCollapsed(TabGroupId.fromRawToken(groupId));
+        doReturn(true).when(mTabModel).getTabGroupCollapsed(groupId);
         assertTrue(
                 mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(childTab.getTabGroupId())));
 

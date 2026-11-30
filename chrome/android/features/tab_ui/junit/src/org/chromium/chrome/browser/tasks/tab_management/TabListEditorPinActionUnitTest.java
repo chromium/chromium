@@ -28,7 +28,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Shadows;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -39,6 +38,7 @@ import org.chromium.chrome.browser.tasks.tab_management.TabListEditorAction.Show
 import org.chromium.chrome.browser.tasks.tab_management.TabListMediator.TabListLayoutType;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -224,7 +224,7 @@ public class TabListEditorPinActionUnitTest {
         for (int id : tabIds) {
             mTabModel.addTab(id);
         }
-        mTabModel.getTabAt(1).setTabGroupId(new Token(1L, 2L));
+        mTabModel.getTabAt(1).setTabGroupId(TabGroupId.generateNew());
 
         Set<TabListEditorItemSelectionId> itemIdsSet =
                 tabIds.stream()

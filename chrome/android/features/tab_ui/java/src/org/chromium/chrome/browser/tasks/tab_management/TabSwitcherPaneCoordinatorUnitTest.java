@@ -325,10 +325,9 @@ public class TabSwitcherPaneCoordinatorUnitTest {
         int index = 0;
         mTabModel.addTab(
                 tab, index, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
-        Token tabGroupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.generateNew();
         tab.setTabGroupId(tabGroupId);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId)))
-                .thenReturn(List.of(tab));
+        when(mTabModel.getTabsInGroup(tabGroupId)).thenReturn(List.of(tab));
         controller.resetWithListOfTabs(Collections.singletonList(tab));
 
         return controller;
@@ -638,7 +637,7 @@ public class TabSwitcherPaneCoordinatorUnitTest {
         Token groupId = Token.createRandom();
 
         MockTab tab = MockTab.createAndInitialize(tabId, mProfile);
-        tab.setTabGroupId(groupId);
+        tab.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
         mTabModel.addTab(tab, 0, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
 
         mCoordinator.onLongPressOnTabCard(
@@ -766,15 +765,16 @@ public class TabSwitcherPaneCoordinatorUnitTest {
     @Test
     public void testGetTabGridDialogAnimationSourceView_NoViewHolder_ReturnsNull() {
         // The recycler view has not been laid out, so no view holder exists for the card.
-        setUpTabInGroup(new Token(1L, 2L));
+        TabGroupId tabGroupId = TabGroupId.generateNew();
+        setUpTabInGroup(tabGroupId);
 
-        assertNull(mCoordinator.getTabGridDialogAnimationSourceView(new Token(1L, 2L)));
+        assertNull(mCoordinator.getTabGridDialogAnimationSourceView(tabGroupId.getToken()));
     }
 
     @Test
     public void testGetTabGridDialogAnimationSourceView_ViewHolderExists_ReturnsView() {
         mIsVisibleSupplier.set(true);
-        Token tabGroupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.generateNew();
         setUpTabInGroup(tabGroupId);
 
         TabListRecyclerView recyclerView = mActivity.findViewById(R.id.tab_list_recycler_view);
@@ -783,14 +783,14 @@ public class TabSwitcherPaneCoordinatorUnitTest {
         recyclerView.measure(0, 0);
         recyclerView.layout(0, 0, 100, 1000);
         assertEquals(1, recyclerView.getChildCount());
-        assertNotNull(mCoordinator.getTabGridDialogAnimationSourceView(tabGroupId));
+        assertNotNull(mCoordinator.getTabGridDialogAnimationSourceView(tabGroupId.getToken()));
 
         mIsVisibleSupplier.set(false);
     }
 
     @Test
     public void testDestroyClearsDetachedRecyclerViewChildren() {
-        setUpTabInGroup(new Token(1L, 2L));
+        setUpTabInGroup(TabGroupId.generateNew());
 
         TabListRecyclerView recyclerView = mActivity.findViewById(R.id.tab_list_recycler_view);
         recyclerView.measure(0, 0);
@@ -829,7 +829,7 @@ public class TabSwitcherPaneCoordinatorUnitTest {
 
     @Test
     public void testHardCleanupClearsDetachedRecyclerViewChildren() {
-        setUpTabInGroup(new Token(1L, 2L));
+        setUpTabInGroup(TabGroupId.generateNew());
 
         TabListRecyclerView recyclerView = mActivity.findViewById(R.id.tab_list_recycler_view);
         recyclerView.measure(0, 0);
@@ -878,7 +878,7 @@ public class TabSwitcherPaneCoordinatorUnitTest {
         onActivityCreated(mActivity);
     }
 
-    private void setUpTabInGroup(Token tabGroupId) {
+    private void setUpTabInGroup(TabGroupId tabGroupId) {
         MockTab tab = MockTab.createAndInitialize(/* id= */ 1, mProfile);
         tab.setIsInitialized(true);
         mTabModel.addTab(
@@ -888,9 +888,7 @@ public class TabSwitcherPaneCoordinatorUnitTest {
                 TabCreationState.LIVE_IN_FOREGROUND);
         tab.setTabGroupId(tabGroupId);
         doReturn(true).when(mTabModel).isTabInTabGroup(tab);
-        doReturn(List.of(tab))
-                .when(mTabModel)
-                .getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId));
+        doReturn(List.of(tab)).when(mTabModel).getTabsInGroup(tabGroupId);
         doReturn(List.of(tab)).when(mTabModel).getRelatedTabList(1);
         mCoordinator.resetWithListOfTabs(List.of(tab));
     }

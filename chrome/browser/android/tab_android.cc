@@ -14,7 +14,7 @@
 #include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/token_android.h"  // IWYU pragma: keep
+#include "base/android/token_android.h"
 #include "base/check_is_test.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
@@ -69,6 +69,7 @@
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
 #include "components/split_tabs/android/split_tab_id_jni_conversion.h"
+#include "components/tab_groups/android/tab_group_id_jni_conversion.h"  // IWYU pragma: keep
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/async_web_contents_destroyer_data.h"
 #include "components/tabs/public/split_tab_collection.h"
@@ -89,6 +90,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "ui/android/view_android.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
@@ -858,9 +860,8 @@ void TabAndroid::NotifyPinnedStateChanged(bool is_pinned) {
 }
 
 void TabAndroid::NotifyTabGroupChanged(
-    std::optional<base::Token> tab_group_id) {
-  group_changed_callback_list_.Notify(
-      this, tab_groups::TabGroupId::FromOptionalToken(tab_group_id));
+    std::optional<tab_groups::TabGroupId> tab_group_id) {
+  group_changed_callback_list_.Notify(this, tab_group_id);
 }
 
 bool TabAndroid::IsDragging() const {
@@ -1172,10 +1173,8 @@ void TabAndroid::UpdateProperties() {
   }
 
   JNIEnv* env = AttachCurrentThread();
-  std::optional<base::Token> tab_group_token =
-      tab_groups::TabGroupId::ToOptionalToken(tab_group_id);
   Java_TabImpl_updateParentCollectionProperties(env, GetJavaObject(env), pinned,
-                                                tab_group_token, split_tab_id);
+                                                tab_group_id, split_tab_id);
 }
 
 ScopedJavaLocalRef<jobject> TabAndroid::GetJavaObject(JNIEnv* env) const {

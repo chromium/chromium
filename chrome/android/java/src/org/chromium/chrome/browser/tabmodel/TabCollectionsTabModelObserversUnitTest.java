@@ -164,7 +164,7 @@ public class TabCollectionsTabModelObserversUnitTest {
                             TabGroupId newGroupId = invocation.getArgument(3);
                             boolean isPinned = invocation.getArgument(4);
                             Tab tab = mTabs.remove(oldIndex);
-                            tab.setTabGroupId(TabGroupId.toOptionalToken(newGroupId));
+                            tab.setTabGroupId(newGroupId);
                             tab.setIsPinned(isPinned);
                             mTabs.add(newIndex, tab);
                             return newIndex;
@@ -472,12 +472,12 @@ public class TabCollectionsTabModelObserversUnitTest {
         mTabModel.addTab(
                 tab3, 2, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
 
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         tab1.setTabGroupId(groupId);
         tab2.setTabGroupId(groupId);
 
         reset(mTabModelObserver);
-        mTabModel.moveGroupToIndex(TabGroupId.fromRawToken(groupId), 1);
+        mTabModel.moveGroupToIndex(groupId, 1);
         verify(mTabModelObserver).didMoveTab(eq(tab1), eq(1), eq(0));
         verify(mTabModelObserver).didMoveTab(eq(tab2), eq(2), eq(1));
     }
@@ -879,7 +879,7 @@ public class TabCollectionsTabModelObserversUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testUndoableClosureRework_groupHidingDuringDidRemoveTabGroup() {
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         List<Tab> groupTabs = addThreeTabsWithTwoInGroup(groupId);
         List<Boolean> hidingDuringRemoval = recordHidingDuringDidRemoveTabGroup(groupId);
 
@@ -888,7 +888,7 @@ public class TabCollectionsTabModelObserversUnitTest {
                 TabClosureParams.closeTabs(groupTabs).allowUndo(true).hideTabGroups(true).build());
 
         assertEquals(List.of(true), hidingDuringRemoval);
-        assertFalse(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(groupId)));
+        assertFalse(mTabModel.isTabGroupHiding(groupId));
     }
 
     @Test
@@ -983,8 +983,8 @@ public class TabCollectionsTabModelObserversUnitTest {
                 tab2, 1, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
 
         Token groupId = new Token(1L, 2L);
-        tab1.setTabGroupId(groupId);
-        tab2.setTabGroupId(groupId);
+        tab1.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
+        tab2.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
 
         reset(mTabGroupObserver);
         mTabModel.closeTabs(
@@ -1007,8 +1007,8 @@ public class TabCollectionsTabModelObserversUnitTest {
                 tab3, 2, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
 
         Token groupId = new Token(1L, 2L);
-        tab1.setTabGroupId(groupId);
-        tab2.setTabGroupId(groupId);
+        tab1.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
+        tab2.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
 
         reset(mTabGroupObserver);
         mTabModel.moveGroupToIndex(TabGroupId.fromRawToken(groupId), 1);
@@ -1104,7 +1104,7 @@ public class TabCollectionsTabModelObserversUnitTest {
         return tab1;
     }
 
-    private List<Tab> addThreeTabsWithTwoInGroup(Token groupId) {
+    private List<Tab> addThreeTabsWithTwoInGroup(TabGroupId groupId) {
         MockTab tab1 = createMockTab(101, mProfile);
         MockTab tab2 = createMockTab(102, mProfile);
         MockTab tab3 = createMockTab(103, mProfile);
@@ -1133,17 +1133,15 @@ public class TabCollectionsTabModelObserversUnitTest {
         when(mTabGroupSyncFeaturesJni.isTabGroupSyncEnabled(any())).thenReturn(true);
     }
 
-    private List<Boolean> recordHidingDuringDidRemoveTabGroup(Token groupId) {
+    private List<Boolean> recordHidingDuringDidRemoveTabGroup(TabGroupId groupId) {
         List<Boolean> hidingDuringRemoval = new ArrayList<>();
         doAnswer(
                         invocation -> {
-                            hidingDuringRemoval.add(
-                                    mTabModel.isTabGroupHiding(
-                                            TabGroupId.fromOptionalToken(groupId)));
+                            hidingDuringRemoval.add(mTabModel.isTabGroupHiding(groupId));
                             return null;
                         })
                 .when(mTabGroupObserver)
-                .didRemoveTabGroup(eq(groupId), anyInt());
+                .didRemoveTabGroup(eq(groupId.getToken()), anyInt());
         return hidingDuringRemoval;
     }
 }

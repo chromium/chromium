@@ -38,7 +38,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
@@ -330,7 +329,7 @@ public class TabArchiverUnitTest {
         tab1.setWebContentsState(mWebContentsState);
         tab1.setTimestampMillis(0L);
         tab1.setLastNavigationCommittedTimestampMillis(TimeUnit.HOURS.toMillis(1));
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         tab1.setTabGroupId(groupId);
 
         MockTab tab2 = spy(MockTab.createAndInitialize(102, mProfile));
@@ -340,9 +339,7 @@ public class TabArchiverUnitTest {
         tab2.setLastNavigationCommittedTimestampMillis(TimeUnit.HOURS.toMillis(1));
         tab2.setTabGroupId(groupId);
 
-        doReturn(Arrays.asList(tab1, tab2))
-                .when(regularModel)
-                .getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
+        doReturn(Arrays.asList(tab1, tab2)).when(regularModel).getTabsInGroup(groupId);
 
         TabArchiverImpl spyArchiver = spy(mTabArchiver);
 

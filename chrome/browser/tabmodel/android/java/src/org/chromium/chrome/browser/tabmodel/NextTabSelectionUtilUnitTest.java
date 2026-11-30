@@ -19,7 +19,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -98,13 +97,11 @@ public class NextTabSelectionUtilUnitTest {
         lenient().when(model.iterator()).thenAnswer(inv -> allTabs.iterator());
     }
 
-    private void setUpTabGroup(TabModel model, Token tabGroupId, List<Tab> tabsInGroup) {
+    private void setUpTabGroup(TabModel model, TabGroupId tabGroupId, List<Tab> tabsInGroup) {
         for (Tab tab : tabsInGroup) {
             ((MockTab) tab).setTabGroupId(tabGroupId);
         }
-        lenient()
-                .when(model.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId)))
-                .thenReturn(tabsInGroup);
+        lenient().when(model.getTabsInGroup(tabGroupId)).thenReturn(tabsInGroup);
     }
 
     private void setCurrentTab(Tab tab) {
@@ -331,14 +328,14 @@ public class NextTabSelectionUtilUnitTest {
 
     @Test
     public void testFindNearbyNotClosingTab_PrioritizesExpandedTabs() {
-        Token groupId = new Token(1, 2);
+        TabGroupId groupId = TabGroupId.generateNew();
 
         Tab tab0 = createTab();
         ((MockTab) tab0).setTabGroupId(groupId);
         Tab tab1 = createTab();
         Tab tab2 = createTab();
 
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(groupId))).thenReturn(true);
+        when(mTabModel.getTabGroupCollapsed(groupId)).thenReturn(true);
         setUpTabsInTabModel(mTabModel, List.of(tab0, tab1, tab2));
 
         Tab result = NextTabSelectionUtil.findNearbyNotClosingTab(mTabModel, 1, List.of(tab1));
@@ -384,7 +381,7 @@ public class NextTabSelectionUtilUnitTest {
         when(mTabModel.isActiveModel()).thenReturn(true);
         when(mTabModelDelegate.getCurrentModel()).thenReturn(mTabModel);
 
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab tab0 = createTab();
         Tab tab1 = createTab();
         Tab tab2 = createTab();
@@ -407,14 +404,14 @@ public class NextTabSelectionUtilUnitTest {
         when(mTabModel.isActiveModel()).thenReturn(true);
         when(mTabModelDelegate.getCurrentModel()).thenReturn(mTabModel);
 
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab tab0 = createTab();
         Tab tab1 = createTab();
         Tab tab2 = createTab();
         Tab tab3 = createTab();
         setUpTabsInTabModel(mTabModel, List.of(tab0, tab1, tab2, tab3));
         setUpTabGroup(mTabModel, groupId, List.of(tab1, tab2));
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(groupId))).thenReturn(true);
+        when(mTabModel.getTabGroupCollapsed(groupId)).thenReturn(true);
 
         setCurrentTab(tab2);
         assertEquals(tab3, getNextTabIfClosed(mTabModel, tab2, false));
@@ -425,7 +422,7 @@ public class NextTabSelectionUtilUnitTest {
         when(mTabModel.isActiveModel()).thenReturn(true);
         when(mTabModelDelegate.getCurrentModel()).thenReturn(mTabModel);
 
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab tab0 = createTab();
         Tab tab1 = createTab();
         Tab tab2 = createTab();
@@ -444,7 +441,7 @@ public class NextTabSelectionUtilUnitTest {
         when(mTabModel.isActiveModel()).thenReturn(true);
         when(mTabModelDelegate.getCurrentModel()).thenReturn(mTabModel);
 
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab tab0 = createTab();
         Tab tab1 = createTab();
         Tab tab2 = createTab();
@@ -466,7 +463,7 @@ public class NextTabSelectionUtilUnitTest {
         when(mTabModel.isActiveModel()).thenReturn(true);
         when(mTabModelDelegate.getCurrentModel()).thenReturn(mTabModel);
 
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab tab0 = createTab();
         Tab tab1 = createTab();
         Tab tab2 = createTab();
@@ -487,7 +484,7 @@ public class NextTabSelectionUtilUnitTest {
         when(mTabModel.isActiveModel()).thenReturn(true);
         when(mTabModelDelegate.getCurrentModel()).thenReturn(mTabModel);
 
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab tab0 = createTab();
         Tab tab1 = createTab();
         Tab tab2 = createTab();

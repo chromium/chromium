@@ -126,7 +126,7 @@ public class TabRemoverImplUnitTest {
     @Test
     public void testPrepareCloseTabs() {
         Tab tab0 = mTabModel.addTab(/* id= */ 0);
-        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId.getToken());
+        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId);
         TabClosureParams params = TabClosureParams.closeAllTabs().build();
 
         mTabRemoverImpl.prepareCloseTabs(
@@ -324,7 +324,7 @@ public class TabRemoverImplUnitTest {
     @Test
     public void testCloseTabsHandler_NoDialog() {
         Tab tab0 = mTabModel.addTab(/* id= */ 0);
-        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId.getToken());
+        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId);
         TabClosureParams params = TabClosureParams.closeAllTabs().build();
 
         mTabRemoverImpl.closeTabs(params, /* allowDialog= */ false, mListener);
@@ -367,7 +367,7 @@ public class TabRemoverImplUnitTest {
     public void testCloseTabsHandler_SkipDialog() {
         int id = 0;
         Tab tab0 = mTabModel.addTab(id);
-        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId.getToken());
+        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId);
         TabClosureParams params = TabClosureParams.closeAllTabs().build();
 
         mTabRemoverImpl.closeTabs(params, /* allowDialog= */ true, mListener);
@@ -413,7 +413,7 @@ public class TabRemoverImplUnitTest {
     public void testCloseTabsHandler_Group_Deletion() {
         int id = 0;
         Tab tab0 = mTabModel.addTab(id);
-        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId.getToken());
+        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId);
         when(mTabModel.getTabsInGroup(TAB_GROUP_ID.tabGroupId)).thenReturn(List.of(tab0));
         TabClosureParams params =
                 TabClosureParams.forCloseTabGroup(mTabModel, TAB_GROUP_ID.tabGroupId).build();
@@ -459,7 +459,7 @@ public class TabRemoverImplUnitTest {
     public void testCloseTabsHandler_Deletion() {
         int id = 0;
         Tab tab0 = mTabModel.addTab(id);
-        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId.getToken());
+        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId);
         TabClosureParams params = TabClosureParams.closeAllTabs().build();
 
         mTabRemoverImpl.closeTabs(params, /* allowDialog= */ true, mListener);
@@ -501,7 +501,7 @@ public class TabRemoverImplUnitTest {
     public void testCloseTabsHandler_Owner() {
         int id = 0;
         Tab tab0 = mTabModel.addTab(id);
-        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId.getToken());
+        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId);
         TabClosureParams params = TabClosureParams.closeAllTabs().build();
 
         mTabRemoverImpl.closeTabs(params, /* allowDialog= */ true, mListener);
@@ -550,7 +550,7 @@ public class TabRemoverImplUnitTest {
     public void testCloseTabsHandler_Member() {
         int id = 0;
         Tab tab0 = mTabModel.addTab(id);
-        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId.getToken());
+        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId);
         TabClosureParams params = TabClosureParams.closeAllTabs().build();
 
         mTabRemoverImpl.closeTabs(params, /* allowDialog= */ true, mListener);
@@ -808,7 +808,7 @@ public class TabRemoverImplUnitTest {
     @Test
     public void testUpdateTabClosureParams_Placeholder_CloseTabGroup_PreservesIsTabGroup() {
         Tab tab0 = mTabModel.addTab(/* id= */ 0);
-        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId.getToken());
+        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId);
         Tab tab1 = mTabModel.addTab(/* id= */ 1);
         when(mTabModel.getTabsInGroup(TAB_GROUP_ID.tabGroupId)).thenReturn(List.of(tab0));
         TabClosureParams params =
@@ -912,7 +912,7 @@ public class TabRemoverImplUnitTest {
     public void testRemoveTabHandler_NoDialog() {
         int id = 0;
         Tab tab0 = mTabModel.addTab(id);
-        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId.getToken());
+        tab0.setTabGroupId(TAB_GROUP_ID.tabGroupId);
 
         mTabRemoverImpl.removeTab(tab0, /* allowDialog= */ false, mListener);
         verify(mTabModelRemover).doTabRemovalFlow(mHandlerCaptor.capture(), eq(false));

@@ -23,7 +23,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.browsing_data.TimePeriod;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -48,9 +47,8 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 public class QuickDeleteTabsFilterTest {
     private static final long INITIAL_TIME_IN_MS = 1000;
-    private static final Token TAB_GROUP_ID = new Token(3748L, 3483L);
-    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID =
-            new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID));
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
+    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID = new LocalTabGroupId(TAB_GROUP_ID);
 
     private QuickDeleteTabsFilter mQuickDeleteTabsFilter;
     private final List<MockTab> mMockTabList = new ArrayList<>();

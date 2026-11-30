@@ -40,6 +40,7 @@ specific_include_rules = {
     "-components",
     "+components/embedder_support/android/java/src/org/chromium/components/embedder_support/view",
     "+components/split_tabs/android/java/src/org/chromium/components/split_tabs/SplitTabId.java",
+    "+components/tab_groups/android/java/src/org/chromium/components/tab_groups/TabGroupId.java",
   ],
 
   'TabDelegateFactory\\.java': [

@@ -499,7 +499,7 @@ public class DataSharingTabGroupUtilsUnitTest {
             for (int tabId : group.tabIds) {
                 Tab tab = mockTabModel.addTab(tabId);
                 if (group.localTabGroupId != null) {
-                    tab.setTabGroupId(group.localTabGroupId.tabGroupId.getToken());
+                    tab.setTabGroupId(group.localTabGroupId.tabGroupId);
                 }
 
                 SavedTabGroupTab savedTab = new SavedTabGroupTab();

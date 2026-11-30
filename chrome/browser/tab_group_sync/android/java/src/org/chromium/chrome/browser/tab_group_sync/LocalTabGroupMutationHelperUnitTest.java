@@ -567,11 +567,11 @@ public class LocalTabGroupMutationHelperUnitTest {
             tab.setIsInitialized(true);
             tab.setUrl(url);
             if (parent != null) {
-                tab.setTabGroupId(parent.getTabGroupId());
+                tab.setTabGroupId(TabGroupId.fromOptionalToken(parent.getTabGroupId()));
             }
             tab.setTitle("Tab Title");
             // Assume all tabs are in a group.
-            tab.setTabGroupId(TOKEN_1);
+            tab.setTabGroupId(TabGroupId.fromRawToken(TOKEN_1));
             mTabModel.addTab(
                     tab, -1, TabLaunchType.FROM_TAB_GROUP_UI, TabCreationState.LIVE_IN_BACKGROUND);
             return tab;

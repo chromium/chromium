@@ -24,7 +24,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -36,6 +35,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
+import org.chromium.components.tab_groups.TabGroupId;
 
 /** Unit tests for {@link HubTabSwitcherMetricsRecorder}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -143,7 +143,7 @@ public class HubTabSwitcherMetricsRecorderUnitTest {
     @Test
     public void testSamePane_ChangedTabs_WithGroup() {
         Tab regularTab1 = mRegularTabModel.getTabAt(REGULAR_TAB_1_INDEX);
-        regularTab1.setTabGroupId(Token.createRandom());
+        regularTab1.setTabGroupId(TabGroupId.generateNew());
         mHubVisibilitySupplier.set(true);
         RobolectricUtil.runAllBackgroundAndUi();
 
@@ -176,7 +176,7 @@ public class HubTabSwitcherMetricsRecorderUnitTest {
     @Test
     public void testNewPane_ChangedTabs_WithGroup() {
         Tab incognitoTab1 = mIncognitoTabModel.getTabAt(INCOGNITO_TAB_1_INDEX);
-        incognitoTab1.setTabGroupId(Token.createRandom());
+        incognitoTab1.setTabGroupId(TabGroupId.generateNew());
 
         mHubVisibilitySupplier.set(true);
         changePanes();

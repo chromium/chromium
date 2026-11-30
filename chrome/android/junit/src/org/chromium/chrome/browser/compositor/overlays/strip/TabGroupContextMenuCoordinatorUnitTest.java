@@ -943,7 +943,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
 
     private List<Tab> setUpTabsInGroup() {
         MockTab tab = mTabModel.addTab(TAB_ID);
-        tab.setTabGroupId(TAB_GROUP_ID);
+        tab.setTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID));
         tab.setUrl(EXAMPLE_URL);
         when(mTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
         when(mTabModel.isTabInTabGroup(tab)).thenReturn(true);

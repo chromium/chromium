@@ -131,7 +131,7 @@ public class TabModelRemoverUnitTest {
         doAnswer(
                         invocation -> {
                             Tab tab = mTabModel.addTab(mNextTabId++);
-                            tab.setTabGroupId(TAB_GROUP_1.tabGroupId.getToken());
+                            tab.setTabGroupId(TAB_GROUP_1.tabGroupId);
                             return tab;
                         })
                 .when(mTabCreator)
@@ -179,7 +179,7 @@ public class TabModelRemoverUnitTest {
 
         Tab standaloneTab = mTabModel.addTab(mNextTabId++);
         Tab tab = mTabModel.addTab(mNextTabId++);
-        tab.setTabGroupId(TAB_GROUP_1.tabGroupId.getToken());
+        tab.setTabGroupId(TAB_GROUP_1.tabGroupId);
         mTabModel.setIndex(mTabModel.indexOf(tab), TabSelectionType.FROM_USER);
         assertEquals(1, mTabModel.index());
         assertEquals(tab, mTabModel.getTabAt(mTabModel.index()));
@@ -228,7 +228,7 @@ public class TabModelRemoverUnitTest {
                 .thenReturn(MemberRole.OWNER);
 
         Tab tab = mTabModel.addTab(mNextTabId++);
-        tab.setTabGroupId(TAB_GROUP_1.tabGroupId.getToken());
+        tab.setTabGroupId(TAB_GROUP_1.tabGroupId);
 
         mTabModelRemover.doTabRemovalFlow(mHandler, /* allowDialog= */ true);
 
@@ -274,7 +274,7 @@ public class TabModelRemoverUnitTest {
                 .thenReturn(MemberRole.MEMBER);
 
         Tab tab = mTabModel.addTab(mNextTabId++);
-        tab.setTabGroupId(TAB_GROUP_1.tabGroupId.getToken());
+        tab.setTabGroupId(TAB_GROUP_1.tabGroupId);
 
         mTabModelRemover.doTabRemovalFlow(mHandler, /* allowDialog= */ true);
 
@@ -320,7 +320,7 @@ public class TabModelRemoverUnitTest {
                 .thenReturn(MemberRole.UNKNOWN);
 
         Tab tab = mTabModel.addTab(mNextTabId++);
-        tab.setTabGroupId(TAB_GROUP_1.tabGroupId.getToken());
+        tab.setTabGroupId(TAB_GROUP_1.tabGroupId);
 
         mTabModelRemover.doTabRemovalFlow(mHandler, /* allowDialog= */ true);
 
@@ -343,9 +343,9 @@ public class TabModelRemoverUnitTest {
         when(mHandler.computeGroupsPendingDestroy()).thenReturn(groupsPendingDestroy);
 
         Tab tab = mTabModel.addTab(mNextTabId++);
-        tab.setTabGroupId(TAB_GROUP_1.tabGroupId.getToken());
+        tab.setTabGroupId(TAB_GROUP_1.tabGroupId);
         tab = mTabModel.addTab(mNextTabId++);
-        tab.setTabGroupId(TAB_GROUP_2.tabGroupId.getToken());
+        tab.setTabGroupId(TAB_GROUP_2.tabGroupId);
 
         mTabModelRemover.doTabRemovalFlow(mHandler, /* allowDialog= */ false);
 
@@ -366,7 +366,7 @@ public class TabModelRemoverUnitTest {
         when(mHandler.computeGroupsPendingDestroy()).thenReturn(groupsPendingDestroy);
 
         Tab tab = mTabModel.addTab(mNextTabId++);
-        tab.setTabGroupId(TAB_GROUP_1.tabGroupId.getToken());
+        tab.setTabGroupId(TAB_GROUP_1.tabGroupId);
 
         mTabModelRemover.doTabRemovalFlow(mHandler, /* allowDialog= */ false);
 

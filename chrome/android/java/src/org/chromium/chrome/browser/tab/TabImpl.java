@@ -107,6 +107,7 @@ import org.chromium.components.security_state.SecurityStateModel;
 import org.chromium.components.sensitive_content.SensitiveContentClient;
 import org.chromium.components.sensitive_content.SensitiveContentFeatures;
 import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.DetachReason;
 import org.chromium.components.tabs.TabAlert;
 import org.chromium.components.url_formatter.UrlFormatter;
@@ -317,7 +318,7 @@ class TabImpl implements Tab {
     private long mTimestampMillis = INVALID_TIMESTAMP;
     private int mParentId = INVALID_TAB_ID;
     private int mRootId;
-    private @Nullable Token mTabGroupId;
+    private @Nullable TabGroupId mTabGroupId;
     private @Nullable SplitTabId mSplitTabId;
     private boolean mTabHasSensitiveContent;
     private boolean mIsPinned;
@@ -1842,7 +1843,7 @@ class TabImpl implements Tab {
             mParentId = state.parentId;
         }
         setRootId(state.rootId == Tab.INVALID_TAB_ID ? mId : state.rootId);
-        setTabGroupId(state.tabGroupId);
+        setTabGroupId(TabGroupId.fromOptionalToken(state.tabGroupId));
         setUserAgent(state.userAgent);
         setTabHasSensitiveContent(state.tabHasSensitiveContent);
         setIsPinned(state.isPinned);
@@ -2907,16 +2908,16 @@ class TabImpl implements Tab {
     @Override
     @CalledByNative
     public @JniType("std::optional<base::Token>") @Nullable Token getTabGroupId() {
-        return mTabGroupId;
+        return TabGroupId.toOptionalToken(mTabGroupId);
     }
 
     @Override
-    public void setTabGroupId(@Nullable Token tabGroupId) {
-        assert tabGroupId == null || !tabGroupId.isZero() : "A TabGroupId token must be non-zero.";
+    public void setTabGroupId(@Nullable TabGroupId tabGroupId) {
+        assert tabGroupId == null || !tabGroupId.isEmpty() : "A TabGroupId token must be non-zero.";
         if (Objects.equals(mTabGroupId, tabGroupId) || isDestroyed()) return;
         mTabGroupId = tabGroupId;
         for (TabObserver observer : mObservers) {
-            observer.onTabGroupIdChanged(this, tabGroupId);
+            observer.onTabGroupIdChanged(this, TabGroupId.toOptionalToken(tabGroupId));
         }
         // This may be called before the native TabAndroid is initialized.
         if (mNativeTabAndroid != 0) {
@@ -2940,7 +2941,7 @@ class TabImpl implements Tab {
     @CalledByNative
     private void updateParentCollectionProperties(
             boolean isPinned,
-            @Nullable @JniType("std::optional<base::Token>") Token tabGroupId,
+            @Nullable @JniType("std::optional<tab_groups::TabGroupId>") TabGroupId tabGroupId,
             @Nullable @JniType("std::optional<split_tabs::SplitTabId>") SplitTabId splitTabId) {
         setIsPinned(isPinned);
         setTabGroupId(tabGroupId);
@@ -3541,7 +3542,7 @@ class TabImpl implements Tab {
 
         void notifyTabGroupChanged(
                 long nativeTabAndroid,
-                @JniType("std::optional<base::Token>") @Nullable Token tabGroupId);
+                @JniType("std::optional<tab_groups::TabGroupId>") @Nullable TabGroupId tabGroupId);
 
         void onDraggingStateChanged(long nativeTabAndroid, boolean isDragging);
 

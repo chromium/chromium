@@ -1820,7 +1820,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 createSingleTabGroup(parentTab);
                 RecordUserAction.record("TabGroup.Created.OpenInNewTab");
             }
-            tab.setTabGroupId(parentTab.getTabGroupId());
+            tab.setTabGroupId(TabGroupId.fromOptionalToken(parentTab.getTabGroupId()));
         }
 
         Token tabGroupId = tab.getTabGroupId();
