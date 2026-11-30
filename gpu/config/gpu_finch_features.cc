@@ -917,7 +917,7 @@ const base::FeatureParam<bool> kSendGPUChannelEarlyTopChromeOnly{
     &kSendGPUChannelEarly, "for_topchrome_webui_only", false};
 
 // Enables Ganesh/Vulkan MSAA support on Imagination (PowerVR) GPUs.
-BASE_FEATURE(kVulkanImaginationMSAA, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kVulkanImaginationMSAA, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Kill switch for enforcing exclusive write access.
 BASE_FEATURE(kWrappedSkiaBackingExclusiveAccess,

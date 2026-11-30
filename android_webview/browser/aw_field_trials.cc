@@ -372,6 +372,11 @@ void AwFieldTrials::RegisterFeatureOverrides(base::FeatureList* feature_list) {
   // so it can be rolled out using Finch.
   aw_feature_overrides.DisableFeature(::features::kGpuPersistentCache);
 
+  // DISABLED_TEMPORARY: https://crbug.com/591697112. VulkanImaginationMSAA is
+  // enabled by default on Clank but not on WebView yet. Disable it by default
+  // so it can be rolled out using Finch.
+  aw_feature_overrides.DisableFeature(::features::kVulkanImaginationMSAA);
+
   // Don't pass the data about browser window position on screen to WebView.
   aw_feature_overrides.DisableFeature(ui::kAndroidUseCorrectWindowBounds);
 
