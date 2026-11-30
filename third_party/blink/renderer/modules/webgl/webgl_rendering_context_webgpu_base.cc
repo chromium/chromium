@@ -123,6 +123,39 @@ const DawnProcTable* GetDawnProcs() {
 
 #define EGLFN(driver, func) (driver.driver_egl.fn.func##Fn)
 
+// ANGLE validates whether a capability is valid for the current WebGL version
+// and enabled extensions. We still use an allowlist here because Blink enables
+// additional extensions internally and we don't want their capabilities (or
+// non-WebGL state such as DEBUG_OUTPUT) to be accessible from JS.
+bool IsWebGLCapability(GLenum cap) {
+  switch (cap) {
+    case GL_BLEND:
+    case GL_CULL_FACE:
+    case GL_DEPTH_TEST:
+    case GL_DITHER:
+    case GL_POLYGON_OFFSET_FILL:
+    case GL_SAMPLE_ALPHA_TO_COVERAGE:
+    case GL_SAMPLE_COVERAGE:
+    case GL_SCISSOR_TEST:
+    case GL_STENCIL_TEST:
+    case GL_RASTERIZER_DISCARD:
+    case GL_DEPTH_CLAMP_EXT:            // EXT_depth_clamp
+    case GL_POLYGON_OFFSET_LINE_ANGLE:  // WEBGL_polygon_mode
+    case GL_CLIP_DISTANCE0_ANGLE:       // WEBGL_clip_cull_distance
+    case GL_CLIP_DISTANCE1_ANGLE:
+    case GL_CLIP_DISTANCE2_ANGLE:
+    case GL_CLIP_DISTANCE3_ANGLE:
+    case GL_CLIP_DISTANCE4_ANGLE:
+    case GL_CLIP_DISTANCE5_ANGLE:
+    case GL_CLIP_DISTANCE6_ANGLE:
+    case GL_CLIP_DISTANCE7_ANGLE:
+      return true;
+
+    default:
+      return false;
+  }
+}
+
 const WebGLWebGPUDriver& GetDriverHelper(const WebGLWebGPUDriver& driver) {
   return driver;
 }
@@ -1146,6 +1179,10 @@ void WebGLRenderingContextWebGPUBase::detachShader(WebGLProgram* program,
 }
 
 void WebGLRenderingContextWebGPUBase::disable(GLenum cap) {
+  if (!IsWebGLCapability(cap)) {
+    InsertGLError(GL_INVALID_ENUM, "disable", "invalid capability");
+    return;
+  }
   GLFN(driver_, glDisable)(cap);
 }
 
@@ -1175,6 +1212,10 @@ void WebGLRenderingContextWebGPUBase::drawElements(GLenum mode,
 }
 
 void WebGLRenderingContextWebGPUBase::enable(GLenum cap) {
+  if (!IsWebGLCapability(cap)) {
+    InsertGLError(GL_INVALID_ENUM, "enable", "invalid capability");
+    return;
+  }
   GLFN(driver_, glEnable)(cap);
 }
 
@@ -1974,8 +2015,11 @@ bool WebGLRenderingContextWebGPUBase::isBuffer(WebGLBuffer* buffer) {
 }
 
 bool WebGLRenderingContextWebGPUBase::isEnabled(GLenum cap) {
-  NOTIMPLEMENTED();
-  return false;
+  if (!IsWebGLCapability(cap)) {
+    InsertGLError(GL_INVALID_ENUM, "isEnabled", "invalid capability");
+    return false;
+  }
+  return GLFN(driver_, glIsEnabled)(cap) == GL_TRUE;
 }
 
 bool WebGLRenderingContextWebGPUBase::isFramebuffer(
