@@ -16,6 +16,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/android/thin_webview/tab_thin_web_view_host.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -184,8 +185,18 @@ IN_PROC_BROWSER_TEST_F(
 // tab, so they must be destroyed before the tab leaves that Activity, and
 // recreated in the Activity the tab moves to. The WebContents is tab-scoped, so
 // it must survive the move.
-IN_PROC_BROWSER_TEST_F(CustomizeChromeSidePanelAndroidBrowserTest,
-                       ReparentTab_RecreatesThinWebViewHostInTheNewWindow) {
+// TODO(crbug.com/591389623): Re-enable on M158 once WindowAndroid heap-reuse
+// flake is fixed (already fixed on main via crrev.com/c/8695875).
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_ReparentTab_RecreatesThinWebViewHostInTheNewWindow \
+  DISABLED_ReparentTab_RecreatesThinWebViewHostInTheNewWindow
+#else
+#define MAYBE_ReparentTab_RecreatesThinWebViewHostInTheNewWindow \
+  ReparentTab_RecreatesThinWebViewHostInTheNewWindow
+#endif
+IN_PROC_BROWSER_TEST_F(
+    CustomizeChromeSidePanelAndroidBrowserTest,
+    MAYBE_ReparentTab_RecreatesThinWebViewHostInTheNewWindow) {
   // Arrange: A source window with 2 tabs, so that it stays alive after the
   // reparenting, showing Customize Chrome in the second tab.
   OpenTabWithCustomizeChromeEntry();
