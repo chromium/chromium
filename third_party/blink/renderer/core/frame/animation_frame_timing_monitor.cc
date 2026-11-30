@@ -1063,14 +1063,17 @@ ScriptTimingInfo::ScriptSourceLocation CaptureScriptSourceLocation(
 
   v8::ScriptOrigin origin = function->GetScriptOrigin();
 
+  // Opaque scripts don't report character index/function name, and must not
+  // expose //# sourceURL overrides.
+  if (origin.Options().IsOpaque()) {
+    return ScriptTimingInfo::ScriptSourceLocation{
+        .url = ToCoreStringWithUndefinedOrNullCheck(isolate,
+                                                    function->GetScriptName())};
+  }
+
   ScriptTimingInfo::ScriptSourceLocation source_location{
       .url =
           ToCoreStringWithUndefinedOrNullCheck(isolate, origin.ResourceName())};
-
-  // Opaque scripts don't report character index/function name.
-  if (origin.Options().IsOpaque()) {
-    return source_location;
-  }
 
   source_location.function_name =
       ToCoreStringWithUndefinedOrNullCheck(isolate, function->GetName());

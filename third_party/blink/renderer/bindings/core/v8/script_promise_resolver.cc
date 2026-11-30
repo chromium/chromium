@@ -5,7 +5,6 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 
 #include "third_party/blink/public/platform/task_type.h"
-#include "third_party/blink/renderer/bindings/core/v8/capture_source_location.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
@@ -14,7 +13,6 @@
 #include "third_party/blink/renderer/platform/bindings/lazy_source_location.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
-#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
 #if DCHECK_IS_ON()
@@ -37,12 +35,7 @@ ScriptPromiseResolverBase::ScriptPromiseResolverBase(
   resolver_.Reset(
       isolate,
       v8::Promise::Resolver::New(script_state->GetContext()).ToLocalChecked());
-  if (RuntimeEnabledFeatures::LongAnimationFrameSourceCharPositionEnabled()) {
-    lazy_source_location_ = LazySourceLocation::FromCurrentStack(isolate);
-  } else {
-    lazy_source_location_ = MakeGarbageCollected<LazySourceLocation>(
-        CaptureCurrentScriptUrl(isolate));
-  }
+  lazy_source_location_ = LazySourceLocation::FromCurrentStack(isolate);
 }
 
 ScriptPromiseResolverBase::~ScriptPromiseResolverBase() = default;
