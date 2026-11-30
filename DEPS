@@ -322,7 +322,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling Skia
   # and whatever else without interference from each other.
-  'skia_revision': '220d4fc2d73c6361ac43263d2864bd19762117c0',
+  'skia_revision': 'a7b70268c147d7b3d6605eaa25fb7856a8080790',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling V8
   # and whatever else without interference from each other.
@@ -440,7 +440,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling feed
   # and whatever else without interference from each other.
-  'dawn_revision': '9fe81c75fad3c787a5ebdf91d9457df59f3aa0a4',
+  'dawn_revision': 'cb583c5c5702ccf5f7988f9c5370bfb8c86b0602',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling feed
   # and whatever else without interference from each other.
