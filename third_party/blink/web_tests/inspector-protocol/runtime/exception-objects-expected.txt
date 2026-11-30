@@ -1,0 +1,455 @@
+Tests that expressions have thrown objects.
+setTimeout(throwError, 0); undefined
+undefined
+{
+    columnNumber : 8
+    exception : {
+        className : Error
+        description : Error: error_text     at throwError (foo.js:3:9)
+        hasObjectId : true
+        preview : {
+            description : Error: error_text     at throwError (foo.js:3:9)
+            overflow : false
+            properties : [
+                [0] : {
+                    name : stack
+                    type : string
+                    value : Error: error_text     at throwError (foo.js:3:9)
+                }
+                [1] : {
+                    name : message
+                    type : string
+                    value : error_text
+                }
+            ]
+            subtype : error
+            type : object
+        }
+        subtype : error
+        type : object
+    }
+    lineNumber : 2
+    stackTrace : {
+        callFrames : [
+            [0] : {
+                columnNumber : 8
+                functionName : throwError
+                lineNumber : 2
+                url : foo.js
+            }
+        ]
+        parent : {
+            callFrames : [
+                [0] : {
+                    columnNumber : 0
+                    functionName : (anonymous)
+                    lineNumber : 0
+                    url :
+                }
+            ]
+            description : setTimeout
+        }
+    }
+    text : Uncaught
+    url : foo.js
+}
+throwError();
+{
+    columnNumber : 2
+    exception : {
+        className : Error
+        description : Error: error_text     at throwError (foo.js:3:9)     at <anonymous>:1:1
+        hasObjectId : true
+        subtype : error
+        type : object
+    }
+    lineNumber : 2
+    stackTrace : {
+        callFrames : [
+            [0] : {
+                columnNumber : 8
+                functionName : throwError
+                lineNumber : 2
+                url : foo.js
+            }
+            [1] : {
+                columnNumber : 0
+                functionName : (anonymous)
+                lineNumber : 0
+                url :
+            }
+        ]
+    }
+    text : Uncaught
+}
+setTimeout(throwObject, 0); undefined
+undefined
+{
+    columnNumber : 2
+    exception : {
+        className : Object
+        description : Object
+        hasObjectId : true
+        ownProperties : [
+            [0] : {
+                name : a
+                type : number
+                value : 42
+            }
+        ]
+        preview : {
+            description : Object
+            overflow : false
+            properties : [
+                [0] : {
+                    name : a
+                    type : number
+                    value : 42
+                }
+            ]
+            type : object
+        }
+        type : object
+    }
+    lineNumber : 6
+    stackTrace : {
+        callFrames : [
+            [0] : {
+                columnNumber : 2
+                functionName : throwObject
+                lineNumber : 6
+                url : foo.js
+            }
+        ]
+        parent : {
+            callFrames : [
+                [0] : {
+                    columnNumber : 0
+                    functionName : (anonymous)
+                    lineNumber : 0
+                    url :
+                }
+            ]
+            description : setTimeout
+        }
+    }
+    text : Uncaught
+    url : foo.js
+}
+throwObject();
+{
+    columnNumber : 2
+    exception : {
+        className : Object
+        description : Object
+        hasObjectId : true
+        ownProperties : [
+            [0] : {
+                name : a
+                type : number
+                value : 42
+            }
+        ]
+        preview : {
+            description : Object
+            overflow : false
+            properties : [
+                [0] : {
+                    name : a
+                    type : number
+                    value : 42
+                }
+            ]
+            type : object
+        }
+        type : object
+    }
+    lineNumber : 6
+    stackTrace : {
+        callFrames : [
+            [0] : {
+                columnNumber : 2
+                functionName : throwObject
+                lineNumber : 6
+                url : foo.js
+            }
+            [1] : {
+                columnNumber : 0
+                functionName : (anonymous)
+                lineNumber : 0
+                url :
+            }
+        ]
+    }
+    text : Uncaught
+}
+setTimeout(throwNumber, 0); undefined
+undefined
+{
+    columnNumber : 2
+    exception : {
+        description : 42
+        hasObjectId : false
+        type : number
+        value : 42
+    }
+    lineNumber : 10
+    stackTrace : {
+        callFrames : [
+            [0] : {
+                columnNumber : 2
+                functionName : throwNumber
+                lineNumber : 10
+                url : foo.js
+            }
+        ]
+        parent : {
+            callFrames : [
+                [0] : {
+                    columnNumber : 0
+                    functionName : (anonymous)
+                    lineNumber : 0
+                    url :
+                }
+            ]
+            description : setTimeout
+        }
+    }
+    text : Uncaught
+    url : foo.js
+}
+throwNumber();
+{
+    columnNumber : 2
+    exception : {
+        description : 42
+        hasObjectId : false
+        type : number
+        value : 42
+    }
+    lineNumber : 10
+    stackTrace : {
+        callFrames : [
+            [0] : {
+                columnNumber : 2
+                functionName : throwNumber
+                lineNumber : 10
+                url : foo.js
+            }
+            [1] : {
+                columnNumber : 0
+                functionName : (anonymous)
+                lineNumber : 0
+                url :
+            }
+        ]
+    }
+    text : Uncaught
+}
+setTimeout(rejectWithError, 0); undefined
+undefined
+{
+    columnNumber : 17
+    exception : {
+        className : Error
+        description : Error: promise_error     at rejectWithError (foo.js:15:18)
+        hasObjectId : true
+        preview : {
+            description : Error: promise_error     at rejectWithError (foo.js:15:18)
+            overflow : false
+            properties : [
+                [0] : {
+                    name : stack
+                    type : string
+                    value : Error: promise_error     at rejectWithError (foo.js:15:18)
+                }
+                [1] : {
+                    name : message
+                    type : string
+                    value : promise_error
+                }
+            ]
+            subtype : error
+            type : object
+        }
+        subtype : error
+        type : object
+    }
+    lineNumber : 14
+    stackTrace : {
+        callFrames : [
+            [0] : {
+                columnNumber : 17
+                functionName : rejectWithError
+                lineNumber : 14
+                url : foo.js
+            }
+        ]
+        parent : {
+            callFrames : [
+                [0] : {
+                    columnNumber : 0
+                    functionName : (anonymous)
+                    lineNumber : 0
+                    url :
+                }
+            ]
+            description : setTimeout
+        }
+    }
+    text : Uncaught (in promise)
+    url : foo.js
+}
+rejectWithError();
+undefined
+{
+    columnNumber : 17
+    exception : {
+        className : Error
+        description : Error: promise_error     at rejectWithError (foo.js:15:18)     at <anonymous>:1:1
+        hasObjectId : true
+        preview : {
+            description : Error: promise_error     at rejectWithError (foo.js:15:18)     at <anonymous>:1:1
+            overflow : false
+            properties : [
+                [0] : {
+                    name : stack
+                    type : string
+                    value : Error: promise_error     at rejectWithError (foo.js:15:18)     at <anonymous>:1:1
+                }
+                [1] : {
+                    name : message
+                    type : string
+                    value : promise_error
+                }
+            ]
+            subtype : error
+            type : object
+        }
+        subtype : error
+        type : object
+    }
+    lineNumber : 14
+    stackTrace : {
+        callFrames : [
+            [0] : {
+                columnNumber : 17
+                functionName : rejectWithError
+                lineNumber : 14
+                url : foo.js
+            }
+            [1] : {
+                columnNumber : 0
+                functionName : (anonymous)
+                lineNumber : 0
+                url :
+            }
+        ]
+    }
+    text : Uncaught (in promise)
+    url : foo.js
+}
+setTimeout(rejectWithObject, 0); undefined
+undefined
+{
+    columnNumber : 10
+    exception : {
+        className : Object
+        description : Object
+        hasObjectId : true
+        ownProperties : [
+            [0] : {
+                name : b
+                type : number
+                value : 42
+            }
+        ]
+        preview : {
+            description : Object
+            overflow : false
+            properties : [
+                [0] : {
+                    name : b
+                    type : number
+                    value : 42
+                }
+            ]
+            type : object
+        }
+        type : object
+    }
+    lineNumber : 18
+    stackTrace : {
+        callFrames : [
+            [0] : {
+                columnNumber : 10
+                functionName : rejectWithObject
+                lineNumber : 18
+                url : foo.js
+            }
+        ]
+        parent : {
+            callFrames : [
+                [0] : {
+                    columnNumber : 0
+                    functionName : (anonymous)
+                    lineNumber : 0
+                    url :
+                }
+            ]
+            description : setTimeout
+        }
+    }
+    text : Uncaught (in promise)
+    url : foo.js
+}
+rejectWithObject();
+undefined
+{
+    columnNumber : 10
+    exception : {
+        className : Object
+        description : Object
+        hasObjectId : true
+        ownProperties : [
+            [0] : {
+                name : b
+                type : number
+                value : 42
+            }
+        ]
+        preview : {
+            description : Object
+            overflow : false
+            properties : [
+                [0] : {
+                    name : b
+                    type : number
+                    value : 42
+                }
+            ]
+            type : object
+        }
+        type : object
+    }
+    lineNumber : 18
+    stackTrace : {
+        callFrames : [
+            [0] : {
+                columnNumber : 10
+                functionName : rejectWithObject
+                lineNumber : 18
+                url : foo.js
+            }
+            [1] : {
+                columnNumber : 0
+                functionName : (anonymous)
+                lineNumber : 0
+                url :
+            }
+        ]
+    }
+    text : Uncaught (in promise)
+    url : foo.js
+}
+
