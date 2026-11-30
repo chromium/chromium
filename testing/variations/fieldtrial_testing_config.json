@@ -16700,27 +16700,6 @@
             ]
         }
     ],
-    "PreloadingRespectUserAgentOverride": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "PreloadingRespectUserAgentOverride",
-                        "RespectUserAgentOverrideInSearchPrefetch"
-                    ]
-                }
-            ]
-        }
-    ],
     "PrepopulatedEnginesMigration": [
         {
             "platforms": [
