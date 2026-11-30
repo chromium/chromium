@@ -58,7 +58,8 @@ inline constexpr char kAiSubscriptionAvatarRingFollowupIosName[] =
     "AiAvatarFollowupRing";
 inline constexpr char kAiSubscriptionAvatarRingFollowupIosDescription[] =
     "Display a ring around the avatar in the Overflow Menu, Settings and "
-    "Manage Accounts views if the primary account has a AI Tier";
+    "Manage Accounts views if the primary account has a AI Tier. Requires "
+    "#ai-subscription-avatar-ring-ios.";
 
 inline constexpr char kAiSubscriptionAvatarRingIosName[] = "AiAvatarRing";
 inline constexpr char kAiSubscriptionAvatarRingIosDescription[] =

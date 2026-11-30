@@ -863,7 +863,9 @@ BASE_DECLARE_FEATURE(kAiSubscriptionAvatarRingFollowupIOS);
 // Returns true if the AiSubscriptionAvatarRingIOS feature is enabled.
 bool IsAiSubscriptionAvatarRingIOSEnabled();
 
-// Returns true if the AiSubscriptionAvatarRingFollowupIOS feature is enabled.
+// Returns true if both `kAiSubscriptionAvatarRingIOS` and
+// `kAiSubscriptionAvatarRingFollowupIOS` features are enabled. This way, the
+// follow-up enabled group is a subset of the original group.
 bool IsAiSubscriptionAvatarRingFollowupIOSEnabled();
 
 // Feature flag to enable the Infobar Banner Revamp (UI Refactor of the

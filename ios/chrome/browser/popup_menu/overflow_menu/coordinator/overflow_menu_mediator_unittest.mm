@@ -1830,7 +1830,7 @@ TEST_F(OverflowMenuMediatorTest,
 TEST_F(OverflowMenuMediatorTest,
        TestIdentityActionShowsAITierRingWhenEligibleAndNoError) {
   base::test::ScopedFeatureList scoped_feature_list(
-      kAiSubscriptionAvatarRingFollowupIOS);
+      {kAiSubscriptionAvatarRingFollowupIOS, kAiSubscriptionAvatarRingIOS});
 
   personal_profile_->GetPrefs()->SetInteger(
       subscription_eligibility::prefs::kAiSubscriptionTier, 1);

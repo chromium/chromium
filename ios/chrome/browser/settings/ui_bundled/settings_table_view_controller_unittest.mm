@@ -796,8 +796,8 @@ TEST_F(SettingsTableViewControllerTest, BasicsSection) {
 // Test that the account item displays the AI tier ring when the user is
 // eligible and has no authentication error, and updates when the tier changes.
 TEST_F(SettingsTableViewControllerTest, ShowsAITierRingWhenEligibleAndNoError) {
-  base::test::ScopedFeatureList feature_list{
-      kAiSubscriptionAvatarRingFollowupIOS};
+  base::test::ScopedFeatureList feature_list(
+      {kAiSubscriptionAvatarRingFollowupIOS, kAiSubscriptionAvatarRingIOS});
   profile_->GetPrefs()->SetInteger(
       subscription_eligibility::prefs::kAiSubscriptionTier, 1);
 
@@ -825,8 +825,8 @@ TEST_F(SettingsTableViewControllerTest, ShowsAITierRingWhenEligibleAndNoError) {
 // Test that the account item hides the AI tier ring when an account error
 // exists and shows it once the error is resolved.
 TEST_F(SettingsTableViewControllerTest, HidesAITierRingWhenAccountErrorExists) {
-  base::test::ScopedFeatureList feature_list{
-      kAiSubscriptionAvatarRingFollowupIOS};
+  base::test::ScopedFeatureList feature_list(
+      {kAiSubscriptionAvatarRingFollowupIOS, kAiSubscriptionAvatarRingIOS});
   profile_->GetPrefs()->SetInteger(
       subscription_eligibility::prefs::kAiSubscriptionTier, 1);
 

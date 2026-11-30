@@ -774,11 +774,10 @@ TEST_F(ManageSyncSettingsMediatorTest, TestAITierRingAndChip) {
   CreateManageSyncSettingsMediator();
   sync_service_->SetSignedIn(signin::ConsentLevel::kSignin);
 
-  // Feature disabled, even if tier is positive.
+  // Feature disabled, even if tier is positive and original feature is enabled.
   {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitAndDisableFeature(
-        kAiSubscriptionAvatarRingFollowupIOS);
+    base::test::ScopedFeatureList scoped_feature_list(
+        {kAiSubscriptionAvatarRingIOS}, {kAiSubscriptionAvatarRingFollowupIOS});
     profile_->GetPrefs()->SetInteger(
         subscription_eligibility::prefs::kAiSubscriptionTier, 1);
     [mediator_
@@ -794,9 +793,8 @@ TEST_F(ManageSyncSettingsMediatorTest, TestAITierRingAndChip) {
 
   // Feature enabled.
   {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitAndEnableFeature(
-        kAiSubscriptionAvatarRingFollowupIOS);
+    base::test::ScopedFeatureList scoped_feature_list(
+        {kAiSubscriptionAvatarRingFollowupIOS, kAiSubscriptionAvatarRingIOS});
 
     // Tier is non-positive (0); ring and chip should be hidden.
     profile_->GetPrefs()->SetInteger(
