@@ -71,6 +71,9 @@ class VIZ_SERVICE_EXPORT LayerContextImpl
 
   // Receive exported resources returned from the frame sink.
   void ReceiveReturnsFromParent(std::vector<ReturnedResource> resources);
+  // Receive exported resources returned from the unbounded frame sink.
+  void ReceiveUnboundedReturnsFromParent(
+      std::vector<ReturnedResource> resources);
 
   VizLayerTreeHostImpl* host_impl() const { return host_impl_.get(); }
 
@@ -202,6 +205,8 @@ class VIZ_SERVICE_EXPORT LayerContextImpl
   FrameSinkId bound_unbounded_frame_sink_id_;
   std::unique_ptr<CompositorFrameSinkSupport> unbounded_frame_sink_;
 
+  // For tasks that carry returns from the bound unbounded frame sink.
+  base::WeakPtrFactory<LayerContextImpl> unbounded_sink_weak_factory_{this};
   // Must be the last member to ensure this is destroyed first in the
   // destruction order and invalidates all weak pointers.
   base::WeakPtrFactory<LayerContextImpl> weak_factory_{this};

@@ -562,6 +562,7 @@ class CC_EXPORT LayerTreeHostImpl : public TileManagerClient,
                                const viz::LocalSurfaceId& local_surface_id);
   void DismissUnboundedFrameSink();
   void SetUnboundedLocalSurfaceId(const viz::LocalSurfaceId& local_surface_id);
+  void ReclaimUnboundedResources(std::vector<viz::ReturnedResource> resources);
 
   // Called from LayerTreeImpl.
   void OnCanDrawStateChangedForTree();

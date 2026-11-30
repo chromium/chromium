@@ -1835,6 +1835,22 @@ void LayerContextImpl::ReceiveReturnsFromParent(
   DoReturnResources();
 }
 
+void LayerContextImpl::ReceiveUnboundedReturnsFromParent(
+    std::vector<ReturnedResource> resources) {
+  // Like ReceiveReturnsFromParent(), this can be called off the Viz thread.
+  auto* task_runner = task_runner_provider_->MainThreadTaskRunner();
+  if (!task_runner->BelongsToCurrentThread()) {
+    task_runner->PostTask(
+        FROM_HERE,
+        base::BindOnce(&LayerContextImpl::ReceiveUnboundedReturnsFromParent,
+                       unbounded_sink_weak_factory_.GetWeakPtr(),
+                       std::move(resources)));
+    return;
+  }
+  host_impl_->ReclaimUnboundedResources(std::move(resources));
+  DoReturnResources();
+}
+
 void LayerContextImpl::DoReturnResources() {
   if (!resources_to_return_.empty()) {
     compositor_sink_->DoReturnResources(std::move(resources_to_return_));
@@ -2603,6 +2619,9 @@ void LayerContextImpl::SetUnboundedFrameSinkId(
 }
 
 void LayerContextImpl::ResetBoundUnboundedFrameSink() {
+  // Drop returns posted from the old sink; its resources are released as lost
+  // when the sink is dismissed.
+  unbounded_sink_weak_factory_.InvalidateWeakPtrs();
   if (bound_unbounded_frame_sink_id_.is_valid()) {
     if (auto* support =
             compositor_sink_->frame_sink_manager()->GetFrameSinkForId(
@@ -2628,6 +2647,7 @@ void LayerContextImpl::DismissUnboundedFrameSink() {
   pending_unbounded_frame_sink_id_ = FrameSinkId();
   pending_unbounded_local_surface_id_ = LocalSurfaceId();
   host_impl_->DismissUnboundedFrameSink();
+  DoReturnResources();
 }
 
 void LayerContextImpl::TryBindUnboundedFrameSink() {
@@ -2655,6 +2675,7 @@ void LayerContextImpl::TryBindUnboundedFrameSink() {
   if (bound_unbounded_frame_sink_id_.is_valid()) {
     ResetBoundUnboundedFrameSink();
     host_impl_->DismissUnboundedFrameSink();
+    DoReturnResources();
   }
   CHECK(base::FeatureList::IsEnabled(features::kTreesInViz));
   unbounded_frame_sink_ = std::make_unique<CompositorFrameSinkSupport>(

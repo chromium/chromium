@@ -29,6 +29,7 @@
 #include "cc/trees/layer_tree_host_impl.h"
 #include "cc/trees/layer_tree_impl.h"
 #include "cc/trees/property_tree.h"
+#include "components/viz/client/client_resource_provider.h"
 #include "components/viz/common/constants.h"
 #include "components/viz/service/frame_sinks/compositor_frame_sink_support.h"
 #include "components/viz/service/frame_sinks/frame_sink_manager_impl.h"
@@ -5037,6 +5038,134 @@ TEST_F(LayerContextImplTest, SetUnboundedFrameSinkIdDoesNotBindLiveSupport) {
       frame_sink_manager_.GetFrameSinkForId(kUnboundedFrameSinkId);
   ASSERT_TRUE(support);
   EXPECT_EQ(support->resource_return_delegate(), layer_context_impl_.get());
+
+  frame_sink_manager_.UnregisterFrameSinkHierarchy(kDefaultFrameSinkId,
+                                                   kUnboundedFrameSinkId);
+}
+
+TEST_F(LayerContextImplTest,
+       ReplacedOrDismissedUnboundedSinkReturnsExportedResources) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kTreesInViz},
+                                {features::kTreeAnimationsInViz});
+  auto settings = mojom::LayerContextSettings::New();
+  settings->draw_mode_is_gpu = true;
+  settings->enable_unbounded_element = true;
+  RecreateLayerContextImplWithSettings(std::move(settings));
+
+  const FrameSinkId kUnboundedFrameSinkId(kBrowserClientId, 2);
+  frame_sink_manager_.RegisterFrameSinkHierarchy(kDefaultFrameSinkId,
+                                                 kUnboundedFrameSinkId);
+  mojom::LayerContext& layer_context = *layer_context_impl_;
+  layer_context.SetVisible(true);
+
+  // The first cycle's sink is replaced by the next SetUnboundedFrameSinkId(),
+  // and the last one is dismissed.
+  constexpr int kCycles = 2;
+  int effect_id = cc::kInvalidPropertyNodeId;
+  std::vector<ResourceId> exported_client_ids;
+  dummy_client_.clear_returned_resources();
+
+  for (int i = 0; i < kCycles; ++i) {
+    const LocalSurfaceId local_surface_id(
+        i + 1, base::UnguessableToken::CreateForTesting(4u, 5u));
+    layer_context.SetUnboundedFrameSinkId(kUnboundedFrameSinkId,
+                                          local_surface_id);
+
+    const cc::UIResourceId ui_resource_id = i + 1;
+    const ResourceId client_resource_id(100 + i);
+    exported_client_ids.push_back(client_resource_id);
+
+    auto show_update = CreateDefaultUpdate();
+    show_update->next_frame_token = i + 1;
+    show_update->display_transform_hint = gfx::OVERLAY_TRANSFORM_NONE;
+    const BeginFrameArgs args = show_update->begin_frame_args;
+    if (i == 0) {
+      effect_id =
+          AddEffectNode(show_update.get(), cc::kSecondaryRootPropertyNodeId);
+      for (auto& node : show_update->transform_nodes) {
+        node->is_invertible = true;
+        node->ancestors_are_invertible = true;
+        node->node_and_ancestors_are_animated_or_invertible = true;
+      }
+      for (auto& node : show_update->clip_nodes) {
+        node->clip = gfx::RectF(kDefaultDeviceViewportRect);
+      }
+      for (auto& node : show_update->effect_nodes) {
+        node->opacity = 1.0f;
+        node->surface_contents_scale = gfx::Vector2dF(1.0f, 1.0f);
+      }
+      show_update->effect_nodes.back()->transform_id =
+          cc::kSecondaryRootPropertyNodeId;
+      show_update->effect_nodes.back()->clip_id = cc::kRootPropertyNodeId;
+      show_update->effect_nodes.back()->target_id =
+          cc::kSecondaryRootPropertyNodeId;
+      show_update->effect_nodes.back()->element_id = cc::ElementId(2ULL);
+      show_update->effect_nodes.back()->render_surface_reason =
+          cc::RenderSurfaceReason::kUnboundedElement;
+    }
+
+    auto create_request = CreateUIResourceRequest(
+        ui_resource_id, mojom::TransferableUIResourceRequest::Type::kCreate);
+    create_request->transferable_resource->id = client_resource_id;
+    create_request->transferable_resource->mutable_sync_token()
+        .SetVerifyFlush();
+    show_update->ui_resource_requests.push_back(std::move(create_request));
+
+    int layer_id = AddDefaultLayerToUpdate(show_update.get(),
+                                           cc::mojom::LayerType::kUIResource);
+    SetLayerEffectTreeIndex(show_update->layers.back().get(), effect_id);
+    SetLayerIsDrawable(show_update->layers.back().get(), true);
+    auto ui_resource_extra = mojom::UIResourceLayerExtra::New();
+    ui_resource_extra->ui_resource_id = ui_resource_id;
+    ui_resource_extra->image_bounds = kDefaultLayerBounds;
+    ui_resource_extra->uv_top_left = kDefaultUIResourceUVTopLeft;
+    ui_resource_extra->uv_bottom_right = kDefaultUIResourceUVBottomRight;
+    SetLayerExtra(show_update->layers.back().get(),
+                  mojom::LayerExtra::NewUiResourceLayerExtra(
+                      std::move(ui_resource_extra)));
+
+    auto show_result =
+        layer_context_impl_->DoUpdateDisplayTree(std::move(show_update));
+    ASSERT_TRUE(show_result.has_value()) << show_result.error();
+    layer_context_impl_->DoDraw(args, base::TimeTicks::Now(),
+                                /*frame_has_damage=*/true);
+
+    const ResourceId viz_resource_id =
+        layer_context_impl_->host_impl()->ResourceIdForUIResource(
+            ui_resource_id);
+    ASSERT_NE(viz_resource_id, kInvalidResourceId);
+    ASSERT_TRUE(
+        layer_context_impl_->host_impl()->resource_provider()->InUseByConsumer(
+            viz_resource_id));
+    EXPECT_TRUE(frame_sink_manager_.surface_manager()->GetSurfaceForId(
+        SurfaceId(kUnboundedFrameSinkId, local_surface_id)))
+        << "cycle " << i;
+
+    // Delete the layer and UI resource, then replace or dismiss the unbounded
+    // sink.
+    auto hide_update = CreateDefaultUpdate();
+    RemoveLayerInUpdate(hide_update.get(), layer_id);
+    hide_update->ui_resource_requests.push_back(CreateUIResourceRequest(
+        ui_resource_id, mojom::TransferableUIResourceRequest::Type::kDelete));
+    auto hide_result =
+        layer_context_impl_->DoUpdateDisplayTree(std::move(hide_update));
+    ASSERT_TRUE(hide_result.has_value()) << hide_result.error();
+
+    if (i == kCycles - 1) {
+      layer_context.DismissUnboundedFrameSink();
+    }
+  }
+
+  EXPECT_EQ(0u, layer_context_impl_->host_impl()
+                    ->resource_provider()
+                    ->num_resources_for_testing());
+  ASSERT_EQ(exported_client_ids.size(),
+            dummy_client_.returned_resources().size());
+  for (size_t i = 0; i < exported_client_ids.size(); ++i) {
+    EXPECT_EQ(exported_client_ids[i], dummy_client_.returned_resources()[i].id);
+    EXPECT_TRUE(dummy_client_.returned_resources()[i].lost);
+  }
 
   frame_sink_manager_.UnregisterFrameSinkHierarchy(kDefaultFrameSinkId,
                                                    kUnboundedFrameSinkId);

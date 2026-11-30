@@ -516,7 +516,8 @@ void CompositorFrameSinkSupport::ReturnResources(
 
   if (resource_return_delegate_) {
     CHECK(base::FeatureList::IsEnabled(features::kTreesInViz));
-    resource_return_delegate_->ReceiveReturnsFromParent(std::move(resources));
+    resource_return_delegate_->ReceiveUnboundedReturnsFromParent(
+        std::move(resources));
     return;
   }
 

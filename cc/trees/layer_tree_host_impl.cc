@@ -6498,4 +6498,10 @@ void LayerTreeHostImpl::SetUnboundedLocalSurfaceId(
   }
 }
 
+void LayerTreeHostImpl::ReclaimUnboundedResources(
+    std::vector<viz::ReturnedResource> resources) {
+  CHECK(unbounded_frame_sink_handler_);
+  unbounded_frame_sink_handler_->ReclaimResources(std::move(resources));
+}
+
 }  // namespace cc

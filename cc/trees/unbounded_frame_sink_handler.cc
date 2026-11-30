@@ -101,12 +101,8 @@ void UnboundedFrameSinkHandler::SubmitFrame(viz::CompositorFrame frame) {
     last_requested_size_in_pixels_ = requested_size_in_pixels;
     last_submitted_size_in_pixels_ = frame.size_in_pixels();
     last_submitted_local_surface_id_ = local_surface_id_;
-    // In TreesInViz, Viz returns unbounded resources directly to
-    // LayerContextImpl.
-    if (!host_impl_->settings().trees_in_viz_in_viz_process) {
-      for (const viz::TransferableResource& resource : frame.resource_list) {
-        ++exported_resources_[resource.id];
-      }
+    for (const viz::TransferableResource& resource : frame.resource_list) {
+      ++exported_resources_[resource.id];
     }
     frame_sink_->SubmitCompositorFrame(std::move(frame),
                                        /*hit_test_data_changed=*/false);
@@ -132,7 +128,7 @@ void UnboundedFrameSinkHandler::ReclaimResources(
   for (const viz::ReturnedResource& resource : resources) {
     auto it = exported_resources_.find(resource.id);
     if (it == exported_resources_.end()) {
-      // Exports aren't tracked in the Viz process (see SubmitFrame()).
+      // Already released as lost when its sink was dismissed.
       continue;
     }
     CHECK_GE(it->second, resource.count);
