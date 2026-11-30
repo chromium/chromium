@@ -348,4 +348,78 @@ public class InputStateTest {
         assertEquals(proConfig, state.getModelConfig(ModelMode.MODEL_MODE_GEMINI_PRO));
         assertNull(state.getModelConfig(ModelMode.MODEL_MODE_GEMINI_PRO_LATEST));
     }
+
+    @Test
+    public void testEqualsAcrossRawAndParsedConfigs() {
+        byte[] toolBytes =
+                ToolConfig.newBuilder()
+                        .setToolValue(ToolMode.TOOL_MODE_DEEP_SEARCH)
+                        .setMenuLabel("Deep Search")
+                        .build()
+                        .toByteArray();
+        byte[] sectionBytes = SectionConfig.newBuilder().setHeader("Tools").build().toByteArray();
+        InputStateBuilder builder =
+                new InputStateBuilder()
+                        .withToolConfigs(new byte[][] {toolBytes.clone()})
+                        .withToolsSectionConfig(sectionBytes.clone());
+        InputState parsed = builder.build();
+        InputState unparsedFirst = builder.build();
+        InputState unparsedDistinctCopy =
+                new InputStateBuilder()
+                        .withToolConfigs(new byte[][] {toolBytes.clone()})
+                        .withToolsSectionConfig(sectionBytes.clone())
+                        .build();
+        InputState unparsedReverse = builder.build();
+
+        assertEquals(unparsedFirst, unparsedDistinctCopy);
+
+        // Parse one side and check both directions against fresh unparsed instances.
+        assertEquals(1, parsed.getToolConfigs().size());
+        assertEquals("Tools", parsed.getToolsSectionConfig().getHeader());
+        assertEquals(parsed, unparsedFirst);
+        assertEquals(unparsedReverse, parsed);
+        assertEquals(parsed.hashCode(), unparsedReverse.hashCode());
+    }
+
+    @Test
+    public void testEqualsFallsBackWhenRawBytesDifferButParsedConfigsMatch() {
+        byte[] invalidBytes = new byte[] {(byte) 0xFF, (byte) 0xFF, (byte) 0xFF};
+        InputStateBuilder emptyRawBuilder =
+                new InputStateBuilder()
+                        .withInputTypeConfigs(new byte[0][])
+                        .withToolConfigs(new byte[][] {null})
+                        .withToolsSectionConfig(new byte[0])
+                        .withModelConfigs(new byte[][] {invalidBytes})
+                        .withModelSectionConfig(invalidBytes);
+        InputState nullRawForward = new InputStateBuilder().build();
+        InputState emptyRawForward = emptyRawBuilder.build();
+        InputState nullRawReverse = new InputStateBuilder().build();
+        InputState emptyRawReverse = emptyRawBuilder.build();
+
+        assertEquals(nullRawForward, emptyRawForward);
+        assertEquals(emptyRawReverse, nullRawReverse);
+        assertEquals(nullRawReverse.hashCode(), emptyRawReverse.hashCode());
+    }
+
+    @Test
+    public void testEqualsParsedNonEmptyNotEqualToUnparsedNullRaw() {
+        ToolConfig tool =
+                ToolConfig.newBuilder()
+                        .setToolValue(ToolMode.TOOL_MODE_DEEP_SEARCH)
+                        .setMenuLabel("Deep Search")
+                        .build();
+        SectionConfig section = SectionConfig.newBuilder().setHeader("Tools").build();
+
+        // Parsing clears mRaw* to null, so equals() must not treat a parsed non-empty state as
+        // matching an unparsed state whose mRaw* is also null.
+        InputState parsedTool = new InputStateBuilder().withToolConfigs(tool).build();
+        assertEquals(1, parsedTool.getToolConfigs().size());
+        assertNotEquals(parsedTool, new InputStateBuilder().build());
+        assertNotEquals(new InputStateBuilder().build(), parsedTool);
+
+        InputState parsedSection = new InputStateBuilder().withToolsSectionConfig(section).build();
+        assertEquals("Tools", parsedSection.getToolsSectionConfig().getHeader());
+        assertNotEquals(parsedSection, new InputStateBuilder().build());
+        assertNotEquals(new InputStateBuilder().build(), parsedSection);
+    }
 }
