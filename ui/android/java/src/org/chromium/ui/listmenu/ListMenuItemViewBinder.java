@@ -38,11 +38,6 @@ import org.chromium.ui.modelutil.PropertyModel;
 public class ListMenuItemViewBinder {
     /** Binds the given property of the model to the view. */
     public static void binder(PropertyModel model, View view, PropertyKey propertyKey) {
-        TextView textView =
-                (view instanceof TextView text) ? text : view.findViewById(R.id.menu_item_text);
-        @Nullable ImageView startIcon = view.findViewById(R.id.menu_item_icon);
-        @Nullable ImageView endIcon = view.findViewById(R.id.menu_item_end_icon);
-        @Nullable TextView shortcutView = view.findViewById(R.id.menu_item_shortcut);
         boolean keepIconSpacing =
                 model.containsKey(ListMenuItemProperties.KEEP_START_ICON_SPACING_WHEN_HIDDEN)
                         && model.get(ListMenuItemProperties.KEEP_START_ICON_SPACING_WHEN_HIDDEN);
@@ -67,12 +62,12 @@ public class ListMenuItemViewBinder {
         if (propertyKey == ListMenuItemProperties.TITLE_ID) {
             @StringRes int titleId = model.get(ListMenuItemProperties.TITLE_ID);
             if (titleId != 0) {
-                textView.setText(titleId);
+                getTextView(view).setText(titleId);
             }
         } else if (propertyKey == ListMenuItemProperties.TITLE) {
             CharSequence title = model.get(ListMenuItemProperties.TITLE);
             if (title != null) {
-                textView.setText(title);
+                getTextView(view).setText(title);
             }
         } else if (propertyKey == ListMenuItemProperties.SUBTITLE) {
             TextView subtitleView = view.findViewById(R.id.menu_item_subtitle);
@@ -89,6 +84,7 @@ public class ListMenuItemViewBinder {
                 subtitleView.setMaxLines(Integer.MAX_VALUE);
             }
         } else if (propertyKey == ListMenuItemProperties.SHORTCUT_TEXT) {
+            TextView shortcutView = getShortcutView(view);
             if (shortcutView != null) {
                 CharSequence shortcutText = model.get(ListMenuItemProperties.SHORTCUT_TEXT);
                 shortcutView.setText(shortcutText);
@@ -96,7 +92,8 @@ public class ListMenuItemViewBinder {
                         TextUtils.isEmpty(shortcutText) ? View.GONE : View.VISIBLE);
             }
         } else if (propertyKey == ListMenuItemProperties.CONTENT_DESCRIPTION) {
-            textView.setContentDescription(model.get(ListMenuItemProperties.CONTENT_DESCRIPTION));
+            getTextView(view)
+                    .setContentDescription(model.get(ListMenuItemProperties.CONTENT_DESCRIPTION));
         } else if (propertyKey == ListMenuItemProperties.TOOLTIP) {
             view.setTooltipText(model.get(ListMenuItemProperties.TOOLTIP));
         } else if (propertyKey == ListMenuItemProperties.START_ICON_ID) {
@@ -110,17 +107,17 @@ public class ListMenuItemViewBinder {
             // the start icon here.
             // In other cases, don't touch the start icon.
             if (hasStartIcon == (drawable != null)) {
-                setStartIcon(startIcon, drawable, keepIconSpacing);
+                setStartIcon(getStartIcon(view), drawable, keepIconSpacing);
             }
         } else if (propertyKey == ListMenuItemProperties.END_ICON_ID) {
             int id = model.get(ListMenuItemProperties.END_ICON_ID);
             Drawable drawable =
                     id == 0 ? null : AppCompatResources.getDrawable(view.getContext(), id);
-            setEndIcon(endIcon, drawable);
+            setEndIcon(getEndIcon(view), drawable);
         } else if (propertyKey == ListMenuItemProperties.START_ICON_DRAWABLE) {
             Drawable drawable = model.get(ListMenuItemProperties.START_ICON_DRAWABLE);
             if (hasStartIcon == (drawable != null)) {
-                setStartIcon(startIcon, drawable, keepIconSpacing);
+                setStartIcon(getStartIcon(view), drawable, keepIconSpacing);
             }
         } else if (propertyKey == ListMenuItemProperties.START_ICON_BITMAP) {
             Bitmap bitmap = model.get(ListMenuItemProperties.START_ICON_BITMAP);
@@ -133,13 +130,14 @@ public class ListMenuItemViewBinder {
                 // we need to maintain the start icon. If no other start icon property is set and
                 // the bitmap is null, we should clear (hide) the start icon.
                 if (!hasStartIcon) {
-                    hideStartIcon(startIcon, keepIconSpacing);
+                    hideStartIcon(getStartIcon(view), keepIconSpacing);
                 }
             } else if (hasStartIcon) {
                 Drawable drawable = new BitmapDrawable(view.getResources(), bitmap);
-                setStartIcon(startIcon, drawable, keepIconSpacing);
+                setStartIcon(getStartIcon(view), drawable, keepIconSpacing);
             }
         } else if (propertyKey == ListMenuItemProperties.START_ICON_WIDTH) {
+            ImageView startIcon = getStartIcon(view);
             if (startIcon != null) {
                 int width = model.get(ListMenuItemProperties.START_ICON_WIDTH);
                 var layoutParams = startIcon.getLayoutParams();
@@ -147,6 +145,7 @@ public class ListMenuItemViewBinder {
                 startIcon.setLayoutParams(layoutParams);
             }
         } else if (propertyKey == ListMenuItemProperties.END_ICON_WIDTH) {
+            ImageView endIcon = getEndIcon(view);
             if (endIcon != null) {
                 int width = model.get(ListMenuItemProperties.END_ICON_WIDTH);
                 var layoutParams = endIcon.getLayoutParams();
@@ -154,6 +153,7 @@ public class ListMenuItemViewBinder {
                 endIcon.setLayoutParams(layoutParams);
             }
         } else if (propertyKey == ListMenuItemProperties.END_ICON_MARGIN_START) {
+            ImageView endIcon = getEndIcon(view);
             if (endIcon != null) {
                 int marginStart = model.get(ListMenuItemProperties.END_ICON_MARGIN_START);
                 var layoutParams = (MarginLayoutParams) endIcon.getLayoutParams();
@@ -181,7 +181,8 @@ public class ListMenuItemViewBinder {
             // for an item. The intent will be expected to be retrieved and used
             // by the component using this binder and not the binder itself.
         } else if (propertyKey == ListMenuItemProperties.KEEP_START_ICON_SPACING_WHEN_HIDDEN) {
-            if (startIcon.getVisibility() != View.VISIBLE) {
+            ImageView startIcon = getStartIcon(view);
+            if (startIcon != null && startIcon.getVisibility() != View.VISIBLE) {
                 // Update the "hidden" visibility type as needed.
                 hideStartIcon(
                         startIcon,
@@ -192,21 +193,29 @@ public class ListMenuItemViewBinder {
             // textView and icons inherit state from view, and sometimes they don't)
             boolean enabled = model.get(ListMenuItemProperties.ENABLED);
             view.setEnabled(enabled);
-            textView.setEnabled(enabled);
-            if (startIcon != null) startIcon.setEnabled(enabled);
-            if (endIcon != null) endIcon.setEnabled(enabled);
+            getTextView(view).setEnabled(enabled);
+            ImageView startIcon = getStartIcon(view);
+            if (startIcon != null) {
+                startIcon.setEnabled(enabled);
+            }
+            ImageView endIcon = getEndIcon(view);
+            if (endIcon != null) {
+                endIcon.setEnabled(enabled);
+            }
         } else if (propertyKey == ListMenuItemProperties.ICON_TINT_COLOR_STATE_LIST_ID) {
             @ColorRes
             int tintColorId = model.get(ListMenuItemProperties.ICON_TINT_COLOR_STATE_LIST_ID);
             ListMenuUtils.applyTintToAllIcons(view, tintColorId);
             Boolean shouldTintEndIcon = model.get(ListMenuItemProperties.SHOULD_TINT_END_ICON);
             if (shouldTintEndIcon != null && !shouldTintEndIcon) {
+                ImageView endIcon = getEndIcon(view);
                 if (endIcon != null) {
                     ImageViewCompat.setImageTintList(endIcon, null);
                 }
             }
         } else if (propertyKey == ListMenuItemProperties.SHOULD_TINT_END_ICON) {
             Boolean shouldTintEndIcon = model.get(ListMenuItemProperties.SHOULD_TINT_END_ICON);
+            ImageView endIcon = getEndIcon(view);
             if (endIcon != null) {
                 if (shouldTintEndIcon != null && !shouldTintEndIcon) {
                     ImageViewCompat.setImageTintList(endIcon, null);
@@ -218,6 +227,7 @@ public class ListMenuItemViewBinder {
             }
         } else if (propertyKey == ListMenuItemProperties.TEXT_APPEARANCE_ID) {
             int textAppearanceId = model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID);
+            TextView textView = getTextView(view);
             if (textAppearanceId == Resources.ID_NULL) {
                 textView.setTextAppearance(R.style.TextAppearance_DensityAdaptive_ListMenuItem);
             } else {
@@ -237,6 +247,7 @@ public class ListMenuItemViewBinder {
         } else if (propertyKey == ListMenuItemProperties.SHORTCUT_TEXT_APPEARANCE_ID) {
             int shortcutTextAppearanceId =
                     model.get(ListMenuItemProperties.SHORTCUT_TEXT_APPEARANCE_ID);
+            TextView shortcutView = getShortcutView(view);
             if (shortcutView != null) {
                 if (shortcutTextAppearanceId == Resources.ID_NULL) {
                     shortcutView.setTextAppearance(R.style.TextAppearance_ListMenuItem_Shortcut);
@@ -255,6 +266,7 @@ public class ListMenuItemViewBinder {
             view.setPaddingRelative(
                     view.getPaddingStart(), verticalPadding, view.getPaddingEnd(), verticalPadding);
         } else if (propertyKey == ListMenuItemProperties.IS_TEXT_ELLIPSIZED_AT_END) {
+            TextView textView = getTextView(view);
             if (model.get(ListMenuItemProperties.IS_TEXT_ELLIPSIZED_AT_END)) {
                 textView.setMaxLines(1);
                 textView.setEllipsize(TextUtils.TruncateAt.END);
@@ -308,6 +320,22 @@ public class ListMenuItemViewBinder {
         } else {
             assert false : "Supplied propertyKey not implemented in ListMenuItemProperties.";
         }
+    }
+
+    private static TextView getTextView(View view) {
+        return (view instanceof TextView text) ? text : view.findViewById(R.id.menu_item_text);
+    }
+
+    private static @Nullable ImageView getStartIcon(View view) {
+        return view.findViewById(R.id.menu_item_icon);
+    }
+
+    private static @Nullable ImageView getEndIcon(View view) {
+        return view.findViewById(R.id.menu_item_end_icon);
+    }
+
+    private static @Nullable TextView getShortcutView(View view) {
+        return view.findViewById(R.id.menu_item_shortcut);
     }
 
     private static void setStartIcon(
