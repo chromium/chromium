@@ -5,7 +5,7 @@
 [
   {
     "namespace": "dom",
-    "description": "Use the <code>chrome.dom</code> API to access special DOM APIs for Extensions",
+    "description": "Use the <code>browser.dom</code> API to access special DOM APIs for Extensions",
     "functions": [
       {
         "name": "openOrClosedShadowRoot",

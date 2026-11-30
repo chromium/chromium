@@ -222,7 +222,7 @@ interface OnFeedbackRequestedEvent : ExtensionEvent {
   static boolean hasListener(OnFeedbackRequestedListener listener);
 };
 
-// Use the <code>chrome.feedbackPrivate</code> API to provide Chrome [OS]
+// Use the <code>browser.feedbackPrivate</code> API to provide Chrome [OS]
 // feedback to the Google Feedback servers.
 interface FeedbackPrivate {
   // Returns the email of the currently active or logged in user.

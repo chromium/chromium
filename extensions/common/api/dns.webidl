@@ -11,7 +11,7 @@ dictionary ResolveCallbackResolveInfo {
   DOMString address;
 };
 
-// Use the <code>chrome.dns</code> API for dns resolution.
+// Use the <code>browser.dns</code> API for dns resolution.
 interface Dns {
   // Resolves the given hostname or IP address literal.
   // |hostname| : The hostname to resolve.
