@@ -48,6 +48,7 @@ source_set("new_tab_page") {
     "//content/public/browser",
     "//google_apis/calendar",
     "//google_apis/common",
+    "//mojo/public/cpp/bindings",
     "//mojo/public/mojom/base",
     "//skia",
   ]
@@ -99,6 +100,7 @@ source_set("impl") {
     "//base",
     "//chrome/browser:browser_process",
     "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/launchpad",
     "//chrome/browser/new_tab_page/chrome_colors:generate_chrome_colors_info",
     "//chrome/browser/new_tab_page/chrome_colors:selected_colors_info",
     "//chrome/browser/profiles",
@@ -131,6 +133,7 @@ source_set("impl") {
     "//content/public/browser",
     "//ui/base",
     "//ui/webui/resources/js/browser_command:mojo_bindings",
+    "//url",
   ]
 
   if (!is_android) {
@@ -150,6 +153,7 @@ source_set("impl") {
       "//chrome/browser/ui/tabs/saved_tab_groups",
       "//chrome/browser/ui/user_education",
       "//chrome/browser/user_education",
+      "//ui/base/mojom",
     ]
   }
 }
@@ -186,7 +190,9 @@ source_set("unit_tests") {
     ":test_support",
     "//base",
     "//base/test:test_support",
+    "//chrome/browser/launchpad",
     "//chrome/browser/new_tab_page/prefs",
+    "//chrome/browser/personal_context",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",
     "//chrome/browser/signin:identity_test_support",
@@ -198,6 +204,8 @@ source_set("unit_tests") {
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//components/feature_engagement/public",
     "//components/feature_engagement/test:test_support",
+    "//components/keyed_service/core",
+    "//components/personal_context/core",
     "//components/prefs",
     "//components/prefs:test_support",
     "//components/search",
@@ -230,8 +238,10 @@ source_set("unit_tests") {
     deps += [
       "//chrome/browser/tab_group_sync:factories",
       "//chrome/browser/ui/actions:actions_headers",
+      "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/browser/ui/side_panel:test_support",
+      "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/tabs:test_support",
       "//chrome/browser/ui/views/user_education",
       "//chrome/browser/user_education",
@@ -249,6 +259,7 @@ source_set("browser_tests") {
     ":impl",
     ":new_tab_page",
     "//chrome/browser",
+    "//chrome/browser/launchpad",
     "//chrome/browser/optimization_guide",
     "//chrome/browser/signin:signin_browser_test_base",
     "//chrome/browser/sync",

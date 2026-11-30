@@ -11,6 +11,7 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/launchpad/launchpad_service_factory.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/modules/modules_switches.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
@@ -190,16 +191,30 @@ bool IsGoogleCalendarModuleEnabled(bool is_managed_profile, Profile* profile) {
   return IsFeatureEnabled(ntp_features::kNtpCalendarModule);
 }
 
-bool IsLaunchpadWidgetEnabled(Profile* profile) {
+bool IsLaunchpadWidgetEnabled(bool is_managed_profile, Profile* profile) {
   if (!IsProfileSignedIn(profile)) {
     LogModuleEnablement(ntp_features::kNtpLaunchpadWidget, false,
                         "not signed in");
     return false;
   }
 
-  // TODO(b/586620914): Check for pContext service availability.
+  if (is_managed_profile) {
+    LogModuleEnablement(ntp_features::kNtpLaunchpadWidget, false,
+                        "managed account");
+    return false;
+  }
 
-  return IsFeatureEnabled(ntp_features::kNtpLaunchpadWidget);
+  if (!IsFeatureEnabled(ntp_features::kNtpLaunchpadWidget)) {
+    return false;
+  }
+
+  if (!LaunchpadServiceFactory::GetForProfile(profile)) {
+    LogModuleEnablement(ntp_features::kNtpLaunchpadWidget, false,
+                        "launchpad service unavailable");
+    return false;
+  }
+
+  return true;
 }
 
 bool IsMostRelevantTabResumeModuleEnabled(Profile* profile) {

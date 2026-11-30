@@ -13,10 +13,12 @@
 #include "base/no_destructor.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "chrome/browser/launchpad/features.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/modules/modules_switches.h"
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
 #include "chrome/browser/new_tab_page/modules/test_support.h"
+#include "chrome/browser/personal_context/personal_context_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -58,6 +60,9 @@ std::unique_ptr<TestingProfile> MakeTestingProfile(
       ChromeSigninClientFactory::GetInstance(),
       base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
                           &url_loader_factory));
+  profile_builder.AddTestingFactory(
+      PersonalContextServiceFactory::GetInstance(),
+      PersonalContextServiceFactory::GetDefaultFactory());
   return IdentityTestEnvironmentProfileAdaptor::
       CreateProfileForIdentityTestEnvironment(profile_builder);
 }
@@ -103,7 +108,8 @@ TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_PopulatesStructCorrectly) {
       /*enabled_features=*/{ntp_features::kNtpMicrosoftAuthenticationModule,
                             ntp_features::kNtpSharepointModule,
                             ntp_features::kNtpMostRelevantTabResumptionModule,
-                            ntp_features::kNtpLaunchpadWidget},
+                            ntp_features::kNtpLaunchpadWidget,
+                            launchpad::features::kLaunchpad},
       /*disabled_features=*/{});
   identity_test_env().SetCookieAccounts(
       {{kSampleUserEmail, signin::GetTestGaiaIdForEmail(kSampleUserEmail)}});
@@ -146,7 +152,7 @@ TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_OnlyPopulatesEnabledModules) {
   for (auto& feature : some_module_features) {
     base::test::ScopedFeatureList features;
     features.InitWithFeatures(
-        /*enabled_features=*/{feature},
+        /*enabled_features=*/{feature, launchpad::features::kLaunchpad},
         /*disabled_features=*/ntp::ComputeDisabledFeaturesList(
             some_module_features, {feature}));
 
@@ -160,7 +166,7 @@ TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_OnlyPopulatesEnabledModules) {
 TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_LaunchpadSignedOut) {
   base::test::ScopedFeatureList features;
   const std::vector<base::test::FeatureRef>& enabled_features = {
-      ntp_features::kNtpLaunchpadWidget};
+      ntp_features::kNtpLaunchpadWidget, launchpad::features::kLaunchpad};
   features.InitWithFeatures(
       /*enabled_features=*/enabled_features,
       /*disabled_features=*/ntp::ComputeDisabledFeaturesList(
@@ -168,6 +174,41 @@ TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_LaunchpadSignedOut) {
 
   const std::vector<ntp::ModuleIdDetail> module_id_details =
       ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                               /*profile=*/&profile());
+  ASSERT_EQ(0u, module_id_details.size());
+}
+
+TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_LaunchpadServiceUnavailable) {
+  base::test::ScopedFeatureList features;
+  const std::vector<base::test::FeatureRef>& enabled_features = {
+      ntp_features::kNtpLaunchpadWidget};
+  std::vector<base::test::FeatureRef> disabled_features =
+      ntp::ComputeDisabledFeaturesList(ntp::kAllModuleFeatures,
+                                       enabled_features);
+  disabled_features.push_back(launchpad::features::kLaunchpad);
+  features.InitWithFeatures(enabled_features, disabled_features);
+  identity_test_env().SetCookieAccounts(
+      {{kSampleUserEmail, signin::GetTestGaiaIdForEmail(kSampleUserEmail)}});
+
+  const std::vector<ntp::ModuleIdDetail> module_id_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                               /*profile=*/&profile());
+  ASSERT_EQ(0u, module_id_details.size());
+}
+
+TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_LaunchpadManagedAccount) {
+  base::test::ScopedFeatureList features;
+  const std::vector<base::test::FeatureRef>& enabled_features = {
+      ntp_features::kNtpLaunchpadWidget, launchpad::features::kLaunchpad};
+  features.InitWithFeatures(
+      /*enabled_features=*/enabled_features,
+      /*disabled_features=*/ntp::ComputeDisabledFeaturesList(
+          ntp::kAllModuleFeatures, enabled_features));
+  identity_test_env().SetCookieAccounts(
+      {{kSampleUserEmail, signin::GetTestGaiaIdForEmail(kSampleUserEmail)}});
+
+  const std::vector<ntp::ModuleIdDetail> module_id_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/true,
                                /*profile=*/&profile());
   ASSERT_EQ(0u, module_id_details.size());
 }

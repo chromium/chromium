@@ -11,14 +11,20 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "chrome/browser/launchpad/features.h"
+#include "chrome/browser/launchpad/launchpad_service_factory.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
+#include "chrome/browser/personal_context/personal_context_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/keyed_service/core/keyed_service.h"
+#include "components/personal_context/core/personal_context_features.h"
 #include "components/prefs/pref_service.h"
+#include "components/search/ntp_features.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
@@ -44,6 +50,9 @@ class NewTabPageUtilTest : public testing::Test {
         ChromeSigninClientFactory::GetInstance(),
         base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
                             &test_url_loader_factory_));
+    builder.AddTestingFactory(
+        PersonalContextServiceFactory::GetInstance(),
+        PersonalContextServiceFactory::GetDefaultFactory());
     profile_ = IdentityTestEnvironmentProfileAdaptor::
         CreateProfileForIdentityTestEnvironment(builder);
     identity_test_env_adaptor_ =
@@ -171,6 +180,81 @@ TEST_F(NewTabPageUtilTest, NullIdentityManagerHandledSafely) {
   histogram_tester_.ExpectUniqueSample("NewTabPage.HasCredentials", false, 1);
   EXPECT_EQ(
       now, otr_profile->GetPrefs()->GetTime(ntp_prefs::kNtpPrevNavigationTime));
+}
+
+TEST_F(NewTabPageUtilTest, IsLaunchpadWidgetEnabled_EligibleConsumerAccount) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      {ntp_features::kNtpLaunchpadWidget, launchpad::features::kLaunchpad}, {});
+  identity_test_env()->SetCookieAccounts(
+      {{"user@gmail.com", signin::GetTestGaiaIdForEmail("user@gmail.com")}});
+
+  EXPECT_TRUE(
+      IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, profile()));
+}
+
+TEST_F(NewTabPageUtilTest,
+       IsLaunchpadWidgetEnabled_FalseWhenLaunchpadServiceUnavailable) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures({ntp_features::kNtpLaunchpadWidget},
+                            {launchpad::features::kLaunchpad});
+  identity_test_env()->SetCookieAccounts(
+      {{"user@gmail.com", signin::GetTestGaiaIdForEmail("user@gmail.com")}});
+
+  EXPECT_FALSE(
+      IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, profile()));
+}
+
+TEST_F(NewTabPageUtilTest,
+       IsLaunchpadWidgetEnabled_FalseWhenPersonalContextServiceUnavailable) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      {ntp_features::kNtpLaunchpadWidget, launchpad::features::kLaunchpad},
+      {personal_context::features::kPersonalContext});
+  PersonalContextServiceFactory::GetInstance()->SetTestingFactory(
+      profile(), PersonalContextServiceFactory::GetDefaultFactory());
+  identity_test_env()->SetCookieAccounts(
+      {{"user@gmail.com", signin::GetTestGaiaIdForEmail("user@gmail.com")}});
+
+  EXPECT_FALSE(
+      IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, profile()));
+}
+
+TEST_F(NewTabPageUtilTest, IsLaunchpadWidgetEnabled_FalseForManagedAccount) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      {ntp_features::kNtpLaunchpadWidget, launchpad::features::kLaunchpad}, {});
+  identity_test_env()->SetCookieAccounts(
+      {{"user@example.com",
+        signin::GetTestGaiaIdForEmail("user@example.com")}});
+
+  EXPECT_FALSE(
+      IsLaunchpadWidgetEnabled(/*is_managed_profile=*/true, profile()));
+}
+
+TEST_F(
+    NewTabPageUtilTest,
+    IsLaunchpadWidgetEnabled_DoesNotInstantiateLaunchpadServiceWhenWidgetFlagDisabled) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures({launchpad::features::kLaunchpad},
+                            {ntp_features::kNtpLaunchpadWidget});
+  identity_test_env()->SetCookieAccounts(
+      {{"user@gmail.com", signin::GetTestGaiaIdForEmail("user@gmail.com")}});
+
+  bool factory_invoked = false;
+  LaunchpadServiceFactory::GetInstance()->SetTestingFactory(
+      profile(),
+      base::BindRepeating(
+          [](bool* invoked,
+             content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            *invoked = true;
+            return nullptr;
+          },
+          &factory_invoked));
+
+  EXPECT_FALSE(
+      IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, profile()));
+  EXPECT_FALSE(factory_invoked);
 }
 
 }  // namespace
