@@ -9,9 +9,10 @@
 #include <string_view>
 #include <utility>
 
-#include "base/check.h"
+#include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "chrome/browser/actor/actor_surface.h"
+#include "chrome/browser/actor/composite_tool_dispatcher.h"
 #include "chrome/browser/actor/execution_engine_dispatcher.h"
 #include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/password_manager/attempt_login/attempt_login_tool.h"
@@ -75,94 +76,74 @@ class AttemptLoginToolRequestInternal : public AttemptLoginToolRequest {
 // Sequences the AttemptLoginTool with a follow up ClickTool to complete the
 // login, if needed. The results of both are merged and reported as a single
 // action.
-class AttemptLoginDispatcher : public ExecutionEngineDispatcher {
+class AttemptLoginDispatcher : public CompositeToolDispatcher {
  public:
   AttemptLoginDispatcher(ActorSurfaceHandle actor_surface_handle,
                          std::optional<PageTarget> password_button,
                          std::optional<PageTarget> sign_in_with_google_button,
                          bool requires_opening_web_contents,
                          bool skip_observation_delay)
-      : actor_surface_handle_(actor_surface_handle),
+      : CompositeToolDispatcher(AttemptLoginToolRequest::kName),
+        actor_surface_handle_(actor_surface_handle),
         password_button_(std::move(password_button)),
         sign_in_with_google_button_(std::move(sign_in_with_google_button)),
         requires_opening_web_contents_(requires_opening_web_contents),
         skip_observation_delay_(skip_observation_delay) {}
   ~AttemptLoginDispatcher() override = default;
 
-  // ExecutionEngineDispatcher:
-  NextAction GetNext(ToolDelegate& tool_delegate) override {
-    switch (state_) {
-      case State::kInitial: {
-        state_ = State::kAttemptingLogin;
-        auto request = std::make_unique<AttemptLoginToolRequestInternal>(
-            actor_surface_handle_, std::move(password_button_),
-            std::move(sign_in_with_google_button_));
-        request->SetSkipObservationDelay(skip_observation_delay_);
-        return request;
-      }
-      case State::kAttemptingLogin: {
-        CHECK(result_);
-        const ToolResult& login_result = result_->tool_result;
-        if (!login_result.Ok() || !login_result.data()) {
-          state_ = State::kDone;
-          return TakeResult();
-        }
-        state_ = State::kClicking;
-        auto request = std::make_unique<ClickToolRequest>(
-            actor_surface_handle_,
-            login_result.data()->As<AttemptLoginToolResult>()->button_to_click,
-            mojom::ClickType::kLeft, mojom::ClickCount::kSingle,
-            requires_opening_web_contents_,
-            AttemptLoginToolRequest::GetLoginObservationPageStabilityConfig());
-        request->SetSkipObservationDelay(skip_observation_delay_);
-        return request;
-      }
-      case State::kClicking:
-        state_ = State::kDone;
-        return TakeResult();
-      case State::kDone:
-        NOTREACHED();
-    }
+ protected:
+  // CompositeToolDispatcher:
+  bool ShouldSkipObservationDelay() const override {
+    return skip_observation_delay_;
   }
 
-  void OnToolCompleted(ToolResultWithLatencyInfo result) override {
-    switch (state_) {
-      case State::kAttemptingLogin:
-        CHECK(!result_);
-        result_ = std::move(result);
-        break;
-      case State::kClicking:
-        CHECK(result_);
-        MergeFollowupResult(*result_, std::move(result));
-        break;
-      case State::kInitial:
-      case State::kDone:
-        NOTREACHED();
-    }
+  StepGenerators GetToolSequence() override {
+    return DefineToolSequence(
+        // First `GetNext()` call: Return `AttemptLoginToolRequestInternal`.
+        base::BindOnce(
+            [](AttemptLoginDispatcher* self, ToolDelegate&) -> NextAction {
+              return std::make_unique<AttemptLoginToolRequestInternal>(
+                  self->actor_surface_handle_,
+                  std::move(self->password_button_),
+                  std::move(self->sign_in_with_google_button_));
+            },
+            base::Unretained(this)),
+
+        // Second `GetNext()` call: if `AttemptLoginTool` failed, return merged
+        // result. Otherwise return `ClickToolRequest` to submit.
+        base::BindOnce(
+            [](AttemptLoginDispatcher* self, ToolDelegate&,
+               const ToolResultWithLatencyInfo& prev_result) -> NextAction {
+              const ToolResult& login_result = prev_result.tool_result;
+              if (!login_result.Ok() || !login_result.data()) {
+                return self->GetMergedResult();
+              }
+              return std::make_unique<ClickToolRequest>(
+                  self->actor_surface_handle_,
+                  login_result.data()
+                      ->As<AttemptLoginToolResult>()
+                      ->button_to_click,
+                  mojom::ClickType::kLeft, mojom::ClickCount::kSingle,
+                  self->requires_opening_web_contents_,
+                  AttemptLoginToolRequest::
+                      GetLoginObservationPageStabilityConfig());
+            },
+            base::Unretained(this)),
+
+        // Third `GetNext()` call: return the merged `ToolResult` from the above
+        // two tools.
+        base::BindOnce([](AttemptLoginDispatcher* self, ToolDelegate&,
+                          const ToolResultWithLatencyInfo&)
+                           -> NextAction { return self->GetMergedResult(); },
+                       base::Unretained(this)));
   }
 
  private:
-  enum class State {
-    kInitial,
-    kAttemptingLogin,
-    kClicking,
-    kDone,
-  };
-
-  ToolResultWithLatencyInfo TakeResult() {
-    CHECK(result_);
-    ToolResultWithLatencyInfo result = std::move(*result_);
-    result_.reset();
-    return result;
-  }
-
-  State state_ = State::kInitial;
   ActorSurfaceHandle actor_surface_handle_;
   std::optional<PageTarget> password_button_;
   std::optional<PageTarget> sign_in_with_google_button_;
   const bool requires_opening_web_contents_;
   const bool skip_observation_delay_;
-  std::optional<ToolResultWithLatencyInfo> result_;
 };
 
 }  // namespace
