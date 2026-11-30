@@ -23,6 +23,7 @@
 #import "ios/chrome/browser/level_up/model/level_up_service_observer_bridge.h"
 #import "ios/chrome/browser/level_up/model/task_info.h"
 #import "ios/chrome/browser/level_up/model/task_types.h"
+#import "ios/chrome/browser/level_up/ui/level_up_all_tasks_consumer.h"
 #import "ios/chrome/browser/level_up/ui/level_up_consumer.h"
 #import "ios/chrome/browser/level_up/ui/level_up_profile_consumer.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -146,17 +147,13 @@
         remainingTasksForNextLevel:_remainingTasksForNextLevel
             totalTasksForNextLevel:totalTasksForNextLevel];
   }
-  [self updateTasks];
   [self createRecommendedTasks];
   [self configureTaskStat];
 }
 
-- (void)configureAllTasksConsumer:(id<LevelUpConsumer>)allTasksConsumer {
-  if ([allTasksConsumer respondsToSelector:@selector(addCategoryCard:)]) {
-    for (LevelUpCategory* category in _categories) {
-      [allTasksConsumer addCategoryCard:category];
-    }
-  }
+- (void)setAllTasksConsumer:(id<LevelUpAllTasksConsumer>)allTasksConsumer {
+  _allTasksConsumer = allTasksConsumer;
+  [self updateAllTasksConsumer];
 }
 
 - (void)disconnect {
@@ -200,7 +197,10 @@
 
 - (void)levelUpServiceDidCompleteTask:(LevelUpService*)service {
   [self updateConsumer];
-  // TODO(crbug.com/571654448): Sync task updates to the All Tasks page.
+  // Not gated on a level change like `updateConsumer`: the "All tasks" page
+  // lists every task, and a completion can leave the level and remaining count
+  // unchanged (e.g. once the max level is reached).
+  [self updateAllTasksConsumer];
 }
 
 - (void)levelUpServiceDidUpdateStats:(LevelUpService*)service {
@@ -231,14 +231,40 @@
           remainingTasksForNextLevel:_remainingTasksForNextLevel
               totalTasksForNextLevel:totalTasksForNextLevel];
     }
-    [self updateTasks];
     [self updateRecommendedTasks];
     [self configureTaskStat];
   }
 }
 
-// Populates tasks into categories and updates the consumer.
-- (void)updateTasks {
+// Pushes new categories (no previous entry) or updated categories (different
+// completed count) to AllTasksConsumer.
+- (void)updateAllTasksConsumer {
+  // The all tasks consumer is only set while the "All tasks" page is shown.
+  if (!self.allTasksConsumer) {
+    return;
+  }
+
+  NSMutableDictionary<NSString*, LevelUpCategory*>* previousCategories =
+      [[NSMutableDictionary alloc] init];
+  for (LevelUpCategory* category in _categories) {
+    previousCategories[category.title] = category;
+  }
+
+  NSArray<LevelUpCategory*>* categories = [self groupTasksByCategories];
+  for (LevelUpCategory* category in categories) {
+    LevelUpCategory* previous = previousCategories[category.title];
+    BOOL changed = !previous || previous.completedTasks.count !=
+                                    category.completedTasks.count;
+    if (changed) {
+      [self.allTasksConsumer setCategory:category];
+    }
+  }
+  _categories = categories;
+}
+
+// Groups all `LevelUpService` tasks into their `LevelUpCategory`, with the
+// current completion state of each task.
+- (NSArray<LevelUpCategory*>*)groupTasksByCategories {
   NSMutableArray<LevelUpTask*>* productivityTasks =
       [[NSMutableArray alloc] init];
   NSMutableArray<LevelUpTask*>* safetyTasks = [[NSMutableArray alloc] init];
@@ -263,7 +289,7 @@
     }
   }
 
-  _categories = @[
+  return @[
     [[LevelUpCategory alloc]
         initWithTitle:l10n_util::GetNSString(
                           IDS_IOS_LEVEL_UP_CATEGORY_PRODUCTIVITY)
@@ -275,12 +301,6 @@
         initWithTitle:l10n_util::GetNSString(IDS_IOS_LEVEL_UP_CATEGORY_SEARCH)
                 tasks:searchTasks]
   ];
-
-  if ([self.consumer respondsToSelector:@selector(addCategoryCard:)]) {
-    for (LevelUpCategory* category in _categories) {
-      [self.consumer addCategoryCard:category];
-    }
-  }
 }
 
 // Creates four random recommended tasks in "All tasks" section. If there are

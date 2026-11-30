@@ -102,15 +102,23 @@ NSString* const kCategoriesSectionIdentifier = @"CategoriesSection";
   [self applyDataSnapshotAnimated:NO];
 }
 
-#pragma mark - LevelUpConsumer
+#pragma mark - LevelUpAllTasksConsumer
 
-- (void)addCategoryCard:(LevelUpCategory*)category {
-  [_categories addObject:category];
+- (void)setCategory:(LevelUpCategory*)category {
   // Expand the completed section by default when all tasks in `category` are
   // completed so the category card does not appear completely collapsed.
-  if (category.activeTasks.count == 0) {
-    [_expandedCategories addObject:category.title];
+  [self expandCategoryIfCompleted:category];
+  // Add new category card to _categories
+  LevelUpCategory* displayedCategory = [self categoryWithTitle:category.title];
+  if (!displayedCategory) {
+    [_categories addObject:category];
+    [self applyDataSnapshotAnimated:NO];
+    return;
   }
+  // Replace old category card with update category card.
+  NSUInteger index = [_categories indexOfObject:displayedCategory];
+  _categories[index] = category;
+  [self reconfigureItemWithIdentifier:category.title];
 }
 
 #pragma mark - Private
@@ -188,6 +196,26 @@ NSString* const kCategoriesSectionIdentifier = @"CategoriesSection";
              intoSectionWithIdentifier:kCategoriesSectionIdentifier];
 
   [_diffableDataSource applySnapshot:snapshot animatingDifferences:animated];
+}
+
+// Updates a single card in the collection view diffable snapshot specified by
+// the item identifier.
+- (void)reconfigureItemWithIdentifier:(NSString*)identifier {
+  if (!_diffableDataSource) {
+    return;
+  }
+  NSDiffableDataSourceSnapshot<NSString*, NSString*>* snapshot =
+      [_diffableDataSource snapshot];
+  [snapshot reconfigureItemsWithIdentifiers:@[ identifier ]];
+  [_diffableDataSource applySnapshot:snapshot animatingDifferences:YES];
+}
+
+// Expands the completed section when all tasks in `category` are completed so
+// the category card does not appear completely collapsed.
+- (void)expandCategoryIfCompleted:(LevelUpCategory*)category {
+  if (category.activeTasks.count == 0) {
+    [_expandedCategories addObject:category.title];
+  }
 }
 
 // Returns the collection layout section configuration.

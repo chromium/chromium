@@ -8,6 +8,7 @@
 #import <Foundation/Foundation.h>
 
 class AuthenticationService;
+@protocol LevelUpAllTasksConsumer;
 @protocol LevelUpConsumer;
 @class LevelUpMediator;
 @protocol LevelUpProfileConsumer;
@@ -34,6 +35,9 @@ class IdentityManager;
 @property(nonatomic, weak) id<LevelUpConsumer> consumer;
 // The consumer for user profile credentials updates.
 @property(nonatomic, weak) id<LevelUpProfileConsumer> profileConsumer;
+// The consumer for the "All tasks" page. Receives the category cards when set
+// and whenever a task completion state changes.
+@property(nonatomic, weak) id<LevelUpAllTasksConsumer> allTasksConsumer;
 
 // Initializes this mediator with the authentication service, identity manager,
 // level up service, and pref service.
@@ -45,9 +49,6 @@ class IdentityManager;
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;
-
-// Configures the consumer for all tasks.
-- (void)configureAllTasksConsumer:(id<LevelUpConsumer>)allTasksConsumer;
 
 // Toggles the progress updates enabled status and returns the new value.
 - (BOOL)toggleProgressUpdates;

@@ -8,7 +8,6 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
-#import "ios/chrome/browser/level_up/coordinator/level_up_category.h"
 #import "ios/chrome/browser/level_up/coordinator/level_up_stat.h"
 #import "ios/chrome/browser/level_up/coordinator/level_up_task.h"
 
@@ -27,9 +26,6 @@
 
 // Sets some recommended tasks to complete.
 - (void)setRecommendedTasks:(NSArray<LevelUpTask*>*)recommendedTasks;
-
-// Adds a new category card to the expanded view.
-- (void)addCategoryCard:(LevelUpCategory*)category;
 
 // Sets the list of stats cards.
 - (void)setStats:(NSArray<LevelUpStat*>*)stats;

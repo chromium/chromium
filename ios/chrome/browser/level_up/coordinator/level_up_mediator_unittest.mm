@@ -14,12 +14,14 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/prefs/pref_service.h"
+#import "ios/chrome/browser/level_up/coordinator/level_up_category.h"
 #import "ios/chrome/browser/level_up/coordinator/level_up_task.h"
 #import "ios/chrome/browser/level_up/model/level_up_metrics.h"
 #import "ios/chrome/browser/level_up/model/level_up_service.h"
 #import "ios/chrome/browser/level_up/model/level_up_service_factory.h"
 #import "ios/chrome/browser/level_up/model/task_info.h"
 #import "ios/chrome/browser/level_up/model/task_types.h"
+#import "ios/chrome/browser/level_up/ui/level_up_all_tasks_consumer.h"
 #import "ios/chrome/browser/level_up/ui/level_up_consumer.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -57,6 +59,59 @@
       _completedRecommendedTasks.insert(type);
     }
   }
+}
+
+@end
+
+// Fake consumer representing one window's Level Up "All tasks" page.
+@interface FakeLevelUpAllTasksConsumer : NSObject <LevelUpAllTasksConsumer>
+// Types of every task currently displayed on the "All tasks" page.
+@property(nonatomic, readonly) std::set<TaskType> categoryTasks;
+// Types of the tasks currently displayed on the "All tasks" page that are
+// marked completed.
+@property(nonatomic, readonly) std::set<TaskType> completedCategoryTasks;
+// Number of times `setCategory:` was called.
+@property(nonatomic, readonly) int setCategoryCount;
+@end
+
+@implementation FakeLevelUpAllTasksConsumer {
+  // Categories currently displayed on the "All tasks" page, keyed by title.
+  NSMutableDictionary<NSString*, LevelUpCategory*>* _categoriesByTitle;
+}
+
+- (instancetype)init {
+  self = [super init];
+  if (self) {
+    _categoriesByTitle = [[NSMutableDictionary alloc] init];
+  }
+  return self;
+}
+
+- (std::set<TaskType>)categoryTasks {
+  std::set<TaskType> types;
+  for (LevelUpCategory* category in _categoriesByTitle.allValues) {
+    for (LevelUpTask* task in category.tasks) {
+      types.insert(task.taskInfo->GetTaskType());
+    }
+  }
+  return types;
+}
+
+- (std::set<TaskType>)completedCategoryTasks {
+  std::set<TaskType> types;
+  for (LevelUpCategory* category in _categoriesByTitle.allValues) {
+    for (LevelUpTask* task in category.completedTasks) {
+      types.insert(task.taskInfo->GetTaskType());
+    }
+  }
+  return types;
+}
+
+#pragma mark - LevelUpAllTasksConsumer
+
+- (void)setCategory:(LevelUpCategory*)category {
+  ++_setCategoryCount;
+  _categoriesByTitle[category.title] = category;
 }
 
 @end
@@ -284,6 +339,75 @@ TEST_F(LevelUpMediatorTest, MarksCompletedTaskInAllLiveWindowsWhenNoneLeft) {
             consumer_a.completedRecommendedTasks);
   EXPECT_EQ(std::set<TaskType>{completed_type},
             consumer_b.completedRecommendedTasks);
+}
+
+// Tests that in a multi-window scenario, every live "All tasks" page reflects a
+// task completed in any window by updating only the affected category card.
+TEST_F(LevelUpMediatorTest, UpdatesAllTasksPageInAllLiveWindows) {
+  // Drain autoreleased `LevelUpCategory`/`LevelUpTask` arrays before
+  // `PlatformTest`'s outer pool outlives `LevelUpService` (`TaskInfo`).
+  @autoreleasepool {
+    FakeLevelUpAllTasksConsumer* all_tasks_a =
+        [[FakeLevelUpAllTasksConsumer alloc] init];
+    mediator_.allTasksConsumer = all_tasks_a;
+    LevelUpMediator* mediator_b = CreateMediator();
+    FakeLevelUpAllTasksConsumer* all_tasks_b =
+        [[FakeLevelUpAllTasksConsumer alloc] init];
+    mediator_b.allTasksConsumer = all_tasks_b;
+
+    const size_t task_count = service_->GetTasks().size();
+    // Opening the page sets every category card once.
+    const int initial_set_count = all_tasks_a.setCategoryCount;
+    ASSERT_GT(initial_set_count, 1);
+    ASSERT_EQ(initial_set_count, all_tasks_b.setCategoryCount);
+    ASSERT_EQ(task_count, all_tasks_a.categoryTasks.size());
+    ASSERT_TRUE(all_tasks_a.completedCategoryTasks.empty());
+    ASSERT_TRUE(all_tasks_b.completedCategoryTasks.empty());
+
+    service_->MarkTaskCompleted(TaskType::kIncognito);
+
+    for (FakeLevelUpAllTasksConsumer* all_tasks in
+         @[ all_tasks_a, all_tasks_b ]) {
+      EXPECT_EQ(std::set<TaskType>{TaskType::kIncognito},
+                all_tasks.completedCategoryTasks);
+      EXPECT_EQ(task_count, all_tasks.categoryTasks.size());
+      // Only the card containing the completed task is set again.
+      EXPECT_EQ(initial_set_count + 1, all_tasks.setCategoryCount);
+    }
+  }
+}
+
+// Tests that the "All tasks" page is updated even when a completion does not
+// change the level or the remaining task count, which is the case once the
+// user has already reached the maximum level.
+TEST_F(LevelUpMediatorTest, UpdatesAllTasksPageAtMaxLevel) {
+  // Drain autoreleased `LevelUpCategory`/`LevelUpTask` arrays before
+  // `PlatformTest`'s outer pool outlives `LevelUpService` (`TaskInfo`).
+  @autoreleasepool {
+    // Force the max level: `kLevelUpHighestLevel` is synced and never
+    // decreases, so it can exceed what the local completed tasks would compute.
+    constexpr int kMaxLevel = 4;
+    pref_service_->SetInteger(prefs::kLevelUpHighestLevel, kMaxLevel);
+    service_->MarkTaskCompleted(TaskType::kTabGroups);
+    ASSERT_EQ(kMaxLevel, service_->GetCurrentLevel());
+    ASSERT_EQ(std::make_pair(0, 0), service_->GetTasksRemainingForNextLevel());
+
+    // The main consumer is set so `updateConsumer` runs its level gate, which
+    // must not gate the "All tasks" update.
+    FakeLevelUpConsumer* consumer = [[FakeLevelUpConsumer alloc] init];
+    mediator_.consumer = consumer;
+    FakeLevelUpAllTasksConsumer* all_tasks =
+        [[FakeLevelUpAllTasksConsumer alloc] init];
+    mediator_.allTasksConsumer = all_tasks;
+    const int initial_set_count = all_tasks.setCategoryCount;
+
+    service_->MarkTaskCompleted(TaskType::kSafeBrowsing);
+
+    EXPECT_EQ(initial_set_count + 1, all_tasks.setCategoryCount);
+    EXPECT_EQ(
+        (std::set<TaskType>{TaskType::kTabGroups, TaskType::kSafeBrowsing}),
+        all_tasks.completedCategoryTasks);
+  }
 }
 
 }  // namespace

@@ -152,6 +152,7 @@ void RunPendingAction(TaskInfo::NavigationAction pending_action,
   self.mediator.delegate = nil;
   self.mediator.profileConsumer = nil;
   self.mediator.consumer = nil;
+  self.mediator.allTasksConsumer = nil;
   [self.mediator disconnect];
   self.mediator = nil;
   [super stop];
@@ -163,8 +164,8 @@ void RunPendingAction(TaskInfo::NavigationAction pending_action,
   LevelUpAllTasksViewController* allTasksVC =
       [[LevelUpAllTasksViewController alloc] init];
   allTasksVC.delegate = self;
+  self.mediator.allTasksConsumer = allTasksVC;
   [self.navigationController pushViewController:allTasksVC animated:YES];
-  [self.mediator configureAllTasksConsumer:allTasksVC];
 }
 
 - (void)didTapToggleProgressUpdates:(LevelUpViewController*)controller {
