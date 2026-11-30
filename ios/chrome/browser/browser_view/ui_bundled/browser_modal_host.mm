@@ -131,6 +131,7 @@
 #import "ios/chrome/browser/shared/public/commands/contextual_panel_entrypoint_iph_commands.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_sheet_commands.h"
 #import "ios/chrome/browser/shared/public/commands/country_code_picker_commands.h"
+#import "ios/chrome/browser/shared/public/commands/credential_bottom_sheet_commands.h"
 #import "ios/chrome/browser/shared/public/commands/credential_provider_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/docking_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/download_list_commands.h"
@@ -235,6 +236,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
                                 ContextualDefaultBrowserPromoCommands,
                                 DefaultBrowserGenericPromoCommands,
                                 CountryCodePickerCommands,
+                                CredentialBottomSheetCommands,
                                 DockingPromoCommands,
                                 DownloadListCommands,
                                 DriveFilePickerCommands,
@@ -443,7 +445,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   [self dismissLevelUp];
   [self stopPassKitCoordinator];
   [self dismissPasskeyCreation];
-  [self dismissPasskeySuggestions];
+  [self dismissCredentialBottomSheet];
   [self stopPasskeyWelcomeScreenCoordinator];
   [self dismissPasskeyIncognitoInterstitial];
   [self dismissPasskeyEmbeddedReAuth];
@@ -733,6 +735,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
     @protocol(ContextualDefaultBrowserPromoCommands),
     @protocol(DefaultBrowserGenericPromoCommands),
     @protocol(CountryCodePickerCommands),
+    @protocol(CredentialBottomSheetCommands),
     @protocol(DockingPromoCommands),
     @protocol(DownloadListCommands),
     @protocol(DriveFilePickerCommands),
@@ -1468,6 +1471,16 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   _contextualDefaultBrowserPromoCoordinator = nil;
 }
 
+#pragma mark - CredentialBottomSheetCommands
+
+- (void)dismissCredentialBottomSheet {
+  // Clear reference before calling `-stop` to prevent re-entrancy.
+  CredentialSuggestionBottomSheetCoordinator* coordinator =
+      _credentialSuggestionBottomSheetCoordinator;
+  _credentialSuggestionBottomSheetCoordinator = nil;
+  [coordinator stop];
+}
+
 #pragma mark - DefaultBrowserGenericPromoCommands
 
 - (void)hidePromo {
@@ -1705,18 +1718,13 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
 - (void)showPasskeySuggestionBottomSheet:
     (webauthn::IOSPasskeyClient::RequestInfo)requestInfo {
-  [_credentialSuggestionBottomSheetCoordinator stop];
+  [self dismissCredentialBottomSheet];
   _credentialSuggestionBottomSheetCoordinator =
       [[CredentialSuggestionBottomSheetCoordinator alloc]
           initWithBaseViewController:_baseViewController
                              browser:_browser
                          requestInfo:std::move(requestInfo)];
   [_credentialSuggestionBottomSheetCoordinator start];
-}
-
-- (void)dismissPasskeySuggestions {
-  [_credentialSuggestionBottomSheetCoordinator stop];
-  _credentialSuggestionBottomSheetCoordinator = nil;
 }
 
 - (void)showPasskeyWelcomeScreenForPurpose:
@@ -1788,7 +1796,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
   if ([_credentialSuggestionBottomSheetCoordinator
           hasPendingRequest:requestInfo]) {
-    [self dismissPasskeySuggestions];
+    [self dismissCredentialBottomSheet];
     return;
   }
 

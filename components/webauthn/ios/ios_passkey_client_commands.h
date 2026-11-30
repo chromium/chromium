@@ -21,9 +21,6 @@
 - (void)showPasskeySuggestionBottomSheet:
     (webauthn::IOSPasskeyClient::RequestInfo)requestInfo;
 
-// Dismiss the passkey suggestions.
-- (void)dismissPasskeySuggestions;
-
 // Shows the passkey welcome screen for the given `purpose`.
 - (void)showPasskeyWelcomeScreenForPurpose:
             (webauthn::PasskeyWelcomeScreenPurpose)purpose

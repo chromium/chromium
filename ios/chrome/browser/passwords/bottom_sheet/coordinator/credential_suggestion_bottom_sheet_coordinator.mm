@@ -16,7 +16,6 @@
 #import "components/password_manager/core/browser/ui/saved_passwords_presenter.h"
 #import "components/password_manager/ios/features.h"
 #import "components/segmentation_platform/embedder/home_modules/tips_manager/signal_constants.h"
-#import "components/webauthn/ios/ios_passkey_client_commands.h"
 #import "ios/chrome/browser/device_reauth/model/reauthentication_service.h"
 #import "ios/chrome/browser/device_reauth/model/reauthentication_service_factory.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_favicon_loader_factory.h"
@@ -33,6 +32,7 @@
 #import "ios/chrome/browser/shared/model/utils/web_state_keyboard_util.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/credential_bottom_sheet_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -515,9 +515,10 @@ using PasswordSuggestionBottomSheetExitReason::kUsePasswordSuggestion;
     [self.delegate credentialSuggestionBottomSheetCoordinatorDidDismiss:self];
     return;
   }
-  id<IOSPasskeyClientCommands> passkeyClientHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), IOSPasskeyClientCommands);
-  [passkeyClientHandler dismissPasskeySuggestions];
+  id<CredentialBottomSheetCommands> credentialBottomSheetHandler =
+      HandlerForProtocol(self.browser->GetCommandDispatcher(),
+                         CredentialBottomSheetCommands);
+  [credentialBottomSheetHandler dismissCredentialBottomSheet];
 }
 
 @end

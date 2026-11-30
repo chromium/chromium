@@ -11,6 +11,7 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
+#import "components/autofill/ios/form_util/form_activity_params.h"
 #import "components/collaboration/test_support/mock_collaboration_service.h"
 #import "components/data_sharing/public/group_data.h"
 #import "components/keyed_service/core/keyed_service.h"
@@ -40,6 +41,8 @@
 #import "ios/chrome/browser/first_run/coordinator/deferred_first_run_coordinator.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/actor/coordinator/actor_overlay_coordinator.h"
+#import "ios/chrome/browser/omnibox/model/omnibox_focus/omnibox_focus_browser_agent.h"
+#import "ios/chrome/browser/passwords/bottom_sheet/coordinator/credential_suggestion_bottom_sheet_coordinator.h"
 #import "ios/chrome/browser/picture_in_picture/coordinator/picture_in_picture_coordinator.h"
 #import "ios/chrome/browser/picture_in_picture/public/picture_in_picture_configuration.h"
 #import "ios/chrome/browser/promos_manager/coordinator/promos_manager_coordinator.h"
@@ -65,6 +68,7 @@
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_panel_entrypoint_iph_commands.h"
+#import "ios/chrome/browser/shared/public/commands/credential_bottom_sheet_commands.h"
 #import "ios/chrome/browser/shared/public/commands/credential_provider_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/download_list_commands.h"
 #import "ios/chrome/browser/shared/public/commands/non_modal_signin_promo_commands.h"
@@ -1196,6 +1200,54 @@ TEST_F(BrowserModalHostTest, StartsAndDismissesDeferredFirstRunCoordinator) {
   [promos_handler hideDeferredFirstRunPromo];
   EXPECT_OCMOCK_VERIFY(class_mock);
   [class_mock stopMocking];
+}
+
+// Tests that `CredentialBottomSheetCommands` stops the active
+// `CredentialSuggestionBottomSheetCoordinator` only once even when `-stop`
+// re-entrantly dispatches `-dismissCredentialBottomSheet`.
+TEST_F(BrowserModalHostTest,
+       DismissesCredentialSuggestionBottomSheetReentrantly) {
+  OmniboxFocusBrowserAgent::CreateForBrowser(browser_.get());
+
+  id class_mock =
+      OCMStrictClassMock([CredentialSuggestionBottomSheetCoordinator class]);
+  [class_mock setExpectationOrderMatters:YES];
+  CredentialSuggestionBottomSheetCoordinator* mock_coordinator = class_mock;
+  absl::Cleanup cleanup = [&] {
+    OCMStub([mock_coordinator stop]);
+    [modal_host_ clearPresentedState];
+    [class_mock stopMocking];
+  };
+
+  autofill::FormActivityParams params;
+  OCMExpect([class_mock alloc]).andReturn(class_mock);
+  OCMExpect([[class_mock ignoringNonObjectArgs]
+                initWithBaseViewController:base_view_controller_
+                                   browser:browser_.get()
+                                    params:params])
+      .andReturn(mock_coordinator);
+  OCMExpect([mock_coordinator start]);
+
+  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
+  id<AutofillCommands> autofill_handler =
+      HandlerForProtocol(dispatcher, AutofillCommands);
+  [autofill_handler showCredentialBottomSheet:params];
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  id<CredentialBottomSheetCommands> credential_bottom_sheet_handler =
+      HandlerForProtocol(dispatcher, CredentialBottomSheetCommands);
+  __block int stop_call_count = 0;
+  OCMExpect([mock_coordinator stop]).andDo(^(NSInvocation* invocation) {
+    ++stop_call_count;
+    [credential_bottom_sheet_handler dismissCredentialBottomSheet];
+  });
+  [credential_bottom_sheet_handler dismissCredentialBottomSheet];
+  EXPECT_EQ(stop_call_count, 1);
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  // Subsequent dismissal when no coordinator is active is a no-op.
+  [credential_bottom_sheet_handler dismissCredentialBottomSheet];
+  EXPECT_OCMOCK_VERIFY(class_mock);
 }
 
 namespace {
