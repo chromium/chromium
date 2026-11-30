@@ -5,7 +5,10 @@
 package org.chromium.components.image_fetcher;
 
 import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
+import android.graphics.Rect;
 import android.media.ThumbnailUtils;
+import android.util.Size;
 
 import androidx.annotation.VisibleForTesting;
 
@@ -396,6 +399,50 @@ public abstract class ImageFetcher {
     }
 
     /**
+     * Configures {@code decoder} to decode as a software bitmap and, when valid target dimensions
+     * are provided and both source dimensions differ from the target, scale and center-crop to
+     * {@code targetWidth} x {@code targetHeight}.
+     *
+     * @param decoder The {@link ImageDecoder} to configure.
+     * @param info Metadata about the encoded image being decoded.
+     * @param targetWidth The desired width in pixels, or {@code <= 0} to skip resizing.
+     * @param targetHeight The desired height in pixels, or {@code <= 0} to skip resizing.
+     */
+    static void configureDecoderForResize(
+            ImageDecoder decoder, ImageDecoder.ImageInfo info, int targetWidth, int targetHeight) {
+        // Force software-backed bitmaps; hardware bitmaps fail on software Canvas draws and pixel
+        // reads.
+        decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+        // Skip resizing if either target dimension is non-positive, for parity with resizeImage.
+        if (targetWidth <= 0 || targetHeight <= 0) return;
+        Size size = info.getSize();
+        int width = size.getWidth();
+        int height = size.getHeight();
+        if (width <= 0 || height <= 0) return;
+        // Skip scaling and cropping when either source dimension already matches, for parity with
+        // resizeImage.
+        if (width == targetWidth || height == targetHeight) return;
+        double scale = Math.max((double) targetWidth / width, (double) targetHeight / height);
+        long scaledWidth = Math.max((long) targetWidth, Math.round(scale * width));
+        long scaledHeight = Math.max((long) targetHeight, Math.round(scale * height));
+        // Skip scaling if the uncropped target would overflow int or exceed Android's 2 GiB
+        // allocation cap (8 bytes/pixel conservatively covers ARGB_8888 and RGBA_F16).
+        if (scaledWidth > Integer.MAX_VALUE
+                || scaledHeight > Integer.MAX_VALUE
+                || scaledWidth > Integer.MAX_VALUE / 8L / scaledHeight) {
+            return;
+        }
+        int targetScaledWidth = (int) scaledWidth;
+        int targetScaledHeight = (int) scaledHeight;
+        decoder.setTargetSize(targetScaledWidth, targetScaledHeight);
+        if (targetScaledWidth != targetWidth || targetScaledHeight != targetHeight) {
+            int left = (targetScaledWidth - targetWidth) / 2;
+            int top = (targetScaledHeight - targetHeight) / 2;
+            decoder.setCrop(new Rect(left, top, left + targetWidth, top + targetHeight));
+        }
+    }
+
+    /**
      * Report an event metric.
      *
      * @param clientName Name of the cached image fetcher client to report UMA metrics for.
@@ -409,9 +456,9 @@ public abstract class ImageFetcher {
      * Fetch the gif for the given url.
      *
      * @param params The parameters to specify image fetching details. If using CachedImageFetcher
-     *         to fetch images and gifs, use separate {@link Params#clientName} for them.
+     *     to fetch images and gifs, use separate {@link Params#clientName} for them.
      * @param callback The function which will be called when the image is ready; will be called
-     *         with null result if fetching fails.
+     *     with null result if fetching fails.
      */
     public abstract void fetchGif(
             ImageFetcher.Params params, Callback<ImageDataFetchResult> callback);

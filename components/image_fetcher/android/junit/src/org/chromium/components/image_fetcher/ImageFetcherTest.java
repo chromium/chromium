@@ -17,6 +17,11 @@ import static org.mockito.Mockito.verify;
 import static org.chromium.net.NetworkTrafficAnnotationTag.TRAFFIC_ANNOTATION_FOR_TESTS;
 
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ImageDecoder;
+import android.graphics.Paint;
+import android.graphics.Rect;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -26,6 +31,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.annotation.GraphicsMode;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -33,8 +39,13 @@ import org.chromium.net.NetworkTrafficAnnotationTag;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+
 /** Test for ImageFetcher.java. */
 @RunWith(BaseRobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ImageFetcherTest {
     private static final GURL URL = JUnitTestGURLs.EXAMPLE_URL;
     private static final GURL URL_2 = JUnitTestGURLs.URL_2;
@@ -316,5 +327,143 @@ public class ImageFetcherTest {
         assertFalse(params1.equals(null));
         assertFalse(params1.equals(new String("Params is not a string.")));
         assertTrue(params1.equals(params1));
+    }
+
+    @Test
+    public void testConfigureDecoderForResize_fullResolutionWhenTargetNonPositive()
+            throws IOException {
+        byte[] pngBytes = createPngBytes(400, 200);
+        int[][] targets = {{0, 0}, {100, 0}, {0, 100}, {-1, 100}, {100, -1}};
+        for (int[] target : targets) {
+            Bitmap decoded = decodeWithConfigureResize(pngBytes, target[0], target[1]);
+            assertEquals(400, decoded.getWidth());
+            assertEquals(200, decoded.getHeight());
+            decoded.recycle();
+        }
+    }
+
+    @Test
+    public void testConfigureDecoderForResize_singleDimensionMatchSkipsResize() throws IOException {
+        Bitmap widthMatch = decodeWithConfigureResize(createPngBytes(100, 200), 100, 100);
+        assertEquals(100, widthMatch.getWidth());
+        assertEquals(200, widthMatch.getHeight());
+        widthMatch.recycle();
+
+        Bitmap heightMatch = decodeWithConfigureResize(createPngBytes(200, 100), 100, 100);
+        assertEquals(200, heightMatch.getWidth());
+        assertEquals(100, heightMatch.getHeight());
+        heightMatch.recycle();
+    }
+
+    @Test
+    public void testConfigureDecoderForResize_exactDownscaleWhenAspectRatioMatches()
+            throws IOException {
+        byte[] pngBytes = createPngBytes(400, 200);
+
+        Bitmap decoded = decodeWithConfigureResize(pngBytes, 100, 50);
+        assertEquals(100, decoded.getWidth());
+        assertEquals(50, decoded.getHeight());
+        decoded.recycle();
+    }
+
+    @Test
+    public void testConfigureDecoderForResize_downscaleAndCenterCrop() throws IOException {
+        byte[] pngBytes =
+                createCenterColoredPngBytes(
+                        600,
+                        400,
+                        new Rect(100, 0, 500, 400),
+                        /* outerColor= */ Color.RED,
+                        /* centerColor= */ Color.BLUE);
+
+        Bitmap decoded = decodeWithConfigureResize(pngBytes, 100, 100);
+        assertEquals(100, decoded.getWidth());
+        assertEquals(100, decoded.getHeight());
+        assertAllPixelsColor(decoded, Color.BLUE);
+        decoded.recycle();
+    }
+
+    @Test
+    public void testConfigureDecoderForResize_portraitDownscaleAndCenterCrop() throws IOException {
+        byte[] pngBytes =
+                createCenterColoredPngBytes(
+                        400,
+                        600,
+                        new Rect(0, 100, 400, 500),
+                        /* outerColor= */ Color.RED,
+                        /* centerColor= */ Color.BLUE);
+
+        Bitmap decoded = decodeWithConfigureResize(pngBytes, 100, 100);
+        assertEquals(100, decoded.getWidth());
+        assertEquals(100, decoded.getHeight());
+        assertAllPixelsColor(decoded, Color.BLUE);
+        decoded.recycle();
+    }
+
+    @Test
+    public void testConfigureDecoderForResize_upscaleAndCenterCropWhenSmallerThanTarget()
+            throws IOException {
+        byte[] pngBytes = createPngBytes(50, 40);
+
+        Bitmap decoded = decodeWithConfigureResize(pngBytes, 100, 100);
+        assertEquals(100, decoded.getWidth());
+        assertEquals(100, decoded.getHeight());
+        decoded.recycle();
+    }
+
+    @Test
+    public void testConfigureDecoderForResize_extremeAspectRatioSkipsOversizedScale()
+            throws IOException {
+        byte[] pngBytes = createPngBytes(1, 10000);
+
+        Bitmap decoded = decodeWithConfigureResize(pngBytes, 300, 300);
+        assertEquals(1, decoded.getWidth());
+        assertEquals(10000, decoded.getHeight());
+        decoded.recycle();
+    }
+
+    private byte[] createPngBytes(int width, int height) {
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        return compressToPngBytes(bitmap);
+    }
+
+    private byte[] compressToPngBytes(Bitmap bitmap) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+            return out.toByteArray();
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    private byte[] createCenterColoredPngBytes(
+            int width, int height, Rect centerRect, int outerColor, int centerColor) {
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        bitmap.eraseColor(outerColor);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint();
+        paint.setColor(centerColor);
+        canvas.drawRect(centerRect, paint);
+        return compressToPngBytes(bitmap);
+    }
+
+    private Bitmap decodeWithConfigureResize(byte[] pngBytes, int targetWidth, int targetHeight)
+            throws IOException {
+        return ImageDecoder.decodeBitmap(
+                ImageDecoder.createSource(ByteBuffer.wrap(pngBytes)),
+                (decoder, info, src) -> {
+                    ImageFetcher.configureDecoderForResize(
+                            decoder, info, targetWidth, targetHeight);
+                    assertEquals(ImageDecoder.ALLOCATOR_SOFTWARE, decoder.getAllocator());
+                });
+    }
+
+    private void assertAllPixelsColor(Bitmap bitmap, int expectedColor) {
+        for (int x = 0; x < bitmap.getWidth(); x++) {
+            for (int y = 0; y < bitmap.getHeight(); y++) {
+                assertEquals(expectedColor, bitmap.getPixel(x, y));
+            }
+        }
     }
 }
