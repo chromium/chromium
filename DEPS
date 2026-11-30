@@ -454,7 +454,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling ink
   # and whatever else without interference from each other.
-  'ink_revision': 'bbbdbe3be2cf7717e88c6384689bfd698c3a9b46',
+  'ink_revision': '1b7a473979750049b85f69c85650e01c1e600aee',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling ios_webkit
   # and whatever else without interference from each other.

@@ -186,6 +186,8 @@ source_set("ink") {
     "src/ink/strokes/internal/stroke_vertex.h",
     "src/ink/strokes/stroke.cc",
     "src/ink/strokes/stroke.h",
+    "src/ink/strokes/stroke_paint_animation_clock.cc",
+    "src/ink/strokes/stroke_paint_animation_clock.h",
     "src/ink/types/duration.cc",
     "src/ink/types/duration.h",
     "src/ink/types/internal/copy_on_write.h",
