@@ -11,10 +11,9 @@
 #import "ios/chrome/browser/bubble/ui_bundled/guided_tour/guided_tour_bubble_view_controller_presentation_controller.h"
 #import "ios/chrome/browser/shared/public/commands/guided_tour_commands.h"
 
-namespace {
+const CGFloat kGuidedTourBubbleTrailingMargin = 25;
 
-// Margin between the BubbleView and the trailing screen.
-const CGFloat kBubbleViewTrailingMarginWithBoundingRect = 25;
+namespace {
 
 BubblePageControlPage BubblePageControlPageForStep(GuidedTourStep step) {
   switch (step) {
@@ -105,7 +104,7 @@ BubblePageControlPage BubblePageControlPageForStep(GuidedTourStep step) {
 - (CGRect)frameForBubbleInRect:(CGRect)rect atAnchorPoint:(CGPoint)anchorPoint {
   // Deduct from the trailing end to ensure the BubbleView has space in between
   // the screen boundary.
-  rect.size.width -= kBubbleViewTrailingMarginWithBoundingRect;
+  rect.size.width -= kGuidedTourBubbleTrailingMargin;
   return [super frameForBubbleInRect:rect atAnchorPoint:anchorPoint];
 }
 

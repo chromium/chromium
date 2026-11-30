@@ -10,6 +10,7 @@
 #import "components/prefs/testing_pref_service.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_constants.h"
+#import "ios/chrome/browser/bubble/ui_bundled/bubble_util.h"
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_view_controller_presenter+Testing.h"
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_view_controller_presenter.h"
 #import "ios/chrome/browser/default_browser/model/utils_test_support.h"
@@ -34,6 +35,8 @@
 // Exposes the private methods that decide where tools menu bubbles point.
 @interface PopupMenuHelpCoordinator (Testing)
 - (CGRect)toolsMenuFrameInBaseView;
+- (BOOL)isVerticalBarColumnActive;
+- (BOOL)isToolsMenuAtBottom;
 - (BOOL)isToolsMenuAtLeading;
 - (BubbleViewControllerPresenter*)
     newOverflowMenuBubblePresenterWithAnchorXInParent:(CGFloat)anchorXInParent
@@ -47,9 +50,22 @@
                                     dismissalCallback:
                                         (CallbackWithIPHDismissalReasonType)
                                             dismissalCallback;
+- (CGPoint)bubbleAnchorPointForToolsMenuFrame:(CGRect)toolsMenuFrame
+                               arrowDirection:
+                                   (BubbleArrowDirection)arrowDirection;
 @end
 
 namespace {
+
+// Size of the base view in the vertical sidebar tests: a folded iPhone Duo in
+// portrait.
+constexpr CGSize kFoldedPortraitSize = {437, 678};
+
+// Frames of the vertical sidebar's tools menu button over a column on the
+// right and on the left edge, and of a top toolbar button.
+constexpr CGRect kRightSidebarToolsMenuFrame = {{399, 611}, {38, 38}};
+constexpr CGRect kLeftSidebarToolsMenuFrame = {{0, 611}, {38, 38}};
+constexpr CGRect kTopToolbarToolsMenuFrame = {{399, 50}, {38, 38}};
 
 class PopupMenuHelpCoordinatorTest : public PlatformTest {
  public:
@@ -211,6 +227,112 @@ TEST_F(PopupMenuHelpCoordinatorTest,
   base::i18n::ScopedRTLForTesting scoped_rtl(/*rtl=*/true);
   EXPECT_EQ(BubbleAlignmentBottomOrTrailing, alignment(kLeftAnchorX));
   EXPECT_EQ(BubbleAlignmentTopOrLeading, alignment(kRightAnchorX));
+}
+
+// Places the tools menu button at `frame` in a base view the size of a folded
+// iPhone Duo, with the vertical bar column active. The button's frame is
+// stubbed, as `LayoutGuideCenter` only tracks views in a window. Returns the
+// partial mock, which stubs `coordinator` in place, for `-stopMocking`.
+OCMockObject* SetUpVerticalSidebarToolsMenu(
+    PopupMenuHelpCoordinator* coordinator,
+    CGRect frame) {
+  coordinator.baseViewController.view.frame = {CGPointZero,
+                                               kFoldedPortraitSize};
+  id mock = OCMPartialMock(coordinator);
+  OCMStub([mock toolsMenuFrameInBaseView]).andReturn(frame);
+  OCMStub([mock isVerticalBarColumnActive]).andReturn(YES);
+  return mock;
+}
+
+// Expects that tools menu bubbles point down at the vertical sidebar's tools
+// menu button at the bottom of the column on the right, whatever the omnibox
+// position.
+void ExpectToolsMenuAtBottomOfRightSidebar(
+    PopupMenuHelpCoordinator* coordinator) {
+  OCMockObject* mock =
+      SetUpVerticalSidebarToolsMenu(coordinator, kRightSidebarToolsMenuFrame);
+  EXPECT_TRUE([coordinator isToolsMenuAtBottom]);
+  EXPECT_FALSE([coordinator isToolsMenuAtLeading]);
+  // The bubble points at the button's top edge, kept far enough from the right
+  // edge for the bubble to fit.
+  CGPoint anchor_point = [coordinator
+      bubbleAnchorPointForToolsMenuFrame:kRightSidebarToolsMenuFrame
+                          arrowDirection:BubbleArrowDirectionDown];
+  EXPECT_EQ(CGRectGetMinY(kRightSidebarToolsMenuFrame), anchor_point.y);
+  EXPECT_EQ(bubble_util::AnchorXKeepingBubbleOnScreen(
+                CGRectGetMidX(kRightSidebarToolsMenuFrame),
+                kFoldedPortraitSize.width),
+            anchor_point.x);
+  EXPECT_LT(anchor_point.x, CGRectGetMidX(kRightSidebarToolsMenuFrame));
+  [mock stopMocking];
+}
+
+// Tests that, while the vertical bar column is active, tools menu bubbles
+// point down at the sidebar's tools menu button in the Legacy IA.
+TEST_F(PopupMenuHelpCoordinatorTest, VerticalSidebarToolsMenuAtBottom) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kChromeNextIa);
+  ExpectToolsMenuAtBottomOfRightSidebar(popup_menu_help_coordinator_);
+}
+
+// Tests that, while the vertical bar column is active, tools menu bubbles
+// point down at the sidebar's tools menu button in the Next IA.
+TEST_F(PopupMenuHelpCoordinatorTest, VerticalSidebarToolsMenuAtBottomNextIa) {
+  base::test::ScopedFeatureList feature_list(kChromeNextIa);
+  ExpectToolsMenuAtBottomOfRightSidebar(popup_menu_help_coordinator_);
+}
+
+// Tests that, while the vertical bar column is active on the left edge, tools
+// menu bubbles are leading aligned and stay on screen.
+TEST_F(PopupMenuHelpCoordinatorTest, VerticalSidebarToolsMenuAtLeftEdge) {
+  PopupMenuHelpCoordinator* coordinator = popup_menu_help_coordinator_;
+  OCMockObject* mock =
+      SetUpVerticalSidebarToolsMenu(coordinator, kLeftSidebarToolsMenuFrame);
+
+  EXPECT_TRUE([coordinator isToolsMenuAtBottom]);
+  EXPECT_TRUE([coordinator isToolsMenuAtLeading]);
+  CGFloat anchor_x =
+      [coordinator bubbleAnchorPointForToolsMenuFrame:kLeftSidebarToolsMenuFrame
+                                       arrowDirection:BubbleArrowDirectionDown]
+          .x;
+  EXPECT_EQ(
+      bubble_util::AnchorXKeepingBubbleOnScreen(
+          CGRectGetMidX(kLeftSidebarToolsMenuFrame), kFoldedPortraitSize.width),
+      anchor_x);
+  EXPECT_GT(anchor_x, CGRectGetMidX(kLeftSidebarToolsMenuFrame));
+  [mock stopMocking];
+}
+
+// Tests that, while the vertical bar column is active, tools menu bubbles
+// point up at a tools menu button at the top of the screen.
+TEST_F(PopupMenuHelpCoordinatorTest, VerticalBarColumnToolsMenuAtTop) {
+  PopupMenuHelpCoordinator* coordinator = popup_menu_help_coordinator_;
+  OCMockObject* mock =
+      SetUpVerticalSidebarToolsMenu(coordinator, kTopToolbarToolsMenuFrame);
+
+  EXPECT_FALSE([coordinator isToolsMenuAtBottom]);
+  EXPECT_EQ(
+      CGRectGetMaxY(kTopToolbarToolsMenuFrame),
+      [coordinator bubbleAnchorPointForToolsMenuFrame:kTopToolbarToolsMenuFrame
+                                       arrowDirection:BubbleArrowDirectionUp]
+          .y);
+  [mock stopMocking];
+}
+
+// Tests that, while the vertical bar column is active, tools menu bubbles are
+// leading aligned at the right edge in RTL, as bubble alignments are
+// expressed in leading and trailing terms.
+TEST_F(PopupMenuHelpCoordinatorTest, VerticalSidebarToolsMenuAtLeadingInRTL) {
+  base::i18n::ScopedRTLForTesting scoped_rtl(/*rtl=*/true);
+  PopupMenuHelpCoordinator* coordinator = popup_menu_help_coordinator_;
+  OCMockObject* mock =
+      SetUpVerticalSidebarToolsMenu(coordinator, kRightSidebarToolsMenuFrame);
+  EXPECT_TRUE([coordinator isToolsMenuAtLeading]);
+  [mock stopMocking];
+
+  mock = SetUpVerticalSidebarToolsMenu(coordinator, kLeftSidebarToolsMenuFrame);
+  EXPECT_FALSE([coordinator isToolsMenuAtLeading]);
+  [mock stopMocking];
 }
 
 }  // namespace

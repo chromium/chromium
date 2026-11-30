@@ -580,3 +580,16 @@ TEST_F(BubbleUtilTest, IsInLeadingHalf) {
         << is_rtl;
   }
 }
+
+// Tests that `AnchorXKeepingBubbleOnScreen` moves an anchor too close to either
+// edge away from it, and keeps one far enough from both.
+TEST_F(BubbleUtilTest, AnchorXKeepingBubbleOnScreen) {
+  CGFloat width = container_size_.width;
+  CGFloat min_anchor_x = bubble_util::BubbleDefaultAlignmentOffset() + 1.0;
+  EXPECT_EQ(min_anchor_x, bubble_util::AnchorXKeepingBubbleOnScreen(5, width));
+  EXPECT_EQ(width - min_anchor_x,
+            bubble_util::AnchorXKeepingBubbleOnScreen(width - 5, width));
+  EXPECT_EQ(left_aligned_anchor_point_.x,
+            bubble_util::AnchorXKeepingBubbleOnScreen(
+                left_aligned_anchor_point_.x, width));
+}

@@ -16,6 +16,7 @@ source_set("coordinator") {
     "//base",
     "//components/metrics",
     "//ios/chrome/app/strings",
+    "//ios/chrome/browser/bubble/ui_bundled:bubble_view",
     "//ios/chrome/browser/bubble/ui_bundled/guided_tour",
     "//ios/chrome/browser/first_run/guided_tour/ui",
     "//ios/chrome/browser/shared/coordinator/chrome_coordinator",
@@ -29,6 +30,7 @@ source_set("coordinator") {
     "//ios/chrome/browser/shared/ui/symbols",
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/shared/ui/util:util_swift",
+    "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
     "//ios/chrome/browser/toolbar/legacy/ui_bundled/buttons",
   ]
   frameworks = [ "UIKit.framework" ]
@@ -36,17 +38,28 @@ source_set("coordinator") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "guided_tour_coordinator_unittest.mm" ]
+  sources = [
+    "guided_tour_bubble_coordinator_unittest.mm",
+    "guided_tour_coordinator_unittest.mm",
+  ]
   deps = [
     ":coordinator",
     "//base",
+    "//base/i18n:test_support",
     "//base/test:test_support",
+    "//ios/chrome/browser/bubble/ui_bundled:bubble_view",
+    "//ios/chrome/browser/bubble/ui_bundled:constants",
+    "//ios/chrome/browser/bubble/ui_bundled/guided_tour",
+    "//ios/chrome/browser/shared/coordinator/layout_guide",
+    "//ios/chrome/browser/shared/coordinator/layout_guide:layout_guide_scene_agent",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/coordinator/scene/state",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/browser/shared/ui/util",
+    "//ios/chrome/browser/shared/ui/util:util_swift",
     "//ios/chrome/test:test_support",
     "//ios/web/public/test",
     "//testing/gtest",

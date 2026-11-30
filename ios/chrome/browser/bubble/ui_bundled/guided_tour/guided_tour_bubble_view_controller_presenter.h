@@ -13,6 +13,9 @@
 @class GuidedTourBubbleViewControllerPresenter;
 enum class GuidedTourStep;
 
+// Margin kept between the bubble and the right edge of its bounding rect.
+extern const CGFloat kGuidedTourBubbleTrailingMargin;
+
 @protocol GuidedTourBubbleViewControllerPresenterDelegate
 // The anchor point for the bubble view, which may update as the views change
 // (e.g. after rotation).

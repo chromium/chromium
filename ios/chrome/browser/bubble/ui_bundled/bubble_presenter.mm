@@ -61,6 +61,7 @@
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
@@ -377,16 +378,8 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
     return;
   }
 
-  BubbleArrowDirection arrowDirection;
-  if (IsChromeNextIaEnabled()) {
-    arrowDirection = [self isBottomOmnibox] ? BubbleArrowDirectionDown
-                                            : BubbleArrowDirectionUp;
-
-  } else {
-    arrowDirection = IsSplitToolbarMode(self.rootViewController)
-                         ? BubbleArrowDirectionDown
-                         : BubbleArrowDirectionUp;
-  }
+  BubbleArrowDirection arrowDirection = [self toolsMenuArrowDirection];
+  BubbleAlignment alignment = [self toolsMenuAlignment];
   NSString* text = l10n_util::GetNSString(IDS_IOS_DEFAULT_PAGE_MODE_TIP);
   CGPoint toolsMenuAnchor = [self anchorPointToGuide:kToolsMenuGuide
                                            direction:arrowDirection];
@@ -397,7 +390,7 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
   BubbleViewControllerPresenter* presenter = [self
       presentBubbleForFeature:feature_engagement::kIPHDefaultSiteViewFeature
                     direction:arrowDirection
-                    alignment:BubbleAlignmentBottomOrTrailing
+                    alignment:alignment
                          text:text
         voiceOverAnnouncement:l10n_util::GetNSString(
                                   IDS_IOS_DEFAULT_PAGE_MODE_TIP_VOICE_OVER)
@@ -414,21 +407,8 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
   if (![self canPresentBubble]) {
     return;
   }
-  BubbleArrowDirection arrowDirection;
-  BubbleAlignment alignment;
-  if (IsChromeNextIaEnabled()) {
-    arrowDirection = [self isGuideAtBottom:kToolsMenuGuide]
-                         ? BubbleArrowDirectionDown
-                         : BubbleArrowDirectionUp;
-    alignment = [self isGuideAtLeading:kToolsMenuGuide]
-                    ? BubbleAlignmentTopOrLeading
-                    : BubbleAlignmentBottomOrTrailing;
-  } else {
-    arrowDirection = IsSplitToolbarMode(self.rootViewController)
-                         ? BubbleArrowDirectionDown
-                         : BubbleArrowDirectionUp;
-    alignment = BubbleAlignmentBottomOrTrailing;
-  }
+  BubbleArrowDirection arrowDirection = [self toolsMenuArrowDirection];
+  BubbleAlignment alignment = [self toolsMenuAlignment];
   NSString* text = l10n_util::GetNSString(IDS_IOS_WHATS_NEW_IPH_TEXT);
   CGPoint toolsMenuAnchor = [self anchorPointToGuide:kToolsMenuGuide
                                            direction:arrowDirection];
@@ -454,9 +434,7 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
   if (![self canPresentBubble]) {
     return;
   }
-  BubbleArrowDirection arrowDirection =
-      IsSplitToolbarMode(self.rootViewController) ? BubbleArrowDirectionDown
-                                                  : BubbleArrowDirectionUp;
+  BubbleArrowDirection arrowDirection = [self toolsMenuArrowDirection];
   NSString* text = l10n_util::GetNSString(
       IDS_IOS_PRICE_NOTIFICATIONS_PRICE_TRACK_TOAST_IPH_TEXT);
   CGPoint toolsMenuAnchor = [self anchorPointToGuide:kToolsMenuGuide
@@ -469,7 +447,7 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
       [self presentBubbleForFeature:
                 feature_engagement::kIPHPriceNotificationsWhileBrowsingFeature
                           direction:arrowDirection
-                          alignment:BubbleAlignmentBottomOrTrailing
+                          alignment:[self toolsMenuAlignment]
                                text:text
               voiceOverAnnouncement:text
                         anchorPoint:toolsMenuAnchor];
@@ -556,21 +534,8 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
     return;
   }
 
-  BubbleArrowDirection arrowDirection;
-  BubbleAlignment alignment;
-  if (IsChromeNextIaEnabled()) {
-    arrowDirection = [self isGuideAtBottom:kToolsMenuGuide]
-                         ? BubbleArrowDirectionDown
-                         : BubbleArrowDirectionUp;
-    alignment = [self isGuideAtLeading:kToolsMenuGuide]
-                    ? BubbleAlignmentTopOrLeading
-                    : BubbleAlignmentBottomOrTrailing;
-  } else {
-    arrowDirection = IsSplitToolbarMode(self.rootViewController)
-                         ? BubbleArrowDirectionDown
-                         : BubbleArrowDirectionUp;
-    alignment = BubbleAlignmentBottomOrTrailing;
-  }
+  BubbleArrowDirection arrowDirection = [self toolsMenuArrowDirection];
+  BubbleAlignment alignment = [self toolsMenuAlignment];
   NSString* text =
       l10n_util::GetNSString(IDS_IOS_SETTINGS_IN_OVERFLOW_MENU_IPH_TEXT);
 
@@ -1352,6 +1317,37 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
   bool isRTL = base::i18n::IsRTL();
   return isRTL ? (CGRectGetMidX(frameInView) > viewWidth / 2)
                : (CGRectGetMidX(frameInView) < viewWidth / 2);
+}
+
+// Returns whether the system vertical bar column is active (iPhone Duo folded),
+// where the vertical sidebar shows the tools menu button at either edge.
+- (BOOL)isVerticalBarColumnActive {
+  return !CGRectIsNull(VerticalBarColumnFrame(self.rootViewController.view));
+}
+
+// Returns whether bubbles pointing at the tools menu button follow where the
+// button is, rather than the Legacy toolbars' layout: in the Next IA, and while
+// the vertical bar column is active, where the vertical sidebar shows the
+// button at either edge.
+- (BOOL)isToolsMenuPositionDynamic {
+  return IsChromeNextIaEnabled() || [self isVerticalBarColumnActive];
+}
+
+// Returns the arrow direction of a bubble pointing at the tools menu button.
+- (BubbleArrowDirection)toolsMenuArrowDirection {
+  BOOL atBottom = [self isToolsMenuPositionDynamic]
+                      ? [self isGuideAtBottom:kToolsMenuGuide]
+                      : IsSplitToolbarMode(self.rootViewController);
+  return atBottom ? BubbleArrowDirectionDown : BubbleArrowDirectionUp;
+}
+
+// Returns the alignment of a bubble pointing at the tools menu button, which
+// extends away from the closer edge so that it fits.
+- (BubbleAlignment)toolsMenuAlignment {
+  return [self isToolsMenuPositionDynamic] &&
+                 [self isGuideAtLeading:kToolsMenuGuide]
+             ? BubbleAlignmentTopOrLeading
+             : BubbleAlignmentBottomOrTrailing;
 }
 
 // Returns the anchor point for a bubble with an `arrowDirection` pointing to a

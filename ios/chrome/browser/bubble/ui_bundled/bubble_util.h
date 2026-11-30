@@ -68,6 +68,11 @@ CGFloat FloatingArrowAlignmentOffset(CGFloat bounding_width,
 // default locale of the device to determine whether the language is RTL.
 bool IsInLeadingHalf(CGFloat x, CGFloat bounding_width);
 
+// Returns `anchor_x` moved, if needed, far enough from both edges of a
+// superview `bounding_width` wide for a default bubble anchored there to fit,
+// e.g. for an anchor view next to the screen's edge.
+CGFloat AnchorXKeepingBubbleOnScreen(CGFloat anchor_x, CGFloat bounding_width);
+
 }  // namespace bubble_util
 
 #endif  // IOS_CHROME_BROWSER_BUBBLE_UI_BUNDLED_BUBBLE_UTIL_H_

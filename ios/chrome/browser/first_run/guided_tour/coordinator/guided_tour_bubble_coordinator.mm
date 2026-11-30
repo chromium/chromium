@@ -4,7 +4,9 @@
 
 #import "ios/chrome/browser/first_run/guided_tour/coordinator/guided_tour_bubble_coordinator.h"
 
+#import "base/apple/foundation_util.h"
 #import "base/notreached.h"
+#import "ios/chrome/browser/bubble/ui_bundled/bubble_util.h"
 #import "ios/chrome/browser/bubble/ui_bundled/guided_tour/guided_tour_bubble_view_controller_presenter.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -12,6 +14,7 @@
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/legacy_toolbar_button.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util_mac.h"
@@ -87,9 +90,14 @@ const CGFloat kNTPTabGridPageControlCornerRadius = 13.0f;
     if (IsChromeNextIaEnabled()) {
       return [layoutGuideCenter referencedViewUnderName:kTabSwitcherGuide];
     }
-    LegacyToolbarButton* tabSwitcherButton = static_cast<LegacyToolbarButton*>(
-        [layoutGuideCenter referencedViewUnderName:kTabSwitcherGuide]);
-    return tabSwitcherButton.spotlightView;
+    UIView* tabSwitcherView =
+        [layoutGuideCenter referencedViewUnderName:kTabSwitcherGuide];
+    // The guide can also reference a button that isn't a Legacy toolbar's,
+    // e.g. the iPhone Duo vertical sidebar's, which has no spotlight view.
+    LegacyToolbarButton* tabSwitcherButton =
+        base::apple::ObjCCast<LegacyToolbarButton>(tabSwitcherView);
+    return tabSwitcherButton ? tabSwitcherButton.spotlightView
+                             : tabSwitcherView;
   } else if (_step == GuidedTourStep::kTabGridIncognito) {
     return [layoutGuideCenter
         referencedViewUnderName:kTabGridPageControlIncognitoGuide];
@@ -123,9 +131,18 @@ const CGFloat kNTPTabGridPageControlCornerRadius = 13.0f;
           self.baseViewController.view.bounds.size.width / 2) {
     anchorPointY = CGRectGetMidY(anchorView.frame);
   }
-  CGPoint anchorPoint = CGPointMake(anchorPointX, anchorPointY);
-
-  return [anchorView.superview convertPoint:anchorPoint toView:nil];
+  CGPoint anchorPoint =
+      [anchorView.superview convertPoint:CGPointMake(anchorPointX, anchorPointY)
+                                  toView:nil];
+  if (_step == GuidedTourStep::kNTP && [self isVerticalBarColumnActive]) {
+    // The sidebar's button is next to the screen's edge, so keep the anchor far
+    // enough from both edges for the bubble to fit, including the margin the
+    // presenter keeps on the right.
+    anchorPoint.x = bubble_util::AnchorXKeepingBubbleOnScreen(
+        anchorPoint.x, CGRectGetWidth(self.baseViewController.view.bounds) -
+                           kGuidedTourBubbleTrailingMargin);
+  }
+  return anchorPoint;
 }
 
 // Returns the title string used for this step's Bubble View.
@@ -175,16 +192,14 @@ const CGFloat kNTPTabGridPageControlCornerRadius = 13.0f;
 // to the bottom toolbar).
 - (BOOL)shouldPointArrowDown {
   if (_step == GuidedTourStep::kNTP) {
+    // The sidebar's tab grid button can be anywhere along its column.
+    if ([self isVerticalBarColumnActive]) {
+      return [self isAnchorViewInBottomHalf];
+    }
     return IsSplitToolbarMode(self.baseViewController);
   }
   if (_step == GuidedTourStep::kTabGridLongPress) {
-    UIView* anchorView = [self anchorView];
-    CGRect anchorFrameInBaseViewController =
-        [anchorView convertRect:[anchorView bounds]
-                         toView:self.baseViewController.view];
-    // Point arrow down if anchor view is on the bottom half of the screen.
-    return CGRectGetMidY(anchorFrameInBaseViewController) >
-           CGRectGetMidY(self.baseViewController.view.bounds);
+    return [self isAnchorViewInBottomHalf];
   }
   return NO;
 }
@@ -192,7 +207,10 @@ const CGFloat kNTPTabGridPageControlCornerRadius = 13.0f;
 // Returns the bubble alignment for each step.
 - (BubbleAlignment)bubbleAlignment {
   if (_step == GuidedTourStep::kNTP) {
-    return BubbleAlignmentBottomOrTrailing;
+    // Extend the bubble away from the sidebar's edge, which can be either.
+    return [self isVerticalBarColumnActive] && [self isAnchorViewInLeadingHalf]
+               ? BubbleAlignmentTopOrLeading
+               : BubbleAlignmentBottomOrTrailing;
   } else if (_step == GuidedTourStep::kTabGridIncognito) {
     return BubbleAlignmentTopOrLeading;
   } else if (_step == GuidedTourStep::kTabGridLongPress) {
@@ -204,23 +222,43 @@ const CGFloat kNTPTabGridPageControlCornerRadius = 13.0f;
         self.baseViewController.view.bounds.size.width / 2) {
       return BubbleAlignmentCenter;
     }
-
-    CGRect anchorFrameInBaseViewController =
-        [anchorView convertRect:[anchorView bounds]
-                         toView:self.baseViewController.view];
-
-    CGFloat screenCenterX = CGRectGetMidX(self.baseViewController.view.bounds);
-    CGFloat anchorFrameCenterX = CGRectGetMidX(anchorFrameInBaseViewController);
-
-    BOOL onLeadingHalfOfScreen =
-        EdgeLeadsEdge(anchorFrameCenterX, screenCenterX);
-    return onLeadingHalfOfScreen ? BubbleAlignmentTopOrLeading
-                                 : BubbleAlignmentBottomOrTrailing;
+    return [self isAnchorViewInLeadingHalf] ? BubbleAlignmentTopOrLeading
+                                            : BubbleAlignmentBottomOrTrailing;
   } else if (_step == GuidedTourStep::kTabGridTabGroup) {
     return BubbleAlignmentBottomOrTrailing;
   }
   NOTREACHED()
       << "Need to define the bubble alignment for each guided tour step";
+}
+
+// Returns whether the system vertical bar column is active (iPhone Duo folded),
+// where the NTP step points at the vertical sidebar's tab grid button, next to
+// either edge of the screen.
+// TODO(crbug.com/585252907): Present the bubble again when its arrow direction
+// or alignment would change while it shows, e.g. when the device rotates and
+// the sidebar moves to the other edge, as the presenter keeps those from
+// `-start`.
+- (BOOL)isVerticalBarColumnActive {
+  return !CGRectIsNull(VerticalBarColumnFrame(self.baseViewController.view));
+}
+
+// Returns the frame of the anchor view in the base view's coordinates.
+- (CGRect)anchorFrameInBaseView {
+  UIView* anchorView = [self anchorView];
+  return [anchorView convertRect:anchorView.bounds
+                          toView:self.baseViewController.view];
+}
+
+// Returns whether the anchor view is in the bottom half of the base view.
+- (BOOL)isAnchorViewInBottomHalf {
+  return CGRectGetMidY([self anchorFrameInBaseView]) >
+         CGRectGetMidY(self.baseViewController.view.bounds);
+}
+
+// Returns whether the anchor view is in the leading half of the base view.
+- (BOOL)isAnchorViewInLeadingHalf {
+  return EdgeLeadsEdge(CGRectGetMidX([self anchorFrameInBaseView]),
+                       CGRectGetMidX(self.baseViewController.view.bounds));
 }
 
 // Returns a UIView that needs to be cut out of the blur background.

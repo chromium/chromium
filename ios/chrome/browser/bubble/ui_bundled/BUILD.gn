@@ -63,6 +63,7 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/shared/ui/util:omnibox_util",
     "//ios/chrome/browser/shared/ui/util:util_swift",
+    "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
     "//ios/chrome/browser/url_loading/model",
     "//ios/chrome/common/ui/util",
     "//ios/web/public",
@@ -144,6 +145,7 @@ source_set("unit_tests") {
     "//ios/web/public/test",
     "//testing/gmock",
     "//testing/gtest",
+    "//third_party/ocmock",
   ]
   frameworks = [ "CoreGraphics.framework" ]
 }

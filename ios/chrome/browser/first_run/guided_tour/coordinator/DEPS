@@ -4,3 +4,11 @@ include_rules = [
   "+ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/legacy_toolbar_button.h",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "^guided_tour_bubble_coordinator\\.mm$": [
+    # keep-sorted start
+    "+ios/chrome/browser/bubble/ui_bundled/bubble_util.h",
+    # keep-sorted end
+  ],
+}

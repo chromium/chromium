@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_util.h"
 
+#import <algorithm>
 #import <ostream>
 
 #import "base/check_op.h"
@@ -373,6 +374,15 @@ bool IsInLeadingHalf(CGFloat x, CGFloat bounding_width, bool is_rtl) {
 
 bool IsInLeadingHalf(CGFloat x, CGFloat bounding_width) {
   return IsInLeadingHalf(x, bounding_width, base::i18n::IsRTL());
+}
+
+CGFloat AnchorXKeepingBubbleOnScreen(CGFloat anchor_x, CGFloat bounding_width) {
+  // Accounts for subpixel rounding in `LeadingDistance`.
+  constexpr CGFloat kSubpixelRoundingMargin = 1.0;
+  CGFloat min_anchor_x =
+      BubbleDefaultAlignmentOffset() + kSubpixelRoundingMargin;
+  CGFloat max_anchor_x = bounding_width - min_anchor_x;
+  return std::max(min_anchor_x, std::min(anchor_x, max_anchor_x));
 }
 
 }  // namespace bubble_util
