@@ -11,7 +11,7 @@ namespace policy {
 namespace {
 
 std::vector<std::unique_ptr<ManagementStatusProvider>>
-GetManagementStatusProviders(ProfileIOS* profile) {
+GetManagementStatusProviders(ProfilePolicyConnector* policy_connector) {
   std::vector<std::unique_ptr<ManagementStatusProvider>> providers;
   providers.emplace_back(
       std::make_unique<BrowserCloudManagementStatusProvider>());
@@ -20,18 +20,21 @@ GetManagementStatusProviders(ProfileIOS* profile) {
   providers.emplace_back(
       std::make_unique<LocalDomainBrowserManagementStatusProvider>());
   providers.emplace_back(
-      std::make_unique<ProfileCloudManagementStatusProvider>(profile));
+      std::make_unique<ProfileCloudManagementStatusProvider>(policy_connector));
   providers.emplace_back(
-      std::make_unique<LocalTestPolicyUserManagementProvider>(profile));
+      std::make_unique<LocalTestPolicyUserManagementProvider>(
+          policy_connector));
   providers.emplace_back(
-      std::make_unique<LocalTestPolicyBrowserManagementProvider>(profile));
+      std::make_unique<LocalTestPolicyBrowserManagementProvider>(
+          policy_connector));
   return providers;
 }
 
 }  // namespace
 
-BrowserManagementService::BrowserManagementService(ProfileIOS* profile)
-    : ManagementService(GetManagementStatusProviders(profile)) {}
+BrowserManagementService::BrowserManagementService(
+    ProfilePolicyConnector* policy_connector)
+    : ManagementService(GetManagementStatusProviders(policy_connector)) {}
 
 BrowserManagementService::~BrowserManagementService() = default;
 

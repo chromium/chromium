@@ -26,7 +26,8 @@ BrowserManagementServiceFactory::BrowserManagementServiceFactory(PassKey key)
 std::unique_ptr<KeyedService>
 BrowserManagementServiceFactory::BuildServiceInstanceFor(
     ProfileIOS& profile) const {
-  return std::make_unique<BrowserManagementService>(&profile);
+  return std::make_unique<BrowserManagementService>(
+      profile.GetPolicyConnector());
 }
 
 }  // namespace policy

@@ -11,18 +11,8 @@
 #import "ios/chrome/browser/policy/model/browser_policy_connector_ios.h"
 #import "ios/chrome/browser/policy/model/profile_policy_connector.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 
 namespace policy {
-
-namespace {
-
-bool IsProfileManaged(ProfileIOS* profile) {
-  return profile && profile->GetPolicyConnector() &&
-         profile->GetPolicyConnector()->IsManaged();
-}
-
-}  // namespace
 
 BrowserCloudManagementStatusProvider::BrowserCloudManagementStatusProvider() =
     default;
@@ -77,35 +67,35 @@ LocalDomainBrowserManagementStatusProvider::FetchAuthority() {
 }
 
 ProfileCloudManagementStatusProvider::ProfileCloudManagementStatusProvider(
-    ProfileIOS* profile)
-    : profile_(profile) {}
+    ProfilePolicyConnector* policy_connector)
+    : policy_connector_(policy_connector) {}
 
 ProfileCloudManagementStatusProvider::~ProfileCloudManagementStatusProvider() =
     default;
 
 policy::EnterpriseManagementAuthority
 ProfileCloudManagementStatusProvider::FetchAuthority() {
-  if (IsProfileManaged(profile_)) {
+  if (policy_connector_ && policy_connector_->IsManaged()) {
     return policy::EnterpriseManagementAuthority::CLOUD;
   }
   return policy::EnterpriseManagementAuthority::NONE;
 }
 
 LocalTestPolicyUserManagementProvider::LocalTestPolicyUserManagementProvider(
-    ProfileIOS* profile)
-    : profile_(profile) {}
+    ProfilePolicyConnector* policy_connector)
+    : policy_connector_(policy_connector) {}
 
 LocalTestPolicyUserManagementProvider::
     ~LocalTestPolicyUserManagementProvider() = default;
 
 policy::EnterpriseManagementAuthority
 LocalTestPolicyUserManagementProvider::FetchAuthority() {
-  if (!profile_ || !profile_->GetPolicyConnector() ||
-      !profile_->GetPolicyConnector()->IsUsingLocalTestPolicyProvider()) {
+  if (!policy_connector_ ||
+      !policy_connector_->IsUsingLocalTestPolicyProvider()) {
     return policy::EnterpriseManagementAuthority::NONE;
   }
   for (const auto& [_, entry] :
-       profile_->GetPolicyConnector()->GetPolicyService()->GetPolicies(
+       policy_connector_->GetPolicyService()->GetPolicies(
            policy::PolicyNamespace(policy::POLICY_DOMAIN_CHROME,
                                    std::string()))) {
     if (entry.scope == policy::POLICY_SCOPE_USER &&
@@ -117,20 +107,21 @@ LocalTestPolicyUserManagementProvider::FetchAuthority() {
 }
 
 LocalTestPolicyBrowserManagementProvider::
-    LocalTestPolicyBrowserManagementProvider(ProfileIOS* profile)
-    : profile_(profile) {}
+    LocalTestPolicyBrowserManagementProvider(
+        ProfilePolicyConnector* policy_connector)
+    : policy_connector_(policy_connector) {}
 
 LocalTestPolicyBrowserManagementProvider::
     ~LocalTestPolicyBrowserManagementProvider() = default;
 
 policy::EnterpriseManagementAuthority
 LocalTestPolicyBrowserManagementProvider::FetchAuthority() {
-  if (!profile_ || !profile_->GetPolicyConnector() ||
-      !profile_->GetPolicyConnector()->IsUsingLocalTestPolicyProvider()) {
+  if (!policy_connector_ ||
+      !policy_connector_->IsUsingLocalTestPolicyProvider()) {
     return policy::EnterpriseManagementAuthority::NONE;
   }
   for (const auto& [_, entry] :
-       profile_->GetPolicyConnector()->GetPolicyService()->GetPolicies(
+       policy_connector_->GetPolicyService()->GetPolicies(
            policy::PolicyNamespace(policy::POLICY_DOMAIN_CHROME,
                                    std::string()))) {
     if (entry.scope == policy::POLICY_SCOPE_MACHINE &&

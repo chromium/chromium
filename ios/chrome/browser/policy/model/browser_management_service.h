@@ -8,7 +8,7 @@
 #import "components/keyed_service/core/keyed_service.h"
 #import "components/policy/core/common/management/management_service.h"
 
-class ProfileIOS;
+class ProfilePolicyConnector;
 
 namespace policy {
 
@@ -17,7 +17,11 @@ namespace policy {
 // //components/policy/core/common/management/management_service.md
 class BrowserManagementService : public ManagementService, public KeyedService {
  public:
-  explicit BrowserManagementService(ProfileIOS* profile);
+  // `policy_connector` is the policy connector of the profile whose management
+  // state is reported. It may be null in tests (e.g. for a `TestProfileIOS`
+  // built without one), in which case the management state from the profile
+  // and from chrome://policy/test is not reported.
+  explicit BrowserManagementService(ProfilePolicyConnector* policy_connector);
   ~BrowserManagementService() override;
 };
 

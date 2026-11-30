@@ -8,7 +8,7 @@
 #import "base/memory/raw_ptr.h"
 #import "components/policy/core/common/management/management_service.h"
 
-class ProfileIOS;
+class ProfilePolicyConnector;
 
 // TODO (crbug.com/1238355): Add unit tests for this file.
 
@@ -50,7 +50,8 @@ class LocalDomainBrowserManagementStatusProvider final
 class ProfileCloudManagementStatusProvider final
     : public policy::ManagementStatusProvider {
  public:
-  explicit ProfileCloudManagementStatusProvider(ProfileIOS* profile);
+  explicit ProfileCloudManagementStatusProvider(
+      ProfilePolicyConnector* policy_connector);
   ~ProfileCloudManagementStatusProvider() final;
 
  protected:
@@ -58,13 +59,16 @@ class ProfileCloudManagementStatusProvider final
   policy::EnterpriseManagementAuthority FetchAuthority() final;
 
  private:
-  raw_ptr<ProfileIOS> profile_;
+  // Policy connector of the profile. Outlives this provider; may be null in
+  // tests.
+  raw_ptr<ProfilePolicyConnector> policy_connector_;
 };
 
 class LocalTestPolicyUserManagementProvider final
     : public policy::ManagementStatusProvider {
  public:
-  explicit LocalTestPolicyUserManagementProvider(ProfileIOS* profile);
+  explicit LocalTestPolicyUserManagementProvider(
+      ProfilePolicyConnector* policy_connector);
   ~LocalTestPolicyUserManagementProvider() final;
 
  protected:
@@ -72,13 +76,16 @@ class LocalTestPolicyUserManagementProvider final
   policy::EnterpriseManagementAuthority FetchAuthority() final;
 
  private:
-  raw_ptr<ProfileIOS> profile_;
+  // Policy connector of the profile. Outlives this provider; may be null in
+  // tests.
+  raw_ptr<ProfilePolicyConnector> policy_connector_;
 };
 
 class LocalTestPolicyBrowserManagementProvider final
     : public policy::ManagementStatusProvider {
  public:
-  explicit LocalTestPolicyBrowserManagementProvider(ProfileIOS* profile);
+  explicit LocalTestPolicyBrowserManagementProvider(
+      ProfilePolicyConnector* policy_connector);
   ~LocalTestPolicyBrowserManagementProvider() final;
 
  protected:
@@ -86,7 +93,9 @@ class LocalTestPolicyBrowserManagementProvider final
   policy::EnterpriseManagementAuthority FetchAuthority() final;
 
  private:
-  raw_ptr<ProfileIOS> profile_;
+  // Policy connector of the profile. Outlives this provider; may be null in
+  // tests.
+  raw_ptr<ProfilePolicyConnector> policy_connector_;
 };
 
 }  // namespace policy

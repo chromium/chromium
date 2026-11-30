@@ -48,7 +48,7 @@ class MockBinaryUploadRequest : public BinaryUploadRequest {
 class MockBrowserManagementService : public policy::BrowserManagementService {
  public:
   explicit MockBrowserManagementService(ProfileIOS& profile)
-      : policy::BrowserManagementService(&profile) {}
+      : policy::BrowserManagementService(profile.GetPolicyConnector()) {}
 };
 
 }  // namespace
