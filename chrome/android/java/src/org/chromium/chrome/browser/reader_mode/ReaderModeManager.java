@@ -862,7 +862,7 @@ public class ReaderModeManager extends TabWebContentsUserData
      * @return Whether Reader mode and its new UI are enabled.
      */
     public static boolean isEnabled() {
-        return CommandLine.getInstance().hasSwitch(ChromeSwitches.ENABLE_DOM_DISTILLER)
+        return CommandLine.getInstance().hasSwitch(ChromeSwitches.ENABLE_WEB_DISTILLER)
                 && !CommandLine.getInstance()
                         .hasSwitch(ChromeSwitches.DISABLE_READER_MODE_BOTTOM_BAR)
                 && ReaderModeTabUtils.isDistillerHeuristicsEnabled();

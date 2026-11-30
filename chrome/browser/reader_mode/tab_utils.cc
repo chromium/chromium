@@ -39,9 +39,10 @@
 #include "chrome/browser/android/tab_android.h"
 #endif
 
+namespace reader_mode {
+
 namespace {
 
-using reader_mode::ReaderModeServiceFactory;
 using web_distiller::DistilledArticleProto;
 using web_distiller::DistillerPage;
 using web_distiller::SourcePageHandle;
@@ -264,3 +265,5 @@ void RunHeuristicsOnWebContents(content::WebContents* web_contents,
                          std::move(callback), false)),
       ISOLATED_WORLD_ID_CHROME_INTERNAL);
 }
+
+}  // namespace reader_mode

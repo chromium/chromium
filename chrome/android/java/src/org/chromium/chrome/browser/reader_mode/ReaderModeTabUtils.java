@@ -25,7 +25,7 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.url.GURL;
 
 /** A helper class for using Reader Mode. */
-@JNINamespace("android")
+@JNINamespace("reader_mode::android")
 @NullMarked
 public class ReaderModeTabUtils {
     /** Triggering heuristics encoded in native enum DistillerHeuristicsType. */

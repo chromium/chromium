@@ -26,7 +26,7 @@
 using base::android::JavaRef;
 using base::android::ScopedJavaLocalRef;
 
-namespace android {
+namespace reader_mode::android {
 
 static void JNI_ReaderModeTabUtils_DistillCurrentPageAndViewIfSuccessful(
     JNIEnv* env,
@@ -34,7 +34,7 @@ static void JNI_ReaderModeTabUtils_DistillCurrentPageAndViewIfSuccessful(
     base::OnceCallback<void(bool)> callback) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);
-  ::DistillCurrentPageAndViewIfSuccessful(web_contents, std::move(callback));
+  DistillCurrentPageAndViewIfSuccessful(web_contents, std::move(callback));
 }
 
 static void JNI_ReaderModeTabUtils_DistillCurrentPage(
@@ -42,7 +42,7 @@ static void JNI_ReaderModeTabUtils_DistillCurrentPage(
     const JavaRef<jobject>& j_source_web_contents) {
   content::WebContents* source_web_contents =
       content::WebContents::FromJavaWebContents(j_source_web_contents);
-  ::DistillCurrentPage(source_web_contents);
+  DistillCurrentPage(source_web_contents);
 }
 
 static void JNI_ReaderModeTabUtils_DistillAndView(
@@ -53,7 +53,7 @@ static void JNI_ReaderModeTabUtils_DistillAndView(
       content::WebContents::FromJavaWebContents(j_source_web_contents);
   content::WebContents* destination_web_contents =
       content::WebContents::FromJavaWebContents(j_destination_web_contents);
-  ::DistillAndView(source_web_contents, destination_web_contents);
+  DistillAndView(source_web_contents, destination_web_contents);
 }
 
 static std::u16string
@@ -92,6 +92,6 @@ static void JNI_ReaderModeTabUtils_SetInterceptNavigationDelegate(
           env, delegate));
 }
 
-}  // namespace android
+}  // namespace reader_mode::android
 
 DEFINE_JNI(ReaderModeTabUtils)

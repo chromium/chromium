@@ -11,6 +11,8 @@ namespace content {
 class WebContents;
 }  // namespace content
 
+namespace reader_mode {
+
 // Distills the current WebContents, waits for the result and continues to the
 // Viewer via a navigation if successful. This does not create any web
 // contents, or take ownership of the `web_contents` passed in.
@@ -32,5 +34,7 @@ void DistillAndView(content::WebContents* source_web_contents,
 // it's suitable for reader mode. Returns the result through `callback`.
 void RunHeuristicsOnWebContents(content::WebContents* web_contents,
                                 base::OnceCallback<void(bool)> callback);
+
+}  // namespace reader_mode
 
 #endif  // CHROME_BROWSER_READER_MODE_TAB_UTILS_H_

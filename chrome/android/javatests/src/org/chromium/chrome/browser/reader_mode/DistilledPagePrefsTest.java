@@ -76,7 +76,7 @@ public class DistilledPagePrefsTest {
 
     @Test
     @SmallTest
-    @Feature({"DomDistiller"})
+    @Feature({"ReaderMode"})
     public void testGetAndSetUserPrefTheme() {
         // Check the default theme.
         Assert.assertEquals(Theme.LIGHT, getTheme());
@@ -91,7 +91,7 @@ public class DistilledPagePrefsTest {
 
     @Test
     @SmallTest
-    @Feature({"DomDistiller"})
+    @Feature({"ReaderMode"})
     public void testSingleObserverTheme() throws InterruptedException {
         TestingObserver testObserver = new TestingObserver();
         addObserver(testObserver);
@@ -105,7 +105,7 @@ public class DistilledPagePrefsTest {
 
     @Test
     @SmallTest
-    @Feature({"DomDistiller"})
+    @Feature({"ReaderMode"})
     public void testMultipleObserversTheme() throws InterruptedException {
         TestingObserver testObserverOne = new TestingObserver();
         addObserver(testObserverOne);
@@ -130,7 +130,7 @@ public class DistilledPagePrefsTest {
 
     @Test
     @SmallTest
-    @Feature({"DomDistiller"})
+    @Feature({"ReaderMode"})
     public void testGetAndSetFontFamily() {
         // Check the default font family.
         Assert.assertEquals(FontFamily.SANS_SERIF, getFontFamily());
@@ -141,7 +141,7 @@ public class DistilledPagePrefsTest {
 
     @Test
     @SmallTest
-    @Feature({"DomDistiller"})
+    @Feature({"ReaderMode"})
     public void testSingleObserverFontFamily() throws InterruptedException {
         TestingObserver testObserver = new TestingObserver();
         addObserver(testObserver);
@@ -155,7 +155,7 @@ public class DistilledPagePrefsTest {
 
     @Test
     @SmallTest
-    @Feature({"DomDistiller"})
+    @Feature({"ReaderMode"})
     public void testMultipleObserversFontFamily() throws InterruptedException {
         TestingObserver testObserverOne = new TestingObserver();
         addObserver(testObserverOne);
@@ -180,7 +180,7 @@ public class DistilledPagePrefsTest {
 
     @Test
     @SmallTest
-    @Feature({"DomDistiller"})
+    @Feature({"ReaderMode"})
     public void testGetAndSetFontScaling() {
         // Check the default font scaling.
         Assert.assertEquals(1.0, getFontScaling(), EPSILON);
@@ -191,7 +191,7 @@ public class DistilledPagePrefsTest {
 
     @Test
     @SmallTest
-    @Feature({"DomDistiller"})
+    @Feature({"ReaderMode"})
     public void testSingleObserverFontScaling() throws InterruptedException {
         TestingObserver testObserver = new TestingObserver();
         addObserver(testObserver);
@@ -205,7 +205,7 @@ public class DistilledPagePrefsTest {
 
     @Test
     @SmallTest
-    @Feature({"DomDistiller"})
+    @Feature({"ReaderMode"})
     public void testMultipleObserversFontScaling() throws InterruptedException {
         TestingObserver testObserverOne = new TestingObserver();
         addObserver(testObserverOne);
@@ -230,7 +230,7 @@ public class DistilledPagePrefsTest {
 
     @Test
     @SmallTest
-    @Feature({"DomDistiller"})
+    @Feature({"ReaderMode"})
     public void testRepeatedAddAndDeleteObserver() {
         TestingObserver test = new TestingObserver();
 
@@ -247,7 +247,7 @@ public class DistilledPagePrefsTest {
 
     @Test
     @SmallTest
-    @Feature({"DomDistiller"})
+    @Feature({"ReaderMode"})
     public void testGetAndSetLinksEnabled() {
         // Check the default links enabled.
         Assert.assertTrue(getLinksEnabled());

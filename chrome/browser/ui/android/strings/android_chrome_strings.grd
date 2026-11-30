@@ -3203,7 +3203,7 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
         Refreshing page
       </message>
 
-      <!-- DOM Distiller strings -->
+      <!-- Reader Mode strings -->
       <message name="IDS_DARK_MODE" desc="Title of button that will change theme of distilled pages to dark mode.">
         Dark
       </message>
