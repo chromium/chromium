@@ -96,6 +96,7 @@ void DeviceStatisticsRequestImpl::AccessTokenFetchComplete(
             "per day."
           data: "The user identifier."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://clients4.google.com/chrome-sync"
           internal {
             contacts {
               email: "treib@chromium.org"

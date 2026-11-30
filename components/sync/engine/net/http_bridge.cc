@@ -218,6 +218,7 @@ void HttpBridge::MakeAsynchronousPost() {
             "The device and user identifiers, along with any profile data that "
             "is changing."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://clients4.google.com/chrome-sync"
         }
         policy {
           cookies_allowed: NO

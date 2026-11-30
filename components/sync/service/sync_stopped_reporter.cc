@@ -99,6 +99,7 @@ void SyncStoppedReporter::ReportSyncStopped(const std::string& access_token,
           trigger: "User disables sync."
           data: "Sync device identifier and metadata."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://clients4.google.com/chrome-sync"
         }
         policy {
           cookies_allowed: NO

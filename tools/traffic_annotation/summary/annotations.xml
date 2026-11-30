@@ -195,8 +195,8 @@ Refer to README.md for content description and update process.
  <item id="ssl_name_mismatch_lookup" added_in_milestone="62" content_hash_code="0741f830" os_list="linux,windows,chromeos,android" file_path="components/security_interstitials/content/common_name_mismatch_handler.cc" />
  <item id="stream_packet_socket" added_in_milestone="84" content_hash_code="034904c2" os_list="linux,windows,chromeos,android" file_path="remoting/protocol/stream_packet_socket.cc" />
  <item id="sync_file_system" added_in_milestone="62" content_hash_code="0691e93f" os_list="linux,windows,chromeos" file_path="chrome/browser/sync_file_system/drive_backend/sync_engine.cc" />
- <item id="sync_http_bridge" added_in_milestone="62" content_hash_code="01f587fa" os_list="linux,windows,chromeos,android" file_path="components/sync/engine/net/http_bridge.cc" />
- <item id="sync_stop_reporter" added_in_milestone="62" content_hash_code="036444c2" os_list="linux,windows,chromeos,android" file_path="components/sync/service/sync_stopped_reporter.cc" />
+ <item id="sync_http_bridge" added_in_milestone="62" content_hash_code="04381d2d" os_list="linux,windows,chromeos,android" file_path="components/sync/engine/net/http_bridge.cc" />
+ <item id="sync_stop_reporter" added_in_milestone="62" content_hash_code="045290b8" os_list="linux,windows,chromeos,android" file_path="components/sync/service/sync_stopped_reporter.cc" />
  <item id="test" added_in_milestone="62" reserved="1" os_list="linux,windows" file_path="" />
  <item id="test_partial" added_in_milestone="62" reserved="1" os_list="linux,windows" file_path="" />
  <item id="tethering_handler_socket" added_in_milestone="65" content_hash_code="000f0cb8" os_list="linux,windows,chromeos,android" file_path="content/browser/devtools/protocol/tethering_handler.cc" />
@@ -481,7 +481,7 @@ Refer to README.md for content description and update process.
  <item id="private_ai_get_token" added_in_milestone="144" content_hash_code="001d963d" os_list="linux,windows,chromeos,android" file_path="components/private_ai/phosphor/config_http.cc" />
  <item id="metrics_report_private_metrics" added_in_milestone="144" content_hash_code="0811746a" os_list="linux,windows,android,chromeos" file_path="components/metrics/net/net_metrics_log_uploader.cc" />
  <item id="scam_detection_model_execution" added_in_milestone="145" content_hash_code="00530fb3" os_list="linux,windows,android,chromeos" file_path="components/optimization_guide/core/model_execution/remote_model_execution_common.cc" />
- <item id="sync_device_statistics_metrics" added_in_milestone="145" content_hash_code="06d02833" os_list="linux,windows,android,chromeos" file_path="components/sync/service/device_statistics_request_impl.cc" />
+ <item id="sync_device_statistics_metrics" added_in_milestone="145" content_hash_code="00bfca04" os_list="linux,windows,android,chromeos" file_path="components/sync/service/device_statistics_request_impl.cc" />
  <item id="isolated_web_app_throttle" added_in_milestone="145" content_hash_code="02d57891" os_list="linux,windows,chromeos" file_path="chrome/browser/web_applications/isolated_web_apps/iwa_permissions_policy_cache.cc" />
  <item id="wallet_http_request" added_in_milestone="146" content_hash_code="07ea6945" os_list="linux,windows,android,chromeos" file_path="components/wallet/core/browser/network/wallet_http_client_impl.cc" />
  <item id="gemini_antiscam_protection_model_execution" added_in_milestone="146" content_hash_code="00ef3bc0" os_list="linux,windows,android,chromeos" file_path="components/optimization_guide/core/model_execution/remote_model_execution_common.cc" />
