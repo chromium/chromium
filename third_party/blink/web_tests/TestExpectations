@@ -8684,3 +8684,6 @@ crbug.com/591308525 [ Debug Linux ] external/wpt/resource-timing/resource_nested
 crbug.com/591307908 [ Debug Linux ] external/wpt/scroll-animations/scroll-timelines/scroll-animation-effect-phases.tentative.html [ Failure Pass ]
 crbug.com/591308488 [ Debug Linux ] external/wpt/encoding/unsupported-labels.window.html [ Crash Pass ]
 crbug.com/580249385 external/wpt/webmcp/declarative/executeTool-respondWith-reject.https.html [ Failure Pass Timeout ]
+
+# Gardener 2026-11-30
+crbug.com/591849311 [ Debug Linux ] external/wpt/webrtc/RTCIceConnectionState-candidate-pair.https.html [ Failure Pass ]
