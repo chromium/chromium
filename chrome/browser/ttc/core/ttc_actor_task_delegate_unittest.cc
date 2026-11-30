@@ -37,17 +37,24 @@ TEST_F(TtcActorTaskDelegateTest, GrantsNavigationConfirmation) {
   EXPECT_TRUE(response->result->get_permission_granted());
 }
 
-TEST_F(TtcActorTaskDelegateTest, DeclinesUserConfirmationDialog) {
+class TtcActorTaskDelegateUserConfirmationTest
+    : public TtcActorTaskDelegateTest,
+      public testing::WithParamInterface<bool> {};
+
+TEST_P(TtcActorTaskDelegateUserConfirmationTest, GrantsUserConfirmationDialog) {
   base::test::TestFuture<webui_mojom::UserConfirmationDialogResponsePtr> future;
   delegate_.RequestToShowUserConfirmationDialog(
-      kTaskId, kOrigin, /*for_blocklisted_origin=*/false, future.GetCallback());
+      kTaskId, kOrigin, /*for_blocklisted_origin=*/GetParam(),
+      future.GetCallback());
 
   webui_mojom::UserConfirmationDialogResponsePtr response = future.Take();
-  ASSERT_TRUE(response->result->is_error_reason());
-  EXPECT_EQ(
-      response->result->get_error_reason(),
-      webui_mojom::ConfirmationRequestErrorReason::kRequestPromiseNoSubscriber);
+  ASSERT_TRUE(response->result->is_permission_granted());
+  EXPECT_TRUE(response->result->get_permission_granted());
 }
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         TtcActorTaskDelegateUserConfirmationTest,
+                         testing::Bool());
 
 }  // namespace
 }  // namespace ttc

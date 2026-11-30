@@ -3,25 +3,33 @@
 // found in the LICENSE file.
 
 // Tests of which sites TTC tools may act on or navigate to, e.g. per the actor
-// safety lists, enterprise policy or navigation gating.
+// safety lists, enterprise policy, navigation gating and sensitive sites.
 
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 
+#include "base/check_deref.h"
+#include "base/command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/tools/get_screenshot_tool_request.h"
 #include "chrome/browser/actor/tools/open_url_tool_request.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ttc/core/session_controller.h"
+#include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/test_utils.h"
+#include "chrome/browser/ttc/core/ttc_actor_task_delegate.h"
 #include "chrome/browser/ttc/core/ttc_core_browser_test_base.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_switches.h"
 #include "components/actor/core/safety_list_manager.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
@@ -33,8 +41,10 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace ttc {
 
@@ -260,6 +270,126 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicyNavigationGatingBrowserTest,
   // kTriggeredNavigationBlocked.
   EXPECT_TRUE(future.Take().Ok());
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), new_origin_url);
+}
+
+// Returns an `open_url` tool request for `url`, in the current tab.
+ToolRequest MakeOpenUrlRequest(const GURL& url) {
+  ToolRequest tool_request;
+  tool_request.name = std::string(actor::OpenUrlToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam, url.spec());
+  tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, false);
+  return tool_request;
+}
+
+// A `TtcActorTaskDelegate` that records user confirmation dialog requests, and
+// answers them as `TtcActorTaskDelegate` does.
+class MockTtcActorTaskDelegate : public TtcActorTaskDelegate {
+ public:
+  MockTtcActorTaskDelegate() {
+    ON_CALL(*this, RequestToShowUserConfirmationDialog)
+        .WillByDefault([this](actor::TaskId task_id,
+                              const url::Origin& navigation_origin,
+                              bool for_blocklisted_origin,
+                              UserConfirmationDialogCallback callback) {
+          TtcActorTaskDelegate::RequestToShowUserConfirmationDialog(
+              task_id, navigation_origin, for_blocklisted_origin,
+              std::move(callback));
+        });
+  }
+
+  MOCK_METHOD(void,
+              RequestToShowUserConfirmationDialog,
+              (actor::TaskId task_id,
+               const url::Origin& navigation_origin,
+               bool for_blocklisted_origin,
+               UserConfirmationDialogCallback callback),
+              (override));
+};
+
+// Marks foo.com as a sensitive site, for which the actor framework asks the
+// task's delegate for the user's confirmation before acting on it.
+class TtcSitePolicySensitiveSiteBrowserTest
+    : public TtcSitePolicyNavigationGatingBrowserTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    TtcSitePolicyNavigationGatingBrowserTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitchASCII(actor::switches::kActorSensitiveSites,
+                                    "https://foo.com");
+  }
+
+ protected:
+  // Starts a session whose actor task uses `mock_delegate_` as its delegate.
+  SessionController& StartSessionWithMockDelegate() {
+    ttc_service().StartSession();
+    auto& session_controller = static_cast<SessionControllerImpl&>(
+        CHECK_DEREF(ttc_service().session_controller()));
+    actor::ActorTask& actor_task =
+        CHECK_DEREF(CHECK_DEREF(actor::ActorKeyedService::Get(profile()))
+                        .GetTask(session_controller.GetActorTaskId()));
+    actor_task.SetDelegateForTesting(mock_delegate_.GetWeakPtr());
+    return session_controller;
+  }
+
+  testing::StrictMock<MockTtcActorTaskDelegate> mock_delegate_;
+};
+
+// Ensures that `open_url` navigates to a sensitive site, granting the user
+// confirmation without asking the user.
+IN_PROC_BROWSER_TEST_F(TtcSitePolicySensitiveSiteBrowserTest,
+                       OpenUrlNavigatesToSensitiveSite) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("example.com", "/title1.html")));
+  SessionController& session_controller = StartSessionWithMockDelegate();
+
+  const GURL sensitive_url =
+      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html");
+  EXPECT_CALL(mock_delegate_,
+              RequestToShowUserConfirmationDialog(
+                  testing::_, url::Origin::Create(sensitive_url),
+                  /*for_blocklisted_origin=*/true, testing::_));
+
+  base::test::TestFuture<ToolResponse> future;
+  ProcessToolCall(&session_controller, MakeOpenUrlRequest(sensitive_url),
+                  future.GetCallback());
+
+  EXPECT_TRUE(future.Take().Ok());
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), sensitive_url);
+}
+
+// Ensures that a page action on a sensitive site, which the session started on,
+// runs, granting the user confirmation without asking the user.
+IN_PROC_BROWSER_TEST_F(TtcSitePolicySensitiveSiteBrowserTest,
+                       ClickElementOnSensitiveSite) {
+  const GURL sensitive_url = embedded_https_test_server().GetURL(
+      "foo.com", "/actor/page_with_clickable_element.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), sensitive_url));
+  ASSERT_EQ(false, content::EvalJs(web_contents(), "button_clicked"));
+  SessionController& session_controller = StartSessionWithMockDelegate();
+
+  std::optional<int> button_id = content::GetDOMNodeId(
+      *web_contents()->GetPrimaryMainFrame(), "button#clickable");
+  ASSERT_TRUE(button_id);
+  std::string document_id =
+      optimization_guide::DocumentIdentifierUserData::
+          GetOrCreateForCurrentDocument(web_contents()->GetPrimaryMainFrame())
+              ->serialized_token();
+  EXPECT_CALL(mock_delegate_,
+              RequestToShowUserConfirmationDialog(
+                  testing::_, url::Origin::Create(sensitive_url),
+                  /*for_blocklisted_origin=*/true, testing::_));
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name = "click_element";
+  tool_request.arguments.Set("node_id", base::DictValue()
+                                            .Set("document_id", document_id)
+                                            .Set("dom_node_id", *button_id));
+  ProcessToolCall(&session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  EXPECT_TRUE(future.Take().Ok());
+  EXPECT_EQ(true, content::EvalJs(web_contents(), "button_clicked"));
 }
 
 }  // namespace

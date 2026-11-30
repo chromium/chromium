@@ -46,10 +46,9 @@ void TtcActorTaskDelegate::RequestToShowUserConfirmationDialog(
     const url::Origin& navigation_origin,
     bool for_blocklisted_origin,
     UserConfirmationDialogCallback callback) {
-  // An error is reported rather than a denial, since the user was never asked.
   auto response = webui_mojom::UserConfirmationDialogResponse::New();
-  response->result = webui_mojom::ConfirmationRequestResult::NewErrorReason(
-      webui_mojom::ConfirmationRequestErrorReason::kRequestPromiseNoSubscriber);
+  response->result =
+      webui_mojom::ConfirmationRequestResult::NewPermissionGranted(true);
   std::move(callback).Run(std::move(response));
 }
 

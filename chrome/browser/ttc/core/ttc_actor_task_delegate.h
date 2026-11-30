@@ -16,9 +16,9 @@ namespace ttc {
 
 // The ActorTaskDelegate of a TTC session's actor task.
 //
-// Navigation confirmation requests are granted (see
-// RequestToConfirmNavigation()), and user confirmation dialog requests are
-// declined, since TTC has no UI for them. The other dialog requests are only
+// Navigation confirmation and user confirmation dialog requests are granted
+// without asking the user (see `RequestToConfirmNavigation()` and
+// `RequestToShowUserConfirmationDialog()`). The other dialog requests are only
 // made by tools that TTC doesn't expose, so they're NOTREACHED().
 class TtcActorTaskDelegate : public actor::ActorTaskDelegate {
  public:
@@ -39,9 +39,10 @@ class TtcActorTaskDelegate : public actor::ActorTaskDelegate {
       const base::flat_map<std::string, gfx::Image>& icons,
       const std::vector<actor_login::Credential>& credentials,
       CredentialSelectedCallback callback) override;
-  // Declines every request, as for a task without a delegate. Unlike the other
-  // dialog requests, this is reachable through any navigation or page action,
-  // e.g. one targeting a sensitive origin.
+  // Grants every request without showing a dialog. Unlike the other
+  // dialog requests, this is reachable through any navigation or page action
+  // that targets a sensitive origin. Hard blocks (e.g. the actor safety lists
+  // or enterprise policy) are decided before this and aren't affected.
   void RequestToShowUserConfirmationDialog(
       actor::TaskId task_id,
       const url::Origin& navigation_origin,
