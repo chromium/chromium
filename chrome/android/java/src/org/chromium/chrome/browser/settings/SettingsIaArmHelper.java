@@ -75,6 +75,18 @@ public final class SettingsIaArmHelper {
             createGroups(NESTED_IN_PRIVACY_DIRECTION_2);
     private static final List<Group> GROUPS_DIRECTION_3 = createGroups(Set.of());
 
+    /**
+     * Top-level rows with a one line summary of what they contain in main_preferences.xml, per UX
+     * spec. The summaries are only shown, and indexed for search, under SettingsIaReorganization.
+     */
+    static final Set<String> ROWS_WITH_SUMMARY =
+            Set.of(
+                    MainSettings.PREF_PRIVACY,
+                    MainSettings.PREF_APPEARANCE,
+                    MainSettings.PREF_TABS,
+                    MainSettings.PREF_LANGUAGES,
+                    MainSettings.PREF_ACCESSIBILITY);
+
     private SettingsIaArmHelper() {}
 
     /**
@@ -205,6 +217,21 @@ public final class SettingsIaArmHelper {
                 indexData.updateEntry(
                         id, new SettingsIndexData.Entry.Builder(entry).setHeader(name).build());
             }
+        }
+    }
+
+    /**
+     * Removes the summaries of {@link #ROWS_WITH_SUMMARY} from the top-level settings search
+     * entries, for when SettingsIaReorganization is disabled and the summaries are not shown.
+     */
+    static void removeSummariesFromSearchIndex(
+            SettingsIndexData indexData, BaseSearchIndexProvider provider) {
+        for (String key : ROWS_WITH_SUMMARY) {
+            String id = provider.getUniqueId(key);
+            SettingsIndexData.Entry entry = indexData.getEntry(id);
+            if (entry == null) continue;
+            indexData.updateEntry(
+                    id, new SettingsIndexData.Entry.Builder(entry).setSummary(null).build());
         }
     }
 }

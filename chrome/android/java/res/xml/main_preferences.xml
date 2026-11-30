@@ -44,6 +44,7 @@ found in the LICENSE file.
         android:fragment="org.chromium.chrome.browser.privacy.settings.PrivacySettings"
         android:key="privacy"
         android:order="8"
+        android:summary="@string/prefs_summary_privacy"
         android:title="@string/prefs_privacy_security"/>
     <org.chromium.components.browser_ui.settings.ChromeBasePreference
         android:fragment="org.chromium.chrome.browser.safety_hub.SafetyHubFragment"
@@ -69,6 +70,7 @@ found in the LICENSE file.
         android:fragment="org.chromium.chrome.browser.tasks.tab_management.TabsSettings"
         android:key="tabs"
         android:order="19"
+        android:summary="@string/prefs_summary_tabs"
         android:title="@string/tabs_settings_title"/>
     <org.chromium.components.browser_ui.settings.ChromeBasePreference
         android:fragment="org.chromium.chrome.browser.homepage.settings.HomepageSettings"
@@ -83,6 +85,7 @@ found in the LICENSE file.
         android:fragment="org.chromium.chrome.browser.appearance.settings.AppearanceSettingsFragment"
         android:key="appearance"
         android:order="23"
+        android:summary="@string/prefs_summary_appearance"
         android:title="@string/appearance_settings" />
     <org.chromium.components.browser_ui.settings.ChromeBasePreference
         android:fragment="org.chromium.chrome.browser.settings.startup.OnStartupSettingsFragment"
@@ -104,6 +107,7 @@ found in the LICENSE file.
         android:fragment="org.chromium.components.browser_ui.accessibility.AccessibilitySettings"
         android:key="accessibility"
         android:order="27"
+        android:summary="@string/prefs_summary_accessibility"
         android:title="@string/prefs_accessibility"/>
     <org.chromium.components.browser_ui.settings.ChromeBasePreference
         android:fragment="org.chromium.components.browser_ui.site_settings.SiteSettings"
@@ -114,6 +118,7 @@ found in the LICENSE file.
         android:fragment="org.chromium.chrome.browser.language.settings.LanguageSettings"
         android:key="languages"
         android:order="29"
+        android:summary="@string/prefs_summary_languages"
         android:title="@string/language_settings"/>
     <org.chromium.components.browser_ui.settings.ChromeBasePreference
         android:fragment="org.chromium.chrome.browser.download.settings.DownloadSettings"

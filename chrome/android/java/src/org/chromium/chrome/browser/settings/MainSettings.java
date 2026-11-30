@@ -597,6 +597,8 @@ public class MainSettings extends ChromeBaseSettingsFragment
         if (ChromeFeatureList.isEnabled(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)) {
             groupPreferences();
             applyRowIcons();
+        } else {
+            hideRowSummaries();
         }
     }
 
@@ -645,6 +647,17 @@ public class MainSettings extends ChromeBaseSettingsFragment
         for (Map.Entry<String, Preference> entry : mAllPreferences.entrySet()) {
             Drawable icon = SettingsIconFactory.createForKey(context, entry.getKey());
             if (icon != null) entry.getValue().setIcon(icon);
+        }
+    }
+
+    /**
+     * Clears the one line summaries that main_preferences.xml gives some top-level rows, which are
+     * only shown under SettingsIaReorganization.
+     */
+    private void hideRowSummaries() {
+        for (String key : SettingsIaArmHelper.ROWS_WITH_SUMMARY) {
+            Preference preference = mAllPreferences.get(key);
+            if (preference != null) preference.setSummary(null);
         }
     }
 
@@ -1134,6 +1147,8 @@ public class MainSettings extends ChromeBaseSettingsFragment
                     indexData.removeEntry(getUniqueId(PREF_SETTINGS_PROMO_CARD));
                     if (ChromeFeatureList.isEnabled(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)) {
                         SettingsIaArmHelper.updateSearchIndex(context, indexData, this);
+                    } else {
+                        SettingsIaArmHelper.removeSummariesFromSearchIndex(indexData, this);
                     }
                     if (!shouldShowAddressBarPref(context)) {
                         indexData.removeEntry(getUniqueId(PREF_ADDRESS_BAR));

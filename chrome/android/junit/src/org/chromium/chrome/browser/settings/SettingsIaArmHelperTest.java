@@ -214,6 +214,47 @@ public class SettingsIaArmHelperTest {
     }
 
     @Test
+    public void testRowsWithSummary_matchXml() throws Exception {
+        Set<String> rowsWithXmlSummary = new HashSet<>();
+        try (XmlResourceParser parser = mContext.getResources().getXml(R.xml.main_preferences)) {
+            for (int event = parser.next();
+                    event != XmlPullParser.END_DOCUMENT;
+                    event = parser.next()) {
+                if (event != XmlPullParser.START_TAG) continue;
+                String key = getKeyAttribute(parser);
+                if (key != null && hasSummaryAttribute(parser)) rowsWithXmlSummary.add(key);
+            }
+        }
+        assertEquals(
+                Set.of(
+                        MainSettings.PREF_PRIVACY,
+                        MainSettings.PREF_APPEARANCE,
+                        MainSettings.PREF_TABS,
+                        MainSettings.PREF_LANGUAGES,
+                        MainSettings.PREF_ACCESSIBILITY),
+                SettingsIaArmHelper.ROWS_WITH_SUMMARY);
+        assertEquals(SettingsIaArmHelper.ROWS_WITH_SUMMARY, rowsWithXmlSummary);
+    }
+
+    @Test
+    public void testRemoveSummariesFromSearchIndex() {
+        addEntryWithSummary(MainSettings.PREF_PRIVACY, "Privacy summary");
+        addEntryWithSummary(MainSettings.PREF_SEARCH_ENGINE, "Google");
+
+        SettingsIaArmHelper.removeSummariesFromSearchIndex(mIndexData, mProvider);
+
+        assertNull(entry(MainSettings.PREF_PRIVACY).summary);
+        assertEquals("Google", entry(MainSettings.PREF_SEARCH_ENGINE).summary);
+    }
+
+    @Test
+    public void testRemoveSummariesFromSearchIndex_skipsMissingRows() {
+        SettingsIaArmHelper.removeSummariesFromSearchIndex(mIndexData, mProvider);
+
+        assertNull(entry(MainSettings.PREF_PRIVACY));
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION + ":arm/direction_3")
     public void testUpdateSearchIndex_topLevelRowsUseGroupName() {
         addEntry(MainSettings.PREF_SIGN_IN, "You and Google");
@@ -297,6 +338,25 @@ public class SettingsIaArmHelperTest {
             }
         }
         return null;
+    }
+
+    private static boolean hasSummaryAttribute(XmlResourceParser parser) {
+        for (int i = 0; i < parser.getAttributeCount(); i++) {
+            if (parser.getAttributeNameResource(i) == android.R.attr.summary
+                    || "summary".equals(parser.getAttributeName(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void addEntryWithSummary(String key, String summary) {
+        String id = mProvider.getUniqueId(key);
+        mIndexData.addEntry(
+                id,
+                new SettingsIndexData.Entry.Builder(id, key, key, MAIN_SETTINGS)
+                        .setSummary(summary)
+                        .build());
     }
 
     private void addEntry(String key, String header) {

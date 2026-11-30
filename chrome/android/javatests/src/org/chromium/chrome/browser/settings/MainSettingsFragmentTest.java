@@ -406,6 +406,54 @@ public class MainSettingsFragmentTest {
 
     @Test
     @SmallTest
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)
+    public void testSettingsIaReorganization_rowsHaveSummaries() {
+        startSettings();
+
+        Assert.assertEquals(
+                mMainSettings.getString(R.string.prefs_summary_privacy),
+                mMainSettings.findPreference(MainSettings.PREF_PRIVACY).getSummary().toString());
+        Assert.assertEquals(
+                mMainSettings.getString(R.string.prefs_summary_languages),
+                mMainSettings.findPreference(MainSettings.PREF_LANGUAGES).getSummary().toString());
+        Assert.assertNull(mMainSettings.findPreference(MainSettings.PREF_DOWNLOADS).getSummary());
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)
+    public void testSettingsIaReorganization_valueSummariesAreKept() {
+        Mockito.doReturn(true).when(mMockTemplateUrlService).isLoaded();
+        configureMockSearchEngine();
+
+        startSettings();
+
+        Assert.assertEquals(
+                SEARCH_ENGINE_SHORT_NAME,
+                mMainSettings
+                        .findPreference(MainSettings.PREF_SEARCH_ENGINE)
+                        .getSummary()
+                        .toString());
+        // The homepage row isn't shown on every device, e.g. when it moves into appearance.
+        Preference homepage = mMainSettings.findPreference(MainSettings.PREF_HOMEPAGE);
+        if (homepage != null) {
+            Assert.assertEquals(
+                    mMainSettings.getString(R.string.text_on), homepage.getSummary().toString());
+        }
+    }
+
+    @Test
+    @SmallTest
+    @DisableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)
+    public void testSettingsIaReorganizationDisabled_noRowSummaries() {
+        startSettings();
+
+        Assert.assertNull(mMainSettings.findPreference(MainSettings.PREF_PRIVACY).getSummary());
+        Assert.assertNull(mMainSettings.findPreference(MainSettings.PREF_LANGUAGES).getSummary());
+    }
+
+    @Test
+    @SmallTest
     @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION + ":arm/direction_1")
     public void testSettingsIaReorganization_direction1NestsSiteSettingsAndSafetyCheck() {
         startSettings();

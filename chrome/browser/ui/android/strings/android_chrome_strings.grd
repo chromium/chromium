@@ -223,6 +223,21 @@ CHAR_LIMIT guidelines:
       <message name="IDS_PREFS_GROUP_SUPPORT" desc='Name of the group of top-level settings for general browser use and information, such as languages, downloads, accessibility and About Chrome. This is not customer help or a help center. Shown as a header in settings search results. [CHAR_LIMIT=32]'>
         Support
       </message>
+      <message name="IDS_PREFS_SUMMARY_PRIVACY" desc='One line summary below the "Privacy and security" row on the main settings page, listing what the page contains. "Safety check" is the name of a settings page. [CHAR_LIMIT=50]'>
+        Browsing data, safety check
+      </message>
+      <message name="IDS_PREFS_SUMMARY_APPEARANCE" desc='One line summary below the "Appearance" row on the main settings page, listing what the page contains. [CHAR_LIMIT=50]'>
+        Theme, homepage, toolbar shortcut
+      </message>
+      <message name="IDS_PREFS_SUMMARY_TABS" desc='One line summary below the "Tabs" row on the main settings page, listing what the page contains. [CHAR_LIMIT=50]'>
+        Inactive tabs, groups from other devices
+      </message>
+      <message name="IDS_PREFS_SUMMARY_LANGUAGES" desc='One line summary below the "Languages" row on the main settings page, listing what the page contains. [CHAR_LIMIT=50]'>
+        Preferred languages, translations
+      </message>
+      <message name="IDS_PREFS_SUMMARY_ACCESSIBILITY" desc='One line summary below the "Accessibility" row on the main settings page, listing what the page contains. [CHAR_LIMIT=50]'>
+        Default zoom, captions
+      </message>
       <message name="IDS_CCT_ALWAYS_OPEN_IN_BROWSER_TITLE" desc="Title for preference toggle in Settings to always open Custom Tabs in Chrome browser. [CHAR_LIMIT=40]">
         Always open custom tabs in Chrome
       </message>
