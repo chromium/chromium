@@ -247,6 +247,7 @@ static const MimeInfo kSecondaryMappings[] = {
     {"application/x-shockwave-flash", "swf,swl"},
     {"application/x-tar", "tar"},
     {"application/x-x509-ca-cert", "cer,crt"},
+    {"application/xml", "xml"},
     {"application/zip", "zip"},
     // This is the platform mapping on recent versions of Windows 10.
     {"audio/webm", "weba"},
