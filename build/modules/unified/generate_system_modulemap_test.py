@@ -3,7 +3,9 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import os
 import pathlib
+import tempfile
 import textwrap
 import unittest
 
@@ -14,10 +16,11 @@ from generate_system_modulemap import (
     Header,
     calculate_transitive_headers,
     combine_modulemaps,
+    modify_modulemap,
     parse_depfile,
     parse_modulemap,
+    parse_search_dirs,
     split_modulemap,
-    modify_modulemap,
 )
 
 _TESTDATA = (pathlib.Path(__file__).parent / 'testdata').resolve()
@@ -317,6 +320,82 @@ class GenerateSysrootModulemapTest(unittest.TestCase):
         self.assertIn('foo.submodule', modified_modules)
         self.assertIn('foo', modified_modules)
         self.assertNotIn('other.submodule', modified_modules)
+
+    def test_forced_headers_ignore_inactive_triples(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sysroot = pathlib.Path(tmpdir)
+            inc = sysroot / 'usr/include'
+            active_triple = inc / 'arm-linux-androideabi'
+            other_a = inc / 'aarch64-linux-android'
+            other_r = inc / 'riscv64-linux-android'
+            other_x = inc / 'x86_64-linux-android'
+            for d in (active_triple, other_a, other_r, other_x):
+                (d / 'asm').mkdir(parents=True)
+                (d / 'asm/hwcap.h').write_text('// hwcap\n', encoding='utf-8')
+                (d / 'asm/ptrace.h').write_text('// ptrace\n', encoding='utf-8')
+
+            allowlist = AllowList(
+                [
+                    modulemap_config.AllowedHeader('asm/hwcap.h'),
+                    modulemap_config.AllowedHeader('asm/ptrace.h'),
+                ]
+            )
+            for candidate_order in (
+                [inc, other_x, other_r, active_triple, other_a],
+                [inc, other_a, active_triple, other_r, other_x],
+            ):
+                deps = calculate_transitive_headers(
+                    clang_args=[
+                        str(_CLANG),
+                        f'--sysroot={sysroot}',
+                        '--target=arm-linux-androideabi29',
+                    ],
+                    include_dirs=[],
+                    sysroot_dirs=candidate_order,
+                    allowlist=allowlist,
+                    target_os='android',
+                    target_cpu='arm',
+                )
+                self.assertEqual(
+                    sorted(deps),
+                    [
+                        Header(
+                            path=active_triple / 'asm/hwcap.h',
+                            private=False,
+                            textual=True,
+                        ),
+                        Header(
+                            path=active_triple / 'asm/ptrace.h',
+                            private=False,
+                            textual=True,
+                        ),
+                    ],
+                )
+
+    def test_parse_search_dirs(self):
+        stderr = textwrap.dedent("""\
+            clang version 24.0.0git
+            #include "..." search starts here:
+            #include <...> search starts here:
+             /path/to/sysroot/usr/include/arm-linux-androideabi
+             /path/to/sysroot/usr/include
+             /path/to/SDK/System/Library/Frameworks (framework directory)
+            End of search list.
+            """)
+        self.assertEqual(
+            parse_search_dirs(stderr),
+            [
+                pathlib.Path(
+                    os.path.abspath(
+                        '/path/to/sysroot/usr/include/arm-linux-androideabi'
+                    )
+                ),
+                pathlib.Path(os.path.abspath('/path/to/sysroot/usr/include')),
+                pathlib.Path(
+                    os.path.abspath('/path/to/SDK/System/Library/Frameworks')
+                ),
+            ],
+        )
 
 
 if __name__ == '__main__':

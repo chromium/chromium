@@ -352,6 +352,17 @@ def parse_depfile(content: str) -> list[pathlib.Path]:
     return deps
 
 
+def parse_search_dirs(stderr: str) -> list[pathlib.Path]:
+    """Parses system include search directories from Clang -v stderr."""
+    lines = [line.strip() for line in stderr.splitlines()]
+    start = lines.index('#include <...> search starts here:') + 1
+    end = lines.index('End of search list.', start)
+    return [
+        _absolute(pathlib.Path(d.removesuffix(' (framework directory)')))
+        for d in lines[start:end]
+    ]
+
+
 def calculate_transitive_headers(
     clang_args: list[str],
     include_dirs: list[Tuple[pathlib.Path, List[Header]]],
@@ -369,7 +380,7 @@ def calculate_transitive_headers(
     # ensuring we try resolving foo/bar/baz => baz instead of bar/baz.
     sysroot_dirs = sorted(
         [_absolute(d) for d in sysroot_dirs],
-        key=lambda p: len(p.parts),
+        key=lambda p: (len(p.parts), p),
         reverse=True,
     )
 
@@ -399,7 +410,7 @@ def calculate_transitive_headers(
         # care about the preprocessed output.
         cmd = [
             *clang_args,
-            *_format_clang_args(['-E'], target_os),
+            *_format_clang_args(['-E', '-v'], target_os),
             str(source_file),
             *_format_clang_args(
                 [
@@ -432,8 +443,15 @@ def calculate_transitive_headers(
             print(f'Saved debug script to {_DEBUG_SCRIPT}')
             sys.exit(0)
 
-        ps = subprocess.run(cmd, check=False)
+        ps = subprocess.run(
+            cmd,
+            check=False,
+            stderr=subprocess.PIPE,
+            encoding='utf-8',
+            errors='replace',
+        )
         if ps.returncode != 0:
+            sys.stderr.write(ps.stderr)
             print(
                 f'Suggestion: Run `cd {os.getcwd()} && {sys.argv[0]} --debug',
                 f'{shlex.join(sys.argv[1:])}` to debug',
@@ -470,8 +488,16 @@ def calculate_transitive_headers(
                 exports=allowlist.exports(rel),
             )
 
+        sysroot_by_realpath = {}
+        for d in sysroot_dirs:
+            sysroot_by_realpath.setdefault(os.path.realpath(d), d)
+        forced_dirs = [
+            sd
+            for d in parse_search_dirs(ps.stderr)
+            if (sd := sysroot_by_realpath.get(os.path.realpath(d))) is not None
+        ]
         for h in allowlist.forced():
-            for d in sysroot_dirs:
+            for d in forced_dirs:
                 full = d / h.path
                 if full.exists():
                     if full not in headers:
@@ -609,9 +635,8 @@ def main(args, extra_args):
                 # We append *every* triple, not just the correct one.
                 # This is because with the target x86_64-unknown-linux-gnu, for example,
                 # the directory is really x86_64-linux-gnu, so we can't just do an exact
-                # match.
-                # This isn't an issue because a file from the wrong triple will never
-                # appear in the depfile, which is what this is used for.
+                # match. calculate_transitive_headers filters forced headers to
+                # Clang's active #include search list.
                 if d.is_dir() and _TRIPLE.match(d.name) is not None:
                     sysroot_dirs.append(d)
 
