@@ -65,7 +65,6 @@
 #include "content/common/frame.mojom.h"
 #include "content/common/frame_messages.mojom.h"
 #include "content/common/lazy_shared_url_loader_factory.h"
-#include "content/common/main_frame_counter.h"
 #include "content/common/navigation_client.mojom.h"
 #include "content/common/navigation_params_utils.h"
 #include "content/common/renderer_host.mojom.h"
@@ -2003,10 +2002,6 @@ RenderFrameImpl::~RenderFrameImpl() {
 
   web_media_stream_device_observer_.reset();
 
-  if (initialized_ && is_main_frame_) {
-    MainFrameCounter::DecrementCount();
-  }
-
   tracing::TrackNameRecorder::GetInstance()->RemoveProcessLabel(
       process_label_id_);
   agent_scheduling_group_->RemoveFrameRoute(frame_token_);
@@ -2015,9 +2010,6 @@ RenderFrameImpl::~RenderFrameImpl() {
 void RenderFrameImpl::Initialize(blink::WebFrame* parent) {
   initialized_ = true;
   is_main_frame_ = !parent;
-  if (is_main_frame_) {
-    MainFrameCounter::IncrementCount();
-  }
 
   TRACE_EVENT1("navigation,rail", "RenderFrameImpl::Initialize", "frame_token",
                frame_token_);

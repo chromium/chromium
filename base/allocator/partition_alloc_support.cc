@@ -1564,7 +1564,7 @@ void PartitionAllocSupport::ReconfigureAfterTaskRunnerInit(
           base::features::kPartitionAllocSortActiveSlotSpans));
 }
 
-void PartitionAllocSupport::OnForegrounded(bool has_main_frame) {
+void PartitionAllocSupport::OnForegrounded() {
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
   // Other changes are renderer-only, not this one.
   MemoryReclaimerSupport::Instance().SetForegrounded(true);
@@ -1576,11 +1576,7 @@ void PartitionAllocSupport::OnForegrounded(bool has_main_frame) {
     }
   }
 #if PA_CONFIG(THREAD_CACHE_SUPPORTED)
-  if (!base::FeatureList::IsEnabled(
-          features::kLowerPAMemoryLimitForNonMainRenderers) ||
-      has_main_frame) {
-    ::partition_alloc::ThreadCache::SetLargestCachedSize(largest_cached_size_);
-  }
+  ::partition_alloc::ThreadCache::SetLargestCachedSize(largest_cached_size_);
 #endif  // PA_CONFIG(THREAD_CACHE_SUPPORTED)
   if (base::FeatureList::IsEnabled(
           features::kPartitionAllocAdjustSizeWhenInForeground)) {

@@ -143,10 +143,7 @@ class BASE_EXPORT PartitionAllocSupport {
                                        FeatureListConfiguration config = {});
   void ReconfigureAfterTaskRunnerInit(std::string_view process_type);
 
-  // |has_main_frame| tells us if the renderer contains a main frame.
-  // The default value is intended for other process types, where the parameter
-  // does not make sense.
-  void OnForegrounded(bool has_main_frame = false);
+  void OnForegrounded();
   void OnBackgrounded();
 
 #if PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)

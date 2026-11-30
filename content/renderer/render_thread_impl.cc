@@ -75,7 +75,6 @@
 #include "content/common/content_constants_internal.h"
 #include "content/common/content_switches_internal.h"
 #include "content/common/features.h"
-#include "content/common/main_frame_counter.h"
 #include "content/common/process_priority_tracker.h"
 #include "content/common/pseudonymization_salt.h"
 #include "content/public/common/buildflags.h"
@@ -1758,8 +1757,7 @@ void RenderThreadImpl::OnRendererBackgrounded() {
 void RenderThreadImpl::OnRendererForegrounded() {
   UpdateForegroundCrashKey(/*foreground=*/true);
   main_thread_scheduler_->SetRendererBackgrounded(false);
-  base::allocator::PartitionAllocSupport::Get()->OnForegrounded(
-      MainFrameCounter::has_main_frame());
+  base::allocator::PartitionAllocSupport::Get()->OnForegrounded();
   blink::OnProcessForegrounded();
   process_foregrounded_count_++;
 }

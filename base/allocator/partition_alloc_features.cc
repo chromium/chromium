@@ -340,11 +340,6 @@ BASE_FEATURE_PARAM(int,
                    &kPartitionAllocAdaptiveMemoryReclaimInterval,
                    100 * 1024);
 
-// Configures whether we set a lower limit for renderers that do not have a main
-// frame, similar to the limit that is already done for backgrounded renderers.
-BASE_FEATURE(kLowerPAMemoryLimitForNonMainRenderers,
-             FEATURE_DISABLED_BY_DEFAULT);
-
 // Whether to sort the active slot spans in PurgeMemory().
 BASE_FEATURE(kPartitionAllocSortActiveSlotSpans, FEATURE_DISABLED_BY_DEFAULT);
 
