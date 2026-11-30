@@ -104,19 +104,6 @@ void SetBookmarkId(int64_t bookmark_id, content::NavigationHandle& handle) {
   }
 }
 
-// Android can't save to disk or open split view, among others.
-bool IsSupportedDisposition(WindowOpenDisposition disposition) {
-  switch (disposition) {
-    case WindowOpenDisposition::kCurrentTab:
-    case WindowOpenDisposition::kNewForegroundTab:
-    case WindowOpenDisposition::kNewBackgroundTab:
-    case WindowOpenDisposition::kNewWindow:
-      return true;
-    default:
-      return false;
-  }
-}
-
 }  // namespace
 
 AndroidBookmarkBarActionAdapter::AndroidBookmarkBarActionAdapter(
@@ -135,9 +122,6 @@ void AndroidBookmarkBarActionAdapter::OpenAppsPage(
 void AndroidBookmarkBarActionAdapter::OpenBookmark(
     const bookmarks::BookmarkNode* node,
     ui::mojom::WindowOpenDisposition disposition) {
-  if (!IsSupportedDisposition(disposition)) {
-    return;
-  }
   if (node->url().SchemeIs(url::kJavaScriptScheme)) {
     // Only passed with kCurrentTab. It runs without a navigation, so it can't
     // go through `OpenURL()`.

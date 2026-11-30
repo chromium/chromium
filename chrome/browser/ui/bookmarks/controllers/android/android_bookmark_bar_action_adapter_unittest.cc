@@ -64,16 +64,6 @@ TEST_F(AndroidBookmarkBarActionAdapterTest, OpenBookmarkOpensUrlInBrowser) {
 }
 
 TEST_F(AndroidBookmarkBarActionAdapterTest,
-       OpenBookmarkIgnoresUnsupportedDispositions) {
-  const bookmarks::BookmarkNode* url = model_->AddURL(
-      model_->bookmark_bar_node(), 0, u"A", GURL("https://a.test"));
-
-  // The StrictMock fails if `OpenURL()` is called.
-  adapter_.OpenBookmark(url, WindowOpenDisposition::kSaveToDisk);
-  adapter_.OpenBookmark(url, WindowOpenDisposition::kNewSplitView);
-}
-
-TEST_F(AndroidBookmarkBarActionAdapterTest,
        OpenBookmarkSetsBookmarkIdOnNavigation) {
   const bookmarks::BookmarkNode* url = model_->AddURL(
       model_->bookmark_bar_node(), 0, u"A", GURL("https://a.test"));
