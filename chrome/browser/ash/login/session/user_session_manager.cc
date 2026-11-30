@@ -1388,7 +1388,7 @@ void UserSessionManager::InitDemoSessionIfNeeded(base::OnceClosure callback) {
 
 void UserSessionManager::UpdateArcFileSystemCompatibilityAndPrepareProfile() {
   arc::UpdateArcFileSystemCompatibilityPrefIfNeeded(
-      user_context_.GetAccountId(),
+      &local_state_.get(), user_context_.GetAccountId(),
       ProfileHelper::GetProfilePathByUserIdHash(user_context_.GetUserIDHash()),
       base::BindOnce(&UserSessionManager::InitializeAccountManager,
                      GetUserSessionManagerAsWeakPtr()));

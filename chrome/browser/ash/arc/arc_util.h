@@ -20,6 +20,7 @@
 
 class AccountId;
 class GURL;
+class PrefService;
 class Profile;
 
 namespace aura {
@@ -166,7 +167,10 @@ bool IsArcDemoModeSetupFlow();
 // Checks and updates the preference value whether the underlying filesystem
 // for the profile is compatible with ARC, when necessary. After it's done (or
 // skipped), |callback| is run either synchronously or asynchronously.
+// `local_state` must be non-null and must remain valid until `callback` is
+// called (or the current sequence stops running tasks on shutdown).
 void UpdateArcFileSystemCompatibilityPrefIfNeeded(
+    PrefService* local_state,
     const AccountId& account_id,
     const base::FilePath& profile_path,
     base::OnceClosure callback);

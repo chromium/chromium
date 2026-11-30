@@ -7,6 +7,7 @@
 #include <linux/magic.h>
 #include <sys/statfs.h>
 
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -172,8 +173,9 @@ bool IsArcCompatibleFilesystem(const base::FilePath& path) {
 }
 
 FileSystemCompatibilityState GetFileSystemCompatibilityPref(
+    PrefService& local_state,
     const AccountId& account_id) {
-  user_manager::KnownUser known_user(g_browser_process->local_state());
+  user_manager::KnownUser known_user(&local_state);
   if (auto pref = known_user.FindIntPath(account_id,
                                          prefs::kArcCompatibleFilesystemChosen);
       pref) {
@@ -201,17 +203,19 @@ FileSystemCompatibilityState GetFileSystemCompatibilityPrefOptimistic(
 
 // Stores the result of IsArcCompatibleFilesystem posted back from the blocking
 // task runner.
-void StoreCompatibilityCheckResult(const AccountId& account_id,
+void StoreCompatibilityCheckResult(PrefService& local_state,
+                                   const AccountId& account_id,
                                    base::OnceClosure callback,
                                    bool is_compatible) {
   if (is_compatible) {
-    user_manager::KnownUser known_user(g_browser_process->local_state());
+    user_manager::KnownUser known_user(&local_state);
     known_user.SetIntegerPref(account_id, prefs::kArcCompatibleFilesystemChosen,
                               kFileSystemCompatible);
 
     // TODO(kinaba): Remove this code for accounts without user prefs.
     // See the comment for |g_known_compatible_users| for the detail.
-    if (GetFileSystemCompatibilityPref(account_id) != kFileSystemCompatible) {
+    if (GetFileSystemCompatibilityPref(local_state, account_id) !=
+        kFileSystemCompatible) {
       g_known_compatible_users.Get().insert(account_id);
     }
   }
@@ -708,9 +712,11 @@ bool IsArcDemoModeSetupFlow() {
 }
 
 void UpdateArcFileSystemCompatibilityPrefIfNeeded(
+    PrefService* local_state,
     const AccountId& account_id,
     const base::FilePath& profile_path,
     base::OnceClosure callback) {
+  CHECK(local_state);
   CHECK(callback, base::NotFatalUntil::M160);
 
   // If ARC is not available, skip the check.
@@ -724,7 +730,8 @@ void UpdateArcFileSystemCompatibilityPrefIfNeeded(
   }
 
   // If the compatibility has been already confirmed, skip the check.
-  if (GetFileSystemCompatibilityPref(account_id) != kFileSystemIncompatible) {
+  if (GetFileSystemCompatibilityPref(*local_state, account_id) !=
+      kFileSystemIncompatible) {
     std::move(callback).Run();
     return;
   }
@@ -735,8 +742,12 @@ void UpdateArcFileSystemCompatibilityPrefIfNeeded(
       {base::MayBlock(), base::TaskPriority::USER_BLOCKING,
        base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
       base::BindOnce(&IsArcCompatibleFilesystem, profile_path),
-      base::BindOnce(&StoreCompatibilityCheckResult, account_id,
-                     std::move(callback)));
+      // `std::ref(*local_state)` is safe because the reply only runs on the
+      // origin sequence before `callback`, and callers guarantee `local_state`
+      // remains valid until `callback` is called or the sequence stops running
+      // tasks on shutdown.
+      base::BindOnce(&StoreCompatibilityCheckResult, std::ref(*local_state),
+                     account_id, std::move(callback)));
 }
 
 ArcManagementTransition GetManagementTransition(const Profile* profile) {
