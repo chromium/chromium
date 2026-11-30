@@ -240,7 +240,7 @@ TransitionUtils::CopyPassWithQuadFiltering(
       source_pass.subtree_size, source_pass.view_transition_element_resource_id,
       source_pass.has_transparent_background, source_pass.cache_render_pass,
       source_pass.has_damage_from_contributing_content,
-      source_pass.generate_mipmap, source_pass.has_per_quad_damage);
+      source_pass.has_per_quad_damage);
 
   if (source_pass.shared_quad_state_list.empty())
     return copy_pass;

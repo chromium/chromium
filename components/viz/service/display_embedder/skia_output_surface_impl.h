@@ -126,7 +126,6 @@ class VIZ_SERVICE_EXPORT SkiaOutputSurfaceImpl : public SkiaOutputSurface {
                                  const gfx::Size& surface_size,
                                  SharedImageFormat format,
                                  RenderPassAlphaType alpha_type,
-                                 skgpu::Mipmapped mipmap,
                                  bool scanout_dcomp_surface,
                                  const gfx::ColorSpace& color_space,
                                  bool is_overlay,
@@ -143,7 +142,6 @@ class VIZ_SERVICE_EXPORT SkiaOutputSurfaceImpl : public SkiaOutputSurface {
       const AggregatedRenderPassId& id,
       const gfx::Size& size,
       SharedImageFormat format,
-      bool mipmap,
       const gfx::ColorSpace& color_space,
       const gpu::Mailbox& mailbox) override;
 
@@ -224,7 +222,6 @@ class VIZ_SERVICE_EXPORT SkiaOutputSurfaceImpl : public SkiaOutputSurface {
       const gfx::Size& surface_size,
       SkColorType color_type,
       SkAlphaType alpha_type,
-      skgpu::Mipmapped mipmap,
       sk_sp<SkColorSpace> color_space,
       bool is_overlay,
       bool scanout_dcomp_surface) const;
@@ -232,7 +229,6 @@ class VIZ_SERVICE_EXPORT SkiaOutputSurfaceImpl : public SkiaOutputSurface {
       const gfx::Size& surface_size,
       SkColorType color_type,
       SkAlphaType alpha_type,
-      skgpu::Mipmapped mipmap,
       sk_sp<SkColorSpace> color_space) const;
   void DidSwapBuffersComplete(gpu::SwapBuffersCompleteParams params,
                               const gfx::Size& pixel_size,
@@ -266,11 +262,9 @@ class VIZ_SERVICE_EXPORT SkiaOutputSurfaceImpl : public SkiaOutputSurface {
                                                int plane_index);
   skgpu::graphite::TextureInfo GetGraphitePromiseTextureInfo(
       ImageContextImpl* image_context,
-      int plane_index,
-      bool mipmap);
+      int plane_index);
 
   void MakePromiseSkImageSinglePlane(ImageContextImpl* image_context,
-                                     bool mipmapped,
                                      bool force_rgbx);
   void MakePromiseSkImageMultiPlane(ImageContextImpl* image_context);
 

@@ -72,9 +72,6 @@ class VIZ_COMMON_EXPORT RenderPassInternal {
   // kAllowUndamagedNonrootRenderPassToSkip.
   bool has_damage_from_contributing_content = true;
 
-  // Generate mipmap for trilinear filtering, applied to render pass' texture.
-  bool generate_mipmap = false;
-
   // If non-empty, the renderer should produce a copy of the render pass'
   // contents as a bitmap, and give a copy of the bitmap to each callback in
   // this list.

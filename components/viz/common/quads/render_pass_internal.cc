@@ -120,7 +120,6 @@ void RenderPassInternal::AsValueInto(
   value->SetBoolean("cache_render_pass", cache_render_pass);
   value->SetBoolean("has_damage_from_contributing_content",
                     has_damage_from_contributing_content);
-  value->SetBoolean("generate_mipmap", generate_mipmap);
   value->SetInteger("copy_requests",
                     base::saturated_cast<int>(copy_requests.size()));
 

@@ -39,7 +39,6 @@ static void CompareRenderPassLists(
     EXPECT_EQ(expected->subtree_capture_id, actual->subtree_capture_id);
     EXPECT_EQ(expected->has_transparent_background,
               actual->has_transparent_background);
-    EXPECT_EQ(expected->generate_mipmap, actual->generate_mipmap);
     EXPECT_EQ(expected->has_per_quad_damage, actual->has_per_quad_damage);
     EXPECT_EQ(expected->shared_quad_state_list.size(),
               actual->shared_quad_state_list.size());
@@ -76,13 +75,11 @@ TEST(CompositorRenderPassTest,
   bool has_transparent_background = true;
   bool cache_render_pass = false;
   bool has_damage_from_contributing_content = false;
-  bool generate_mipmap = false;
 
   auto pass = std::make_unique<AggregatedRenderPass>();
   pass->SetAll(render_pass_id, output_rect, damage_rect, transform_to_root,
                content_color_usage, has_transparent_background,
-               cache_render_pass, has_damage_from_contributing_content,
-               generate_mipmap);
+               cache_render_pass, has_damage_from_contributing_content);
   pass->copy_requests.push_back(CopyOutputRequest::CreateStubForTesting());
 
   // Stick a quad in the pass, this should not get copied.
@@ -109,7 +106,6 @@ TEST(CompositorRenderPassTest,
   EXPECT_EQ(pass->cache_render_pass, copy->cache_render_pass);
   EXPECT_EQ(pass->has_damage_from_contributing_content,
             copy->has_damage_from_contributing_content);
-  EXPECT_EQ(pass->generate_mipmap, copy->generate_mipmap);
   EXPECT_EQ(0u, copy->quad_list.size());
 
   // The copy request should not be copied/duplicated.
@@ -128,7 +124,6 @@ TEST(CompositorRenderPassTest, CopyAllShouldBeIdentical) {
   bool has_transparent_background = true;
   bool cache_render_pass = false;
   bool has_damage_from_contributing_content = false;
-  bool generate_mipmap = false;
   bool has_per_quad_damage = false;
 
   auto pass = CompositorRenderPass::Create();
@@ -136,7 +131,7 @@ TEST(CompositorRenderPassTest, CopyAllShouldBeIdentical) {
                SubtreeCaptureId(base::Token(0u, 1u)), output_rect.size(),
                ViewTransitionElementResourceId(), has_transparent_background,
                cache_render_pass, has_damage_from_contributing_content,
-               generate_mipmap, has_per_quad_damage);
+               has_per_quad_damage);
 
   // Two quads using one shared state.
   SharedQuadState* shared_state1 = pass->CreateAndAppendSharedQuadState();
@@ -183,7 +178,6 @@ TEST(CompositorRenderPassTest, CopyAllShouldBeIdentical) {
   bool contrib_has_transparent_background = true;
   bool contrib_cache_render_pass = false;
   bool contrib_has_damage_from_contributing_content = false;
-  bool contrib_generate_mipmap = false;
   bool contrib_has_per_quad_damage = false;
 
   auto contrib = CompositorRenderPass::Create();
@@ -193,7 +187,7 @@ TEST(CompositorRenderPassTest, CopyAllShouldBeIdentical) {
                   contrib_output_rect.size(), ViewTransitionElementResourceId(),
                   contrib_has_transparent_background, contrib_cache_render_pass,
                   contrib_has_damage_from_contributing_content,
-                  contrib_generate_mipmap, contrib_has_per_quad_damage);
+                  contrib_has_per_quad_damage);
 
   SharedQuadState* contrib_shared_state =
       contrib->CreateAndAppendSharedQuadState();
@@ -247,14 +241,13 @@ TEST(CompositorRenderPassTest, CopyAllWithCulledQuads) {
   bool has_transparent_background = true;
   bool cache_render_pass = false;
   bool has_damage_from_contributing_content = false;
-  bool generate_mipmap = false;
   bool has_per_quad_damage = false;
   auto pass = CompositorRenderPass::Create();
   pass->SetAll(id, output_rect, damage_rect, transform_to_root,
                SubtreeCaptureId(), output_rect.size(),
                ViewTransitionElementResourceId(), has_transparent_background,
                cache_render_pass, has_damage_from_contributing_content,
-               generate_mipmap, has_per_quad_damage);
+               has_per_quad_damage);
 
   // A shared state with a quad.
   SharedQuadState* shared_state1 = pass->CreateAndAppendSharedQuadState();

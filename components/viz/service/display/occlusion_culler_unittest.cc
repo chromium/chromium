@@ -276,13 +276,11 @@ TEST_F(OcclusionCullerTest,
 
   foreground_render_pass_1->SetAll(
       AggregatedRenderPassId{1}, foreground_filter_rect_1, gfx::Rect(),
-      gfx::Transform(), gfx::ContentColorUsage::kSRGB, false, false, false,
-      false);
+      gfx::Transform(), gfx::ContentColorUsage::kSRGB, false, false, false);
 
   foreground_render_pass_2->SetAll(
       AggregatedRenderPassId{2}, foreground_filter_rect_2, gfx::Rect(),
-      gfx::Transform(), gfx::ContentColorUsage::kSRGB, false, false, false,
-      false);
+      gfx::Transform(), gfx::ContentColorUsage::kSRGB, false, false, false);
 
   {
     SharedQuadState* shared_quad_state =
@@ -398,12 +396,10 @@ TEST_F(OcclusionCullerTest, OcclusionCullingWithIntersectingBackdropFilter) {
   backdrop_filters.Append(cc::FilterOperation::CreateBlurFilter(5.0));
   backdrop_render_pass_1->SetAll(
       AggregatedRenderPassId{1}, backdrop_filter_rect_1, gfx::Rect(),
-      gfx::Transform(), gfx::ContentColorUsage::kSRGB, false, false, false,
-      false);
+      gfx::Transform(), gfx::ContentColorUsage::kSRGB, false, false, false);
   backdrop_render_pass_2->SetAll(
       AggregatedRenderPassId{2}, backdrop_filter_rect_2, gfx::Rect(),
-      gfx::Transform(), gfx::ContentColorUsage::kSRGB, false, false, false,
-      false);
+      gfx::Transform(), gfx::ContentColorUsage::kSRGB, false, false, false);
 
   {
     SharedQuadState* shared_quad_state =
@@ -511,8 +507,7 @@ TEST_F(OcclusionCullerTest, EnsureOccluderComplexityWithBackdropFilters) {
 
   backdrop_render_pass_1->SetAll(
       AggregatedRenderPassId{1}, backdrop_filter_rect_1, gfx::Rect(),
-      gfx::Transform(), gfx::ContentColorUsage::kSRGB, false, false, false,
-      false);
+      gfx::Transform(), gfx::ContentColorUsage::kSRGB, false, false, false);
   {
     SharedQuadState* shared_quad_state =
         root_render_pass->CreateAndAppendSharedQuadState();
@@ -608,14 +603,13 @@ TEST_F(OcclusionCullerTest,
 
   backdrop_pass->SetAll(AggregatedRenderPassId{1}, rpdq_rect, gfx::Rect(),
                         intermediate_to_root * rpdq_to_intermediate,
-                        gfx::ContentColorUsage::kSRGB, false, false, false,
-                        false);
+                        gfx::ContentColorUsage::kSRGB, false, false, false);
   intermediate_pass->SetAll(AggregatedRenderPassId{2}, pass_rect, gfx::Rect(),
                             intermediate_to_root, gfx::ContentColorUsage::kSRGB,
-                            false, false, false, false);
+                            false, false, false);
   root_pass->SetAll(AggregatedRenderPassId{3}, pass_rect, gfx::Rect(),
                     gfx::Transform(), gfx::ContentColorUsage::kSRGB, false,
-                    false, false, false);
+                    false, false);
 
   // Front opaque quad covering the top 400px (0, 0, 1000, 400) of
   // `intermediate_pass`.

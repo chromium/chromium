@@ -4268,11 +4268,6 @@ TEST_F(OverlayProcessorWinPartiallyDelegatedCompositingTest,
                     });
                   }));
 
-  CreateNamedPass("generate mipmaps", true,
-                  base::BindOnce([](AggregatedRenderPass* pass) {
-                    pass->generate_mipmap = true;
-                  }));
-
   auto non_overlay_embeddee_id = CreateNamedPass(
       "normal pass with non-overlay embedder", true, base::DoNothing());
   CreateNamedPass("non-overlay embedder", false,

@@ -922,15 +922,12 @@ DirectRenderer::CalculateRenderPassRequirements(
   }
 
   if (requirements.is_scanout) {
-    CHECK(!render_pass->generate_mipmap);
-    requirements.generate_mipmap = false;
     requirements.color_space = reshape_color_space();
     requirements.format = reshape_si_format();
     requirements.alpha_type = render_pass->has_transparent_background
                                   ? RenderPassAlphaType::kPremul
                                   : RenderPassAlphaType::kOpaque;
   } else {
-    requirements.generate_mipmap = render_pass->generate_mipmap;
     requirements.color_space = RenderPassColorSpace(render_pass);
     requirements.format =
         GetColorSpaceSharedImageFormat(requirements.color_space);

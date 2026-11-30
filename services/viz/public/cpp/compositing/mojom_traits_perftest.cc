@@ -198,7 +198,7 @@ class VizSerializationPerfTest : public testing::Test {
                     arbitrary_matrix1, SubtreeCaptureId(),
                     arbitrary_rect1.size(), ViewTransitionElementResourceId(),
                     arbitrary_bool1, arbitrary_bool1, arbitrary_bool1,
-                    arbitrary_bool1, arbitrary_bool7);
+                    arbitrary_bool7);
 
     // Texture quads
     for (uint32_t i = 0; i < 10; ++i) {

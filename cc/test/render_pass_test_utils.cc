@@ -297,8 +297,7 @@ std::unique_ptr<viz::AggregatedRenderPass> CopyToAggregatedRenderPass(
                     from_pass->transform_to_root_target, content_usage,
                     from_pass->has_transparent_background,
                     from_pass->cache_render_pass,
-                    from_pass->has_damage_from_contributing_content,
-                    from_pass->generate_mipmap);
+                    from_pass->has_damage_from_contributing_content);
 
   copy_pass->shared_quad_state_list =
       std::move(from_pass->shared_quad_state_list);

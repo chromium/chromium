@@ -55,7 +55,7 @@ enum RenderPassField {
   kRenderPassHasTransparentBackground = 1 << 8,
   kRenderPassCacheRenderPass = 1 << 9,
   kRenderPassHasDamageFromContributingContent = 1 << 10,
-  kRenderPassGenerateMipmap = 1 << 11,
+  // kRenderPassGenerateMipmap = 1 << 11 is deprecated and removed.
   kRenderPassCopyRequests = 1 << 12,
   kRenderPassQuadList = 1 << 13,
   kRenderPassSharedQuadStateList = 1 << 14,
@@ -1855,8 +1855,6 @@ base::DictValue CompositorRenderPassToDict(
     dict.Set("has_damage_from_contributing_content",
              render_pass.has_damage_from_contributing_content);
   }
-  if (ProcessRenderPassField(kRenderPassGenerateMipmap))
-    dict.Set("generate_mipmap", render_pass.generate_mipmap);
   if (ProcessRenderPassField(kRenderPassCopyRequests)) {
     // TODO(zmo): Write copy_requests.
   }
@@ -1954,14 +1952,6 @@ std::unique_ptr<CompositorRenderPass> CompositorRenderPassFromDict(
       return nullptr;
     pass->has_damage_from_contributing_content =
         has_damage_from_contributing_content.value();
-  }
-
-  if (ProcessRenderPassField(kRenderPassGenerateMipmap)) {
-    const std::optional<bool> generate_mipmap =
-        dict.FindBool("generate_mipmap");
-    if (!generate_mipmap)
-      return nullptr;
-    pass->generate_mipmap = generate_mipmap.value();
   }
 
   if (ProcessRenderPassField(kRenderPassCopyRequests)) {

@@ -1213,9 +1213,6 @@ void SoftwareRenderer::AllocateRenderPassResourceIfNeeded(
     return;
   }
 
-  // The |requirements.mipmap| is only used for gpu-based rendering, so not used
-  // here.
-  //
   // ColorSpace correctness for software compositing is a performance nightmare,
   // so we don't do it. If we did, then the color space of the current frame's
   // |current_render_pass| should be stored somewhere, but we should not set it

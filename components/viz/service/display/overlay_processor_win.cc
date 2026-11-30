@@ -718,11 +718,6 @@ DCLayerOverlayProcessor::RenderPassOverlayDataMap OverlayProcessorWin::
           return true;
         }
 
-        // Resolving mipmaps requires reading the backing.
-        if (render_pass.generate_mipmap) {
-          return true;
-        }
-
         // Check if any embedders need to read the backing.
         if (std::ranges::any_of(embedders, [](const auto& embedder) {
               if (!embedder.is_overlay) {

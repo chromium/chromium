@@ -30,7 +30,3 @@
 # This test has been failing since https://crrev.com/c/5492042 reduced back the
 # limits to the original.(50.0f -> 0.50f)
 -IntersectingMultiplanarVideoQuadPixelTest.YUVVideoQuads/SkiaGL
-
-# TODO(crbug.com/383593269): These tests are failing on the ios-blink-rel-fyi
-# bot.
--GPURendererPixelTest.TrilinearFiltering/SkiaGraphiteDawn

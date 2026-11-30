@@ -84,7 +84,6 @@
                "x": 3,
                "y": 1167
             },
-            "generate_mipmap": false,
             "has_damage_from_contributing_content": true,
             "has_transparent_background": false,
             "id": "3",
@@ -772,7 +771,6 @@
                "x": 98,
                "y": 0
             },
-            "generate_mipmap": false,
             "has_damage_from_contributing_content": true,
             "has_transparent_background": false,
             "id": "113",
@@ -1696,7 +1694,6 @@
                "x": 0,
                "y": 0
             },
-            "generate_mipmap": false,
             "has_damage_from_contributing_content": true,
             "has_transparent_background": false,
             "id": "113",
@@ -2160,7 +2157,6 @@
                "x": 809,
                "y": 457
             },
-            "generate_mipmap": false,
             "has_damage_from_contributing_content": true,
             "has_transparent_background": false,
             "id": "145",
@@ -4134,7 +4130,6 @@
                "x": 0,
                "y": 0
             },
-            "generate_mipmap": false,
             "has_damage_from_contributing_content": true,
             "has_transparent_background": true,
             "id": "193",
@@ -4249,7 +4244,6 @@
                "x": 0,
                "y": 0
             },
-            "generate_mipmap": false,
             "has_damage_from_contributing_content": true,
             "has_transparent_background": true,
             "id": "145",
@@ -4364,7 +4358,6 @@
                "x": 0,
                "y": 0
             },
-            "generate_mipmap": false,
             "has_damage_from_contributing_content": true,
             "has_transparent_background": true,
             "id": "561",
@@ -5296,7 +5289,6 @@
                "x": 417,
                "y": 484
             },
-            "generate_mipmap": false,
             "has_damage_from_contributing_content": true,
             "has_transparent_background": false,
             "id": "305",

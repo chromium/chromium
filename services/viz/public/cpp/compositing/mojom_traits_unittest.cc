@@ -1007,7 +1007,6 @@ TEST_F(CompositingStructTraitsTest, RenderPass) {
   constexpr bool kHasTransparentBackground = true;
   constexpr bool kCacheRenderPass = true;
   constexpr bool kHasDamageFromContributingContent = true;
-  constexpr bool kGenerateMipmap = true;
   constexpr bool kHasPerQuadDamage = true;
 
   auto input = CompositorRenderPass::Create();
@@ -1015,7 +1014,7 @@ TEST_F(CompositingStructTraitsTest, RenderPass) {
                 kSubtreeCaptureId, kOutputRect.size(),
                 ViewTransitionElementResourceId(), kHasTransparentBackground,
                 kCacheRenderPass, kHasDamageFromContributingContent,
-                kGenerateMipmap, kHasPerQuadDamage);
+                kHasPerQuadDamage);
   input->copy_requests.push_back(CopyOutputRequest::CreateStubForTesting());
   constexpr gfx::Rect kCopyOutputArea(24, 42, 75, 57);
   input->copy_requests.back()->set_area(kCopyOutputArea);
@@ -1210,7 +1209,6 @@ TEST_F(CompositingStructTraitsTest, RenderPassWithEmptySharedQuadStateList) {
   constexpr bool kHasTransparentBackground = true;
   constexpr bool kCacheRenderPass = false;
   constexpr bool kHasDamageFromContributingContent = false;
-  constexpr bool kGenerateMipmap = false;
   constexpr bool kHasPerQuadDamage = false;
 
   auto input = CompositorRenderPass::Create();
@@ -1218,7 +1216,7 @@ TEST_F(CompositingStructTraitsTest, RenderPassWithEmptySharedQuadStateList) {
                 kEmptySubtreeCaptureId, kOutputRect.size(),
                 ViewTransitionElementResourceId(), kHasTransparentBackground,
                 kCacheRenderPass, kHasDamageFromContributingContent,
-                kGenerateMipmap, kHasPerQuadDamage);
+                kHasPerQuadDamage);
 
   // Unlike the previous test, don't add any quads to the list; we need to
   // verify that the serialization code can deal with that.
@@ -1246,8 +1244,7 @@ TEST_F(CompositingStructTraitsTest, BackdropFilterWithNullBounds) {
   auto input = CompositorRenderPass::Create();
   input->SetAll(CompositorRenderPassId{1u}, gfx::Rect(100, 100), gfx::Rect(),
                 gfx::Transform(), SubtreeCaptureId(), gfx::Size(100, 100),
-                ViewTransitionElementResourceId(), false, false, false, false,
-                false);
+                ViewTransitionElementResourceId(), false, false, false, false);
 
   SharedQuadState* sqs = input->CreateAndAppendSharedQuadState();
 

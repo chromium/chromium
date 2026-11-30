@@ -974,7 +974,7 @@ void SurfaceAggregator::EmitSurfaceContent(
         resolved_pass.remapped_id(), output_rect, output_rect,
         source.transform_to_root_target, root_content_color_usage_,
         source.has_transparent_background, source.cache_render_pass,
-        resolved_pass.aggregation().has_damage, source.generate_mipmap);
+        resolved_pass.aggregation().has_damage);
 
     copy_pass->is_from_surface_root_pass = resolved_pass.is_root();
 
@@ -1286,8 +1286,7 @@ void SurfaceAggregator::AddRenderPassHelper(
                       render_pass_damage_rect, gfx::Transform(),
                       pass_color_usage, pass_has_transparent_background,
                       /*cache_render_pass=*/false,
-                      /*has_damage_from_contributing_content=*/false,
-                      /*generate_mipmap=*/false);
+                      /*has_damage_from_contributing_content=*/false);
 
   auto* shared_quad_state = render_pass->CreateAndAppendSharedQuadState();
   shared_quad_state->SetAll(
@@ -1559,11 +1558,11 @@ void SurfaceAggregator::CopyPasses(ResolvedFrameData& resolved_frame) {
           surface_transform * source.transform_to_root_target;
     }
 
-    copy_pass->SetAll(
-        resolved_pass.remapped_id(), output_rect, output_rect,
-        transform_to_root_target, root_content_color_usage_,
-        source.has_transparent_background, source.cache_render_pass,
-        resolved_pass.aggregation().has_damage, source.generate_mipmap);
+    copy_pass->SetAll(resolved_pass.remapped_id(), output_rect, output_rect,
+                      transform_to_root_target, root_content_color_usage_,
+                      source.has_transparent_background,
+                      source.cache_render_pass,
+                      resolved_pass.aggregation().has_damage);
 
     UpdatePersistentPassDataMergeState(resolved_pass, copy_pass.get(),
                                        /*is_merged_pass=*/false);

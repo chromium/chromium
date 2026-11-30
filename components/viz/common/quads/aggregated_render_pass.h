@@ -59,8 +59,7 @@ class VIZ_COMMON_EXPORT AggregatedRenderPass : public RenderPassInternal {
               gfx::ContentColorUsage color_usage,
               bool has_transparent_background,
               bool cache_render_pass,
-              bool has_damage_from_contributing_content,
-              bool generate_mipmap);
+              bool has_damage_from_contributing_content);
 
   AggregatedRenderPassDrawQuad* CopyFromAndAppendRenderPassDrawQuad(
       const CompositorRenderPassDrawQuad* quad,

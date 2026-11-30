@@ -93,7 +93,6 @@ class VIZ_SERVICE_EXPORT SkiaOutputSurface : public OutputSurface,
                                          const gfx::Size& size,
                                          SharedImageFormat format,
                                          RenderPassAlphaType alpha_type,
-                                         skgpu::Mipmapped mipmap,
                                          bool scanout_dcomp_surface,
                                          const gfx::ColorSpace& color_space,
                                          bool is_overlay,
@@ -128,13 +127,12 @@ class VIZ_SERVICE_EXPORT SkiaOutputSurface : public OutputSurface,
 
   // Make a promise SkImage from a render pass id. The render pass has been
   // painted with BeginPaintRenderPass and FinishPaintRenderPass. The format
-  // and mipmap must match arguments used for BeginPaintRenderPass() to paint
-  // this render pass.
+  // must match the argument used for BeginPaintRenderPass() to paint this
+  // render pass.
   virtual sk_sp<SkImage> MakePromiseSkImageFromRenderPass(
       const AggregatedRenderPassId& id,
       const gfx::Size& size,
       SharedImageFormat format,
-      bool mipmap,
       const gfx::ColorSpace& color_space,
       const gpu::Mailbox& mailbox) = 0;
 

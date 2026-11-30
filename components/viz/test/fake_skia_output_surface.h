@@ -68,7 +68,6 @@ class FakeSkiaOutputSurface : public SkiaOutputSurface {
                                  const gfx::Size& surface_size,
                                  SharedImageFormat format,
                                  RenderPassAlphaType alpha_type,
-                                 skgpu::Mipmapped mipmap,
                                  bool scanout_dcomp_surface,
                                  const gfx::ColorSpace& color_space,
                                  bool is_overlay,
@@ -85,7 +84,6 @@ class FakeSkiaOutputSurface : public SkiaOutputSurface {
       const AggregatedRenderPassId& id,
       const gfx::Size& size,
       SharedImageFormat format,
-      bool mipmap,
       const gfx::ColorSpace& color_space,
       const gpu::Mailbox& mailbox) override;
   void RemoveRenderPassResource(

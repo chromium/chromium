@@ -43,7 +43,6 @@
          "x": 149,
          "y": 129
       },
-      "generate_mipmap": false,
       "has_damage_from_contributing_content": true,
       "has_transparent_background": true,
       "id": "12",
@@ -206,7 +205,6 @@
          "x": 149,
          "y": 129
       },
-      "generate_mipmap": false,
       "has_damage_from_contributing_content": true,
       "has_transparent_background": true,
       "id": "11",
@@ -317,7 +315,6 @@
          "x": 0,
          "y": 433
       },
-      "generate_mipmap": false,
       "has_damage_from_contributing_content": true,
       "has_transparent_background": true,
       "id": "9",
@@ -568,7 +565,6 @@
          "x": 481,
          "y": 579
       },
-      "generate_mipmap": false,
       "has_damage_from_contributing_content": true,
       "has_transparent_background": true,
       "id": "6",
@@ -735,7 +731,6 @@
          "x": 84,
          "y": 579
       },
-      "generate_mipmap": false,
       "has_damage_from_contributing_content": true,
       "has_transparent_background": true,
       "id": "7",
@@ -902,7 +897,6 @@
          "x": 84,
          "y": 579
       },
-      "generate_mipmap": false,
       "has_damage_from_contributing_content": true,
       "has_transparent_background": true,
       "id": "5",
@@ -1097,7 +1091,6 @@
          "x": 0,
          "y": 155
       },
-      "generate_mipmap": false,
       "has_damage_from_contributing_content": true,
       "has_transparent_background": false,
       "id": "1",

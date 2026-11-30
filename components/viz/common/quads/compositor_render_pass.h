@@ -76,7 +76,6 @@ class VIZ_COMMON_EXPORT CompositorRenderPass : public RenderPassInternal {
               bool has_transparent_background,
               bool cache_render_pass,
               bool has_damage_from_contributing_content,
-              bool generate_mipmap,
               bool per_quad_damage);
 
   void AsValueInto(base::trace_event::TracedValue* dict,

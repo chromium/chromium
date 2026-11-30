@@ -213,7 +213,6 @@ class VIZ_SERVICE_EXPORT DirectRenderer {
 
   struct RenderPassRequirements {
     gfx::Size size;
-    bool generate_mipmap = false;
     SharedImageFormat format;
     gfx::ColorSpace color_space;
     RenderPassAlphaType alpha_type = RenderPassAlphaType::kPremul;
