@@ -171,7 +171,8 @@ class SingleClientSharingMessageSyncTest
 
     // Wait for committing DeviceInfo with sharing_fields, it may happen
     // asynchronously due to FCM token registration.
-    return device_info_helper::WaitForFullDeviceInfoCommitted(GetCacheGuid(0));
+    return device_info_helper::WaitForFullDeviceInfoCommitted(GetFakeServer(),
+                                                              GetCacheGuid(0));
   }
 
   bool WaitForSharingMessage(

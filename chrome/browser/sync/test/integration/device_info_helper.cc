@@ -16,8 +16,9 @@ using testing::ExplainMatchResult;
 }  // namespace
 
 ServerDeviceInfoMatchChecker::ServerDeviceInfoMatchChecker(
+    fake_server::FakeServer* fake_server,
     const Matcher& matcher)
-    : matcher_(matcher) {}
+    : FakeServerMatchStatusChecker(fake_server), matcher_(matcher) {}
 
 ServerDeviceInfoMatchChecker::~ServerDeviceInfoMatchChecker() = default;
 
@@ -42,8 +43,10 @@ bool ServerDeviceInfoMatchChecker::IsExitConditionSatisfied(std::ostream* os) {
 
 namespace device_info_helper {
 
-bool WaitForFullDeviceInfoCommitted(std::string_view cache_guid) {
+bool WaitForFullDeviceInfoCommitted(fake_server::FakeServer* fake_server,
+                                    std::string_view cache_guid) {
   return ServerDeviceInfoMatchChecker(
+             fake_server,
              Contains(AllOf(HasCacheGuid(cache_guid), HasSharingFields())))
       .Wait();
 }

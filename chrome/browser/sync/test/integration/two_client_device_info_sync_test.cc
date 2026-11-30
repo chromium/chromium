@@ -99,10 +99,11 @@ IN_PROC_BROWSER_TEST_P(TwoClientDeviceInfoSyncTest,
   const std::string client1_guid = GetLocalCacheGuid(1);
 
   // Wait for both clients to have their DeviceInfo on the server.
-  ASSERT_TRUE(ServerDeviceInfoMatchChecker(
-                  UnorderedElementsAre(HasCacheGuid(client0_guid),
-                                       HasCacheGuid(client1_guid)))
-                  .Wait());
+  ASSERT_TRUE(
+      ServerDeviceInfoMatchChecker(
+          GetFakeServer(), UnorderedElementsAre(HasCacheGuid(client0_guid),
+                                                HasCacheGuid(client1_guid)))
+          .Wait());
 
   // Both clients should see each other's DeviceInfo.
   ASSERT_THAT(GetDeviceInfoTracker(0)->GetAllDeviceInfo(),
@@ -118,9 +119,9 @@ IN_PROC_BROWSER_TEST_P(TwoClientDeviceInfoSyncTest,
 
   // The FakeServer should now only have Client 1's DeviceInfo (and a tombstone
   // for Client 0).
-  ASSERT_TRUE(
-      ServerDeviceInfoMatchChecker(ElementsAre(HasCacheGuid(client1_guid)))
-          .Wait());
+  ASSERT_TRUE(ServerDeviceInfoMatchChecker(
+                  GetFakeServer(), ElementsAre(HasCacheGuid(client1_guid)))
+                  .Wait());
 
   // Client 1 should eventually receive the tombstone and remove Client 0's
   // DeviceInfo from its tracker.

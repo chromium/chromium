@@ -297,8 +297,9 @@ class SingleClientSyncInvalidationsTest
     // invalidation fields, which may happen asynchronously due to FCM token
     // registration.
     if (!device_info_helper::WaitForFullDeviceInfoCommitted(
-            GetLocalCacheGuid()) ||
+            GetFakeServer(), GetLocalCacheGuid()) ||
         !ServerDeviceInfoMatchChecker(
+             GetFakeServer(),
              Contains(AllOf(HasCacheGuid(GetLocalCacheGuid()),
                             InterestedDataTypesContain(syncer::BOOKMARKS),
                             HasInstanceIdToken())))
@@ -380,6 +381,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
   // The local device should eventually be committed to the server.
   EXPECT_TRUE(
       ServerDeviceInfoMatchChecker(
+          GetFakeServer(),
           ElementsAre(AllOf(InterestedDataTypesAre(interested_data_types),
                             HasInstanceIdToken(fcm_token))))
           .Wait());
@@ -447,6 +449,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
       ->GetDeviceInfoTracker()
       ->ForcePulseForTest();
   ASSERT_TRUE(ServerDeviceInfoMatchChecker(
+                  GetFakeServer(),
                   ElementsAre(HasBeenUpdatedAfter(last_updated_timestamp)))
                   .Wait());
 
@@ -606,6 +609,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
 
   // Wait until DeviceInfo is updated.
   ASSERT_TRUE(ServerDeviceInfoMatchChecker(
+                  GetFakeServer(),
                   ElementsAre(HasBeenUpdatedAfter(last_updated_timestamp)))
                   .Wait());
 
@@ -737,6 +741,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
   // The local device should eventually be committed to the server. BOOKMARKS
   // should be included in interested types, since it's enabled by default.
   EXPECT_TRUE(ServerDeviceInfoMatchChecker(
+                  GetFakeServer(),
                   ElementsAre(InterestedDataTypesContain(syncer::BOOKMARKS)))
                   .Wait());
 
@@ -747,6 +752,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
   // should not be included in interested types, as it was disabled.
   EXPECT_TRUE(
       ServerDeviceInfoMatchChecker(
+          GetFakeServer(),
           ElementsAre(Not(InterestedDataTypesContain(syncer::BOOKMARKS))))
           .Wait());
 
@@ -758,6 +764,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
   // The local device should eventually be committed to the server. BOOKMARKS
   // should now be included in interested types.
   EXPECT_TRUE(ServerDeviceInfoMatchChecker(
+                  GetFakeServer(),
                   ElementsAre(InterestedDataTypesContain(syncer::BOOKMARKS)))
                   .Wait());
   // The bookmark should get synced now.
@@ -785,9 +792,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
   const std::string old_token =
       *SyncInvalidationsServiceFactory::GetForProfile(GetProfile(0))
            ->GetFCMRegistrationToken();
-  EXPECT_TRUE(
-      ServerDeviceInfoMatchChecker(ElementsAre(HasInstanceIdToken(old_token)))
-          .Wait());
+  EXPECT_TRUE(ServerDeviceInfoMatchChecker(
+                  GetFakeServer(), ElementsAre(HasInstanceIdToken(old_token)))
+                  .Wait());
 
   // Sign out. The FCM token should be cleared.
   GetClient(0)->SignOutPrimaryAccount();
@@ -806,9 +813,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
   EXPECT_FALSE(new_token.empty());
   // The new device info (including the new FCM token) should eventually be
   // committed to the server.
-  EXPECT_TRUE(
-      ServerDeviceInfoMatchChecker(Contains(HasInstanceIdToken(new_token)))
-          .Wait());
+  EXPECT_TRUE(ServerDeviceInfoMatchChecker(
+                  GetFakeServer(), Contains(HasInstanceIdToken(new_token)))
+                  .Wait());
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
@@ -820,6 +827,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
   // server.
   ASSERT_TRUE(
       ServerDeviceInfoMatchChecker(
+          GetFakeServer(),
           ElementsAre(AllOf(InterestedDataTypesContain(syncer::BOOKMARKS),
                             HasInstanceIdToken())))
           .Wait());
