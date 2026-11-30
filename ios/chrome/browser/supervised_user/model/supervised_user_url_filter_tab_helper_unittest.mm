@@ -3,8 +3,11 @@
 // found in the LICENSE file.
 
 #import "ios/chrome/browser/supervised_user/model/supervised_user_url_filter_tab_helper.h"
+
 #import "base/memory/scoped_refptr.h"
+#import "base/run_loop.h"
 #import "base/task/single_thread_task_runner.h"
+#import "base/test/bind.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/consent_level.h"
@@ -23,6 +26,7 @@
 #import "ios/chrome/browser/supervised_user/model/child_account_service_factory.h"
 #import "ios/chrome/browser/supervised_user/model/family_link_settings_service_factory.h"
 #import "ios/chrome/browser/supervised_user/model/supervised_user_capabilities.h"
+#import "ios/chrome/browser/supervised_user/model/supervised_user_error.h"
 #import "ios/chrome/browser/supervised_user/model/supervised_user_error_container.h"
 #import "ios/chrome/browser/supervised_user/model/supervised_user_service_factory.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -33,6 +37,7 @@
 #import "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #import "services/network/test/test_url_loader_factory.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 
 namespace supervised_user {
@@ -75,27 +80,30 @@ class SupervisedUserURLFilterTabHelperTest : public PlatformTest {
               is_subject_to_parental_controls);
   }
 
-  // Calls `ShouldAllowRequest` for a request with the given `url_string`.
+  // Calls `ShouldAllowRequest()` for a request with the given `url_string`.
   // Returns true if the URL request is blocked.
-  bool IsURLBlocked(NSString* url_string) {
-    // Set up for `ShouldAllowRequest`.
+  bool IsURLBlocked(NSString* url_string,
+                    web::FakeWebState* target_web_state = nullptr) {
+    web::FakeWebState* web_state =
+        target_web_state ? target_web_state : &web_state_;
     const web::WebStatePolicyDecider::RequestInfo request_info(
         ui::PageTransition::PAGE_TRANSITION_LINK, /*target_frame_is_main=*/true,
         /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
         /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
-    __block bool callback_called = false;
-    __block web::WebStatePolicyDecider::PolicyDecision request_policy =
+    bool callback_called = false;
+    web::WebStatePolicyDecider::PolicyDecision request_policy =
         web::WebStatePolicyDecider::PolicyDecision::Allow();
     base::RunLoop run_loop;
-    auto quit_closure = run_loop.QuitClosure();
-    auto callback =
-        base::BindOnce(^(web::WebStatePolicyDecider::PolicyDecision decision) {
-          request_policy = decision;
-          callback_called = true;
-          std::move(quit_closure).Run();
-        });
-    web_state_.ShouldAllowRequest(
+    base::RepeatingClosure quit_closure = run_loop.QuitClosure();
+    web::WebStatePolicyDecider::PolicyDecisionCallback callback =
+        base::BindLambdaForTesting(
+            [&](web::WebStatePolicyDecider::PolicyDecision decision) {
+              request_policy = decision;
+              callback_called = true;
+              quit_closure.Run();
+            });
+    web_state->ShouldAllowRequest(
         [NSURLRequest requestWithURL:[NSURL URLWithString:url_string]],
         request_info, std::move(callback));
     run_loop.Run();
@@ -104,9 +112,44 @@ class SupervisedUserURLFilterTabHelperTest : public PlatformTest {
     return request_policy.ShouldCancelNavigation();
   }
 
+  // Calls `ShouldAllowResponse()` for `url_string` and returns its policy
+  // decision.
+  web::WebStatePolicyDecider::PolicyDecision ShouldAllowResponseForURL(
+      NSString* url_string,
+      bool for_main_frame = true,
+      web::FakeWebState* target_web_state = nullptr) {
+    web::FakeWebState* web_state =
+        target_web_state ? target_web_state : &web_state_;
+    NSURLResponse* response =
+        [[NSURLResponse alloc] initWithURL:[NSURL URLWithString:url_string]
+                                  MIMEType:@"text/html"
+                     expectedContentLength:0
+                          textEncodingName:nil];
+    bool callback_called = false;
+    web::WebStatePolicyDecider::PolicyDecision response_policy =
+        web::WebStatePolicyDecider::PolicyDecision::Allow();
+    base::RunLoop run_loop;
+    base::RepeatingClosure quit_closure = run_loop.QuitClosure();
+    web::WebStatePolicyDecider::PolicyDecisionCallback callback =
+        base::BindLambdaForTesting(
+            [&](web::WebStatePolicyDecider::PolicyDecision decision) {
+              response_policy = decision;
+              callback_called = true;
+              quit_closure.Run();
+            });
+    web_state->ShouldAllowResponse(
+        response, web::WebStatePolicyDecider::ResponseInfo(for_main_frame),
+        std::move(callback));
+    run_loop.Run();
+    EXPECT_TRUE(callback_called);
+    return response_policy;
+  }
+
   FamilyLinkSettingsService* family_link_settings_service() {
     return FamilyLinkSettingsServiceFactory::GetForProfile(profile_.get());
   }
+
+  TestProfileIOS& profile() { return *profile_; }
 
  private:
   web::WebTaskEnvironment task_environment_;
@@ -151,7 +194,68 @@ TEST_F(SupervisedUserURLFilterTabHelperTest, AllowsAllSitesWhenOffTheRecord) {
   // a) Restrict/allow calls are impossible: there is no prod code path that
   // allows for that b) However, the supervised user infrastructure exists, and
   // it correctly allows for arbitrary navigation.
-  EXPECT_FALSE(IsURLBlocked(kExampleURL));
+  web::FakeWebState otr_web_state;
+  otr_web_state.SetBrowserState(profile().GetOffTheRecordProfile());
+  SupervisedUserURLFilterTabHelper::CreateForWebState(&otr_web_state);
+
+  EXPECT_FALSE(IsURLBlocked(kExampleURL, &otr_web_state));
+  EXPECT_TRUE(ShouldAllowResponseForURL(kExampleURL, /*for_main_frame=*/true,
+                                        &otr_web_state)
+                  .ShouldAllowNavigation());
+}
+
+TEST_F(SupervisedUserURLFilterTabHelperTest,
+       MatchingMainFrameResponseDoesNotRecheck) {
+  base::HistogramTester histogram_tester;
+  SignIn(kTestEmail, /*is_subject_to_parental_controls=*/true);
+  SupervisedUserTestEnvironment::SetWebFilterType(
+      WebFilterType::kCertainSites, *family_link_settings_service());
+  SupervisedUserTestEnvironment::SetManualFilterForHost(
+      "example.com", /*allowlist=*/true, *family_link_settings_service());
+
+  constexpr char kNavigationThrottleHistogram[] =
+      "ManagedUsers.TopLevelFilteringResult2.NavigationThrottle";
+
+  EXPECT_FALSE(IsURLBlocked(@"http://example.com/page#section"));
+  histogram_tester.ExpectTotalCount(kNavigationThrottleHistogram, 1);
+
+  EXPECT_TRUE(ShouldAllowResponseForURL(@"http://example.com/page")
+                  .ShouldAllowNavigation());
+  EXPECT_TRUE(ShouldAllowResponseForURL(@"http://blocked.example/sub",
+                                        /*for_main_frame=*/false)
+                  .ShouldAllowNavigation());
+  histogram_tester.ExpectTotalCount(kNavigationThrottleHistogram, 1);
+}
+
+TEST_F(SupervisedUserURLFilterTabHelperTest,
+       RedirectWithMissingShouldAllowRequest) {
+  base::HistogramTester histogram_tester;
+  SignIn(kTestEmail, /*is_subject_to_parental_controls=*/true);
+  SupervisedUserTestEnvironment::SetWebFilterType(
+      WebFilterType::kCertainSites, *family_link_settings_service());
+  SupervisedUserTestEnvironment::SetManualFilterForHost(
+      "allowed.example", /*allowlist=*/true, *family_link_settings_service());
+
+  // Simulate `WKWebView` delivering `ShouldAllowRequest()` only for the
+  // redirect source and skipping it for the redirect target.
+  EXPECT_FALSE(IsURLBlocked(@"http://allowed.example/redirect"));
+  web::WebStatePolicyDecider::PolicyDecision blocked_decision =
+      ShouldAllowResponseForURL(@"http://blocked.example/target");
+  EXPECT_TRUE(blocked_decision.ShouldCancelNavigation());
+  EXPECT_TRUE(blocked_decision.ShouldDisplayError());
+  EXPECT_NSEQ(kSupervisedUserInterstitialErrorDomain,
+              blocked_decision.GetDisplayError().domain);
+  histogram_tester.ExpectBucketCount(
+      kSupervisedUserTopLevelURLFilteringResult2HistogramName,
+      static_cast<int>(
+          SupervisedUserFilterTopLevelResult::kBlockNotInAllowlist),
+      1);
+
+  SupervisedUserTestEnvironment::SetManualFilterForHost(
+      "approved.example", /*allowlist=*/true, *family_link_settings_service());
+  EXPECT_FALSE(IsURLBlocked(@"http://allowed.example/redirect"));
+  EXPECT_TRUE(ShouldAllowResponseForURL(@"http://approved.example/target")
+                  .ShouldAllowNavigation());
 }
 
 }  // namespace

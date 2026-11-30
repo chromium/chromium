@@ -57,6 +57,7 @@ source_set("model") {
     "//ios/web/public/js_messaging",
     "//net",
     "//services/network/public/cpp",
+    "//url",
   ]
 
   public_deps = [ "//ios/web/public" ]
