@@ -5525,6 +5525,32 @@ class DevToolsFetchTest : public DevToolsTest {
     WebContents* wc = DevToolsWindowTesting::Get(window_)->main_web_contents();
     return Fetch(wc, url);
   }
+
+  void ExpectThemeColorsCssAccess(WebContents* wc) {
+    // Theme colors should be accessible by devtools.
+    EXPECT_EQ(true, content::EvalJs(wc, R"(
+      new Promise((resolve) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'devtools://theme/colors.css?sets=ui,chrome';
+        link.onload = () => resolve(true);
+        link.onerror = () => resolve(false);
+        document.body.appendChild(link);
+      });
+    )"));
+
+    // By contrast, other resources should not be.
+    EXPECT_EQ(false, content::EvalJs(wc, R"(
+      new Promise((resolve) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'devtools://theme/IDR_SETTINGS_FAVICON';
+        link.onload = () => resolve(true);
+        link.onerror = () => resolve(false);
+        document.body.appendChild(link);
+      });
+    )"));
+  }
 };
 
 }  // namespace
@@ -5592,40 +5618,36 @@ IN_PROC_BROWSER_TEST_F(DevToolsFetchTest,
   CloseDevToolsWindow();
 }
 
-// These tests exercise that the devtools windows can access theme colors, but
-// the ThemeSource is not yet included on android builds. As such, exclude
-// these tests on android builds.
-#if !BUILDFLAG(IS_ANDROID)
 // Tests that devtools *is* allowed to fetch theme colors.
 IN_PROC_BROWSER_TEST_F(DevToolsFetchTest, DevToolsThemeColorsCssAllowed) {
   OpenDevToolsWindow("about:blank", true);
-  WebContents* wc = DevToolsWindowTesting::Get(window_)->main_web_contents();
-
-  // Theme colors should be accessible by devtools.
-  EXPECT_EQ(true, content::EvalJs(wc, R"(
-    new Promise((resolve) => {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = 'devtools://theme/colors.css?sets=ui,chrome';
-      link.onload = () => resolve(true);
-      link.onerror = () => resolve(false);
-      document.body.appendChild(link);
-    });
-  )"));
-
-  // By contrast, other resources should not be.
-  EXPECT_EQ(false, content::EvalJs(wc, R"(
-    new Promise((resolve) => {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = 'devtools://theme/IDR_SETTINGS_FAVICON';
-      link.onload = () => resolve(true);
-      link.onerror = () => resolve(false);
-      document.body.appendChild(link);
-    });
-  )"));
-
+  ExpectThemeColorsCssAccess(
+      DevToolsWindowTesting::Get(window_)->main_web_contents());
   CloseDevToolsWindow();
+}
+
+// Tests that devtools can fetch theme colors on a fresh primary OTR profile.
+IN_PROC_BROWSER_TEST_F(DevToolsFetchTest,
+                       DevToolsThemeColorsCssAllowedOffTheRecord) {
+  Profile* otr_profile =
+      chrome_test_utils::GetProfile(this)->GetPrimaryOTRProfile(
+          /*create_if_needed=*/true);
+  std::unique_ptr<content::WebContents> otr_contents =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(otr_profile));
+  ASSERT_TRUE(content::NavigateToURL(otr_contents.get(), GURL("about:blank")));
+
+  DevToolsWindow::OpenDevToolsWindow(otr_contents.get(),
+                                     DevToolsOpenedByAction::kUnknown);
+  DevToolsWindow* window =
+      DevToolsWindow::GetInstanceForInspectedWebContents(otr_contents.get());
+  ASSERT_TRUE(window);
+  WebContents* frontend =
+      DevToolsWindowTesting::Get(window)->main_web_contents();
+  EXPECT_EQ(otr_profile, frontend->GetBrowserContext());
+  ASSERT_TRUE(content::WaitForLoadStop(frontend));
+  ExpectThemeColorsCssAccess(frontend);
+  DevToolsWindowTesting::CloseDevToolsWindowSync(window);
 }
 
 namespace {
@@ -5674,7 +5696,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, NoFailedResourceLoadsOnStartup) {
 
   CloseDevToolsWindow();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(DevToolsTest, HostBindingsSyncIntegration) {
   // Smoke test to make sure that `registerPreference` works from JavaScript.

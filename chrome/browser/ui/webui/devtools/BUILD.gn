@@ -19,6 +19,7 @@ if (enable_devtools_frontend) {
       "//build/util:chromium_git_revision",
       "//chrome/browser/devtools",
       "//chrome/browser/profiles:profile",
+      "//chrome/browser/ui/webui:theme_source",
       "//chrome/common",
       "//content/public/browser",
       "//content/public/common",
