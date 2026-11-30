@@ -14,11 +14,13 @@
 #include "base/command_line.h"
 #include "base/containers/to_vector.h"
 #include "base/i18n/icubridge/default_icu_locale.h"
+#include "base/json/json_writer.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/path_service.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_time_message_loop_task_runner.h"
 #include "base/test/simple_test_tick_clock.h"
@@ -74,9 +76,11 @@
 #include "content/public/test/no_renderer_crashes_assertion.h"
 #include "content/public/test/test_utils.h"
 #include "extensions/browser/api_test_utils.h"
+#include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_util.h"
 #include "extensions/browser/permissions/permissions_updater.h"
+#include "extensions/browser/test_event_router_observer.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
@@ -87,6 +91,7 @@
 #include "extensions/test/test_extension_dir.h"
 #include "net/base/filename_util.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "pdf/buildflags.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -109,7 +114,6 @@
 #include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "extensions/browser/guest_view/extensions_guest_view_manager_delegate.h"
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
-#include "extensions/browser/test_event_router_observer.h"
 #endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 
 #if BUILDFLAG(IS_ANDROID)
@@ -210,6 +214,34 @@ class DebuggerApiTest : public ExtensionApiTest {
   base::CommandLine* command_line() const { return command_line_; }
 
   void AdvanceClock(base::TimeDelta time) { clock_.Advance(time); }
+
+  bool HasTargetId(const std::string& target_id) {
+    auto fn = base::MakeRefCounted<DebuggerGetTargetsFunction>();
+    fn->set_extension(extension());
+    auto val = api_test_utils::RunFunctionAndReturnSingleResult(fn.get(), "[]",
+                                                                profile());
+    return val && val->is_list() &&
+           std::ranges::any_of(val->GetList(), [&](const auto& item) {
+             const std::string* id = item.GetDict().FindString("id");
+             return id && *id == target_id;
+           });
+  }
+
+  scoped_refptr<content::DevToolsAgentHost> WaitForServiceWorkerAgentHost(
+      const std::string& url_substring) {
+    scoped_refptr<content::DevToolsAgentHost> result;
+    EXPECT_TRUE(base::test::RunUntil([&] {
+      for (const auto& host : content::DevToolsAgentHost::GetOrCreateAll()) {
+        if (host->GetType() == content::DevToolsAgentHost::kTypeServiceWorker &&
+            host->GetURL().spec().contains(url_substring)) {
+          result = host;
+          return true;
+        }
+      }
+      return false;
+    }));
+    return result;
+  }
 
  private:
   testing::AssertionResult RunAttachFunctionOnTarget(
@@ -1503,6 +1535,79 @@ IN_PROC_BROWSER_TEST_F(DebuggerApiTest, TestDefaultPolicyBlockedHosts) {
       /*ignore_navigation_errors=*/true));
 }
 
+// Control test: verifies that a default-partition service worker remains
+// enumerable, attachable, and auto-attachable during its main-script fetch.
+IN_PROC_BROWSER_TEST_F(
+    DebuggerApiTest,
+    DefaultPartitionServiceWorkerAttachableAndAutoAttachableDuringFetch) {
+  net::EmbeddedTestServer server;
+  net::test_server::ControllableHttpResponse page_response(&server,
+                                                           "/page.html");
+  net::test_server::ControllableHttpResponse sw_response(&server, "/sw.js");
+  ASSERT_TRUE(server.Start());
+
+  content::WebContents* wc = GetActiveWebContents();
+  wc->GetController().LoadURL(server.GetURL("/page.html"), content::Referrer(),
+                              ui::PAGE_TRANSITION_TYPED, std::string());
+  page_response.WaitForRequest();
+  page_response.Send(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<!DOCTYPE html>");
+  page_response.Done();
+  ASSERT_TRUE(content::WaitForLoadStop(wc));
+
+  int tab_id = sessions::SessionTabHelper::IdForTab(wc).id();
+
+  auto attach = base::MakeRefCounted<DebuggerAttachFunction>();
+  attach->set_extension(extension());
+  ASSERT_TRUE(api_test_utils::RunFunction(
+      attach.get(), base::StringPrintf(R"([{"tabId": %d}, "1.3"])", tab_id),
+      profile()));
+
+  auto send_cmd_auto_attach =
+      base::MakeRefCounted<DebuggerSendCommandFunction>();
+  send_cmd_auto_attach->set_extension(extension());
+  ASSERT_TRUE(api_test_utils::RunFunction(
+      send_cmd_auto_attach.get(),
+      base::StringPrintf(
+          R"([{"tabId": %d}, "Target.setAutoAttach", )"
+          R"({"autoAttach": true, "waitForDebuggerOnStart": true, )"
+          R"("flatten": true}])",
+          tab_id),
+      profile()));
+
+  extensions::TestEventRouterObserver event_observer(
+      extensions::EventRouter::Get(profile()));
+
+  content::ExecuteScriptAsync(
+      wc, "window.swRegPromise = navigator.serviceWorker.register('/sw.js');");
+
+  // With waitForDebuggerOnStart: true, auto-attach pauses the service worker
+  // at WorkerMainScriptFetchingStarting before /sw.js is requested over HTTP.
+  scoped_refptr<content::DevToolsAgentHost> sw_host =
+      WaitForServiceWorkerAgentHost("/sw.js");
+  ASSERT_TRUE(sw_host);
+  EXPECT_FALSE(sw_host->GetProcessHost());
+
+  EXPECT_TRUE(HasTargetId(sw_host->GetId()));
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    for (const auto& event : event_observer.all_events()) {
+      std::string event_str = base::WriteJson(event->args()).value_or("");
+      if (event_str.contains("Target.attachedToTarget") &&
+          event_str.contains(sw_host->GetId())) {
+        return true;
+      }
+    }
+    return false;
+  }));
+  EXPECT_TRUE(sw_host->IsAttached());
+
+  auto detach = base::MakeRefCounted<DebuggerDetachFunction>();
+  detach->set_extension(extension());
+  EXPECT_TRUE(api_test_utils::RunFunction(
+      detach.get(), base::StringPrintf(R"([{"tabId": %d}])", tab_id),
+      profile()));
+}
+
 class DebuggerExtensionApiTest : public ExtensionApiTest {
  public:
   void SetUpOnMainThread() override {
@@ -2348,6 +2453,8 @@ class WebViewGuestDebuggerApiTest : public DebuggerApiTest,
   }
 
   void SetUpOnMainThread() override {
+    slow_guest_sw_response_.emplace(embedded_test_server(),
+                                    "/workers/slow_guest_sw.js");
     DebuggerApiTest::SetUpOnMainThread();
     web_ui_config_registration_ =
         std::make_unique<content::ScopedWebUIConfigRegistration>(
@@ -2374,17 +2481,8 @@ class WebViewGuestDebuggerApiTest : public DebuggerApiTest,
     ASSERT_TRUE(view && manager->WaitUntilAttachedAndLoaded(view));
   }
 
-  bool HasTargetId(const std::string& target_id) {
-    auto fn = base::MakeRefCounted<DebuggerGetTargetsFunction>();
-    fn->set_extension(extension());
-    auto val = api_test_utils::RunFunctionAndReturnSingleResult(fn.get(), "[]",
-                                                                profile());
-    return val && val->is_list() &&
-           std::ranges::any_of(val->GetList(), [&](const auto& item) {
-             const std::string* id = item.GetDict().FindString("id");
-             return id && *id == target_id;
-           });
-  }
+  std::optional<net::test_server::ControllableHttpResponse>
+      slow_guest_sw_response_;
 
  private:
   base::test::ScopedFeatureList guest_view_feature_list_;
@@ -2783,6 +2881,257 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_TRUE(api_test_utils::RunFunction(
       detach_second.get(),
       base::StringPrintf(R"([{"tabId": %d}])", second_tab_id), profile()));
+}
+
+// Verifies that during browser-side main-script fetch (when
+// `ServiceWorkerDevToolsAgentHost::GetProcessHost()` is still nullptr), a WebUI
+// `<webview>` guest service worker is omitted from `getTargets()` and cannot be
+// attached to directly or via `Target.attachToTarget`.
+IN_PROC_BROWSER_TEST_P(
+    WebViewGuestDebuggerApiTest,
+    CannotEnumerateOrAttachToInstallingWebUiWebViewGuestServiceWorker) {
+  if (GetParam()) {
+    GTEST_SKIP() << "MPArch implementation skipped. https://crbug.com/40202416";
+  }
+
+  CreateWebUiGuestView();
+  auto* guest_view = GetGuestViewManager()->GetLastGuestViewCreated();
+  ASSERT_TRUE(guest_view);
+
+  GURL guest_url =
+      embedded_test_server()->GetURL("/workers/fetch_from_service_worker.html");
+  ASSERT_TRUE(content::NavigateToURLFromRenderer(
+      guest_view->GetGuestMainFrame(), guest_url));
+
+  content::RenderFrameHost* second_tab_rfh =
+      NavigateToURLInNewTab(GURL("about:blank"));
+  ASSERT_TRUE(second_tab_rfh);
+  int second_tab_id =
+      sessions::SessionTabHelper::IdForTab(
+          content::WebContents::FromRenderFrameHost(second_tab_rfh))
+          .id();
+  auto attach_second = base::MakeRefCounted<DebuggerAttachFunction>();
+  attach_second->set_extension(extension());
+  ASSERT_TRUE(api_test_utils::RunFunction(
+      attach_second.get(),
+      base::StringPrintf(R"([{"tabId": %d}, "1.3"])", second_tab_id),
+      profile()));
+
+  ASSERT_TRUE(content::ExecJs(
+      guest_view->GetGuestMainFrame(),
+      "window.swReg = "
+      "navigator.serviceWorker.register('/workers/slow_guest_sw.js');",
+      content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
+  slow_guest_sw_response_->WaitForRequest();
+
+  scoped_refptr<content::DevToolsAgentHost> service_worker_host;
+  for (const auto& host : content::DevToolsAgentHost::GetOrCreateAll()) {
+    if (host->GetType() == content::DevToolsAgentHost::kTypeServiceWorker &&
+        host->GetURL().spec().contains("slow_guest_sw.js")) {
+      service_worker_host = host;
+      break;
+    }
+  }
+  ASSERT_TRUE(service_worker_host);
+  ASSERT_EQ(nullptr, service_worker_host->GetProcessHost());
+  ASSERT_TRUE(service_worker_host->GetStoragePartition());
+  EXPECT_TRUE(service_worker_host->GetStoragePartition()->IsGuest());
+
+  EXPECT_FALSE(HasTargetId(service_worker_host->GetId()));
+
+  auto attach = base::MakeRefCounted<DebuggerAttachFunction>();
+  attach->set_extension(extension());
+  EXPECT_EQ(manifest_errors::kCannotAccessChromeUrl,
+            api_test_utils::RunFunctionAndReturnError(
+                attach.get(),
+                base::StringPrintf(R"([{"targetId": "%s"}, "1.3"])",
+                                   service_worker_host->GetId().c_str()),
+                profile()));
+
+  auto send_cmd_attach = base::MakeRefCounted<DebuggerSendCommandFunction>();
+  send_cmd_attach->set_extension(extension());
+  EXPECT_THAT(api_test_utils::RunFunctionAndReturnError(
+                  send_cmd_attach.get(),
+                  base::StringPrintf(
+                      R"([{"tabId": %d}, "Target.attachToTarget", )"
+                      R"({"targetId": "%s", "flatten": true}])",
+                      second_tab_id, service_worker_host->GetId().c_str()),
+                  profile()),
+              testing::HasSubstr("Not allowed"));
+
+  slow_guest_sw_response_->Send(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/javascript\r\n\r\n// guest sw\n");
+  slow_guest_sw_response_->Done();
+  EXPECT_EQ("ok", content::EvalJs(guest_view->GetGuestMainFrame(),
+                                  "window.swReg.then(() => 'ok')"));
+
+  auto detach_second = base::MakeRefCounted<DebuggerDetachFunction>();
+  detach_second->set_extension(extension());
+  EXPECT_TRUE(api_test_utils::RunFunction(
+      detach_second.get(),
+      base::StringPrintf(R"([{"tabId": %d}])", second_tab_id), profile()));
+}
+
+// Verifies that `Target.setAutoAttach` on a same-origin tab in the default
+// `StoragePartition` does not auto-attach to a WebUI `<webview>` guest service
+// worker during its main-script fetch or once its worker process starts.
+IN_PROC_BROWSER_TEST_P(
+    WebViewGuestDebuggerApiTest,
+    CannotAutoAttachToInstallingWebUiWebViewGuestServiceWorker) {
+  if (GetParam()) {
+    GTEST_SKIP() << "MPArch implementation skipped. https://crbug.com/40202416";
+  }
+
+  CreateWebUiGuestView();
+  auto* guest_view = GetGuestViewManager()->GetLastGuestViewCreated();
+  ASSERT_TRUE(guest_view);
+
+  GURL guest_url =
+      embedded_test_server()->GetURL("/workers/fetch_from_service_worker.html");
+  ASSERT_TRUE(content::NavigateToURLFromRenderer(
+      guest_view->GetGuestMainFrame(), guest_url));
+
+  content::RenderFrameHost* second_tab_rfh = NavigateToURLInNewTab(guest_url);
+  ASSERT_TRUE(second_tab_rfh);
+  int second_tab_id =
+      sessions::SessionTabHelper::IdForTab(
+          content::WebContents::FromRenderFrameHost(second_tab_rfh))
+          .id();
+
+  auto attach_second = base::MakeRefCounted<DebuggerAttachFunction>();
+  attach_second->set_extension(extension());
+  ASSERT_TRUE(api_test_utils::RunFunction(
+      attach_second.get(),
+      base::StringPrintf(R"([{"tabId": %d}, "1.3"])", second_tab_id),
+      profile()));
+
+  extensions::TestEventRouterObserver event_observer(
+      extensions::EventRouter::Get(profile()));
+
+  auto send_cmd_auto_attach =
+      base::MakeRefCounted<DebuggerSendCommandFunction>();
+  send_cmd_auto_attach->set_extension(extension());
+  ASSERT_TRUE(api_test_utils::RunFunction(
+      send_cmd_auto_attach.get(),
+      base::StringPrintf(
+          R"([{"tabId": %d}, "Target.setAutoAttach", )"
+          R"({"autoAttach": true, "waitForDebuggerOnStart": false, )"
+          R"("flatten": true}])",
+          second_tab_id),
+      profile()));
+
+  ASSERT_TRUE(content::ExecJs(
+      guest_view->GetGuestMainFrame(),
+      "window.swReg = "
+      "navigator.serviceWorker.register('/workers/slow_guest_sw.js');",
+      content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
+  slow_guest_sw_response_->WaitForRequest();
+
+  scoped_refptr<content::DevToolsAgentHost> service_worker_host;
+  for (const auto& host : content::DevToolsAgentHost::GetOrCreateAll()) {
+    if (host->GetType() == content::DevToolsAgentHost::kTypeServiceWorker &&
+        host->GetURL().spec().contains("slow_guest_sw.js")) {
+      service_worker_host = host;
+      break;
+    }
+  }
+  ASSERT_TRUE(service_worker_host);
+  ASSERT_EQ(nullptr, service_worker_host->GetProcessHost());
+  EXPECT_FALSE(service_worker_host->IsAttached());
+
+  slow_guest_sw_response_->Send(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/javascript\r\n\r\n// guest sw\n");
+  slow_guest_sw_response_->Done();
+  EXPECT_EQ("ok", content::EvalJs(guest_view->GetGuestMainFrame(),
+                                  "window.swReg.then(() => 'ok')"));
+
+  for (const auto& event : event_observer.all_events()) {
+    std::string event_str = base::WriteJson(event->args()).value_or("");
+    EXPECT_THAT(event_str,
+                testing::Not(testing::HasSubstr(service_worker_host->GetId())));
+  }
+  EXPECT_FALSE(service_worker_host->IsAttached());
+
+  auto detach_second = base::MakeRefCounted<DebuggerDetachFunction>();
+  detach_second->set_extension(extension());
+  EXPECT_TRUE(api_test_utils::RunFunction(
+      detach_second.get(),
+      base::StringPrintf(R"([{"tabId": %d}])", second_tab_id), profile()));
+}
+
+// Control test: verifies that an extension-owned <webview> guest service worker
+// remains enumerable and attachable during its main-script fetch.
+IN_PROC_BROWSER_TEST_P(
+    WebViewGuestDebuggerApiTest,
+    ControlExtensionWebViewGuestServiceWorkerDuringFetchAllowed) {
+  if (GetParam()) {
+    GTEST_SKIP() << "MPArch implementation skipped. https://crbug.com/40202416";
+  }
+
+  net::EmbeddedTestServer server;
+  net::test_server::ControllableHttpResponse page_response(&server,
+                                                           "/page.html");
+  net::test_server::ControllableHttpResponse sw_response(&server, "/sw.js");
+  ASSERT_TRUE(server.Start());
+
+  content::WebContents* wc = GetActiveWebContents();
+  ASSERT_TRUE(NavigateToURL(wc, extension()->GetResourceURL("test_file.html")));
+  ASSERT_TRUE(content::ExecJs(
+      wc, "document.body.appendChild(document.createElement('iframe'));"));
+  auto* main = wc->GetPrimaryMainFrame();
+  auto* frame = content::ChildFrameAt(main, 0);
+  ASSERT_TRUE(frame);
+
+  auto* guest_manager = GetGuestViewManager();
+  base::test::TestFuture<std::unique_ptr<guest_view::GuestViewBase>> future;
+  guest_manager->CreateGuestAndTransferOwnership(
+      extensions::WebViewGuest::Type, main, nullptr, base::DictValue(),
+      future.GetCallback());
+  auto owned = future.Take();
+  auto* raw = owned.get();
+  base::DictValue params;
+  params.Set("src", "about:blank");
+  static_cast<guest_view::GuestViewManager*>(guest_manager)
+      ->AttachGuest(main->GetProcess()->GetID(), frame->GetRoutingID(),
+                    raw->guest_instance_id(), params);
+  base::RunLoop loop;
+  raw->AttachToOuterWebContentsFrame(std::move(owned), frame,
+                                     frame->GetRoutingID(), false,
+                                     loop.QuitClosure());
+  loop.Run();
+  ASSERT_TRUE(guest_manager->WaitUntilAttachedAndLoaded(raw));
+
+  content::ExecuteScriptAsync(
+      raw->GetGuestMainFrame(),
+      base::StringPrintf("location.href = '%s';",
+                         server.GetURL("/page.html").spec().c_str()));
+  page_response.WaitForRequest();
+  page_response.Send(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n"
+      "<!DOCTYPE html><script>"
+      "window.swRegPromise = navigator.serviceWorker.register('/sw.js');"
+      "</script>");
+  page_response.Done();
+
+  sw_response.WaitForRequest();
+
+  scoped_refptr<content::DevToolsAgentHost> sw_host =
+      WaitForServiceWorkerAgentHost("/sw.js");
+  ASSERT_TRUE(sw_host);
+  EXPECT_FALSE(sw_host->GetProcessHost());
+
+  EXPECT_TRUE(HasTargetId(sw_host->GetId()));
+  auto attach = base::MakeRefCounted<DebuggerAttachFunction>();
+  attach->set_extension(extension());
+  EXPECT_TRUE(api_test_utils::RunFunction(
+      attach.get(),
+      base::StringPrintf(R"([{"targetId": "%s"}, "1.1"])",
+                         sw_host->GetId().c_str()),
+      profile()));
+
+  sw_response.Send(
+      "HTTP/1.1 200 OK\r\nContent-Type: application/javascript\r\n\r\n");
+  sw_response.Done();
 }
 
 INSTANTIATE_TEST_SUITE_P(All, WebViewGuestDebuggerApiTest, testing::Bool());

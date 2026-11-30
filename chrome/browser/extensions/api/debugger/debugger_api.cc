@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
 #include "base/feature_list.h"
@@ -467,6 +468,18 @@ bool ExtensionMayAttachToWebContents(const Extension& extension,
       extension, extension_profile, web_contents.GetPrimaryMainFrame(), error);
 }
 
+content::StoragePartition* GetGuestPartitionForAgentHost(
+    DevToolsAgentHost& agent_host) {
+  content::StoragePartition* partition = agent_host.GetStoragePartition();
+  if (!partition) {
+    return nullptr;
+  }
+  if (RenderProcessHost* rph = agent_host.GetProcessHost()) {
+    CHECK_EQ(partition->IsGuest(), rph->IsForGuestsOnly());
+  }
+  return partition->IsGuest() ? partition : nullptr;
+}
+
 // Returns whether `extension` may attach to non-WebContents targets (such as
 // service workers or shared workers) running in a guest `StoragePartition`.
 // Because worker `DevToolsAgentHost`s have no `WebContents` (and shared/service
@@ -482,8 +495,11 @@ bool ExtensionMayAttachToGuestPartition(const Extension& extension,
     if (host->GetType() != DevToolsAgentHost::kTypeGuest) {
       continue;
     }
+    if (host->GetStoragePartition() != &partition) {
+      continue;
+    }
     content::RenderProcessHost* rph = host->GetProcessHost();
-    if (!rph || rph->GetStoragePartition() != &partition) {
+    if (!rph) {
       continue;
     }
     CHECK(rph->IsForGuestsOnly());
@@ -516,11 +532,10 @@ bool ExtensionMayAttachToAgentHost(const Extension& extension,
     return ExtensionMayAttachToWebContents(extension, extension_profile, *wc,
                                            error);
   }
-  if (RenderProcessHost* rph = agent_host.GetProcessHost();
-      rph && rph->IsForGuestsOnly()) {
-    CHECK(rph->GetStoragePartition());
-    if (!ExtensionMayAttachToGuestPartition(
-            extension, extension_profile, *rph->GetStoragePartition(), error)) {
+  if (content::StoragePartition* partition =
+          GetGuestPartitionForAgentHost(agent_host)) {
+    if (!ExtensionMayAttachToGuestPartition(extension, extension_profile,
+                                            *partition, error)) {
       return false;
     }
   }
@@ -626,6 +641,7 @@ class ExtensionDevToolsClientHost : public content::DevToolsAgentHostClient,
                                base::span<const uint8_t> message) override;
   bool MayAttachToRenderFrameHost(
       content::RenderFrameHost* render_frame_host) override;
+  bool MayAttachToWorker(content::DevToolsAgentHost* agent_host) override;
   bool MayAttachToURL(const GURL& url, bool is_webui) override;
   bool IsTrusted() override;
   bool MayReadLocalFiles() override;
@@ -1118,6 +1134,14 @@ bool ExtensionDevToolsClientHost::MayAttachToRenderFrameHost(
                                              render_frame_host, &error);
 }
 
+bool ExtensionDevToolsClientHost::MayAttachToWorker(
+    content::DevToolsAgentHost* agent_host) {
+  std::string error;
+  return ExtensionMayAttachToAgentHost(
+      *extension_, util::IsIncognitoEnabled(extension_->id(), profile_),
+      profile_, *agent_host, &error);
+}
+
 bool ExtensionDevToolsClientHost::MayAttachToURL(const GURL& url,
                                                  bool is_webui) {
   if (is_webui) {
@@ -1605,16 +1629,14 @@ ExtensionFunction::ResponseAction DebuggerGetTargetsFunction::Run() {
                                                  &error)) {
         continue;
       }
-    } else if (RenderProcessHost* rph = host->GetProcessHost();
-               rph && rph->IsForGuestsOnly() && extension()) {
-      content::StoragePartition* partition = rph->GetStoragePartition();
-      CHECK(partition);
-      auto [it, inserted] =
-          allowed_guest_partitions.insert({partition, false});
+    } else if (content::StoragePartition* partition =
+                   GetGuestPartitionForAgentHost(*host);
+               partition && extension()) {
+      auto [it, inserted] = allowed_guest_partitions.insert({partition, false});
       if (inserted) {
         std::string error;
-        it->second = ExtensionMayAttachToGuestPartition(
-            *extension(), profile, *partition, &error);
+        it->second = ExtensionMayAttachToGuestPartition(*extension(), profile,
+                                                        *partition, &error);
       }
       if (!it->second) {
         continue;
