@@ -321,4 +321,22 @@ suite('ReadOnlyOmniboxFocus', function() {
         await microtasksFinished();
         assertEquals('about:blank', getStringSelection());
       });
+
+  test('Document blur updates view without sending Mojo blur', async () => {
+    uiHandler.reset();
+    assertEquals(omnibox.$.textInput, omnibox.shadowRoot.activeElement);
+
+    const originalHasFocus = document.hasFocus;
+    document.hasFocus = () => false;
+    try {
+      getTextInput().dispatchEvent(new FocusEvent('blur'));
+      await microtasksFinished();
+    } finally {
+      document.hasFocus = originalHasFocus;
+    }
+
+    assertEquals('0', omnibox.$.textInput.style.opacity);
+    assertEquals('1', omnibox.$.textContainer.style.opacity);
+    assertEquals(0, uiHandler.getCallCount('onOmniboxAction'));
+  });
 });

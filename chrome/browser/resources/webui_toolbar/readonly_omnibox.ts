@@ -613,6 +613,16 @@ export class ReadonlyOmniboxElement extends CrLitElement {
     this.switchView_(/*hasFocus=*/ false);
     this.lastFocusAcquisition_ = null;
 
+    // If the document lost focus while `#textInput` remains this shadow root's
+    // active element, the blur came from the hosting WebView losing focus
+    // rather than an intra-toolbar focus move. `WebUIToolbarInternalWebView`
+    // already blurred the omnibox synchronously, so skip the async Mojo blur
+    // that could otherwise arrive after restored focus on rapid tab switches.
+    if (!document.hasFocus() &&
+        this.shadowRoot.activeElement === this.$.textInput) {
+      return;
+    }
+
     this.inputDelegate_.handleFocusChange(this, {
       browserVersion: this.omniboxViewState.browserVersion,
       hasFocus: false,
