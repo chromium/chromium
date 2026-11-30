@@ -3,26 +3,26 @@
 # found in the LICENSE file.
 
 config("woff2_includes") {
-  include_dirs = [ "include" ]
+  include_dirs = [ "src/include" ]
 }
 
 static_library("woff2_dec") {
   sources = [
-    "include/woff2/decode.h",
-    "include/woff2/encode.h",
-    "include/woff2/output.h",
-    "src/buffer.h",
-    "src/file.h",
-    "src/round.h",
-    "src/store_bytes.h",
-    "src/table_tags.cc",
-    "src/table_tags.h",
-    "src/variable_length.cc",
-    "src/variable_length.h",
-    "src/woff2_common.cc",
-    "src/woff2_common.h",
-    "src/woff2_dec.cc",
-    "src/woff2_out.cc",
+    "src/include/woff2/decode.h",
+    "src/include/woff2/encode.h",
+    "src/include/woff2/output.h",
+    "src/src/buffer.h",
+    "src/src/file.h",
+    "src/src/round.h",
+    "src/src/store_bytes.h",
+    "src/src/table_tags.cc",
+    "src/src/table_tags.h",
+    "src/src/variable_length.cc",
+    "src/src/variable_length.h",
+    "src/src/woff2_common.cc",
+    "src/src/woff2_common.h",
+    "src/src/woff2_dec.cc",
+    "src/src/woff2_out.cc",
   ]
 
   configs -= [ "//build/config/compiler:chromium_code" ]

@@ -6,7 +6,7 @@ pkg_config("system_woff2") {
 }
 
 shim_headers("woff2_shim") {
-  root_path = "include"
+  root_path = "src/include"
   headers = [
     "woff2/decode.h",
     "woff2/encode.h",

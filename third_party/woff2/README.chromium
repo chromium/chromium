@@ -4,7 +4,7 @@ Version: 1c69169e9e1811dccd6c54c532fedda300233968
 Revision: 1c69169e9e1811dccd6c54c532fedda300233968
 Update Mechanism: Manual
 License: MIT
-License File: LICENSE
+License File: src/LICENSE
 Security Critical: yes
 Shipped: yes
 CPEPrefix: cpe:/a:google:woff2

@@ -53,8 +53,8 @@
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/ots/src/include/ots-memory-stream.h"
 #include "third_party/skia/include/core/SkStream.h"
-#include "third_party/woff2/include/woff2/decode.h"
-#include "third_party/woff2/include/woff2/output.h"
+#include "third_party/woff2/src/include/woff2/decode.h"
+#include "third_party/woff2/src/include/woff2/output.h"
 
 namespace blink {
 

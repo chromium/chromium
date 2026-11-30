@@ -180,7 +180,7 @@ third_party/speech-dispatcher/src/libspeechd.h
 third_party/sqlite/sqlite3.h
 third_party/wayland/include/config.h
 third_party/wayland/include/src/wayland-version.h
-third_party/woff2/src/port.h
+third_party/woff2/src/src/port.h
 third_party/yasm/source/config/linux/config.h
 third_party/yasm/source/config/linux/libyasm-stdint.h
 third_party/zlib/contrib/minizip/crypt.h
