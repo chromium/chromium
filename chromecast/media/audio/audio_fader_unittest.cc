@@ -9,6 +9,7 @@
 #include <memory>
 
 #include "base/compiler_specific.h"
+#include "base/test/gtest_util.h"
 #include "media/base/audio_bus.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -352,6 +353,29 @@ TEST(AudioFaderTest, FadeInPartially) {
 
   // Fader's internal buffer should be empty.
   EXPECT_EQ(fader.buffered_frames(), 0);
+}
+
+TEST(AudioFaderTest, AlignsFadeFramesUp) {
+  TestFaderSource source;
+  EXPECT_EQ(AudioFader(&source, 1, 1.0).FramesNeededFromSource(0), 4);
+  EXPECT_EQ(AudioFader(&source, 4, 1.0).FramesNeededFromSource(0), 4);
+  EXPECT_EQ(AudioFader(&source, 5, 1.0).FramesNeededFromSource(0), 8);
+  EXPECT_EQ(AudioFader(&source, 125, 1.0).FramesNeededFromSource(0), 128);
+  EXPECT_EQ(AudioFader(&source, 192000 * 10 - 4, 1.0).FramesNeededFromSource(0),
+            192000 * 10 - 4);
+}
+
+TEST(AudioFaderDeathTest, InvalidFadeFrames) {
+  TestFaderSource source;
+  BASE_EXPECT_DEATH(AudioFader(&source, 0, 1.0), "");
+  BASE_EXPECT_DEATH(AudioFader(&source, -1, 1.0), "");
+  BASE_EXPECT_DEATH(AudioFader(&source, -4, 1.0), "");
+  BASE_EXPECT_DEATH(AudioFader(&source, std::numeric_limits<int>::min(), 1.0),
+                    "");
+  BASE_EXPECT_DEATH(AudioFader(&source, 192000 * 10 - 3, 1.0), "");
+  BASE_EXPECT_DEATH(AudioFader(&source, 192000 * 10, 1.0), "");
+  BASE_EXPECT_DEATH(AudioFader(&source, std::numeric_limits<int>::max(), 1.0),
+                    "");
 }
 
 }  // namespace media

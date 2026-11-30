@@ -9,6 +9,7 @@
 #include "base/bits.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
+#include "base/numerics/checked_math.h"
 
 namespace chromecast {
 namespace media {
@@ -32,7 +33,10 @@ AudioFader::AudioFader(AudioProvider* provider,
                        double playback_rate)
     : provider_(provider),
       // Ensure that fade_frames_ is a multiple of 4 to keep correct alignment.
-      fade_frames_(base::bits::AlignUpDeprecatedDoNotUse(fade_frames, 4)),
+      fade_frames_(
+          base::bits::AlignUp(base::CheckedNumeric<unsigned int>(fade_frames),
+                              4u)
+              .ValueOrDie<int>()),
       num_channels_(provider_->num_channels()),
       sample_rate_(provider_->sample_rate()),
       playback_rate_(playback_rate) {

@@ -253,6 +253,7 @@ cast_source_set("unittests") {
     ":processing",
     ":rate_adjuster",
     "//base",
+    "//base/test:test_support",
     "//chromecast/media/api",
     "//media",
     "//testing/gmock",
