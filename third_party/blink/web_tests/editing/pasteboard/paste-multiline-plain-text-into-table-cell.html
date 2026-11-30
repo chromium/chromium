@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>This tests pasting multi-line plain text into a table cell. Each line
+should become a block inside the cell, not a nested td element.</p>
+<div id="source"><textarea id="text" rows="4" cols="40">Lorem Ipsum is simply dummy
+text of the printing
+Lorem Ipsum has been
+dummy text ever since.</textarea></div>
+<div id="result" contenteditable="true"><table><tbody><tr><td>text</td></tr></tbody></table></div>
+<script src="../../resources/dump-as-markup.js"></script>
+<script>
+
+Markup.description(document.querySelector('p').textContent);
+Markup.waitUntilDone();
+
+var textarea = document.getElementById('text');
+textarea.focus();
+textarea.setSelectionRange(0, textarea.value.length);
+document.execCommand('copy', false, null);
+
+function dump() {
+    Markup.dump('result', 'pasted lines must stay inside the td');
+    Markup.notifyDone();
+}
+
+if (document.queryCommandEnabled('paste')) {
+    var td = document.querySelector('#result td');
+    getSelection().collapse(td.firstChild, 4);
+    document.execCommand('paste', false, null);
+    setTimeout(dump, 0);
+}
+
+</script>
+</body>
+</html>

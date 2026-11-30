@@ -5274,6 +5274,12 @@
       name: "PasswordReveal",
     },
     {
+      // Pastes multi-line plain text into a table cell as block elements
+      // instead of cloning the cell. https://crbug.com/41170588
+      name: "PasteMultilineTextIntoTableCellAsBlocks",
+      status: "stable",
+    },
+    {
       name: "PaymentApp",
       public: true,
       status: "experimental",

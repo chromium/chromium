@@ -1,0 +1,15 @@
+This tests pasting multi-line plain text into a table cell. Each line
+should become a block inside the cell, not a nested td element.
+
+pasted lines must stay inside the td:
+| <table>
+|   <tbody>
+|     <tr>
+|       <td>
+|         "textLorem Ipsum is simply dummy"
+|         <div>
+|           "text of the printing"
+|         <div>
+|           "Lorem Ipsum has been"
+|         <div>
+|           "dummy text ever since.<#selection-caret>"

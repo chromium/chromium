@@ -697,9 +697,14 @@ DocumentFragment* CreateFragmentFromText(const EphemeralRange& context,
   // Break string into paragraphs. Extra line breaks turn into empty paragraphs.
   Element* block =
       EnclosingBlock(context.StartPosition().NodeAsRangeFirstNode());
+  // Cloning a table cell per line nests invalid markup inside the cell
+  // (https://crbug.com/41170588); use default paragraph elements instead.
   bool use_clones_of_enclosing_block =
       block && !IsA<HTMLBodyElement>(block) && !IsA<HTMLHtmlElement>(block) &&
-      block != RootEditableElementOf(context.StartPosition());
+      block != RootEditableElementOf(context.StartPosition()) &&
+      !(RuntimeEnabledFeatures::
+            PasteMultilineTextIntoTableCellAsBlocksEnabled() &&
+        IsA<HTMLTableCellElement>(block));
 
   // `list` will contain empty strings.
   Vector<StringView> list = StringView(string).Split('\n');
