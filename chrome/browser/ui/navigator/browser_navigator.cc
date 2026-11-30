@@ -897,6 +897,8 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
     pip_manager->EnterDocumentPictureInPicture(params->source_contents,
                                                contents_to_navigate_or_insert);
     if (pip_manager->GetChildWebContents() != contents_to_navigate_or_insert) {
+      PictureInPictureWindowManagerUmaHelper::RecordDocumentPipCreateResult(
+          DocumentPipCreateResult::kEnterRejected);
       params->browser = nullptr;
       return nullptr;
     }
@@ -922,6 +924,11 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
   }
 
   if (!params->browser) {
+    if (params->disposition ==
+        ui::mojom::WindowOpenDisposition::kNewPictureInPicture) {
+      PictureInPictureWindowManagerUmaHelper::RecordDocumentPipCreateResult(
+          DocumentPipCreateResult::kEnterRejected);
+    }
     return nullptr;
   }
 

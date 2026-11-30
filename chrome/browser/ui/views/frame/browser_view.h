@@ -1392,6 +1392,8 @@ class BrowserView : public BrowserWindow,
   // True if the browser window has been shown at least once.
   bool window_has_shown_ = false;
 
+  bool document_pip_create_result_recorded_ = false;
+
 #if BUILDFLAG(IS_WIN)
   class PipExclusionObserverImpl;
   std::unique_ptr<PipExclusionObserverImpl> pip_exclusion_observer_;

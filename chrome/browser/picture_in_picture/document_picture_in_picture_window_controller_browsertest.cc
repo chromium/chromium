@@ -20,6 +20,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -29,6 +30,7 @@
 #include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/devtools/devtools_window_testing.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager_uma_helper.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -646,6 +648,30 @@ IN_PROC_BROWSER_TEST_P(DocumentPictureInPictureWindowControllerLifecycleTest,
   EXPECT_TRUE(GetRenderWidgetHostView()->IsShowing());
   ExpectPipWindowVisibleAndFocused();
   ExpectPipWindowOwner();
+}
+
+// Opening a window records exactly one successful create result.
+IN_PROC_BROWSER_TEST_F(DocumentPictureInPictureWindowControllerBrowserTest,
+                       RecordsCreateResult) {
+  base::HistogramTester histogram_tester;
+  LoadTabAndEnterPictureInPicture(browser());
+
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return histogram_tester.GetBucketCount(
+               "Media.DocumentPictureInPicture.CreateResult",
+               PictureInPictureWindowManagerUmaHelper::DocumentPipCreateResult::
+                   kSuccess) == 1;
+  }));
+  content::WebContentsDestroyedWatcher destroyed_watcher(
+      window_controller()->GetChildWebContents());
+  window_controller()->Close(/*should_pause_video=*/true);
+  destroyed_watcher.Wait();
+  histogram_tester.ExpectBucketCount(
+      "Media.DocumentPictureInPicture.CreateResult",
+      PictureInPictureWindowManagerUmaHelper::DocumentPipCreateResult::kSuccess,
+      1);
+  histogram_tester.ExpectTotalCount(
+      "Media.DocumentPictureInPicture.CreateResult", 1);
 }
 
 // Tests closing the document picture-in-picture window.

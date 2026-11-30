@@ -54,6 +54,7 @@
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/headless/headless_mode_util.h"
 #include "chrome/browser/history/history_service_factory.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager_uma_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
@@ -6163,6 +6164,14 @@ void BrowserView::OnFirstPresentation(
   //   `AfterStartupTaskUtils` or `ProfileBrowserCollection`) so `BrowserView`
   //   does not depend on `//chrome/browser/history`.
   HistoryServiceFactory::OnBrowserWindowPresented(GetProfile());
+
+  if (GetIsPictureInPictureType() && !document_pip_create_result_recorded_ &&
+      GetWidget() && !GetWidget()->IsClosed()) {
+    document_pip_create_result_recorded_ = true;
+    PictureInPictureWindowManagerUmaHelper::RecordDocumentPipCreateResult(
+        PictureInPictureWindowManagerUmaHelper::DocumentPipCreateResult::
+            kSuccess);
+  }
 }
 
 #if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
