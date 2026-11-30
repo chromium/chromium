@@ -139,22 +139,13 @@ bool ChangeMemoryTaggingModeForAllThreadsPerProcess(
 #endif  // PA_BUILDFLAG(IS_ANDROID)
 
 namespace {
-[[maybe_unused]] static bool CheckTagRegionParameters(void* ptr, size_t sz) {
-  // Check that ptr and size are correct for MTE
-  uintptr_t ptr_as_uint = reinterpret_cast<uintptr_t>(ptr);
-  bool ret = (ptr_as_uint % kMemTagGranuleSize == 0) &&
-             (sz % kMemTagGranuleSize == 0) && sz;
-  return ret;
-}
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 void* TagRegionRandomlyForMTE(void* ptr, size_t sz, uint64_t mask) {
   // Randomly tag a region (MTE-enabled systems only). The first 16-byte
   // granule is randomly tagged, all other granules in the region are
   // then assigned that initial tag via __arm_mte_set_tag.
-  if (!CheckTagRegionParameters(ptr, sz)) {
-    return nullptr;
-  }
+  PA_CHECK(CheckTagRegionParameters(ptr, sz));
   // __arm_mte_create_random_tag generates a randomly tagged pointer via the
   // hardware's random number generator, but does not apply it to the memory.
   char* nptr = reinterpret_cast<char*>(__arm_mte_create_random_tag(ptr, mask));
@@ -169,9 +160,7 @@ void* TagRegionRandomlyForMTE(void* ptr, size_t sz, uint64_t mask) {
 void* TagRegionIncrementForMTE(void* ptr, size_t sz) {
   // Increment a region's tag (MTE-enabled systems only), using the tag of the
   // first granule.
-  if (!CheckTagRegionParameters(ptr, sz)) {
-    return nullptr;
-  }
+  PA_CHECK(CheckTagRegionParameters(ptr, sz));
   // Increment ptr's tag.
   char* nptr = reinterpret_cast<char*>(__arm_mte_increment_tag(ptr, 1u));
   for (size_t i = 0; i < sz; i += kMemTagGranuleSize) {
@@ -192,12 +181,14 @@ void* RemaskVoidPtrForMTE(void* ptr) {
 void* TagRegionIncrementNoOp(void* ptr, size_t sz) {
   // Region parameters are checked even on non-MTE systems to check the
   // intrinsics are used correctly.
+  PA_DCHECK(CheckTagRegionParameters(ptr, sz));
   return ptr;
 }
 
 void* TagRegionRandomlyNoOp(void* ptr, size_t sz, uint64_t mask) {
   // Verifies a 16-byte aligned tagging granule, size tagging granule (all
   // architectures).
+  PA_DCHECK(CheckTagRegionParameters(ptr, sz));
   return ptr;
 }
 

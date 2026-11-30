@@ -50,100 +50,117 @@ TEST(PartitionAllocMemoryTaggingTest, TagMemoryRangeIncrementSafe) {
   FreePages(buffer, PageAllocationGranularity());
 }
 
-#if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
-// Size / alignment constraints are only enforced on 64-bit architectures.
-TEST(PartitionAllocMemoryTaggingTest, TagMemoryRangeBadSz) {
+#if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS) && defined(GTEST_HAS_DEATH_TEST) && \
+    (PA_BUILDFLAG(HAS_MEMORY_TAGGING) || PA_BUILDFLAG(DCHECKS_ARE_ON))
+// Size / alignment constraints are enforced on 64-bit architectures via CHECK
+// on MTE hardware and DCHECK in no-op stubs.
+TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeBadSz) {
+#if !PA_BUILDFLAG(DCHECKS_ARE_ON)
   base::CPU cpu;
+  if (!cpu.has_mte()) {
+    GTEST_SKIP();
+  }
+#endif
   uintptr_t buffer =
       AllocPages(PageAllocationGranularity(), PageAllocationGranularity(),
                  PageAccessibilityConfiguration(
                      PageAccessibilityConfiguration::kReadWriteTagged),
                  PageTag::kChromium);
   EXPECT_TRUE(buffer);
-  void* bufferp =
-      TagMemoryRangeRandomly(buffer, 4 * kMemTagGranuleSize - 1, 0u);
-  if (cpu.has_mte()) {
-    EXPECT_FALSE(bufferp);
-  }
+  EXPECT_DEATH_IF_SUPPORTED(
+      TagMemoryRangeRandomly(buffer, 4 * kMemTagGranuleSize - 1, 0u), "");
   FreePages(buffer, PageAllocationGranularity());
 }
 
-TEST(PartitionAllocMemoryTaggingTest, TagMemoryRangeRandomlyNoSz) {
+TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeRandomlyNoSz) {
+#if !PA_BUILDFLAG(DCHECKS_ARE_ON)
   base::CPU cpu;
+  if (!cpu.has_mte()) {
+    GTEST_SKIP();
+  }
+#endif
   uintptr_t buffer =
       AllocPages(PageAllocationGranularity(), PageAllocationGranularity(),
                  PageAccessibilityConfiguration(
                      PageAccessibilityConfiguration::kReadWriteTagged),
                  PageTag::kChromium);
   EXPECT_TRUE(buffer);
-  void* bufferp = TagMemoryRangeRandomly(buffer, 0, 0u);
-  if (cpu.has_mte()) {
-    EXPECT_FALSE(bufferp);
-  }
+  EXPECT_DEATH_IF_SUPPORTED(TagMemoryRangeRandomly(buffer, 0, 0u), "");
   FreePages(buffer, PageAllocationGranularity());
 }
 
-TEST(PartitionAllocMemoryTaggingTest, TagMemoryRangeRandomlyBadAlign) {
+TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeRandomlyBadAlign) {
+#if !PA_BUILDFLAG(DCHECKS_ARE_ON)
   base::CPU cpu;
+  if (!cpu.has_mte()) {
+    GTEST_SKIP();
+  }
+#endif
   uintptr_t buffer =
       AllocPages(PageAllocationGranularity(), PageAllocationGranularity(),
                  PageAccessibilityConfiguration(
                      PageAccessibilityConfiguration::kReadWriteTagged),
                  PageTag::kChromium);
   EXPECT_TRUE(buffer);
-  void* bufferp =
-      TagMemoryRangeRandomly(buffer - 1, 4 * kMemTagGranuleSize, 0u);
-  if (cpu.has_mte()) {
-    EXPECT_FALSE(bufferp);
-  }
+  EXPECT_DEATH_IF_SUPPORTED(
+      TagMemoryRangeRandomly(buffer - 1, 4 * kMemTagGranuleSize, 0u), "");
   FreePages(buffer, PageAllocationGranularity());
 }
 
-TEST(PartitionAllocMemoryTaggingTest, TagMemoryRangeIncrementBadSz) {
+TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeIncrementBadSz) {
+#if !PA_BUILDFLAG(DCHECKS_ARE_ON)
   base::CPU cpu;
+  if (!cpu.has_mte()) {
+    GTEST_SKIP();
+  }
+#endif
   uintptr_t buffer =
       AllocPages(PageAllocationGranularity(), PageAllocationGranularity(),
                  PageAccessibilityConfiguration(
                      PageAccessibilityConfiguration::kReadWriteTagged),
                  PageTag::kChromium);
   EXPECT_TRUE(buffer);
-  void* bufferp = TagMemoryRangeIncrement(buffer, 4 * kMemTagGranuleSize - 1);
-  if (cpu.has_mte()) {
-    EXPECT_FALSE(bufferp);
-  }
+  EXPECT_DEATH_IF_SUPPORTED(
+      TagMemoryRangeIncrement(buffer, 4 * kMemTagGranuleSize - 1), "");
   FreePages(buffer, PageAllocationGranularity());
 }
 
-TEST(PartitionAllocMemoryTaggingTest, TagMemoryRangeIncrementNoSz) {
+TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeIncrementNoSz) {
+#if !PA_BUILDFLAG(DCHECKS_ARE_ON)
   base::CPU cpu;
+  if (!cpu.has_mte()) {
+    GTEST_SKIP();
+  }
+#endif
   uintptr_t buffer =
       AllocPages(PageAllocationGranularity(), PageAllocationGranularity(),
                  PageAccessibilityConfiguration(
                      PageAccessibilityConfiguration::kReadWriteTagged),
                  PageTag::kChromium);
   EXPECT_TRUE(buffer);
-  void* bufferp = TagMemoryRangeIncrement(buffer, 0);
-  if (cpu.has_mte()) {
-    EXPECT_FALSE(bufferp);
-  }
+  EXPECT_DEATH_IF_SUPPORTED(TagMemoryRangeIncrement(buffer, 0), "");
   FreePages(buffer, PageAllocationGranularity());
 }
 
-TEST(PartitionAllocMemoryTaggingTest, TagMemoryRangeIncrementBadAlign) {
+TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeIncrementBadAlign) {
+#if !PA_BUILDFLAG(DCHECKS_ARE_ON)
   base::CPU cpu;
+  if (!cpu.has_mte()) {
+    GTEST_SKIP();
+  }
+#endif
   uintptr_t buffer =
       AllocPages(PageAllocationGranularity(), PageAllocationGranularity(),
                  PageAccessibilityConfiguration(
                      PageAccessibilityConfiguration::kReadWriteTagged),
                  PageTag::kChromium);
   EXPECT_TRUE(buffer);
-  void* bufferp = TagMemoryRangeIncrement(buffer - 1, 4 * kMemTagGranuleSize);
-  if (cpu.has_mte()) {
-    EXPECT_FALSE(bufferp);
-  }
+  EXPECT_DEATH_IF_SUPPORTED(
+      TagMemoryRangeIncrement(buffer - 1, 4 * kMemTagGranuleSize), "");
   FreePages(buffer, PageAllocationGranularity());
 }
-#endif  // PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
+#endif  // PA_BUILDFLAG(PA_ARCH_CPU_64_BITS) && defined(GTEST_HAS_DEATH_TEST) &&
+        // (PA_BUILDFLAG(HAS_MEMORY_TAGGING) || PA_BUILDFLAG(DCHECKS_ARE_ON))
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 #if PA_BUILDFLAG(IS_ANDROID)

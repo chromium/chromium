@@ -15,6 +15,7 @@
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/partition_alloc_base/compiler_specific.h"
 #include "partition_alloc/partition_alloc_base/component_export.h"
+#include "partition_alloc/partition_alloc_check.h"
 #include "partition_alloc/partition_alloc_config.h"
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_ANDROID)
@@ -79,6 +80,13 @@ PA_COMPONENT_EXPORT(PARTITION_ALLOC)
 void* RemaskPointerInternal(void* ptr);
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
+PA_ALWAYS_INLINE bool CheckTagRegionParameters(const void* ptr, size_t sz) {
+  // Check that ptr and size are correct for MTE.
+  uintptr_t ptr_as_uint = reinterpret_cast<uintptr_t>(ptr);
+  return (ptr_as_uint % kMemTagGranuleSize == 0) &&
+         (sz % kMemTagGranuleSize == 0) && sz;
+}
+
 // Increments the tag of the memory range ptr. Useful for provable revocations
 // (e.g. free). Returns the pointer with the new tag. Ensures that the entire
 // range is set to the same tag.
@@ -86,6 +94,9 @@ PA_ALWAYS_INLINE void* TagMemoryRangeIncrement(void* ptr, size_t size) {
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   return TagMemoryRangeIncrementInternal(ptr, size);
 #else
+#if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
+  PA_DCHECK(CheckTagRegionParameters(ptr, size));
+#endif
   return ptr;
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 }
@@ -104,6 +115,9 @@ PA_ALWAYS_INLINE void* TagMemoryRangeRandomly(void* ptr,
   return reinterpret_cast<void*>(
       TagMemoryRangeRandomlyInternal(ptr, size, mask));
 #else
+#if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
+  PA_DCHECK(CheckTagRegionParameters(ptr, size));
+#endif
   return ptr;
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 }
@@ -167,7 +181,8 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PermissiveMte {
 
 // Stops MTE tag checking for the current thread while this is alive. This does
 // not affect the return value for GetMemoryTaggingModeForCurrentThread().
-class PA_COMPONENT_EXPORT(PARTITION_ALLOC) SuspendTagCheckingScope final {
+class [[nodiscard]] PA_COMPONENT_EXPORT(PARTITION_ALLOC)
+    SuspendTagCheckingScope final {
  public:
   SuspendTagCheckingScope() noexcept;
   ~SuspendTagCheckingScope();
@@ -175,7 +190,7 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) SuspendTagCheckingScope final {
  private:
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   // Stores the previous value of the Tag Check Override (TCO) register.
-  uint64_t previous_tco_;
+  uint64_t previous_tco_ = 0;
 #endif
 };
 
