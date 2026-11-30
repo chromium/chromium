@@ -5195,7 +5195,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         }
 
         tabModel.createSingleTabGroup(tabForGroup);
-        var groupId = tabForGroup.getTabGroupId();
+        var groupId = TabGroupId.toOptionalToken(tabForGroup.getTabGroupId());
         if (groupId != null) {
             var modalDialogManager = assertNonNull(getModalDialogManager());
             TabGroupCreationDialogManager manager =
@@ -5585,13 +5585,13 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             if (tabModel != null) {
                 // If a tab group was created for the new tabs, apply any requested group title.
                 assumeNonNull(firstTab);
-                Token groupId = firstTab.getTabGroupId();
+                TabGroupId groupId = firstTab.getTabGroupId();
                 if (groupId != null) {
                     String groupTitle =
                             IntentUtils.safeGetStringExtra(
                                     intent, IntentHandler.EXTRA_TAB_GROUP_TITLE);
                     if (groupTitle != null) {
-                        tabModel.setTabGroupTitle(TabGroupId.fromRawToken(groupId), groupTitle);
+                        tabModel.setTabGroupTitle(groupId, groupTitle);
                     }
                 }
             }

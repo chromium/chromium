@@ -21,6 +21,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupCreationDialogManager.TabGroupCreationDialogManagerFactory;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
@@ -85,7 +86,7 @@ class TabGroupCreationUiDelegate {
         if (tab != null) {
             tabModel.createSingleTabGroup(tab);
             @Nullable ModalDialogManager modalDialogManager = mModalDialogManagerSupplier.get();
-            @Nullable Token tabGroupId = tab.getTabGroupId();
+            @Nullable Token tabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
             if (tabGroupId != null && modalDialogManager != null) {
                 mFactory.create(mContext, modalDialogManager, () -> openTabGroupUi(tab))
                         .showDialog(tabGroupId, tabModel);
@@ -95,7 +96,7 @@ class TabGroupCreationUiDelegate {
 
     private void openTabGroupUi(Tab tab) {
         @Nullable PaneManager paneManager = mPaneManagerSupplier.get();
-        @Nullable Token groupId = tab.getTabGroupId();
+        @Nullable Token groupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
 
         TabModel tabModel = assumeNonNull(mTabModelSupplier.get());
         @PaneId

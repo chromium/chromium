@@ -284,25 +284,25 @@ public class TabUnitTest {
 
         long tokenHigh = 0x1234567890L;
         long tokenLow = 0xABCDEF;
-        Token token = new Token(tokenHigh, tokenLow);
-        checkTabGroupIdChange(token);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(tokenHigh, tokenLow));
+        checkTabGroupIdChange(tabGroupId);
 
         // Reverse field order so the token is unequal.
-        token = new Token(tokenLow, tokenHigh);
-        checkTabGroupIdChange(token);
+        tabGroupId = TabGroupId.fromRawToken(new Token(tokenLow, tokenHigh));
+        checkTabGroupIdChange(tabGroupId);
 
         checkTabGroupIdChange(null);
     }
 
-    private void checkTabGroupIdChange(@Nullable Token token) {
-        mTab.setTabGroupId(TabGroupId.fromOptionalToken(token));
+    private void checkTabGroupIdChange(@Nullable TabGroupId tabGroupId) {
+        mTab.setTabGroupId(tabGroupId);
 
-        verify(mObserver).onTabGroupIdChanged(mTab, token);
+        verify(mObserver).onTabGroupIdChanged(mTab, TabGroupId.toOptionalToken(tabGroupId));
 
         TabStateAttributes attributes =
                 TabStateAttributesRegistry.getAttributesFor(
                         mTab, TabStateAttributes.StoreKey.class);
-        assertThat(mTab.getTabGroupId(), equalTo(token));
+        assertThat(mTab.getTabGroupId(), equalTo(tabGroupId));
         assertThat(
                 attributes.getDirtinessState(), equalTo(TabStateAttributes.DirtinessState.DIRTY));
 

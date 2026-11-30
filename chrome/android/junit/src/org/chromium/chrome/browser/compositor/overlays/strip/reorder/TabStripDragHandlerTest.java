@@ -2207,8 +2207,8 @@ public class TabStripDragHandlerTest {
     private void setupTabGroup() {
         mGroupedTab1 = spy(MockTab.createAndInitialize(GROUPED_TAB_ID_1, mProfile));
         Tab groupedTab2 = spy(MockTab.createAndInitialize(GROUPED_TAB_ID_2, mProfile));
-        doReturn(TAB_GROUP_ID).when(mGroupedTab1).getTabGroupId();
-        doReturn(TAB_GROUP_ID).when(groupedTab2).getTabGroupId();
+        doReturn(TabGroupId.fromRawToken(TAB_GROUP_ID)).when(mGroupedTab1).getTabGroupId();
+        doReturn(TabGroupId.fromRawToken(TAB_GROUP_ID)).when(groupedTab2).getTabGroupId();
         mTabGroupBeingDragged.add(mGroupedTab1);
         mTabGroupBeingDragged.add(groupedTab2);
         mTabGroupMetadata =

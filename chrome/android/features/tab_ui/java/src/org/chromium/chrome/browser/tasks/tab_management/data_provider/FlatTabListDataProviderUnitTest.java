@@ -1358,7 +1358,8 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
     // ============================================================================================
 
     private boolean isInCurrentGroup(Tab tab) {
-        return mCurrentTabGroupId != null && mCurrentTabGroupId.equals(tab.getTabGroupId());
+        return mCurrentTabGroupId != null
+                && mCurrentTabGroupId.equals(TabGroupId.toOptionalToken(tab.getTabGroupId()));
     }
 
     private void createProvider(@Nullable Predicate<Tab> filter) {

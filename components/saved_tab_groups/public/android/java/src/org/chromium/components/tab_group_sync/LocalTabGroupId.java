@@ -4,7 +4,6 @@
 
 package org.chromium.components.tab_group_sync;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -28,17 +27,6 @@ public class LocalTabGroupId {
     public LocalTabGroupId(TabGroupId tabGroupId) {
         assert tabGroupId != null;
         this.tabGroupId = tabGroupId;
-    }
-
-    /**
-     * @param tabGroupId The raw {@link Token} of the tab group.
-     * @deprecated Temporary overload for downstream callers until {@code Tab#getTabGroupId()}
-     *     returns {@link TabGroupId}.
-     */
-    // TODO(crbug.com/585285216): Remove once Tab#getTabGroupId() returns TabGroupId.
-    @Deprecated
-    public LocalTabGroupId(Token tabGroupId) {
-        this(TabGroupId.fromRawToken(tabGroupId));
     }
 
     @Override

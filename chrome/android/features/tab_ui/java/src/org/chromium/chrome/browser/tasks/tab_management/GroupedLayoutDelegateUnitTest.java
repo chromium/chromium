@@ -175,8 +175,8 @@ public class GroupedLayoutDelegateUnitTest {
     @Test
     public void testGetInsertionIndexOfTab() {
         createAndAddPropertyModel(TAB1_ID);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         setupTabsInModel(mTab1, mTab2, mTab3);
 
         int insertionIndex1 = mDelegate.getInsertionIndexOfTab(mTab1);
@@ -237,7 +237,7 @@ public class GroupedLayoutDelegateUnitTest {
 
     @Test
     public void testOnTabAdded_NewTabInGroup_FirstTabInGroup() {
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         setupTabsInModel(mTab1);
 
         int index = mDelegate.onTabAdded(mTab1);
@@ -248,8 +248,8 @@ public class GroupedLayoutDelegateUnitTest {
 
     @Test
     public void testOnTabAdded_NewTabInGroup_SubsequentTabInGroup() {
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         setupTabsInModel(mTab1, mTab2);
 
         int index = mDelegate.onTabAdded(mTab2);
@@ -301,7 +301,7 @@ public class GroupedLayoutDelegateUnitTest {
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(List.of(mTab1, mTab2));
 
@@ -345,7 +345,7 @@ public class GroupedLayoutDelegateUnitTest {
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mMediator.isTabInTabGroup(mTab2)).thenReturn(true);
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(List.of(mTab1, mTab2));
@@ -375,7 +375,7 @@ public class GroupedLayoutDelegateUnitTest {
                 .thenReturn(TAB1_ID);
         createAndAddPropertyModel(TAB1_ID);
         when(mMediator.getTabForIndex(0)).thenReturn(mTab1);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.isTabInTabGroup(mTab1)).thenReturn(true);
 
         Pair<Integer, Tab> result = mDelegate.getIndexAndTabForTabGroupId(TAB_GROUP_ID);
@@ -402,7 +402,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testOnFaviconUpdated_InTabGroup() {
         when(mMediator.isTabInTabGroup(mTab2)).thenReturn(true);
         when(mMediator.getTabById(TAB2_ID)).thenReturn(mTab2);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         PropertyModel groupModel = createAndAddGroupCardModel(TAB_GROUP_ID, TAB1_ID);
 
         mDelegate.onFaviconUpdated(mTab2, null, null);
@@ -415,7 +415,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testOnFaviconUpdated_InTabGroup_NotFound() {
         when(mMediator.isTabInTabGroup(mTab1)).thenReturn(true);
         when(mMediator.getTabById(TAB1_ID)).thenReturn(mTab1);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         mDelegate.onFaviconUpdated(mTab1, null, null);
 
@@ -447,7 +447,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testOnUrlUpdated_InTabGroup() {
         when(mMediator.isTabInTabGroup(mTab2)).thenReturn(true);
         when(mMediator.getTabById(TAB2_ID)).thenReturn(mTab2);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         PropertyModel groupModel = createAndAddGroupCardModel(TAB_GROUP_ID, TAB1_ID);
 
         mDelegate.onUrlUpdated(mTab2);
@@ -460,7 +460,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testOnUrlUpdated_InTabGroup_NotFound() {
         when(mMediator.isTabInTabGroup(mTab1)).thenReturn(true);
         when(mMediator.getTabById(TAB1_ID)).thenReturn(mTab1);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         mDelegate.onUrlUpdated(mTab1);
 
@@ -495,7 +495,7 @@ public class GroupedLayoutDelegateUnitTest {
         when(mTab2.getId()).thenReturn(TAB2_ID);
         when(mMediator.isTabInTabGroup(mTab1)).thenReturn(true);
         when(mMediator.getTabById(TAB1_ID)).thenReturn(mTab1);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTab1.getAlertState()).thenReturn(TabAlert.AUDIO_PLAYING);
         when(mTab2.getAlertState()).thenReturn(TabAlert.MEDIA_RECORDING);
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
@@ -512,7 +512,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testOnAlertStateChanged_InTabGroup_UseShrinkCloseAnimation() {
         when(mMediator.isTabInTabGroup(mTab1)).thenReturn(true);
         when(mMediator.getTabById(TAB1_ID)).thenReturn(mTab1);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         PropertyModel groupModel = createAndAddGroupCardModel(TAB_GROUP_ID, TAB1_ID);
         groupModel.set(TabProperties.USE_SHRINK_CLOSE_ANIMATION, true);
 
@@ -525,7 +525,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testOnAlertStateChanged_InTabGroup_NotFound() {
         when(mMediator.isTabInTabGroup(mTab1)).thenReturn(true);
         when(mMediator.getTabById(TAB1_ID)).thenReturn(mTab1);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         mDelegate.onAlertStateChanged(mTab1, TabAlert.AUDIO_PLAYING);
 
@@ -548,7 +548,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testTabObserverCallbacks_WhenNotTrackingTabs_NoOp() {
         when(mMediator.isTrackingTabs()).thenReturn(false);
         when(mMediator.isTabInTabGroup(mTab1)).thenReturn(true);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         createAndAddPropertyModel(TAB1_ID);
 
         mDelegate.onFaviconUpdated(mTab1, null, null);
@@ -570,7 +570,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testOnContentChanged_InTabGroup() {
         when(mMediator.isTabInTabGroup(mTab2)).thenReturn(true);
         when(mMediator.getTabById(TAB2_ID)).thenReturn(mTab2);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         PropertyModel groupModel = createAndAddGroupCardModel(TAB_GROUP_ID, TAB1_ID);
 
         mDelegate.onContentChanged(mTab2);
@@ -605,7 +605,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testOnUiTabStateChanged_InTabGroup() {
         when(mMediator.isTabInTabGroup(mTab2)).thenReturn(true);
         when(mMediator.getTabById(TAB2_ID)).thenReturn(mTab2);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         PropertyModel groupModel = createAndAddGroupCardModel(TAB_GROUP_ID, TAB1_ID);
         UiTabState state = new UiTabState(TAB2_ID, null, null, TabIndicatorStatus.DYNAMIC, false);
 
@@ -628,7 +628,7 @@ public class GroupedLayoutDelegateUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_TAB_UI_REFACTOR)
     public void testOnTabClose_InGroup_NotClosing_featureDisabled() {
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(true);
         when(mTabModel.representativeIndexOf(mTab1)).thenReturn(0);
@@ -646,7 +646,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testOnTabClose_InGroup_NotClosing() {
         GroupedLayoutDelegate delegate =
                 new GroupedLayoutDelegate(mMediator, mModelList, mThumbnailProvider);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(true);
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
@@ -669,7 +669,7 @@ public class GroupedLayoutDelegateUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_TAB_UI_REFACTOR)
     public void testOnTabClose_InGroup_Closing_featureDisabled() {
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(true);
         when(mTabModel.representativeIndexOf(mTab1)).thenReturn(0);
@@ -687,7 +687,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testOnTabClose_InGroup_Closing() {
         GroupedLayoutDelegate delegate =
                 new GroupedLayoutDelegate(mMediator, mModelList, mThumbnailProvider);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(true);
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
@@ -752,7 +752,7 @@ public class GroupedLayoutDelegateUnitTest {
 
     @Test
     public void testDidMoveTab_InGroup_NoOp() {
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         createAndAddPropertyModel(TAB1_ID);
         createAndAddPropertyModel(TAB2_ID);
 
@@ -869,7 +869,7 @@ public class GroupedLayoutDelegateUnitTest {
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
 
         when(mTabModel.getTabCountForGroup(null)).thenReturn(1);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         setupTabsInModel(mTab2, mTab1);
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(List.of(mTab2));
@@ -883,7 +883,7 @@ public class GroupedLayoutDelegateUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_TAB_UI_REFACTOR)
     public void testDidMoveTabOutOfGroup_LastTab_RemovesCard_featureDisabled() {
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(2);
 
@@ -898,7 +898,7 @@ public class GroupedLayoutDelegateUnitTest {
     @Test
     public void testDidMoveTabOutOfGroup_LastTab_KeepsCard() {
         Token oldGroupId = new Token(3L, 4L);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(2);
 
@@ -948,7 +948,7 @@ public class GroupedLayoutDelegateUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_TAB_UI_REFACTOR)
     public void testDidMoveTabOutOfGroup_Fallback_featureDisabled() {
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(2);
 
@@ -956,7 +956,7 @@ public class GroupedLayoutDelegateUnitTest {
         when(mTabModel.getGroupLastShownTabId(TabGroupId.fromOptionalToken(differentGroupId)))
                 .thenReturn(TAB2_ID);
         when(mTabModel.getTabById(TAB2_ID)).thenReturn(mTab2);
-        when(mTab2.getTabGroupId()).thenReturn(differentGroupId);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(differentGroupId));
         when(mTabModel.representativeIndexOf(mTab2)).thenReturn(1);
 
         mDelegate.didMoveTabOutOfGroup(mTab1, differentGroupId);
@@ -968,7 +968,7 @@ public class GroupedLayoutDelegateUnitTest {
 
     @Test
     public void testDidMoveTabOutOfGroup_Fallback() {
-        Token differentGroupId = new Token(3L, 4L);
+        TabGroupId differentGroupId = TabGroupId.generateNew();
         GroupedLayoutDelegate delegate =
                 new GroupedLayoutDelegate(mMediator, mModelList, mThumbnailProvider);
         PropertyModel groupCardModel =
@@ -982,8 +982,7 @@ public class GroupedLayoutDelegateUnitTest {
         when(mTab1.getTabGroupId()).thenReturn(differentGroupId);
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(List.of(mTab2));
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(differentGroupId)))
-                .thenReturn(2);
+        when(mTabModel.getTabCountForGroup(differentGroupId)).thenReturn(2);
 
         delegate.didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
 
@@ -1005,7 +1004,7 @@ public class GroupedLayoutDelegateUnitTest {
 
         setupTabsInModel(mTab1, mTab2);
         when(mTab1.getTabGroupId()).thenReturn(null);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         // Before onTabGroupRemoving, didMoveTabOutOfGroup updates the card.
         // With onTabGroupRemoving(TAB_GROUP_ID), updating the old group is suppressed,
@@ -1028,8 +1027,8 @@ public class GroupedLayoutDelegateUnitTest {
         setupTabsInModel(mTab1, mTab2);
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
         when(mTabModel.getTabById(TAB2_ID)).thenReturn(mTab2);
-        when(mTab1.getTabGroupId()).thenReturn(sourceGroupId);
-        when(mTab2.getTabGroupId()).thenReturn(destGroupId);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(sourceGroupId));
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(destGroupId));
 
         GroupedLayoutDelegate delegate =
                 new GroupedLayoutDelegate(mMediator, mModelList, mThumbnailProvider);
@@ -1056,8 +1055,8 @@ public class GroupedLayoutDelegateUnitTest {
     public void testGetIndexesForMergeToGroup_GroupIntoGroup() {
         // Once a group merges into another group every tab carries the destination token, so both
         // tabs resolve to the same card and there is no source card left to collapse.
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         GroupedLayoutDelegate delegate =
                 new GroupedLayoutDelegate(mMediator, mModelList, mThumbnailProvider);
@@ -1081,7 +1080,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testDidMergeTabToGroup_featureDisabled() {
         setupTabsInModel(mTab1, mTab2);
         setupRepresentativeTab(mTab1, mTab1, 0);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(List.of(mTab1, mTab2));
 
@@ -1103,8 +1102,8 @@ public class GroupedLayoutDelegateUnitTest {
     public void testDidMergeTabToGroup_UpdatesCards_featureDisabled() {
         setupTabsInModel(mTab1, mTab2);
         setupRepresentativeTab(mTab2, mTab2, 0);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(List.of(mTab1, mTab2));
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
@@ -1177,8 +1176,8 @@ public class GroupedLayoutDelegateUnitTest {
         Token groupId1 = new Token(1L, 1L);
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
         when(mTabModel.getTabById(TAB2_ID)).thenReturn(mTab2);
-        when(mTab1.getTabGroupId()).thenReturn(groupId1);
-        when(mTab2.getTabGroupId()).thenReturn(groupId1);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId1));
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId1));
         setupTabsInModel(mTab1, mTab2);
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId1)))
                 .thenReturn(List.of(mTab1, mTab2));
@@ -1213,8 +1212,8 @@ public class GroupedLayoutDelegateUnitTest {
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(List.of(mTab1, mTab2));
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.getTabById(TAB2_ID)).thenReturn(mTab2);
 
         GroupedLayoutDelegate delegate =
@@ -1283,7 +1282,7 @@ public class GroupedLayoutDelegateUnitTest {
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCard2));
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCard1));
 
-        when(mTab3.getTabGroupId()).thenReturn(groupId2);
+        when(mTab3.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId2));
         when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupId1))).thenReturn(2);
         when(mTabModel.getTabAt(2)).thenReturn(mTab3);
 
@@ -1364,7 +1363,7 @@ public class GroupedLayoutDelegateUnitTest {
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
         when(mMediator.getTabById(TAB2_ID)).thenReturn(mTab2);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         delegate.didSelectTab(mTab2, TabSelectionType.FROM_USER, TAB3_ID);
 
@@ -1398,7 +1397,7 @@ public class GroupedLayoutDelegateUnitTest {
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
         when(mMediator.getTabById(TAB2_ID)).thenReturn(mTab2);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         delegate.didSelectTab(mTab2, TabSelectionType.FROM_UNDO, TAB3_ID);
 
@@ -1432,7 +1431,7 @@ public class GroupedLayoutDelegateUnitTest {
         createAndAddGroupCardModel(TAB_GROUP_ID, TAB2_ID);
 
         when(mMediator.getTabById(TAB3_ID)).thenReturn(mTab3);
-        when(mTab3.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab3.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         GroupedLayoutDelegate delegate =
                 new GroupedLayoutDelegate(mMediator, mModelList, mThumbnailProvider);
@@ -1460,9 +1459,9 @@ public class GroupedLayoutDelegateUnitTest {
         createAndAddGroupCardModel(TAB_GROUP_ID, TAB2_ID);
 
         when(mMediator.getTabById(TAB2_ID)).thenReturn(mTab2);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mMediator.getTabById(TAB3_ID)).thenReturn(mTab3);
-        when(mTab3.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab3.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         GroupedLayoutDelegate delegate =
                 new GroupedLayoutDelegate(mMediator, mModelList, mThumbnailProvider);
@@ -1482,7 +1481,7 @@ public class GroupedLayoutDelegateUnitTest {
         createAndAddPropertyModel(TAB1_ID);
 
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         assertEquals(0, mDelegate.getIndexFromTabId(TAB1_ID));
     }
@@ -1507,7 +1506,7 @@ public class GroupedLayoutDelegateUnitTest {
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
         when(mTab1.getTabGroupId()).thenReturn(null);
         when(mMediator.getTabById(TAB2_ID)).thenReturn(mTab2);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         GroupedLayoutDelegate delegate =
                 new GroupedLayoutDelegate(mMediator, mModelList, mThumbnailProvider);
@@ -1588,11 +1587,11 @@ public class GroupedLayoutDelegateUnitTest {
     public void testAreTabsInSameGroup_featureDisabled() {
         PropertyModel model = createAndAddPropertyModel(TAB1_ID);
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         assertTrue(mDelegate.areTabsInSameGroup(model, mTab2));
 
-        Token otherGroupId = new Token(3L, 4L);
+        TabGroupId otherGroupId = TabGroupId.generateNew();
         when(mTab2.getTabGroupId()).thenReturn(otherGroupId);
         assertFalse(mDelegate.areTabsInSameGroup(model, mTab2));
 
@@ -1615,10 +1614,10 @@ public class GroupedLayoutDelegateUnitTest {
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
 
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         assertTrue(delegate.areTabsInSameGroup(groupCardModel, mTab2));
 
-        Token otherGroupId = new Token(3L, 4L);
+        TabGroupId otherGroupId = TabGroupId.generateNew();
         when(mTab2.getTabGroupId()).thenReturn(otherGroupId);
         assertFalse(delegate.areTabsInSameGroup(groupCardModel, mTab2));
 
@@ -1781,7 +1780,7 @@ public class GroupedLayoutDelegateUnitTest {
         model.set(CARD_TYPE, TAB_GROUP);
         model.set(TabProperties.TAB_GROUP_HEADER_ID, tabGroupId);
         when(mMediator.getTabForIndex(index)).thenReturn(tab);
-        when(tab.getTabGroupId()).thenReturn(tabGroupId);
+        when(tab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(tabGroupId));
         when(mTabModel.isTabInTabGroup(tab)).thenReturn(true);
     }
 

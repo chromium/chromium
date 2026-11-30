@@ -26,7 +26,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
@@ -49,10 +48,9 @@ import java.util.List;
 public class NavigationObserverUnitTest {
     private static final int TAB_ID_1 = 5;
     private static final int TAB_ID_2 = 6;
-    private static final Token TOKEN_1 = new Token(2, 3);
-    private static final Token TOKEN_2 = new Token(4, 5);
-    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 =
-            new LocalTabGroupId(TabGroupId.fromRawToken(TOKEN_1));
+    private static final TabGroupId TAB_GROUP_ID_1 = TabGroupId.generateNew();
+    private static final TabGroupId TAB_GROUP_ID_2 = TabGroupId.generateNew();
+    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 = new LocalTabGroupId(TAB_GROUP_ID_1);
     private static final GURL CHROME_HISTORY_URL = new GURL("chrome://history");
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
@@ -88,7 +86,7 @@ public class NavigationObserverUnitTest {
 
     private void mockTab(
             int tabId,
-            Token tabGroupId,
+            TabGroupId tabGroupId,
             String title,
             GURL url,
             boolean isIncognito,
@@ -118,7 +116,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 mTestUrl,
                 /* isIncognito= */ false,
@@ -140,7 +138,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 mTestUrl,
                 /* isIncognito= */ false,
@@ -158,13 +156,13 @@ public class NavigationObserverUnitTest {
 
         mockTab(
                 TAB_ID_2,
-                TOKEN_2,
+                TAB_GROUP_ID_2,
                 mTestTitle,
                 mTestUrl2,
                 /* isIncognito= */ false,
                 /* isGrouped= */ true);
         simulateNavigation(PageTransition.LINK);
-        LocalTabGroupId id2 = new LocalTabGroupId(TabGroupId.fromRawToken(TOKEN_2));
+        LocalTabGroupId id2 = new LocalTabGroupId(TAB_GROUP_ID_2);
         verify(mTabGroupSyncService)
                 .updateTab(eq(id2), eq(TAB_ID_2), eq(mTestTitle), eq(mTestUrl2), eq(-1));
         verify(mTabGroupSyncUtilsJni)
@@ -176,7 +174,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(false);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 mTestUrl,
                 /* isIncognito= */ false,
@@ -192,7 +190,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 mTestUrl,
                 /* isIncognito= */ true,
@@ -207,7 +205,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 CHROME_HISTORY_URL,
                 /* isIncognito= */ false,
@@ -229,7 +227,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 new GURL("ftp://someurl.com"),
                 /* isIncognito= */ false,
@@ -251,7 +249,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 new GURL(getOriginalNativeNtpUrl()),
                 /* isIncognito= */ false,
@@ -273,7 +271,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 mTestUrl,
                 /* isIncognito= */ false,
@@ -303,7 +301,7 @@ public class NavigationObserverUnitTest {
         when(mTabGroupSyncUtilsJni.isSaveableNavigation(anyBoolean(), anyLong())).thenReturn(false);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 mTestUrl,
                 /* isIncognito= */ false,
@@ -320,7 +318,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 mTestUrl,
                 /* isIncognito= */ false,
@@ -346,7 +344,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(false);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 mTestUrl,
                 /* isIncognito= */ false,
@@ -360,7 +358,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 mTestUrl,
                 /* isIncognito= */ true,
@@ -388,7 +386,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 mTestUrl,
                 /* isIncognito= */ false,
@@ -403,7 +401,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 CHROME_HISTORY_URL,
                 /* isIncognito= */ false,
@@ -418,7 +416,7 @@ public class NavigationObserverUnitTest {
         mSavedTabGroup.collaborationId = "colab";
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 "New Title",
                 mTestUrl,
                 /* isIncognito= */ false,
@@ -438,7 +436,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 "New Title",
                 mTestUrl2,
                 /* isIncognito= */ false,
@@ -458,7 +456,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 mTestUrl,
                 /* isIncognito= */ false,
@@ -470,7 +468,13 @@ public class NavigationObserverUnitTest {
     @Test
     public void testOnTitleUpdatedEmptyTitle() {
         mNavigationObserver.enableObservers(true);
-        mockTab(TAB_ID_1, TOKEN_1, "", mTestUrl, /* isIncognito= */ false, /* isGrouped= */ true);
+        mockTab(
+                TAB_ID_1,
+                TAB_GROUP_ID_1,
+                "",
+                mTestUrl,
+                /* isIncognito= */ false,
+                /* isGrouped= */ true);
         SavedTabGroupTab savedTab = new SavedTabGroupTab();
         savedTab.localId = TAB_ID_1;
         savedTab.title = mTestTitle;
@@ -487,7 +491,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 mTestTitle,
                 mTestUrl,
                 /* isIncognito= */ false,
@@ -507,7 +511,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.enableObservers(true);
         mockTab(
                 TAB_ID_1,
-                TOKEN_1,
+                TAB_GROUP_ID_1,
                 "New Title",
                 mTestUrl,
                 /* isIncognito= */ false,

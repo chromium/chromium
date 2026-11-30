@@ -67,7 +67,8 @@ public class TabSwitcherPaneMediator
                 public void run(View view, int tabId, @Nullable MotionEventInfo triggeringMotion) {
                     Tab tab = assumeNonNull(mTabModelSupplier.get()).getTabById(tabId);
                     openTabGroupDialog(
-                            tab != null ? tab.getTabGroupId() : null, /* shouldScroll= */ false);
+                            tab != null ? TabGroupId.toOptionalToken(tab.getTabGroupId()) : null,
+                            /* shouldScroll= */ false);
                     RecordUserAction.record("TabGridDialog.ExpandedFromSwitcher");
                 }
 

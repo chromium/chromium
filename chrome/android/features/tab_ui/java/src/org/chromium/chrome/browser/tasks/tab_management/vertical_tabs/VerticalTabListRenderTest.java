@@ -1324,7 +1324,7 @@ public class VerticalTabListRenderTest {
                         when(tabModel.getAllTabGroupIds()).thenReturn(Collections.emptySet());
 
                         List<Tab> tabs = new ArrayList<>();
-                        Token groupId = isGrouped ? Token.createRandom() : null;
+                        TabGroupId groupId = isGrouped ? TabGroupId.generateNew() : null;
                         for (int i = 0; i < tabCount; i++) {
                             Tab tab =
                                     createMockTab(

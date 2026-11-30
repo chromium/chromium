@@ -354,7 +354,7 @@ public class GroupWindowChecker {
         if (tab == null) {
             return;
         }
-        Token groupId = tab.getTabGroupId();
+        Token groupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
         if (groupId == null) {
             return;
         }
@@ -411,7 +411,7 @@ public class GroupWindowChecker {
         }
         boolean isFullyClosing = true;
         for (Tab tab : tabList) {
-            if (groupId.equals(tab.getTabGroupId())) {
+            if (groupId.equals(TabGroupId.toOptionalToken(tab.getTabGroupId()))) {
                 isFullyClosing &= tab.isClosing();
             }
         }

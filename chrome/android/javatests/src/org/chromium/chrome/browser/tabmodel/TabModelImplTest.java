@@ -35,7 +35,6 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
@@ -907,8 +906,8 @@ public class TabModelImplTest {
                     TabGroupId groupId = mTabModelJni.addTabsToGroup(null, tabsToGroup);
                     assertNotNull(groupId);
 
-                    assertEquals(groupId.getToken(), tab1.getTabGroupId());
-                    assertEquals(groupId.getToken(), tab2.getTabGroupId());
+                    assertEquals(groupId, tab1.getTabGroupId());
+                    assertEquals(groupId, tab2.getTabGroupId());
                 });
     }
 
@@ -929,13 +928,11 @@ public class TabModelImplTest {
                     assertEquals(tab1.getTabGroupId(), tab2.getTabGroupId());
                     assertNull(tab3.getTabGroupId());
 
-                    Token groupId = tab1.getTabGroupId();
+                    TabGroupId groupId = tab1.getTabGroupId();
                     List<Tab> tabsToGroup = List.of(tab3);
 
-                    TabGroupId returnedGroupId =
-                            mTabModelJni.addTabsToGroup(
-                                    TabGroupId.fromRawToken(groupId), tabsToGroup);
-                    assertEquals(TabGroupId.fromRawToken(groupId), returnedGroupId);
+                    TabGroupId returnedGroupId = mTabModelJni.addTabsToGroup(groupId, tabsToGroup);
+                    assertEquals(groupId, returnedGroupId);
 
                     assertEquals(groupId, tab1.getTabGroupId());
                     assertEquals(groupId, tab2.getTabGroupId());
@@ -960,19 +957,16 @@ public class TabModelImplTest {
                     assertEquals(tab1.getTabGroupId(), tab2.getTabGroupId());
                     assertNull(tab3.getTabGroupId());
 
-                    Token groupId = tab1.getTabGroupId();
+                    TabGroupId groupId = tab1.getTabGroupId();
                     List<Tab> tabsToGroup = List.of(tab2, tab3);
 
-                    TabGroupId returnedGroupId =
-                            mTabModelJni.addTabsToGroup(
-                                    TabGroupId.fromRawToken(groupId), tabsToGroup);
-                    assertEquals(TabGroupId.fromRawToken(groupId), returnedGroupId);
+                    TabGroupId returnedGroupId = mTabModelJni.addTabsToGroup(groupId, tabsToGroup);
+                    assertEquals(groupId, returnedGroupId);
 
                     assertEquals(groupId, tab1.getTabGroupId());
                     assertEquals(groupId, tab2.getTabGroupId());
                     assertEquals(groupId, tab3.getTabGroupId());
-                    assertEquals(
-                            3, tabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupId)));
+                    assertEquals(3, tabModel.getTabCountForGroup(groupId));
                 });
     }
 
@@ -991,27 +985,21 @@ public class TabModelImplTest {
                     Tab tab3 = mTabModelJni.getTabAt(3);
                     Tab tab4 = mTabModelJni.getTabAt(4);
 
-                    Token groupAId = tab1.getTabGroupId();
-                    Token groupBId = tab3.getTabGroupId();
+                    TabGroupId groupAId = tab1.getTabGroupId();
+                    TabGroupId groupBId = tab3.getTabGroupId();
                     assertNotNull(groupAId);
                     assertNotNull(groupBId);
                     assertNotEquals(groupAId, groupBId);
                     assertEquals(groupBId, tab4.getTabGroupId());
 
                     List<Tab> tabsToGroup = List.of(tab3);
-                    TabGroupId returnedGroupId =
-                            mTabModelJni.addTabsToGroup(
-                                    TabGroupId.fromRawToken(groupAId), tabsToGroup);
-                    assertEquals(TabGroupId.fromRawToken(groupAId), returnedGroupId);
+                    TabGroupId returnedGroupId = mTabModelJni.addTabsToGroup(groupAId, tabsToGroup);
+                    assertEquals(groupAId, returnedGroupId);
 
                     assertEquals(groupAId, tab3.getTabGroupId());
                     assertEquals(groupBId, tab4.getTabGroupId());
-                    assertEquals(
-                            3,
-                            tabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupAId)));
-                    assertEquals(
-                            1,
-                            tabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupBId)));
+                    assertEquals(3, tabModel.getTabCountForGroup(groupAId));
+                    assertEquals(1, tabModel.getTabCountForGroup(groupBId));
                 });
     }
 
@@ -1688,7 +1676,7 @@ public class TabModelImplTest {
     }
 
     private void assertMoveTabGroup(List<Tab> tabs, int requestedIndex, int firstValidIndex) {
-        Token tabGroupId = tabs.get(0).getTabGroupId();
+        TabGroupId tabGroupId = tabs.get(0).getTabGroupId();
         if (ENABLE_DEBUG_LOGGING) {
             logTabModelStructure(mTabModelJni, "Before move");
             Log.i(
@@ -1700,7 +1688,7 @@ public class TabModelImplTest {
                             + " actual valid index "
                             + firstValidIndex);
         }
-        mTabModelJni.moveGroupToIndex(TabGroupId.fromRawToken(tabGroupId), requestedIndex);
+        mTabModelJni.moveGroupToIndex(tabGroupId, requestedIndex);
         if (ENABLE_DEBUG_LOGGING) {
             logTabModelStructure(mTabModelJni, "After move");
         }
@@ -1758,7 +1746,7 @@ public class TabModelImplTest {
         sb.append("Unpinned: [\n");
         for (; i < tabCount; i++) {
             Tab tab = tabModel.getTabAt(i);
-            Token tabGroupId = tab.getTabGroupId();
+            TabGroupId tabGroupId = tab.getTabGroupId();
             if (tabGroupId != null) {
                 sb.append("Group: " + tabGroupId + " [\n");
                 while (i < tabCount) {

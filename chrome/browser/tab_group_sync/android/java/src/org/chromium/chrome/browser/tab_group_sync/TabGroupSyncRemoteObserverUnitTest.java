@@ -236,7 +236,7 @@ public class TabGroupSyncRemoteObserverUnitTest {
             tab.setUrl(url);
             tab.setTitle("Tab Title");
             if (parent != null) {
-                tab.setTabGroupId(TabGroupId.fromOptionalToken(parent.getTabGroupId()));
+                tab.setTabGroupId(parent.getTabGroupId());
             }
             mTabModel.addTab(
                     tab, -1, TabLaunchType.FROM_TAB_GROUP_UI, TabCreationState.LIVE_IN_BACKGROUND);

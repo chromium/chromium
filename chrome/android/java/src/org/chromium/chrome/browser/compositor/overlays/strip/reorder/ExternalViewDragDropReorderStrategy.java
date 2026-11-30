@@ -208,7 +208,9 @@ public class ExternalViewDragDropReorderStrategy extends ReorderStrategyBase {
         if (mInteractingViewDuringStop instanceof StripLayoutTab interactingStripTab) {
             Tab interactingTab = mModel.getTabByIdChecked(interactingStripTab.getTabId());
             groupTitle =
-                    StripLayoutUtils.findGroupTitle(groupTitles, interactingTab.getTabGroupId());
+                    StripLayoutUtils.findGroupTitle(
+                            groupTitles,
+                            TabGroupId.toOptionalToken(interactingTab.getTabGroupId()));
         } else {
             groupTitle = (StripLayoutGroupTitle) mInteractingViewDuringStop;
         }

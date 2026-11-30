@@ -9,7 +9,6 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.util.Pair;
 
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.task.PostTask;
@@ -318,8 +317,7 @@ public class RemoteTabGroupMutationHelper {
      */
     public void handleDidCloseTabs(List<Tab> tabs) {
         for (Tab tab : tabs) {
-            Token tabGroupId = tab.getTabGroupId();
-            if (tabGroupId == null) continue;
+            if (tab.getTabGroupId() == null) continue;
 
             tryUpdatePendingGroupClosure(tab, /* isUndone= */ false);
             // Case: subset of tabs in group closed, action committed.
@@ -384,9 +382,7 @@ public class RemoteTabGroupMutationHelper {
                 // Case: group hidden, action undone.
                 LogUtils.log(
                         TAG, "tryUpdatePendingGroupClosure: hidden group restored posting update.");
-                assert pendingClosure.restoredTabsAre(
-                                mTabModel.getTabsInGroup(
-                                        TabGroupId.fromOptionalToken(tab.getTabGroupId())))
+                assert pendingClosure.restoredTabsAre(mTabModel.getTabsInGroup(tab.getTabGroupId()))
                         : "Unexpected tabs restored.";
 
                 // In the case the tab group was hiding it should still have a mapping. However, a

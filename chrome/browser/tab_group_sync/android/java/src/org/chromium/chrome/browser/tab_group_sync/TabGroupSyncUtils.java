@@ -11,7 +11,6 @@ import android.util.Pair;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -60,8 +59,8 @@ public final class TabGroupSyncUtils {
 
     /** Util method to get a {@link LocalTabGroupId} from a tab. */
     public static @Nullable LocalTabGroupId getLocalTabGroupId(Tab tab) {
-        Token tabGroupId = tab.getTabGroupId();
-        return tabGroupId == null ? null : new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+        TabGroupId tabGroupId = tab.getTabGroupId();
+        return tabGroupId == null ? null : new LocalTabGroupId(tabGroupId);
     }
 
     /** Utility method to filter out URLs not suitable for tab group sync. */

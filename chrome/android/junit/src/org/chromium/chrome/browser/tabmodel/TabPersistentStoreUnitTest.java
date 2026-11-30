@@ -46,7 +46,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Shadows;
 
-import org.chromium.base.Token;
 import org.chromium.base.TriState;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -90,6 +89,7 @@ import org.chromium.chrome.browser.tabpersistence.TabStateFileManager;
 import org.chromium.chrome.browser.tabpersistence.TabStateFileManager.TabStateRestoreMethod;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.components.browser_ui.notifications.NotificationProxyUtils;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.url.GURL;
 
@@ -1264,7 +1264,7 @@ public class TabPersistentStoreUnitTest {
         when(regularNtpTab2.getId()).thenReturn(1);
         when(regularNtpTab2.getUrl()).thenReturn(ntpGurl);
         when(regularNtpTab2.isNativePage()).thenReturn(true);
-        when(regularNtpTab2.getTabGroupId()).thenReturn(new Token(1L, 2L));
+        when(regularNtpTab2.getTabGroupId()).thenReturn(TabGroupId.generateNew());
         when(mNormalTabModel.getTabAtChecked(1)).thenReturn(regularNtpTab2);
 
         // Regular selected tab.

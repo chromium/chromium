@@ -14,14 +14,12 @@
 #include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/token_android.h"
 #include "base/check_is_test.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/user_metrics.h"
 #include "base/notimplemented.h"
 #include "base/scoped_observation.h"
-#include "base/token.h"
 #include "base/trace_event/trace_event.h"
 #include "cc/slim/layer.h"
 #include "chrome/browser/android/background_tab_manager.h"
@@ -1089,9 +1087,7 @@ bool TabAndroid::IsSplit() const {
 
 std::optional<tab_groups::TabGroupId> TabAndroid::GetGroup() const {
   JNIEnv* env = AttachCurrentThread();
-  std::optional<base::Token> token =
-      Java_TabImpl_getTabGroupId(env, GetJavaObject(env));
-  return tab_groups::TabGroupId::FromOptionalToken(token);
+  return Java_TabImpl_getTabGroupId(env, GetJavaObject(env));
 }
 
 std::optional<split_tabs::SplitTabId> TabAndroid::GetSplit() const {

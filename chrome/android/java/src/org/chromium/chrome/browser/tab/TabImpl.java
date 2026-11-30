@@ -43,7 +43,6 @@ import org.chromium.base.Log;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.TriState;
 import org.chromium.base.TriStateUtils;
@@ -2907,8 +2906,8 @@ class TabImpl implements Tab {
 
     @Override
     @CalledByNative
-    public @JniType("std::optional<base::Token>") @Nullable Token getTabGroupId() {
-        return TabGroupId.toOptionalToken(mTabGroupId);
+    public @JniType("std::optional<tab_groups::TabGroupId>") @Nullable TabGroupId getTabGroupId() {
+        return mTabGroupId;
     }
 
     @Override

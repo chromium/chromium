@@ -35,7 +35,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -68,12 +67,11 @@ import java.util.List;
 /** Unit tests for the {@link LocalTabGroupMutationHelper}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class LocalTabGroupMutationHelperUnitTest {
-    private static final Token TOKEN_1 = new Token(2, 3);
-    private static final Token TOKEN_2 = new Token(4, 4);
+    private static final TabGroupId TAB_GROUP_ID_1 = TabGroupId.generateNew();
+    private static final TabGroupId TAB_GROUP_ID_2 = TabGroupId.generateNew();
     private static final int TAB_ID_1 = 1;
     private static final int TAB_ID_2 = 2;
-    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 =
-            new LocalTabGroupId(TabGroupId.fromRawToken(TOKEN_1));
+    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 = new LocalTabGroupId(TAB_GROUP_ID_1);
     private static final String TAB_TITLE_1 = "Tab Title 1";
     private static final GURL TAB_URL_1 = new GURL("https://url1.com");
     private static final GURL TAB_URL_2 = new GURL("https://url2.com");
@@ -108,12 +106,12 @@ public class LocalTabGroupMutationHelperUnitTest {
                 new LocalTabGroupMutationHelper(
                         mTabModel, mTabGroupSyncService, mTabCreationDelegate);
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
 
         doNothing().when(mTabGroupSyncService).recordTabGroupEvent(mEventDetailsCaptor.capture());
 
-        mTab1 = prepareTab(TAB_ID_1, TOKEN_1);
-        mTab2 = prepareTab(TAB_ID_2, TOKEN_2);
+        mTab1 = prepareTab(TAB_ID_1, TAB_GROUP_ID_1);
+        mTab2 = prepareTab(TAB_ID_2, TAB_GROUP_ID_2);
         when(mTab1.getUrl()).thenReturn(TAB_URL_1);
         when(mTab1.getTitle()).thenReturn(TAB_TITLE_1);
         when(mTab2.getUrl()).thenReturn(TAB_URL_2);
@@ -122,12 +120,12 @@ public class LocalTabGroupMutationHelperUnitTest {
     private void addOneTab() {
         List<Tab> tabs = new ArrayList<>();
         tabs.add(mTab1);
-        when(mTab1.getTabGroupId()).thenReturn(TOKEN_1);
-        when(mTabModel.getTabsInGroup(eq(TabGroupId.fromOptionalToken(TOKEN_1)))).thenReturn(tabs);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(true);
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
+        when(mTabModel.getTabsInGroup(eq(TAB_GROUP_ID_1))).thenReturn(tabs);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
     }
 
-    private Tab prepareTab(int tabId, Token tabGroupId) {
+    private Tab prepareTab(int tabId, TabGroupId tabGroupId) {
         Tab tab = mock(Tab.class);
         when(tab.getId()).thenReturn(tabId);
         when(tab.getTabGroupId()).thenReturn(tabGroupId);
@@ -243,9 +241,8 @@ public class LocalTabGroupMutationHelperUnitTest {
         savedTabGroup.title = "Updated group";
         mLocalMutationHelper.updateTabGroup(savedTabGroup);
 
-        verify(mTabModel)
-                .setTabGroupTitle(eq(TabGroupId.fromRawToken(TOKEN_1)), eq(savedTabGroup.title));
-        verify(mTabModel).setTabGroupColor(eq(TabGroupId.fromRawToken(TOKEN_1)), anyInt());
+        verify(mTabModel).setTabGroupTitle(eq(TAB_GROUP_ID_1), eq(savedTabGroup.title));
+        verify(mTabModel).setTabGroupColor(eq(TAB_GROUP_ID_1), anyInt());
     }
 
     @Test
@@ -269,7 +266,7 @@ public class LocalTabGroupMutationHelperUnitTest {
     public void testUpdateTabGroup_AddTabsFromSync() {
         // One local group with one tab syncing.
         addOneTab();
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TOKEN_1))).thenReturn(true);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID_1)).thenReturn(true);
 
         // One saved group with two tabs: both with no local mapping.
         SavedTabGroup savedTabGroup =
@@ -288,7 +285,7 @@ public class LocalTabGroupMutationHelperUnitTest {
         verify(mTabGroupSyncService, times(1))
                 .updateLocalTabId(eq(LOCAL_TAB_GROUP_ID_1), any(), eq(TAB_ID_1));
         inOrder.verify(mTabRemover).forceCloseTabs(argThat(params -> params.tabs.size() == 1));
-        inOrder.verify(mTabModel).setTabGroupCollapsed(TabGroupId.fromRawToken(TOKEN_1), true);
+        inOrder.verify(mTabModel).setTabGroupCollapsed(TAB_GROUP_ID_1, true);
     }
 
     @Test
@@ -366,7 +363,7 @@ public class LocalTabGroupMutationHelperUnitTest {
     public void testUpdateTabGroup_SuppressedReplacedTab_ReconcilesIdAndSyncsRestingUrl() {
         int replacedPlaceholderId = TAB_ID_1;
         int restoredTabId = TAB_ID_2;
-        when(mTab2.getTabGroupId()).thenReturn(TOKEN_1);
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
         when(mTab2.getUrl()).thenReturn(TAB_URL_2);
         when(mTab2.getTitle()).thenReturn("Restored Tab Title");
         UserDataHost userDataHost = new UserDataHost();
@@ -377,8 +374,8 @@ public class LocalTabGroupMutationHelperUnitTest {
         // Group in TabModel has only the restored tab (placeholder was already replaced).
         List<Tab> tabs = new ArrayList<>();
         tabs.add(mTab2);
-        when(mTabModel.getTabsInGroup(eq(TabGroupId.fromOptionalToken(TOKEN_1)))).thenReturn(tabs);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(true);
+        when(mTabModel.getTabsInGroup(eq(TAB_GROUP_ID_1))).thenReturn(tabs);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
 
         // SavedTabGroup from sync still refers to the old placeholder tab ID.
         SavedTabGroup savedTabGroup =
@@ -524,7 +521,7 @@ public class LocalTabGroupMutationHelperUnitTest {
         // One saved group with one tabs mapped to the tab but in wrong group.
         SavedTabGroup savedTabGroup =
                 createOneSavedTabGroup(LOCAL_TAB_GROUP_ID_1, new Integer[] {TAB_ID_1});
-        when(mTab1.getTabGroupId()).thenReturn(TOKEN_2);
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID_2);
         mLocalMutationHelper.updateTabGroup(savedTabGroup);
 
         verify(mTabCreationDelegate, times(1))
@@ -567,11 +564,11 @@ public class LocalTabGroupMutationHelperUnitTest {
             tab.setIsInitialized(true);
             tab.setUrl(url);
             if (parent != null) {
-                tab.setTabGroupId(TabGroupId.fromOptionalToken(parent.getTabGroupId()));
+                tab.setTabGroupId(parent.getTabGroupId());
             }
             tab.setTitle("Tab Title");
             // Assume all tabs are in a group.
-            tab.setTabGroupId(TabGroupId.fromRawToken(TOKEN_1));
+            tab.setTabGroupId(TAB_GROUP_ID_1);
             mTabModel.addTab(
                     tab, -1, TabLaunchType.FROM_TAB_GROUP_UI, TabCreationState.LIVE_IN_BACKGROUND);
             return tab;

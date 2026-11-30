@@ -46,6 +46,7 @@ import org.chromium.chrome.browser.toolbar.R;
 import org.chromium.chrome.browser.toolbar.top.TabSwitcherActionMenuCoordinator.MenuItemType;
 import org.chromium.chrome.browser.toolbar.top.TabSwitcherActionMenuCoordinator.TabGroupExistenceChecker;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.listmenu.ListMenuButton;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
@@ -280,7 +281,7 @@ public class TabSwitcherActionMenuCoordinatorUnitTest {
     @DisableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
     public void testBuildMenuItems_HasOtherTabGroupsTrue_TabInGroup_MovesTabToGroup() {
         Token groupId = Token.createRandom();
-        when(mTab.getTabGroupId()).thenReturn(groupId);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(false);
         when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
         when(mIncognitoTabModel.getCount()).thenReturn(0);
@@ -302,7 +303,7 @@ public class TabSwitcherActionMenuCoordinatorUnitTest {
     @DisableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
     public void testBuildMenuItems_SingleGroup_TabInGroup_HasOtherTabGroupsFalse_AddsToNewGroup() {
         Token groupId = Token.createRandom();
-        when(mTab.getTabGroupId()).thenReturn(groupId);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(false);
         when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
         when(mIncognitoTabModel.getCount()).thenReturn(0);
@@ -415,7 +416,7 @@ public class TabSwitcherActionMenuCoordinatorUnitTest {
 
     @Test
     public void testBuildListItemByMenuItemType_MoveTabToGroup() {
-        when(mTab.getTabGroupId()).thenReturn(Token.createRandom());
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
 
         ListItem item = mCoordinator.buildListItemByMenuItemType(MenuItemType.ADD_TAB_TO_GROUP);
         assertEquals(

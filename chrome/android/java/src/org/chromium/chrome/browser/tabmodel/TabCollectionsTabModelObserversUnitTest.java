@@ -177,7 +177,7 @@ public class TabCollectionsTabModelObserversUnitTest {
                             if (groupId == null) return Collections.emptyList();
                             List<Tab> result = new ArrayList<>();
                             for (Tab t : mTabs) {
-                                if (groupId.getToken().equals(t.getTabGroupId())) {
+                                if (groupId.equals(t.getTabGroupId())) {
                                     result.add(t);
                                 }
                             }
@@ -191,7 +191,7 @@ public class TabCollectionsTabModelObserversUnitTest {
                             if (groupId == null) return 0;
                             int count = 0;
                             for (Tab t : mTabs) {
-                                if (groupId.getToken().equals(t.getTabGroupId())) {
+                                if (groupId.equals(t.getTabGroupId())) {
                                     count++;
                                 }
                             }
@@ -205,7 +205,7 @@ public class TabCollectionsTabModelObserversUnitTest {
                             int newIndex = invocation.getArgument(2);
                             List<Tab> groupTabs = new ArrayList<>();
                             for (Tab t : mTabs) {
-                                if (groupId.getToken().equals(t.getTabGroupId())) {
+                                if (groupId.equals(t.getTabGroupId())) {
                                     groupTabs.add(t);
                                 }
                             }
@@ -220,7 +220,7 @@ public class TabCollectionsTabModelObserversUnitTest {
                             Set<TabGroupId> groupIds = new HashSet<>();
                             for (Tab t : mTabs) {
                                 if (t.getTabGroupId() != null) {
-                                    groupIds.add(TabGroupId.fromRawToken(t.getTabGroupId()));
+                                    groupIds.add(t.getTabGroupId());
                                 }
                             }
                             return new ArrayList<>(groupIds);
@@ -232,7 +232,7 @@ public class TabCollectionsTabModelObserversUnitTest {
                             TabGroupId groupId = invocation.getArgument(1);
                             if (groupId == null) return false;
                             for (Tab t : mTabs) {
-                                if (groupId.getToken().equals(t.getTabGroupId())) {
+                                if (groupId.equals(t.getTabGroupId())) {
                                     return true;
                                 }
                             }

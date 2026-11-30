@@ -159,6 +159,6 @@ A `Tab` exists in one of the following mutually distinct runtime states:
 - **`WebContentsState` GC-Managed Direct Buffers**:
   - `WebContentsState` is immutable wrt its GC-managed direct `ByteBuffer` (`ByteBuffer.allocateDirect`, allocated on the background DB sequence when loading `StorageLoadedData` on Android) and has no `destroy()` method; `appendPendingNavigation` and `deleteNavigationEntries` return new `WebContentsState` instances rather than mutating the buffer in place.
 - **Deprecated APIs (Do Not Use in New Code)**:
-  - `getRootId()` / `setRootId()`: Deprecated; use `getTabGroupId()` (`Token`) and `TabCollection` hierarchy APIs instead.
+  - `getRootId()` / `setRootId()`: Deprecated; use `getTabGroupId()` (`TabGroupId`) and `TabCollection` hierarchy APIs instead.
   - `getMediaState()` / `setMediaState()`: Deprecated; use `getAlertState()` / `tabs::TabAlertController` instead.
   - `isIncognito()`: Deprecated on `Tab`; use `isOffTheRecord()` (all OTR profiles) or `isIncognitoBranded()` (specifically user-facing Incognito) instead.

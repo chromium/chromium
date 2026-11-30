@@ -7,12 +7,12 @@ package org.chromium.chrome.test.util;
 import org.junit.Assert;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.test.util.tabmodel.TabBin;
 import org.chromium.chrome.test.util.tabmodel.TabBinList;
 import org.chromium.chrome.test.util.tabmodel.TabBinList.TabBinPosition;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -53,20 +53,20 @@ public class TabBinningUtil {
      */
     private static List<TabBin> createListOfTabBins(TabModel tabModel) {
         List<TabBin> tabBins = new ArrayList<>();
-        Set<Token> alreadySeenGroupIds = new HashSet<>();
+        Set<TabGroupId> alreadySeenGroupIds = new HashSet<>();
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     int binIndex = -1;
-                    Token prevGroupId = null;
+                    TabGroupId prevGroupId = null;
                     for (int tabIndex = 0; tabIndex < tabModel.getCount(); tabIndex++) {
                         Tab tab = tabModel.getTabAt(tabIndex);
-                        Token groupId = tab.getTabGroupId();
+                        TabGroupId groupId = tab.getTabGroupId();
                         if (groupId == null || !Objects.equals(prevGroupId, groupId)) {
                             binIndex++;
                             verifyNoDuplicateGroupIds(groupId, alreadySeenGroupIds);
 
-                            tabBins.add(new TabBin(groupId));
+                            tabBins.add(new TabBin(TabGroupId.toOptionalToken(groupId)));
                         }
                         List<Tab> tabList = tabBins.get(binIndex).tabs;
                         tabList.add(tab);
@@ -82,7 +82,8 @@ public class TabBinningUtil {
      * @param groupId The current tab group's group ID.
      * @param alreadySeenGroupIds the set of group IDs that have already been seen.
      */
-    private static void verifyNoDuplicateGroupIds(Token groupId, Set<Token> alreadySeenGroupIds) {
+    private static void verifyNoDuplicateGroupIds(
+            TabGroupId groupId, Set<TabGroupId> alreadySeenGroupIds) {
         if (groupId != null) {
             assert !alreadySeenGroupIds.contains(groupId);
         }

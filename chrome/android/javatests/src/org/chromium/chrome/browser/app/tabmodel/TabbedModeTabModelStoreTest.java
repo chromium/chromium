@@ -240,7 +240,8 @@ public class TabbedModeTabModelStoreTest {
                                     List.of(mTabModel.getTabByIdChecked(tabId2)),
                                     mTabModel.getTabByIdChecked(tabId1),
                                     TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
-                            return mTabModel.getTabById(tabId1).getTabGroupId();
+                            return TabGroupId.toOptionalToken(
+                                    mTabModel.getTabById(tabId1).getTabGroupId());
                         });
         assertNotNull(groupId);
 
@@ -284,10 +285,10 @@ public class TabbedModeTabModelStoreTest {
                                     List.of(mTabModel.getTabByIdChecked(tabId2)),
                                     mTabModel.getTabByIdChecked(tabId1),
                                     TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
-                            Token id = mTabModel.getTabById(tabId1).getTabGroupId();
-                            mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(id), newTitle);
-                            mTabModel.setTabGroupColor(TabGroupId.fromRawToken(id), newColor);
-                            return id;
+                            TabGroupId id = mTabModel.getTabById(tabId1).getTabGroupId();
+                            mTabModel.setTabGroupTitle(id, newTitle);
+                            mTabModel.setTabGroupColor(id, newColor);
+                            return id.getToken();
                         });
 
         boolean found = false;
@@ -324,7 +325,9 @@ public class TabbedModeTabModelStoreTest {
                                     List.of(mTabModel.getTabByIdChecked(tabId2)),
                                     mTabModel.getTabByIdChecked(tabId1),
                                     TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
-                            Token id = mTabModel.getTabById(tabId1).getTabGroupId();
+                            Token id =
+                                    TabGroupId.toOptionalToken(
+                                            mTabModel.getTabById(tabId1).getTabGroupId());
                             assertNotNull(id);
                             Tab tab2 = mTabModel.getTabById(tabId2);
                             mTabModel
@@ -415,20 +418,19 @@ public class TabbedModeTabModelStoreTest {
                                     mTabModel.getTabByIdChecked(tabId1),
                                     TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
 
-                            Token groupIdInternal = mTabModel.getTabById(tabId1).getTabGroupId();
+                            TabGroupId groupIdInternal =
+                                    mTabModel.getTabById(tabId1).getTabGroupId();
                             assertNotNull(groupIdInternal);
 
                             TabClosureParams params =
-                                    TabClosureParams.forCloseTabGroup(
-                                                    mTabModel,
-                                                    TabGroupId.fromRawToken(groupIdInternal))
+                                    TabClosureParams.forCloseTabGroup(mTabModel, groupIdInternal)
                                             .allowUndo(true)
                                             .build();
                             mTabModel.getTabRemover().closeTabs(params, /* allowDialog= */ false);
 
                             mTabModel.cancelTabClosure(tabId1);
                             mTabModel.cancelTabClosure(tabId2);
-                            return groupIdInternal;
+                            return groupIdInternal.getToken();
                         });
 
         StorageLoadedData data = loadAllDataSync(WINDOW_TAG, false);
@@ -468,9 +470,9 @@ public class TabbedModeTabModelStoreTest {
                                     List.of(mTabModel.getTabByIdChecked(tabId2)),
                                     mTabModel.getTabByIdChecked(tabId1),
                                     TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
-                            Token id = mTabModel.getTabById(tabId1).getTabGroupId();
-                            mTabModel.setTabGroupCollapsed(TabGroupId.fromRawToken(id), true);
-                            return id;
+                            TabGroupId id = mTabModel.getTabById(tabId1).getTabGroupId();
+                            mTabModel.setTabGroupCollapsed(id, true);
+                            return id.getToken();
                         });
 
         StorageLoadedData data = loadAllDataSync(WINDOW_TAG, false);
@@ -530,15 +532,14 @@ public class TabbedModeTabModelStoreTest {
                                     List.of(mTabModel.getTabByIdChecked(tabId2)),
                                     mTabModel.getTabByIdChecked(tabId1),
                                     TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
-                            Token id = mTabModel.getTabById(tabId1).getTabGroupId();
+                            TabGroupId id = mTabModel.getTabById(tabId1).getTabGroupId();
                             assertNotNull(id);
                             TabClosureParams params =
-                                    TabClosureParams.forCloseTabGroup(
-                                                    mTabModel, TabGroupId.fromRawToken(id))
+                                    TabClosureParams.forCloseTabGroup(mTabModel, id)
                                             .allowUndo(false)
                                             .build();
                             mTabModel.getTabRemover().closeTabs(params, /* allowDialog= */ false);
-                            return id;
+                            return id.getToken();
                         });
 
         StorageLoadedData data = loadAllDataSync(WINDOW_TAG, false);
@@ -615,8 +616,8 @@ public class TabbedModeTabModelStoreTest {
                             List.of(mTabModel.getTabByIdChecked(tabId1)),
                             mTabModel.getTabByIdChecked(tabId0),
                             TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
-                    Token tabGroupId = mTabModel.getTabById(tabId0).getTabGroupId();
-                    mTabModel.moveGroupToIndex(TabGroupId.fromRawToken(tabGroupId), 2);
+                    TabGroupId tabGroupId = mTabModel.getTabById(tabId0).getTabGroupId();
+                    mTabModel.moveGroupToIndex(tabGroupId, 2);
                 });
 
         StorageLoadedData data = loadAllDataSync(WINDOW_TAG, false);
@@ -637,7 +638,8 @@ public class TabbedModeTabModelStoreTest {
                         () -> {
                             Tab tab = mTabModel.getTabById(tabId);
                             mTabModel.createSingleTabGroup(tab);
-                            return mTabModel.getTabById(tabId).getTabGroupId();
+                            return TabGroupId.toOptionalToken(
+                                    mTabModel.getTabById(tabId).getTabGroupId());
                         });
         assertNotNull(groupId);
 

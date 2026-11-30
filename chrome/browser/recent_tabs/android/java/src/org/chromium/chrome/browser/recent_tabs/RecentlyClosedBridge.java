@@ -111,13 +111,13 @@ public class RecentlyClosedBridge implements RecentlyClosedTabManager {
                     tabsToMerge, tab, TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
         }
 
-        Token tabGroupId = tab.getTabGroupId();
+        TabGroupId tabGroupId = tab.getTabGroupId();
         assert tabGroupId != null;
-        tabModel.setTabGroupColor(TabGroupId.fromRawToken(tabGroupId), color);
+        tabModel.setTabGroupColor(tabGroupId, color);
 
         if (title == null || title.isEmpty()) return;
 
-        tabModel.setTabGroupTitle(TabGroupId.fromRawToken(tabGroupId), title);
+        tabModel.setTabGroupTitle(tabGroupId, title);
     }
 
     /**

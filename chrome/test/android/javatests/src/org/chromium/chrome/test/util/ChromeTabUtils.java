@@ -16,7 +16,6 @@ import androidx.annotation.Nullable;
 import org.junit.Assert;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.TriState;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.test.transit.Condition;
@@ -340,10 +339,10 @@ public class ChromeTabUtils {
         final TabModelSelector selector = getTabModelSelector(sourceTab.getWindowAndroid());
         final TabModel tabModel = selector.getModel(sourceTab.isIncognito());
 
-        Token sourceTabGroupId = sourceTab.getTabGroupId();
+        TabGroupId sourceTabGroupId = sourceTab.getTabGroupId();
         List<Tab> tabsToMerge =
                 sourceTabGroupId != null
-                        ? tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(sourceTabGroupId))
+                        ? tabModel.getTabsInGroup(sourceTabGroupId)
                         : List.of(sourceTab);
         tabModel.mergeListOfTabsToGroup(
                 tabsToMerge, destinationTab, TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);

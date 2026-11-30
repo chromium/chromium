@@ -1213,7 +1213,7 @@ public class TabGridItemTouchHelperCallbackUnitTest {
     @Test
     public void onHoverOverArchivalCard_sharedTabGroup() {
         when(mTabGroupColorViewProvider.hasCollaborationId()).thenReturn(true);
-        when(mTab1.getTabGroupId()).thenReturn(Token.createRandom());
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.generateNew());
         mViewHolder1.model.set(
                 TabProperties.TAB_GROUP_COLOR_VIEW_PROVIDER, mTabGroupColorViewProvider);
 
@@ -1256,7 +1256,8 @@ public class TabGridItemTouchHelperCallbackUnitTest {
         Token groupId = Token.createRandom();
         doAnswer(
                         invocation -> {
-                            when(mTab2.getTabGroupId()).thenReturn(groupId);
+                            when(mTab2.getTabGroupId())
+                                    .thenReturn(TabGroupId.fromOptionalToken(groupId));
                             return null;
                         })
                 .when(mTabModel)
@@ -1285,7 +1286,7 @@ public class TabGridItemTouchHelperCallbackUnitTest {
         Token groupId = Token.createRandom();
         mModel.get(POSITION2).model.set(CARD_TYPE, ModelType.TAB_GROUP);
         mModel.get(POSITION2).model.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
-        when(mTab2.getTabGroupId()).thenReturn(groupId);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         doReturn(List.of(mTab2))
                 .when(mTabModel)
                 .getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
@@ -1313,8 +1314,8 @@ public class TabGridItemTouchHelperCallbackUnitTest {
         Token groupId = Token.createRandom();
         mModel.get(POSITION1).model.set(CARD_TYPE, ModelType.TAB_GROUP);
         mModel.get(POSITION1).model.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
-        when(mTab1.getTabGroupId()).thenReturn(groupId);
-        when(mTab3.getTabGroupId()).thenReturn(groupId);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab3.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         doReturn(List.of(mTab1, mTab3))
                 .when(mTabModel)
                 .getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
@@ -1339,8 +1340,8 @@ public class TabGridItemTouchHelperCallbackUnitTest {
         Token groupId = Token.createRandom();
         mModel.get(POSITION1).model.set(CARD_TYPE, ModelType.TAB_GROUP);
         mModel.get(POSITION1).model.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
-        when(mTab1.getTabGroupId()).thenReturn(groupId);
-        when(mTab3.getTabGroupId()).thenReturn(groupId);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab3.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         doReturn(List.of(mTab1, mTab3))
                 .when(mTabModel)
                 .getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
@@ -1487,12 +1488,11 @@ public class TabGridItemTouchHelperCallbackUnitTest {
         when(mTab2.getIsPinned()).thenReturn(true);
         when(mTab3.getIsPinned()).thenReturn(false);
         when(mTab4.getIsPinned()).thenReturn(false);
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         when(mTab3.getTabGroupId()).thenReturn(groupId);
         when(mTab4.getTabGroupId()).thenReturn(groupId);
 
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab3, mTab4));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab3, mTab4));
 
         when(mTabModel.indexOf(mTab1)).thenReturn(0);
         when(mTabModel.indexOf(mTab2)).thenReturn(1);
@@ -1514,7 +1514,7 @@ public class TabGridItemTouchHelperCallbackUnitTest {
         when(mTab2.getIsPinned()).thenReturn(true);
         when(mTab3.getIsPinned()).thenReturn(false);
         when(mTab4.getIsPinned()).thenReturn(false);
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         when(mTab3.getTabGroupId()).thenReturn(groupId);
         when(mTabModel.indexOf(mTab1)).thenReturn(0);
         when(mTabModel.indexOf(mTab2)).thenReturn(1);
@@ -1527,7 +1527,7 @@ public class TabGridItemTouchHelperCallbackUnitTest {
 
         // Verify that the tab is moved to index 2, the first possible position for an unpinned
         // tab.
-        verify(mTabModel).moveGroupToIndex(TabGroupId.fromRawToken(groupId), 2);
+        verify(mTabModel).moveGroupToIndex(groupId, 2);
     }
 
     @Test

@@ -252,7 +252,7 @@ public class DataSharingTabManagerUnitTest {
         doReturn(mProfile).when(mProfile).getOriginalProfile();
 
         doReturn(mTabModel).when(mTabModelSelector).getModel(anyBoolean());
-        when(mTab.getTabGroupId()).thenReturn(null).thenReturn(LOCAL_ID.tabGroupId.getToken());
+        when(mTab.getTabGroupId()).thenReturn(null).thenReturn(LOCAL_ID.tabGroupId);
 
         mSavedTabGroup.collaborationId = null;
         doReturn(mSavedTabGroup).when(mTabGroupSyncService).getGroup(LOCAL_ID);
@@ -276,7 +276,7 @@ public class DataSharingTabManagerUnitTest {
         doReturn(mProfile).when(mProfile).getOriginalProfile();
 
         doReturn(mTabModel).when(mTabModelSelector).getModel(anyBoolean());
-        doReturn(LOCAL_ID.tabGroupId.getToken()).when(mTab).getTabGroupId();
+        doReturn(LOCAL_ID.tabGroupId).when(mTab).getTabGroupId();
 
         mSavedTabGroup.collaborationId = null;
         doReturn(mSavedTabGroup).when(mTabGroupSyncService).getGroup(LOCAL_ID);

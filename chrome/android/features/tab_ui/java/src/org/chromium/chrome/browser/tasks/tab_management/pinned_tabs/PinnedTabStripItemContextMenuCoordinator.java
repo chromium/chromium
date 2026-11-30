@@ -36,6 +36,7 @@ import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.browser_ui.widget.ListItemBuilder;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.widget.AnchoredPopupWindow.HorizontalOrientation;
@@ -150,7 +151,8 @@ public class PinnedTabStripItemContextMenuCoordinator
         } else {
             @StringRes
             int title =
-                    TabGroupUiUtils.getAddToGroupMenuItemString(tab.getTabGroupId(), hasTabGroups);
+                    TabGroupUiUtils.getAddToGroupMenuItemString(
+                            TabGroupId.toOptionalToken(tab.getTabGroupId()), hasTabGroups);
             return new ListItemBuilder()
                     .withTitleRes(title)
                     .withMenuId(R.id.add_to_tab_group)
@@ -219,7 +221,7 @@ public class PinnedTabStripItemContextMenuCoordinator
 
             if (menuId == R.id.add_to_new_tab_group) {
                 tabModel.createSingleTabGroup(tab);
-                Token groupId = assumeNonNull(tab.getTabGroupId());
+                Token groupId = assumeNonNull(TabGroupId.toOptionalToken(tab.getTabGroupId()));
                 dialogManager.showDialog(groupId, tabModel);
                 recordUserActionWithPrefix("AddToNewGroup");
             } else if (menuId == R.id.add_to_tab_group) {

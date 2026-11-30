@@ -105,7 +105,7 @@ public class TabGroupSyncLocalObserverUnitTest {
 
     private UserActionTester mActionTester;
 
-    private static Tab prepareTab(int tabId, @Nullable Token tabGroupId) {
+    private static Tab prepareTab(int tabId, @Nullable TabGroupId tabGroupId) {
         Tab tab = mock(Tab.class);
         when(tab.getId()).thenReturn(tabId);
         when(tab.getUrl()).thenReturn(TAB_URL_1);
@@ -118,8 +118,8 @@ public class TabGroupSyncLocalObserverUnitTest {
     public void setUp() {
         mActionTester = new UserActionTester();
         mTabGroupSyncService = spy(new TestTabGroupSyncService());
-        mTab1 = prepareTab(TAB_ID_1, TOKEN_1);
-        mTab2 = prepareTab(TAB_ID_2, TOKEN_1);
+        mTab1 = prepareTab(TAB_ID_1, LOCAL_TAB_GROUP_ID_1.tabGroupId);
+        mTab2 = prepareTab(TAB_ID_2, LOCAL_TAB_GROUP_ID_1.tabGroupId);
         mTab3 = prepareTab(TAB_ID_3, /* tabGroupId= */ null);
 
         mTabModel = spy(new MockTabModel(mProfile, null));

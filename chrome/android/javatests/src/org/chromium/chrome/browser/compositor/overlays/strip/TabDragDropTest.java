@@ -22,7 +22,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DoNotBatch;
@@ -352,7 +351,7 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                                         /* secondIndex= */ 1))
                 .waitForAnd(new TabGroupCreatedCondition(mCurrentStation.tabModelElement))
                 .reach(mTabStrip.settled());
-        Token destGroupId =
+        TabGroupId destGroupId =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> destActivity.getCurrentTabModel().getTabAt(0).getTabGroupId());
 
@@ -403,10 +402,7 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                     assertEquals(
                             "Destination group should now have 3 tabs",
                             3,
-                            destActivity
-                                    .getCurrentTabModel()
-                                    .getTabsInGroup(TabGroupId.fromOptionalToken(destGroupId))
-                                    .size());
+                            destActivity.getCurrentTabModel().getTabsInGroup(destGroupId).size());
                 });
     }
 
@@ -419,16 +415,14 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
         StripLayoutHelper destHelper = TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
 
         // Group tab 0 in destination activity and collapse it.
-        Token[] destGroupId = new Token[1];
+        TabGroupId[] destGroupId = new TabGroupId[1];
         mCurrentStation
                 .runOnUiThreadTo(
                         () -> {
                             TabModel destModel = destActivity.getCurrentTabModel();
                             destModel.createSingleTabGroup(destModel.getTabAt(0));
                             destGroupId[0] = destModel.getTabAt(0).getTabGroupId();
-                            destModel.setTabGroupCollapsed(
-                                    TabGroupId.fromRawToken(destGroupId[0]),
-                                    /* isCollapsed= */ true);
+                            destModel.setTabGroupCollapsed(destGroupId[0], /* isCollapsed= */ true);
                         })
                 .waitForAnd(new TabGroupCreatedCondition(mCurrentStation.tabModelElement))
                 .reach(mTabStrip.settled());
@@ -443,7 +437,8 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
         float dropXPx =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
-                            StripLayoutGroupTitle title = destHelper.findGroupTitle(destGroupId[0]);
+                            StripLayoutGroupTitle title =
+                                    destHelper.findGroupTitle(destGroupId[0].getToken());
                             float density = destActivity.getResources().getDisplayMetrics().density;
                             return (title.getDrawX() + title.getWidth() / 2) * density;
                         });
@@ -479,7 +474,7 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                             1,
                             destActivity
                                     .getCurrentTabModel()
-                                    .getTabsInGroup(TabGroupId.fromOptionalToken(destGroupId[0]))
+                                    .getTabsInGroup(destGroupId[0])
                                     .size());
                 });
     }

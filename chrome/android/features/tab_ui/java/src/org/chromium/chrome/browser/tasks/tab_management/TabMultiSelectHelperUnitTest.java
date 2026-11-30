@@ -27,7 +27,6 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -50,7 +49,7 @@ public class TabMultiSelectHelperUnitTest {
     private static final int TAB1_ID = 11;
     private static final int TAB2_ID = 22;
     private static final int TAB3_ID = 33;
-    private static final Token GROUP_ID = new Token(1L, 2L);
+    private static final TabGroupId GROUP_ID = TabGroupId.generateNew();
 
     private TabMultiSelectHelper mHelper;
 
@@ -256,17 +255,14 @@ public class TabMultiSelectHelperUnitTest {
     @Test
     public void testHandleShiftClick_AutoExpandsGroup() {
         when(mTab2.getTabGroupId()).thenReturn(GROUP_ID);
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(GROUP_ID))).thenReturn(true);
+        when(mTabModel.getTabGroupCollapsed(GROUP_ID)).thenReturn(true);
 
         mHelper.setAnchorTabIdForTesting(TAB1_ID);
         mHelper.handleTabClick(TAB3_ID, KeyEvent.META_SHIFT_ON);
 
         verify(mSelectTabCallback).onResult(TAB3_ID);
         verify(mTabModel)
-                .setTabGroupCollapsed(
-                        TabGroupId.fromRawToken(GROUP_ID),
-                        /* isCollapsed= */ false,
-                        /* animate= */ true);
+                .setTabGroupCollapsed(GROUP_ID, /* isCollapsed= */ false, /* animate= */ true);
         verify(mTabModel).clearMultiSelection(/* notifyObservers= */ false);
         verify(mTabModel)
                 .setTabsMultiSelected(Set.of(TAB1_ID, TAB2_ID, TAB3_ID), /* isSelected= */ true);
@@ -282,10 +278,7 @@ public class TabMultiSelectHelperUnitTest {
 
         verify(mSelectTabCallback).onResult(TAB3_ID);
         verify(mTabModel)
-                .setTabGroupCollapsed(
-                        TabGroupId.fromRawToken(GROUP_ID),
-                        /* isCollapsed= */ false,
-                        /* animate= */ true);
+                .setTabGroupCollapsed(GROUP_ID, /* isCollapsed= */ false, /* animate= */ true);
         verify(mTabModel).clearMultiSelection(/* notifyObservers= */ false);
         verify(mTabModel)
                 .setTabsMultiSelected(Set.of(TAB1_ID, TAB2_ID, TAB3_ID), /* isSelected= */ true);

@@ -38,7 +38,6 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowSystemClock;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
@@ -383,7 +382,7 @@ public class ActorTabStateHelperTest {
     @Test
     public void testCreateAndInsertPlaceholder_TabGroup() {
         setupPlaceholderCreationMocks(false);
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         when(mTab.getTabGroupId()).thenReturn(groupId);
         when(mTabModel.getIndexOfTabInGroup(mTab)).thenReturn(0);
 
@@ -397,7 +396,7 @@ public class ActorTabStateHelperTest {
         verify(mTabModel)
                 .mergeListOfTabsToExistingGroup(
                         eq(Collections.singletonList(mPlaceholderTab)),
-                        eq(TabGroupId.fromRawToken(groupId)),
+                        eq(groupId),
                         eq(1),
                         eq(TabGroupMergeNotificationType.DONT_NOTIFY));
     }
@@ -1039,12 +1038,12 @@ public class ActorTabStateHelperTest {
     })
     public void testUpdateTabGroupSyncMapping() {
         TabGroupSyncService syncService = mock(TabGroupSyncService.class);
-        Token tabGroupId = Token.createRandom();
+        TabGroupId tabGroupId = TabGroupId.generateNew();
         when(mTab.getTabGroupId()).thenReturn(tabGroupId);
         when(mTab.getId()).thenReturn(TAB_ID);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId))).thenReturn(true);
+        when(mTabModel.containsTabGroup(tabGroupId)).thenReturn(true);
 
-        LocalTabGroupId localTabGroupId = new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+        LocalTabGroupId localTabGroupId = new LocalTabGroupId(tabGroupId);
         SavedTabGroup savedGroup = new SavedTabGroup();
         savedGroup.localId = localTabGroupId;
 

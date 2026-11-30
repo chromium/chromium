@@ -24,7 +24,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -50,9 +49,8 @@ import java.util.List;
 public class StartupHelperUnitTest {
     private static final int TAB_ID_1 = 5;
     private static final int TAB_ID_2 = 6;
-    private static final Token TOKEN_1 = new Token(2, 3);
-    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 =
-            new LocalTabGroupId(TabGroupId.fromRawToken(TOKEN_1));
+    private static final TabGroupId TAB_GROUP_ID_1 = TabGroupId.generateNew();
+    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 = new LocalTabGroupId(TAB_GROUP_ID_1);
     private static final String TAB_TITLE_1 = "Tab Title";
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
@@ -66,7 +64,7 @@ public class StartupHelperUnitTest {
     private Tab mTab1;
     private Tab mTab2;
 
-    private static Tab prepareTab(int tabId, Token tabGroupId) {
+    private static Tab prepareTab(int tabId, TabGroupId tabGroupId) {
         Tab tab = mock(Tab.class);
         when(tab.getId()).thenReturn(tabId);
         when(tab.getTabGroupId()).thenReturn(tabGroupId);
@@ -79,8 +77,8 @@ public class StartupHelperUnitTest {
     @Before
     public void setUp() {
         mTabGroupSyncService = spy(new TestTabGroupSyncService());
-        mTab1 = prepareTab(TAB_ID_1, TOKEN_1);
-        mTab2 = prepareTab(TAB_ID_2, TOKEN_1);
+        mTab1 = prepareTab(TAB_ID_1, TAB_GROUP_ID_1);
+        mTab2 = prepareTab(TAB_ID_2, TAB_GROUP_ID_1);
 
         mTabModel = spy(new MockTabModel(mProfile, null));
 
@@ -104,7 +102,7 @@ public class StartupHelperUnitTest {
                         mRemoteMutationHelper,
                         mPrefService);
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
 
         when(mTabGroupSyncService.getDeletedGroupIds()).thenReturn(new ArrayList<>());
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[0]);
@@ -116,11 +114,10 @@ public class StartupHelperUnitTest {
         verify(mPrefService).setBoolean(eq(Pref.DID_SYNC_TAB_GROUPS_IN_LAST_SESSION), eq(true));
     }
 
-    private SavedTabGroup createRemoteGroupWithOneTab(Token mappedLocalId) {
+    private SavedTabGroup createRemoteGroupWithOneTab(TabGroupId mappedLocalId) {
         SavedTabGroup savedTabGroup = TabGroupSyncTestUtils.createSavedTabGroup();
         savedTabGroup.savedTabs.remove(1);
-        if (mappedLocalId != null)
-            savedTabGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(mappedLocalId));
+        if (mappedLocalId != null) savedTabGroup.localId = new LocalTabGroupId(mappedLocalId);
         String syncId = savedTabGroup.syncId;
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {syncId});
         when(mTabGroupSyncService.getGroup(savedTabGroup.localId)).thenReturn(savedTabGroup);
@@ -131,10 +128,10 @@ public class StartupHelperUnitTest {
         List<Tab> tabs = new ArrayList<>();
         tabs.add(mTab1);
         tabs.add(mTab2);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(tabs);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID_1)).thenReturn(tabs);
 
-        when(mTab1.getTabGroupId()).thenReturn(TOKEN_1);
-        when(mTab2.getTabGroupId()).thenReturn(TOKEN_1);
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
         mTabModel.addTab(
                 mTab1, 0, TabLaunchType.FROM_TAB_GROUP_UI, TabCreationState.LIVE_IN_BACKGROUND);
         mTabModel.addTab(
@@ -165,7 +162,7 @@ public class StartupHelperUnitTest {
     public void testUpdateLocalGroupsToMatchSync() {
         // Setup one local group already mapped to sync.
         createLocalGroupWithTwoTabs();
-        createRemoteGroupWithOneTab(TOKEN_1);
+        createRemoteGroupWithOneTab(TAB_GROUP_ID_1);
 
         // Init. The group should be updated.
         mStartupHelper.initializeTabGroupSync();

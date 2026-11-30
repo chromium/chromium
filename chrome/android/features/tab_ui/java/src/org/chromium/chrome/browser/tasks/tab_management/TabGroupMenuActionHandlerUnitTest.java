@@ -183,12 +183,12 @@ public class TabGroupMenuActionHandlerUnitTest {
 
     @Test
     public void testHandleAddToGroupAction_onlyInCurrentGroup() {
-        Token currentGroupId = Token.createRandom();
+        TabGroupId currentGroupId = TabGroupId.generateNew();
         when(mTab.getTabGroupId()).thenReturn(currentGroupId);
         SavedTabGroup group = new SavedTabGroup();
         group.syncId = "sync_id";
         group.savedTabs = List.of(new SavedTabGroupTab());
-        group.localId = new LocalTabGroupId(TabGroupId.fromRawToken(currentGroupId));
+        group.localId = new LocalTabGroupId(currentGroupId);
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"sync_id"});
         when(mTabGroupSyncService.getGroup("sync_id")).thenReturn(group);
 
@@ -298,13 +298,13 @@ public class TabGroupMenuActionHandlerUnitTest {
 
     @Test
     public void testHandleAddToGroupAction_multiTab_mixedGroupAndUngroupedOnlyOneGroup() {
-        Token currentGroupId = Token.createRandom();
+        TabGroupId currentGroupId = TabGroupId.generateNew();
         when(mTab.getTabGroupId()).thenReturn(currentGroupId);
         when(mTab2.getTabGroupId()).thenReturn(null);
         SavedTabGroup group = new SavedTabGroup();
         group.syncId = "sync_id";
         group.savedTabs = List.of(new SavedTabGroupTab());
-        group.localId = new LocalTabGroupId(TabGroupId.fromRawToken(currentGroupId));
+        group.localId = new LocalTabGroupId(currentGroupId);
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"sync_id"});
         when(mTabGroupSyncService.getGroup("sync_id")).thenReturn(group);
 
@@ -315,13 +315,13 @@ public class TabGroupMenuActionHandlerUnitTest {
 
     @Test
     public void testHandleAddToGroupAction_multiTab_onlyInCurrentGroup() {
-        Token currentGroupId = Token.createRandom();
+        TabGroupId currentGroupId = TabGroupId.generateNew();
         when(mTab.getTabGroupId()).thenReturn(currentGroupId);
         when(mTab2.getTabGroupId()).thenReturn(currentGroupId);
         SavedTabGroup group = new SavedTabGroup();
         group.syncId = "sync_id";
         group.savedTabs = List.of(new SavedTabGroupTab());
-        group.localId = new LocalTabGroupId(TabGroupId.fromRawToken(currentGroupId));
+        group.localId = new LocalTabGroupId(currentGroupId);
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"sync_id"});
         when(mTabGroupSyncService.getGroup("sync_id")).thenReturn(group);
 
@@ -339,15 +339,11 @@ public class TabGroupMenuActionHandlerUnitTest {
 
     @Test
     public void testHandleAddToGroupAction_multiTab_multipleGroups() {
-        Token groupId1 = Token.createRandom();
-        Token groupId2 = Token.createRandom();
+        TabGroupId groupId1 = TabGroupId.generateNew();
+        TabGroupId groupId2 = TabGroupId.generateNew();
         when(mTab.getTabGroupId()).thenReturn(groupId1);
         when(mTab2.getTabGroupId()).thenReturn(groupId2);
-        when(mTabModel.getAllTabGroupIds())
-                .thenReturn(
-                        Set.of(
-                                TabGroupId.fromRawToken(groupId1),
-                                TabGroupId.fromRawToken(groupId2)));
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1, groupId2));
 
         assertTrue(mHandler.handleAddToGroupAction(List.of(mTab, mTab2)));
 
@@ -471,7 +467,7 @@ public class TabGroupMenuActionHandlerUnitTest {
         Token groupId = Token.createRandom();
         Tab groupTab = mock(Tab.class);
         when(groupTab.getId()).thenReturn(1);
-        when(groupTab.getTabGroupId()).thenReturn(groupId);
+        when(groupTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(groupTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))

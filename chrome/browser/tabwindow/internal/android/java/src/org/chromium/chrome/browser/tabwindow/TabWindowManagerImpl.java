@@ -21,7 +21,6 @@ import org.chromium.base.ApplicationStatus.ActivityStateListener;
 import org.chromium.base.CallbackController;
 import org.chromium.base.Log;
 import org.chromium.base.ObserverList;
-import org.chromium.base.Token;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.supplier.OneshotSupplier;
@@ -603,7 +602,7 @@ public class TabWindowManagerImpl implements TabWindowManager {
         return tabModelSelector.getModel(isIncognito).getTabsInGroup(tabGroupId);
     }
 
-    static boolean hasGroupInComprehensiveModel(TabModel tabModel, Token tabGroupId) {
+    static boolean hasGroupInComprehensiveModel(TabModel tabModel, TabGroupId tabGroupId) {
         for (Tab tab : tabModel.getComprehensiveModel()) {
             if (tabGroupId.equals(tab.getTabGroupId())) {
                 return true;
@@ -870,8 +869,7 @@ public class TabWindowManagerImpl implements TabWindowManager {
                         tabModel, new LocalTabGroupId(tabGroupId))) {
                     return entry.getValue();
                 }
-                if (includeClosingGroups
-                        && hasGroupInComprehensiveModel(tabModel, tabGroupId.getToken())) {
+                if (includeClosingGroups && hasGroupInComprehensiveModel(tabModel, tabGroupId)) {
                     return entry.getValue();
                 }
             }

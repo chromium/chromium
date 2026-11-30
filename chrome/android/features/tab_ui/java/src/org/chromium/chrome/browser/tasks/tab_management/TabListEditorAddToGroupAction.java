@@ -34,6 +34,7 @@ import org.chromium.components.browser_ui.util.motion.MotionEventInfo;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -215,7 +216,8 @@ public class TabListEditorAddToGroupAction extends TabListEditorAction {
                     /* notify= */ TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
         }
         mTabGroupCreationDialogManager.showDialog(
-                assumeNonNull(destinationTab.getTabGroupId()), tabModel);
+                assumeNonNull(TabGroupId.toOptionalToken(destinationTab.getTabGroupId())),
+                tabModel);
     }
 
     private void destroy() {

@@ -30,7 +30,6 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -565,13 +564,9 @@ public class TabReorderStrategyTest extends ReorderStrategyTestBase {
         doAnswer(
                         invocation -> {
                             Tab tab = mTabListCaptor.getValue().get(0);
-                            Token tabGroupId = tab.getTabGroupId();
-                            int count =
-                                    mModel.getTabCountForGroup(
-                                            TabGroupId.fromOptionalToken(tabGroupId));
-                            when(mModel.getTabCountForGroup(
-                                            TabGroupId.fromOptionalToken(tabGroupId)))
-                                    .thenReturn(count - 1);
+                            TabGroupId tabGroupId = tab.getTabGroupId();
+                            int count = mModel.getTabCountForGroup(tabGroupId);
+                            when(mModel.getTabCountForGroup(tabGroupId)).thenReturn(count - 1);
                             return null;
                         })
                 .when(mTabUnGrouper)

@@ -224,7 +224,7 @@ public class TabGroupUiUtilsUnitTest {
     public void testAddTabsToGroup_alreadyInGroup() {
         Token groupId = Token.createRandom();
         Tab tab = mock(Tab.class);
-        when(tab.getTabGroupId()).thenReturn(groupId);
+        when(tab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
 
         TabMovedCallback callback = mock(TabMovedCallback.class);
         TabGroupUiUtils.addTabsToGroup(
@@ -859,7 +859,7 @@ public class TabGroupUiUtilsUnitTest {
         savedGroup.title = "Remote Title";
         when(mTabGroupSyncService.getGroup(syncId)).thenReturn(savedGroup);
 
-        when(mTab.getTabGroupId()).thenReturn(groupId);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mTab.isClosing()).thenReturn(true);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
 
@@ -915,7 +915,7 @@ public class TabGroupUiUtilsUnitTest {
             ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/true")
     public void testGetLocalTabsInGroup_fallsBackToComprehensiveModel() {
         Token groupId = Token.createRandom();
-        when(mTab.getTabGroupId()).thenReturn(groupId);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mTab.isClosing()).thenReturn(true);
 
         when(mComprehensiveModel.iterator()).thenAnswer(inv -> List.of(mTab).iterator());
@@ -1040,7 +1040,7 @@ public class TabGroupUiUtilsUnitTest {
     public void testCommitClosingTabsForGroup() {
         Token groupId = Token.createRandom();
         when(mTab.getId()).thenReturn(42);
-        when(mTab.getTabGroupId()).thenReturn(groupId);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(groupId));
         when(mTab.isClosing()).thenReturn(true);
 
         when(mComprehensiveModel.iterator()).thenAnswer(inv -> List.of(mTab).iterator());
@@ -1055,7 +1055,7 @@ public class TabGroupUiUtilsUnitTest {
     public void testCommitClosingTabsForGroup_flagDisabled_doesNotCommit() {
         Token groupId = Token.createRandom();
         when(mTab.getId()).thenReturn(42);
-        when(mTab.getTabGroupId()).thenReturn(groupId);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(groupId));
         when(mTab.isClosing()).thenReturn(true);
 
         TabGroupUiUtils.commitClosingTabsForGroup(mTabModel, groupId);
@@ -1085,7 +1085,7 @@ public class TabGroupUiUtilsUnitTest {
     @EnableFeatures(
             ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/true")
     public void testOpenTabGroup_withPendingClosure_commitsAndRemovesMappingBeforeOpening() {
-        Token closingGroupId = Token.createRandom();
+        TabGroupId closingGroupId = TabGroupId.generateNew();
         String syncId = "sync-open-123";
 
         when(mClosingTab.getId()).thenReturn(111);
@@ -1097,7 +1097,7 @@ public class TabGroupUiUtilsUnitTest {
 
         SavedTabGroup savedGroup = new SavedTabGroup();
         savedGroup.syncId = syncId;
-        savedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(closingGroupId));
+        savedGroup.localId = new LocalTabGroupId(closingGroupId);
         when(mTabGroupSyncService.getGroup(syncId)).thenReturn(savedGroup);
 
         TabGroupUiUtils.openTabGroup(
@@ -1119,7 +1119,7 @@ public class TabGroupUiUtilsUnitTest {
         String syncId = "sync-closing-456";
 
         when(mClosingTab.getId()).thenReturn(99);
-        when(mClosingTab.getTabGroupId()).thenReturn(closingGroupId);
+        when(mClosingTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(closingGroupId));
         when(mClosingTab.isClosing()).thenReturn(true);
 
         when(mComprehensiveModel.iterator()).thenAnswer(inv -> List.of(mClosingTab).iterator());
@@ -1169,7 +1169,8 @@ public class TabGroupUiUtilsUnitTest {
         when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
 
         when(mClosingTabInWindow2.getId()).thenReturn(88);
-        when(mClosingTabInWindow2.getTabGroupId()).thenReturn(groupId);
+        when(mClosingTabInWindow2.getTabGroupId())
+                .thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mClosingTabInWindow2.isClosing()).thenReturn(true);
         when(mOtherComprehensiveModel.iterator())
                 .thenAnswer(inv -> List.of(mClosingTabInWindow2).iterator());
@@ -1203,7 +1204,8 @@ public class TabGroupUiUtilsUnitTest {
         when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
         when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
 
-        when(mClosingTabInWindow2.getTabGroupId()).thenReturn(groupId);
+        when(mClosingTabInWindow2.getTabGroupId())
+                .thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mClosingTabInWindow2.isClosing()).thenReturn(true);
         when(mClosingTabInWindow2.getUrl()).thenReturn(JUnitTestGURLs.URL_2);
         when(mOtherComprehensiveModel.iterator())
@@ -1244,7 +1246,8 @@ public class TabGroupUiUtilsUnitTest {
         when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
 
         when(mClosingTabInWindow2.getId()).thenReturn(88);
-        when(mClosingTabInWindow2.getTabGroupId()).thenReturn(closingGroupId);
+        when(mClosingTabInWindow2.getTabGroupId())
+                .thenReturn(TabGroupId.fromOptionalToken(closingGroupId));
         when(mClosingTabInWindow2.isClosing()).thenReturn(true);
 
         when(mOtherComprehensiveModel.iterator())
@@ -1284,7 +1287,7 @@ public class TabGroupUiUtilsUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
     public void testCommitClosingTabsForTab_flagDisabled_doesNotCommit() {
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         when(mClosingTab.getId()).thenReturn(42);
         when(mClosingTab.getTabGroupId()).thenReturn(groupId);
         when(mClosingTab.isClosing()).thenReturn(true);
@@ -1297,7 +1300,7 @@ public class TabGroupUiUtilsUnitTest {
     @EnableFeatures(
             ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/true")
     public void testCommitClosingTabsForTab_tabClosingInGroup_commitsClosure() {
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         when(mClosingTab.getId()).thenReturn(42);
         when(mClosingTab.getTabGroupId()).thenReturn(groupId);
         when(mClosingTab.isClosing()).thenReturn(true);
@@ -1313,7 +1316,7 @@ public class TabGroupUiUtilsUnitTest {
     @EnableFeatures(
             ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/true")
     public void testCommitClosingTabsForTab_activeTab_doesNotCommit() {
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         when(mTab.getId()).thenReturn(42);
         when(mTab.getTabGroupId()).thenReturn(groupId);
         when(mTab.isClosing()).thenReturn(false);
@@ -1387,7 +1390,8 @@ public class TabGroupUiUtilsUnitTest {
 
         Tab closingTabInOtherWindow = mock(Tab.class);
         when(closingTabInOtherWindow.isClosing()).thenReturn(true);
-        when(closingTabInOtherWindow.getTabGroupId()).thenReturn(oldGroupId);
+        when(closingTabInOtherWindow.getTabGroupId())
+                .thenReturn(TabGroupId.fromOptionalToken(oldGroupId));
         when(closingTabInOtherWindow.getId()).thenReturn(55);
 
         TabList otherTabList = mock(TabList.class);
@@ -1712,7 +1716,7 @@ public class TabGroupUiUtilsUnitTest {
 
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(List.of());
         when(mClosingTab.getId()).thenReturn(42);
-        when(mClosingTab.getTabGroupId()).thenReturn(groupId);
+        when(mClosingTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mClosingTab.isClosing()).thenReturn(true);
         when(mComprehensiveModel.iterator()).thenAnswer(inv -> List.of(mClosingTab).iterator());
         when(mTabModel.getComprehensiveModel()).thenReturn(mComprehensiveModel);
@@ -1742,7 +1746,7 @@ public class TabGroupUiUtilsUnitTest {
                 createGroupWindowInfo(groupId, syncId, GroupWindowState.IN_CURRENT_CLOSING);
 
         when(mClosingTab.getId()).thenReturn(42);
-        when(mClosingTab.getTabGroupId()).thenReturn(groupId);
+        when(mClosingTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mClosingTab.isClosing()).thenReturn(true);
         when(mComprehensiveModel.iterator()).thenAnswer(inv -> List.of(mClosingTab).iterator());
         when(mTabModel.getComprehensiveModel()).thenReturn(mComprehensiveModel);
@@ -1840,7 +1844,8 @@ public class TabGroupUiUtilsUnitTest {
                 .thenReturn(List.of());
 
         when(mClosingTabInWindow2.getId()).thenReturn(88);
-        when(mClosingTabInWindow2.getTabGroupId()).thenReturn(groupId);
+        when(mClosingTabInWindow2.getTabGroupId())
+                .thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mClosingTabInWindow2.isClosing()).thenReturn(true);
         when(mOtherComprehensiveModel.iterator())
                 .thenAnswer(inv -> List.of(mClosingTabInWindow2).iterator());
@@ -1892,7 +1897,7 @@ public class TabGroupUiUtilsUnitTest {
         GroupWindowInfo groupInfo = createGroupWindowInfo(groupId, syncId, GroupWindowState.HIDDEN);
 
         when(mClosingTab.getId()).thenReturn(42);
-        when(mClosingTab.getTabGroupId()).thenReturn(groupId);
+        when(mClosingTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mClosingTab.isClosing()).thenReturn(true);
         when(mComprehensiveModel.iterator()).thenAnswer(inv -> List.of(mClosingTab).iterator());
         when(mTabModel.getComprehensiveModel()).thenReturn(mComprehensiveModel);
@@ -2056,7 +2061,7 @@ public class TabGroupUiUtilsUnitTest {
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(List.of(mTab));
         when(mTab.getId()).thenReturn(1);
-        when(mTab.getTabGroupId()).thenReturn(groupId);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
         when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(0);
@@ -2091,7 +2096,7 @@ public class TabGroupUiUtilsUnitTest {
         when(mOtherModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(List.of(mTab));
         when(mTab.getId()).thenReturn(1);
-        when(mTab.getTabGroupId()).thenReturn(groupId);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
 
         assertTrue(
@@ -2112,24 +2117,21 @@ public class TabGroupUiUtilsUnitTest {
             ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/true")
     public void testOpenTabGroupInNewWindow_hiddenRemoteGroup() {
         String syncId = "sync_hidden";
-        Token restoredGroupId = new Token(3L, 4L);
+        TabGroupId restoredGroupId = TabGroupId.generateNew();
         GroupWindowInfo groupInfo =
                 createGroupWindowInfo(/* groupId= */ null, syncId, GroupWindowState.HIDDEN);
 
         SavedTabGroup savedGroup = new SavedTabGroup();
         savedGroup.syncId = syncId;
-        savedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(restoredGroupId));
+        savedGroup.localId = new LocalTabGroupId(restoredGroupId);
         when(mTabGroupSyncService.getGroup(syncId)).thenReturn(savedGroup);
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(restoredGroupId)))
-                .thenReturn(true);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(restoredGroupId)))
-                .thenReturn(List.of(mTab));
+        when(mTabModel.containsTabGroup(restoredGroupId)).thenReturn(true);
+        when(mTabModel.getTabsInGroup(restoredGroupId)).thenReturn(List.of(mTab));
         when(mTab.getId()).thenReturn(1);
         when(mTab.getTabGroupId()).thenReturn(restoredGroupId);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(restoredGroupId)))
-                .thenReturn(0);
+        when(mTabWindowManager.findWindowIdForTabGroup(restoredGroupId)).thenReturn(0);
 
         assertTrue(
                 TabGroupUiUtils.openTabGroupInNewWindow(
@@ -2151,27 +2153,24 @@ public class TabGroupUiUtilsUnitTest {
     public void testOpenTabGroupInNewWindow_inCurrentClosingRemoteGroup() {
         Token closingGroupId = new Token(1L, 2L);
         String syncId = "sync_closing";
-        Token restoredGroupId = new Token(3L, 4L);
+        TabGroupId restoredGroupId = TabGroupId.generateNew();
         GroupWindowInfo groupInfo =
                 createGroupWindowInfo(closingGroupId, syncId, GroupWindowState.IN_CURRENT_CLOSING);
 
         SavedTabGroup savedGroup = new SavedTabGroup();
         savedGroup.syncId = syncId;
-        savedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(restoredGroupId));
+        savedGroup.localId = new LocalTabGroupId(restoredGroupId);
         when(mTabGroupSyncService.getGroup(syncId)).thenReturn(savedGroup);
 
         when(mTabModel.getComprehensiveModel()).thenReturn(mComprehensiveModel);
         when(mComprehensiveModel.getCount()).thenReturn(0);
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(restoredGroupId)))
-                .thenReturn(true);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(restoredGroupId)))
-                .thenReturn(List.of(mTab));
+        when(mTabModel.containsTabGroup(restoredGroupId)).thenReturn(true);
+        when(mTabModel.getTabsInGroup(restoredGroupId)).thenReturn(List.of(mTab));
         when(mTab.getId()).thenReturn(1);
         when(mTab.getTabGroupId()).thenReturn(restoredGroupId);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(restoredGroupId)))
-                .thenReturn(0);
+        when(mTabWindowManager.findWindowIdForTabGroup(restoredGroupId)).thenReturn(0);
 
         assertTrue(
                 TabGroupUiUtils.openTabGroupInNewWindow(
@@ -2256,7 +2255,7 @@ public class TabGroupUiUtilsUnitTest {
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(List.of(mTab));
         when(mTab.getId()).thenReturn(1);
-        when(mTab.getTabGroupId()).thenReturn(groupId);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
         when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(0);
@@ -2583,7 +2582,7 @@ public class TabGroupUiUtilsUnitTest {
     })
     public void testOpenTabGroupInNewWindow_closedWindow_restoresAndMovesToNewWindow() {
         Token oldGroupId = Token.createRandom();
-        Token reopenedGroupId = Token.createRandom();
+        TabGroupId reopenedGroupId = TabGroupId.generateNew();
         String syncId = "sync-closed-new-win";
 
         when(mTabWindowManager.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(oldGroupId))))
@@ -2591,11 +2590,8 @@ public class TabGroupUiUtilsUnitTest {
         when(mTabWindowManager.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(oldGroupId)), anyBoolean()))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
-        when(mTabWindowManager.findWindowIdForTabGroup(
-                        eq(TabGroupId.fromRawToken(reopenedGroupId))))
-                .thenReturn(1);
-        when(mTabWindowManager.findWindowIdForTabGroup(
-                        eq(TabGroupId.fromRawToken(reopenedGroupId)), anyBoolean()))
+        when(mTabWindowManager.findWindowIdForTabGroup(eq(reopenedGroupId))).thenReturn(1);
+        when(mTabWindowManager.findWindowIdForTabGroup(eq(reopenedGroupId), anyBoolean()))
                 .thenReturn(1);
 
         SavedTabGroup savedGroup = new SavedTabGroup();
@@ -2604,7 +2600,7 @@ public class TabGroupUiUtilsUnitTest {
 
         SavedTabGroup reopenedSavedGroup = new SavedTabGroup();
         reopenedSavedGroup.syncId = syncId;
-        reopenedSavedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(reopenedGroupId));
+        reopenedSavedGroup.localId = new LocalTabGroupId(reopenedGroupId);
 
         when(mTabGroupSyncService.getGroup(
                         new LocalTabGroupId(TabGroupId.fromRawToken(oldGroupId))))
@@ -2613,15 +2609,13 @@ public class TabGroupUiUtilsUnitTest {
                 .thenReturn(savedGroup, savedGroup, reopenedSavedGroup);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(oldGroupId)))
                 .thenReturn(false);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(reopenedGroupId)))
-                .thenReturn(true);
+        when(mTabModel.containsTabGroup(reopenedGroupId)).thenReturn(true);
 
         Tab tabInReopenedGroup = mock(Tab.class);
         when(tabInReopenedGroup.getId()).thenReturn(123);
         when(tabInReopenedGroup.getTabGroupId()).thenReturn(reopenedGroupId);
         when(tabInReopenedGroup.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(reopenedGroupId)))
-                .thenReturn(List.of(tabInReopenedGroup));
+        when(mTabModel.getTabsInGroup(reopenedGroupId)).thenReturn(List.of(tabInReopenedGroup));
 
         GroupWindowInfo groupInfo =
                 TabGroupUiUtils.getGroupWindowInfo(
@@ -2670,7 +2664,7 @@ public class TabGroupUiUtilsUnitTest {
         when(mOtherModel.getTabsInGroup(TabGroupId.fromOptionalToken(oldGroupId)))
                 .thenReturn(List.of(mTab));
         when(mTab.getId()).thenReturn(1);
-        when(mTab.getTabGroupId()).thenReturn(oldGroupId);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(oldGroupId));
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
 
         assertFalse(

@@ -39,7 +39,6 @@ import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
@@ -1233,16 +1232,16 @@ public class ChromeAndroidTaskIntegrationTest {
         TabModel sourceModel = sourceActivity.getTabModelSelector().getModel(/* incognito= */ true);
         Tab tab = ThreadUtils.runOnUiThreadBlocking(() -> assumeNonNull(sourceModel.getTabAt(0)));
         int tabId = tab.getId();
-        Token tabGroupId =
+        TabGroupId tabGroupId =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
                             assertEquals(1, sourceModel.getCount());
                             sourceModel.createSingleTabGroup(tab);
-                            Token groupId = assumeNonNull(tab.getTabGroupId());
+                            TabGroupId groupId = assumeNonNull(tab.getTabGroupId());
                             assertTrue(
                                     ((TabModelSelectorImpl) sourceActivity.getTabModelSelector())
                                             .moveTabGroupToWindow(
-                                                    TabGroupId.fromRawToken(groupId),
+                                                    groupId,
                                                     destActivity,
                                                     /* newIndex= */ 0,
                                                     /* isIncognito= */ true));
@@ -1254,8 +1253,7 @@ public class ChromeAndroidTaskIntegrationTest {
         CriteriaHelper.pollUiThread(sourceActivity::isFinishing);
         TabModel destModel = destActivity.getTabModelSelector().getModel(/* incognito= */ true);
         CriteriaHelper.pollUiThread(() -> destModel.getTabById(tabId) != null);
-        CriteriaHelper.pollUiThread(
-                () -> destModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId)));
+        CriteriaHelper.pollUiThread(() -> destModel.containsTabGroup(tabGroupId));
         destActivity.finish();
     }
 

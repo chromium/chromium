@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.tabmodel;
 
 import android.util.ArraySet;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
@@ -190,8 +189,8 @@ import java.util.Set;
     }
 
     private boolean isTabGroupCollapsed(TabModel tabModel, Tab tab) {
-        Token groupId = tab.getTabGroupId();
-        return groupId != null && tabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(groupId));
+        TabGroupId groupId = tab.getTabGroupId();
+        return groupId != null && tabModel.getTabGroupCollapsed(groupId);
     }
 
     // ============================================================================================

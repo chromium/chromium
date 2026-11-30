@@ -20,6 +20,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataObserver.PayloadType;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -579,7 +580,7 @@ public abstract class TabListDataProvider {
         int itemIndex = 0;
         for (Tab tab : model) {
             int tabId = tab.getId();
-            Token tabGroupId = tab.getTabGroupId();
+            Token tabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
             // Skip headers of groups being removed. When a group's last tab merges into a later
             // group, its empty header stays in mItems until didRemoveTabGroup, and no TabModel
             // tab would ever step past it.

@@ -30,6 +30,7 @@ import org.chromium.chrome.browser.toolbar.R;
 import org.chromium.components.browser_ui.widget.BrowserUiListMenuUtils;
 import org.chromium.components.browser_ui.widget.ListItemBuilder;
 import org.chromium.components.feature_engagement.EventConstants;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.listmenu.BasicListMenu;
 import org.chromium.ui.listmenu.ListItemType;
 import org.chromium.ui.listmenu.ListMenu;
@@ -247,7 +248,8 @@ public class TabSwitcherActionMenuCoordinator {
         if (!tabModel.isTabStateInitialized()) return;
 
         Tab currentTab = selector.getCurrentTabSupplier().get();
-        Token currentTabGroupId = currentTab != null ? currentTab.getTabGroupId() : null;
+        Token currentTabGroupId =
+                currentTab != null ? TabGroupId.toOptionalToken(currentTab.getTabGroupId()) : null;
         if (mTabGroupExistenceChecker.hasOtherTabGroups(tabModel, currentTabGroupId)) {
             itemList.add(buildListItemByMenuItemType(MenuItemType.ADD_TAB_TO_GROUP));
         } else {

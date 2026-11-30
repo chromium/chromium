@@ -24,7 +24,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.JniOnceCallback;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -238,7 +237,7 @@ public class GroupSuggestionsButtonControllerImplUnitTest {
                         suggestionCallback);
         when(mMockGroupSuggestionService.getCachedSuggestions(WINDOW_ID)).thenReturn(suggestion);
 
-        Token tabGroupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.generateNew();
         when(mMockTab.getTabGroupId()).thenReturn(tabGroupId);
 
         var controller = new GroupSuggestionsButtonControllerImpl(mMockGroupSuggestionService);
@@ -258,9 +257,7 @@ public class GroupSuggestionsButtonControllerImplUnitTest {
         assertEquals(UserResponse.ACCEPTED, responseMetadata.getUserResponse());
         verify(mSuggestionMetricsService)
                 .onSuggestionAccepted(
-                        eq(WINDOW_ID),
-                        eq(GroupCreationSource.CPA_SUGGESTION),
-                        eq(TabGroupId.fromRawToken(tabGroupId)));
+                        eq(WINDOW_ID), eq(GroupCreationSource.CPA_SUGGESTION), eq(tabGroupId));
     }
 
     @Test

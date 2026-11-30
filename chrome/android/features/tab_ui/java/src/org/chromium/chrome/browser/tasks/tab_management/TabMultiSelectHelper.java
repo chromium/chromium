@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.tasks.tab_management;
 import android.view.KeyEvent;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
@@ -147,7 +146,7 @@ public class TabMultiSelectHelper {
         int endIndex = Math.max(anchorIndex, clickedIndex);
 
         Set<Integer> selectedTabIds = new LinkedHashSet<>();
-        Set<Token> tabGroupIds = new HashSet<>();
+        Set<TabGroupId> tabGroupIds = new HashSet<>();
         if (startIndex != -1 && endIndex != -1) {
             for (int i = startIndex; i <= endIndex; i++) {
                 Tab tab = tabModel.getTabAt(i);
@@ -155,12 +154,10 @@ public class TabMultiSelectHelper {
                 int tabId = tab.getId();
                 selectedTabIds.add(tabId);
                 // If part of a tab group, expand the tab group.
-                Token tabGroupId = tab.getTabGroupId();
+                TabGroupId tabGroupId = tab.getTabGroupId();
                 if (tabGroupId != null && !tabGroupIds.contains(tabGroupId)) {
                     tabModel.setTabGroupCollapsed(
-                            TabGroupId.fromRawToken(tabGroupId),
-                            /* isCollapsed= */ false,
-                            /* animate= */ true);
+                            tabGroupId, /* isCollapsed= */ false, /* animate= */ true);
                     tabGroupIds.add(tabGroupId);
                 }
             }

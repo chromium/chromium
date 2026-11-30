@@ -841,7 +841,7 @@ public class VerticalTabListCoordinatorUnitTest {
     @Test
     public void testTabGroupHeaderInteraction_LaunchesGroupHeaderContextMenu() {
         TabListRecyclerView recyclerViewSpy = setupMockRecyclerViewWithTab(mMockTab1, TAB_ID_1);
-        when(mMockTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mMockTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(true);
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
@@ -890,7 +890,7 @@ public class VerticalTabListCoordinatorUnitTest {
     @Test
     public void testShowTabGroupHeaderContextMenuForGroupId_Success() {
         Tab tab = prepareMockTab(mMockTab1, TAB_ID_1);
-        when(tab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(tab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.getRepresentativeTabList()).thenReturn(List.of(tab));
         when(mTabModel.iterator()).thenReturn(List.of(tab).iterator());
         when(mTabModel.getTabById(TAB_ID_1)).thenReturn(tab);
@@ -1262,7 +1262,9 @@ public class VerticalTabListCoordinatorUnitTest {
                 .thenReturn(true);
 
         boolean[] ungroupedAfterTitle = {false};
-        when(tab.getTabGroupId()).thenAnswer(_ -> ungroupedAfterTitle[0] ? null : TAB_GROUP_ID);
+        when(tab.getTabGroupId())
+                .thenAnswer(
+                        _ -> ungroupedAfterTitle[0] ? null : TabGroupId.fromRawToken(TAB_GROUP_ID));
         doAnswer(
                         _ -> {
                             ungroupedAfterTitle[0] = true;
@@ -2043,8 +2045,7 @@ public class VerticalTabListCoordinatorUnitTest {
 
         // Notify tab model that tab will close
         for (TabModelObserver observer : mTabModelObservers) {
-            observer.willCloseTabs(
-                    List.of(tab), /* isAllTabs= */ false, /* allowUndo= */ false);
+            observer.willCloseTabs(List.of(tab), /* isAllTabs= */ false, /* allowUndo= */ false);
         }
         verify(mTabHoverCardView).hide();
     }
@@ -2397,7 +2398,7 @@ public class VerticalTabListCoordinatorUnitTest {
     @Test
     public void testSingleTabDragOut_LastTabInGroupBlocked() {
         Tab tab1 = prepareMockTab(mMockTab1, TAB_ID_1);
-        when(tab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(tab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTabModel.getTabById(TAB_ID_1)).thenReturn(tab1);
         when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
                 .thenReturn(1);
@@ -2892,7 +2893,7 @@ public class VerticalTabListCoordinatorUnitTest {
     public void testOpenKeyboardFocusedContextMenu_WithFocusedTabGroupHeader() {
         Token tabGroupId = new Token(1L, 2L);
         Tab unpinnedTab = prepareMockTab(mMockTab1, TAB_ID_1);
-        when(unpinnedTab.getTabGroupId()).thenReturn(tabGroupId);
+        when(unpinnedTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(tabGroupId));
         when(mTabModel.getRepresentativeTabList()).thenReturn(List.of(unpinnedTab));
         when(mTabModel.iterator()).thenReturn(List.of(unpinnedTab).iterator());
         when(mTabModel.getTabById(TAB_ID_1)).thenReturn(unpinnedTab);
@@ -3698,7 +3699,7 @@ public class VerticalTabListCoordinatorUnitTest {
     public void testNonOriginatingDrag_SingleTabIntoGroup_Drop_ReparentsIntoTargetGroup() {
         Token groupId = new Token(1L, 2L);
         Tab childTab = prepareMockTab(mMockTab1, TAB_ID_1);
-        when(childTab.getTabGroupId()).thenReturn(groupId);
+        when(childTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         setupMockTabGroup(groupId, List.of(childTab));
         when(mTabModel.indexOf(childTab)).thenReturn(0);
         when(mTabModel.findFirstNonPinnedTabIndex()).thenReturn(0);
@@ -3950,7 +3951,7 @@ public class VerticalTabListCoordinatorUnitTest {
         when(draggedTab.getId()).thenReturn(100);
         when(draggedTab.isIncognitoBranded()).thenReturn(false);
         when(draggedTab.getIsPinned()).thenReturn(false);
-        when(draggedTab.getTabGroupId()).thenReturn(sourceGroupId);
+        when(draggedTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(sourceGroupId));
 
         TabModel sourceTabModel = mock(TabModel.class);
         TabModelSelector sourceSelector = mock(TabModelSelector.class);
@@ -3962,7 +3963,7 @@ public class VerticalTabListCoordinatorUnitTest {
 
         Token destGroupId = new Token(1L, 2L);
         Tab childTab = prepareMockTab(mMockTab1, TAB_ID_1);
-        when(childTab.getTabGroupId()).thenReturn(destGroupId);
+        when(childTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(destGroupId));
         setupMockTabGroup(destGroupId, List.of(childTab));
         when(mTabModel.indexOf(childTab)).thenReturn(0);
         when(mTabModel.findFirstNonPinnedTabIndex()).thenReturn(0);
@@ -4026,9 +4027,9 @@ public class VerticalTabListCoordinatorUnitTest {
         Tab childTab1 = prepareMockTab(mMockTab1, TAB_ID_1);
         Tab childTab2 = prepareMockTab(mMockTab2, TAB_ID_2);
         Tab childTab3 = prepareMockTab(mMockTab3, TAB_ID_3);
-        when(childTab1.getTabGroupId()).thenReturn(groupId);
-        when(childTab2.getTabGroupId()).thenReturn(groupId);
-        when(childTab3.getTabGroupId()).thenReturn(groupId);
+        when(childTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(childTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(childTab3.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         setupMockTabGroup(groupId, List.of(childTab1, childTab2, childTab3));
         when(mTabModel.indexOf(childTab1)).thenReturn(0);
         when(mTabModel.indexOf(childTab2)).thenReturn(1);
@@ -4092,9 +4093,9 @@ public class VerticalTabListCoordinatorUnitTest {
         Tab childTab1 = prepareMockTab(mMockTab1, TAB_ID_1);
         Tab childTab2 = prepareMockTab(mMockTab2, TAB_ID_2);
         Tab childTab3 = prepareMockTab(mMockTab3, TAB_ID_3);
-        when(childTab1.getTabGroupId()).thenReturn(groupId);
-        when(childTab2.getTabGroupId()).thenReturn(groupId);
-        when(childTab3.getTabGroupId()).thenReturn(groupId);
+        when(childTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(childTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(childTab3.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         setupMockTabGroup(groupId, List.of(childTab1, childTab2, childTab3));
         when(mTabModel.indexOf(childTab1)).thenReturn(0);
         when(mTabModel.indexOf(childTab2)).thenReturn(1);
@@ -4160,7 +4161,7 @@ public class VerticalTabListCoordinatorUnitTest {
         when(draggedTab.getId()).thenReturn(100);
         when(draggedTab.isIncognitoBranded()).thenReturn(false);
         when(draggedTab.getIsPinned()).thenReturn(false);
-        when(draggedTab.getTabGroupId()).thenReturn(sourceGroupId);
+        when(draggedTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(sourceGroupId));
 
         TabModel sourceTabModel = mock(TabModel.class);
         TabModelSelector sourceSelector = mock(TabModelSelector.class);
@@ -4728,7 +4729,7 @@ public class VerticalTabListCoordinatorUnitTest {
     private void setupMockTabGroup(Token groupId, List<Tab> tabsInGroup) {
         Tab firstTab = tabsInGroup.get(0);
         for (Tab tab : tabsInGroup) {
-            when(tab.getTabGroupId()).thenReturn(groupId);
+            when(tab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
             when(mTabModel.getTabById(tab.getId())).thenReturn(tab);
             when(mTabModel.isTabInTabGroup(tab)).thenReturn(true);
         }

@@ -70,6 +70,7 @@ import org.chromium.chrome.browser.tasks.tab_management.labels.TabListHighlighte
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler.BackPressResult;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.MVCListAdapter;
@@ -1122,7 +1123,7 @@ public class TabListCoordinator implements PriceWelcomeMessageProvider, DestroyO
                     assumeNonNull(tabModel);
                     Tab tab = tabModel.getTabById(tabId);
                     assumeNonNull(tab);
-                    Token groupToken = tab.getTabGroupId();
+                    Token groupToken = TabGroupId.toOptionalToken(tab.getTabGroupId());
 
                     FrameLayout colorViewContainer =
                             view.findViewById(R.id.tab_group_color_view_container);

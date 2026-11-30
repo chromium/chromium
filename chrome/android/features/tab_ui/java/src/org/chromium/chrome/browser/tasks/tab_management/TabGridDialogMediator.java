@@ -428,7 +428,7 @@ public class TabGridDialogMediator
                         if (!isVisible()) return;
 
                         // Ignore updates to tabs in other tab groups.
-                        Token tabGroupId = tab.getTabGroupId();
+                        Token tabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
                         if (!currentTabGroupIdMatches(tabGroupId)) {
                             return;
                         }
@@ -575,7 +575,8 @@ public class TabGridDialogMediator
                     @Override
                     public void didMergeTabToGroup(Tab movedTab, boolean isDestinationTab) {
                         if (!isVisible() || mCurrentTabGroupId == null) return;
-                        if (currentTabGroupIdMatches(movedTab.getTabGroupId())) {
+                        if (currentTabGroupIdMatches(
+                                TabGroupId.toOptionalToken(movedTab.getTabGroupId()))) {
                             updateDialog();
                         }
                     }
@@ -758,7 +759,10 @@ public class TabGridDialogMediator
      * show.
      */
     boolean onReset(@Nullable List<Tab> tabs) {
-        mCurrentTabGroupId = tabs == null || tabs.isEmpty() ? null : tabs.get(0).getTabGroupId();
+        mCurrentTabGroupId =
+                tabs == null || tabs.isEmpty()
+                        ? null
+                        : TabGroupId.toOptionalToken(tabs.get(0).getTabGroupId());
 
         updateTabGroupId();
         if (mCurrentTabGroupId != null) {
@@ -946,7 +950,7 @@ public class TabGridDialogMediator
         assumeNonNull(tabModel);
         Tab currentTab = tabModel.getCurrentTabSupplier().get();
         if (currentTab == null) return;
-        if (!currentTabGroupIdMatches(currentTab.getTabGroupId())) {
+        if (!currentTabGroupIdMatches(TabGroupId.toOptionalToken(currentTab.getTabGroupId()))) {
             mModel.set(TabGridDialogProperties.INITIAL_SCROLL_INDEX, 0);
             return;
         }

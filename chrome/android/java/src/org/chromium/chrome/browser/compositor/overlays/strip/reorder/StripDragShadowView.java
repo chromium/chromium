@@ -25,7 +25,6 @@ import androidx.annotation.VisibleForTesting;
 import androidx.constraintlayout.widget.ConstraintLayout;
 
 import org.chromium.base.DeviceInfo;
-import org.chromium.base.Token;
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -278,10 +277,9 @@ public class StripDragShadowView extends FrameLayout {
         if (tabModel == null) return;
 
         // Background color.
-        Token tabGroupId = tab.getTabGroupId();
+        TabGroupId tabGroupId = tab.getTabGroupId();
         assert tabGroupId != null : "The tab group ID should be non-null";
-        @TabGroupColorId
-        int colorId = tabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(tabGroupId));
+        @TabGroupColorId int colorId = tabModel.getTabGroupColorWithFallback(tabGroupId);
 
         @ColorInt
         int groupColor =
@@ -291,8 +289,7 @@ public class StripDragShadowView extends FrameLayout {
 
         // Group title text.
         String defaultGroupTitle =
-                TabGroupTitleUtils.getDisplayableTitle(
-                        context, tabModel, TabGroupId.fromOptionalToken(tabGroupId));
+                TabGroupTitleUtils.getDisplayableTitle(context, tabModel, tabGroupId);
         mTitleView.setText(defaultGroupTitle);
         mTitleView.setTextColor(
                 TabGroupColorPickerUtils.getTabGroupColorPickerItemTextColor(
@@ -307,7 +304,7 @@ public class StripDragShadowView extends FrameLayout {
                 mMultiThumbnailCardProvider,
                 tab,
                 MultiThumbnailMetadata.createMetadataForTabGroup(
-                        tabGroupId,
+                        tabGroupId.getToken(),
                         isIncognito,
                         colorId,
                         /* actingTabIds= */ Collections.emptyList()),

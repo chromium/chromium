@@ -36,6 +36,7 @@ import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.browser_ui.widget.ListItemBuilder;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.widget.AnchoredPopupWindow.HorizontalOrientation;
@@ -244,7 +245,8 @@ public class TabGridContextMenuCoordinator extends TabOverflowMenuCoordinator<@T
 
         GroupWindowChecker windowChecker =
                 new GroupWindowChecker(mActivity, mTabGroupSyncService, mTabModel);
-        boolean hasTabGroups = windowChecker.hasOtherGroups(tab.getTabGroupId());
+        boolean hasTabGroups =
+                windowChecker.hasOtherGroups(TabGroupId.toOptionalToken(tab.getTabGroupId()));
         if (!hasTabGroups) {
             itemList.add(
                     new ListItemBuilder()
@@ -256,7 +258,8 @@ public class TabGridContextMenuCoordinator extends TabOverflowMenuCoordinator<@T
         } else {
             @StringRes
             int title =
-                    TabGroupUiUtils.getAddToGroupMenuItemString(tab.getTabGroupId(), hasTabGroups);
+                    TabGroupUiUtils.getAddToGroupMenuItemString(
+                            TabGroupId.toOptionalToken(tab.getTabGroupId()), hasTabGroups);
             itemList.add(
                     new ListItemBuilder()
                             .withTitleRes(title)
@@ -345,7 +348,8 @@ public class TabGridContextMenuCoordinator extends TabOverflowMenuCoordinator<@T
     protected String getCollaborationIdOrNull(Integer id) {
         @Nullable Tab tab = getTabById(() -> mTabModel, id);
         if (tab == null) return null;
-        return TabShareUtils.getCollaborationIdOrNull(tab.getTabGroupId(), mTabGroupSyncService);
+        return TabShareUtils.getCollaborationIdOrNull(
+                TabGroupId.toOptionalToken(tab.getTabGroupId()), mTabGroupSyncService);
     }
 
     @Nullable

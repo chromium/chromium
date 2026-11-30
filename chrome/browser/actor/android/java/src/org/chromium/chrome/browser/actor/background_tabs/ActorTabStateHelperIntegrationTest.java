@@ -17,7 +17,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
@@ -139,10 +138,9 @@ public class ActorTabStateHelperIntegrationTest {
                     TabModel tabModel =
                             mActivityTestRule.getActivity().getTabModelSelector().getCurrentModel();
 
-                    Token tabGroupId = Token.createRandom();
+                    TabGroupId tabGroupId = TabGroupId.generateNew();
                     List<Tab> groupTabs = Arrays.asList(mTab, tab1, tab2);
-                    tabModel.createTabGroupForTabGroupSync(
-                            groupTabs, TabGroupId.fromRawToken(tabGroupId));
+                    tabModel.createTabGroupForTabGroupSync(groupTabs, tabGroupId);
 
                     Tab placeholder1 =
                             ActorTabStateHelper.createAndInsertPlaceholder(tab1, tabModel);

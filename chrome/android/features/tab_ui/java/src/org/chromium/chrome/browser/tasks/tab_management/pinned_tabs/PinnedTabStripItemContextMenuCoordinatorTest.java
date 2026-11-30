@@ -103,7 +103,7 @@ public class PinnedTabStripItemContextMenuCoordinatorTest {
         when(mTabGroupSyncService.getGroup("sync_group_id")).thenReturn(savedGroup);
         when(mTabModel.getTabRemover()).thenReturn(mTabRemover);
         when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTab.getTabGroupId()).thenReturn(mTabGroupId);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(mTabGroupId));
 
         BookmarkModel.setInstanceForTesting(mBookmarkModel);
         MultiInstanceOrchestratorFactory.setInstanceForTesting(mMultiInstanceOrchestrator);

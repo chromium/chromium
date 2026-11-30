@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.quick_delete;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browsing_data.TimePeriod;
@@ -15,6 +14,7 @@ import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -127,10 +127,10 @@ class QuickDeleteTabsFilter {
         }
         // Use a list here since the number of elements is likely to be small and outperform a set
         // most of the time.
-        List<Token> placeholderTabGroupIds = new ArrayList<>();
+        List<TabGroupId> placeholderTabGroupIds = new ArrayList<>();
         List<Tab> placeholderExcludedTabList = new ArrayList<>();
         for (LocalTabGroupId localId : destroyedGroups.collaborationGroupsDestroyed) {
-            placeholderTabGroupIds.add(localId.tabGroupId.getToken());
+            placeholderTabGroupIds.add(localId.tabGroupId);
         }
         for (Tab tab : tabs) {
             if (tab.getTabGroupId() == null

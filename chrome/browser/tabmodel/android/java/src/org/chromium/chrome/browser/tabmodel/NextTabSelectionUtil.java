@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.tabmodel;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
@@ -241,12 +240,12 @@ public class NextTabSelectionUtil {
         if (anchorTab == null) return null;
 
         // Don't keep selection inside a collapsed tab group.
-        Token groupId = anchorTab.getTabGroupId();
-        if (groupId == null || model.getTabGroupCollapsed(TabGroupId.fromRawToken(groupId))) {
+        TabGroupId groupId = anchorTab.getTabGroupId();
+        if (groupId == null || model.getTabGroupCollapsed(groupId)) {
             return null;
         }
 
-        List<Tab> tabsInGroup = model.getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
+        List<Tab> tabsInGroup = model.getTabsInGroup(groupId);
         int indexInGroup = tabsInGroup.indexOf(anchorTab);
         if (indexInGroup == -1) return null;
 
@@ -254,8 +253,8 @@ public class NextTabSelectionUtil {
     }
 
     private static boolean isTabGroupCollapsed(TabModel model, Tab tab) {
-        Token groupId = tab.getTabGroupId();
-        return groupId != null && model.getTabGroupCollapsed(TabGroupId.fromRawToken(groupId));
+        TabGroupId groupId = tab.getTabGroupId();
+        return groupId != null && model.getTabGroupCollapsed(groupId);
     }
 
     private static boolean validNextTab(@Nullable Tab tab, Collection<Tab> closingTabs) {

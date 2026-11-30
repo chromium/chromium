@@ -114,7 +114,6 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.params.ParameterAnnotations;
 import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.transit.TrafficControl;
@@ -1568,9 +1567,8 @@ public class TabGridDialogTest {
         TabModel tabModel = selector.getModel(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    Token tabGroupId = tabModel.getTabAt(0).getTabGroupId();
-                    tabModel.setTabGroupTitle(
-                            TabGroupId.fromRawToken(tabGroupId), CUSTOMIZED_TITLE1);
+                    TabGroupId tabGroupId = tabModel.getTabAt(0).getTabGroupId();
+                    tabModel.setTabGroupTitle(tabGroupId, CUSTOMIZED_TITLE1);
                 });
         collapseTargetString = "Collapse " + CUSTOMIZED_TITLE1 + " tab group with 3 tabs.";
         verifyDialogBackButtonContentDescription(cta, collapseTargetString);
@@ -1608,8 +1606,8 @@ public class TabGridDialogTest {
         openDialogFromTabSwitcherAndVerify(cta, 2, CUSTOMIZED_TITLE1);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    Token tabGroupId = tabModel.getTabAt(0).getTabGroupId();
-                    tabModel.deleteTabGroupTitle(TabGroupId.fromRawToken(tabGroupId));
+                    TabGroupId tabGroupId = tabModel.getTabAt(0).getTabGroupId();
+                    tabModel.deleteTabGroupTitle(tabGroupId);
                 });
         verifyShowingDialog(cta, 2, null);
         collapseTargetString = "Collapse tab group with 2 tabs.";

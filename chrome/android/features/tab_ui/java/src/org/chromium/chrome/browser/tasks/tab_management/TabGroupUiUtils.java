@@ -213,14 +213,15 @@ public class TabGroupUiUtils {
         if (comprehensiveModel != null) {
             if (comprehensiveModel.iterator() != null) {
                 for (Tab tab : comprehensiveModel) {
-                    if (groupId.equals(tab.getTabGroupId())) {
+                    if (groupId.equals(TabGroupId.toOptionalToken(tab.getTabGroupId()))) {
                         allGroupTabs.add(tab);
                     }
                 }
             } else {
                 for (int i = 0; i < comprehensiveModel.getCount(); i++) {
                     Tab tab = comprehensiveModel.getTabAt(i);
-                    if (tab != null && groupId.equals(tab.getTabGroupId())) {
+                    if (tab != null
+                            && groupId.equals(TabGroupId.toOptionalToken(tab.getTabGroupId()))) {
                         allGroupTabs.add(tab);
                     }
                 }
@@ -324,13 +325,14 @@ public class TabGroupUiUtils {
         if (groupId == null) {
             return;
         }
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(groupId);
         if (isRemoteGroupOperationsEnabled()) {
             TabModel targetModel = getTabModelForGroup(tabModel, groupId);
             if (targetModel != null) {
-                commitClosingTabsForModel(targetModel, groupId);
+                commitClosingTabsForModel(targetModel, tabGroupId);
             }
         } else {
-            commitClosingTabsForModel(tabModel, groupId);
+            commitClosingTabsForModel(tabModel, tabGroupId);
         }
     }
 
@@ -340,7 +342,7 @@ public class TabGroupUiUtils {
      * @param targetModel The {@link TabModel} containing the tabs to commit.
      * @param groupId The target tab group ID.
      */
-    private static void commitClosingTabsForModel(TabModel targetModel, Token groupId) {
+    private static void commitClosingTabsForModel(TabModel targetModel, TabGroupId groupId) {
         TabList comprehensiveModel = targetModel.getComprehensiveModel();
         if (comprehensiveModel == null) {
             return;
@@ -378,7 +380,8 @@ public class TabGroupUiUtils {
         }
         for (Tab tab : tabModel.getComprehensiveModel()) {
             if (tab.getId() == tabId && tab.isClosing() && tab.getTabGroupId() != null) {
-                commitClosingTabsForGroup(tabModel, tab.getTabGroupId());
+                commitClosingTabsForGroup(
+                        tabModel, TabGroupId.toOptionalToken(tab.getTabGroupId()));
                 return;
             }
         }
@@ -655,11 +658,15 @@ public class TabGroupUiUtils {
         Token destinationGroupId =
                 getOrRestoreLocalGroupId(
                         sourceTabModel, destinationGroup, syncService, uiActionHandler);
-        if (destinationGroupId == null || areTabsAlreadyInGroup(tabs, destinationGroupId)) {
+        if (destinationGroupId == null) {
+            return;
+        }
+        TabGroupId destinationTabGroupId = TabGroupId.fromRawToken(destinationGroupId);
+        if (areTabsAlreadyInGroup(tabs, destinationTabGroupId)) {
             return;
         }
 
-        if (sourceTabModel.containsTabGroup(TabGroupId.fromOptionalToken(destinationGroupId))) {
+        if (sourceTabModel.containsTabGroup(destinationTabGroupId)) {
             mergeTabsToCurrentWindowGroup(
                     sourceTabModel, tabs, destinationGroupId, tabMovedCallback);
             return;
@@ -833,7 +840,7 @@ public class TabGroupUiUtils {
         }
     }
 
-    private static boolean areTabsAlreadyInGroup(List<Tab> tabs, Token destinationGroupId) {
+    private static boolean areTabsAlreadyInGroup(List<Tab> tabs, TabGroupId destinationGroupId) {
         boolean areTabsAlreadyInGroup = true;
         for (Tab tab : tabs) {
             areTabsAlreadyInGroup &= Objects.equals(destinationGroupId, tab.getTabGroupId());

@@ -43,10 +43,7 @@ public class TabShareUtils {
         @Nullable Tab tab = tabModel.getTabById(tabId);
         if (tab == null) return null;
 
-        Token localGroupId = tab.getTabGroupId();
-        if (localGroupId == null) return null;
-
-        return getCollaborationIdOrNull(localGroupId, tabGroupSyncService);
+        return getCollaborationIdOrNull(tab.getTabGroupId(), tabGroupSyncService);
     }
 
     /**
@@ -58,9 +55,15 @@ public class TabShareUtils {
      */
     public static @Nullable String getCollaborationIdOrNull(
             @Nullable Token tabGroupId, @Nullable TabGroupSyncService tabGroupSyncService) {
+        return getCollaborationIdOrNull(
+                TabGroupId.fromOptionalToken(tabGroupId), tabGroupSyncService);
+    }
+
+    private static @Nullable String getCollaborationIdOrNull(
+            @Nullable TabGroupId tabGroupId, @Nullable TabGroupSyncService tabGroupSyncService) {
         if (tabGroupId == null || tabGroupSyncService == null) return null;
 
-        LocalTabGroupId localTabGroupId = new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+        LocalTabGroupId localTabGroupId = new LocalTabGroupId(tabGroupId);
         SavedTabGroup savedTabGroup = tabGroupSyncService.getGroup(localTabGroupId);
         return savedTabGroup == null ? null : savedTabGroup.collaborationId;
     }

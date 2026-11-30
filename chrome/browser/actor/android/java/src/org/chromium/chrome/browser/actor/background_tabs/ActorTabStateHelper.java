@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.actor.background_tabs;
 import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TimeUtils;
-import org.chromium.base.Token;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
@@ -231,12 +230,12 @@ public class ActorTabStateHelper {
             model.moveTab(destinationTab.getId(), sourceIndex + 1);
         }
 
-        Token tabGroupId = sourceTab.getTabGroupId();
+        TabGroupId tabGroupId = sourceTab.getTabGroupId();
         if (tabGroupId != null) {
             int indexInGroup = model.getIndexOfTabInGroup(sourceTab);
             model.mergeListOfTabsToExistingGroup(
                     Collections.singletonList(destinationTab),
-                    TabGroupId.fromRawToken(tabGroupId),
+                    tabGroupId,
                     indexInGroup + 1,
                     TabGroupMergeNotificationType.DONT_NOTIFY);
         }

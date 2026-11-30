@@ -242,8 +242,7 @@ public class TabOpenerTrackerHelperUnitTest {
         Tab childTab = createTab(currentTab.getId());
         childTab.setTabGroupId(groupId);
         doReturn(true).when(mTabModel).getTabGroupCollapsed(groupId);
-        assertTrue(
-                mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(childTab.getTabGroupId())));
+        assertTrue(mTabModel.getTabGroupCollapsed(childTab.getTabGroupId()));
 
         mHelper.addRelatedTabForTesting(parentTab.getId());
         mHelper.addRelatedTabForTesting(currentTab.getId());

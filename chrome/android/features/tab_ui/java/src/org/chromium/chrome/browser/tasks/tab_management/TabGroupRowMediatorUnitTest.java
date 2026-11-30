@@ -185,7 +185,7 @@ public class TabGroupRowMediatorUnitTest {
         for (SavedTabGroupTab syncTab : mSyncGroup.savedTabs) {
             Tab tab = mock(Tab.class);
             when(tab.getId()).thenReturn(syncTab.localId);
-            when(tab.getTabGroupId()).thenReturn(GROUP_ID1);
+            when(tab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(GROUP_ID1));
             tabList.add(tab);
         }
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(GROUP_ID1))).thenReturn(tabList);
@@ -682,7 +682,7 @@ public class TabGroupRowMediatorUnitTest {
         PropertyModel propertyModel = buildTestModel(/* isShared= */ false, mUrl1);
         Tab closingTab = mock(Tab.class);
         when(closingTab.getId()).thenReturn(mFirstTabId);
-        when(closingTab.getTabGroupId()).thenReturn(GROUP_ID1);
+        when(closingTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(GROUP_ID1));
         when(closingTab.isClosing()).thenReturn(true);
         TabList comprehensiveModel = mock(TabList.class);
         when(comprehensiveModel.iterator()).thenAnswer(inv -> List.of(closingTab).iterator());

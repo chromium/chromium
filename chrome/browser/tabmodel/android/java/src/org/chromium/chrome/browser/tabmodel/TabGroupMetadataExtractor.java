@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.tabmodel;
 import android.text.TextUtils;
 
 import org.chromium.base.FileUtils;
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
@@ -60,15 +59,13 @@ public class TabGroupMetadataExtractor {
 
         // 2. Read the tab group ID from a member tab.
         Tab firstTab = groupedTabs.get(0);
-        @Nullable Token tabGroupId = firstTab.getTabGroupId();
+        @Nullable TabGroupId tabGroupId = firstTab.getTabGroupId();
         if (tabGroupId == null) return null;
 
         // 3. Fetch group-level properties using the tab group ID.
-        int tabGroupColor = tabModel.getTabGroupColor(TabGroupId.fromRawToken(tabGroupId));
-        @Nullable String tabGroupTitle =
-                tabModel.getTabGroupTitle(TabGroupId.fromRawToken(tabGroupId));
-        boolean tabGroupCollapsed =
-                tabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(tabGroupId));
+        int tabGroupColor = tabModel.getTabGroupColor(tabGroupId);
+        @Nullable String tabGroupTitle = tabModel.getTabGroupTitle(tabGroupId);
+        boolean tabGroupCollapsed = tabModel.getTabGroupCollapsed(tabGroupId);
 
         // If the tab group is collapsed, do not select any tab within the group.
         if (tabGroupCollapsed) selectedTabId = Tab.INVALID_TAB_ID;
@@ -77,7 +74,7 @@ public class TabGroupMetadataExtractor {
         return new TabGroupMetadata(
                 selectedTabId,
                 sourceWindowIndex,
-                tabGroupId,
+                tabGroupId.getToken(),
                 tabIdsToUrls,
                 tabGroupColor,
                 tabGroupTitle,

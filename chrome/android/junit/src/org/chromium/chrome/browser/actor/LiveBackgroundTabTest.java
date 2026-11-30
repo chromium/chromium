@@ -290,7 +290,7 @@ public class LiveBackgroundTabTest {
         mLiveBackgroundTab =
                 new LiveBackgroundTab(mPool, mTab, PLACEHOLDER_TAB_ID, /* originalTabIndex= */ 1);
 
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         when(mTabModel.indexOf(mTab)).thenReturn(TabModel.INVALID_TAB_INDEX);
         when(mTabModel.getTabById(PLACEHOLDER_TAB_ID)).thenReturn(mPlaceholderTab);
         when(mTabModel.indexOf(mPlaceholderTab)).thenReturn(1);
@@ -302,7 +302,7 @@ public class LiveBackgroundTabTest {
         verify(mTabModel)
                 .mergeListOfTabsToExistingGroup(
                         eq(Collections.singletonList(mTab)),
-                        eq(TabGroupId.fromRawToken(groupId)),
+                        eq(groupId),
                         eq(1),
                         eq(TabGroupMergeNotificationType.DONT_NOTIFY));
     }

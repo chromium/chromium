@@ -14,7 +14,6 @@ import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
@@ -465,7 +464,7 @@ public interface Tab extends TabLifecycle {
     void setRootId(@TabId int rootId);
 
     /** Returns the tab group ID of the {@link Tab} or null if not part of a group. */
-    @Nullable Token getTabGroupId();
+    @Nullable TabGroupId getTabGroupId();
 
     /**
      * Sets the tab group ID of the {@link Tab}.

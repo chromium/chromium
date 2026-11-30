@@ -123,7 +123,7 @@ public class SuggestionMetricsTracker implements Destroyable {
         if (tab == null) return;
 
         @GroupCreationSource int creationSource;
-        TabGroupId groupId = TabGroupId.fromOptionalToken(tab.getTabGroupId());
+        TabGroupId groupId = tab.getTabGroupId();
         if (groupId == null) {
             return;
         } else if (mGroupIdToSuggestionType.containsKey(groupId)) {
@@ -150,7 +150,7 @@ public class SuggestionMetricsTracker implements Destroyable {
 
         mCurrentTabForegroundTime = currentTimeMs;
         Tab tab = mCurrentTabSupplier.get();
-        mCurrentTabGroupId = tab != null ? TabGroupId.fromOptionalToken(tab.getTabGroupId()) : null;
+        mCurrentTabGroupId = tab != null ? tab.getTabGroupId() : null;
 
         if (previousTabGroupId == null || previousTabForegroundTime == 0) return;
 

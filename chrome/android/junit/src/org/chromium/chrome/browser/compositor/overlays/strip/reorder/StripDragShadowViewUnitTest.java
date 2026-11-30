@@ -47,7 +47,6 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
 import org.chromium.base.Promise;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.R;
@@ -118,7 +117,7 @@ public class StripDragShadowViewUnitTest {
         when(mMockTabModelSelector.getModel(anyBoolean())).thenReturn(mMockTabModel);
 
         when(mMockTab.getId()).thenReturn(TAB_ID);
-        when(mMockTab.getTabGroupId()).thenReturn(Token.createRandom());
+        when(mMockTab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
         when(mMockTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
 
         mStripDragShadowView =
@@ -432,9 +431,9 @@ public class StripDragShadowViewUnitTest {
                 mMockTabModelSelector,
                 mMockShadowUpdateHost);
 
-        Token tabGroupId = Token.createRandom();
+        TabGroupId tabGroupId = TabGroupId.generateNew();
         when(mMockTab.getTabGroupId()).thenReturn(tabGroupId);
-        when(mMockTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(tabGroupId)))
+        when(mMockTabModel.getTabGroupColorWithFallback(tabGroupId))
                 .thenReturn(TabGroupColorId.GREY);
 
         mStripDragShadowView.prepareForGroupDrag(mMockTab, /* sourceWidthPx= */ 0);

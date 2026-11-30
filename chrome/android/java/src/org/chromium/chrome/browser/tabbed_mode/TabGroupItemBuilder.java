@@ -42,6 +42,7 @@ import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.url.GURL;
@@ -513,7 +514,7 @@ import java.util.function.Supplier;
                                     AppMenuItemUtils.createIconSupplierForTab(
                                             mContext,
                                             tab.getUrl(),
-                                            tab.getTabGroupId(),
+                                            TabGroupId.toOptionalToken(tab.getTabGroupId()),
                                             tab.isOffTheRecord(),
                                             TabFavicon.getBitmap(tab),
                                             /* fallbackToHost= */ false,

@@ -39,7 +39,6 @@ import org.robolectric.Robolectric;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Holder;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
@@ -54,6 +53,7 @@ import org.chromium.chrome.browser.tab_ui.TabListFaviconProvider.UrlTabFavicon;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper.FaviconImageCallback;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -196,7 +196,7 @@ public class TabListFaviconProviderTest {
     public void testFaviconForTabFetcher_Foreign() {
         Tab tab = mock(Tab.class);
         when(tab.getUrl()).thenReturn(mUrl1);
-        when(tab.getTabGroupId()).thenReturn(new Token(1L, 3L));
+        when(tab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
         TabFaviconFetcher fetcher = mTabListFaviconProvider.getFaviconForTabFetcher(tab);
         TabFavicon favicon =
                 (UrlTabFavicon)
@@ -226,7 +226,7 @@ public class TabListFaviconProviderTest {
     public void testFaviconForTabFetcher_Local_IncognitoGroup() {
         Tab tab = mock(Tab.class);
         when(tab.getUrl()).thenReturn(mUrl1);
-        when(tab.getTabGroupId()).thenReturn(new Token(1L, 3L));
+        when(tab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
         when(tab.isIncognitoBranded()).thenReturn(true);
         TabFaviconFetcher fetcher = mTabListFaviconProvider.getFaviconForTabFetcher(tab);
         TabFavicon favicon =

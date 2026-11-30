@@ -3071,8 +3071,10 @@ public class StripLayoutHelperTest {
         relatedTabs.add(mModel.getTabAt(1));
         when(mModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID_1)))
                 .thenReturn(relatedTabs);
-        when(mModel.getTabAt(0).getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
-        when(mModel.getTabAt(1).getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
+        when(mModel.getTabAt(0).getTabGroupId())
+                .thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID_1));
+        when(mModel.getTabAt(1).getTabGroupId())
+                .thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID_1));
 
         // Call closure cancelled.
         mStripLayoutHelper.tabClosureCancelled(TIMESTAMP, mModel.getTabAt(0).getId());
@@ -3964,9 +3966,9 @@ public class StripLayoutHelperTest {
                 .tabSelected(anyLong(), eq(tabId), eq(Tab.INVALID_TAB_ID));
     }
 
-    private SavedTabGroup setupTabGroupSync(Token tabGroupId) {
+    private SavedTabGroup setupTabGroupSync(TabGroupId tabGroupId) {
         SavedTabGroup savedTabGroup = new SavedTabGroup();
-        savedTabGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+        savedTabGroup.localId = new LocalTabGroupId(tabGroupId);
         SavedTabGroupTab savedTab = new SavedTabGroupTab();
         SavedTabGroupTab savedTab2 = new SavedTabGroupTab();
         savedTabGroup.savedTabs = Arrays.asList(new SavedTabGroupTab[] {savedTab, savedTab2});
@@ -4000,12 +4002,12 @@ public class StripLayoutHelperTest {
         if (duringStripBuild) {
             // Do this before grouping the tabs for the case of building the strip to ensure we
             // emulate the state when building correctly.
-            savedTabGroup = setupTabGroupSync(tabGroupId);
+            savedTabGroup = setupTabGroupSync(TabGroupId.fromRawToken(tabGroupId));
             savedTabGroup.collaborationId = COLLABORATION_ID1;
             groupTabs(start, end, tabGroupId);
         } else {
             groupTabs(start, end, tabGroupId);
-            savedTabGroup = setupTabGroupSync(tabGroupId);
+            savedTabGroup = setupTabGroupSync(TabGroupId.fromRawToken(tabGroupId));
         }
 
         // Verify group title is present.
@@ -4950,7 +4952,7 @@ public class StripLayoutHelperTest {
             Tab tab = mModel.getTabAt(i);
             when(mModel.isTabInTabGroup(eq(tab))).thenReturn(true);
             when(mModel.getIndexOfTabInGroup(tab)).thenReturn(i - startIndex);
-            when(tab.getTabGroupId()).thenReturn(tabGroupId);
+            when(tab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(tabGroupId));
             relatedTabs.add(tab);
         }
         when(mModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId))).thenReturn(true);
@@ -5658,7 +5660,7 @@ public class StripLayoutHelperTest {
         int tabId = 5;
         mModel.addTab("new tab");
         Tab tab = mModel.getTabById(tabId);
-        when(tab.getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
+        when(tab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID_1));
         mStripLayoutHelper.tabCreated(
                 TIMESTAMP, tabId, selected, /* closureCancelled= */ false, /* onStartup= */ false);
 
@@ -5872,7 +5874,7 @@ public class StripLayoutHelperTest {
         // Setup tab group and Tab Group Sync iph.
         setupTabGroup(4, 5, TAB_GROUP_ID_1);
         mStripLayoutHelper.setLastSyncedGroupIdForTesting(
-                mModel.getTabAt(mModel.getCount() - 1).getTabGroupId());
+                TabGroupId.toOptionalToken(mModel.getTabAt(mModel.getCount() - 1).getTabGroupId()));
         StripLayoutView[] views = mStripLayoutHelper.getStripLayoutViewsForTesting();
         StripLayoutGroupTitle groupTitle = ((StripLayoutGroupTitle) views[4]);
 

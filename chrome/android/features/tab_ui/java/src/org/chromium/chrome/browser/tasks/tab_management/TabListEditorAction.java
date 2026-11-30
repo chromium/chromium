@@ -15,7 +15,6 @@ import androidx.annotation.IntDef;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ObserverList;
-import org.chromium.base.Token;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
@@ -90,16 +89,15 @@ public abstract class TabListEditorAction {
         // TODO(ckitagawa): Determine if this can be removed or moved to post processing.
 
         /**
-         * Called at the start of {@link TabListEditorAction#perform()} before an action
-         * is executed.
+         * Called at the start of {@link TabListEditorAction#perform()} before an action is
+         * executed.
+         *
          * @param tabs The list of tabs that will be acted on.
          */
         void preProcessSelectedTabs(List<Tab> tabs);
     }
 
-    /**
-     * Delegate for handling additional selection and control actions for the TabListEditor.
-     */
+    /** Delegate for handling additional selection and control actions for the TabListEditor. */
     public interface ActionDelegate {
         /** Selects all tabs in the current selection editor. */
         void selectAll();
@@ -419,9 +417,9 @@ public abstract class TabListEditorAction {
                 // in the tab model here.
                 if (tab == null) continue;
 
-                @Nullable Token tabGroupId = tab.getTabGroupId();
+                @Nullable TabGroupId tabGroupId = tab.getTabGroupId();
                 if (tabGroupId != null) {
-                    tabCount += tabModel.getTabCountForGroup(TabGroupId.fromRawToken(tabGroupId));
+                    tabCount += tabModel.getTabCountForGroup(tabGroupId);
                 } else {
                     tabCount++;
                 }

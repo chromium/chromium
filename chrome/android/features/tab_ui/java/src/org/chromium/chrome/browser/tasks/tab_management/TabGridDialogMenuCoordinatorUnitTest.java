@@ -42,6 +42,7 @@ import org.chromium.components.data_sharing.member_role.MemberRole;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -82,7 +83,7 @@ public class TabGridDialogMenuCoordinatorUnitTest {
         mActivityScenarioRule.getScenario().onActivity(this::onActivity);
 
         when(mTab.getId()).thenReturn(TAB_ID);
-        when(mTab.getTabGroupId()).thenReturn(TAB_GROUP_TOKEN);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_TOKEN));
         when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
         MultiInstanceOrchestratorFactory.setInstanceForTesting(mMultiInstanceOrchestrator);
@@ -92,7 +93,7 @@ public class TabGridDialogMenuCoordinatorUnitTest {
         when(mServiceStatus.isAllowedToJoin()).thenReturn(true);
 
         when(mTabModel.getTabById(TAB_ID)).thenReturn(mTab);
-        when(mTab.getTabGroupId()).thenReturn(TAB_GROUP_TOKEN);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_TOKEN));
         SavedTabGroup savedTabGroup = new SavedTabGroup();
         savedTabGroup.collaborationId = COLLABORATION_ID1;
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(savedTabGroup);

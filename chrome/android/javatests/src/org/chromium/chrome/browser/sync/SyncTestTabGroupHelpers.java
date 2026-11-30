@@ -27,14 +27,14 @@ final class SyncTestTabGroupHelpers {
         TabModel tabModel = TabModelUtils.getTabModelByTab(tab);
         tabModel.createSingleTabGroup(tab);
 
-        return tab.getTabGroupId();
+        return TabGroupId.toOptionalToken(tab.getTabGroupId());
     }
 
     /** Returns the local tab group ID if the `tab` is in a group. */
     @CalledByNative
     private static @JniType("std::optional<base::Token>") @Nullable Token getGroupIdForTab(
             @JniType("TabAndroid*") Tab tab) {
-        return tab.getTabGroupId();
+        return TabGroupId.toOptionalToken(tab.getTabGroupId());
     }
 
     /** Updates title and color of the group of the given tab. */
@@ -44,8 +44,9 @@ final class SyncTestTabGroupHelpers {
             @JniType("std::string") String title,
             @TabGroupColorId int color) {
         TabModel tabModel = TabModelUtils.getTabModelByTab(tabInGroup);
-        Token tabGroupId = tabInGroup.getTabGroupId();
-        tabModel.setTabGroupColor(TabGroupId.fromRawToken(tabGroupId), color);
-        tabModel.setTabGroupTitle(TabGroupId.fromRawToken(tabGroupId), title);
+        TabGroupId tabGroupId = tabInGroup.getTabGroupId();
+        assert tabGroupId != null;
+        tabModel.setTabGroupColor(tabGroupId, color);
+        tabModel.setTabGroupTitle(tabGroupId, title);
     }
 }

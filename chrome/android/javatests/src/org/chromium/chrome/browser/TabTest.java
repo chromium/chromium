@@ -81,7 +81,7 @@ public class TabTest {
 
     private Tab mTab;
     private int mRootIdForReset;
-    private Token mTabGroupIdForReset;
+    private TabGroupId mTabGroupIdForReset;
     private CallbackHelper mOnTitleUpdatedHelper;
     private final List<Tab> mExtraTabs = new ArrayList<>();
 
@@ -113,7 +113,7 @@ public class TabTest {
                     // Reset root id and tab group id to what it was at the start, as it can be
                     // modified in the tests.
                     mTab.setRootId(mRootIdForReset);
-                    mTab.setTabGroupId(TabGroupId.fromOptionalToken(mTabGroupIdForReset));
+                    mTab.setTabGroupId(mTabGroupIdForReset);
                     mTab.removeObserver(mTabObserver);
 
                     // Remove any extra tabs created by the test so their entries are cleared
@@ -296,7 +296,7 @@ public class TabTest {
                 tabState.lastNavigationCommittedTimestampMillis,
                 mTab.getLastNavigationCommittedTimestampMillis());
         assertEquals(tabState.rootId, mTab.getRootId());
-        assertEquals(tabState.tabGroupId, mTab.getTabGroupId());
+        assertEquals(tabState.tabGroupId, TabGroupId.toOptionalToken(mTab.getTabGroupId()));
         assertEquals(tabState.tabHasSensitiveContent, mTab.getTabHasSensitiveContent());
         assertEquals(tabState.isPinned, mTab.getIsPinned());
     }

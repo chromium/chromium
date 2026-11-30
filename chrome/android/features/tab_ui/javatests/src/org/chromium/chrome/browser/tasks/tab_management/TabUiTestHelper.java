@@ -59,7 +59,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.hamcrest.Matcher;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.transit.TrafficControl;
 import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.transit.TripBuilder;
@@ -236,16 +235,18 @@ public class TabUiTestHelper {
     /**
      * Click the first card in grid tab switcher. When group is enabled and the first card is a
      * group, this will open up the dialog; otherwise this will open up the tab page.
-     * @param cta  The current running activity.
+     *
+     * @param cta The current running activity.
      */
     public static void clickFirstCardFromTabSwitcher(ChromeTabbedActivity cta) {
         clickNthCardFromTabSwitcher(cta, 0);
     }
 
     /**
-     * Click the Nth card in grid tab switcher. When group is enabled and the Nth card is a
-     * group, this will open up the dialog; otherwise this will open up the tab page.
-     * @param cta  The current running activity.
+     * Click the Nth card in grid tab switcher. When group is enabled and the Nth card is a group,
+     * this will open up the dialog; otherwise this will open up the tab page.
+     *
+     * @param cta The current running activity.
      * @param index The index of the target card.
      */
     public static void clickNthCardFromTabSwitcher(ChromeTabbedActivity cta, int index) {
@@ -261,7 +262,8 @@ public class TabUiTestHelper {
 
     /**
      * Click the first tab in tab grid dialog to open a tab page.
-     * @param cta  The current running activity.
+     *
+     * @param cta The current running activity.
      */
     static void clickFirstTabInDialog(ChromeTabbedActivity cta) {
         clickNthTabInDialog(cta, 0);
@@ -269,7 +271,8 @@ public class TabUiTestHelper {
 
     /**
      * Click the Nth tab in tab grid dialog to open a tab page.
-     * @param cta  The current running activity.
+     *
+     * @param cta The current running activity.
      * @param index The index of the target tab.
      */
     static void clickNthTabInDialog(ChromeTabbedActivity cta, int index) {
@@ -283,7 +286,8 @@ public class TabUiTestHelper {
 
     /**
      * Close the first tab in tab gri dialog.
-     * @param cta  The current running activity.
+     *
+     * @param cta The current running activity.
      */
     static void closeFirstTabInDialog() {
         closeNthTabInDialog(0);
@@ -420,7 +424,8 @@ public class TabUiTestHelper {
     /**
      * Check whether the tab list in {@link android.widget.PopupWindow} is completely hidden. This
      * can be used for tab grid dialog and tab group popup UI.
-     * @param cta  The current running activity.
+     *
+     * @param cta The current running activity.
      * @return Whether the tab list in a popup component is completely hidden.
      */
     static boolean isPopupTabListCompletelyHidden(ChromeTabbedActivity cta) {
@@ -439,7 +444,8 @@ public class TabUiTestHelper {
 
     /**
      * Verify the number of tabs in the tab list showing in a popup component.
-     * @param cta   The current running activity.
+     *
+     * @param cta The current running activity.
      * @param count The count of the tabs in the tab list.
      */
     static void verifyShowingPopupTabList(ChromeTabbedActivity cta, int count) {
@@ -450,7 +456,8 @@ public class TabUiTestHelper {
 
     /**
      * Merge all normal tabs into a single tab group.
-     * @param cta   The current running activity.
+     *
+     * @param cta The current running activity.
      */
     public static void mergeAllNormalTabsToAGroup(ChromeTabbedActivity cta) {
         mergeAllTabsToAGroup(cta, false);
@@ -458,7 +465,8 @@ public class TabUiTestHelper {
 
     /**
      * Merge all incognito tabs into a single tab group.
-     * @param cta   The current running activity.
+     *
+     * @param cta The current running activity.
      */
     static void mergeAllIncognitoTabsToAGroup(ChromeTabbedActivity cta) {
         mergeAllTabsToAGroup(cta, true);
@@ -466,8 +474,9 @@ public class TabUiTestHelper {
 
     /**
      * Merge all tabs in one tab model into a single tab group.
-     * @param cta           The current running activity.
-     * @param isIncognito   indicates the tab model that we are creating tab group in.
+     *
+     * @param cta The current running activity.
+     * @param isIncognito indicates the tab model that we are creating tab group in.
      */
     static void mergeAllTabsToAGroup(ChromeTabbedActivity cta, boolean isIncognito) {
         ThreadUtils.runOnUiThreadBlocking(
@@ -484,9 +493,10 @@ public class TabUiTestHelper {
 
     /**
      * Verify that current tab models hold correct number of tabs.
-     * @param cta            The current running activity.
-     * @param normalTabs     The correct number of normal tabs.
-     * @param incognitoTabs  The correct number of incognito tabs.
+     *
+     * @param cta The current running activity.
+     * @param normalTabs The correct number of normal tabs.
+     * @param incognitoTabs The correct number of incognito tabs.
      */
     public static void verifyTabModelTabCount(
             ChromeTabbedActivity cta, int normalTabs, int incognitoTabs) {
@@ -568,10 +578,9 @@ public class TabUiTestHelper {
                     for (int i = 1; i < tabs.size(); i++) {
                         Tab tab = tabs.get(i);
                         assertEquals(isIncognito, tab.isIncognito());
-                        Token groupId = tab.getTabGroupId();
+                        TabGroupId groupId = tab.getTabGroupId();
                         if (groupId != null) {
-                            tabsToMerge.addAll(
-                                    tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)));
+                            tabsToMerge.addAll(tabModel.getTabsInGroup(groupId));
                         } else {
                             tabsToMerge.add(tab);
                         }
@@ -738,7 +747,7 @@ public class TabUiTestHelper {
     public static void verifyAllTabsHaveThumbnail(TabModel tabModel) {
         int tabCount = ThreadUtils.runOnUiThreadBlocking(() -> tabModel.getCount());
         for (int i = 0; i < tabCount; i++) {
-            int j = i;  // Effectively final for the lambda.
+            int j = i; // Effectively final for the lambda.
             Tab tab = ThreadUtils.runOnUiThreadBlocking(() -> tabModel.getTabAt(j));
             checkThumbnailsExist(tab);
         }
@@ -803,6 +812,7 @@ public class TabUiTestHelper {
      * Verify that the snack bar is showing and click on the snack bar button. Right now it is only
      * used for undoing a tab closure or undoing a tab group merge. This should be used with
      * CriteriaHelper.pollInstrumentationThread().
+     *
      * @return whether the visibility checking and the clicking have finished or not.
      */
     public static boolean verifyUndoBarShowingAndClickUndo() {
@@ -821,7 +831,8 @@ public class TabUiTestHelper {
     /**
      * Get the {@link GeneralSwipeAction} used to perform a swipe-to-dismiss action in tab grid
      * layout.
-     * @param isLeftToRight  decides whether the swipe is from left to right or from right to left.
+     *
+     * @param isLeftToRight decides whether the swipe is from left to right or from right to left.
      * @return {@link GeneralSwipeAction} to perform swipe-to-dismiss.
      */
     public static GeneralSwipeAction getSwipeToDismissAction(boolean isLeftToRight) {
@@ -884,6 +895,7 @@ public class TabUiTestHelper {
      * Infers whether the tab is currently selected, by making assumptions about what the view state
      * should look like. This method is fairly fragile to changes in implementation. Note that this
      * does not handle tab list views correctly.
+     *
      * @param holder The root of the tab {@link View} objects.
      * @return Whether the tab is currently selected.
      */

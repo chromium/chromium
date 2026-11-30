@@ -21,7 +21,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.shadows.ShadowSystemClock;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -48,9 +47,9 @@ public class SuggestionMetricsTrackerUnitTest {
 
     private final SettableNullableObservableSupplier<Tab> mCurrentTabSupplier =
             ObservableSuppliers.createNullable();
-    private final Token mGtsGroupId = new Token(1, 1);
-    private final Token mCpaGroupId = new Token(2, 2);
-    private final Token mUnknownGroupId = new Token(3, 3);
+    private final TabGroupId mGtsGroupId = TabGroupId.generateNew();
+    private final TabGroupId mCpaGroupId = TabGroupId.generateNew();
+    private final TabGroupId mUnknownGroupId = TabGroupId.generateNew();
 
     private SuggestionMetricsTracker mSuggestionMetricsTracker;
 
@@ -75,7 +74,7 @@ public class SuggestionMetricsTrackerUnitTest {
                         .expectIntRecord(PER_GROUP_SWITCHES_HISTOGRAM_PREFIX + "GTS", 2)
                         .build();
         mSuggestionMetricsTracker.onSuggestionAccepted(
-                GroupCreationSource.GTS_SUGGESTION, TabGroupId.fromRawToken(mGtsGroupId));
+                GroupCreationSource.GTS_SUGGESTION, mGtsGroupId);
         selectTab(mTab1);
         selectTab(mTab1);
 
@@ -91,7 +90,7 @@ public class SuggestionMetricsTrackerUnitTest {
                         .expectIntRecord(PER_GROUP_SWITCHES_HISTOGRAM_PREFIX + "CPA", 3)
                         .build();
         mSuggestionMetricsTracker.onSuggestionAccepted(
-                GroupCreationSource.CPA_SUGGESTION, TabGroupId.fromRawToken(mCpaGroupId));
+                GroupCreationSource.CPA_SUGGESTION, mCpaGroupId);
         selectTab(mTab2);
         selectTab(mTab2);
         selectTab(mTab2);
@@ -127,9 +126,9 @@ public class SuggestionMetricsTrackerUnitTest {
                         .build();
 
         mSuggestionMetricsTracker.onSuggestionAccepted(
-                GroupCreationSource.GTS_SUGGESTION, TabGroupId.fromRawToken(mGtsGroupId));
+                GroupCreationSource.GTS_SUGGESTION, mGtsGroupId);
         mSuggestionMetricsTracker.onSuggestionAccepted(
-                GroupCreationSource.CPA_SUGGESTION, TabGroupId.fromRawToken(mCpaGroupId));
+                GroupCreationSource.CPA_SUGGESTION, mCpaGroupId);
 
         selectTab(mTab1); // GTS
         selectTab(mTab2); // CPA
@@ -167,7 +166,7 @@ public class SuggestionMetricsTrackerUnitTest {
                         .expectIntRecord(PER_GROUP_SWITCHES_HISTOGRAM_PREFIX + "GTS", 1)
                         .build();
         mSuggestionMetricsTracker.onSuggestionAccepted(
-                GroupCreationSource.GTS_SUGGESTION, TabGroupId.fromRawToken(mGtsGroupId));
+                GroupCreationSource.GTS_SUGGESTION, mGtsGroupId);
         selectTab(mTab1);
 
         mSuggestionMetricsTracker.recordMetrics();
@@ -190,7 +189,7 @@ public class SuggestionMetricsTrackerUnitTest {
                         .expectNoRecords(PER_GROUP_SWITCHES_HISTOGRAM_PREFIX + "GTS")
                         .build();
         mSuggestionMetricsTracker.onSuggestionAccepted(
-                GroupCreationSource.GTS_SUGGESTION, TabGroupId.fromRawToken(mGtsGroupId));
+                GroupCreationSource.GTS_SUGGESTION, mGtsGroupId);
         selectTab(mTab1);
 
         mSuggestionMetricsTracker.reset();
@@ -228,9 +227,9 @@ public class SuggestionMetricsTrackerUnitTest {
                         .build();
 
         mSuggestionMetricsTracker.onSuggestionAccepted(
-                GroupCreationSource.GTS_SUGGESTION, TabGroupId.fromRawToken(mGtsGroupId));
+                GroupCreationSource.GTS_SUGGESTION, mGtsGroupId);
         mSuggestionMetricsTracker.onSuggestionAccepted(
-                GroupCreationSource.CPA_SUGGESTION, TabGroupId.fromRawToken(mCpaGroupId));
+                GroupCreationSource.CPA_SUGGESTION, mCpaGroupId);
 
         selectTab(mTab1); // GTS
         ShadowSystemClock.advanceBy(gtsTime1, TimeUnit.MILLISECONDS);
@@ -265,9 +264,9 @@ public class SuggestionMetricsTrackerUnitTest {
                         .build();
 
         mSuggestionMetricsTracker.onSuggestionAccepted(
-                GroupCreationSource.GTS_SUGGESTION, TabGroupId.fromRawToken(mGtsGroupId));
+                GroupCreationSource.GTS_SUGGESTION, mGtsGroupId);
         mSuggestionMetricsTracker.onSuggestionAccepted(
-                GroupCreationSource.CPA_SUGGESTION, TabGroupId.fromRawToken(mCpaGroupId));
+                GroupCreationSource.CPA_SUGGESTION, mCpaGroupId);
 
         selectTab(mTab1); // GTS
         ShadowSystemClock.advanceBy(gtsTime, TimeUnit.MILLISECONDS);
@@ -292,7 +291,7 @@ public class SuggestionMetricsTrackerUnitTest {
                         .build();
 
         mSuggestionMetricsTracker.onSuggestionAccepted(
-                GroupCreationSource.GTS_SUGGESTION, TabGroupId.fromRawToken(mGtsGroupId));
+                GroupCreationSource.GTS_SUGGESTION, mGtsGroupId);
 
         selectTab(mTab1); // GTS
         ShadowSystemClock.advanceBy(gtsTime, TimeUnit.MILLISECONDS);
@@ -317,7 +316,7 @@ public class SuggestionMetricsTrackerUnitTest {
                         .build();
 
         mSuggestionMetricsTracker.onSuggestionAccepted(
-                GroupCreationSource.GTS_SUGGESTION, TabGroupId.fromRawToken(mGtsGroupId));
+                GroupCreationSource.GTS_SUGGESTION, mGtsGroupId);
 
         selectTab(mTabWithNoGroup); // Unknown
         ShadowSystemClock.advanceBy(noGroupTime, TimeUnit.MILLISECONDS);

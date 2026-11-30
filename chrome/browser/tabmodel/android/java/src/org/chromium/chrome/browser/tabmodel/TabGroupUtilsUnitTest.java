@@ -75,8 +75,8 @@ public class TabGroupUtilsUnitTest {
     private static final int POSITION1 = 0;
     private static final int POSITION2 = 1;
     private static final int POSITION3 = 2;
-    private static final Token TAB_GROUP_ID1 = new Token(2L, 2L);
-    private static final Token TAB_GROUP_ID2 = new Token(4L, 4L);
+    private static final TabGroupId TAB_GROUP_ID1 = TabGroupId.generateNew();
+    private static final TabGroupId TAB_GROUP_ID2 = TabGroupId.generateNew();
     private static final String TAB_GROUP_TITLE = "Regrouped tabs";
     private static final ArrayList<Map.Entry<Integer, String>> TAB_IDS_TO_URLS =
             new ArrayList<>(
@@ -133,50 +133,39 @@ public class TabGroupUtilsUnitTest {
     @Test
     public void testGetSelectedOrFirstTabInGroup() {
         createTabGroup(List.of(mTab1, mTab2), TAB_GROUP_ID1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID2)))
-                .thenReturn(List.of());
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID2)).thenReturn(List.of());
 
         assertNull(TabGroupUtils.getSelectedOrFirstTabInGroup(mTabModel, /* tabGroupId= */ null));
-        assertNull(
-                TabGroupUtils.getSelectedOrFirstTabInGroup(
-                        mTabModel, TabGroupId.fromOptionalToken(TAB_GROUP_ID2)));
+        assertNull(TabGroupUtils.getSelectedOrFirstTabInGroup(mTabModel, TAB_GROUP_ID2));
 
         // When current tab supplier is unset, fallback to first tab.
         assertThat(
-                TabGroupUtils.getSelectedOrFirstTabInGroup(
-                        mTabModel, TabGroupId.fromOptionalToken(TAB_GROUP_ID1)),
+                TabGroupUtils.getSelectedOrFirstTabInGroup(mTabModel, TAB_GROUP_ID1),
                 equalTo(mTab1));
 
         // When current tab is in the group, return it.
         when(mTabModel.getCurrentTabSupplier())
                 .thenReturn(ObservableSuppliers.createNullable(mTab2));
         assertThat(
-                TabGroupUtils.getSelectedOrFirstTabInGroup(
-                        mTabModel, TabGroupId.fromOptionalToken(TAB_GROUP_ID1)),
+                TabGroupUtils.getSelectedOrFirstTabInGroup(mTabModel, TAB_GROUP_ID1),
                 equalTo(mTab2));
 
         // When current tab is not in the group, fallback to first tab.
         when(mTabModel.getCurrentTabSupplier())
                 .thenReturn(ObservableSuppliers.createNullable(mTab3));
         assertThat(
-                TabGroupUtils.getSelectedOrFirstTabInGroup(
-                        mTabModel, TabGroupId.fromOptionalToken(TAB_GROUP_ID1)),
+                TabGroupUtils.getSelectedOrFirstTabInGroup(mTabModel, TAB_GROUP_ID1),
                 equalTo(mTab1));
     }
 
     @Test
     public void testGetFirstTabIdInGroup() {
         createTabGroup(List.of(mTab1, mTab2), TAB_GROUP_ID1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID2)))
-                .thenReturn(List.of());
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID2)).thenReturn(List.of());
 
+        assertThat(TabGroupUtils.getFirstTabIdInGroup(mTabModel, TAB_GROUP_ID1), equalTo(TAB1_ID));
         assertThat(
-                TabGroupUtils.getFirstTabIdInGroup(
-                        mTabModel, TabGroupId.fromOptionalToken(TAB_GROUP_ID1)),
-                equalTo(TAB1_ID));
-        assertThat(
-                TabGroupUtils.getFirstTabIdInGroup(
-                        mTabModel, TabGroupId.fromOptionalToken(TAB_GROUP_ID2)),
+                TabGroupUtils.getFirstTabIdInGroup(mTabModel, TAB_GROUP_ID2),
                 equalTo(Tab.INVALID_TAB_ID));
         assertThat(
                 TabGroupUtils.getFirstTabIdInGroup(mTabModel, /* tabGroupId= */ null),
@@ -199,8 +188,7 @@ public class TabGroupUtilsUnitTest {
 
     @Test
     public void testOpenUrlInGroup() {
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID1)))
-                .thenReturn(List.of(mTab1));
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID1)).thenReturn(List.of(mTab1));
         when(mTabModel.getTabCreator()).thenReturn(mTabCreator);
 
         @TabLaunchType int launchType = TabLaunchType.FROM_TAB_GROUP_UI;
@@ -211,22 +199,18 @@ public class TabGroupUtilsUnitTest {
         verify(mTabCreator, never()).createNewTab(any(), anyInt(), any());
 
         // Empty group should do nothing.
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID2)))
-                .thenReturn(List.of());
-        TabGroupUtils.openUrlInGroup(
-                mTabModel, url, TabGroupId.fromOptionalToken(TAB_GROUP_ID2), launchType);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID2)).thenReturn(List.of());
+        TabGroupUtils.openUrlInGroup(mTabModel, url, TAB_GROUP_ID2, launchType);
         verify(mTabCreator, never()).createNewTab(any(), anyInt(), any());
 
-        TabGroupUtils.openUrlInGroup(
-                mTabModel, url, TabGroupId.fromOptionalToken(TAB_GROUP_ID1), launchType);
+        TabGroupUtils.openUrlInGroup(mTabModel, url, TAB_GROUP_ID1, launchType);
         ArgumentMatcher<LoadUrlParams> matcher = params -> TextUtils.equals(params.getUrl(), url);
         verify(mTabCreator).createNewTab(argThat(matcher), eq(launchType), eq(mTab1));
     }
 
     @Test
     public void testOpenUrlInGroup_LoadUrlParams() {
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID1)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID1)).thenReturn(List.of(mTab1, mTab2));
         when(mTabModel.getTabCreator()).thenReturn(mTabCreator);
 
         @TabLaunchType int launchType = TabLaunchType.FROM_TAB_GROUP_UI;
@@ -237,14 +221,11 @@ public class TabGroupUtilsUnitTest {
         verify(mTabCreator, never()).createNewTab(any(), anyInt(), any());
 
         // Empty group should do nothing.
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID2)))
-                .thenReturn(List.of());
-        TabGroupUtils.openUrlInGroup(
-                mTabModel, loadUrlParams, TabGroupId.fromOptionalToken(TAB_GROUP_ID2), launchType);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID2)).thenReturn(List.of());
+        TabGroupUtils.openUrlInGroup(mTabModel, loadUrlParams, TAB_GROUP_ID2, launchType);
         verify(mTabCreator, never()).createNewTab(any(), anyInt(), any());
 
-        TabGroupUtils.openUrlInGroup(
-                mTabModel, loadUrlParams, TabGroupId.fromOptionalToken(TAB_GROUP_ID1), launchType);
+        TabGroupUtils.openUrlInGroup(mTabModel, loadUrlParams, TAB_GROUP_ID1, launchType);
         verify(mTabCreator).createNewTab(loadUrlParams, launchType, mTab2);
     }
 
@@ -253,8 +234,7 @@ public class TabGroupUtilsUnitTest {
         mSavedTabGroup1.collaborationId = "collaborationId";
         when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID1);
         when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabGroupSyncService.getGroup(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID1))))
+        when(mTabGroupSyncService.getGroup(new LocalTabGroupId(TAB_GROUP_ID1)))
                 .thenReturn(mSavedTabGroup1);
 
         assertTrue(areAnyTabsPartOfSharedGroup(mTabModel, List.of(mTab1, mTab2), null));
@@ -267,11 +247,9 @@ public class TabGroupUtilsUnitTest {
         when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID1);
         when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID2);
         when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabGroupSyncService.getGroup(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID1))))
+        when(mTabGroupSyncService.getGroup(new LocalTabGroupId(TAB_GROUP_ID1)))
                 .thenReturn(mSavedTabGroup1);
-        when(mTabGroupSyncService.getGroup(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID2))))
+        when(mTabGroupSyncService.getGroup(new LocalTabGroupId(TAB_GROUP_ID2)))
                 .thenReturn(mSavedTabGroup2);
 
         assertTrue(areAnyTabsPartOfSharedGroup(mTabModel, List.of(mTab1, mTab2), null));
@@ -282,15 +260,10 @@ public class TabGroupUtilsUnitTest {
         mSavedTabGroup1.collaborationId = "collaborationId";
         when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID1);
         when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabGroupSyncService.getGroup(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID1))))
+        when(mTabGroupSyncService.getGroup(new LocalTabGroupId(TAB_GROUP_ID1)))
                 .thenReturn(mSavedTabGroup1);
 
-        assertFalse(
-                areAnyTabsPartOfSharedGroup(
-                        mTabModel,
-                        List.of(mTab1, mTab2),
-                        TabGroupId.fromOptionalToken(TAB_GROUP_ID1)));
+        assertFalse(areAnyTabsPartOfSharedGroup(mTabModel, List.of(mTab1, mTab2), TAB_GROUP_ID1));
     }
 
     @Test
@@ -312,7 +285,9 @@ public class TabGroupUtilsUnitTest {
     @Test
     public void testFindSingleTabGroupIfPresent_oneTabInGroup() {
         when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID1);
-        assertEquals(TAB_GROUP_ID1, TabGroupUtils.findSingleTabGroupIfPresent(List.of(mTab1)));
+        assertEquals(
+                TAB_GROUP_ID1.getToken(),
+                TabGroupUtils.findSingleTabGroupIfPresent(List.of(mTab1)));
     }
 
     @Test
@@ -321,7 +296,8 @@ public class TabGroupUtilsUnitTest {
         when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID1);
 
         assertEquals(
-                TAB_GROUP_ID1, TabGroupUtils.findSingleTabGroupIfPresent(List.of(mTab1, mTab2)));
+                TAB_GROUP_ID1.getToken(),
+                TabGroupUtils.findSingleTabGroupIfPresent(List.of(mTab1, mTab2)));
     }
 
     @Test
@@ -372,9 +348,12 @@ public class TabGroupUtilsUnitTest {
                 .ungroupTabs(groupedTabs, /* trailing= */ false, /* allowDialog= */ false);
         doAnswer(
                         invocation -> {
-                            when(mTab1.getTabGroupId()).thenReturn(newGroupId);
-                            when(mTab2.getTabGroupId()).thenReturn(newGroupId);
-                            when(mTab3.getTabGroupId()).thenReturn(newGroupId);
+                            when(mTab1.getTabGroupId())
+                                    .thenReturn(TabGroupId.fromRawToken(newGroupId));
+                            when(mTab2.getTabGroupId())
+                                    .thenReturn(TabGroupId.fromRawToken(newGroupId));
+                            when(mTab3.getTabGroupId())
+                                    .thenReturn(TabGroupId.fromRawToken(newGroupId));
                             return null;
                         })
                 .when(mTabModel)
@@ -417,8 +396,7 @@ public class TabGroupUtilsUnitTest {
         when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID1);
         when(mTab2.getTabGroupId()).thenReturn(null);
         when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabGroupSyncService.getGroup(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID1))))
+        when(mTabGroupSyncService.getGroup(new LocalTabGroupId(TAB_GROUP_ID1)))
                 .thenReturn(mSavedTabGroup1);
 
         TabMovedCallback movedCallback = mock(TabMovedCallback.class);
@@ -439,7 +417,7 @@ public class TabGroupUtilsUnitTest {
                 new TabGroupMetadata(
                         /* selectedTabId= */ TAB1_ID,
                         /* sourceWindowId= */ 1,
-                        TAB_GROUP_ID1,
+                        TAB_GROUP_ID1.getToken(),
                         TAB_IDS_TO_URLS,
                         /* tabGroupColor= */ 0,
                         TAB_GROUP_TITLE,
@@ -449,24 +427,19 @@ public class TabGroupUtilsUnitTest {
         when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID1);
         TabGroupUtils.regroupTabs(mTabModel, tabs, tabGroupMetadata, shouldApplyCollapse);
 
-        verify(mTabModel)
-                .createTabGroupForTabGroupSync(any(), eq(TabGroupId.fromRawToken(TAB_GROUP_ID1)));
-        verify(mTabModel).setTabGroupColor(eq(TabGroupId.fromRawToken(TAB_GROUP_ID1)), eq(0));
-        verify(mTabModel)
-                .setTabGroupTitle(eq(TabGroupId.fromRawToken(TAB_GROUP_ID1)), eq(TAB_GROUP_TITLE));
+        verify(mTabModel).createTabGroupForTabGroupSync(any(), eq(TAB_GROUP_ID1));
+        verify(mTabModel).setTabGroupColor(eq(TAB_GROUP_ID1), eq(0));
+        verify(mTabModel).setTabGroupTitle(eq(TAB_GROUP_ID1), eq(TAB_GROUP_TITLE));
         if (shouldApplyCollapse) {
-            verify(mTabModel)
-                    .setTabGroupCollapsed(
-                            eq(TabGroupId.fromRawToken(TAB_GROUP_ID1)), eq(true), eq(false));
+            verify(mTabModel).setTabGroupCollapsed(eq(TAB_GROUP_ID1), eq(true), eq(false));
         } else {
             verify(mTabModel, never()).setTabGroupCollapsed(any(), anyBoolean(), anyBoolean());
         }
     }
 
-    private void createTabGroup(List<Tab> tabs, Token tabGroupId) {
+    private void createTabGroup(List<Tab> tabs, TabGroupId tabGroupId) {
         for (Tab tab : tabs) {
-            when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId)))
-                    .thenReturn(tabs);
+            when(mTabModel.getTabsInGroup(tabGroupId)).thenReturn(tabs);
             when(tab.getTabGroupId()).thenReturn(tabGroupId);
         }
     }
@@ -502,7 +475,7 @@ public class TabGroupUtilsUnitTest {
                 new TabGroupMetadata(
                         /* selectedTabId= */ TAB1_ID,
                         /* sourceWindowId= */ 1,
-                        TAB_GROUP_ID1,
+                        TAB_GROUP_ID1.getToken(),
                         TAB_IDS_TO_URLS,
                         /* tabGroupColor= */ 0,
                         TAB_GROUP_TITLE,
@@ -515,9 +488,8 @@ public class TabGroupUtilsUnitTest {
         TabGroupUtils.regroupTabs(mTabModel, tabs, tabGroupMetadata, false);
 
         verify(mTabModel, never()).createTabGroupForTabGroupSync(any(), any());
-        verify(mTabModel).setTabGroupColor(eq(TabGroupId.fromRawToken(TAB_GROUP_ID1)), eq(0));
-        verify(mTabModel)
-                .setTabGroupTitle(eq(TabGroupId.fromRawToken(TAB_GROUP_ID1)), eq(TAB_GROUP_TITLE));
+        verify(mTabModel).setTabGroupColor(eq(TAB_GROUP_ID1), eq(0));
+        verify(mTabModel).setTabGroupTitle(eq(TAB_GROUP_ID1), eq(TAB_GROUP_TITLE));
     }
 
     @Test

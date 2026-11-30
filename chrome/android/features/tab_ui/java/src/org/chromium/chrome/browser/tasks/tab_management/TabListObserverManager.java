@@ -13,6 +13,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -100,7 +101,7 @@ class TabListObserverManager {
         List<Tab> tabs = new ArrayList<>();
         for (int i = 0; i < mObservedTabs.size(); i++) {
             Tab tab = mObservedTabs.valueAt(i);
-            if (tabGroupId.equals(tab.getTabGroupId())) tabs.add(tab);
+            if (tabGroupId.equals(TabGroupId.toOptionalToken(tab.getTabGroupId()))) tabs.add(tab);
         }
         return tabs;
     }

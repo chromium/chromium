@@ -24,7 +24,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -133,7 +132,7 @@ public class TabKeyEventHandlerUnitTest {
                 mTabModel,
                 /* moveSingleTab= */ false);
 
-        verify(mTabModel).moveGroupToIndex(TabGroupId.fromRawToken(tab.getTabGroupId()), 2);
+        verify(mTabModel).moveGroupToIndex(tab.getTabGroupId(), 2);
     }
 
     @Test
@@ -218,12 +217,12 @@ public class TabKeyEventHandlerUnitTest {
         Tab tab0 = addTab();
         Tab tab1 = addTab();
 
-        Token tabGroupId = new Token(tab0.getId(), tab1.getId());
+        TabGroupId tabGroupId = TabGroupId.generateNew();
         when(tab0.getTabGroupId()).thenReturn(tabGroupId);
         when(tab1.getTabGroupId()).thenReturn(tabGroupId);
 
         List<Tab> tabs = List.of(tab0, tab1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId))).thenReturn(tabs);
+        when(mTabModel.getTabsInGroup(tabGroupId)).thenReturn(tabs);
         return tabs;
     }
 }

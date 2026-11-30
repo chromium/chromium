@@ -69,11 +69,11 @@ public final class UndoClosureSnapshotFactory {
                 tabModel.getLazyAllTabGroupIds(tabs, /* includePendingClosures= */ true);
 
         int selectedIndex = tabModel.index();
-        Set<Token> closedGroupIds = new HashSet<>();
+        Set<TabGroupId> closedGroupIds = new HashSet<>();
         for (Tab tab : tabs) {
             @TabId int id = tab.getId();
             String title = tab.getTitle();
-            Token groupId = tab.getTabGroupId();
+            TabGroupId groupId = tab.getTabGroupId();
             int modelIndex = tabModel.indexOf(tab);
             boolean wasSelected =
                     modelIndex != TabList.INVALID_TAB_INDEX && modelIndex == selectedIndex;
@@ -85,35 +85,31 @@ public final class UndoClosureSnapshotFactory {
                     new ClosedTab(
                             id,
                             title,
-                            groupId,
+                            TabGroupId.toOptionalToken(groupId),
                             indexInGroup,
                             modelIndex,
                             tab.getIsPinned(),
                             wasSelected));
             if (groupId != null && closedGroupIds.add(groupId)) {
-                String groupTitle = tabModel.getTabGroupTitle(TabGroupId.fromRawToken(groupId));
-                int groupColor =
-                        tabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId));
-                boolean groupCollapsed =
-                        tabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(groupId));
-                boolean groupIsHiding =
-                        tabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(groupId));
+                String groupTitle = tabModel.getTabGroupTitle(groupId);
+                int groupColor = tabModel.getTabGroupColorWithFallback(groupId);
+                boolean groupCollapsed = tabModel.getTabGroupCollapsed(groupId);
+                boolean groupIsHiding = tabModel.isTabGroupHiding(groupId);
 
                 boolean survivesInModel = false;
                 Set<TabGroupId> lazySet = lazyGroupIds.get();
                 if (lazySet != null) {
-                    survivesInModel = lazySet.contains(TabGroupId.fromRawToken(groupId));
+                    survivesInModel = lazySet.contains(groupId);
                 }
 
                 SavedTabGroup savedGroup =
                         tabGroupSyncService != null
-                                ? tabGroupSyncService.getGroup(
-                                        new LocalTabGroupId(TabGroupId.fromRawToken(groupId)))
+                                ? tabGroupSyncService.getGroup(new LocalTabGroupId(groupId))
                                 : null;
                 String savedTabGroupSyncId = savedGroup != null ? savedGroup.syncId : null;
 
                 groups.put(
-                        groupId,
+                        groupId.getToken(),
                         new GroupData(
                                 groupTitle,
                                 groupColor,

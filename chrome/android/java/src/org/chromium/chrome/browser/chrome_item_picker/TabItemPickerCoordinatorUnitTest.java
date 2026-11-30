@@ -37,7 +37,6 @@ import org.robolectric.Robolectric;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
@@ -65,6 +64,7 @@ import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDat
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.RenderWidgetHostView;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.test.util.MockitoHelper;
@@ -332,7 +332,7 @@ public class TabItemPickerCoordinatorUnitTest {
         mProfileSupplierImpl.set(mProfile);
 
         // Tab 2 shares tab 1's group but has a non-http URL, so it isn't eligible.
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab eligibleInGroup = mockTabActiveState(1, true);
         Tab ineligibleInGroup = mockTabActiveState(2, true);
         Tab eligibleStandalone = mockTabActiveState(3, true);

@@ -11,7 +11,6 @@ import android.text.TextUtils;
 
 import androidx.annotation.IntDef;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -30,6 +29,7 @@ import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
 
 import java.lang.annotation.Retention;
@@ -172,13 +172,13 @@ public class DataSharingTabGroupUtils {
             return Collections.emptyList();
         }
 
-        Set<Token> tabGroupIds = new HashSet<>();
+        Set<TabGroupId> tabGroupIds = new HashSet<>();
         for (LocalTabGroupId localTabGroupId : localTabGroupIds) {
-            tabGroupIds.add(localTabGroupId.tabGroupId.getToken());
+            tabGroupIds.add(localTabGroupId.tabGroupId);
         }
-        HashMap<Token, Tab> parentTabMap = new HashMap<>();
+        HashMap<TabGroupId, Tab> parentTabMap = new HashMap<>();
         for (Tab tab : tabModel) {
-            @Nullable Token tabGroupId = tab.getTabGroupId();
+            @Nullable TabGroupId tabGroupId = tab.getTabGroupId();
 
             // The parent tab should be the last tab in the tab group. Tab groups are contiguous.
             if (tabGroupId != null && tabGroupIds.contains(tabGroupId)) {

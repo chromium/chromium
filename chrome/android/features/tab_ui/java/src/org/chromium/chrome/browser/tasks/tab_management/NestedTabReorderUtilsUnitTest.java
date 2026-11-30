@@ -64,8 +64,8 @@ public class NestedTabReorderUtilsUnitTest {
         when(mTab1.getId()).thenReturn(TAB_ID_1);
         when(mTab2.getId()).thenReturn(TAB_ID_2);
         when(mTab3.getId()).thenReturn(TAB_ID_3);
-        when(mTab1.getTabGroupId()).thenReturn(GROUP_ID);
-        when(mTab2.getTabGroupId()).thenReturn(GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(GROUP_ID));
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(GROUP_ID));
 
         when(mTabModel.getTabById(TAB_ID_1)).thenReturn(mTab1);
         when(mTabModel.getTabById(TAB_ID_2)).thenReturn(mTab2);

@@ -9,11 +9,11 @@ import static android.view.KeyEvent.KEYCODE_PAGE_UP;
 
 import android.view.KeyEvent;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.List;
 
@@ -36,7 +36,7 @@ public class TabKeyEventHandler {
         Tab tab = tabModel.getTabById(tabId);
         if (tab == null) return;
 
-        Token tabGroupId = tab.getTabGroupId();
+        TabGroupId tabGroupId = tab.getTabGroupId();
         if (moveSingleTab) {
             int index = tabModel.indexOf(tab);
             int adjacentIndex = toPrevious ? index - 1 : index + 1;
@@ -53,7 +53,7 @@ public class TabKeyEventHandler {
         }
 
         if (tabGroupId != null) {
-            TabUiUtils.reorderTabGroup(tabModel, tabGroupId, toPrevious);
+            TabUiUtils.reorderTabGroup(tabModel, tabGroupId.getToken(), toPrevious);
             return;
         }
 

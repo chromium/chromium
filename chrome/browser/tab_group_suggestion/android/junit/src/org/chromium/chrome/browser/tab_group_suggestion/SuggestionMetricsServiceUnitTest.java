@@ -27,7 +27,6 @@ import org.robolectric.Robolectric;
 
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -56,7 +55,7 @@ public class SuggestionMetricsServiceUnitTest {
 
     private final SettableNullableObservableSupplier<Tab> mCurrentTabSupplier =
             ObservableSuppliers.createNullable();
-    private final Token mGtsGroupId = new Token(1, 1);
+    private final TabGroupId mGtsGroupId = TabGroupId.generateNew();
     private Activity mActivity;
     private SuggestionMetricsService mSuggestionMetricsService;
 
@@ -109,9 +108,7 @@ public class SuggestionMetricsServiceUnitTest {
                         .build();
 
         mSuggestionMetricsService.onSuggestionAccepted(
-                WINDOW_ID,
-                GroupCreationSource.GTS_SUGGESTION,
-                TabGroupId.fromRawToken(mGtsGroupId));
+                WINDOW_ID, GroupCreationSource.GTS_SUGGESTION, mGtsGroupId);
         selectTab(mTab1);
 
         onStop();
@@ -121,9 +118,7 @@ public class SuggestionMetricsServiceUnitTest {
     @Test
     public void testLifecycle_onStartWithNative() {
         mSuggestionMetricsService.onSuggestionAccepted(
-                WINDOW_ID,
-                GroupCreationSource.GTS_SUGGESTION,
-                TabGroupId.fromRawToken(mGtsGroupId));
+                WINDOW_ID, GroupCreationSource.GTS_SUGGESTION, mGtsGroupId);
         selectTab(mTab1);
 
         HistogramWatcher watcher =
@@ -140,9 +135,7 @@ public class SuggestionMetricsServiceUnitTest {
     @Test
     public void testLifecycle_onStopWithNative() {
         mSuggestionMetricsService.onSuggestionAccepted(
-                WINDOW_ID,
-                GroupCreationSource.GTS_SUGGESTION,
-                TabGroupId.fromRawToken(mGtsGroupId));
+                WINDOW_ID, GroupCreationSource.GTS_SUGGESTION, mGtsGroupId);
         selectTab(mTab1);
 
         HistogramWatcher watcher1 =
@@ -179,8 +172,6 @@ public class SuggestionMetricsServiceUnitTest {
     @Test(expected = AssertionError.class)
     public void testOnSuggestionAccepted_uninitializedWindow() {
         mSuggestionMetricsService.onSuggestionAccepted(
-                WINDOW_ID + 1,
-                GroupCreationSource.GTS_SUGGESTION,
-                TabGroupId.fromRawToken(mGtsGroupId));
+                WINDOW_ID + 1, GroupCreationSource.GTS_SUGGESTION, mGtsGroupId);
     }
 }

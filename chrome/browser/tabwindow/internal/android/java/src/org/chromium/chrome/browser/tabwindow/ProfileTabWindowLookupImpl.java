@@ -64,8 +64,7 @@ class ProfileTabWindowLookupImpl implements ProfileTabWindowLookup {
                 return mTabWindowManager.getWindowIdForSelector(selector);
             }
             if (includeClosingGroups
-                    && TabWindowManagerImpl.hasGroupInComprehensiveModel(
-                            tabModel, tabGroupId.getToken())) {
+                    && TabWindowManagerImpl.hasGroupInComprehensiveModel(tabModel, tabGroupId)) {
                 return mTabWindowManager.getWindowIdForSelector(selector);
             }
         }

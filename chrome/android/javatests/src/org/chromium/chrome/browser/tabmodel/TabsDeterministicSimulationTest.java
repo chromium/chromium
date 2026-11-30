@@ -13,7 +13,6 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Manual;
@@ -212,7 +211,7 @@ public class TabsDeterministicSimulationTest {
 
                     int newIndex = count > 0 ? mGlobalRandom.nextInt(count) : 0;
                     if (tab != null) {
-                        Token tabGroupId = tab.getTabGroupId();
+                        TabGroupId tabGroupId = tab.getTabGroupId();
                         if (tabGroupId != null) {
                             Log.i(
                                     TAG,
@@ -221,8 +220,7 @@ public class TabsDeterministicSimulationTest {
                                             + ", "
                                             + newIndex
                                             + ")");
-                            mCollectionModel.moveGroupToIndex(
-                                    TabGroupId.fromRawToken(tabGroupId), newIndex);
+                            mCollectionModel.moveGroupToIndex(tabGroupId, newIndex);
                         } else {
                             Log.i(
                                     TAG,
@@ -296,12 +294,11 @@ public class TabsDeterministicSimulationTest {
                     Tab resolvedSourceTab = mCollectionModel.getTabById(sourceTabId);
                     Tab resolvedDestinationTab = mCollectionModel.getTabById(destinationTabId);
                     if (resolvedSourceTab == null || resolvedDestinationTab == null) return;
-                    Token sourceTabGroupId = resolvedSourceTab.getTabGroupId();
+                    TabGroupId sourceTabGroupId = resolvedSourceTab.getTabGroupId();
                     List<Tab> tabsToMerge =
                             sourceTabGroupId == null
                                     ? Collections.singletonList(resolvedSourceTab)
-                                    : mCollectionModel.getTabsInGroup(
-                                            TabGroupId.fromOptionalToken(sourceTabGroupId));
+                                    : mCollectionModel.getTabsInGroup(sourceTabGroupId);
                     Log.i(
                             TAG,
                             "createOrAddTabToGroup: mergeListOfTabsToGroup("

@@ -301,12 +301,12 @@ public class GroupWindowInfoUnitTest {
         savedGroup.updateTimeMs = 1000L;
         savedGroup.savedTabs = List.of(new SavedTabGroupTab());
 
-        when(mTab1.getTabGroupId()).thenReturn(token);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(token));
         when(mTab1.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
         when(mTab1.isClosing()).thenReturn(true);
         when(mTab1.getTimestampMillis()).thenReturn(9000L);
 
-        when(mTab2.getTabGroupId()).thenReturn(token);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(token));
         when(mTab2.getUrl()).thenReturn(JUnitTestGURLs.URL_2);
         when(mTab2.isClosing()).thenReturn(true);
         when(mTab2.getTimestampMillis()).thenReturn(8000L);
@@ -365,20 +365,19 @@ public class GroupWindowInfoUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
     public void testForSyncedGroup_flagDisabled_doesNotPrioritizeLocalDataWhenClosing() {
-        Token token = new Token(11L, 12L);
+        TabGroupId groupId = TabGroupId.generateNew();
         SavedTabGroup savedGroup = new SavedTabGroup();
-        savedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(token));
+        savedGroup.localId = new LocalTabGroupId(groupId);
         savedGroup.syncId = "sync-closing";
         savedGroup.title = "Remote Title";
         savedGroup.color = TabGroupColorId.BLUE;
         savedGroup.updateTimeMs = 1000L;
         savedGroup.savedTabs = List.of(new SavedTabGroupTab());
 
-        when(mTab1.getTabGroupId()).thenReturn(token);
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
         when(mTab1.isClosing()).thenReturn(true);
         when(mComprehensiveModel.iterator()).thenAnswer(inv -> List.of(mTab1).iterator());
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(token)))
-                .thenReturn(Collections.emptyList());
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(Collections.emptyList());
         when(mTabModel.getComprehensiveModel()).thenReturn(mComprehensiveModel);
 
         GroupWindowInfo info =
@@ -427,18 +426,16 @@ public class GroupWindowInfoUnitTest {
     @EnableFeatures(
             ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/true")
     public void testForSyncedGroup_activeTabs_usesTabModelDirectlyWithoutComprehensiveModel() {
-        Token token = new Token(21L, 22L);
+        TabGroupId groupId = TabGroupId.generateNew();
         SavedTabGroup savedGroup = new SavedTabGroup();
-        savedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(token));
+        savedGroup.localId = new LocalTabGroupId(groupId);
         savedGroup.syncId = "sync-active";
 
-        when(mTab1.getTabGroupId()).thenReturn(token);
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
         when(mTab1.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(token)))
-                .thenReturn(List.of(mTab1));
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(token))).thenReturn("Active Group");
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(token)))
-                .thenReturn(TabGroupColorId.BLUE);
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab1));
+        when(mTabModel.getTabGroupTitle(groupId)).thenReturn("Active Group");
+        when(mTabModel.getTabGroupColorWithFallback(groupId)).thenReturn(TabGroupColorId.BLUE);
 
         GroupWindowInfo info =
                 GroupWindowInfo.forSyncedGroup(

@@ -101,7 +101,9 @@ public class GroupReorderStrategy extends ReorderStrategyBase {
         int index = mModel.index();
         if (mInteractingGroupTitle
                 .getTabGroupId()
-                .equals(mModel.getTabAtChecked(index).getTabGroupId())) {
+                .equals(
+                        TabGroupId.toOptionalToken(
+                                mModel.getTabAtChecked(index).getTabGroupId()))) {
             assert index >= 0 && index < stripTabs.length : "Not synced with TabModel.";
             mSelectedTab = stripTabs[index];
             ArrayList<Animator> animationList = new ArrayList<>();
@@ -324,7 +326,8 @@ public class GroupReorderStrategy extends ReorderStrategyBase {
         if (mModel.isTabInTabGroup(mModel.getTabByIdChecked(adjStripTab.getTabId()))) {
             // Case A: Attempt to drag past adjacent group.
             StripLayoutGroupTitle adjTitle =
-                    StripLayoutUtils.findGroupTitle(groupTitles, adjTab.getTabGroupId());
+                    StripLayoutUtils.findGroupTitle(
+                            groupTitles, TabGroupId.toOptionalToken(adjTab.getTabGroupId()));
             assert adjTitle != null : "No matching group title on the tab strip.";
             if (Math.abs(offset) <= getGroupSwapThreshold(adjTitle)) return false;
 

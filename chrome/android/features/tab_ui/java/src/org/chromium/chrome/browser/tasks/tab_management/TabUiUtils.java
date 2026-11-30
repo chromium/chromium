@@ -179,11 +179,10 @@ public class TabUiUtils {
         if (adjacentTab == null || adjacentTab.getIsPinned() != tabsToMove.get(0).getIsPinned()) {
             return TabModel.INVALID_TAB_INDEX;
         }
-        Token adjacentGroupId = adjacentTab.getTabGroupId();
+        TabGroupId adjacentGroupId = adjacentTab.getTabGroupId();
         if (adjacentGroupId == null) return adjacentIndex;
 
-        List<Tab> adjacentGroup =
-                tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(adjacentGroupId));
+        List<Tab> adjacentGroup = tabModel.getTabsInGroup(adjacentGroupId);
         if (adjacentGroup.isEmpty()) return TabModel.INVALID_TAB_INDEX;
         return toPrevious
                 ? TabGroupUtils.getFirstTabModelIndexForList(tabModel, adjacentGroup)

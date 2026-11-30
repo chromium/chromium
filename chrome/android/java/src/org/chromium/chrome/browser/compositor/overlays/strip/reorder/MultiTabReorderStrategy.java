@@ -55,7 +55,7 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
     private final List<StripLayoutTab> mUnpinnedTabs = new ArrayList<>();
     private final List<StripLayoutView> mUnpinnedViews = new ArrayList<>();
     private final HashSet<Integer> mInteractingTabIds = new HashSet<>();
-    private final HashSet<Token> mInteractingGroupIds = new HashSet<>();
+    private final HashSet<TabGroupId> mInteractingGroupIds = new HashSet<>();
     @Nullable private StripLayoutTab mPrimaryInteractingStripTab;
     private final Supplier<Boolean> mInReorderModeSupplier;
     private final Supplier<Float> mPinnedTabsBoundarySupplier;
@@ -415,14 +415,14 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
             if (tab.getIsPinned()) {
                 mPinnedTabs.add(stripTab);
             } else {
-                Token groupId = tab.getTabGroupId();
+                TabGroupId groupId = tab.getTabGroupId();
                 if (mModel.isTabInTabGroup(tab)
                         && groupId != null
                         && !mInteractingGroupIds.contains(groupId)
                         && areAllTabsInGroupSelected(groupId)) {
                     mInteractingGroupIds.add(groupId);
                     StripLayoutGroupTitle groupTitle =
-                            StripLayoutUtils.findGroupTitle(stripGroupTitles, groupId);
+                            StripLayoutUtils.findGroupTitle(stripGroupTitles, groupId.getToken());
                     if (groupTitle != null) {
                         mUnpinnedViews.add(groupTitle);
                     }
@@ -439,8 +439,8 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
         mHasMixedPinState = TriStateUtils.from(mPinnedTabs.size() > 0 && mUnpinnedTabs.size() > 0);
     }
 
-    private boolean areAllTabsInGroupSelected(Token groupId) {
-        List<Tab> tabsInGroup = mModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
+    private boolean areAllTabsInGroupSelected(TabGroupId groupId) {
+        List<Tab> tabsInGroup = mModel.getTabsInGroup(groupId);
         if (tabsInGroup.isEmpty()) return false;
         for (Tab tab : tabsInGroup) {
             if (!mModel.isTabMultiSelected(tab.getId())) {
@@ -485,14 +485,13 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
 
     private void gatherBlock(Tab primaryTab) {
         boolean isPrimaryPinned = mIsPrimaryPinned == TriState.TRUE;
-        Token destinationGroupId = primaryTab.getTabGroupId();
+        TabGroupId destinationGroupId = primaryTab.getTabGroupId();
         if (destinationGroupId != null && mInteractingGroupIds.isEmpty()) {
             int primaryTabIndexInGroup =
-                    mModel.getTabsInGroup(TabGroupId.fromOptionalToken(destinationGroupId))
-                            .indexOf(primaryTab);
+                    mModel.getTabsInGroup(destinationGroupId).indexOf(primaryTab);
             mModel.mergeListOfTabsToExistingGroup(
                     convertStripTabsToTabs(mUnpinnedTabs),
-                    TabGroupId.fromRawToken(destinationGroupId),
+                    destinationGroupId,
                     /* indexInGroup= */ primaryTabIndexInGroup,
                     /* notify= */ TabGroupMergeNotificationType.DONT_NOTIFY);
         } else {
@@ -505,9 +504,7 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
             int rightEdgeIndex = leftEdgeIndex;
             if (isTabInRetainedGroup(primaryTab)) {
                 List<Tab> primaryGroupTabs =
-                        mModel.getTabsInGroup(
-                                TabGroupId.fromOptionalToken(
-                                        assumeNonNull(primaryTab.getTabGroupId())));
+                        mModel.getTabsInGroup(assumeNonNull(primaryTab.getTabGroupId()));
                 leftPartitionIndex -= primaryGroupTabs.indexOf(primaryTab);
                 rightPartitionIndex = leftPartitionIndex + primaryGroupTabs.size() - 1;
                 leftEdgeIndex = mModel.indexOf(primaryGroupTabs.get(0));
@@ -559,7 +556,7 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
     private int gatherItemToIndex(StripLayoutTab stripTab, int targetIndex) {
         Tab tab = assumeNonNull(mModel.getTabById(stripTab.getTabId()));
         if (isTabInRetainedGroup(tab)) {
-            TabGroupId groupId = TabGroupId.fromRawToken(assumeNonNull(tab.getTabGroupId()));
+            TabGroupId groupId = assumeNonNull(tab.getTabGroupId());
             if (mModel.indexOf(tab) != targetIndex) {
                 mModel.moveGroupToIndex(groupId, targetIndex);
             }
@@ -667,7 +664,8 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
         // Case 1: Maybe drag out of non-retained group.
         if (isInNonRetainedGroup && !areEdgeAndAdjInSameGroup) {
             StripLayoutGroupTitle interactingGroupTitle =
-                    StripLayoutUtils.findGroupTitle(groupTitles, edgeTab.getTabGroupId());
+                    StripLayoutUtils.findGroupTitle(
+                            groupTitles, TabGroupId.toOptionalToken(edgeTab.getTabGroupId()));
             assumeNonNull(interactingGroupTitle);
             if (Math.abs(offset) <= getDragOutThreshold(interactingGroupTitle, towardEnd)) {
                 return false;
@@ -700,7 +698,8 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
 
         // Case 3: Interacting with an adjacent group.
         StripLayoutGroupTitle interactingGroupTitle =
-                StripLayoutUtils.findGroupTitle(groupTitles, adjTab.getTabGroupId());
+                StripLayoutUtils.findGroupTitle(
+                        groupTitles, TabGroupId.toOptionalToken(adjTab.getTabGroupId()));
         if (interactingGroupTitle == null) return false;
 
         if (interactingGroupTitle.isCollapsed() || !mInteractingGroupIds.isEmpty()) {

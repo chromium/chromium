@@ -138,15 +138,14 @@ public class GroupWindowInfo {
             @Nullable SavedTabGroup savedGroup,
             @GroupWindowState int state,
             List<Tab> localTabs) {
-        if (localTabs.isEmpty() && localGroupId != null) {
-            localTabs = getLocalTabsInGroup(localTabModel, localGroupId);
+        @Nullable TabGroupId localTabGroupId = TabGroupId.fromOptionalToken(localGroupId);
+        if (localTabs.isEmpty() && localTabGroupId != null) {
+            localTabs = getLocalTabsInGroup(localTabModel, localTabGroupId);
         }
         boolean hasLocalTabs = !localTabs.isEmpty();
         boolean existsLocally =
-                localGroupId != null
-                        && (hasLocalTabs
-                                || localTabModel.containsTabGroup(
-                                        TabGroupId.fromOptionalToken(localGroupId)));
+                localTabGroupId != null
+                        && (hasLocalTabs || localTabModel.containsTabGroup(localTabGroupId));
 
         int tabCount = resolveTabCount(localTabModel, localGroupId, localTabs, savedGroup);
         String title =
@@ -293,11 +292,11 @@ public class GroupWindowInfo {
      * @return List of tabs belonging to the group.
      */
     private static List<Tab> getLocalTabsInGroup(
-            @Nullable TabModel tabModel, @Nullable Token groupId) {
+            @Nullable TabModel tabModel, @Nullable TabGroupId groupId) {
         if (tabModel == null || groupId == null) {
             return Collections.emptyList();
         }
-        List<Tab> tabs = tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
+        List<Tab> tabs = tabModel.getTabsInGroup(groupId);
         if (tabs != null && !tabs.isEmpty()) {
             return tabs;
         }

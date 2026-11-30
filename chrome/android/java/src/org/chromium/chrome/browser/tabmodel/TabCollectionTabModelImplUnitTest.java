@@ -222,7 +222,7 @@ public class TabCollectionTabModelImplUnitTest {
                             if (groupId == null) return Collections.emptyList();
                             List<Tab> result = new ArrayList<>();
                             for (Tab t : mTabs) {
-                                if (groupId.getToken().equals(t.getTabGroupId())) {
+                                if (groupId.equals(t.getTabGroupId())) {
                                     result.add(t);
                                 }
                             }
@@ -236,7 +236,7 @@ public class TabCollectionTabModelImplUnitTest {
                             if (groupId == null) return 0;
                             int count = 0;
                             for (Tab t : mTabs) {
-                                if (groupId.getToken().equals(t.getTabGroupId())) {
+                                if (groupId.equals(t.getTabGroupId())) {
                                     count++;
                                 }
                             }
@@ -250,7 +250,7 @@ public class TabCollectionTabModelImplUnitTest {
                             int newIndex = invocation.getArgument(2);
                             List<Tab> groupTabs = new ArrayList<>();
                             for (Tab t : mTabs) {
-                                if (groupId.getToken().equals(t.getTabGroupId())) {
+                                if (groupId.equals(t.getTabGroupId())) {
                                     groupTabs.add(t);
                                 }
                             }
@@ -558,25 +558,23 @@ public class TabCollectionTabModelImplUnitTest {
 
     @Test
     public void testMergeListOfTabsToExistingGroup() {
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         MockTab tab0 = createMockTab(0, mProfile);
         MockTab tab1 = createMockTab(1, mProfile);
         MockTab tab2 = createMockTab(2, mProfile);
         MockTab tab3 = createMockTab(3, mProfile);
         MockTab tab4 = createMockTab(4, mProfile);
         MockTab tab5 = createMockTab(5, mProfile);
-        tab2.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
-        tab3.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
+        tab2.setTabGroupId(groupId);
+        tab3.setTabGroupId(groupId);
         mTabs.addAll(List.of(tab0, tab1, tab2, tab3, tab4, tab5));
 
-        when(mTabCollectionTabModelImplJni.tabGroupExists(
-                        any(), eq(TabGroupId.fromRawToken(groupId))))
-                .thenReturn(true);
+        when(mTabCollectionTabModelImplJni.tabGroupExists(any(), eq(groupId))).thenReturn(true);
 
         // Merging into a non-existent group should no-op.
         mTabModel.mergeListOfTabsToExistingGroup(
                 List.of(tab1),
-                TabGroupId.fromRawToken(new Token(9L, 9L)),
+                TabGroupId.generateNew(),
                 /* indexInGroup= */ null,
                 TabGroupMergeNotificationType.DONT_NOTIFY);
         assertEquals(List.of(tab0, tab1, tab2, tab3, tab4, tab5), mTabs);
@@ -584,7 +582,7 @@ public class TabCollectionTabModelImplUnitTest {
         // Append tab5 to the end of the existing group.
         mTabModel.mergeListOfTabsToExistingGroup(
                 List.of(tab5),
-                TabGroupId.fromRawToken(groupId),
+                groupId,
                 /* indexInGroup= */ null,
                 TabGroupMergeNotificationType.DONT_NOTIFY);
         assertEquals(groupId, tab5.getTabGroupId());
@@ -593,7 +591,7 @@ public class TabCollectionTabModelImplUnitTest {
         // Insert tab1 at index 1 in the existing group.
         mTabModel.mergeListOfTabsToExistingGroup(
                 List.of(tab1),
-                TabGroupId.fromRawToken(groupId),
+                groupId,
                 /* indexInGroup= */ 1,
                 TabGroupMergeNotificationType.DONT_NOTIFY);
         assertEquals(groupId, tab1.getTabGroupId());
@@ -1943,7 +1941,9 @@ public class TabCollectionTabModelImplUnitTest {
         stubRestoreForUndo(snapshot, restoredTab);
         doAnswer(
                         invocation -> {
-                            assertEquals(groupId, restoredTab.getTabGroupId());
+                            assertEquals(
+                                    groupId,
+                                    TabGroupId.toOptionalToken(restoredTab.getTabGroupId()));
                             return null;
                         })
                 .when(mTabModelObserver)
@@ -1955,7 +1955,7 @@ public class TabCollectionTabModelImplUnitTest {
                         snapshot, /* reselect= */ true, /* tabGroupUiActionHandler= */ null);
 
         assertArrayEquals(new int[] {105}, restoredIds);
-        assertEquals(groupId, restoredTab.getTabGroupId());
+        assertEquals(groupId, TabGroupId.toOptionalToken(restoredTab.getTabGroupId()));
         assertEquals(restoredTab, mTabModel.getCurrentTabSupplier().get());
         verify(mTabCollectionTabModelImplJni)
                 .createTabGroup(

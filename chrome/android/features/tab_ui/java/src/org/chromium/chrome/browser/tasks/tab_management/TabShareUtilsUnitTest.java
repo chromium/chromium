@@ -77,7 +77,7 @@ public class TabShareUtilsUnitTest {
         mSavedTabGroup.collaborationId = COLLABORATION_ID;
 
         when(mTabModel.getTabById(TAB_ID)).thenReturn(mTab);
-        when(mTab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         when(mTabGroupSyncService.getGroup(mLocalTabGroupId)).thenReturn(mSavedTabGroup);
 
@@ -99,7 +99,7 @@ public class TabShareUtilsUnitTest {
 
         when(mTab.getTabGroupId()).thenReturn(null);
         assertNull(TabShareUtils.getCollaborationIdOrNull(TAB_ID, mTabModel, mTabGroupSyncService));
-        when(mTab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         when(mTabGroupSyncService.getGroup(mLocalTabGroupId)).thenReturn(null);
         assertNull(TabShareUtils.getCollaborationIdOrNull(TAB_ID, mTabModel, mTabGroupSyncService));

@@ -39,7 +39,6 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Shadows;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -69,7 +68,7 @@ import java.util.function.Supplier;
 /** Unit tests for the {@link TabGroupSyncControllerImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabGroupSyncControllerImplUnitTest {
-    private static final Token TOKEN_1 = new Token(2, 3);
+    private static final TabGroupId TAB_GROUP_ID_1 = TabGroupId.generateNew();
     private static final int TAB_ID_1 = 1;
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
@@ -107,9 +106,9 @@ public class TabGroupSyncControllerImplUnitTest {
                 .addObserver(mTabGroupSyncServiceObserverCaptor.capture());
 
         // Prepare mock tab.
-        when(mTab1.getTabGroupId()).thenReturn(TOKEN_1);
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
         when(mTab1.getId()).thenReturn(TAB_ID_1);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
         when(mTabCreator.createNewTab(any(), anyString(), anyInt(), any(), anyInt()))
                 .thenReturn(mTab1);
     }
@@ -216,7 +215,7 @@ public class TabGroupSyncControllerImplUnitTest {
         assertFalse(mController.openTabGroup("empty", OpeningSource.OPENED_FROM_REVISIT_UI));
 
         SavedTabGroup openGroup = TabGroupSyncTestUtils.createSavedTabGroup();
-        openGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(TOKEN_1));
+        openGroup.localId = new LocalTabGroupId(TAB_GROUP_ID_1);
         when(mTabGroupSyncService.getGroup("open")).thenReturn(openGroup);
         assertFalse(mController.openTabGroup("open", OpeningSource.OPENED_FROM_REVISIT_UI));
 

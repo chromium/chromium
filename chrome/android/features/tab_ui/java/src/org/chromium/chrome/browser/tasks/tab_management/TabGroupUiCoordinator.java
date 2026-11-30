@@ -65,6 +65,7 @@ import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.collaboration.ServiceStatus;
 import org.chromium.components.data_sharing.DataSharingService;
 import org.chromium.components.sensitive_content.SensitiveContentFeatures;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -225,7 +226,10 @@ public class TabGroupUiCoordinator implements TabGroupUiMediator.ResetHandler, T
                                 /* highlightTabModelSupplier= */ null,
                                 tab -> {
                                     Token id = mCurrentTabGroupId.get();
-                                    return id != null && id.equals(tab.getTabGroupId());
+                                    return id != null
+                                            && id.equals(
+                                                    TabGroupId.toOptionalToken(
+                                                            tab.getTabGroupId()));
                                 },
                                 /* comparator= */ null,
                                 /* supportsMultipleModels= */ false);
@@ -347,7 +351,10 @@ public class TabGroupUiCoordinator implements TabGroupUiMediator.ResetHandler, T
     public void resetStripWithListOfTabs(@Nullable List<Tab> tabs) {
         assumeNonNull(mTabStripCoordinator);
         // Set before the list reset so the data provider's filter sees the new group.
-        mCurrentTabGroupId.set(tabs == null || tabs.isEmpty() ? null : tabs.get(0).getTabGroupId());
+        mCurrentTabGroupId.set(
+                tabs == null || tabs.isEmpty()
+                        ? null
+                        : TabGroupId.toOptionalToken(tabs.get(0).getTabGroupId()));
         mTabStripCoordinator.resetWithListOfTabs(
                 tabs, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
 

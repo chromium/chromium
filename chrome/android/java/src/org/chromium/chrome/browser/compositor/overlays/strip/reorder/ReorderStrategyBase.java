@@ -146,7 +146,7 @@ abstract class ReorderStrategyBase implements ReorderStrategy {
         // will hide the indicators for the interacting tab group until the user confirms the next
         // action. e.g delete tab group when user confirms the delete, or restore indicators back on
         // strip when user cancel the delete.
-        Token groupId = assertNonNull(tabs.get(0).getTabGroupId());
+        Token groupId = assertNonNull(tabs.get(0).getTabGroupId()).getToken();
         StripTabModelActionListener listener =
                 new StripTabModelActionListener(
                         groupId,
@@ -215,7 +215,9 @@ abstract class ReorderStrategyBase implements ReorderStrategy {
         if (stripView instanceof StripLayoutTab stripTab) {
             final Tab tab = mModel.getTabById(stripTab.getTabId());
             if (tab == null) return;
-            groupTitle = StripLayoutUtils.findGroupTitle(groupTitles, tab.getTabGroupId());
+            groupTitle =
+                    StripLayoutUtils.findGroupTitle(
+                            groupTitles, TabGroupId.toOptionalToken(tab.getTabGroupId()));
         } else {
             groupTitle = (StripLayoutGroupTitle) stripView;
         }

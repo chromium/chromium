@@ -34,7 +34,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -219,10 +218,9 @@ public class TabGroupSuggestionMessageServiceUnitTest {
     public void testGroupTabsAction() {
         List<Integer> tabIds = List.of(TAB1_ID, TAB2_ID);
         List<Tab> tabs = List.of(mTab1, mTab2);
-        Token tabGroupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.generateNew();
         when(mTab1.getTabGroupId()).thenReturn(tabGroupId);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(tabGroupId)))
-                .thenReturn(1);
+        when(mTabWindowManager.findWindowIdForTabGroup(tabGroupId)).thenReturn(1);
 
         mTabGroupSuggestionMessageService.addGroupMessageForTabs(
                 tabIds, mSuggestionLifecycleObserver);
@@ -239,8 +237,7 @@ public class TabGroupSuggestionMessageServiceUnitTest {
                         tabs, mTab1, TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
         verify(mTabGroupSuggestionMessageService).dismissMessage(any());
         verify(mSuggestionMetricsService)
-                .onSuggestionAccepted(
-                        1, GroupCreationSource.GTS_SUGGESTION, TabGroupId.fromRawToken(tabGroupId));
+                .onSuggestionAccepted(1, GroupCreationSource.GTS_SUGGESTION, tabGroupId);
     }
 
     @Test
@@ -318,7 +315,7 @@ public class TabGroupSuggestionMessageServiceUnitTest {
         // Simulate tab group ID being set.
         doAnswer(
                         ignored -> {
-                            when(mTab1.getTabGroupId()).thenReturn(Token.createRandom());
+                            when(mTab1.getTabGroupId()).thenReturn(TabGroupId.generateNew());
                             return null;
                         })
                 .when(mTabModel)

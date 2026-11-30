@@ -818,7 +818,7 @@ public class TabGridDialogMediatorUnitTest {
         mockTabsInGroup(TAB_GROUP_ID, new ArrayList<>());
         // As last tab in the group, tab1 is definitely the current tab for the dialog.
         mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         // Mock the dialog is showing and the animation source view is not null.
         mModel.set(TabGridDialogProperties.ANIMATION_SOURCE_VIEW, mView);
         mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, true);
@@ -2057,7 +2057,7 @@ public class TabGridDialogMediatorUnitTest {
         // Merge mTab2 into the current group.
         List<Tab> mergedTabs = new ArrayList<>(Arrays.asList(mTab1, mTab2));
         mockTabsInGroup(TAB_GROUP_ID, mergedTabs);
-        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         mTabGroupObserverCaptor.getValue().didMergeTabToGroup(mTab2, /* isDestinationTab= */ false);
 
@@ -2074,7 +2074,7 @@ public class TabGridDialogMediatorUnitTest {
         assertTrue(mMediator.onReset(tabGroup));
 
         // Merge a tab into a different group.
-        Token otherGroupId = new Token(3L, 4L);
+        TabGroupId otherGroupId = TabGroupId.generateNew();
         when(mTab2.getTabGroupId()).thenReturn(otherGroupId);
 
         mTabGroupObserverCaptor.getValue().didMergeTabToGroup(mTab2, /* isDestinationTab= */ false);
@@ -2459,7 +2459,7 @@ public class TabGridDialogMediatorUnitTest {
         mockTabsInGroup(tabGroupId, tabs);
         for (Tab tab : tabs) {
             when(mTabModel.isTabInTabGroup(tab)).thenReturn(true);
-            when(tab.getTabGroupId()).thenReturn(tabGroupId);
+            when(tab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(tabGroupId));
         }
     }
 

@@ -332,13 +332,11 @@ public class ChromeTabbedActivityTest {
                     }
                     Assert.assertNotNull("Tab with URL_1 not found", targetTab);
 
-                    Token groupId = targetTab.getTabGroupId();
+                    TabGroupId groupId = targetTab.getTabGroupId();
                     Assert.assertNotNull("Tab should be in a group", groupId);
 
                     if (expectedTitle != null) {
-                        Assert.assertEquals(
-                                expectedTitle,
-                                tabModel.getTabGroupTitle(TabGroupId.fromRawToken(groupId)));
+                        Assert.assertEquals(expectedTitle, tabModel.getTabGroupTitle(groupId));
                     }
                 });
     }
@@ -893,7 +891,7 @@ public class ChromeTabbedActivityTest {
         String syncId = "sync_id";
         SavedTabGroup savedTabGroup = new SavedTabGroup();
         savedTabGroup.syncId = syncId;
-        savedTabGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(tab.getTabGroupId()));
+        savedTabGroup.localId = new LocalTabGroupId(tab.getTabGroupId());
         savedTabGroup.collaborationId = "collaboration_id";
         savedTabGroup.savedTabs = List.of(savedTab);
 
@@ -951,7 +949,9 @@ public class ChromeTabbedActivityTest {
                     for (int i = 1; i < tabModel.getCount() - 1; i++) {
                         Tab curTab = tabModel.getTabAt(i);
                         Assert.assertEquals(
-                                "tabGroupId is incorrect", TAB_GROUP_ID, curTab.getTabGroupId());
+                                "tabGroupId is incorrect",
+                                TAB_GROUP_ID,
+                                TabGroupId.toOptionalToken(curTab.getTabGroupId()));
                     }
 
                     // Verify other tab group properties.
@@ -1471,7 +1471,7 @@ public class ChromeTabbedActivityTest {
     @Test
     @MediumTest
     public void testCreateNewTabGroupMenu_TabAlreadyInGroup() {
-        Token initialGroupId =
+        TabGroupId initialGroupId =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
                             Tab tab = mActivity.getActivityTab();

@@ -15,7 +15,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.transit.TransitAsserts;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DoNotBatch;
@@ -270,7 +269,7 @@ public class MultiWindowAppMenuTest {
                 .clickNewTabGroup()
                 .pressDoneToExit();
 
-        Token initialGroupId = activeGroupedPage.getTab().getTabGroupId();
+        TabGroupId initialGroupId = activeGroupedPage.getTab().getTabGroupId();
         assertNotNull(initialGroupId);
 
         RegularWebPageAppMenuFacility appMenu = activeGroupedPage.openRegularTabAppMenu();
@@ -286,15 +285,12 @@ public class MultiWindowAppMenuTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    Token mergedGroupId = activeGroupedPage.getTab().getTabGroupId();
+                    TabGroupId mergedGroupId = activeGroupedPage.getTab().getTabGroupId();
                     assertNotNull(mergedGroupId);
                     assertNotEquals(initialGroupId, mergedGroupId);
                     assertEquals(
                             3,
-                            activeGroupedPage
-                                    .getTabModel()
-                                    .getTabsInGroup(TabGroupId.fromOptionalToken(mergedGroupId))
-                                    .size());
+                            activeGroupedPage.getTabModel().getTabsInGroup(mergedGroupId).size());
                 });
         TransitAsserts.assertFinalDestinations(activeGroupedPage);
     }
@@ -320,9 +316,9 @@ public class MultiWindowAppMenuTest {
                 () -> {
                     Tab groupTab = tabs.get(0);
                     tabModel.createSingleTabGroup(groupTab);
-                    Token groupId = groupTab.getTabGroupId();
+                    TabGroupId groupId = groupTab.getTabGroupId();
                     assertNotNull(groupId);
-                    tabModel.setTabGroupTitle(TabGroupId.fromRawToken(groupId), "Grp1");
+                    tabModel.setTabGroupTitle(groupId, "Grp1");
                     tabModel.setTabsMultiSelected(
                             Set.of(tabs.get(1).getId(), tabs.get(2).getId()),
                             /* isSelected= */ true);
@@ -339,13 +335,11 @@ public class MultiWindowAppMenuTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    Token groupId = tabs.get(0).getTabGroupId();
+                    TabGroupId groupId = tabs.get(0).getTabGroupId();
                     assertNotNull(groupId);
                     assertEquals(groupId, tabs.get(1).getTabGroupId());
                     assertEquals(groupId, tabs.get(2).getTabGroupId());
-                    assertEquals(
-                            3,
-                            tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)).size());
+                    assertEquals(3, tabModel.getTabsInGroup(groupId).size());
                 });
         TransitAsserts.assertFinalDestinations(pageTabs);
     }

@@ -10,7 +10,6 @@ import static org.chromium.chrome.browser.tabmodel.TabGroupTitleUtils.UNSET_TAB_
 import android.text.TextUtils;
 import android.util.Pair;
 
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -110,9 +109,8 @@ public class LocalTabGroupMutationHelper {
             mTabModel.mergeListOfTabsToGroup(
                     tabs, rootTab, /* notify= */ TabGroupMergeNotificationType.DONT_NOTIFY);
         }
-        Token rawTabGroupId = rootTab.getTabGroupId();
-        assert rawTabGroupId != null;
-        TabGroupId tabGroupId = TabGroupId.fromRawToken(rawTabGroupId);
+        TabGroupId tabGroupId = rootTab.getTabGroupId();
+        assert tabGroupId != null;
         updateTabGroupVisuals(tabGroup, tabGroupId);
         // Remote group should start collapsed. Do this after the merge to avoid auto expand.
         mTabModel.setTabGroupCollapsed(tabGroupId, true);
@@ -401,7 +399,7 @@ public class LocalTabGroupMutationHelper {
         Tab tab = tabId == null ? null : mTabModel.getTabById(tabId);
         // Check if the tab is still attached to the same group. If not, it belongs to another
         // group. Don't touch it and rather create a new one in subsequent step.
-        return tab != null && tabGroupId.getToken().equals(tab.getTabGroupId()) ? tab : null;
+        return tab != null && tabGroupId.equals(tab.getTabGroupId()) ? tab : null;
     }
 
     private void updateTabGroupVisuals(SavedTabGroup tabGroup, TabGroupId tabGroupId) {

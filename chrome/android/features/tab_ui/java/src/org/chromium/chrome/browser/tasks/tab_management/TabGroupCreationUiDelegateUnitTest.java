@@ -29,6 +29,7 @@ import org.chromium.chrome.browser.hub.PaneManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
@@ -69,7 +70,7 @@ public class TabGroupCreationUiDelegateUnitTest {
         when(mTabModel.getTabCreator()).thenReturn(mTabCreator);
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
         mToken = Token.createRandom();
-        when(mTab.getTabGroupId()).thenReturn(mToken);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(mToken));
 
         mTabGroupCreationUiDelegate =
                 new TabGroupCreationUiDelegate(

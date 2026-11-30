@@ -9,7 +9,6 @@ import android.content.Context;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.data_sharing.DataSharingTabGroupUtils;
@@ -195,11 +194,10 @@ public class TabUngrouperImpl implements TabUngrouper {
                 listener.willPerformActionOrShowDialog(DialogType.NONE, /* willSkipDialog= */ true);
             }
             if (mIsTabGroup && !newTabsToUngroup.isEmpty()) {
-                Token tabGroupId = newTabsToUngroup.get(0).getTabGroupId();
+                TabGroupId tabGroupId = newTabsToUngroup.get(0).getTabGroupId();
                 if (tabGroupId != null
-                        && tabModel.getTabCountForGroup(TabGroupId.fromRawToken(tabGroupId))
-                                == newTabsToUngroup.size()) {
-                    tabModel.notifyWillRemoveTabGroup(TabGroupId.fromRawToken(tabGroupId));
+                        && tabModel.getTabCountForGroup(tabGroupId) == newTabsToUngroup.size()) {
+                    tabModel.notifyWillRemoveTabGroup(tabGroupId);
                 }
             }
             PassthroughTabUngrouper.doUngroupTabs(tabModel, newTabsToUngroup, mTrailing);

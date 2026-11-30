@@ -407,7 +407,7 @@ public class TabContextMenuCoordinatorUnitTest {
         when(mTabModel.getComprehensiveModel()).thenReturn(mTabList);
         mTabModel.setTabRemoverForTesting(mTabRemover);
         mTabModel.setTabCreatorForTesting(mTabCreator);
-        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         when(mTab1.getUrl()).thenReturn(EXAMPLE_URL);
         when(mTab2.getUrl()).thenReturn(EXAMPLE_URL);
         when(mTabOutsideOfGroup.getTabGroupId()).thenReturn(null);
@@ -672,7 +672,7 @@ public class TabContextMenuCoordinatorUnitTest {
     @Feature("Tab Strip Context Menu")
     @SuppressWarnings("DirectInvocationOnMock")
     public void testListMenuItems_tabInGroup_multipleTabs() {
-        when(mNonUrlTab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mNonUrlTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
         mTabModel.addTab(
                 mTab1,
                 TabModel.INVALID_TAB_INDEX,
@@ -1574,20 +1574,18 @@ public class TabContextMenuCoordinatorUnitTest {
     @Test
     @Feature("Tab Strip Context Menu")
     public void testAddToGroup_multipleTabsDifferentGroups_doesNotExcludeGroup() {
-        Token token1 = Token.createRandom();
-        Token token2 = Token.createRandom();
+        TabGroupId groupId1 = TabGroupId.generateNew();
+        TabGroupId groupId2 = TabGroupId.generateNew();
         Tab tab1 = Mockito.mock(Tab.class);
         when(tab1.getId()).thenReturn(101);
-        when(tab1.getTabGroupId()).thenReturn(token1);
+        when(tab1.getTabGroupId()).thenReturn(groupId1);
         when(tab1.getUrl()).thenReturn(EXAMPLE_URL);
         Tab tab2 = Mockito.mock(Tab.class);
         when(tab2.getId()).thenReturn(102);
-        when(tab2.getTabGroupId()).thenReturn(token2);
+        when(tab2.getTabGroupId()).thenReturn(groupId2);
         when(tab2.getUrl()).thenReturn(EXAMPLE_URL);
 
-        when(mTabModel.getAllTabGroupIds())
-                .thenReturn(
-                        Set.of(TabGroupId.fromRawToken(token1), TabGroupId.fromRawToken(token2)));
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1, groupId2));
         when(mTabModel.getTabById(101)).thenReturn(tab1);
         when(mTabModel.getTabById(102)).thenReturn(tab2);
         when(mTabModel.getCount()).thenReturn(2);
@@ -1595,12 +1593,12 @@ public class TabContextMenuCoordinatorUnitTest {
         when(mTabModel.getTabAt(1)).thenReturn(tab2);
 
         SavedTabGroup group1 = new SavedTabGroup();
-        group1.localId = new LocalTabGroupId(TabGroupId.fromRawToken(token1));
+        group1.localId = new LocalTabGroupId(groupId1);
         group1.savedTabs = List.of(new SavedTabGroupTab());
         group1.title = "Group 1";
 
         SavedTabGroup group2 = new SavedTabGroup();
-        group2.localId = new LocalTabGroupId(TabGroupId.fromRawToken(token2));
+        group2.localId = new LocalTabGroupId(groupId2);
         group2.savedTabs = List.of(new SavedTabGroupTab());
         group2.title = "Group 2";
 

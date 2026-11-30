@@ -1798,7 +1798,7 @@ public class VerticalTabListItemTouchHelperCallback extends TabListItemTouchHelp
             return DragDropResult.DRAGGED_OUT;
         }
 
-        Token currentGroupId = currentTab.getTabGroupId();
+        Token currentGroupId = TabGroupId.toOptionalToken(currentTab.getTabGroupId());
         int currentModelIndex = tabModel.indexOf(currentTab);
 
         if (currentGroupId != null && !Objects.equals(mDragStartGroupId, currentGroupId)) {

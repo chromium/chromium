@@ -333,7 +333,8 @@ public class TabReorderStrategy extends ReorderStrategyBase {
         // Case B: Maybe drag out of group.
         if (isInGroup) {
             StripLayoutGroupTitle interactingGroupTitle =
-                    StripLayoutUtils.findGroupTitle(groupTitles, curTab.getTabGroupId());
+                    StripLayoutUtils.findGroupTitle(
+                            groupTitles, TabGroupId.toOptionalToken(curTab.getTabGroupId()));
             assumeNonNull(interactingGroupTitle);
             float threshold = getDragOutThreshold(interactingGroupTitle, towardEnd);
             if (Math.abs(offset) <= threshold) return false;
@@ -350,7 +351,8 @@ public class TabReorderStrategy extends ReorderStrategyBase {
 
         assumeNonNull(adjTab);
         StripLayoutGroupTitle interactingGroupTitle =
-                StripLayoutUtils.findGroupTitle(groupTitles, adjTab.getTabGroupId());
+                StripLayoutUtils.findGroupTitle(
+                        groupTitles, TabGroupId.toOptionalToken(adjTab.getTabGroupId()));
         assumeNonNull(interactingGroupTitle);
         if (interactingGroupTitle.isCollapsed()) {
             // Case C.1: Maybe drag past collapsed group.

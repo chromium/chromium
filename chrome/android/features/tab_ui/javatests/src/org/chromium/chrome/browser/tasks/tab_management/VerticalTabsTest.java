@@ -63,7 +63,6 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.tab_groups.TabGroupColorId;
-import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.common.ContentUrlConstants;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -372,17 +371,12 @@ public class VerticalTabsTest {
 
         String testTitle = TEST_GROUP_TITLE;
         ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        selector.getCurrentModel()
-                                .setTabGroupTitle(
-                                        TabGroupId.fromRawToken(tab1.getTabGroupId()), testTitle));
+                () -> selector.getCurrentModel().setTabGroupTitle(tab1.getTabGroupId(), testTitle));
 
         CriteriaHelper.pollUiThread(
                 () ->
                         testTitle.equals(
-                                selector.getCurrentModel()
-                                        .getTabGroupTitle(
-                                                TabGroupId.fromRawToken(tab1.getTabGroupId()))),
+                                selector.getCurrentModel().getTabGroupTitle(tab1.getTabGroupId())),
                 "Tab group title should match the stored custom title.");
     }
 
@@ -401,16 +395,13 @@ public class VerticalTabsTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         selector.getCurrentModel()
-                                .setTabGroupColor(
-                                        TabGroupId.fromRawToken(tab1.getTabGroupId()),
-                                        targetColorId));
+                                .setTabGroupColor(tab1.getTabGroupId(), targetColorId));
 
         CriteriaHelper.pollUiThread(
                 () ->
                         targetColorId
                                 == selector.getCurrentModel()
-                                        .getTabGroupColor(
-                                                TabGroupId.fromRawToken(tab1.getTabGroupId())),
+                                        .getTabGroupColor(tab1.getTabGroupId()),
                 "Tab group color ID should match the stored color ID.");
     }
 
@@ -428,19 +419,13 @@ public class VerticalTabsTest {
         clickTabItemAtPosition(0);
 
         CriteriaHelper.pollUiThread(
-                () ->
-                        selector.getCurrentModel()
-                                .getTabGroupCollapsed(
-                                        TabGroupId.fromRawToken(tab1.getTabGroupId())),
+                () -> selector.getCurrentModel().getTabGroupCollapsed(tab1.getTabGroupId()),
                 "Tab group should be collapsed after clicking its header in Left Rail.");
 
         clickTabItemAtPosition(0);
 
         CriteriaHelper.pollUiThread(
-                () ->
-                        !selector.getCurrentModel()
-                                .getTabGroupCollapsed(
-                                        TabGroupId.fromRawToken(tab1.getTabGroupId())),
+                () -> !selector.getCurrentModel().getTabGroupCollapsed(tab1.getTabGroupId()),
                 "Tab group should be expanded after clicking its header in Left Rail again.");
     }
 
@@ -1107,12 +1092,10 @@ public class VerticalTabsTest {
         // (index 3).
         Journeys.mergeTabsToGroupProgrammatically(mPage, tab2, tab3);
         ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        model.setTabGroupCollapsed(
-                                TabGroupId.fromRawToken(tab2.getTabGroupId()), true));
+                () -> model.setTabGroupCollapsed(tab2.getTabGroupId(), true));
 
         CriteriaHelper.pollUiThread(
-                () -> model.getTabGroupCollapsed(TabGroupId.fromRawToken(tab2.getTabGroupId())),
+                () -> model.getTabGroupCollapsed(tab2.getTabGroupId()),
                 "Tab group should be collapsed initially.");
 
         // In the Flat RV, position 0 is tab4, position 1 is group header for tab3/tab2, position 2
@@ -1127,7 +1110,7 @@ public class VerticalTabsTest {
         // 3. Verify the tab group is automatically expanded and all 4 tabs are multi-selected.
         CriteriaHelper.pollUiThread(
                 () ->
-                        !model.getTabGroupCollapsed(TabGroupId.fromRawToken(tab2.getTabGroupId()))
+                        !model.getTabGroupCollapsed(tab2.getTabGroupId())
                                 && model.getMultiSelectedTabsCount() == 4
                                 && model.isTabMultiSelected(tab4.getId())
                                 && model.isTabMultiSelected(tab3.getId())

@@ -9,6 +9,7 @@ import androidx.annotation.ColorInt;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 
@@ -46,7 +47,7 @@ public class TabStateExtractor {
         tabState.userAgent = tab.getUserAgent();
         tabState.lastNavigationCommittedTimestampMillis =
                 tab.getLastNavigationCommittedTimestampMillis();
-        tabState.tabGroupId = tab.getTabGroupId();
+        tabState.tabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
         tabState.tabHasSensitiveContent = tab.getTabHasSensitiveContent();
         tabState.isPinned = tab.getIsPinned();
         tabState.url = tab.getUrl();

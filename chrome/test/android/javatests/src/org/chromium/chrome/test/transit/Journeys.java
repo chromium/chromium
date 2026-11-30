@@ -14,7 +14,6 @@ import android.content.Intent;
 import android.util.Pair;
 
 import org.chromium.base.Log;
-import org.chromium.base.Token;
 import org.chromium.base.test.transit.Outcome;
 import org.chromium.base.test.transit.TravelException;
 import org.chromium.build.annotations.Nullable;
@@ -562,10 +561,8 @@ public class Journeys {
     }
 
     private static List<Tab> getTabsInGroupOrSelf(TabModel tabModel, Tab tab) {
-        Token tabGroupId = tab.getTabGroupId();
-        return tabGroupId != null
-                ? tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId))
-                : List.of(tab);
+        TabGroupId tabGroupId = tab.getTabGroupId();
+        return tabGroupId != null ? tabModel.getTabsInGroup(tabGroupId) : List.of(tab);
     }
 
     /**
@@ -615,22 +612,22 @@ public class Journeys {
      * @param currentModel the TabModel containing the list of tabs that have been merged.
      */
     private static void verifyTabGroupMergeSuccessful(List<Tab> tabs, TabModel currentModel) {
-        List<Token> tabGroupIdsOfGroupedTabs = new ArrayList<>();
+        List<TabGroupId> tabGroupIdsOfGroupedTabs = new ArrayList<>();
         for (Tab tab : tabs) {
             int id = tab.getId();
             Tab tabById = runOnUiThreadBlocking(() -> currentModel.getTabById(id));
             if (tabById != null) {
-                Token tabGroupId = tabById.getTabGroupId();
+                TabGroupId tabGroupId = tabById.getTabGroupId();
                 tabGroupIdsOfGroupedTabs.add(tabGroupId);
             }
         }
 
         assert tabGroupIdsOfGroupedTabs.size() == tabs.size();
 
-        // Assert all tokens are the same.
-        Token baseToken = tabGroupIdsOfGroupedTabs.get(0);
-        for (Token token : tabGroupIdsOfGroupedTabs) {
-            assert Objects.equals(baseToken, token);
+        // Assert all group IDs are the same.
+        TabGroupId baseTabGroupId = tabGroupIdsOfGroupedTabs.get(0);
+        for (TabGroupId tabGroupId : tabGroupIdsOfGroupedTabs) {
+            assert Objects.equals(baseTabGroupId, tabGroupId);
         }
     }
 

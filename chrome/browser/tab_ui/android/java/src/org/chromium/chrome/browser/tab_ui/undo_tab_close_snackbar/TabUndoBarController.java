@@ -27,6 +27,7 @@ import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.GroupData;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshotFactory;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarManageable;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.HashSet;
 import java.util.List;
@@ -100,7 +101,7 @@ public class TabUndoBarController extends UndoBarController {
                         if (ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) return;
                         if (disableUndo(false)) return;
                         onTabsResolvedExternally(List.of(tab.getId()), /* undone= */ true);
-                        Token groupId = tab.getTabGroupId();
+                        Token groupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
                         if (groupId != null) {
                             onTabGroupRestored(groupId);
                         }

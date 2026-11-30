@@ -53,7 +53,6 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowContextImpl;
 
-import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -85,6 +84,7 @@ import org.chromium.chrome.browser.util.AndroidTaskUtils;
 import org.chromium.chrome.browser.util.BrowserUiUtils;
 import org.chromium.chrome.browser.util.PictureInPictureWindowOptions;
 import org.chromium.chrome.browser.util.WindowFeatures;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.display.DisplayAndroid;
@@ -353,7 +353,7 @@ public class ActivityTabWebContentsDelegateAndroidUnitTest {
     public void testAddNewContentsToTabGroup() {
         Tab parentTab = mock(Tab.class);
         Tab newTab = mock(Tab.class);
-        when(parentTab.getTabGroupId()).thenReturn(Token.createRandom());
+        when(parentTab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
         when(mTabCreator.createTabWithWebContents(any(), anyBoolean(), any(), anyInt(), any()))
                 .thenReturn(newTab);
         when(mTabModel.isTabInTabGroup(any())).thenReturn(true);
@@ -400,7 +400,7 @@ public class ActivityTabWebContentsDelegateAndroidUnitTest {
 
     @Test
     public void testAddNewContents_NewBackgroundTab_InTabGroup() {
-        when(mTab.getTabGroupId()).thenReturn(Token.createRandom());
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
 
         mTabWebContentsDelegateAndroid.addNewContents(
                 mWebContents,
@@ -444,7 +444,7 @@ public class ActivityTabWebContentsDelegateAndroidUnitTest {
 
     @Test
     public void testAddNewContents_NewForegroundTab_InTabGroup() {
-        when(mTab.getTabGroupId()).thenReturn(Token.createRandom());
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
 
         mTabWebContentsDelegateAndroid.addNewContents(
                 mWebContents,
@@ -466,7 +466,7 @@ public class ActivityTabWebContentsDelegateAndroidUnitTest {
 
     @Test
     public void testAddNewContents_NewPopup_InTabGroup_DoesNotUseInGroupLaunchType() {
-        when(mTab.getTabGroupId()).thenReturn(Token.createRandom());
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
 
         mTabWebContentsDelegateAndroid.addNewContents(
                 mWebContents,
@@ -488,7 +488,7 @@ public class ActivityTabWebContentsDelegateAndroidUnitTest {
 
     @Test
     public void testAddNewContents_NewWindow_InTabGroup_DoesNotUseInGroupLaunchType() {
-        when(mTab.getTabGroupId()).thenReturn(Token.createRandom());
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
 
         mTabWebContentsDelegateAndroid.addNewContents(
                 mWebContents,
@@ -512,7 +512,7 @@ public class ActivityTabWebContentsDelegateAndroidUnitTest {
     public void testAddNewContents_InTabGroup_AlreadyGrouped_DoesNotReMerge() {
         Tab parentTab = mock(Tab.class);
         Tab newTab = mock(Tab.class);
-        Token tabGroupId = Token.createRandom();
+        TabGroupId tabGroupId = TabGroupId.generateNew();
         when(parentTab.getTabGroupId()).thenReturn(tabGroupId);
         when(newTab.getTabGroupId()).thenReturn(tabGroupId);
         when(mTabCreator.createTabWithWebContents(any(), anyBoolean(), any(), anyInt(), any()))

@@ -417,7 +417,7 @@ public class TabDragHandlerBaseTest {
         assertEquals(3, multiTabDropData.windowId);
 
         Token groupId = new Token(1L, 2L);
-        when(tab1.getTabGroupId()).thenReturn(groupId);
+        when(tab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(List.of(tab1, tab2));
         when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(groupId))).thenReturn("Group");

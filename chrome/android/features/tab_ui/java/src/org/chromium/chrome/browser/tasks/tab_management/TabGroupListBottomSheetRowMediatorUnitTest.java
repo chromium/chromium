@@ -165,7 +165,7 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
     @Test
     public void testClickRow_tabsAlreadyInGroup() {
         PropertyModel model = mMediator.getModel();
-        when(mTab.getTabGroupId()).thenReturn(mToken);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(mToken));
 
         Runnable clickRunnable = model.get(TabGroupRowProperties.ROW_CLICK_RUNNABLE);
         clickRunnable.run();

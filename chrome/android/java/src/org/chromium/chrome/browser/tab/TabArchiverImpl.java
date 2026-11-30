@@ -14,7 +14,6 @@ import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
@@ -167,8 +166,8 @@ public class TabArchiverImpl implements TabArchiver {
         // Maps unique URLs to their MRU timestamp, used to declutter duplicate tabs.
         Map<GURL, Long> tabUrlToLastActiveTimestampMap =
                 createUrlToMruTimestampMap(regularTabModel);
-        // Maps unique tab group tokens to the eligibility of that group.
-        Map<Token, Boolean> tabGroupIdToArchiveEligibilityMap = new HashMap<>();
+        // Maps unique tab group IDs to the eligibility of that group.
+        Map<TabGroupId, Boolean> tabGroupIdToArchiveEligibilityMap = new HashMap<>();
 
         int maxSimultaneousArchives = mTabArchiveSettings.getMaxSimultaneousArchives();
         for (Tab tab : regularTabModel) {
@@ -256,12 +255,12 @@ public class TabArchiverImpl implements TabArchiver {
 
         List<Tab> singleTabsToClose = new ArrayList<>();
         List<Tab> archivedTabs = new ArrayList<>();
-        Set<Token> archivedTabGroupIds = new HashSet<>();
+        Set<TabGroupId> archivedTabGroupIds = new HashSet<>();
         int archivedGroupTabsCount = 0;
         // Add tabs to the archived tab model first to prevent tab loss if the operation is aborted.
         for (Tab tab : tabs) {
             // Do not add tabs that are part of tab groups to the archived tab model.
-            @Nullable Token tabGroupId = tab.getTabGroupId();
+            @Nullable TabGroupId tabGroupId = tab.getTabGroupId();
             if (tabGroupId != null) {
                 archivedTabGroupIds.add(tabGroupId);
                 archivedGroupTabsCount++;
@@ -292,9 +291,8 @@ public class TabArchiverImpl implements TabArchiver {
 
         if (mTabGroupSyncService != null) {
             int archivedTabGroups = 0;
-            for (Token tabGroupId : archivedTabGroupIds) {
-                LocalTabGroupId localTabGroupId =
-                        new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+            for (TabGroupId tabGroupId : archivedTabGroupIds) {
+                LocalTabGroupId localTabGroupId = new LocalTabGroupId(tabGroupId);
                 SavedTabGroup savedTabGroup = mTabGroupSyncService.getGroup(localTabGroupId);
                 if (savedTabGroup != null && savedTabGroup.syncId != null) {
                     mTabGroupSyncService.updateArchivalStatus(
@@ -315,14 +313,13 @@ public class TabArchiverImpl implements TabArchiver {
                 .closeTabs(
                         TabClosureParams.closeTabs(singleTabsToClose).allowUndo(false).build(),
                         /* allowDialog= */ false);
-        for (Token tabGroupId : archivedTabGroupIds) {
+        for (TabGroupId tabGroupId : archivedTabGroupIds) {
             regularTabModel
                     .getTabRemover()
                     .closeTabs(
                             assumeNonNull(
                                             TabClosureParams.forCloseTabGroup(
-                                                    regularTabModel,
-                                                    TabGroupId.fromRawToken(tabGroupId)))
+                                                    regularTabModel, tabGroupId))
                                     .hideTabGroups(true)
                                     .allowUndo(false)
                                     .build(),
@@ -543,13 +540,13 @@ public class TabArchiverImpl implements TabArchiver {
     // group pass archiving eligibility criteria.
     private boolean isGroupTabEligibleForArchive(
             TabModel regularTabModel,
-            Map<Token, Boolean> groupIdToArchiveEligibilityMap,
+            Map<TabGroupId, Boolean> groupIdToArchiveEligibilityMap,
             Map<GURL, Long> tabUrlToLastActiveTimestampMap,
             Tab tab) {
-        // Create a map between group id tokens and their archive eligibility. If a group has
-        // not been checked yet, check all related tabs and assign a status so that tabs with
-        // that group id token can be bypassed in future iterations of this checking cycle.
-        Token tabGroupId = tab.getTabGroupId();
+        // Create a map between group IDs and their archive eligibility. If a group has not been
+        // checked yet, check all related tabs and assign a status so that tabs with that group ID
+        // can be bypassed in future iterations of this checking cycle.
+        TabGroupId tabGroupId = tab.getTabGroupId();
         if (groupIdToArchiveEligibilityMap.containsKey(tabGroupId)) {
             return groupIdToArchiveEligibilityMap.get(tabGroupId);
         } else {
@@ -570,8 +567,7 @@ public class TabArchiverImpl implements TabArchiver {
             return false;
         }
 
-        List<Tab> relatedTabList =
-                regularTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tab.getTabGroupId()));
+        List<Tab> relatedTabList = regularTabModel.getTabsInGroup(tab.getTabGroupId());
         for (Tab relatedTab : relatedTabList) {
             if (!isTabEligibleForArchive(tabUrlToLastActiveTimestampMap, relatedTab)) {
                 return false;

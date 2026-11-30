@@ -14,7 +14,6 @@ import static org.chromium.chrome.browser.tab_group_sync.TabGroupSyncUtils.NEW_T
 
 import com.google.protobuf.InvalidProtocolBufferException;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.EnsuresNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -375,18 +374,11 @@ public class TabGroupSyncIntegrationTestHelper {
      */
     public void verifyGroupInfoMatchesLocalData(int index, GroupInfo expectedGroup) {
         TabModel tabModel = getTabModel();
-        Token tabGroupId = getTabGroupIdAt(index);
-        String actualTitle =
-                runOnUiThreadBlocking(
-                        () -> tabModel.getTabGroupTitle(TabGroupId.fromRawToken(tabGroupId)));
+        TabGroupId tabGroupId = getTabGroupIdAt(index);
+        String actualTitle = runOnUiThreadBlocking(() -> tabModel.getTabGroupTitle(tabGroupId));
         int actualColor =
-                runOnUiThreadBlocking(
-                        () ->
-                                tabModel.getTabGroupColorWithFallback(
-                                        TabGroupId.fromRawToken(tabGroupId)));
-        List<Tab> tabs =
-                runOnUiThreadBlocking(
-                        () -> tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId)));
+                runOnUiThreadBlocking(() -> tabModel.getTabGroupColorWithFallback(tabGroupId));
+        List<Tab> tabs = runOnUiThreadBlocking(() -> tabModel.getTabsInGroup(tabGroupId));
 
         // group details
         assertEquals(
@@ -407,19 +399,19 @@ public class TabGroupSyncIntegrationTestHelper {
         }
     }
 
-    private Token getTabGroupIdAt(int index) {
-        List<Token> tabGroupIds = getTabGroupIds();
+    private TabGroupId getTabGroupIdAt(int index) {
+        List<TabGroupId> tabGroupIds = getTabGroupIds();
         assertTrue(index < tabGroupIds.size());
         return tabGroupIds.get(index);
     }
 
-    private List<Token> getTabGroupIds() {
-        Set<Token> tabGroupIds = new HashSet<>();
+    private List<TabGroupId> getTabGroupIds() {
+        Set<TabGroupId> tabGroupIds = new HashSet<>();
         TabModel tabModel = getTabModel();
         runOnUiThreadBlocking(
                 () -> {
                     for (Tab tab : tabModel) {
-                        Token tabGroupId = tab.getTabGroupId();
+                        TabGroupId tabGroupId = tab.getTabGroupId();
                         if (tabGroupId == null) continue;
                         tabGroupIds.add(tabGroupId);
                     }

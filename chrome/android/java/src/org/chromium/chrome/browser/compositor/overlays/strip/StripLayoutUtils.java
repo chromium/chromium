@@ -92,8 +92,7 @@ public class StripLayoutUtils {
             return false;
         }
         return tabModel.isTabInTabGroup(tab)
-                && tabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(tab.getTabGroupId()))
-                        == 1;
+                && tabModel.getTabCountForGroup(tab.getTabGroupId()) == 1;
     }
 
     /**
@@ -117,8 +116,7 @@ public class StripLayoutUtils {
     public static boolean isNonTrailingTabInGroup(TabModel tabModel, StripLayoutTab stripTab) {
         Tab tab = assumeNonNull(tabModel.getTabById(stripTab.getTabId()));
         if (tabModel.isTabInTabGroup(tab)) {
-            List<Tab> relatedTabs =
-                    tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tab.getTabGroupId()));
+            List<Tab> relatedTabs = tabModel.getTabsInGroup(tab.getTabGroupId());
             Tab lastTab = relatedTabs.get(relatedTabs.size() - 1);
             return tab.getId() != lastTab.getId();
         }
@@ -207,7 +205,8 @@ public class StripLayoutUtils {
         for (int i = 0; i < stripTabs.length; ++i) {
             final StripLayoutTab stripTab = stripTabs[i];
             final Tab tab = tabModel.getTabById(stripTab.getTabId());
-            if (tab != null && tabGroupId.equals(tab.getTabGroupId())) groupedTabs.add(stripTab);
+            if (tab != null && tabGroupId.equals(TabGroupId.toOptionalToken(tab.getTabGroupId())))
+                groupedTabs.add(stripTab);
         }
         return groupedTabs;
     }

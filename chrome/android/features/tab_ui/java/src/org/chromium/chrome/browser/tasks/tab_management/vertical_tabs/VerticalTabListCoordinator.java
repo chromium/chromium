@@ -297,12 +297,12 @@ public class VerticalTabListCoordinator {
     private class VerticalTabListClickHandler implements TabListItemOnClickListenerProvider {
         @Override
         public @Nullable TabActionListener onTabGroupClicked(Tab tab) {
-            Token tabGroupId = tab.getTabGroupId();
+            TabGroupId tabGroupId = tab.getTabGroupId();
             if (tabGroupId == null) return null;
             return new TabActionListener() {
                 @Override
                 public void run(View view, int tabId, @Nullable MotionEventInfo triggeringMotion) {
-                    mMediator.toggleTabGroupExpansion(tabGroupId);
+                    mMediator.toggleTabGroupExpansion(tabGroupId.getToken());
                 }
 
                 @Override
@@ -337,7 +337,7 @@ public class VerticalTabListCoordinator {
                 Tab tab,
                 PropertyModel model,
                 Supplier<TabActionListener> defaultOverflowListenerSupplier) {
-            Token tabGroupId = tab.getTabGroupId();
+            Token tabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
             if (tabGroupId == null) {
                 return null;
             }
@@ -1370,9 +1370,7 @@ public class VerticalTabListCoordinator {
 
                         // Do not allow dragging out the last tab in a group.
                         // (To be handled when dragging out tab groups is enabled).
-                        if (tabModel.getTabCountForGroup(
-                                        TabGroupId.fromOptionalToken(tab.getTabGroupId()))
-                                == 1) {
+                        if (tabModel.getTabCountForGroup(tab.getTabGroupId()) == 1) {
                             return;
                         }
                     }

@@ -74,7 +74,6 @@ import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
-import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
@@ -559,8 +558,7 @@ public class DataSharingTabManager {
         }
         createOrManageFlow(
                 EitherGroupId.createLocalId(
-                        new LocalTabGroupId(
-                                TabGroupId.fromRawToken(assumeNonNull(tab.getTabGroupId())))),
+                        new LocalTabGroupId(assumeNonNull(tab.getTabGroupId()))),
                 entryPoint,
                 createGroupFinishedCallback);
     }
