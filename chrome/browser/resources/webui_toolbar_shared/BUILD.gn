@@ -15,6 +15,7 @@ build_webui("build") {
     "animation_tracker.ts",
     "cr_lazy_iconset.ts",
     "extension_action_id.ts",
+    "help_bubble_registration_tracker.ts",
     "icon_from_table.html.ts",
     "icon_from_table.ts",
     "icon_table.ts",

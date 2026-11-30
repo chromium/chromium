@@ -107,6 +107,11 @@ suite('ToolbarActionMixinTest', function() {
     await microtasksFinished();
   });
 
+  teardown(() => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    TrackedElementManager.setInstance(undefined);
+  });
+
   test('DefaultMethodsReturnUndefined', function() {
     const defaultEl = document.createElement('default-action');
     assertEquals(undefined, defaultEl.getElementId({id: 'test'}));
@@ -183,16 +188,26 @@ suite('ToolbarActionMixinTest', function() {
   });
 
   test('WaitsForFiniteAnimationsBeforeRegistering', async function() {
+    let layoutNowEvents = 0;
+    let registerCallsAtLayoutNow = -1;
+    element.addEventListener('layout-now', () => {
+      layoutNowEvents++;
+      registerCallsAtLayoutNow = element.registerCalls.length;
+    });
+
     const animation =
         element.animate([{opacity: 0}, {opacity: 1}], {duration: 500});
     element.state = {id: 'animated-id'};
     await microtasksFinished();
 
+    assertEquals(0, layoutNowEvents);
     assertEquals(0, element.registerCalls.length);
 
     animation.finish();
     await microtasksFinished();
 
+    assertEquals(1, layoutNowEvents);
+    assertEquals(0, registerCallsAtLayoutNow);
     assertEquals(1, element.registerCalls.length);
     assertEquals('animated-id', element.registerCalls[0]![0]);
   });
@@ -209,19 +224,66 @@ suite('ToolbarActionMixinTest', function() {
   });
 
   test('AbortsRegistrationIfDisconnectedDuringAnimation', async function() {
+    let layoutNowEvents = 0;
+    element.addEventListener('layout-now', () => {
+      layoutNowEvents++;
+    });
+
     const animation =
         element.animate([{opacity: 0}, {opacity: 1}], {duration: 500});
     element.state = {id: 'aborted-id'};
     await microtasksFinished();
     assertEquals(0, element.registerCalls.length);
 
-    // Disconnecting the element should abort registration.
+    // Disconnecting the element should abort registration and skip layout-now.
     element.remove();
 
     animation.finish();
     await microtasksFinished();
 
+    assertEquals(0, layoutNowEvents);
     assertEquals(0, element.registerCalls.length);
+
+    // Reattaching afterward registers cleanly.
+    document.body.appendChild(element);
+    await microtasksFinished();
+    assertEquals(1, layoutNowEvents);
+    assertEquals(1, element.registerCalls.length);
+    assertEquals('aborted-id', element.registerCalls[0]![0]);
+  });
+
+  test('ClearsIdAndHandlesCancelledAnimation', async function() {
+    let layoutNowEvents = 0;
+    element.addEventListener('layout-now', () => {
+      layoutNowEvents++;
+    });
+
+    const animation1 =
+        element.animate([{opacity: 0}, {opacity: 1}], {duration: 500});
+    element.state = {id: 'id-1'};
+    await microtasksFinished();
+
+    // Clearing the ID mid-animation aborts registration.
+    element.state = {id: null};
+    await microtasksFinished();
+    animation1.finish();
+    await microtasksFinished();
+    assertEquals(0, layoutNowEvents);
+    assertEquals(0, element.registerCalls.length);
+
+    // Cancelling a finite animation while connected still fires layout-now and
+    // registers the element.
+    const animation2 =
+        element.animate([{opacity: 0}, {opacity: 1}], {duration: 500});
+    element.state = {id: 'id-2'};
+    await microtasksFinished();
+    assertEquals(0, element.registerCalls.length);
+
+    animation2.cancel();
+    await microtasksFinished();
+    assertEquals(1, layoutNowEvents);
+    assertEquals(1, element.registerCalls.length);
+    assertEquals('id-2', element.registerCalls[0]![0]);
   });
 
   test('AbortsRegistrationIfStateChangesDuringAnimation', async function() {
@@ -286,5 +348,70 @@ suite('ToolbarActionMixinTest', function() {
     assertEquals(
         'Original Tooltip',
         element.adjustTooltipForHelpBubble('Original Tooltip'));
+
+    // Dropping registration on an ID change resets highlight and bubble state.
+    options.onHighlightChanged(true);
+    options.onHelpBubbleShown();
+    assertTrue(element.trackedHighlighted);
+    assertTrue(element.highlightTracker.highlighted);
+    assertTrue(element.hasHelpBubble);
+
+    element.state = {id: 'action-2'};
+    await element.updateComplete;
+    assertFalse(element.trackedHighlighted);
+    assertFalse(element.highlightTracker.highlighted);
+    assertFalse(element.hasHelpBubble);
+    await microtasksFinished();
+
+    // Disconnecting while highlighted or showing a bubble also resets state.
+    element.lastRegisterOptions.onHighlightChanged(true);
+    element.lastRegisterOptions.onHelpBubbleShown();
+    assertTrue(element.trackedHighlighted);
+    assertTrue(element.highlightTracker.highlighted);
+    assertTrue(element.hasHelpBubble);
+
+    element.remove();
+    assertFalse(element.trackedHighlighted);
+    assertFalse(element.highlightTracker.highlighted);
+    assertFalse(element.hasHelpBubble);
+  });
+
+  test('RegistersStateSetWhileDetachedBeforeFirstConnect', async function() {
+    const detachedEl = document.createElement('test-action');
+    detachedEl.state = {id: 'pre-connect-id', secondaryId: 'pre-sec'};
+    detachedEl.ensureInitialRender();
+
+    assertEquals(0, detachedEl.registerCalls.length);
+    assertEquals(0, startTrackingCalls.length);
+
+    document.body.appendChild(detachedEl);
+    await microtasksFinished();
+
+    assertEquals(1, detachedEl.registerCalls.length);
+    assertEquals('pre-connect-id', detachedEl.registerCalls[0]![0]);
+    assertEquals('pre-sec', detachedEl.registerCalls[0]![2].secondaryId);
+    assertEquals(1, startTrackingCalls.length);
+    assertEquals(detachedEl, startTrackingCalls[0]![0]);
+    assertEquals('pre-connect-id', startTrackingCalls[0]![1]);
+  });
+
+  test('UpdatesStateWhileDisconnectedBeforeReattach', async function() {
+    element.state = {id: 'action-1'};
+    await microtasksFinished();
+    assertEquals(1, element.registerCalls.length);
+    assertEquals(1, startTrackingCalls.length);
+
+    // Changing state across a same-turn detach and reattach must register the
+    // new ID once rather than firing again in Lit's queued updated() microtask.
+    element.remove();
+    element.state = {id: 'action-2', secondaryId: 'sec-2'};
+    document.body.appendChild(element);
+    await microtasksFinished();
+
+    assertEquals(1, stopTrackingCalls.length);
+    assertEquals(2, element.registerCalls.length);
+    assertEquals('action-2', element.registerCalls[1]![0]);
+    assertEquals('sec-2', element.registerCalls[1]![2].secondaryId);
+    assertEquals(2, startTrackingCalls.length);
   });
 });

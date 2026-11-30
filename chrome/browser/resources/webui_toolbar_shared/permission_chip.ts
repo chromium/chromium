@@ -12,6 +12,7 @@ import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {HelpBubbleMixinLit} from 'chrome://resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
 
 import {AnimationTracker} from './animation_tracker.js';
+import {HelpBubbleRegistrationTracker} from './help_bubble_registration_tracker.js';
 import {getCss} from './permission_chip.css.js';
 import {getHtml} from './permission_chip.html.js';
 import type {PermissionChipDelegate} from './permission_chip_delegate.js';
@@ -57,15 +58,29 @@ export class PermissionChipElement extends PermissionChipElementBase {
   accessor permissionBubblesKeyboardNavigable: boolean = false;
   protected accessor isFullyCollapsed_: boolean = true;
 
-  private isTracking_: boolean = false;
+  private registrationTracker_ = new HelpBubbleRegistrationTracker(this, {
+    getOptions: () => ({
+      onHighlightChanged: (highlighted: boolean) => {
+        this.setAnchorHighlighted_(highlighted);
+      },
+    }),
+    onReset:
+        () => {
+          this.setAnchorHighlighted_(false);
+        },
+  });
+
+  override connectedCallback() {
+    super.connectedCallback();
+    // Re-sync tracking when re-attached after a disconnect or connected after
+    // rendering while detached (no-op on initial connect if updated() already
+    // registered).
+    this.updateTracking_();
+  }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    if (this.isTracking_) {
-      this.isTracking_ = false;
-      // The HelpBubbleMixin's disconnected callback will unregister the
-      // bubbles.
-    }
+    this.registrationTracker_.onDisconnected();
   }
 
   override updated(changedProperties: PropertyValues<this>) {
@@ -127,32 +142,34 @@ export class PermissionChipElement extends PermissionChipElementBase {
   }
 
   // Dynamically start/stop tracking based on visibility. Since the chips are
-  // permanently in the DOM to support exit animations, tracking them in
-  // connectedCallback would register them immediately upon connection. This
-  // occurs before the WebUI receives its initial sync state from C++, sending
-  // Mojo messages prematurely and breaking unit tests (like Sync Enabled)
-  // that assert 0 tracked elements before sync.
+  // permanently in the DOM to support exit animations, unconditionally tracking
+  // them in connectedCallback would register them immediately upon initial
+  // connection. This occurs before the WebUI receives its initial sync state
+  // from C++, sending Mojo messages prematurely and breaking unit tests (like
+  // Sync Enabled) that assert 0 tracked elements before sync.
   private updateTracking_() {
-    const id = this.id === 'request-chip' ?
-        'PermissionChipView::kPermissionRequestChipElementId' :
-        'PermissionChipView::kIndicatorChipElementId';
-    const shouldTrack = !!(this.chipState && this.chipState.isVisible);
-    if (shouldTrack && !this.isTracking_) {
-      this.registerHelpBubble(id, this, {
-        onHighlightChanged: (highlighted: boolean) => {
-          // Manually toggle the DOM attribute to bypass Lit's asynchronous
-          // update batching, ensuring the style updates synchronously.
-          // TODO(crbug.com/502598627): Re-evaluate how big the visual flash
-          // problem is, and whether we really need to manually toggle it or
-          // if we can use a reflected Lit property.
-          this.toggleAttribute('anchor-highlighted', highlighted);
-          this.updateTabIndex_();
-        },
-      });
-      this.isTracking_ = true;
-    } else if (!shouldTrack && this.isTracking_) {
-      this.unregisterHelpBubble(id);
-      this.isTracking_ = false;
+    if (!this.chipState?.isVisible) {
+      this.registrationTracker_.sync(null);
+      return;
+    }
+    this.registrationTracker_.sync(
+        this.id === 'request-chip' ?
+            'PermissionChipView::kPermissionRequestChipElementId' :
+            'PermissionChipView::kIndicatorChipElementId');
+  }
+
+  private setAnchorHighlighted_(highlighted: boolean) {
+    if (this.hasAttribute('anchor-highlighted') === highlighted) {
+      return;
+    }
+    // Manually toggle the DOM attribute to bypass Lit's asynchronous update
+    // batching, ensuring the style updates synchronously.
+    // TODO(crbug.com/502598627): Re-evaluate how big the visual flash problem
+    // is, and whether we really need to manually toggle it or if we can use a
+    // reflected Lit property.
+    this.toggleAttribute('anchor-highlighted', highlighted);
+    if (this.hasUpdated) {
+      this.updateTabIndex_();
     }
   }
 

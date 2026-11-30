@@ -4,8 +4,9 @@
 
 import {assertNotReached} from '//resources/js/assert.js';
 import type {CrLitElement, PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
+import {HelpBubbleRegistrationTracker} from '/shared/help_bubble_registration_tracker.js';
 import type {HelpBubbleAnchor} from '/shared/toolbar_button.js';
-import {HelpBubbleAnchorMixin, HighlightTracker, setHasHelpBubble} from '/shared/toolbar_button.js';
+import {HelpBubbleAnchorMixin, HighlightTracker} from '/shared/toolbar_button.js';
 import type {HelpBubbleMixinInterface} from 'chrome://resources/cr_components/help_bubble/help_bubble_mixin_interface.js';
 
 type Constructor<T> = new (...args: any[]) => T;
@@ -58,56 +59,88 @@ export const ToolbarActionMixin =
         accessor trackedHighlighted: boolean = false;
         highlightTracker: HighlightTracker = new HighlightTracker();
 
-        private registerHelpBubbleController_: AbortController|null = null;
-        // Set when HelpBubbleMixin has dropped this element's help bubble
-        // registrations due to a disconnect, and they must be re-registered
-        // when the element is re-attached.
-        private needsReregistrationOnConnect_: boolean = false;
+        private registrationTracker_ = new HelpBubbleRegistrationTracker(this, {
+          beforeRegister: (signal: AbortSignal): Promise<void>| void => {
+            const animations = this.getAnimations().filter(animation => {
+              const timing = animation.effect?.getTiming();
+              if (!timing) {
+                return true;
+              }
+              // Ignore infinite animations (e.g. pulsing for IPH).
+              return timing.iterations !== Infinity &&
+                  timing.duration !== Infinity;
+            });
+
+            // Ensure responsive toolbar controls have been laid out before
+            // registering with TrackedElementManager, which synchronously reads
+            // getBoundingClientRect().
+            if (animations.length === 0) {
+              this.fire('layout-now');
+              return;
+            }
+
+            // Wait for any animations to complete, so button is in final
+            // location.
+            return Promise.all(animations.map(a => a.finished))
+                .catch(
+                    () => {
+                        // Ignore animation cancellation.
+                    })
+                .then(() => {
+                  if (!signal.aborted && this.isConnected) {
+                    this.fire('layout-now');
+                  }
+                });
+          },
+          getOptions: () => ({
+            secondaryId: this.getSecondaryElementId(),
+            onHighlightChanged:
+                (highlighted: boolean) => {
+                  this.highlightTracker.onHighlightChanged(highlighted);
+                  this.trackedHighlighted = highlighted;
+                },
+            onHelpBubbleShown:
+                () => {
+                  this.hasHelpBubble = true;
+                },
+            // Another anchor registered on `this` (e.g. ExtensionElement's
+            // pinned-by-default IPH) may still have an open help bubble.
+            onHelpBubbleHidden:
+                () => {
+                  this.hasHelpBubble = this.isHelpBubbleShowing();
+                },
+          }),
+          onReset:
+              () => {
+                this.highlightTracker.onHighlightChanged(false);
+                this.trackedHighlighted = false;
+                this.hasHelpBubble = this.isHelpBubbleShowing();
+              },
+        });
 
         override connectedCallback() {
           super.connectedCallback();
-          if (this.needsReregistrationOnConnect_) {
-            this.needsReregistrationOnConnect_ = false;
-            this.abortPendingRegistration_();
-            const id = this.state ? this.getElementId(this.state) : undefined;
-            if (id) {
-              this.registerHelpBubble_(id);
-            }
-          }
+          // Re-sync registration when re-attached after a disconnect or
+          // connected after rendering while detached (no-op on initial connect
+          // if updated() already started registration).
+          this.updateHelpBubbleRegistration_();
         }
 
         override disconnectedCallback() {
           super.disconnectedCallback();
-          this.abortPendingRegistration_();
-          this.needsReregistrationOnConnect_ = true;
-        }
-
-        private abortPendingRegistration_() {
-          if (this.registerHelpBubbleController_) {
-            this.registerHelpBubbleController_.abort();
-            this.registerHelpBubbleController_ = null;
-          }
+          this.registrationTracker_.onDisconnected();
         }
 
         override updated(changedProperties: PropertyValues<this>) {
           super.updated(changedProperties);
-
           if (changedProperties.has('state')) {
-            const oldState = changedProperties.get('state');
-            const oldId = oldState ? this.getElementId(oldState) : undefined;
-            const newId =
-                this.state ? this.getElementId(this.state) : undefined;
-
-            if (oldId !== newId) {
-              this.abortPendingRegistration_();
-              if (oldId) {
-                this.unregisterHelpBubble(oldId);
-              }
-              if (newId) {
-                this.registerHelpBubble_(newId);
-              }
-            }
+            this.updateHelpBubbleRegistration_();
           }
+        }
+
+        private updateHelpBubbleRegistration_() {
+          this.registrationTracker_.sync(
+              this.state ? (this.getElementId(this.state) ?? null) : null);
         }
 
         /**
@@ -124,52 +157,6 @@ export const ToolbarActionMixin =
          */
         getSecondaryElementId(): string|undefined {
           return undefined;
-        }
-
-        private async registerHelpBubble_(newId: string) {
-          this.needsReregistrationOnConnect_ = false;
-          this.registerHelpBubbleController_ = new AbortController();
-          const signal = this.registerHelpBubbleController_.signal;
-
-          const animations = this.getAnimations().filter(animation => {
-            const timing = animation.effect?.getTiming();
-            if (!timing) {
-              return true;
-            }
-            // Ignore infinite animations (e.g. pulsing for IPH).
-            return timing.iterations !== Infinity &&
-                timing.duration !== Infinity;
-          });
-
-          // Wait for any animations to complete, so button is in final
-          // location.
-          if (animations.length > 0) {
-            try {
-              await Promise.all(animations.map(a => a.finished));
-            } catch (e) {
-              // Ignore animation cancellation.
-            }
-          }
-
-          if (signal.aborted) {
-            return;
-          }
-
-          // Ensure responsive toolbar controls have been laid out before
-          // registering with TrackedElementManager, which synchronously reads
-          // getBoundingClientRect().
-          this.fire('layout-now');
-
-          this.registerHelpBubble(newId, this, {
-            secondaryId: this.getSecondaryElementId(),
-            onHighlightChanged: (highlighted: boolean) => {
-              this.highlightTracker.onHighlightChanged(highlighted);
-              this.trackedHighlighted = highlighted;
-            },
-            onHelpBubbleShown: () => setHasHelpBubble(this, true),
-            onHelpBubbleHidden: () => setHasHelpBubble(this, false),
-          });
-          this.registerHelpBubbleController_ = null;
         }
 
         // Delegate focus to the internal button element. Custom elements do not

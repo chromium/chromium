@@ -145,6 +145,7 @@ suite('ToolbarAppTest', () => {
 
   let startTrackingCalls: Array<[HTMLElement, string]> = [];
   let stopTrackingCalls: HTMLElement[] = [];
+  let activeTracked = new Map<HTMLElement, string>();
   let highlightCallbacks = new Map<string, (highlighted: boolean) => void>();
 
   const mockManager = {
@@ -152,12 +153,14 @@ suite('ToolbarAppTest', () => {
         (element: HTMLElement, nativeId: string,
          options?: {onHighlightChanged?: (highlighted: boolean) => void}) => {
           startTrackingCalls.push([element, nativeId]);
+          activeTracked.set(element, nativeId);
           if (options?.onHighlightChanged) {
             highlightCallbacks.set(nativeId, options.onHighlightChanged);
           }
         },
     stopTracking: (element: HTMLElement) => {
       stopTrackingCalls.push(element);
+      activeTracked.delete(element);
     },
     notifyElementActivated: (_element: HTMLElement) => {},
   };
@@ -167,6 +170,7 @@ suite('ToolbarAppTest', () => {
 
     startTrackingCalls = [];
     stopTrackingCalls = [];
+    activeTracked = new Map();
     highlightCallbacks = new Map();
     TrackedElementManager.setInstance(mockManager as any);
 
@@ -394,8 +398,11 @@ suite('ToolbarAppTest', () => {
     document.body.appendChild(app);
     await microtasksFinished();
 
-    // Verify it is not initialized yet (since it's waiting for Mojo update)
-    assertEquals(10, startTrackingCalls.length);
+    // Verify it is not initialized yet (since it's waiting for Mojo update).
+    // Existing location-bar children synchronously re-track on appendChild(app)
+    // and stop tracking in the microtask when app renders `nothing`.
+    assertEquals(0, startTrackingCalls.length - stopTrackingCalls.length);
+    assertEquals(0, activeTracked.size);
     assertEquals(
         1, browserProxy.toolbarUIHandler.getCallCount('onPageInitialized'));
 
@@ -403,7 +410,10 @@ suite('ToolbarAppTest', () => {
     browserProxy.fireToolbarStateListener([], createMockToolbarState());
     await microtasksFinished();
 
-    assertEquals(19, startTrackingCalls.length);
+    assertEquals(9, startTrackingCalls.length - stopTrackingCalls.length);
+    assertEquals(9, activeTracked.size);
+    assertTrue(
+        Array.from(activeTracked.values()).includes('kOmniboxElementId'));
     assertEquals(
         2, browserProxy.toolbarUIHandler.getCallCount('onPageInitialized'));
   });

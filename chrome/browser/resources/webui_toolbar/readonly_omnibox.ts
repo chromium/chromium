@@ -352,6 +352,11 @@ export class ReadonlyOmniboxElement extends CrLitElement {
     this.focusRequestHandle_ = this.browserProxy_.addFocusRequestListener(
         this.onFocusRequest.bind(this));
     document.addEventListener('selectionchange', this.onSelectionChangeBound_);
+    // super.connectedCallback() ensures the initial render has completed, so
+    // `this.$.textInput` is ready to track on both initial connect and
+    // reconnect.
+    this.trackedElementManager_.startTracking(
+        this.$.textInput, 'kOmniboxElementId');
   }
 
   override disconnectedCallback() {
@@ -414,8 +419,6 @@ export class ReadonlyOmniboxElement extends CrLitElement {
     textInput.addEventListener(
         'compositionend', this.onInputCompositionend_.bind(this));
 
-    this.trackedElementManager_.startTracking(
-        this.$.textInput, 'kOmniboxElementId');
     textInput.role = 'textbox';
     textInput.ariaLabel = this.getAriaLabel_();
     textInput.ariaAutoComplete = 'both';
