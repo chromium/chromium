@@ -5,15 +5,21 @@
 #include "chrome/browser/enterprise/connectors/reporting/event_initiator_utils.h"
 
 #include <optional>
+#include <string>
 
 #include "base/files/file_path.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/download/download_test_file_activity_observer.h"
+#include "chrome/browser/enterprise/connectors/reporting/extension_actor_attribution_metrics.h"
+#include "chrome/browser/enterprise/connectors/reporting/extension_actor_tracker.h"
+#include "chrome/browser/extensions/api/debugger/debugger_api.h"
 #include "chrome/browser/extensions/api/tabs/tabs_api.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
+#include "chrome/browser/policy/dm_token_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -22,6 +28,9 @@
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_source.h"
 #include "components/enterprise/connectors/core/features.h"
+#include "components/enterprise/connectors/core/reporting_constants.h"
+#include "components/enterprise/connectors/core/reporting_test_utils.h"
+#include "components/policy/core/common/cloud/dm_token.h"
 #include "components/safe_browsing/core/common/proto/csd.pb.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/web_contents.h"
@@ -57,6 +66,14 @@ class EventInitiatorUtilsBrowserTest : public InProcessBrowserTest {
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
     ASSERT_TRUE(embedded_test_server()->Start());
+    // `ExtensionActorTracker` only tracks the tabs of a profile that reports
+    // security events. Only download events are enabled: installing an
+    // extension would otherwise report an event, and reporting needs a client
+    // ID that these tests do not have.
+    policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
+    test::SetOnSecurityEventReporting(
+        browser()->GetProfile()->GetPrefs(), /*enabled=*/true,
+        /*enabled_event_names=*/{kKeyDangerousDownloadEvent});
   }
 
  protected:
@@ -164,9 +181,73 @@ IN_PROC_BROWSER_TEST_F(EventInitiatorUtilsBrowserTest,
   EXPECT_EQ(extension->id(), extension_info->id());
 }
 
+// An extension can click a link on a web page through `chrome.debugger`. The
+// page is the request initiator of the download that this starts, so the
+// download is attributed to the extension that was acting on the tab when the
+// download was checked.
+IN_PROC_BROWSER_TEST_F(EventInitiatorUtilsBrowserTest,
+                       DebuggerClickedDownloadIsAttributed) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+  // The link targets a file that is served with
+  // "Content-Disposition: attachment".
+  ASSERT_TRUE(
+      content::ExecJs(web_contents(),
+                      "document.body.innerHTML = "
+                      "'<a id=link href=/download-test3.gif>Download</a>';"));
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Test").AddAPIPermission("debugger").Build();
+  const std::string debuggee = base::StringPrintf(
+      R"({"tabId": %d})",
+      extensions::ExtensionTabUtil::GetTabId(web_contents()));
+
+  auto attach = base::MakeRefCounted<extensions::DebuggerAttachFunction>();
+  attach->set_extension(extension.get());
+  ASSERT_TRUE(extensions::api_test_utils::RunFunction(
+      attach.get(), base::StringPrintf(R"([%s, "1.3"])", debuggee.c_str()),
+      browser()->GetProfile()))
+      << attach->GetError();
+
+  content::DownloadTestObserverTerminal observer(
+      download_manager(), /*wait_count=*/1,
+      content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_FAIL);
+  auto send_command =
+      base::MakeRefCounted<extensions::DebuggerSendCommandFunction>();
+  send_command->set_extension(extension.get());
+  const std::string click_link = base::StringPrintf(
+      R"([%s, "Runtime.evaluate", )"
+      R"({"expression": "document.getElementById('link').click();"}])",
+      debuggee.c_str());
+  ASSERT_TRUE(extensions::api_test_utils::RunFunction(
+      send_command.get(), click_link, browser()->GetProfile()))
+      << send_command->GetError();
+  observer.WaitForFinished();
+
+  download::DownloadItem* download = GetOnlyDownload();
+  ASSERT_TRUE(download);
+  // The page requested the download, not the extension.
+  EXPECT_EQ(url::Origin::Create(embedded_test_server()->base_url()),
+            download->GetRequestInitiator());
+  base::HistogramTester histogram_tester;
+  std::optional<ExtensionInfo> extension_info =
+      GetExtensionInitiatorInfo(download);
+  ASSERT_TRUE(extension_info.has_value());
+  EXPECT_EQ(extension->id(), extension_info->id());
+  histogram_tester.ExpectUniqueSample(
+      kExtensionActorLookupDownloadResultHistogram,
+      ExtensionDownloadAttributionSignal::kDownloadActor, 1);
+
+  auto detach = base::MakeRefCounted<extensions::DebuggerDetachFunction>();
+  detach->set_extension(extension.get());
+  EXPECT_TRUE(extensions::api_test_utils::RunFunction(
+      detach.get(), base::StringPrintf("[%s]", debuggee.c_str()),
+      browser()->GetProfile()));
+}
+
 // "Save page as" on a page that an extension navigated to is the user's
 // action. The save replays the initiator of that navigation, so the extension
-// is the request initiator of the download, but it is not attributed.
+// is the request initiator of the download, and it is still the tab's actor,
+// but the download is not attributed.
 IN_PROC_BROWSER_TEST_F(EventInitiatorUtilsBrowserTest,
                        SavingExtensionNavigatedPageIsNotAttributed) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
@@ -191,6 +272,8 @@ IN_PROC_BROWSER_TEST_F(EventInitiatorUtilsBrowserTest,
   download::DownloadItem* download = GetOnlyDownload();
   ASSERT_TRUE(download);
   EXPECT_EQ(extension->origin(), download->GetRequestInitiator());
+  EXPECT_EQ(extension->id(),
+            ExtensionActorTracker::GetActiveActor(web_contents()));
   EXPECT_FALSE(GetExtensionInitiatorInfo(download).has_value());
 }
 

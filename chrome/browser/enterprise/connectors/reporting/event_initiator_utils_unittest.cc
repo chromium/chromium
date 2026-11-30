@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -23,6 +24,7 @@
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/ui/test_support/mock_event_dispatcher.h"
+#include "chrome/browser/enterprise/connectors/reporting/download_extension_actor_data.h"
 #include "chrome/browser/enterprise/connectors/reporting/extension_actor_attribution_metrics.h"
 #include "chrome/browser/enterprise/connectors/reporting/extension_actor_tracker.h"
 #include "chrome/browser/extensions/api/downloads/downloads_api.h"
@@ -52,7 +54,6 @@
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/download_item_utils.h"
-#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_contents_factory.h"
@@ -94,9 +95,10 @@ constexpr char kExtensionName[] = "Test Extension";
 constexpr char kExtensionVersion[] = "1.2.3";
 constexpr char kConversationId[] = "test-conversation-id";
 constexpr char kTriggeringContextId[] = "test-triggering-context-id";
+constexpr char kDownloadUrl[] = "https://example.com/file.zip";
 
 // A download item whose request initiator and download source can be set.
-// `content::FakeDownloadItem` supports neither.
+// `content::FakeDownloadItem` supports neither. Its URL is `kDownloadUrl`.
 class TestDownloadItem : public testing::NiceMock<download::MockDownloadItem> {
  public:
   explicit TestDownloadItem(
@@ -106,10 +108,12 @@ class TestDownloadItem : public testing::NiceMock<download::MockDownloadItem> {
     ON_CALL(*this, GetRequestInitiator())
         .WillByDefault(testing::ReturnRef(request_initiator_));
     ON_CALL(*this, GetDownloadSource()).WillByDefault(testing::Return(source));
+    ON_CALL(*this, GetUrlChain()).WillByDefault(testing::ReturnRef(url_chain_));
   }
 
  private:
   std::optional<url::Origin> request_initiator_;
+  std::vector<GURL> url_chain_{GURL(kDownloadUrl)};
 };
 
 }  // namespace
@@ -161,6 +165,28 @@ class EventInitiatorUtilsTest : public testing::Test {
                                                    source);
     content::DownloadItemUtils::AttachInfoForTesting(item.get(), &profile_,
                                                      web_contents);
+    return item;
+  }
+
+  // Creates a download from `web_contents`, and saves the extension acting on
+  // the tab on navigation and renderer-initiated downloads like
+  // `ChromeDownloadManagerDelegate` does: the actor is recorded when the
+  // download is checked, and attached once the item exists.
+  std::unique_ptr<TestDownloadItem> StartDownload(
+      content::WebContents* web_contents,
+      std::optional<url::Origin> request_initiator =
+          url::Origin::Create(GURL("https://example.com")),
+      download::DownloadSource source = download::DownloadSource::NAVIGATION) {
+    if (source == download::DownloadSource::NAVIGATION ||
+        source == download::DownloadSource::FROM_RENDERER) {
+      ExtensionActorTracker::RecordPendingDownload(
+          web_contents, GURL(kDownloadUrl),
+          /*content_initiated=*/source ==
+              download::DownloadSource::FROM_RENDERER);
+    }
+    auto item =
+        CreateDownload(std::move(request_initiator), web_contents, source);
+    ExtensionActorTracker::TagDownload(item.get());
     return item;
   }
 
@@ -388,64 +414,64 @@ TEST_F(EventInitiatorUtilsTest, WebRequestInitiatorIsNotAnExtensionSignal) {
 }
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-// A download from a tab with an active extension actor is not attributed yet,
-// but the signal is recorded.
-TEST_F(EventInitiatorUtilsTest, TabActorIsRecordedNotAttributed) {
+// A download that an extension starts by acting on a web page is attributed to
+// the extension that was acting on the tab when the download was checked, even
+// if the user has taken over the tab since.
+TEST_F(EventInitiatorUtilsTest, DownloadActorIsAttributed) {
+  base::HistogramTester histogram_tester;
+  InstallExtension(ManifestLocation::kInternal,
+                   extensions::Extension::FROM_WEBSTORE);
   content::WebContents* web_contents =
       web_contents_factory_.CreateWebContents(&profile_);
   ExtensionActorTracker::SetActiveActor(web_contents, kExtensionId,
                                         "Runtime.evaluate");
+  auto item = StartDownload(web_contents);
+  // The user takes over the tab before the download is reported.
+  ExtensionActorTracker::ClearActiveActor(web_contents);
 
-  base::HistogramTester histogram_tester;
-  auto item = CreateDownload(url::Origin::Create(GURL("https://example.com")),
-                             web_contents);
-  EXPECT_FALSE(GetExtensionInitiatorInfo(item.get()).has_value());
+  std::optional<ExtensionInfo> extension_info =
+      GetExtensionInitiatorInfo(item.get());
+
+  ASSERT_TRUE(extension_info.has_value());
+  EXPECT_EQ(kExtensionId, extension_info->id());
+  EXPECT_EQ(kExtensionName, extension_info->name());
+  EXPECT_EQ(kExtensionVersion, extension_info->version());
+  EXPECT_EQ(ExtensionInfo::INTERNAL, extension_info->install_location());
+  EXPECT_TRUE(extension_info->is_from_store());
+
   histogram_tester.ExpectUniqueSample(
       kExtensionActorLookupDownloadResultHistogram,
-      ExtensionDownloadAttributionSignal::kTabActor, 1);
+      ExtensionDownloadAttributionSignal::kDownloadActor, 1);
 }
 
-// The tab actor is still found when the download has no frame id, e.g. after
-// the primary page changed.
-TEST_F(EventInitiatorUtilsTest, TabActorIsRecordedWithoutFrameId) {
+// The tab's current actor is not used: an extension that acts on the tab after
+// the download was checked did not start it.
+TEST_F(EventInitiatorUtilsTest, ActorAfterDownloadStartIsNotAttributed) {
   content::WebContents* web_contents =
       web_contents_factory_.CreateWebContents(&profile_);
+  auto item = StartDownload(web_contents);
   ExtensionActorTracker::SetActiveActor(web_contents, kExtensionId,
                                         "Runtime.evaluate");
 
   base::HistogramTester histogram_tester;
-  TestDownloadItem item(url::Origin::Create(GURL("https://example.com")));
-  content::DownloadItemUtils::AttachInfo(&item, &profile_, web_contents,
-                                         content::GlobalRenderFrameHostId());
-  EXPECT_FALSE(GetExtensionInitiatorInfo(&item).has_value());
-  histogram_tester.ExpectUniqueSample(
-      kExtensionActorLookupDownloadResultHistogram,
-      ExtensionDownloadAttributionSignal::kTabActor, 1);
-}
-
-// The built-in PDF Viewer is never the tab's actor, so a download from a tab
-// where only it acted has no extension signal.
-TEST_F(EventInitiatorUtilsTest, PdfViewerIsNotATabActorSignal) {
-  content::WebContents* web_contents =
-      web_contents_factory_.CreateWebContents(&profile_);
-  ExtensionActorTracker::SetActiveActor(
-      web_contents, extension_misc::kPdfExtensionId, "tabs.update");
-
-  base::HistogramTester histogram_tester;
-  auto item = CreateDownload(url::Origin::Create(GURL("https://example.com")),
-                             web_contents);
   EXPECT_FALSE(GetExtensionInitiatorInfo(item.get()).has_value());
   histogram_tester.ExpectUniqueSample(
       kExtensionActorLookupDownloadResultHistogram,
       ExtensionDownloadAttributionSignal::kNone, 1);
 }
 
-TEST_F(EventInitiatorUtilsTest, TabWithoutActorIsNotAnExtensionSignal) {
+// The built-in PDF Viewer navigates the links a user clicks in a PDF. The
+// tracker ignores it, so no actor is saved on a download that it starts.
+TEST_F(EventInitiatorUtilsTest, PdfViewerDownloadActorIsNotAttributed) {
+  base::HistogramTester histogram_tester;
   content::WebContents* web_contents =
       web_contents_factory_.CreateWebContents(&profile_);
+  ExtensionActorTracker::SetActiveActor(
+      web_contents, extension_misc::kPdfExtensionId, "tabs.update");
+  auto item = StartDownload(web_contents,
+                            extensions::Extension::CreateOriginFromExtensionId(
+                                extension_misc::kPdfExtensionId));
 
-  base::HistogramTester histogram_tester;
-  auto item = CreateDownload(/*request_initiator=*/std::nullopt, web_contents);
   EXPECT_FALSE(GetExtensionInitiatorInfo(item.get()).has_value());
   histogram_tester.ExpectUniqueSample(
       kExtensionActorLookupDownloadResultHistogram,
@@ -453,8 +479,8 @@ TEST_F(EventInitiatorUtilsTest, TabWithoutActorIsNotAnExtensionSignal) {
 }
 
 // Signals are checked in order: chrome.downloads, then request initiator,
-// then tab actor. Only the strongest is recorded, and it decides which
-// extension is attributed.
+// then the actor saved when the download was checked. Only the strongest is
+// recorded, and it decides which extension is attributed.
 TEST_F(EventInitiatorUtilsTest, StrongestDownloadSignalWins) {
   InstallExtension(ManifestLocation::kInternal,
                    extensions::Extension::FROM_WEBSTORE);
@@ -469,7 +495,10 @@ TEST_F(EventInitiatorUtilsTest, StrongestDownloadSignalWins) {
 
   {
     base::HistogramTester histogram_tester;
-    auto item = CreateDownload(initiator_origin, web_contents);
+    auto item = StartDownload(web_contents, initiator_origin);
+    // The actor was saved on the download, so each stronger signal below wins
+    // over a signal that is present.
+    ASSERT_EQ(kExtensionId, DownloadExtensionActorData::Get(item.get()));
     std::optional<ExtensionInfo> extension_info =
         GetExtensionInitiatorInfo(item.get());
     ASSERT_TRUE(extension_info.has_value());
@@ -480,7 +509,8 @@ TEST_F(EventInitiatorUtilsTest, StrongestDownloadSignalWins) {
   }
   {
     base::HistogramTester histogram_tester;
-    auto item = CreateDownload(initiator_origin, web_contents);
+    auto item = StartDownload(web_contents, initiator_origin);
+    ASSERT_EQ(kExtensionId, DownloadExtensionActorData::Get(item.get()));
     new extensions::DownloadedByExtension(item.get(), kExtensionId,
                                           kExtensionName);
     std::optional<ExtensionInfo> extension_info =
@@ -492,15 +522,15 @@ TEST_F(EventInitiatorUtilsTest, StrongestDownloadSignalWins) {
         ExtensionDownloadAttributionSignal::kDownloadedByExtension, 1);
   }
   {
-    // A download started from browser UI is not attributed by its request
-    // initiator, which leaves the tab actor as the strongest signal.
+    // A download started from browser UI is attributed neither by its request
+    // initiator nor by the tab's actor, which is not saved for it.
     base::HistogramTester histogram_tester;
-    auto item = CreateDownload(initiator_origin, web_contents,
-                               download::DownloadSource::CONTEXT_MENU);
+    auto item = StartDownload(web_contents, initiator_origin,
+                              download::DownloadSource::CONTEXT_MENU);
     EXPECT_FALSE(GetExtensionInitiatorInfo(item.get()).has_value());
     histogram_tester.ExpectUniqueSample(
         kExtensionActorLookupDownloadResultHistogram,
-        ExtensionDownloadAttributionSignal::kTabActor, 1);
+        ExtensionDownloadAttributionSignal::kNone, 1);
   }
 }
 #endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)

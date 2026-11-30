@@ -3075,9 +3075,12 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="Started via chrome.downloads API"/>
   <int value="2"
       label="(Obsolete) Request initiator is a chrome-extension:// origin"/>
-  <int value="3" label="Originating tab has an active extension actor"/>
+  <int value="3"
+      label="(Obsolete) Originating tab has an active extension actor"/>
   <int value="4"
       label="Navigation/renderer download from a chrome-extension:// origin"/>
+  <int value="5"
+      label="Extension was acting on the tab when the download was checked"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/reporting/extension_actor_attribution_metrics.h:ExtensionDownloadAttributionSignal) -->

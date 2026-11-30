@@ -48,6 +48,7 @@
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) && \
     BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/enterprise/connectors/reporting/download_extension_actor_data.h"
 #include "chrome/browser/enterprise/connectors/reporting/extension_actor_tracker.h"
 #endif
 
@@ -195,29 +196,6 @@ std::optional<extensions::ExtensionId> GetExtensionIdFromRequestInitiator(
   }
   return initiator->host();
 }
-
-// Returns the strongest extension signal on a download that is not attributed
-// to an extension. Used for metrics only: the tab's actor does not attribute
-// the download yet. `download` must not be null.
-ExtensionDownloadAttributionSignal ClassifyUnattributedDownload(
-    download::DownloadItem* download) {
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-  // TODO(crbug.com/570065942): Prefer the actor at download start once it is
-  // snapshotted onto the `DownloadItem`. The tab's current actor can differ
-  // from it: the actor may have been set, cleared or replaced since the
-  // download started.
-  // Use the original WebContents: the actor is per-tab state and can outlive
-  // the primary page that started the download.
-  content::WebContents* web_contents =
-      content::DownloadItemUtils::GetOriginalWebContents(download);
-  if (web_contents &&
-      ExtensionActorTracker::GetActiveActor(web_contents).has_value()) {
-    return ExtensionDownloadAttributionSignal::kTabActor;
-  }
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-
-  return ExtensionDownloadAttributionSignal::kNone;
-}
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 bool CanIncludeDeviceInfoForReporting(
@@ -324,9 +302,9 @@ std::optional<ExtensionInfo> GetExtensionInitiatorInfo(
   // A download that extension content requested another way, e.g. by
   // navigating to the file. No name was saved when it started.
   // TODO(crbug.com/554183135): Download warning bypass events also look up the
-  // initiator here, so they name the extension that started the download (for
-  // both `DownloadedByExtension` and this fallback). Revisit whether
-  // user-bypassed events should omit the initiator.
+  // initiator here, so they name the extension that started the download
+  // (whichever signal identifies it). Revisit whether user-bypassed events
+  // should omit the initiator.
   if (std::optional<extensions::ExtensionId> extension_id =
           GetExtensionIdFromRequestInitiator(download)) {
     base::UmaHistogramEnumeration(
@@ -335,12 +313,25 @@ std::optional<ExtensionInfo> GetExtensionInitiatorInfo(
     return BuildExtensionInfo(browser_context, *extension_id);
   }
 
-  // TODO(crbug.com/570065942): A download an extension triggers by acting on a
-  // web page (e.g. clicking a link from a content script or through
-  // `chrome.debugger`) has a web or empty request initiator and is not
-  // attributed yet.
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+  // A download that an extension started by acting on a web page, e.g. by
+  // clicking a link through `chrome.debugger` or from a script that it ran in
+  // the page. The page is its request initiator, so the extension is identified
+  // by the actor that `ExtensionActorTracker` saved on the download instead.
+  // The tab's current actor is not used: it may have been set, cleared or
+  // replaced since the download was checked. The saved actor is never the
+  // built-in PDF Viewer, which the tracker ignores.
+  if (std::optional<extensions::ExtensionId> actor_id =
+          DownloadExtensionActorData::Get(download)) {
+    base::UmaHistogramEnumeration(
+        kExtensionActorLookupDownloadResultHistogram,
+        ExtensionDownloadAttributionSignal::kDownloadActor);
+    return BuildExtensionInfo(browser_context, *actor_id);
+  }
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+
   base::UmaHistogramEnumeration(kExtensionActorLookupDownloadResultHistogram,
-                                ClassifyUnattributedDownload(download));
+                                ExtensionDownloadAttributionSignal::kNone);
   return std::nullopt;
 #else
   return std::nullopt;

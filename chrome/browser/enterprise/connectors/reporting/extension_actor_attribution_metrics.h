@@ -12,7 +12,7 @@ namespace enterprise_connectors {
 inline constexpr char kExtensionActorTrackerClearedHistogram[] =
     "Enterprise.ExtensionActorAttribution.Tracker.Cleared";
 inline constexpr char kExtensionActorLookupDownloadResultHistogram[] =
-    "Enterprise.ExtensionActorAttribution.Lookup.Download.Result2";
+    "Enterprise.ExtensionActorAttribution.Lookup.Download.Result3";
 inline constexpr char kExtensionActorLookupWebContentsResultHistogram[] =
     "Enterprise.ExtensionActorAttribution.Lookup.WebContents.Result";
 
@@ -54,12 +54,8 @@ enum class ExtensionActorAttributionResult {
 
 // The strongest signal identifying the extension behind a download. Signals
 // are checked in the order `kDownloadedByExtension`,
-// `kExtensionRequestInitiator`, `kTabActor`, and the first match is recorded.
-// Buckets name the signal that was present, not whether it produced
-// attribution, so they keep their meaning as more signals start being used.
-// Currently `kDownloadedByExtension` and `kExtensionRequestInitiator` produce
-// attribution; `kTabActor` sizes the downloads an extension drives through a
-// web page (crbug.com/570065942).
+// `kExtensionRequestInitiator`, `kDownloadActor`, and the first match is
+// recorded. The download is attributed to the extension that it identifies.
 //
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
@@ -74,14 +70,21 @@ enum class ExtensionDownloadAttributionSignal {
   // was a `chrome-extension://` origin, including downloads started from
   // browser UI. `kExtensionRequestInitiator` replaces it.
 
-  // The originating tab has an active extension actor.
-  kTabActor = 3,
+  // 3 is deprecated. It was recorded when the originating tab had an active
+  // extension actor at lookup time, which did not attribute the download.
+  // `kDownloadActor` replaces it.
+
   // A navigation or renderer-initiated download whose request initiator is a
   // `chrome-extension://` origin, e.g. an extension page navigated to the file.
   // Reloads, back/forward navigations and the built-in PDF Viewer are not
   // counted.
   kExtensionRequestInitiator = 4,
-  kMaxValue = kExtensionRequestInitiator,
+  // A navigation or renderer-initiated download that was checked while an
+  // extension (other than the built-in PDF Viewer) was acting on the
+  // originating tab, e.g. the extension clicked a link on a web page
+  // (`DownloadExtensionActorData::Get()`).
+  kDownloadActor = 5,
+  kMaxValue = kDownloadActor,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:ExtensionDownloadAttributionSignal)
 
