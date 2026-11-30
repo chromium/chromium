@@ -888,6 +888,14 @@ public abstract class BrowserServicesIntentDataProvider {
     }
 
     /**
+     * Returns whether this launch asks to open the Tabbed CCT tab switcher directly instead of
+     * loading a URL.
+     */
+    public boolean shouldOpenTabSwitcherOnLaunch() {
+        return false;
+    }
+
+    /**
      * @return The {@link CustomTabIntentDataHolder} for this provider, or null if not applicable.
      */
     public @Nullable CustomTabIntentDataHolder getCustomTabIntentDataHolder() {

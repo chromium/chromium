@@ -2783,6 +2783,71 @@ public class CustomTabIntentDataProviderTest {
         assertFalse(providerWithoutPackage.isTabbedCctEnabled());
     }
 
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.TABBED_CCT_IF_ALLOWED_BY_EMBEDDER,
+        ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER
+    })
+    public void isTabbedCctEnabled_disableAppTabRetentionExtra_returnsFalse() {
+        Intent intent = createTabbedCctIntent();
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ALLOWED_BY_EMBEDDER, true);
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_DISABLE_APP_TAB_RETENTION, true);
+        CustomTabIntentDataProvider provider =
+                new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        assertFalse(provider.isTabbedCctEnabled());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER)
+    public void isTabbedCctEnabled_partialCustomTab_returnsFalse() {
+        Intent intent = createTabbedCctIntent();
+        setIsTrustedCustomTab(intent);
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        intent.putExtra(CustomTabsIntent.EXTRA_INITIAL_ACTIVITY_HEIGHT_PX, 400);
+        CustomTabIntentDataProvider provider =
+                new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        assertTrue(provider.isPartialCustomTab());
+        assertFalse(provider.isTabbedCctEnabled());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER)
+    public void shouldOpenTabSwitcherOnLaunch_gatedByTabbedCctEligibilityAndSurvivesParcel() {
+        Intent enabledIntent = createTabbedCctIntent();
+        enabledIntent.putExtra(
+                CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        enabledIntent.putExtra(
+                CustomTabIntentDataProvider.EXTRA_TABBED_CCT_OPEN_TAB_SWITCHER, true);
+        CustomTabIntentDataProvider provider =
+                new CustomTabIntentDataProvider(enabledIntent, mContext, COLOR_SCHEME_LIGHT);
+        assertTrue(provider.shouldOpenTabSwitcherOnLaunch());
+
+        Parcel parcel = Parcel.obtain();
+        CustomTabIntentDataHolder restoredHolder;
+        try {
+            provider.getCustomTabIntentDataHolder().writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            restoredHolder = CustomTabIntentDataHolder.CREATOR.createFromParcel(parcel);
+        } finally {
+            parcel.recycle();
+        }
+        CustomTabIntentDataProvider restoredProvider =
+                new CustomTabIntentDataProvider(
+                        new Intent(), mContext, COLOR_SCHEME_LIGHT, restoredHolder);
+        assertTrue(restoredProvider.shouldOpenTabSwitcherOnLaunch());
+
+        Intent optedOutIntent = createTabbedCctIntent();
+        optedOutIntent.putExtra(
+                CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        optedOutIntent.putExtra(
+                CustomTabIntentDataProvider.EXTRA_TABBED_CCT_OPEN_TAB_SWITCHER, true);
+        optedOutIntent.putExtra(CustomTabIntentDataProvider.EXTRA_DISABLE_APP_TAB_RETENTION, true);
+        CustomTabIntentDataProvider optedOutProvider =
+                new CustomTabIntentDataProvider(optedOutIntent, mContext, COLOR_SCHEME_LIGHT);
+        assertFalse(optedOutProvider.shouldOpenTabSwitcherOnLaunch());
+    }
+
     private int getOibStateForType(int type) {
         if (type == CustomTabsUiType.AUTH_TAB) {
             Intent intent = new Intent(Intent.ACTION_VIEW);

@@ -2536,6 +2536,13 @@ public abstract class ChromeFeatureList {
     public static final StringCachedFeatureParam sTabStorageSqlitePrototypePhase =
             newStringCachedFeatureParam(TAB_STORAGE_SQLITE_PROTOTYPE, "phase", "");
 
+    public static final BooleanCachedFeatureParam sTabbedCctEnableSearchBar =
+            newBooleanCachedFeatureParam(
+                    TABBED_CCT_IF_ENABLED_BY_EMBEDDER, "enable_search_bar", true);
+    public static final BooleanCachedFeatureParam sTabbedCctShowExpiryBanner =
+            newBooleanCachedFeatureParam(
+                    TABBED_CCT_IF_ENABLED_BY_EMBEDDER, "show_expiry_banner", false);
+
     public static final IntCachedFeatureParam
             sTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs =
                     newIntCachedFeatureParam(
@@ -2674,6 +2681,8 @@ public abstract class ChromeFeatureList {
                     sStartSurfaceReturnTimeTabletSecs,
                     sTabStorageSqlitePrototypePhase,
                     sTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs,
+                    sTabbedCctEnableSearchBar,
+                    sTabbedCctShowExpiryBanner,
                     sTipsSelfServiceAlwaysShowOptInPromo,
                     sTipsSelfServiceResetFeatureTipShown,
                     sTouchToSearchCalloutIph,

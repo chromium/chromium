@@ -184,6 +184,10 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
     // TODO(crbug.com/583449770): Use the definition from AndroidX once it is ready.
     public static final String EXTRA_TABBED_CCT_ACCOUNT_ID =
             "androidx.browser.customtabs.extra.EXTRA_TABBED_CCT_ACCOUNT_ID";
+    public static final String EXTRA_TABBED_CCT_OPEN_TAB_SWITCHER =
+            "androidx.browser.customtabs.extra.EXTRA_TABBED_CCT_OPEN_TAB_SWITCHER";
+    public static final String EXTRA_DISABLE_APP_TAB_RETENTION =
+            "androidx.browser.customtabs.extra.EXTRA_DISABLE_APP_TAB_RETENTION";
 
     /** Extra that defines the initial background color (RGB color stored as an integer). */
     public static final String EXTRA_INITIAL_BACKGROUND_COLOR =
@@ -731,6 +735,12 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
                             intent, EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, false));
             builder.setTabbedCctAccountId(
                     IntentUtils.safeGetStringExtra(intent, EXTRA_TABBED_CCT_ACCOUNT_ID));
+            builder.setTabbedCctOpenTabSwitcher(
+                    IntentUtils.safeGetBooleanExtra(
+                            intent, EXTRA_TABBED_CCT_OPEN_TAB_SWITCHER, false));
+            builder.setDisableAppTabRetention(
+                    IntentUtils.safeGetBooleanExtra(
+                            intent, EXTRA_DISABLE_APP_TAB_RETENTION, false));
             // The default behavior is that the PCCT's height is resizable.
             @ActivityHeightResizeBehavior
             int activityHeightResizeBehavior =
@@ -2164,6 +2174,8 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
         if (isOffTheRecord()
                 || getActivityType() != ActivityType.CUSTOM_TAB
                 || isAuthTab()
+                || isPartialCustomTab()
+                || mDataHolder.mDisableAppTabRetention
                 || (TextUtils.isEmpty(getClientPackageName())
                         && TextUtils.isEmpty(getClientPackageNameIdentitySharing()))) {
             return false;
@@ -2183,6 +2195,11 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
     @Override
     public @Nullable String getTabbedCctAccountId() {
         return mDataHolder.mTabbedCctAccountId;
+    }
+
+    @Override
+    public boolean shouldOpenTabSwitcherOnLaunch() {
+        return isTabbedCctEnabled() && mDataHolder.mTabbedCctOpenTabSwitcher;
     }
 
     @Override

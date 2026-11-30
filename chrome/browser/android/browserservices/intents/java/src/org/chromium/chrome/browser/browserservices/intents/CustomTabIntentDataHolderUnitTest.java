@@ -116,6 +116,8 @@ public class CustomTabIntentDataHolderUnitTest {
         assertFalse(restored.mTabbedCctAllowedByEmbedder);
         assertFalse(restored.mTabbedCctEnabledByEmbedder);
         assertNull(restored.mTabbedCctAccountId);
+        assertFalse(restored.mTabbedCctOpenTabSwitcher);
+        assertFalse(restored.mDisableAppTabRetention);
         assertNull(restored.mAuthRedirectScheme);
         assertNull(restored.mAuthRedirectHost);
         assertNull(restored.mAuthRedirectPath);
@@ -299,6 +301,8 @@ public class CustomTabIntentDataHolderUnitTest {
                         .setTabbedCctAllowedByEmbedder(true)
                         .setTabbedCctEnabledByEmbedder(true)
                         .setTabbedCctAccountId("account-123")
+                        .setTabbedCctOpenTabSwitcher(true)
+                        .setDisableAppTabRetention(true)
                         .setAuthRedirectScheme("myscheme")
                         .setAuthRedirectHost("auth.example.com")
                         .setAuthRedirectPath("/callback")
@@ -424,6 +428,8 @@ public class CustomTabIntentDataHolderUnitTest {
         assertTrue(restored.mTabbedCctAllowedByEmbedder);
         assertTrue(restored.mTabbedCctEnabledByEmbedder);
         assertEquals("account-123", restored.mTabbedCctAccountId);
+        assertTrue(restored.mTabbedCctOpenTabSwitcher);
+        assertTrue(restored.mDisableAppTabRetention);
         assertEquals("myscheme", restored.mAuthRedirectScheme);
         assertEquals("auth.example.com", restored.mAuthRedirectHost);
         assertEquals("/callback", restored.mAuthRedirectPath);
