@@ -166,6 +166,7 @@ void HistoryUiFaviconRequestHandlerImpl::RequestFromGoogleServer(
           "sync (with no custom passphrase) is enabled."
         data: "Page URL and desired icon size."
         destination: GOOGLE_OWNED_SERVICE
+        legacy_api_url: "https://t0.gstatic.com/faviconV2"
       }
       policy {
         cookies_allowed: NO
