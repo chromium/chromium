@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <limits>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/byte_size.h"
@@ -19,10 +20,41 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/profiler/sample_metadata.h"
+#include "base/rand_util.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/synchronization/lock.h"
 #include "base/system/sys_info.h"
 #include "base/time/time.h"
+
+namespace {
+
+// Records `min` and `max_after_min` Available memory, in MB and as a
+// percentage of `total_physical_memory`, in histograms prefixed with
+// `histogram_prefix`. Percentages are skipped if `total_physical_memory` is
+// zero.
+void RecordAvailableMemoryExtremes(std::string_view histogram_prefix,
+                                   base::ByteSize min,
+                                   base::ByteSize max_after_min,
+                                   base::ByteSize total_physical_memory) {
+  base::UmaHistogramMemoryLargeMB(
+      base::StrCat({histogram_prefix, "MinAvailableMemoryMB"}), min);
+  base::UmaHistogramMemoryLargeMB(
+      base::StrCat({histogram_prefix, "MaxAvailableMemoryAfterMinMB"}),
+      max_after_min);
+  if (!total_physical_memory.is_zero()) {
+    base::UmaHistogramPercentage(
+        base::StrCat({histogram_prefix, "MinAvailableMemoryPercent"}),
+        base::saturated_cast<int>(min.InBytes() * 100 /
+                                  total_physical_memory.InBytes()));
+    base::UmaHistogramPercentage(
+        base::StrCat({histogram_prefix, "MaxAvailableMemoryAfterMinPercent"}),
+        base::saturated_cast<int>(max_after_min.InBytes() * 100 /
+                                  total_physical_memory.InBytes()));
+  }
+}
+
+}  // namespace
 
 SystemMemoryListMetricsProvider::SystemMemoryListMetricsProvider(
     base::TimeDelta sampling_interval,
@@ -69,6 +101,43 @@ void SystemMemoryListMetricsProvider::OnRecordingDisabled() {
     exhausted_interval_recording_thread_ = std::nullopt;
     exhausted_interval_thread_delegate_.Reset();
   }
+}
+
+void SystemMemoryListMetricsProvider::ProvideCurrentSessionData(
+    metrics::ChromeUserMetricsExtension* uma_proto) {
+  // Called once per UMA record, just before its histograms are snapshotted.
+  // Emit nothing if no recording window ended during the record.
+  std::optional<AvailableMemoryExtremes> extremes;
+  {
+    base::AutoLock auto_lock(lock_);
+    num_ended_windows_ = 0;
+    extremes = std::exchange(sampled_window_extremes_, std::nullopt);
+  }
+  if (extremes.has_value()) {
+    RecordAvailableMemoryExtremes("Memory.SystemMemoryLists.PerRecord.",
+                                  extremes->min, extremes->max_after_min,
+                                  extremes->total_physical_memory);
+  }
+}
+
+void SystemMemoryListMetricsProvider::OnRecordingWindowEnded(
+    const AvailableMemoryExtremes& extremes) {
+  RecordAvailableMemoryExtremes("Memory.SystemMemoryLists.", extremes.min,
+                                extremes.max_after_min,
+                                extremes.total_physical_memory);
+
+  // Reservoir sampling: the n-th window replaces the sampled window with
+  // probability 1/n, so that each of the n windows is sampled with probability
+  // 1/n.
+  base::AutoLock auto_lock(lock_);
+  if (ShouldSampleEndedWindow(++num_ended_windows_)) {
+    sampled_window_extremes_ = extremes;
+  }
+}
+
+bool SystemMemoryListMetricsProvider::ShouldSampleEndedWindow(
+    int window_number) {
+  return base::RandIntInclusive(1, window_number) == 1;
 }
 
 NTSTATUS SystemMemoryListMetricsProvider::GetSystemMemoryListInformation(
@@ -340,27 +409,10 @@ void SystemMemoryListMetricsProvider::ExhaustedIntervalThreadDelegate::Run() {
             "Memory.SystemMemoryLists.MaxModifiedPageCount",
             base::saturated_cast<int>(max_modified_pages), 1, 500000000, 75);
 
-        const base::ByteSize min_available_memory =
-            kPageSize * min_available_pages;
-        const base::ByteSize max_available_memory_after_min =
-            kPageSize * max_available_pages_after_min;
-        base::UmaHistogramMemoryLargeMB(
-            "Memory.SystemMemoryLists.MinAvailableMemoryMB",
-            min_available_memory);
-        base::UmaHistogramMemoryLargeMB(
-            "Memory.SystemMemoryLists.MaxAvailableMemoryAfterMinMB",
-            max_available_memory_after_min);
-        if (!total_physical_memory.is_zero()) {
-          base::UmaHistogramPercentage(
-              "Memory.SystemMemoryLists.MinAvailableMemoryPercent",
-              base::saturated_cast<int>(min_available_memory.InBytes() * 100 /
-                                        total_physical_memory.InBytes()));
-          base::UmaHistogramPercentage(
-              "Memory.SystemMemoryLists.MaxAvailableMemoryAfterMinPercent",
-              base::saturated_cast<int>(
-                  max_available_memory_after_min.InBytes() * 100 /
-                  total_physical_memory.InBytes()));
-        }
+        outer_->OnRecordingWindowEnded(
+            {.min = kPageSize * min_available_pages,
+             .max_after_min = kPageSize * max_available_pages_after_min,
+             .total_physical_memory = total_physical_memory});
 
         int priority_number = 1;
         for (uintptr_t standby_page_count :

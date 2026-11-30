@@ -8,18 +8,25 @@
 
 #include <ntstatus.h>
 
+#include <utility>
+#include <vector>
+
 #include "base/byte_size.h"
+#include "base/containers/flat_set.h"
 #include "base/metrics/metrics_hashes.h"
 #include "base/profiler/metadata_recorder.h"
 #include "base/profiler/sample_metadata.h"
+#include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_amount_of_physical_memory_override.h"
 #include "base/test/task_environment.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/metrics_proto/chrome_user_metrics_extension.pb.h"
 
 namespace {
 constexpr char kZeroMemoryListHistogramName[] =
@@ -72,6 +79,37 @@ constexpr char kMaxAvailableMemoryAfterMinPercentHistogramName[] =
     "Memory.SystemMemoryLists.MaxAvailableMemoryAfterMinPercent";
 constexpr char kStandbyListCountHistogramName[] =
     "Memory.SystemMemoryLists.StandbyPageCount";
+constexpr char kPerRecordMinAvailableMemoryMBHistogramName[] =
+    "Memory.SystemMemoryLists.PerRecord.MinAvailableMemoryMB";
+constexpr char kPerRecordMinAvailableMemoryPercentHistogramName[] =
+    "Memory.SystemMemoryLists.PerRecord.MinAvailableMemoryPercent";
+constexpr char kPerRecordMaxAvailableMemoryAfterMinMBHistogramName[] =
+    "Memory.SystemMemoryLists.PerRecord.MaxAvailableMemoryAfterMinMB";
+constexpr char kPerRecordMaxAvailableMemoryAfterMinPercentHistogramName[] =
+    "Memory.SystemMemoryLists.PerRecord.MaxAvailableMemoryAfterMinPercent";
+
+// Duration of recording windows in tests that use
+// ReportAvailableMiBAndEndWindow().
+constexpr base::TimeDelta kTestRecordingInterval = base::Milliseconds(500);
+
+// Returns a getter action that reports `available_mib` MiB of Available
+// memory.
+auto ReportAvailableMiB(uintptr_t available_mib) {
+  return [available_mib](SYSTEM_MEMORY_LIST_INFORMATION& info) -> NTSTATUS {
+    info = SYSTEM_MEMORY_LIST_INFORMATION{0};
+    info.FreePageCount = available_mib * 256;
+    return STATUS_SUCCESS;
+  };
+}
+
+// Same as ReportAvailableMiB(), but sleeps for `kTestRecordingInterval` first
+// so that the current recording window ends on this sample.
+auto ReportAvailableMiBAndEndWindow(uintptr_t available_mib) {
+  return [available_mib](SYSTEM_MEMORY_LIST_INFORMATION& info) -> NTSTATUS {
+    base::PlatformThread::Sleep(kTestRecordingInterval);
+    return ReportAvailableMiB(available_mib)(info);
+  };
+}
 
 constexpr char kStandbyListByPriorityCatString[] =
     "Memory.SystemMemoryLists.StandbyPageCountByPriority.";
@@ -91,13 +129,33 @@ class TestSystemMemoryListMetricsProvider
       : SystemMemoryListMetricsProvider(sampling_interval, recording_interval),
         getter_(getter) {}
 
+  // Makes the provider sample the n-th window that ends after the last
+  // ProvideCurrentSessionData() call if n is in `window_numbers`, instead of
+  // picking windows at random.
+  void SetSampledWindowNumbers(base::flat_set<int> window_numbers) {
+    sampled_window_numbers_ = std::move(window_numbers);
+  }
+
+  // Window numbers passed to ShouldSampleEndedWindow(). Read only while the
+  // sampling thread is stopped.
+  const std::vector<int>& ended_window_numbers() const {
+    return ended_window_numbers_;
+  }
+
  private:
   NTSTATUS GetSystemMemoryListInformation(
       SYSTEM_MEMORY_LIST_INFORMATION& memory_list_info) override {
     return getter_->Get(memory_list_info);
   }
 
+  bool ShouldSampleEndedWindow(int window_number) override {
+    ended_window_numbers_.push_back(window_number);
+    return sampled_window_numbers_.contains(window_number);
+  }
+
   const base::raw_ref<MemoryListInfoGetter> getter_;
+  base::flat_set<int> sampled_window_numbers_;
+  std::vector<int> ended_window_numbers_;
 };
 
 class MockMemoryListInfoGetter : public MemoryListInfoGetter {
@@ -112,6 +170,7 @@ class WinSystemMemoryListMetricsProviderTest : public testing::Test {
   MockMemoryListInfoGetter getter_;
   base::RunLoop run_loop_;
   base::HistogramTester histogram_tester_;
+  metrics::ChromeUserMetricsExtension uma_proto_;
 };
 
 // Verifies that we correctly set an empty memory list as exhausted.
@@ -431,4 +490,174 @@ TEST_F(WinSystemMemoryListMetricsProviderTest,
                                        65 * kPagesPerMiB, 1);
   histogram_tester_.ExpectUniqueSample(kMaxModifiedListCountHistogramName,
                                        960 * kPagesPerMiB, 1);
+}
+
+// Verifies that the per-record histograms are emitted only from
+// ProvideCurrentSessionData(), with the extremes of the sampled recording
+// window, and only once for the windows that ended since the previous call.
+TEST_F(WinSystemMemoryListMetricsProviderTest,
+       PerRecordHistogramsEmitSampledWindowOnce) {
+  base::test::ScopedAmountOfPhysicalMemoryOverride physical_memory_override(
+      base::GiB(16));
+
+  EXPECT_CALL(getter_, Get(testing::_))
+      // Window 1: min = 100 MiB, max after min = 2400 MiB.
+      .WillOnce(ReportAvailableMiB(3200))
+      .WillOnce(ReportAvailableMiB(100))
+      .WillOnce(ReportAvailableMiB(2400))
+      .WillOnce(ReportAvailableMiBAndEndWindow(1200))
+      // Window 2: min = 200 MiB (1%), max after min = 3000 MiB (18%). The
+      // pre-trough peak (4000 MiB) is ignored.
+      .WillOnce(ReportAvailableMiB(4000))
+      .WillOnce(ReportAvailableMiB(200))
+      .WillOnce(ReportAvailableMiB(3000))
+      .WillOnce(ReportAvailableMiBAndEndWindow(1000))
+      // Window 3: min = 500 MiB, max after min = 700 MiB.
+      .WillOnce(ReportAvailableMiB(500))
+      .WillOnce(ReportAvailableMiBAndEndWindow(700))
+      .WillOnce(
+          [quit_closure = run_loop_.QuitClosure()](
+              SYSTEM_MEMORY_LIST_INFORMATION& memory_list_info) -> NTSTATUS {
+            quit_closure.Run();
+            return STATUS_ACCESS_DENIED;
+          })
+      .WillRepeatedly(testing::Return(STATUS_ACCESS_DENIED));
+
+  TestSystemMemoryListMetricsProvider sampler(base::Milliseconds(1),
+                                              kTestRecordingInterval, getter_);
+  // Window 2 replaces window 1, and window 3 does not replace window 2.
+  sampler.SetSampledWindowNumbers({1, 2});
+  sampler.OnRecordingEnabled();
+  run_loop_.Run();
+  sampler.OnRecordingDisabled();
+  EXPECT_THAT(sampler.ended_window_numbers(), testing::ElementsAre(1, 2, 3));
+
+  // The 30-second histograms hold one sample per window, which can't be paired
+  // within a record.
+  histogram_tester_.ExpectTotalCount(kMinAvailableMemoryMBHistogramName, 3);
+  histogram_tester_.ExpectTotalCount(kMaxAvailableMemoryAfterMinMBHistogramName,
+                                     3);
+  // Nothing is emitted per record until ProvideCurrentSessionData().
+  histogram_tester_.ExpectTotalCount(
+      kPerRecordMinAvailableMemoryMBHistogramName, 0);
+
+  sampler.ProvideCurrentSessionData(&uma_proto_);
+  histogram_tester_.ExpectUniqueSample(
+      kPerRecordMinAvailableMemoryMBHistogramName, 200, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kPerRecordMaxAvailableMemoryAfterMinMBHistogramName, 3000, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kPerRecordMinAvailableMemoryPercentHistogramName, 1, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kPerRecordMaxAvailableMemoryAfterMinPercentHistogramName, 18, 1);
+
+  // No window ended since the previous call: nothing is emitted.
+  sampler.ProvideCurrentSessionData(&uma_proto_);
+  histogram_tester_.ExpectTotalCount(
+      kPerRecordMinAvailableMemoryMBHistogramName, 1);
+  histogram_tester_.ExpectTotalCount(
+      kPerRecordMaxAvailableMemoryAfterMinMBHistogramName, 1);
+  histogram_tester_.ExpectTotalCount(
+      kPerRecordMinAvailableMemoryPercentHistogramName, 1);
+  histogram_tester_.ExpectTotalCount(
+      kPerRecordMaxAvailableMemoryAfterMinPercentHistogramName, 1);
+}
+
+// Verifies that each record only reports windows that ended during that
+// record, that window numbers restart at 1 in each record, and that windows
+// that ended before OnRecordingDisabled(), which precedes the closing of the
+// last record at shutdown, are reported.
+TEST_F(WinSystemMemoryListMetricsProviderTest,
+       PerRecordHistogramsResetBetweenRecords) {
+  base::RunLoop first_record_run_loop;
+  base::RunLoop second_record_run_loop;
+  base::WaitableEvent first_record_closed;
+
+  EXPECT_CALL(getter_, Get(testing::_))
+      // Record 1, window A: min = 500 MiB, max after min = 800 MiB.
+      .WillOnce(ReportAvailableMiB(500))
+      .WillOnce(ReportAvailableMiBAndEndWindow(800))
+      // Wait until record 1 is closed. If this wait ends a window by itself,
+      // record 2 has two windows and the last one is sampled.
+      .WillOnce([quit_closure = first_record_run_loop.QuitClosure(),
+                 &first_record_closed](
+                    SYSTEM_MEMORY_LIST_INFORMATION& info) -> NTSTATUS {
+        quit_closure.Run();
+        first_record_closed.Wait();
+        return ReportAvailableMiB(8000)(info);
+      })
+      // Record 2, last window: min = 300 MiB, max after min = 600 MiB.
+      .WillOnce(ReportAvailableMiB(300))
+      .WillOnce(ReportAvailableMiBAndEndWindow(600))
+      .WillOnce(
+          [quit_closure = second_record_run_loop.QuitClosure()](
+              SYSTEM_MEMORY_LIST_INFORMATION& memory_list_info) -> NTSTATUS {
+            quit_closure.Run();
+            return STATUS_ACCESS_DENIED;
+          })
+      .WillRepeatedly(testing::Return(STATUS_ACCESS_DENIED));
+
+  TestSystemMemoryListMetricsProvider sampler(base::Milliseconds(1),
+                                              kTestRecordingInterval, getter_);
+  // Sample the last window of each record.
+  sampler.SetSampledWindowNumbers({1, 2});
+  sampler.OnRecordingEnabled();
+
+  first_record_run_loop.Run();
+  sampler.ProvideCurrentSessionData(&uma_proto_);
+  histogram_tester_.ExpectUniqueSample(
+      kPerRecordMinAvailableMemoryMBHistogramName, 500, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kPerRecordMaxAvailableMemoryAfterMinMBHistogramName, 800, 1);
+  first_record_closed.Signal();
+
+  second_record_run_loop.Run();
+  sampler.OnRecordingDisabled();
+  sampler.ProvideCurrentSessionData(&uma_proto_);
+  histogram_tester_.ExpectTotalCount(
+      kPerRecordMinAvailableMemoryMBHistogramName, 2);
+  histogram_tester_.ExpectBucketCount(
+      kPerRecordMinAvailableMemoryMBHistogramName, 300, 1);
+  histogram_tester_.ExpectTotalCount(
+      kPerRecordMaxAvailableMemoryAfterMinMBHistogramName, 2);
+  histogram_tester_.ExpectBucketCount(
+      kPerRecordMaxAvailableMemoryAfterMinMBHistogramName, 600, 1);
+
+  // The first window of record 2 is window number 1 again.
+  ASSERT_GE(sampler.ended_window_numbers().size(), 2u);
+  EXPECT_EQ(1, sampler.ended_window_numbers()[0]);
+  EXPECT_EQ(1, sampler.ended_window_numbers()[1]);
+}
+
+// Verifies that nothing is emitted per record when no recording window ended.
+TEST_F(WinSystemMemoryListMetricsProviderTest,
+       PerRecordHistogramsNotEmittedWithoutEndedWindow) {
+  EXPECT_CALL(getter_, Get(testing::_))
+      .WillOnce(ReportAvailableMiB(100))
+      .WillOnce(ReportAvailableMiB(200))
+      .WillOnce(
+          [quit_closure = run_loop_.QuitClosure()](
+              SYSTEM_MEMORY_LIST_INFORMATION& memory_list_info) -> NTSTATUS {
+            quit_closure.Run();
+            return STATUS_ACCESS_DENIED;
+          })
+      .WillRepeatedly(testing::Return(STATUS_ACCESS_DENIED));
+
+  TestSystemMemoryListMetricsProvider sampler(base::Milliseconds(1),
+                                              base::Hours(1), getter_);
+  sampler.ProvideCurrentSessionData(&uma_proto_);
+  sampler.OnRecordingEnabled();
+  run_loop_.Run();
+  sampler.OnRecordingDisabled();
+  sampler.ProvideCurrentSessionData(&uma_proto_);
+
+  histogram_tester_.ExpectTotalCount(kMinAvailableMemoryMBHistogramName, 0);
+  histogram_tester_.ExpectTotalCount(
+      kPerRecordMinAvailableMemoryMBHistogramName, 0);
+  histogram_tester_.ExpectTotalCount(
+      kPerRecordMaxAvailableMemoryAfterMinMBHistogramName, 0);
+  histogram_tester_.ExpectTotalCount(
+      kPerRecordMinAvailableMemoryPercentHistogramName, 0);
+  histogram_tester_.ExpectTotalCount(
+      kPerRecordMaxAvailableMemoryAfterMinPercentHistogramName, 0);
 }

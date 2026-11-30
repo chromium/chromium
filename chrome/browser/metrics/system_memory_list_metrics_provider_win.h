@@ -7,7 +7,10 @@
 
 #include <optional>
 
+#include "base/byte_size.h"
 #include "base/memory/raw_ref.h"
+#include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "base/threading/simple_thread.h"
 #include "base/time/time.h"
 #include "base/win/windows_types.h"
@@ -58,8 +61,29 @@ class SystemMemoryListMetricsProvider : public metrics::MetricsProvider {
   // MetricsProvider:
   void OnRecordingEnabled() override;
   void OnRecordingDisabled() override;
+  void ProvideCurrentSessionData(
+      metrics::ChromeUserMetricsExtension* uma_proto) override;
 
  private:
+  // Available memory extremes over one recording window.
+  struct AvailableMemoryExtremes {
+    base::ByteSize min;
+    base::ByteSize max_after_min;
+    base::ByteSize total_physical_memory;
+  };
+
+  // Called on the sampling thread when a recording window ends. Records the
+  // window's histograms and offers the window to the per-record sample.
+  void OnRecordingWindowEnded(const AvailableMemoryExtremes& extremes);
+
+  // Used to select one random window per UMA record, whose memory extremes
+  // ProvideCurrentSessionData() reports. Returns true if the
+  // `window_number`-th window that ended since the last
+  // ProvideCurrentSessionData() should replace the sampled window, with
+  // probability 1 / `window_number` so that the sampled window is picked
+  // uniformly at random. Called on the sampling thread. Virtual for testing.
+  virtual bool ShouldSampleEndedWindow(int window_number);
+
   // Gets system memory list size. This is virtual as a unittesting hook.
   // Returns the status of the NtQuerySystemInformation() call. Can be called on
   // any thread.
@@ -98,6 +122,13 @@ class SystemMemoryListMetricsProvider : public metrics::MetricsProvider {
   ExhaustedIntervalThreadDelegate exhausted_interval_thread_delegate_;
   std::optional<base::DelegateSimpleThread>
       exhausted_interval_recording_thread_ = std::nullopt;
+
+  base::Lock lock_;
+  // Number of windows that ended since the last ProvideCurrentSessionData(),
+  // and extremes of one of them, picked uniformly at random.
+  int num_ended_windows_ GUARDED_BY(lock_) = 0;
+  std::optional<AvailableMemoryExtremes> sampled_window_extremes_
+      GUARDED_BY(lock_);
 };
 
 #endif  // CHROME_BROWSER_METRICS_SYSTEM_MEMORY_LIST_METRICS_PROVIDER_WIN_H_

@@ -630,6 +630,7 @@ source_set("unit_tests") {
     deps += [
       "//chrome/services/util_win:lib",
       "//components/tabs:test_support",
+      "//third_party/metrics_proto",
       "//ui/accessibility",
     ]
   }

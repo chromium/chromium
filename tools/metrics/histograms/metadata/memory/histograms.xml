@@ -3190,6 +3190,73 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram
+    name="Memory.SystemMemoryLists.PerRecord.MaxAvailableMemoryAfterMinMB"
+    units="MB" expires_after="2027-04-11">
+  <owner>fdoray@chromium.org</owner>
+  <owner>catan-team@chromium.org</owner>
+  <summary>
+    Recorded on Windows only, once per UMA record. The maximum Available
+    physical memory (Zero, Free, and Standby lists) observed at or after the
+    minimum of one 30s window, until the end of that window. The window is
+    picked at random among the windows that ended during the record. Pairs with
+    Memory.SystemMemoryLists.PerRecord.MinAvailableMemoryMB in the same record,
+    which describes the same window.
+
+    See Memory.SystemMemoryLists.PerRecord.MinAvailableMemoryMB for details on
+    window selection and edge cases.
+  </summary>
+</histogram>
+
+<histogram
+    name="Memory.SystemMemoryLists.PerRecord.MaxAvailableMemoryAfterMinPercent"
+    units="%" expires_after="2027-04-11">
+  <owner>fdoray@chromium.org</owner>
+  <owner>catan-team@chromium.org</owner>
+  <summary>
+    Recorded on Windows only, in the browser process, once per UMA record. Same
+    as Memory.SystemMemoryLists.PerRecord.MaxAvailableMemoryAfterMinMB, as a
+    percentage of total OS-visible physical memory. Pairs with
+    Memory.SystemMemoryLists.PerRecord.MinAvailableMemoryPercent in the same
+    record.
+  </summary>
+</histogram>
+
+<histogram name="Memory.SystemMemoryLists.PerRecord.MinAvailableMemoryMB"
+    units="MB" expires_after="2027-04-11">
+  <owner>fdoray@chromium.org</owner>
+  <owner>catan-team@chromium.org</owner>
+  <summary>
+    Recorded on Windows only, once per UMA record. The minimum Available
+    physical memory (Zero, Free, and Standby lists) during one 30s window,
+    picked at random among the windows that ended during the record. Pairs with
+    Memory.SystemMemoryLists.PerRecord.MaxAvailableMemoryAfterMinMB in the same
+    record, which describes the same window.
+
+    Details: Windows are the same as for
+    Memory.SystemMemoryLists.MinAvailableMemoryMB (system memory list samples
+    collected every 100ms in the browser process). Each record contributes one
+    window regardless of its length, so long records weigh less than in
+    Memory.SystemMemoryLists.MinAvailableMemoryMB. A window belongs to the
+    record that is open when it ends, so it can start before the record. Not
+    recorded if no window ended during the record, which can happen if the
+    record is shorter than 30s or if the system memory list query failed.
+  </summary>
+</histogram>
+
+<histogram name="Memory.SystemMemoryLists.PerRecord.MinAvailableMemoryPercent"
+    units="%" expires_after="2027-04-11">
+  <owner>fdoray@chromium.org</owner>
+  <owner>catan-team@chromium.org</owner>
+  <summary>
+    Recorded on Windows only, in the browser process, once per UMA record. Same
+    as Memory.SystemMemoryLists.PerRecord.MinAvailableMemoryMB, as a percentage
+    of total OS-visible physical memory. Pairs with
+    Memory.SystemMemoryLists.PerRecord.MaxAvailableMemoryAfterMinPercent in the
+    same record.
+  </summary>
+</histogram>
+
 <histogram name="Memory.SystemMemoryLists.QueryFailureStatus" enum="NTSTATUS"
     expires_after="2027-01-24">
   <owner>spvm@google.com</owner>
