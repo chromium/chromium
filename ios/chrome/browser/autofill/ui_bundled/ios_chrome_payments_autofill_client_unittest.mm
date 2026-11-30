@@ -204,6 +204,10 @@
   // notice bottom sheet.
 }
 
+- (void)showAddCreditCard {
+  // No-op.
+}
+
 @end
 
 namespace autofill {

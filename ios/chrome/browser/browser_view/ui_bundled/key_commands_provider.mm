@@ -33,6 +33,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/bookmarks_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
+#import "ios/chrome/browser/shared/public/commands/download_list_commands.h"
 #import "ios/chrome/browser/shared/public/commands/find_in_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
@@ -490,7 +491,7 @@ using base::UserMetricsAction;
 
 - (void)keyCommand_showDownloads {
   RecordAction(UserMetricsAction("MobileKeyCommandShowDownloads"));
-  [_browserCoordinatorHandler showDownloadsFolder];
+  [_downloadListHandler showDownloadList];
 }
 
 - (void)keyCommand_select1 {

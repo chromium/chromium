@@ -52,9 +52,9 @@ ControllerIOS::CreateCertificateProvisioningService() {
 }
 
 // 2. Branching dynamically inside a test or querying AppInterface:
-TEST_F(BrowserCoordinatorTest, ShowFolder) {
+TEST_F(BrowserModalHostTest, ShowDownloadList) {
   if (base::FeatureList::IsEnabled(kDownloadList)) {
-    [handler showDownloadsFolder];
+    [handler showDownloadList];
   }
 }
 

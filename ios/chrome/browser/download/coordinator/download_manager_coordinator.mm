@@ -60,7 +60,6 @@
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer.h"
-#import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/download_list_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
@@ -512,8 +511,8 @@
 
   OpenDownloadsFolderActivity* customActivity =
       [[OpenDownloadsFolderActivity alloc] init];
-  customActivity.browserHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
+  customActivity.downloadListHandler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), DownloadListCommands);
   activities = @[ customActivity ];
 
   _openInController =

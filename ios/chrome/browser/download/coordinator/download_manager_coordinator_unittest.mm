@@ -41,7 +41,6 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
-#import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/download_list_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
@@ -487,10 +486,6 @@ TEST_F(DownloadManagerCoordinatorTest, OpenIn) {
   ASSERT_EQ([DownloadManagerViewController class], [view_controller class]);
 
   id download_view_controller_mock = OCMPartialMock(view_controller);
-  id dispatcher_mock = OCMProtocolMock(@protocol(BrowserCoordinatorCommands));
-  [browser_->GetCommandDispatcher()
-      startDispatchingToTarget:dispatcher_mock
-                   forProtocol:@protocol(BrowserCoordinatorCommands)];
   id download_list_dispatcher_mock =
       OCMProtocolMock(@protocol(DownloadListCommands));
   [browser_->GetCommandDispatcher()

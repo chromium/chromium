@@ -56,6 +56,7 @@
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/cobalt_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/download_list_commands.h"
 #import "ios/chrome/browser/shared/public/commands/find_in_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
@@ -290,6 +291,8 @@ NSString* const kPreferredContentSizeKey = @"preferredContentSize";
   mediator.settingsHandler = HandlerForProtocol(dispatcher, SettingsCommands);
   mediator.bookmarksHandler = HandlerForProtocol(dispatcher, BookmarksCommands);
   mediator.cobaltHandler = HandlerForProtocol(dispatcher, CobaltCommands);
+  mediator.downloadListHandler =
+      HandlerForProtocol(dispatcher, DownloadListCommands);
   if (IsLensOverlayAllowedByPolicy(profile->GetPrefs())) {
     mediator.lensOverlayHandler =
         HandlerForProtocol(dispatcher, LensOverlayCommands);

@@ -13,7 +13,8 @@
 // Hides the download list UI.
 - (void)hideDownloadList;
 
-// Shows the download list UI.
+// Shows the download list UI, or the downloads folder in the Files app when
+// the download list is disabled.
 - (void)showDownloadList;
 
 @end

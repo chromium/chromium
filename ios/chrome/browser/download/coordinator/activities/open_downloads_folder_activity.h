@@ -7,13 +7,13 @@
 
 #import <UIKit/UIKit.h>
 
-@protocol BrowserCoordinatorCommands;
+@protocol DownloadListCommands;
 
-// Activity that executes "showDownloadsFolder" command.
+// Activity that executes "showDownloadList" command.
 @interface OpenDownloadsFolderActivity : UIActivity
 
 // Handler used to show the downloaded files manager.
-@property(nonatomic, weak) id<BrowserCoordinatorCommands> browserHandler;
+@property(nonatomic, weak) id<DownloadListCommands> downloadListHandler;
 
 @end
 

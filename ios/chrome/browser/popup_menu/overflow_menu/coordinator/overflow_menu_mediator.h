@@ -41,6 +41,7 @@ class AuthenticationService;
 @protocol BrowserCoordinatorCommands;
 class BrowserPolicyConnectorIOS;
 @protocol CobaltCommands;
+@protocol DownloadListCommands;
 @protocol FindInPageCommands;
 @protocol FullscreenCommands;
 @protocol GeminiCommands;
@@ -116,6 +117,7 @@ class WebStateList;
 @property(nonatomic, weak) id<FullscreenCommands> fullscreenHandler;
 @property(nonatomic, weak) id<GeminiCommands> geminiHandler;
 @property(nonatomic, weak) id<CobaltCommands> cobaltHandler;
+@property(nonatomic, weak) id<DownloadListCommands> downloadListHandler;
 @property(nonatomic, weak) id<NewTabPageCommands> NTPCommandHandler;
 @property(nonatomic, weak) id<PictureInPictureCommands> pictureInPictureHandler;
 

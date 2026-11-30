@@ -102,6 +102,9 @@ class WebState;
 - (void)showAutofillAIPrivateInferenceNotice;
 - (void)dismissAutofillAIPrivateInferenceNotice;
 
+// Shows the add credit card UI.
+- (void)showAddCreditCard;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_SHARED_PUBLIC_COMMANDS_AUTOFILL_COMMANDS_H_

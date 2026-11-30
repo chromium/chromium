@@ -17,6 +17,11 @@ enum class ReauthAccessPoint;
 // Protocol used to display the primary account reauthentication UI.
 @protocol PrimaryAccountReauthCommands
 
+// Asks the presenter to display the UI to add an account, with `email`
+// prefilled.
+- (void)showAddAccountWithAccessPoint:(signin_metrics::AccessPoint)accessPoint
+                       prefilledEmail:(NSString*)email;
+
 // For the following commands, `accessPoint` is used when
 // `kMigrateToSigninReauthCoordinator` is disabled. `reauthAccessPoint` is used
 // when `kMigrateToSigninReauthCoordinator` is enabled.

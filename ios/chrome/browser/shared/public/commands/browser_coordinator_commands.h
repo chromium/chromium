@@ -19,9 +19,6 @@ class ScopedClosureRunner;
 }
 @protocol BadgeItem;
 class GURL;
-namespace signin_metrics {
-enum class AccessPoint;
-}  // namespace signin_metrics
 namespace trusted_vault {
 enum class TrustedVaultUserActionTriggerForUMA;
 }
@@ -47,9 +44,6 @@ enum class TrustedVaultUserActionTriggerForUMA;
 
 // Shows bookmarks manager.
 - (void)showBookmarksManager;
-
-// Shows the downloads folder.
-- (void)showDownloadsFolder;
 
 // Shows recent tabs.
 - (void)showRecentTabs;
@@ -80,9 +74,6 @@ enum class TrustedVaultUserActionTriggerForUMA;
 // Shows the activity indicator overlay that appears over the view to prevent
 // interaction with the web page until the returned value is destructed.
 - (base::ScopedClosureRunner)showActivityOverlay;
-
-// Shows the AddCreditCard UI.
-- (void)showAddCreditCard;
 
 // Closes the current tab.
 // TODO(crbug.com/40806293): Refactor this command away; call sites should close
@@ -117,10 +108,6 @@ enum class TrustedVaultUserActionTriggerForUMA;
 // Shows and dismisses the Tab Groups promo.
 - (void)showTabGroupsPromo;
 - (void)dismissTabGroupsPromo;
-
-// Show the add account view
-- (void)showAddAccountWithAccessPoint:(signin_metrics::AccessPoint)accessPoint
-                       prefilledEmail:(NSString*)email;
 
 // Dismisses the multimodal actions menu.
 - (void)dismissMultimodalActionsMenu;

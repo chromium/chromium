@@ -8,8 +8,10 @@
 #import <UIKit/UIKit.h>
 
 #import "base/functional/bind.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
+#import "components/profile_metrics/browser_profile_type.h"
 #import "components/send_tab_to_self/metrics_util.h"
 #import "components/sync/service/sync_service.h"
 #import "components/sync/test/mock_sync_service.h"
@@ -35,6 +37,7 @@
 #import "ios/chrome/browser/push_notification/model/constants.h"
 #import "ios/chrome/browser/save_to_photos/ui_bundled/save_to_photos_coordinator.h"
 #import "ios/chrome/browser/send_tab_to_self/coordinator/send_tab_to_self_coordinator.h"
+#import "ios/chrome/browser/settings/autofill/payments/coordinator/autofill_add_credit_card_coordinator.h"
 #import "ios/chrome/browser/settings/clear_browsing_data/coordinator/quick_delete_coordinator.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_scene_agent.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
@@ -44,6 +47,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/activity_service_commands.h"
 #import "ios/chrome/browser/shared/public/commands/actor_overlay_commands.h"
+#import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_panel_entrypoint_iph_commands.h"
@@ -344,6 +348,72 @@ TEST_F(BrowserModalHostTest, ShowDownloadList) {
   [handler showDownloadList];
 
   EXPECT_OCMOCK_VERIFY(classMock);
+}
+
+// Tests that `-showDownloadList` opens the Files app when the download list is
+// disabled.
+TEST_F(BrowserModalHostTest, ShowDownloadListOpensFilesAppWhenDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kDownloadList);
+  base::HistogramTester histogram_tester;
+
+  NSURL* url = GetFilesAppUrl();
+  ASSERT_TRUE(url);
+
+  UIApplication* shared_application = [UIApplication sharedApplication];
+  ASSERT_TRUE([shared_application canOpenURL:url]);
+
+  id classMock = OCMClassMock([DownloadListCoordinator class]);
+  OCMReject([classMock alloc]);
+
+  id shared_application_mock = OCMPartialMock(shared_application);
+  OCMExpect([shared_application_mock openURL:url
+                                     options:[OCMArg any]
+                           completionHandler:nil]);
+
+  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
+  id<DownloadListCommands> handler =
+      HandlerForProtocol(dispatcher, DownloadListCommands);
+
+  [handler showDownloadList];
+
+  EXPECT_OCMOCK_VERIFY(shared_application_mock);
+  EXPECT_OCMOCK_VERIFY(classMock);
+  histogram_tester.ExpectUniqueSample(
+      "Download.OpenDownloads.PerProfileType",
+      profile_metrics::BrowserProfileType::kRegular, 1);
+  [shared_application_mock stopMocking];
+  [classMock stopMocking];
+}
+
+// Tests that `-showAddCreditCard` starts the AutofillAddCreditCardCoordinator
+// and that `-clearPresentedState` stops it.
+TEST_F(BrowserModalHostTest, StartsAndClearsAddCreditCardCoordinator) {
+  id classMock = OCMClassMock([AutofillAddCreditCardCoordinator class]);
+  AutofillAddCreditCardCoordinator* mockCoordinator = classMock;
+  OCMExpect([classMock alloc]).andReturn(classMock);
+  OCMExpect([[classMock ignoringNonObjectArgs]
+                initWithBaseViewController:base_view_controller_
+                                   browser:browser_.get()])
+      .andReturn(mockCoordinator);
+  OCMExpect([mockCoordinator setDelegate:[OCMArg isNotNil]]);
+  OCMExpect([mockCoordinator start]);
+
+  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
+  id<AutofillCommands> handler =
+      HandlerForProtocol(dispatcher, AutofillCommands);
+
+  [handler showAddCreditCard];
+
+  EXPECT_OCMOCK_VERIFY(classMock);
+
+  OCMExpect([mockCoordinator stop]);
+  OCMExpect([mockCoordinator setDelegate:nil]);
+
+  [modal_host_ clearPresentedState];
+
+  EXPECT_OCMOCK_VERIFY(classMock);
+  [classMock stopMocking];
 }
 
 // Tests that `-sendTabToSelfToDeviceWithURL:...` starts the

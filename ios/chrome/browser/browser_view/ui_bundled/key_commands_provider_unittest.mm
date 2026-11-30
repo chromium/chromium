@@ -38,6 +38,7 @@
 #import "ios/chrome/browser/shared/public/commands/bookmarks_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/download_list_commands.h"
 #import "ios/chrome/browser/shared/public/commands/find_in_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
@@ -795,6 +796,17 @@ TEST_F(KeyCommandsProviderTest, ShowBookmarks) {
   OCMExpect([provider_.browserCoordinatorHandler showBookmarksManager]);
 
   [provider_ keyCommand_showBookmarks];
+
+  [handler verify];
+}
+
+// Verifies that the downloads are asked to be shown.
+TEST_F(KeyCommandsProviderTest, ShowDownloads) {
+  id handler = OCMStrictProtocolMock(@protocol(DownloadListCommands));
+  provider_.downloadListHandler = handler;
+  OCMExpect([provider_.downloadListHandler showDownloadList]);
+
+  [provider_ keyCommand_showDownloads];
 
   [handler verify];
 }

@@ -35,7 +35,6 @@
 #import "components/infobars/core/infobar_manager.h"
 #import "components/password_manager/core/common/password_manager_features.h"
 #import "components/prefs/pref_service.h"
-#import "components/profile_metrics/browser_profile_type.h"
 #import "components/safe_browsing/core/common/features.h"
 #import "components/segmentation_platform/embedder/home_modules/tips_manager/constants.h"
 #import "components/segmentation_platform/embedder/home_modules/tips_manager/signal_constants.h"
@@ -98,7 +97,6 @@
 #import "ios/chrome/browser/download/coordinator/safari_download_coordinator.h"
 #import "ios/chrome/browser/download/coordinator/vcard_coordinator.h"
 #import "ios/chrome/browser/download/model/download_directory_util.h"
-#import "ios/chrome/browser/download/model/external_app_util.h"
 #import "ios/chrome/browser/download/model/pass_kit_tab_helper.h"
 #import "ios/chrome/browser/download/ui/features.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
@@ -159,8 +157,6 @@
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_service.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_service_factory.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
-#import "ios/chrome/browser/settings/autofill/payments/coordinator/autofill_add_credit_card_coordinator.h"
-#import "ios/chrome/browser/settings/autofill/payments/coordinator/autofill_add_credit_card_coordinator_delegate.h"
 #import "ios/chrome/browser/settings/clear_browsing_data/coordinator/quick_delete_coordinator.h"
 #import "ios/chrome/browser/shared/coordinator/alert/repost_form_coordinator.h"
 #import "ios/chrome/browser/shared/coordinator/alert/repost_form_coordinator_delegate.h"
@@ -292,7 +288,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
 @interface BrowserCoordinator () <
     AppLauncherTabHelperBrowserPresentationProvider,
-    AutofillAddCreditCardCoordinatorDelegate,
     AutofillSettingsNavigator,
     BrowserCoordinatorCommands,
     BubblePresenterDelegate,
@@ -360,10 +355,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 // the user from interacting with the browser view.
 @property(nonatomic, strong)
     ActivityOverlayCoordinator* activityOverlayCoordinator;
-
-// Coordinator to add new credit card.
-@property(nonatomic, strong)
-    AutofillAddCreditCardCoordinator* addCreditCardCoordinator;
 
 // Presents a QLPreviewController in order to display USDZ format 3D models.
 @property(nonatomic, strong) ARQuickLookCoordinator* ARQuickLookCoordinator;
@@ -829,12 +820,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
          !IsRegularXRegularSizeClass(self.viewController);
 }
 
-- (void)stopAutofillAddCreditCardCoordinator {
-  [self.addCreditCardCoordinator stop];
-  self.addCreditCardCoordinator.delegate = nil;
-  self.addCreditCardCoordinator = nil;
-}
-
 - (void)stopRepostFormCoordinator {
   [self.repostFormCoordinator stop];
   self.repostFormCoordinator.delegate = nil;
@@ -972,6 +957,8 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
       HandlerForProtocol(_dispatcher, QuickDeleteCommands);
   _keyCommandsProvider.voiceSearchHandler =
       HandlerForProtocol(_dispatcher, VoiceSearchCommands);
+  _keyCommandsProvider.downloadListHandler =
+      HandlerForProtocol(_dispatcher, DownloadListCommands);
 
   // TODO(crbug.com/40937114): This can't use HandlerForProtocol because
   // dispatch for BookmarksCommands is set up when the tab grid coordinator
@@ -1397,8 +1384,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
   [self hideTextZoomUI];
 
-  [self stopAutofillAddCreditCardCoordinator];
-
   [self.nonModalPromoCoordinator stop];
   self.nonModalPromoCoordinator = nil;
 
@@ -1568,26 +1553,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   [_bookmarksCoordinator presentBookmarks];
 }
 
-- (void)showDownloadsFolder {
-  if (IsDownloadListEnabled()) {
-    [HandlerForProtocol(self.dispatcher, DownloadListCommands)
-        showDownloadList];
-    return;
-  }
-  NSURL* URL = GetFilesAppUrl();
-  if (!URL) {
-    return;
-  }
-
-  [[UIApplication sharedApplication] openURL:URL
-                                     options:@{}
-                           completionHandler:nil];
-
-  base::UmaHistogramEnumeration(
-      "Download.OpenDownloads.PerProfileType",
-      profile_metrics::GetBrowserProfileType(self.profile));
-}
-
 - (void)showRecentTabs {
   [IntentDonationHelper donateIntent:IntentType::kOpenRecentTabs];
 
@@ -1668,14 +1633,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
         [strongSelf decreaseActivityOverlay];
       },
       self));
-}
-
-- (void)showAddCreditCard {
-  self.addCreditCardCoordinator = [[AutofillAddCreditCardCoordinator alloc]
-      initWithBaseViewController:self.viewController
-                         browser:self.browser];
-  self.addCreditCardCoordinator.delegate = self;
-  [self.addCreditCardCoordinator start];
 }
 
 // TODO(crbug.com/40806293): Refactor this command away, and add a mediator to
@@ -1822,33 +1779,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 - (void)dismissTabGroupsPromo {
   [_tabGroupsPromoCoordinator stop];
   _tabGroupsPromoCoordinator = nil;
-}
-
-- (void)showAddAccountWithAccessPoint:(signin_metrics::AccessPoint)accessPoint
-                       prefilledEmail:(NSString*)email {
-  if (_signinCoordinator.viewWillPersist ||
-      _reauthCoordinator.viewWillPersist) {
-    return;
-  }
-  [self stopSigninCoordinator];
-  [self stopReauthCoordinator];
-  SigninContextStyle contextStyle = SigninContextStyle::kDefault;
-  _signinCoordinator = [SigninCoordinator
-      addAccountCoordinatorWithBaseViewController:self.viewController
-                                          browser:signin::GetRegularBrowser(
-                                                      self.browser)
-                                     contextStyle:contextStyle
-                                      accessPoint:accessPoint
-                                   prefilledEmail:email
-                             continuationProvider:
-                                 DoNothingContinuationProvider()];
-  __weak __typeof(self) weakSelf = self;
-  _signinCoordinator.signinCompletion =
-      ^(SigninCoordinator* coordinator,
-        SigninCoordinatorResultOrIdentity result) {
-        [weakSelf signinCoordinatorCompletionWithCoordinator:coordinator];
-      };
-  [_signinCoordinator start];
 }
 
 - (void)dismissMultimodalActionsMenu {
@@ -2454,6 +2384,33 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
 #pragma mark - PrimaryAccountReauthCommands
 
+- (void)showAddAccountWithAccessPoint:(signin_metrics::AccessPoint)accessPoint
+                       prefilledEmail:(NSString*)email {
+  if (_signinCoordinator.viewWillPersist ||
+      _reauthCoordinator.viewWillPersist) {
+    return;
+  }
+  [self stopSigninCoordinator];
+  [self stopReauthCoordinator];
+  SigninContextStyle contextStyle = SigninContextStyle::kDefault;
+  _signinCoordinator = [SigninCoordinator
+      addAccountCoordinatorWithBaseViewController:self.viewController
+                                          browser:signin::GetRegularBrowser(
+                                                      self.browser)
+                                     contextStyle:contextStyle
+                                      accessPoint:accessPoint
+                                   prefilledEmail:email
+                             continuationProvider:
+                                 DoNothingContinuationProvider()];
+  __weak __typeof(self) weakSelf = self;
+  _signinCoordinator.signinCompletion =
+      ^(SigninCoordinator* coordinator,
+        SigninCoordinatorResultOrIdentity result) {
+        [weakSelf signinCoordinatorCompletionWithCoordinator:coordinator];
+      };
+  [_signinCoordinator start];
+}
+
 - (void)showPrimaryAccountReauthWithAccessPoint:
             (signin_metrics::AccessPoint)accessPoint
                               reauthAccessPoint:
@@ -3031,14 +2988,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     (RecentTabsCoordinator*)coordinator {
   CHECK_EQ(coordinator, self.recentTabsCoordinator);
   [self stopRecentTabsCoordinator];
-}
-
-#pragma mark - AutofillAddCreditCardCoordinatorDelegate
-
-- (void)autofillAddCreditCardCoordinatorWantsToBeStopped:
-    (AutofillAddCreditCardCoordinator*)coordinator {
-  CHECK_EQ(coordinator, self.addCreditCardCoordinator);
-  [self stopAutofillAddCreditCardCoordinator];
 }
 
 #pragma mark - AppLauncherTabHelperBrowserPresentationProvider

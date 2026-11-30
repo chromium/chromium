@@ -25,9 +25,9 @@
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/profile_manager_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
-#import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
+#import "ios/chrome/browser/shared/public/commands/primary_account_reauth_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
@@ -270,13 +270,14 @@ void AccountConsistencyBrowserAgent::ShowAddAccount(NSString* prefilled_email) {
   // TODO(crbug.com/588895765): Pass the continuation `url` from
   // `OnAddAccount()` and navigate to it after sign-in, as `ShowAccountMenu()`
   // does.
-  id<BrowserCoordinatorCommands> browser_coordinator_handler =
+  id<PrimaryAccountReauthCommands> primary_account_reauth_handler =
       HandlerForProtocol(browser_->GetCommandDispatcher(),
-                         BrowserCoordinatorCommands);
+                         PrimaryAccountReauthCommands);
   signin_metrics::AccessPoint access_point =
       signin_metrics::AccessPoint::kAccountConsistencyService;
-  [browser_coordinator_handler showAddAccountWithAccessPoint:access_point
-                                              prefilledEmail:prefilled_email];
+  [primary_account_reauth_handler
+      showAddAccountWithAccessPoint:access_point
+                     prefilledEmail:prefilled_email];
 }
 
 bool AccountConsistencyBrowserAgent::IsActiveWebState(

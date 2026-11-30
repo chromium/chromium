@@ -17,6 +17,7 @@
 #import "components/collaboration/public/collaboration_service.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/tracker.h"
+#import "components/profile_metrics/browser_profile_type.h"
 #import "components/segmentation_platform/embedder/home_modules/tips_manager/constants.h"
 #import "components/send_tab_to_self/features.h"
 #import "components/supervised_user/core/common/features.h"
@@ -64,6 +65,7 @@
 #import "ios/chrome/browser/docking_promo/coordinator/docking_promo_coordinator.h"
 #import "ios/chrome/browser/download/coordinator/download_list_coordinator.h"
 #import "ios/chrome/browser/download/coordinator/pass_kit_coordinator.h"
+#import "ios/chrome/browser/download/model/external_app_util.h"
 #import "ios/chrome/browser/drive_file_picker/coordinator/root_drive_file_picker_coordinator.h"
 #import "ios/chrome/browser/enterprise/enterprise_dialog/coordinator/enterprise_dialog_coordinator.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
@@ -102,6 +104,8 @@
 #import "ios/chrome/browser/search_engine_choice/coordinator/search_engine_choice_coordinator.h"
 #import "ios/chrome/browser/send_tab_to_self/coordinator/send_tab_to_self_coordinator.h"
 #import "ios/chrome/browser/send_tab_to_self/coordinator/send_tab_to_self_coordinator_delegate.h"
+#import "ios/chrome/browser/settings/autofill/payments/coordinator/autofill_add_credit_card_coordinator.h"
+#import "ios/chrome/browser/settings/autofill/payments/coordinator/autofill_add_credit_card_coordinator_delegate.h"
 #import "ios/chrome/browser/settings/clear_browsing_data/coordinator/quick_delete_coordinator.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_controller.h"
@@ -213,11 +217,16 @@ const char kChromeAppStoreUrl[] =
 const char kContextPanelDismissedHistogram[] =
     "IOS.ContextualPanel.IPH.DismissedReason";
 
+// Histogram name for opening the downloads folder in the Files app.
+const char kOpenDownloadsPerProfileTypeHistogram[] =
+    "Download.OpenDownloads.PerProfileType";
+
 }  // namespace
 
 @interface BrowserModalHost () <ActivityServiceCommands,
                                 ActorOverlayCommands,
                                 AddContactsCommands,
+                                AutofillAddCreditCardCoordinatorDelegate,
                                 AutofillCommands,
                                 CobaltCommands,
                                 CollaborationGroupCommands,
@@ -287,6 +296,7 @@ const char kContextPanelDismissedHistogram[] =
   ActorOverlayCoordinator* _actorOverlayCoordinator;
   AddContactsCoordinator* _addContactsCoordinator;
   AmbientAutofillNoticeCoordinator* _ambientAutofillNoticeCoordinator;
+  AutofillAddCreditCardCoordinator* _addCreditCardCoordinator;
   AutofillAIPrivateInferenceNoticeCoordinator*
       _autofillAIPrivateInferenceNoticeCoordinator;
   AutofillAiErrorDialogCoordinator* _autofillAiErrorDialogCoordinator;
@@ -392,6 +402,7 @@ const char kContextPanelDismissedHistogram[] =
 - (void)clearPresentedState {
   [self hideActorOverlay];
   [self hideAddContacts];
+  [self stopAutofillAddCreditCardCoordinator];
   [self hideContextualDefaultBrowserPromo];
   [self dismissSaveCardBottomSheet];
   [self dismissEditAddressBottomSheet];
@@ -496,6 +507,29 @@ const char kContextPanelDismissedHistogram[] =
 - (void)stopSharingSheet {
   [_sharingCoordinator stop];
   _sharingCoordinator = nil;
+}
+
+// Opens the downloads folder in the Files app.
+- (void)openDownloadsFolderInFilesApp {
+  NSURL* URL = GetFilesAppUrl();
+  if (!URL) {
+    return;
+  }
+
+  [[UIApplication sharedApplication] openURL:URL
+                                     options:@{}
+                           completionHandler:nil];
+
+  base::UmaHistogramEnumeration(
+      kOpenDownloadsPerProfileTypeHistogram,
+      profile_metrics::GetBrowserProfileType(_browser->GetProfile()));
+}
+
+// Stops the add credit card coordinator.
+- (void)stopAutofillAddCreditCardCoordinator {
+  [_addCreditCardCoordinator stop];
+  _addCreditCardCoordinator.delegate = nil;
+  _addCreditCardCoordinator = nil;
 }
 
 // Stops the passkey welcome screen coordinator.
@@ -1180,6 +1214,22 @@ const char kContextPanelDismissedHistogram[] =
   _autofillAIPrivateInferenceNoticeCoordinator = nil;
 }
 
+- (void)showAddCreditCard {
+  _addCreditCardCoordinator = [[AutofillAddCreditCardCoordinator alloc]
+      initWithBaseViewController:_baseViewController
+                         browser:_browser];
+  _addCreditCardCoordinator.delegate = self;
+  [_addCreditCardCoordinator start];
+}
+
+#pragma mark - AutofillAddCreditCardCoordinatorDelegate
+
+- (void)autofillAddCreditCardCoordinatorWantsToBeStopped:
+    (AutofillAddCreditCardCoordinator*)coordinator {
+  CHECK_EQ(coordinator, _addCreditCardCoordinator);
+  [self stopAutofillAddCreditCardCoordinator];
+}
+
 #pragma mark - CobaltCommands
 
 - (void)showCobalt {
@@ -1452,6 +1502,11 @@ const char kContextPanelDismissedHistogram[] =
 }
 
 - (void)showDownloadList {
+  if (!IsDownloadListEnabled()) {
+    // Without the download list UI, downloads are shown in the Files app.
+    [self openDownloadsFolderInFilesApp];
+    return;
+  }
   if (_downloadListCoordinator) {
     [self hideDownloadList];
   }

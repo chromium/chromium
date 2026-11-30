@@ -28,8 +28,6 @@
 #import "ios/chrome/browser/commerce/model/shopping_service_factory.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_coordinator.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_browser_agent.h"
-#import "ios/chrome/browser/download/model/download_directory_util.h"
-#import "ios/chrome/browser/download/model/external_app_util.h"
 #import "ios/chrome/browser/favicon/model/favicon_service_factory.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_favicon_loader_factory.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_large_icon_service_factory.h"
@@ -257,42 +255,6 @@ class BrowserCoordinatorTest : public PlatformTest {
   SceneState* scene_state_;
   id<SceneCommands> mock_scene_handler_;
 };
-
-// Tests showDownloadsFolder opens Files.app when download list is disabled.
-TEST_F(BrowserCoordinatorTest, ShowDownloadsFolder) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kDownloadList);
-
-  base::FilePath download_dir;
-  GetDownloadsDirectory(&download_dir);
-
-  NSURL* url = GetFilesAppUrl();
-  ASSERT_TRUE(url);
-
-  UIApplication* shared_application = [UIApplication sharedApplication];
-  ASSERT_TRUE([shared_application canOpenURL:url]);
-
-  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
-  [browser_coordinator start];
-
-  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
-  id<BrowserCoordinatorCommands> handler =
-      HandlerForProtocol(dispatcher, BrowserCoordinatorCommands);
-
-  // When the download list feature is disabled, showDownloadsFolder should
-  // open Files.app.
-  id shared_application_mock = OCMPartialMock(shared_application);
-
-  OCMExpect([shared_application_mock openURL:url
-                                     options:[OCMArg any]
-                           completionHandler:nil]);
-
-  [handler showDownloadsFolder];
-
-  EXPECT_OCMOCK_VERIFY(shared_application_mock);
-
-  [browser_coordinator stop];
-}
 
 // Tests that BrowserCoordinator properly implements
 // the NewTabPageTabHelperDelegate protocol.
