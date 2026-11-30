@@ -486,6 +486,115 @@ TEST(MiscellaneousOperationsTest, UnconvertibleSize) {
   ASSERT_FALSE(optional.has_value());
 }
 
+String ExceptionToString(V8TestingScope* scope, v8::Local<v8::Value> value) {
+  return ToCoreString(scope->GetIsolate(),
+                      value->ToString(scope->GetContext()).ToLocalChecked());
+}
+
+TEST(MiscellaneousOperationsTest, AlgorithmRejectsWhenIncumbentDetached) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  ScriptValue underlying_value = EvalWithPrintingError(
+      &scope,
+      "globalThis.called = false; ({ cancel() { globalThis.called = true; } "
+      "})");
+  ASSERT_TRUE(underlying_value.IsObject());
+  auto underlying_object = underlying_value.V8Value().As<v8::Object>();
+
+  StreamAlgorithm* algo = nullptr;
+  {
+    V8TestingScope incumbent_scope;
+    algo = CreateAlgorithmFromUnderlyingMethod(
+        scope.GetScriptState(), underlying_object, "cancel",
+        "underlyingSource.cancel", EmptyExtraArg(), ASSERT_NO_EXCEPTION);
+  }
+  ASSERT_TRUE(algo);
+
+  auto promise = algo->Run(scope.GetScriptState(), {});
+  ASSERT_FALSE(promise.IsEmpty());
+  ASSERT_EQ(promise.V8Promise()->State(), v8::Promise::kRejected);
+  EXPECT_TRUE(promise.V8Promise()->Result()->IsNativeError());
+  EXPECT_EQ(ExceptionToString(&scope, promise.V8Promise()->Result()),
+            "Error: The provided callback is no longer runnable.");
+
+  ScriptValue called = EvalWithPrintingError(&scope, "globalThis.called");
+  EXPECT_FALSE(called.V8Value()->BooleanValue(scope.GetIsolate()));
+}
+
+TEST(MiscellaneousOperationsTest, SizeAlgorithmThrowsWhenIncumbentDetached) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  ScriptValue size_value = EvalWithPrintingError(
+      &scope,
+      "globalThis.called = false; (() => { globalThis.called = true; return "
+      "1; })");
+  ASSERT_TRUE(size_value.IsFunction());
+
+  StrategySizeAlgorithm* algo = nullptr;
+  {
+    V8TestingScope incumbent_scope;
+    algo = MakeSizeAlgorithmFromSizeFunction(
+        scope.GetScriptState(), size_value.V8Value(), ASSERT_NO_EXCEPTION);
+  }
+  ASSERT_TRUE(algo);
+
+  v8::TryCatch try_catch(scope.GetIsolate());
+  auto optional =
+      algo->Run(scope.GetScriptState(), v8::Number::New(scope.GetIsolate(), 1));
+  EXPECT_FALSE(optional.has_value());
+  ASSERT_TRUE(try_catch.HasCaught());
+  EXPECT_TRUE(try_catch.Exception()->IsNativeError());
+  EXPECT_EQ(ExceptionToString(&scope, try_catch.Exception()),
+            "Error: The provided callback is no longer runnable.");
+
+  ScriptValue called = EvalWithPrintingError(&scope, "globalThis.called");
+  EXPECT_FALSE(called.V8Value()->BooleanValue(scope.GetIsolate()));
+}
+
+TEST(MiscellaneousOperationsTest, DetachedCallbackRealmIsNotRunnable) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+
+  StreamAlgorithm* stream_algo = nullptr;
+  StrategySizeAlgorithm* size_algo = nullptr;
+  {
+    V8TestingScope callback_scope;
+    ScriptValue underlying_value =
+        EvalWithPrintingError(&callback_scope, "({ cancel() {} })");
+    ScriptValue size_value = EvalWithPrintingError(&callback_scope, "() => 1");
+    ASSERT_TRUE(underlying_value.IsObject());
+    ASSERT_TRUE(size_value.IsFunction());
+
+    // Enter `scope` so `scope` is the incumbent while `callback_scope` is the
+    // callback functions' relevant realm.
+    ScriptState::Scope incumbent_scope(scope.GetScriptState());
+    stream_algo = CreateAlgorithmFromUnderlyingMethod(
+        scope.GetScriptState(), underlying_value.V8Value().As<v8::Object>(),
+        "cancel", "underlyingSource.cancel", EmptyExtraArg(),
+        ASSERT_NO_EXCEPTION);
+    size_algo = MakeSizeAlgorithmFromSizeFunction(
+        scope.GetScriptState(), size_value.V8Value(), ASSERT_NO_EXCEPTION);
+  }
+  ASSERT_TRUE(stream_algo);
+  ASSERT_TRUE(size_algo);
+
+  auto promise = stream_algo->Run(scope.GetScriptState(), {});
+  ASSERT_FALSE(promise.IsEmpty());
+  ASSERT_EQ(promise.V8Promise()->State(), v8::Promise::kRejected);
+  EXPECT_TRUE(promise.V8Promise()->Result()->IsNativeError());
+  EXPECT_EQ(ExceptionToString(&scope, promise.V8Promise()->Result()),
+            "Error: The provided callback is no longer runnable.");
+
+  v8::TryCatch try_catch(scope.GetIsolate());
+  auto optional = size_algo->Run(scope.GetScriptState(),
+                                 v8::Number::New(scope.GetIsolate(), 1));
+  EXPECT_FALSE(optional.has_value());
+  ASSERT_TRUE(try_catch.HasCaught());
+  EXPECT_TRUE(try_catch.Exception()->IsNativeError());
+  EXPECT_EQ(ExceptionToString(&scope, try_catch.Exception()),
+            "Error: The provided callback is no longer runnable.");
+}
+
 }  // namespace
 
 }  // namespace blink
