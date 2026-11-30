@@ -43,6 +43,7 @@
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/display/test/display_manager_test_api.h"
+#include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/message_center/message_center.h"
 #include "ui/views/controls/image_view.h"
@@ -154,6 +155,28 @@ class AppAccessNotifierTest : public ChromeAshTestBase,
 
   void SetupSecondaryUser() {
     ASSERT_NO_FATAL_FAILURE(LogInUser(kSecondaryUser));
+  }
+
+  // Runs the privacy indicators' show animation to the end, which is what puts
+  // the icons away again and leaves the green dot. The animations tick on
+  // compositor frames, which mock time alone does not drive, so step them
+  // directly. Each step takes a fresh test API, because every animation brings
+  // its own container with it when it starts.
+  void FinishPrivacyIndicatorsAnimation() {
+    auto step = [] {
+      for (auto* root_window_controller :
+           ash::Shell::Get()->GetAllRootWindowControllers()) {
+        gfx::AnimationContainerTestApi(
+            GetPrivacyIndicatorsView(root_window_controller)->container())
+            .IncrementTime(base::Seconds(1));
+      }
+    };
+    // Expand.
+    step();
+    // The dwell timers start the shrink animations.
+    task_environment()->FastForwardBy(base::Seconds(4));
+    // Shrink.
+    step();
   }
 
   std::vector<std::u16string> GetAppsAccessingCamera() {
@@ -542,12 +565,15 @@ TEST_P(AppAccessNotifierTest, PrivacyIndicatorsVisibility) {
   LaunchAppUsingCameraOrMicrophone("test_app_id", "test_app_name",
                                    /*use_camera=*/true,
                                    /*use_microphone=*/true);
-  // Fast forward by the minimum duration the privacy indicator should be held.
-  task_environment()->FastForwardBy(
-      ash::PrivacyIndicatorsController::kPrivacyIndicatorsMinimumHoldDuration);
   ExpectPrivacyIndicatorsVisible(/*visible=*/true);
   ExpectPrivacyIndicatorsCameraIconVisible(/*visible=*/true);
   ExpectPrivacyIndicatorsMicrophoneIconVisible(/*visible=*/true);
+
+  // The green dot stays once the animation is over, the icons do not.
+  FinishPrivacyIndicatorsAnimation();
+  ExpectPrivacyIndicatorsVisible(/*visible=*/true);
+  ExpectPrivacyIndicatorsCameraIconVisible(/*visible=*/false);
+  ExpectPrivacyIndicatorsMicrophoneIconVisible(/*visible=*/false);
 
   LaunchAppUsingCameraOrMicrophone("test_app_id", "test_app_name",
                                    /*use_camera=*/false,
