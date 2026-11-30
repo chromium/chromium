@@ -10,16 +10,15 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
-#include "build/build_config.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "extensions/browser/install/crx_install_error.h"
 #include "extensions/buildflags/buildflags.h"
-#include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace base {
+class DictValue;
+class FilePath;
 class OneShotEvent;
 }
 
@@ -35,13 +34,13 @@ namespace extensions {
 
 class AppSorting;
 class ContentVerifier;
+class CrxInstallError;
 class ExtensionService;
 class ManagementPolicy;
 class QuotaService;
 class ServiceWorkerManager;
 class StateStore;
 class UserScriptManager;
-enum class UnloadedExtensionReason;
 
 // ExtensionSystem manages the lifetime of many of the services used by the
 // extensions and apps system, and it handles startup and shutdown as needed.
