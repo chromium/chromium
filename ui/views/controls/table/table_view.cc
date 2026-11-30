@@ -450,10 +450,10 @@ void TableView::SetColumnVisibility(int id, bool is_visible) {
                 : std::make_optional(visible_columns_.size() - 1));
       }
     }
-
-    GetViewAccessibility().SetTableColumnCount(
-        static_cast<int32_t>(visible_columns_.size()));
   }
+
+  GetViewAccessibility().SetTableColumnCount(
+      static_cast<int32_t>(visible_columns_.size()));
 
   UpdateVisibleColumnSizes();
   PreferredSizeChanged();
@@ -988,7 +988,7 @@ void TableView::UpdateHoverLayer() {
   const size_t end = start + range.length - 1;
 
   // Otherwise, if the hovered rows are within bounds, set the hover transform.
-  if (end <= GetRowCount()) {
+  if (end < GetRowCount()) {
     gfx::Rect row_start_bounds = GetRowBounds(start);
 
     hover_view_->layer()->SetTransform(
@@ -1090,7 +1090,10 @@ bool TableView::HandleAccessibleAction(const ui::AXActionData& action_data) {
   bool focus_on_row =
       ax_view ? ax_view->GetData().role == ax::mojom::Role::kRow : false;
 
-  size_t active_row = selection_model_.active().value_or(ModelToView(0));
+  const size_t active_view_row =
+      selection_model_.active().has_value()
+          ? ModelToView(selection_model_.active().value())
+          : 0;
 
   switch (action_data.action) {
     case ax::mojom::Action::kDoDefault:
@@ -1109,7 +1112,7 @@ bool TableView::HandleAccessibleAction(const ui::AXActionData& action_data) {
       } else {
         // If the ax focus is on the full table, select the row as indicated by
         // the model.
-        SelectByViewIndex(ModelToView(active_row));
+        SelectByViewIndex(active_view_row);
         if (observer_) {
           observer_->OnDoubleClick();
         }
@@ -1141,13 +1144,13 @@ bool TableView::HandleAccessibleAction(const ui::AXActionData& action_data) {
     }
 
     case ax::mojom::Action::kScrollToMakeVisible:
-      ScrollRectToVisible(GetRowBounds(ModelToView(active_row)));
+      ScrollRectToVisible(GetRowBounds(active_view_row));
       break;
 
     case ax::mojom::Action::kSetSelection:
       // TODO(nektar): Retrieve the anchor and focus nodes once AXVirtualView is
       // implemented in this class.
-      SelectByViewIndex(active_row);
+      SelectByViewIndex(active_view_row);
       break;
 
     case ax::mojom::Action::kShowContextMenu:
@@ -1292,7 +1295,7 @@ gfx::Point TableView::GetKeyboardContextMenuLocation() {
   gfx::Rect vis_bounds(GetVisibleBounds());
   int y = vis_bounds.height() / 2;
   if (first_selected.has_value()) {
-    gfx::Rect cell_bounds(GetRowBounds(first_selected.value()));
+    gfx::Rect cell_bounds(GetRowBounds(ModelToView(first_selected.value())));
     if (cell_bounds.bottom() >= vis_bounds.y() &&
         cell_bounds.bottom() < vis_bounds.bottom()) {
       y = cell_bounds.bottom();
@@ -1906,7 +1909,7 @@ void TableView::SetActiveVisibleColumnIndex(std::optional<size_t> index) {
 void TableView::SelectByViewIndex(std::optional<size_t> view_index) {
   ui::ListSelectionModel new_selection;
   if (view_index.has_value()) {
-    CHECK_LE(view_index.value(), GetRowCount());
+    CHECK_LT(view_index.value(), GetRowCount());
     SelectRowsInRangeFrom(view_index.value(), true, &new_selection);
     new_selection.set_anchor(ViewToModel(view_index.value()));
     new_selection.set_active(ViewToModel(view_index.value()));
@@ -2143,9 +2146,8 @@ void TableView::UpdateVirtualAccessibilityChildrenVisibilityState() {
 
     auto ax_index = GetViewAccessibility().GetIndexOf(ax_row);
     size_t row_index = ax_index.value() - (header_ ? 1 : 0);
-    size_t model_index = ViewToModel(row_index);
 
-    gfx::Rect row_bounds = GetRowBounds(model_index);
+    gfx::Rect row_bounds = GetRowBounds(row_index);
     // TODO(crbug.com/325137417): This should be undone, its incorrect to set
     // the invisible state when view is offscreen. Once ViewsAX is finished we
     // should remove this and compute the IsOffscreen property from the bounds

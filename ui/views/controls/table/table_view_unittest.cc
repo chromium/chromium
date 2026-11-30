@@ -24,6 +24,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
+#include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/display/screen.h"
@@ -104,8 +105,25 @@ class TableViewTestHelper {
     return table_->GetVirtualAccessibilityCell(row, visible_column_index);
   }
 
+  gfx::Rect GetRowBounds(size_t row) const { return table_->GetRowBounds(row); }
+
   gfx::Rect GetCellBounds(size_t row, size_t visible_column_index) const {
     return table_->GetCellBounds(row, visible_column_index);
+  }
+
+  gfx::Point GetKeyboardContextMenuLocation() {
+    return table_->GetKeyboardContextMenuLocation();
+  }
+
+  void SelectByViewIndex(std::optional<size_t> view_index) {
+    table_->SelectByViewIndex(view_index);
+  }
+
+  void SetHoverStateAndUpdateLayer(std::optional<GroupRange> hovered_rows,
+                                   std::optional<size_t> view_index) {
+    table_->hovered_rows_ = hovered_rows;
+    table_->view_index_of_row_under_cursor_ = view_index;
+    table_->UpdateHoverLayer();
   }
 
   gfx::Rect GetActiveCellBounds() const {
@@ -1623,12 +1641,20 @@ class TableViewObserverImpl : public TableViewObserver {
     return count;
   }
 
+  int GetDoubleClickCountAndClear() {
+    const int count = double_click_count_;
+    double_click_count_ = 0;
+    return count;
+  }
+
   // TableViewObserver overrides:
   void OnSelectionChanged() override { selection_changed_count_++; }
+  void OnDoubleClick() override { double_click_count_++; }
 
  private:
   const raw_ptr<TableView> view_;
   int selection_changed_count_ = 0;
+  int double_click_count_ = 0;
   base::ScopedObservation<TableView, TableViewObserver> observation_{this};
 };
 
@@ -2652,6 +2678,109 @@ TEST_P(TableViewTest, ClearModel) {
   EXPECT_EQ(0u, table_->GetRowCount());
 }
 
+TEST_P(TableViewTest, HandleAccessibleActionOnSortedTable) {
+  table_->ToggleSortOrder(1);
+  ASSERT_EQ("3 0 1 2", GetViewToModelAsString(table_));
+  ASSERT_EQ("1 2 3 0", GetModelToViewAsString(table_));
+
+  TableViewObserverImpl observer(table_);
+
+  table_->Select(std::nullopt);
+  ui::AXActionData do_default;
+  do_default.action = ax::mojom::Action::kDoDefault;
+  EXPECT_TRUE(table_->HandleAccessibleAction(do_default));
+  EXPECT_EQ("active=3 anchor=3 selection=3", SelectionStateAsString());
+  EXPECT_EQ(1, observer.GetDoubleClickCountAndClear());
+
+  table_->Select(std::nullopt);
+  ui::AXActionData set_selection;
+  set_selection.action = ax::mojom::Action::kSetSelection;
+  EXPECT_TRUE(table_->HandleAccessibleAction(set_selection));
+  EXPECT_EQ("active=3 anchor=3 selection=3", SelectionStateAsString());
+
+  table_->Select(0);
+  ASSERT_EQ("active=0 anchor=0 selection=0", SelectionStateAsString());
+  EXPECT_TRUE(table_->HandleAccessibleAction(set_selection));
+  EXPECT_EQ("active=0 anchor=0 selection=0", SelectionStateAsString());
+
+  EXPECT_TRUE(table_->HandleAccessibleAction(do_default));
+  EXPECT_EQ("active=0 anchor=0 selection=0", SelectionStateAsString());
+  EXPECT_EQ(1, observer.GetDoubleClickCountAndClear());
+
+  const int row_height = table_->GetRowHeight();
+  const int header_height = helper_->header()->height();
+  scroll_view_->SetBounds(0, 0, 200, header_height + row_height * 2);
+  test::RunScheduledLayout(scroll_view_);
+
+  table_->Select(2);
+  helper_->ScrollTableTo(gfx::PointF(0, 0));
+  ui::AXActionData scroll_action;
+  scroll_action.action = ax::mojom::Action::kScrollToMakeVisible;
+  EXPECT_TRUE(table_->HandleAccessibleAction(scroll_action));
+  EXPECT_TRUE(table_->GetVisibleBounds().Intersects(helper_->GetRowBounds(3)));
+
+  table_->Select(std::nullopt);
+  EXPECT_TRUE(table_->HandleAccessibleAction(scroll_action));
+  EXPECT_TRUE(table_->GetVisibleBounds().Intersects(helper_->GetRowBounds(0)));
+}
+
+TEST_P(TableViewTest, GetKeyboardContextMenuLocationOnSortedTable) {
+  table_->ToggleSortOrder(1);
+  ASSERT_EQ("3 0 1 2", GetViewToModelAsString(table_));
+  ASSERT_EQ("1 2 3 0", GetModelToViewAsString(table_));
+
+  table_->Select(3);
+  gfx::Point expected_view_0(0, helper_->GetRowBounds(0).bottom());
+  View::ConvertPointToScreen(table_, &expected_view_0);
+  EXPECT_EQ(expected_view_0.y(), helper_->GetKeyboardContextMenuLocation().y());
+
+  table_->Select(2);
+  gfx::Point expected_view_3(0, helper_->GetRowBounds(3).bottom());
+  View::ConvertPointToScreen(table_, &expected_view_3);
+  EXPECT_EQ(expected_view_3.y(), helper_->GetKeyboardContextMenuLocation().y());
+}
+
+TEST_P(TableViewTest,
+       UpdateVirtualAccessibilityChildrenVisibilityStateOnSortedTable) {
+  const int row_height = table_->GetRowHeight();
+  const int header_height = helper_->header()->height();
+  scroll_view_->SetBounds(0, 0, 200, header_height + row_height * 2);
+  test::RunScheduledLayout(scroll_view_);
+  ASSERT_TRUE(table_->GetVisibleBounds().Intersects(helper_->GetRowBounds(0)));
+  ASSERT_TRUE(table_->GetVisibleBounds().Intersects(helper_->GetRowBounds(1)));
+  ASSERT_FALSE(table_->GetVisibleBounds().Intersects(helper_->GetRowBounds(2)));
+  ASSERT_FALSE(table_->GetVisibleBounds().Intersects(helper_->GetRowBounds(3)));
+
+  table_->ToggleSortOrder(1);
+  ASSERT_EQ("3 0 1 2", GetViewToModelAsString(table_));
+  table_->OnBoundsChanged(table_->bounds());
+
+  EXPECT_FALSE(helper_->GetVirtualAccessibilityBodyRow(0)->GetData().HasState(
+      ax::mojom::State::kInvisible));
+  EXPECT_FALSE(helper_->GetVirtualAccessibilityBodyRow(1)->GetData().HasState(
+      ax::mojom::State::kInvisible));
+  EXPECT_TRUE(helper_->GetVirtualAccessibilityBodyRow(2)->GetData().HasState(
+      ax::mojom::State::kInvisible));
+  EXPECT_TRUE(helper_->GetVirtualAccessibilityBodyRow(3)->GetData().HasState(
+      ax::mojom::State::kInvisible));
+}
+
+TEST_P(TableViewTest, SetColumnVisibilityUpdatesAccessibleColumnCount) {
+  auto get_ax_column_count = [this]() {
+    ui::AXNodeData data;
+    table_->GetViewAccessibility().GetAccessibleNodeData(&data);
+    return data.GetIntAttribute(ax::mojom::IntAttribute::kTableColumnCount);
+  };
+
+  EXPECT_EQ(2, get_ax_column_count());
+
+  table_->SetColumnVisibility(0, false);
+  EXPECT_EQ(1, get_ax_column_count());
+
+  table_->SetColumnVisibility(0, true);
+  EXPECT_EQ(2, get_ax_column_count());
+}
+
 class TableViewFocusTest : public TableViewTest {
  public:
   TableViewFocusTest() = default;
@@ -2777,6 +2906,17 @@ TEST_F(TableViewDeathTest, SetModelNullptr) {
   TableView table;
   TableViewTestHelper helper(&table);
   EXPECT_CHECK_DEATH(helper.SetModel(nullptr));
+}
+
+TEST_F(TableViewDeathTest, SelectByViewIndexOutOfBounds) {
+  TestTableModel2 model;
+  std::vector<ui::TableColumn> columns(2);
+  columns[0].title = u"A";
+  columns[1].title = u"B";
+  columns[1].id = 1;
+  TableView table(&model, columns, TableType::kTextOnly, false);
+  TableViewTestHelper helper(&table);
+  EXPECT_CHECK_DEATH(helper.SelectByViewIndex(table.GetRowCount()));
 }
 
 class TestTableModel3 : public TestTableModel2 {
@@ -2978,6 +3118,19 @@ TEST_F(TableViewMouseHoverTest, TestMouseHoverMultiRow) {
   // Hover the second to last row (3 in diagram), and expect (3, 4) is hovered.
   MoveMouseTo(GetPointForRow(2));
   EXPECT_HOVERED_ROWS(GroupRange(2, 2));
+}
+
+TEST_F(TableViewMouseHoverTest, UpdateHoverLayerIgnoresOutOfBoundsGroupEnd) {
+  helper_->ClearHover();
+  ASSERT_EQ(helper_->GetHoverLayerTransform(), gfx::Transform());
+
+  helper_->SetHoverStateAndUpdateLayer(GroupRange(3, 2), 3);
+  EXPECT_EQ(helper_->GetHoverLayerTransform(), gfx::Transform());
+
+  helper_->SetHoverStateAndUpdateLayer(GroupRange(3, 1), 3);
+  const gfx::Rect row_bounds = helper_->GetRowBounds(3);
+  EXPECT_HOVERED_TRANSFORM(row_bounds.x(), row_bounds.y(), row_bounds.width(),
+                           row_bounds.height());
 }
 
 TEST_F(TableViewMouseHoverTest, TestHoverWhileSorting) {
