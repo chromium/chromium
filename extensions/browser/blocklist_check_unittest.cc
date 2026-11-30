@@ -16,6 +16,7 @@
 #include "extensions/browser/test_blocklist.h"
 #include "extensions/browser/test_extension_prefs.h"
 #include "extensions/browser/test_extensions_browser_client.h"
+#include "extensions/common/extension.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 

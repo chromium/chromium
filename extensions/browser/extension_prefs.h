@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/files/file_path.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
@@ -22,7 +23,6 @@
 #include "components/sync/model/string_ordinal.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/install_flag.h"
-#include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/mojom/manifest.mojom-forward.h"
 #include "services/preferences/public/cpp/dictionary_value_update.h"
@@ -30,6 +30,7 @@
 
 class ExtensionPrefValueMap;
 class ExtensionSyncService;
+class GURL;
 class PrefRegistrySimple;
 class PrefService;
 
@@ -66,6 +67,7 @@ enum class ChromeSettingScope;
 
 class AppSorting;
 class EarlyExtensionPrefsObserver;
+class Extension;
 class ExtensionPrefsObserver;
 class ExtensionRegistrar;
 class ExtensionService;

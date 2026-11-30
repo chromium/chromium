@@ -21,6 +21,7 @@
 #include "extensions/browser/test_blocklist_state_fetcher.h"
 #include "extensions/browser/test_extension_prefs.h"
 #include "extensions/browser/test_extensions_browser_client.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"

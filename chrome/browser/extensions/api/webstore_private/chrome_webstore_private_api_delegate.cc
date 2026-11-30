@@ -20,6 +20,7 @@
 #include "components/policy/core/common/management/management_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "extensions/browser/extension_allowlist.h"
+#include "extensions/common/extension.h"
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "chrome/browser/browser_process.h"
