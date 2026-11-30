@@ -142,8 +142,9 @@ base::FilePath NotificationImageRetainer::RegisterTemporaryImage(
   }
 
   const base::TimeTicks now = tick_clock_->NowTicks();
-  CHECK(registered_images_.empty() || now >= registered_images_.back().second,
-        base::NotFatalUntil::M162);
+  // TODO(crbug.com/591519673): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(registered_images_.empty() || now >= registered_images_.back().second);
   registered_images_.emplace_back(temp_file.BaseName(), now);
 
   // At this point, a temp file is already created. We need to clean it up even
