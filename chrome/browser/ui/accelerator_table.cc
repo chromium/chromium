@@ -113,7 +113,11 @@ constexpr AcceleratorMapping kAcceleratorMap[] = {
     {ui::VKEY_F3, ui::EF_NONE, IDC_FIND_NEXT},
     {ui::VKEY_F3, ui::EF_SHIFT_DOWN, IDC_FIND_PREVIOUS},
     {ui::VKEY_F4, ui::EF_CONTROL_DOWN, IDC_CLOSE_TAB},
+#if !BUILDFLAG(IS_LINUX)
+    // On Linux, closing windows with Alt+F4 is left to the window manager,
+    // which may disable or remap the shortcut.
     {ui::VKEY_F4, ui::EF_ALT_DOWN, IDC_CLOSE_WINDOW},
+#endif
     {ui::VKEY_F5, ui::EF_NONE, IDC_RELOAD},
     {ui::VKEY_F5, ui::EF_CONTROL_DOWN, IDC_RELOAD_BYPASSING_CACHE},
     {ui::VKEY_F5, ui::EF_SHIFT_DOWN, IDC_RELOAD_BYPASSING_CACHE},

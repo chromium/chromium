@@ -68,6 +68,21 @@ TEST(AcceleratorTableTest, PrintKeySupport) {
 #endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
+// On Linux, Alt+F4 belongs to the window manager, which may disable or remap
+// it, so the browser must not close the window itself.
+TEST(AcceleratorTableTest, AltF4ClosesWindowExceptOnLinux) {
+  bool has_alt_f4 = std::ranges::any_of(
+      GetAcceleratorList(), [](const AcceleratorMapping& mapping) {
+        return mapping.keycode == ui::VKEY_F4 &&
+               mapping.modifiers == ui::EF_ALT_DOWN;
+      });
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+  EXPECT_FALSE(has_alt_f4);
+#else
+  EXPECT_TRUE(has_alt_f4);
+#endif
+}
+
 TEST(AcceleratorTableTest, OpenFeedbackWithSearchBasedAccelerator) {
   int command_id = -1;
   for (const auto& entry : GetAcceleratorList()) {
