@@ -15,9 +15,12 @@
 
   session.evaluate('runFetch()');
   const request = (await dp.Network.onceRequestWillBeSent()).params;
+  const dataReceived = dp.Network.onceDataReceived();
   await swSession.evaluate('enqueue("data: test")');
-  swSession.evaluate('close()');
-  await dp.Network.onceLoadingFinished();
+  await dataReceived;
+  const loadingFinished = dp.Network.onceLoadingFinished();
+  await swSession.evaluate('close()');
+  await loadingFinished;
   testRunner.log(await dp.Network.streamResourceContent({
     requestId: request.requestId,
   }), 'Network.streamResourceContent response after request has finished: ');

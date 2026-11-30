@@ -7,7 +7,7 @@ Response for fetch with same-origin resource (should be allowed by CSP): {
     resource : {
         headers : <object>
         httpStatusCode : 200
-        stream : 1
+        stream : <string>
         success : true
     }
 }
@@ -15,7 +15,7 @@ Response for fetch with redirect to same-origin resource (should be allowed by C
     resource : {
         headers : <object>
         httpStatusCode : 200
-        stream : 2
+        stream : <string>
         success : true
     }
 }

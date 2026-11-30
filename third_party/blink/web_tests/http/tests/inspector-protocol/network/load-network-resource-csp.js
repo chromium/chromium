@@ -12,7 +12,8 @@
       url,
       options: {disableCache: false, includeCredentials: false}
     });
-    testRunner.log(response.error ?? response.result, explanation, ['headers']);
+    testRunner.log(response.error ?? response.result, explanation,
+                   ['headers', 'stream']);
   }
 
   const crossOriginUrl =
