@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/feature_list.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/trace_event.h"
@@ -40,14 +41,27 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
         task_runner_(std::move(task_runner)) {}
 
   Result BeginRead(base::span<const char>& buffer) override {
+    CHECK(!in_two_phase_read_ ||
+          !base::FeatureList::IsEnabled(
+              kDeferBytesConsumerStateChangeInTwoPhaseRead));
     buffer = {};
     switch (GetPublicState()) {
       case PublicState::kReadableOrWaiting:
         break;
       case PublicState::kClosed:
+        if (bytes_consumer_client_ &&
+            base::FeatureList::IsEnabled(
+                kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+          ClearClient();
+        }
         HandleResult(Result::kDone);
         return Result::kDone;
       case PublicState::kErrored:
+        if (bytes_consumer_client_ &&
+            base::FeatureList::IsEnabled(
+                kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+          ClearClient();
+        }
         HandleResult(Result::kError);
         return Result::kError;
     }
@@ -75,28 +89,72 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
         }
       }
     }
-    HandleResult(result);
-    return result;
-  }
-  Result EndRead(size_t read_size) override {
-    DCHECK_LE(read_size, lookahead_bytes_);
-    lookahead_bytes_ -= read_size;
-    auto result = bytes_consumer_->EndRead(read_size);
-    switch (GetPublicState()) {
-      case PublicState::kReadableOrWaiting:
-        break;
-      case PublicState::kClosed:
-        HandleResult(Result::kDone);
-        return Result::kDone;
-      case PublicState::kErrored:
-        HandleResult(Result::kError);
-        return Result::kError;
+    if (result == Result::kOk) {
+      in_two_phase_read_ = true;
+    } else if ((result == Result::kDone || result == Result::kError) &&
+               bytes_consumer_client_ &&
+               base::FeatureList::IsEnabled(
+                   kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+      ClearClient();
     }
     HandleResult(result);
     return result;
   }
+  Result EndRead(size_t read_size) override {
+    CHECK(in_two_phase_read_ ||
+          !base::FeatureList::IsEnabled(
+              kDeferBytesConsumerStateChangeInTwoPhaseRead));
+    DCHECK_LE(read_size, lookahead_bytes_);
+    lookahead_bytes_ -= read_size;
+    // Keep `in_two_phase_read_` active across `bytes_consumer_->EndRead()` so
+    // synchronous state-change callbacks do not re-enter `OnStateChange()`.
+    auto result = bytes_consumer_->EndRead(read_size);
+    in_two_phase_read_ = false;
+    switch (GetPublicState()) {
+      case PublicState::kReadableOrWaiting:
+        break;
+      case PublicState::kClosed:
+        has_pending_on_state_change_ = false;
+        if (bytes_consumer_client_ &&
+            base::FeatureList::IsEnabled(
+                kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+          ClearClient();
+        }
+        HandleResult(Result::kDone);
+        return Result::kDone;
+      case PublicState::kErrored:
+        has_pending_on_state_change_ = false;
+        if (bytes_consumer_client_ &&
+            base::FeatureList::IsEnabled(
+                kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+          ClearClient();
+        }
+        HandleResult(Result::kError);
+        return Result::kError;
+    }
+    if ((result == Result::kDone || result == Result::kError) &&
+        bytes_consumer_client_ &&
+        base::FeatureList::IsEnabled(
+            kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+      ClearClient();
+    }
+    HandleResult(result);
+    if (result == Result::kDone || result == Result::kError) {
+      has_pending_on_state_change_ = false;
+    } else if (!in_on_state_change_ && state_ == State::kLoading &&
+               !loader_->IsAborted() &&
+               std::exchange(has_pending_on_state_change_, false)) {
+      task_runner_->PostTask(
+          FROM_HERE, base::BindOnce(&DelegatingBytesConsumer::OnStateChange,
+                                    WrapPersistent(this)));
+    }
+    return result;
+  }
   scoped_refptr<BlobDataHandle> DrainAsBlobDataHandle(
       BlobSizePolicy policy) override {
+    CHECK(!in_two_phase_read_ ||
+          !base::FeatureList::IsEnabled(
+              kDeferBytesConsumerStateChangeInTwoPhaseRead));
     if (loader_->IsAborted()) {
       return nullptr;
     }
@@ -107,6 +165,9 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
     return handle;
   }
   scoped_refptr<EncodedFormData> DrainAsFormData() override {
+    CHECK(!in_two_phase_read_ ||
+          !base::FeatureList::IsEnabled(
+              kDeferBytesConsumerStateChangeInTwoPhaseRead));
     if (loader_->IsAborted()) {
       return nullptr;
     }
@@ -118,6 +179,9 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
   }
   mojo::ScopedDataPipeConsumerHandle DrainAsDataPipe(
       DrainedDataPipeClient** client) override {
+    CHECK(!in_two_phase_read_ ||
+          !base::FeatureList::IsEnabled(
+              kDeferBytesConsumerStateChangeInTwoPhaseRead));
     if (client) {
       *client = nullptr;
     }
@@ -145,11 +209,15 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
   }
   void ClearClient() override { bytes_consumer_client_ = nullptr; }
   void Cancel() override {
+    CHECK(!in_two_phase_read_ ||
+          !base::FeatureList::IsEnabled(
+              kDeferBytesConsumerStateChangeInTwoPhaseRead));
     if (GetPublicState() != PublicState::kReadableOrWaiting) {
       return;
     }
 
     state_ = State::kCancelled;
+    has_pending_on_state_change_ = false;
 
     if (in_on_state_change_) {
       has_pending_state_change_signal_ = true;
@@ -191,12 +259,35 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
     state_ = (bytes_consumer_->GetPublicState() == PublicState::kClosed)
                  ? State::kDone
                  : State::kErrored;
+    has_pending_on_state_change_ = false;
+    if (in_two_phase_read_ &&
+        base::FeatureList::IsEnabled(
+            kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+      // Defer surfacing the terminal state until EndRead() completes.
+      ClearClient();
+      return;
+    }
     if (bytes_consumer_client_) {
-      bytes_consumer_client_->OnStateChange();
+      BytesConsumer::Client* client = bytes_consumer_client_;
+      if (base::FeatureList::IsEnabled(
+              kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+        ClearClient();
+      }
+      client->OnStateChange();
     }
   }
 
   void OnStateChange() override {
+    if (base::FeatureList::IsEnabled(
+            kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+      if (loader_->IsAborted() || state_ != State::kLoading) {
+        return;
+      }
+      if (in_two_phase_read_) {
+        has_pending_on_state_change_ = true;
+        return;
+      }
+    }
     DCHECK(!in_on_state_change_);
     DCHECK(!has_pending_state_change_signal_);
     DCHECK(!waiting_for_lookahead_bytes_);
@@ -241,7 +332,13 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
       // Cancel() on seeing it.
       HandleResult(result);
       if (bytes_consumer_client_) {
-        bytes_consumer_client_->OnStateChange();
+        BytesConsumer::Client* client = bytes_consumer_client_;
+        if (state_ != State::kLoading &&
+            base::FeatureList::IsEnabled(
+                kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+          ClearClient();
+        }
+        client->OnStateChange();
       }
       if (!waiting_for_lookahead_bytes_) {
         break;
@@ -273,6 +370,14 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
           CancelSync();
           break;
       }
+    }
+
+    if (!in_two_phase_read_ && state_ == State::kLoading &&
+        !loader_->IsAborted() &&
+        std::exchange(has_pending_on_state_change_, false)) {
+      task_runner_->PostTask(
+          FROM_HERE, base::BindOnce(&DelegatingBytesConsumer::OnStateChange,
+                                    WrapPersistent(this)));
     }
   }
 
@@ -336,7 +441,11 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
   // The size of body which has been reported to |loader_|.
   size_t lookahead_bytes_ = 0;
   State state_ = State::kLoading;
+  bool in_two_phase_read_ = false;
   bool in_on_state_change_ = false;
+  // Set when OnStateChange is invoked while a two-phase read is active so it
+  // can be re-posted asynchronously after EndRead() completes.
+  bool has_pending_on_state_change_ = false;
   // Set when |state_| changes in OnStateChange.
   bool has_pending_state_change_signal_ = false;
   // Set when BeginRead returns kShouldWait due to |lookahead_bytes_| in

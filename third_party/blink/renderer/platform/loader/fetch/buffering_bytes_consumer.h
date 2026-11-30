@@ -108,6 +108,14 @@ class PLATFORM_EXPORT BufferingBytesConsumer final
   };
   BufferingState buffering_state_ = BufferingState::kDelayed;
 
+  enum class ReadState {
+    kNone,
+    kReadingFromBuffer,
+    kReadingFromUnderlying,
+  };
+  ReadState read_state_ = ReadState::kNone;
+
+  bool has_pending_state_change_ = false;
   bool has_seen_end_of_data_ = false;
   bool has_seen_error_ = false;
   bool is_limiting_total_buffer_size_;
