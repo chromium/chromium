@@ -117,6 +117,9 @@ def validate_property(prop, props_by_name):
     assert not prop.in_origin_trial or prop.runtime_flag, (
         'Property participates in origin trial, but has no runtime flag'
     )
+    assert not prop.always_ua_exposed or prop.runtime_flag, (
+        'always_ua_exposed requires runtime_flag [%s]' % name
+    )
     custom_functions = set(prop.computed_style_custom_functions)
     protected_functions = set(set(prop.computed_style_protected_functions))
     assert not custom_functions.intersection(protected_functions), (

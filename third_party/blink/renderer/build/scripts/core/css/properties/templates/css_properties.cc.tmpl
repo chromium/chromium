@@ -56,7 +56,7 @@ CSSExposure {{class_name}}::Exposure(const ExecutionContext* execution_context) 
     {% endif %}
     {% if property.runtime_flag %}
   if (!RuntimeEnabledFeatures::{{property.runtime_flag}}Enabled(execution_context)) {
-    return CSSExposure::kNone;
+    return CSSExposure::{{'kUA' if property.always_ua_exposed else 'kNone'}};
   }
     {% endif %}
     {% if property.is_internal %}

@@ -228,6 +228,17 @@
       valid_type: "str",
     },
 
+    // - always_ua_exposed
+    // If true, a property gated by `runtime_flag` remains exposed to UA
+    // stylesheets (CSSExposure::kUA) when the flag is disabled, while staying
+    // unexposed to author stylesheets and CSSOM. Used for Origin Trial
+    // properties declared in html.css (which is parsed once per process without
+    // an ExecutionContext).
+    always_ua_exposed: {
+      default: false,
+      valid_type: "bool",
+    },
+
     // - field_group
     // Name of the group that this field belongs to. Fields in the same group
     // are stored together as a nested class inside ComputedStyle and
