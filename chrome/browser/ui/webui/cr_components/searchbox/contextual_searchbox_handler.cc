@@ -2366,6 +2366,14 @@ void ContextualSearchboxHandler::ComputeAndOpenQueryUrl(
       additional_params = std::move(decision.url_params);
       search_url_type = decision.will_fulfill_in_aim ? SearchUrlType::kAim
                                                      : SearchUrlType::kSrp;
+      if (auto* metrics_recorder =
+              contextual_session_handle->GetMetricsRecorder()) {
+        using Destination =
+            contextual_search::ContextualSearchDynamicAimFulfillmentDestination;
+        metrics_recorder->RecordDynamicAimFulfillmentDestination(
+            decision.will_fulfill_in_aim ? Destination::kAim
+                                         : Destination::kSrp);
+      }
     } else if (input_state_model_) {
       for (auto const& [key, val] :
            // Appends url params for tool and model selection.

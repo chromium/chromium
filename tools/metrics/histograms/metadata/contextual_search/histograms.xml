@@ -309,6 +309,21 @@ chromium-metrics-reviews@google.com.
   <token key="ContextualSearchSource" variants="ContextualSearchSource"/>
 </histogram>
 
+<histogram
+    name="ContextualSearch.DynamicAimFulfillment.Destination.{ContextualSearchSource}"
+    enum="ContextualSearchDynamicAimFulfillmentDestination"
+    expires_after="2027-05-25">
+  <owner>niharm@google.com</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <summary>
+    Records whether a composebox query submitted from {ContextualSearchSource}
+    was routed to the Search results page (SRP) or AI Mode (AIM). Recorded once
+    per query submission (both typed queries and suggestion clicks) when dynamic
+    AIM fulfillment is enabled for the surface.
+  </summary>
+  <token key="ContextualSearchSource" variants="ContextualSearchSource"/>
+</histogram>
+
 <histogram name="ContextualSearch.Entrypoint.{Result}"
     enum="ContextualSearchSource" expires_after="2027-04-01">
   <owner>christianxu@google.com</owner>

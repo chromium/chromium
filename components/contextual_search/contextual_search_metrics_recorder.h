@@ -90,6 +90,17 @@ enum class ContextualSearchNoAcMatchState {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/contextual_search/enums.xml:ContextualSearchNoAcMatchState)
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(ContextualSearchDynamicAimFulfillmentDestination)
+enum class ContextualSearchDynamicAimFulfillmentDestination {
+  kSrp = 0,
+  kAim = 1,
+  kMaxValue = kAim,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/contextual_search/enums.xml:ContextualSearchDynamicAimFulfillmentDestination)
+
 enum class SessionState {
   kNone = 0,
   kSessionStarted = 1,
@@ -280,6 +291,11 @@ class ContextualSearchMetricsRecorder {
   void RecordNoAcMatchSubmitQuery(int text_length,
                                   int file_count,
                                   bool is_ac_match = false);
+
+  // Records whether a composebox query submitted with dynamic AIM fulfillment
+  // enabled was routed to SRP or AIM.
+  void RecordDynamicAimFulfillmentDestination(
+      ContextualSearchDynamicAimFulfillmentDestination destination);
 
  private:
   // Called when the session starts to correctly track session

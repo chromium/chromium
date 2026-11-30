@@ -1169,4 +1169,34 @@ TEST_F(ContextualSearchMetricsRecorderTest, FunnelMetrics) {
       1, 1);
 }
 
+TEST_F(ContextualSearchMetricsRecorderTest, DynamicAimFulfillmentDestination) {
+  metrics().RecordDynamicAimFulfillmentDestination(
+      ContextualSearchDynamicAimFulfillmentDestination::kSrp);
+  metrics().RecordDynamicAimFulfillmentDestination(
+      ContextualSearchDynamicAimFulfillmentDestination::kAim);
+
+  histogram_tester().ExpectBucketCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Unknown",
+      ContextualSearchDynamicAimFulfillmentDestination::kSrp, 1);
+  histogram_tester().ExpectBucketCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Unknown",
+      ContextualSearchDynamicAimFulfillmentDestination::kAim, 1);
+  histogram_tester().ExpectTotalCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Unknown", 2);
+
+  metrics().UpdateContextualSearchSource(ContextualSearchSource::kNewTabPage);
+  metrics().RecordDynamicAimFulfillmentDestination(
+      ContextualSearchDynamicAimFulfillmentDestination::kSrp);
+  histogram_tester().ExpectUniqueSample(
+      "ContextualSearch.DynamicAimFulfillment.Destination.NewTabPage",
+      ContextualSearchDynamicAimFulfillmentDestination::kSrp, 1);
+
+  metrics().UpdateContextualSearchSource(ContextualSearchSource::kOmnibox);
+  metrics().RecordDynamicAimFulfillmentDestination(
+      ContextualSearchDynamicAimFulfillmentDestination::kAim);
+  histogram_tester().ExpectUniqueSample(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Omnibox",
+      ContextualSearchDynamicAimFulfillmentDestination::kAim, 1);
+}
+
 }  // namespace contextual_search

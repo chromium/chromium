@@ -2892,6 +2892,10 @@ TEST_F(ContextualSearchboxHandlerTest, DynamicAimFulfillment_QueryToSrp) {
   auto* helper =
       ContextualSearchWebContentsHelper::FromWebContents(web_contents());
   EXPECT_FALSE(helper && helper->session_handle());
+  histogram_tester().ExpectUniqueSample(
+      "ContextualSearch.DynamicAimFulfillment.Destination.NewTabPage",
+      contextual_search::ContextualSearchDynamicAimFulfillmentDestination::kSrp,
+      1);
 }
 
 // Opted in, a query in AI Mode (here, a picked model) still opens AIM.
@@ -2907,6 +2911,10 @@ TEST_F(ContextualSearchboxHandlerTest, DynamicAimFulfillment_AimModeToAim) {
   handler().SubmitQuery(kQueryText, 1, false, false, false, false,
                         /*is_voice_search=*/false);
   EXPECT_EQ(search_url_type, SearchUrlType::kAim);
+  histogram_tester().ExpectUniqueSample(
+      "ContextualSearch.DynamicAimFulfillment.Destination.NewTabPage",
+      contextual_search::ContextualSearchDynamicAimFulfillmentDestination::kAim,
+      1);
 }
 
 // Opted in, a submitted match follows its own params: the typed query's match
@@ -2938,6 +2946,16 @@ TEST_F(ContextualSearchboxHandlerTest, DynamicAimFulfillment_MatchParams) {
             (std::map<std::string, std::string>{{"oq", "query"}}));
   EXPECT_EQ(requests[1].first, SearchUrlType::kAim);
   EXPECT_EQ(requests[1].second.at("udm"), "50");
+  histogram_tester().ExpectBucketCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.NewTabPage",
+      contextual_search::ContextualSearchDynamicAimFulfillmentDestination::kSrp,
+      1);
+  histogram_tester().ExpectBucketCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.NewTabPage",
+      contextual_search::ContextualSearchDynamicAimFulfillmentDestination::kAim,
+      1);
+  histogram_tester().ExpectTotalCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.NewTabPage", 2);
 }
 
 // A handler that didn't opt in keeps today's AIM URL, even if its model was
@@ -2954,6 +2972,36 @@ TEST_F(ContextualSearchboxHandlerTest, DynamicAimFulfillment_NotOptedIn) {
   handler().SubmitQuery(kQueryText, 1, false, false, false, false,
                         /*is_voice_search=*/false);
   EXPECT_EQ(search_url_type, SearchUrlType::kAim);
+  histogram_tester().ExpectTotalCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.NewTabPage", 0);
+}
+
+TEST_F(ContextualSearchboxHandlerTest,
+       DynamicAimFulfillment_DestinationRecordedForOmniboxSource) {
+  GetMetricsRecorderPtr()->UpdateContextualSearchSource(
+      contextual_search::ContextualSearchSource::kOmnibox);
+  handler().OptInToDynamicAimFulfillment();
+  EXPECT_CALL(query_controller(), CreateSearchUrl).Times(2);
+
+  handler().SubmitQuery(kQueryText, 1, false, false, false, false,
+                        /*is_voice_search=*/false);
+  handler().ContextualizeQueryAndOpenUrl(
+      kQueryText, ui::mojom::WindowOpenDisposition::kCurrentTab,
+      omnibox::UNKNOWN_AIM_ENTRY_POINT, {{"udm", "50"}},
+      /*is_voice_search=*/false);
+
+  histogram_tester().ExpectBucketCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Omnibox",
+      contextual_search::ContextualSearchDynamicAimFulfillmentDestination::kSrp,
+      1);
+  histogram_tester().ExpectBucketCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Omnibox",
+      contextual_search::ContextualSearchDynamicAimFulfillmentDestination::kAim,
+      1);
+  histogram_tester().ExpectTotalCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Omnibox", 2);
+  histogram_tester().ExpectTotalCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.NewTabPage", 0);
 }
 
 TEST_F(ContextualSearchboxHandlerTest, PassesServerSrpInputModeToModel) {

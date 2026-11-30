@@ -895,4 +895,12 @@ void ContextualSearchMetricsRecorder::RecordNoAcMatchSubmitQuery(
       state);
 }
 
+void ContextualSearchMetricsRecorder::RecordDynamicAimFulfillmentDestination(
+    ContextualSearchDynamicAimFulfillmentDestination destination) {
+  base::UmaHistogramEnumeration(
+      base::StrCat({"ContextualSearch.DynamicAimFulfillment.Destination.",
+                    metrics_suffix_}),
+      destination);
+}
+
 }  // namespace contextual_search

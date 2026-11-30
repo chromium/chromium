@@ -92,6 +92,15 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/ui/webui/drive_picker_host/drive_picker_host_ui.h:ConsentKitLoadResult) -->
 
+<!-- LINT.IfChange(ContextualSearchDynamicAimFulfillmentDestination) -->
+
+<enum name="ContextualSearchDynamicAimFulfillmentDestination">
+  <int value="0" label="Srp"/>
+  <int value="1" label="Aim"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/contextual_search/contextual_search_metrics_recorder.h:ContextualSearchDynamicAimFulfillmentDestination) -->
+
 <!-- LINT.IfChange(ContextualSearchErrorPage) -->
 
 <enum name="ContextualSearchErrorPage">
