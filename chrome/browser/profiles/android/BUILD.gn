@@ -5,7 +5,14 @@
 import("//build/config/android/rules.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
+proto_java_library("profile_token_proto_java") {
+  proto_path = "//chrome/browser/android/proto"
+  sources = [ "$proto_path/profile_token.proto" ]
+}
+
 android_library("java") {
+  public_deps = [ ":profile_token_proto_java" ]
+
   deps = [
     "//base:base_java",
     "//build/android:build_java",
@@ -16,6 +23,7 @@ android_library("java") {
     "//content/public/android:content_full_java",
     "//content/public/android:content_java",
     "//google_apis/gaia/android:java",
+    "//third_party/android_deps:protobuf_lite_runtime_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/jni_zero:jni_zero_java",
   ]
@@ -64,6 +72,7 @@ robolectric_library("junit") {
 
   deps = [
     ":java",
+    ":profile_token_proto_java",
     ":test_support_java",
     "//base:base_java",
     "//base:base_java_test_support",
@@ -71,6 +80,7 @@ robolectric_library("junit") {
     "//chrome/browser/flags:java",
     "//chrome/browser/preferences:java",
     "//google_apis/gaia/android:java",
+    "//third_party/android_deps:protobuf_lite_runtime_java",
     "//third_party/hamcrest:hamcrest_java",
     "//third_party/jni_zero:gendeps_java",
     "//third_party/junit",

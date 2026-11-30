@@ -6,11 +6,14 @@ package org.chromium.chrome.browser.profiles;
 
 import android.content.Intent;
 
+import com.google.protobuf.InvalidProtocolBufferException;
+
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 
 import java.util.Base64;
 
@@ -136,6 +139,36 @@ public final class ProfileTokenUtils {
         String encodedToken = IntentUtils.safeGetStringExtra(intent, PROFILE_TOKEN_EXTRA);
         if (encodedToken == null) return null;
         return buildNotificationTag(tagPrefix, encodedToken);
+    }
+
+    /**
+     * Parses a URL-safe base64 encoded {@link ProfileToken} proto, as written to intents by {@link
+     * #addProfileToIntent}. Safe to call before native is initialized.
+     *
+     * @param encodedToken The encoded Profile token, or null.
+     * @return The parsed {@link ProfileToken}, or null if {@code encodedToken} is null, empty,
+     *     malformed, or lacks a {@code relative_path}.
+     */
+    public static @Nullable ProfileToken parseProfileToken(@Nullable String encodedToken) {
+        if (encodedToken == null || encodedToken.isEmpty()) {
+            return null;
+        }
+        byte[] token = decodeToken(encodedToken);
+        if (token == null || token.length == 0) {
+            return null;
+        }
+        ProfileToken proto;
+        try {
+            proto = ProfileToken.parseFrom(token);
+        } catch (InvalidProtocolBufferException e) {
+            return null;
+        }
+        // C++ ProfileResolver requires a non-empty subdirectory under UserDataDir; treat an
+        // empty relative_path (e.g. default/empty proto) as invalid rather than returning "".
+        if (proto.getRelativePath().isEmpty()) {
+            return null;
+        }
+        return proto;
     }
 
     private static String buildNotificationTag(String tagPrefix, String encodedToken) {

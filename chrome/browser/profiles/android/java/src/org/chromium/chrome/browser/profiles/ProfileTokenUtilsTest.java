@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.profiles;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.AdditionalMatchers.aryEq;
@@ -34,9 +35,11 @@ import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.ui.base.TestActivity;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Tests for {@link ProfileTokenUtils}. */
@@ -62,12 +65,6 @@ public class ProfileTokenUtilsTest {
         when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile)).thenReturn(TOKEN_BYTES);
         when(mProfileResolverNatives.tokenizeProfileToBytes(mOtherProfile))
                 .thenReturn(OTHER_TOKEN_BYTES);
-    }
-
-    private static Intent createIntent() {
-        Intent intent = new Intent();
-        intent.setClass(ContextUtils.getApplicationContext(), TestActivity.class);
-        return intent;
     }
 
     @Test
@@ -278,5 +275,114 @@ public class ProfileTokenUtilsTest {
         IntentUtils.addTrustedIntentExtras(legacyIntent);
         legacyIntent.putExtra(ProfileTokenUtils.LEGACY_PROFILE_TOKEN_EXTRA, LEGACY_TOKEN);
         assertNull(ProfileTokenUtils.getNotificationTagFromIntent("prefix", legacyIntent));
+    }
+
+    @Test
+    public void testParseProfileToken_RegularProfile() {
+        assertFalse(ProfileManager.isInitialized());
+
+        ProfileToken parsed = ProfileTokenUtils.parseProfileToken(ENCODED_TOKEN);
+        assertNotNull(parsed);
+        assertEquals("Default", parsed.getRelativePath());
+        assertEquals("", parsed.getOtrProfileId());
+    }
+
+    @Test
+    public void testParseProfileToken_OtrProfiles() {
+        assertFalse(ProfileManager.isInitialized());
+
+        String primaryOtrId = OtrProfileId.serialize(OtrProfileId.getPrimaryOtrProfileId());
+        String primaryOtrEncoded =
+                encodeProto(
+                        ProfileToken.newBuilder()
+                                .setRelativePath("Default")
+                                .setOtrProfileId(primaryOtrId)
+                                .build());
+
+        ProfileToken parsedPrimary = ProfileTokenUtils.parseProfileToken(primaryOtrEncoded);
+        assertNotNull(parsedPrimary);
+        assertEquals("Default", parsedPrimary.getRelativePath());
+        assertEquals(primaryOtrId, parsedPrimary.getOtrProfileId());
+        assertEquals(
+                OtrProfileId.getPrimaryOtrProfileId(),
+                OtrProfileId.deserializeWithoutVerify(parsedPrimary.getOtrProfileId()));
+
+        OtrProfileId cctOtrId = new OtrProfileId("CCT:Incognito:1");
+        String cctOtrSerialized = OtrProfileId.serialize(cctOtrId);
+        String cctOtrEncoded =
+                encodeProto(
+                        ProfileToken.newBuilder()
+                                .setRelativePath("Profile 1")
+                                .setOtrProfileId(cctOtrSerialized)
+                                .build());
+
+        ProfileToken parsedCct = ProfileTokenUtils.parseProfileToken(cctOtrEncoded);
+        assertNotNull(parsedCct);
+        assertEquals("Profile 1", parsedCct.getRelativePath());
+        assertEquals(cctOtrSerialized, parsedCct.getOtrProfileId());
+        assertEquals(cctOtrId, OtrProfileId.deserializeWithoutVerify(parsedCct.getOtrProfileId()));
+    }
+
+    @Test
+    public void testParseProfileToken_LongNonAsciiRelativePath() {
+        assertFalse(ProfileManager.isInitialized());
+
+        // Relative path >= 128 UTF-8 bytes produces a multi-byte protobuf varint (non-UTF-8).
+        String longRelativePath = "é".repeat(70);
+        String nonAsciiOtrId = OtrProfileId.serialize(new OtrProfileId("Test:\u00e9"));
+        byte[] wireBytes =
+                ProfileToken.newBuilder()
+                        .setRelativePath(longRelativePath)
+                        .setOtrProfileId(nonAsciiOtrId)
+                        .build()
+                        .toByteArray();
+        when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile)).thenReturn(wireBytes);
+
+        Intent intent = createIntent();
+        ProfileTokenUtils.addProfileToIntent(mProfile, intent);
+        String encodedToken = intent.getStringExtra(ProfileTokenUtils.PROFILE_TOKEN_EXTRA);
+
+        ProfileToken parsed = ProfileTokenUtils.parseProfileToken(encodedToken);
+        assertNotNull(parsed);
+        assertEquals(longRelativePath, parsed.getRelativePath());
+        assertEquals(nonAsciiOtrId, parsed.getOtrProfileId());
+    }
+
+    @Test
+    public void testParseProfileToken_InvalidInputsReturnNull() {
+        assertFalse(ProfileManager.isInitialized());
+
+        String invalidWireTagEncoded = encodeBytes(new byte[] {0x00});
+        String truncatedProtobufEncoded = encodeBytes(new byte[] {0x0a, 0x10});
+        String defaultInstanceEncoded = encodeProto(ProfileToken.getDefaultInstance());
+        String emptyRelativePathWithOtrEncoded =
+                encodeProto(
+                        ProfileToken.newBuilder()
+                                .setOtrProfileId(
+                                        OtrProfileId.serialize(
+                                                OtrProfileId.getPrimaryOtrProfileId()))
+                                .build());
+
+        assertNull(ProfileTokenUtils.parseProfileToken(null));
+        assertNull(ProfileTokenUtils.parseProfileToken(""));
+        assertNull(ProfileTokenUtils.parseProfileToken("not base64!"));
+        assertNull(ProfileTokenUtils.parseProfileToken(invalidWireTagEncoded));
+        assertNull(ProfileTokenUtils.parseProfileToken(truncatedProtobufEncoded));
+        assertNull(ProfileTokenUtils.parseProfileToken(defaultInstanceEncoded));
+        assertNull(ProfileTokenUtils.parseProfileToken(emptyRelativePathWithOtrEncoded));
+    }
+
+    private static Intent createIntent() {
+        Intent intent = new Intent();
+        intent.setClass(ContextUtils.getApplicationContext(), TestActivity.class);
+        return intent;
+    }
+
+    private static String encodeProto(ProfileToken proto) {
+        return encodeBytes(proto.toByteArray());
+    }
+
+    private static String encodeBytes(byte[] bytes) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 }

@@ -6,6 +6,9 @@ syntax = "proto3";
 option optimize_for = LITE_RUNTIME;
 package profile_resolver;
 
+option java_package = "org.chromium.chrome.browser.profiles.proto";
+option java_outer_classname = "ProfileTokenProtos";
+
 // Used to support serializing enough information about a profile that it can
 // be looked up at a later time.
 //
