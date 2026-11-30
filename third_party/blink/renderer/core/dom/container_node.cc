@@ -1145,6 +1145,7 @@ void ContainerNode::ParserRemoveChild(Node& old_child) {
   Node* prev = old_child.previousSibling();
   Node* next = old_child.nextSibling();
   {
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
     StyleEngine::DOMRemovalScope style_scope(engine);
     RemoveBetween(prev, next, old_child);
     NotifyNodeRemoved(old_child);

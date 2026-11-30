@@ -91,6 +91,7 @@
 #include "third_party/blink/renderer/core/dom/processing_instruction.h"
 #include "third_party/blink/renderer/core/dom/scriptable_document_parser.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/frame/frame_owner.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
@@ -128,6 +129,7 @@
 #include "third_party/blink/renderer/core/view_transition/view_transition.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_supplement.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_utils.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/fonts/font_selector.h"
 #include "third_party/blink/renderer/platform/geometry/physical_size.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -4226,6 +4228,7 @@ void StyleEngine::RecalcStyle(StyleRecalcChange change,
                               const StyleRecalcContext& style_recalc_context) {
   DCHECK(GetDocument().documentElement());
   ScriptForbiddenScope forbid_script;
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
   SkipStyleRecalcScope skip_scope(*this);
   CheckPseudoHasCacheScope check_pseudo_has_cache_scope(
       &GetDocument(), /*within_selector_checking=*/false);
@@ -4256,6 +4259,7 @@ void StyleEngine::RecalcPositionTryStyleForPseudoElement(
     const StyleRecalcChange style_recalc_change,
     const StyleRecalcContext& style_recalc_context) {
   ScriptForbiddenScope forbid_script;
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
   SkipStyleRecalcScope skip_scope(*this);
   CheckPseudoHasCacheScope check_pseudo_has_cache_scope(
       &GetDocument(), /*within-selector_checking=*/false);
@@ -4267,6 +4271,8 @@ void StyleEngine::RecalcPositionTryStyleForPseudoElement(
 }
 
 void StyleEngine::RecalcStyle() {
+  ScriptForbiddenScope forbid_script;
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
   RecalcStyle(
       {}, StyleRecalcContext::FromAncestors(style_recalc_root_.RootElement()));
 }
@@ -4296,6 +4302,8 @@ void StyleEngine::RebuildLayoutTree(Element* size_container) {
   {
     DCHECK(GetDocument().documentElement());
     DCHECK(!InRebuildLayoutTree());
+    ScriptForbiddenScope forbid_script;
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
     base::AutoReset<bool> rebuild_scope(&in_layout_tree_rebuild_, true);
 
     // We need a root scope here in case we recalc style for ::first-letter
@@ -4337,6 +4345,8 @@ void StyleEngine::ReattachContainerSubtree(Element& container) {
   DCHECK(container.NeedsReattachLayoutTree());
   DCHECK(CountersChanged() || DynamicTo<HTMLFieldSetElement>(container));
 
+  ScriptForbiddenScope forbid_script;
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
   base::AutoReset<bool> rebuild_scope(&in_layout_tree_rebuild_, true);
   container.ReattachLayoutTreeChildren(base::PassKey<StyleEngine>());
   RebuildLayoutTreeForTraversalRootAncestors(&container,

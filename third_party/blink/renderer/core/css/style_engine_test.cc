@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "base/memory/stack_allocated.h"
+#include "base/test/gtest_util.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/css/forced_colors.h"
@@ -8907,6 +8908,34 @@ TEST_F(StyleEngineTest, NoThrowawayMarkerStyleForListStyleNone) {
   UpdateAllLifecyclePhasesForTest();
   ASSERT_TRUE(none->GetPseudoElement(kPseudoIdMarker));
   EXPECT_TRUE(none->GetPseudoElement(kPseudoIdMarker)->GetLayoutObject());
+}
+
+using StyleEngineDeathTest = StyleEngineTest;
+
+TEST_F(StyleEngineDeathTest, RebuildLayoutTreeForbidsSlotAssignmentRecalc) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="host">
+      <div id="slotted" slot="s"></div>
+    </div>
+  )HTML");
+  Element* host = GetElementById("host");
+  Element* slotted = GetElementById("slotted");
+  ASSERT_TRUE(host);
+  ASSERT_TRUE(slotted);
+  ShadowRoot& shadow_root =
+      host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow_root.SetInnerHTMLWithoutTrustedTypes(
+      R"HTML(<slot name="s"></slot>)HTML");
+  UpdateAllLifecyclePhases();
+
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kInStyleRecalc);
+        slotted->SetNeedsReattachLayoutTree();
+        shadow_root.SetNeedsAssignmentRecalc();
+        GetStyleEngine().RebuildLayoutTree();
+      },
+      "recalc-forbidden");
 }
 
 }  // namespace blink

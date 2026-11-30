@@ -3522,7 +3522,10 @@ void Document::Shutdown() {
     }
   }
 
-  DetachLayoutTree();
+  {
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(*this);
+    DetachLayoutTree();
+  }
   layout_view_ = nullptr;
   DCHECK(!View()->IsAttached());
 
