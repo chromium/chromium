@@ -106,6 +106,14 @@ suite('LineFocusMoveMode', () => {
     return model.getTextBounds().map(rect => rect.top);
   }
 
+  // Swaps in placeholder bounds, which onScrollEnd() keeps if it skips
+  // re-measuring the real lines.
+  function assertScrollEndSkipsRemeasure(mode: LineFocusMoveMode): void {
+    model.setTextBounds([new DOMRect(0, 500, 10, 10)]);
+    mode.onScrollEnd(0);
+    assertDeepEquals([500], getTextBoundsTops());
+  }
+
   setup(() => {
     const result = setupTestEnvironment();
     nodeStore = result.nodeStore;
@@ -681,16 +689,55 @@ suite('LineFocusMoveMode', () => {
           40, metricsBrowserProxy.getArgs('addLineFocusScrollDistance')[0]);
     });
 
-    test('onScrollEnd re-measures text bounds', () => {
-      const container = createShortContainer();
-      mode.onTextLocationsChange(container, defaultHeight);
-      model.setTextBounds([new DOMRect(0, 500, 10, 10)]);
+    test(
+        'onScrollEnd skips remeasurement and shifts bounds when dimensions ' +
+            'unchanged',
+        () => {
+          const {scroller, container} = createScrollableContainer();
+          mode.onActivated(container, 400);
+          // Swap in placeholder bounds so the test can tell what happened: a
+          // re-measure would replace them with the real lines, while shifting
+          // only moves them by the scroll.
+          model.setTextBounds([new DOMRect(0, 500, 10, 10)]);
 
-      mode.onScrollEnd(0);
+          scroller.scrollTop = 50;
+          mode.onScrollEnd(50);
 
-      assertGT(model.getTextBounds().length, 0);
-      assertNotEquals(500, model.getTextBounds()[0]!.top);
-    });
+          assertDeepEquals([450], getTextBoundsTops());
+        });
+
+    test(
+        'onScrollEnd remeasures text bounds when container height changes',
+        () => {
+          const {container} = createScrollableContainer();
+          mode.onTextLocationsChange(container, 400);
+          assertEquals(3, model.getTextBounds().length);
+
+          container.appendChild(document.createTextNode('Another line\n'));
+          mode.onScrollEnd(0);
+          assertEquals(4, model.getTextBounds().length);
+
+          // A later scrollend at the new height doesn't re-measure.
+          assertScrollEndSkipsRemeasure(mode);
+        });
+
+    test(
+        'onScrollEnd remeasures text bounds when container width changes',
+        () => {
+          const {container} = createScrollableContainer();
+          mode.onTextLocationsChange(container, 400);
+          const initialHeight = container.offsetHeight;
+          model.setTextBounds([new DOMRect(0, 500, 10, 10)]);
+
+          container.style.width = `${container.offsetWidth + 100}px`;
+          assertEquals(initialHeight, container.offsetHeight);
+          mode.onScrollEnd(0);
+          assertEquals(3, model.getTextBounds().length);
+          assertNotEquals(500, model.getTextBounds()[0]!.top);
+
+          // A later scrollend at the new width doesn't re-measure.
+          assertScrollEndSkipsRemeasure(mode);
+        });
 
     test('onScrollEnd ignores pending scroll buffer adjustment', () => {
       const {scroller, container} = createScrolledContainer();
@@ -1688,6 +1735,37 @@ suite('LineFocusMoveMode', () => {
           mode.onScrollEnd(100);
 
           assertTrue(notifiedVisualPositionChange);
+        });
+
+    test(
+        'onScrollEnd skips remeasurement when container dimensions unchanged',
+        () => {
+          const {scroller, container} = createScrollableContainer();
+          mode.onActivated(container, 400);
+          // Swap in placeholder bounds so the test can tell what happened: a
+          // re-measure would replace them with the real lines, while shifting
+          // only moves them by the scroll.
+          model.setTextBounds([new DOMRect(0, 500, 10, 10)]);
+
+          scroller.scrollTop = 40;
+          mode.onScrollEnd(40);
+
+          assertDeepEquals([460], getTextBoundsTops());
+        });
+
+    test(
+        'onScrollEnd remeasures text bounds when container dimensions change',
+        () => {
+          const {container} = createScrollableContainer();
+          mode.onActivated(container, 400);
+          assertEquals(3, model.getTextBounds().length);
+
+          container.appendChild(document.createTextNode('Another line\n'));
+          mode.onScrollEnd(0);
+          assertEquals(4, model.getTextBounds().length);
+
+          // A later scrollend at the new height doesn't re-measure.
+          assertScrollEndSkipsRemeasure(mode);
         });
 
     test('snapToNextLine moves by line', () => {

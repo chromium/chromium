@@ -63,6 +63,11 @@ export abstract class LineFocusMoveMode {
       MetricsBrowserProxyImpl.getInstance();
   protected visualBrowserProxy_: VisualBrowserProxy =
       VisualBrowserProxyImpl.getInstance();
+  // Cached container dimensions when model_.getTextBounds() was last
+  // computed, so scrollend can skip full remeasurement when layout is
+  // unchanged.
+  private containerOffsetHeight_: number = 0;
+  private containerOffsetWidth_: number = 0;
 
   constructor(
       protected model_: LineFocusModel,
@@ -235,9 +240,13 @@ export abstract class LineFocusMoveMode {
     this.model_.setInitiatedScroll(false);
 
     // Content can reflow without onTextLocationsChange() (e.g. when an image
-    // or font finishes loading), so re-measure once per scroll rather than
-    // every frame.
-    this.remeasurePositions();
+    // or font finishes loading), so re-measure on scrollend when container
+    // dimensions changed; otherwise shift cached bounds with the scroll.
+    if (this.haveContainerDimensionsChanged_()) {
+      this.remeasurePositions();
+    } else {
+      this.syncBoundsWithScroll();
+    }
     return didScroll;
   }
 
@@ -254,6 +263,8 @@ export abstract class LineFocusMoveMode {
     this.scroller_ = container.closest('.sp-scroller');
     this.viewportHeight_ = height;
     this.boundsScrollTop_ = this.scroller_?.scrollTop ?? 0;
+    this.containerOffsetHeight_ = container.offsetHeight;
+    this.containerOffsetWidth_ = container.offsetWidth;
     const {minY, maxY, bounds} = calculateTextBounds(container, height);
     this.model_.setMinY(minY);
     this.model_.setMaxY(maxY);
@@ -343,6 +354,13 @@ export abstract class LineFocusMoveMode {
     if (this.model_.getCurrentLineIndex() === currentIndex) {
       this.notifyScrollToTop();
     }
+  }
+
+  private haveContainerDimensionsChanged_(): boolean {
+    return !!this.textContentContainer_ &&
+        (this.textContentContainer_.offsetHeight !==
+             this.containerOffsetHeight_ ||
+         this.textContentContainer_.offsetWidth !== this.containerOffsetWidth_);
   }
 }
 
