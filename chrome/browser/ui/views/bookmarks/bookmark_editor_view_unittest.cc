@@ -506,9 +506,9 @@ TEST_P(BookmarkEditorViewTest, MoveToNewParent) {
       BookmarkEditorView::EditorTreeModel::AsNode(
           local_bookmark_bar_editor_node()->children()[1].get());
   BookmarkEditorView::EditorNode* f21 = AddNewFolder(f2);
-  f21->SetTitle(u"F21");
+  editor_tree_model()->SetTitle(f21, u"F21");
   BookmarkEditorView::EditorNode* f211 = AddNewFolder(f21);
-  f211->SetTitle(u"F211");
+  editor_tree_model()->SetTitle(f211, u"F211");
 
   // Parent the node to "F21".
   ApplyEdits(f2);

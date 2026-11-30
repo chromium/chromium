@@ -11,6 +11,7 @@
 #include "base/scoped_observation.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/gtest_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/models/tree_model.h"
 
@@ -76,12 +77,13 @@ TEST_F(TreeNodeModelTest, AddNode) {
 
   EXPECT_EQ("added=1 removed=0 changed=0", GetObserverCountStateAndClear());
 
-  for (size_t i = 0; i < 2; ++i)
-    child1->Add(std::make_unique<TreeModelNode>(), i);
+  for (size_t i = 0; i < 2; ++i) {
+    model.Add(child1, std::make_unique<TreeModelNode>(), i);
+  }
 
   TreeModelNode* child2 = model.Add(root, std::make_unique<TreeModelNode>(), 1);
 
-  EXPECT_EQ("added=1 removed=0 changed=0", GetObserverCountStateAndClear());
+  EXPECT_EQ("added=3 removed=0 changed=0", GetObserverCountStateAndClear());
 
   EXPECT_EQ(2u, root->children().size());
   EXPECT_EQ(2u, child1->children().size());
@@ -91,12 +93,12 @@ TEST_F(TreeNodeModelTest, AddNode) {
 // Verifies if the model is properly removing a node from the tree
 // and notifying the observers.
 TEST_F(TreeNodeModelTest, RemoveNode) {
-  TreeModel model(std::make_unique<TreeModelNode>());
+  auto root_node = std::make_unique<TreeModelNode>();
+  TreeModelNode* child1 = root_node->Add(std::make_unique<TreeModelNode>(), 0);
+  TreeModel model(std::move(root_node));
   TreeModelNode* root = model.GetRoot();
   base::ScopedObservation<TreeModel, TreeModelObserver> observation(this);
   observation.Observe(&model);
-
-  TreeModelNode* child1 = root->Add(std::make_unique<TreeModelNode>(), 0);
 
   EXPECT_FALSE(root->children().empty());
 
@@ -170,6 +172,41 @@ TEST_F(TreeNodeModelTest, BasicOperations) {
 
   std::unique_ptr<TreeModelNode> c1 = model.Remove(child1);
   EXPECT_EQ(0u, root->children().size());
+}
+
+TEST_F(TreeNodeModelTest, PlaceholderAccessibleTitle) {
+  auto root_node = std::make_unique<TreeModelNode>();
+  root_node->SetPlaceholderAccessibleTitle(u"unnamed");
+  TreeModel model(std::move(root_node));
+  TreeModelNode* root = model.GetRoot();
+
+  EXPECT_EQ(u"", root->GetTitle());
+  EXPECT_EQ(u"unnamed", root->GetAccessibleTitle());
+
+  model.SetTitle(root, u"named");
+  EXPECT_EQ(u"named", root->GetAccessibleTitle());
+
+  model.SetTitle(root, u"");
+  EXPECT_EQ(u"unnamed", root->GetAccessibleTitle());
+}
+
+TEST_F(TreeNodeModelTest, OwnershipInvariants) {
+  EXPECT_CHECK_DEATH(TreeModel(nullptr));
+
+  TreeModel model_a(std::make_unique<TreeModelNode>(u"a"));
+  TreeModel model_b(std::make_unique<TreeModelNode>(u"b"));
+  TreeModelNode* child_b =
+      model_b.Add(model_b.GetRoot(), std::make_unique<TreeModelNode>(u"b1"));
+
+  EXPECT_CHECK_DEATH(
+      model_a.GetRoot()->Add(std::make_unique<TreeModelNode>(u"direct")));
+  EXPECT_CHECK_DEATH(
+      model_a.GetRoot()->SetPlaceholderAccessibleTitle(u"placeholder"));
+  EXPECT_CHECK_DEATH(model_a.Remove(model_a.GetRoot()));
+  EXPECT_CHECK_DEATH(
+      model_a.Add(child_b, std::make_unique<TreeModelNode>(u"wrong_model")));
+  EXPECT_CHECK_DEATH(model_a.Remove(child_b));
+  EXPECT_CHECK_DEATH(model_a.SetTitle(child_b, u"wrong_model"));
 }
 
 TEST_F(TreeNodeModelTest, ReorderChildren) {
