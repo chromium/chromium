@@ -26,6 +26,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/metrics/histogram.h"
 #include "base/metrics/histogram_samples.h"
+#include "base/metrics/statistics_recorder.h"
 #include "base/notreached.h"
 #include "base/rand_util.h"
 #include "base/run_loop.h"
@@ -4929,6 +4930,8 @@ TEST_F(CookieMonsterTest, DeleteAll) {
 }
 
 TEST_F(CookieMonsterTest, HistogramCheck) {
+  std::unique_ptr<base::StatisticsRecorder> temporary_recorder =
+      base::StatisticsRecorder::CreateTemporaryForTesting();
   base::MetricsSubSampler::ScopedAlwaysSampleForTesting always_sample;
   auto cm = std::make_unique<CookieMonster>(nullptr, net::NetLog::Get());
 
