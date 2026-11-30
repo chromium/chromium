@@ -135,7 +135,9 @@ bool RelaunchNotificationControllerPlatformImpl::IsRequiredNotificationShown()
 
 void RelaunchNotificationControllerPlatformImpl::OnWidgetDestroying(
     views::Widget* widget) {
-  CHECK_EQ(widget, widget_, base::NotFatalUntil::M162);
+  // TODO(crbug.com/591375349): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_EQ(widget, widget_);
   widget->RemoveObserver(this);
   widget_ = nullptr;
 }
