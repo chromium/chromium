@@ -226,10 +226,16 @@ bool AllocatorConfigurationFinalized() {
   return g_roots_finalized.load();
 }
 
+// Allocates from `root` if it is given, and from the partition that
+// `alloc_token` selects otherwise.
 template <partition_alloc::AllocFlags flags>
 void* AllocateAlignedMemory(size_t alignment,
                             size_t size,
-                            AllocToken alloc_token) {
+                            AllocToken alloc_token,
+                            partition_alloc::PartitionRoot* root = nullptr) {
+  if (!root) {
+    root = Allocator(PartitionIndexFromAllocToken(alloc_token));
+  }
   // Memory returned by the regular allocator *always* respects |kAlignment|,
   // which is a power of two, and any valid alignment is also a power of two. So
   // we can directly fulfill these requests with the regular Alloc function.
@@ -243,12 +249,19 @@ void* AllocateAlignedMemory(size_t alignment,
     PA_CHECK(std::has_single_bit(alignment));
     // TODO(bartekn): See if the compiler optimizes branches down the stack on
     // Mac, where PartitionPageSize() isn't constexpr.
-    return Allocator(PartitionIndexFromAllocToken(alloc_token))
-        ->Alloc<flags>(size);
+    return root->Alloc<flags>(size);
   }
 
-  return Allocator(PartitionIndexFromAllocToken(alloc_token))
-      ->AlignedAlloc<flags>(alignment, size);
+  return root->AlignedAlloc<flags>(alignment, size);
+}
+
+// Returns the root of `address` if that root is an intended-leak root, and
+// nullptr otherwise, including when `address` is nullptr. An aligned
+// reallocation passes the result to `AllocateAlignedMemory()` so that the
+// memory stays in the intended-leak root.
+partition_alloc::PartitionRoot* GetIntendedLeakRoot(void* address) {
+  auto* root = partition_alloc::PartitionRoot::GetRootFromAddress(address);
+  return root && root->settings_.intended_leak ? root : nullptr;
 }
 
 }  // namespace
@@ -392,8 +405,8 @@ void* PartitionAllocFunctionsInternal<base_alloc_flags, base_free_flags>::
   partition_alloc::ScopedDisallowAllocations guard{};
   void* new_ptr = nullptr;
   if (size > 0) {
-    new_ptr =
-        AllocateAlignedMemory<base_alloc_flags>(alignment, size, alloc_token);
+    new_ptr = AllocateAlignedMemory<base_alloc_flags>(
+        alignment, size, alloc_token, GetIntendedLeakRoot(address));
   } else {
     // size == 0 and address != null means just "free(address)".
     if (address) {
@@ -441,7 +454,7 @@ void* PartitionAllocFunctionsInternal<base_alloc_flags, base_free_flags>::
   if (size > 0) {
     new_ptr = AllocateAlignedMemory<base_alloc_flags |
                                     partition_alloc::AllocFlags::kReturnNull>(
-        alignment, size, alloc_token);
+        alignment, size, alloc_token, GetIntendedLeakRoot(address));
   } else {
     // size == 0 and address != null means just "free(address)".
     if (address) {

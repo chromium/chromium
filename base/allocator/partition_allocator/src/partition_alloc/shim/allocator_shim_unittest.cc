@@ -50,7 +50,9 @@ extern "C" void* __libc_memalign(size_t align, size_t s);
 #endif
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+#include "partition_alloc/partition_alloc_constants.h"
 #include "partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.h"
+#include "partition_alloc/tagging.h"
 #endif
 
 // Weak as this is a C11 function, which is not always available. It is also not
@@ -2124,6 +2126,103 @@ TEST_F(AllocatorShimTest, IntendedLeakAllocator) {
   for (size_t i = 0; i < kNumPartitions; ++i) {
     EXPECT_NE(intended_leak_root, internal::PartitionAllocMalloc::Allocator(i));
   }
+}
+
+TEST_F(AllocatorShimTest, AlignedReallocFromIntendedLeakRoot) {
+  auto* intended_leak_root =
+      internal::PartitionAllocMalloc::IntendedLeakAllocator();
+  ASSERT_NE(intended_leak_root, nullptr);
+
+  // Allocate an aligned block from the intended leak root.
+  void* leak_ptr =
+      intended_leak_root->AlignedAlloc<partition_alloc::AllocFlags::kNoHooks>(
+          16, 64);
+  ASSERT_NE(leak_ptr, nullptr);
+  EXPECT_EQ(partition_alloc::PartitionRoot::GetRootFromAddress(leak_ptr),
+            intended_leak_root);
+
+  // Now call AlignedRealloc through the shim dispatch.
+  const AllocatorDispatch* chain_head =
+      GetAllocatorDispatchChainHeadForTesting();
+  ASSERT_NE(chain_head, nullptr);
+  void* realloc_ptr = chain_head->aligned_realloc_function(
+      leak_ptr, 128, 16, AllocToken(0), nullptr);
+  ASSERT_NE(realloc_ptr, nullptr);
+  EXPECT_NE(realloc_ptr, leak_ptr);
+  EXPECT_EQ(partition_alloc::PartitionRoot::GetRootFromAddress(realloc_ptr),
+            intended_leak_root);
+  EXPECT_EQ(reinterpret_cast<uintptr_t>(realloc_ptr) % 16, 0u);
+
+  // Moved-from slot must have been intended-leaked and zapped.
+  void* tagged_leak_ptr = partition_alloc::internal::TagPtr(leak_ptr);
+  uint64_t leak_marker = *static_cast<const uint64_t*>(tagged_leak_ptr);
+  EXPECT_EQ(
+      leak_marker & partition_alloc::internal::kIntendedLeakQuarantineMask,
+      partition_alloc::internal::kIntendedLeakQuarantineMarker);
+
+  // Also verify AlignedReallocUnchecked preserves the intended-leak root.
+  void* realloc_unchecked_ptr = chain_head->aligned_realloc_unchecked_function(
+      realloc_ptr, 256, 32, AllocToken(0), nullptr);
+  ASSERT_NE(realloc_unchecked_ptr, nullptr);
+  EXPECT_NE(realloc_unchecked_ptr, realloc_ptr);
+  EXPECT_EQ(
+      partition_alloc::PartitionRoot::GetRootFromAddress(realloc_unchecked_ptr),
+      intended_leak_root);
+  EXPECT_EQ(reinterpret_cast<uintptr_t>(realloc_unchecked_ptr) % 32, 0u);
+
+  chain_head->free_function(realloc_unchecked_ptr, nullptr);
+  void* tagged_final_ptr =
+      partition_alloc::internal::TagPtr(realloc_unchecked_ptr);
+  uint64_t final_marker = *static_cast<const uint64_t*>(tagged_final_ptr);
+  EXPECT_EQ(
+      final_marker & partition_alloc::internal::kIntendedLeakQuarantineMask,
+      partition_alloc::internal::kIntendedLeakQuarantineMarker);
+
+  // Normal aligned allocations remain outside the intended-leak root across
+  // AlignedRealloc.
+  void* normal_ptr =
+      chain_head->aligned_malloc_function(64, 16, AllocToken(0), nullptr);
+  ASSERT_NE(normal_ptr, nullptr);
+  EXPECT_NE(partition_alloc::PartitionRoot::GetRootFromAddress(normal_ptr),
+            intended_leak_root);
+  void* normal_realloc_ptr = chain_head->aligned_realloc_function(
+      normal_ptr, 128, 16, AllocToken(0), nullptr);
+  ASSERT_NE(normal_realloc_ptr, nullptr);
+  EXPECT_NE(
+      partition_alloc::PartitionRoot::GetRootFromAddress(normal_realloc_ptr),
+      intended_leak_root);
+  chain_head->free_function(normal_realloc_ptr, nullptr);
+}
+
+TEST_F(AllocatorShimTest, ReallocFromIntendedLeakRoot) {
+  auto* intended_leak_root =
+      internal::PartitionAllocMalloc::IntendedLeakAllocator();
+  ASSERT_NE(intended_leak_root, nullptr);
+
+  void* leak_ptr =
+      intended_leak_root->Alloc<partition_alloc::AllocFlags::kNoHooks>(64);
+  ASSERT_NE(leak_ptr, nullptr);
+
+  // The sizes are in different buckets, so that each call moves the memory.
+  const AllocatorDispatch* chain_head =
+      GetAllocatorDispatchChainHeadForTesting();
+  ASSERT_NE(chain_head, nullptr);
+  void* realloc_ptr =
+      chain_head->realloc_function(leak_ptr, 4096, AllocToken(0), nullptr);
+  ASSERT_NE(realloc_ptr, nullptr);
+  EXPECT_NE(realloc_ptr, leak_ptr);
+  EXPECT_EQ(partition_alloc::PartitionRoot::GetRootFromAddress(realloc_ptr),
+            intended_leak_root);
+
+  void* realloc_unchecked_ptr = chain_head->realloc_unchecked_function(
+      realloc_ptr, 8192, AllocToken(0), nullptr);
+  ASSERT_NE(realloc_unchecked_ptr, nullptr);
+  EXPECT_NE(realloc_unchecked_ptr, realloc_ptr);
+  EXPECT_EQ(
+      partition_alloc::PartitionRoot::GetRootFromAddress(realloc_unchecked_ptr),
+      intended_leak_root);
+
+  chain_head->free_function(realloc_unchecked_ptr, nullptr);
 }
 #endif
 

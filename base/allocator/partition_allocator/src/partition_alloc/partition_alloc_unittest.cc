@@ -5048,6 +5048,98 @@ TEST_P(PartitionAllocTest, IntendedLeakFromOwningRoot) {
   normal_root->Free(recycled_ptr);
 }
 
+TEST_P(PartitionAllocTest, ReallocFromIntendedLeakRoot) {
+  PartitionOptions leak_opts = GetCommonPartitionOptions();
+  leak_opts.thread_cache = PartitionOptions::kDisabled;
+  leak_opts.backup_ref_ptr = PartitionOptions::kDisabled;
+  leak_opts.intended_leak = PartitionOptions::kEnabled;
+  std::unique_ptr<PartitionRoot> leak_root =
+      CreateCustomTestRoot(leak_opts, {});
+
+  PartitionOptions normal_opts = GetCommonPartitionOptions();
+  normal_opts.thread_cache = PartitionOptions::kDisabled;
+  normal_opts.backup_ref_ptr = PartitionOptions::kDisabled;
+  normal_opts.intended_leak = PartitionOptions::kDisabled;
+  std::unique_ptr<PartitionRoot> normal_root =
+      CreateCustomTestRoot(normal_opts, {});
+
+  void* normal_ptr = normal_root->Alloc(kTestAllocSize, type_name);
+  EXPECT_EQ(PartitionRoot::GetRootFromAddress(normal_ptr), normal_root.get());
+
+  void* leak_ptr = leak_root->Alloc(kTestAllocSize, type_name);
+  EXPECT_EQ(PartitionRoot::GetRootFromAddress(leak_ptr), leak_root.get());
+
+  // Realloc of an intended-leak pointer on an ordinary root keeps it in the
+  // intended-leak root.
+  void* realloc_hardened =
+      normal_root->Realloc(leak_ptr, kTestAllocSize * 2, type_name);
+  EXPECT_NE(realloc_hardened, nullptr);
+  EXPECT_NE(realloc_hardened, leak_ptr);
+  EXPECT_EQ(PartitionRoot::GetRootFromAddress(realloc_hardened),
+            leak_root.get());
+  // The moved-from slot is intended-leaked too.
+  EXPECT_EQ(*reinterpret_cast<uint64_t*>(TagPtr(leak_ptr)) &
+                internal::kIntendedLeakQuarantineMask,
+            internal::kIntendedLeakQuarantineMarker);
+
+  // Freeing the reallocated slot intended-leaks it.
+  PartitionRoot::FreeInUnknownRoot(realloc_hardened);
+  // Accessing memory after free requires a retag.
+  realloc_hardened = TagPtr(realloc_hardened);
+  uint64_t value_after_leak = *reinterpret_cast<uint64_t*>(realloc_hardened);
+  EXPECT_EQ(value_after_leak & internal::kIntendedLeakQuarantineMask,
+            internal::kIntendedLeakQuarantineMarker);
+  EXPECT_EQ((value_after_leak & ~internal::kIntendedLeakQuarantineMask) >> 8u,
+            internal::kIntendedLeakUnknownTypeId);
+
+  // Realloc of a normal pointer on an ordinary root stays recyclable.
+  void* realloc_normal =
+      normal_root->Realloc(normal_ptr, kTestAllocSize * 2, type_name);
+  EXPECT_NE(realloc_normal, nullptr);
+  EXPECT_EQ(PartitionRoot::GetRootFromAddress(realloc_normal),
+            normal_root.get());
+  PartitionRoot::FreeInUnknownRoot(realloc_normal);
+
+  void* recycled_normal = normal_root->Alloc(kTestAllocSize * 2, type_name);
+  EXPECT_EQ(UntagPtr(recycled_normal), UntagPtr(realloc_normal));
+  normal_root->Free(recycled_normal);
+}
+
+TEST_P(PartitionAllocTest, ReallocDirectMapFromIntendedLeakRoot) {
+  PartitionOptions leak_opts = GetCommonPartitionOptions();
+  leak_opts.thread_cache = PartitionOptions::kDisabled;
+  leak_opts.backup_ref_ptr = PartitionOptions::kDisabled;
+  leak_opts.intended_leak = PartitionOptions::kEnabled;
+  std::unique_ptr<PartitionRoot> leak_root =
+      CreateCustomTestRoot(leak_opts, {});
+
+  PartitionOptions normal_opts = GetCommonPartitionOptions();
+  normal_opts.thread_cache = PartitionOptions::kDisabled;
+  normal_opts.backup_ref_ptr = PartitionOptions::kDisabled;
+  normal_opts.intended_leak = PartitionOptions::kDisabled;
+  std::unique_ptr<PartitionRoot> normal_root =
+      CreateCustomTestRoot(normal_opts, {});
+
+  const size_t kDirectMapSize = BucketIndexLookup::kMaxBucketSize + 1;
+
+  // Shrinking a direct-mapped allocation to a bucketed size moves it.
+  void* shrink_ptr = leak_root->Alloc(kDirectMapSize, type_name);
+  void* shrunk_ptr =
+      normal_root->Realloc(shrink_ptr, kTestAllocSize, type_name);
+  EXPECT_NE(shrunk_ptr, nullptr);
+  EXPECT_EQ(PartitionRoot::GetRootFromAddress(shrunk_ptr), leak_root.get());
+  PartitionRoot::FreeInUnknownRoot(shrunk_ptr);
+
+  // Growing a direct-mapped allocation stays in the root whether or not it
+  // moves.
+  void* grow_ptr = leak_root->Alloc(kDirectMapSize, type_name);
+  void* grown_ptr =
+      normal_root->Realloc(grow_ptr, kDirectMapSize * 4, type_name);
+  EXPECT_NE(grown_ptr, nullptr);
+  EXPECT_EQ(PartitionRoot::GetRootFromAddress(grown_ptr), leak_root.get());
+  PartitionRoot::FreeInUnknownRoot(grown_ptr);
+}
+
 TEST_P(PartitionAllocTest, ZapOnFree) {
   void* ptr = allocator.root()->Alloc(1, type_name);
   EXPECT_TRUE(ptr);

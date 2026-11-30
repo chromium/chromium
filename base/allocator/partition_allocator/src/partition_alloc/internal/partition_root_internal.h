@@ -1788,6 +1788,7 @@ PA_ALWAYS_INLINE void* PartitionRoot::ReallocInPlaceOrMove(
   constexpr bool no_hooks = ContainsFlags(alloc_flags, AllocFlags::kNoHooks);
   bool overridden = false;
   size_t old_usable_size = 0;
+  PartitionRoot* old_root = nullptr;
   if (!no_hooks && PartitionAllocHooks::IsReallocOverrideHookEnabled())
       [[unlikely]] {
     overridden = PartitionAllocHooks::ReallocOverrideHookIfEnabled(
@@ -1799,7 +1800,7 @@ PA_ALWAYS_INLINE void* PartitionRoot::ReallocInPlaceOrMove(
     // |ptr| may have been allocated in another root.
     SlotSpanMetadata* slot_span =
         SlotSpanMetadata::FromSlotStart(SlotStart::Unchecked(ptr).Untag());
-    auto* old_root = PartitionRoot::FromSlotSpanMetadata(slot_span);
+    old_root = PartitionRoot::FromSlotSpanMetadata(slot_span);
     bool success = false;
     bool tried_in_place_for_direct_map = false;
     {
@@ -1852,7 +1853,9 @@ PA_ALWAYS_INLINE void* PartitionRoot::ReallocInPlaceOrMove(
 #endif  // !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
 
   // This realloc cannot be resized in-place. Sadness.
-  void* ret = AllocForRealloc<alloc_flags>(this, new_size, type_name);
+  PartitionRoot* target_root =
+      (old_root && old_root->settings_.intended_leak) ? old_root : this;
+  void* ret = AllocForRealloc<alloc_flags>(target_root, new_size, type_name);
   if (!ret) {
     return nullptr;
   }
