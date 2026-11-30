@@ -1310,7 +1310,8 @@ TEST_F(ComposeboxInputPlateMediatorTest, AwaitingSignalsSetOnFocus) {
   SetAIMEligible(true);
   SetDSEGoogle(true);
 
-  NSURL* url = [NSURL fileURLWithPath:@"/tmp/test.pdf"];
+  base::ScopedTempDir temp_dir;
+  NSURL* url = WriteTempFile(temp_dir, "test.pdf", "dummy pdf content");
   ComposeboxAttachmentSelection* selection =
       [[ComposeboxAttachmentSelection alloc] initWithTabSelection:{}
                                                            images:@[]
