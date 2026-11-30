@@ -1129,9 +1129,12 @@ void URLRequest::Redirect(
   referrer_ = redirect_info.new_referrer;
   referrer_policy_ = redirect_info.new_referrer_policy;
   site_for_cookies_ = redirect_info.new_site_for_cookies;
-  set_isolation_info(isolation_info_.CreateForRedirect(
-                         url::Origin::Create(redirect_info.new_url)),
-                     redirect_info.new_url);
+  set_isolation_info(
+      isolation_info_.CreateForRedirect(
+          url::Origin::Create(redirect_info.new_url),
+          first_party_url_policy_ ==
+              RedirectInfo::FirstPartyURLPolicy::UPDATE_URL_ON_REDIRECT),
+      redirect_info.new_url);
 
   if ((load_flags() & LOAD_CAN_USE_SHARED_DICTIONARY) &&
       (load_flags() &

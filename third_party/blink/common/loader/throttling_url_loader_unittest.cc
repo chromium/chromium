@@ -542,7 +542,8 @@ TEST_F(ThrottlingURLLoaderTest,
 
   const auto expected_redirected_isolation_info =
       trusted_params.isolation_info.CreateForRedirect(
-          url::Origin::Create(modified_url));
+          url::Origin::Create(modified_url),
+          /*update_first_party_url_on_redirect=*/false);
   ASSERT_FALSE(trusted_params.isolation_info.IsEqualForTesting(
       expected_redirected_isolation_info));
 

@@ -3442,6 +3442,10 @@ TEST_P(ParameterizedCorsURLLoaderTest,
     EXPECT_EQ(
         GetRequest().trusted_params->isolation_info.network_isolation_key(),
         expected_nik);
+    EXPECT_TRUE(GetRequest().site_for_cookies.IsNull());
+    EXPECT_TRUE(GetRequest()
+                    .trusted_params->isolation_info.site_for_cookies()
+                    .IsNull());
   }
 
   // Tainted preflights are not cached, so no entry is added for new_url.

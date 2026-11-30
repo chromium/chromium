@@ -38,7 +38,8 @@ namespace net {
 // context of the same frame, but may be different for different frames within a
 // page. The IsolationInfo associated with requests for frames may change as
 // redirects are followed, and this class also contains the logic on how to do
-// that.
+// that (including whether SiteForCookies is updated on main-frame redirects;
+// see CreateForRedirect()).
 //
 // TODO(crbug.com/40093296): The SiteForCookies logic in this class is currently
 // unused, but will eventually replace the logic in URLRequest/RedirectInfo for
@@ -97,9 +98,13 @@ class NET_EXPORT IsolationInfo {
   // RequestType is generally not a good idea, unless the RequestType of the
   // new IsolationInfo is kOther.
   enum class RequestType {
-    // Updates top level origin, frame origin, and SiteForCookies on redirect.
-    // These requests allow users to be recognized across sites on redirect, so
-    // should not generally be used for anything other than navigations.
+    // Updates top level origin and frame origin on redirect. Also updates
+    // SiteForCookies to the redirect target if
+    // `update_first_party_url_on_redirect` is set when calling
+    // `CreateForRedirect()`, or otherwise preserves SiteForCookies only if it
+    // remains consistent with the new origin. These requests allow users to be
+    // recognized across sites on redirect, so should not generally be used for
+    // anything other than navigations.
     kMainFrame,
 
     // Only updates frame origin on redirect.
@@ -251,8 +256,16 @@ class NET_EXPORT IsolationInfo {
           std::nullopt);
 
   // Create a new IsolationInfo for a redirect to the supplied origin. |this| is
-  // unmodified.
-  IsolationInfo CreateForRedirect(const url::Origin& new_origin) const;
+  // unmodified. When `request_type()` is `kMainFrame` and
+  // `update_first_party_url_on_redirect` is false (e.g.
+  // `RedirectInfo::FirstPartyURLPolicy::NEVER_CHANGE_URL`),
+  // `site_for_cookies()` is not updated to `new_origin` (it is preserved if
+  // consistent with `new_origin` or cleared otherwise).
+  // `update_first_party_url_on_redirect` is ignored for `kSubFrame` and
+  // `kOther`.
+  IsolationInfo CreateForRedirect(
+      const url::Origin& new_origin,
+      bool update_first_party_url_on_redirect) const;
 
   RequestType request_type() const { return data_->request_type(); }
 

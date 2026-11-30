@@ -417,7 +417,7 @@ void ResourceRequest::UpdateOnRedirect(const net::RedirectInfo& redirect_info) {
   if (trusted_params) {
     trusted_params->isolation_info =
         trusted_params->isolation_info.CreateForRedirect(
-            url::Origin::Create(url));
+            url::Origin::Create(url), update_first_party_url_on_redirect);
   }
 }
 

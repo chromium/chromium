@@ -107,8 +107,8 @@ TEST_F(IsolationInfoTest, RequestTypeMainFrame) {
 
   DuplicateAndCompare(isolation_info);
 
-  IsolationInfo redirected_isolation_info =
-      isolation_info.CreateForRedirect(kOrigin3);
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/true);
   EXPECT_EQ(IsolationInfo::RequestType::kMainFrame,
             redirected_isolation_info.request_type());
   EXPECT_EQ(kOrigin3, redirected_isolation_info.top_frame_origin());
@@ -124,6 +124,133 @@ TEST_F(IsolationInfoTest, RequestTypeMainFrame) {
   EXPECT_FALSE(redirected_isolation_info.nonce().has_value());
   EXPECT_TRUE(redirected_isolation_info.IsMainFrameRequest());
   EXPECT_TRUE(redirected_isolation_info.IsOutermostMainFrameRequest());
+}
+
+TEST_F(IsolationInfoTest,
+       RequestTypeMainFrameNullSiteForCookiesUpdatedOnRedirect) {
+  // A top-level navigation starting from an opaque origin starts with a null
+  // SiteForCookies, and updates it to the destination origin on redirect to an
+  // HTTP(S) URL.
+  IsolationInfo isolation_info =
+      IsolationInfo::Create(IsolationInfo::RequestType::kMainFrame,
+                            kOpaqueOrigin, kOpaqueOrigin, SiteForCookies());
+  EXPECT_TRUE(isolation_info.site_for_cookies().IsNull());
+  DuplicateAndCompare(isolation_info);
+
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/true);
+  EXPECT_EQ(IsolationInfo::RequestType::kMainFrame,
+            redirected_isolation_info.request_type());
+  EXPECT_EQ(kOrigin3, redirected_isolation_info.top_frame_origin());
+  EXPECT_EQ(kOrigin3, redirected_isolation_info.frame_origin());
+  EXPECT_EQ(
+      "https://baz.test https://baz.test",
+      redirected_isolation_info.network_isolation_key().ToCacheKeyString());
+  EXPECT_TRUE(redirected_isolation_info.site_for_cookies().IsFirstParty(
+      kOrigin3.GetURL()));
+  DuplicateAndCompare(redirected_isolation_info);
+}
+
+TEST_F(IsolationInfoTest,
+       RequestTypeMainFrameNullSiteForCookiesNotUpdatedOnRedirect) {
+  // Restricted cross-origin main-frame prefetches start with a null
+  // SiteForCookies and must keep it null across redirects.
+  IsolationInfo null_sfc_info =
+      IsolationInfo::Create(IsolationInfo::RequestType::kMainFrame, kOrigin1,
+                            kOrigin1, SiteForCookies());
+  DuplicateAndCompare(null_sfc_info);
+
+  IsolationInfo redirected_null_sfc = null_sfc_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/false);
+  EXPECT_EQ(IsolationInfo::RequestType::kMainFrame,
+            redirected_null_sfc.request_type());
+  EXPECT_EQ(kOrigin3, redirected_null_sfc.top_frame_origin());
+  EXPECT_EQ(kOrigin3, redirected_null_sfc.frame_origin());
+  EXPECT_EQ("https://baz.test https://baz.test",
+            redirected_null_sfc.network_isolation_key().ToCacheKeyString());
+  EXPECT_TRUE(redirected_null_sfc.site_for_cookies().IsNull());
+  DuplicateAndCompare(redirected_null_sfc);
+}
+
+TEST_F(IsolationInfoTest,
+       RequestTypeMainFrameSameSiteRedirectPreservesSiteForCookies) {
+  IsolationInfo isolation_info =
+      IsolationInfo::Create(IsolationInfo::RequestType::kMainFrame, kOrigin1,
+                            kOrigin1, SiteForCookies::FromOrigin(kOrigin1));
+
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kSite1, /*update_first_party_url_on_redirect=*/false);
+  EXPECT_EQ(kSite1, redirected_isolation_info.top_frame_origin());
+  EXPECT_EQ(kSite1, redirected_isolation_info.frame_origin());
+  EXPECT_TRUE(redirected_isolation_info.site_for_cookies().IsFirstParty(
+      kSite1.GetURL()));
+  DuplicateAndCompare(redirected_isolation_info);
+}
+
+TEST_F(IsolationInfoTest,
+       RequestTypeMainFrameCrossSiteRedirectClearsSiteForCookies) {
+  IsolationInfo isolation_info =
+      IsolationInfo::Create(IsolationInfo::RequestType::kMainFrame, kOrigin1,
+                            kOrigin1, SiteForCookies::FromOrigin(kOrigin1));
+
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/false);
+  EXPECT_EQ(kOrigin3, redirected_isolation_info.top_frame_origin());
+  EXPECT_EQ(kOrigin3, redirected_isolation_info.frame_origin());
+  EXPECT_TRUE(redirected_isolation_info.site_for_cookies().IsNull());
+  DuplicateAndCompare(redirected_isolation_info);
+}
+
+TEST_F(IsolationInfoTest,
+       RequestTypeMainFrameCrossSchemeRedirectClearsSiteForCookies) {
+  const url::Origin kHttpOrigin1 =
+      url::Origin::Create(GURL("http://a.foo.test"));
+  IsolationInfo isolation_info = IsolationInfo::Create(
+      IsolationInfo::RequestType::kMainFrame, kHttpOrigin1, kHttpOrigin1,
+      SiteForCookies::FromOrigin(kHttpOrigin1));
+
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin1, /*update_first_party_url_on_redirect=*/false);
+  EXPECT_EQ(kOrigin1, redirected_isolation_info.top_frame_origin());
+  EXPECT_EQ(kOrigin1, redirected_isolation_info.frame_origin());
+  EXPECT_TRUE(redirected_isolation_info.site_for_cookies().IsNull());
+  DuplicateAndCompare(redirected_isolation_info);
+}
+
+TEST_F(IsolationInfoTest,
+       RequestTypeMainFrameOpaqueOriginRedirectClearsSiteForCookies) {
+  IsolationInfo isolation_info =
+      IsolationInfo::Create(IsolationInfo::RequestType::kMainFrame, kOrigin1,
+                            kOrigin1, SiteForCookies::FromOrigin(kOrigin1));
+
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOpaqueOrigin, /*update_first_party_url_on_redirect=*/false);
+  EXPECT_TRUE(redirected_isolation_info.top_frame_origin()->opaque());
+  EXPECT_TRUE(redirected_isolation_info.frame_origin()->opaque());
+  EXPECT_TRUE(redirected_isolation_info.network_isolation_key().IsTransient());
+  EXPECT_TRUE(redirected_isolation_info.site_for_cookies().IsNull());
+  DuplicateAndCompare(redirected_isolation_info);
+}
+
+TEST_F(IsolationInfoTest,
+       RequestTypeMainFrameCustomSchemeRedirectPreservesSiteForCookies) {
+  url::ScopedSchemeRegistryForTests scoped_registry;
+  url::AddStandardScheme("foo", url::SCHEME_WITH_HOST);
+
+  const GURL kCustomOriginUrl("foo://a.foo.com");
+  const url::Origin kCustomOrigin = url::Origin::Create(kCustomOriginUrl);
+
+  IsolationInfo isolation_info = IsolationInfo::Create(
+      IsolationInfo::RequestType::kMainFrame, kCustomOrigin, kCustomOrigin,
+      SiteForCookies::FromOrigin(kCustomOrigin));
+
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin1, /*update_first_party_url_on_redirect=*/false);
+  EXPECT_EQ(kOrigin1, redirected_isolation_info.top_frame_origin());
+  EXPECT_EQ(kOrigin1, redirected_isolation_info.frame_origin());
+  EXPECT_TRUE(redirected_isolation_info.site_for_cookies().IsFirstParty(
+      kCustomOriginUrl));
+  DuplicateAndCompare(redirected_isolation_info);
 }
 
 TEST_F(IsolationInfoTest, RequestTypeSubFrame) {
@@ -146,8 +273,11 @@ TEST_F(IsolationInfoTest, RequestTypeSubFrame) {
 
   DuplicateAndCompare(isolation_info);
 
-  IsolationInfo redirected_isolation_info =
-      isolation_info.CreateForRedirect(kOrigin3);
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/false);
+  EXPECT_TRUE(redirected_isolation_info.IsEqualForTesting(
+      isolation_info.CreateForRedirect(
+          kOrigin3, /*update_first_party_url_on_redirect=*/true)));
   EXPECT_EQ(IsolationInfo::RequestType::kSubFrame,
             redirected_isolation_info.request_type());
   EXPECT_EQ(kOrigin1, redirected_isolation_info.top_frame_origin());
@@ -186,8 +316,8 @@ TEST_F(IsolationInfoTest, RequestTypeMainFrameWithNonce) {
 
   DuplicateAndCompare(isolation_info);
 
-  IsolationInfo redirected_isolation_info =
-      isolation_info.CreateForRedirect(kOrigin3);
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/true);
   EXPECT_EQ(IsolationInfo::RequestType::kMainFrame,
             redirected_isolation_info.request_type());
   EXPECT_EQ(kOrigin3, redirected_isolation_info.top_frame_origin());
@@ -234,8 +364,8 @@ TEST_F(IsolationInfoTest,
 
   DuplicateAndCompare(isolation_info);
 
-  IsolationInfo redirected_isolation_info =
-      isolation_info.CreateForRedirect(kOrigin3);
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/true);
   EXPECT_EQ(IsolationInfo::RequestType::kMainFrame,
             redirected_isolation_info.request_type());
   EXPECT_EQ(kOrigin3, redirected_isolation_info.top_frame_origin());
@@ -281,8 +411,8 @@ TEST_F(IsolationInfoTest, RequestTypeSubFrameWithNonce) {
 
   DuplicateAndCompare(isolation_info);
 
-  IsolationInfo redirected_isolation_info =
-      isolation_info.CreateForRedirect(kOrigin3);
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/false);
   EXPECT_EQ(IsolationInfo::RequestType::kSubFrame,
             redirected_isolation_info.request_type());
   EXPECT_EQ(kOrigin1, redirected_isolation_info.top_frame_origin());
@@ -313,9 +443,11 @@ TEST_F(IsolationInfoTest, RequestTypeOther) {
 
   DuplicateAndCompare(isolation_info);
 
-  IsolationInfo redirected_isolation_info =
-      isolation_info.CreateForRedirect(kOrigin3);
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/false);
   EXPECT_TRUE(isolation_info.IsEqualForTesting(redirected_isolation_info));
+  EXPECT_TRUE(isolation_info.IsEqualForTesting(isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/true)));
 }
 
 TEST_F(IsolationInfoTest, RequestTypeOtherWithSiteForCookies) {
@@ -337,8 +469,8 @@ TEST_F(IsolationInfoTest, RequestTypeOtherWithSiteForCookies) {
 
   DuplicateAndCompare(isolation_info);
 
-  IsolationInfo redirected_isolation_info =
-      isolation_info.CreateForRedirect(kOrigin3);
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/false);
   EXPECT_TRUE(isolation_info.IsEqualForTesting(redirected_isolation_info));
 }
 
@@ -362,8 +494,8 @@ TEST_F(IsolationInfoTest, RequestTypeOtherWithEmptySiteForCookies) {
 
   DuplicateAndCompare(isolation_info);
 
-  IsolationInfo redirected_isolation_info =
-      isolation_info.CreateForRedirect(kOrigin3);
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/false);
   EXPECT_TRUE(isolation_info.IsEqualForTesting(redirected_isolation_info));
 }
 
@@ -382,8 +514,8 @@ TEST_F(IsolationInfoTest, CreateTransient) {
 
   DuplicateAndCompare(isolation_info);
 
-  IsolationInfo redirected_isolation_info =
-      isolation_info.CreateForRedirect(kOrigin3);
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/false);
   EXPECT_TRUE(isolation_info.IsEqualForTesting(redirected_isolation_info));
 }
 
@@ -402,8 +534,8 @@ TEST_F(IsolationInfoTest, CreateTransientWithNonce) {
 
   DuplicateAndCompare(isolation_info);
 
-  IsolationInfo redirected_isolation_info =
-      isolation_info.CreateForRedirect(kOrigin3);
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/false);
   EXPECT_TRUE(isolation_info.IsEqualForTesting(redirected_isolation_info));
 
   IsolationInfo new_info_same_nonce = IsolationInfo::CreateTransient(kNonce1);
@@ -435,8 +567,8 @@ TEST_F(IsolationInfoTest, CreateForInternalRequest) {
 
   DuplicateAndCompare(isolation_info);
 
-  IsolationInfo redirected_isolation_info =
-      isolation_info.CreateForRedirect(kOrigin3);
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin3, /*update_first_party_url_on_redirect=*/false);
   EXPECT_TRUE(isolation_info.IsEqualForTesting(redirected_isolation_info));
 }
 
@@ -469,8 +601,8 @@ TEST_F(IsolationInfoTest, CustomSchemeRequestTypeOther) {
 
   DuplicateAndCompare(isolation_info);
 
-  IsolationInfo redirected_isolation_info =
-      isolation_info.CreateForRedirect(kOrigin2);
+  IsolationInfo redirected_isolation_info = isolation_info.CreateForRedirect(
+      kOrigin2, /*update_first_party_url_on_redirect=*/false);
   EXPECT_TRUE(isolation_info.IsEqualForTesting(redirected_isolation_info));
 }
 
@@ -822,13 +954,17 @@ TEST_F(IsolationInfoTest, ValidateFrameAncestorRelationForRedirects) {
     EXPECT_EQ(isolation_info.frame_ancestor_relation(),
               test_case.frame_ancestor_relation);
 
+    const bool update_first_party_url_on_redirect =
+        test_case.request_type == IsolationInfo::RequestType::kMainFrame;
     IsolationInfo intermediate_isolation_info =
-        isolation_info.CreateForRedirect(kOrigin2);
+        isolation_info.CreateForRedirect(kOrigin2,
+                                         update_first_party_url_on_redirect);
     EXPECT_EQ(intermediate_isolation_info.frame_ancestor_relation(),
               test_case.frame_ancestor_relation);
 
     IsolationInfo final_isolation_info =
-        intermediate_isolation_info.CreateForRedirect(kOrigin1);
+        intermediate_isolation_info.CreateForRedirect(
+            kOrigin1, update_first_party_url_on_redirect);
     EXPECT_EQ(final_isolation_info.frame_ancestor_relation(),
               test_case.frame_ancestor_relation);
   }

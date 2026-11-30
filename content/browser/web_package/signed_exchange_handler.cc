@@ -714,8 +714,14 @@ void SignedExchangeHandler::CheckAbsenceOfCookies(base::OnceClosure callback) {
       frame->current_frame_host()->GetProcess()->GetStoragePartition();
   url::Origin inner_url_origin =
       url::Origin::Create(envelope_->request_url().url);
+  // `CheckAbsenceOfCookies()` is only called when `!(load_flags_ &
+  // net::LOAD_PREFETCH)` during an actual frame navigation. Main-frame
+  // navigations (`kMainFrame`) set `update_first_party_url_on_redirect = true`
+  // (which also conservatively includes SameSite cookies in this check), and
+  // `kSubFrame` ignores it.
   net::IsolationInfo isolation_info =
-      outer_request_isolation_info_->CreateForRedirect(inner_url_origin);
+      outer_request_isolation_info_->CreateForRedirect(
+          inner_url_origin, /*update_first_party_url_on_redirect=*/true);
 
   RenderFrameHostImpl* render_frame_host = frame->current_frame_host();
   static_cast<StoragePartitionImpl*>(storage_partition)

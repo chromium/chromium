@@ -7440,28 +7440,42 @@ TEST_F(URLRequestTestHTTP, IsolationInfoUpdatedOnRedirect) {
 
   const struct {
     IsolationInfo info_before_redirect;
+    RedirectInfo::FirstPartyURLPolicy first_party_url_policy;
     IsolationInfo expected_info_after_redirect;
   } kTestCases[] = {
-      {IsolationInfo(), IsolationInfo()},
+      {IsolationInfo(), RedirectInfo::FirstPartyURLPolicy::NEVER_CHANGE_URL,
+       IsolationInfo()},
       {IsolationInfo::Create(IsolationInfo::RequestType::kMainFrame,
                              original_origin, original_origin,
                              SiteForCookies()),
+       RedirectInfo::FirstPartyURLPolicy::UPDATE_URL_ON_REDIRECT,
        IsolationInfo::Create(IsolationInfo::RequestType::kMainFrame,
                              redirect_origin, redirect_origin,
                              SiteForCookies::FromOrigin(redirect_origin))},
+      {IsolationInfo::Create(IsolationInfo::RequestType::kMainFrame,
+                             original_origin, original_origin,
+                             SiteForCookies()),
+       RedirectInfo::FirstPartyURLPolicy::NEVER_CHANGE_URL,
+       IsolationInfo::Create(IsolationInfo::RequestType::kMainFrame,
+                             redirect_origin, redirect_origin,
+                             SiteForCookies())},
       {IsolationInfo::Create(IsolationInfo::RequestType::kSubFrame,
                              original_origin, original_origin,
                              SiteForCookies::FromOrigin(original_origin)),
+       RedirectInfo::FirstPartyURLPolicy::NEVER_CHANGE_URL,
        IsolationInfo::Create(IsolationInfo::RequestType::kSubFrame,
                              original_origin, redirect_origin,
                              SiteForCookies::FromOrigin(original_origin))},
       {IsolationInfo::Create(IsolationInfo::RequestType::kOther,
                              original_origin, original_origin,
                              SiteForCookies()),
+       RedirectInfo::FirstPartyURLPolicy::NEVER_CHANGE_URL,
        IsolationInfo::Create(IsolationInfo::RequestType::kOther,
                              original_origin, original_origin,
                              SiteForCookies())},
-      {transient_isolation_info, transient_isolation_info},
+      {transient_isolation_info,
+       RedirectInfo::FirstPartyURLPolicy::NEVER_CHANGE_URL,
+       transient_isolation_info},
   };
 
   for (const auto& test_case : kTestCases) {
@@ -7488,6 +7502,7 @@ TEST_F(URLRequestTestHTTP, IsolationInfoUpdatedOnRedirect) {
           original_url, DEFAULT_PRIORITY, &d, TRAFFIC_ANNOTATION_FOR_TESTS,
           net::handles::kInvalidNetworkHandle));
       r->set_isolation_info(test_case.info_before_redirect);
+      r->set_first_party_url_policy(test_case.first_party_url_policy);
       r->Start();
       d.RunUntilComplete();
       EXPECT_THAT(d.request_status(), IsOk());

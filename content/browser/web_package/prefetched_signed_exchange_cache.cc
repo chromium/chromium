@@ -435,8 +435,13 @@ PrefetchedSignedExchangeCache::MaybeCreateInterceptor(
     StoragePartition* storage_partition =
         frame->current_frame_host()->GetProcess()->GetStoragePartition();
     url::Origin inner_url_origin = url::Origin::Create(exchange->inner_url());
+    // `MaybeCreateInterceptor()` is only called from `NavigationURLLoaderImpl`
+    // for an actual frame navigation consuming a cached exchange (never during
+    // prefetch). Main-frame navigations (`kMainFrame`) set
+    // `update_first_party_url_on_redirect = true`, and `kSubFrame` ignores it.
     net::IsolationInfo inner_url_isolation_info =
-        isolation_info.CreateForRedirect(inner_url_origin);
+        isolation_info.CreateForRedirect(
+            inner_url_origin, /*update_first_party_url_on_redirect=*/true);
 
     RenderFrameHostImpl* render_frame_host = frame->current_frame_host();
     static_cast<StoragePartitionImpl*>(storage_partition)

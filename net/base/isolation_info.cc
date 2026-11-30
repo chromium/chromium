@@ -299,7 +299,8 @@ std::optional<IsolationInfo> IsolationInfo::CreateIfConsistent(
 }
 
 IsolationInfo IsolationInfo::CreateForRedirect(
-    const url::Origin& new_origin) const {
+    const url::Origin& new_origin,
+    bool update_first_party_url_on_redirect) const {
   if (request_type() == RequestType::kOther) {
     return *this;
   }
@@ -314,8 +315,28 @@ IsolationInfo IsolationInfo::CreateForRedirect(
   DCHECK_EQ(frame_ancestor_relation().value(),
             FrameAncestorRelation::kSameOrigin);
 
+  // Mirror `RedirectInfo::ComputeRedirectInfo()` for `site_for_cookies`:
+  // - Requests navigating a top-level traversable
+  //   (`update_first_party_url_on_redirect` == true) update `site_for_cookies`
+  //   to the redirect target, matching the destination document's "site for
+  //   cookies" in RFC 6265bis
+  //   (https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis).
+  // - Non-navigation `kMainFrame` requests (`NEVER_CHANGE_URL`, e.g.
+  //   cross-origin navigational prefetches or downloads that do not update the
+  //   first-party URL) keep a fixed "site for cookies" per RFC 6265bis.
+  //   Preserve `site_for_cookies()` if it is still consistent with
+  //   `new_origin`; otherwise clear it to null, both because the request to
+  //   `new_origin` is now cross-site and because `IsConsistent()` requires
+  //   `site_for_cookies` to be consistent with the new `top_frame_origin`.
+  SiteForCookies new_site_for_cookies;
+  if (update_first_party_url_on_redirect) {
+    new_site_for_cookies = SiteForCookies::FromOrigin(new_origin);
+  } else if (ValidateSameSite(new_origin, site_for_cookies())) {
+    new_site_for_cookies = site_for_cookies();
+  }
+
   return IsolationInfo(request_type(), new_origin, new_origin,
-                       SiteForCookies::FromOrigin(new_origin), nonce(),
+                       std::move(new_site_for_cookies), nonce(),
                        GetNetworkIsolationPartition(),
                        FrameAncestorRelation::kSameOrigin);
 }

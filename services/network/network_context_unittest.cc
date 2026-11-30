@@ -12021,8 +12021,11 @@ TEST_F(NetworkContextSplitCacheEnabledTest,
   // Since the initiator is incorporated into the HTTP cache key, the redirect
   // means that it will share a different partition than if we tried to load the
   // redirected URL directly.
-  LoadAndVerifyCached(redirected_url, info.CreateForRedirect(redirected_origin),
-                      /*was_cached=*/false);
+  LoadAndVerifyCached(
+      redirected_url,
+      info.CreateForRedirect(redirected_origin,
+                             /*update_first_party_url_on_redirect=*/true),
+      /*was_cached=*/false);
 
   // A non-navigation resource with the same key and url should be cached now.
   LoadAndVerifyCached(redirected_url, non_navigation_redirected_info,
