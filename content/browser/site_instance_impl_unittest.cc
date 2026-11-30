@@ -2457,12 +2457,9 @@ TEST_F(SiteInstanceTest, SiteInfoDetermineProcessLock_OriginAgentCluster) {
       OriginAgentClusterIsolationState::CreateForOriginAgentCluster(
           /*had_oac_request=*/true,
           /*requires_origin_keyed_process=*/false);
+  auto site_instance = SiteInstanceImpl::Create(context());
   SiteInfo site_info_for_a_foo = SiteInfo::Create(
-      IsolationContext(
-          BrowsingInstanceId::FromUnsafeValue(42), context(),
-          /*is_guest=*/false, /*is_fenced=*/false,
-          OriginAgentClusterIsolationState::CreateForDefaultIsolation(
-              context())),
+      site_instance->GetIsolationContext(),
       UrlInfo(UrlInfoInit(a_foo_url).WithOACHeaderRequest(oac_header_request)));
   EXPECT_TRUE(
       SiteIsolationPolicy::IsProcessIsolationForOriginAgentClusterEnabled());
@@ -2558,13 +2555,6 @@ class JitPolicyScopeTest : public SiteInstanceTest {
     return GURL(base::StrCat({"https://", kJitBlockedHost, "/"}));
   }
 
-  IsolationContext CreateIsolationContext() {
-    return IsolationContext(
-        BrowsingInstanceId::FromUnsafeValue(42), context(),
-        /*is_guest=*/false, /*is_fenced=*/false,
-        OriginAgentClusterIsolationState::CreateForDefaultIsolation(context()));
-  }
-
   JitPolicyScopeContentBrowserClient jit_policy_client_;
 
  private:
@@ -2599,8 +2589,9 @@ TEST_F(JitPolicyScopeTest, PolicyScopeUrlFollowsOriginAgentClusterHeader) {
                  << static_cast<int>(test_case.oac_header_state));
 
     jit_policy_client_.last_jit_url_ = GURL("https://unset.test/");
+    auto site_instance = SiteInstanceImpl::Create(context());
     SiteInfo site_info =
-        SiteInfo::Create(CreateIsolationContext(),
+        SiteInfo::Create(site_instance->GetIsolationContext(),
                          CreateUrlInfoWithOacHeader(
                              jit_blocked_url(), test_case.oac_header_state));
 
@@ -2619,16 +2610,7 @@ TEST_F(JitPolicyScopeTest, PolicyScopeUrlFollowsOriginAgentClusterHeader) {
 // ChromeContentBrowserClient::WillComputeSiteForNavigation()), the JITless
 // policy applies no matter what the Origin-Agent-Cluster header says, including
 // an explicit opt-out.
-// TODO(crbug.com/585637934): Fails on Android when run in a batch after
-// other tests; passes when retried alone.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_JitlessExceptionAppliesRegardlessOfOacHeader \
-  DISABLED_JitlessExceptionAppliesRegardlessOfOacHeader
-#else
-#define MAYBE_JitlessExceptionAppliesRegardlessOfOacHeader \
-  JitlessExceptionAppliesRegardlessOfOacHeader
-#endif
-TEST_F(JitPolicyScopeTest, MAYBE_JitlessExceptionAppliesRegardlessOfOacHeader) {
+TEST_F(JitPolicyScopeTest, JitlessExceptionAppliesRegardlessOfOacHeader) {
   // Mirror what the embedder does for a site with a JITless exception.
   ChildProcessSecurityPolicyImpl::GetInstance()->AddFutureIsolatedOrigins(
       {url::Origin::Create(jit_blocked_url())},
@@ -2641,8 +2623,9 @@ TEST_F(JitPolicyScopeTest, MAYBE_JitlessExceptionAppliesRegardlessOfOacHeader) {
                  << "OacHeaderState: " << static_cast<int>(oac_header_state));
 
     jit_policy_client_.last_jit_url_ = GURL("https://unset.test/");
+    auto site_instance = SiteInstanceImpl::Create(context());
     SiteInfo site_info = SiteInfo::Create(
-        CreateIsolationContext(),
+        site_instance->GetIsolationContext(),
         CreateUrlInfoWithOacHeader(jit_blocked_url(), oac_header_state));
 
     EXPECT_EQ(jit_blocked_url(), jit_policy_client_.last_jit_url_);
