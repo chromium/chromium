@@ -168,6 +168,8 @@ public class ForegroundPromoController {
         // unchanged), so the Tips sheet does not cover content the user navigated to via a deep
         // link or notification.
         if (isExternalIntentLaunch(mLaunchCauseSupplier.getAsInt())) {
+            TipsUtils.recordTipsOptInPromoTriggerOutcome(
+                    TipsOptInPromoTriggerOutcome.SKIPPED_EXTERNAL_INTENT_LAUNCH, isColdStart());
             return;
         }
 

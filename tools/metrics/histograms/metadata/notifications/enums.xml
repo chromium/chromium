@@ -382,6 +382,7 @@ chromium-metrics-reviews@google.com.
   <int value="12" label="Skipped: null profile"/>
   <int value="13" label="Skipped: by Feature Engagement"/>
   <int value="14" label="Not shown immediately: bottom sheet suppressed"/>
+  <int value="15" label="Skipped: launched from an external intent"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/tips/android/java/src/org/chromium/chrome/browser/tips/TipsUtils.java:TipsOptInPromoTriggerOutcome) -->

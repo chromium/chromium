@@ -114,6 +114,7 @@ public class TipsUtils {
         TipsOptInPromoTriggerOutcome.SKIPPED_NULL_PROFILE,
         TipsOptInPromoTriggerOutcome.SKIPPED_BY_FEATURE_ENGAGEMENT,
         TipsOptInPromoTriggerOutcome.BOTTOM_SHEET_SUPPRESSED,
+        TipsOptInPromoTriggerOutcome.SKIPPED_EXTERNAL_INTENT_LAUNCH,
         TipsOptInPromoTriggerOutcome.NUM_ENTRIES
     })
     @Retention(RetentionPolicy.SOURCE)
@@ -133,9 +134,10 @@ public class TipsUtils {
         int SKIPPED_NULL_PROFILE = 12;
         int SKIPPED_BY_FEATURE_ENGAGEMENT = 13;
         int BOTTOM_SHEET_SUPPRESSED = 14;
+        int SKIPPED_EXTERNAL_INTENT_LAUNCH = 15;
 
         // Be sure to also update enums.xml when updating these values.
-        int NUM_ENTRIES = 15;
+        int NUM_ENTRIES = 16;
     }
 
     // LINT.ThenChange(//tools/metrics/histograms/metadata/notifications/enums.xml:TipsNotificationsOptInPromoTriggerOutcome)

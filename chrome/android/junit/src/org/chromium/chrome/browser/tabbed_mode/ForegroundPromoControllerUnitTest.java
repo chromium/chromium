@@ -422,15 +422,45 @@ public class ForegroundPromoControllerUnitTest {
         InactivityObserver observer = deliverInactivityTracker();
         deliverTrackerInitialized(/* initialized= */ true);
 
+        HistogramWatcher coldStartWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                COLD_START_HISTOGRAM,
+                                TipsOptInPromoTriggerOutcome.SKIPPED_EXTERNAL_INTENT_LAUNCH)
+                        .expectNoRecords(WARM_START_HISTOGRAM)
+                        .build();
         observer.onForegrounded(TIME_IN_BACKGROUND_MS);
         resumeActivity();
+        coldStartWatcher.assertExpected();
         assertTrue(mTipsPromoTimes.isEmpty());
 
-        // Non-external return (e.g. Recents) still evaluates Tips.
+        // Non-external return (e.g. Recents) still evaluates Tips without recording an
+        // external-intent skip.
+        HistogramWatcher nonExternalWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(COLD_START_HISTOGRAM)
+                        .expectNoRecords(WARM_START_HISTOGRAM)
+                        .build();
         pauseActivity();
         mLaunchCause = LaunchCause.RECENTS;
         observer.onForegrounded(TIME_IN_BACKGROUND_MS);
         resumeActivity();
+        nonExternalWatcher.assertExpected();
+        assertEquals(List.of(TIME_IN_BACKGROUND_MS), mTipsPromoTimes);
+
+        // Warm-start external launch records the WarmStart variant.
+        HistogramWatcher warmStartWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                WARM_START_HISTOGRAM,
+                                TipsOptInPromoTriggerOutcome.SKIPPED_EXTERNAL_INTENT_LAUNCH)
+                        .expectNoRecords(COLD_START_HISTOGRAM)
+                        .build();
+        pauseActivity();
+        mLaunchCause = LaunchCause.NOTIFICATION;
+        observer.onForegrounded(TIME_IN_BACKGROUND_MS);
+        resumeActivity();
+        warmStartWatcher.assertExpected();
         assertEquals(List.of(TIME_IN_BACKGROUND_MS), mTipsPromoTimes);
     }
 
@@ -442,9 +472,17 @@ public class ForegroundPromoControllerUnitTest {
         InactivityObserver observer = deliverInactivityTracker();
         deliverTrackerInitialized(/* initialized= */ true);
 
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                COLD_START_HISTOGRAM,
+                                TipsOptInPromoTriggerOutcome.SKIPPED_FOR_GLIC_PROMO)
+                        .expectNoRecords(WARM_START_HISTOGRAM)
+                        .build();
         observer.onForegrounded(TIME_IN_BACKGROUND_MS);
         resumeActivity();
 
+        watcher.assertExpected();
         assertNotNull(mController.getGlicPromoCoordinatorForTesting());
         assertTrue(mTipsPromoTimes.isEmpty());
     }

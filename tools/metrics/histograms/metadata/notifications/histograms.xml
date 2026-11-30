@@ -1395,13 +1395,15 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records why each foreground evaluation of the Tips opt-in promo did or did
     not request the bottom sheet. Recorded once per evaluation of the tabbed
-    activity's foreground promos, either when the Glic promo wins (before Tips
-    eligibility is checked) or, when the bottom sheet controller and snackbar
-    manager are available, at the first failing Tips eligibility check or with
-    the result of requesting the sheet. Shown means the bottom sheet accepted
-    the request without immediate suppression (the sheet can still be dropped
-    before opening; see Notifications.Tips.OptInPromo.EventType3 for actual
-    opens). {StartType} This is for Android only.
+    activity's foreground promos, either when the Glic promo wins or Chrome was
+    launched from an external intent (both checked before Tips eligibility, so
+    recorded even when the Tips feature is disabled or the device is
+    unsupported), or, when the bottom sheet controller and snackbar manager are
+    available, at the first failing Tips eligibility check or with the result of
+    requesting the sheet. Shown means the bottom sheet accepted the request
+    without immediate suppression (the sheet can still be dropped before
+    opening; see Notifications.Tips.OptInPromo.EventType3 for actual opens).
+    {StartType} This is for Android only.
   </summary>
   <token key="StartType">
     <variant name="ColdStart"
