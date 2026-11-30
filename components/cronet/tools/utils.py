@@ -8,6 +8,8 @@ Contains general-purpose methods that can be used to execute shell,
 GN and Ninja commands.
 """
 
+import collections
+import json
 import shlex
 import subprocess
 import os
@@ -15,7 +17,7 @@ import re
 import sys
 import pathlib
 import difflib
-from typing import Set, List
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 REPOSITORY_ROOT = os.path.abspath(
     os.path.join(os.path.dirname(__file__), os.pardir, os.pardir, os.pardir)
@@ -179,38 +181,225 @@ def build_all(out_dir, build_targets, extra_options=None):
     run(cmd)
 
 
-def get_transitive_deps_build_files(
-    repo_path: str, out_dir: str, gn_targets: List[str]
-) -> Set[str]:
-    """Executes gn desc |out_dir| |gn_target| deps --all --as=buildfile for each gn target"""
-    all_deps = set()
-    for gn_target in gn_targets:
-        all_deps.update(
-            subprocess.check_output(
-                [
-                    GN_PATH,
-                    "desc",
-                    out_dir,
-                    gn_target,
-                    "deps",
-                    "--all",
-                    "--as=buildfile",
-                ]
-            )
-            .decode("utf-8")
-            .split("\n")
+def split_gn_label_toolchain(gn_label: str) -> Tuple[str, Optional[str]]:
+    """Splits a GN label into `(label_without_toolchain, toolchain_or_none)`.
+
+    `gn desc ... deps --all` omits the toolchain suffix for targets in the
+    default toolchain and appends `(<toolchain>)` for all other toolchains.
+    """
+    if "(" not in gn_label:
+        return gn_label, None
+    if not gn_label.endswith(")"):
+        raise ValueError(
+            f"Malformed GN label with toolchain suffix: {gn_label}"
         )
-        # gn desc deps does not return the build file that includes the target
-        # which we want to find its transitive dependencies, in order to
-        # account for this corner case, the BUILD file for the current target
-        # is added manually.
+    label_no_tc, tc_part = gn_label.split("(", 1)
+    return label_no_tc, tc_part[:-1]
+
+
+# Toolchains that are always distinct from `default_toolchain` across all OSes
+# and architectures and exclusively build host-side build tools.
+_ALWAYS_HOST_TOOLCHAIN_SUFFIXES = (
+    "_for_rust_host_build_tools)",
+    "_host_with_system_allocator)",
+)
+
+
+def parse_gn_desc_json(stdout: str) -> Dict[str, Any]:
+    """Parses JSON from `gn desc --format=json`, skipping leading warnings."""
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r"(?m)^\{", stdout):
+        try:
+            obj, end = decoder.raw_decode(stdout, match.start())
+            if not stdout[end:].strip():
+                return obj
+        except json.JSONDecodeError:
+            continue
+    raise ValueError(f"No JSON object found in gn desc output:\n{stdout}")
+
+
+def canonicalize_gn_label(gn_label: str) -> str:
+    """Expands shorthand GN labels (e.g. `//foo/bar` -> `//foo/bar:bar`)."""
+    label_no_tc, toolchain = split_gn_label_toolchain(gn_label)
+    if ":" not in label_no_tc:
+        label_no_tc = label_no_tc.rstrip("/")
+        target_name = label_no_tc.rsplit("/", 1)[-1]
+        label_no_tc = f"{label_no_tc}:{target_name}"
+    if toolchain is not None:
+        return f"{label_no_tc}({toolchain})"
+    return label_no_tc
+
+
+def _collect_non_default_toolchains(
+    deps_by_target: Dict[str, Dict[str, Any]],
+) -> Set[str]:
+    """Returns all explicit toolchain labels present in `gn desc` output.
+
+    `gn desc --format=json` omits the toolchain suffix on targets in
+    `default_toolchain` and appends `(<toolchain>)` to all other targets.
+    """
+    toolchains: Set[str] = set()
+    for target, info in deps_by_target.items():
+        _, target_tc = split_gn_label_toolchain(target)
+        if target_tc is not None:
+            toolchains.add(target_tc)
+        for dep in info.get("deps", ()):
+            _, dep_tc = split_gn_label_toolchain(dep)
+            if dep_tc is not None:
+                toolchains.add(dep_tc)
+    return toolchains
+
+
+def normalize_gn_label(gn_label: str, non_default_toolchains: Set[str]) -> str:
+    """Canonicalizes a GN label and strips the default toolchain suffix.
+
+    GN templates populate `metadata.build_tool_deps` using
+    `label_with_toolchain`, while `gn desc --format=json` omits
+    `(default_toolchain)`. Any toolchain suffix not present in
+    `non_default_toolchains` corresponds to `default_toolchain` and is stripped
+    so labels match `deps_by_target`.
+    """
+    canonical = canonicalize_gn_label(gn_label)
+    label_no_tc, toolchain = split_gn_label_toolchain(canonical)
+    if toolchain is not None and toolchain not in non_default_toolchains:
+        return label_no_tc
+    return canonical
+
+
+def collect_transitive_deps(
+    gn_targets: Iterable[str],
+    deps_by_target: Dict[str, Dict[str, Any]],
+    metadata_by_target: Dict[str, Dict[str, Any]],
+    include_build_tool_deps: bool = True,
+) -> Set[str]:
+    """Walks the GN dependency graph from `gn_targets` via BFS.
+
+    When `include_build_tool_deps` is False, edges listed in a node's
+    `metadata.build_tool_deps` (normalized from `label_with_toolchain`) and
+    edges targeting always-host toolchains (e.g. `*_for_rust_host_build_tools`)
+    are skipped. Targets still reachable through any non-build-tool edge are
+    retained.
+    """
+    non_default_toolchains = _collect_non_default_toolchains(deps_by_target)
+    roots = [normalize_gn_label(t, non_default_toolchains) for t in gn_targets]
+    for root in roots:
+        if root not in deps_by_target:
+            raise ValueError(f"GN target {root!r} not found in gn desc output.")
+
+    reachable_deps: Set[str] = set()
+    queue = collections.deque(roots)
+    while queue:
+        node = queue.popleft()
+        build_tool_deps = (
+            set()
+            if include_build_tool_deps
+            else {
+                normalize_gn_label(dep, non_default_toolchains)
+                for dep in metadata_by_target.get(node, {})
+                .get("metadata", {})
+                .get("build_tool_deps", ())
+            }
+        )
+        for dep in deps_by_target.get(node, {}).get("deps", ()):
+            if not include_build_tool_deps and (
+                dep in build_tool_deps
+                or dep.endswith(_ALWAYS_HOST_TOOLCHAIN_SUFFIXES)
+            ):
+                continue
+            if dep not in reachable_deps:
+                reachable_deps.add(dep)
+                queue.append(dep)
+    return reachable_deps
+
+
+def get_transitive_deps(
+    out_dir: str,
+    gn_targets: Iterable[str],
+    include_build_tool_deps: bool = True,
+) -> Set[str]:
+    """Returns transitive dependency labels for `gn_targets`."""
+    gn_targets_list = list(gn_targets)
+    if include_build_tool_deps:
+        all_deps: Set[str] = set()
+        for gn_target in gn_targets_list:
+            output_lines = (
+                subprocess.check_output(
+                    [GN_PATH, "desc", out_dir, gn_target, "deps", "--all"]
+                )
+                .decode("utf-8")
+                .splitlines()
+            )
+            all_deps.update(
+                line for line in output_lines if line.startswith("//")
+            )
+        return all_deps
+
+    deps_by_target = parse_gn_desc_json(
+        subprocess.check_output(
+            [GN_PATH, "desc", out_dir, "//*", "deps", "--format=json"]
+        ).decode("utf-8")
+    )
+    metadata_by_target = parse_gn_desc_json(
+        subprocess.check_output(
+            [GN_PATH, "desc", out_dir, "//*", "metadata", "--format=json"]
+        ).decode("utf-8")
+    )
+    return collect_transitive_deps(
+        gn_targets_list,
+        deps_by_target,
+        metadata_by_target,
+        include_build_tool_deps=False,
+    )
+
+
+def get_transitive_deps_build_files(
+    repo_path: str,
+    out_dir: str,
+    gn_targets: List[str],
+    include_build_tool_deps: bool = True,
+) -> Set[str]:
+    """Returns BUILD.gn paths for all transitive dependencies of `gn_targets`.
+
+    When `include_build_tool_deps` is False, build-time host tool edges tagged
+    via `metadata.build_tool_deps` and always-host toolchains are excluded.
+    """
+    all_deps = set()
+    if include_build_tool_deps:
+        for gn_target in gn_targets:
+            output_lines = (
+                subprocess.check_output(
+                    [
+                        GN_PATH,
+                        "desc",
+                        out_dir,
+                        gn_target,
+                        "deps",
+                        "--all",
+                        "--as=buildfile",
+                    ]
+                )
+                .decode("utf-8")
+                .split("\n")
+            )
+            all_deps.update(line for line in output_lines if line)
+    else:
+        for dep in get_transitive_deps(
+            out_dir, gn_targets, include_build_tool_deps=False
+        ):
+            pkg_path = get_path_from_gn_label(dep).removeprefix("//")
+            all_deps.add(
+                os.path.join(repo_path, pkg_path, "BUILD.gn")
+                if pkg_path
+                else os.path.join(repo_path, "BUILD.gn")
+            )
+    # gn desc deps does not return the build file that includes the target
+    # which we want to find its transitive dependencies, in order to
+    # account for this corner case, the BUILD file for the current target
+    # is added manually.
+    for gn_target in gn_targets:
         all_deps.add(
             f"{os.path.join(repo_path, gn_target[2 : gn_target.find(':')])}/BUILD.gn"
         )
-    # It seems that we always get an empty string as part of the output. This
-    # could happen if we get an empty line in the output which can happen so
-    # let's remove that so downstream consumers don't have to check for it.
-    all_deps.remove('')
     return all_deps
 
 
@@ -294,12 +483,13 @@ def get_path_from_gn_label(gn_label: str) -> str:
     """Returns the path part from a GN Label
 
     GN label consist of two parts, path and target_name, this will
-    remove the target name and return the path or throw an error
-    if it can't remove the target_name or if it doesn't exist.
+    remove any toolchain suffix and the target name and return the path,
+    or throw an error if it can't remove the target_name or if it doesn't exist.
     """
-    if ":" not in gn_label:
+    label_no_tc, _ = split_gn_label_toolchain(gn_label)
+    if ":" not in label_no_tc:
         raise ValueError(f"Provided gn label {gn_label} is not a proper label")
-    return gn_label[: gn_label.find(":")]
+    return label_no_tc[: label_no_tc.find(":")]
 
 
 def _map_config_to_android_builder(is_release, target_cpu):

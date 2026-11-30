@@ -22,7 +22,6 @@ import components.cronet.tools.utils as cronet_utils  # noqa: E402
 
 _THIRD_PARTY_STR = 'third_party/'
 _THIRD_PARTY_RUST_STR = _THIRD_PARTY_STR + 'rust/'
-_GN_PATH = os.path.join(REPOSITORY_ROOT, 'buildtools/linux64/gn')
 
 
 def _get_current_gn_args() -> List[str]:
@@ -76,44 +75,39 @@ def normalize_third_party_dep(dependency: str) -> str:
 def _get_transitive_deps_from_root_targets(
     out_dir: str, gn_targets: List[str]
 ) -> Set[str]:
-    """Executes gn desc |out_dir| |gn_target| deps --all for each gn target"""
-    all_deps = set()
-    for gn_target in gn_targets:
-        all_deps.update(
-            subprocess.check_output(
-                [_GN_PATH, "desc", out_dir, gn_target, "deps", "--all"]
-            )
-            .decode("utf-8")
-            .split("\n")
-        )
-    return all_deps
+    """Returns transitive target deps for `gn_targets`, skipping build tools."""
+    return cronet_utils.get_transitive_deps(
+        out_dir, gn_targets, include_build_tool_deps=False
+    )
 
 
-def normalize_and_dedup_deps(deps: Set[str]) -> Set[str]:
-    """Deduplicate after normalizing third_party dependencies
+def normalize_and_dedup_deps(deps: Set[str]) -> List[str]:
+    """Deduplicates dependencies after normalizing third_party paths.
 
-    This process involve the following steps:
+    This process involves the following steps:
 
-    (1) Remove the target name from the gn label to retrieve
-    the proper path.
-    (2) If the gn label involves a third_party dependency then
-    normalize it according to |normalize_third_party_dep|.
+    (1) Strip any GN toolchain suffix and remove the target name from the
+        gn label to retrieve the proper path.
+    (2) If the gn label involves a third_party dependency then normalize it
+        according to |normalize_third_party_dep|.
     (3) Add the final path after processing to the set.
 
     AndroidX dependencies are a special case and they don't go
     through any processing, they are added as is.
 
     Args:
-      deps: A set of all the dependencies.
+      deps: A set of transitive target dependency labels.
 
     Returns:
-      A sorted collection of normalized deps.
+      A sorted list of normalized target deps.
     """
     cleaned_deps = set()
     for dep in deps:
         if not dep:
             # Ignore empty lines.
             continue
+
+        dep, _ = cronet_utils.split_gn_label_toolchain(dep)
 
         if dep.startswith("//build/modules/android-"):
             # There is one dependencies.txt shared between all cpu architectures.

@@ -257,6 +257,11 @@ shared_library("cronet") {
     "//base",
     "//net",
   ]
+
+  # Cronet target binaries must not link ICU (b/431972096). Qualify with
+  # $default_toolchain so build-time host tools (e.g. tld_cleanup) may still
+  # use ICU in $host_toolchain.
+  assert_no_deps = [ "//third_party/icu/*($default_toolchain)" ]
 }
 
 sizes_test("cronet_sizes") {
@@ -2230,6 +2235,7 @@ action("generate_licenses") {
     "//components/cronet/android:cronet_non_test_package",
     "--gn-out-dir",
     ".",
+    "--exclude-build-tool-deps",
   ]
 }
 
