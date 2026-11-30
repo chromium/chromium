@@ -11,6 +11,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 
 import java.util.function.Function;
 
@@ -30,6 +31,11 @@ import java.util.function.Function;
  * with it instead of keeping using a pre-native instance they got before, since that instance might
  * have been destroyed.
  *
+ * <p>The above only applies when AndroidMultiprofile is enabled. When it is disabled, this map
+ * keeps the behavior of the singletons that it replaces: {@link #getForProfile} ignores the
+ * profile, which may be null at any time, and returns a single instance created by the factory with
+ * a null profile. That instance is only destroyed when this map is destroyed.
+ *
  * <p>All methods must be called on the UI thread.
  *
  * @param <T> The type of the objects in the map.
@@ -40,6 +46,7 @@ public class PreNativeProfileKeyedMap<T> {
     private final Function<@Nullable Profile, T> mFactory;
     private final @Nullable Callback<T> mDestroyAction;
 
+    private @Nullable T mSingleInstance;
     private @Nullable T mPreNativeInstance;
     private @Nullable String mPreNativeProfileBaseName;
     private ProfileManager.@Nullable Observer mProfileManagerObserver;
@@ -48,7 +55,7 @@ public class PreNativeProfileKeyedMap<T> {
      * Creates a map that uses {@link ProfileKeyedMap.ProfileSelection#OWN_INSTANCE}.
      *
      * @param factory Constructs the object for a profile. It gets null when constructing the
-     *     pre-native instance.
+     *     pre-native instance, or the single instance when AndroidMultiprofile is disabled.
      * @param destroyAction The action to be taken on an object when its profile is destroyed, when
      *     this map is destroyed, or when the pre-native instance isn't for the profile Chrome
      *     started with.
@@ -61,7 +68,7 @@ public class PreNativeProfileKeyedMap<T> {
     /**
      * @param profileSelection How off-the-record profiles are mapped to objects.
      * @param factory Constructs the object for a profile. It gets null when constructing the
-     *     pre-native instance.
+     *     pre-native instance, or the single instance when AndroidMultiprofile is disabled.
      * @param destroyAction The action to be taken on an object when its profile is destroyed, when
      *     this map is destroyed, or when the pre-native instance isn't for the profile Chrome
      *     started with.
@@ -80,12 +87,21 @@ public class PreNativeProfileKeyedMap<T> {
      * {@link ProfileKeyedMap#getForProfile(Profile)}, this never returns null.
      *
      * @param profile The profile, or null before native is initialized for the profile that Chrome
-     *     is expected to start with.
+     *     is expected to start with. Ignored, and may be null at any time, when AndroidMultiprofile
+     *     is disabled.
      * @return The object for the profile.
-     * @throws IllegalStateException If the profile is null once the first profile is added.
+     * @throws IllegalStateException If AndroidMultiprofile is enabled and the profile is null once
+     *     the first profile is added.
      */
     public T getForProfile(@Nullable Profile profile) {
         ThreadUtils.assertOnUiThread();
+
+        // TODO(crbug.com/579838538): Remove `mSingleInstance` and this branch once the
+        // AndroidMultiprofile flag is removed.
+        if (!ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
+            if (mSingleInstance == null) mSingleInstance = mFactory.apply(null);
+            return mSingleInstance;
+        }
 
         if (profile != null) {
             Profile originalProfile = profile.getOriginalProfile();
@@ -126,6 +142,8 @@ public class PreNativeProfileKeyedMap<T> {
     public void destroy() {
         ThreadUtils.assertOnUiThread();
 
+        destroyInstance(mSingleInstance);
+        mSingleInstance = null;
         destroyInstance(takePreNativeInstance());
         mData.destroy();
     }

@@ -25,7 +25,10 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 
@@ -34,6 +37,7 @@ import java.util.List;
 
 /** Unit tests for {@link PreNativeProfileKeyedMap}. */
 @RunWith(BaseRobolectricTestRunner.class)
+@EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
 public class PreNativeProfileKeyedMapTest {
     private static final String DEFAULT_PROFILE = "Default";
     private static final String OTHER_PROFILE = "Profile 1";
@@ -216,6 +220,41 @@ public class PreNativeProfileKeyedMapTest {
         ProfileManager.onProfileAdded(mProfile);
 
         assertThrows(IllegalStateException.class, () -> mMap.getForProfile(null));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testSingleInstanceForAllProfilesWithoutMultiprofile() {
+        Object singleInstance = mMap.getForProfile(null);
+
+        ProfileManager.onProfileAdded(mProfile);
+        ProfileManager.onProfileAdded(mOtherProfile);
+
+        assertSame(singleInstance, mMap.getForProfile(null));
+        assertSame(singleInstance, mMap.getForProfile(mProfile));
+        assertSame(singleInstance, mMap.getForProfile(mIncognitoProfile));
+        assertSame(singleInstance, mMap.getForProfile(mOtherProfile));
+        assertEquals(1, mFactoryProfiles.size());
+        assertNull(mFactoryProfiles.get(0));
+        assertTrue(mDestroyedObjects.isEmpty());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testSingleInstanceIsOnlyDestroyedWithMapWithoutMultiprofile() {
+        ProfileManager.onProfileAdded(mProfile);
+        Object singleInstance = mMap.getForProfile(mProfile);
+
+        ProfileManager.onProfileDestroyed(mProfile);
+
+        assertTrue(mDestroyedObjects.isEmpty());
+        assertSame(singleInstance, mMap.getForProfile(null));
+        assertEquals(1, mFactoryProfiles.size());
+        assertNull(mFactoryProfiles.get(0));
+
+        mMap.destroy();
+
+        assertEquals(List.of(singleInstance), mDestroyedObjects);
     }
 
     private void testPreNativeInstanceImpl(@Nullable String lastUsedProfile, boolean expectMoved) {
