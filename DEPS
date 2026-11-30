@@ -577,7 +577,7 @@ vars = {
   'libcxx_revision':       '94b3fb7cac4a5fbf7353ff26e6f23adf4ea7dbe8',
 
   # GN CIPD package version.
-  'gn_version': 'git_revision:5471d5170db5af2d4254ee982a969a06a460aedb',
+  'gn_version': 'git_revision:c1932341b25b5671b5a4ac4244b7fc0dcd1e837a',
 
   # CIPD version of the src/third_party/swift-toolchain/* packages. Override
   # it in .gclient custom_vars to try a different Swift release without
