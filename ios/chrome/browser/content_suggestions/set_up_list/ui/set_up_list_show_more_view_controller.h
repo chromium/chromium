@@ -14,7 +14,14 @@
 @interface SetUpListShowMoreViewController : UIViewController
 
 - (instancetype)initWithItems:(NSArray<SetUpListItemViewData*>*)items
-                  tapDelegate:(id<SetUpListTapDelegate>)tapDelegate;
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithNibName:(NSString*)nibNameOrNil
+                         bundle:(NSBundle*)nibBundleOrNil NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
+
+// The object that should receive a message when an item or the dismiss button
+// is tapped. Must be set before the view loads.
+@property(nonatomic, weak) id<SetUpListTapDelegate> tapDelegate;
 
 @end
 

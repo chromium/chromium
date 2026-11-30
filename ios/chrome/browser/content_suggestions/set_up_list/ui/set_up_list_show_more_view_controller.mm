@@ -40,15 +40,12 @@ NSString* const kSetUpListTitleAxId = @"kSetUpListTitleAxId";
 
 @implementation SetUpListShowMoreViewController {
   NSArray<SetUpListItemViewData*>* _items;
-  id<SetUpListTapDelegate> _tapDelegate;
 }
 
-- (instancetype)initWithItems:(NSArray<SetUpListItemViewData*>*)items
-                  tapDelegate:(id<SetUpListTapDelegate>)tapDelegate {
-  self = [super init];
+- (instancetype)initWithItems:(NSArray<SetUpListItemViewData*>*)items {
+  self = [super initWithNibName:nil bundle:nil];
   if (self) {
     _items = items;
-    _tapDelegate = tapDelegate;
   }
   return self;
 }
@@ -67,7 +64,7 @@ NSString* const kSetUpListTitleAxId = @"kSetUpListTitleAxId";
 
   UIBarButtonItem* dismissButton = [[UIBarButtonItem alloc]
       initWithBarButtonSystemItem:UIBarButtonSystemItemDone
-                           target:_tapDelegate
+                           target:self.tapDelegate
                            action:@selector(dismissSeeMoreViewController)];
   self.navigationItem.rightBarButtonItem = dismissButton;
 
@@ -200,7 +197,7 @@ NSString* const kSetUpListTitleAxId = @"kSetUpListTitleAxId";
   for (SetUpListItemViewData* data in _items) {
     SetUpListShowMoreItemView* view =
         [[SetUpListShowMoreItemView alloc] initWithData:data];
-    view.tapDelegate = _tapDelegate;
+    view.tapDelegate = self.tapDelegate;
     if (data.complete) {
       [completed addObject:view];
     } else {
