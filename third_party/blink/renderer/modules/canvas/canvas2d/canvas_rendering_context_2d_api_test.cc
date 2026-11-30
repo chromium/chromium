@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <limits>
 #include <vector>
 
 #include "base/memory/scoped_refptr.h"
@@ -334,6 +335,52 @@ TEST_F(CanvasRenderingContext2DAPITest, CreateImageDataTooBig) {
   EXPECT_EQ(nullptr, too_big_image_data);
   EXPECT_TRUE(exception_state.HadException());
   EXPECT_EQ(ESErrorType::kRangeError, exception_state.CodeAs<ESErrorType>());
+}
+
+TEST_F(CanvasRenderingContext2DAPITest, CreateImageDataMinInt) {
+  CreateContext();
+  ImageDataSettings* settings = ImageDataSettings::Create();
+  constexpr int kMinInt = std::numeric_limits<int>::min();
+
+  {
+    DummyExceptionStateForTesting exception_state;
+    ImageData* image_data =
+        Context2D()->createImageData(16777217, kMinInt, exception_state);
+    EXPECT_EQ(nullptr, image_data);
+    EXPECT_TRUE(exception_state.HadException());
+    EXPECT_EQ(DOMExceptionCode::kIndexSizeError,
+              exception_state.CodeAs<DOMExceptionCode>());
+  }
+
+  {
+    DummyExceptionStateForTesting exception_state;
+    ImageData* image_data =
+        Context2D()->createImageData(kMinInt, 16777217, exception_state);
+    EXPECT_EQ(nullptr, image_data);
+    EXPECT_TRUE(exception_state.HadException());
+    EXPECT_EQ(DOMExceptionCode::kIndexSizeError,
+              exception_state.CodeAs<DOMExceptionCode>());
+  }
+
+  {
+    DummyExceptionStateForTesting exception_state;
+    ImageData* image_data =
+        Context2D()->createImageData(1, kMinInt, settings, exception_state);
+    EXPECT_EQ(nullptr, image_data);
+    EXPECT_TRUE(exception_state.HadException());
+    EXPECT_EQ(DOMExceptionCode::kIndexSizeError,
+              exception_state.CodeAs<DOMExceptionCode>());
+  }
+
+  {
+    DummyExceptionStateForTesting exception_state;
+    ImageData* image_data = Context2D()->createImageData(
+        kMinInt, kMinInt, settings, exception_state);
+    EXPECT_EQ(nullptr, image_data);
+    EXPECT_TRUE(exception_state.HadException());
+    EXPECT_EQ(DOMExceptionCode::kIndexSizeError,
+              exception_state.CodeAs<DOMExceptionCode>());
+  }
 }
 
 TEST_F(CanvasRenderingContext2DAPITest, GetImageDataTooBig) {

@@ -8,7 +8,6 @@
 
 #include <cinttypes>
 #include <cmath>
-#include <cstdlib>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -1490,9 +1489,9 @@ ImageData* BaseRenderingContext2D::createImageData(
   ImageData::ValidateAndCreateParams params;
   params.context_2d_error_mode = true;
   params.default_color_space = GetDefaultImageDataColorSpace();
-  return ImageData::ValidateAndCreate(std::abs(sw), std::abs(sh), std::nullopt,
-                                      /*settings=*/nullptr, params,
-                                      exception_state);
+  return ImageData::ValidateAndCreate(
+      base::SafeUnsignedAbs(sw), base::SafeUnsignedAbs(sh), std::nullopt,
+      /*settings=*/nullptr, params, exception_state);
 }
 
 ImageData* BaseRenderingContext2D::createImageData(
@@ -1503,9 +1502,9 @@ ImageData* BaseRenderingContext2D::createImageData(
   ImageData::ValidateAndCreateParams params;
   params.context_2d_error_mode = true;
   params.default_color_space = GetDefaultImageDataColorSpace();
-  return ImageData::ValidateAndCreate(std::abs(sw), std::abs(sh), std::nullopt,
-                                      image_data_settings, params,
-                                      exception_state);
+  return ImageData::ValidateAndCreate(
+      base::SafeUnsignedAbs(sw), base::SafeUnsignedAbs(sh), std::nullopt,
+      image_data_settings, params, exception_state);
 }
 
 ImageData* BaseRenderingContext2D::getImageData(
