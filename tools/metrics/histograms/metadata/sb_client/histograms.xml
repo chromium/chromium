@@ -792,13 +792,14 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="SBClientPhishing.FlatBufferMappedRegionValid"
-    enum="BooleanSuccess" expires_after="2022-12-11">
+    enum="BooleanSuccess" expires_after="2027-11-30">
   <owner>drubery@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     Records whether the shared memory region created to hold the flatbuffer was
     created successfully on not. This is logged on dynamic model update (which
-    is rare), or on each startup.
+    is rare), or on each startup. Warning: this histogram was expired from
+    2022-12-11 to 2026-11-30; data may be missing.
   </summary>
 </histogram>
 
@@ -1262,13 +1263,14 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="SBClientPhishing.ModelDynamicUpdateSuccess.ImageEmbedding"
-    enum="BooleanSuccess" expires_after="2026-09-29">
+    enum="BooleanSuccess" expires_after="2027-11-30">
   <owner>nwokedi@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     Records whether a dynamic update of the image embedding model is successful
     or not. This is logged when a new image embedding model is fetched, or on
-    each startup.
+    each startup. Warning: this histogram was expired from 2026-09-29 to
+    2026-11-30; data may be missing.
   </summary>
 </histogram>
 
@@ -1613,7 +1615,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="SBClientPhishing.RequestTypeAtReportLimit"
-    enum="ClientSideDetectionType" expires_after="2026-11-05">
+    enum="ClientSideDetectionType" expires_after="2027-11-30">
   <owner>nwokedi@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>

@@ -4789,13 +4789,14 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="PasswordProtection.GmailReportSent" enum="Boolean"
-    expires_after="2026-08-24">
+    expires_after="2027-11-30">
   <owner>nwokedi@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     Records whether an enterprise report is sent for a Gmail password. This
     should not happen due to a fix in M129 and this metric should provide
-    assurance of that claim.
+    assurance of that claim. Warning: this histogram was expired from 2026-08-24
+    to 2026-11-30; data may be missing.
   </summary>
 </histogram>
 
@@ -4872,25 +4873,15 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="PasswordProtection.ModalWarningDialogLifetime" units="ms"
-    expires_after="2026-05-19">
+    expires_after="2027-11-30">
   <owner>nwokedi@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     Records the interval between when the password protection modal warning
     dialog is constructed and when the dialog is destructed. The dialog can be
     destructed when the user takes action or the web content is destroyed.
-    Warning: The histogram was expired from 2025-04-20 to 2025-05-22.
-  </summary>
-</histogram>
-
-<histogram name="PasswordProtection.NoHostedDomainFoundMatched" enum="Boolean"
-    expires_after="2026-05-19">
-  <owner>nwokedi@chromium.org</owner>
-  <owner>chrome-counter-abuse-alerts@google.com</owner>
-  <summary>
-    Tracks whether the kNoHostedDomainFound check is useful when the gmail and
-    googlemail domains are being checked explicitly. Warning: The histogram was
-    expired from 2025-04-20 to 2025-05-22.
+    Warning: The histogram was expired from 2025-04-20 to 2025-05-22 and from
+    2026-05-19 to 2026-11-30; data may be missing.
   </summary>
 </histogram>
 
@@ -4959,7 +4950,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="PasswordProtection.PasswordProtectionResponseOrErrorCode"
-    enum="CombinedHttpResponseAndNetErrorCode" expires_after="2026-05-03">
+    enum="CombinedHttpResponseAndNetErrorCode" expires_after="2027-11-30">
   <owner>nwokedi@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
@@ -4968,7 +4959,8 @@ useful for Chirp alerts (go/crca-alerts). -->
 
     Note: In M98 the error code HTTP_RESPONSE_CODE_FAILURE was changed to log
     the actual HTTP response code. Warning: this histogram expired from
-    2024-10-28 to 2025-01-21; data may be missing.
+    2024-10-28 to 2025-01-21 and from 2026-05-03 to 2026-11-30; data may be
+    missing.
   </summary>
 </histogram>
 
@@ -5069,32 +5061,37 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="PasswordProtection.SampleReportSent" enum="Boolean"
-    expires_after="2026-02-20">
+    expires_after="2027-11-30">
   <owner>skrakowi@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     Logs when an event where users reuse their password or focus on a password
     field is sent as a sample ping when the URL in the allowlist to Safe
     Browsing. Events only happen 1% of the time when URLs match the allowlist.
+    Warning: this histogram was expired from 2026-02-20 to 2026-11-30; data may
+    be missing.
   </summary>
 </histogram>
 
 <histogram name="PasswordProtection.SharedPrefCredentialsAccessOutcome"
-    enum="SharedPrefCredentialsAccessOutcome" expires_after="2026-02-01">
+    enum="SharedPrefCredentialsAccessOutcome" expires_after="2027-11-30">
   <owner>nwokedi@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     Logs the outcome of attempts to access credentials from SharedPreferences.
+    Warning: this histogram was expired from 2026-02-01 to 2026-11-30; data may
+    be missing.
   </summary>
 </histogram>
 
 <histogram name="PasswordProtection.SkipProfilePickerPasswordHashSaveAttempt"
-    enum="BooleanProfilePicker" expires_after="2026-03-25">
+    enum="BooleanProfilePicker" expires_after="2027-11-30">
   <owner>nwokedi@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     The decision of whether to skip trying to save a password hash happens when
-    the profile picker runs.
+    the profile picker runs. Warning: this histogram was expired from 2026-03-25
+    to 2026-11-30; data may be missing.
   </summary>
 </histogram>
 
