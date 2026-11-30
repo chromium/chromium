@@ -1583,6 +1583,14 @@ void FedCmAccountSelectionView::OnOcclusionStateChanged(bool occluded) {
   if (GetDialogWidget()) {
     GetDialogWidget()->GetContentsView()->SetEnabled(!occluded);
   }
+  // Restart the input protection when the dialog is no longer occluded, as
+  // other dialogs that observe picture-in-picture occlusion do. Otherwise, the
+  // protection still counts from when the dialog was shown, so a click that
+  // lands right after the picture-in-picture window goes away is accepted.
+  // `input_protector_` is null until the dialog widget is first shown.
+  if (is_occluded_by_pip_ && !occluded && input_protector_) {
+    input_protector_->MaybeUpdateViewProtectedTimeStamp();
+  }
   // SetEnabled does not always seem sufficient for unknown reasons, so we
   // also set this boolean to ignore input. But we still call SetEnabled
   // to visually indicate that input is disabled where possible.
