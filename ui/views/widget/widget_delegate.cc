@@ -4,6 +4,7 @@
 
 #include "ui/views/widget/widget_delegate.h"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
@@ -151,34 +152,47 @@ bool WidgetDelegate::RotatePaneFocusFromView(View* focused_view,
   // Get the list of all accessible panes.
   std::vector<View*> panes;
   GetAccessiblePanes(&panes);
+  return RotatePaneFocusFromIndex(
+      panes.size(), FindPaneContainingView(panes, focused_view), forward,
+      enable_wrapping,
+      [&panes](size_t index) { return TryFocusPane(panes[index]); });
+}
 
-  // Count the number of panes and set the default index if no pane
-  // is initially focused.
-  const size_t count = panes.size();
-  if (!count) {
+// static
+std::optional<size_t> WidgetDelegate::FindPaneContainingView(
+    const std::vector<View*>& panes,
+    const View* view) {
+  if (!view) {
+    return std::nullopt;
+  }
+  const auto it = std::ranges::find_if(
+      panes, [view](const View* pane) { return pane && pane->Contains(view); });
+  if (it == panes.cend()) {
+    return std::nullopt;
+  }
+  return static_cast<size_t>(it - panes.cbegin());
+}
+
+// static
+bool WidgetDelegate::RotatePaneFocusFromIndex(
+    size_t pane_count,
+    std::optional<size_t> focused_pane_index,
+    bool forward,
+    bool enable_wrapping,
+    base::FunctionRef<bool(size_t)> try_focus_pane) {
+  if (!pane_count) {
     return false;
   }
 
   // Initialize |index| to an appropriate starting index if nothing is
   // focused initially.
-  size_t index = forward ? (count - 1) : 0;
-
-  // Check to see if a pane already has focus and update the index accordingly.
-  if (focused_view) {
-    const auto i =
-        std::ranges::find_if(panes, [focused_view](const views::View* pane) {
-          return pane && pane->Contains(focused_view);
-        });
-    if (i != panes.cend()) {
-      index = static_cast<size_t>(i - panes.cbegin());
-    }
-  }
+  size_t index = focused_pane_index.value_or(forward ? (pane_count - 1) : 0);
 
   // Rotate focus.
   for (const size_t start_index = index;;) {
-    index = (!forward ? (index + count - 1) : (index + 1)) % count;
+    index = (!forward ? (index + pane_count - 1) : (index + 1)) % pane_count;
 
-    if (!enable_wrapping && (index == (forward ? 0 : (count - 1)))) {
+    if (!enable_wrapping && (index == (forward ? 0 : (pane_count - 1)))) {
       return false;
     }
 
@@ -187,18 +201,23 @@ bool WidgetDelegate::RotatePaneFocusFromView(View* focused_view,
       return false;
     }
 
-    views::View* pane = panes[index];
-    CHECK(pane, base::NotFatalUntil::M163);
-    if (pane->GetVisible()) {
-      pane->RequestFocus();
-      // |pane| may be in a different widget, so don't assume its focus manager
-      // is |this|.
-      focused_view = pane->GetWidget()->GetFocusManager()->GetFocusedView();
-      if (pane == focused_view || pane->Contains(focused_view)) {
-        return true;
-      }
+    if (try_focus_pane(index)) {
+      return true;
     }
   }
+}
+
+// static
+bool WidgetDelegate::TryFocusPane(View* pane) {
+  CHECK(pane, base::NotFatalUntil::M163);
+  if (!pane->GetVisible()) {
+    return false;
+  }
+  pane->RequestFocus();
+  // |pane| may be in a different widget, so use its widget's focus manager.
+  const View* const focused_view =
+      pane->GetWidget()->GetFocusManager()->GetFocusedView();
+  return pane == focused_view || pane->Contains(focused_view);
 }
 
 void WidgetDelegate::SetTitleChangedCallback(TitleChangedCallback callback) {

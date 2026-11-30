@@ -6,10 +6,12 @@
 #define UI_VIEWS_WIDGET_WIDGET_DELEGATE_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/functional/function_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -782,6 +784,25 @@ class VIEWS_EXPORT WidgetDelegate {
   virtual bool RotatePaneFocusFromView(views::View* focused_view,
                                        bool forward,
                                        bool enable_wrapping);
+
+  // Building blocks of RotatePaneFocusFromView(), for panes that
+  // GetAccessiblePanes() can't list.
+  // Returns the index of the pane in `panes` containing `view`, if any.
+  static std::optional<size_t> FindPaneContainingView(
+      const std::vector<View*>& panes,
+      const View* view);
+
+  // Rotates from `focused_pane_index` (or from outside the panes), calling
+  // `try_focus_pane` on each candidate until it returns true.
+  static bool RotatePaneFocusFromIndex(
+      size_t pane_count,
+      std::optional<size_t> focused_pane_index,
+      bool forward,
+      bool enable_wrapping,
+      base::FunctionRef<bool(size_t)> try_focus_pane);
+
+  // Focuses `pane` if visible. Returns whether focus is now in `pane`.
+  static bool TryFocusPane(View* pane);
 
   void SetTitleChangedCallback(TitleChangedCallback callback);
   void SetAccessibleTitleChangedCallback(
