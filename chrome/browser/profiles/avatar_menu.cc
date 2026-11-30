@@ -143,7 +143,7 @@ void AvatarMenu::EditProfile(size_t index) {
       g_browser_process->profile_manager()->GetProfileByPath(item.profile_path);
   CHECK(profile, base::NotFatalUntil::M162);
 
-  chrome::ShowManageProfileForProfile(profile);
+  chrome::ShowEditProfileForProfile(profile);
 }
 
 void AvatarMenu::RebuildMenu() {

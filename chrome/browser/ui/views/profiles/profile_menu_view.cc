@@ -518,7 +518,7 @@ void ProfileMenuView::OnEditProfileButtonClicked() {
   // Closing the menu may delete `this`.
   BrowserWindowInterface* browser_ptr = &browser();
   GetWidget()->CloseWithReason(views::Widget::ClosedReason::kUnspecified);
-  chrome::ShowManageProfile(browser_ptr);
+  chrome::ShowEditProfile(browser_ptr);
 }
 
 void ProfileMenuView::OnYourSavedInfoSettingsButtonClicked() {

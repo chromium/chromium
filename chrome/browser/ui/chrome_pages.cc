@@ -683,7 +683,7 @@ void ShowOffersAndLoyaltyCards(BrowserWindowInterface* bwi) {
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-void ShowManageProfile(BrowserWindowInterface* browser) {
+void ShowEditProfile(BrowserWindowInterface* browser) {
   // Editing the profile is not supported for non-regular profiles.
   if (!browser->GetProfile()->IsRegularProfile()) {
     return;
@@ -696,7 +696,7 @@ void ShowManageProfile(BrowserWindowInterface* browser) {
   ShowSettingsSubPage(browser, kManageProfileSubPage);
 }
 
-void ShowManageProfileForProfile(Profile* profile) {
+void ShowEditProfileForProfile(Profile* profile) {
   if (switches::IsManageProfileDialogEnabled()) {
     base::WeakPtr<BrowserWindowInterface> browser;
     {
@@ -714,7 +714,7 @@ void ShowManageProfileForProfile(Profile* profile) {
     // The browser is restored and shown when `displayer` is destroyed, before
     // the dialog is shown.
     if (browser) {
-      ShowManageProfile(browser.get());
+      ShowEditProfile(browser.get());
     }
     return;
   }

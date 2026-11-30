@@ -158,10 +158,10 @@ void ShowOffersAndLoyaltyCards(BrowserWindowInterface* bwi);
 // `browser` is not a regular profile.
 // TODO(crbug.com/585482119): Move next to the dialog once the settings page is
 // removed.
-void ShowManageProfile(BrowserWindowInterface* browser);
-// Same as `ShowManageProfile()`, in a tabbed browser of `profile`, which is
+void ShowEditProfile(BrowserWindowInterface* browser);
+// Same as `ShowEditProfile()`, in a tabbed browser of `profile`, which is
 // opened if there is none.
-void ShowManageProfileForProfile(Profile* profile);
+void ShowEditProfileForProfile(Profile* profile);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 // Shows all recent shared tab group activities.

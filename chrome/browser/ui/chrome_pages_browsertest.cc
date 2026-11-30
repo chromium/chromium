@@ -19,10 +19,10 @@
 namespace chrome {
 
 // The param is whether kReplaceManageProfileWithDialog is enabled.
-class ShowManageProfileBrowserTest : public InProcessBrowserTest,
-                                     public testing::WithParamInterface<bool> {
+class ShowEditProfileBrowserTest : public InProcessBrowserTest,
+                                   public testing::WithParamInterface<bool> {
  public:
-  ShowManageProfileBrowserTest() {
+  ShowEditProfileBrowserTest() {
     feature_list_.InitWithFeatureState(
         switches::kReplaceManageProfileWithDialog,
         ReplaceManageProfileWithDialog());
@@ -37,10 +37,9 @@ class ShowManageProfileBrowserTest : public InProcessBrowserTest,
 
 // Opens the edit profile dialog if kReplaceManageProfileWithDialog is enabled,
 // and chrome://settings/manageProfile otherwise.
-IN_PROC_BROWSER_TEST_P(ShowManageProfileBrowserTest,
-                       OpensDialogOrSettingsPage) {
+IN_PROC_BROWSER_TEST_P(ShowEditProfileBrowserTest, OpensDialogOrSettingsPage) {
   const int tab_count = browser()->GetTabStripModel()->count();
-  ShowManageProfile(browser());
+  ShowEditProfile(browser());
 
   SigninViewController* controller = SigninViewController::From(browser());
   if (ReplaceManageProfileWithDialog()) {
@@ -64,7 +63,7 @@ IN_PROC_BROWSER_TEST_P(ShowManageProfileBrowserTest,
 // Nothing is shown for an Incognito browser: neither the edit profile dialog if
 // `kReplaceManageProfileWithDialog` is enabled, nor
 // chrome://settings/manageProfile otherwise.
-IN_PROC_BROWSER_TEST_P(ShowManageProfileBrowserTest, IncognitoBrowser) {
+IN_PROC_BROWSER_TEST_P(ShowEditProfileBrowserTest, IncognitoBrowser) {
   BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
   const int incognito_tab_count =
       incognito_browser->GetTabStripModel()->count();
@@ -72,7 +71,7 @@ IN_PROC_BROWSER_TEST_P(ShowManageProfileBrowserTest, IncognitoBrowser) {
   const GURL regular_url =
       browser()->GetTabStripModel()->GetActiveWebContents()->GetVisibleURL();
 
-  ShowManageProfile(incognito_browser);
+  ShowEditProfile(incognito_browser);
 
   if (ReplaceManageProfileWithDialog()) {
     EXPECT_FALSE(
@@ -91,7 +90,7 @@ IN_PROC_BROWSER_TEST_P(ShowManageProfileBrowserTest, IncognitoBrowser) {
 }
 
 INSTANTIATE_TEST_SUITE_P(,
-                         ShowManageProfileBrowserTest,
+                         ShowEditProfileBrowserTest,
                          testing::Bool(),
                          [](const testing::TestParamInfo<bool>& info) {
                            return info.param ? "Dialog" : "SettingsPage";
