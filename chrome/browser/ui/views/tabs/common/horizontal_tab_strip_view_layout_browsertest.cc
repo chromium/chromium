@@ -18,6 +18,7 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/views/frame/base_tab_strip_region_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h"
@@ -868,4 +869,33 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewLayoutBrowserTest,
                 gfx::RectF(pinned_viewport_layer->clip_rect()))),
             tab_strip_view->GetScrollViewUnmaskedBounds(pinned_scroll));
   EXPECT_TRUE(unpinned_viewport_layer->clip_rect().IsEmpty());
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewLayoutBrowserTest,
+                       ScrollButtonsReappearAfterSwitchingFromVerticalTabs) {
+  SetWindowWidth(500);
+  AddTabsUntilScrollable();
+
+  auto* tab_strip_view = GetTabStripView();
+  ASSERT_NE(tab_strip_view, nullptr);
+  ASSERT_NE(tab_strip_view->GetScrollButtonContainer(), nullptr);
+  EXPECT_TRUE(tab_strip_view->GetScrollButtonContainer()->GetVisible());
+
+  auto* vertical_tabs_controller =
+      tabs::VerticalTabStripStateController::From(browser());
+  ASSERT_NE(vertical_tabs_controller, nullptr);
+
+  vertical_tabs_controller->SetVerticalTabsEnabled(true);
+  RunScheduledLayouts();
+  EXPECT_EQ(GetTabStripView(), nullptr);
+
+  vertical_tabs_controller->SetVerticalTabsEnabled(false);
+  RunScheduledLayouts();
+
+  tab_strip_view = GetTabStripView();
+  ASSERT_NE(tab_strip_view, nullptr);
+  auto* scroll_buttons = tab_strip_view->GetScrollButtonContainer();
+  ASSERT_NE(scroll_buttons, nullptr);
+  EXPECT_TRUE(scroll_buttons->IsDrawn());
+  EXPECT_TRUE(scroll_buttons->GetVisible());
 }

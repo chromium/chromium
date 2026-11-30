@@ -239,6 +239,15 @@ void TabScrollButtonContainer::VisibilityChanged(views::View* starting_from,
   }
 
   if (is_visible) {
+    if (!IsDrawn()) {
+      // Setting visibility to true clears inherited invisibility on descendants
+      // even when an ancestor is hidden, which can leave the scroll buttons
+      // focusable despite invisible ancestors. Re-apply inherited invisibility
+      // until the container is actually drawn.
+      GetViewAccessibility().UpdateInvisibleByInheritanceRecursive(
+          this, /*invisible_by_inheritance=*/true);
+      return;
+    }
     base::RecordAction(
         base::UserMetricsAction("HorizontalTabStrip.ScrollButtons.Visible"));
   } else {
