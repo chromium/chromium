@@ -363,6 +363,16 @@ class WorkingSetTrimmerPolicyChromeOSTest : public GraphTestHarness {
     return NowTicks();
   }
 
+  void SetLastTrimTime(const ProcessNode* node, base::TimeTicks time) {
+    WorkingSetTrimmerPolicyChromeOS* base_policy = policy();
+    base_policy->SetLastTrimTime(node, time);
+  }
+
+  base::TimeTicks GetLastTrimTime(const ProcessNode* node) {
+    WorkingSetTrimmerPolicyChromeOS* base_policy = policy();
+    return base_policy->GetLastTrimTime(node);
+  }
+
   void ExpectNoReclaim();
   void ExpectFullReclaim(bool is_first_reclaim, int computed_page_limit);
   void ExpectDropPageCaches();
@@ -1246,6 +1256,16 @@ TEST_F(WorkingSetTrimmerPolicyChromeOSTest, TrimImperceptibleProcess) {
 
   SimulateMemoryPressure(false);
   FastForwardBy(base::Seconds(1));
+}
+
+// Validate that we can set and get the last trim time on a ProcessNode.
+TEST_F(WorkingSetTrimmerPolicyChromeOSTest, SetTrimTimeOnNode) {
+  auto process_node = CreateNode<ProcessNodeImpl>();
+  ASSERT_NE(process_node.get(), nullptr);
+
+  auto now_ticks = base::TimeTicks::Now();
+  SetLastTrimTime(process_node.get(), now_ticks);
+  ASSERT_EQ(GetLastTrimTime(process_node.get()), now_ticks);
 }
 
 }  // namespace policies

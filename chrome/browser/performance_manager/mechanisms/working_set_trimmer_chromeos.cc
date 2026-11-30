@@ -71,6 +71,13 @@ WorkingSetTrimmerChromeOS::CreateForTesting(content::BrowserContext* context) {
 WorkingSetTrimmerChromeOS::WorkingSetTrimmerChromeOS() = default;
 WorkingSetTrimmerChromeOS::~WorkingSetTrimmerChromeOS() = default;
 
+// static
+WorkingSetTrimmerChromeOS* WorkingSetTrimmerChromeOS::GetInstance() {
+  static base::NoDestructor<WorkingSetTrimmerChromeOS> trimmer;
+  return trimmer.get();
+}
+
+// static
 bool WorkingSetTrimmerChromeOS::PlatformSupportsWorkingSetTrim() {
   static const bool kPlatformSupported = KernelSupportsReclaim();
   return kPlatformSupported;

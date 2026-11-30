@@ -15,7 +15,6 @@
 #include "base/process/process_handle.h"
 #include "base/sequence_checker.h"
 #include "base/timer/elapsed_timer.h"
-#include "chrome/browser/performance_manager/mechanisms/working_set_trimmer.h"
 #include "chromeos/ash/experiences/arc/mojom/memory.mojom-forward.h"
 
 namespace content {
@@ -23,6 +22,8 @@ class BrowserContext;
 }  // namespace content
 
 namespace performance_manager {
+
+class ProcessNode;
 
 namespace policies {
 class WorkingSetTrimmerPolicyChromeOS;
@@ -36,20 +37,25 @@ enum class ArcVmReclaimType {
   kReclaimAll,  // drop guest page caches and do zram reclaim
 };
 
-// WorkingSetTrimmerChromeOS is the platform specific implementation of a
-// working set trimmer for ChromeOS. This class should not be used directly it
-// should be used via the WorkingSetTrimmer::GetInstance() method.
-class WorkingSetTrimmerChromeOS : public WorkingSetTrimmer {
+// WorkingSetTrimmerChromeOS reduces a ProcessNode's memory footprint by giving
+// a hint to the OS that its memory may be reclaimed or trimmed. This class
+// should not be constructed directly; it should be accessed via
+// WorkingSetTrimmerChromeOS::GetInstance().
+class WorkingSetTrimmerChromeOS {
  public:
   WorkingSetTrimmerChromeOS(const WorkingSetTrimmerChromeOS&) = delete;
   WorkingSetTrimmerChromeOS& operator=(const WorkingSetTrimmerChromeOS&) =
       delete;
 
-  ~WorkingSetTrimmerChromeOS() override;
+  virtual ~WorkingSetTrimmerChromeOS();
 
-  // WorkingSetTrimmer implementation:
-  bool PlatformSupportsWorkingSetTrim() override;
-  void TrimWorkingSet(const ProcessNode* process_node) override;
+  // Returns the singleton instance of WorkingSetTrimmerChromeOS.
+  static WorkingSetTrimmerChromeOS* GetInstance();
+
+  // Returns true if the kernel supports working set trimming.
+  static bool PlatformSupportsWorkingSetTrim();
+
+  void TrimWorkingSet(const ProcessNode* process_node);
 
  private:
   friend class base::NoDestructor<WorkingSetTrimmerChromeOS>;
@@ -93,7 +99,7 @@ class WorkingSetTrimmerChromeOS : public WorkingSetTrimmer {
 
   // The constructor is made private to prevent instantiation of this class
   // directly, it should always be retrieved via
-  // WorkingSetTrimmer::GetInstance().
+  // WorkingSetTrimmerChromeOS::GetInstance().
   WorkingSetTrimmerChromeOS();
 
   SEQUENCE_CHECKER(sequence_checker_);

@@ -17,11 +17,13 @@
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/timer/timer.h"
+#include "base/values.h"
 #include "chrome/browser/performance_manager/mechanisms/working_set_trimmer_chromeos.h"
 #include "chrome/browser/performance_manager/policies/policy_features.h"
-#include "chrome/browser/performance_manager/policies/working_set_trimmer_policy.h"
 #include "chromeos/ash/experiences/arc/process/arc_process_service.h"
 #include "chromeos/dbus/power/power_manager_client.h"
+#include "components/performance_manager/public/graph/graph.h"
+#include "components/performance_manager/public/graph/node_data_describer.h"
 #include "content/public/browser/browser_thread.h"
 
 namespace arc {
@@ -29,15 +31,20 @@ class ArcProcess;
 }
 
 namespace performance_manager {
+
+class ProcessNode;
+
 namespace policies {
 
 class WorkingSetTrimmerPolicyChromeOSTest;
 
-// ChromeOS specific WorkingSetTrimmerPolicy which trims working sets under
+// ChromeOS specific working set trimmer policy which trims working sets under
 // memory pressure.
-class WorkingSetTrimmerPolicyChromeOS : public WorkingSetTrimmerPolicy,
-                                        chromeos::PowerManagerClient::Observer,
-                                        public base::MemoryConsumer {
+class WorkingSetTrimmerPolicyChromeOS
+    : public GraphOwned,
+      public NodeDataDescriberDefaultImpl,
+      public chromeos::PowerManagerClient::Observer,
+      public base::MemoryConsumer {
  public:
   // A delegate interface for checking ARCVM status. This interface allows us 1)
   // to test WorkingSetTrimmerPolicyChromeOS more easily, and 2) to have all the
@@ -66,9 +73,7 @@ class WorkingSetTrimmerPolicyChromeOS : public WorkingSetTrimmerPolicy,
   ~WorkingSetTrimmerPolicyChromeOS() override;
   WorkingSetTrimmerPolicyChromeOS();
 
-  // Returns true if this platform supports working set trim, in the case of
-  // Windows this will check that the appropriate flags are set for working set
-  // trim.
+  // Returns true if this platform supports working set trim.
   static bool PlatformSupportsWorkingSetTrim();
 
   // GraphOwned implementation:
@@ -107,6 +112,14 @@ class WorkingSetTrimmerPolicyChromeOS : public WorkingSetTrimmerPolicy,
   void set_trim_arcvm_on_memory_pressure(bool enabled) {
     trim_arcvm_on_memory_pressure_ = enabled;
   }
+
+  // Returns the time in which this process was last trimmed.
+  base::TimeTicks GetLastTrimTime(const ProcessNode* process_node);
+
+  // Sets the last trim time to TimeTicks::Now().
+  void SetLastTrimTimeNow(const ProcessNode* process_node);
+
+  virtual void TrimWorkingSet(const ProcessNode* process_node);
 
   void TrimNodesOnGraph();
 
@@ -148,6 +161,13 @@ class WorkingSetTrimmerPolicyChromeOS : public WorkingSetTrimmerPolicy,
   std::optional<base::MemoryConsumerRegistration> memory_consumer_registration_;
 
  private:
+  // A helper method which sets the last trim time to the specified time.
+  void SetLastTrimTime(const ProcessNode* process_node, base::TimeTicks time);
+
+  // NodeDataDescriber implementation:
+  base::DictValue DescribeProcessNodeData(
+      const ProcessNode* node) const override;
+
   bool trim_arc_on_memory_pressure_ = false;
   bool trim_arcvm_on_memory_pressure_ = false;
   bool trim_imperceptible_process_ = false;

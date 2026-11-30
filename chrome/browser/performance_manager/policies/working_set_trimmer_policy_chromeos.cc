@@ -9,10 +9,11 @@
 #include "base/memory_coordinator/utils.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/rand_util.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/synchronization/lock.h"
 #include "chrome/browser/ash/arc/arc_util.h"
 #include "chrome/browser/ash/arc/session/arc_session_manager.h"
-#include "chrome/browser/performance_manager/mechanisms/working_set_trimmer.h"
 #include "chrome/browser/performance_manager/policies/policy_features.h"
 #include "chrome/browser/performance_manager/policies/working_set_trimmer_policy_arcvm.h"
 #include "chromeos/ash/experiences/arc/arc_util.h"
@@ -22,6 +23,8 @@
 #include "components/performance_manager/public/decorators/page_live_state_decorator.h"
 #include "components/performance_manager/public/graph/frame_node.h"
 #include "components/performance_manager/public/graph/graph.h"
+#include "components/performance_manager/public/graph/node_attached_data.h"
+#include "components/performance_manager/public/graph/node_data_describer_registry.h"
 #include "components/performance_manager/public/graph/page_node.h"
 #include "components/performance_manager/public/graph/process_node.h"
 #include "components/performance_manager/public/performance_manager.h"
@@ -34,6 +37,17 @@ namespace performance_manager {
 namespace policies {
 
 namespace {
+
+class WorkingSetTrimData : public NodeAttachedDataImpl<WorkingSetTrimData> {
+ public:
+  explicit WorkingSetTrimData(const ProcessNode* node) {}
+  ~WorkingSetTrimData() override = default;
+
+  base::TimeTicks last_trim_;
+};
+
+const char kDescriberName[] = "WorkingSetTrimmerPolicyChromeOS";
+
 // TODO(crbug.com/40755583): Remove the global static variable and make it
 // GraphOwned once performance_manager code is migrated to UI thread.
 WorkingSetTrimmerPolicyChromeOS::ArcVmDelegate* g_arcvm_delegate_for_testing =
@@ -309,8 +323,54 @@ bool WorkingSetTrimmerPolicyChromeOS::IsArcProcessEligibleForReclaim(
 
 mechanism::WorkingSetTrimmerChromeOS*
 WorkingSetTrimmerPolicyChromeOS::GetTrimmer() {
-  return static_cast<mechanism::WorkingSetTrimmerChromeOS*>(
-      mechanism::WorkingSetTrimmer::GetInstance());
+  return mechanism::WorkingSetTrimmerChromeOS::GetInstance();
+}
+
+base::TimeTicks WorkingSetTrimmerPolicyChromeOS::GetLastTrimTime(
+    const ProcessNode* process_node) {
+  auto* data = WorkingSetTrimData::GetOrCreate(process_node);
+  return data->last_trim_;
+}
+
+void WorkingSetTrimmerPolicyChromeOS::SetLastTrimTimeNow(
+    const ProcessNode* process_node) {
+  SetLastTrimTime(process_node, base::TimeTicks::Now());
+}
+
+void WorkingSetTrimmerPolicyChromeOS::SetLastTrimTime(
+    const ProcessNode* process_node,
+    base::TimeTicks time) {
+  auto* data = WorkingSetTrimData::GetOrCreate(process_node);
+  data->last_trim_ = time;
+}
+
+void WorkingSetTrimmerPolicyChromeOS::TrimWorkingSet(
+    const ProcessNode* process_node) {
+  auto* trimmer = GetTrimmer();
+  CHECK(trimmer, base::NotFatalUntil::M163);
+
+  if (process_node->GetProcess().IsValid()) {
+    SetLastTrimTimeNow(process_node);
+    trimmer->TrimWorkingSet(process_node);
+  }
+}
+
+base::DictValue WorkingSetTrimmerPolicyChromeOS::DescribeProcessNodeData(
+    const ProcessNode* node) const {
+  auto* data = WorkingSetTrimData::Get(node);
+  if (data == nullptr) {
+    return base::DictValue();
+  }
+
+  base::DictValue ret;
+  auto last_trim_age = base::TimeTicks::Now() - data->last_trim_;
+
+  ret.Set(
+      "last_trim",
+      base::Value(base::StrCat(
+          {base::NumberToString(last_trim_age.InSeconds()), " seconds ago"})));
+
+  return ret;
 }
 
 void WorkingSetTrimmerPolicyChromeOS::TrimArcProcess(base::ProcessId pid) {
@@ -468,7 +528,7 @@ void WorkingSetTrimmerPolicyChromeOS::OnArcVmTrimEnded(
 
 void WorkingSetTrimmerPolicyChromeOS::OnTakenFromGraph(Graph* graph) {
   memory_consumer_registration_.reset();
-  WorkingSetTrimmerPolicy::OnTakenFromGraph(graph);
+  graph->GetNodeDataDescriberRegistry()->UnregisterDescriber(this);
 }
 
 void WorkingSetTrimmerPolicyChromeOS::SuspendImminent(
@@ -511,13 +571,13 @@ void WorkingSetTrimmerPolicyChromeOS::OnPassedToGraph(Graph* graph) {
   memory_consumer_registration_.emplace("WorkingSetTrimmerPolicyChromeOS",
                                         traits, this);
 
-  WorkingSetTrimmerPolicy::OnPassedToGraph(graph);
+  graph->GetNodeDataDescriberRegistry()->RegisterDescriber(this,
+                                                           kDescriberName);
 }
 
 // static
 bool WorkingSetTrimmerPolicyChromeOS::PlatformSupportsWorkingSetTrim() {
-  return mechanism::WorkingSetTrimmer::GetInstance()
-      ->PlatformSupportsWorkingSetTrim();
+  return mechanism::WorkingSetTrimmerChromeOS::PlatformSupportsWorkingSetTrim();
 }
 
 }  // namespace policies
