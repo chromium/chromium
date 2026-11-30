@@ -11,10 +11,13 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_actuation_confirmation_card.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_actuations_block.h"
 
-// Fake confirmation card with a settable task for tests.
+// Fake confirmation card with settable fields for tests. The lists default to
+// empty.
 @interface FakeGeminiBrowserActuationConfirmationCard
     : NSObject <GeminiBrowserActuationConfirmationCard>
 @property(nonatomic, copy) NSString* task;
+@property(nonatomic, copy) NSArray<NSString*>* sensitiveSites;
+@property(nonatomic, copy) NSArray<NSString*>* fileNames;
 @end
 
 // Fake block node for tests. Leave a block property nil to model a node of

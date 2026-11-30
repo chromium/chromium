@@ -18,6 +18,16 @@
 // "Open rei.com and search for shoes"), or nil if not set.
 @property(nonatomic, readonly, copy) NSString* task;
 
+// Normalized domains of the sensitive sites the task will visit (e.g.
+// "chase.com"). Empty if none were detected or the server didn't send them, so
+// empty doesn't guarantee that the task visits no sensitive sites.
+@property(nonatomic, readonly, copy) NSArray<NSString*>* sensitiveSites;
+
+// Names of files uploaded to the conversation that the task will upload to
+// websites (e.g. "resume.pdf"). Each name refers to the latest upload with that
+// name. Empty if there are none or the server didn't send them.
+@property(nonatomic, readonly, copy) NSArray<NSString*>* fileNames;
+
 @end
 
 // Adopted by block nodes that can carry a start-task confirmation card.
