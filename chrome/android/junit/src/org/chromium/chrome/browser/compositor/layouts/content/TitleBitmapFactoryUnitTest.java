@@ -11,10 +11,12 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Paint.FontMetrics;
 import android.text.TextPaint;
@@ -56,7 +58,6 @@ public class TitleBitmapFactoryUnitTest {
     private Context mContext;
     private TitleBitmapFactory mFactory;
     private int mFaviconDimension;
-    private int mMaxTitleWidth;
 
     @Before
     public void setup() {
@@ -66,9 +67,6 @@ public class TitleBitmapFactoryUnitTest {
         mFaviconDimension =
                 mContext.getResources()
                         .getDimensionPixelSize(R.dimen.compositor_tab_title_favicon_size);
-        mMaxTitleWidth =
-                mContext.getResources()
-                        .getDimensionPixelSize(R.dimen.compositor_tab_title_max_width);
         mFactory =
                 new TitleBitmapFactory(
                         mContext,
@@ -199,13 +197,37 @@ public class TitleBitmapFactoryUnitTest {
 
     @Test
     public void testGetTabTitleBitmap_LongText() {
+        String truncatedTitle = "A".repeat(TitleBitmapFactory.MAX_NUM_TITLE_CHAR);
         String longTitle = "A".repeat(/* count= */ 2000);
+        Bitmap truncatedBitmap = mFactory.getTabTitleBitmap(truncatedTitle);
         Bitmap titleBitmap = mFactory.getTabTitleBitmap(longTitle);
         assertNotNull("Long tab title bitmap should not be null.", titleBitmap);
         assertEquals(
-                "Long tab title bitmap should be clamped to max title width.",
-                mMaxTitleWidth,
+                "Long tab title bitmap width should match the truncated prefix width.",
+                truncatedBitmap.getWidth(),
                 titleBitmap.getWidth());
+
+        // Exercise clamping to mMaxTitleWidth when MAX_NUM_TITLE_CHAR chars exceed mMaxTitleWidth.
+        int clampedMaxWidth = truncatedBitmap.getWidth() / 2;
+        assertTrue(
+                "Truncated bitmap width should exceed clampedMaxWidth.",
+                truncatedBitmap.getWidth() > clampedMaxWidth);
+        Context spyContext = spy(mContext);
+        Resources spyResources = spy(mContext.getResources());
+        when(spyContext.getResources()).thenReturn(spyResources);
+        when(spyResources.getDimensionPixelSize(R.dimen.compositor_tab_title_max_width))
+                .thenReturn(clampedMaxWidth);
+        TitleBitmapFactory clampedFactory =
+                new TitleBitmapFactory(
+                        spyContext,
+                        /* incognito= */ false,
+                        /* tabStripHeightPx= */ TAB_STRIP_HEIGHT_PX);
+        Bitmap clampedBitmap = clampedFactory.getTabTitleBitmap(longTitle);
+        assertNotNull("Clamped tab title bitmap should not be null.", clampedBitmap);
+        assertEquals(
+                "Long tab title bitmap should be clamped to max title width.",
+                clampedMaxWidth,
+                clampedBitmap.getWidth());
     }
 
     @Test
@@ -265,5 +287,19 @@ public class TitleBitmapFactoryUnitTest {
         assertNotNull(buttonText);
         assertNotNull(tabTitle2);
         assertNotNull(favicon2);
+    }
+
+    @Test
+    public void testGetTitleWidth_TruncatesBeforeMeasuring() {
+        String prefix = "A".repeat(TitleBitmapFactory.MAX_NUM_TITLE_CHAR);
+        String longTitle = prefix + "B".repeat(500);
+        assertEquals(
+                "Group title width should measure only the truncated prefix.",
+                mFactory.getTitleWidth(prefix),
+                mFactory.getTitleWidth(longTitle));
+        assertEquals(
+                "Button text width should measure only the truncated prefix.",
+                mFactory.getButtonTextWidth(prefix),
+                mFactory.getButtonTextWidth(longTitle));
     }
 }
