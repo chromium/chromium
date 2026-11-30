@@ -43,11 +43,15 @@ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(TtcConfirmationView, kNoButtonElementId);
 TtcConfirmationView::TtcConfirmationView(views::View& anchor_view,
                                          TtcViewDelegate& delegate,
                                          const gfx::Rect& target_bounds)
-    : anchor_view_(anchor_view),
+    : anchor_view_(&anchor_view),
       delegate_(delegate),
-      target_bounds_(target_bounds) {}
+      target_bounds_(target_bounds) {
+  anchor_view_observation_.Observe(anchor_view_);
+}
 
-TtcConfirmationView::~TtcConfirmationView() = default;
+TtcConfirmationView::~TtcConfirmationView() {
+  StopObserving();
+}
 
 bool TtcConfirmationView::Show() {
   CHECK(!shown_);
@@ -55,11 +59,13 @@ bool TtcConfirmationView::Show() {
 
   const std::optional<gfx::Rect> bounds = ComputeHighlightScreenBounds();
   if (!bounds) {
+    StopObserving();
     delegate_->AnswerHotlConfirmationAsync(/*approved=*/false);
     return false;
   }
 
-  gfx::NativeView parent = anchor_view_->GetWidget()->GetNativeView();
+  views::Widget* anchor_widget = anchor_view_->GetWidget();
+  gfx::NativeView parent = anchor_widget->GetNativeView();
 
   views::Widget::InitParams highlight_params(
       views::Widget::InitParams::CLIENT_OWNS_WIDGET,
@@ -110,12 +116,14 @@ bool TtcConfirmationView::Show() {
       /*autosize=*/true, /*owned_by_widget=*/false);
   bubble_delegate_->set_fixed_width(0);
   bubble_delegate_->set_adjust_if_offscreen(true);
-  bubble_delegate_->SetAnchorWidget(anchor_view_->GetWidget());
+  bubble_delegate_->SetAnchorWidget(anchor_widget);
   bubble_delegate_->SetAnchorRect(*bounds);
   bubble_widget_ = views::BubbleDialogDelegate::CreateBubble(
       bubble_delegate_.get(),
       base::BindOnce(&TtcConfirmationView::OnBubbleClosed,
                      weak_factory_.GetWeakPtr()));
+  visible_bounds_subscription_.emplace(*anchor_view_);
+  anchor_widget_observation_.Observe(anchor_widget);
   // Show inactive so the bubble never steals focus from the page.
   // TODO(b/591098838): Review keyboard accessibility (e.g. F6 pane rotation)
   // for this inactive rect-anchored bubble.
@@ -123,16 +131,66 @@ bool TtcConfirmationView::Show() {
   return true;
 }
 
+void TtcConfirmationView::OnViewVisibleBoundsChanged(
+    views::View* observed_view) {
+  UpdateBounds();
+}
+
+void TtcConfirmationView::OnViewVisibilityChanged(views::View* observed_view,
+                                                  views::View* starting_view,
+                                                  bool visible) {
+  if (!visible && bubble_widget_) {
+    bubble_widget_->Close();
+  }
+}
+
+void TtcConfirmationView::OnViewRemovedFromWidget(views::View* observed_view) {
+  anchor_widget_observation_.Reset();
+  if (bubble_widget_) {
+    bubble_widget_->Close();
+  }
+}
+
+void TtcConfirmationView::OnViewIsDeleting(views::View* observed_view) {
+  StopObserving();
+  if (bubble_widget_) {
+    bubble_widget_->Close();
+  }
+}
+
+void TtcConfirmationView::OnWidgetBoundsChanged(views::Widget* widget,
+                                                const gfx::Rect& new_bounds) {
+  UpdateBounds();
+}
+
+void TtcConfirmationView::OnWidgetShowStateChanged(views::Widget* widget) {
+  UpdateBounds();
+}
+
+void TtcConfirmationView::OnWidgetDestroyed(views::Widget* widget) {
+  anchor_widget_observation_.Reset();
+  if (bubble_widget_) {
+    bubble_widget_->Close();
+  }
+}
+
 std::optional<gfx::Rect> TtcConfirmationView::ComputeHighlightScreenBounds()
     const {
+  if (!anchor_view_) {
+    return std::nullopt;
+  }
   const views::Widget* widget = anchor_view_->GetWidget();
   if (!widget || !widget->IsVisible() || widget->IsMinimized() ||
       widget->IsClosed() || !anchor_view_->IsDrawn()) {
     return std::nullopt;
   }
-  const gfx::Rect page_bounds = anchor_view_->GetBoundsInScreen();
+  gfx::Rect page_bounds = anchor_view_->GetVisibleBounds();
+  if (page_bounds.IsEmpty()) {
+    return std::nullopt;
+  }
+  views::View::ConvertRectToScreen(anchor_view_, &page_bounds);
   gfx::Rect screen_bounds = target_bounds_;
-  views::View::ConvertRectToScreen(&anchor_view_.get(), &screen_bounds);
+  views::View::ConvertRectToScreen(anchor_view_, &screen_bounds);
   // A target outside the visible page fails closed instead of outlining chrome.
   if (!page_bounds.Intersects(screen_bounds)) {
     return std::nullopt;
@@ -142,9 +200,32 @@ std::optional<gfx::Rect> TtcConfirmationView::ComputeHighlightScreenBounds()
   return screen_bounds;
 }
 
+void TtcConfirmationView::UpdateBounds() {
+  if (!bubble_widget_) {
+    return;
+  }
+  const std::optional<gfx::Rect> bounds = ComputeHighlightScreenBounds();
+  if (!bounds) {
+    bubble_widget_->Close();
+    return;
+  }
+  highlight_widget_->SetBounds(*bounds);
+  if (bubble_delegate_->anchor_rect() != *bounds) {
+    bubble_delegate_->SetAnchorRect(*bounds);
+  }
+}
+
+void TtcConfirmationView::StopObserving() {
+  visible_bounds_subscription_.reset();
+  anchor_view_observation_.Reset();
+  anchor_widget_observation_.Reset();
+  anchor_view_ = nullptr;
+}
+
 void TtcConfirmationView::OnBubbleClosed(views::Widget::ClosedReason reason) {
   // `CreateBubble()` leaves deleting the closed widget to this callback, while
   // `bubble_delegate_` stays alive until destruction.
+  StopObserving();
   bubble_widget_.reset();
   highlight_widget_.reset();
   delegate_->AnswerHotlConfirmationAsync(

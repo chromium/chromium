@@ -12,6 +12,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/views/ttc/ttc_view_delegate.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/views/chrome_views_test_base.h"
@@ -23,7 +24,9 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/focus/focus_manager.h"
@@ -78,16 +81,20 @@ class TtcConfirmationViewTest : public ChromeViewsTestBase {
     anchor_widget_ =
         CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
     anchor_widget_->SetBounds(gfx::Rect(100, 100, 400, 300));
-    auto container = std::make_unique<views::View>();
-    anchor_view_ = container->AddChildView(std::make_unique<views::View>());
-    anchor_view_->SetBounds(20, 30, 360, 240);
-    anchor_widget_->SetContentsView(std::move(container));
+    auto root = std::make_unique<views::View>();
+    parent_container_ = root->AddChildView(std::make_unique<views::View>());
+    parent_container_->SetBounds(10, 15, 380, 270);
+    anchor_view_ =
+        parent_container_->AddChildView(std::make_unique<views::View>());
+    anchor_view_->SetBounds(10, 15, 360, 240);
+    anchor_widget_->SetContentsView(std::move(root));
     anchor_widget_->Show();
   }
 
   void TearDown() override {
     view_.reset();
     anchor_view_ = nullptr;
+    parent_container_ = nullptr;
     anchor_widget_.reset();
     ChromeViewsTestBase::TearDown();
   }
@@ -110,6 +117,7 @@ class TtcConfirmationViewTest : public ChromeViewsTestBase {
 
   FakeTtcViewDelegate delegate_;
   std::unique_ptr<views::Widget> anchor_widget_;
+  raw_ptr<views::View> parent_container_ = nullptr;
   raw_ptr<views::View> anchor_view_ = nullptr;
   std::unique_ptr<TtcConfirmationView> view_;
 };
@@ -185,14 +193,20 @@ TEST_F(TtcConfirmationViewTest, EmptyOffscreenOrHiddenAnchorFailsClosed) {
                                         gfx::Rect(10, 10, 50, 20));
   EXPECT_FALSE(unparented_prompt.Show());
 
-  anchor_view_->SetBounds(20, 30, 0, 0);
+  auto deleted_before_show = std::make_unique<views::View>();
+  TtcConfirmationView deleted_prompt(*deleted_before_show, delegate_,
+                                     gfx::Rect(10, 10, 50, 20));
+  deleted_before_show.reset();
+  EXPECT_FALSE(deleted_prompt.Show());
+
+  anchor_view_->SetBounds(10, 15, 0, 0);
   EXPECT_FALSE(ShowPrompt(gfx::Rect(10, 10, 50, 20)));
-  anchor_view_->SetBounds(20, 30, 360, 240);
+  anchor_view_->SetBounds(10, 15, 360, 240);
 
   anchor_widget_->Hide();
   EXPECT_FALSE(ShowPrompt(gfx::Rect(10, 10, 50, 20)));
   EXPECT_THAT(delegate_.decisions(),
-              ElementsAre(false, false, false, false, false));
+              ElementsAre(false, false, false, false, false, false));
 }
 
 TEST_F(TtcConfirmationViewTest, YesNoAndEscapeResolveOnceAndCloseWidgets) {
@@ -244,9 +258,14 @@ TEST_F(TtcConfirmationViewTest, DelegateCanDestroyViewSynchronously) {
           ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE)));
   EXPECT_EQ(view_, nullptr);
 
+  ASSERT_TRUE(ShowPrompt(gfx::Rect(10, 10, 50, 20)));
+  anchor_view_->SetVisible(false);
+  EXPECT_EQ(view_, nullptr);
+  anchor_view_->SetVisible(true);
+
   EXPECT_FALSE(ShowPrompt(gfx::Rect()));
   EXPECT_EQ(view_, nullptr);
-  EXPECT_THAT(delegate_.decisions(), ElementsAre(true, false, false));
+  EXPECT_THAT(delegate_.decisions(), ElementsAre(true, false, false, false));
 }
 
 TEST_F(TtcConfirmationViewTest, DestroyingViewResolvesNothing) {
@@ -255,6 +274,94 @@ TEST_F(TtcConfirmationViewTest, DestroyingViewResolvesNothing) {
   view_.reset();
 
   EXPECT_THAT(delegate_.decisions(), IsEmpty());
+}
+
+TEST_F(TtcConfirmationViewTest, FollowsWindowAncestorAndAnchorBoundsChanges) {
+  const gfx::Rect target(60, 40, 50, 30);
+  ASSERT_TRUE(ShowPrompt(target));
+  gfx::Point prev_bubble =
+      view_->bubble_widget_for_testing()->GetWindowBoundsInScreen().origin();
+
+  // Moving the top-level window shifts both the highlight and the bubble.
+  anchor_widget_->SetBounds(gfx::Rect(150, 160, 400, 300));
+  gfx::Rect expected = target;
+  expected.Offset(anchor_view_->GetBoundsInScreen().OffsetFromOrigin());
+  expected.Outset(TtcConfirmationView::kHighlightThickness);
+  EXPECT_EQ(highlight_bounds(), expected);
+  gfx::Point after_window =
+      view_->bubble_widget_for_testing()->GetWindowBoundsInScreen().origin();
+  EXPECT_EQ(after_window - prev_bubble, gfx::Vector2d(50, 60));
+
+  // Moving an ancestor container while `anchor_view_` stays at (10, 15) inside
+  // it also shifts both widgets.
+  parent_container_->SetBounds(25, 35, 365, 250);
+  expected.Offset(15, 20);
+  EXPECT_EQ(highlight_bounds(), expected);
+  gfx::Point after_ancestor =
+      view_->bubble_widget_for_testing()->GetWindowBoundsInScreen().origin();
+  EXPECT_EQ(after_ancestor - after_window, gfx::Vector2d(15, 20));
+
+  // Moving `anchor_view_` inside `parent_container_` shifts both widgets too.
+  anchor_view_->SetBounds(20, 25, 340, 220);
+  expected.Offset(10, 10);
+  EXPECT_EQ(highlight_bounds(), expected);
+  EXPECT_EQ(
+      view_->bubble_widget_for_testing()->GetWindowBoundsInScreen().origin() -
+          after_ancestor,
+      gfx::Vector2d(10, 10));
+
+  // Shrinking `anchor_view_` so the target falls outside denies once.
+  anchor_view_->SetBounds(20, 25, 40, 40);
+  EXPECT_EQ(view_->bubble_widget_for_testing(), nullptr);
+  EXPECT_EQ(view_->highlight_widget_for_testing(), nullptr);
+  anchor_widget_->SetBounds(gfx::Rect(160, 170, 400, 300));
+  EXPECT_THAT(delegate_.decisions(), ElementsAre(false));
+}
+
+TEST_F(TtcConfirmationViewTest,
+       HidingMinimizingOrDeletingAnchorOrWidgetDeniesOnce) {
+  ASSERT_TRUE(ShowPrompt(gfx::Rect(10, 10, 50, 20)));
+  anchor_view_->SetVisible(false);
+  EXPECT_EQ(view_->bubble_widget_for_testing(), nullptr);
+  EXPECT_EQ(view_->highlight_widget_for_testing(), nullptr);
+  anchor_view_->SetVisible(true);
+
+#if !BUILDFLAG(IS_MAC)
+  // macOS NSWindow miniaturize animates asynchronously via WindowServer.
+  ASSERT_TRUE(ShowPrompt(gfx::Rect(10, 10, 50, 20)));
+  anchor_widget_->Minimize();
+  EXPECT_EQ(view_->bubble_widget_for_testing(), nullptr);
+  EXPECT_EQ(view_->highlight_widget_for_testing(), nullptr);
+  anchor_widget_->Restore();
+#endif
+
+  ASSERT_TRUE(ShowPrompt(gfx::Rect(10, 10, 50, 20)));
+  anchor_widget_->Hide();
+  EXPECT_EQ(view_->bubble_widget_for_testing(), nullptr);
+  EXPECT_EQ(view_->highlight_widget_for_testing(), nullptr);
+  anchor_widget_->Show();
+
+  ASSERT_TRUE(ShowPrompt(gfx::Rect(10, 10, 50, 20)));
+  std::unique_ptr<views::View> owned_anchor =
+      parent_container_->RemoveChildViewT(anchor_view_.ExtractAsDangling());
+  anchor_view_ = nullptr;
+  owned_anchor.reset();
+  EXPECT_EQ(view_->bubble_widget_for_testing(), nullptr);
+  EXPECT_EQ(view_->highlight_widget_for_testing(), nullptr);
+
+  anchor_view_ =
+      parent_container_->AddChildView(std::make_unique<views::View>());
+  anchor_view_->SetBounds(10, 15, 360, 240);
+  ASSERT_TRUE(ShowPrompt(gfx::Rect(10, 10, 50, 20)));
+  anchor_widget_->CloseNow();
+  EXPECT_EQ(view_->bubble_widget_for_testing(), nullptr);
+  EXPECT_EQ(view_->highlight_widget_for_testing(), nullptr);
+#if BUILDFLAG(IS_MAC)
+  EXPECT_THAT(delegate_.decisions(), ElementsAre(false, false, false, false));
+#else
+  EXPECT_THAT(delegate_.decisions(),
+              ElementsAre(false, false, false, false, false));
+#endif
 }
 
 }  // namespace
