@@ -109,6 +109,7 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.util.HashUtil;
 import org.chromium.components.browser_ui.util.GlobalDiscardableReferencePool;
 import org.chromium.components.browser_ui.widget.displaystyle.HorizontalDisplayStyle;
 import org.chromium.components.browser_ui.widget.displaystyle.UiConfig;
@@ -675,22 +676,14 @@ public class NtpCustomizationUtils {
                 new File(ContextUtils.getApplicationContext().getFilesDir(), dirName), fileName);
     }
 
-    /** Returns a unique file name from the path. */
-    public static @Nullable String getFileName(@Nullable String path) {
-        if (path == null || path.isEmpty()) {
-            return null;
-        }
+    /**
+     * Returns a SHA-256 hash of {@code url} to use as the local image file name. Returns null if
+     * {@code url} is empty or invalid.
+     */
+    public static @Nullable String getFileIdHashFromUrl(@Nullable GURL url) {
+        if (GURL.isEmptyOrInvalid(url)) return null;
 
-        // Find the position of the last File.separator ("/").
-        int lastFileSeparatorIndex = path.lastIndexOf(File.separator);
-
-        // If lastFileSeparatorIndex is -1, it means file separator wasn't found in the string.
-        if (lastFileSeparatorIndex == -1) {
-            return path;
-        }
-
-        // Extract everything after the last file separator.
-        return path.substring(lastFileSeparatorIndex + 1);
+        return HashUtil.getSha256Hash(new HashUtil.Params(url.getSpec()));
     }
 
     /**
@@ -1733,9 +1726,9 @@ public class NtpCustomizationUtils {
      * file on a background thread.
      *
      * <p>When NTP theme sync is enabled, the image is moved into {@code theme_collection_images/}
-     * under its URL file name. Once the move succeeds, {@code onImageMoved} runs on the background
-     * thread. When sync is disabled, the image is moved to {@code ntp_background_image} and {@code
-     * onImageMoved} is not called.
+     * under the hash of its URL. Once the move succeeds, {@code onImageMoved} runs on the
+     * background thread. When sync is disabled, the image is moved to {@code ntp_background_image}
+     * and {@code onImageMoved} is not called.
      *
      * @param onImageMoved Called on a background thread with the rotated background data after the
      *     image file is moved when NTP theme sync is enabled.
@@ -1748,7 +1741,7 @@ public class NtpCustomizationUtils {
 
         @Nullable String fileIdHash =
                 isNTPCustomizationSyncEnabled()
-                        ? getFileName(dailyRefreshInfo.backgroundUrl.getPath())
+                        ? getFileIdHashFromUrl(dailyRefreshInfo.backgroundUrl)
                         : null;
         // Build the path without touching disk on the UI thread. The directory is created on the
         // background thread.

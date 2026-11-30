@@ -453,8 +453,8 @@ public class NtpSyncedThemeManager
                         NtpCustomizationUtils.getDefaultBackgroundImageInfo(mContext, bitmap),
                         bitmap,
                         syncedPrimaryColor,
-                        /* fileIdHash= */ NtpCustomizationUtils.getFileName(
-                                info.backgroundUrl.getPath()));
+                        /* fileIdHash= */ NtpCustomizationUtils.getFileIdHashFromUrl(
+                                info.backgroundUrl));
         mNtpCustomizationConfigManager.onSyncedThemeCollectionImageChanged(
                 mContext, themeCollectionData);
         maybeNotifyReadinessCallbacks();

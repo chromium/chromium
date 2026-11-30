@@ -63,7 +63,6 @@ public class NtpThemeDailyRefreshManagerUnitTest {
     private static final String COLLECTION_ID = "id";
     private static final String DAILY_REFRESH_COLLECTION_ID = "id_daily";
     private static final String FILE_ID_HASH = "fileIdHash";
-    // The rotated image URL. Its file name ("page2") is used as the file ID hash.
     private static final GURL ROTATED_IMAGE_URL = JUnitTestGURLs.BLUE_2;
     // The timestamp a daily refresh under test was applied at.
     private static final long APPLIED_DAILY_REFRESH_TIMESTAMP = 100;
@@ -542,7 +541,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
                         /* isUploadedImage= */ false,
                         /* isDailyRefreshEnabled= */ true);
         NtpCustomizationUtils.setCustomBackgroundInfoToSharedPreference(previousInfo);
-        String previousHash = NtpCustomizationUtils.getFileName(JUnitTestGURLs.BLUE_1.getPath());
+        String previousHash = NtpCustomizationUtils.getFileIdHashFromUrl(JUnitTestGURLs.BLUE_1);
         File previousFile =
                 NtpCustomizationUtils.createThemeCollectionImageFileInDirForTesting(previousHash);
         saveBitmapToFile(previousFile);
@@ -579,7 +578,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
                 (NtpBackgroundDataThemeCollection) localHistory.get(0);
         assertEquals(ROTATED_IMAGE_URL, entry.getCustomBackgroundInfo().backgroundUrl);
         assertEquals(
-                NtpCustomizationUtils.getFileName(ROTATED_IMAGE_URL.getPath()),
+                NtpCustomizationUtils.getFileIdHashFromUrl(ROTATED_IMAGE_URL),
                 entry.getFileIdHash());
         assertEquals(Integer.valueOf(Color.BLUE), entry.getPrimaryColor());
         assertTrue(entry.isBitmapSaved());
@@ -652,7 +651,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
                 APPLIED_DAILY_REFRESH_TIMESTAMP, /* shouldApply= */ true);
         // The saved path still points to the old image until the rotation is committed.
         assertEquals(
-                NtpCustomizationUtils.getFileName(ROTATED_IMAGE_URL.getPath()),
+                NtpCustomizationUtils.getFileIdHashFromUrl(ROTATED_IMAGE_URL),
                 getFileIdHashForThemeCollection());
     }
 

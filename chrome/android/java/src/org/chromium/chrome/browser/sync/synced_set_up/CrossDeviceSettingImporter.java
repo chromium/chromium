@@ -1102,7 +1102,7 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
                                         ? candidateCollection.getPrimaryColor()
                                         : NtpCustomizationUtils.getContentBasedSeedColor(bitmap);
                         @Nullable String fileIdHash =
-                                NtpCustomizationUtils.getFileName(info.backgroundUrl.getPath());
+                                NtpCustomizationUtils.getFileIdHashFromUrl(info.backgroundUrl);
                         // TODO(crbug.com/517615321): Preserve seed color and browser color variant
                         // from candidateCollection (or set UNSPECIFIED when extracted from bitmap)
                         // once NtpBackgroundDataThemeCollection stores them.

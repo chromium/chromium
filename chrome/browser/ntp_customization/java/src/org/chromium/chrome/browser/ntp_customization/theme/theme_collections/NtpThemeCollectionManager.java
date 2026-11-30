@@ -177,7 +177,7 @@ public class NtpThemeCollectionManager {
 
         String fileId = null;
         if (NtpCustomizationUtils.isNTPCustomizationSyncEnabled()) {
-            fileId = NtpCustomizationUtils.getFileName(info.backgroundUrl.getPath());
+            fileId = NtpCustomizationUtils.getFileIdHashFromUrl(info.backgroundUrl);
         }
         NtpBackgroundDataThemeCollection backgroundData =
                 new NtpBackgroundDataThemeCollection(

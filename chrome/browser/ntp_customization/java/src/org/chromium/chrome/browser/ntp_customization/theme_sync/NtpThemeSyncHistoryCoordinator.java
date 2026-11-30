@@ -500,8 +500,8 @@ public class NtpThemeSyncHistoryCoordinator {
     private void buildDefaultForThemeCollectionData(
             NtpBackgroundDataThemeCollection themeCollectionData) {
         String fileHashId =
-                NtpCustomizationUtils.getFileName(
-                        themeCollectionData.getCustomBackgroundInfo().backgroundUrl.getPath());
+                NtpCustomizationUtils.getFileIdHashFromUrl(
+                        themeCollectionData.getCustomBackgroundInfo().backgroundUrl);
         BackgroundImageInfo backgroundImageInfo =
                 NtpCustomizationUtils.getDefaultBackgroundImageInfo(
                         mContext, assumeNonNull(themeCollectionData.getBitmap()));

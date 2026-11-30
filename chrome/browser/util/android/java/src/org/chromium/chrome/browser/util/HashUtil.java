@@ -38,6 +38,11 @@ public final class HashUtil {
         return getHash(params, "MD5");
     }
 
+    /** Returns the SHA-256 hash for {@code params} as a hex string. */
+    public static @Nullable String getSha256Hash(Params params) {
+        return getHash(params, "SHA-256");
+    }
+
     private static @Nullable String getHash(Params params, String algorithm) {
         try {
             String digestText = params.mText + (params.mSalt == null ? "" : params.mSalt);

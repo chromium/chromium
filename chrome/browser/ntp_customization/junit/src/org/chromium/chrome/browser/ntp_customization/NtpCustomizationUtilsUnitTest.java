@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.ntp_customization;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -131,8 +132,7 @@ public class NtpCustomizationUtilsUnitTest {
     private static final String STREAM_ERROR_MESSAGE = "Stream error";
     private static final String COLLECTION_ID = "id";
     private static final String DAILY_REFRESH_COLLECTION_ID = "daily_id";
-    // Old and new images for daily refresh tests. Their URL file names ("page1", "page2") are used
-    // as file names in theme_collection_images/ when NTP theme sync is enabled.
+    // Old and new images for daily refresh tests.
     private static final GURL PREVIOUS_IMAGE_URL = JUnitTestGURLs.BLUE_1;
     private static final GURL ROTATED_IMAGE_URL = JUnitTestGURLs.BLUE_2;
     private static final float DAILY_REFRESH_LANDSCAPE_SCALE = 2.f;
@@ -1592,7 +1592,7 @@ public class NtpCustomizationUtilsUnitTest {
         assertCustomBackgroundInfoEquals(
                 createRotatedDailyRefreshInfo(), rotatedData.getCustomBackgroundInfo());
         assertEquals(
-                NtpCustomizationUtils.getFileName(ROTATED_IMAGE_URL.getPath()),
+                NtpCustomizationUtils.getFileIdHashFromUrl(ROTATED_IMAGE_URL),
                 rotatedData.getFileIdHash());
         assertEquals(Integer.valueOf(DAILY_REFRESH_PRIMARY_COLOR), rotatedData.getPrimaryColor());
         assertEquals(createPrefetchedImageInfo(), rotatedData.getBackgroundImageInfo());
@@ -2107,19 +2107,30 @@ public class NtpCustomizationUtilsUnitTest {
     }
 
     @Test
-    public void testGetFileName() {
-        String expectedFileName = TEST_FILE_NAME;
-        String directoryPath = "path" + File.separator + "to" + File.separator;
-        assertNull(NtpCustomizationUtils.getFileName(/* path= */ null));
-        assertNull(NtpCustomizationUtils.getFileName(""));
-        assertEquals(expectedFileName, NtpCustomizationUtils.getFileName(expectedFileName));
+    public void testGetFileIdHashFromUrl() {
+        assertNull(NtpCustomizationUtils.getFileIdHashFromUrl(/* url= */ null));
+        assertNull(NtpCustomizationUtils.getFileIdHashFromUrl(GURL.emptyGURL()));
+        assertNull(NtpCustomizationUtils.getFileIdHashFromUrl(JUnitTestGURLs.INVALID_URL));
+
+        // A URL with only a root path "/" still gets a valid file name.
         assertEquals(
-                expectedFileName,
-                NtpCustomizationUtils.getFileName(
-                        File.separator + directoryPath + expectedFileName));
-        assertEquals(
-                expectedFileName,
-                NtpCustomizationUtils.getFileName(directoryPath + expectedFileName));
+                "bb68db1cad2e167ad64ae238ad107f5a7147e50563c9062ada1f66415e042b02",
+                NtpCustomizationUtils.getFileIdHashFromUrl(JUnitTestGURLs.URL_1));
+
+        // Different hosts with the same path get different file names.
+        String red1Hash = NtpCustomizationUtils.getFileIdHashFromUrl(JUnitTestGURLs.RED_1);
+        String blue1Hash = NtpCustomizationUtils.getFileIdHashFromUrl(JUnitTestGURLs.BLUE_1);
+        assertNotNull(red1Hash);
+        assertNotNull(blue1Hash);
+        assertNotEquals(red1Hash, blue1Hash);
+
+        // Different query strings with the same path get different file names.
+        String searchHash = NtpCustomizationUtils.getFileIdHashFromUrl(JUnitTestGURLs.SEARCH_URL);
+        String search2Hash =
+                NtpCustomizationUtils.getFileIdHashFromUrl(JUnitTestGURLs.SEARCH_2_URL);
+        assertNotNull(searchHash);
+        assertNotNull(search2Hash);
+        assertNotEquals(searchHash, search2Hash);
     }
 
     @Test
@@ -2512,7 +2523,7 @@ public class NtpCustomizationUtilsUnitTest {
     /** Returns the file of a theme collection image in theme_collection_images/. */
     private static File getThemeCollectionImageFile(GURL url) {
         return NtpCustomizationUtils.createThemeCollectionImageFileInDirForTesting(
-                NtpCustomizationUtils.getFileName(url.getPath()));
+                NtpCustomizationUtils.getFileIdHashFromUrl(url));
     }
 
     /** Saves a bitmap to {@code file} and waits for it to exist. */
