@@ -4,9 +4,7 @@
       "win",
       "linux",
       "mac",
-      "chromeos",
-      "android",
-      "fuchsia"
+      "android"
     ],
     "policy_pref_mapping_tests": [
       {
