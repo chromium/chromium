@@ -670,25 +670,9 @@ message LoginReputationClientRequest {
   // sample ping for URLs on the allow-list.
   optional ReportType report_type = 13;
 
-  // Information about Simplified URL display experiments in Chrome.
-  // See go/phishguard-ping-spoof-detection
-  message UrlDisplayExperiment {
-    // True if SafeBrowsingDelayedWarnings is enabled.
-    optional bool delayed_warnings_enabled = 1;
-    // True if the "mouse" parameter of SafeBrowsingDelayedWarnings is enabled.
-    optional bool delayed_warnings_mouse_clicks_enabled = 2;
-
-    // True if RevealSteadyStateUrlPathQueryAndRefOnHover is enabled.
-    optional bool reveal_on_hover = 3;
-    // True if HideSteadyStateUrlPathQueryAndRefOnInteraction is enabled.
-    optional bool hide_on_interaction = 4;
-    // True if OmniboxUIExperimentElideToRegistrableDomain is enabled.
-    optional bool elide_to_registrable_domain = 5;
-
-    // Deprecated: simplified_url_display_enabled.
-    reserved 6;
-  }
-  optional UrlDisplayExperiment url_display_experiment = 14;
+  // Deprecated: url_display_experiment.
+  reserved 14;
+  reserved "url_display_experiment";
 
   optional ReferringAppInfo referring_app_info = 15;
 

@@ -8,7 +8,6 @@
 #import <memory>
 
 #import "base/command_line.h"
-#import "base/feature_list.h"
 #import "base/memory/scoped_refptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
@@ -17,7 +16,6 @@
 #import "base/strings/utf_string_conversions.h"
 #import "base/time/time.h"
 #import "components/keyed_service/core/service_access_type.h"
-#import "components/omnibox/common/omnibox_features.h"
 #import "components/password_manager/core/browser/insecure_credentials_helper.h"
 #import "components/password_manager/core/browser/password_store/password_store_interface.h"
 #import "components/password_manager/core/browser/ui/password_check_referrer.h"
@@ -25,7 +23,6 @@
 #import "components/safe_browsing/core/browser/metrics_collector/safe_browsing_metrics_collector.h"
 #import "components/safe_browsing/core/browser/user_population.h"
 #import "components/safe_browsing/core/browser/verdict_cache_manager.h"
-#import "components/safe_browsing/core/common/features.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #import "components/safe_browsing/core/common/safebrowsing_switches.h"
 #import "components/safe_browsing/core/common/utils.h"
@@ -360,17 +357,6 @@ ChromePasswordProtectionService::GetPasswordProtectionWarningTriggerPref(
       static_cast<PasswordProtectionTrigger>(
           GetPrefs()->GetInteger(prefs::kPasswordProtectionWarningTrigger));
   return is_policy_managed ? trigger_level : safe_browsing::PHISHING_REUSE;
-}
-
-LoginReputationClientRequest::UrlDisplayExperiment
-ChromePasswordProtectionService::GetUrlDisplayExperiment() const {
-  safe_browsing::LoginReputationClientRequest::UrlDisplayExperiment experiment;
-  // Delayed warnings parameters:
-  experiment.set_delayed_warnings_enabled(
-      base::FeatureList::IsEnabled(safe_browsing::kDelayedWarnings));
-  experiment.set_delayed_warnings_mouse_clicks_enabled(
-      safe_browsing::kDelayedWarningsEnableMouseClicks.Get());
-  return experiment;
 }
 
 AccountInfo ChromePasswordProtectionService::GetAccountInfo() const {

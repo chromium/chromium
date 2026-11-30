@@ -31,10 +31,6 @@ class MockPasswordProtectionService : public PasswordProtectionService {
   ~MockPasswordProtectionService() override;
 
   // safe_browsing::PasswordProtectionService
-  MOCK_CONST_METHOD0(
-      GetUrlDisplayExperiment,
-      safe_browsing::LoginReputationClientRequest::UrlDisplayExperiment());
-
   MOCK_CONST_METHOD0(GetCurrentContentAreaSize, gfx::Size());
   MOCK_CONST_METHOD0(GetAccountInfo, AccountInfo());
   MOCK_CONST_METHOD0(IsPrimaryAccountSyncingHistory, bool());

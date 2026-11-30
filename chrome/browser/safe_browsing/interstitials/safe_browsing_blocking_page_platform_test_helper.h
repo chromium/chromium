@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_SAFE_BROWSING_INTERSTITIALS_SAFE_BROWSING_BLOCKING_PAGE_PLATFORM_TEST_HELPER_H_
 
 #include "base/memory/raw_ptr.h"
-#include "base/test/scoped_feature_list.h"
 #include "build/buildflag.h"
 #include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
 #include "chrome/test/base/platform_browser_test.h"
@@ -178,7 +177,6 @@ class SafeBrowsingBlockingPageRealTimeUrlCheckTest
   SafeBrowsingBlockingPageRealTimeUrlCheckTest& operator=(
       const SafeBrowsingBlockingPageRealTimeUrlCheckTest&) = delete;
 
-  void SetUp() override;
   void SetUpOnMainThread() override;
   void CreatedBrowserMainParts(
       content::BrowserMainParts* browser_main_parts) override;
@@ -202,9 +200,6 @@ class SafeBrowsingBlockingPageRealTimeUrlCheckTest
 
   TestSafeBrowsingServiceFactory factory_;
   raw_ptr<TestSafeBrowsingBlockingPageFactory> blocking_page_factory_ptr_;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 }  // namespace safe_browsing

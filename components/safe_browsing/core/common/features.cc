@@ -303,16 +303,6 @@ BASE_FEATURE(kCreateNotificationsAcceptedClientSafeBrowsingReports,
 BASE_FEATURE(kCreateWarningShownClientSafeBrowsingReports,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kDelayedWarnings,
-             "SafeBrowsingDelayedWarnings",
-             base::FEATURE_DISABLED_BY_DEFAULT);
-// If true, a delayed warning will be shown when the user clicks on the page.
-// If false, the warning won't be shown, but a metric will be recorded on the
-// first click.
-constexpr base::FeatureParam<bool> kDelayedWarningsEnableMouseClicks{
-    &kDelayedWarnings, "mouse",
-    /*default_value=*/false};
-
 BASE_FEATURE(kDlpRegionalizedEndpoints, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kDownloadWarningSurvey, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -658,7 +648,6 @@ base::ListValue GetFeatureStatusList() {
       &kClientSideDetectionRedirectChainKillswitch,
       &kClientSideDetectionSecondForceRequestWithDelay,
       &kCreateNotificationsAcceptedClientSafeBrowsingReports,
-      &kDelayedWarnings,
       &kDlpRegionalizedEndpoints,
       &kEnhancedFieldsForSecOps,
       &kEnhancedSafeBrowsingPromo,

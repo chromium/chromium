@@ -285,12 +285,6 @@ BASE_DECLARE_FEATURE(kCreateNotificationsAcceptedClientSafeBrowsingReports);
 // Creates and sends CSBRRs when warnings are first shown to users.
 BASE_DECLARE_FEATURE(kCreateWarningShownClientSafeBrowsingReports);
 
-// Controls whether the delayed warning experiment is enabled.
-BASE_DECLARE_FEATURE(kDelayedWarnings);
-// True if mouse clicks should undelay the warnings immediately when delayed
-// warnings feature is enabled.
-extern const base::FeatureParam<bool> kDelayedWarningsEnableMouseClicks;
-
 // Sends the WebProtect content scanning request to the corresponding regional
 // DLP endpoint based on ChromeDataRegionSetting policy.
 BASE_DECLARE_FEATURE(kDlpRegionalizedEndpoints);

@@ -237,11 +237,6 @@ class MockChromePasswordProtectionService
     return account_info_;
   }
 
-  safe_browsing::LoginReputationClientRequest::UrlDisplayExperiment
-  GetUrlDisplayExperiment() const override {
-    return safe_browsing::LoginReputationClientRequest::UrlDisplayExperiment();
-  }
-
   void ShowModalWarning(PasswordProtectionRequest* request,
                         LoginReputationClientResponse::VerdictType verdict_type,
                         const std::string& verdict_token,

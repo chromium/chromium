@@ -143,9 +143,6 @@ class ChromePasswordProtectionService
   GetPasswordProtectionWarningTriggerPref(
       safe_browsing::ReusedPasswordAccountType password_type) const override;
 
-  safe_browsing::LoginReputationClientRequest::UrlDisplayExperiment
-  GetUrlDisplayExperiment() const override;
-
   AccountInfo GetAccountInfo() const override;
 
   AccountInfo GetAccountInfoForUsername(

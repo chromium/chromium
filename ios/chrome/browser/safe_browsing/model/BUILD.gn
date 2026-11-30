@@ -104,7 +104,6 @@ source_set("model") {
     "//components/feature_engagement/public:feature_constants",
     "//components/keyed_service/core",
     "//components/keyed_service/ios",
-    "//components/omnibox/common",
     "//components/optimization_guide/core",
     "//components/password_manager/core/browser",
     "//components/password_manager/core/browser/password_store:password_store_interface",

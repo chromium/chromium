@@ -8,6 +8,7 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/interstitials/security_interstitial_page_test_utils.h"
 #include "chrome/browser/policy/dm_token_utils.h"
@@ -280,19 +281,16 @@ class SafeBrowsingBlockingPageHatsSurveyPlatformTest
     : public SafeBrowsingBlockingPageRealTimeUrlCheckTest,
       public testing::WithParamInterface<bool> {
  public:
-  SafeBrowsingBlockingPageHatsSurveyPlatformTest() = default;
-
-  void SetUp() override {
+  SafeBrowsingBlockingPageHatsSurveyPlatformTest() {
 #if BUILDFLAG(IS_ANDROID)
     scoped_feature_list_.InitWithFeatures(
         {kRedWarningSurveyAndroid, kExtendedReportingRemovePrefDependency},
-        /*disabled_features=*/{kDelayedWarnings});
+        /*disabled_features=*/{});
 #else
     scoped_feature_list_.InitWithFeatures(
         {kRedWarningSurvey, kExtendedReportingRemovePrefDependency},
-        /*disabled_features=*/{kDelayedWarnings});
+        /*disabled_features=*/{});
 #endif
-    SafeBrowsingBlockingPagePlatformBrowserTest::SetUp();
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {

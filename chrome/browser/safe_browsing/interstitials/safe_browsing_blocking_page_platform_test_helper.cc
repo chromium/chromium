@@ -11,7 +11,6 @@
 #include <string_view>
 #include <utility>
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
@@ -384,13 +383,6 @@ Profile* SafeBrowsingBlockingPagePlatformBrowserTest::profile() {
 // --- SafeBrowsingBlockingPageRealTimeUrlCheckTest class implementation --- //
 SafeBrowsingBlockingPageRealTimeUrlCheckTest::
     SafeBrowsingBlockingPageRealTimeUrlCheckTest() = default;
-
-void SafeBrowsingBlockingPageRealTimeUrlCheckTest::SetUp() {
-  scoped_feature_list_.InitWithFeatures(
-      /*enabled_features=*/{},
-      /*disabled_features=*/{kDelayedWarnings});
-  SafeBrowsingBlockingPagePlatformBrowserTest::SetUp();
-}
 
 void SafeBrowsingBlockingPageRealTimeUrlCheckTest::SetUpOnMainThread() {
   host_resolver()->AddRule("*", "127.0.0.1");

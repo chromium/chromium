@@ -47,7 +47,6 @@
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/enterprise/connectors/core/reporting_event_router.h"
 #include "components/google/core/common/google_util.h"
-#include "components/omnibox/common/omnibox_features.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/form_parsing/form_data_parser.h"
@@ -463,17 +462,6 @@ bool ChromePasswordProtectionService::ShouldShowPasswordReusePageInfoBubble(
   return unhandled_sync_password_reuses.Find(web_contents->GetPrimaryMainFrame()
                                                  ->GetLastCommittedOrigin()
                                                  .Serialize());
-}
-
-safe_browsing::LoginReputationClientRequest::UrlDisplayExperiment
-ChromePasswordProtectionService::GetUrlDisplayExperiment() const {
-  safe_browsing::LoginReputationClientRequest::UrlDisplayExperiment experiment;
-  // Delayed warnings parameters:
-  experiment.set_delayed_warnings_enabled(
-      base::FeatureList::IsEnabled(safe_browsing::kDelayedWarnings));
-  experiment.set_delayed_warnings_mouse_clicks_enabled(
-      safe_browsing::kDelayedWarningsEnableMouseClicks.Get());
-  return experiment;
 }
 
 void ChromePasswordProtectionService::ShowModalWarning(
