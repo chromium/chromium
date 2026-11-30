@@ -1686,6 +1686,8 @@ public class WebViewResizingHelperUnitTest {
      * @return A focusable view outside the side panel.
      */
     private View createSidePanelHelperWithKeyboard(int webContentsHeightPx) {
+        // The ThinWebView view is sized to the decor view, and zero-sized views cannot take focus.
+        mMockDecorView.layout(0, 0, 300, 1000);
         mHelper =
                 new WebViewResizingHelper(
                         mContainerView,

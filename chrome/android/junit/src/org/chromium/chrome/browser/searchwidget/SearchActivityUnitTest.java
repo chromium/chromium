@@ -50,6 +50,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowActivity;
 
 import org.chromium.base.Callback;
@@ -1034,7 +1035,9 @@ public class SearchActivityUnitTest {
         verify(mLocationBarCoordinator).setUrlBarFocus(null);
     }
 
+    // Window bar colors cannot be set when edge-to-edge is enforced (Android 16+).
     @Test
+    @Config(sdk = BaseRobolectricTestRunner.MIN_SDK)
     public void verifySearchBoxColorScheme_toggleIncognitoStatus() {
         mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
 

@@ -445,6 +445,8 @@ public class UrlBarUnitTest {
     }
 
     private void setUpCursorVisible() {
+        // Zero-sized views lose focus on layout.
+        measureAndLayoutUrlBar();
         focusUrlBar();
         mController.windowFocusChanged(true);
         mUrlBar.setSelected(true);
@@ -2527,6 +2529,7 @@ public class UrlBarUnitTest {
 
     @Test
     public void testCursorVisibility_WindowFocusChanges() {
+        measureAndLayoutUrlBar();
         focusUrlBar();
 
         // Window gains focus
@@ -2556,6 +2559,7 @@ public class UrlBarUnitTest {
 
     @Test
     public void testCursorVisibility_SetVisible_NoWindowFocus() {
+        measureAndLayoutUrlBar();
         focusUrlBar();
         mController.windowFocusChanged(false);
 

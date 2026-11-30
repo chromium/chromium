@@ -249,7 +249,7 @@ public abstract class ReorderStrategyTestBase {
 
         private final CompositorAnimationHandler mHandler =
                 new CompositorAnimationHandler(() -> {});
-        private final AnimatorSet mRunningAnimations = new AnimatorSet();
+        private AnimatorSet mRunningAnimations = new AnimatorSet();
 
         TestAnimationHost() {
             CompositorAnimationHandler.setTestingMode(true);
@@ -273,6 +273,9 @@ public abstract class ReorderStrategyTestBase {
         @Override
         public void startAnimations(List<Animator> animationList, AnimatorListener listener) {
             finishAnimations();
+            // Use a new set each time, since restarting a set with new children fails on SDK 29
+            // when targetSdk >= O.
+            mRunningAnimations = new AnimatorSet();
             mRunningAnimations.playTogether(animationList);
             if (listener != null) mRunningAnimations.addListener(listener);
             mRunningAnimations.start();

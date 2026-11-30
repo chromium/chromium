@@ -459,6 +459,8 @@ public class KeyboardAccessibleListViewUnitTest {
 
         View row1 = new View(mActivity);
         row1.setFocusable(true);
+        // Zero-sized views cannot take focus.
+        row1.setMinimumHeight(50);
 
         List<View> rows = List.of(row0, row1);
         ArrayAdapter<View> adapter =

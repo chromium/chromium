@@ -129,6 +129,7 @@
     "cipd/libs/org_mockito_mockito_subclass",
     "cipd/libs/org_objenesis_objenesis",
     "cipd/libs/org_ow2_asm_asm",
+    "cipd/libs/org_ow2_asm_asm_analysis",
     "cipd/libs/org_ow2_asm_asm_commons",
     "cipd/libs/org_ow2_asm_asm_tree",
     "cipd/libs/org_reactivestreams_reactive_streams",

@@ -224,12 +224,13 @@ public final class SplashActivityTest {
         assertFalse(splashActivityController.get().isFinishing());
     }
 
+    // Window bar colors cannot be set when edge-to-edge is enforced (Android 16+).
     /**
      * Test that SplashActivity sets the correct dark theme color when the system is in night mode
      * and the dark theme color is valid.
      */
     @Test
-    @Config(qualifiers = "night")
+    @Config(sdk = BaseRobolectricTestRunner.MIN_SDK, qualifiers = "night")
     public void testSplashScreenStatusBarWhenNightModeAndValidDarkThemeColor() {
         ActivityController<SplashActivity> splashActivityController =
                 Robolectric.buildActivity(SplashActivity.class, new Intent());
@@ -243,12 +244,13 @@ public final class SplashActivityTest {
                 splashActivityController.get().getWindow().getStatusBarColor());
     }
 
+    // Window bar colors cannot be set when edge-to-edge is enforced (Android 16+).
     /**
      * Test that SplashActivity sets the light theme color when the system is in night mode and the
      * dark theme color is invalid.
      */
     @Test
-    @Config(qualifiers = "night")
+    @Config(sdk = BaseRobolectricTestRunner.MIN_SDK, qualifiers = "night")
     public void testSplashScreenStatusBarWhenNightModeAndiInvalidDarkThemeColor() {
         ActivityController<SplashActivity> splashActivityController =
                 Robolectric.buildActivity(SplashActivity.class, new Intent());
@@ -263,12 +265,13 @@ public final class SplashActivityTest {
                 splashActivityController.get().getWindow().getStatusBarColor());
     }
 
+    // Window bar colors cannot be set when edge-to-edge is enforced (Android 16+).
     /**
      * Test that SplashActivity sets the light theme color when the system is in night mode and the
      * dark theme color is missing.
      */
     @Test
-    @Config(qualifiers = "night")
+    @Config(sdk = BaseRobolectricTestRunner.MIN_SDK, qualifiers = "night")
     public void testSplashScreenStatusBarWhenNightModeAndMissingDarkThemeColor() {
         ActivityController<SplashActivity> splashActivityController =
                 Robolectric.buildActivity(SplashActivity.class, new Intent());
@@ -282,12 +285,13 @@ public final class SplashActivityTest {
                 splashActivityController.get().getWindow().getStatusBarColor());
     }
 
+    // Window bar colors cannot be set when edge-to-edge is enforced (Android 16+).
     /**
      * Test that SplashActivity sets the default black theme color when the system is in night mode
      * and both theme colors are invalid.
      */
     @Test
-    @Config(qualifiers = "night")
+    @Config(sdk = BaseRobolectricTestRunner.MIN_SDK, qualifiers = "night")
     public void testSplashScreenStatusBarWhenNightModeAndAllThemeColorsInvalid() {
         ActivityController<SplashActivity> splashActivityController =
                 Robolectric.buildActivity(SplashActivity.class, new Intent());

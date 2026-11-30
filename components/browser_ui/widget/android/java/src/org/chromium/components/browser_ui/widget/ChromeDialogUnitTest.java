@@ -18,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
+import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.ui.edge_to_edge.layout.EdgeToEdgeLayoutCoordinator;
@@ -106,7 +107,9 @@ public class ChromeDialogUnitTest {
                 e2eCoordinator.getNavigationBarColor());
     }
 
+    // Window bar colors cannot be set when edge-to-edge is enforced (Android 16+).
     @Test
+    @Config(sdk = BaseRobolectricTestRunner.MIN_SDK)
     public void testSetNavBarColor_NonFullscreen() {
         mDialog = new ChromeDialog(mActivity, 0, /* shouldPadForWindowInsets= */ true);
         mDialog.setContentView(new View(mActivity));

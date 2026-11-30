@@ -24,6 +24,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.view.View;
@@ -35,6 +36,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowPackageManager;
 
 import org.chromium.components.webapk.lib.common.WebApkMetaDataKeys;
@@ -123,8 +125,10 @@ public class WebApkUtilsTest {
         Assert.assertFalse(WebApkUtils.isInstalled(mContext.getPackageManager(), packageName));
     }
 
+    // Window bar colors cannot be set when edge-to-edge is enforced (Android 16+).
     /** Test status bar is always black in Automotive devices. */
     @Test
+    @Config(sdk = Build.VERSION_CODES.Q)
     public void testStatusBarBlackInAutomotive() {
         // Create an "automotive" Activity.
         mPackageManager.setSystemFeature(PackageManager.FEATURE_AUTOMOTIVE, true);
