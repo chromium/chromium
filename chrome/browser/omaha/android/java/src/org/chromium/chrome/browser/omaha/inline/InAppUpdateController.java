@@ -25,10 +25,12 @@ import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.metrics.RecordHistogram;
+import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.components.messages.MessageDispatcher;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -59,8 +61,10 @@ import java.util.function.Supplier;
  *       {@link InstallStateUpdatedListener} ({@link InstallStatus}). Persists across app sessions
  *       and process restarts until an update is completed or canceled.
  *   <li><b>Prompt / UI Machine (Activity-scoped, ephemeral):</b> Managed by this controller via
- *       {@link InAppUpdateSnackbarController}. Reset on configuration changes (e.g. rotation).
- *       Teardown dismissals via {@link #destroy()} suppress telemetry and backoff writes.
+ *       {@link InAppUpdateMessageController} (discovery) and {@link InAppUpdateSnackbarController}
+ *       (restart). Reset on configuration changes (e.g. rotation). Dismissing the restart snackbar
+ *       in {@link #destroy()} suppresses telemetry and backoff writes. The discovery backoff is not
+ *       affected by teardown, since it starts when the message becomes visible.
  * </ul>
  *
  * <p><b>Entry Points:</b> Driven across three primary entry points:
@@ -105,6 +109,20 @@ public class InAppUpdateController {
 
     @VisibleForTesting
     public static final String HISTOGRAM_APP_MENU_ACTION = "Android.InAppUpdate.AppMenu.Action";
+
+    @VisibleForTesting
+    static final String HISTOGRAM_DISCOVERY_EVENT = "Android.InAppUpdate.Discovery.Event";
+
+    @VisibleForTesting
+    static final String HISTOGRAM_DISCOVERY_STALENESS_DAYS =
+            "Android.InAppUpdate.Discovery.StalenessDays2";
+
+    /**
+     * Exclusive upper bound for {@link #HISTOGRAM_DISCOVERY_STALENESS_DAYS}. Values of 0-90 days
+     * get their own bucket so that thresholds in the range being considered can be compared
+     * precisely; anything older is grouped into the overflow bucket.
+     */
+    @VisibleForTesting static final int MAX_DISCOVERY_STALENESS_DAYS = 91;
 
     @VisibleForTesting
     static final String PARAM_RESUME_COOLDOWN_MINUTES = "resume_cooldown_minutes";
@@ -212,6 +230,15 @@ public class InAppUpdateController {
     /** Host Activity context for Play Core IPC, dialogs, and lifecycle checks. */
     private final Activity mActivity;
 
+    /** Supplier for {@link MessageDispatcher}, used when showing the discovery message. */
+    private final Supplier<@Nullable MessageDispatcher> mMessageDispatcherSupplier;
+
+    /**
+     * Whether a startup promo was shown in this activity session. Available once the startup promo
+     * flow has run.
+     */
+    private final OneshotSupplier<Boolean> mPromoShownSupplier;
+
     /**
      * Supplier for {@link SnackbarManager}, used when showing the in-app update restart snackbar.
      */
@@ -227,6 +254,9 @@ public class InAppUpdateController {
      */
     private @Nullable InstallStateUpdatedListener mInstallListener;
 
+    /** Whether the discovery message was enqueued. It is offered at most once per activity. */
+    private boolean mIsDiscoveryMessageEnqueued;
+
     /** Active restart snackbar controller. Non-null while the restart snackbar is displayed. */
     private @Nullable InAppUpdateSnackbarController mRestartSnackbarController;
 
@@ -239,7 +269,8 @@ public class InAppUpdateController {
 
     /**
      * In-flight guard set to true while an update flow or metadata query is starting via the app
-     * menu. Debounces rapid taps to prevent duplicate concurrent flow invocations.
+     * menu or the discovery message. Debounces rapid taps, and keeps the two entry points from
+     * starting the flow at the same time.
      */
     private boolean mIsFlowStarting;
 
@@ -256,22 +287,32 @@ public class InAppUpdateController {
      * Creates a new controller instance.
      *
      * @param activity The host {@link Activity}.
-     * @param snackbarManagerSupplier Supplier for the {@link SnackbarManager} to display UI
-     *     prompts.
+     * @param messageDispatcherSupplier Supplier for the {@link MessageDispatcher} to enqueue the
+     *     discovery message on.
+     * @param promoShownSupplier Whether a startup promo was shown in this activity session,
+     *     available once the startup promo flow has run.
+     * @param snackbarManagerSupplier Supplier for the {@link SnackbarManager} to display the
+     *     restart snackbar.
      */
     public InAppUpdateController(
-            Activity activity, Supplier<@Nullable SnackbarManager> snackbarManagerSupplier) {
+            Activity activity,
+            Supplier<@Nullable MessageDispatcher> messageDispatcherSupplier,
+            OneshotSupplier<Boolean> promoShownSupplier,
+            Supplier<@Nullable SnackbarManager> snackbarManagerSupplier) {
         mActivity = activity;
+        mMessageDispatcherSupplier = messageDispatcherSupplier;
+        mPromoShownSupplier = promoShownSupplier;
         mSnackbarManagerSupplier = snackbarManagerSupplier;
     }
 
     /**
-     * Cleans up listeners, dismisses any active snackbars, and suppresses late-arriving
+     * Cleans up listeners, dismisses the restart snackbar, and suppresses late-arriving
      * asynchronous callbacks when the host Activity is destroyed (e.g. during screen rotation or
-     * finish).
+     * finish). The discovery message is left to the message framework, which dismisses it with the
+     * activity.
      *
-     * <p>Setting {@link #mIsDestroyed} first ensures that teardown dismissals do not record false
-     * user-declined backoffs or emit dismissal telemetry.
+     * <p>Setting {@link #mIsDestroyed} first ensures that dismissing the restart snackbar here does
+     * not record a false user-declined backoff or emit dismissal telemetry.
      */
     public void destroy() {
         mIsDestroyed = true;
@@ -331,6 +372,8 @@ public class InAppUpdateController {
      *       InAppUpdatePolicy#isRestartPromptAllowed}, and displays the restart snackbar if
      *       allowed. Notice that discovery throttle is NOT checked here; declining a download does
      *       not suppress restarting an already staged update.
+     *   <li>If an update is available: Shows the discovery message if allowed; see {@link
+     *       #maybeShowDiscoveryMessage}.
      * </ul>
      */
     public void checkAndStartUpdateFlow() {
@@ -355,7 +398,17 @@ public class InAppUpdateController {
                             if (isDestroyedFinishingOrChangingConfigurations()) {
                                 return;
                             }
-                            handleInstallStatus(appUpdateInfo);
+                            if (!handleInstallStatus(appUpdateInfo)) {
+                                // Chrome shows at most one startup promo per launch, and the
+                                // discovery message follows that rule. Waiting for the startup
+                                // promo flow keeps the message from getting ahead of a promo. The
+                                // outcome is passed on so that yielding to a promo is recorded
+                                // as a skip reason.
+                                mPromoShownSupplier.runSyncOrOnAvailable(
+                                        promoShown ->
+                                                maybeShowDiscoveryMessage(
+                                                        appUpdateInfo, promoShown));
+                            }
                         })
                 .addOnFailureListener(
                         mActivity,
@@ -371,14 +424,17 @@ public class InAppUpdateController {
     /**
      * Persists the downloaded state and reacts to an in-progress or already-downloaded update by
      * either registering the install listener or scheduling/prompting a restart.
+     *
+     * @return Whether an update is in progress or already downloaded.
      */
-    private void handleInstallStatus(AppUpdateInfo appUpdateInfo) {
+    private boolean handleInstallStatus(AppUpdateInfo appUpdateInfo) {
         int installStatus = appUpdateInfo.installStatus();
         InAppUpdatePolicy.setUpdateDownloaded(installStatus == InstallStatus.DOWNLOADED);
 
         if (installStatus == InstallStatus.DOWNLOADING || installStatus == InstallStatus.PENDING) {
             Log.i(TAG, "Update downloading/pending -> registering listener.");
             registerInstallListener();
+            return true;
         } else if (installStatus == InstallStatus.DOWNLOADED) {
             // Restart prompt is evaluated asymmetrically: discovery backoff does not suppress
             // restarting an already-staged update.
@@ -386,7 +442,147 @@ public class InAppUpdateController {
             if (InAppUpdatePolicy.isRestartPromptAllowed(mActivity)) {
                 showRestartSnackbar();
             }
+            return true;
         }
+        return false;
+    }
+
+    /**
+     * Returns whether Play Core offers a flexible update, the only flow Chrome supports. The
+     * command-line force switch overrides Play Core's answer for local testing.
+     */
+    private static boolean isFlexibleUpdateAvailable(AppUpdateInfo appUpdateInfo) {
+        if (InAppUpdatePolicy.isForceUpdate()) {
+            return true;
+        }
+        return appUpdateInfo.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE
+                && appUpdateInfo.isUpdateTypeAllowed(
+                        AppUpdateOptions.defaultOptions(AppUpdateType.FLEXIBLE));
+    }
+
+    /**
+     * Enqueues the discovery message notifying the user that an update is available, or records why
+     * it was skipped.
+     *
+     * <p>Nothing is recorded unless Play Core allows a flexible update, no prompt or update is
+     * already in progress in this activity, and a {@link MessageDispatcher} is available. Past that
+     * point, each call records exactly one {@link InAppUpdateDiscoveryEvent}, so the buckets add up
+     * to the number of checks that could have prompted. The skip reasons are checked in this order:
+     * the update has not been available long enough ({@link
+     * InAppUpdatePolicy#isStalenessThresholdMet}), discovery is throttled ({@link
+     * InAppUpdatePolicy#isDiscoveryPromptAllowed}), and a startup promo was shown.
+     *
+     * <p>If the user taps "Update", {@link #onDiscoveryMessageAccepted} starts the flexible flow.
+     * Once the message has been visible, {@link InAppUpdateMessageController} starts the discovery
+     * backoff via {@link InAppUpdatePolicy#recordDiscoveryPromptShown()}.
+     *
+     * @param appUpdateInfo Update metadata from the startup check.
+     * @param promoShown Whether a startup promo was shown in this activity session.
+     */
+    private void maybeShowDiscoveryMessage(AppUpdateInfo appUpdateInfo, boolean promoShown) {
+        // This can run after the startup check, once the startup promo flow has finished.
+        if (isDestroyedFinishingOrChangingConfigurations()
+                || !isFlexibleUpdateAvailable(appUpdateInfo)) {
+            return;
+        }
+        // Guard against duplicate prompts, active restart prompts, and a download that started, or
+        // is being started from the app menu, while this was waiting for the startup promo flow.
+        // These cases are rare, so they are not counted.
+        if (mIsDiscoveryMessageEnqueued
+                || mRestartSnackbarController != null
+                || mInstallListener != null
+                || mIsFlowStarting) {
+            return;
+        }
+        // Without a dispatcher there is nothing to prompt with, so the check is not counted.
+        MessageDispatcher messageDispatcher = mMessageDispatcherSupplier.get();
+        if (messageDispatcher == null) {
+            return;
+        }
+
+        // Recorded before the threshold, backoff and promo checks, so that the distribution covers
+        // every offered update whatever threshold is configured. Play does not always report
+        // staleness.
+        Integer stalenessDays = appUpdateInfo.clientVersionStalenessDays();
+        if (stalenessDays != null) {
+            RecordHistogram.recordExactLinearHistogram(
+                    HISTOGRAM_DISCOVERY_STALENESS_DAYS,
+                    stalenessDays,
+                    MAX_DISCOVERY_STALENESS_DAYS);
+        }
+
+        // Updates younger than the staleness threshold are skipped, since Play auto-update usually
+        // installs those without a prompt.
+        if (!InAppUpdatePolicy.isStalenessThresholdMet(stalenessDays)) {
+            logDiscoveryEvent(
+                    stalenessDays == null
+                            ? InAppUpdateDiscoveryEvent.SKIPPED_STALENESS_UNKNOWN
+                            : InAppUpdateDiscoveryEvent.SKIPPED_BELOW_STALENESS_THRESHOLD);
+            return;
+        }
+        // Discovery is suppressed if the message was shown recently, the user recently declined
+        // the download, or a recent download failed.
+        if (!InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity)) {
+            logDiscoveryEvent(InAppUpdateDiscoveryEvent.SKIPPED_BACKOFF);
+            return;
+        }
+        if (promoShown) {
+            logDiscoveryEvent(InAppUpdateDiscoveryEvent.SKIPPED_STARTUP_PROMO);
+            return;
+        }
+
+        Log.i(
+                TAG,
+                "checkAndStartUpdateFlow: Flexible update available -> showing discovery message.");
+        InAppUpdateMessageController.show(
+                mActivity, messageDispatcher, this::onDiscoveryMessageAccepted);
+        mIsDiscoveryMessageEnqueued = true;
+        logDiscoveryEvent(InAppUpdateDiscoveryEvent.PROMPTED);
+    }
+
+    /**
+     * Starts the flexible flow after a tap on the discovery message's "Update" button.
+     *
+     * <p>Play Core is queried again rather than reusing the metadata from the startup check. The
+     * message can wait in the queue long after that check, and the update may have started or
+     * finished through another window in the meantime.
+     */
+    private void onDiscoveryMessageAccepted() {
+        // A query started from the app menu may still be in flight. It starts the flow itself, so
+        // a second query would start the flow twice.
+        if (isDestroyedFinishingOrChangingConfigurations() || mIsFlowStarting) {
+            return;
+        }
+        // Makes the app menu item ignore taps until this query completes, as its own query does.
+        mIsFlowStarting = true;
+        getOrCreateAppUpdateManager()
+                .getAppUpdateInfo()
+                .addOnCompleteListener(_ -> mIsFlowStarting = false)
+                .addOnSuccessListener(
+                        mActivity,
+                        appUpdateInfo -> {
+                            if (isDestroyedFinishingOrChangingConfigurations()
+                                    || handleInstallStatus(appUpdateInfo)
+                                    || !isFlexibleUpdateAvailable(appUpdateInfo)) {
+                                return;
+                            }
+                            startFlow(appUpdateInfo, AppUpdateType.FLEXIBLE);
+                        })
+                .addOnFailureListener(
+                        mActivity,
+                        e -> {
+                            Log.w(
+                                    TAG,
+                                    "Failed to query AppUpdateInfo on message tap: %s",
+                                    e.getMessage(),
+                                    e);
+                        });
+    }
+
+    /** Records the outcome of a startup discovery check to UMA. */
+    private static void logDiscoveryEvent(@InAppUpdateDiscoveryEvent int event) {
+        RecordHistogram.recordEnumeratedHistogram(
+                HISTOGRAM_DISCOVERY_EVENT, event, InAppUpdateDiscoveryEvent.COUNT);
     }
 
     /** Records the outcome of an update download operation to UMA. */

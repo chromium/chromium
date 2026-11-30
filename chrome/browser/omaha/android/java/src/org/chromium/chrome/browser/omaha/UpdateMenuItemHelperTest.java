@@ -30,6 +30,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -86,7 +87,11 @@ public class UpdateMenuItemHelperTest {
         mFakeAppUpdateManager = new FakeAppUpdateManager(mActivity);
         mFakeAppUpdateManager.setUpdateAvailable(2);
         InAppUpdateController.setAppUpdateManagerForTesting(mFakeAppUpdateManager);
-        return new InAppUpdateController(mActivity, () -> null);
+        return new InAppUpdateController(
+                mActivity,
+                /* messageDispatcherSupplier= */ () -> null,
+                new OneshotSupplierImpl<>(),
+                /* snackbarManagerSupplier= */ () -> null);
     }
 
     private UpdateMenuItemHelper setAvailableUpdateStatus(String updateUrl) {

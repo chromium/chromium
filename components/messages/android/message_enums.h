@@ -167,6 +167,7 @@ enum class MessageIdentifier {
   RESURRECT_CHURNED_USERS = 81,
   EMAIL_VERIFICATION_ERROR = 82,
   EMAIL_VERIFICATION_LOADING = 83,
+  IN_APP_UPDATE = 84,
   // Insert new values before this line.
   COUNT
 };

@@ -186,6 +186,7 @@ chromium-metrics-reviews@google.com.
   <variant name=".GeneratedPasswordSaved"/>
   <variant name=".GlicWindowResized"/>
   <variant name=".ImmersivePlaybackConfirmation"/>
+  <variant name=".InAppUpdate"/>
   <variant name=".InstallableAmbientBadge"/>
   <variant name=".IntranetRedirect"/>
   <variant name=".KnownInterceptionDisclosure"/>
@@ -3112,17 +3113,36 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Android.InAppUpdate.Discovery.StalenessDays" units="days"
+<histogram name="Android.InAppUpdate.Discovery.Event"
+    enum="InAppUpdateDiscoveryEvent" expires_after="2027-03-10">
+  <owner>anunoy@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    Records whether Chrome for Android prompted the user about an available
+    in-app update, or why it did not. Recorded once per deferred startup check
+    in which Google Play offers a flexible update, with exactly one value per
+    check. Not recorded in the rare case where the update is started, for
+    example from the app menu, before the check completes. Prompted means the
+    discovery message was enqueued; it may become visible later (see
+    Android.Messages.TimeToFullyShow.InAppUpdate).
+  </summary>
+</histogram>
+
+<histogram name="Android.InAppUpdate.Discovery.StalenessDays2" units="days"
     expires_after="2027-03-10">
   <owner>anunoy@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     Records how many days the available update had been known to Google Play on
-    this device (AppUpdateInfo.clientVersionStalenessDays()) when an in-app
-    update discovery prompt was shown in Chrome for Android. Recorded at the
-    same point as the discovery prompt impression, and not recorded when Play
-    does not report staleness. Values of 91 days or more are recorded in the
-    overflow bucket.
+    this device (AppUpdateInfo.clientVersionStalenessDays()) in Chrome for
+    Android. Recorded once per deferred startup check that records
+    Android.InAppUpdate.Discovery.Event and for which Google Play reports the
+    update's staleness, before the staleness threshold and backoff are applied,
+    so that the full distribution is visible whatever threshold is configured.
+    Not recorded when Play reports no staleness; the total of
+    Android.InAppUpdate.Discovery.Event minus the total of this histogram is the
+    number of checks with unknown staleness. Values of 91 days or more are
+    recorded in the overflow bucket.
   </summary>
 </histogram>
 

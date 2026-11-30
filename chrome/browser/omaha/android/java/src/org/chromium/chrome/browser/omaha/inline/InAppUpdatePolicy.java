@@ -39,14 +39,15 @@ import java.util.concurrent.TimeUnit;
  * <p>Three throttles are tracked independently, because they answer different questions:
  *
  * <ul>
- *   <li><b>Discovery</b>: the user declined to download an available update.
+ *   <li><b>Discovery</b>: the discovery prompt was shown, or the user declined to download an
+ *       available update.
  *   <li><b>Restart</b>: the user declined to relaunch into an update already staged on the device.
  *   <li><b>Failure</b>: a download failed for reasons outside the user's control.
  * </ul>
  *
- * <p>Declining a download says nothing about whether the user wants to relaunch into an update that
- * is already downloaded, so the discovery throttle deliberately does not suppress the restart
- * prompt.
+ * <p>Seeing the discovery prompt or declining a download says nothing about whether the user wants
+ * to relaunch into an update that is already downloaded, so the discovery throttle deliberately
+ * does not suppress the restart prompt.
  */
 @NullMarked
 public final class InAppUpdatePolicy {
@@ -121,15 +122,20 @@ public final class InAppUpdatePolicy {
      */
     @VisibleForTesting static final int DEFAULT_BACKGROUND_RESTART_WINDOW_MINUTES = 2;
 
-    /** How long to wait before re-offering a download the user declined. */
+    /**
+     * How long to wait before offering a download again after the discovery prompt was shown or the
+     * user declined the download.
+     */
     @VisibleForTesting static final int DEFAULT_DISCOVERY_BACKOFF_HOURS = 24;
 
     /** How long to wait before re-offering a relaunch the user declined. */
     @VisibleForTesting static final int DEFAULT_RESTART_BACKOFF_HOURS = 24;
 
     /**
-     * How long to wait before retrying after a failed download. Shorter than the two user-declined
-     * backoffs, because a failure is a transient system condition rather than a stated preference.
+     * How long to wait before retrying after a failed download. Shorter than the discovery and
+     * restart backoffs, because a failure is a transient system condition rather than a stated
+     * preference. A failure does not shorten a discovery backoff that is already running because
+     * the prompt was shown, so that backoff can outlast this one.
      */
     @VisibleForTesting static final int DEFAULT_FAILURE_BACKOFF_HOURS = 6;
 
@@ -193,8 +199,9 @@ public final class InAppUpdatePolicy {
     }
 
     /**
-     * Returns whether Chrome may offer to download an available update. False if the user recently
-     * declined an offer, or if a download recently failed.
+     * Returns whether Chrome may offer to download an available update. False if the discovery
+     * prompt was shown recently, the user recently declined an offer, or a download recently
+     * failed.
      */
     public static boolean isDiscoveryPromptAllowed(Context context) {
         if (!isEligible(context)) {
@@ -204,7 +211,7 @@ public final class InAppUpdatePolicy {
                 PREF_KEY_DISCOVERY_BACKOFF,
                 PARAM_DISCOVERY_BACKOFF_HOURS,
                 DEFAULT_DISCOVERY_BACKOFF_HOURS)) {
-            Log.i(TAG, "Discovery prompt suppressed: user recently declined an update.");
+            Log.i(TAG, "Discovery prompt suppressed: recently shown or declined.");
             return false;
         }
         if (isBackoffActive(
@@ -278,8 +285,16 @@ public final class InAppUpdatePolicy {
     }
 
     /**
-     * Records that the user declined to download an update, whether by dismissing a discovery
-     * prompt, cancelling Play's consent dialog, or cancelling an in-progress download.
+     * Records that the discovery prompt was visible to the user. The prompt is not offered again
+     * until the discovery backoff has passed, whether or not the user acted on it.
+     */
+    static void recordDiscoveryPromptShown() {
+        writeTimestamp(PREF_KEY_DISCOVERY_BACKOFF);
+    }
+
+    /**
+     * Records that the user declined to download an update by cancelling Play's consent dialog or
+     * cancelling an in-progress download.
      */
     public static void recordUpdateDeclined() {
         writeTimestamp(PREF_KEY_DISCOVERY_BACKOFF);

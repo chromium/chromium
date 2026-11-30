@@ -1920,6 +1920,18 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/inline/InAppUpdateBackgroundRestartEvent.java:InAppUpdateBackgroundRestartEvent) -->
 
+<!-- LINT.IfChange(InAppUpdateDiscoveryEvent) -->
+
+<enum name="InAppUpdateDiscoveryEvent">
+  <int value="0" label="Prompted"/>
+  <int value="1" label="Skipped: Staleness unknown"/>
+  <int value="2" label="Skipped: Below staleness threshold"/>
+  <int value="3" label="Skipped: Backoff active"/>
+  <int value="4" label="Skipped: Startup promo shown"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/inline/InAppUpdateDiscoveryEvent.java:InAppUpdateDiscoveryEvent) -->
+
 <!-- LINT.IfChange(InAppUpdateDownloadResult) -->
 
 <enum name="InAppUpdateDownloadResult">
@@ -2134,6 +2146,7 @@ chromium-metrics-reviews@google.com.
   <int value="81" label="ResurrectChurnedUsers"/>
   <int value="82" label="EmailVerificationError"/>
   <int value="83" label="EmailVerificationLoading"/>
+  <int value="84" label="InAppUpdate"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/messages/android/message_enums.h:MessageIdentifier) -->

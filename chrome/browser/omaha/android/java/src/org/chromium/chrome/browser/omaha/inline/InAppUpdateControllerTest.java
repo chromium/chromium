@@ -10,8 +10,10 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -56,6 +58,7 @@ import org.robolectric.shadows.ShadowLooper;
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.TimeUtils;
+import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -65,7 +68,12 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.omaha.R;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.components.messages.MessageBannerProperties;
+import org.chromium.components.messages.MessageDispatcher;
+import org.chromium.components.messages.MessageIdentifier;
+import org.chromium.components.messages.PrimaryActionClickBehavior;
 import org.chromium.gms.ChromiumPlayServicesAvailability;
+import org.chromium.ui.modelutil.PropertyModel;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -73,7 +81,8 @@ import java.util.function.Consumer;
 
 /**
  * Sociable module-level tests for the in-app update flow, testing {@link InAppUpdateController},
- * {@link InAppUpdateSnackbarController}, and {@link InAppUpdatePolicy} interactions.
+ * {@link InAppUpdateMessageController}, {@link InAppUpdateSnackbarController}, and {@link
+ * InAppUpdatePolicy} interactions.
  */
 @RunWith(BaseRobolectricTestRunner.class)
 public class InAppUpdateControllerTest {
@@ -85,14 +94,19 @@ public class InAppUpdateControllerTest {
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
+    @Mock private MessageDispatcher mMessageDispatcher;
     @Mock private SnackbarManager mSnackbarManager;
     @Mock private InAppUpdateRestartScheduler mMockRestartScheduler;
+    @Captor private ArgumentCaptor<PropertyModel> mMessageModelCaptor;
     @Captor private ArgumentCaptor<Snackbar> mSnackbarCaptor;
     @Captor private ArgumentCaptor<OnSuccessListener<AppUpdateInfo>> mUpdateInfoSuccessCaptor;
 
     private ActivityController<Activity> mActivityController;
     private Activity mActivity;
     private FakeAppUpdateManager mFakeAppUpdateManager;
+    // Outcome of the startup promo flow, or null while the flow has not finished.
+    private Boolean mStartupPromoShown = false;
+    private OneshotSupplierImpl<Boolean> mPromoShownSupplier;
 
     @Before
     public void setUp() {
@@ -125,7 +139,29 @@ public class InAppUpdateControllerTest {
     }
 
     private InAppUpdateController createController(Activity activity) {
-        return new InAppUpdateController(activity, () -> mSnackbarManager);
+        mPromoShownSupplier = new OneshotSupplierImpl<>();
+        if (mStartupPromoShown != null) {
+            mPromoShownSupplier.set(mStartupPromoShown);
+        }
+        return new InAppUpdateController(
+                activity, () -> mMessageDispatcher, mPromoShownSupplier, () -> mSnackbarManager);
+    }
+
+    /** Runs the startup check with an update available and returns the enqueued message. */
+    private PropertyModel showDiscoveryMessage(InAppUpdateController controller) {
+        clearInvocations(mMessageDispatcher);
+        setupUpdateAvailable();
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+        verify(mMessageDispatcher)
+                .enqueueWindowScopedMessage(mMessageModelCaptor.capture(), eq(false));
+        return mMessageModelCaptor.getValue();
+    }
+
+    /** Taps the "Update" button of the discovery message. */
+    private static void tapDiscoveryMessageAction(PropertyModel model) {
+        int behavior = model.get(MessageBannerProperties.ON_PRIMARY_ACTION).get();
+        assertEquals(PrimaryActionClickBehavior.DISMISS_IMMEDIATELY, behavior);
     }
 
     private void setupUpdateAvailable() {
@@ -289,18 +325,333 @@ public class InAppUpdateControllerTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
-    public void testCheckAndStartUpdateFlow_updateAvailable_doesNotShowSnackbarOrStartFlow() {
+    public void testCheckAndStartUpdateFlow_updateAvailable_showsDiscoveryMessage() {
         setupUpdateAvailable();
         mFakeAppUpdateManager.setClientVersionStalenessDays(5);
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_STALENESS_DAYS, 5)
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT,
+                                InAppUpdateDiscoveryEvent.PROMPTED)
+                        .build();
 
         InAppUpdateController controller = createController();
         controller.checkAndStartUpdateFlow();
         ShadowLooper.idleMainLooper();
 
+        watcher.assertExpected();
+        verify(mMessageDispatcher)
+                .enqueueWindowScopedMessage(mMessageModelCaptor.capture(), eq(false));
+        PropertyModel model = mMessageModelCaptor.getValue();
+        assertEquals(
+                MessageIdentifier.IN_APP_UPDATE,
+                model.get(MessageBannerProperties.MESSAGE_IDENTIFIER));
+        assertEquals(
+                mActivity.getString(R.string.in_app_update_discovery_title),
+                model.get(MessageBannerProperties.TITLE));
+        assertEquals(
+                mActivity.getString(R.string.in_app_update_discovery_action),
+                model.get(MessageBannerProperties.PRIMARY_BUTTON_TEXT));
+        assertEquals(R.drawable.ic_chrome, model.get(MessageBannerProperties.ICON_RESOURCE_ID));
+        // Enqueuing the message does not start the Play flow or the discovery backoff.
         assertNull(mFakeAppUpdateManager.getTypeForUpdateInProgress());
-        verify(mSnackbarManager, never()).showSnackbar(any());
         assertNull(controller.getInstallListenerForTesting());
-        assertNull(controller.getRestartSnackbarControllerForTesting());
+        assertTrue(InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity));
+        verify(mSnackbarManager, never()).showSnackbar(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testCheckAndStartUpdateFlow_nullMessageDispatcher_doesNotShowDiscoveryMessage() {
+        setupUpdateAvailable();
+        mFakeAppUpdateManager.setClientVersionStalenessDays(5);
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_STALENESS_DAYS)
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT)
+                        .build();
+
+        OneshotSupplierImpl<Boolean> promoShownSupplier = new OneshotSupplierImpl<>();
+        promoShownSupplier.set(false);
+        InAppUpdateController controller =
+                new InAppUpdateController(
+                        mActivity,
+                        /* messageDispatcherSupplier= */ () -> null,
+                        promoShownSupplier,
+                        () -> mSnackbarManager);
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testCheckAndStartUpdateFlow_startupPromoShown_doesNotShowDiscoveryMessage() {
+        setupUpdateAvailable();
+        mStartupPromoShown = true;
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT,
+                        InAppUpdateDiscoveryEvent.SKIPPED_STARTUP_PROMO);
+
+        InAppUpdateController controller = createController();
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        verify(mMessageDispatcher, never()).enqueueWindowScopedMessage(any(), anyBoolean());
+        // Yielding to a promo is not a decline, so the message is offered the next time Chrome
+        // starts.
+        assertTrue(InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testCheckAndStartUpdateFlow_waitsForStartupPromoFlow() {
+        setupUpdateAvailable();
+        mStartupPromoShown = null;
+
+        InAppUpdateController controller = createController();
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+        verify(mMessageDispatcher, never()).enqueueWindowScopedMessage(any(), anyBoolean());
+
+        mPromoShownSupplier.set(false);
+        ShadowLooper.idleMainLooper();
+        verify(mMessageDispatcher).enqueueWindowScopedMessage(any(), eq(false));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testCheckAndStartUpdateFlow_updateInProgress_doesNotShowDiscoveryMessage() {
+        setupUpdateAvailable();
+        mFakeAppUpdateManager.setClientVersionStalenessDays(5);
+        mStartupPromoShown = null;
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_STALENESS_DAYS)
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT)
+                        .build();
+
+        InAppUpdateController controller = createController();
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+        // The user starts the download from the app menu before the startup promo flow finishes.
+        startFlexibleDownload(controller);
+        mPromoShownSupplier.set(false);
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        verify(mMessageDispatcher, never()).enqueueWindowScopedMessage(any(), anyBoolean());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testCheckAndStartUpdateFlow_discoveryThrottled_doesNotShowDiscoveryMessage() {
+        setupUpdateAvailable();
+        InAppUpdatePolicy.recordUpdateDeclined();
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT,
+                        InAppUpdateDiscoveryEvent.SKIPPED_BACKOFF);
+
+        InAppUpdateController controller = createController();
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        verify(mMessageDispatcher, never()).enqueueWindowScopedMessage(any(), anyBoolean());
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_WITH_MIN_STALENESS_3_DAYS)
+    public void testCheckAndStartUpdateFlow_belowStalenessThreshold_doesNotShowDiscoveryMessage() {
+        setupUpdateAvailable();
+        mFakeAppUpdateManager.setClientVersionStalenessDays(2);
+        // The staleness is recorded for updates below the threshold too, so that the histogram
+        // shows the whole distribution.
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_STALENESS_DAYS, 2)
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT,
+                                InAppUpdateDiscoveryEvent.SKIPPED_BELOW_STALENESS_THRESHOLD)
+                        .build();
+
+        InAppUpdateController controller = createController();
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        verify(mMessageDispatcher, never()).enqueueWindowScopedMessage(any(), anyBoolean());
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_WITH_MIN_STALENESS_3_DAYS)
+    public void testCheckAndStartUpdateFlow_stalenessUnknown_doesNotShowDiscoveryMessage() {
+        setupUpdateAvailable();
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_STALENESS_DAYS)
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT,
+                                InAppUpdateDiscoveryEvent.SKIPPED_STALENESS_UNKNOWN)
+                        .build();
+
+        InAppUpdateController controller = createController();
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        verify(mMessageDispatcher, never()).enqueueWindowScopedMessage(any(), anyBoolean());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testCheckAndStartUpdateFlow_typeNotAllowed_doesNotShowDiscoveryMessage() {
+        AppUpdateInfo mockInfo = mock(AppUpdateInfo.class);
+        when(mockInfo.installStatus()).thenReturn(InstallStatus.UNKNOWN);
+        when(mockInfo.updateAvailability()).thenReturn(UpdateAvailability.UPDATE_AVAILABLE);
+        when(mockInfo.isUpdateTypeAllowed(any())).thenReturn(false);
+        AppUpdateManager mockManager = mock(AppUpdateManager.class);
+        when(mockManager.getAppUpdateInfo()).thenReturn(Tasks.forResult(mockInfo));
+        InAppUpdateController.setAppUpdateManagerForTesting(mockManager);
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT)
+                        .build();
+
+        InAppUpdateController controller = createController();
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        verify(mMessageDispatcher, never()).enqueueWindowScopedMessage(any(), anyBoolean());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testOnResume_updateAvailable_doesNotShowDiscoveryMessage() {
+        // The message is offered once per startup, not each time Chrome returns to the
+        // foreground.
+        setupUpdateAvailable();
+
+        InAppUpdateController controller = createController();
+        controller.onResume();
+        ShadowLooper.idleMainLooper();
+
+        verify(mMessageDispatcher, never()).enqueueWindowScopedMessage(any(), anyBoolean());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testDiscoveryMessage_primaryAction_startsFlexibleFlow() {
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        InAppUpdateController.HISTOGRAM_DOWNLOAD_RESULT,
+                        InAppUpdateController.DownloadResult.FLOW_STARTED);
+
+        InAppUpdateController controller = createController();
+        PropertyModel model = showDiscoveryMessage(controller);
+        tapDiscoveryMessageAction(model);
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        assertEquals(
+                Integer.valueOf(AppUpdateType.FLEXIBLE),
+                mFakeAppUpdateManager.getTypeForUpdateInProgress());
+        assertTrue(InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity));
+    }
+
+    // The discovery message and the app menu item each query Play before starting the flow. While
+    // one query is in flight, a tap on the other is ignored so that the flow is started once.
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testDiscoveryMessage_primaryActionWhileMenuQueryPending_doesNotQueryAgain() {
+        InAppUpdateController controller = createController();
+        PropertyModel model = showDiscoveryMessage(controller);
+        PendingAppUpdateInfoFixture fixture = setupPendingAppUpdateInfoQuery();
+
+        controller.onMenuItemClicked(null);
+        tapDiscoveryMessageAction(model);
+
+        verify(fixture.mMockManager, times(1)).getAppUpdateInfo();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testOnMenuItemClicked_whileDiscoveryMessageQueryPending_doesNotQueryAgain() {
+        InAppUpdateController controller = createController();
+        PropertyModel model = showDiscoveryMessage(controller);
+        PendingAppUpdateInfoFixture fixture = setupPendingAppUpdateInfoQuery();
+
+        tapDiscoveryMessageAction(model);
+        controller.onMenuItemClicked(null);
+
+        verify(fixture.mMockManager, times(1)).getAppUpdateInfo();
+
+        // Once the query completes, the app menu item responds to taps again.
+        fixture.mCompleteCaptor.getValue().onComplete(fixture.mMockTask);
+        controller.onMenuItemClicked(null);
+
+        verify(fixture.mMockManager, times(2)).getAppUpdateInfo();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testDiscoveryMessage_primaryActionAfterDownloadStarted_doesNotStartFlowAgain() {
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DOWNLOAD_RESULT)
+                        .build();
+
+        InAppUpdateController controller = createController();
+        PropertyModel model = showDiscoveryMessage(controller);
+        // The download starts by another route while the message waits in the queue.
+        setupUpdateDownloading();
+        tapDiscoveryMessageAction(model);
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        assertNotNull(controller.getInstallListenerForTesting());
+        assertTrue(InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testDiscoveryMessage_visible_startsDiscoveryBackoff() {
+        InAppUpdateController controller = createController();
+        PropertyModel model = showDiscoveryMessage(controller);
+
+        // A message that is still waiting in the queue, for example behind the tab switcher, does
+        // not use up the backoff period.
+        model.get(MessageBannerProperties.ON_FULLY_VISIBLE).onResult(false);
+        assertTrue(InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity));
+
+        // Once the user could see it, the backoff starts whether or not they act on it.
+        model.get(MessageBannerProperties.ON_FULLY_VISIBLE).onResult(true);
+        assertFalse(InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testDestroy_leavesDiscoveryMessageToMessageFramework() {
+        InAppUpdateController controller = createController();
+        PropertyModel model = showDiscoveryMessage(controller);
+
+        controller.destroy();
+        // A tap that arrives after teardown is ignored.
+        tapDiscoveryMessageAction(model);
+        ShadowLooper.idleMainLooper();
+
+        verify(mMessageDispatcher, never()).dismissMessage(any(), anyInt());
+        assertNull(mFakeAppUpdateManager.getTypeForUpdateInProgress());
+        assertTrue(InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity));
     }
 
     @Test
@@ -328,7 +679,12 @@ public class InAppUpdateControllerTest {
     public void testCheckAndStartUpdateFlow_nullSnackbarManager_doesNothing() {
         setupUpdateDownloaded();
 
-        InAppUpdateController controller = new InAppUpdateController(mActivity, () -> null);
+        InAppUpdateController controller =
+                new InAppUpdateController(
+                        mActivity,
+                        () -> mMessageDispatcher,
+                        new OneshotSupplierImpl<>(),
+                        /* snackbarManagerSupplier= */ () -> null);
         controller.checkAndStartUpdateFlow();
         ShadowLooper.idleMainLooper();
 

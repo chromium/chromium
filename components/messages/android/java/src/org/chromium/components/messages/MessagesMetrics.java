@@ -244,6 +244,8 @@ public class MessagesMetrics {
                 return "EmailVerificationError";
             case MessageIdentifier.EMAIL_VERIFICATION_LOADING:
                 return "EmailVerificationLoading";
+            case MessageIdentifier.IN_APP_UPDATE:
+                return "InAppUpdate";
             default:
                 return "Unknown";
         }
