@@ -256,6 +256,13 @@ void FamilyLinkSettingsService::SetLocalSetting(std::string_view key,
   InformSubscribers();
 }
 
+void FamilyLinkSettingsService::SetLocalSettings(base::DictValue settings) {
+  for (auto [key, value] : settings) {
+    local_settings_.Set(key, std::move(value));
+  }
+  InformSubscribers();
+}
+
 void FamilyLinkSettingsService::RemoveLocalSetting(std::string_view key) {
   local_settings_.Remove(key);
   InformSubscribers();

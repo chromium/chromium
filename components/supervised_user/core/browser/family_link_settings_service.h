@@ -167,6 +167,9 @@ class FamilyLinkSettingsService : public KeyedService,
   void SetLocalSetting(std::string_view key, base::Value value);
   void SetLocalSetting(std::string_view key, base::DictValue dict);
 
+  // Sets all settings in `settings` atomically, notifying subscribers once.
+  void SetLocalSettings(base::DictValue settings);
+
   // Removes the setting for `key`.
   void RemoveLocalSetting(std::string_view key);
 

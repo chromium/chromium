@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/values.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_notifier_impl.h"
 #include "components/prefs/pref_service.h"
@@ -342,18 +343,22 @@ void SupervisedUserTestEnvironment::SetWebFilterType(
     WebFilterType web_filter_type,
     FamilyLinkSettingsService& settings_service) {
   switch (web_filter_type) {
-    case WebFilterType::kAllowAllSites:
-      settings_service.SetLocalSetting(
-          kContentPackDefaultFilteringBehavior,
-          base::Value(static_cast<int>(FilteringBehavior::kAllow)));
-      settings_service.SetLocalSetting(kSafeSitesEnabled, base::Value(false));
+    case WebFilterType::kAllowAllSites: {
+      base::DictValue settings;
+      settings.Set(kContentPackDefaultFilteringBehavior,
+                   static_cast<int>(FilteringBehavior::kAllow));
+      settings.Set(kSafeSitesEnabled, false);
+      settings_service.SetLocalSettings(std::move(settings));
       break;
-    case WebFilterType::kTryToBlockMatureSites:
-      settings_service.SetLocalSetting(
-          kContentPackDefaultFilteringBehavior,
-          base::Value(static_cast<int>(FilteringBehavior::kAllow)));
-      settings_service.SetLocalSetting(kSafeSitesEnabled, base::Value(true));
+    }
+    case WebFilterType::kTryToBlockMatureSites: {
+      base::DictValue settings;
+      settings.Set(kContentPackDefaultFilteringBehavior,
+                   static_cast<int>(FilteringBehavior::kAllow));
+      settings.Set(kSafeSitesEnabled, true);
+      settings_service.SetLocalSettings(std::move(settings));
       break;
+    }
     case WebFilterType::kCertainSites:
       settings_service.SetLocalSetting(
           kContentPackDefaultFilteringBehavior,
