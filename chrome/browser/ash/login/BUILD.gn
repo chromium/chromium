@@ -679,6 +679,7 @@ source_set("unit_tests") {
     "app_mode:unit_tests",
     "demo_mode:unit_tests",
     "enrollment:unit_tests",
+    "extensions:unit_tests",
     "fjord_oobe:unit_tests",
     "lock:unit_tests",
     "oobe_quick_start:unit_tests",

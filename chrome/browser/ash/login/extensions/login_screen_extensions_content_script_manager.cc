@@ -5,10 +5,9 @@
 #include "chrome/browser/ash/login/extensions/login_screen_extensions_content_script_manager.h"
 
 #include "base/check.h"
-#include "base/check_is_test.h"
 #include "base/functional/bind.h"
+#include "base/logging.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/browser_context.h"
 #include "extensions/browser/disable_reason.h"
@@ -17,35 +16,52 @@
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/manifest_handlers/content_scripts_handler.h"
-#include "url/gurl.h"
+#include "extensions/common/url_pattern.h"
+#include "extensions/common/user_script.h"
 
 namespace ash {
 
 namespace {
 
-// URL which is allowlisted to be matched by login screen extension's content
-// scripts.
-constexpr char kImprivataContentScriptURL[] =
-    "https://idp.cloud.imprivata.com/";
+// URL pattern that all login screen extension content scripts must be strictly
+// contained within.
+constexpr char kImprivataContentScriptPattern[] =
+    "https://*.cloud.imprivata.com/*";
 
 }  // namespace
 
 LoginScreenExtensionsContentScriptManager::
-    LoginScreenExtensionsContentScriptManager(Profile* signin_original_profile)
-    : signin_original_profile_(signin_original_profile),
-      extension_system_(
-          extensions::ExtensionSystem::Get(signin_original_profile_)) {
-  CHECK(signin_original_profile_, base::NotFatalUntil::M160);
+    LoginScreenExtensionsContentScriptManager(Profile* original_profile)
+    : original_profile_(original_profile),
+      extension_system_(extensions::ExtensionSystem::Get(original_profile_)) {
+  CHECK(original_profile_, base::NotFatalUntil::M160);
   CHECK(extension_system_, base::NotFatalUntil::M160);
 
   auto* const extension_registry =
-      extensions::ExtensionRegistry::Get(signin_original_profile_);
+      extensions::ExtensionRegistry::Get(original_profile_);
   CHECK(extension_registry, base::NotFatalUntil::M160);
   extension_registry_observation_.Observe(extension_registry);
 }
 
 LoginScreenExtensionsContentScriptManager::
     ~LoginScreenExtensionsContentScriptManager() = default;
+
+// static
+bool LoginScreenExtensionsContentScriptManager::IsContentScriptAllowed(
+    const extensions::UserScript& script) {
+  if (script.url_patterns().is_empty()) {
+    return false;
+  }
+
+  const URLPattern allowed_pattern(URLPattern::SCHEME_HTTPS,
+                                   kImprivataContentScriptPattern);
+  for (const URLPattern& pattern : script.url_patterns()) {
+    if (pattern.match_all_urls() || !allowed_pattern.Contains(pattern)) {
+      return false;
+    }
+  }
+  return true;
+}
 
 void LoginScreenExtensionsContentScriptManager::Shutdown() {
   extension_registry_observation_.Reset();
@@ -55,12 +71,13 @@ void LoginScreenExtensionsContentScriptManager::Shutdown() {
 void LoginScreenExtensionsContentScriptManager::OnExtensionLoaded(
     content::BrowserContext* browser_context,
     const extensions::Extension* extension) {
-  if (!extension->is_login_screen_extension())
+  if (!extension->is_login_screen_extension()) {
     return;
+  }
 
   for (const std::unique_ptr<extensions::UserScript>& script :
        extensions::ContentScriptsInfo::GetContentScripts(extension)) {
-    if (!script->MatchesURL(GURL(kImprivataContentScriptURL))) {
+    if (!IsContentScriptAllowed(*script)) {
       LOG(WARNING) << "Disabling extension: " << extension->id() << " / "
                    << extension->name()
                    << " because it is using disallowed content scripts.";

@@ -35,6 +35,18 @@ static_library("extensions") {
   ]
 }
 
+source_set("unit_tests") {
+  testonly = true
+
+  sources = [ "login_screen_extensions_content_script_manager_unittest.cc" ]
+
+  deps = [
+    ":extensions",
+    "//extensions/common",
+    "//testing/gtest",
+  ]
+}
+
 source_set("browser_tests") {
   testonly = true
 
@@ -49,6 +61,8 @@ source_set("browser_tests") {
     ":extensions",
     "//ash/constants",
     "//base",
+    "//base/test:test_support",
+    "//chrome/browser:browser_process",
     "//chrome/browser/ash/extensions",
     "//chrome/browser/ash/login/lock:test_support",
     "//chrome/browser/ash/login/test:test_support",

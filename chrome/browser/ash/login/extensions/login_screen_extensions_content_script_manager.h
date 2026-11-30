@@ -17,26 +17,28 @@
 class Profile;
 
 namespace extensions {
-class ExtensionService;
 class ExtensionSystem;
+class UserScript;
 }  // namespace extensions
 
 namespace ash {
 
-// Verifies the content script login screen extensions set, and disables the
-// extensions that load content scripts matching non-allowlisted URLs.
+// Verifies the content script patterns set by login screen extensions, and
+// disables extensions that declare content scripts matching non-allowlisted
+// URLs.
 class LoginScreenExtensionsContentScriptManager final
     : public KeyedService,
       public extensions::ExtensionRegistryObserver {
  public:
-  explicit LoginScreenExtensionsContentScriptManager(
-      Profile* signin_original_profile);
+  explicit LoginScreenExtensionsContentScriptManager(Profile* original_profile);
 
   LoginScreenExtensionsContentScriptManager(
       const LoginScreenExtensionsContentScriptManager&) = delete;
   LoginScreenExtensionsContentScriptManager& operator=(
       const LoginScreenExtensionsContentScriptManager&) = delete;
   ~LoginScreenExtensionsContentScriptManager() override;
+
+  static bool IsContentScriptAllowed(const extensions::UserScript& script);
 
   // KeyedService:
   void Shutdown() override;
@@ -46,12 +48,11 @@ class LoginScreenExtensionsContentScriptManager final
                          const extensions::Extension* extension) override;
 
  private:
-  extensions::ExtensionService* GetExtensionService();
   void DisableExtension(content::BrowserContext* browser_context,
                         const extensions::ExtensionId& extension_id);
 
   // Unowned pointers:
-  raw_ptr<Profile> const signin_original_profile_;
+  raw_ptr<Profile> const original_profile_;
   raw_ptr<extensions::ExtensionSystem> const extension_system_;
 
   base::ScopedObservation<extensions::ExtensionRegistry,

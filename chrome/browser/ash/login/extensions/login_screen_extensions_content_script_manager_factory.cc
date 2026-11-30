@@ -48,13 +48,15 @@ std::unique_ptr<KeyedService> LoginScreenExtensionsContentScriptManagerFactory::
     BuildServiceInstanceForBrowserContext(
         content::BrowserContext* context) const {
   Profile* profile = Profile::FromBrowserContext(context);
-  if (!profile)
-    return nullptr;
-  if (!ash::IsSigninBrowserContext(profile)) {
-    // The manager should only be created for the sign-in profile.
+  if (!profile) {
     return nullptr;
   }
-  return std::make_unique<LoginScreenExtensionsContentScriptManager>(profile);
+  // The manager should only be created for the sign-in or the lock profile.
+  if (ash::IsSigninBrowserContext(profile) ||
+      ash::IsLockScreenBrowserContext(profile)) {
+    return std::make_unique<LoginScreenExtensionsContentScriptManager>(profile);
+  }
+  return nullptr;
 }
 
 bool LoginScreenExtensionsContentScriptManagerFactory::
