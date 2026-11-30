@@ -6,5 +6,6 @@ found in the LICENSE file.
 -->
 
 <resources>
+  <item type="id" name="history_page_recycler_view" />
   <item type="id" name="navigation_recycler_view" />
 </resources>

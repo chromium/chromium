@@ -14,7 +14,6 @@ found in the LICENSE file.
     <item name="custom_tab_bottom_bar_wrapper" type="id"/>
     <item name="foreground_drawable" type="id"/>
     <item name="fre_pager" type="id"/>
-    <item name="history_page_recycler_view" type="id"/>
     <item name="refine_view_id" type="id"/>
     <item name="tabswitcher_multiple_drawable" type="id"/>
     <item name="tabswitcher_single_drawable" type="id"/>

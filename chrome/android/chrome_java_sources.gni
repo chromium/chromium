@@ -740,8 +740,6 @@ chrome_java_sources = [
   "java/src/org/chromium/chrome/browser/gesturenav/TabbedSheetDelegate.java",
   "java/src/org/chromium/chrome/browser/handoff/HandoffController.java",
   "java/src/org/chromium/chrome/browser/history/HistoryActivity.java",
-  "java/src/org/chromium/chrome/browser/history/HistoryAdapter.java",
-  "java/src/org/chromium/chrome/browser/history/HistoryContentManager.java",
   "java/src/org/chromium/chrome/browser/history/HistoryManager.java",
   "java/src/org/chromium/chrome/browser/history/HistoryManagerUtils.java",
   "java/src/org/chromium/chrome/browser/history/HistoryPage.java",

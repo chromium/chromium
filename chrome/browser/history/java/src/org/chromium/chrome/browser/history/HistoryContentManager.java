@@ -29,7 +29,6 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
@@ -82,18 +81,21 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
     public interface Observer {
         /**
          * Called after the content view was scrolled.
+         *
          * @param loadedMore A boolean indicating if more items were loaded.
          */
         void onScrolledCallback(boolean loadedMore);
 
         /**
          * Called after a user clicked on a HistoryItem.
+         *
          * @param item The item that has been clicked.
          */
         void onItemClicked(HistoryItem item);
 
         /**
          * Called after a user removed this HistoryItem.
+         *
          * @param item The item that has been removed.
          */
         void onItemRemoved(HistoryItem item);
@@ -732,19 +734,17 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
         return false;
     }
 
-    /**
-     * @return The RecyclerView for this HistoryContentManager.
-     */
+    /** Returns the {@link RecyclerView} for this {@link HistoryContentManager}. */
     public RecyclerView getRecyclerView() {
         return mRecyclerView;
     }
 
-    /** @return The HistoryAdapter for this HistoryContentManager. */
+    /** Returns the {@link HistoryAdapter} for this {@link HistoryContentManager}. */
     public HistoryAdapter getAdapter() {
         return mHistoryAdapter;
     }
 
-    /** @return The Context for the associated history view. */
+    /** Returns the {@link Context} for the associated history view. */
     public Context getContext() {
         return mActivity;
     }
@@ -782,7 +782,9 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
         return mIsScrollToLoadDisabled;
     }
 
-    /** @return The ViewHolder for the HistoryItem. */
+    /**
+     * @return The ViewHolder for the HistoryItem.
+     */
     ViewHolder getHistoryItemViewHolder(View v) {
         return new SelectableItemViewHolder<>(v, mSelectionDelegate);
     }
@@ -817,21 +819,24 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
 
     /**
      * Sets the selectable item mode. Items only selectable if they have a SelectableItemViewHolder.
+     *
      * @param active Whether the selection mode is on or not.
      */
     public void setSelectionActive(boolean active) {
         mHistoryAdapter.setSelectionActive(active);
     }
 
-    /** @param shouldShow Whether the privacy disclaimers should be shown, if available. */
+    /**
+     * @param shouldShow Whether the privacy disclaimers should be shown, if available.
+     */
     public void updatePrivacyDisclaimers(boolean shouldShow) {
         mShouldShowPrivacyDisclaimers = shouldShow;
         mHistoryAdapter.setPrivacyDisclaimer();
     }
 
     /**
-     * @return True if the available privacy disclaimers should be shown.
-     * Note that this may return true even if there are currently no privacy disclaimers.
+     * @return True if the available privacy disclaimers should be shown. Note that this may return
+     *     true even if there are currently no privacy disclaimers.
      */
     boolean getShouldShowPrivacyDisclaimersIfAvailable() {
         return mShouldShowPrivacyDisclaimers;
@@ -842,7 +847,9 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
         mObserver.onPrivacyDisclaimerHasChanged();
     }
 
-    /** @return True if any privacy disclaimer should be visible, false otherwise. */
+    /**
+     * @return True if any privacy disclaimer should be visible, false otherwise.
+     */
     boolean hasPrivacyDisclaimers() {
         return mHistoryAdapter.hasPrivacyDisclaimers();
     }
@@ -986,7 +993,9 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
         return mIsIncognito;
     }
 
-    /** @return The total number of history items in the content view. */
+    /**
+     * @return The total number of history items in the content view.
+     */
     public int getItemCount() {
         return mHistoryAdapter.getItemCount();
     }
@@ -994,6 +1003,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
     /**
      * Adds the HistoryItem to the list of items being removed and removes it from the adapter. The
      * removal will not be committed until #removeItems() is called.
+     *
      * @param item The item to mark for removal.
      */
     public void markItemForRemoval(HistoryItem item) {
@@ -1187,7 +1197,9 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
         ResettersForTesting.register(() -> sProviderForTests = null);
     }
 
-    /** @param isScrollToLoadDisabled Whether scrolling to load is disabled for tests. */
+    /**
+     * @param isScrollToLoadDisabled Whether scrolling to load is disabled for tests.
+     */
     public static void setScrollToLoadDisabledForTesting(boolean isScrollToLoadDisabled) {
         sIsScrollToLoadDisabledForTests = isScrollToLoadDisabled;
         ResettersForTesting.register(() -> sIsScrollToLoadDisabledForTests = null);

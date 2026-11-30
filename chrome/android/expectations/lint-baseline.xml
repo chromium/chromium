@@ -282,8 +282,8 @@
         errorLine1="        notifyDataSetChanged();"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="../../chrome/android/java/src/org/chromium/chrome/browser/history/HistoryAdapter.java"
-            line="243"
+            file="../../chrome/browser/history/java/src/org/chromium/chrome/browser/history/HistoryAdapter.java"
+            line="242"
             column="9"/>
     </issue>
 
