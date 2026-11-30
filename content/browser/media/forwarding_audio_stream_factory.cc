@@ -76,7 +76,7 @@ ForwardingAudioStreamFactory::Core::AsWeakPtr() {
 }
 
 void ForwardingAudioStreamFactory::Core::CreateInputStream(
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id,
     const base::UnguessableToken& session_id,
     const std::string& device_id,
@@ -93,8 +93,7 @@ void ForwardingAudioStreamFactory::Core::CreateInputStream(
   inputs_
       .emplace(
           broker_factory_->CreateAudioInputStreamBroker(
-              ChildProcessId::FromUnsafeValue(render_process_id),
-              render_frame_id, device_id, params, group_id_,
+              render_process_id, render_frame_id, device_id, params, group_id_,
               shared_memory_count, enable_agc, std::move(processing_config),
               base::BindOnce(&ForwardingAudioStreamFactory::Core::RemoveInput,
                              base::Unretained(this)),
@@ -116,7 +115,7 @@ void ForwardingAudioStreamFactory::Core::AssociateInputAndOutputForAec(
 }
 
 void ForwardingAudioStreamFactory::Core::CreateOutputStream(
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id,
     const GlobalRenderFrameHostToken& main_frame_token,
     const std::string& device_id,
@@ -127,8 +126,8 @@ void ForwardingAudioStreamFactory::Core::CreateOutputStream(
   // |this| owns |outputs_|, so Unretained is safe.
   outputs_
       .insert(broker_factory_->CreateAudioOutputStreamBroker(
-          ChildProcessId::FromUnsafeValue(render_process_id), render_frame_id,
-          main_frame_token, ++stream_id_counter_, device_id, params, group_id_,
+          render_process_id, render_frame_id, main_frame_token,
+          ++stream_id_counter_, device_id, params, group_id_,
           base::BindOnce(&ForwardingAudioStreamFactory::Core::RemoveOutput,
                          base::Unretained(this)),
           std::move(client)))
@@ -137,7 +136,7 @@ void ForwardingAudioStreamFactory::Core::CreateOutputStream(
 }
 
 void ForwardingAudioStreamFactory::Core::CreateLoopbackStream(
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id,
     const base::UnguessableToken& session_id,
     AudioStreamBroker::LoopbackSource* loopback_source,
@@ -157,9 +156,8 @@ void ForwardingAudioStreamFactory::Core::CreateLoopbackStream(
   inputs_
       .emplace(
           broker_factory_->CreateAudioLoopbackStreamBroker(
-              ChildProcessId::FromUnsafeValue(render_process_id),
-              render_frame_id, loopback_source, params, shared_memory_count,
-              mute_source,
+              render_process_id, render_frame_id, loopback_source, params,
+              shared_memory_count, mute_source,
               base::BindOnce(&ForwardingAudioStreamFactory::Core::RemoveInput,
                              base::Unretained(this)),
               std::move(renderer_factory_client)),
@@ -346,12 +344,11 @@ void ForwardingAudioStreamFactory::RenderFrameDeleted(
   // Unretained is safe since the destruction of |core_| will be posted to the
   // IO thread later.
   GetIOThreadTaskRunner({})->PostTask(
-      FROM_HERE,
-      base::BindOnce(&Core::CleanupOrReparentStreamsBelongingTo,
-                     base::Unretained(core_.get()),
-                     render_frame_host->GetProcess()->GetDeprecatedID(),
-                     render_frame_host->GetRoutingID(),
-                     fallback_render_frame_id));
+      FROM_HERE, base::BindOnce(&Core::CleanupOrReparentStreamsBelongingTo,
+                                base::Unretained(core_.get()),
+                                render_frame_host->GetProcess()->GetID(),
+                                render_frame_host->GetRoutingID(),
+                                fallback_render_frame_id));
 }
 
 void ForwardingAudioStreamFactory::OverrideAudioStreamFactoryBinderForTesting(
@@ -360,7 +357,7 @@ void ForwardingAudioStreamFactory::OverrideAudioStreamFactoryBinderForTesting(
 }
 
 void ForwardingAudioStreamFactory::Core::CleanupOrReparentStreamsBelongingTo(
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id,
     std::optional<int> fallback_render_frame_id) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M160);
@@ -371,16 +368,14 @@ void ForwardingAudioStreamFactory::Core::CleanupOrReparentStreamsBelongingTo(
 
   auto match_rfh = [render_process_id,
                     render_frame_id](const auto& pair) -> bool {
-    return pair.first->render_process_id() ==
-               ChildProcessId::FromUnsafeValue(render_process_id) &&
+    return pair.first->render_process_id() == render_process_id &&
            pair.first->render_frame_id() == render_frame_id;
   };
 
   auto match_or_reparent_output =
       [render_process_id, render_frame_id, fallback_render_frame_id](
           const std::unique_ptr<AudioStreamBroker>& broker) -> bool {
-    if (broker->render_process_id() !=
-            ChildProcessId::FromUnsafeValue(render_process_id) ||
+    if (broker->render_process_id() != render_process_id ||
         broker->render_frame_id() != render_frame_id) {
       return false;
     }

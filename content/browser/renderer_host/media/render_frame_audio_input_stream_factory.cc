@@ -33,6 +33,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents_media_capture_id.h"
+#include "content/public/common/child_process_id.h"
 #include "media/audio/audio_device_description.h"
 #include "media/base/audio_parameters.h"
 #include "media/mojo/mojom/audio_processing.mojom.h"
@@ -161,7 +162,7 @@ class RenderFrameAudioInputStreamFactory::Core final
 
   const raw_ptr<MediaStreamManager> media_stream_manager_;
   const GlobalRenderFrameHostId render_frame_host_id_;
-  const int process_id_;
+  const ChildProcessId process_id_;
   const int frame_id_;
   const GlobalRenderFrameHostToken main_frame_token_;
 
@@ -200,7 +201,7 @@ RenderFrameAudioInputStreamFactory::Core::Core(
     RenderFrameHost* render_frame_host)
     : media_stream_manager_(media_stream_manager),
       render_frame_host_id_(render_frame_host->GetGlobalId()),
-      process_id_(render_frame_host->GetProcess()->GetDeprecatedID()),
+      process_id_(render_frame_host->GetProcess()->GetID()),
       frame_id_(render_frame_host->GetRoutingID()),
       main_frame_token_(
           render_frame_host->GetMainFrame()->GetGlobalFrameToken()) {

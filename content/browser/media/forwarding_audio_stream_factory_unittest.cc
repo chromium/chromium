@@ -331,7 +331,7 @@ TEST_F(ForwardingAudioStreamFactoryTest, CreateInputStream_CreatesInputStream) {
   EXPECT_CALL(*broker, CreateStream(NotNull()));
   std::ignore = client.InitWithNewPipeAndPassReceiver();
   factory.core()->CreateInputStream(
-      main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+      main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
       base::UnguessableToken::Create(), kInputDeviceId, kParams,
       kSharedMemoryCount, kEnableAgc, std::move(config_ptr), std::move(client));
 
@@ -355,7 +355,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
   EXPECT_CALL(*broker, CreateStream(NotNull()));
   std::ignore = client.InitWithNewPipeAndPassReceiver();
   factory.core()->CreateLoopbackStream(
-      main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+      main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
       base::UnguessableToken::Create(), source_factory.core(), kParams,
       kSharedMemoryCount, kMuteSource, std::move(client));
 }
@@ -371,7 +371,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
   EXPECT_CALL(*broker, CreateStream(NotNull()));
   std::ignore = client.InitWithNewPipeAndPassReceiver();
   factory.core()->CreateOutputStream(
-      main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+      main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
       main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
       std::move(client));
 }
@@ -392,7 +392,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
         client;
     std::ignore = client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateInputStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         base::UnguessableToken::Create(), kInputDeviceId, kParams,
         kSharedMemoryCount, kEnableAgc, AudioProcessingConfigPtr(),
         std::move(client));
@@ -404,10 +404,10 @@ TEST_F(ForwardingAudioStreamFactoryTest,
         client;
     std::ignore = client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateInputStream(
-        other_rfh()->GetProcess()->GetDeprecatedID(),
-        other_rfh()->GetRoutingID(), base::UnguessableToken::Create(),
-        kInputDeviceId, kParams, kSharedMemoryCount, kEnableAgc,
-        AudioProcessingConfigPtr(), std::move(client));
+        other_rfh()->GetProcess()->GetID(), other_rfh()->GetRoutingID(),
+        base::UnguessableToken::Create(), kInputDeviceId, kParams,
+        kSharedMemoryCount, kEnableAgc, AudioProcessingConfigPtr(),
+        std::move(client));
     testing::Mock::VerifyAndClear(&*other_rfh_broker);
   }
 
@@ -437,7 +437,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
         client;
     std::ignore = client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateLoopbackStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         base::UnguessableToken::Create(), source_factory.core(), kParams,
         kSharedMemoryCount, kMuteSource, std::move(client));
     testing::Mock::VerifyAndClear(&*main_rfh_broker);
@@ -448,10 +448,9 @@ TEST_F(ForwardingAudioStreamFactoryTest,
         client;
     std::ignore = client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateLoopbackStream(
-        other_rfh()->GetProcess()->GetDeprecatedID(),
-        other_rfh()->GetRoutingID(), base::UnguessableToken::Create(),
-        source_factory.core(), kParams, kSharedMemoryCount, kMuteSource,
-        std::move(client));
+        other_rfh()->GetProcess()->GetID(), other_rfh()->GetRoutingID(),
+        base::UnguessableToken::Create(), source_factory.core(), kParams,
+        kSharedMemoryCount, kMuteSource, std::move(client));
     testing::Mock::VerifyAndClear(&*other_rfh_broker);
   }
 
@@ -476,7 +475,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
     mojo::PendingRemote<media::mojom::AudioOutputStreamProviderClient> client;
     std::ignore = client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateOutputStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
         std::move(client));
     testing::Mock::VerifyAndClear(&*main_rfh_broker);
@@ -486,9 +485,9 @@ TEST_F(ForwardingAudioStreamFactoryTest,
     mojo::PendingRemote<media::mojom::AudioOutputStreamProviderClient> client;
     std::ignore = client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateOutputStream(
-        other_rfh()->GetProcess()->GetDeprecatedID(),
-        other_rfh()->GetRoutingID(), main_rfh()->GetGlobalFrameToken(),
-        kOutputDeviceId, kParams, std::move(client));
+        other_rfh()->GetProcess()->GetID(), other_rfh()->GetRoutingID(),
+        main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
+        std::move(client));
     testing::Mock::VerifyAndClear(&*other_rfh_broker);
   }
 
@@ -528,7 +527,7 @@ TEST_F(ForwardingAudioStreamFactoryTest, DestroyFrame_DestroysRelatedStreams) {
         input_client;
     std::ignore = input_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateInputStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         base::UnguessableToken::Create(), kInputDeviceId, kParams,
         kSharedMemoryCount, kEnableAgc, AudioProcessingConfigPtr(),
         std::move(input_client));
@@ -540,10 +539,10 @@ TEST_F(ForwardingAudioStreamFactoryTest, DestroyFrame_DestroysRelatedStreams) {
         input_client;
     std::ignore = input_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateInputStream(
-        other_rfh()->GetProcess()->GetDeprecatedID(),
-        other_rfh()->GetRoutingID(), base::UnguessableToken::Create(),
-        kInputDeviceId, kParams, kSharedMemoryCount, kEnableAgc,
-        AudioProcessingConfigPtr(), std::move(input_client));
+        other_rfh()->GetProcess()->GetID(), other_rfh()->GetRoutingID(),
+        base::UnguessableToken::Create(), kInputDeviceId, kParams,
+        kSharedMemoryCount, kEnableAgc, AudioProcessingConfigPtr(),
+        std::move(input_client));
     testing::Mock::VerifyAndClear(&*other_rfh_input_broker);
   }
 
@@ -553,7 +552,7 @@ TEST_F(ForwardingAudioStreamFactoryTest, DestroyFrame_DestroysRelatedStreams) {
         input_client;
     std::ignore = input_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateLoopbackStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         base::UnguessableToken::Create(), source_factory.core(), kParams,
         kSharedMemoryCount, kMuteSource, std::move(input_client));
     testing::Mock::VerifyAndClear(&*main_rfh_loopback_broker);
@@ -564,10 +563,9 @@ TEST_F(ForwardingAudioStreamFactoryTest, DestroyFrame_DestroysRelatedStreams) {
         input_client;
     std::ignore = input_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateLoopbackStream(
-        other_rfh()->GetProcess()->GetDeprecatedID(),
-        other_rfh()->GetRoutingID(), base::UnguessableToken::Create(),
-        source_factory.core(), kParams, kSharedMemoryCount, kMuteSource,
-        std::move(input_client));
+        other_rfh()->GetProcess()->GetID(), other_rfh()->GetRoutingID(),
+        base::UnguessableToken::Create(), source_factory.core(), kParams,
+        kSharedMemoryCount, kMuteSource, std::move(input_client));
     testing::Mock::VerifyAndClear(&*other_rfh_loopback_broker);
   }
 
@@ -577,7 +575,7 @@ TEST_F(ForwardingAudioStreamFactoryTest, DestroyFrame_DestroysRelatedStreams) {
         output_client;
     std::ignore = output_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateOutputStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
         std::move(output_client));
     testing::Mock::VerifyAndClear(&*main_rfh_output_broker);
@@ -588,9 +586,9 @@ TEST_F(ForwardingAudioStreamFactoryTest, DestroyFrame_DestroysRelatedStreams) {
         output_client;
     std::ignore = output_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateOutputStream(
-        other_rfh()->GetProcess()->GetDeprecatedID(),
-        other_rfh()->GetRoutingID(), main_rfh()->GetGlobalFrameToken(),
-        kOutputDeviceId, kParams, std::move(output_client));
+        other_rfh()->GetProcess()->GetID(), other_rfh()->GetRoutingID(),
+        main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
+        std::move(output_client));
     testing::Mock::VerifyAndClear(&*other_rfh_output_broker);
   }
 
@@ -625,7 +623,7 @@ TEST_F(ForwardingAudioStreamFactoryTest, DestroyWebContents_DestroysStreams) {
   EXPECT_CALL(*input_broker, CreateStream(NotNull()));
   std::ignore = input_client.InitWithNewPipeAndPassReceiver();
   factory.core()->CreateInputStream(
-      main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+      main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
       base::UnguessableToken::Create(), kInputDeviceId, kParams,
       kSharedMemoryCount, kEnableAgc, AudioProcessingConfigPtr(),
       std::move(input_client));
@@ -633,7 +631,7 @@ TEST_F(ForwardingAudioStreamFactoryTest, DestroyWebContents_DestroysStreams) {
   EXPECT_CALL(*output_broker, CreateStream(NotNull()));
   std::ignore = output_client.InitWithNewPipeAndPassReceiver();
   factory.core()->CreateOutputStream(
-      main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+      main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
       main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
       std::move(output_client));
 
@@ -670,7 +668,7 @@ TEST_F(ForwardingAudioStreamFactoryTest, LastStreamDeleted_ClearsFactoryPtr) {
         input_client;
     std::ignore = input_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateInputStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         base::UnguessableToken::Create(), kInputDeviceId, kParams,
         kSharedMemoryCount, kEnableAgc, AudioProcessingConfigPtr(),
         std::move(input_client));
@@ -682,10 +680,10 @@ TEST_F(ForwardingAudioStreamFactoryTest, LastStreamDeleted_ClearsFactoryPtr) {
         input_client;
     std::ignore = input_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateInputStream(
-        other_rfh()->GetProcess()->GetDeprecatedID(),
-        other_rfh()->GetRoutingID(), base::UnguessableToken::Create(),
-        kInputDeviceId, kParams, kSharedMemoryCount, kEnableAgc,
-        AudioProcessingConfigPtr(), std::move(input_client));
+        other_rfh()->GetProcess()->GetID(), other_rfh()->GetRoutingID(),
+        base::UnguessableToken::Create(), kInputDeviceId, kParams,
+        kSharedMemoryCount, kEnableAgc, AudioProcessingConfigPtr(),
+        std::move(input_client));
     testing::Mock::VerifyAndClear(&*other_rfh_input_broker);
   }
 
@@ -695,7 +693,7 @@ TEST_F(ForwardingAudioStreamFactoryTest, LastStreamDeleted_ClearsFactoryPtr) {
         output_client;
     std::ignore = output_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateOutputStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
         std::move(output_client));
     testing::Mock::VerifyAndClear(&*main_rfh_output_broker);
@@ -706,9 +704,9 @@ TEST_F(ForwardingAudioStreamFactoryTest, LastStreamDeleted_ClearsFactoryPtr) {
         output_client;
     std::ignore = output_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateOutputStream(
-        other_rfh()->GetProcess()->GetDeprecatedID(),
-        other_rfh()->GetRoutingID(), main_rfh()->GetGlobalFrameToken(),
-        kOutputDeviceId, kParams, std::move(output_client));
+        other_rfh()->GetProcess()->GetID(), other_rfh()->GetRoutingID(),
+        main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
+        std::move(output_client));
     testing::Mock::VerifyAndClear(&*other_rfh_output_broker);
   }
 
@@ -761,7 +759,7 @@ TEST_F(ForwardingAudioStreamFactoryTest, MuteWithOutputStream_ConnectsMuter) {
   EXPECT_CALL(*broker, CreateStream(NotNull()));
   std::ignore = client.InitWithNewPipeAndPassReceiver();
   factory.core()->CreateOutputStream(
-      main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+      main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
       main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
       std::move(client));
   base::RunLoop().RunUntilIdle();
@@ -802,7 +800,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
   EXPECT_CALL(*broker, CreateStream(NotNull()));
   std::ignore = client.InitWithNewPipeAndPassReceiver();
   factory.core()->CreateOutputStream(
-      main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+      main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
       main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
       std::move(client));
   base::RunLoop().RunUntilIdle();
@@ -832,7 +830,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
     mojo::PendingRemote<media::mojom::AudioOutputStreamProviderClient> client;
     std::ignore = client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateOutputStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
         std::move(client));
     base::RunLoop().RunUntilIdle();
@@ -852,7 +850,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
     mojo::PendingRemote<media::mojom::AudioOutputStreamProviderClient> client;
     std::ignore = client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateOutputStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
         std::move(client));
     base::RunLoop().RunUntilIdle();
@@ -913,7 +911,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
         output_client;
     std::ignore = output_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateOutputStream(
-        same_process_subframe->GetProcess()->GetDeprecatedID(),
+        same_process_subframe->GetProcess()->GetID(),
         same_process_subframe->GetRoutingID(),
         main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
         std::move(output_client));
@@ -925,7 +923,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
         output_client;
     std::ignore = output_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateOutputStream(
-        subframe_1->GetProcess()->GetDeprecatedID(), subframe_1->GetRoutingID(),
+        subframe_1->GetProcess()->GetID(), subframe_1->GetRoutingID(),
         main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
         std::move(output_client));
     testing::Mock::VerifyAndClear(&*cross_process_broker);
@@ -985,7 +983,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
         input_client;
     std::ignore = input_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateInputStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         session_1, kInputDeviceId, kParams, kSharedMemoryCount, kEnableAgc,
         AudioProcessingConfigPtr(), std::move(input_client));
     testing::Mock::VerifyAndClear(&*broker);
@@ -996,7 +994,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
         input_client;
     std::ignore = input_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateInputStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         session_2, kInputDeviceId, kParams, kSharedMemoryCount, kEnableAgc,
         AudioProcessingConfigPtr(), std::move(input_client));
     testing::Mock::VerifyAndClear(&*input_broker_2_same_frame);
@@ -1007,10 +1005,9 @@ TEST_F(ForwardingAudioStreamFactoryTest,
         input_client;
     std::ignore = input_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateInputStream(
-        other_rfh()->GetProcess()->GetDeprecatedID(),
-        other_rfh()->GetRoutingID(), session_2, kInputDeviceId, kParams,
-        kSharedMemoryCount, kEnableAgc, AudioProcessingConfigPtr(),
-        std::move(input_client));
+        other_rfh()->GetProcess()->GetID(), other_rfh()->GetRoutingID(),
+        session_2, kInputDeviceId, kParams, kSharedMemoryCount, kEnableAgc,
+        AudioProcessingConfigPtr(), std::move(input_client));
     testing::Mock::VerifyAndClear(&*input_broker_2_other_frame);
   }
   {
@@ -1019,7 +1016,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
         input_client;
     std::ignore = input_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateLoopbackStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         session_1, source_factory.core(), kParams, kSharedMemoryCount,
         kMuteSource, std::move(input_client));
     testing::Mock::VerifyAndClear(&*loopback_broker_1);
@@ -1030,9 +1027,9 @@ TEST_F(ForwardingAudioStreamFactoryTest,
         input_client;
     std::ignore = input_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateLoopbackStream(
-        other_rfh()->GetProcess()->GetDeprecatedID(),
-        other_rfh()->GetRoutingID(), session_2, source_factory.core(), kParams,
-        kSharedMemoryCount, kMuteSource, std::move(input_client));
+        other_rfh()->GetProcess()->GetID(), other_rfh()->GetRoutingID(),
+        session_2, source_factory.core(), kParams, kSharedMemoryCount,
+        kMuteSource, std::move(input_client));
     testing::Mock::VerifyAndClear(&*loopback_broker_2);
   }
   {
@@ -1041,7 +1038,7 @@ TEST_F(ForwardingAudioStreamFactoryTest,
         output_client;
     std::ignore = output_client.InitWithNewPipeAndPassReceiver();
     factory.core()->CreateOutputStream(
-        main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
+        main_rfh()->GetProcess()->GetID(), main_rfh()->GetRoutingID(),
         main_rfh()->GetGlobalFrameToken(), kOutputDeviceId, kParams,
         std::move(output_client));
     testing::Mock::VerifyAndClear(&*output_broker);

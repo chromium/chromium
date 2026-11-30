@@ -21,6 +21,7 @@
 #include "content/common/content_export.h"
 #include "content/public/browser/audio_stream_broker.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/common/child_process_id.h"
 #include "media/mojo/mojom/audio_output_stream.mojom.h"
 #include "media/mojo/mojom/audio_processing.mojom-forward.h"
 #include "media/mojo/mojom/audio_stream_factory.mojom.h"
@@ -72,7 +73,7 @@ class CONTENT_EXPORT ForwardingAudioStreamFactory final
     // TODO(crbug.com/40551225): Automatically restore streams on audio
     // service restart.
     void CreateInputStream(
-        int render_process_id,
+        ChildProcessId render_process_id,
         int render_frame_id,
         const base::UnguessableToken& session_id,
         const std::string& device_id,
@@ -88,7 +89,7 @@ class CONTENT_EXPORT ForwardingAudioStreamFactory final
         const std::string& raw_output_device_id);
 
     void CreateOutputStream(
-        int render_process_id,
+        ChildProcessId render_process_id,
         int render_frame_id,
         const GlobalRenderFrameHostToken& main_frame_token,
         const std::string& device_id,
@@ -97,7 +98,7 @@ class CONTENT_EXPORT ForwardingAudioStreamFactory final
             client);
 
     void CreateLoopbackStream(
-        int render_process_id,
+        ChildProcessId render_process_id,
         int render_frame_id,
         const base::UnguessableToken& session_id,
         AudioStreamBroker::LoopbackSource* loopback_source,
@@ -136,7 +137,7 @@ class CONTENT_EXPORT ForwardingAudioStreamFactory final
     // across same-process frames) are reparented to `*fallback_render_frame_id`
     // instead of being destroyed.
     void CleanupOrReparentStreamsBelongingTo(
-        int render_process_id,
+        ChildProcessId render_process_id,
         int render_frame_id,
         std::optional<int> fallback_render_frame_id = std::nullopt);
 
