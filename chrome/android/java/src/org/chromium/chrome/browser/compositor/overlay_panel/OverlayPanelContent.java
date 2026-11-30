@@ -262,7 +262,7 @@ public class OverlayPanelContent {
             ViewGroup compositorViewHolder,
             WindowAndroid windowAndroid,
             Supplier<@Nullable Tab> currentTabSupplier) {
-        mNativeOverlayPanelContentPtr = OverlayPanelContentJni.get().init(this);
+        mNativeOverlayPanelContentPtr = OverlayPanelContentJni.get().init();
         mContentDelegate = contentDelegate;
         mProgressObserver = progressObserver;
         mActivity = activity;
@@ -668,7 +668,7 @@ public class OverlayPanelContent {
     @NativeMethods
     interface Natives {
         // Native calls.
-        JniUniquePtr<NativeOverlayPanelContent> init(OverlayPanelContent self);
+        JniUniquePtr<NativeOverlayPanelContent> init();
 
         void onPhysicalBackingSizeChanged(
                 JniPtr<NativeOverlayPanelContent> self,

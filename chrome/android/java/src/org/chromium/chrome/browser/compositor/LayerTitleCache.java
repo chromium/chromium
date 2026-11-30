@@ -315,7 +315,7 @@ public class LayerTitleCache {
     }
 
     @CalledByNative
-    private void buildUpdatedGroupTitle(Token groupId, boolean incognito) {
+    private void buildUpdatedGroupTitle(@JniType("base::Token") Token groupId, boolean incognito) {
         TabModel tabModel = mTabModelSelector.getModel(incognito);
         if (!tabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))) return;
 
@@ -679,7 +679,7 @@ public class LayerTitleCache {
 
         void updateGroupLayer(
                 JniPtr<NativeLayerTitleCache> self,
-                @Nullable Token groupId,
+                @JniType("std::optional<base::Token>") @Nullable Token groupId,
                 int titleResId,
                 int avatarResId,
                 int avatarPadding,

@@ -19,6 +19,7 @@
 #include "chrome/browser/thumbnail/cc/thumbnail_cache.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 
 class TabAndroid;
 
@@ -43,8 +44,7 @@ class ThumbnailLayer;
 // A native component of the Java TabContentManager class.
 class TabContentManager : public thumbnail::ThumbnailCacheObserver {
  public:
-  using JavaBitmapCallback =
-      base::OnceCallback<void(const base::android::JavaRef<jobject>&)>;
+  using BitmapCallback = base::OnceCallback<void(SkBitmap)>;
 
   static TabContentManager* FromJavaObject(
       const base::android::JavaRef<jobject>& jobj);
@@ -89,9 +89,9 @@ class TabContentManager : public thumbnail::ThumbnailCacheObserver {
                         float thumbnail_scale,
                         bool return_bitmap,
                         bool defer_until_next_frame,
-                        JavaBitmapCallback callback);
+                        BitmapCallback callback);
   void CacheTabWithBitmap(TabAndroid* tab_android,
-                          const base::android::JavaRef<jobject>& bitmap,
+                          SkBitmap bitmap,
                           float thumbnail_scale);
   void InvalidateIfChanged(int32_t tab_id, const GURL& url);
   void NativeRemoveTabThumbnail(int tab_id);
@@ -100,7 +100,7 @@ class TabContentManager : public thumbnail::ThumbnailCacheObserver {
   void OnUIResourcesWereEvicted();
   void WaitForJpegTabThumbnail(int32_t tab_id,
                                base::OnceCallback<void(bool)> callback);
-  void GetEtc1TabThumbnail(int32_t tab_id, JavaBitmapCallback callback);
+  void GetEtc1TabThumbnail(int32_t tab_id, BitmapCallback callback);
   void SetCaptureMinRequestTimeForTesting(int32_t time_ms);
   bool IsTabCaptureInFlightForTesting(int32_t tab_id);
 
@@ -142,12 +142,12 @@ class TabContentManager : public thumbnail::ThumbnailCacheObserver {
                                float thumbnail_scale,
                                bool return_bitmap,
                                bool defer_until_next_frame,
-                               JavaBitmapCallback callback);
+                               BitmapCallback callback);
 
-  void SeedDeferredReadbackForTesting(int tab_id, JavaBitmapCallback callback);
+  void SeedDeferredReadbackForTesting(int tab_id, BitmapCallback callback);
   void SetCopyFromSurfaceForTesting(CopyFromSurfaceCallback callback);
 
-  void SendThumbnailToJava(JavaBitmapCallback callback,
+  void SendThumbnailToJava(BitmapCallback callback,
                            bool need_downsampling,
                            bool result,
                            const SkBitmap& bitmap);

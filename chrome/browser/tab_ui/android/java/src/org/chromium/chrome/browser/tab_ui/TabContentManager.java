@@ -789,13 +789,12 @@ public class TabContentManager {
                 float thumbnailScale,
                 boolean returnBitmap,
                 boolean deferUntilNextFrame,
-                @JniType("base::OnceCallback<void(const base::android::JavaRef<jobject>&)>")
-                        Callback<@Nullable Bitmap> callback);
+                @JniType("base::OnceCallback<void(SkBitmap)>") Callback<@Nullable Bitmap> callback);
 
         void cacheTabWithBitmap(
                 JniPtr<NativeTabContentManager> self,
                 @JniType("TabAndroid*") Tab tab,
-                Bitmap bitmap,
+                @JniType("SkBitmap") Bitmap bitmap,
                 float thumbnailScale);
 
         void invalidateIfChanged(
@@ -820,8 +819,7 @@ public class TabContentManager {
         void getEtc1TabThumbnail(
                 JniPtr<NativeTabContentManager> self,
                 int tabId,
-                @JniType("base::OnceCallback<void(const base::android::JavaRef<jobject>&)>")
-                        Callback<@Nullable Bitmap> callback);
+                @JniType("base::OnceCallback<void(SkBitmap)>") Callback<@Nullable Bitmap> callback);
 
         void setCaptureMinRequestTimeForTesting(JniPtr<NativeTabContentManager> self, int timeMs);
 

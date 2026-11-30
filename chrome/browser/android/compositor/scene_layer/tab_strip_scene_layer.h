@@ -11,6 +11,7 @@
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
+#include "base/token.h"
 #include "cc/input/android/offset_tag_android.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -252,32 +253,30 @@ class TabStripSceneLayer : public SceneLayer {
                         int32_t underline_end_color,
                         int32_t underline_width_threshold);
 
-  void PutGroupIndicatorLayer(
-      JNIEnv* env,
-      bool incognito,
-      bool foreground,
-      bool collapsed,
-      bool show_bubble,
-      const base::android::JavaRef<jobject>& jgroup_token,
-      int32_t tint,
-      int32_t reorder_background_tint,
-      int32_t bubble_tint,
-      float x,
-      float y,
-      float width,
-      float height,
-      float title_start_padding,
-      float title_end_padding,
-      float corner_radius,
-      float bottom_indicator_width,
-      float bottom_indicator_height,
-      float bubble_padding,
-      float bubble_size,
-      bool is_keyboard_focused,
-      int32_t keyboard_focus_ring_resource_id,
-      int32_t keyboard_focus_ring_color,
-      int32_t keyboard_focus_ring_offset,
-      int32_t keyboard_focus_ring_width);
+  void PutGroupIndicatorLayer(bool incognito,
+                              bool foreground,
+                              bool collapsed,
+                              bool show_bubble,
+                              const base::Token& group_token,
+                              int32_t tint,
+                              int32_t reorder_background_tint,
+                              int32_t bubble_tint,
+                              float x,
+                              float y,
+                              float width,
+                              float height,
+                              float title_start_padding,
+                              float title_end_padding,
+                              float corner_radius,
+                              float bottom_indicator_width,
+                              float bottom_indicator_height,
+                              float bubble_padding,
+                              float bubble_size,
+                              bool is_keyboard_focused,
+                              int32_t keyboard_focus_ring_resource_id,
+                              int32_t keyboard_focus_ring_color,
+                              int32_t keyboard_focus_ring_offset,
+                              int32_t keyboard_focus_ring_width);
 
   bool ShouldShowBackground() override;
   SkColor GetBackgroundColor() override;

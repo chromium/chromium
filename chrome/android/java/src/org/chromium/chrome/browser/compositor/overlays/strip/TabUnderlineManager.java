@@ -148,7 +148,7 @@ public class TabUnderlineManager {
     interface Natives {
         JniUniquePtr<NativeTabUnderlineManager> init(TabUnderlineManager caller);
 
-        void registerTab(JniPtr<NativeTabUnderlineManager> self, Tab tab);
+        void registerTab(JniPtr<NativeTabUnderlineManager> self, @JniType("TabAndroid*") Tab tab);
 
         void unregisterTab(JniPtr<NativeTabUnderlineManager> self, int tabId);
     }

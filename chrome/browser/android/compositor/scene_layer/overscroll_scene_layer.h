@@ -27,7 +27,7 @@ class OverscrollSceneLayer : public SceneLayer,
  public:
   OverscrollSceneLayer(JNIEnv* env,
                        const base::android::JavaRef<jobject>& jobj,
-                       const base::android::JavaRef<jobject>& jwindow);
+                       ui::WindowAndroid* window);
 
   OverscrollSceneLayer(const OverscrollSceneLayer&) = delete;
   OverscrollSceneLayer& operator=(const OverscrollSceneLayer&) = delete;

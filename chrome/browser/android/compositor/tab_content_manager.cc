@@ -61,7 +61,6 @@
 
 using base::android::AttachCurrentThread;
 using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 
 namespace {
 
@@ -85,26 +84,22 @@ content::RenderWidgetHostView* GetRwhv(content::WebContents* web_contents) {
   return rwh ? rwh->GetView() : nullptr;
 }
 
-ScopedJavaLocalRef<jobject> ConvertThumbnailToJavaBitmap(
-    bool need_downsampling,
-    const SkBitmap& bitmap) {
+SkBitmap DownsampleThumbnail(bool need_downsampling, const SkBitmap& bitmap) {
   if (bitmap.isNull() || bitmap.drawsNothing() || bitmap.width() <= 0 ||
       bitmap.height() <= 0) {
-    return ScopedJavaLocalRef<jobject>();
+    return SkBitmap();
   }
   int scale = need_downsampling ? 2 : 1;
   int width = std::max(1, bitmap.width() / scale);
   int height = std::max(1, bitmap.height() / scale);
 
-  SkIRect dest_subset = {0, 0, width, height};
+  if (width == bitmap.width() && height == bitmap.height()) {
+    return bitmap;
+  }
 
-  const SkBitmap result_bitmap =
-      (width == bitmap.width() && height == bitmap.height())
-          ? bitmap
-          : skia::ImageOperations::Resize(bitmap,
-                                          skia::ImageOperations::RESIZE_GOOD,
-                                          width, height, dest_subset);
-  return gfx::ConvertToJavaBitmap(result_bitmap);
+  SkIRect dest_subset = {0, 0, width, height};
+  return skia::ImageOperations::Resize(
+      bitmap, skia::ImageOperations::RESIZE_GOOD, width, height, dest_subset);
 }
 
 }  // namespace
@@ -117,7 +112,7 @@ BASE_FEATURE(kDeferTabSwitchThumbnailCapture,
 class TabContentManager::TabReadbackRequest : public RetryableTask {
  public:
   struct PendingBitmapCallback {
-    JavaBitmapCallback callback;
+    BitmapCallback callback;
     bool return_bitmap;
   };
 
@@ -143,7 +138,7 @@ class TabContentManager::TabReadbackRequest : public RetryableTask {
   TabReadbackRequest& operator=(const TabReadbackRequest&) = delete;
   ~TabReadbackRequest() override = default;
 
-  void AddCallback(JavaBitmapCallback callback, bool return_bitmap) {
+  void AddCallback(BitmapCallback callback, bool return_bitmap) {
     if (callback) {
       callbacks_.push_back({std::move(callback), return_bitmap});
     }
@@ -424,7 +419,7 @@ void TabContentManager::CaptureThumbnail(TabAndroid* tab_android,
                                          float thumbnail_scale,
                                          bool return_bitmap,
                                          bool defer_until_next_frame,
-                                         JavaBitmapCallback callback) {
+                                         BitmapCallback callback) {
   // Ensure capture only happens on UI thread.
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
 
@@ -451,7 +446,7 @@ void TabContentManager::CaptureThumbnail(TabAndroid* tab_android,
       !thumbnail_cache_.CheckAndUpdateThumbnailMetaData(
           tab_id, tab_android->GetURL(), /*force_update=*/false)) {
     if (callback) {
-      std::move(callback).Run(nullptr);
+      std::move(callback).Run(SkBitmap());
     }
     return;
   }
@@ -465,14 +460,12 @@ void TabContentManager::CaptureThumbnail(TabAndroid* tab_android,
 }
 
 void TabContentManager::CacheTabWithBitmap(TabAndroid* tab_android,
-                                           const JavaRef<jobject>& bitmap,
+                                           SkBitmap skbitmap,
                                            float thumbnail_scale) {
   CHECK(tab_android, base::NotFatalUntil::M161);
   int tab_id = tab_android->GetAndroidId();
   GURL url = tab_android->GetURL();
 
-  gfx::JavaBitmap java_bitmap_lock(bitmap);
-  SkBitmap skbitmap = gfx::CreateSkBitmapFromJavaBitmap(java_bitmap_lock);
   skbitmap.setImmutable();
 
   // Native pages have their own throttling behavior so force the update if that
@@ -530,7 +523,7 @@ void TabContentManager::WaitForJpegTabThumbnail(
 }
 
 void TabContentManager::GetEtc1TabThumbnail(int32_t tab_id,
-                                            JavaBitmapCallback callback) {
+                                            BitmapCallback callback) {
   thumbnail_cache_.DecompressEtc1ThumbnailFromFile(
       tab_id, base::BindOnce(&TabContentManager::SendThumbnailToJava,
                              weak_factory_.GetWeakPtr(), std::move(callback),
@@ -566,19 +559,18 @@ void TabContentManager::OnTabReadback(int tab_id,
     pending_tab_readbacks_.erase(it);
   }
 
-  const bool needs_java_bitmap = std::ranges::any_of(
+  const bool needs_bitmap = std::ranges::any_of(
       callbacks, &TabReadbackRequest::PendingBitmapCallback::return_bitmap);
-  ScopedJavaLocalRef<jobject> j_bitmap =
-      needs_java_bitmap
-          ? ConvertThumbnailToJavaBitmap(/*need_downsampling=*/true, bitmap)
-          : ScopedJavaLocalRef<jobject>();
+  SkBitmap downsampled_bitmap =
+      needs_bitmap ? DownsampleThumbnail(/*need_downsampling=*/true, bitmap)
+                   : SkBitmap();
 
   CacheThumbnailBitmap(tab_id, std::move(tracker), thumbnail_scale, bitmap);
 
   for (auto& entry : callbacks) {
     if (entry.callback) {
       std::move(entry.callback)
-          .Run(entry.return_bitmap ? j_bitmap : ScopedJavaLocalRef<jobject>());
+          .Run(entry.return_bitmap ? downsampled_bitmap : SkBitmap());
     }
   }
 }
@@ -606,7 +598,7 @@ TabContentManager::TakePendingReadback(
         [](std::vector<TabReadbackRequest::PendingBitmapCallback> dropped) {
           for (auto& pending : dropped) {
             if (pending.callback) {
-              std::move(pending.callback).Run(nullptr);
+              std::move(pending.callback).Run(SkBitmap());
             }
           }
         },
@@ -621,7 +613,7 @@ void TabContentManager::StartTabReadbackRequest(
     float thumbnail_scale,
     bool return_bitmap,
     bool defer_until_next_frame,
-    JavaBitmapCallback callback) {
+    BitmapCallback callback) {
   auto tracker = TrackCapture(tab_id);
   TabReadbackCallback readback_done_callback =
       base::BindOnce(&TabContentManager::OnTabReadback,
@@ -638,7 +630,7 @@ void TabContentManager::StartTabReadbackRequest(
 
 void TabContentManager::SeedDeferredReadbackForTesting(
     int tab_id,
-    JavaBitmapCallback callback) {
+    BitmapCallback callback) {
   StartTabReadbackRequest(tab_id, /*web_contents=*/nullptr, 1.f,
                           /*return_bitmap=*/false,
                           /*defer_until_next_frame=*/true, std::move(callback));
@@ -649,17 +641,15 @@ void TabContentManager::SetCopyFromSurfaceForTesting(
   copy_from_surface_for_testing_ = std::move(callback);
 }
 
-void TabContentManager::SendThumbnailToJava(JavaBitmapCallback callback,
+void TabContentManager::SendThumbnailToJava(BitmapCallback callback,
                                             bool need_downsampling,
                                             bool result,
                                             const SkBitmap& bitmap) {
   if (!callback) {
     return;
   }
-  ScopedJavaLocalRef<jobject> j_bitmap =
-      result ? ConvertThumbnailToJavaBitmap(need_downsampling, bitmap)
-             : ScopedJavaLocalRef<jobject>();
-  std::move(callback).Run(j_bitmap);
+  std::move(callback).Run(
+      result ? DownsampleThumbnail(need_downsampling, bitmap) : SkBitmap());
 }
 
 void TabContentManager::SetCaptureMinRequestTimeForTesting(int32_t time_ms) {

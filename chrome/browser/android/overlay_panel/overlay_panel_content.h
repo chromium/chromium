@@ -23,7 +23,7 @@ class WebContentsDelegateAndroid;
 class OverlayPanelContent {
  public:
   // Constructs a native manager associated with the Java manager.
-  OverlayPanelContent(JNIEnv* env, const base::android::JavaRef<jobject>& obj);
+  OverlayPanelContent();
 
   OverlayPanelContent(const OverlayPanelContent&) = delete;
   OverlayPanelContent& operator=(const OverlayPanelContent&) = delete;
@@ -54,9 +54,6 @@ class OverlayPanelContent {
   void UpdateBrowserControlsState(JNIEnv* env, bool are_controls_hidden);
 
  private:
-  // Our global reference to the Java OverlayPanelContent.
-  base::android::ScopedJavaGlobalRef<jobject> java_manager_;
-
   // The WebContents that holds the panel content.
   std::unique_ptr<content::WebContents> web_contents_;
   std::unique_ptr<web_contents_delegate_android::WebContentsDelegateAndroid>

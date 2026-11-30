@@ -783,7 +783,7 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                 boolean foreground,
                 boolean collapsed,
                 boolean showBubble,
-                Token groupToken,
+                @JniType("base::Token") Token groupToken,
                 @TabGroupColorId int tint,
                 @ColorInt int reorderBackgroundTint,
                 @ColorInt int bubbleTint,

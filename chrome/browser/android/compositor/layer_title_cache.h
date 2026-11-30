@@ -7,11 +7,14 @@
 
 #include <jni.h>
 
+#include <optional>
+
 #include "base/android/jni_android.h"
 #include "base/android/jni_weak_ref.h"
 #include "base/containers/id_map.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/token.h"
 #include "cc/resources/ui_resource_client.h"
 #include "components/tab_groups/tab_group_id.h"
 
@@ -65,8 +68,7 @@ class LayerTitleCache {
 
   // Called from Java, updates a native cc::slim::Layer based on the new texture
   // information.
-  void UpdateGroupLayer(JNIEnv* env,
-                        const base::android::JavaRef<jobject>& group_token,
+  void UpdateGroupLayer(std::optional<base::Token> group_token,
                         int32_t title_resource_id,
                         int32_t avatar_resource_id,
                         int32_t avatar_padding,

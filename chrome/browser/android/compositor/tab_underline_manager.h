@@ -13,6 +13,8 @@
 #include "chrome/browser/glic/browser_ui/tab_underline_controller.h"
 #include "third_party/jni_zero/jni_zero.h"
 
+class TabAndroid;
+
 namespace android {
 
 class TabUnderlineManager {
@@ -24,7 +26,7 @@ class TabUnderlineManager {
   TabUnderlineManager& operator=(const TabUnderlineManager&) = delete;
 
   // Register a tab to be tracked for underlines.
-  void RegisterTab(JNIEnv* env, const jni_zero::JavaRef<jobject>& jtab);
+  void RegisterTab(TabAndroid* tab_android);
 
   // Unregister a tab from being tracked.
   void UnregisterTab(JNIEnv* env, int32_t tab_id);

@@ -99,7 +99,8 @@ class OverscrollSceneLayer extends SceneOverlayLayer {
 
     @NativeMethods
     interface Natives {
-        JniRawPtr<NativeOverscrollSceneLayer> init(OverscrollSceneLayer self, WindowAndroid window);
+        JniRawPtr<NativeOverscrollSceneLayer> init(
+                OverscrollSceneLayer self, @JniType("ui::WindowAndroid*") WindowAndroid window);
 
         void prepare(
                 JniPtr<NativeOverscrollSceneLayer> self,

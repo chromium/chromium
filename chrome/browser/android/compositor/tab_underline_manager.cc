@@ -4,9 +4,11 @@
 
 #include "chrome/browser/android/compositor/tab_underline_manager.h"
 
-#include "chrome/android/chrome_jni_headers/TabUnderlineManager_jni.h"
 #include "chrome/browser/android/tab_android.h"
 #include "components/tabs/public/tab_interface.h"
+
+// Must come after all headers that specialize FromJniType() / ToJniType().
+#include "chrome/android/chrome_jni_headers/TabUnderlineManager_jni.h"
 
 namespace android {
 
@@ -61,11 +63,9 @@ TabUnderlineManager::TabIndicatorContext::TabIndicatorContext(
     std::unique_ptr<UiDelegateImpl> d)
     : delegate(std::move(d)), controller(std::move(c)) {}
 
-void TabUnderlineManager::RegisterTab(JNIEnv* env,
-                                      const jni_zero::JavaRef<jobject>& jtab) {
+void TabUnderlineManager::RegisterTab(TabAndroid* tab_android) {
   // TODO(crbug.com/500128552): Maybe switch to the UserDataHost pattern instead
   // of maintaining a map here.
-  TabAndroid* tab_android = TabAndroid::GetNativeTab(env, jtab);
   if (!tab_android) {
     return;
   }

@@ -24,12 +24,8 @@
 using base::android::JavaRef;
 
 // This class manages the native behavior of the panel.
-// Instances of this class are owned by the Java OverlayPanelContentl.
-OverlayPanelContent::OverlayPanelContent(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
-  java_manager_.Reset(env, obj);
-}
+// Instances of this class are owned by the Java OverlayPanelContent.
+OverlayPanelContent::OverlayPanelContent() = default;
 
 OverlayPanelContent::~OverlayPanelContent() = default;
 
@@ -101,9 +97,8 @@ void OverlayPanelContent::UpdateBrowserControlsState(JNIEnv* env,
 }
 
 static jni_zero::JniUniquePtr<OverlayPanelContent> JNI_OverlayPanelContent_Init(
-    JNIEnv* env,
-    const JavaRef<jobject>& obj) {
-  return jni_zero::MakeUnique<OverlayPanelContent>(env, obj);
+    JNIEnv* env) {
+  return jni_zero::MakeUnique<OverlayPanelContent>();
 }
 
 DEFINE_JNI(OverlayPanelContent)

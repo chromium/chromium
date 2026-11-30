@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
@@ -40,7 +39,6 @@
 #include "ui/android/resources/resource_manager.h"
 #include "ui/android/window_android.h"
 #include "ui/android/window_android_compositor.h"
-#include "ui/gfx/android/java_bitmap.h"
 #include "url/gurl.h"
 
 namespace android {
@@ -147,11 +145,10 @@ class TabContentManagerTest : public ::testing::Test {
 
   TabContentManager& tab_content_manager() { return *tab_content_manager_; }
 
-  void SendThumbnailToJava(
-      base::OnceCallback<void(const base::android::JavaRef<jobject>&)> callback,
-      bool need_downsampling,
-      bool result,
-      const SkBitmap& bitmap) {
+  void SendThumbnailToJava(TabContentManager::BitmapCallback callback,
+                           bool need_downsampling,
+                           bool result,
+                           const SkBitmap& bitmap) {
     tab_content_manager_->SendThumbnailToJava(
         std::move(callback), need_downsampling, result, bitmap);
   }
@@ -161,7 +158,7 @@ class TabContentManagerTest : public ::testing::Test {
   }
 
   void SeedDeferredReadback(int tab_id,
-                            TabContentManager::JavaBitmapCallback callback) {
+                            TabContentManager::BitmapCallback callback) {
     tab_content_manager_->SeedDeferredReadbackForTesting(tab_id,
                                                          std::move(callback));
   }
@@ -287,12 +284,9 @@ TEST_F(TabContentManagerTest,
   bool callback_invoked = false;
   SendThumbnailToJava(
       base::BindOnce(
-          [](const SkBitmap& expected, bool* invoked,
-             const base::android::JavaRef<jobject>& j_bitmap) {
+          [](const SkBitmap& expected, bool* invoked, SkBitmap actual) {
             *invoked = true;
-            ASSERT_FALSE(j_bitmap.is_null());
-            SkBitmap actual =
-                gfx::CreateSkBitmapFromJavaBitmap(gfx::JavaBitmap(j_bitmap));
+            ASSERT_FALSE(actual.isNull());
             ASSERT_EQ(actual.width(), expected.width());
             ASSERT_EQ(actual.height(), expected.height());
             for (int y = 0; y < expected.height(); ++y) {
@@ -315,19 +309,16 @@ TEST_F(TabContentManagerTest, SendThumbnailToJavaWithDownsamplingHalvesSize) {
   input.setImmutable();
 
   bool callback_invoked = false;
-  SendThumbnailToJava(
-      base::BindOnce(
-          [](bool* invoked, const base::android::JavaRef<jobject>& j_bitmap) {
-            *invoked = true;
-            ASSERT_FALSE(j_bitmap.is_null());
-            SkBitmap actual =
-                gfx::CreateSkBitmapFromJavaBitmap(gfx::JavaBitmap(j_bitmap));
-            EXPECT_EQ(actual.width(), kWidth / 2);
-            EXPECT_EQ(actual.height(), kHeight / 2);
-            EXPECT_EQ(actual.getColor(0, 0), SK_ColorBLUE);
-          },
-          &callback_invoked),
-      /*need_downsampling=*/true, /*result=*/true, input);
+  SendThumbnailToJava(base::BindOnce(
+                          [](bool* invoked, SkBitmap actual) {
+                            *invoked = true;
+                            ASSERT_FALSE(actual.isNull());
+                            EXPECT_EQ(actual.width(), kWidth / 2);
+                            EXPECT_EQ(actual.height(), kHeight / 2);
+                            EXPECT_EQ(actual.getColor(0, 0), SK_ColorBLUE);
+                          },
+                          &callback_invoked),
+                      /*need_downsampling=*/true, /*result=*/true, input);
   EXPECT_TRUE(callback_invoked);
 }
 
@@ -339,8 +330,7 @@ TEST_F(TabContentManagerTest, DeferredReadbackLifecycle) {
 
   auto make_cb = [](base::test::TestFuture<bool>& future) {
     return base::BindOnce(
-        [](base::test::TestFuture<bool>* f,
-           const base::android::JavaRef<jobject>&) { f->SetValue(true); },
+        [](base::test::TestFuture<bool>* f, SkBitmap) { f->SetValue(true); },
         &future);
   };
 
@@ -419,10 +409,9 @@ TEST_F(TabContentManagerDeferredCaptureTest,
   base::test::TestFuture<bool> cb1_future;
   tab_content_manager().CaptureThumbnail(
       tab_.get(), 1.f, /*return_bitmap=*/false, /*defer_until_next_frame=*/true,
-      base::BindLambdaForTesting(
-          [&](const base::android::JavaRef<jobject>& j_bitmap) {
-            cb1_future.SetValue(j_bitmap.is_null());
-          }));
+      base::BindLambdaForTesting([&](SkBitmap bitmap) {
+        cb1_future.SetValue(bitmap.drawsNothing());
+      }));
 
   EXPECT_TRUE(presentation_callback);
   EXPECT_EQ(copy_from_surface_calls_, 0);
@@ -433,14 +422,10 @@ TEST_F(TabContentManagerDeferredCaptureTest,
   SkBitmap cb2_bitmap;
   tab_content_manager().CaptureThumbnail(
       tab_.get(), 1.f, /*return_bitmap=*/true, /*defer_until_next_frame=*/false,
-      base::BindLambdaForTesting(
-          [&](const base::android::JavaRef<jobject>& j_bitmap) {
-            cb2_called = true;
-            if (!j_bitmap.is_null()) {
-              cb2_bitmap =
-                  gfx::CreateSkBitmapFromJavaBitmap(gfx::JavaBitmap(j_bitmap));
-            }
-          }));
+      base::BindLambdaForTesting([&](SkBitmap bitmap) {
+        cb2_called = true;
+        cb2_bitmap = std::move(bitmap);
+      }));
 
   EXPECT_EQ(copy_from_surface_calls_, 1);
   ASSERT_TRUE(pending_copy_callback_);
@@ -480,10 +465,9 @@ TEST_F(TabContentManagerDeferredCaptureTest,
   tab_content_manager().CaptureThumbnail(
       tab_.get(), 1.f, /*return_bitmap=*/false,
       /*defer_until_next_frame=*/false,
-      base::BindLambdaForTesting(
-          [&](const base::android::JavaRef<jobject>& j_bitmap) {
-            dropped_cb_future.SetValue(j_bitmap.is_null());
-          }));
+      base::BindLambdaForTesting([&](SkBitmap bitmap) {
+        dropped_cb_future.SetValue(bitmap.drawsNothing());
+      }));
   EXPECT_EQ(copy_from_surface_calls_, 1);
   ASSERT_TRUE(pending_copy_callback_);
 
@@ -506,14 +490,10 @@ TEST_F(TabContentManagerDeferredCaptureTest,
   tab_content_manager().CaptureThumbnail(
       tab_.get(), 0.5f, /*return_bitmap=*/true,
       /*defer_until_next_frame=*/false,
-      base::BindLambdaForTesting(
-          [&](const base::android::JavaRef<jobject>& j_bitmap) {
-            fresh_cb_called = true;
-            if (!j_bitmap.is_null()) {
-              fresh_cb_bitmap =
-                  gfx::CreateSkBitmapFromJavaBitmap(gfx::JavaBitmap(j_bitmap));
-            }
-          }));
+      base::BindLambdaForTesting([&](SkBitmap bitmap) {
+        fresh_cb_called = true;
+        fresh_cb_bitmap = std::move(bitmap);
+      }));
   ASSERT_TRUE(dropped_cb_future.IsReady());
   EXPECT_TRUE(dropped_cb_future.Get());
   EXPECT_EQ(observer.hidden_count, 0);
@@ -544,10 +524,9 @@ TEST_F(TabContentManagerDeferredCaptureTest,
   tab_content_manager().CaptureThumbnail(
       tab_.get(), 1.f, /*return_bitmap=*/true,
       /*defer_until_next_frame=*/false,
-      base::BindLambdaForTesting(
-          [&](const base::android::JavaRef<jobject>& j_bitmap) {
-            stale_cb_future.SetValue(j_bitmap.is_null());
-          }));
+      base::BindLambdaForTesting([&](SkBitmap bitmap) {
+        stale_cb_future.SetValue(bitmap.drawsNothing());
+      }));
   EXPECT_EQ(copy_from_surface_calls_, 1);
   ASSERT_TRUE(pending_copy_callback_);
   EXPECT_TRUE(HasPendingReadback(kTabId));
@@ -560,12 +539,11 @@ TEST_F(TabContentManagerDeferredCaptureTest,
   ASSERT_TRUE(native_bitmap.tryAllocN32Pixels(4, 4));
   native_bitmap.eraseColor(SK_ColorGREEN);
   native_bitmap.setImmutable();
-  auto j_native_bitmap = gfx::ConvertToJavaBitmap(native_bitmap);
 
   EXPECT_CALL(ui_resource_provider_, CreateUIResource(::testing::_))
       .Times(1)
       .WillOnce(::testing::Return(1));
-  tab_content_manager().CacheTabWithBitmap(tab_.get(), j_native_bitmap, 1.f);
+  tab_content_manager().CacheTabWithBitmap(tab_.get(), native_bitmap, 1.f);
 
   ASSERT_TRUE(stale_cb_future.IsReady());
   EXPECT_TRUE(stale_cb_future.Get());
@@ -607,15 +585,11 @@ TEST_F(TabContentManagerDeferredCaptureTest,
   SkBitmap received_bitmap;
   tab_content_manager().CaptureThumbnail(
       tab_.get(), 1.f, /*return_bitmap=*/true, /*defer_until_next_frame=*/false,
-      base::BindLambdaForTesting(
-          [&](const base::android::JavaRef<jobject>& j_bitmap) {
-            callback_invoked = true;
-            if (!j_bitmap.is_null()) {
-              received_bitmap =
-                  gfx::CreateSkBitmapFromJavaBitmap(gfx::JavaBitmap(j_bitmap));
-            }
-            DestroyTabContentManager();
-          }));
+      base::BindLambdaForTesting([&](SkBitmap bitmap) {
+        callback_invoked = true;
+        received_bitmap = std::move(bitmap);
+        DestroyTabContentManager();
+      }));
 
   EXPECT_EQ(copy_from_surface_calls_, 1);
   EXPECT_TRUE(callback_invoked);
