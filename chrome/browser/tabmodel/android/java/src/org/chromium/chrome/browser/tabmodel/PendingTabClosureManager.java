@@ -27,8 +27,8 @@ import java.util.Set;
 @NullMarked
 public class PendingTabClosureManager {
     /**
-     * Delegate for applying changes to a {@link TabList} based on the decision logic in
-     * {@link PendingTabClosureManager}.
+     * Delegate for applying changes to a {@link TabList} based on the decision logic in {@link
+     * PendingTabClosureManager}.
      */
     public interface PendingTabClosureDelegate {
         /**
@@ -277,10 +277,10 @@ public class PendingTabClosureManager {
     private final ArrayList<TabClosureEvent> mTabClosureEvents = new ArrayList<>();
 
     /**
-     * A {@link TabList} that represents the complete list of {@link Tab}s. This is so that
-     * certain UI elements can call {@link TabModel#getComprehensiveModel()} to get a full list of
-     * {@link Tab}s that includes rewindable entries, as the typical {@link TabModel} does not
-     * return rewindable entries.
+     * A {@link TabList} that represents the complete list of {@link Tab}s. This is so that certain
+     * UI elements can call {@link TabModel#getComprehensiveModel()} to get a full list of {@link
+     * Tab}s that includes rewindable entries, as the typical {@link TabModel} does not return
+     * rewindable entries.
      */
     private final RewoundList mRewoundList = new RewoundList();
 
@@ -377,8 +377,9 @@ public class PendingTabClosureManager {
     }
 
     /**
-     * Marks a {@link Tab} as ready to commit. If it is the last tab of a {@link TabClosureEvent}
-     * to be "ready to commit" then the {@link TabClosureEvent} will commit all tabs as closed.
+     * Marks a {@link Tab} as ready to commit. If it is the last tab of a {@link TabClosureEvent} to
+     * be "ready to commit" then the {@link TabClosureEvent} will commit all tabs as closed.
+     *
      * @param tabId The ID of the {@link Tab} to mark as ready to commit.
      */
     public void commitTabClosure(int tabId) {
@@ -464,13 +465,11 @@ public class PendingTabClosureManager {
 
     /**
      * Reverses the most recent {@link #addTabClosureEvent(List<Tab>)} call that hasn't been fully
-     * committed or fully cancelled.
-     * Caveats:
-     * - If any tab closures were cancelled and are in the most recent {@link TabClosureEvent}
-     *   those tabs will not be opened again.
-     * - If any tab closure were marked as ready to commit but the associated
-     *   {@link TabClosureEvent} has not committed then all tab closures for that event will be
-     *   opened as the assumption is the most recent close event was desired to be undone.
+     * committed or fully cancelled. Caveats: - If any tab closures were cancelled and are in the
+     * most recent {@link TabClosureEvent} those tabs will not be opened again. - If any tab closure
+     * were marked as ready to commit but the associated {@link TabClosureEvent} has not committed
+     * then all tab closures for that event will be opened as the assumption is the most recent
+     * close event was desired to be undone.
      */
     boolean openMostRecentlyClosedEntry() {
         mThreadChecker.assertOnValidThread();
