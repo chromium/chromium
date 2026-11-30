@@ -476,7 +476,7 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
       // should return true if its handling the gesture, and draggingRespondent
       // should be updated. Currently used to trigger the fade in of the
       // darkened scrim.
-      this.$.regionSelectionLayer.handleGestureStart();
+      this.$.regionSelectionLayer.handleGestureStart(this.currentGesture);
       this.$.regionSelectionLayer.handleGestureDrag(this.currentGesture);
     }
   }

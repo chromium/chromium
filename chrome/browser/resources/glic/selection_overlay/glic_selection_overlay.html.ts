@@ -39,6 +39,7 @@ export function getHtml(this: GlicSelectionOverlayElement) {
         .screenshotDataUri="${this.screenshotDataUri}"
         .selectionOverlayRect="${this.selectionOverlayRect}"
         .borderGlowEnabled="${this.enableBorderGlow}"
+        .lineSelectionForTouchEnabled="${this.lineSelectionForTouch}"
         ?skip-scrim-transition="${this.skipIntroAnimation}"
         region-stroke-color1="#FFFFFF" region-stroke-color2="#FFFFFF"
         region-stroke-color3="#FFFFFF" region-stroke-color4="#FFFFFF"

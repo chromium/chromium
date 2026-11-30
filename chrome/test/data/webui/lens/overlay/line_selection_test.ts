@@ -13,7 +13,7 @@ import {RegionSource, SelectionOverlayBaseHandler} from 'chrome-untrusted://lens
 import type {SelectedRegion} from 'chrome-untrusted://lens-overlay/selection_overlay_base_handler.js';
 import {GestureState} from 'chrome-untrusted://lens-overlay/selection_utils.js';
 import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
-import {assertEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {flushTasks, waitAfterNextRender} from 'chrome-untrusted://webui-test/polymer_test_util.js';
 
 const TEST_WIDTH = 800;
@@ -97,6 +97,59 @@ suite('LineSelection', () => {
   let regionSelection: RegionSelectionElement;
   let fakeSelectionHandler: FakeSelectionOverlayBaseHandler;
 
+  async function createRegionSelection(
+      {lineSelection = true, lineSelectionForTouchEnabled = false} = {}):
+      Promise<RegionSelectionElement> {
+    loadTimeData.overrideValues({lineSelection});
+    const el = document.createElement('region-selection');
+    el.setSelectionOverlayRectForTesting(
+        new DOMRect(0, 0, TEST_WIDTH, TEST_HEIGHT));
+    el.style.display = 'block';
+    el.style.width = `${TEST_WIDTH}px`;
+    el.style.height = `${TEST_HEIGHT}px`;
+    document.body.appendChild(el);
+    // Set after connecting to mirror Lit property binding timing.
+    el.lineSelectionForTouchEnabled = lineSelectionForTouchEnabled;
+    await waitAfterNextRender(el);
+    return el;
+  }
+
+  function runDrag(el: RegionSelectionElement, pointerType?: string) {
+    const start = {
+      state: GestureState.STARTING,
+      startX: 100,
+      startY: 100,
+      clientX: 100,
+      clientY: 100,
+      ...(pointerType !== undefined ? {pointerType} : {}),
+    };
+    el.handleGestureStart(start);
+    el.handleGestureDrag({
+      ...start,
+      state: GestureState.DRAGGING,
+      clientX: 120,
+      clientY: 130,
+    });
+    el.handleGestureDrag({
+      ...start,
+      state: GestureState.DRAGGING,
+      clientX: 140,
+      clientY: 150,
+    });
+    el.handleGestureDrag({
+      ...start,
+      state: GestureState.DRAGGING,
+      clientX: 160,
+      clientY: 180,
+    });
+    el.handleGestureEnd({
+      ...start,
+      state: GestureState.FINISHED,
+      clientX: 160,
+      clientY: 180,
+    });
+  }
+
   setup(async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
@@ -117,13 +170,7 @@ suite('LineSelection', () => {
     fakeSelectionHandler = new FakeSelectionOverlayBaseHandler();
     SelectionOverlayBaseHandler.setInstance(fakeSelectionHandler);
 
-    // Create and append region selection element
-    regionSelection = document.createElement('region-selection');
-    regionSelection.setSelectionOverlayRectForTesting(
-        new DOMRect(0, 0, TEST_WIDTH, TEST_HEIGHT));
-    regionSelection.style.display = 'block';
-    regionSelection.style.width = `${TEST_WIDTH}px`;
-    regionSelection.style.height = `${TEST_HEIGHT}px`;
+    regionSelection = await createRegionSelection({lineSelection: true});
 
     // Create and append post selection renderer
     postSelectionRenderer = document.createElement('post-selection-renderer');
@@ -132,47 +179,13 @@ suite('LineSelection', () => {
     postSelectionRenderer.style.display = 'block';
     postSelectionRenderer.style.width = `${TEST_WIDTH}px`;
     postSelectionRenderer.style.height = `${TEST_HEIGHT}px`;
-
-    document.body.appendChild(regionSelection);
     document.body.appendChild(postSelectionRenderer);
-
-    await waitAfterNextRender(regionSelection);
     await waitAfterNextRender(postSelectionRenderer);
   });
 
   test('LineSelectionEnabled_TriggersPolylineSelection', () => {
     // 1. Simulate a multi-point drag gesture on the regionSelection layer
-    regionSelection.handleGestureStart();
-
-    regionSelection.handleGestureDrag({
-      state: GestureState.DRAGGING,
-      startX: 100,
-      startY: 100,
-      clientX: 120,
-      clientY: 130,
-    });
-    regionSelection.handleGestureDrag({
-      state: GestureState.DRAGGING,
-      startX: 100,
-      startY: 100,
-      clientX: 140,
-      clientY: 150,
-    });
-    regionSelection.handleGestureDrag({
-      state: GestureState.DRAGGING,
-      startX: 100,
-      startY: 100,
-      clientX: 160,
-      clientY: 180,
-    });
-
-    regionSelection.handleGestureEnd({
-      state: GestureState.FINISHED,
-      startX: 100,
-      startY: 100,
-      clientX: 160,
-      clientY: 180,
-    });
+    runDrag(regionSelection);
 
     // Verify adjustPolylineSelected was called on the handler with correct
     // normalized points
@@ -218,5 +231,136 @@ suite('LineSelection', () => {
             '.static-region[data-id="region-poly-static"]');
     assertTrue(!!staticPolylineRegion);
     assertTrue(staticPolylineRegion.hasAttribute('has-polyline'));
+  });
+
+  test(
+      'LineSelectionForTouch_UsesPolylineForTouchAndPenAndRectForMouse',
+      async () => {
+        document.body.removeChild(regionSelection);
+        regionSelection = await createRegionSelection(
+            {lineSelection: false, lineSelectionForTouchEnabled: true});
+
+        // Touch gesture selects a polyline.
+        runDrag(regionSelection, 'touch');
+        assertEquals(1, fakeSelectionHandler.adjustedPolylines.length);
+        assertEquals(0, fakeSelectionHandler.adjustedRegions.length);
+
+        // Pen gesture selects a polyline.
+        runDrag(regionSelection, 'pen');
+        assertEquals(2, fakeSelectionHandler.adjustedPolylines.length);
+        assertEquals(0, fakeSelectionHandler.adjustedRegions.length);
+
+        // Mouse gesture on the same element still selects a rectangle.
+        runDrag(regionSelection, 'mouse');
+        assertEquals(2, fakeSelectionHandler.adjustedPolylines.length);
+        assertEquals(1, fakeSelectionHandler.adjustedRegions.length);
+
+        // Touch tap cancels instead of creating a rectangular tap region.
+        regionSelection.handleGestureEnd({
+          state: GestureState.STARTING,
+          startX: 200,
+          startY: 200,
+          clientX: 200,
+          clientY: 200,
+          pointerType: 'touch',
+        });
+        assertEquals(2, fakeSelectionHandler.adjustedPolylines.length);
+        assertEquals(1, fakeSelectionHandler.adjustedRegions.length);
+      });
+
+  test('CancelGesture_PreservesHasSelectedForLineAndIdleStates', async () => {
+    // With lineSelection enabled, cancelling without an active region drag
+    // (e.g. pointercancel during post-selection resize) preserves has-selected.
+    runDrag(regionSelection, 'mouse');
+    assertTrue(regionSelection.hasAttribute('has-selected'));
+    regionSelection.cancelGesture();
+    assertTrue(regionSelection.hasAttribute('has-selected'));
+
+    // With only lineSelectionForTouchEnabled:
+    document.body.removeChild(regionSelection);
+    regionSelection = await createRegionSelection(
+        {lineSelection: false, lineSelectionForTouchEnabled: true});
+    runDrag(regionSelection, 'touch');
+    assertTrue(regionSelection.hasAttribute('has-selected'));
+
+    // Idle cancel preserves has-selected.
+    regionSelection.cancelGesture();
+    assertTrue(regionSelection.hasAttribute('has-selected'));
+
+    // Cancelling an in-flight touch polyline drag preserves has-selected.
+    regionSelection.handleGestureStart({
+      state: GestureState.STARTING,
+      startX: 100,
+      startY: 100,
+      clientX: 100,
+      clientY: 100,
+      pointerType: 'touch',
+    });
+    assertTrue(regionSelection.hasAttribute('has-selected'));
+    regionSelection.cancelGesture();
+    assertTrue(regionSelection.hasAttribute('has-selected'));
+
+    // Starting and cancelling a rectangular mouse drag clears has-selected.
+    regionSelection.handleGestureStart({
+      state: GestureState.STARTING,
+      startX: 100,
+      startY: 100,
+      clientX: 100,
+      clientY: 100,
+      pointerType: 'mouse',
+    });
+    assertFalse(regionSelection.hasAttribute('has-selected'));
+    regionSelection.cancelGesture();
+    assertFalse(regionSelection.hasAttribute('has-selected'));
+  });
+
+  test('ZShortcutDoesNotToggleTouchOrFlipInFlightGesture', async () => {
+    // When lineSelection is false and lineSelectionForTouchEnabled is true,
+    // pressing 'z' does not toggle mouse into polyline mode.
+    document.body.removeChild(regionSelection);
+    regionSelection = await createRegionSelection(
+        {lineSelection: false, lineSelectionForTouchEnabled: true});
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'z'}));
+    runDrag(regionSelection, 'mouse');
+    assertEquals(0, fakeSelectionHandler.adjustedPolylines.length);
+    assertEquals(1, fakeSelectionHandler.adjustedRegions.length);
+    runDrag(regionSelection, 'touch');
+    assertEquals(1, fakeSelectionHandler.adjustedPolylines.length);
+
+    // When both lineSelection and lineSelectionForTouchEnabled are true,
+    // toggling 'z' mid-drag does not flip the in-flight gesture, and touch
+    // remains polyline after 'z' disables default lineSelection.
+    document.body.removeChild(regionSelection);
+    regionSelection = await createRegionSelection(
+        {lineSelection: true, lineSelectionForTouchEnabled: true});
+    const start = {
+      state: GestureState.STARTING,
+      startX: 100,
+      startY: 100,
+      clientX: 100,
+      clientY: 100,
+      pointerType: 'mouse',
+    };
+    regionSelection.handleGestureStart(start);
+    regionSelection.handleGestureDrag(
+        {...start, state: GestureState.DRAGGING, clientX: 120, clientY: 130});
+    regionSelection.handleGestureDrag(
+        {...start, state: GestureState.DRAGGING, clientX: 140, clientY: 150});
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'z'}));
+    assertFalse(regionSelection.lineSelectionEnabled);
+    regionSelection.handleGestureDrag(
+        {...start, state: GestureState.DRAGGING, clientX: 160, clientY: 180});
+    regionSelection.handleGestureEnd(
+        {...start, state: GestureState.FINISHED, clientX: 160, clientY: 180});
+    assertEquals(2, fakeSelectionHandler.adjustedPolylines.length);
+    assertEquals(1, fakeSelectionHandler.adjustedRegions.length);
+
+    // After 'z', mouse uses rect while touch still uses polyline.
+    runDrag(regionSelection, 'mouse');
+    assertEquals(2, fakeSelectionHandler.adjustedPolylines.length);
+    assertEquals(2, fakeSelectionHandler.adjustedRegions.length);
+    runDrag(regionSelection, 'touch');
+    assertEquals(3, fakeSelectionHandler.adjustedPolylines.length);
+    assertEquals(2, fakeSelectionHandler.adjustedRegions.length);
   });
 });

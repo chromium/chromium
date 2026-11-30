@@ -1153,15 +1153,18 @@ const LEFT_BUTTON = 0;
 const RIGHT_BUTTON = 2;
 
 function pointerEvent(
-    type: string, x: number, y: number, button: number): PointerEvent {
+    type: string, x: number, y: number, button: number,
+    pointerType: string = 'mouse', pointerId: number = 1,
+    isPrimary: boolean = true): PointerEvent {
   return new PointerEvent(type, {
-    pointerId: 1,
+    pointerId,
+    pointerType,
     bubbles: true,
     composed: true,
     button,
     clientX: x,
     clientY: y,
-    isPrimary: true,
+    isPrimary,
   });
 }
 
@@ -1189,17 +1192,30 @@ suite('GlicSelectionOverlayClick', () => {
     await flushTasks();
   }
 
+  async function dragPath(
+      points: Array<{x: number, y: number}>, button: number = LEFT_BUTTON,
+      pointerType: string = 'mouse') {
+    assertTrue(points.length >= 2);
+    const first = toClient(points[0]!.x, points[0]!.y);
+    overlay.dispatchEvent(
+        pointerEvent('pointerdown', first.x, first.y, button, pointerType));
+    let last = first;
+    for (let i = 1; i < points.length; i++) {
+      last = toClient(points[i]!.x, points[i]!.y);
+      overlay.dispatchEvent(
+          pointerEvent('pointermove', last.x, last.y, button, pointerType));
+      // Pointer moves are handled once per frame.
+      await waitAfterNextRender(overlay);
+    }
+    overlay.dispatchEvent(
+        pointerEvent('pointerup', last.x, last.y, button, pointerType));
+    await flushTasks();
+  }
+
   async function drag(
       fromX: number, fromY: number, toX: number, toY: number,
       button: number = LEFT_BUTTON) {
-    const from = toClient(fromX, fromY);
-    const to = toClient(toX, toY);
-    overlay.dispatchEvent(pointerEvent('pointerdown', from.x, from.y, button));
-    overlay.dispatchEvent(pointerEvent('pointermove', to.x, to.y, button));
-    // Pointer moves are handled once per frame.
-    await waitAfterNextRender(overlay);
-    overlay.dispatchEvent(pointerEvent('pointerup', to.x, to.y, button));
-    await flushTasks();
+    await dragPath([{x: fromX, y: fromY}, {x: toX, y: toY}], button);
   }
 
   // Answers as the browser does once it holds the regions with `ids`.
@@ -1217,10 +1233,14 @@ suite('GlicSelectionOverlayClick', () => {
     await setRegions([id]);
   }
 
-  async function showOverlay(enablePromptBox: boolean) {
+  async function showOverlay(
+      enablePromptBox: boolean,
+      {lineSelection = false, lineSelectionForTouch = false} = {}) {
     loadTimeData.overrideValues({
       enableSelectionOverlayPromptBox: enablePromptBox,
       enableShimmer: false,
+      lineSelection,
+      lineSelectionForTouch,
       pageScrollbarWidth: 0,
     });
     overlay = document.createElement('glic-selection-overlay');
@@ -1462,6 +1482,176 @@ suite('GlicSelectionOverlayClick', () => {
     await setRegion(REGION_ID);
 
     assertEquals(fetches + 1, handler.getCallCount('getSuggestedActions'));
+  });
+
+  test('TouchAndPenDragSelectPolylineWhenEnabled', async () => {
+    await showOverlay(
+        /*enablePromptBox=*/ true,
+        {lineSelection: false, lineSelectionForTouch: true});
+    page.setSidePanelOpen(true);
+    await page.$.flushForTesting();
+    await overlay.updateComplete;
+
+    assertEquals(
+        'none', getComputedStyle(overlay.$.selectionOverlay).touchAction);
+
+    const path = [
+      {x: 0.1, y: 0.1},
+      {x: 0.2, y: 0.25},
+      {x: 0.35, y: 0.3},
+      {x: 0.4, y: 0.15},
+    ];
+
+    // Touch drag produces a polyline.
+    await dragPath(path, LEFT_BUTTON, 'touch');
+    assertEquals(1, handler.getCallCount('adjustRegion'));
+    const touchTarget = handler.getArgs('adjustRegion')[0][0];
+    assertTrue(!!touchTarget.shape.polyline);
+    assertTrue(touchTarget.shape.polyline.length > 2);
+    assertFalse(!!touchTarget.shape.rect);
+
+    // Pen drag produces a polyline.
+    await dragPath(path, LEFT_BUTTON, 'pen');
+    assertEquals(2, handler.getCallCount('adjustRegion'));
+    const penTarget = handler.getArgs('adjustRegion')[1][0];
+    assertTrue(!!penTarget.shape.polyline);
+    assertTrue(penTarget.shape.polyline.length > 2);
+    assertFalse(!!penTarget.shape.rect);
+
+    // Mouse drag on the same overlay still produces a rectangle.
+    await dragPath(path, LEFT_BUTTON, 'mouse');
+    assertEquals(3, handler.getCallCount('adjustRegion'));
+    const mouseTarget = handler.getArgs('adjustRegion')[2][0];
+    assertTrue(!!mouseTarget.shape.rect);
+    assertFalse(!!mouseTarget.shape.polyline);
+  });
+
+  test('TouchDragSelectsRectWhenFlagDisabled', async () => {
+    await showOverlay(
+        /*enablePromptBox=*/ true,
+        {lineSelection: false, lineSelectionForTouch: false});
+
+    await dragPath(
+        [
+          {x: 0.1, y: 0.1},
+          {x: 0.2, y: 0.25},
+          {x: 0.35, y: 0.3},
+          {x: 0.4, y: 0.15},
+        ],
+        LEFT_BUTTON, 'touch');
+
+    assertEquals(1, handler.getCallCount('adjustRegion'));
+    const target = handler.getArgs('adjustRegion')[0][0];
+    assertTrue(!!target.shape.rect);
+    assertFalse(!!target.shape.polyline);
+  });
+
+  test('TouchTapAndShortDragCancelWithoutPromptBox', async () => {
+    await showOverlay(
+        /*enablePromptBox=*/ false,
+        {lineSelection: false, lineSelectionForTouch: true});
+
+    // Touch tap cancels instead of creating a rectangular tap region.
+    const tap = toClient(0.5, 0.5);
+    overlay.dispatchEvent(
+        pointerEvent('pointerdown', tap.x, tap.y, LEFT_BUTTON, 'touch'));
+    overlay.dispatchEvent(
+        pointerEvent('pointerup', tap.x, tap.y, LEFT_BUTTON, 'touch'));
+    await flushTasks();
+    assertEquals(0, handler.getCallCount('adjustRegion'));
+
+    // Short touch drag with <= 2 recorded points cancels instead of falling
+    // back to a rectangle.
+    await dragPath([{x: 0.2, y: 0.2}, {x: 0.3, y: 0.3}], LEFT_BUTTON, 'touch');
+    assertEquals(0, handler.getCallCount('adjustRegion'));
+
+    // Mouse click still creates a rectangular tap region.
+    await click(0.5, 0.5);
+    assertEquals(1, handler.getCallCount('adjustRegion'));
+    const target = handler.getArgs('adjustRegion')[0][0];
+    assertTrue(!!target.shape.rect);
+    assertFalse(!!target.shape.polyline);
+  });
+
+  test('MultiPointerEventsDoNotCorruptOrCancelActivePolyline', async () => {
+    await showOverlay(
+        /*enablePromptBox=*/ true,
+        {lineSelection: false, lineSelectionForTouch: true});
+    page.setSidePanelOpen(true);
+    await page.$.flushForTesting();
+    await overlay.updateComplete;
+
+    // 1. Two-finger touch: secondary touch moves and lifts during finger 1's
+    // drag without injecting points or prematurely committing the polyline.
+    const p0 = toClient(0.1, 0.1);
+    const p1 = toClient(0.2, 0.2);
+    const p2 = toClient(0.3, 0.25);
+    const p3 = toClient(0.35, 0.15);
+    const far = toClient(0.9, 0.9);
+
+    overlay.dispatchEvent(
+        pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch', 1, true));
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch', 1, true));
+    await waitAfterNextRender(overlay);
+
+    // Interleave a secondary finger (pointerId 2, isPrimary false).
+    overlay.dispatchEvent(pointerEvent(
+        'pointerdown', far.x, far.y, LEFT_BUTTON, 'touch', 2, false));
+    overlay.dispatchEvent(pointerEvent(
+        'pointermove', far.x, far.y, LEFT_BUTTON, 'touch', 2, false));
+    await waitAfterNextRender(overlay);
+    overlay.dispatchEvent(pointerEvent(
+        'pointerup', far.x, far.y, LEFT_BUTTON, 'touch', 2, false));
+    await flushTasks();
+    assertEquals(0, handler.getCallCount('adjustRegion'));
+
+    // Complete finger 1's polyline drag.
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'touch', 1, true));
+    await waitAfterNextRender(overlay);
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p3.x, p3.y, LEFT_BUTTON, 'touch', 1, true));
+    await waitAfterNextRender(overlay);
+    overlay.dispatchEvent(
+        pointerEvent('pointerup', p3.x, p3.y, LEFT_BUTTON, 'touch', 1, true));
+    await flushTasks();
+
+    assertEquals(1, handler.getCallCount('adjustRegion'));
+    const touchPolyline = handler.getArgs('adjustRegion')[0][0].shape.polyline;
+    assertTrue(!!touchPolyline);
+    assertTrue(touchPolyline.length > 2);
+    assertFalse(touchPolyline.some((pt: {x: number, y: number}) => pt.x > 0.8));
+
+    // 2. Pen drag + resting palm (both have isPrimary = true per pointerType):
+    // palm pointerdown and palm-rejection pointercancel must not throw or
+    // cancel the active pen stroke.
+    overlay.dispatchEvent(
+        pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'pen', 1, true));
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'pen', 1, true));
+    await waitAfterNextRender(overlay);
+    // Queue a pen rAF, then fire palm pointerdown + pointercancel in the same
+    // frame before the rAF runs.
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'pen', 1, true));
+    overlay.dispatchEvent(pointerEvent(
+        'pointerdown', far.x, far.y, LEFT_BUTTON, 'touch', 2, true));
+    overlay.dispatchEvent(pointerEvent(
+        'pointercancel', far.x, far.y, LEFT_BUTTON, 'touch', 2, true));
+    await waitAfterNextRender(overlay);
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p3.x, p3.y, LEFT_BUTTON, 'pen', 1, true));
+    await waitAfterNextRender(overlay);
+    overlay.dispatchEvent(
+        pointerEvent('pointerup', p3.x, p3.y, LEFT_BUTTON, 'pen', 1, true));
+    await flushTasks();
+
+    assertEquals(2, handler.getCallCount('adjustRegion'));
+    const penPolyline = handler.getArgs('adjustRegion')[1][0].shape.polyline;
+    assertTrue(!!penPolyline);
+    assertTrue(penPolyline.length > 2);
+    assertFalse(penPolyline.some((pt: {x: number, y: number}) => pt.x > 0.8));
   });
 });
 

@@ -156,6 +156,9 @@ export class GlicSelectionOverlayElement extends
   accessor promptEndpoints: PromptEndpointInfo[] = [];
   accessor activeEndpointIndex: number = 0;
   accessor endpointLiveAnnouncement: string = '';
+
+  protected readonly lineSelectionForTouch: boolean =
+      loadTimeData.getBoolean('lineSelectionForTouch');
   // The platform's usual page scrollbar width, which is part of the
   // screenshot. The chips keep their margin from it.
   private readonly pageScrollbarWidth_: number =
@@ -800,6 +803,9 @@ export class GlicSelectionOverlayElement extends
   }
 
   protected override onPointerDown(event: PointerEvent) {
+    if (this.shouldIgnoreEvent(event)) {
+      return;
+    }
     this.isRightButtonGesture_ = event.button === 2;
     super.onPointerDown(event);
   }
@@ -857,7 +863,8 @@ export class GlicSelectionOverlayElement extends
       // should return true if its handling the gesture, and draggingRespondent
       // should be updated. Currently used to trigger the fade in of the
       // darkened scrim.
-      this.selectionElements.regionSelectionLayer.handleGestureStart();
+      this.selectionElements.regionSelectionLayer.handleGestureStart(
+          this.currentGesture);
     }
 
     if (this.draggingRespondent === DragFeature.MANUAL_REGION) {

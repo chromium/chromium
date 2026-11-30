@@ -481,6 +481,7 @@ export abstract class SelectionOverlayBaseElement extends
       startY: event.clientY,
       clientX: event.clientX,
       clientY: event.clientY,
+      pointerType: event.pointerType,
     };
 
     this.pointerDownHandled();
@@ -577,7 +578,7 @@ export abstract class SelectionOverlayBaseElement extends
         // should return true if its handling the gesture, and
         // draggingRespondent should be updated. Currently used to trigger the
         // fade in of the darkened scrim.
-        this.regionSelectionLayer().handleGestureStart();
+        this.regionSelectionLayer().handleGestureStart(this.currentGesture);
       }
     }
   }

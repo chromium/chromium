@@ -25,6 +25,8 @@
   display: grid;
   pointer-events: auto;
   position: relative;
+  /* Prevent browser touch gestures from cancelling region selection drags. */
+  touch-action: none;
 
   /* Disable native dragging */
   user-select: none;

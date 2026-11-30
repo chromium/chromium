@@ -28,6 +28,12 @@ interface NormalizedRectangle {
   height: number;
 }
 
+enum GestureSelectionMode {
+  NONE = 0,
+  RECT = 1,
+  LINE = 2,
+}
+
 function fullscreenNormalizedCenterRotatedBox(): CenterRotatedBox {
   return {
     box: {
@@ -109,6 +115,10 @@ export class RegionSelectionElement extends RegionSelectionElementBase {
         type: Boolean,
         value: () => loadTimeData.getBoolean('lineSelection'),
       },
+      lineSelectionForTouchEnabled: {
+        type: Boolean,
+        value: false,
+      },
       screenshotDataUri: String,
       shaderLayerColorHexes: {
         type: Array,
@@ -161,8 +171,10 @@ export class RegionSelectionElement extends RegionSelectionElementBase {
   declare private displayKeyboardSelection: boolean;
   // Whether multi-region selection is enabled.
   declare private multiRegionSelectionEnabled: boolean;
-  // Whether line selection is enabled.
+  // Whether line selection is enabled by default (e.g. for mouse).
   declare lineSelectionEnabled: boolean;
+  // Whether line selection is enabled for touch and pen gestures.
+  declare lineSelectionForTouchEnabled: boolean;
 
   // The colors used for the gradient stroke of the region selection.
   declare private regionStrokeColor1: string;
@@ -178,6 +190,7 @@ export class RegionSelectionElement extends RegionSelectionElementBase {
       loadTimeData.getBoolean('enableGradientRegionStroke');
   private readonly whiteRegionStrokeEnabled: boolean =
       loadTimeData.getBoolean('enableWhiteRegionStroke');
+  private lineSelectionStylesLoaded: boolean = false;
   private lineSelectionStrokeWidth: number = 0;
   private lineSelectionColor1: string = '';
   private lineSelectionColor2: string = '';
@@ -191,22 +204,42 @@ export class RegionSelectionElement extends RegionSelectionElementBase {
   private readonly enableKeyboardSelection: boolean =
       loadTimeData.getBoolean('enableKeyboardSelection');
   private currentPolylinePoints: Point[] = [];
+  // Selection mode latched for the active gesture.
+  private activeGestureMode: GestureSelectionMode = GestureSelectionMode.NONE;
 
   override ready() {
     super.ready();
 
     this.context = this.$.regionSelectionCanvas.getContext('2d')!;
+  }
 
-    if (this.lineSelectionEnabled) {
-      this.lineSelectionStrokeWidth =
-          loadTimeData.getInteger('lineSelectionStrokeWidth');
-      this.lineSelectionColor1 = skColorToRgba(
-          {value: loadTimeData.getInteger('colorLineSelectionGradient1')});
-      this.lineSelectionColor2 = skColorToRgba(
-          {value: loadTimeData.getInteger('colorLineSelectionGradient2')});
-      this.lineSelectionColor3 = skColorToRgba(
-          {value: loadTimeData.getInteger('colorLineSelectionGradient3')});
+  private ensureLineSelectionStylesLoaded() {
+    if (this.lineSelectionStylesLoaded) {
+      return;
     }
+    if (!loadTimeData.valueExists('lineSelectionStrokeWidth') ||
+        !loadTimeData.valueExists('colorLineSelectionGradient1') ||
+        !loadTimeData.valueExists('colorLineSelectionGradient2') ||
+        !loadTimeData.valueExists('colorLineSelectionGradient3')) {
+      return;
+    }
+    this.lineSelectionStrokeWidth =
+        loadTimeData.getInteger('lineSelectionStrokeWidth');
+    this.lineSelectionColor1 = skColorToRgba(
+        {value: loadTimeData.getInteger('colorLineSelectionGradient1')});
+    this.lineSelectionColor2 = skColorToRgba(
+        {value: loadTimeData.getInteger('colorLineSelectionGradient2')});
+    this.lineSelectionColor3 = skColorToRgba(
+        {value: loadTimeData.getInteger('colorLineSelectionGradient3')});
+    this.lineSelectionStylesLoaded = true;
+  }
+
+  private isLineSelectionForGesture(event: GestureEvent): boolean {
+    if (this.lineSelectionEnabled) {
+      return true;
+    }
+    return this.lineSelectionForTouchEnabled &&
+        (event.pointerType === 'touch' || event.pointerType === 'pen');
   }
 
   override connectedCallback() {
@@ -262,9 +295,12 @@ export class RegionSelectionElement extends RegionSelectionElementBase {
     return getShaderLayerColorHexes();
   }
 
-  handleGestureStart() {
+  handleGestureStart(event: GestureEvent) {
+    this.activeGestureMode = this.isLineSelectionForGesture(event) ?
+        GestureSelectionMode.LINE :
+        GestureSelectionMode.RECT;
     this.isSelecting = true;
-    if (!this.lineSelectionEnabled) {
+    if (this.activeGestureMode !== GestureSelectionMode.LINE) {
       this.hasSelected = false;
     }
     this.currentPolylinePoints = [];
@@ -273,7 +309,12 @@ export class RegionSelectionElement extends RegionSelectionElementBase {
   // Handles a drag gesture by drawing a bounded box on the canvas.
   handleGestureDrag(event: GestureEvent) {
     this.clearCanvas();
-    if (this.lineSelectionEnabled) {
+    if (this.activeGestureMode === GestureSelectionMode.NONE) {
+      this.activeGestureMode = this.isLineSelectionForGesture(event) ?
+          GestureSelectionMode.LINE :
+          GestureSelectionMode.RECT;
+    }
+    if (this.activeGestureMode === GestureSelectionMode.LINE) {
       this.currentPolylinePoints.push({x: event.clientX, y: event.clientY});
       this.renderPolyline();
     } else {
@@ -283,8 +324,12 @@ export class RegionSelectionElement extends RegionSelectionElementBase {
 
   handleGestureEnd(event: GestureEvent): boolean {
     const isClick = event.state === GestureState.STARTING;
+    const isLineSelection =
+        this.activeGestureMode === GestureSelectionMode.NONE ?
+        this.isLineSelectionForGesture(event) :
+        this.activeGestureMode === GestureSelectionMode.LINE;
 
-    if (this.lineSelectionEnabled) {
+    if (isLineSelection) {
       if (!isClick && this.currentPolylinePoints.length > 2) {
         const normalizedPoints = normalizePoints(
             this.currentPolylinePoints, this.selectionOverlayRect);
@@ -321,6 +366,8 @@ export class RegionSelectionElement extends RegionSelectionElementBase {
     if (this.currentPolylinePoints.length < 2 || !this.selectionOverlayRect) {
       return;
     }
+
+    this.ensureLineSelectionStylesLoaded();
 
     const parentRect = this.selectionOverlayRect;
     let minX = Infinity;
@@ -403,6 +450,8 @@ export class RegionSelectionElement extends RegionSelectionElementBase {
 
     this.hasSelected = true;
     this.isSelecting = false;
+    this.activeGestureMode = GestureSelectionMode.NONE;
+    this.currentPolylinePoints = [];
   }
 
   // Fade out scrim after drag to resize selection in post selection renderer
@@ -411,20 +460,24 @@ export class RegionSelectionElement extends RegionSelectionElementBase {
   handlePostSelectionDragGestureEnd(): void {
     this.hasSelected = true;
     this.isSelecting = false;
+    this.activeGestureMode = GestureSelectionMode.NONE;
   }
 
   handlePostSelectionCleared(): void {
     this.hasSelected = false;
     this.isSelecting = false;
+    this.activeGestureMode = GestureSelectionMode.NONE;
   }
 
   cancelGesture() {
     this.clearCanvas();
 
     this.isSelecting = false;
-    if (!this.lineSelectionEnabled) {
+    if (this.activeGestureMode === GestureSelectionMode.RECT) {
       this.hasSelected = false;
     }
+    this.activeGestureMode = GestureSelectionMode.NONE;
+    this.currentPolylinePoints = [];
   }
 
   setCanvasSizeTo(width: number, height: number) {

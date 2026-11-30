@@ -311,6 +311,18 @@ class SelectionOverlayInteractiveTestWithPolyline
   base::test::ScopedFeatureList feature_list_;
 };
 
+class SelectionOverlayInteractiveTestWithTouchPolyline
+    : public SelectionOverlayInteractiveTest {
+ public:
+  SelectionOverlayInteractiveTestWithTouchPolyline() {
+    feature_list_.InitWithFeatures({features::kGlicRegionSelectionLineForTouch},
+                                   {features::kGlicRegionSelectionLine});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
 namespace {
 
 class FakePromptSuggestionTool : public ::selection::SuggestionTool {
@@ -1984,6 +1996,86 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTestWithPolyline,
                                  Math.abs(p[1].y - 0.2) < 0.001 &&
                                  Math.abs(p[2].x - 0.3) < 0.001 &&
                                  Math.abs(p[2].y - 0.1) < 0.001;
+                        })"));
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTestWithTouchPolyline,
+                       TouchDragSelectsPolylineAndMouseDragSelectsRect) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOverlayWebContentsId);
+
+  const DeepQuery kOverlay = {"selection-overlay-app",
+                              "glic-selection-overlay"};
+  const DeepQuery kRenderer = {"selection-overlay-app",
+                               "glic-selection-overlay",
+                               "post-selection-renderer"};
+
+  RunTestSequence(OpenGlic(), ClickMockGlicElement({"#captureRegionBtn"}),
+                  WaitForShow(OverlayBaseController::kOverlayId),
+                  InstrumentNonTabWebView(kOverlayWebContentsId,
+                                          OverlayBaseController::kOverlayId),
+                  WaitForJsResultAt(kOverlayWebContentsId, kOverlay,
+                                    "el => el.isScreenshotRendered && "
+                                    "el.getBoundingRect().width > 0 && "
+                                    "el.getBoundingRect().height > 0"),
+
+                  // Simulate a touch drag in the overlay WebUI, followed by a
+                  // real mouse drag.
+                  CheckJsResultAt(kOverlayWebContentsId, kOverlay, R"(
+        async overlay => {
+          const rect = overlay.getBoundingRect();
+          const toClient = (x, y) => ({
+            x: rect.left + x * rect.width,
+            y: rect.top + y * rect.height,
+          });
+          const nextFrame = () =>
+              new Promise(r => requestAnimationFrame(() => r()));
+          const dispatch = (type, pt) => {
+            overlay.dispatchEvent(new PointerEvent(type, {
+              pointerId: 1,
+              pointerType: 'touch',
+              bubbles: true,
+              composed: true,
+              button: 0,
+              clientX: pt.x,
+              clientY: pt.y,
+              isPrimary: true,
+            }));
+          };
+          const points = [
+            {x: 0.1, y: 0.1},
+            {x: 0.2, y: 0.2},
+            {x: 0.3, y: 0.25},
+            {x: 0.35, y: 0.15},
+          ];
+          dispatch('pointerdown', toClient(points[0].x, points[0].y));
+          for (let i = 1; i < points.length; i++) {
+            dispatch('pointermove', toClient(points[i].x, points[i].y));
+            await nextFrame();
+          }
+          const last = points[points.length - 1];
+          dispatch('pointerup', toClient(last.x, last.y));
+          return true;
+        }
+      )"),
+                  WaitForJsResultAt(kOverlayWebContentsId, kRenderer,
+                                    "el => el.selectedRegions.length === 1"),
+                  MoveMouseTo(OverlayBaseController::kOverlayId,
+                              GetPointWithOffset(300, 300)),
+                  DragMouseTo(OverlayBaseController::kOverlayId,
+                              GetPointWithOffset(400, 400)),
+
+                  // Verify the browser accepted and echoed back one polyline
+                  // region and one rectangular region.
+                  WaitForJsResultAt(kOverlayWebContentsId, kRenderer,
+                                    R"(el => {
+                          if (el.selectedRegions.length !== 2) {
+                            return false;
+                          }
+                          const polylines = el.selectedRegions.filter(
+                              r => r.polyline && r.polyline.length > 2);
+                          const rects = el.selectedRegions.filter(
+                              r => !r.polyline || r.polyline.length === 0);
+                          return polylines.length === 1 && rects.length === 1;
                         })"));
 }
 
