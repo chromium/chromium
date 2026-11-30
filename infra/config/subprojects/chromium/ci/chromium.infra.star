@@ -386,7 +386,7 @@ packager_builder(
     name = "rts-model-packager",
     description_html = "Builds and packages the Regression Test Selection (RTS) model daily.",
     executable = "recipe:chromium_rts/create_model",
-    schedule = "0 9 * * *",  # at 1AM or 2AM PT (depending on DST), once a day.
+    schedule = "0 6 * * *",  # at 10PM or 11PM PT (depending on DST), once a day.
     triggered_by = [],
     builderless = False,
     cores = None,
@@ -395,7 +395,8 @@ packager_builder(
         short_name = "create-model",
     ),
     contact_team_email = "chrome-test-infra-mx@google.com",
-    execution_timeout = 10 * time.hour,
+    # TODO(crbug.com/586929050): Tighten back down once create-model is faster.
+    execution_timeout = 12 * time.hour,
     notifies = [
         luci.notifier(
             name = "rts-model-packager-notifier",
