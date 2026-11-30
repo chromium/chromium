@@ -35,7 +35,6 @@ include_rules = [
   # Rust CXX bridge types such as rust::Slice.
   "+third_party/rust/cxx",
   "+third_party/skia",
-  "+ui/base/x/x11_user_input_monitor.h",
   "+ui/display",
   "+ui/events",
   "+ui/gfx",

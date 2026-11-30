@@ -319,11 +319,6 @@ component("events") {
     frameworks = [ "UIKit.framework" ]
   }
 
-  if (is_linux || is_chromeos || is_win) {
-    public += [ "keyboard_event_counter.h" ]
-    sources += [ "keyboard_event_counter.cc" ]
-  }
-
   defines = [ "EVENTS_IMPLEMENTATION" ]
 
   public_deps = [
@@ -729,10 +724,6 @@ if (use_blink) {
         "cocoa/events_mac_unittest.mm",
         "keycodes/keyboard_code_conversion_mac_unittest.mm",
       ]
-    }
-
-    if (is_linux || is_chromeos || is_win) {
-      sources += [ "keyboard_event_counter_unittest.cc" ]
     }
 
     deps = [

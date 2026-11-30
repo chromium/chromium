@@ -49,7 +49,6 @@ class PlatformKeyboardHook;
 class PlatformMenuUtils;
 class PlatformScreen;
 class PlatformSessionManager;
-class PlatformUserInputMonitor;
 class PlatformUtils;
 class SurfaceFactoryOzone;
 class SystemInputInjector;
@@ -383,13 +382,6 @@ class COMPONENT_EXPORT(OZONE) OzonePlatform {
   // implementations to ignore sandboxing and any associated launch ordering
   // issues.
   virtual void AfterSandboxEntry();
-
-  // Creates a user input monitor.
-  // The user input comes from I/O devices and must be handled on the IO thread.
-  // |io_task_runner| must be bound to the IO thread so the implementation could
-  // ensure that calls happen on the right thread.
-  virtual std::unique_ptr<PlatformUserInputMonitor> GetPlatformUserInputMonitor(
-      const scoped_refptr<base::SingleThreadTaskRunner>& io_task_runner);
 
   virtual void DumpState(std::ostream& out) const {}
 

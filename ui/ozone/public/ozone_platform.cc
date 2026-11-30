@@ -19,7 +19,6 @@
 #include "ui/ozone/public/platform_menu_utils.h"
 #include "ui/ozone/public/platform_screen.h"
 #include "ui/ozone/public/platform_session_manager.h"
-#include "ui/ozone/public/platform_user_input_monitor.h"
 
 namespace ui {
 
@@ -201,12 +200,6 @@ void OzonePlatform::AddInterfaces(mojo::BinderMap* binders) {}
 void OzonePlatform::AfterSandboxEntry() {
   // This should not be called in single-process mode.
   CHECK(!single_process_, base::NotFatalUntil::M163);
-}
-
-std::unique_ptr<PlatformUserInputMonitor>
-OzonePlatform::GetPlatformUserInputMonitor(
-    const scoped_refptr<base::SingleThreadTaskRunner>& io_task_runner) {
-  return {};
 }
 
 void OzonePlatform::PostCreateMainMessageLoop(
