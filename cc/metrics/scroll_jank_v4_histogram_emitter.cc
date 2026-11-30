@@ -5,6 +5,7 @@
 #include "cc/metrics/scroll_jank_v4_histogram_emitter.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <utility>
 #include <variant>
 
@@ -12,6 +13,8 @@
 #include "base/feature_list.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/notreached.h"
+#include "base/numerics/clamped_math.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/trace_event/trace_event.h"
 #include "cc/base/features.h"
 #include "cc/metrics/histogram_macros.h"
@@ -40,7 +43,7 @@ int CalculateDelayedFramesPercentage(int delayed_frames, int presented_frames) {
   return 100 * delayed_frames / presented_frames;
 }
 
-constexpr const char* GetDelayedFramesPercentageFixedWindow4HistogramName(
+constexpr const char* GetDelayedFramesPercentagePerScroll4HistogramName(
     JankReason reason) {
 #define CASE(reason)       \
   case JankReason::reason: \
@@ -56,12 +59,6 @@ constexpr const char* GetDelayedFramesPercentageFixedWindow4HistogramName(
 #undef CASE
 }
 
-static_assert(static_cast<int64_t>(
-                  ScrollJankV4HistogramEmitter::kHistogramEmitFrequency + 1) *
-                  ScrollJankV4Result::kMaxMissedVsyncs,
-              "ScrollJankV4HistogramEmitter::JankDataFixedWindow::"
-              "missed_vsyncs might overflow");
-
 }  // namespace
 
 // static
@@ -70,8 +67,6 @@ ScrollJankV4HistogramEmitter::SingleFrameData::From(
     const JankReasonArray<int>& missed_vsyncs_per_reason) {
   SingleFrameData frame_data;
 
-  int missed_vsyncs_for_any_reason = 0;
-
   for (int i = 0; i <= static_cast<int>(JankReason::kMaxValue); i++) {
     int missed_vsyncs_for_reason = missed_vsyncs_per_reason[i];
     DCHECK_GE(missed_vsyncs_for_reason, 0);
@@ -79,23 +74,12 @@ ScrollJankV4HistogramEmitter::SingleFrameData::From(
     if (missed_vsyncs_for_reason == 0) {
       continue;
     }
-    missed_vsyncs_for_any_reason =
-        std::max(missed_vsyncs_for_any_reason, missed_vsyncs_for_reason);
+    frame_data.missed_vsyncs =
+        std::max(frame_data.missed_vsyncs, missed_vsyncs_for_reason);
     frame_data.jank_reasons.Put(static_cast<JankReason>(i));
   }
 
-  frame_data.missed_vsyncs = missed_vsyncs_for_any_reason;
-  frame_data.max_consecutive_missed_vsyncs = missed_vsyncs_for_any_reason;
-
   return frame_data;
-}
-
-void ScrollJankV4HistogramEmitter::SingleFrameData::MergeWith(
-    const SingleFrameData& other) {
-  jank_reasons.PutAll(other.jank_reasons);
-  missed_vsyncs += other.missed_vsyncs;
-  max_consecutive_missed_vsyncs = std::max(max_consecutive_missed_vsyncs,
-                                           other.max_consecutive_missed_vsyncs);
 }
 
 bool ScrollJankV4HistogramEmitter::SingleFrameData::HasJankReasons() const {
@@ -150,17 +134,33 @@ void ScrollJankV4HistogramEmitter::SetOsReporter(
 void ScrollJankV4HistogramEmitter::JankDataFixedWindow::AddFrame(
     const SingleFrameData& frame_data) {
   presented_frames++;
+  if (frame_data.HasJankReasons()) {
+    delayed_frames++;
+  }
+}
+
+void ScrollJankV4HistogramEmitter::JankDataFixedWindow::MergeWith(
+    const JankDataFixedWindow& other) {
+  if (other.presented_frames == 0) {
+    DCHECK_EQ(other.delayed_frames, 0);
+    return;
+  }
+  presented_frames += other.presented_frames;
+  delayed_frames += other.delayed_frames;
+}
+
+void ScrollJankV4HistogramEmitter::JankDataPerScroll::AddFrame(
+    const SingleFrameData& frame_data) {
+  presented_frames++;
 
   if (!frame_data.HasJankReasons()) {
     // No jank reasons => no need to update any delayed/missed counters.
     DCHECK_EQ(frame_data.missed_vsyncs, 0);
-    DCHECK_EQ(frame_data.max_consecutive_missed_vsyncs, 0);
     return;
   }
 
   // At least one jank reason => there must be at least one missed VSync.
   DCHECK_GT(frame_data.missed_vsyncs, 0);
-  DCHECK_GE(frame_data.missed_vsyncs, frame_data.max_consecutive_missed_vsyncs);
 
   // Update per-reason counters.
   for (JankReason reason : frame_data.jank_reasons) {
@@ -169,15 +169,17 @@ void ScrollJankV4HistogramEmitter::JankDataFixedWindow::AddFrame(
 
   // Update total counters. The scroll jank v4 metric decided that **1 frame**
   // was delayed (hence the `++`) because Chrome missed **`missed_vsyncs`
-  // VSyncs** (hence the `+=`).
+  // VSyncs** (hence the `ClampAdd`, which avoids signed integer overflow in
+  // arbitrarily long scrolls since each frame can theoretically miss up to
+  // `ScrollJankV4Result::kMaxMissedVsyncs` VSyncs).
   ++delayed_frames;
-  missed_vsyncs += frame_data.missed_vsyncs;
-  max_consecutive_missed_vsyncs = std::max(
-      max_consecutive_missed_vsyncs, frame_data.max_consecutive_missed_vsyncs);
+  missed_vsyncs = base::ClampAdd(missed_vsyncs, frame_data.missed_vsyncs);
+  max_consecutive_missed_vsyncs =
+      std::max(max_consecutive_missed_vsyncs, frame_data.missed_vsyncs);
 }
 
-void ScrollJankV4HistogramEmitter::JankDataFixedWindow::MergeWith(
-    const JankDataFixedWindow& other) {
+void ScrollJankV4HistogramEmitter::JankDataPerScroll::MergeWith(
+    const JankDataPerScroll& other) {
   if (other.presented_frames == 0) {
     DCHECK_EQ(other.delayed_frames, 0);
     DCHECK_EQ(other.missed_vsyncs, 0);
@@ -186,39 +188,18 @@ void ScrollJankV4HistogramEmitter::JankDataFixedWindow::MergeWith(
   }
   presented_frames += other.presented_frames;
   delayed_frames += other.delayed_frames;
-  missed_vsyncs += other.missed_vsyncs;
   for (int i = 0; i <= static_cast<int>(JankReason::kMaxValue); i++) {
     delayed_frames_per_reason[i] += other.delayed_frames_per_reason[i];
   }
+  missed_vsyncs = base::ClampAdd(missed_vsyncs, other.missed_vsyncs);
   max_consecutive_missed_vsyncs = std::max(max_consecutive_missed_vsyncs,
                                            other.max_consecutive_missed_vsyncs);
-}
-
-void ScrollJankV4HistogramEmitter::JankDataPerScroll::AddFrame(
-    const SingleFrameData& frame_data) {
-  presented_frames++;
-  if (frame_data.HasJankReasons()) {
-    delayed_frames++;
-  }
-}
-
-void ScrollJankV4HistogramEmitter::JankDataPerScroll::MergeWith(
-    const JankDataPerScroll& other) {
-  if (other.presented_frames == 0) {
-    DCHECK_EQ(other.delayed_frames, 0);
-    return;
-  }
-  presented_frames += other.presented_frames;
-  delayed_frames += other.delayed_frames;
 }
 
 void ScrollJankV4HistogramEmitter::
     MaybeEmitPerWindowHistogramsAndResetCounters() {
   DCHECK_LE(fixed_window_.presented_frames, kHistogramEmitFrequency);
   DCHECK_LE(fixed_window_.delayed_frames, fixed_window_.presented_frames);
-  DCHECK_GE(fixed_window_.missed_vsyncs, fixed_window_.delayed_frames);
-  DCHECK_LE(fixed_window_.max_consecutive_missed_vsyncs,
-            fixed_window_.missed_vsyncs);
 
   if (fixed_window_.presented_frames < kHistogramEmitFrequency) {
     return;
@@ -228,34 +209,16 @@ void ScrollJankV4HistogramEmitter::
       kDelayedFramesWindowHistogram,
       CalculateDelayedFramesPercentage(fixed_window_.delayed_frames,
                                        kHistogramEmitFrequency));
-  UMA_HISTOGRAM_CUSTOM_COUNTS(kMissedVsyncsSumInWindowHistogram,
-                              fixed_window_.missed_vsyncs, kVsyncCountsMin,
-                              kVsyncCountsMax, kVsyncCountsBuckets);
-  UMA_HISTOGRAM_CUSTOM_COUNTS(kMissedVsyncsMaxInWindowHistogram,
-                              fixed_window_.max_consecutive_missed_vsyncs,
-                              kVsyncCountsMin, kVsyncCountsMax,
-                              kVsyncCountsBuckets);
 
-  constexpr int kMaxJankReasonIndex = static_cast<int>(JankReason::kMaxValue);
-  for (int i = 0; i <= kMaxJankReasonIndex; i++) {
-    JankReason reason = static_cast<JankReason>(i);
-    int delayed_frames_for_reason = fixed_window_.delayed_frames_per_reason[i];
-    DCHECK_LE(delayed_frames_for_reason, fixed_window_.delayed_frames);
-    STATIC_HISTOGRAM_PERCENTAGE_POINTER_GROUP(
-        GetDelayedFramesPercentageFixedWindow4HistogramName(reason), i,
-        kMaxJankReasonIndex + 1,
-        CalculateDelayedFramesPercentage(delayed_frames_for_reason,
-                                         kHistogramEmitFrequency));
-  }
-
-  // We don't need to reset these to -1 because after the first window we always
-  // have a valid previous frame data to compare the first frame of window.
   fixed_window_ = JankDataFixedWindow();
 }
 
 void ScrollJankV4HistogramEmitter::
     MaybeEmitPerScrollHistogramsAndResetCounters() {
   DCHECK_GE(per_scroll_.presented_frames, per_scroll_.delayed_frames);
+  DCHECK_GE(per_scroll_.missed_vsyncs, per_scroll_.delayed_frames);
+  DCHECK_LE(per_scroll_.max_consecutive_missed_vsyncs,
+            per_scroll_.missed_vsyncs);
 
   if (per_scroll_.presented_frames == 0) {
     return;
@@ -265,6 +228,25 @@ void ScrollJankV4HistogramEmitter::
       kDelayedFramesPerScrollHistogram,
       CalculateDelayedFramesPercentage(per_scroll_.delayed_frames,
                                        per_scroll_.presented_frames));
+  UMA_HISTOGRAM_CUSTOM_COUNTS(kMissedVsyncsSumPerScrollHistogram,
+                              per_scroll_.missed_vsyncs, kVsyncCountsMin,
+                              kVsyncCountsMax, kVsyncCountsBuckets);
+  UMA_HISTOGRAM_CUSTOM_COUNTS(kMissedVsyncsMaxPerScrollHistogram,
+                              per_scroll_.max_consecutive_missed_vsyncs,
+                              kVsyncCountsMin, kVsyncCountsMax,
+                              kVsyncCountsBuckets);
+
+  constexpr int kMaxJankReasonIndex = static_cast<int>(JankReason::kMaxValue);
+  for (int i = 0; i <= kMaxJankReasonIndex; i++) {
+    JankReason reason = static_cast<JankReason>(i);
+    int delayed_frames_for_reason = per_scroll_.delayed_frames_per_reason[i];
+    DCHECK_LE(delayed_frames_for_reason, per_scroll_.delayed_frames);
+    STATIC_HISTOGRAM_PERCENTAGE_POINTER_GROUP(
+        GetDelayedFramesPercentagePerScroll4HistogramName(reason), i,
+        kMaxJankReasonIndex + 1,
+        CalculateDelayedFramesPercentage(delayed_frames_for_reason,
+                                         per_scroll_.presented_frames));
+  }
 
   if (os_reporter_) {
     os_reporter_->ReportScrollJankStats(

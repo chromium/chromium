@@ -48,14 +48,15 @@ chromium-metrics-reviews@google.com.
 </variants>
 
 <variants name="ScrollJankOperator">
-  <variant name="Max" summary="maximum number of vsyncs a frames was delayed"/>
+  <variant name="Max" summary="maximum number of vsyncs a frame was delayed"/>
   <variant name="Sum" summary="sum of missed vsyncs across all frames"/>
 </variants>
 
 <!-- LINT.IfChange(ScrollJankReasonV4) -->
 
 <variants name="ScrollJankReasonV4">
-  <variant name="" summary="any scroll jank reason"/>
+  <variant name=""
+      summary="Chrome missed one or more VSyncs for any scroll jank reason"/>
   <variant name=".MissedVsyncAtStartOfFling"
       summary="Chrome missed one or more VSyncs during the transition from a
                fast regular scroll to a fling (violates fling continuity
@@ -65,10 +66,10 @@ chromium-metrics-reviews@google.com.
                input→frame delivery (violates running consistency rule)"/>
   <variant name=".MissedVsyncDuringFastScroll"
       summary="Chrome missed one or more VSyncs in the middle of a fast
-               regular scroll. (violates fast scroll continuity rule)"/>
+               regular scroll (violates fast scroll continuity rule)"/>
   <variant name=".MissedVsyncDuringFling"
-      summary="Chrome missed one or more VSyncs in the middle of a fast
-               regular scroll (violates fling continuity rule)"/>
+      summary="Chrome missed one or more VSyncs in the middle of a fling
+               (violates fling continuity rule)"/>
 </variants>
 
 <!-- LINT.ThenChange(//cc/metrics/scroll_jank_v4_result.h:JankReason) -->
@@ -560,8 +561,8 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Event.ScrollJank.DelayedFramesPercentage4.FixedWindow{Reason}"
-    units="%" expires_after="2027-04-04">
+<histogram name="Event.ScrollJank.DelayedFramesPercentage4.FixedWindow"
+    units="%" expires_after="2027-05-26">
   <owner>petrcermak@chromium.org</owner>
   <owner>kartarsingh@google.com</owner>
   <owner>jonross@chromium.org</owner>
@@ -602,7 +603,9 @@ chromium-metrics-reviews@google.com.
     scroll only has 12 frames, the next scroll has 40 frames and the scroll
     after has 12 frames, the metric only will be emitted after the 3rd scroll.
     This means the last incomplete window might not get reported as the browser
-    terminates.
+    terminates. Completely non-damaging scrolls (i.e. scrolls that don't contain
+    any damaging frames) and empty scrolls are ignored; otherwise, non-damaging
+    frames within a scroll are counted towards this metric.
 
     This metric emits zero in the case when no frames were delayed in a window
     of 64 frames. Starting in M160 (when ScrollJankV4MetricRoundPercentageUp is
@@ -616,11 +619,10 @@ chromium-metrics-reviews@google.com.
     screen is moving after the user has accelerated their finger on the screen
     and removed it.
   </summary>
-  <token key="Reason" variants="ScrollJankReasonV4"/>
 </histogram>
 
-<histogram name="Event.ScrollJank.DelayedFramesPercentage4.PerScroll" units="%"
-    expires_after="2027-03-28">
+<histogram name="Event.ScrollJank.DelayedFramesPercentage4.PerScroll{Reason}"
+    units="%" expires_after="2027-05-26">
   <owner>petrcermak@chromium.org</owner>
   <owner>kartarsingh@google.com</owner>
   <owner>jonross@chromium.org</owner>
@@ -628,14 +630,16 @@ chromium-metrics-reviews@google.com.
   <improvement direction="LOWER_IS_BETTER"/>
   <summary>
     NOTE: This 'scroll jank v4 metric' is a new refined version of
-    Event.ScrollJank.DelayedFramesPercentage.PerScroll. This new metric aims to
-    address the old metric's shortcomings and eventually replace it.
+    Event.ScrollJank.DelayedFramesPercentage.PerScroll (with per-reason
+    breakdowns). This new metric aims to address the old metric's shortcomings
+    and eventually replace it.
 
     The percentage of frames in a (regular and/or inertial[1]) scroll which
-    Chrome didn't present on time, meaning frame production took longer than
-    expected and Chrome consequently missed (didn't present any inputs in) a
-    VSync. This metric considers a frame delayed if it violates any of the
-    following three rules:
+    Chrome didn't present on time because {Reason}. When frame production takes
+    longer than expected, Chrome might not present a frame containing scroll
+    updates on time, i.e. it misses (doesn't present any inputs in) one or more
+    VSyncs. Overall, this metric considers a frame delayed if it violates any of
+    the following three rules:
 
     1. Running consistency: Chrome's input→frame delivery must not slow down to
     the point that Chrome misses a VSync in which Chrome would have been able to
@@ -657,11 +661,16 @@ chromium-metrics-reviews@google.com.
     Browser and IO, unlike graphics' smoothness metrics which focus on the core
     graphics pipeline (Renderer/GPU).
 
+    This metric is recorded at the end of each scroll that contains at least one
+    damaging frame. Completely non-damaging scrolls (i.e. scrolls that don't
+    contain any damaging frames) and empty scrolls are ignored; otherwise,
+    non-damaging frames within a scroll are counted towards this metric.
+
     Starting in M160 (when ScrollJankV4MetricRoundPercentageUp is enabled), the
     percentage is rounded up (instead of down) to the nearest integer, so this
-    metric emits zero if and only if no frames were delayed in a scroll. In M159
-    and below, scrolls with fewer than 1% delayed frames are rounded down to
-    zero.
+    metric emits zero if and only if no frames were delayed for this reason in a
+    scroll. In M159 and below, scrolls with fewer than 1% delayed frames for
+    this reason are rounded down to zero.
 
     For more details about this metric, please check
     https://docs.google.com/document/d/1AaBvTIf8i-c-WTKkjaL4vyhQMkSdynxo3XEiwpofdeA
@@ -670,6 +679,7 @@ chromium-metrics-reviews@google.com.
     screen is moving after the user has accelerated their finger on the screen
     and removed it.
   </summary>
+  <token key="Reason" variants="ScrollJankReasonV4"/>
 </histogram>
 
 <histogram name="Event.ScrollJank.EmptyGestureScrollUpdateFrame" enum="Boolean"
@@ -771,8 +781,8 @@ chromium-metrics-reviews@google.com.
   <token key="Operator" variants="ScrollJankOperator"/>
 </histogram>
 
-<histogram name="Event.ScrollJank.MissedVsyncs{Operator}4.FixedWindow"
-    units="counts" expires_after="2027-04-04">
+<histogram name="Event.ScrollJank.MissedVsyncs{Operator}4.PerScroll"
+    units="counts" expires_after="2027-05-26">
   <owner>petrcermak@chromium.org</owner>
   <owner>kartarsingh@google.com</owner>
   <owner>jonross@chromium.org</owner>
@@ -780,14 +790,15 @@ chromium-metrics-reviews@google.com.
   <improvement direction="LOWER_IS_BETTER"/>
   <summary>
     NOTE: This 'scroll jank v4 metric' is a new refined version of
-    Event.ScrollJank.MissedVsyncs{Operator}.FixedWindow. This new metric aims to
-    address the old metric's shortcomings and eventually replace it.
+    Event.ScrollJank.MissedVsyncsSum.PerScroll and
+    Event.ScrollJank.MissedVsyncsMax.PerScroll. This new metric aims to address
+    the old metric's shortcomings and eventually replace it.
 
-    The {Operator} over the number of VSyncs in a window of 64 frames containing
-    (regular and/or inertial[1]) scroll updates which Chrome missed (didn't
-    present any inputs in) because it didn't present a frame on time. This
-    metric considers a frame delayed if it violates any of the following three
-    rules:
+    The {Operator} in a (regular and/or inertial[1]) scroll. When frame
+    production takes longer than expected, Chrome might not present a frame
+    containing scroll updates on time, i.e. it misses (doesn't present any
+    inputs in) one or more VSyncs. This metric considers a frame delayed if it
+    violates any of the following three rules:
 
     1. Running consistency: Chrome's input→frame delivery must not slow down to
     the point that Chrome misses a VSync in which Chrome would have been able to
@@ -809,12 +820,11 @@ chromium-metrics-reviews@google.com.
     Browser and IO, unlike graphics' smoothness metrics which focus on the core
     graphics pipeline (Renderer/GPU).
 
-    This metric is only recorded when 64 frames are presented, for example if a
-    scroll only has 12 frames, the next scroll has 40 frames and the scroll
-    after has 12 frames, the metric only will be emitted after the 3rd scroll.
-    This means the last incomplete window might not get reported as the browser
-    terminates. This metric emits zero in the case when no VSyncs were missed in
-    a window of 64 frames.
+    This metric is recorded at the end of each scroll that contains at least one
+    damaging frame. Completely non-damaging scrolls (i.e. scrolls that don't
+    contain any damaging frames) and empty scrolls are ignored; otherwise,
+    non-damaging frames within a scroll are counted towards this metric. This
+    metric emits zero if and only if no VSyncs were missed in a scroll.
 
     For more details about this metric, please check
     https://docs.google.com/document/d/1AaBvTIf8i-c-WTKkjaL4vyhQMkSdynxo3XEiwpofdeA

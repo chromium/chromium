@@ -43,7 +43,7 @@ using JankReasonArray =
 
 // Result of the Scroll Jank V4 Metric for a scroll update. See
 // https://docs.google.com/document/d/1AaBvTIf8i-c-WTKkjaL4vyhQMkSdynxo3XEiwpofdeA
-// and the Event.ScrollJank.DelayedFramesPercentage4.FixedWindow histogram's
+// and the Event.ScrollJank.DelayedFramesPercentage4.PerScroll histogram's
 // documentation for more information.
 //
 // To simplify the documentation below, we use "this frame" to refer to the

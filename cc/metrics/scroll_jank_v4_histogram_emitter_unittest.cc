@@ -4,6 +4,8 @@
 
 #include "cc/metrics/scroll_jank_v4_histogram_emitter.h"
 
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -39,32 +41,32 @@ void ExpectNoFixedWindowHistograms(
     const base::HistogramTester& histogram_tester) {
   histogram_tester.ExpectTotalCount(
       "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow", 0);
-  histogram_tester.ExpectTotalCount(
-      "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-      "MissedVsyncDueToDeceleratingInputFrameDelivery",
-      0);
-  histogram_tester.ExpectTotalCount(
-      "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-      "MissedVsyncDuringFastScroll",
-      0);
-  histogram_tester.ExpectTotalCount(
-      "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-      "MissedVsyncAtStartOfFling",
-      0);
-  histogram_tester.ExpectTotalCount(
-      "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-      "MissedVsyncDuringFling",
-      0);
-  histogram_tester.ExpectTotalCount(
-      "Event.ScrollJank.MissedVsyncsSum4.FixedWindow", 0);
-  histogram_tester.ExpectTotalCount(
-      "Event.ScrollJank.MissedVsyncsMax4.FixedWindow", 0);
 }
 
 void ExpectNoPerScrollHistograms(
     const base::HistogramTester& histogram_tester) {
   histogram_tester.ExpectTotalCount(
       "Event.ScrollJank.DelayedFramesPercentage4.PerScroll", 0);
+  histogram_tester.ExpectTotalCount(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncDueToDeceleratingInputFrameDelivery",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncDuringFastScroll",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncAtStartOfFling",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncDuringFling",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "Event.ScrollJank.MissedVsyncsSum4.PerScroll", 0);
+  histogram_tester.ExpectTotalCount(
+      "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 0);
 }
 
 void ExpectNoHistograms(const base::HistogramTester& histogram_tester) {
@@ -82,7 +84,7 @@ class ScrollJankV4HistogramEmitterTest : public testing::Test {
 
 TEST_F(ScrollJankV4HistogramEmitterTest,
        EmitsFixedWindowHistogramsEvery64Frames) {
-  // First window: Histograms should be emitted after the 64th frame.
+  // First window: Histogram should be emitted after the 64th frame.
   {
     base::HistogramTester histogram_tester;
 
@@ -120,7 +122,7 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
       histogram_emitter_->OnFrameWithScrollUpdates(kNonJankyFrame, kDamaging);
     }
 
-    // Frame 31-33: Janky due to violating the fast scroll continuity rule.
+    // Frames 31-33: Janky due to violating the fast scroll continuity rule.
     for (int i = 31; i <= 33; i++) {
       histogram_emitter_->OnFrameWithScrollUpdates(
           MakeMissedVsyncCounts({
@@ -134,7 +136,7 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
       histogram_emitter_->OnFrameWithScrollUpdates(kNonJankyFrame, kDamaging);
     }
 
-    // Frame 41-44: Janky due to violating the fling continuity rule at the
+    // Frames 41-44: Janky due to violating the fling continuity rule at the
     // transition from a fast scroll.
     for (int i = 41; i <= 44; i++) {
       histogram_emitter_->OnFrameWithScrollUpdates(
@@ -173,31 +175,10 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
         "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow",
         // Frames 11, 21-22, 31-33, 41-44 & 51-55.
         base::ClampCeil(15 * 100.0 / 64), 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDueToDeceleratingInputFrameDelivery",
-        base::ClampCeil(3 * 100.0 / 64) /* Frames 11 & 21-22 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFastScroll",
-        base::ClampCeil(4 * 100.0 / 64) /* Frames 11 & 31-33 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncAtStartOfFling",
-        base::ClampCeil(5 * 100.0 / 64) /* Frames 11 & 41-44 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFling",
-        base::ClampCeil(6 * 100.0 / 64) /* Frames 11 & 51-55 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsSum4.FixedWindow",
-        4 + 1 + 2 + 3 + 4 + 5 /* Frames 11, 21-22, 31-33, 41-44 & 51-55 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsMax4.FixedWindow", 4 /* Frame 11 */, 1);
     ExpectNoPerScrollHistograms(histogram_tester);
   }
 
-  // Second window: Histograms should be emitted after the next 64th frame.
+  // Second window: Histogram should be emitted after the next 64th frame.
   {
     base::HistogramTester histogram_tester;
 
@@ -212,42 +193,22 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
 
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow", 0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDueToDeceleratingInputFrameDelivery",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFastScroll",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncAtStartOfFling",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFling",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsSum4.FixedWindow", 0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsMax4.FixedWindow", 0, 1);
     ExpectNoPerScrollHistograms(histogram_tester);
   }
 }
 
 TEST_F(ScrollJankV4HistogramEmitterTest,
        EmitsPerScrollHistogramsAtEndOfScroll) {
-  // Scroll 1: Histograms SHOULD be emitted after it ends.
+  // Scroll 1 (19 frames): Histograms SHOULD be emitted after it ends.
   {
     base::HistogramTester histogram_tester;
 
     histogram_emitter_->OnScrollStarted();  // First scroll.
 
-    // 1 non-janky frame.
+    // Frame 1: Non-janky.
     histogram_emitter_->OnFrameWithScrollUpdates(kNonJankyFrame, kDamaging);
 
-    // 5 janky frames.
+    // Frame 2: Janky for ALL reasons.
     histogram_emitter_->OnFrameWithScrollUpdates(
         MakeMissedVsyncCounts({
             {JankReason::kMissedVsyncDueToDeceleratingInputFrameDelivery, 1},
@@ -256,29 +217,49 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
             {JankReason::kMissedVsyncDuringFling, 4},
         }),
         kDamaging);
-    histogram_emitter_->OnFrameWithScrollUpdates(
-        MakeMissedVsyncCounts({
-            {JankReason::kMissedVsyncDueToDeceleratingInputFrameDelivery, 1},
-        }),
-        kDamaging);
-    histogram_emitter_->OnFrameWithScrollUpdates(
-        MakeMissedVsyncCounts({
-            {JankReason::kMissedVsyncDuringFastScroll, 1},
-        }),
-        kDamaging);
-    histogram_emitter_->OnFrameWithScrollUpdates(
-        MakeMissedVsyncCounts({
-            {JankReason::kMissedVsyncAtStartOfFling, 1},
-        }),
-        kDamaging);
-    histogram_emitter_->OnFrameWithScrollUpdates(
-        MakeMissedVsyncCounts({
-            {JankReason::kMissedVsyncDuringFling, 1},
-        }),
-        kDamaging);
 
-    // 1 non-janky frame.
-    histogram_emitter_->OnFrameWithScrollUpdates(kNonJankyFrame, kDamaging);
+    // Frames 3-4: Janky due to violating the running consistency rule.
+    for (int i = 3; i <= 4; i++) {
+      histogram_emitter_->OnFrameWithScrollUpdates(
+          MakeMissedVsyncCounts({
+              {JankReason::kMissedVsyncDueToDeceleratingInputFrameDelivery, 1},
+          }),
+          kDamaging);
+    }
+
+    // Frames 5-7: Janky due to violating the fast scroll continuity rule.
+    for (int i = 5; i <= 7; i++) {
+      histogram_emitter_->OnFrameWithScrollUpdates(
+          MakeMissedVsyncCounts({
+              {JankReason::kMissedVsyncDuringFastScroll, 1},
+          }),
+          kDamaging);
+    }
+
+    // Frames 8-11: Janky due to violating the fling continuity rule at the
+    // transition from a fast scroll.
+    for (int i = 8; i <= 11; i++) {
+      histogram_emitter_->OnFrameWithScrollUpdates(
+          MakeMissedVsyncCounts({
+              {JankReason::kMissedVsyncAtStartOfFling, 1},
+          }),
+          kDamaging);
+    }
+
+    // Frames 12-16: Janky due to violating the fling continuity rule in the
+    // middle of a fling.
+    for (int i = 12; i <= 16; i++) {
+      histogram_emitter_->OnFrameWithScrollUpdates(
+          MakeMissedVsyncCounts({
+              {JankReason::kMissedVsyncDuringFling, 1},
+          }),
+          kDamaging);
+    }
+
+    // Frames 17-19: Non-janky.
+    for (int i = 17; i <= 19; i++) {
+      histogram_emitter_->OnFrameWithScrollUpdates(kNonJankyFrame, kDamaging);
+    }
 
     ExpectNoHistograms(histogram_tester);
 
@@ -286,7 +267,28 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
 
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
-        base::ClampCeil(5 * 100.0 / 7), 1);
+        base::ClampCeil(15 * 100.0 / 19) /* Frames 2-16 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        base::ClampCeil(3 * 100.0 / 19) /* Frames 2-4 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        base::ClampCeil(4 * 100.0 / 19) /* Frames 2 & 5-7 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        base::ClampCeil(5 * 100.0 / 19) /* Frames 2 & 8-11 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        base::ClampCeil(6 * 100.0 / 19) /* Frames 2 & 12-16 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll",
+        4 + 2 + 3 + 4 + 5 /* Frames 2-16 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 4 /* Frame 2 */, 1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 
@@ -322,6 +324,26 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
 
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll", 0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll", 0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 0, 1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 
@@ -362,6 +384,26 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
         base::ClampCeil(1 * 100.0 / 3), 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        base::ClampCeil(1 * 100.0 / 3), 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        base::ClampCeil(1 * 100.0 / 3), 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll", 4, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 4, 1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 }
@@ -413,10 +455,30 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
         base::ClampCeil(1 * 100.0 / 32) /* Frame 11 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        base::ClampCeil(1 * 100.0 / 32) /* Frame 11 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        base::ClampCeil(1 * 100.0 / 32) /* Frame 11 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        base::ClampCeil(1 * 100.0 / 32) /* Frame 11 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        base::ClampCeil(1 * 100.0 / 32) /* Frame 11 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll", 4 /* Frame 11 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 4 /* Frame 11 */, 1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 
-  // Start of scroll 2, frames 33-64: Fixed window histograms should be emitted
+  // Start of scroll 2, frames 33-64: Fixed window histogram should be emitted
   // after frame 64.
   {
     base::HistogramTester histogram_tester;
@@ -450,27 +512,6 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow",
         base::ClampCeil(3 * 100.0 / 64) /* Frames 11 & 51-52 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDueToDeceleratingInputFrameDelivery",
-        base::ClampCeil(3 * 100.0 / 64) /* Frames 11 & 51-52 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFastScroll",
-        base::ClampCeil(1 * 100.0 / 64) /* Frame 11 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncAtStartOfFling",
-        base::ClampCeil(1 * 100.0 / 64) /* Frame 11 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFling",
-        base::ClampCeil(1 * 100.0 / 64) /* Frame 11 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsSum4.FixedWindow",
-        4 + 2 /* Frames 11 & 51-52 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsMax4.FixedWindow", 4 /* Frame 11 */, 1);
     ExpectNoPerScrollHistograms(histogram_tester);
   }
 
@@ -504,11 +545,33 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
 
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
-        base::ClampCeil(6 * 100.0 / 64) /* Frame 51-52 & 81-84 */, 1);
+        base::ClampCeil(6 * 100.0 / 64) /* Frames 51-52 & 81-84 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        base::ClampCeil(2 * 100.0 / 64) /* Frames 51-52 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        base::ClampCeil(4 * 100.0 / 64) /* Frames 81-84 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll",
+        2 * 1 + 4 * 17 /* Frames 51-52 & 81-84 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 17 /* Frames 81-84 */,
+        1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 
-  // Start of scroll 3, frames 97-128: Fixed window histograms SHOULD be emitted
+  // Start of scroll 3, frames 97-128: Fixed window histogram SHOULD be emitted
   // after frame 128.
   {
     base::HistogramTester histogram_tester;
@@ -520,7 +583,7 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
       histogram_emitter_->OnFrameWithScrollUpdates(kNonJankyFrame, kDamaging);
     }
 
-    // Frame 111-118: Janky due to violating the fling continuity rule at the
+    // Frames 111-118: Janky due to violating the fling continuity rule at the
     // transition from a fast scroll.
     for (int i = 111; i <= 118; i++) {
       histogram_emitter_->OnFrameWithScrollUpdates(
@@ -543,28 +606,6 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow",
         base::ClampCeil(12 * 100.0 / 64) /* Frames 81-84 & 111-118 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDueToDeceleratingInputFrameDelivery",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFastScroll",
-        base::ClampCeil(4 * 100.0 / 64) /* Frames 81-84 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncAtStartOfFling",
-        base::ClampCeil(8 * 100.0 / 64) /* Frames 111-118 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFling",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsSum4.FixedWindow",
-        4 * 17 + 8 * 19 /* Frames 81-84 & 111-118 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsMax4.FixedWindow",
-        19 /* Frames 111-118 */, 1);
     ExpectNoPerScrollHistograms(histogram_tester);
   }
 
@@ -577,6 +618,28 @@ TEST_F(ScrollJankV4HistogramEmitterTest,
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
         base::ClampCeil(8 * 100.0 / 32) /* Frames 111-118 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        base::ClampCeil(8 * 100.0 / 32) /* Frames 111-118 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll",
+        8 * 19 /* Frames 111-118 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 19 /* Frames 111-118 */,
+        1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 }
@@ -593,7 +656,7 @@ TEST_F(ScrollJankV4HistogramEmitterTest, IgnoresEmptyScrolls) {
     ExpectNoHistograms(histogram_tester);
   }
 
-  // Start of scroll 11, frames 1-64: Fixed window histograms SHOULD be emitted
+  // Start of scroll 11, frames 1-64: Fixed window histogram SHOULD be emitted
   // after frame 64.
   {
     base::HistogramTester histogram_tester;
@@ -615,26 +678,6 @@ TEST_F(ScrollJankV4HistogramEmitterTest, IgnoresEmptyScrolls) {
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow",
         base::ClampCeil(1 * 100.0 / 64) /* Frame 64 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDueToDeceleratingInputFrameDelivery",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFastScroll",
-        base::ClampCeil(1 * 100.0 / 64) /* Frame 64 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncAtStartOfFling",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFling",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsSum4.FixedWindow", 5 /* Frame 64 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsMax4.FixedWindow", 5 /* Frame 64 */, 1);
     ExpectNoPerScrollHistograms(histogram_tester);
   }
 
@@ -647,6 +690,26 @@ TEST_F(ScrollJankV4HistogramEmitterTest, IgnoresEmptyScrolls) {
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
         base::ClampCeil(1 * 100.0 / 64) /* Frame 64 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        base::ClampCeil(1 * 100.0 / 64) /* Frame 64 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll", 5 /* Frame 64 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 5 /* Frame 64 */, 1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 }
@@ -663,10 +726,30 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsSingletonScrolls) {
 
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll", 0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll", 0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 0, 1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 
-  // Start of scroll 11, frames 11-64: Fixed window histograms SHOULD be emitted
+  // Start of scroll 11, frames 11-64: Fixed window histogram SHOULD be emitted
   // after frame 64.
   {
     base::HistogramTester histogram_tester;
@@ -688,26 +771,6 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsSingletonScrolls) {
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow",
         base::ClampCeil(1 * 100.0 / 64) /* Frame 64 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDueToDeceleratingInputFrameDelivery",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFastScroll",
-        base::ClampCeil(1 * 100.0 / 64) /* Frame 64 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncAtStartOfFling",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFling",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsSum4.FixedWindow", 5 /* Frame 64 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsMax4.FixedWindow", 5 /* Frame 64 */, 1);
     ExpectNoPerScrollHistograms(histogram_tester);
   }
 
@@ -720,23 +783,135 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsSingletonScrolls) {
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
         base::ClampCeil(1 * 100.0 / 54) /* Frame 64 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        base::ClampCeil(1 * 100.0 / 54) /* Frame 64 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll", 5 /* Frame 64 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 5 /* Frame 64 */, 1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 }
 
 // Regression test for https://crbug.com/475797611.
 TEST_F(ScrollJankV4HistogramEmitterTest, ShouldNotCrashWhenAllFramesAreJanky) {
-  base::HistogramTester histogram_tester;
+  {
+    base::HistogramTester histogram_tester;
 
-  for (int i = 0; i < 64; i++) {
+    histogram_emitter_->OnScrollStarted();
+    for (int i = 0; i < 64; i++) {
+      histogram_emitter_->OnFrameWithScrollUpdates(
+          MakeMissedVsyncCounts(
+              {{JankReason::kMissedVsyncDueToDeceleratingInputFrameDelivery,
+                1}}),
+          kDamaging);
+    }
+
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow", 100, 1);
+    ExpectNoPerScrollHistograms(histogram_tester);
+  }
+
+  {
+    base::HistogramTester histogram_tester;
+
+    histogram_emitter_->OnScrollEnded();
+
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll", 100, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        100, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll", 64, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 1, 1);
+    ExpectNoFixedWindowHistograms(histogram_tester);
+  }
+}
+
+TEST_F(ScrollJankV4HistogramEmitterTest, ClampsMissedVsyncsSumOnOverflow) {
+  // Feed 2,148 frames (10 non-damaging + 2,138 damaging) each missing
+  // `ScrollJankV4Result::kMaxMissedVsyncs` (999,999) VSyncs so the un-clamped
+  // sum (2,148 * 999,999 = 2,147,997,852) exceeds `INT_MAX` (2,147,483,647).
+  constexpr int kNonDamagingFrames = 10;
+  constexpr int kDamagingFrames = 2138;
+  constexpr int kTotalFrames = kNonDamagingFrames + kDamagingFrames;
+  static_assert(static_cast<int64_t>(kTotalFrames) *
+                    ScrollJankV4Result::kMaxMissedVsyncs >
+                std::numeric_limits<int>::max());
+
+  histogram_emitter_->OnScrollStarted();
+  for (int i = 0; i < kNonDamagingFrames; i++) {
     histogram_emitter_->OnFrameWithScrollUpdates(
-        MakeMissedVsyncCounts(
-            {{JankReason::kMissedVsyncDueToDeceleratingInputFrameDelivery, 1}}),
+        MakeMissedVsyncCounts({{JankReason::kMissedVsyncDuringFastScroll,
+                                ScrollJankV4Result::kMaxMissedVsyncs}}),
+        kNonDamaging);
+  }
+  for (int i = 0; i < kDamagingFrames; i++) {
+    histogram_emitter_->OnFrameWithScrollUpdates(
+        MakeMissedVsyncCounts({{JankReason::kMissedVsyncDuringFling,
+                                ScrollJankV4Result::kMaxMissedVsyncs}}),
         kDamaging);
   }
 
+  base::HistogramTester histogram_tester;
+  histogram_emitter_->OnScrollEnded();
+
   histogram_tester.ExpectUniqueSample(
-      "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow", 100, 1);
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll", 100, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncDueToDeceleratingInputFrameDelivery",
+      0, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncDuringFastScroll",
+      base::ClampCeil(kNonDamagingFrames * 100.0 / kTotalFrames), 1);
+  histogram_tester.ExpectUniqueSample(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncAtStartOfFling",
+      0, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncDuringFling",
+      base::ClampCeil(kDamagingFrames * 100.0 / kTotalFrames), 1);
+  // `Histogram::AddCount` clamps `INT_MAX` to `kSampleType_MAX - 1` in the
+  // `[50, kSampleType_MAX)` overflow bucket.
+  histogram_tester.ExpectUniqueSample(
+      "Event.ScrollJank.MissedVsyncsSum4.PerScroll",
+      std::numeric_limits<int>::max() - 1, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Event.ScrollJank.MissedVsyncsMax4.PerScroll",
+      ScrollJankV4Result::kMaxMissedVsyncs, 1);
+  ExpectNoFixedWindowHistograms(histogram_tester);
 }
 
 TEST_F(ScrollJankV4HistogramEmitterTest, CountsNonDamagingFrames) {
@@ -772,11 +947,35 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsNonDamagingFrames) {
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
         base::ClampCeil(2 * 100.0 / 27) /* Frames 14 & 15 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        base::ClampCeil(2 * 100.0 / 27) /* Frames 14 & 15 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll",
+        1 + 2 /* Frames 14 & 15 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 2 /* Frame 15 */, 1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 
   // Start of scroll 2 with frames 28-147 (all non-damaging): NO histograms
-  // should be emitted.
+  // should be emitted. Place Scroll 2's maximum `missed_vsyncs` (128) and all
+  // four `JankReason`s in this non-damaging prefix so
+  // `JankDataPerScroll::MergeWith` is verified across every field and reason
+  // index.
   {
     base::HistogramTester histogram_tester;
 
@@ -787,9 +986,14 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsNonDamagingFrames) {
                                                    kNonDamaging);
     }
 
-    // Frame 89: Janky non-damaging frame.
+    // Frame 89: Janky non-damaging frame (all 4 reasons).
     histogram_emitter_->OnFrameWithScrollUpdates(
-        MakeMissedVsyncCounts({{JankReason::kMissedVsyncDuringFastScroll, 4}}),
+        MakeMissedVsyncCounts({
+            {JankReason::kMissedVsyncDueToDeceleratingInputFrameDelivery, 1},
+            {JankReason::kMissedVsyncDuringFastScroll, 128},
+            {JankReason::kMissedVsyncAtStartOfFling, 2},
+            {JankReason::kMissedVsyncDuringFling, 4},
+        }),
         kNonDamaging);
 
     for (int i = 90; i <= 140; i++) {
@@ -799,7 +1003,11 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsNonDamagingFrames) {
 
     // Frame 141: Janky non-damaging frame.
     histogram_emitter_->OnFrameWithScrollUpdates(
-        MakeMissedVsyncCounts({{JankReason::kMissedVsyncDuringFastScroll, 8}}),
+        MakeMissedVsyncCounts({
+            {JankReason::kMissedVsyncDueToDeceleratingInputFrameDelivery, 1},
+            {JankReason::kMissedVsyncDuringFastScroll, 64},
+            {JankReason::kMissedVsyncDuringFling, 4},
+        }),
         kNonDamaging);
 
     for (int i = 142; i <= 147; i++) {
@@ -821,7 +1029,7 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsNonDamagingFrames) {
     histogram_emitter_->OnFrameWithScrollUpdates(
         MakeMissedVsyncCounts(
             {{JankReason::kMissedVsyncDueToDeceleratingInputFrameDelivery,
-              16}}),
+              32}}),
         kDamaging);
 
     EXPECT_THAT(histogram_tester.GetAllSamples(
@@ -831,41 +1039,11 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsNonDamagingFrames) {
                     base::Bucket(base::ClampCeil(2 * 100.0 / 64), 1),
                     // Frame 89.
                     base::Bucket(base::ClampCeil(1 * 100.0 / 64), 1)));
-    EXPECT_THAT(histogram_tester.GetAllSamples(
-                    "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-                    "MissedVsyncDueToDeceleratingInputFrameDelivery"),
-                base::BucketsAre(
-                    // Frames 14 & 15.
-                    base::Bucket(base::ClampCeil(2 * 100.0 / 64), 1),
-                    base::Bucket(0, 1)));
-    EXPECT_THAT(
-        histogram_tester.GetAllSamples(
-            "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-            "MissedVsyncDuringFastScroll"),
-        base::BucketsAre(base::Bucket(0, 1),
-                         // Frame 89.
-                         base::Bucket(base::ClampCeil(1 * 100.0 / 64), 1)));
-    EXPECT_THAT(histogram_tester.GetAllSamples(
-                    "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-                    "MissedVsyncAtStartOfFling"),
-                base::BucketsAre(base::Bucket(0, 2)));
-    EXPECT_THAT(histogram_tester.GetAllSamples(
-                    "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-                    "MissedVsyncDuringFling"),
-                base::BucketsAre(base::Bucket(0, 2)));
-    EXPECT_THAT(histogram_tester.GetAllSamples(
-                    "Event.ScrollJank.MissedVsyncsSum4.FixedWindow"),
-                base::BucketsAre(base::Bucket(1 + 2, 1) /* Frames 14 & 15 */,
-                                 base::Bucket(4, 1) /* Frame 89 */));
-    EXPECT_THAT(histogram_tester.GetAllSamples(
-                    "Event.ScrollJank.MissedVsyncsMax4.FixedWindow"),
-                base::BucketsAre(base::Bucket(2, 1) /* Frame 15 */,
-                                 base::Bucket(4, 1) /* Frame 89 */));
     ExpectNoPerScrollHistograms(histogram_tester);
   }
 
-  // Frames 149-192 (non-damaging): Fixed window histograms for frames 129-192
-  // SHOULD be emitted after frame 192.
+  // Frames 149-192: Fixed window histogram for frames 129-192 SHOULD be emitted
+  // after frame 192.
   {
     base::HistogramTester histogram_tester;
 
@@ -874,16 +1052,18 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsNonDamagingFrames) {
                                                    kNonDamaging);
     }
 
-    // Frames 171-173: Janky non-damaging frame.
+    // Frames 171-173: Janky non-damaging frames.
     histogram_emitter_->OnFrameWithScrollUpdates(
-        MakeMissedVsyncCounts({{JankReason::kMissedVsyncDuringFastScroll, 32}}),
+        MakeMissedVsyncCounts({
+            {JankReason::kMissedVsyncDuringFastScroll, 16},
+            {JankReason::kMissedVsyncDuringFling, 4},
+        }),
         kNonDamaging);
     histogram_emitter_->OnFrameWithScrollUpdates(
-        MakeMissedVsyncCounts({{JankReason::kMissedVsyncDuringFastScroll, 64}}),
+        MakeMissedVsyncCounts({{JankReason::kMissedVsyncDuringFastScroll, 8}}),
         kNonDamaging);
     histogram_emitter_->OnFrameWithScrollUpdates(
-        MakeMissedVsyncCounts(
-            {{JankReason::kMissedVsyncDuringFastScroll, 128}}),
+        MakeMissedVsyncCounts({{JankReason::kMissedVsyncDuringFastScroll, 4}}),
         kNonDamaging);
 
     for (int i = 174; i <= 191; i++) {
@@ -893,34 +1073,12 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsNonDamagingFrames) {
 
     ExpectNoHistograms(histogram_tester);
 
-    // Frame 192: Non-janky non-damaging frame.
+    // Frame 192: Non-janky damaging frame.
     histogram_emitter_->OnFrameWithScrollUpdates(kNonJankyFrame, kDamaging);
 
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow",
         base::ClampCeil(5 * 100.0 / 64) /* Frames 141, 148 & 171-173 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDueToDeceleratingInputFrameDelivery",
-        base::ClampCeil(1 * 100.0 / 64) /* Frame 148 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFastScroll",
-        base::ClampCeil(4 * 100.0 / 64) /* Frames 141 & 171-173 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncAtStartOfFling",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFling",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsSum4.FixedWindow",
-        8 + 16 + 32 + 64 + 128 /* Frames 141, 148 & 171-173 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsMax4.FixedWindow", 128 /* Frame 173 */,
-        1);
     ExpectNoPerScrollHistograms(histogram_tester);
   }
 
@@ -942,11 +1100,32 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsNonDamagingFrames) {
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
         base::ClampCeil(6 * 100.0 / 200) /* Frames 89, 141, 148 & 171-173 */,
         1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        base::ClampCeil(3 * 100.0 / 200) /* Frames 89, 141 & 148 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        base::ClampCeil(5 * 100.0 / 200) /* Frames 89, 141 & 171-173 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        base::ClampCeil(1 * 100.0 / 200) /* Frame 89 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        base::ClampCeil(3 * 100.0 / 200) /* Frames 89, 141 & 171 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll",
+        128 + 64 + 32 + 16 + 8 + 4 /* Frames 89, 141, 148 & 171-173 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 128 /* Frame 89 */, 1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 
   // Start of scroll 3 with frames 228-256 (all damaging): Fixed window
-  // histograms for frames 193-256 SHOULD be emitted after frame 256.
+  // histogram for frames 193-256 SHOULD be emitted after frame 256.
   {
     base::HistogramTester histogram_tester;
 
@@ -976,28 +1155,6 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsNonDamagingFrames) {
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow",
         base::ClampCeil(2 * 100.0 / 64) /* Frames 241 & 242 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDueToDeceleratingInputFrameDelivery",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFastScroll",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncAtStartOfFling",
-        base::ClampCeil(1 * 100.0 / 64) /* Frame 241 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFling",
-        base::ClampCeil(1 * 100.0 / 64) /* Frame 242 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsSum4.FixedWindow",
-        256 + 512 /* Frames 241 & 242 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsMax4.FixedWindow", 512 /* Frame 242 */,
-        1);
     ExpectNoPerScrollHistograms(histogram_tester);
   }
 
@@ -1010,6 +1167,27 @@ TEST_F(ScrollJankV4HistogramEmitterTest, CountsNonDamagingFrames) {
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
         base::ClampCeil(2 * 100.0 / 29) /* Frames 241 & 242 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        base::ClampCeil(1 * 100.0 / 29) /* Frame 241 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        base::ClampCeil(1 * 100.0 / 29) /* Frame 242 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll",
+        256 + 512 /* Frames 241 & 242 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 512 /* Frame 242 */, 1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 }
@@ -1043,6 +1221,26 @@ TEST_F(ScrollJankV4HistogramEmitterTest, IgnoresCompletelyNonDamagingScrolls) {
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
         base::ClampCeil(1 * 100.0 / 32) /* Frame 16 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        base::ClampCeil(1 * 100.0 / 32) /* Frame 16 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll", 2 /* Frame 16 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 2 /* Frame 16 */, 1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 
@@ -1071,7 +1269,7 @@ TEST_F(ScrollJankV4HistogramEmitterTest, IgnoresCompletelyNonDamagingScrolls) {
     ExpectNoHistograms(histogram_tester);
   }
 
-  // Start of scroll 3 with 32 damaging frames: Fixed window histograms SHOULD
+  // Start of scroll 3 with 32 damaging frames: Fixed window histogram SHOULD
   // be emitted after frame 64.
   {
     base::HistogramTester histogram_tester;
@@ -1099,27 +1297,6 @@ TEST_F(ScrollJankV4HistogramEmitterTest, IgnoresCompletelyNonDamagingScrolls) {
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow",
         base::ClampCeil(2 * 100.0 / 64) /* Frames 16 & 48 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDueToDeceleratingInputFrameDelivery",
-        base::ClampCeil(1 * 100.0 / 64) /* Frame 16 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFastScroll",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncAtStartOfFling",
-        0, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-        "MissedVsyncDuringFling",
-        base::ClampCeil(1 * 100.0 / 64) /* Frame 48 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsSum4.FixedWindow",
-        2 + 4 /* Frames 16 & 48 */, 1);
-    histogram_tester.ExpectUniqueSample(
-        "Event.ScrollJank.MissedVsyncsMax4.FixedWindow", 4 /* Frame 48 */, 1);
     ExpectNoPerScrollHistograms(histogram_tester);
   }
 
@@ -1132,6 +1309,26 @@ TEST_F(ScrollJankV4HistogramEmitterTest, IgnoresCompletelyNonDamagingScrolls) {
     histogram_tester.ExpectUniqueSample(
         "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
         base::ClampCeil(1 * 100.0 / 32) /* Frame 48 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDueToDeceleratingInputFrameDelivery",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFastScroll",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncAtStartOfFling",
+        0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+        "MissedVsyncDuringFling",
+        base::ClampCeil(1 * 100.0 / 32) /* Frame 48 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsSum4.PerScroll", 4 /* Frame 48 */, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Event.ScrollJank.MissedVsyncsMax4.PerScroll", 4 /* Frame 48 */, 1);
     ExpectNoFixedWindowHistograms(histogram_tester);
   }
 }
@@ -1155,6 +1352,7 @@ TEST_F(ScrollJankV4HistogramEmitterTest, LimitsNumberOfPendingFixedWindows) {
   EXPECT_THAT(histogram_tester.GetAllSamples(
                   "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow"),
               base::BucketsAre(base::Bucket(0, 20)));
+  ExpectNoPerScrollHistograms(histogram_tester);
 }
 
 class MockScrollJankOsReporter : public ScrollJankOsReporter {
@@ -1205,9 +1403,12 @@ TEST_F(ScrollJankV4HistogramEmitterTest, DeletingOsReporterDoesNotCauseCrash) {
 struct PerScrollPercentageRoundingTestCase {
   std::string test_name;
   bool round_up_feature_enabled;
-  int delayed_frames;
+  int delayed_frames_decelerating_input;
+  int delayed_frames_fast_scroll;
   int presented_frames;
-  int expected_percentage;
+  int expected_decelerating_input_percentage;
+  int expected_fast_scroll_percentage;
+  int expected_total_percentage;
 };
 
 class ScrollJankV4HistogramEmitterPerScrollPercentageRoundingTest
@@ -1216,113 +1417,8 @@ class ScrollJankV4HistogramEmitterPerScrollPercentageRoundingTest
 };
 
 TEST_P(ScrollJankV4HistogramEmitterPerScrollPercentageRoundingTest,
-       EmitsExpectedPercentage) {
-  const PerScrollPercentageRoundingTestCase& params = GetParam();
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatureState(
-      features::kScrollJankV4MetricRoundPercentageUp,
-      params.round_up_feature_enabled);
-
-  base::HistogramTester histogram_tester;
-  histogram_emitter_->OnScrollStarted();
-  for (int i = 0; i < params.delayed_frames; i++) {
-    histogram_emitter_->OnFrameWithScrollUpdates(
-        MakeMissedVsyncCounts({{JankReason::kMissedVsyncDuringFastScroll, 1}}),
-        kDamaging);
-  }
-  for (int i = params.delayed_frames; i < params.presented_frames; i++) {
-    histogram_emitter_->OnFrameWithScrollUpdates(kNonJankyFrame, kDamaging);
-  }
-  histogram_emitter_->OnScrollEnded();
-
-  histogram_tester.ExpectUniqueSample(
-      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
-      params.expected_percentage, 1);
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    ScrollJankV4HistogramEmitterPerScrollPercentageRoundingTests,
-    ScrollJankV4HistogramEmitterPerScrollPercentageRoundingTest,
-    testing::Values(
-        PerScrollPercentageRoundingTestCase{
-            .test_name = "ZeroDelayedOf101_RoundUp",
-            .round_up_feature_enabled = true,
-            .delayed_frames = 0,
-            .presented_frames = 101,
-            .expected_percentage = 0,
-        },
-        PerScrollPercentageRoundingTestCase{
-            .test_name = "ZeroDelayedOf101_RoundDown",
-            .round_up_feature_enabled = false,
-            .delayed_frames = 0,
-            .presented_frames = 101,
-            .expected_percentage = 0,
-        },
-        // Regression test for b/590717751: 1 delayed frame out of 101 (~0.99%)
-        // must land in bucket 1 when rounding up, rather than bucket 0.
-        PerScrollPercentageRoundingTestCase{
-            .test_name = "OneDelayedOf101_RoundUp",
-            .round_up_feature_enabled = true,
-            .delayed_frames = 1,
-            .presented_frames = 101,
-            .expected_percentage = 1,
-        },
-        PerScrollPercentageRoundingTestCase{
-            .test_name = "OneDelayedOf101_RoundDown",
-            .round_up_feature_enabled = false,
-            .delayed_frames = 1,
-            .presented_frames = 101,
-            .expected_percentage = 0,
-        },
-        // Exact integer percentages must not be incremented by ceiling.
-        PerScrollPercentageRoundingTestCase{
-            .test_name = "ExactOnePercent_RoundUp",
-            .round_up_feature_enabled = true,
-            .delayed_frames = 1,
-            .presented_frames = 100,
-            .expected_percentage = 1,
-        },
-        PerScrollPercentageRoundingTestCase{
-            .test_name = "ExactOnePercent_RoundDown",
-            .round_up_feature_enabled = false,
-            .delayed_frames = 1,
-            .presented_frames = 100,
-            .expected_percentage = 1,
-        },
-        PerScrollPercentageRoundingTestCase{
-            .test_name = "AllDelayedOf101_RoundUp",
-            .round_up_feature_enabled = true,
-            .delayed_frames = 101,
-            .presented_frames = 101,
-            .expected_percentage = 100,
-        },
-        PerScrollPercentageRoundingTestCase{
-            .test_name = "AllDelayedOf101_RoundDown",
-            .round_up_feature_enabled = false,
-            .delayed_frames = 101,
-            .presented_frames = 101,
-            .expected_percentage = 100,
-        }),
-    [](const auto& info) { return info.param.test_name; });
-
-struct FixedWindowPercentageRoundingTestCase {
-  std::string test_name;
-  bool round_up_feature_enabled;
-  int delayed_frames_decelerating_input;
-  int delayed_frames_fast_scroll;
-  int expected_decelerating_input_percentage;
-  int expected_fast_scroll_percentage;
-  int expected_total_percentage;
-};
-
-class ScrollJankV4HistogramEmitterFixedWindowPercentageRoundingTest
-    : public ScrollJankV4HistogramEmitterTest,
-      public testing::WithParamInterface<
-          FixedWindowPercentageRoundingTestCase> {};
-
-TEST_P(ScrollJankV4HistogramEmitterFixedWindowPercentageRoundingTest,
        EmitsExpectedPercentages) {
-  const FixedWindowPercentageRoundingTestCase& params = GetParam();
+  const PerScrollPercentageRoundingTestCase& params = GetParam();
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatureState(
       features::kScrollJankV4MetricRoundPercentageUp,
@@ -1341,10 +1437,177 @@ TEST_P(ScrollJankV4HistogramEmitterFixedWindowPercentageRoundingTest,
         MakeMissedVsyncCounts({{JankReason::kMissedVsyncDuringFastScroll, 1}}),
         kDamaging);
   }
+  const int remaining_frames = params.presented_frames -
+                               params.delayed_frames_decelerating_input -
+                               params.delayed_frames_fast_scroll;
+  ASSERT_GE(remaining_frames, 0);
+  for (int i = 0; i < remaining_frames; i++) {
+    histogram_emitter_->OnFrameWithScrollUpdates(kNonJankyFrame, kDamaging);
+  }
+  histogram_emitter_->OnScrollEnded();
+
+  histogram_tester.ExpectUniqueSample(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll",
+      params.expected_total_percentage, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncDueToDeceleratingInputFrameDelivery",
+      params.expected_decelerating_input_percentage, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncDuringFastScroll",
+      params.expected_fast_scroll_percentage, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncAtStartOfFling",
+      0, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncDuringFling",
+      0, 1);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ScrollJankV4HistogramEmitterPerScrollPercentageRoundingTests,
+    ScrollJankV4HistogramEmitterPerScrollPercentageRoundingTest,
+    testing::Values(
+        PerScrollPercentageRoundingTestCase{
+            .test_name = "ZeroDelayedOf101_RoundUp",
+            .round_up_feature_enabled = true,
+            .delayed_frames_decelerating_input = 0,
+            .delayed_frames_fast_scroll = 0,
+            .presented_frames = 101,
+            .expected_decelerating_input_percentage = 0,
+            .expected_fast_scroll_percentage = 0,
+            .expected_total_percentage = 0,
+        },
+        PerScrollPercentageRoundingTestCase{
+            .test_name = "ZeroDelayedOf101_RoundDown",
+            .round_up_feature_enabled = false,
+            .delayed_frames_decelerating_input = 0,
+            .delayed_frames_fast_scroll = 0,
+            .presented_frames = 101,
+            .expected_decelerating_input_percentage = 0,
+            .expected_fast_scroll_percentage = 0,
+            .expected_total_percentage = 0,
+        },
+        // Regression test for b/590717751: 1 delayed frame out of 101 (~0.99%)
+        // must land in bucket 1 when rounding up, rather than bucket 0.
+        PerScrollPercentageRoundingTestCase{
+            .test_name = "OneDelayedOf101_RoundUp",
+            .round_up_feature_enabled = true,
+            .delayed_frames_decelerating_input = 0,
+            .delayed_frames_fast_scroll = 1,
+            .presented_frames = 101,
+            .expected_decelerating_input_percentage = 0,
+            .expected_fast_scroll_percentage = 1,
+            .expected_total_percentage = 1,
+        },
+        PerScrollPercentageRoundingTestCase{
+            .test_name = "OneDelayedOf101_RoundDown",
+            .round_up_feature_enabled = false,
+            .delayed_frames_decelerating_input = 0,
+            .delayed_frames_fast_scroll = 1,
+            .presented_frames = 101,
+            .expected_decelerating_input_percentage = 0,
+            .expected_fast_scroll_percentage = 0,
+            .expected_total_percentage = 0,
+        },
+        // Exact integer percentages must not be incremented by ceiling.
+        PerScrollPercentageRoundingTestCase{
+            .test_name = "ExactOnePercent_RoundUp",
+            .round_up_feature_enabled = true,
+            .delayed_frames_decelerating_input = 0,
+            .delayed_frames_fast_scroll = 1,
+            .presented_frames = 100,
+            .expected_decelerating_input_percentage = 0,
+            .expected_fast_scroll_percentage = 1,
+            .expected_total_percentage = 1,
+        },
+        PerScrollPercentageRoundingTestCase{
+            .test_name = "ExactOnePercent_RoundDown",
+            .round_up_feature_enabled = false,
+            .delayed_frames_decelerating_input = 0,
+            .delayed_frames_fast_scroll = 1,
+            .presented_frames = 100,
+            .expected_decelerating_input_percentage = 0,
+            .expected_fast_scroll_percentage = 1,
+            .expected_total_percentage = 1,
+        },
+        // 20 / 80 = 25% exact; 1 / 80 = 1.25%; 21 / 80 = 26.25%.
+        PerScrollPercentageRoundingTestCase{
+            .test_name = "MixedExactAndFractionalSubreasons_RoundUp",
+            .round_up_feature_enabled = true,
+            .delayed_frames_decelerating_input = 20,
+            .delayed_frames_fast_scroll = 1,
+            .presented_frames = 80,
+            .expected_decelerating_input_percentage = 25,
+            .expected_fast_scroll_percentage = 2,
+            .expected_total_percentage = 27,
+        },
+        PerScrollPercentageRoundingTestCase{
+            .test_name = "MixedExactAndFractionalSubreasons_RoundDown",
+            .round_up_feature_enabled = false,
+            .delayed_frames_decelerating_input = 20,
+            .delayed_frames_fast_scroll = 1,
+            .presented_frames = 80,
+            .expected_decelerating_input_percentage = 25,
+            .expected_fast_scroll_percentage = 1,
+            .expected_total_percentage = 26,
+        },
+        PerScrollPercentageRoundingTestCase{
+            .test_name = "AllDelayedOf101_RoundUp",
+            .round_up_feature_enabled = true,
+            .delayed_frames_decelerating_input = 101,
+            .delayed_frames_fast_scroll = 0,
+            .presented_frames = 101,
+            .expected_decelerating_input_percentage = 100,
+            .expected_fast_scroll_percentage = 0,
+            .expected_total_percentage = 100,
+        },
+        PerScrollPercentageRoundingTestCase{
+            .test_name = "AllDelayedOf101_RoundDown",
+            .round_up_feature_enabled = false,
+            .delayed_frames_decelerating_input = 101,
+            .delayed_frames_fast_scroll = 0,
+            .presented_frames = 101,
+            .expected_decelerating_input_percentage = 100,
+            .expected_fast_scroll_percentage = 0,
+            .expected_total_percentage = 100,
+        }),
+    [](const auto& info) { return info.param.test_name; });
+
+struct FixedWindowPercentageRoundingTestCase {
+  std::string test_name;
+  bool round_up_feature_enabled;
+  int delayed_frames;
+  int expected_percentage;
+};
+
+class ScrollJankV4HistogramEmitterFixedWindowPercentageRoundingTest
+    : public ScrollJankV4HistogramEmitterTest,
+      public testing::WithParamInterface<
+          FixedWindowPercentageRoundingTestCase> {};
+
+TEST_P(ScrollJankV4HistogramEmitterFixedWindowPercentageRoundingTest,
+       EmitsExpectedPercentage) {
+  const FixedWindowPercentageRoundingTestCase& params = GetParam();
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatureState(
+      features::kScrollJankV4MetricRoundPercentageUp,
+      params.round_up_feature_enabled);
+
+  base::HistogramTester histogram_tester;
+  histogram_emitter_->OnScrollStarted();
+  for (int i = 0; i < params.delayed_frames; i++) {
+    histogram_emitter_->OnFrameWithScrollUpdates(
+        MakeMissedVsyncCounts(
+            {{JankReason::kMissedVsyncDueToDeceleratingInputFrameDelivery, 1}}),
+        kDamaging);
+  }
   const int remaining_frames =
       ScrollJankV4HistogramEmitter::kHistogramEmitFrequency -
-      params.delayed_frames_decelerating_input -
-      params.delayed_frames_fast_scroll;
+      params.delayed_frames;
   ASSERT_GE(remaining_frames, 0);
   for (int i = 0; i < remaining_frames; i++) {
     histogram_emitter_->OnFrameWithScrollUpdates(kNonJankyFrame, kDamaging);
@@ -1352,23 +1615,8 @@ TEST_P(ScrollJankV4HistogramEmitterFixedWindowPercentageRoundingTest,
 
   histogram_tester.ExpectUniqueSample(
       "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow",
-      params.expected_total_percentage, 1);
-  histogram_tester.ExpectUniqueSample(
-      "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-      "MissedVsyncDueToDeceleratingInputFrameDelivery",
-      params.expected_decelerating_input_percentage, 1);
-  histogram_tester.ExpectUniqueSample(
-      "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-      "MissedVsyncDuringFastScroll",
-      params.expected_fast_scroll_percentage, 1);
-  histogram_tester.ExpectUniqueSample(
-      "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-      "MissedVsyncAtStartOfFling",
-      0, 1);
-  histogram_tester.ExpectUniqueSample(
-      "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-      "MissedVsyncDuringFling",
-      0, 1);
+      params.expected_percentage, 1);
+  ExpectNoPerScrollHistograms(histogram_tester);
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -1378,57 +1626,52 @@ INSTANTIATE_TEST_SUITE_P(
         FixedWindowPercentageRoundingTestCase{
             .test_name = "ZeroDelayed_RoundUp",
             .round_up_feature_enabled = true,
-            .delayed_frames_decelerating_input = 0,
-            .delayed_frames_fast_scroll = 0,
-            .expected_decelerating_input_percentage = 0,
-            .expected_fast_scroll_percentage = 0,
-            .expected_total_percentage = 0,
+            .delayed_frames = 0,
+            .expected_percentage = 0,
         },
         FixedWindowPercentageRoundingTestCase{
             .test_name = "ZeroDelayed_RoundDown",
             .round_up_feature_enabled = false,
-            .delayed_frames_decelerating_input = 0,
-            .delayed_frames_fast_scroll = 0,
-            .expected_decelerating_input_percentage = 0,
-            .expected_fast_scroll_percentage = 0,
-            .expected_total_percentage = 0,
+            .delayed_frames = 0,
+            .expected_percentage = 0,
         },
-        // 16 / 64 = 25% exact; 1 / 64 = 1.5625%; 17 / 64 = 26.5625%.
+        // 1 / 64 = 1.5625%.
         FixedWindowPercentageRoundingTestCase{
-            .test_name = "MixedExactAndFractionalSubreasons_RoundUp",
+            .test_name = "OneDelayed_RoundUp",
             .round_up_feature_enabled = true,
-            .delayed_frames_decelerating_input = 16,
-            .delayed_frames_fast_scroll = 1,
-            .expected_decelerating_input_percentage = 25,
-            .expected_fast_scroll_percentage = 2,
-            .expected_total_percentage = 27,
+            .delayed_frames = 1,
+            .expected_percentage = 2,
         },
         FixedWindowPercentageRoundingTestCase{
-            .test_name = "MixedExactAndFractionalSubreasons_RoundDown",
+            .test_name = "OneDelayed_RoundDown",
             .round_up_feature_enabled = false,
-            .delayed_frames_decelerating_input = 16,
-            .delayed_frames_fast_scroll = 1,
-            .expected_decelerating_input_percentage = 25,
-            .expected_fast_scroll_percentage = 1,
-            .expected_total_percentage = 26,
+            .delayed_frames = 1,
+            .expected_percentage = 1,
+        },
+        // 16 / 64 = 25% exact.
+        FixedWindowPercentageRoundingTestCase{
+            .test_name = "Exact25Percent_RoundUp",
+            .round_up_feature_enabled = true,
+            .delayed_frames = 16,
+            .expected_percentage = 25,
+        },
+        FixedWindowPercentageRoundingTestCase{
+            .test_name = "Exact25Percent_RoundDown",
+            .round_up_feature_enabled = false,
+            .delayed_frames = 16,
+            .expected_percentage = 25,
         },
         FixedWindowPercentageRoundingTestCase{
             .test_name = "All64Delayed_RoundUp",
             .round_up_feature_enabled = true,
-            .delayed_frames_decelerating_input = 64,
-            .delayed_frames_fast_scroll = 0,
-            .expected_decelerating_input_percentage = 100,
-            .expected_fast_scroll_percentage = 0,
-            .expected_total_percentage = 100,
+            .delayed_frames = 64,
+            .expected_percentage = 100,
         },
         FixedWindowPercentageRoundingTestCase{
             .test_name = "All64Delayed_RoundDown",
             .round_up_feature_enabled = false,
-            .delayed_frames_decelerating_input = 64,
-            .delayed_frames_fast_scroll = 0,
-            .expected_decelerating_input_percentage = 100,
-            .expected_fast_scroll_percentage = 0,
-            .expected_total_percentage = 100,
+            .delayed_frames = 64,
+            .expected_percentage = 100,
         }),
     [](const auto& info) { return info.param.test_name; });
 

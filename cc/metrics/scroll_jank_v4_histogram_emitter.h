@@ -17,24 +17,20 @@
 namespace cc {
 
 // Class responsible for emitting UMA histograms for the scroll jank v4 metric.
-// It emits the following histograms after each window of
+// It emits the following histogram after each window of
 // `kHistogramEmitFrequency` presented frames:
 //
 //   * Event.ScrollJank.DelayedFramesPercentage4.FixedWindow
-//   * Event.ScrollJank.DelayedFramesPercentage4.FixedWindow.
-//       MissedVsyncDueToDeceleratingInputFrameDelivery
-//   * Event.ScrollJank.DelayedFramesPercentage4.FixedWindow.
-//       MissedVsyncDuringFastScroll
-//   * Event.ScrollJank.DelayedFramesPercentage4.FixedWindow.
-//       MissedVsyncAtStartOfFling
-//   * Event.ScrollJank.DelayedFramesPercentage4.FixedWindow.
-//       MissedVsyncDuringFling
-//   * Event.ScrollJank.MissedVsyncsSum4.FixedWindow
-//   * Event.ScrollJank.MissedVsyncsMax4.FixedWindow
 //
 // and the following histograms after each scroll:
 //
 //   * Event.ScrollJank.DelayedFramesPercentage4.PerScroll
+//   * Event.ScrollJank.DelayedFramesPercentage4.PerScroll.{reason}
+//     where {reason} can be: MissedVsyncDueToDeceleratingInputFrameDelivery,
+//     MissedVsyncDuringFastScroll, MissedVsyncAtStartOfFling,
+//     MissedVsyncDuringFling
+//   * Event.ScrollJank.MissedVsyncsSum4.PerScroll
+//   * Event.ScrollJank.MissedVsyncsMax4.PerScroll
 //
 // The histogram emitter ignores completely non-damaging scrolls (i.e. scrolls
 // which don't contain any damaging frames). Other than that, it counts
@@ -55,57 +51,60 @@ class CC_EXPORT ScrollJankV4HistogramEmitter {
   static constexpr int kHistogramEmitFrequency = 64;
   static constexpr const char* kDelayedFramesWindowHistogram =
       "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow";
-  static constexpr const char*
-      kMissedVsyncDueToDeceleratingInputFrameDeliveryHistogram =
-          "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-          "MissedVsyncDueToDeceleratingInputFrameDelivery";
-  static constexpr const char* kMissedVsyncDuringFastScrollHistogram =
-      "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-      "MissedVsyncDuringFastScroll";
-  static constexpr const char* kMissedVsyncAtStartOfFlingHistogram =
-      "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-      "MissedVsyncAtStartOfFling";
-  static constexpr const char* kMissedVsyncDuringFlingHistogram =
-      "Event.ScrollJank.DelayedFramesPercentage4.FixedWindow."
-      "MissedVsyncDuringFling";
   static constexpr const char* kDelayedFramesPerScrollHistogram =
       "Event.ScrollJank.DelayedFramesPercentage4.PerScroll";
-  static constexpr const char* kMissedVsyncsSumInWindowHistogram =
-      "Event.ScrollJank.MissedVsyncsSum4.FixedWindow";
-  static constexpr const char* kMissedVsyncsMaxInWindowHistogram =
-      "Event.ScrollJank.MissedVsyncsMax4.FixedWindow";
+  static constexpr const char*
+      kMissedVsyncDueToDeceleratingInputFrameDeliveryHistogram =
+          "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+          "MissedVsyncDueToDeceleratingInputFrameDelivery";
+  static constexpr const char* kMissedVsyncDuringFastScrollHistogram =
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncDuringFastScroll";
+  static constexpr const char* kMissedVsyncAtStartOfFlingHistogram =
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncAtStartOfFling";
+  static constexpr const char* kMissedVsyncDuringFlingHistogram =
+      "Event.ScrollJank.DelayedFramesPercentage4.PerScroll."
+      "MissedVsyncDuringFling";
+  static constexpr const char* kMissedVsyncsSumPerScrollHistogram =
+      "Event.ScrollJank.MissedVsyncsSum4.PerScroll";
+  static constexpr const char* kMissedVsyncsMaxPerScrollHistogram =
+      "Event.ScrollJank.MissedVsyncsMax4.PerScroll";
 
  private:
   // Jank data about a single frame that counts towards the scroll jank v4
   // metric histograms frame count.
-  //
-  // Might actually contain data from multiple non-damaging frames in case they
-  // don't count towards the histogram frame count.
   struct SingleFrameData {
     // Reasons why the frame is janky. Might be empty.
     base::EnumSet<JankReason> jank_reasons;
 
-    // Total number of VSyncs that Chrome missed (for any reason). Whenever a
-    // frame is missed, it could be delayed by >=1 vsyncs, this helps us track
-    // how "long" the janks are.
+    // Number of consecutive VSyncs that Chrome missed (for any reason).
+    // Whenever a frame is missed, it could be delayed by >=1 vsyncs, this helps
+    // us track how "long" the janks are.
     //
     // Must be zero if `jank_reasons` is empty. Must be positive if
     // `jank_reasons` is non-empty.
     int missed_vsyncs = 0;
 
-    // Maximum number of consecutive VSyncs that Chrome missed (for any reason).
-    //
-    // Must be zero if `jank_reasons` is empty. Must be less than or equal to
-    // `missed_vsyncs`.
-    int max_consecutive_missed_vsyncs = 0;
-
     static SingleFrameData From(
         const JankReasonArray<int>& missed_vsyncs_per_reason);
-    void MergeWith(const SingleFrameData& other);
     bool HasJankReasons() const;
   };
 
   struct JankDataFixedWindow {
+    // Total number of frames that Chrome presented.
+    int presented_frames = 0;
+
+    // Total number of frames that Chrome didn't present on time, i.e. presented
+    // one or more VSyncs later than it should have (for any reason).
+    // Must be less than or equal to `presented_frames`.
+    int delayed_frames = 0;
+
+    void AddFrame(const SingleFrameData& frame_data);
+    void MergeWith(const JankDataFixedWindow& other);
+  };
+
+  struct JankDataPerScroll {
     // Total number of frames that Chrome presented.
     int presented_frames = 0;
 
@@ -127,19 +126,6 @@ class CC_EXPORT ScrollJankV4HistogramEmitter {
     // Maximum number of consecutive VSyncs that Chrome missed (for any reason).
     // Must be less than or equal to `missed_vsyncs`.
     int max_consecutive_missed_vsyncs = 0;
-
-    void AddFrame(const SingleFrameData& frame_data);
-    void MergeWith(const JankDataFixedWindow& other);
-  };
-
-  struct JankDataPerScroll {
-    // Total number of frames that Chrome presented.
-    int presented_frames = 0;
-
-    // Total number of frames that Chrome didn't present on time, i.e. presented
-    // one or more VSyncs later than it should have (for any reason).
-    // Must be less than or equal to `presented_frames`.
-    int delayed_frames = 0;
 
     void AddFrame(const SingleFrameData& frame_data);
     void MergeWith(const JankDataPerScroll& other);
