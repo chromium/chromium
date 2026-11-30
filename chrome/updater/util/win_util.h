@@ -240,6 +240,11 @@ std::optional<base::win::AccessToken> GetLoggedOnUserToken();
 std::wstring GetAppClientsKey(const std::string& app_id);
 std::wstring GetAppClientsKey(const std::wstring& app_id);
 
+// Returns false only if the `Clients` key of `app_id` is missing from both the
+// 32-bit and 64-bit registry views for `scope`, and true on any other result,
+// such as access denied.
+bool AppClientsKeyExists(UpdaterScope scope, const std::string& app_id);
+
 // Returns the registry path
 // `Software\{CompanyName}\Update\ClientState\{app_id}`.
 std::wstring GetAppClientStateKey(const std::string& app_id);

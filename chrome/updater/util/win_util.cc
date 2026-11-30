@@ -452,6 +452,19 @@ std::wstring GetAppClientsKey(const std::wstring& app_id) {
   return base::StrCat({CLIENTS_KEY, SanitizeAppId(app_id)});
 }
 
+bool AppClientsKeyExists(UpdaterScope scope, const std::string& app_id) {
+  const HKEY root = UpdaterScopeToHKeyRoot(scope);
+  const std::wstring app_clients_key = GetAppClientsKey(app_id);
+  for (const REGSAM access_mask : {KEY_WOW64_32KEY, KEY_WOW64_64KEY}) {
+    if (base::win::RegKey().Open(root, app_clients_key.c_str(),
+                                 KEY_READ | access_mask) !=
+        ERROR_FILE_NOT_FOUND) {
+      return true;
+    }
+  }
+  return false;
+}
+
 std::wstring GetAppClientStateKey(const std::string& app_id) {
   return GetAppClientStateKey(base::UTF8ToWide(app_id));
 }

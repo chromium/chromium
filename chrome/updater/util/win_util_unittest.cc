@@ -537,6 +537,17 @@ TEST(WinUtil, GetAppAPValue) {
                           base::UTF8ToWide(kTestAppID));
 }
 
+TEST(WinUtil, AppClientsKeyExists) {
+  const UpdaterScope scope = GetUpdaterScopeForTesting();
+  EXPECT_FALSE(AppClientsKeyExists(scope, kTestAppID));
+
+  CreateAppClientKey(scope, base::UTF8ToWide(kTestAppID));
+  EXPECT_TRUE(AppClientsKeyExists(scope, kTestAppID));
+
+  DeleteAppClientKey(scope, base::UTF8ToWide(kTestAppID));
+  EXPECT_FALSE(AppClientsKeyExists(scope, kTestAppID));
+}
+
 struct WinUtilGetRegKeyContentsTestCase {
   const std::wstring reg_key;
   const std::wstring expected_substring;
