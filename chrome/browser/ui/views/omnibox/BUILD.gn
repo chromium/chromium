@@ -256,6 +256,7 @@ source_set("unit_tests") {
   deps = [
     ":omnibox",
     ":test_support",
+    "//base/test:test_support",
     "//chrome/app:command_ids",
     "//chrome/browser/autocomplete",
     "//chrome/browser/signin:test_support",
@@ -274,6 +275,7 @@ source_set("unit_tests") {
     "//components/omnibox/browser",
     "//components/omnibox/browser:test_support",
     "//components/startup_metric_utils",
+    "//components/tabs:test_support",
     "//content/public/browser",
     "//content/test:test_support",
     "//testing/gmock",

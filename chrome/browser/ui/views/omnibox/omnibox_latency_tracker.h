@@ -7,7 +7,6 @@
 
 #include <optional>
 
-#include "base/auto_reset.h"
 #include "base/memory/raw_ref.h"
 #include "base/time/time.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
@@ -18,37 +17,43 @@ namespace content {
 class WebContents;
 }  // namespace content
 
-namespace ui {
-class UnownedUserDataHost;
-}  // namespace ui
-
-// Measures the omnibox latency journeys of one browser window. Each normal
-// browser window has one, owned by its `LocationBarView` and found with
-// `From()`. Popup and app windows have none.
+// Measures Omnibox.Latency.StartupToReady.{Views,FullWebUI} for one normal
+// browser window, found with `From()`. `BrowserWindowFeatures` creates one for
+// each normal browser window with a `LocationBarView`. Popup and app windows
+// have none.
 //
-// Callers only notify the tracker of what happens to the window and its
-// omnibox, with `Notify()` and `NotifyOmniboxFocused()`. The tracker decides
-// when each journey starts, ends or is dropped. The only journey so far is
-// StartupToReady:
-//  - It starts at the application start, on the first show of the first
-//    browser window shown in the process.
-//  - It ends when the omnibox is auto-focused for an NTP, which only happens
-//    while the window's first activation restores the focus, or while the
-//    Views omnibox hands its focus off to the Full WebUI omnibox once that's
-//    ready. When the Full WebUI omnibox is enabled, the Views omnibox only
-//    holds the focus until then, so its focus doesn't end the journey.
-//  - It's dropped if the user focuses the omnibox or moves the focus first, or
-//    if the window is shown minimized or deactivated before the omnibox is
-//    ready.
+// Only the first browser window shown in the process is measured: from the
+// application start until its omnibox shows focus for an NTP, before that
+// window's first focus restore is over or, with the Full WebUI omnibox, at the
+// handoff once that's ready. The UI then records the journey with the next
+// presented frame that shows the omnibox focused (the browser for Views, or
+// the popup page for Full WebUI), and drops it if the omnibox is blurred or
+// the window isn't shown before that frame.
+//
+// The journey is a state machine. Each change goes through one transition,
+// which is traced with its drop reason, if any:
+//
+//   kNotShown
+//     -> kAwaitingAutoFocus         the first browser window is shown active
+//     -> kNotMeasured               a later window, shown inactive, no
+//                                   application start, or the startup was
+//                                   interrupted
+//   kAwaitingAutoFocus
+//     -> kEnded                     the omnibox shows focus for the NTP
+//     -> kAwaitingFullWebUIHandoff  the Views omnibox holds the focus for the
+//                                   Full WebUI omnibox
+//     -> kDropped                   not_auto_focused, not_ntp,
+//                                   startup_interrupted
+//   kAwaitingFullWebUIHandoff
+//     -> kEnded                     the handoff shows the Full WebUI omnibox
+//                                   focused for the NTP
+//     -> kDropped                   held_focus_lost, no_focus_handoff,
+//                                   not_ntp, startup_interrupted
+//
+// `kNotMeasured`, `kEnded` and `kDropped` are terminal.
 class OmniboxLatencyTracker {
  public:
   DECLARE_USER_DATA(OmniboxLatencyTracker);
-
-  // The measured journeys. Each one's name is its histogram name token.
-  enum class Cuj {
-    // From the application start until the startup window's omnibox is ready.
-    kStartupToReady,
-  };
 
   // The UI presenting the omnibox.
   enum class Ui {
@@ -56,49 +61,35 @@ class OmniboxLatencyTracker {
     kFullWebUI,
   };
 
-  // What happens to the window or its omnibox.
-  enum class Event {
-    // The window is about to be shown. Sent for every show.
-    kWindowShowing,
-    // The window was shown minimized.
-    kWindowShownMinimized,
-    kWindowDeactivated,
-    // An activation of the window starts and ends restoring the focus, e.g. on
-    // its first activation. This can focus the omnibox.
-    kFocusRestoreStarted,
-    kFocusRestoreEnded,
-    // The Views omnibox starts and ends handing its focus off to the Full WebUI
-    // omnibox, once that's ready.
-    kFullWebUIHandoffStarted,
-    kFullWebUIHandoffEnded,
-    // The Full WebUI omnibox is ready, but the Views omnibox has no focus to
-    // hand off.
-    kFullWebUIReadyWithoutFocus,
-    // The user focused the omnibox, e.g. with a click or a keyboard shortcut.
-    kUserFocusedOmnibox,
+  // The state of the window's StartupToReady journey. See the list above.
+  enum class State {
+    // The window isn't shown yet.
+    kNotShown,
+    // Terminal: the window isn't the startup window, or it can't be measured.
+    kNotMeasured,
+    // Waiting for the omnibox to show focus for an NTP before the window's
+    // first focus restore is over.
+    kAwaitingAutoFocus,
+    // The Views omnibox holds that focus until the Full WebUI omnibox is ready
+    // and the handoff shows it focused.
+    kAwaitingFullWebUIHandoff,
+    // Terminal: the journey was handed to the UI, which records it with the
+    // next presented frame unless the UI drops it.
+    kEnded,
+    // Terminal: the journey was dropped without a sample.
+    kDropped,
   };
 
   // A journey that ends on the next presented frame that shows the omnibox:
   // the histogram that records its latency, and when it started.
   struct EndingJourney {
+    // Points to a string literal, since it's read after `OnOmniboxFocused()`
+    // returns.
     const char* histogram_name = nullptr;
     base::TimeTicks start_time;
   };
 
-  // The window and omnibox state that some events depend on.
-  class Delegate {
-   public:
-    virtual ~Delegate() = default;
-
-    // Whether the Views omnibox holds the focus until the Full WebUI omnibox is
-    // ready to take it over.
-    virtual bool IsAwaitingFullWebUIFocusHandoff() const = 0;
-    virtual bool IsWindowActive() const = 0;
-  };
-
-  // Registers the tracker in `host`, the user data host of its browser window.
-  OmniboxLatencyTracker(ui::UnownedUserDataHost& host,
-                        const Delegate& delegate);
+  explicit OmniboxLatencyTracker(BrowserWindowInterface& browser);
   OmniboxLatencyTracker(const OmniboxLatencyTracker&) = delete;
   OmniboxLatencyTracker& operator=(const OmniboxLatencyTracker&) = delete;
   ~OmniboxLatencyTracker();
@@ -107,57 +98,80 @@ class OmniboxLatencyTracker {
   // and app windows.
   static OmniboxLatencyTracker* From(BrowserWindowInterface* browser);
 
-  // Notifies `browser`'s tracker of `event`. Windows without a tracker can
-  // still be the startup window, so this also handles `kWindowShowing` for
-  // them.
-  static void Notify(BrowserWindowInterface* browser, Event event);
-  void Notify(Event event);
+  // The inputs. Each one takes the window and does nothing if the window has
+  // no tracker, except that `OnWindowWillShow()` still claims the startup
+  // window.
 
-  // Notifies the tracker that the omnibox shows its focused state, with its
-  // caret, for `active_contents`. Returns the journey that this ends, if any,
-  // for `ui` to record with the presentation time of the next frame that
-  // shows it.
-  static std::optional<EndingJourney> NotifyOmniboxFocused(
+  // `BrowserView::Show()` or `ShowInactive()`, before showing the window,
+  // since on Windows and ChromeOS `Show()` usually activates the window and
+  // restores its focus synchronously.
+  static void OnWindowWillShow(BrowserWindowInterface* browser,
+                               bool show_inactive);
+  // `BrowserView`, after a focus restore on activation.
+  static void OnFocusRestoreEnded(BrowserWindowInterface* browser);
+  // `OmniboxViewViews::OnFocus()`, in Full WebUI mode before the Full WebUI
+  // omnibox is ready: the Views omnibox holds the focus for `contents` until
+  // then.
+  static void OnFocusHeldForFullWebUI(BrowserWindowInterface* browser,
+                                      content::WebContents* contents);
+  // `OmniboxViewViews::OnBlur()`: the Views omnibox lost the focus that it held
+  // for the Full WebUI omnibox, other than by handing it off.
+  static void OnHeldFocusLost(BrowserWindowInterface* browser);
+  // `LocationBarView::OnFullWebUiOmniboxReady()`, after any handoff.
+  static void OnFullWebUIOmniboxReady(BrowserWindowInterface* browser);
+  // The omnibox shows focus with its caret for `contents`. Returns the journey
+  // that this ends, if any, for `ui` to record with the presentation time of
+  // the next frame that shows it.
+  static std::optional<EndingJourney> OnOmniboxFocused(
       BrowserWindowInterface* browser,
       Ui ui,
-      content::WebContents* active_contents);
-  std::optional<EndingJourney> NotifyOmniboxFocused(
-      Ui ui,
-      content::WebContents* active_contents);
+      content::WebContents* contents);
 
-  bool HasOngoingJourneyForTesting() const {
-    return ongoing_journey_.has_value();
+  State GetStateForTesting() const { return state_; }
+  // Returns why the journey was dropped, e.g. "not_auto_focused", or null if it
+  // wasn't.
+  const char* GetLastDropReasonForTesting() const {
+    return last_drop_reason_for_testing_;
   }
-  // Sets or clears the ongoing StartupToReady journey.
-  void SetOngoingJourneyForTesting(std::optional<base::TimeTicks> start_time);
+  // Overrides the application start, which unit tests don't have.
+  void SetApplicationStartForTesting(base::TimeTicks application_start);
+  // Puts the tracker back in `kAwaitingAutoFocus`, with a journey that started
+  // at `start_time`, so that a test can measure again in a shown window. Unlike
+  // the inputs, it sets the state directly, so it can also restart a journey
+  // that already ended or was dropped.
+  void RestartJourneyForTesting(base::TimeTicks start_time);
   static void ResetStartupWindowForTesting();
-  // Overrides the application start, which unit tests don't have, until the
-  // returned object is destroyed.
-  [[nodiscard]] static base::AutoReset<std::optional<base::TimeTicks>>
-  SetApplicationStartForTesting(base::TimeTicks application_start);
 
  private:
-  // A journey that started and hasn't ended yet: which journey, and when it
-  // started (the application start for StartupToReady).
-  struct OngoingJourney {
-    Cuj cuj = Cuj::kStartupToReady;
-    base::TimeTicks start_time;
-  };
+  void OnWindowWillShow(bool show_inactive);
+  void OnFocusRestoreEnded();
+  void OnFocusHeldForFullWebUI(content::WebContents* contents);
+  void OnHeldFocusLost();
+  void OnFullWebUIOmniboxReady();
+  std::optional<EndingJourney> OnOmniboxFocused(Ui ui,
+                                                content::WebContents* contents);
 
-  void OnWindowShowing();
-  // Called after a focus change that can auto-focus the omnibox. Drops the
-  // ongoing journey once no such change is in progress, unless `keep_journey`.
-  void EndAutoFocus(bool keep_journey);
-  // Drops the ongoing journey, if any, and traces `reason`.
-  void DiscardOngoingJourney(const char* reason);
+  // Checks a focus of the omnibox for `contents` while the journey waits for
+  // one. Returns whether the focus can hold or end the journey. Drops the
+  // journey if the focus shows that it can't be measured.
+  bool CheckFocus(content::WebContents* contents);
+  // Whether `contents` is the window's active tab.
+  bool IsActiveTab(const content::WebContents* contents);
+  base::TimeTicks GetApplicationStart() const;
+
+  // Moves to `state`, which must be one of the transitions above, and
+  // traces it. `reason` says why the journey is dropped, and must be set if and
+  // only if `state` is `kDropped`.
+  void TransitionTo(State state, const char* reason = nullptr);
 
   ui::ScopedUnownedUserData<OmniboxLatencyTracker> scoped_data_holder_;
-  const raw_ref<const Delegate> delegate_;
+  const raw_ref<BrowserWindowInterface> browser_;
 
-  bool window_shown_ = false;
-  std::optional<OngoingJourney> ongoing_journey_;
-  // How many focus changes that can auto-focus the omnibox are in progress.
-  int auto_focus_depth_ = 0;
+  State state_ = State::kNotShown;
+  // The application start, which the journey starts at.
+  base::TimeTicks start_time_;
+  std::optional<base::TimeTicks> application_start_for_testing_;
+  const char* last_drop_reason_for_testing_ = nullptr;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_OMNIBOX_OMNIBOX_LATENCY_TRACKER_H_
