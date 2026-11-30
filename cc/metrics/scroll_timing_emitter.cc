@@ -47,6 +47,17 @@ void ScrollTimingEmitter::ProcessTimeline(
   }
 }
 
+void ScrollTimingEmitter::ProcessAnimatedScrollMovement(
+    base::span<const ElementId> animated_scroll_element_ids,
+    base::TimeTicks presentation_ts) {
+  if (CanAnimatedMovementExtendActiveSegment(animated_scroll_element_ids)) {
+    DCHECK_GE(presentation_ts,
+              active_segment_->last_movement_presentation.value_or(
+                  base::TimeTicks()));
+    active_segment_->last_movement_presentation = presentation_ts;
+  }
+}
+
 bool ScrollTimingEmitter::CanExtendActiveSegment(
     const EventMetricsSet& events_metrics) const {
   if (!active_segment_.has_value()) {
@@ -68,6 +79,13 @@ bool ScrollTimingEmitter::CanExtendActiveSegment(
   return can_extend(events_metrics.main_event_metrics) ||
          can_extend(events_metrics.impl_event_metrics) ||
          can_extend(events_metrics.raster_event_metrics);
+}
+
+bool ScrollTimingEmitter::CanAnimatedMovementExtendActiveSegment(
+    base::span<const ElementId> animated_scroll_element_ids) const {
+  return active_segment_.has_value() &&
+         std::ranges::contains(animated_scroll_element_ids,
+                               active_segment_->element_id);
 }
 
 void ScrollTimingEmitter::FlushActiveSegment() {

@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "cc/cc_export.h"
@@ -43,11 +44,21 @@ class CC_EXPORT ScrollJankV4Processor {
                                              base::TimeTicks presentation_ts,
                                              const viz::BeginFrameArgs& args);
 
+  // Forwards to `ScrollTimingEmitter::ProcessAnimatedScrollMovement()`. Call
+  // after `ProcessEventsMetricsForPresentedFrame()` for the same frame.
+  void ProcessAnimatedScrollMovement(
+      base::span<const ElementId> animated_scroll_element_ids,
+      base::TimeTicks presentation_ts);
+
   void SetOsReporter(base::WeakPtr<ScrollJankOsReporter> os_reporter);
 
   // Returns whether dropped events could extend the active Scroll Timing
   // segment.
   bool CanExtendActiveScrollTiming(const EventMetricsSet& events_metrics) const;
+  // Returns whether dropped animated movement could extend the active Scroll
+  // Timing segment.
+  bool CanAnimatedMovementExtendActiveScrollTiming(
+      base::span<const ElementId> animated_scroll_element_ids) const;
   // Finalizes Scroll Timing state only. This does not end the V4 scroll.
   void OnCompositorIdle();
   std::vector<ScrollTimingInfo> TakeCompletedScrollTimingInfos();

@@ -73,6 +73,7 @@ void CompositorFrameReportingController::SetVisible(bool visible) {
 
   visible_ = visible;
   pending_scroll_timing_flush_ = false;
+  animated_scroll_element_ids_.clear();
   if (should_report_histograms_) {
     // On show, this also suppresses gestures received while hidden.
     scroll_jank_v4_processor_.ResetScrollTiming(Now());
@@ -426,6 +427,11 @@ void CompositorFrameReportingController::DidSubmitCompositorFrame(
             submit_info.events_metrics.raster_event_metrics.end()));
   }
 
+  if (!submit_info.animated_scroll_element_ids.empty()) {
+    animated_scroll_element_ids_[submit_info.frame_token] =
+        std::move(submit_info.animated_scroll_element_ids);
+  }
+
   // Set the normalized invalidated area (used to calculate paint metric) on the
   // main reporter, when impl reporter is missing.
   if (!impl_reporter && submit_info.normalized_invalidated_area) {
@@ -740,6 +746,18 @@ void CompositorFrameReportingController::DidPresentCompositorFrame(
       submitted_frame = submitted_compositor_frames_.begin();
     }
   }
+
+  if (!feedback_failed) {
+    // The loop above resolved every frame up to `frame_token`, so this
+    // presentation shows the movement their scroll animations applied.
+    const auto end = animated_scroll_element_ids_.upper_bound(frame_token);
+    for (auto it = animated_scroll_element_ids_.begin(); it != end; ++it) {
+      scroll_jank_v4_processor_.ProcessAnimatedScrollMovement(
+          it->second, details.presentation_feedback.timestamp);
+    }
+    animated_scroll_element_ids_.erase(animated_scroll_element_ids_.begin(),
+                                       end);
+  }
   MaybeFlushAndDrainScrollTiming();
 }
 
@@ -773,6 +791,14 @@ void CompositorFrameReportingController::MaybeFlushAndDrainScrollTiming() {
     bool dropped_movement_can_extend = false;
     for (const auto& dropped_frame : events_metrics_from_dropped_frames_) {
       if (scroll_jank_v4_processor_.CanExtendActiveScrollTiming(
+              dropped_frame.second)) {
+        dropped_movement_can_extend = true;
+        break;
+      }
+    }
+    // With no submitted frame left, these entries are from dropped frames.
+    for (const auto& dropped_frame : animated_scroll_element_ids_) {
+      if (scroll_jank_v4_processor_.CanAnimatedMovementExtendActiveScrollTiming(
               dropped_frame.second)) {
         dropped_movement_can_extend = true;
         break;

@@ -1333,6 +1333,10 @@ class CC_EXPORT LayerTreeHostImpl : public TileManagerClient,
 
   EventsMetricsManager events_metrics_manager_;
 
+  // See `SubmitInfo::animated_scroll_element_ids`. Collected for the frame
+  // being produced and handed to it in `DrawLayers()`.
+  std::vector<ElementId> animated_scroll_element_ids_;
+
   bool has_input_for_frame_interval_ = false;
   DelayedUniqueNotifier has_input_resetter_;
   bool has_non_fling_input_since_last_frame_ = false;

@@ -6,9 +6,11 @@
 #define CC_METRICS_SUBMIT_INFO_H_
 
 #include <optional>
+#include <vector>
 
 #include "cc/cc_export.h"
 #include "cc/metrics/event_metrics.h"
+#include "cc/paint/element_id.h"
 
 namespace cc {
 
@@ -41,6 +43,11 @@ struct CC_EXPORT SubmitInfo {
   bool checkerboarded_needs_record = false;
   bool top_controls_moved = false;
   EventMetricsSet events_metrics;
+  // Scrollers moved by impl-only scroll animation ticks, which have no
+  // `EventMetrics`. An inner viewport tick also adds the outer viewport, which
+  // viewport scrolls latch. Only recorded for the Performance Scroll Timing
+  // API.
+  std::vector<ElementId> animated_scroll_element_ids;
   bool drawn_with_new_layer_tree = true;
   bool invalidate_raster_scroll = false;
 

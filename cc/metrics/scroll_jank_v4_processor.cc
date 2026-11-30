@@ -99,10 +99,26 @@ void ScrollJankV4Processor::ProcessEventsMetricsForPresentedFrame(
   }
 }
 
+void ScrollJankV4Processor::ProcessAnimatedScrollMovement(
+    base::span<const ElementId> animated_scroll_element_ids,
+    base::TimeTicks presentation_ts) {
+  if (scroll_timing_emitter_) {
+    scroll_timing_emitter_->ProcessAnimatedScrollMovement(
+        animated_scroll_element_ids, presentation_ts);
+  }
+}
+
 bool ScrollJankV4Processor::CanExtendActiveScrollTiming(
     const EventMetricsSet& events_metrics) const {
   return scroll_timing_emitter_ &&
          scroll_timing_emitter_->CanExtendActiveSegment(events_metrics);
+}
+
+bool ScrollJankV4Processor::CanAnimatedMovementExtendActiveScrollTiming(
+    base::span<const ElementId> animated_scroll_element_ids) const {
+  return scroll_timing_emitter_ &&
+         scroll_timing_emitter_->CanAnimatedMovementExtendActiveSegment(
+             animated_scroll_element_ids);
 }
 
 void ScrollJankV4Processor::OnCompositorIdle() {

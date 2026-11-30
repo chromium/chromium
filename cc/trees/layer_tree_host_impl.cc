@@ -16,6 +16,7 @@
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/auto_reset.h"
@@ -2886,6 +2887,9 @@ std::optional<SubmitInfo> LayerTreeHostImpl::DrawLayers(FrameData* frame) {
 
     active_tree()->ResetAllChangeTracking();
 
+    // Ticks without damage moved nothing visible.
+    animated_scroll_element_ids_.clear();
+
     // Drop pending event metrics for UI when the frame has no damage because
     // it could leave the event metrics pending indefinitely and also breaks the
     // association between input events and screen updates.
@@ -3125,7 +3129,7 @@ std::optional<SubmitInfo> LayerTreeHostImpl::DrawLayers(FrameData* frame) {
     }
   }
 
-  return SubmitInfo{
+  SubmitInfo submit_info{
       frame_token,
       submit_time,  // submit time for CFs; branch time in TreesInViz mode.
       frame->checkerboarded_needs_raster,
@@ -3138,6 +3142,9 @@ std::optional<SubmitInfo> LayerTreeHostImpl::DrawLayers(FrameData* frame) {
       trees_in_viz_submit_time  // submit time for UpdateLayerTree in TreesInViz
                                 // mode, empty otherwise.
   };
+  submit_info.animated_scroll_element_ids =
+      std::exchange(animated_scroll_element_ids_, {});
+  return submit_info;
 }
 
 viz::CompositorFrame LayerTreeHostImpl::GenerateCompositorFrame(
@@ -4185,6 +4192,7 @@ void LayerTreeHostImpl::SetVisible(bool visible) {
     active_tree()->TakeEventsMetrics();
     active_tree()->TakeRasterEventsMetrics();
     events_metrics_manager_.TakeSavedEventsMetrics();
+    animated_scroll_element_ids_.clear();
     if (pending_tree()) {
       pending_tree()->TakeEventsMetrics();
       pending_tree()->TakeRasterEventsMetrics();
@@ -4835,10 +4843,11 @@ void LayerTreeHostImpl::WillScrollContent(ElementId element_id) {
 void LayerTreeHostImpl::DidScrollContent(ElementId element_id,
                                          bool animated,
                                          const gfx::Vector2dF& scroll_delta) {
-  // An animated scroll has not moved content yet; the movement lands on later
-  // animation ticks that do not reach here.
+  // An animated update has not moved content yet, but its animation starts one
+  // frame in (see `ScrollAnimationCreate()`), so this update's frame presents
+  // the first movement. Later frames are covered by animation ticks.
   if (compositor_frame_reporting_controller_->has_scroll_timing_buffer() &&
-      !animated && element_id && !scroll_delta.IsZero()) {
+      element_id && !scroll_delta.IsZero()) {
     events_metrics_manager_.RecordAppliedScrollObservation(element_id);
   }
 
@@ -6066,13 +6075,45 @@ void LayerTreeHostImpl::SetElementScrollOffsetMutated(
     ElementId element_id,
     ElementListType list_type,
     const gfx::PointF& scroll_offset) {
-  if (list_type == ElementListType::ACTIVE) {
-    SetTreeLayerScrollOffsetMutated(element_id, active_tree(), scroll_offset);
-    ShowScrollbarsForImplScroll(element_id);
-  } else {
+  if (list_type != ElementListType::ACTIVE) {
     SetTreeLayerScrollOffsetMutated(element_id, pending_tree(), scroll_offset);
     SetTreeLayerScrollOffsetMutated(element_id, recycle_tree(), scroll_offset);
+    return;
   }
+
+  const ScrollTree& scroll_tree =
+      active_tree()->property_trees()->scroll_tree();
+  std::optional<gfx::PointF> offset_before_tick;
+  if (compositor_frame_reporting_controller_->has_scroll_timing_buffer() &&
+      mutator_host_->ElementHasImplOnlyScrollAnimation(element_id)) {
+    offset_before_tick = scroll_tree.current_scroll_offset(element_id);
+  }
+
+  SetTreeLayerScrollOffsetMutated(element_id, active_tree(), scroll_offset);
+
+  // A tick can leave the offset unchanged, e.g. when it is clamped.
+  if (offset_before_tick &&
+      *offset_before_tick != scroll_tree.current_scroll_offset(element_id)) {
+    auto record_moved = [this](ElementId moved_element_id) {
+      if (!std::ranges::contains(animated_scroll_element_ids_,
+                                 moved_element_id)) {
+        animated_scroll_element_ids_.push_back(moved_element_id);
+      }
+    };
+    record_moved(element_id);
+
+    // Viewport input is normally identified by the outer viewport, while smooth
+    // scrolling can animate the inner viewport. Some root-scroller
+    // configurations identify input by the inner viewport itself, so record
+    // both the inner and outer viewport element IDs.
+    const ScrollNode* inner_viewport = InnerViewportScrollNode();
+    const ScrollNode* outer_viewport = OuterViewportScrollNode();
+    if (inner_viewport && outer_viewport &&
+        inner_viewport->element_id == element_id) {
+      record_moved(outer_viewport->element_id);
+    }
+  }
+  ShowScrollbarsForImplScroll(element_id);
 }
 
 void LayerTreeHostImpl::ElementIsAnimatingChanged(

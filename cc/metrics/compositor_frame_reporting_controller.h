@@ -8,6 +8,7 @@
 #include <array>
 #include <map>
 #include <memory>
+#include <vector>
 
 #include "base/containers/circular_deque.h"
 #include "base/memory/raw_ptr.h"
@@ -24,6 +25,7 @@
 #include "cc/metrics/scroll_jank_dropped_frame_tracker.h"
 #include "cc/metrics/scroll_jank_os_reporter.h"
 #include "cc/metrics/scroll_jank_v4_processor.h"
+#include "cc/paint/element_id.h"
 
 namespace base {
 class ReadOnlySharedMemoryRegion;
@@ -266,6 +268,11 @@ class CC_EXPORT CompositorFrameReportingController {
   // cases its more appropriate to check against frame_token instead of
   // BeginFrameId.
   std::map<uint32_t, EventMetricsSet> events_metrics_from_dropped_frames_;
+
+  // `SubmitInfo::animated_scroll_element_ids` of submitted frames, keyed by
+  // frame token. A successful presentation consumes all entries up to its
+  // frame token, so dropped frames' entries are adopted like their events.
+  std::map<uint32_t, std::vector<ElementId>> animated_scroll_element_ids_;
 
   // Reporting controller needs to track transition of the page from invisible
   // to visible in order to discard EventsMetrics impacted by duration of page

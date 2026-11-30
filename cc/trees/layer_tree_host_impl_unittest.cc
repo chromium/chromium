@@ -144,6 +144,7 @@ using ::testing::ElementsAre;
 using ::testing::Field;
 using ::testing::IsEmpty;
 using ::testing::Mock;
+using ::testing::Optional;
 using ::testing::Pointee;
 using ::testing::Pointer;
 using ::testing::Pointwise;
@@ -151,6 +152,7 @@ using ::testing::Property;
 using ::testing::Range;
 using ::testing::Return;
 using ::testing::StrictMock;
+using ::testing::UnorderedElementsAre;
 
 namespace cc {
 
@@ -15870,6 +15872,40 @@ ScrollUpdateAndGetObservations(LayerTreeHostImpl* host_impl,
 
 }  // namespace
 
+class AnimatedScrollTimingTest : public LayerTreeHostImplTest {
+ public:
+  LayerTreeSettings DefaultSettings() override {
+    LayerTreeSettings settings = LayerTreeHostImplTest::DefaultSettings();
+    settings.enable_scroll_performance_timing = true;
+    return settings;
+  }
+
+ protected:
+  // Returns the drawn frame's animated scroll element IDs, or nullopt if no
+  // frame was drawn.
+  std::optional<std::vector<ElementId>> AnimateAndDrawFrame() {
+    const viz::BeginFrameArgs args = viz::CreateBeginFrameArgsForTesting(
+        BEGINFRAME_FROM_HERE, viz::BeginFrameArgs::kManualSourceId,
+        viz::BeginFrameArgs::kStartingFrameNumber, base::TimeTicks::Now());
+    host_impl_->WillBeginImplFrame(args);
+    host_impl_->Animate();
+    TestFrameData frame;
+    frame.begin_frame_ack = viz::BeginFrameAck(args, /*has_damage=*/true);
+    EXPECT_EQ(DrawResult::kSuccess, host_impl_->PrepareToDraw(&frame));
+    std::optional<SubmitInfo> submit_info = host_impl_->DrawLayers(&frame);
+    host_impl_->DidDrawAllLayers(frame);
+    host_impl_->DidFinishImplFrame(args);
+    if (!submit_info) {
+      return std::nullopt;
+    }
+    return std::move(submit_info->animated_scroll_element_ids);
+  }
+};
+
+INSTANTIATE_COMMIT_TO_TREE_BASE_TEST_P(AnimatedScrollTimingTest,
+                                       CommitToActiveTree,
+                                       CommitToPendingTree);
+
 // An update that moves content records an observation naming the scroller that
 // moved.
 TEST_P(LayerTreeHostImplTest,
@@ -15967,14 +16003,10 @@ TEST_P(LayerTreeHostImplTest,
   GetInputHandler().ScrollEnd(/*should_snap=*/false, std::nullopt);
 }
 
-// An animated scroll applies its movement on later animation ticks, so the
-// update that creates the animation records nothing.
-TEST_P(LayerTreeHostImplTest,
-       ScrollPerformanceTimingRecordsNothingForAnimatedScroll) {
-  LayerTreeSettings settings = DefaultSettings();
-  settings.enable_scroll_performance_timing = true;
-  ASSERT_TRUE(settings.enable_smooth_scroll);
-  CreateHostImpl(settings, CreateLayerTreeFrameSink());
+// An animated update records the latched scroller before content moves; see
+// `LayerTreeHostImpl::DidScrollContent()`.
+TEST_P(AnimatedScrollTimingTest, ScrollPerformanceTimingRecordsAnimatedScroll) {
+  ASSERT_TRUE(host_impl_->settings().enable_smooth_scroll);
   SetupViewportLayersOuterScrolls(gfx::Size(100, 100), gfx::Size(1000, 1000));
   DrawFrame();
 
@@ -15983,15 +16015,116 @@ TEST_P(LayerTreeHostImplTest,
                                     .get(),
                                 ui::ScrollInputType::kWheel);
 
-  EXPECT_THAT(ScrollUpdateAndGetObservations(
-                  host_impl_.get(),
-                  AnimatedUpdateState(gfx::Point(), gfx::Vector2dF(0, 10)),
-                  ui::ScrollInputType::kWheel),
-              IsEmpty());
+  EXPECT_THAT(
+      ScrollUpdateAndGetObservations(
+          host_impl_.get(),
+          AnimatedUpdateState(gfx::Point(), gfx::Vector2dF(0, 10)),
+          ui::ScrollInputType::kWheel),
+      ElementsAre(
+          Field(&ScrollUpdateEventMetrics::AppliedScrollObservation::element_id,
+                OuterViewportScrollLayer()->element_id())));
   EXPECT_POINTF_EQ(gfx::PointF(0, 0),
                    CurrentScrollOffset(OuterViewportScrollLayer()));
 
   GetInputHandler().ScrollEnd(/*should_snap=*/false, std::nullopt);
+}
+
+TEST_P(AnimatedScrollTimingTest,
+       ScrollPerformanceTimingRecordsImplOnlyScrollAnimationMovement) {
+  SetupViewportLayersOuterScrolls(gfx::Size(100, 100), gfx::Size(1000, 1000));
+  LayerImpl* scroller = AddScrollableLayer(
+      OuterViewportScrollLayer(), gfx::Size(100, 100), gfx::Size(100, 200));
+  DrawFrame();
+
+  ASSERT_TRUE(host_impl_->ScrollAnimationCreate(
+      *GetScrollNode(scroller), gfx::Vector2dF(0, 20),
+      /*delayed_by=*/base::TimeDelta()));
+  EXPECT_THAT(AnimateAndDrawFrame(),
+              Optional(ElementsAre(scroller->element_id())));
+}
+
+TEST_P(AnimatedScrollTimingTest,
+       ScrollPerformanceTimingIgnoresClampedScrollAnimationTick) {
+  SetupViewportLayersOuterScrolls(gfx::Size(100, 100), gfx::Size(1000, 1000));
+  LayerImpl* scroller = AddScrollableLayer(
+      OuterViewportScrollLayer(), gfx::Size(100, 100), gfx::Size(100, 200));
+  SetScrollOffset(scroller, gfx::PointF(0, 100));
+  DrawFrame();
+
+  ASSERT_TRUE(host_impl_->ScrollAnimationCreate(
+      *GetScrollNode(scroller), gfx::Vector2dF(0, 20),
+      /*delayed_by=*/base::TimeDelta()));
+  host_impl_->SetFullViewportDamage();
+  EXPECT_THAT(AnimateAndDrawFrame(), Optional(IsEmpty()));
+}
+
+TEST_P(AnimatedScrollTimingTest,
+       ScrollPerformanceTimingIgnoresMutationWithoutImplOnlyScrollAnimation) {
+  SetupViewportLayersOuterScrolls(gfx::Size(100, 100), gfx::Size(1000, 1000));
+  LayerImpl* scroller = AddScrollableLayer(
+      OuterViewportScrollLayer(), gfx::Size(100, 100), gfx::Size(100, 200));
+  DrawFrame();
+
+  host_impl_->SetElementScrollOffsetMutated(
+      scroller->element_id(), ElementListType::ACTIVE, gfx::PointF(0, 10));
+  ASSERT_EQ(CurrentScrollOffset(scroller), gfx::PointF(0, 10));
+  EXPECT_THAT(AnimateAndDrawFrame(), Optional(IsEmpty()));
+}
+
+// Viewport scrolls normally latch the outer viewport, but some latch the inner
+// one, so an inner viewport tick names both.
+TEST_P(AnimatedScrollTimingTest,
+       ScrollPerformanceTimingRecordsBothViewportsForInnerViewportAnimation) {
+  SetupViewportLayersOuterScrolls(gfx::Size(100, 100), gfx::Size(1000, 1000));
+  host_impl_->active_tree()->PushPageScaleFromMainThread(2, 1, 2);
+  DrawFrame();
+
+  ASSERT_TRUE(host_impl_->ScrollAnimationCreate(
+      *host_impl_->InnerViewportScrollNode(), gfx::Vector2dF(0, 20),
+      /*delayed_by=*/base::TimeDelta()));
+  EXPECT_THAT(
+      AnimateAndDrawFrame(),
+      Optional(UnorderedElementsAre(InnerViewportScrollLayer()->element_id(),
+                                    OuterViewportScrollLayer()->element_id())));
+}
+
+TEST_P(AnimatedScrollTimingTest,
+       ScrollPerformanceTimingDropsAnimationTicksWhenHidden) {
+  SetupViewportLayersOuterScrolls(gfx::Size(100, 100), gfx::Size(1000, 1000));
+  LayerImpl* scroller = AddScrollableLayer(
+      OuterViewportScrollLayer(), gfx::Size(100, 100), gfx::Size(100, 200));
+  DrawFrame();
+
+  ASSERT_TRUE(host_impl_->ScrollAnimationCreate(
+      *GetScrollNode(scroller), gfx::Vector2dF(0, 20),
+      /*delayed_by=*/base::TimeDelta()));
+  host_impl_->Animate();
+  ASSERT_NE(CurrentScrollOffset(scroller), gfx::PointF());
+
+  host_impl_->ScrollAnimationAbort(scroller->element_id());
+  host_impl_->SetVisible(false);
+  host_impl_->SetVisible(true);
+  EXPECT_THAT(AnimateAndDrawFrame(), Optional(IsEmpty()));
+}
+
+// Ticks of a frame without damage are not handed to a later frame.
+TEST_P(AnimatedScrollTimingTest,
+       ScrollPerformanceTimingDropsAnimationTicksWithoutDamage) {
+  SetupViewportLayersNoScrolls(gfx::Size(100, 100));
+  LayerImpl* scroller = AddScrollableLayer(
+      OuterViewportScrollLayer(), gfx::Size(100, 100), gfx::Size(100, 200));
+  scroller->SetDrawsContent(false);
+  DrawFrame();
+
+  ASSERT_TRUE(host_impl_->ScrollAnimationCreate(
+      *GetScrollNode(scroller), gfx::Vector2dF(0, 20),
+      /*delayed_by=*/base::TimeDelta()));
+  EXPECT_EQ(AnimateAndDrawFrame(), std::nullopt);
+  ASSERT_NE(CurrentScrollOffset(scroller), gfx::PointF());
+
+  host_impl_->ScrollAnimationAbort(scroller->element_id());
+  host_impl_->SetFullViewportDamage();
+  EXPECT_THAT(AnimateAndDrawFrame(), Optional(IsEmpty()));
 }
 
 TEST_P(

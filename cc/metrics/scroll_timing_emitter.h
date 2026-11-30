@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/time/time.h"
 #include "cc/cc_export.h"
 #include "cc/metrics/event_metrics.h"
@@ -26,7 +27,8 @@ namespace cc {
 // `EventMetrics`, never modifies one, and never infers scroll boundaries from
 // raw event sequences. Scroll starts and ends come from
 // `ScrollJankV4FrameStageCalculator`, and applied movement comes from
-// `ScrollUpdateEventMetrics::applied_scroll_observations()`.
+// `ScrollUpdateEventMetrics::applied_scroll_observations()` and impl-only
+// scroll animation ticks.
 class CC_EXPORT ScrollTimingEmitter {
  public:
   ScrollTimingEmitter();
@@ -42,9 +44,22 @@ class CC_EXPORT ScrollTimingEmitter {
   void ProcessTimeline(const ScrollJankV4Frame::Timeline& timeline,
                        const EventMetrics::List& events_metrics);
 
+  // Extends the active segment to `presentation_ts` when impl-only scroll
+  // animations moved its scroller in the presented frame. Never opens a
+  // segment. Call after `ProcessTimeline()` for the same frame; ticks then
+  // apply only to a segment its stages left open, so movement presented with
+  // or after the gesture's `ScrollEnd`, such as a snap, is not counted.
+  void ProcessAnimatedScrollMovement(
+      base::span<const ElementId> animated_scroll_element_ids,
+      base::TimeTicks presentation_ts);
+
   // Returns true if `events_metrics` can extend the active segment when later
   // presented. This requires applied movement for the active scroll.
   bool CanExtendActiveSegment(const EventMetricsSet& events_metrics) const;
+  // Returns true if animated movement of `animated_scroll_element_ids` can
+  // extend the active segment when later presented.
+  bool CanAnimatedMovementExtendActiveSegment(
+      base::span<const ElementId> animated_scroll_element_ids) const;
 
   // Finalizes the active segment; idempotent. Needed because the stages which
   // would otherwise finalize it may never arrive. A flush which records a
