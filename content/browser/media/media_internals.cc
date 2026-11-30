@@ -168,7 +168,7 @@ class MediaInternals::AudioLogImpl : public media::mojom::AudioLog,
                media::AudioLogFactory::AudioComponent component,
                content::MediaInternals* media_internals,
                int component_id,
-               int render_process_id,
+               ChildProcessId render_process_id,
                int render_frame_id);
 
   AudioLogImpl(const AudioLogImpl&) = delete;
@@ -200,14 +200,14 @@ class MediaInternals::AudioLogImpl : public media::mojom::AudioLog,
 
   static void SendWebContentsTitleHelper(const std::string& cache_key,
                                          base::DictValue dict,
-                                         int render_process_id,
+                                         ChildProcessId render_process_id,
                                          int render_frame_id);
 
   const int owner_id_;
   const media::AudioLogFactory::AudioComponent component_;
   const raw_ptr<content::MediaInternals> media_internals_;
   const int component_id_;
-  const int render_process_id_;
+  const ChildProcessId render_process_id_;
   const int render_frame_id_;
 };
 
@@ -216,7 +216,7 @@ MediaInternals::AudioLogImpl::AudioLogImpl(
     media::AudioLogFactory::AudioComponent component,
     content::MediaInternals* media_internals,
     int component_id,
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id)
     : owner_id_(owner_id),
       component_(component),
@@ -292,8 +292,9 @@ void MediaInternals::AudioLogImpl::OnLogMessage(const std::string& message) {
 }
 
 void MediaInternals::AudioLogImpl::SetWebContentsTitle() {
-  if (render_process_id_ < 0 || render_frame_id_ < 0)
+  if (render_process_id_.is_null() || render_frame_id_ < 0) {
     return;
+  }
   base::DictValue dict;
   StoreComponentMetadata(&dict);
   SendWebContentsTitleHelper(FormatCacheKey(), std::move(dict),
@@ -309,7 +310,7 @@ std::string MediaInternals::AudioLogImpl::FormatCacheKey() {
 void MediaInternals::AudioLogImpl::SendWebContentsTitleHelper(
     const std::string& cache_key,
     base::DictValue dict,
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id) {
   // Page title information can only be retrieved from the UI thread.
   if (!BrowserThread::CurrentlyOn(BrowserThread::UI)) {
@@ -327,7 +328,7 @@ void MediaInternals::AudioLogImpl::SendWebContentsTitleHelper(
 
   // Note: by this point the given audio log entry could have been destroyed, so
   // we use UPDATE_IF_EXISTS to discard such instances.
-  dict.Set("render_process_id", render_process_id);
+  dict.Set("render_process_id", render_process_id.GetUnsafeValue());
   dict.Set("web_contents_title", web_contents->GetTitle());
   MediaInternals::GetInstance()->UpdateAudioLog(
       MediaInternals::UPDATE_IF_EXISTS, cache_key, kAudioLogUpdateFunction,
@@ -593,14 +594,14 @@ void MediaInternals::UpdateVideoCaptureDeviceCapabilities(
 std::unique_ptr<media::AudioLog> MediaInternals::CreateAudioLog(
     AudioComponent component,
     int component_id) {
-  return CreateAudioLogImpl(component, component_id, -1,
+  return CreateAudioLogImpl(component, component_id, ChildProcessId(),
                             IPC::mojom::kRoutingIdNone);
 }
 
 mojo::PendingRemote<media::mojom::AudioLog> MediaInternals::CreateMojoAudioLog(
     media::AudioLogFactory::AudioComponent component,
     int component_id,
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id) {
   mojo::PendingRemote<media::mojom::AudioLog> audio_log;
   CreateMojoAudioLog(component, component_id,
@@ -613,7 +614,7 @@ void MediaInternals::CreateMojoAudioLog(
     media::AudioLogFactory::AudioComponent component,
     int component_id,
     mojo::PendingReceiver<media::mojom::AudioLog> receiver,
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id) {
   mojo::MakeSelfOwnedReceiver(
       CreateAudioLogImpl(component, component_id, render_process_id,
@@ -635,7 +636,7 @@ std::unique_ptr<MediaInternals::AudioLogImpl>
 MediaInternals::CreateAudioLogImpl(
     media::AudioLogFactory::AudioComponent component,
     int component_id,
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id) {
   base::AutoLock auto_lock(lock_);
   return std::make_unique<AudioLogImpl>(

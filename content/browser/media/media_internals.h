@@ -25,6 +25,7 @@
 #include "content/common/media/media_log_records.mojom.h"
 #include "content/public/browser/render_process_host_creation_observer.h"
 #include "content/public/browser/render_process_host_observer.h"
+#include "content/public/common/child_process_id.h"
 #include "ipc/constants.mojom-forward.h"
 #include "media/audio/audio_logging.h"
 #include "media/base/media_log.h"
@@ -118,7 +119,7 @@ class CONTENT_EXPORT MediaInternals : public media::AudioLogFactory,
   mojo::PendingRemote<media::mojom::AudioLog> CreateMojoAudioLog(
       AudioComponent component,
       int component_id,
-      int render_process_id = -1,
+      ChildProcessId render_process_id = ChildProcessId(),
       int render_frame_id = IPC::mojom::kRoutingIdNone);
 
   // Strongly bounds |receiver| to a new media::mojom::AudioLog instance. Safe
@@ -127,7 +128,7 @@ class CONTENT_EXPORT MediaInternals : public media::AudioLogFactory,
       AudioComponent component,
       int component_id,
       mojo::PendingReceiver<media::mojom::AudioLog> receiver,
-      int render_process_id = -1,
+      ChildProcessId render_process_id = ChildProcessId(),
       int render_frame_id = IPC::mojom::kRoutingIdNone);
 
   static void CreateMediaLogRecords(
@@ -170,10 +171,11 @@ class CONTENT_EXPORT MediaInternals : public media::AudioLogFactory,
                       std::string_view function,
                       const base::DictValue& value);
 
-  std::unique_ptr<AudioLogImpl> CreateAudioLogImpl(AudioComponent component,
-                                                   int component_id,
-                                                   int render_process_id,
-                                                   int render_frame_id);
+  std::unique_ptr<AudioLogImpl> CreateAudioLogImpl(
+      AudioComponent component,
+      int component_id,
+      ChildProcessId render_process_id,
+      int render_frame_id);
 
   // Must only be accessed on the UI thread.
   std::vector<UpdateCallback> update_callbacks_;

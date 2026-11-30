@@ -18,6 +18,7 @@
 #include "content/browser/media/media_internals.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/common/child_process_id.h"
 #include "media/audio/audio_logging.h"
 #include "media/base/media_switches.h"
 #include "media/mojo/mojom/audio_processing.mojom.h"
@@ -125,7 +126,9 @@ void AudioInputStreamBroker::CreateStream(
       std::move(stream_receiver), std::move(client), std::move(observer),
       MediaInternals::GetInstance()->CreateMojoAudioLog(
           media::AudioLogFactory::AudioComponent::kAudioInputController,
-          log_component_id, render_process_id(), render_frame_id()),
+          log_component_id,
+          ChildProcessId::FromUnsafeValue(render_process_id()),
+          render_frame_id()),
       device_id_, params_, group_id_, shared_memory_count_, enable_agc_,
       std::move(processing_config_),
       base::BindOnce(&AudioInputStreamBroker::StreamCreated,
