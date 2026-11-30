@@ -42,6 +42,7 @@
 #include "base/task/thread_pool.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
+#include "base/types/optional_ref.h"
 #include "base/values.h"
 #include "base/version.h"
 #include "base/win/elevation_util.h"
@@ -1173,28 +1174,8 @@ void AppInstallControllerImpl::RunUI() {
   }
 
   main_task_runner_->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback_), [&]() {
-        if (!observer_completion_info_) {
-          return kErrorNoObserverCompletionInfo;
-        }
-
-        if (observer_completion_info_->completion_code !=
-            CompletionCodes::COMPLETION_CODE_ERROR) {
-          return kErrorOk;
-        }
-
-        if (observer_completion_info_->apps_info.empty()) {
-          return kErrorNoApps;
-        }
-
-        return std::ranges::max_element(
-                   observer_completion_info_->apps_info,
-                   [](const auto& app_info1, const auto& app_info2) {
-                     return GetPriority(app_info1.completion_code) <
-                            GetPriority(app_info2.completion_code);
-                   })
-            ->error_code;
-      }()));
+      FROM_HERE, base::BindOnce(std::move(callback_),
+                                GetInstallExitCode(observer_completion_info_)));
 }
 
 void AppInstallControllerImpl::DoExit() {
@@ -1263,17 +1244,16 @@ std::wstring GetTextForStartupError(int error_code, const std::wstring& lang) {
   }
 }
 
-// Returns the completion code for an install that ended with `error_code`,
-// where `launch_command_line` is the command that the installer asked to run.
-CompletionCodes GetAppCompletionCode(int error_code,
-                                     const std::string& launch_command_line) {
+// Returns the completion code for an install that ended with `error_code`.
+// `has_launch_command` is true if the installer asked to run a command.
+CompletionCodes GetAppCompletionCode(int error_code, bool has_launch_command) {
   switch (error_code) {
-    case 0:
+    case kErrorOk:
       // A launch command makes the interactive UI run the command and exit.
-      return launch_command_line.empty()
-                 ? CompletionCodes::COMPLETION_CODE_SUCCESS
-                 : CompletionCodes::
-                       COMPLETION_CODE_EXIT_SILENTLY_ON_LAUNCH_COMMAND;
+      return has_launch_command
+                 ? CompletionCodes::
+                       COMPLETION_CODE_EXIT_SILENTLY_ON_LAUNCH_COMMAND
+                 : CompletionCodes::COMPLETION_CODE_SUCCESS;
     case ERROR_SUCCESS_REBOOT_INITIATED:
     case ERROR_SUCCESS_REBOOT_REQUIRED:
     case ERROR_SUCCESS_RESTART_REQUIRED:
@@ -1285,7 +1265,8 @@ CompletionCodes GetAppCompletionCode(int error_code,
 
 // Returns the `ObserverCompletionInfo::apps_info` entry for `update_state`.
 // The entry is for the updater if the install didn't start, and empty if there
-// was no update.
+// was no update. `update_state.state` must be `kUpdated`, `kNoUpdate`,
+// `kUpdateError`, or `kNotStarted`.
 AppCompletionInfo MakeAppCompletionInfo(
     const UpdateService::UpdateState& update_state) {
   switch (update_state.state) {
@@ -1293,12 +1274,14 @@ AppCompletionInfo MakeAppCompletionInfo(
       return {.app_id = kUpdaterAppId};
     case UpdateService::UpdateState::State::kNoUpdate:
       return {};
-    default: {
+    case UpdateService::UpdateState::State::kUpdated:
+    case UpdateService::UpdateState::State::kUpdateError: {
       AppCompletionInfo app_info = {
           .app_id = update_state.app_id,
           .completion_message = base::UTF8ToUTF16(update_state.installer_text),
-          .completion_code = GetAppCompletionCode(
-              update_state.error_code, update_state.installer_cmd_line),
+          .completion_code =
+              GetAppCompletionCode(update_state.error_code,
+                                   !update_state.installer_cmd_line.empty()),
           .error_code = update_state.error_code,
           .extra_code1 = update_state.extra_code1,
           .post_install_launch_command_line = update_state.installer_cmd_line,
@@ -1312,6 +1295,8 @@ AppCompletionInfo MakeAppCompletionInfo(
               << app_info.post_install_launch_command_line << "]";
       return app_info;
     }
+    default:
+      NOTREACHED();
   }
 }
 
@@ -1432,7 +1417,7 @@ void AppInstallProgressForwarder::Forward(
   }
 }
 
-[[nodiscard]] ObserverCompletionInfo HandleInstallResult(
+ObserverCompletionInfo HandleInstallResult(
     const UpdateService::UpdateState& update_state,
     const std::wstring& lang) {
   CompletionCodes completion_code = CompletionCodes::COMPLETION_CODE_ERROR;
@@ -1471,6 +1456,26 @@ void AppInstallProgressForwarder::Forward(
               base::EscapeUrlEncodedData(update_state.app_id, false),
               update_state.error_code)),
           .apps_info = {MakeAppCompletionInfo(update_state)}};
+}
+
+int GetInstallExitCode(base::optional_ref<const ObserverCompletionInfo> info) {
+  if (!info) {
+    return kErrorNoObserverCompletionInfo;
+  }
+
+  if (info->completion_code != CompletionCodes::COMPLETION_CODE_ERROR) {
+    return kErrorOk;
+  }
+
+  if (info->apps_info.empty()) {
+    return kErrorNoApps;
+  }
+
+  return std::ranges::max_element(info->apps_info, {},
+                                  [](const AppCompletionInfo& app) {
+                                    return GetPriority(app.completion_code);
+                                  })
+      ->error_code;
 }
 
 scoped_refptr<App> MakeAppInstall(bool is_silent_install) {

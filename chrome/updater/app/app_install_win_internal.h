@@ -11,6 +11,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/sequence_checker.h"
+#include "base/types/optional_ref.h"
 #include "chrome/updater/app/app_install_progress.h"
 #include "chrome/updater/update_service.h"
 
@@ -73,9 +74,19 @@ class AppInstallProgressForwarder : public AppInstallProgress {
   base::RepeatingCallback<void(AppInstallProgress*)> last_call_;
 };
 
+// Returns the result of an install that ended in `update_state`, with text
+// localized in `lang`. `update_state.state` must be `kUpdated`, `kNoUpdate`,
+// `kUpdateError`, or `kNotStarted`.
 [[nodiscard]] ObserverCompletionInfo HandleInstallResult(
     const UpdateService::UpdateState& update_state,
     const std::wstring& lang);
+
+// Returns the exit code of an install that completed with `info`:
+// `kErrorNoObserverCompletionInfo` if `info` is empty, else `kErrorOk` if the
+// install didn't fail, else `kErrorNoApps` if `info` has no apps, else the
+// error code of the first app with the highest-priority completion code.
+[[nodiscard]] int GetInstallExitCode(
+    base::optional_ref<const ObserverCompletionInfo> info);
 
 }  // namespace updater
 
