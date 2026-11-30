@@ -17,6 +17,7 @@
 #include "base/android/callback_android.h"
 #include "base/android/scoped_input_event.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/check.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -24,24 +25,49 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/omnibox/jni_headers/SuggestionsOmtInputAnchor_jni.h"
 
-// Forward declare ASurfaceControl type from NDK.
-typedef struct ASurfaceControl ASurfaceControl;
+namespace {
 
-typedef ASurfaceControl* (*pASurfaceControl_fromJava)(JNIEnv*, jobject);
+using pASurfaceControl_fromJava = ASurfaceControl* (*)(JNIEnv*, jobject);
+using pASurfaceControl_release = void (*)(ASurfaceControl*);
 
-// Dynamically loads the ASurfaceControl_fromJava function pointer from
-// libandroid.so with thread-safe static initialization.
-static pASurfaceControl_fromJava GetASurfaceControl_fromJava() {
-  static pASurfaceControl_fromJava func = []() {
-    void* main_dl_handle = dlopen("libandroid.so", RTLD_NOW);
-    return main_dl_handle ? reinterpret_cast<pASurfaceControl_fromJava>(dlsym(
-                                main_dl_handle, "ASurfaceControl_fromJava"))
-                          : nullptr;
-  }();
-  return func;
-}
+// Dynamically resolves Android NDK ASurfaceControl functions from libandroid.so
+// with thread-safe static initialization (ASurfaceControl_fromJava requires API
+// 34+, above Chrome's minSdkVersion).
+struct SurfaceControlCompat {
+  pASurfaceControl_fromJava from_java_fn = nullptr;
+  pASurfaceControl_release release_fn = nullptr;
+
+  static const SurfaceControlCompat& Get() {
+    static const SurfaceControlCompat instance = []() {
+      SurfaceControlCompat compat;
+      if (void* main_dl_handle = dlopen("libandroid.so", RTLD_NOW)) {
+        compat.from_java_fn = reinterpret_cast<pASurfaceControl_fromJava>(
+            dlsym(main_dl_handle, "ASurfaceControl_fromJava"));
+        compat.release_fn = reinterpret_cast<pASurfaceControl_release>(
+            dlsym(main_dl_handle, "ASurfaceControl_release"));
+      }
+      return compat;
+    }();
+    return instance;
+  }
+};
+
+}  // namespace
 
 namespace omnibox {
+
+ScopedSurfaceControl::ScopedSurfaceControl(ASurfaceControl* surface_control)
+    : surface_control(surface_control) {
+  CHECK(this->surface_control);
+  CHECK(SurfaceControlCompat::Get().release_fn);
+}
+
+ScopedSurfaceControl::~ScopedSurfaceControl() {
+  // ASurfaceControl_release decrements android::SurfaceControl's atomic RefBase
+  // strong count and has no thread affinity, so acquiring on the UI thread and
+  // releasing on OmniboxOmtInputThread is safe.
+  SurfaceControlCompat::Get().release_fn(surface_control);
+}
 
 OmtInputReceiverState::OmtInputReceiverState() = default;
 OmtInputReceiverState::~OmtInputReceiverState() {
@@ -116,6 +142,30 @@ bool OnMotionEvent(void* context, AInputEvent* motion_event) {
 
 }  // namespace omnibox
 
+// Acquires a native ASurfaceControl strong reference from a valid Java
+// SurfaceControl. Must be called synchronously on the UI thread immediately
+// after verifying SurfaceControl.isValid(): AOSP ASurfaceControl_fromJava
+// fatally aborts (SIGABRT) rather than returning nullptr if SurfaceView
+// teardown has zeroed SurfaceControl.mNativeObject.
+static jni_zero::JniUniquePtr<omnibox::ScopedSurfaceControl>
+JNI_SuggestionsOmtInputAnchor_AcquireSurfaceControl(
+    JNIEnv* env,
+    const jni_zero::JavaRef<::android::view::JSurfaceControl>&
+        surface_control) {
+  if (!base::AndroidInputReceiverCompat::IsSupportAvailable()) {
+    return nullptr;
+  }
+  const auto& compat = SurfaceControlCompat::Get();
+  if (!compat.from_java_fn || !compat.release_fn) {
+    return nullptr;
+  }
+  ASurfaceControl* native_sc = compat.from_java_fn(env, surface_control.obj());
+  if (!native_sc) {
+    return nullptr;
+  }
+  return jni_zero::MakeUnique<omnibox::ScopedSurfaceControl>(native_sc);
+}
+
 // Registers the background thread input receiver to intercept touches on the
 // suggestions overlay. Should be called on the background HandlerThread when
 // the overlay surface is created.
@@ -124,7 +174,7 @@ bool OnMotionEvent(void* context, AInputEvent* motion_event) {
 static jni_zero::JniUniquePtr<omnibox::OmtInputReceiverState>
 JNI_SuggestionsOmtInputAnchor_RegisterInputReceiver(
     JNIEnv* env,
-    const jni_zero::JavaRef<::android::view::JSurfaceControl>& surface_control,
+    omnibox::ScopedSurfaceControl* surface_control,
     const jni_zero::JavaRef<::android::window::JInputTransferToken>&
         main_window_token,
     const jni_zero::JavaRef<jobject>& on_touch_transferred,
@@ -134,16 +184,6 @@ JNI_SuggestionsOmtInputAnchor_RegisterInputReceiver(
   }
 
   const auto& compat = base::AndroidInputReceiverCompat::GetInstance();
-  auto from_java_sc = GetASurfaceControl_fromJava();
-  if (!from_java_sc) {
-    return nullptr;
-  }
-
-  ASurfaceControl* native_sc = from_java_sc(env, surface_control.obj());
-  if (!native_sc) {
-    return nullptr;
-  }
-
   ALooper* native_looper = ALooper_forThread();
   if (!native_looper) {
     native_looper = ALooper_prepare(0);
@@ -175,10 +215,14 @@ JNI_SuggestionsOmtInputAnchor_RegisterInputReceiver(
     return nullptr;
   }
 
-  // Create native input receiver.
+  // Create native input receiver. AInputReceiver_createUnbatchedInputReceiver
+  // only reads ASurfaceControl* synchronously during input channel creation and
+  // does not retain the pointer afterward, so Java can destroy surface_control
+  // immediately once this call returns.
   AInputReceiver* receiver =
       compat.AInputReceiver_createUnbatchedInputReceiverFn(
-          native_looper, native_main_window_token, native_sc, callbacks);
+          native_looper, native_main_window_token,
+          surface_control->surface_control, callbacks);
 
   // Release main window token reference immediately as the input receiver
   // duplicates the token internally during creation.

@@ -26,6 +26,7 @@ import org.jni_zero.JniUniquePtr;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.suggestions.SuggestionsOmtInputAnchor.NativeOmtInputReceiverState;
+import org.chromium.chrome.browser.omnibox.suggestions.SuggestionsOmtInputAnchor.NativeSurfaceControl;
 import org.chromium.ui.accessibility.AccessibilityState;
 import org.chromium.ui.base.DeviceInput;
 
@@ -72,11 +73,17 @@ class SuggestionsOmtOverlayView extends SurfaceView implements SurfaceHolder.Cal
      * <p>Threading and Concurrency:
      *
      * <ul>
-     *   <li>Incremented on the UI thread in {@link #surfaceCreated(SurfaceHolder)} and {@link
+     *   <li>Incremented on the UI thread in {@link #registerSurfaceInputReceiver(SurfaceControl,
+     *       InputTransferToken)} (during {@link #surfaceCreated(SurfaceHolder)}) and {@link
      *       #surfaceDestroyed(SurfaceHolder)}.
      *   <li>Read on the background {@link #mInputHandler} thread prior to invoking native {@code
-     *       registerInputReceiver()} to verify the surface has not been destroyed while the task
-     *       was queued.
+     *       registerInputReceiver()} to skip stale creation tasks when teardown has already been
+     *       queued.
+     *   <li>Atomic increments paired with {@link #mInputHandler}'s FIFO execution order suffice
+     *       without locks: if {@link #surfaceDestroyed(SurfaceHolder)} runs after the background
+     *       task reads a matching generation, its teardown runnable is already ordered after the
+     *       creation runnable on {@link #mInputHandler}, while the UI-thread-acquired {@code
+     *       ScopedSurfaceControl} keeps the native {@code ASurfaceControl} valid across the call.
      * </ul>
      */
     private final AtomicInteger mSurfaceGeneration = new AtomicInteger(0);
@@ -286,21 +293,75 @@ class SuggestionsOmtOverlayView extends SurfaceView implements SurfaceHolder.Cal
         if (mainWindowToken == null) {
             return;
         }
+        registerSurfaceInputReceiver(getSurfaceControl(), mainWindowToken);
+    }
+
+    /**
+     * Acquires a native {@code ASurfaceControl} reference synchronously on the UI thread while
+     * {@code surfaceControl} is valid, then posts {@code AInputReceiver} registration to {@link
+     * #mInputHandler}.
+     *
+     * <p>{@link SurfaceView#getSurfaceControl()} returns {@code SurfaceView.mSurfaceControl}
+     * directly; hiding or detaching the view synchronously invokes {@link SurfaceControl#release()}
+     * on the UI thread, zeroing {@code mNativeObject} in place. Because {@link SurfaceView} creates
+     * and releases {@code mSurfaceControl} exclusively on the UI thread, checking {@link
+     * SurfaceControl#isValid()} and calling {@code acquireSurfaceControl} synchronously on the UI
+     * thread guarantees {@code mNativeObject} cannot become {@code 0} before {@code
+     * ASurfaceControl_fromJava} increments the native strong reference.
+     *
+     * <p>Separated from {@link #surfaceCreated(SurfaceHolder)} so unit tests can exercise the
+     * cross-thread {@code ScopedSurfaceControl} handoff without a live SurfaceFlinger window
+     * ({@link #getRootSurfaceControl()}).
+     *
+     * <p>Required calling context:
+     *
+     * <ul>
+     *   <li>Must be called on the UI thread while {@link #mInputThread} is running (prior to {@link
+     *       #destroy()}).
+     *   <li>Must strictly alternate with {@link #surfaceDestroyed(SurfaceHolder)} (enforced by
+     *       {@link SurfaceView} for attached surfaces).
+     * </ul>
+     *
+     * @param surfaceControl Java {@link SurfaceControl} backing this overlay, or {@code null} if
+     *     unavailable.
+     * @param mainWindowToken Main window {@link InputTransferToken} to pair with the receiver.
+     */
+    void registerSurfaceInputReceiver(
+            @Nullable SurfaceControl surfaceControl, InputTransferToken mainWindowToken) {
+        if (surfaceControl == null || !surfaceControl.isValid()) {
+            return;
+        }
+        JniUniquePtr<NativeSurfaceControl> scopedSurfaceControl =
+                SuggestionsOmtInputAnchorJni.get().acquireSurfaceControl(surfaceControl);
+        if (scopedSurfaceControl == null) {
+            return;
+        }
         final int generation = mSurfaceGeneration.incrementAndGet();
-        SurfaceControl surfaceControl = getSurfaceControl();
-        mInputHandler.post(
-                () -> {
-                    if (mSurfaceGeneration.get() != generation) {
-                        return;
-                    }
-                    mNativeReceiverState =
-                            SuggestionsOmtInputAnchorJni.get()
-                                    .registerInputReceiver(
-                                            surfaceControl,
-                                            mainWindowToken,
-                                            this::onTouchTransferred,
-                                            this::onHoverDetected);
-                });
+        boolean posted =
+                mInputHandler.post(
+                        () -> {
+                            try {
+                                if (mSurfaceGeneration.get() != generation) {
+                                    return;
+                                }
+                                mNativeReceiverState =
+                                        SuggestionsOmtInputAnchorJni.get()
+                                                .registerInputReceiver(
+                                                        scopedSurfaceControl,
+                                                        mainWindowToken,
+                                                        this::onTouchTransferred,
+                                                        this::onHoverDetected);
+                            } finally {
+                                // AInputReceiver only uses ASurfaceControl* synchronously during
+                                // channel creation, so release the temporary native strong
+                                // reference immediately on both normal completion and
+                                // stale-generation skips.
+                                scopedSurfaceControl.destroy();
+                            }
+                        });
+        if (!posted) {
+            scopedSurfaceControl.destroy();
+        }
     }
 
     @Override

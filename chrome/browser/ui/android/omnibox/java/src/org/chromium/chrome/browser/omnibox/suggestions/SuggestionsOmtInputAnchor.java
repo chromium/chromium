@@ -6,11 +6,15 @@ package org.chromium.chrome.browser.omnibox.suggestions;
 
 import android.os.Build;
 import android.view.SurfaceControl;
+import android.view.SurfaceView;
 import android.view.WindowManager;
 import android.window.InputTransferToken;
 
+import androidx.annotation.CheckResult;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
 import org.jni_zero.JniType;
 import org.jni_zero.JniTypeToken;
 import org.jni_zero.JniUniquePtr;
@@ -31,9 +35,12 @@ import org.chromium.build.annotations.Nullable;
  */
 @NullMarked
 @JNINamespace("omnibox")
-public class SuggestionsOmtInputAnchor {
+class SuggestionsOmtInputAnchor {
     @JniType("::omnibox::OmtInputReceiverState")
     interface NativeOmtInputReceiverState extends JniTypeToken {}
+
+    @JniType("::omnibox::ScopedSurfaceControl")
+    interface NativeSurfaceControl extends JniTypeToken {}
 
     /**
      * Transfers active touch gesture from the overlay surface token to the main window token.
@@ -67,13 +74,39 @@ public class SuggestionsOmtInputAnchor {
     }
 
     @NativeMethods
-    public interface Natives {
+    interface Natives {
+        /**
+         * Acquires a native {@code ASurfaceControl} strong reference from {@code surfaceControl}.
+         *
+         * <p>Required calling context: Must be invoked synchronously on the UI thread immediately
+         * after verifying {@link SurfaceControl#isValid()} is {@code true} (within {@code
+         * SurfaceHolder.Callback#surfaceCreated}). Calling from a background thread or without a
+         * same-thread {@code isValid()} check allows {@link SurfaceView} teardown to zero {@code
+         * SurfaceControl.mNativeObject}, causing NDK {@code ASurfaceControl_fromJava} to fatally
+         * abort ({@code SIGABRT}). The caller must call {@link JniUniquePtr#destroy()} on the
+         * returned handle, or the native {@code ASurfaceControl} strong reference leaks and {@code
+         * LifetimeAssert} throws on GC/teardown.
+         *
+         * @param surfaceControl Valid Java {@link SurfaceControl} backing the overlay SurfaceView.
+         * @return Owned handle to the native {@code ScopedSurfaceControl}, or {@code null} if
+         *     acquisition failed or native input receivers are unsupported.
+         */
+        @CheckResult
+        @Nullable JniUniquePtr<NativeSurfaceControl> acquireSurfaceControl(
+                SurfaceControl surfaceControl);
+
         /**
          * Registers a native AInputReceiver on the background thread's ALooper.
          *
-         * <p>Must be invoked on the background HandlerThread where the ALooper is active.
+         * <p>Required calling context: Must be invoked on the background {@code HandlerThread}
+         * where the target {@code ALooper} is active, passing a live (undestroyed) {@code
+         * surfaceControl} handle. Passing an already-destroyed {@code surfaceControl} throws {@link
+         * IllegalStateException}; invoking or destroying the returned handle on another thread
+         * violates {@code AInputReceiver}'s {@code ALooper} affinity; dropping the returned handle
+         * without calling {@link JniUniquePtr#destroy()} leaks the native input channel and trips
+         * {@code LifetimeAssert}.
          *
-         * @param surfaceControl Native surface control backing the overlay SurfaceView.
+         * @param surfaceControl Acquired native surface control handle for the overlay SurfaceView.
          * @param mainWindowToken Main window input transfer token to pair with the receiver.
          * @param onTouchTransferred Callback invoked when a touch gesture is transferred from the
          *     overlay surface to the main window.
@@ -82,8 +115,9 @@ public class SuggestionsOmtInputAnchor {
          * @return Owned handle to the allocated native OmtInputReceiverState instance, or null if
          *     registration failed. Must be destroyed on the same background HandlerThread.
          */
+        @CheckResult
         @Nullable JniUniquePtr<NativeOmtInputReceiverState> registerInputReceiver(
-                SurfaceControl surfaceControl,
+                JniPtr<NativeSurfaceControl> surfaceControl,
                 InputTransferToken mainWindowToken,
                 Runnable onTouchTransferred,
                 @JniType("base::RepeatingClosure") Runnable onHoverDetected);

@@ -525,6 +525,7 @@ android_library("unit_device_javatests") {
   sources = [
     "java/src/org/chromium/chrome/browser/omnibox/UrlBarUiTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/status/StatusViewRenderTest.java",
+    "java/src/org/chromium/chrome/browser/omnibox/suggestions/SuggestionsOmtOverlayViewUiTest.java",
   ]
   deps = [
     ":java",
@@ -552,6 +553,7 @@ android_library("unit_device_javatests") {
     "//third_party/androidx:androidx_test_runner_java",
     "//third_party/hamcrest:hamcrest_java",
     "//third_party/hamcrest:hamcrest_library_java",
+    "//third_party/jni_zero:jni_zero_java",
     "//third_party/junit",
     "//third_party/mockito:mockito_java",
     "//ui/android:ui_java_test_support",

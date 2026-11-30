@@ -14,8 +14,24 @@
 
 struct AInputReceiver;
 struct AInputReceiverCallbacks;
+struct ASurfaceControl;
 
 namespace omnibox {
+
+// Owns an acquired native ASurfaceControl reference across thread handoff.
+// Acquired synchronously on the UI thread while the Java SurfaceControl is
+// valid and released via ASurfaceControl_release() once background
+// registration finishes or is skipped.
+struct ScopedSurfaceControl {
+  // RAW_PTR_EXCLUSION: Opaque NDK C handle managed by the Android system
+  // (libandroid.so) and not allocated via PartitionAlloc.
+  RAW_PTR_EXCLUSION ASurfaceControl* surface_control;
+
+  explicit ScopedSurfaceControl(ASurfaceControl* surface_control);
+  ScopedSurfaceControl(const ScopedSurfaceControl&) = delete;
+  ScopedSurfaceControl& operator=(const ScopedSurfaceControl&) = delete;
+  ~ScopedSurfaceControl();
+};
 
 // Holds the native state of the registered input receiver.
 // Passed as context to AInputReceiverCallbacks to avoid global state races
