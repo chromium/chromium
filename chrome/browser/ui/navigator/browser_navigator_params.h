@@ -40,6 +40,7 @@
 #endif
 
 class BrowserWindowInterface;
+class ChromeNavigationUIData;
 class Profile;
 
 namespace content {
@@ -381,6 +382,9 @@ struct NavigateParams {
   // https was used as the default scheme for the navigation. This is used by
   // TypedNavigationUpgradeThrottle to determine if the navigation should be
   // observed and fall back to using http scheme if necessary.
+  //
+  // TODO(https://crbug.com/517725655): Consider replacing this standalone
+  // field with `ChromeNavigationUIData::is_using_https_as_default_scheme()`.
   bool is_using_https_as_default_scheme = false;
 
   // True if the navigation was initiated by typing in the omnibox and the typed
@@ -402,6 +406,13 @@ struct NavigateParams {
   // An optional struct containing data webapps needs for navigation. Usually
   // nullopt.
   std::optional<webapps::NavigationData> web_app_navigation_data;
+
+  // Optional upfront `ChromeNavigationUIData` to forward to the main-frame
+  // navigation. Must be unbound (before `PopulateFromNavigationHandle()` is
+  // called). Only used for main-frame navigations, and serves as the single
+  // place to supply upfront `ChromeNavigationUIData` inputs to a `Navigate()`
+  // call.
+  std::unique_ptr<ChromeNavigationUIData> navigation_ui_data;
 
  private:
   NavigateParams();

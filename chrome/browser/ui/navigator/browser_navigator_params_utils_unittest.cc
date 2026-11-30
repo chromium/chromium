@@ -4,15 +4,19 @@
 
 #include "chrome/browser/ui/navigator/browser_navigator_params_utils.h"
 
+#include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "build/build_config.h"
+#include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/tabs/public/mock_tab_interface.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -216,6 +220,100 @@ TEST_F(BrowserNavigatorParamsUtilsTest,
   EXPECT_EQ(LoadURLParamsFromNavigateParams(web_contents(), &params)
                 .override_user_agent,
             content::NavigationController::UA_OVERRIDE_INHERIT);
+}
+
+// Verifies upfront `ChromeNavigationUIData` is preserved across
+// `OpenURLParams`, `NavigateParams`, and repeated `LoadURLParams` conversions.
+//
+// Scenario:
+//
+// - Build `OpenURLParams` with upfront caller-supplied `ChromeNavigationUIData`
+//   fields and populate `NavigateParams` via
+//   `FillNavigateParamsFromOpenURLParams()`.
+// - Call `LoadURLParamsFromNavigateParams()` twice on the same `NavigateParams`
+//   and verify both returned `LoadURLParams` carry unbound
+//   `ChromeNavigationUIData` clones with all caller-supplied fields intact.
+TEST_F(BrowserNavigatorParamsUtilsTest,
+       ForwardsUpfrontNavigationUIDataAcrossOpenURLAndNavigateParams) {
+  constexpr int64_t kBookmarkId = 123;
+
+  content::OpenURLParams open_url_params(
+      GURL(kUrl3), content::Referrer(), WindowOpenDisposition::kCurrentTab,
+      ui::PAGE_TRANSITION_TYPED, /*is_renderer_initiated=*/false);
+  auto upfront_ui_data = std::make_unique<ChromeNavigationUIData>();
+  upfront_ui_data->set_bookmark_id(kBookmarkId);
+  upfront_ui_data->set_is_using_https_as_default_scheme(true);
+  upfront_ui_data->set_force_no_https_upgrade(true);
+#if !BUILDFLAG(IS_ANDROID)
+  upfront_ui_data->set_navigation_initiated_from_sync(true);
+#endif
+  open_url_params.navigation_ui_data = std::move(upfront_ui_data);
+
+  NavigateParams nav_params = NavigateParamsForTest(GURL(kUrl3));
+  nav_params.FillNavigateParamsFromOpenURLParams(open_url_params);
+  ASSERT_NE(nullptr, nav_params.navigation_ui_data);
+  EXPECT_FALSE(nav_params.navigation_ui_data->is_bound_for_testing());
+  EXPECT_FALSE(nav_params.is_using_https_as_default_scheme);
+  EXPECT_FALSE(nav_params.url_typed_with_http_scheme);
+
+  auto load_params_1 =
+      LoadURLParamsFromNavigateParams(web_contents(), &nav_params);
+  auto load_params_2 =
+      LoadURLParamsFromNavigateParams(web_contents(), &nav_params);
+  ASSERT_NE(nullptr, load_params_1.navigation_ui_data);
+  ASSERT_NE(nullptr, load_params_2.navigation_ui_data);
+  EXPECT_NE(load_params_1.navigation_ui_data.get(),
+            load_params_2.navigation_ui_data.get());
+
+  const auto* ui_data_1 = static_cast<const ChromeNavigationUIData*>(
+      load_params_1.navigation_ui_data.get());
+  EXPECT_FALSE(ui_data_1->is_bound_for_testing());
+  EXPECT_EQ(kBookmarkId, ui_data_1->bookmark_id());
+  EXPECT_TRUE(ui_data_1->is_using_https_as_default_scheme());
+  EXPECT_TRUE(ui_data_1->force_no_https_upgrade());
+#if !BUILDFLAG(IS_ANDROID)
+  EXPECT_TRUE(ui_data_1->navigation_initiated_from_sync());
+#endif
+
+  const auto* ui_data_2 = static_cast<const ChromeNavigationUIData*>(
+      load_params_2.navigation_ui_data.get());
+  EXPECT_FALSE(ui_data_2->is_bound_for_testing());
+  EXPECT_EQ(kBookmarkId, ui_data_2->bookmark_id());
+  EXPECT_TRUE(ui_data_2->is_using_https_as_default_scheme());
+  EXPECT_TRUE(ui_data_2->force_no_https_upgrade());
+#if !BUILDFLAG(IS_ANDROID)
+  EXPECT_TRUE(ui_data_2->navigation_initiated_from_sync());
+#endif
+}
+
+// Verifies `NavigateParams` boolean flags overlay onto an existing
+// `NavigateParams::navigation_ui_data` without clobbering caller-supplied
+// fields.
+TEST_F(BrowserNavigatorParamsUtilsTest,
+       OverlaysNavigateParamsFlagsOntoExistingNavigationUIData) {
+  constexpr int64_t kOverlayBookmarkId = 456;
+
+  NavigateParams overlay_params = NavigateParamsForTest(GURL(kUrl3));
+  auto bookmark_only = std::make_unique<ChromeNavigationUIData>();
+  bookmark_only->set_bookmark_id(kOverlayBookmarkId);
+  overlay_params.navigation_ui_data = std::move(bookmark_only);
+  overlay_params.is_using_https_as_default_scheme = true;
+  overlay_params.url_typed_with_http_scheme = true;
+#if !BUILDFLAG(IS_ANDROID)
+  overlay_params.navigation_initiated_from_sync = true;
+#endif
+
+  auto overlay_load_params =
+      LoadURLParamsFromNavigateParams(web_contents(), &overlay_params);
+  ASSERT_NE(nullptr, overlay_load_params.navigation_ui_data);
+  const auto* overlay_ui_data = static_cast<const ChromeNavigationUIData*>(
+      overlay_load_params.navigation_ui_data.get());
+  EXPECT_EQ(kOverlayBookmarkId, overlay_ui_data->bookmark_id());
+  EXPECT_TRUE(overlay_ui_data->is_using_https_as_default_scheme());
+  EXPECT_TRUE(overlay_ui_data->force_no_https_upgrade());
+#if !BUILDFLAG(IS_ANDROID)
+  EXPECT_TRUE(overlay_ui_data->navigation_initiated_from_sync());
+#endif
 }
 
 #if BUILDFLAG(IS_ANDROID)

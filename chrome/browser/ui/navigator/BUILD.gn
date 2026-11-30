@@ -114,6 +114,7 @@ source_set("unit_tests") {
     ":impl",
     ":navigator",
     "//base",
+    "//chrome/browser/renderer_host",
     "//chrome/browser/tab_list:test_support",
     "//chrome/browser/ui:test_support",
     "//chrome/test:test_support",

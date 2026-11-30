@@ -8,6 +8,7 @@
 
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/page_navigator.h"
@@ -84,6 +85,12 @@ void NavigateParams::FillNavigateParamsFromOpenURLParams(
   this->internal_scroll_to_text_fragment =
       params.internal_scroll_to_text_fragment;
   this->started_by_ad = params.started_by_ad;
+  this->navigation_ui_data =
+      params.navigation_ui_data
+          ? ChromeNavigationUIData::CloneUnboundOrNew(
+                static_cast<const ChromeNavigationUIData*>(
+                    params.navigation_ui_data.get()))
+          : nullptr;
 
   // Implementation notes:
   //   The following NavigateParams don't have an equivalent in OpenURLParams:
