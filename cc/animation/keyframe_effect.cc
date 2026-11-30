@@ -131,6 +131,17 @@ bool KeyframeEffect::Tick(base::TimeTicks monotonic_time) {
     bool is_active = keyframe_model->HasActiveTime(monotonic_time);
     is_effect_active |= is_active;
     became_inactive |= (was_active && !is_active);
+
+    // If we're just starting a paint worklet based effect, we need to ensure
+    // the tracked value for our element gets fully reset, in case there are
+    // stale values from previous effects.
+    bool worklet_effect_started_as_inactive =
+        element_id_ == kReservedElementIdForPaintWorklet &&
+        !last_tick_time_.has_value() && !is_active;
+    if (worklet_effect_started_as_inactive) {
+      ResetCustomPropertyValue(keyframe_model.get(),
+                               keyframe_model->TargetProperty());
+    }
   }
 
   last_tick_time_ = monotonic_time;
@@ -139,6 +150,29 @@ bool KeyframeEffect::Tick(base::TimeTicks monotonic_time) {
     animation_->SetNeedsCommit();
   }
   return is_effect_active;
+}
+
+void KeyframeEffect::ResetCustomPropertyValue(
+    gfx::KeyframeModel* keyframe_model,
+    int target_property_id) {
+  KeyframeModel* cc_keyframe_model =
+      KeyframeModel::ToCcKeyframeModel(keyframe_model);
+  if (!cc_keyframe_model->element_id()) {
+    return;
+  }
+
+  PaintWorkletInput::PropertyKey property_key =
+      target_property_id == TargetProperty::NATIVE_PROPERTY
+          ? PaintWorkletInput::PropertyKey(
+                cc_keyframe_model->native_property_type(),
+                cc_keyframe_model->element_id())
+          : PaintWorkletInput::PropertyKey(
+                cc_keyframe_model->custom_property_name(),
+                cc_keyframe_model->element_id());
+  animation_->animation_host()
+      ->mutator_host_delegate()
+      ->OnCustomPropertyMutated(std::move(property_key),
+                                PaintWorkletInput::PropertyValue(/* Empty */));
 }
 
 void KeyframeEffect::RemoveFromTicking() {

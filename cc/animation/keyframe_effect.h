@@ -191,6 +191,11 @@ class CC_ANIMATION_EXPORT KeyframeEffect : public gfx::KeyframeEffect {
       typename KeyframeModels::iterator to_remove_end) override;
 
  private:
+  // Resets a custom property's tracked value so stale values from a previous
+  // effect do not carry into an inactive effect.
+  void ResetCustomPropertyValue(gfx::KeyframeModel* keyframe_model,
+                                int target_property_id);
+
   void StartKeyframeModels(base::TimeTicks monotonic_time);
   void PromoteStartedKeyframeModels(AnimationEvents* events);
   void PurgeDeletedKeyframeModels();
