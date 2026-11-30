@@ -186,6 +186,30 @@ class TabDragControllerInteractiveStepsMixin : public T {
     });
   }
 
+  // Returns a drop point in `target` that stays clear of `source`'s window on
+  // small bot screens (see `TODO(crbug.com/571898137)` on
+  // `MoveOverTabStripUntilAttached()`).
+  static base::RepeatingCallback<gfx::Point(ui::TrackedElement*)>
+  DropPointInTabStrip(TabStrip* target,
+                      TabStrip* source,
+                      bool at_center = false) {
+    return base::BindLambdaForTesting([target, source,
+                                       at_center](ui::TrackedElement* el) {
+      if (!test::PlatformSupportsScreenCoordinates()) {
+        const int x_offset = at_center ? 0 : target->width() / 2 - 50;
+        return el->GetScreenBounds().CenterPoint() + gfx::Vector2d(x_offset, 0);
+      }
+      const gfx::Rect target_bounds = target->GetBoundsInScreen();
+      const int preferred_x = at_center ? target_bounds.CenterPoint().x()
+                                        : target_bounds.right() - 50;
+      const gfx::Point point = test::DragPointInTabStrip(
+          target_bounds, source->GetWidget()->GetWindowBoundsInScreen(),
+          preferred_x);
+      EXPECT_TRUE(target_bounds.Contains(point));
+      return point;
+    });
+  }
+
   // Presses the pointer on `tab_strip->group_header(group)`.
   auto PressGroupHeader(TabStrip* tab_strip, tab_groups::TabGroupId group) {
     static constexpr char kPressedGroupHeader[] = "PressedGroupHeader";
@@ -237,31 +261,18 @@ class TabDragControllerInteractiveStepsMixin : public T {
   // itself when all of its tabs are dragged.
   // TODO(crbug.com/571898137): Fix the window overlap in
   // `CreateAnotherBrowserAndResize()` and target `target` directly.
-  auto MoveOverTabStripUntilAttached(TabStrip* target, TabStrip* source) {
-    static constexpr char kTargetTabStrip[] = "TargetTabStrip";
-    return Steps(
-        Do([this, target]() { StopAnimating(target); }),
-        NameView(kTargetTabStrip, target),
-        MoveMouseTo(kTargetTabStrip,
-                    base::BindLambdaForTesting(
-                        [target, source](ui::TrackedElement* el) {
-                          if (!test::PlatformSupportsScreenCoordinates()) {
-                            return el->GetScreenBounds().CenterPoint() +
-                                   gfx::Vector2d(target->width() / 2 - 50, 0);
-                          }
-                          const gfx::Rect target_bounds =
-                              target->GetBoundsInScreen();
-                          const gfx::Point point = test::DragPointInTabStrip(
-                              target_bounds,
-                              source->GetWidget()->GetWindowBoundsInScreen(),
-                              target_bounds.right() - 50);
-                          EXPECT_TRUE(target_bounds.Contains(point));
-                          return point;
-                        }))
-            .SetMustRemainVisible(false),
-        WaitForState(kTabDragAttachedToTargetState, true),
-        WaitForState(kTabDragWindowLoopActiveState, false),
-        Do([this, target]() { StopAnimating(target); }));
+  MultiStep MoveOverTabStripUntilAttached(TabStrip* target, TabStrip* source) {
+    return MoveOverTabStripUntilAttachedImpl(target, source,
+                                             /*at_center=*/false);
+  }
+
+  // Same as `MoveOverTabStripUntilAttached()`, but aims at `target`'s
+  // horizontal center rather than its trailing end (for e.g. dropping into the
+  // middle of a group).
+  MultiStep MoveOverTabStripCenterUntilAttached(TabStrip* target,
+                                                TabStrip* source) {
+    return MoveOverTabStripUntilAttachedImpl(target, source,
+                                             /*at_center=*/true);
   }
 
   // Releases the pointer and waits for the drag to end.
@@ -493,6 +504,20 @@ class TabDragControllerInteractiveStepsMixin : public T {
       return el->GetScreenBounds().CenterPoint() +
              gfx::Vector2d(0, test::GetDetachY(tab_strip));
     });
+  }
+
+  MultiStep MoveOverTabStripUntilAttachedImpl(TabStrip* target,
+                                              TabStrip* source,
+                                              bool at_center) {
+    static constexpr char kTargetTabStrip[] = "TargetTabStrip";
+    return Steps(Do([this, target]() { StopAnimating(target); }),
+                 NameView(kTargetTabStrip, target),
+                 MoveMouseTo(kTargetTabStrip,
+                             DropPointInTabStrip(target, source, at_center))
+                     .SetMustRemainVisible(false),
+                 WaitForState(kTabDragAttachedToTargetState, true),
+                 WaitForState(kTabDragWindowLoopActiveState, false),
+                 Do([this, target]() { StopAnimating(target); }));
   }
 };
 

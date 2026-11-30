@@ -15,7 +15,7 @@
 
 # TODO(crbug.com/40279447): Requires an additional custom "set bounds using mouse emulation"
 # implementation similar to what was introduced in https://crrev.com/c/4738688.
--TabDragging/DetachToBrowserTabDragControllerTest.DragDirectlyToSecondWindow/*
+-TabDragging/DetachToBrowserTabDragController*Test.DragDirectlyToSecondWindow/*
 
 # TODO(crbug.com/373738727): Extremely flaky on the bot, locally only sometimes times out.
 -BookmarkBarViewTest4.ContextMenus
