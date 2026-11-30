@@ -64,6 +64,7 @@
 #include "chrome/browser/ttc/core/pointer_tracker.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
+#include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/browser/ttc/core/ttc_core_browser_test_base.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -136,14 +137,6 @@
 namespace ttc {
 
 namespace {
-
-// Asserts that `response` is an error and expects its code to be
-// `expected_code`. Must be used in a void-returning function.
-#define EXPECT_TOOL_ERROR(response, expected_code)       \
-  do {                                                   \
-    ASSERT_FALSE((response).Ok());                       \
-    EXPECT_EQ((response).error().code, (expected_code)); \
-  } while (0)
 
 // Makes the safety list load triggered by the next URL check block until
 // `allow_safety_check` is signaled. `started` is resolved once the load has
@@ -1674,100 +1667,6 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
   EXPECT_EQ(false, content::EvalJs(web_contents(), "button_clicked"));
 }
 
-// Runs with navigation gating confirming navigations to new origins, which is
-// the default.
-class ToolControllerNavigationGatingBrowserTest
-    : public ToolControllerBrowserTest {
- public:
-  ToolControllerNavigationGatingBrowserTest() {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        actor::kGlicCrossOriginNavigationGating,
-        {{"confirm_navigation_to_new_origins", "true"}});
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-// Ensures that clicking a link to an origin the task hasn't visited, such as a
-// search result, navigates to it rather than being blocked by navigation
-// gating.
-IN_PROC_BROWSER_TEST_F(ToolControllerNavigationGatingBrowserTest,
-                       ClickElementNavigatesToNewOrigin) {
-  ttc_service().StartSession();
-  auto* session_controller = ttc_service().session_controller();
-  ASSERT_TRUE(session_controller);
-
-  const GURL start_url =
-      embedded_https_test_server().GetURL("example.com", "/actor/link.html");
-  const GURL new_origin_url =
-      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html");
-  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
-  ASSERT_TRUE(content::ExecJs(
-      web_contents(), content::JsReplace("setLink($1);", new_origin_url)));
-
-  std::optional<int> link_id =
-      content::GetDOMNodeId(*web_contents()->GetPrimaryMainFrame(), "#link");
-  ASSERT_TRUE(link_id);
-  std::string document_id =
-      optimization_guide::DocumentIdentifierUserData::
-          GetOrCreateForCurrentDocument(web_contents()->GetPrimaryMainFrame())
-              ->serialized_token();
-
-  base::test::TestFuture<ToolResponse> future;
-  ToolRequest tool_request;
-  tool_request.name = "click_element";
-  tool_request.arguments.Set("node_id", base::DictValue()
-                                            .Set("document_id", document_id)
-                                            .Set("dom_node_id", *link_id));
-
-  content::TestNavigationObserver navigation_observer(new_origin_url);
-  navigation_observer.WatchExistingWebContents();
-
-  ProcessToolCall(session_controller, std::move(tool_request),
-                  future.GetCallback());
-  ASSERT_TRUE(future.Take().Ok());
-
-  // Wait for the navigation to finish (the click tool doesn't for TTC).
-  navigation_observer.Wait();
-  EXPECT_TRUE(navigation_observer.last_navigation_succeeded());
-  EXPECT_EQ(web_contents()->GetLastCommittedURL(), new_origin_url);
-}
-
-// Ensures that `open_url` follows a redirect to an origin other than the one
-// it was asked to open (e.g. https://google.com -> https://www.google.com).
-// `open_url` implicitly grants the origin of its URL, but not the origin it
-// redirects to.
-IN_PROC_BROWSER_TEST_F(ToolControllerNavigationGatingBrowserTest,
-                       OpenUrlFollowsRedirectToNewOrigin) {
-  ASSERT_TRUE(content::NavigateToURL(
-      web_contents(),
-      embedded_https_test_server().GetURL("example.com", "/title1.html")));
-
-  ttc_service().StartSession();
-  auto* session_controller = ttc_service().session_controller();
-  ASSERT_TRUE(session_controller);
-
-  const GURL redirect_url = embedded_https_test_server().GetURL(
-      "bar.com", "/cross-site/foo.com/actor/blank.html");
-  const GURL new_origin_url =
-      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html");
-
-  base::test::TestFuture<ToolResponse> future;
-  ToolRequest tool_request;
-  tool_request.name = std::string(actor::OpenUrlToolRequest::kModelFacingName);
-  tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam,
-                             redirect_url.spec());
-  tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, false);
-  ProcessToolCall(session_controller, std::move(tool_request),
-                  future.GetCallback());
-
-  // Without a navigation confirmation, this fails with
-  // kTriggeredNavigationBlocked.
-  EXPECT_TRUE(future.Take().Ok());
-  EXPECT_EQ(web_contents()->GetLastCommittedURL(), new_origin_url);
-}
-
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SetText) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
@@ -2267,112 +2166,6 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetScreenshot) {
   EXPECT_EQ(response.GetResult(), base::DictValue()
                                       .Set("width", bitmap.width())
                                       .Set("height", bitmap.height()));
-}
-
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetScreenshotDisallowedUrl) {
-  ttc_service().StartSession();
-  auto* session_controller = ttc_service().session_controller();
-  ASSERT_TRUE(session_controller);
-
-  ASSERT_TRUE(content::NavigateToURL(web_contents(), GURL("chrome://version")));
-
-  base::test::TestFuture<ToolResponse> future;
-  ToolRequest tool_request;
-  tool_request.name =
-      std::string(actor::GetScreenshotToolRequest::kModelFacingName);
-  ProcessToolCall(session_controller, std::move(tool_request),
-                  future.GetCallback());
-
-  ToolResponse response = future.Take();
-  EXPECT_TOOL_ERROR(response,
-                    actor::mojom::ActionResultCode::kActionsBlockedForScheme);
-}
-
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
-                       GetScreenshotBlockedBySafetyList) {
-  actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(), R"({
-    "navigation_blocked": [
-      { "from": "*", "to": "[*.]blocked.example.com" }
-    ]
-  })");
-
-  ttc_service().StartSession();
-  auto* session_controller = ttc_service().session_controller();
-  ASSERT_TRUE(session_controller);
-
-  ASSERT_TRUE(content::NavigateToURL(
-      web_contents(), embedded_https_test_server().GetURL("blocked.example.com",
-                                                          "/title1.html")));
-
-  base::test::TestFuture<ToolResponse> future;
-  ToolRequest tool_request;
-  tool_request.name =
-      std::string(actor::GetScreenshotToolRequest::kModelFacingName);
-  ProcessToolCall(session_controller, std::move(tool_request),
-                  future.GetCallback());
-
-  ToolResponse response = future.Take();
-  EXPECT_TOOL_ERROR(response,
-                    actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk);
-}
-
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
-                       GetScreenshotBlockedByEnterprisePolicy) {
-  ttc_service().SetEnterprisePolicyCheckerForTesting(
-      std::make_unique<actor::MockPolicyChecker>(
-          actor::EnterprisePolicyChecker::UrlBlockReason::kExplicitlyBlocked));
-  const GURL blocked_url = embedded_https_test_server().GetURL(
-      "blocked.example.com", "/title1.html");
-
-  ttc_service().StartSession();
-  auto* session_controller = ttc_service().session_controller();
-  ASSERT_TRUE(session_controller);
-
-  ASSERT_TRUE(content::NavigateToURL(web_contents(), blocked_url));
-
-  base::test::TestFuture<ToolResponse> future;
-  ToolRequest tool_request;
-  tool_request.name =
-      std::string(actor::GetScreenshotToolRequest::kModelFacingName);
-  ProcessToolCall(session_controller, std::move(tool_request),
-                  future.GetCallback());
-
-  ToolResponse response = future.Take();
-  EXPECT_TOOL_ERROR(
-      response,
-      actor::mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy);
-}
-
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
-                       OpenUrlBlockedByEnterprisePolicy) {
-  const GURL start_url =
-      embedded_https_test_server().GetURL("example.com", "/title1.html");
-  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
-
-  ttc_service().SetEnterprisePolicyCheckerForTesting(
-      std::make_unique<actor::MockPolicyChecker>(
-          actor::EnterprisePolicyChecker::UrlBlockReason::kExplicitlyBlocked));
-  const GURL blocked_url = embedded_https_test_server().GetURL(
-      "blocked.example.com", "/title2.html");
-
-  ttc_service().StartSession();
-  auto* session_controller = ttc_service().session_controller();
-  ASSERT_TRUE(session_controller);
-
-  base::test::TestFuture<ToolResponse> future;
-  ToolRequest tool_request;
-  tool_request.name = std::string(actor::OpenUrlToolRequest::kModelFacingName);
-  tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam,
-                             blocked_url.spec());
-  tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, false);
-  ProcessToolCall(session_controller, std::move(tool_request),
-                  future.GetCallback());
-
-  ToolResponse response = future.Take();
-  EXPECT_TOOL_ERROR(
-      response,
-      actor::mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy);
-  EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
 }
 
 #if !BUILDFLAG(IS_ANDROID)

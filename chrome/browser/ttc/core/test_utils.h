@@ -17,6 +17,14 @@
 #include "components/ttc/app/public/tool_types.h"
 #include "testing/gmock/include/gmock/gmock.h"
 
+// Asserts that `response` (a `ttc::ToolResponse`) is an error and expects its
+// code to be `expected_code`. Must be used in a void-returning function.
+#define EXPECT_TOOL_ERROR(response, expected_code)       \
+  do {                                                   \
+    ASSERT_FALSE((response).Ok());                       \
+    EXPECT_EQ((response).error().code, (expected_code)); \
+  } while (0)
+
 namespace ttc {
 
 class MockConversation : public Conversation {
