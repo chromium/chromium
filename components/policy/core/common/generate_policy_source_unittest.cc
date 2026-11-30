@@ -87,11 +87,13 @@ TEST(GeneratePolicySource, ChromeSchemaData) {
     EXPECT_TRUE(GetChromePolicyDetails(it.key()));
   }
 
-#if !BUILDFLAG(IS_IOS)
+#if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA)
   subschema = schema.GetProperty(key::kDefaultCookiesSetting);
   ASSERT_TRUE(subschema.valid());
   EXPECT_EQ(base::Value::Type::INTEGER, subschema.type());
+#endif  // !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA)
 
+#if !BUILDFLAG(IS_IOS)
   subschema = schema.GetProperty(key::kProxyMode);
   ASSERT_TRUE(subschema.valid());
   EXPECT_EQ(base::Value::Type::STRING, subschema.type());

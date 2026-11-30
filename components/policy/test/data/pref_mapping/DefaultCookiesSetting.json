@@ -5,8 +5,7 @@
       "linux",
       "mac",
       "chromeos",
-      "android",
-      "fuchsia"
+      "android"
     ],
     "simple_policy_pref_mapping_test": {
       "pref_name": "profile.managed_default_content_settings.cookies",
