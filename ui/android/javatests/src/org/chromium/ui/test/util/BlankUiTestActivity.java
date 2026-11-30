@@ -4,7 +4,9 @@
 
 package org.chromium.ui.test.util;
 
+import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -12,6 +14,7 @@ import android.view.MotionEvent;
 import androidx.annotation.LayoutRes;
 import androidx.annotation.StyleRes;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
@@ -25,6 +28,7 @@ import org.chromium.ui.modaldialog.ModalDialogManagerHolder;
 public class BlankUiTestActivity extends AppCompatActivity implements ModalDialogManagerHolder {
     private static int sTestTheme;
     private static int sTestLayout;
+    private static @Nullable Boolean sTestNightMode;
 
     private final ModalDialogManager mModalDialogManager =
             new ModalDialogManager(new AppModalPresenter(this), ModalDialogType.APP);
@@ -33,7 +37,30 @@ public class BlankUiTestActivity extends AppCompatActivity implements ModalDialo
     private Callback<KeyEvent> mKeyEventCallback;
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(newBase);
+        if (sTestNightMode != null) {
+            Configuration config = new Configuration();
+            config.uiMode =
+                    sTestNightMode
+                            ? Configuration.UI_MODE_NIGHT_YES
+                            : Configuration.UI_MODE_NIGHT_NO;
+            // Apply in attachBaseContext() so later configuration changes (e.g. freeform window
+            // bounds updates on desktop) preserve the overridden night mode.
+            applyOverrideConfiguration(config);
+        }
+    }
+
+    @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
+        if (sTestNightMode != null) {
+            // Keep AppCompatDelegate insulated from later default night mode changes.
+            getDelegate()
+                    .setLocalNightMode(
+                            sTestNightMode
+                                    ? AppCompatDelegate.MODE_NIGHT_YES
+                                    : AppCompatDelegate.MODE_NIGHT_NO);
+        }
         super.onCreate(savedInstanceState);
 
         if (sTestTheme != 0) {
@@ -73,6 +100,22 @@ public class BlankUiTestActivity extends AppCompatActivity implements ModalDialo
      */
     public static void setTestLayout(@LayoutRes int layoutResID) {
         sTestLayout = layoutResID;
+    }
+
+    static @StyleRes int getTestTheme() {
+        return sTestTheme;
+    }
+
+    static @LayoutRes int getTestLayout() {
+        return sTestLayout;
+    }
+
+    /**
+     * Sets whether night mode is enabled on BlankUiTestActivities created from now on, or null to
+     * follow the default night mode.
+     */
+    static void setTestNightMode(@Nullable Boolean nightModeEnabled) {
+        sTestNightMode = nightModeEnabled;
     }
 
     // Implementation of ModalDialogManagerHolder

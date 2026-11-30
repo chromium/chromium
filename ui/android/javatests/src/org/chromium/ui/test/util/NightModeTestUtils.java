@@ -4,6 +4,9 @@
 
 package org.chromium.ui.test.util;
 
+import android.content.Context;
+import android.content.res.Configuration;
+
 import androidx.appcompat.app.AppCompatDelegate;
 
 import org.chromium.base.ThreadUtils;
@@ -36,9 +39,12 @@ public class NightModeTestUtils {
     }
 
     /**
-     * Sets up the night mode state for {@link BlankUiTestActivity}.
+     * Sets up the night mode state for BlankUiTestActivity.
+     *
+     * @deprecated Use AutoResetBlankUiTestActivityRule#setNightModeEnabled() instead.
      * @param nightModeEnabled Whether night mode should be enabled.
      */
+    @Deprecated
     public static void setUpNightModeForBlankUiTestActivity(boolean nightModeEnabled) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -49,12 +55,27 @@ public class NightModeTestUtils {
                 });
     }
 
-    /** Resets the night mode state for {@link BlankUiTestActivity}. */
+    /**
+     * Resets the night mode state for BlankUiTestActivity.
+     *
+     * @deprecated Not needed with AutoResetBlankUiTestActivityRule.
+     */
+    @Deprecated
     public static void tearDownNightModeForBlankUiTestActivity() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     AppCompatDelegate.setDefaultNightMode(
                             AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
                 });
+    }
+
+    /**
+     * Returns whether the given Context's configuration currently has night mode enabled.
+     *
+     * <p>Unlike ColorUtils.inNightMode(), ignores ColorUtils.setInNightModeForTesting().
+     */
+    public static boolean isInNightMode(Context context) {
+        int uiMode = context.getResources().getConfiguration().uiMode;
+        return (uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 }
