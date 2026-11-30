@@ -12428,12 +12428,12 @@ IN_PROC_BROWSER_TEST_F(PrerenderBackForwardCacheBrowserTest,
 }
 
 // Regression test for crbug.com/568719351:
-// Verifies that if a BackForwardCache restore navigation triggers prerender
-// activation checks in NavigationRequest::BeginNavigation(), and cancelling a
-// matching prerender synchronously starts a queued pending prerender whose
-// navigation evicts the BFCached page being restored (synchronously destroying
-// the primary main frame's NavigationRequest), BeginNavigation() does not
-// access `this` after it is destroyed.
+// Verifies that when a BackForwardCache restore navigation triggers prerender
+// activation checks in NavigationRequest::BeginNavigation(), cancelling a
+// matching prerender does not synchronously start a queued pending prerender
+// inside BeginNavigation(). Instead, the queued prerender starts asynchronously
+// in a posted task after BeginNavigation() returns, and if that evicts the
+// BFCached page being restored, the navigation restarts and completes cleanly.
 IN_PROC_BROWSER_TEST_F(PrerenderBackForwardCacheBrowserTest,
                        EvictBackForwardCacheDuringPrerenderActivationCheck) {
   net::test_server::ControllableHttpResponse response1(
@@ -12465,31 +12465,38 @@ IN_PROC_BROWSER_TEST_F(PrerenderBackForwardCacheBrowserTest,
   registry_observer.WaitForTrigger(prerender2_url);
 
   // 3. When `prerender2_url` starts its initial navigation (triggered
-  // synchronously when `prerender1_url` is cancelled during
+  // asynchronously in a posted task after `prerender1_url` is cancelled during
   // `FindPotentialHostToActivate()`), evict `initial_rfh` from BFCache (e.g.
   // simulating ServiceWorker activation evicting BFCached controllees). This
-  // synchronously calls `RestartBackForwardCachedNavigationAsync()` and
-  // destroys the in-flight BFCache restore `NavigationRequest`.
+  // calls `RestartBackForwardCachedNavigationAsync()` and destroys the
+  // in-flight BFCache restore `NavigationRequest`.
+  bool prerender2_started = false;
   bool evicted_during_prerender2_start = false;
   base::RunLoop primary_page_changed_loop;
   testing::NiceMock<MockWebContentsObserver> observer(web_contents());
   ON_CALL(observer, DidStartNavigation(testing::_))
       .WillByDefault([&](NavigationHandle* navigation_handle) {
-        if (navigation_handle->GetURL() == prerender2_url &&
-            initial_rfh->IsInBackForwardCache()) {
-          evicted_during_prerender2_start = true;
-          initial_rfh->EvictFromBackForwardCacheWithReason(
-              BackForwardCacheMetrics::NotRestoredReason::
-                  kServiceWorkerVersionActivation);
+        if (navigation_handle->GetURL() == prerender2_url) {
+          prerender2_started = true;
+          if (initial_rfh->IsInBackForwardCache()) {
+            evicted_during_prerender2_start = true;
+            initial_rfh->EvictFromBackForwardCacheWithReason(
+                BackForwardCacheMetrics::NotRestoredReason::
+                    kServiceWorkerVersionActivation);
+          }
         }
       });
   ON_CALL(observer, PrimaryPageChanged(testing::_))
       .WillByDefault([&](Page&) { primary_page_changed_loop.Quit(); });
 
-  // 4. Navigate back to `initial_url`. The BFCache restore navigation is
-  // restarted as a normal navigation and should complete without crashing.
+  // 4. Navigate back to `initial_url`. `prerender2_url` should not start
+  // synchronously inside `BeginNavigation()`; it starts in a posted task after
+  // `GoBackOrForward()` returns. Whether that task runs before or after the
+  // BFCache restore commits depends on task ordering, so only check that the
+  // navigation completes without crashing.
   shell()->GoBackOrForward(-1);
-  EXPECT_TRUE(evicted_during_prerender2_start);
+  EXPECT_FALSE(prerender2_started);
+  EXPECT_FALSE(evicted_during_prerender2_start);
   primary_page_changed_loop.Run();
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), initial_url);
 }

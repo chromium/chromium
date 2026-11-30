@@ -1023,6 +1023,13 @@ PrerenderHostId PrerenderHostRegistry::StartPrerendering(
 }
 
 void PrerenderHostRegistry::StartPendingPrerenderingAsync() {
+  // Drop cancelled requests at the head of the queue so that no task is posted
+  // when there is nothing to start.
+  while (!pending_prerenders_.empty() &&
+         !prerender_host_by_id_.contains(pending_prerenders_.front())) {
+    pending_prerenders_.pop_front();
+  }
+
   // Do nothing if a task has already been scheduled or there is nothing to
   // start.
   if (is_start_pending_prerendering_scheduled_ || pending_prerenders_.empty()) {
@@ -1069,7 +1076,7 @@ std::set<PrerenderHostId> PrerenderHostRegistry::CancelHosts(
 
   // Start another prerender if the running prerender is cancelled.
   if (running_prerender_host_id_.is_null()) {
-    StartPrerendering(PrerenderHostId());
+    StartPendingPrerenderingAsync();
   }
 
   return cancelled_ids;

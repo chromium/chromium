@@ -30,6 +30,7 @@
 #include "content/public/browser/preload_pipeline_info.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/preloading_test_util.h"
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_browser_context.h"
@@ -383,9 +384,10 @@ class PrerenderStarterObserver : public WebContentsObserver {
     created_host_id_ = registry_->CreateAndStartHost(attributes_);
 
     // 2. Cancel the starting prerender (host0) while
-    // `is_starting_prerendering_` is true. Because `is_starting_prerendering_`
-    // is true, CancelHosts's internal StartPrerendering is skipped, leaving
-    // host1 in `pending_prerenders_` with running_prerender_host_id_ null.
+    // `is_starting_prerendering_` is true. Because `CancelHosts()` starts the
+    // next pending prerender asynchronously in a posted task, host1 remains in
+    // `pending_prerenders_` with `running_prerender_host_id_` null until that
+    // task runs.
     PrerenderHostId host_id0 = registry_->GetPrerenderHostIdForNavigation(
         static_cast<NavigationRequest*>(navigation_handle));
     if (host_id0) {
@@ -529,10 +531,10 @@ TEST_F(PrerenderHostRegistryTest,
   EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 2u);
 
   // 2. Finish the prerender initial navigation of host0. This starts host1, but
-  // host1 fails to start. The request to start the next prerender issued during
-  // the cancellation of host1 is dropped because `StartPrerendering()` is
-  // reentered. This leaves host2 in `pending_prerenders_` while
-  // `running_prerender_host_id_` is null.
+  // host1 fails to start and is cancelled. Because `CancelHosts()` starts the
+  // next pending prerender asynchronously in a posted task, host2 remains in
+  // `pending_prerenders_` with `running_prerender_host_id_` null until that
+  // task runs.
   PrerenderCancelOnStartObserver observer(contents(), &registry(), kUrl1);
   CommitPrerenderNavigation(*registry().FindNonReservedHostById(host_id0));
   EXPECT_FALSE(registry().FindNonReservedHostById(host_id1));
@@ -549,12 +551,9 @@ TEST_F(PrerenderHostRegistryTest,
   EXPECT_EQ(registry().GetPendingPrerenderFrontForTesting(), host_id3);
 }
 
-// Regression tests for crbug.com/590484053.
-//
-// Tests that a pending prerender is started in a separate task, not
-// synchronously in `OnVisibilityChanged()`, when the initiator becomes visible.
-class PrerenderHostRegistryStartOnVisibleTest
-    : public PrerenderHostRegistryTest {
+// Base fixture for tests verifying that pending prerenders are started in a
+// posted non-nestable task rather than synchronously.
+class PrerenderHostRegistryAsyncStartTest : public PrerenderHostRegistryTest {
  protected:
   PrerenderHostId CreateAndStartHostForUrl(const GURL& url) {
     return registry().CreateAndStartHost(GeneratePrerenderAttributes(
@@ -568,6 +567,197 @@ class PrerenderHostRegistryStartOnVisibleTest
     return host && host->GetInitialNavigationId().has_value();
   }
 
+  // Starts `running_host_id_` and queues `pending_host_id_` behind it in
+  // `pending_prerenders_` while the initiator is visible.
+  void QueuePendingPrerenderBehindRunningPrerender() {
+    running_host_id_ =
+        CreateAndStartHostForUrl(GURL("https://example.com/running"));
+    ASSERT_TRUE(running_host_id_);
+    ASSERT_TRUE(HasStarted(running_host_id_));
+    pending_host_id_ =
+        CreateAndStartHostForUrl(GURL("https://example.com/pending"));
+    ASSERT_TRUE(pending_host_id_);
+    ASSERT_FALSE(HasStarted(pending_host_id_));
+    ASSERT_EQ(registry().GetPendingPrerenderFrontForTesting(),
+              pending_host_id_);
+  }
+
+  // Runs `trigger` and expects `pending_host_id_` to start in a posted task:
+  // not synchronously in `trigger`, and not in a nested run loop that the
+  // caller of `trigger` may run.
+  //
+  // To check the latter, `trigger` is called from a posted task (the outer
+  // task), and the outer task then runs a nested run loop. This needs the outer
+  // task because a run loop started directly by the test body is not nested and
+  // would run the start task. The task posted to the nested loop makes sure
+  // that the loop actually runs tasks, while the pending prerender still
+  // doesn't start in it. The pending prerender should start after the outer
+  // task returns.
+  void ExpectPendingPrerenderStartsAsynchronously(base::OnceClosure trigger) {
+    // The outer task.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          // The pending prerender should not start synchronously.
+          std::move(trigger).Run();
+          EXPECT_FALSE(HasStarted(pending_host_id_));
+          EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 1u);
+          EXPECT_EQ(registry().GetPendingPrerenderFrontForTesting(),
+                    pending_host_id_);
+
+          // Nor in the nested run loop, even though it runs other tasks.
+          bool nested_task_ran = false;
+          base::RunLoop nested_loop(base::RunLoop::Type::kNestableTasksAllowed);
+          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+              FROM_HERE, base::BindLambdaForTesting([&]() {
+                nested_task_ran = true;
+                nested_loop.Quit();
+              }));
+          nested_loop.Run();
+          EXPECT_TRUE(nested_task_ran);
+          EXPECT_FALSE(HasStarted(pending_host_id_));
+        }));
+
+    // The pending prerender should start in the posted task after the outer
+    // task returns.
+    base::RunLoop().RunUntilIdle();
+    EXPECT_TRUE(HasStarted(pending_host_id_));
+    EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 0u);
+  }
+
+  PrerenderHostId running_host_id_;
+  PrerenderHostId pending_host_id_;
+};
+
+// Cancelling the running prerender while another prerender is pending should
+// start the pending prerender in a posted task: not synchronously in
+// `CancelHost()`, and not in a nested run loop.
+TEST_F(PrerenderHostRegistryAsyncStartTest,
+       CancelRunningHostStartsPendingPrerenderAsynchronously) {
+  ASSERT_NO_FATAL_FAILURE(QueuePendingPrerenderBehindRunningPrerender());
+
+  ExpectPendingPrerenderStartsAsynchronously(base::BindLambdaForTesting([&]() {
+    registry().CancelHost(running_host_id_, PrerenderFinalStatus::kDestroyed);
+  }));
+  EXPECT_FALSE(registry().FindNonReservedHostById(running_host_id_));
+}
+
+// Cancelling the running host and then cancelling the first pending host before
+// the posted task runs should skip the cancelled host and start the remaining
+// pending host in the posted task.
+TEST_F(PrerenderHostRegistryAsyncStartTest, CancelPendingHostBeforeTaskRuns) {
+  running_host_id_ =
+      CreateAndStartHostForUrl(GURL("https://example.com/running"));
+  ASSERT_TRUE(running_host_id_);
+  ASSERT_TRUE(HasStarted(running_host_id_));
+  const PrerenderHostId cancelled_pending_id =
+      CreateAndStartHostForUrl(GURL("https://example.com/cancelled"));
+  ASSERT_TRUE(cancelled_pending_id);
+  pending_host_id_ =
+      CreateAndStartHostForUrl(GURL("https://example.com/pending"));
+  ASSERT_TRUE(pending_host_id_);
+  ASSERT_EQ(registry().GetPendingPrerendersCountForTesting(), 2u);
+
+  registry().CancelHost(running_host_id_, PrerenderFinalStatus::kDestroyed);
+  ASSERT_FALSE(HasStarted(cancelled_pending_id));
+  ASSERT_FALSE(HasStarted(pending_host_id_));
+
+  registry().CancelHost(cancelled_pending_id, PrerenderFinalStatus::kDestroyed);
+  EXPECT_FALSE(registry().FindNonReservedHostById(cancelled_pending_id));
+  EXPECT_FALSE(HasStarted(pending_host_id_));
+  EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 1u);
+  EXPECT_EQ(registry().GetPendingPrerenderFrontForTesting(), pending_host_id_);
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(HasStarted(pending_host_id_));
+  EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 0u);
+}
+
+// Calling `CancelAllHosts()` while the task posted by `CancelHost()` is pending
+// should clear the queue and make the posted task a no-op.
+TEST_F(PrerenderHostRegistryAsyncStartTest, CancelAllHostsBeforeTaskRuns) {
+  ASSERT_NO_FATAL_FAILURE(QueuePendingPrerenderBehindRunningPrerender());
+
+  registry().CancelHost(running_host_id_, PrerenderFinalStatus::kDestroyed);
+  ASSERT_FALSE(HasStarted(pending_host_id_));
+  registry().CancelAllHosts(PrerenderFinalStatus::kStop);
+  EXPECT_FALSE(registry().FindNonReservedHostById(pending_host_id_));
+  EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 0u);
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 0u);
+}
+
+// `CreateAndStartHost()` can be called while the task posted by `CancelHost()`
+// is pending. It should start the pending prerender at the head of the queue,
+// keep the new one pending, and return the id of the new one. The posted task
+// should then do nothing.
+TEST_F(PrerenderHostRegistryAsyncStartTest, CreateAndStartHostBeforeTaskRuns) {
+  ASSERT_NO_FATAL_FAILURE(QueuePendingPrerenderBehindRunningPrerender());
+
+  registry().CancelHost(running_host_id_, PrerenderFinalStatus::kDestroyed);
+  ASSERT_FALSE(HasStarted(pending_host_id_));
+  const PrerenderHostId new_host_id =
+      CreateAndStartHostForUrl(GURL("https://example.com/new"));
+  ASSERT_TRUE(new_host_id);
+  EXPECT_TRUE(HasStarted(pending_host_id_));
+  EXPECT_FALSE(HasStarted(new_host_id));
+  EXPECT_EQ(registry().GetPendingPrerenderFrontForTesting(), new_host_id);
+
+  // The posted task should do nothing because a prerender is running.
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(HasStarted(pending_host_id_));
+  ASSERT_TRUE(registry().FindNonReservedHostById(new_host_id));
+  EXPECT_FALSE(HasStarted(new_host_id));
+  EXPECT_EQ(registry().GetPendingPrerenderFrontForTesting(), new_host_id);
+}
+
+// Destroying `WebContents`, and thus the registry, while the task posted by
+// `CancelHost()` is pending should be safe.
+TEST_F(PrerenderHostRegistryAsyncStartTest, DestroyRegistryBeforeTaskRuns) {
+  ASSERT_NO_FATAL_FAILURE(QueuePendingPrerenderBehindRunningPrerender());
+
+  registry().CancelHost(running_host_id_, PrerenderFinalStatus::kDestroyed);
+  ASSERT_FALSE(HasStarted(pending_host_id_));
+  DeleteContents();
+  base::RunLoop().RunUntilIdle();
+}
+
+// When a pending prerender is cancelled while starting in
+// `StartPrerendering()`, `CancelHosts()` posts an asynchronous task so the next
+// pending prerender starts instead of stalling the queue.
+TEST_F(PrerenderHostRegistryAsyncStartTest,
+       StartNextPendingPrerenderAfterStartFailed) {
+  const GURL kUrl0("https://example.com/page0");
+  const GURL kUrl1("https://example.com/page1");
+  const GURL kUrl2("https://example.com/page2");
+
+  const PrerenderHostId host_id0 = CreateAndStartHostForUrl(kUrl0);
+  ASSERT_TRUE(host_id0);
+  const PrerenderHostId host_id1 = CreateAndStartHostForUrl(kUrl1);
+  ASSERT_TRUE(host_id1);
+  const PrerenderHostId host_id2 = CreateAndStartHostForUrl(kUrl2);
+  ASSERT_TRUE(host_id2);
+  ASSERT_EQ(registry().GetPendingPrerendersCountForTesting(), 2u);
+
+  PrerenderCancelOnStartObserver observer(contents(), &registry(), kUrl1);
+  CommitPrerenderNavigation(*registry().FindNonReservedHostById(host_id0));
+  EXPECT_FALSE(registry().FindNonReservedHostById(host_id1));
+  EXPECT_FALSE(HasStarted(host_id2));
+  EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 1u);
+  EXPECT_EQ(registry().GetPendingPrerenderFrontForTesting(), host_id2);
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(HasStarted(host_id2));
+  EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 0u);
+}
+
+// Regression tests for crbug.com/590484053.
+//
+// Tests that a pending prerender is started in a separate task, not
+// synchronously in `OnVisibilityChanged()`, when the initiator becomes visible.
+class PrerenderHostRegistryStartOnVisibleTest
+    : public PrerenderHostRegistryAsyncStartTest {
+ protected:
   // Leaves `pending_host_id_` in `pending_prerenders_` while the initiator is
   // hidden. `ready_host_id_` finishes its prerender initial navigation in the
   // background, so `pending_host_id_` can't start until the initiator becomes
@@ -588,51 +778,32 @@ class PrerenderHostRegistryStartOnVisibleTest
               pending_host_id_);
   }
 
+  // Leaves `pending_host_id_` in `pending_prerenders_` while the initiator is
+  // hidden. `running_host_id_` hasn't finished its prerender initial
+  // navigation, so `pending_host_id_` can't start until it finishes or is
+  // cancelled.
+  void QueuePendingPrerenderBehindRunningPrerenderInBackground() {
+    ASSERT_NO_FATAL_FAILURE(QueuePendingPrerenderBehindRunningPrerender());
+    contents()->WasHidden();
+    ASSERT_FALSE(HasStarted(pending_host_id_));
+    ASSERT_EQ(registry().GetPendingPrerenderFrontForTesting(),
+              pending_host_id_);
+  }
+
+  void ExpectPendingPrerenderStartsAsynchronouslyOnVisible() {
+    ExpectPendingPrerenderStartsAsynchronously(
+        base::BindLambdaForTesting([&]() { contents()->WasShown(); }));
+  }
+
   PrerenderHostId ready_host_id_;
-  PrerenderHostId pending_host_id_;
 };
 
 // The pending prerender should start in a task posted when the initiator
-// becomes visible: not synchronously in `WasShown()`, and not in a nested run
-// loop that the caller of `WasShown()` may run.
-//
-// To check the latter, `WasShown()` is called from a posted task (the outer
-// task), and the outer task then runs a nested run loop. This needs the outer
-// task because a run loop started directly by the test body is not nested and
-// would run the start task. The task posted to the nested loop makes sure that
-// the loop actually runs tasks, while the pending prerender still doesn't
-// start in it. The pending prerender should start after the outer task
-// returns.
+// becomes visible, not synchronously in `WasShown()` or in a nested run loop.
 TEST_F(PrerenderHostRegistryStartOnVisibleTest,
        StartPendingPrerenderAsynchronously) {
   ASSERT_NO_FATAL_FAILURE(QueuePendingPrerenderInBackground());
-
-  // The outer task.
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindLambdaForTesting([&]() {
-        // The pending prerender should not start synchronously.
-        contents()->WasShown();
-        EXPECT_FALSE(HasStarted(pending_host_id_));
-        EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 1u);
-
-        // Nor in the nested run loop, even though it runs other tasks.
-        bool nested_task_ran = false;
-        base::RunLoop nested_loop(base::RunLoop::Type::kNestableTasksAllowed);
-        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindLambdaForTesting([&]() {
-              nested_task_ran = true;
-              nested_loop.Quit();
-            }));
-        nested_loop.Run();
-        EXPECT_TRUE(nested_task_ran);
-        EXPECT_FALSE(HasStarted(pending_host_id_));
-      }));
-
-  // The pending prerender should start in the posted task after the outer task
-  // returns.
-  base::RunLoop().RunUntilIdle();
-  EXPECT_TRUE(HasStarted(pending_host_id_));
-  EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 0u);
+  ExpectPendingPrerenderStartsAsynchronouslyOnVisible();
 }
 
 // The posted task should check the visibility of the initiator again when it
@@ -681,6 +852,64 @@ TEST_F(PrerenderHostRegistryStartOnVisibleTest,
   ASSERT_TRUE(registry().FindNonReservedHostById(new_host_id));
   EXPECT_FALSE(HasStarted(new_host_id));
   EXPECT_EQ(registry().GetPendingPrerenderFrontForTesting(), new_host_id);
+}
+
+class CancelHostOnVisibleObserver : public WebContentsObserver {
+ public:
+  CancelHostOnVisibleObserver(WebContents* web_contents,
+                              PrerenderHostRegistry* registry,
+                              PrerenderHostId host_id)
+      : WebContentsObserver(web_contents),
+        registry_(registry),
+        host_id_(host_id) {}
+
+  void OnVisibilityChanged(Visibility visibility) override {
+    if (visibility == Visibility::VISIBLE) {
+      registry_->CancelHost(host_id_, PrerenderFinalStatus::kTriggerDestroyed);
+    }
+  }
+
+ private:
+  raw_ptr<PrerenderHostRegistry> registry_;
+  const PrerenderHostId host_id_;
+};
+
+TEST_F(PrerenderHostRegistryStartOnVisibleTest,
+       CancelHostInSameVisibilityNotification) {
+  ASSERT_NO_FATAL_FAILURE(QueuePendingPrerenderInBackground());
+
+  CancelHostOnVisibleObserver observer(contents(), &registry(), ready_host_id_);
+  ExpectPendingPrerenderStartsAsynchronouslyOnVisible();
+  EXPECT_FALSE(registry().FindNonReservedHostById(ready_host_id_));
+}
+
+TEST_F(PrerenderHostRegistryStartOnVisibleTest,
+       CancelRunningHostInSameVisibilityNotification) {
+  ASSERT_NO_FATAL_FAILURE(
+      QueuePendingPrerenderBehindRunningPrerenderInBackground());
+
+  CancelHostOnVisibleObserver observer(contents(), &registry(),
+                                       running_host_id_);
+  ExpectPendingPrerenderStartsAsynchronouslyOnVisible();
+  EXPECT_FALSE(registry().FindNonReservedHostById(running_host_id_));
+}
+
+TEST_F(PrerenderHostRegistryStartOnVisibleTest, CancelHostBeforeTaskRuns) {
+  ASSERT_NO_FATAL_FAILURE(QueuePendingPrerenderInBackground());
+
+  contents()->WasShown();
+  ASSERT_FALSE(HasStarted(pending_host_id_));
+  registry().CancelHost(ready_host_id_,
+                        PrerenderFinalStatus::kTriggerDestroyed);
+  EXPECT_FALSE(registry().FindNonReservedHostById(ready_host_id_));
+  EXPECT_FALSE(HasStarted(pending_host_id_));
+  EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 1u);
+  EXPECT_EQ(registry().GetPendingPrerenderFrontForTesting(), pending_host_id_);
+
+  // The pending prerender should start in the posted task.
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(HasStarted(pending_host_id_));
+  EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 0u);
 }
 
 // Destroying `WebContents`, and thus the registry, while the posted task is

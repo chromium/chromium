@@ -362,8 +362,7 @@ class CONTENT_EXPORT PrerenderHostRegistry : public WebContentsObserver,
 
   // Posts a task to start the pending prerender at the head of
   // `pending_prerenders_`, unless such a task is already scheduled. Called from
-  // `OnVisibilityChanged()`, where starting a navigation synchronously can run
-  // arbitrary code under the caller that changed the visibility.
+  // `OnVisibilityChanged()` and `CancelHosts()`.
   void StartPendingPrerenderingAsync();
 
   // Called by the task posted by `StartPendingPrerenderingAsync()`. Starts the
