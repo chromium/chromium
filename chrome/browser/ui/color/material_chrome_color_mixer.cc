@@ -61,19 +61,6 @@ void ApplyChromeSettingsRefresh2026ColorOverrides(ui::ColorMixer& mixer) {
 
   // Settings page colors.
   mixer[kColorSettingsWebuiPageBackground] = {ui::kColorSysSurface2};
-  mixer[kColorSettingsTitleText] = {ui::kColorSysOnSurface};
-  mixer[kColorSettingsSectionBackground] = {ui::kColorSysBase};
-  mixer[kColorSettingsRowBackgroundHovered] = {ui::GetResultingPaintColor(
-      ui::kColorSysStateHover, kColorSettingsSectionBackground)};
-  mixer[kColorSettingsRowBackgroundActive] = {ui::GetResultingPaintColor(
-      ui::kColorSysStatePressed, kColorSettingsSectionBackground)};
-  mixer[kColorSettingsNavMenuItemBackground] = {ui::kColorSysTonalContainer};
-  mixer[kColorSettingsNavMenuItemForeground] = {ui::kColorSysOnSurface};
-  mixer[kColorSettingsNavMenuItemForegroundSelected] = {
-      ui::kColorSysOnTonalContainer};
-  mixer[kColorSettingsNavMenuItemIcon] = {ui::kColorSysOnSurfaceSubtle};
-  mixer[kColorToolbarSearchFieldTextColor] = {ui::kColorSysOnSurfaceSubtle};
-  mixer[kColorSettingsColumnedSectionBackground] = {ui::kColorSysBaseContainer};
 }
 
 }  // namespace
@@ -170,6 +157,23 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
 
   // Settings info card colors.
   mixer[kColorSettingsInfoCardBackground] = {ui::kColorSysBaseContainer};
+
+  // Settings Refresh 2026 colors.
+  // These must stay above `ShouldApplyChromeMaterialOverrides()` so themed
+  // profiles do not fall back to placeholder colors.
+  mixer[kColorSettingsTitleText] = {ui::kColorSysOnSurface};
+  mixer[kColorSettingsSectionBackground] = {ui::kColorSysBase};
+  mixer[kColorSettingsRowBackgroundHovered] = {ui::GetResultingPaintColor(
+      ui::kColorSysStateHover, kColorSettingsSectionBackground)};
+  mixer[kColorSettingsRowBackgroundActive] = {ui::GetResultingPaintColor(
+      ui::kColorSysStatePressed, kColorSettingsSectionBackground)};
+  mixer[kColorSettingsNavMenuItemBackground] = {ui::kColorSysTonalContainer};
+  mixer[kColorSettingsNavMenuItemForeground] = {ui::kColorSysOnSurface};
+  mixer[kColorSettingsNavMenuItemForegroundSelected] = {
+      ui::kColorSysOnTonalContainer};
+  mixer[kColorSettingsNavMenuItemIcon] = {ui::kColorSysOnSurfaceSubtle};
+  mixer[kColorToolbarSearchFieldTextColor] = {ui::kColorSysOnSurfaceSubtle};
+  mixer[kColorSettingsColumnedSectionBackground] = {ui::kColorSysBaseContainer};
 
   // Lens overlay colors.
   mixer[kColorLensOverlayToastBackground] = {ui::kColorSysInverseSurface};
@@ -398,11 +402,6 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
   mixer[kColorHistoryEmbeddingsImageBackgroundGradientStart] = {
       ui::kColorSysGradientPrimary};
 
-  // Settings Refresh 2026 colors.
-  // These must stay above `ShouldApplyChromeMaterialOverrides()` so Settings
-  // does not fall back to placeholder colors under custom themes.
-  ApplyChromeSettingsRefresh2026ColorOverrides(mixer);
-
   if (!ShouldApplyChromeMaterialOverrides(key)) {
     return;
   }
@@ -586,4 +585,5 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
       ui::kColorGlicTabUnderline3};
 
   ApplyChromeRefresh2026ColorOverrides(mixer);
+  ApplyChromeSettingsRefresh2026ColorOverrides(mixer);
 }
