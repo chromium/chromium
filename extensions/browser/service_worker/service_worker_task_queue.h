@@ -19,7 +19,6 @@
 #include "base/unguessable_token.h"
 #include "base/version.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "content/public/browser/service_worker_context.h"
 #include "content/public/browser/service_worker_context_observer.h"
 #include "content/public/common/child_process_id.h"
 #include "extensions/browser/lazy_context_id.h"
@@ -34,6 +33,7 @@
 
 namespace content {
 class BrowserContext;
+class ServiceWorkerContext;
 struct ServiceWorkerRunningInfo;
 }
 

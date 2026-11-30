@@ -12,7 +12,6 @@
 #include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "content/public/browser/site_instance.h"
 #include "content/public/common/child_process_id.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/features/feature.h"
@@ -20,6 +19,7 @@
 
 namespace content {
 class BrowserContext;
+class RenderProcessHost;
 }  // namespace content
 
 namespace extensions {

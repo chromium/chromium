@@ -15,6 +15,8 @@
 #include "components/permissions/permission_prompt_decision.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
 #include "content/public/browser/permission_result.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/child_process_id.h"
 #include "extensions/buildflags/buildflags.h"
 

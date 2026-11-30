@@ -14,8 +14,9 @@
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 
 namespace content {
-struct MediaStreamRequest;
+class RenderFrameHost;
 class WebContents;
+struct MediaStreamRequest;
 }  // namespace content
 
 namespace url {
