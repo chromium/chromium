@@ -17,10 +17,9 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 
 /**
- * {@link MonotonicObservableSupplier} for {@link Profile} that updates each time the profile of the current
- * tab model changes, e.g. if the current tab model switches to/from incognito. Like {@link
- * MonotonicObservableSupplier}, this class must only be accessed from a single
- * thread.
+ * {@link MonotonicObservableSupplier} for {@link Profile} that updates each time the profile of the
+ * current tab model changes, e.g. if the current tab model switches to/from incognito. Like {@link
+ * MonotonicObservableSupplier}, this class must only be accessed from a single thread.
  */
 @NullMarked
 public class TabModelSelectorProfileSupplier
