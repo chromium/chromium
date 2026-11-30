@@ -587,10 +587,15 @@ favicon_base::FaviconID FaviconDatabase::GetFaviconIDForFaviconURL(
     return icon_id;
   }
 
-  // Check existing mappings to see if any are for the same origin.
+  // Check existing non-redirect mappings to see if any are for the same origin.
+  // TODO(crbug.com/566103586): Avoid scanning all mappings for `icon_id` in C++
+  // (e.g. via SQL range bounds on `page_url` similar to
+  // FindBestPageURLForHost()).
   sql::Statement statement(db_.GetCachedStatement(
-      SQL_FROM_HERE, "SELECT page_url FROM icon_mapping WHERE icon_id=?"));
+      SQL_FROM_HERE,
+      "SELECT page_url FROM icon_mapping WHERE icon_id=? AND page_url_type=?"));
   statement.BindInt64(0, icon_id);
+  statement.BindInt(1, ToPersistedPageUrlType(PageUrlType::kRegular));
   while (statement.Step()) {
     const auto candidate_origin =
         url::Origin::Create(GURL(statement.ColumnStringView(0)));

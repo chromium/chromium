@@ -1546,6 +1546,15 @@ TEST_F(FaviconDatabaseTest, GetFaviconIDForFaviconURLOriginFilter) {
       db.GetFaviconIDForFaviconURL(kIconUrl1, favicon_base::IconType::kFavicon,
                                    url::Origin::Create(kPageUrl3));
   ASSERT_EQ(0, icon_id_found);
+
+  // Mapping `kPageUrl3` as `PageUrlType::kRedirect` to `icon_id` should NOT
+  // allow `GetFaviconIDForFaviconURL` to match `icon_id` for `kPageUrl3`'s
+  // origin.
+  EXPECT_NE(0, db.AddIconMapping(kPageUrl3, icon_id, PageUrlType::kRedirect));
+  icon_id_found =
+      db.GetFaviconIDForFaviconURL(kIconUrl1, favicon_base::IconType::kFavicon,
+                                   url::Origin::Create(kPageUrl3));
+  EXPECT_EQ(0, icon_id_found);
 }
 
 }  // namespace favicon

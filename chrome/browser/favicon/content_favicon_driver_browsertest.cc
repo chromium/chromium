@@ -1167,6 +1167,97 @@ IN_PROC_BROWSER_TEST_F(ContentFaviconDriverTest, CrossOriginCacheHTTP) {
   EXPECT_FALSE(url_loader_interceptor.did_bypass_cache(icon_url));
 }
 
+// Test that a cross-origin redirect from b.com to a.com associates the favicon
+// with the redirecting URL on b.com, but does not allow b.com to clone that
+// redirect mapping via history.replaceState() or reuse a.com's cached favicon
+// without fetching it.
+IN_PROC_BROWSER_TEST_F(ContentFaviconDriverTest,
+                       CrossOriginCacheHTTPWithRedirect) {
+  const char kNoContentPath[] = "/nocontent";
+  const char kReplaceStatePath[] = "/replace_to_redirect.html";
+  embedded_test_server()->RegisterRequestHandler(
+      base::BindRepeating(&NoContentResponseHandler, kNoContentPath));
+  embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
+      [](const std::string& path, const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        GURL request_url = request.GetURL();
+        if (request_url.path() != path) {
+          return nullptr;
+        }
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("text/html");
+        response->set_content(
+            "<html><head><link rel='icon' href='/nocontent'>"
+            "<script>history.replaceState('', '', decodeURIComponent("
+            "location.search.slice(1)));</script></head><body></body></html>");
+        return response;
+      },
+      kReplaceStatePath));
+
+  ASSERT_TRUE(embedded_test_server()->Start());
+  TestURLLoaderInterceptor url_loader_interceptor;
+  GURL icon_url = embedded_test_server()->GetURL("a.com", "/favicon/icon.png");
+  GURL url_a = embedded_test_server()->GetURL(
+      "a.com", "/favicon/page_with_favicon_by_url.html?url=" + icon_url.spec());
+  GURL redirect_url_b = embedded_test_server()->GetURL(
+      "b.com", "/server-redirect?" + url_a.spec());
+  GURL replace_state_url_b = embedded_test_server()->GetURL(
+      "b.com",
+      std::string(kReplaceStatePath) + "?" + redirect_url_b.PathForRequest());
+  GURL url_b = embedded_test_server()->GetURL(
+      "b.com", "/favicon/page_with_favicon_by_url.html?url=" + icon_url.spec());
+
+  // 1. Navigate to `redirect_url_b` on b.com, which 302-redirects to `url_a` on
+  // a.com and populates the favicon cache.
+  {
+    PendingTaskWaiter waiter(web_contents());
+    waiter.AlsoRequireUrl(url_a);
+    ui_test_utils::NavigateToURLWithDisposition(
+        browser(), redirect_url_b,
+        ui::mojom::WindowOpenDisposition::kCurrentTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+    waiter.Wait();
+  }
+  EXPECT_TRUE(url_loader_interceptor.was_loaded(icon_url));
+  EXPECT_NE(nullptr,
+            GetFaviconForPageURL(url_a, favicon_base::IconType::kFavicon)
+                .bitmap_data);
+  EXPECT_NE(nullptr, GetFaviconForPageURL(redirect_url_b,
+                                          favicon_base::IconType::kFavicon)
+                         .bitmap_data);
+  url_loader_interceptor.Reset();
+
+  // 2. Navigate to a page on b.com that calls history.replaceState() to
+  // `redirect_url_b` before onload. Because `redirect_url_b` only has a
+  // redirect mapping, it must not be cloned onto `replace_state_url_b`.
+  {
+    PendingTaskWaiter waiter(web_contents());
+    waiter.AlsoRequireUrl(redirect_url_b);
+    ui_test_utils::NavigateToURLWithDisposition(
+        browser(), replace_state_url_b,
+        ui::mojom::WindowOpenDisposition::kCurrentTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+    waiter.Wait();
+  }
+  EXPECT_EQ(nullptr, GetFaviconForPageURL(replace_state_url_b,
+                                          favicon_base::IconType::kFavicon)
+                         .bitmap_data);
+  url_loader_interceptor.Reset();
+
+  // 3. Visiting `url_b` on b.com should not reuse the cached favicon from
+  // a.com despite the redirect mapping on `redirect_url_b`.
+  {
+    PendingTaskWaiter waiter(web_contents());
+    ui_test_utils::NavigateToURLWithDisposition(
+        browser(), url_b, ui::mojom::WindowOpenDisposition::kCurrentTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+    waiter.Wait();
+  }
+  EXPECT_TRUE(url_loader_interceptor.was_loaded(icon_url));
+  EXPECT_FALSE(url_loader_interceptor.did_bypass_cache(icon_url));
+}
+
 // Test that different origins share the underlying favicon cache over https.
 IN_PROC_BROWSER_TEST_F(ContentFaviconDriverTest, CrossOriginCacheHTTPS) {
   net::EmbeddedTestServer ssl_server(net::EmbeddedTestServer::TYPE_HTTPS);

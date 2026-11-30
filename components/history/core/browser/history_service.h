@@ -1043,10 +1043,10 @@ class HistoryService : public KeyedService,
 
   // Maps `page_urls` to the favicon at `icon_url` if there is an entry in the
   // database for `icon_url` and `icon_type`. This occurs when there is a
-  // mapping from a different page URL to `icon_url`. The favicon bitmaps whose
-  // edge sizes most closely match `desired_sizes` from the favicons which were
-  // just mapped to `page_urls` are returned. If `desired_sizes` has a '0'
-  // entry, the largest favicon bitmap is returned.
+  // regular (non-redirect) mapping from a same-origin page URL to `icon_url`.
+  // The favicon bitmaps whose edge sizes most closely match `desired_sizes`
+  // from the favicons which were just mapped to `page_urls` are returned. If
+  // `desired_sizes` has a '0' entry, the largest favicon bitmap is returned.
   base::CancelableTaskTracker::TaskId UpdateFaviconMappingsAndFetch(
       const base::flat_set<GURL>& page_urls,
       const GURL& icon_url,
@@ -1098,8 +1098,9 @@ class HistoryService : public KeyedService,
                    const std::vector<SkBitmap>& bitmaps);
 
   // Causes each page in `page_urls_to_write` to be associated to the same
-  // icon as the page `page_url_to_read` for icon types matching `icon_types`.
-  // No-op if `page_url_to_read` has no mappings for `icon_types`.
+  // icon as the page `page_url_to_read` for regular (non-redirect) mappings
+  // matching `icon_types`. No-op if `page_url_to_read` has no regular
+  // mappings for `icon_types`.
   void CloneFaviconMappingsForPages(
       const GURL& page_url_to_read,
       const favicon_base::IconTypeSet& icon_types,

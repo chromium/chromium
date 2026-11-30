@@ -210,6 +210,14 @@ TEST_F(FaviconBackendTest, CloneFaviconMappingsForPages) {
                                                 PageUrlType::kRedirect));
   EXPECT_TRUE(SingleIconMappingForPageURLExists(url3, IconType::kFavicon,
                                                 PageUrlType::kRegular));
+
+  // Cloning from a page that only has a redirect mapping (`url2`) should be a
+  // no-op and not create a regular mapping for `url4`.
+  const GURL url4("http://www.google.ca/other");
+  EXPECT_TRUE(
+      backend_->CloneFaviconMappingsForPages(url2, {IconType::kFavicon}, {url4})
+          .empty());
+  EXPECT_EQ(0u, NumIconMappingsForPageURL(url4, IconType::kFavicon));
 }
 
 // Test that SetFaviconMappingsForPageAndRedirects correctly updates icon
@@ -1465,6 +1473,56 @@ TEST_F(FaviconBackendTest, FaviconCacheWillNotLoadCrossOrigin) {
   icon_mappings.clear();
   EXPECT_FALSE(
       backend_->db()->GetIconMappingsForPageURL(page_url2, &icon_mappings));
+}
+
+// Test that a cross-origin redirect mapping does not cause
+// UpdateFaviconMappingsAndFetch to return results or promote the mapping to
+// kRegular, while fetching on the landing page's origin continues to work.
+TEST_F(FaviconBackendTest, FaviconCacheWillNotLoadCrossOriginRedirect) {
+  const GURL icon_url("http://www.google.com/favicon.ico");
+  const GURL page_url1("http://www.google.com/landing");
+  const GURL same_origin_redirect_url("http://www.google.com/redirect");
+  const GURL cross_origin_redirect_url("http://www.google.ca/redirect");
+  const GURL same_origin_other_url("http://www.google.com/other");
+  const GURL cross_origin_unmapped_url("http://www.google.ca/other");
+  std::vector<SkBitmap> bitmaps = {
+      gfx::test::CreateBitmap(kSmallEdgeSize, SK_ColorBLUE),
+      gfx::test::CreateBitmap(kLargeEdgeSize, SK_ColorRED)};
+
+  recent_redirects_.Put(page_url1,
+                        std::vector<GURL>{cross_origin_redirect_url,
+                                          same_origin_redirect_url, page_url1});
+  SetFavicons({page_url1}, IconType::kFavicon, icon_url, bitmaps);
+
+  EXPECT_TRUE(SingleIconMappingForPageURLExists(page_url1, IconType::kFavicon,
+                                                PageUrlType::kRegular));
+  EXPECT_TRUE(SingleIconMappingForPageURLExists(
+      same_origin_redirect_url, IconType::kFavicon, PageUrlType::kRedirect));
+  EXPECT_TRUE(SingleIconMappingForPageURLExists(
+      cross_origin_redirect_url, IconType::kFavicon, PageUrlType::kRedirect));
+
+  // Attempting to fetch the icon for URLs on the cross-origin redirect's
+  // origin should not return any results or modify database mappings (e.g.
+  // promote the redirect mapping to kRegular).
+  UpdateFaviconMappingsResult result = backend_->UpdateFaviconMappingsAndFetch(
+      {cross_origin_unmapped_url, cross_origin_redirect_url}, icon_url,
+      IconType::kFavicon, GetEdgeSizesSmallAndLarge());
+  EXPECT_TRUE(result.bitmap_results.empty());
+  EXPECT_TRUE(result.updated_page_urls.empty());
+  EXPECT_EQ(0u, NumIconMappingsForPageURL(cross_origin_unmapped_url,
+                                          IconType::kFavicon));
+  EXPECT_TRUE(SingleIconMappingForPageURLExists(
+      cross_origin_redirect_url, IconType::kFavicon, PageUrlType::kRedirect));
+
+  // Fetching on the landing page's origin should still succeed and create a
+  // regular mapping.
+  UpdateFaviconMappingsResult same_origin_result =
+      backend_->UpdateFaviconMappingsAndFetch({same_origin_other_url}, icon_url,
+                                              IconType::kFavicon,
+                                              GetEdgeSizesSmallAndLarge());
+  EXPECT_FALSE(same_origin_result.bitmap_results.empty());
+  EXPECT_TRUE(SingleIconMappingForPageURLExists(
+      same_origin_other_url, IconType::kFavicon, PageUrlType::kRegular));
 }
 
 }  // namespace favicon

@@ -79,7 +79,8 @@ class FaviconBackend {
   // Used by both UpdateFaviconMappingsAndFetch() and GetFavicon().
   // If there is a favicon stored in the database for `icon_url`, a mapping is
   // added to the database from each element in `page_urls` (and all redirects)
-  // to `icon_url`.
+  // to `icon_url`, provided a regular (`PageUrlType::kRegular`) mapping
+  // already exists for the same origin.
   UpdateFaviconMappingsResult UpdateFaviconMappingsAndFetch(
       const base::flat_set<GURL>& page_urls,
       const GURL& icon_url,
@@ -110,8 +111,9 @@ class FaviconBackend {
                                 FaviconBitmapType bitmap_type);
 
   // Causes each page in `page_urls_to_write` to be associated to the same
-  // icon as the page `page_url_to_read` for icon types matching `icon_types`.
-  // No-op if `page_url_to_read` has no mappings for `icon_types`.
+  // icon as the page `page_url_to_read` for regular (`PageUrlType::kRegular`)
+  // mappings matching `icon_types`. No-op if `page_url_to_read` has no regular
+  // mappings for `icon_types`.
   // Returns the set of page urls that were updated, which may be empty.
   std::set<GURL> CloneFaviconMappingsForPages(
       const GURL& page_url_to_read,
