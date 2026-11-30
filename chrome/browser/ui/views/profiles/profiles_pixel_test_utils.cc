@@ -112,9 +112,10 @@ AccountInfo SignInWithAccount(
       can_show_history_sync_opt_ins_without_minor_mode_restrictions));
 
   // Set account image
-  SimulateAccountImageFetch(identity_manager, base_account_info.GetAccountId(),
-                            "GAIA_IMAGE_URL_WITH_SIZE",
-                            gfx::Image(gfx::test::CreatePlatformImage()));
+  SimulateAccountImageFetch(
+      identity_manager, base_account_info.GetAccountId(),
+      "GAIA_IMAGE_URL_WITH_SIZE",
+      gfx::test::FromPlatformType(gfx::test::CreatePlatformImage()));
 
   AccountInfo account_info =
       identity_manager->FindExtendedAccountInfoByEmailAddress(email);

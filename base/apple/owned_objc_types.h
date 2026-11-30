@@ -17,6 +17,7 @@
 GENERATE_STRONG_OBJC_PROTOCOL(NSAccessibility)
 GENERATE_STRONG_OBJC_TYPE(NSCursor)
 GENERATE_STRONG_OBJC_TYPE(NSEvent)
+GENERATE_STRONG_OBJC_TYPE(NSImage)
 #elif BUILDFLAG(IS_IOS)
 // UIAccessibility is an informal protocol on NSObject, so create an owning type
 // for NSObject specifically for use in accessibility. Do not use this type for
@@ -25,6 +26,7 @@ GENERATE_STRONG_OBJC_TYPE(NSEvent)
 // for advice on how to mix C++ and Objective-C in the Chromium project.
 GENERATE_STRONG_OBJC_TYPE(NSObject)
 GENERATE_STRONG_OBJC_TYPE(UIEvent)
+GENERATE_STRONG_OBJC_TYPE(UIImage)
 #if BUILDFLAG(USE_BLINK)
 #if BUILDFLAG(IS_IOS_TVOS)
 GENERATE_STRONG_OBJC_TYPE(UIPress)

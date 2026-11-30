@@ -11,11 +11,7 @@
 
 using NSSize = CGSize;
 
-#ifdef __OBJC__
 @class NSImage;
-#else
-class NSImage;
-#endif
 
 namespace gfx {
 class ImageSkia;
@@ -28,10 +24,6 @@ COMPONENT_EXPORT(GFX)
 gfx::ImageSkia ImageSkiaFromResizedNSImage(NSImage* image, NSSize size);
 
 // Converts to NSImage from ImageSkia. Uses the sRGB color space.
-COMPONENT_EXPORT(GFX)
-NSImage* NSImageFromImageSkia(const gfx::ImageSkia& image_skia);
-
-// Converts to NSImage from given ImageSkia.
 COMPONENT_EXPORT(GFX)
 NSImage* NSImageFromImageSkia(const gfx::ImageSkia& image_skia);
 

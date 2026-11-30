@@ -15,9 +15,6 @@
 @class UIColor;
 @class UIImage;
 @class NSData;
-#else
-// TODO(crbug.com/40264240): Remove this.
-class UIImage;
 #endif
 
 namespace skia {
@@ -27,13 +24,12 @@ SK_API SkBitmap CGImageToSkBitmap(CGImageRef image,
                                   CGSize size,
                                   bool is_opaque);
 
+#ifdef __OBJC__
+
 // Given an SkBitmap and a color space, return an autoreleased UIImage.
-// TODO(crbug.com/40264240): Restrict this to Objective-C callers.
 SK_API UIImage* SkBitmapToUIImageWithColorSpace(const SkBitmap& skia_bitmap,
                                                 CGFloat scale,
                                                 CGColorSpaceRef color_space);
-
-#ifdef __OBJC__
 
 // Decodes all image representations inside the data into a vector of SkBitmaps.
 // Returns a vector of all the successfully decoded representations or an empty

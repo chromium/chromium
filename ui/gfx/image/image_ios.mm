@@ -2,18 +2,27 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "ui/gfx/image/image_platform.h"
+#include "ui/gfx/image/image.h"
 
-#include <stddef.h>
 #import <UIKit/UIKit.h>
+#include <stddef.h>
 
 #include <cmath>
 #include <limits>
+#include <memory>
+#include <utility>
+#include <vector>
 
+#include "base/apple/scoped_cftyperef.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/logging.h"
+#include "base/memory/ref_counted_memory.h"
+#include "base/notreached.h"
 #include "ui/base/resource/resource_scale_factor.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_internal.h"
+#include "ui/gfx/image/image_platform.h"
 #include "ui/gfx/image/image_png_rep.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
@@ -52,6 +61,43 @@ UIImage* CreateUIImageFromImagePNGRep(const gfx::ImagePNGRep& image_png_rep) {
   NSData* data = [NSData dataWithBytes:png->front() length:png->size()];
   UIImage* image = [[UIImage alloc] initWithData:data scale:scale];
   return image ? image : CreateErrorUIImage(scale);
+}
+
+scoped_refptr<base::RefCountedMemory> Get1xPNGBytesFromUIImage(
+    UIImage* uiimage) {
+  DCHECK(uiimage);
+  NSData* data = UIImagePNGRepresentation(uiimage);
+
+  if (data.length == 0) {
+    return nullptr;
+  }
+
+  scoped_refptr<base::RefCountedBytes> png_bytes(new base::RefCountedBytes());
+  png_bytes->as_vector().resize(data.length);
+  [data getBytes:&png_bytes->as_vector().at(0) length:data.length];
+  return png_bytes;
+}
+
+UIImage* UIImageFromPNG(const std::vector<gfx::ImagePNGRep>& image_png_reps) {
+  const float ideal_scale = ui::GetScaleForMaxSupportedResourceScaleFactor();
+
+  if (image_png_reps.empty()) {
+    return CreateErrorUIImage(ideal_scale);
+  }
+
+  // Find best match for |ideal_scale|.
+  float smallest_diff = std::numeric_limits<float>::max();
+  size_t closest_index = 0u;
+  for (size_t i = 0; i < image_png_reps.size(); ++i) {
+    const float scale = image_png_reps[i].scale;
+    const float diff = std::abs(ideal_scale - scale);
+    if (diff < smallest_diff) {
+      smallest_diff = diff;
+      closest_index = i;
+    }
+  }
+
+  return CreateUIImageFromImagePNGRep(image_png_reps[closest_index]);
 }
 
 }  // namespace
@@ -97,41 +143,13 @@ ImageRepCocoaTouch* ImageRep::AsImageRepCocoaTouch() {
       static_cast<const ImageRep*>(this)->AsImageRepCocoaTouch());
 }
 
-scoped_refptr<base::RefCountedMemory> Get1xPNGBytesFromUIImage(
-    UIImage* uiimage) {
-  DCHECK(uiimage);
-  NSData* data = UIImagePNGRepresentation(uiimage);
-
-  if (data.length == 0) {
-    return nullptr;
-  }
-
-  scoped_refptr<base::RefCountedBytes> png_bytes(
-      new base::RefCountedBytes());
-  png_bytes->as_vector().resize(data.length);
-  [data getBytes:&png_bytes->as_vector().at(0) length:data.length];
-  return png_bytes;
+scoped_refptr<base::RefCountedMemory> Get1xPNGBytesFromImageRepCocoaTouch(
+    const ImageRepCocoaTouch* image_rep) {
+  return Get1xPNGBytesFromUIImage(image_rep->image());
 }
 
-UIImage* UIImageFromPNG(const std::vector<gfx::ImagePNGRep>& image_png_reps) {
-  const float ideal_scale = ui::GetScaleForMaxSupportedResourceScaleFactor();
-
-  if (image_png_reps.empty())
-    return CreateErrorUIImage(ideal_scale);
-
-  // Find best match for |ideal_scale|.
-  float smallest_diff = std::numeric_limits<float>::max();
-  size_t closest_index = 0u;
-  for (size_t i = 0; i < image_png_reps.size(); ++i) {
-    const float scale = image_png_reps[i].scale;
-    const float diff = std::abs(ideal_scale - scale);
-    if (diff < smallest_diff) {
-      smallest_diff = diff;
-      closest_index = i;
-    }
-  }
-
-  return CreateUIImageFromImagePNGRep(image_png_reps[closest_index]);
+ImageSkia ImageSkiaFromImageRepCocoaTouch(const ImageRepCocoaTouch* image_rep) {
+  return ImageSkiaFromUIImage(image_rep->image());
 }
 
 scoped_refptr<base::RefCountedMemory> Get1xPNGBytesFromImageSkia(
@@ -164,14 +182,6 @@ ImageSkia ImageSkiaFromPNG(
   return image_skia;
 }
 
-UIImage* UIImageOfImageRepCocoaTouch(const ImageRepCocoaTouch* image_rep) {
-  return image_rep->image();
-}
-
-std::unique_ptr<ImageRep> MakeImageRepCocoaTouch(UIImage* image) {
-  return std::make_unique<internal::ImageRepCocoaTouch>(image);
-}
-
 }  // namespace internal
 
 Image::Image(UIImage* image) {
@@ -179,6 +189,34 @@ Image::Image(UIImage* image) {
     storage_ = new internal::ImageStorage(Image::kImageRepCocoaTouch);
     AddRepresentation(std::make_unique<internal::ImageRepCocoaTouch>(image));
   }
+}
+
+UIImage* Image::ToUIImage() const {
+  const internal::ImageRep* rep = GetRepresentation(kImageRepCocoaTouch, false);
+  if (!rep) {
+    std::unique_ptr<internal::ImageRep> scoped_rep;
+    switch (DefaultRepresentationType()) {
+      case kImageRepPNG: {
+        const internal::ImageRepPNG* png_rep =
+            GetRepresentation(kImageRepPNG, true)->AsImageRepPNG();
+        scoped_rep = std::make_unique<internal::ImageRepCocoaTouch>(
+            UIImageFromPNG(png_rep->image_reps()));
+        break;
+      }
+      case kImageRepSkia: {
+        const internal::ImageRepSkia* skia_rep =
+            GetRepresentation(kImageRepSkia, true)->AsImageRepSkia();
+        UIImage* image = UIImageFromImageSkia(*skia_rep->image());
+        scoped_rep = std::make_unique<internal::ImageRepCocoaTouch>(image);
+        break;
+      }
+      default:
+        NOTREACHED();
+    }
+    CHECK(scoped_rep);
+    rep = AddRepresentation(std::move(scoped_rep));
+  }
+  return rep->AsImageRepCocoaTouch()->image();
 }
 
 }  // namespace gfx

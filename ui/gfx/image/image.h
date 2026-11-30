@@ -70,13 +70,13 @@ class COMPONENT_EXPORT(GFX) Image {
   // representation.
   explicit Image(const ImageSkia& image);
 
+#if __OBJC__
 #if BUILDFLAG(IS_IOS)
-  // Retains |image|.
   explicit Image(UIImage* image);
 #elif BUILDFLAG(IS_MAC)
-  // Retains |image|.
   explicit Image(NSImage* image);
 #endif
+#endif  // __OBJC__
 
   // Initializes a new Image by AddRef()ing |other|'s internal storage.
   Image(const Image& other);
@@ -119,11 +119,13 @@ class COMPONENT_EXPORT(GFX) Image {
   // the Image. Must only be called if IsEmpty() is false.
   const SkBitmap* ToSkBitmap() const;
   const ImageSkia* ToImageSkia() const;
+#if __OBJC__
 #if BUILDFLAG(IS_IOS)
   UIImage* ToUIImage() const;
 #elif BUILDFLAG(IS_MAC)
   NSImage* ToNSImage() const;
 #endif
+#endif  // __OBJC__
 
   // Returns the raw PNG-encoded data for the bitmap at 1x. If the data is
   // unavailable, either because the image has no data for 1x or because it is
@@ -138,10 +140,12 @@ class COMPONENT_EXPORT(GFX) Image {
   // image is empty.
   ImageSkia AsImageSkia() const;
 
-  // Same as ToNSImage(), but returns nil if this image is empty.
+#if __OBJC__
 #if BUILDFLAG(IS_MAC)
+  // Same as ToNSImage(), but returns nil if this image is empty.
   NSImage* AsNSImage() const;
 #endif
+#endif  // __OBJC__
 
   // Inspects the representations map to see if the given type exists.
   bool HasRepresentation(RepresentationType type) const;

@@ -10,10 +10,15 @@
 
 #include <map>
 #include <memory>
+#include <optional>
+#include <vector>
 
 #include "base/memory/ref_counted.h"
 #include "build/build_config.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image.h"
+#include "ui/gfx/image/image_png_rep.h"
+#include "ui/gfx/image/image_skia.h"
 
 #if BUILDFLAG(IS_MAC)
 #include <CoreGraphics/CoreGraphics.h>
@@ -65,6 +70,49 @@ class ImageRep {
 
  private:
   Image::RepresentationType type_;
+};
+
+class ImageRepPNG final : public ImageRep {
+ public:
+  ImageRepPNG();
+  explicit ImageRepPNG(const std::vector<ImagePNGRep>& image_png_reps);
+
+  ImageRepPNG(const ImageRepPNG&) = delete;
+  ImageRepPNG& operator=(const ImageRepPNG&) = delete;
+
+  ~ImageRepPNG() override;
+
+  int Width() const override;
+  int Height() const override;
+  gfx::Size Size() const override;
+
+  const std::vector<ImagePNGRep>& image_reps() const { return image_png_reps_; }
+
+ private:
+  std::vector<ImagePNGRep> image_png_reps_;
+
+  // Cached to avoid having to parse the raw data multiple times.
+  mutable std::optional<gfx::Size> size_cache_;
+};
+
+class ImageRepSkia final : public ImageRep {
+ public:
+  explicit ImageRepSkia(ImageSkia image);
+
+  ImageRepSkia(const ImageRepSkia&) = delete;
+  ImageRepSkia& operator=(const ImageRepSkia&) = delete;
+
+  ~ImageRepSkia() override;
+
+  int Width() const override;
+  int Height() const override;
+  gfx::Size Size() const override;
+
+  const ImageSkia* image() const { return &image_; }
+  ImageSkia* image() { return &image_; }
+
+ private:
+  ImageSkia image_;
 };
 
 // The Storage class acts similarly to the pixels in a SkBitmap: the Image

@@ -6,31 +6,75 @@
 
 #import <CoreGraphics/CoreGraphics.h>
 
+#include "base/apple/owned_objc.h"
 #include "base/apple/scoped_cftyperef.h"
 #include "base/bit_cast.h"
 #include "build/build_config.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 
 #if BUILDFLAG(IS_MAC)
 #import <AppKit/AppKit.h>
+
+#include "skia/ext/skia_utils_mac.h"
 #elif BUILDFLAG(IS_IOS)
 #import <UIKit/UIKit.h>
+
+#include "skia/ext/skia_utils_ios.h"
+#include "ui/base/resource/resource_scale_factor.h"
 #endif
 
 namespace gfx::test {
+
+PlatformImage CreatePlatformImage() {
+  SkBitmap bitmap(CreateBitmap(25, 25));
+#if BUILDFLAG(IS_IOS)
+  const float scale = ui::GetScaleForMaxSupportedResourceScaleFactor();
+
+  if (scale > 1.0) {
+    // Always create a 25pt x 25pt image.
+    const int size = static_cast<int>(25 * scale);
+    bitmap = CreateBitmap(size, size);
+  }
+
+  base::apple::ScopedCFTypeRef<CGColorSpaceRef> color_space(
+      CGColorSpaceCreateDeviceRGB());
+  UIImage* image =
+      skia::SkBitmapToUIImageWithColorSpace(bitmap, scale, color_space.get());
+  return base::apple::OwnedUIImage(image);
+#elif BUILDFLAG(IS_MAC)
+  NSImage* image = skia::SkBitmapToNSImage(bitmap);
+  return base::apple::OwnedNSImage(image);
+#endif
+}
+
+PlatformImage ToPlatformType(const gfx::Image& image) {
+#if BUILDFLAG(IS_IOS)
+  return base::apple::OwnedUIImage(image.ToUIImage());
+#elif BUILDFLAG(IS_MAC)
+  return base::apple::OwnedNSImage(image.ToNSImage());
+#endif
+}
+
+gfx::Image FromPlatformType(PlatformImage image) {
+  return gfx::Image(image.Get());
+}
 
 // The |x| and |y| coordinates are interpreted as scale-independent on the Mac
 // and on iOS.
 SkColor GetPlatformImageColor(PlatformImage image, int x, int y) {
 #if BUILDFLAG(IS_MAC)
-  CGImageRef image_ref = [image CGImageForProposedRect:nil
-                                               context:nil
-                                                 hints:nil];
+  NSImage* ns_image = image.Get();
+  CGImageRef image_ref = [ns_image CGImageForProposedRect:nil
+                                                  context:nil
+                                                    hints:nil];
   CGRect target_pixel =
-      CGRectMake(x * CGImageGetWidth(image_ref) / image.size.width,
-                 y * CGImageGetHeight(image_ref) / image.size.height, 1, 1);
+      CGRectMake(x * CGImageGetWidth(image_ref) / ns_image.size.width,
+                 y * CGImageGetHeight(image_ref) / ns_image.size.height, 1, 1);
 #elif BUILDFLAG(IS_IOS)
-  CGImageRef image_ref = image.CGImage;
-  CGRect target_pixel = CGRectMake(x * image.scale, y * image.scale, 1, 1);
+  UIImage* ui_image = image.Get();
+  CGImageRef image_ref = ui_image.CGImage;
+  CGRect target_pixel =
+      CGRectMake(x * ui_image.scale, y * ui_image.scale, 1, 1);
 #endif
 
   // Start by extracting the target pixel into a 1x1 CGImage.

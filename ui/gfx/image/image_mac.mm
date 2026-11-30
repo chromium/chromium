@@ -5,13 +5,22 @@
 #import <AppKit/AppKit.h>
 #include <stddef.h>
 
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/logging.h"
+#include "base/memory/ref_counted_memory.h"
+#include "base/notreached.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_internal.h"
 #include "ui/gfx/image/image_platform.h"
 #include "ui/gfx/image/image_png_rep.h"
+#include "ui/gfx/image/image_skia_util_mac.h"
 
 namespace {
 
@@ -25,6 +34,36 @@ NSImage* GetErrorNSImage() {
                    NSRectFill(rect);
                    return YES;
                  }];
+}
+
+NSImage* NSImageFromPNG(const std::vector<gfx::ImagePNGRep>& image_png_reps) {
+  if (image_png_reps.empty()) {
+    LOG(ERROR) << "Unable to decode PNG.";
+    return GetErrorNSImage();
+  }
+
+  NSImage* image;
+  for (const auto& image_png_rep : image_png_reps) {
+    scoped_refptr<base::RefCountedMemory> png = image_png_rep.raw_data;
+    CHECK(png.get());
+    NSData* ns_data = [[NSData alloc] initWithBytes:png->front()
+                                             length:png->size()];
+    NSBitmapImageRep* ns_image_rep =
+        [[NSBitmapImageRep alloc] initWithData:ns_data];
+    if (!ns_image_rep) {
+      LOG(ERROR) << "Unable to decode PNG at " << image_png_rep.scale << ".";
+      return GetErrorNSImage();
+    }
+    if (!image) {
+      float scale = image_png_rep.scale;
+      NSSize image_size = NSMakeSize(ns_image_rep.pixelsWide / scale,
+                                     ns_image_rep.pixelsHigh / scale);
+      image = [[NSImage alloc] initWithSize:image_size];
+    }
+    [image addRepresentation:ns_image_rep];
+  }
+
+  return image;
 }
 
 }  // namespace
@@ -70,8 +109,9 @@ ImageRepCocoa* ImageRep::AsImageRepCocoa() {
       static_cast<const ImageRep*>(this)->AsImageRepCocoa());
 }
 
-scoped_refptr<base::RefCountedMemory> Get1xPNGBytesFromNSImage(
-    NSImage* nsimage) {
+scoped_refptr<base::RefCountedMemory> Get1xPNGBytesFromImageRepCocoa(
+    const ImageRepCocoa* image_rep) {
+  NSImage* nsimage = image_rep->image();
   DCHECK(nsimage);
 
   // This function is to get the 1x bytes, so explicitly specify an identity
@@ -98,42 +138,8 @@ scoped_refptr<base::RefCountedMemory> Get1xPNGBytesFromNSImage(
   return refcounted_bytes;
 }
 
-NSImage* NSImageFromPNG(const std::vector<gfx::ImagePNGRep>& image_png_reps) {
-  if (image_png_reps.empty()) {
-    LOG(ERROR) << "Unable to decode PNG.";
-    return GetErrorNSImage();
-  }
-
-  NSImage* image;
-  for (const auto& image_png_rep : image_png_reps) {
-    scoped_refptr<base::RefCountedMemory> png = image_png_rep.raw_data;
-    CHECK(png.get());
-    NSData* ns_data = [[NSData alloc] initWithBytes:png->front()
-                                             length:png->size()];
-    NSBitmapImageRep* ns_image_rep =
-        [[NSBitmapImageRep alloc] initWithData:ns_data];
-    if (!ns_image_rep) {
-      LOG(ERROR) << "Unable to decode PNG at " << image_png_rep.scale << ".";
-      return GetErrorNSImage();
-    }
-    if (!image) {
-      float scale = image_png_rep.scale;
-      NSSize image_size = NSMakeSize(ns_image_rep.pixelsWide / scale,
-                                     ns_image_rep.pixelsHigh / scale);
-      image = [[NSImage alloc] initWithSize:image_size];
-    }
-    [image addRepresentation:ns_image_rep];
-  }
-
-  return image;
-}
-
-NSImage* NSImageOfImageRepCocoa(const ImageRepCocoa* image_rep) {
-  return image_rep->image();
-}
-
-std::unique_ptr<ImageRep> MakeImageRepCocoa(NSImage* image) {
-  return std::make_unique<internal::ImageRepCocoa>(image);
+ImageSkia ImageSkiaFromImageRepCocoa(const ImageRepCocoa* image_rep) {
+  return ImageSkiaFromNSImage(image_rep->image());
 }
 
 }  // namespace internal
@@ -143,6 +149,39 @@ Image::Image(NSImage* image) {
     storage_ = new internal::ImageStorage(Image::kImageRepCocoa);
     AddRepresentation(std::make_unique<internal::ImageRepCocoa>(image));
   }
+}
+
+NSImage* Image::ToNSImage() const {
+  const internal::ImageRep* rep = GetRepresentation(kImageRepCocoa, false);
+  if (!rep) {
+    std::unique_ptr<internal::ImageRep> scoped_rep;
+
+    switch (DefaultRepresentationType()) {
+      case kImageRepPNG: {
+        const internal::ImageRepPNG* png_rep =
+            GetRepresentation(kImageRepPNG, true)->AsImageRepPNG();
+        scoped_rep = std::make_unique<internal::ImageRepCocoa>(
+            NSImageFromPNG(png_rep->image_reps()));
+        break;
+      }
+      case kImageRepSkia: {
+        const internal::ImageRepSkia* skia_rep =
+            GetRepresentation(kImageRepSkia, true)->AsImageRepSkia();
+        NSImage* image = NSImageFromImageSkia(*skia_rep->image());
+        scoped_rep = std::make_unique<internal::ImageRepCocoa>(image);
+        break;
+      }
+      default:
+        NOTREACHED();
+    }
+    CHECK(scoped_rep);
+    rep = AddRepresentation(std::move(scoped_rep));
+  }
+  return rep->AsImageRepCocoa()->image();
+}
+
+NSImage* Image::AsNSImage() const {
+  return IsEmpty() ? nil : ToNSImage();
 }
 
 }  // namespace gfx

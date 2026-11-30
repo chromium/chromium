@@ -21,15 +21,6 @@
 #include "ui/gfx/image/image_skia_rep.h"
 #include "ui/gfx/test/sk_color_eq.h"
 
-#if BUILDFLAG(IS_IOS)
-#include "base/apple/scoped_cftyperef.h"
-#include "skia/ext/skia_utils_ios.h"
-#include "ui/base/resource/resource_scale_factor.h"
-#elif BUILDFLAG(IS_MAC)
-#include "base/mac/mac_util.h"
-#include "skia/ext/skia_utils_mac.h"
-#endif
-
 namespace gfx {
 namespace test {
 
@@ -191,29 +182,26 @@ bool IsEmpty(const gfx::Image& image) {
          (bmp.width() == 0 && bmp.height() == 0);
 }
 
+#if BUILDFLAG(IS_APPLE)
+// Defined in image_unittest_util_apple.mm.
+#else
 PlatformImage CreatePlatformImage() {
   SkBitmap bitmap(CreateBitmap(25, 25));
-#if BUILDFLAG(IS_IOS)
-  const float scale = ui::GetScaleForMaxSupportedResourceScaleFactor();
-
-  if (scale > 1.0) {
-    // Always create a 25pt x 25pt image.
-    const int size = static_cast<int>(25 * scale);
-    bitmap = CreateBitmap(size, size);
-  }
-
-  base::apple::ScopedCFTypeRef<CGColorSpaceRef> color_space(
-      CGColorSpaceCreateDeviceRGB());
-  UIImage* image =
-      skia::SkBitmapToUIImageWithColorSpace(bitmap, scale, color_space.get());
-  return image;
-#elif BUILDFLAG(IS_MAC)
-  NSImage* image = skia::SkBitmapToNSImage(bitmap);
-  return image;
-#else
   return gfx::ImageSkia::CreateFrom1xBitmap(bitmap);
-#endif
 }
+
+PlatformImage ToPlatformType(const gfx::Image& image) {
+  return image.AsImageSkia();
+}
+
+gfx::Image FromPlatformType(PlatformImage image) {
+  return gfx::Image(image);
+}
+
+SkColor GetPlatformImageColor(PlatformImage image, int x, int y) {
+  return image.bitmap()->getColor(x, y);
+}
+#endif
 
 gfx::Image::RepresentationType GetPlatformRepresentationType() {
 #if BUILDFLAG(IS_IOS)
@@ -225,33 +213,9 @@ gfx::Image::RepresentationType GetPlatformRepresentationType() {
 #endif
 }
 
-PlatformImage ToPlatformType(const gfx::Image& image) {
-#if BUILDFLAG(IS_IOS)
-  return image.ToUIImage();
-#elif BUILDFLAG(IS_MAC)
-  return image.ToNSImage();
-#else
-  return image.AsImageSkia();
-#endif
-}
-
 gfx::Image CopyViaPlatformType(const gfx::Image& image) {
-#if BUILDFLAG(IS_IOS)
-  return gfx::Image(image.ToUIImage());
-#elif BUILDFLAG(IS_MAC)
-  return gfx::Image(image.ToNSImage());
-#else
-  return gfx::Image(image.AsImageSkia());
-#endif
+  return FromPlatformType(ToPlatformType(image));
 }
-
-#if BUILDFLAG(IS_APPLE)
-// Defined in image_unittest_util_apple.mm.
-#else
-SkColor GetPlatformImageColor(PlatformImage image, int x, int y) {
-  return image.bitmap()->getColor(x, y);
-}
-#endif
 
 void CheckColors(SkColor color1, SkColor color2) {
   // Be tolerant of floating point rounding and lossy color space conversions.
@@ -264,7 +228,7 @@ void CheckIsTransparent(SkColor color) {
 
 bool IsPlatformImageValid(PlatformImage image) {
 #if BUILDFLAG(IS_APPLE)
-  return image != NULL;
+  return static_cast<bool>(image);
 #else
   return !image.isNull();
 #endif

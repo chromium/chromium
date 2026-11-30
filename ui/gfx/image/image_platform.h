@@ -11,52 +11,30 @@
 #ifndef UI_GFX_IMAGE_IMAGE_PLATFORM_H_
 #define UI_GFX_IMAGE_IMAGE_PLATFORM_H_
 
-#include <memory>
 #include <vector>
 
-#include "base/memory/ref_counted.h"
-#include "base/memory/ref_counted_memory.h"
+#include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
-#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_png_rep.h"
 #include "ui/gfx/image/image_skia.h"
 
-#if BUILDFLAG(IS_IOS)
-#include "base/apple/foundation_util.h"
-#include "ui/gfx/image/image_skia_util_ios.h"
-#elif BUILDFLAG(IS_MAC)
-#include "base/apple/foundation_util.h"
-#include "base/mac/mac_util.h"
-#include "ui/gfx/image/image_skia_util_mac.h"
-#endif
+namespace base {
+class RefCountedMemory;
+}
 
 namespace gfx::internal {
 
-class ImageRep;
 class ImageRepCocoa;
 class ImageRepCocoaTouch;
 
 #if BUILDFLAG(IS_IOS)
-scoped_refptr<base::RefCountedMemory> Get1xPNGBytesFromUIImage(
-    UIImage* uiimage);
-UIImage* UIImageFromPNG(const std::vector<ImagePNGRep>& image_png_reps);
-
-UIImage* UIImageOfImageRepCocoaTouch(const ImageRepCocoaTouch* image_rep);
-std::unique_ptr<ImageRep> MakeImageRepCocoaTouch(UIImage* image);
+scoped_refptr<base::RefCountedMemory> Get1xPNGBytesFromImageRepCocoaTouch(
+    const ImageRepCocoaTouch* image_rep);
+ImageSkia ImageSkiaFromImageRepCocoaTouch(const ImageRepCocoaTouch* image_rep);
 #elif BUILDFLAG(IS_MAC)
-scoped_refptr<base::RefCountedMemory> Get1xPNGBytesFromNSImage(
-    NSImage* nsimage);
-
-NSImage* NSImageFromPNG(const std::vector<ImagePNGRep>& image_png_reps);
-
-// TODO(crbug.com/40286491): Remove callers to this function.
-inline NSImage* NSImageFromPNG(const std::vector<ImagePNGRep>& image_png_reps,
-                               CGColorSpaceRef color_space) {
-  return NSImageFromPNG(image_png_reps);
-}
-
-NSImage* NSImageOfImageRepCocoa(const ImageRepCocoa* image_rep);
-std::unique_ptr<ImageRep> MakeImageRepCocoa(NSImage* image);
+scoped_refptr<base::RefCountedMemory> Get1xPNGBytesFromImageRepCocoa(
+    const ImageRepCocoa* image_rep);
+ImageSkia ImageSkiaFromImageRepCocoa(const ImageRepCocoa* image_rep);
 #endif
 
 ImageSkia ImageSkiaFromPNG(const std::vector<ImagePNGRep>& image_png_reps);

@@ -82,19 +82,10 @@ enum class CursorType;
 
 #if BUILDFLAG(IS_WIN)
 struct IAccessible;
-#elif BUILDFLAG(IS_IOS)
-#ifdef __OBJC__
-@class UIImage;
-#else
-class UIImage;
-#endif  // __OBJC__
 #elif BUILDFLAG(IS_MAC)
 #ifdef __OBJC__
-@class NSImage;
 @class NSView;
 @class NSWindow;
-#else
-class NSImage;
 #endif  // __OBJC__
 #endif
 

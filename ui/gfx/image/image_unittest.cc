@@ -19,16 +19,11 @@
 #include "ui/gfx/image/image_skia_rep.h"
 #include "ui/gfx/image/image_unittest_util.h"
 
-#if BUILDFLAG(IS_IOS)
-#include "base/apple/foundation_util.h"
-#include "skia/ext/skia_utils_ios.h"
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #include <CoreGraphics/CoreGraphics.h>
 
-#include "base/apple/foundation_util.h"
 #include "base/apple/scoped_cftyperef.h"
-#include "base/mac/mac_util.h"
-#include "skia/ext/skia_utils_mac.h"
+#include "base/logging.h"
 #endif
 
 namespace {
@@ -80,7 +75,7 @@ TEST_F(ImageTest, EmptyImage) {
 // Test constructing a gfx::Image from an empty PlatformImage.
 TEST_F(ImageTest, EmptyImageFromEmptyPlatformImage) {
 #if BUILDFLAG(IS_APPLE)
-  gfx::Image image1(nullptr);
+  gfx::Image image1(gt::FromPlatformType(gt::PlatformImage()));
   EXPECT_TRUE(image1.IsEmpty());
   EXPECT_EQ(0, image1.Width());
   EXPECT_EQ(0, image1.Height());
@@ -349,7 +344,7 @@ TEST_F(ImageTest, MultiResolutionPNGToPlatform) {
 
 
 TEST_F(ImageTest, PlatformToPNGEncodeAndDecode) {
-  gfx::Image image(gt::CreatePlatformImage());
+  gfx::Image image(gt::FromPlatformType(gt::CreatePlatformImage()));
   scoped_refptr<base::RefCountedMemory> png_data = image.As1xPNGBytes();
   EXPECT_TRUE(png_data.get());
   EXPECT_TRUE(png_data->size());
@@ -386,7 +381,7 @@ TEST_F(ImageTest, PNGEncodeFromSkiaDecodeToPlatform) {
 
 TEST_F(ImageTest, PNGEncodeFromPlatformDecodeToSkia) {
   // Force the conversion sequence platform_type to png to skia.
-  gfx::Image from_platform(gt::CreatePlatformImage());
+  gfx::Image from_platform(gt::FromPlatformType(gt::CreatePlatformImage()));
   scoped_refptr<base::RefCountedMemory> png_bytes =
       from_platform.As1xPNGBytes();
   std::vector<gfx::ImagePNGRep> image_png_reps;
@@ -445,7 +440,7 @@ TEST_F(ImageTest, SkiaToPlatform) {
 }
 
 TEST_F(ImageTest, PlatformToSkia) {
-  gfx::Image image(gt::CreatePlatformImage());
+  gfx::Image image(gt::FromPlatformType(gt::CreatePlatformImage()));
   EXPECT_EQ(25, image.Width());
   EXPECT_EQ(25, image.Height());
   constexpr size_t kRepCount = kUsesSkiaNatively ? 1U : 2U;
@@ -468,7 +463,7 @@ TEST_F(ImageTest, PlatformToSkia) {
 }
 
 TEST_F(ImageTest, PlatformToPlatform) {
-  gfx::Image image(gt::CreatePlatformImage());
+  gfx::Image image(gt::FromPlatformType(gt::CreatePlatformImage()));
   EXPECT_EQ(25, image.Width());
   EXPECT_EQ(25, image.Height());
   EXPECT_TRUE(gt::IsPlatformImageValid(gt::ToPlatformType(image)));
@@ -486,7 +481,7 @@ TEST_F(ImageTest, PlatformToPlatform) {
 }
 
 TEST_F(ImageTest, CheckSkiaColor) {
-  gfx::Image image(gt::CreatePlatformImage());
+  gfx::Image image(gt::FromPlatformType(gt::CreatePlatformImage()));
 
   const SkBitmap* bitmap = image.ToSkBitmap();
   gt::CheckColors(bitmap->getColor(10, 10), SK_ColorGREEN);
@@ -600,7 +595,7 @@ TEST_F(ImageTest, Copy) {
 }
 
 TEST_F(ImageTest, Assign) {
-  gfx::Image image1(gt::CreatePlatformImage());
+  gfx::Image image1(gt::FromPlatformType(gt::CreatePlatformImage()));
   EXPECT_EQ(25, image1.Width());
   EXPECT_EQ(25, image1.Height());
   // Assignment must be on a separate line to the declaration in order to test
@@ -634,7 +629,7 @@ TEST_F(ImageTest, Move) {
 }
 
 TEST_F(ImageTest, MoveAssign) {
-  gfx::Image image1(gt::CreatePlatformImage());
+  gfx::Image image1(gt::FromPlatformType(gt::CreatePlatformImage()));
   EXPECT_EQ(25, image1.Width());
   EXPECT_EQ(25, image1.Height());
   // Assignment must be on a separate line to the declaration in order to test

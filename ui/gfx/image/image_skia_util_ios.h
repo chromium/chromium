@@ -7,11 +7,7 @@
 
 #include "base/component_export.h"
 
-#ifdef __OBJC__
 @class UIImage;
-#else
-class UIImage;
-#endif
 
 namespace gfx {
 class ImageSkia;

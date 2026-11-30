@@ -22,9 +22,6 @@ using NSSize = CGSize;
 @class NSImage;
 @class NSImageRep;
 @class NSColor;
-#else
-// TODO(crbug.com/40264240): Remove this.
-class NSImage;
 #endif
 
 namespace skia {
@@ -47,6 +44,9 @@ SK_API SkColor CGColorRefToSkColor(CGColorRef color);
 SK_API base::apple::ScopedCFTypeRef<CGColorRef> CGColorCreateFromSkColor(
     SkColor color);
 
+// Converts a CGImage to a SkBitmap.
+SK_API SkBitmap CGImageToSkBitmap(CGImageRef image);
+
 #ifdef __OBJC__
 
 // Converts NSColor to ARGB. Returns raw rgb values and does no colorspace
@@ -59,13 +59,6 @@ SK_API NSColor* SkColorToCalibratedNSColor(SkColor color);
 SK_API NSColor* SkColorToDeviceNSColor(SkColor color);
 SK_API NSColor* SkColorToSRGBNSColor(SkColor color);
 
-#endif  // __OBJC__
-
-// Converts a CGImage to a SkBitmap.
-SK_API SkBitmap CGImageToSkBitmap(CGImageRef image);
-
-#ifdef __OBJC__
-
 // Draws an NSImage with a given size into a SkBitmap.
 SK_API SkBitmap NSImageToSkBitmap(NSImage* image, bool is_opaque);
 
@@ -77,11 +70,10 @@ SK_API SkBitmap NSImageRepToSkBitmap(NSImageRep* image,
 // Given an SkBitmap, return an autoreleased NSBitmapImageRep.
 SK_API NSBitmapImageRep* SkBitmapToNSBitmapImageRep(const SkBitmap& skiaBitmap);
 
-#endif  // __OBJC__
-
 // Given an SkBitmap and a color space, return an autoreleased NSImage.
-// TODO(crbug.com/40264240): Restrict this to Objective-C callers.
 SK_API NSImage* SkBitmapToNSImage(const SkBitmap& icon);
+
+#endif  // __OBJC__
 
 }  // namespace skia
 

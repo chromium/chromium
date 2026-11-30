@@ -8,6 +8,7 @@
 
 #import <cmath>
 
+#import "base/apple/owned_objc.h"
 #import "base/apple/scoped_cftyperef.h"
 #import "base/functional/bind.h"
 #import "base/path_service.h"
@@ -168,11 +169,13 @@ TEST_F(WebStateTest, Snapshot) {
         int pixel_y = (snapshot.size.height / 2);
         // Test a pixel on the left (red) side.
         gfx::test::CheckColors(
-            gfx::test::GetPlatformImageColor(snapshot, red_pixel_x, pixel_y),
+            gfx::test::GetPlatformImageColor(
+                base::apple::OwnedUIImage(snapshot), red_pixel_x, pixel_y),
             SK_ColorRED);
         // Test a pixel on the right (white) side.
         gfx::test::CheckColors(
-            gfx::test::GetPlatformImageColor(snapshot, white_pixel_x, pixel_y),
+            gfx::test::GetPlatformImageColor(
+                base::apple::OwnedUIImage(snapshot), white_pixel_x, pixel_y),
             SK_ColorWHITE);
         snapshot_complete = true;
       }));
@@ -313,9 +316,11 @@ TEST_F(WebStateTest, CreatePdfRendersRequestedDocumentRect) {
         CGContextDrawPDFPage(cg_context, page);
       }];
   ASSERT_TRUE(image);
-  gfx::test::CheckColors(gfx::test::GetPlatformImageColor(image, 50, 50),
+  gfx::test::CheckColors(gfx::test::GetPlatformImageColor(
+                             base::apple::OwnedUIImage(image), 50, 50),
                          SK_ColorRED);
-  gfx::test::CheckColors(gfx::test::GetPlatformImageColor(image, 150, 150),
+  gfx::test::CheckColors(gfx::test::GetPlatformImageColor(
+                             base::apple::OwnedUIImage(image), 150, 150),
                          SK_ColorWHITE);
 }
 

@@ -48,7 +48,7 @@ TEST_F(AutofillImageFetcherImplTest, ResolveCardArtImage) {
   // For this test, we mimic this by creating a UIImage of scale 1 directly,
   // then making sure that ResolveImage re-scales it to the mocked screen scale
   // set on the AutofillImageFetcherImpl.
-  UIImage* input_image = gfx::test::CreatePlatformImage();
+  UIImage* input_image = gfx::test::CreatePlatformImage().Get();
   input_image = [UIImage imageWithCGImage:[input_image CGImage]
                                     scale:1
                               orientation:input_image.imageOrientation];

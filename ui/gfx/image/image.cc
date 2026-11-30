@@ -22,151 +22,7 @@
 #include "ui/gfx/image/image_png_rep.h"
 #include "ui/gfx/image/image_skia.h"
 
-#if BUILDFLAG(IS_IOS)
-#include "base/apple/foundation_util.h"
-#include "ui/gfx/image/image_skia_util_ios.h"
-#elif BUILDFLAG(IS_MAC)
-#include "base/apple/foundation_util.h"
-#include "base/mac/mac_util.h"
-#include "ui/gfx/image/image_skia_util_mac.h"
-#endif
-
 namespace gfx {
-
-namespace internal {
-
-ImageRep::ImageRep(Image::RepresentationType rep) : type_(rep) {}
-
-ImageRep::~ImageRep() = default;
-
-const ImageRepPNG* ImageRep::AsImageRepPNG() const {
-  CHECK_EQ(type_, Image::kImageRepPNG);
-  return reinterpret_cast<const ImageRepPNG*>(this);
-}
-ImageRepPNG* ImageRep::AsImageRepPNG() {
-  return const_cast<ImageRepPNG*>(
-      static_cast<const ImageRep*>(this)->AsImageRepPNG());
-}
-
-const ImageRepSkia* ImageRep::AsImageRepSkia() const {
-  CHECK_EQ(type_, Image::kImageRepSkia);
-  return reinterpret_cast<const ImageRepSkia*>(this);
-}
-ImageRepSkia* ImageRep::AsImageRepSkia() {
-  return const_cast<ImageRepSkia*>(
-      static_cast<const ImageRep*>(this)->AsImageRepSkia());
-}
-
-class ImageRepPNG final : public ImageRep {
- public:
-  ImageRepPNG() : ImageRep(Image::kImageRepPNG) {
-  }
-
-  explicit ImageRepPNG(const std::vector<ImagePNGRep>& image_png_reps)
-      : ImageRep(Image::kImageRepPNG), image_png_reps_(image_png_reps) {}
-
-  ImageRepPNG(const ImageRepPNG&) = delete;
-  ImageRepPNG& operator=(const ImageRepPNG&) = delete;
-
-  ~ImageRepPNG() override = default;
-
-  int Width() const override { return Size().width(); }
-
-  int Height() const override { return Size().height(); }
-
-  gfx::Size Size() const override {
-    // Read the PNG data to get the image size, caching it.
-    if (!size_cache_) {
-      for (const auto& it : image_reps()) {
-        if (it.scale == 1.0f) {
-          size_cache_ = it.Size();
-          return *size_cache_;
-        }
-      }
-      size_cache_ = gfx::Size();
-    }
-
-    return *size_cache_;
-  }
-
-  const std::vector<ImagePNGRep>& image_reps() const { return image_png_reps_; }
-
- private:
-  std::vector<ImagePNGRep> image_png_reps_;
-
-  // Cached to avoid having to parse the raw data multiple times.
-  mutable std::optional<gfx::Size> size_cache_;
-};
-
-class ImageRepSkia final : public ImageRep {
- public:
-  explicit ImageRepSkia(ImageSkia image)
-      : ImageRep(Image::kImageRepSkia), image_(image) {}
-
-  ImageRepSkia(const ImageRepSkia&) = delete;
-  ImageRepSkia& operator=(const ImageRepSkia&) = delete;
-
-  ~ImageRepSkia() override = default;
-
-  int Width() const override { return image_.width(); }
-
-  int Height() const override { return image_.height(); }
-
-  gfx::Size Size() const override { return image_.size(); }
-
-  const ImageSkia* image() const { return &image_; }
-  ImageSkia* image() { return &image_; }
-
- private:
-  ImageSkia image_;
-};
-
-ImageStorage::ImageStorage(Image::RepresentationType default_type)
-    : default_representation_type_(default_type) {}
-
-ImageStorage::~ImageStorage() = default;
-
-Image::RepresentationType ImageStorage::default_representation_type() const {
-  DCHECK(IsOnValidSequence());
-  return default_representation_type_;
-}
-
-bool ImageStorage::HasRepresentation(Image::RepresentationType type) const {
-  DCHECK(IsOnValidSequence());
-  return representations_.count(type) != 0;
-}
-
-size_t ImageStorage::RepresentationCount() const {
-  DCHECK(IsOnValidSequence());
-  return representations_.size();
-}
-
-const ImageRep* ImageStorage::GetRepresentation(
-    Image::RepresentationType rep_type,
-    bool must_exist) const {
-  DCHECK(IsOnValidSequence());
-  auto it = representations_.find(rep_type);
-  if (it == representations_.end()) {
-    CHECK(!must_exist);
-    return nullptr;
-  }
-  return it->second.get();
-}
-
-const ImageRep* ImageStorage::AddRepresentation(
-    std::unique_ptr<ImageRep> rep) const {
-  DCHECK(IsOnValidSequence());
-  Image::RepresentationType type = rep->type();
-  auto result = representations_.emplace(type, std::move(rep));
-
-  // insert should not fail (implies that there was already a representation
-  // of that type in the map).
-  CHECK(result.second) << "type was already in map.";
-
-  return result.first->second.get();
-}
-
-}  // namespace internal
 
   // |storage_| is null for empty Images.
 Image::Image() = default;
@@ -254,7 +110,7 @@ const ImageSkia* Image::ToImageSkia() const {
             GetRepresentation(kImageRepCocoaTouch, true)
                 ->AsImageRepCocoaTouch();
         scoped_rep = std::make_unique<internal::ImageRepSkia>(
-            ImageSkiaFromUIImage(UIImageOfImageRepCocoaTouch(native_rep)));
+            internal::ImageSkiaFromImageRepCocoaTouch(native_rep));
         break;
       }
 #elif BUILDFLAG(IS_MAC)
@@ -262,7 +118,7 @@ const ImageSkia* Image::ToImageSkia() const {
         const internal::ImageRepCocoa* native_rep =
             GetRepresentation(kImageRepCocoa, true)->AsImageRepCocoa();
         scoped_rep = std::make_unique<internal::ImageRepSkia>(
-            ImageSkiaFromNSImage(NSImageOfImageRepCocoa(native_rep)));
+            internal::ImageSkiaFromImageRepCocoa(native_rep));
         break;
       }
 #endif
@@ -274,65 +130,6 @@ const ImageSkia* Image::ToImageSkia() const {
   }
   return rep->AsImageRepSkia()->image();
 }
-
-#if BUILDFLAG(IS_IOS)
-UIImage* Image::ToUIImage() const {
-  const internal::ImageRep* rep = GetRepresentation(kImageRepCocoaTouch, false);
-  if (!rep) {
-    std::unique_ptr<internal::ImageRep> scoped_rep;
-    switch (DefaultRepresentationType()) {
-      case kImageRepPNG: {
-        const internal::ImageRepPNG* png_rep =
-            GetRepresentation(kImageRepPNG, true)->AsImageRepPNG();
-        scoped_rep = internal::MakeImageRepCocoaTouch(
-            internal::UIImageFromPNG(png_rep->image_reps()));
-        break;
-      }
-      case kImageRepSkia: {
-        const internal::ImageRepSkia* skia_rep =
-            GetRepresentation(kImageRepSkia, true)->AsImageRepSkia();
-        UIImage* image = UIImageFromImageSkia(*skia_rep->image());
-        scoped_rep = internal::MakeImageRepCocoaTouch(image);
-        break;
-      }
-      default:
-        NOTREACHED();
-    }
-    CHECK(scoped_rep);
-    rep = AddRepresentation(std::move(scoped_rep));
-  }
-  return UIImageOfImageRepCocoaTouch(rep->AsImageRepCocoaTouch());
-}
-#elif BUILDFLAG(IS_MAC)
-NSImage* Image::ToNSImage() const {
-  const internal::ImageRep* rep = GetRepresentation(kImageRepCocoa, false);
-  if (!rep) {
-    std::unique_ptr<internal::ImageRep> scoped_rep;
-
-    switch (DefaultRepresentationType()) {
-      case kImageRepPNG: {
-        const internal::ImageRepPNG* png_rep =
-            GetRepresentation(kImageRepPNG, true)->AsImageRepPNG();
-        scoped_rep = internal::MakeImageRepCocoa(
-            internal::NSImageFromPNG(png_rep->image_reps()));
-        break;
-      }
-      case kImageRepSkia: {
-        const internal::ImageRepSkia* skia_rep =
-            GetRepresentation(kImageRepSkia, true)->AsImageRepSkia();
-        NSImage* image = NSImageFromImageSkia(*skia_rep->image());
-        scoped_rep = internal::MakeImageRepCocoa(image);
-        break;
-      }
-      default:
-        NOTREACHED();
-    }
-    CHECK(scoped_rep);
-    rep = AddRepresentation(std::move(scoped_rep));
-  }
-  return NSImageOfImageRepCocoa(rep->AsImageRepCocoa());
-}
-#endif
 
 scoped_refptr<base::RefCountedMemory> Image::As1xPNGBytes() const {
   if (IsEmpty())
@@ -356,16 +153,15 @@ scoped_refptr<base::RefCountedMemory> Image::As1xPNGBytes() const {
     case kImageRepCocoaTouch: {
       const internal::ImageRepCocoaTouch* cocoa_touch_rep =
           GetRepresentation(kImageRepCocoaTouch, true)->AsImageRepCocoaTouch();
-      png_bytes = internal::Get1xPNGBytesFromUIImage(
-          internal::UIImageOfImageRepCocoaTouch(cocoa_touch_rep));
+      png_bytes =
+          internal::Get1xPNGBytesFromImageRepCocoaTouch(cocoa_touch_rep);
       break;
     }
 #elif BUILDFLAG(IS_MAC)
     case kImageRepCocoa: {
       const internal::ImageRepCocoa* cocoa_rep =
           GetRepresentation(kImageRepCocoa, true)->AsImageRepCocoa();
-      png_bytes = internal::Get1xPNGBytesFromNSImage(
-          internal::NSImageOfImageRepCocoa(cocoa_rep));
+      png_bytes = internal::Get1xPNGBytesFromImageRepCocoa(cocoa_rep);
       break;
     }
 #endif
@@ -405,12 +201,6 @@ SkBitmap Image::AsBitmap() const {
 ImageSkia Image::AsImageSkia() const {
   return IsEmpty() ? ImageSkia() : *ToImageSkia();
 }
-
-#if BUILDFLAG(IS_MAC)
-NSImage* Image::AsNSImage() const {
-  return IsEmpty() ? nil : ToNSImage();
-}
-#endif
 
 bool Image::HasRepresentation(RepresentationType type) const {
   return storage() && storage()->HasRepresentation(type);

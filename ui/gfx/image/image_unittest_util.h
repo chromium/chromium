@@ -15,15 +15,20 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/image/image.h"
 
-namespace gfx {
-namespace test {
+#if BUILDFLAG(IS_APPLE)
+#include "base/apple/owned_objc.h"
+#endif
 
+namespace gfx::test {
+
+// For Mac/iOS, use wrapped owning types to allow test code to be
+// cross-platform.
 #if BUILDFLAG(IS_IOS)
-typedef UIImage* PlatformImage;
+using PlatformImage = base::apple::OwnedUIImage;
 #elif BUILDFLAG(IS_MAC)
-typedef NSImage* PlatformImage;
+using PlatformImage = base::apple::OwnedNSImage;
 #else
-typedef gfx::ImageSkia PlatformImage;
+using PlatformImage = gfx::ImageSkia;
 #endif
 
 // Create a bitmap of `size`x`size` and color `color`.
@@ -107,6 +112,7 @@ PlatformImage CreatePlatformImage();
 gfx::Image::RepresentationType GetPlatformRepresentationType();
 
 PlatformImage ToPlatformType(const gfx::Image& image);
+gfx::Image FromPlatformType(PlatformImage image);
 gfx::Image CopyViaPlatformType(const gfx::Image& image);
 
 SkColor GetPlatformImageColor(PlatformImage image, int x, int y);
@@ -117,7 +123,6 @@ bool IsPlatformImageValid(PlatformImage image);
 
 bool PlatformImagesEqual(PlatformImage image1, PlatformImage image2);
 
-}  // namespace test
-}  // namespace gfx
+}  // namespace gfx::test
 
 #endif  // UI_GFX_IMAGE_IMAGE_UNITTEST_UTIL_H_
