@@ -669,7 +669,7 @@ UnexportableKeyProviderApple::GetAllKeysSlowly() {
           .application_tag_prefix =
               base::SysNSStringToUTF8(objc_storage_->application_tag_),
       }),
-      [](OSStatus) { return std::nullopt; });
+      std::nullopt);
 
   // Fetch the `SecKeyRef`s only for the matches, by looking each one up by its
   // label and tag. The keychain can't filter on a tag prefix, so the query
@@ -694,7 +694,7 @@ UnexportableKeyProviderApple::GetAllKeysSlowly() {
                          .wrapped_key = label,
                          .return_ref = true,
                      }),
-                     [](OSStatus) { return std::nullopt; });
+                     std::nullopt);
 
     // Copies of the key with other tags share its label, see
     // `FromWrappedKeySlowlyImpl()`. The tag in the query rules them out, unless

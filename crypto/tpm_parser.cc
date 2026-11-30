@@ -363,7 +363,7 @@ SignatureErrorOr<void> VerifySignature(
   // 2. Import public key
   ASSIGN_OR_RETURN(auto public_key,
                    keypair::PublicKey::FromSubjectPublicKeyInfo(spki),
-                   [] { return SignatureError::kInvalidPublicKey; });
+                   base::unexpected(SignatureError::kInvalidPublicKey));
 
   // 3. Verify signature
   switch (raw_sig.sig_alg) {

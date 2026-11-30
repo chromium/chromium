@@ -393,9 +393,8 @@ internal::WinMldsaSupport ProbeMldsaSupport(ProviderType provider_type,
   // name and the raw public key.
   // https://learn.microsoft.com/en-us/windows/win32/seccng/bcrypt/ns-bcrypt-bcrypt_pqdsa_key_blob
   ASSIGN_OR_RETURN(const std::vector<uint8_t> blob,
-                   ExportKey(key.get(), BCRYPT_PQDSA_PUBLIC_BLOB), [](auto) {
-                     return WinMldsaSupport::kPublicKeyExportFailed;
-                   });
+                   ExportKey(key.get(), BCRYPT_PQDSA_PUBLIC_BLOB),
+                   WinMldsaSupport::kPublicKeyExportFailed);
   base::SpanReader reader(base::span{blob});
   const auto header = reader.ReadNativeEndian<BCRYPT_PQDSA_KEY_BLOB>();
   if (!header || !reader.Skip(header->cbParameterSet)) {
@@ -404,7 +403,7 @@ internal::WinMldsaSupport ProbeMldsaSupport(ProviderType provider_type,
   ASSIGN_OR_RETURN(
       const keypair::PublicKey public_key,
       keypair::PublicKey::FromMldsa65PublicKey(reader.remaining_span()),
-      [] { return WinMldsaSupport::kPublicKeyExportFailed; });
+      WinMldsaSupport::kPublicKeyExportFailed);
 
   return sign::Verify(sign::MLDSA_65, public_key, message, signature)
              ? WinMldsaSupport::kSupported
@@ -413,8 +412,7 @@ internal::WinMldsaSupport ProbeMldsaSupport(ProviderType provider_type,
 
 std::optional<std::vector<uint8_t>> GetP256ECDSASPKI(NCRYPT_KEY_HANDLE key) {
   ASSIGN_OR_RETURN(const std::vector<uint8_t> pub_key,
-                   ExportKey(key, BCRYPT_ECCPUBLIC_BLOB),
-                   [](auto) { return std::nullopt; });
+                   ExportKey(key, BCRYPT_ECCPUBLIC_BLOB), std::nullopt);
 
   // The exported key is a `BCRYPT_ECCKEY_BLOB` followed by the bytes of the
   // public key itself.
@@ -450,8 +448,7 @@ std::optional<std::vector<uint8_t>> GetP256ECDSASPKI(NCRYPT_KEY_HANDLE key) {
 
 std::optional<std::vector<uint8_t>> GetRSASPKI(NCRYPT_KEY_HANDLE key) {
   ASSIGN_OR_RETURN(const std::vector<uint8_t> pub_key,
-                   ExportKey(key, BCRYPT_RSAPUBLIC_BLOB),
-                   [](auto) { return std::nullopt; });
+                   ExportKey(key, BCRYPT_RSAPUBLIC_BLOB), std::nullopt);
 
   // The exported key is a `BCRYPT_RSAKEY_BLOB` followed by the bytes of the
   // key itself.
@@ -1343,11 +1340,11 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
 
     ASSIGN_OR_RETURN(sign::SignatureKind algo,
                      GetBestSupported(provider.get(), acceptable_algorithms),
-                     [] { return nullptr; });
+                     nullptr);
 
     ASSIGN_OR_RETURN(KeyDetails key_details,
                      GenerateKeyImpl(provider.get(), algo, KeyUsage::kSigning),
-                     [] { return nullptr; });
+                     nullptr);
 
     switch (algo) {
       case sign::ECDSA_SHA256:
@@ -1402,7 +1399,7 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
 
     ASSIGN_OR_RETURN(sign::SignatureKind algo,
                      GetBestSupported(provider.get(), acceptable_algorithms),
-                     [] { return nullptr; });
+                     nullptr);
 
     switch (algo) {
       case sign::ECDSA_SHA256:
@@ -1445,7 +1442,7 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
                                       tpm::BuildCreateEcdsaAikCommand(
                                           kEccSrkHandle, hash_kind),
                                       kMaxTpmResponseSize, algo),
-                     [] { return nullptr; });
+                     nullptr);
 
     // 3. Parse the TPM2_Create response to extract the public and private key
     // areas, falling back to a transient SRK if the persistent one is missing.
@@ -1456,7 +1453,7 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
                                return CreateAikUnderTransientSrk(
                                    error, h_context, algo);
                              })),
-                     [] { return nullptr; });
+                     nullptr);
 
     // 4. Build a BCRYPT_OPAQUE_KEY_BLOB (PCP_KEY_BLOB_WIN8) from the
     // TPM2_Create output and import it to obtain a functional key handle.
@@ -1472,7 +1469,7 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
       sign::SignatureKind algo) {
     ASSIGN_OR_RETURN(KeyDetails key_details,
                      GenerateKeyImpl(provider, algo, KeyUsage::kAttestation),
-                     [] { return nullptr; });
+                     nullptr);
 
     return std::make_unique<AttestationKeyWin>(provider_type_,
                                                std::move(key_details));
@@ -1627,8 +1624,7 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
   std::unique_ptr<UnexportableSigningKey> FromWrappedSigningKeySlowly(
       base::span<const uint8_t> wrapped) override {
     ASSIGN_OR_RETURN(KeyDetails key,
-                     FromWrappedKeyImpl(wrapped, KeyUsage::kSigning),
-                     [] { return nullptr; });
+                     FromWrappedKeyImpl(wrapped, KeyUsage::kSigning), nullptr);
 
     switch (key.algo) {
       case sign::ECDSA_SHA256:
@@ -1645,7 +1641,7 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
       base::span<const uint8_t> wrapped) override {
     ASSIGN_OR_RETURN(KeyDetails key,
                      FromWrappedKeyImpl(wrapped, KeyUsage::kAttestation),
-                     [] { return nullptr; });
+                     nullptr);
 
     return std::make_unique<AttestationKeyWin>(provider_type_, std::move(key));
   }
