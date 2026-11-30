@@ -1,6 +1,1 @@
-monorail: {
-  component: "Platform>Apps>FileManager"
-}
-buganizer_public: {
-  component_id: 1456107
-}
+mixins: "//ui/file_manager/COMMON_METADATA"

@@ -1,6 +1,4 @@
-monorail: {
-  component: "Platform>Apps>FileManager"
-}
+team_email: "storage-dev@chromium.org"
 buganizer_public: {
-  component_id: 1456107
+  component_id: 1456307  # Chromium > Blink > Storage > FileSystem
 }
