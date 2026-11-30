@@ -1960,11 +1960,61 @@ WebGLRenderingContextWebGPUBase::getSupportedExtensions() {
   return {};
 }
 
-ScriptValue WebGLRenderingContextWebGPUBase::getTexParameter(ScriptState*,
-                                                             GLenum target,
-                                                             GLenum pname) {
-  NOTIMPLEMENTED();
-  return {};
+ScriptValue WebGLRenderingContextWebGPUBase::getTexParameter(
+    ScriptState* script_state,
+    GLenum target,
+    GLenum pname) {
+  if (IsLost()) {
+    return ScriptValue::CreateNull(script_state->GetIsolate());
+  }
+
+  // ANGLE validates target, texture binding, and pname for the current WebGL
+  // version and enabled extensions.
+  switch (pname) {
+    case GL_TEXTURE_MAG_FILTER:
+    case GL_TEXTURE_MIN_FILTER:
+    case GL_TEXTURE_WRAP_S:
+    case GL_TEXTURE_WRAP_T:
+    case GL_TEXTURE_WRAP_R:
+    case GL_TEXTURE_COMPARE_FUNC:
+    case GL_TEXTURE_COMPARE_MODE:
+    case GL_TEXTURE_IMMUTABLE_LEVELS:
+    case GL_DEPTH_STENCIL_TEXTURE_MODE: {
+      GLint value = 0;
+      RETURN_IF_GL_ERROR(GLFN(driver_, glGetTexParameterivRobustANGLE)(
+                             target, pname, 1, nullptr, &value),
+                         ScriptValue::CreateNull(script_state->GetIsolate()));
+      return WebGLAny(script_state, static_cast<GLenum>(value));
+    }
+    case GL_TEXTURE_BASE_LEVEL:
+    case GL_TEXTURE_MAX_LEVEL: {
+      GLint value = 0;
+      RETURN_IF_GL_ERROR(GLFN(driver_, glGetTexParameterivRobustANGLE)(
+                             target, pname, 1, nullptr, &value),
+                         ScriptValue::CreateNull(script_state->GetIsolate()));
+      return WebGLAny(script_state, value);
+    }
+    case GL_TEXTURE_IMMUTABLE_FORMAT: {
+      GLint value = 0;
+      RETURN_IF_GL_ERROR(GLFN(driver_, glGetTexParameterivRobustANGLE)(
+                             target, pname, 1, nullptr, &value),
+                         ScriptValue::CreateNull(script_state->GetIsolate()));
+      return WebGLAny(script_state, static_cast<bool>(value));
+    }
+    case GL_TEXTURE_MIN_LOD:
+    case GL_TEXTURE_MAX_LOD:
+    case GL_TEXTURE_MAX_ANISOTROPY_EXT: {
+      GLfloat value = 0.f;
+      RETURN_IF_GL_ERROR(GLFN(driver_, glGetTexParameterfvRobustANGLE)(
+                             target, pname, 1, nullptr, &value),
+                         ScriptValue::CreateNull(script_state->GetIsolate()));
+      return WebGLAny(script_state, value);
+    }
+    default:
+      InsertGLError(GL_INVALID_ENUM, "getTexParameter",
+                    "invalid parameter name");
+      return ScriptValue::CreateNull(script_state->GetIsolate());
+  }
 }
 
 ScriptValue WebGLRenderingContextWebGPUBase::getUniform(
