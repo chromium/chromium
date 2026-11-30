@@ -541,6 +541,7 @@
 <translation id="1594703455918849716">চেকআপ পৃষ্ঠায় যান</translation>
 <translation id="1596286373007273895">উপলভ্য</translation>
 <translation id="1596780725094407793">- সাবডোমেন অন্তর্ভুক্ত করে</translation>
+<translation id="1597359766734075461">আপনার ফোনে বুকমার্ক পান</translation>
 <translation id="1598163867407640634"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />-এর সাথে <ph name="SITE_ETLD_PLUS_ONE" /> ব্যবহার করুন</translation>
 <translation id="1598233202702788831">আপনার প্রশাসক দ্বারা আপডেট অক্ষম করা হয়েছে।</translation>
 <translation id="1598293830962835699">প্রয়োজন হলেই ঝটপট স্প্লিট ভিউ তৈরি করুন</translation>
@@ -2597,6 +2598,7 @@
 <translation id="3771721161825963003">ট্যাবগুলি উল্লম্বভাবে দেখুন</translation>
 <translation id="3771851622616482156">খোলা ট্যাবের সাইটগুলি সহ এই সাইট থেকে আপনাকে সাইন-আউট করে দেওয়া হবে</translation>
 <translation id="3772951945682043324">সম্প্রতি বন্ধ করা কোনও ট্যাব নেই</translation>
+<translation id="3775389358290351377">পরিষেবা প্রদানকারী পরিবর্তন করুন (ট্যাব কী)</translation>
 <translation id="3775432569830822555">SSL সার্ভার সার্টিফিকেট</translation>
 <translation id="3776508619697147021">একাধিক ফাইল অটোমেটিক ডাউনলোড করতে, সাইট অনুমতি চাইতে পারে</translation>
 <translation id="3776796446459804932">এই এক্সটেনশনটি 'Chrome ওয়েব স্টোরে'র নীতি লঙ্ঘন করে৷</translation>
@@ -3062,6 +3064,7 @@
 <translation id="429530814437327574">স্ট্যাক করা অবস্থায় দেখুন</translation>
 <translation id="4296632172536745000">এই সাইটের জন্য আপনার আসল পাসওয়ার্ডটি সর্বজনীনভাবে ডেটার নিরাপত্তা লঙ্ঘনের সময় দেখা গেছে। <ph name="DATE" />-এ আপনি <ph name="BRAND" />-কে আপনার হয়ে অটোমেটিক পাসওয়ার্ড পরিবর্তন করে দিতে বলেছিলেন।</translation>
 <translation id="42981349822642051">প্রসারিত করুন</translation>
+<translation id="4298381759837744019">সেটিংসে “<ph name="QUERY" />” সার্চ করুন</translation>
 <translation id="4298660926525614540">সরানো যায় এমন স্টোরেজের নাম</translation>
 <translation id="4299022904780065004">নতুন ছদ্মবেশী উইন্ডো</translation>
 <translation id="4301231341924904092">আমার জন্য এটি পরিবর্তন করুন</translation>
@@ -3237,6 +3240,7 @@
 <translation id="4490798467014431984">এই সাইটে এক্সটেনশনের অনুমতি নেই</translation>
 <translation id="4492265221907525667">নতুন এই পরীক্ষমূলক ফিচার ব্যবহার করতে, সাইন-ইন করুন।</translation>
 <translation id="449232563137139956">ইলাস্ট্রেশনের জন্য সাইট সাধারণত ছবি দেখায়, যেমন অনলাইন স্টোর অথবা খবরের নিবন্ধ সংক্রান্ত ছবি</translation>
+<translation id="4492544090316143330">আপনার ফোনে পাসওয়ার্ড পান</translation>
 <translation id="4493167769966437077">কখনই অনুবাদের অফার করে না এমন ভাষা থেকে <ph name="LANGUAGE_NAME" /> সরান</translation>
 <translation id="4495002167047709180"><ph name="SITE" />-এ এই এক্সটেনশনে অনুমতি দেবেন?</translation>
 <translation id="4500055235123625757">Gemini <ph name="LINK_BEGIN" />কিছু ওয়েবসাইটে<ph name="LINK_END" /> আপনার চালানো ভিডিও বা অডিও সম্পর্কে প্রশ্নের উত্তর দিতে পারে।</translation>
@@ -4301,6 +4305,7 @@
 <translation id="5689516760719285838">লোকেশন</translation>
 <translation id="568984110402742489">মতামত পাঠানো যাচ্ছে না</translation>
 <translation id="5691772641933328258">আঙ্গুলের ছাপ শনাক্ত করা যায়নি</translation>
+<translation id="5693100627879528952">সার্চ ইঞ্জিন ও সাইট সার্চ সেটিংস সম্পর্কে আরও জানুন</translation>
 <translation id="5693255400847650006">মাইক্রোফোন ব্যবহার করা হচ্ছে</translation>
 <translation id="5693806089748511108">আপনার স্কিল</translation>
 <translation id="5694689722959820210">ট্যাব গ্রুপ তৈরি করুন</translation>

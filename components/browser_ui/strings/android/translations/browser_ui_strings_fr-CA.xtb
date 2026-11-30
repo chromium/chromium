@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Autorisée • Approximative</translation>
 <translation id="1323433172918577554">Afficher plus</translation>
 <translation id="1333965224356556482">Ne pas autoriser les sites à accéder à votre position</translation>
+<translation id="1352358548984352201">Ajoutez des onglets, des images et plus encore comme contexte pour améliorer votre recherche</translation>
 <translation id="1369915414381695676">Le site <ph name="SITE_NAME" /> a été ajouté</translation>
 <translation id="1371239764779356792">Autoriser un site à enregistrer des données sur votre appareil</translation>
 <translation id="1383876407941801731">Rechercher</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Police : Sans Serif</translation>
 <translation id="1861244985839668297">Lorsque cette option est activée, les sites peuvent demander à utiliser des appareils HID. Lorsqu'elle est désactivée, les sites ne peuvent pas utiliser d'appareils HID.</translation>
 <translation id="1861262398884155592">Ce dossier est vide</translation>
+<translation id="1871213582159462941">Posez des questions sur une page ou une photo</translation>
 <translation id="1881806992065048905">Zone de contenu dans le bas de l'écran concernant l'apparence de la page Nouvel onglet</translation>
 <translation id="1887786770086287077">L'accès à la localisation est désactivé pour cet appareil. Activez-le dans les <ph name="BEGIN_LINK" />paramètres Android<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Les sites accèdent généralement aux fichiers et aux dossiers sur votre appareil pour proposer des fonctionnalités, comme la sauvegarde automatique de votre travail</translation>

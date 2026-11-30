@@ -2598,6 +2598,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3771721161825963003">Ipakita ang Mga Tab nang Patayo</translation>
 <translation id="3771851622616482156">Masa-sign out ka sa site na ito, pati na rin sa mga nakabukas na tab</translation>
 <translation id="3772951945682043324">Walang kamakailang isinarang tab</translation>
+<translation id="3775389358290351377">Lumipat ng provider (Tab)</translation>
 <translation id="3775432569830822555">SSL Server Certificate</translation>
 <translation id="3776508619697147021">Puwedeng hilingin ng mga site na awtomatikong mag-download ng maraming file</translation>
 <translation id="3776796446459804932">Lumalabag ang extension na ito sa patakaran ng Chrome Web Store.</translation>
@@ -3063,6 +3064,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="429530814437327574">Ipakita ang naka-stack</translation>
 <translation id="4296632172536745000">Nakita ang iyong orihinal na password para sa site na ito sa isang pampublikong breach sa data. Noong <ph name="DATE" />, hiniling mo sa <ph name="BRAND" /> na awtomatikong palitan ang password mo para sa iyo.</translation>
 <translation id="42981349822642051">Palawakin</translation>
+<translation id="4298381759837744019">Hanapin ang “<ph name="QUERY" />” sa mga setting</translation>
 <translation id="4298660926525614540">Mga Pangalan ng Naaalis na Storage</translation>
 <translation id="4299022904780065004">Bagong &amp;Incognito window</translation>
 <translation id="4301231341924904092">Palitan Ito para sa Akin</translation>
@@ -4302,6 +4304,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5689516760719285838">Lokasyon</translation>
 <translation id="568984110402742489">Hindi makapagpadala ng feedback</translation>
 <translation id="5691772641933328258">Hindi nakilala ang fingerprint</translation>
+<translation id="5693100627879528952">Matuto pa tungkol sa mga setting ng search engine at paghahanap sa site</translation>
 <translation id="5693255400847650006">Ginagamit ang mikropono</translation>
 <translation id="5693806089748511108">Mga skill mo</translation>
 <translation id="5694689722959820210">Gumawa ng grupo ng tab</translation>

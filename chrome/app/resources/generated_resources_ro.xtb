@@ -2583,6 +2583,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="3771721161825963003">Afișează filele pe verticală</translation>
 <translation id="3771851622616482156">Te vei deconecta de la acest site, inclusiv din filele deschise</translation>
 <translation id="3772951945682043324">Nu există file închise recent</translation>
+<translation id="3775389358290351377">Schimbă furnizorul (Tab)</translation>
 <translation id="3775432569830822555">Certificat de server SSL</translation>
 <translation id="3776508619697147021">Site-urile pot solicita permisiunea de a descărca automat mai multe fișiere</translation>
 <translation id="3776796446459804932">Această extensie încalcă politica Magazinului web Chrome.</translation>
@@ -3048,6 +3049,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="429530814437327574">Afișează în stivă</translation>
 <translation id="4296632172536745000">Parola inițială pentru acest site a fost găsită într-o încălcare a securității datelor publice. Pe <ph name="DATE" /> ai solicitat ca <ph name="BRAND" /> să-ți schimbe automat parola.</translation>
 <translation id="42981349822642051">Extinde</translation>
+<translation id="4298381759837744019">Caută „<ph name="QUERY" />” în setări</translation>
 <translation id="4298660926525614540">Nume de dispozitive de stocare amovibile</translation>
 <translation id="4299022904780065004">Fereastră nouă &amp;incognito</translation>
 <translation id="4301231341924904092">Schimb-o automat</translation>
@@ -4284,6 +4286,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="5689516760719285838">Locație</translation>
 <translation id="568984110402742489">Nu se poate trimite feedbackul</translation>
 <translation id="5691772641933328258">Amprenta nu a fost recunoscută</translation>
+<translation id="5693100627879528952">Află mai multe despre setările pentru motorul de căutare și căutarea pe site</translation>
 <translation id="5693255400847650006">Microfonul este în uz</translation>
 <translation id="5693806089748511108">Abilitățile tale</translation>
 <translation id="5694689722959820210">Creează un grup de file</translation>

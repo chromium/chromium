@@ -13,11 +13,13 @@
 <translation id="1807863182207623884">Ruby</translation>
 <translation id="1921351128855867012">Fast forward <ph name="NUMBER_OF_SECONDS" /> seconds</translation>
 <translation id="1984328900355667246">Playback unavailable</translation>
+<translation id="2009730553732772041">The content and URL of the page that you're on will be shared with Google to generate audio. You can update this choice in settings at any time.</translation>
 <translation id="2019727681730021602">Standard playback</translation>
 <translation id="2224347680315897176">Steady</translation>
 <translation id="2575502321843437554">Not engaging enough</translation>
 <translation id="2611765907167846862">Serene</translation>
 <translation id="3023502830214299618">Unfortunately, playback is unavailable for this page at this time. Please try again later.</translation>
+<translation id="3431227249425330101">To continue, let Chrome use page content for Listen to this page?</translation>
 <translation id="3493899379487634969">What went wrong?</translation>
 <translation id="3730775656877876887">Generating AI playback</translation>
 <translation id="3778044272390020426">Negative feedback options menu</translation>
@@ -55,6 +57,7 @@
 <translation id="6889157801232138307">'Listen to this page' player</translation>
 <translation id="7051308646573997571">Coral</translation>
 <translation id="7138678301420049075">Other</translation>
+<translation id="7161867604252594316">'Listen to this page' is off</translation>
 <translation id="7221920857098237570">Gentle</translation>
 <translation id="7237590978482584900">Breezy</translation>
 <translation id="7282547042039404307">Smooth</translation>

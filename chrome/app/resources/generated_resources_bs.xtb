@@ -2594,6 +2594,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="3771721161825963003">Prikaži kartice okomito</translation>
 <translation id="3771851622616482156">Odjavit ćete se s ove web lokacije, uključujući otvorene kartice</translation>
 <translation id="3772951945682043324">Nema nedavno zatvorenih kartica</translation>
+<translation id="3775389358290351377">Promijenite davatelja usluga (Tab)</translation>
 <translation id="3775432569830822555">Potvrda SSL servera</translation>
 <translation id="3776508619697147021">Web lokacije mogu tražiti da automatski preuzimaju više fajlova</translation>
 <translation id="3776796446459804932">Ova ekstenzija krši pravila Chrome Web trgovine.</translation>
@@ -3059,6 +3060,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="429530814437327574">Prikaži grupisano</translation>
 <translation id="4296632172536745000">Vaša prvobitna lozinka za ovu web lokaciju je pronađena u javnom narušavanju podataka. Zatražili ste <ph name="DATE" /> od brenda <ph name="BRAND" /> da automatski promijeni lozinku za vas.</translation>
 <translation id="42981349822642051">Proširi</translation>
+<translation id="4298381759837744019">Pretražite „<ph name="QUERY" />” u postavkama</translation>
 <translation id="4298660926525614540">Nazivi uklonjivih uređaja za pohranu</translation>
 <translation id="4299022904780065004">Novi &amp;anonimni prozor</translation>
 <translation id="4301231341924904092">Promijeni za mene</translation>
@@ -4297,6 +4299,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="5689516760719285838">Lokacija</translation>
 <translation id="568984110402742489">Nije moguće poslati povratne informacije</translation>
 <translation id="5691772641933328258">Otisak prsta nije prepoznat</translation>
+<translation id="5693100627879528952">Saznajte više o postavkama tražilice i pretraživanja web-lokacije</translation>
 <translation id="5693255400847650006">Mikrofon je u upotrebi</translation>
 <translation id="5693806089748511108">Vaše vještine</translation>
 <translation id="5694689722959820210">Kreirajte grupu kartica</translation>

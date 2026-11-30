@@ -75,6 +75,7 @@ Chromium потрібен доступ до Bluetooth. <ph name="IDS_SERIAL_DEVI
 <translation id="1820835682567584003">Chromium намагається <ph name="AUTHENTICATION_PURPOSE" /></translation>
 <translation id="1828328511398219809">Ви вже ввійшли в обліковий запис <ph name="EXISTING_USER" />. Щоб переглядати вебсторінки окремо, увійдіть у свій профіль у Chromium як <ph name="USER_EMAIL_ADDRESS" />. Ви також отримаєте доступ до розширень і інших даних із такого пристрою: <ph name="DEVICE" />.</translation>
 <translation id="183031085822326697">Коли ви наступного разу відкриєте Chromium на своєму пристрої <ph name="DEVICE_TYPE" />, з’явиться запит спробувати Менеджер паролів Google.</translation>
+<translation id="1833464938462854539">Щоб завжди мати доступ до сайтів у закладках, зіскануйте QR-код за допомогою камери телефона й увійдіть у Chromium.</translation>
 <translation id="1838374766361614909">Очистити поле пошуку</translation>
 <translation id="18552579716432081">Щоб видалити дані вебперегляду лише на цьому пристрої, але зберегти їх в обліковому записі Google, <ph name="BEGIN_LINK" />вийдіть із Chromium<ph name="END_LINK" />.</translation>
 <translation id="1857749206890802997">Завантажте Chromium на телефон, щоб створювати або відкривати нові групи вкладок, де б ви не були.</translation>
@@ -142,6 +143,7 @@ Chromium потрібен доступ до Bluetooth. <ph name="IDS_SERIAL_DEVI
 <translation id="2425157128016763890">Натисніть кнопку "Підсумувати" й надайте Gemini у Chromium доступ до цього документа, щоб отримати короткий огляд і поставити додаткові запитання</translation>
 <translation id="2440750600860946460">Безпечно переглядайте веб-сторінки й керуйте налаштуваннями завдяки <ph name="BEGIN_LINK" />інструментам від Chromium<ph name="END_LINK" /></translation>
 <translation id="2449487342837813167">Ви вже ввійшли в обліковий запис <ph name="EXISTING_USER" />. Щоб переглядати вебсторінки окремо, увійдіть у свій профіль у Chromium як <ph name="USER_EMAIL_ADDRESS" />. Крім того, ви отримаєте доступ до паролів і інших даних на всіх своїх пристроях.</translation>
+<translation id="2450352156071813659">Щоб користуватися збереженими паролями на різних пристроях, відскануйте QR-код за допомогою камери телефона й увійдіть у Chromium.</translation>
 <translation id="2451727308784734061">Швидко відкривайте Менеджер паролів за допомогою ярлика. Ви можете перемістити ярлик на головний екран або панель запуску додатків комп’ютера.</translation>
 <translation id="2478295928299953161">Незабаром Chromium закриється</translation>
 <translation id="2483889755041906834">У Chromium</translation>

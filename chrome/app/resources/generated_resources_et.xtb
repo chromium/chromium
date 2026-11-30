@@ -2588,6 +2588,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3771721161825963003">Kuva vahelehed vertikaalselt</translation>
 <translation id="3771851622616482156">Teid logitakse sellelt saidilt (sh avatud vahelehtedel) välja</translation>
 <translation id="3772951945682043324">Hiljuti suletud vahelehti pole</translation>
+<translation id="3775389358290351377">Teenusepakkuja vahetamine (tabulaator)</translation>
 <translation id="3775432569830822555">SSL-serveri sertifikaat</translation>
 <translation id="3776508619697147021">Saidid saavad küsida luba automaatselt mitu faili alla laadida</translation>
 <translation id="3776796446459804932">See laiendus rikub Chrome'i veebipoe eeskirju.</translation>
@@ -3053,6 +3054,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="429530814437327574">Kuva virnastatuna</translation>
 <translation id="4296632172536745000">Teie selle saidi algne parool leiti avalikust andmetega seotud rikkumisest. Kuupäeval <ph name="DATE" /> palusite teenusel <ph name="BRAND" /> teie parooli automaatselt muuta.</translation>
 <translation id="42981349822642051">Laienda</translation>
+<translation id="4298381759837744019">Otsi seadetest päringut „<ph name="QUERY" />“</translation>
 <translation id="4298660926525614540">Irdkandjate nimed</translation>
 <translation id="4299022904780065004">Uus &amp;inkognito aken</translation>
 <translation id="4301231341924904092">Muuda seda minu eest</translation>
@@ -4291,6 +4293,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="5689516760719285838">Asukoht</translation>
 <translation id="568984110402742489">Tagasisidet ei saa saata</translation>
 <translation id="5691772641933328258">Sõrmejälge ei tuntud ära</translation>
+<translation id="5693100627879528952">Lisateave otsingumootori ja saidiotsingu seadete kohta</translation>
 <translation id="5693255400847650006">Mikrofon on kasutuses</translation>
 <translation id="5693806089748511108">Teie oskused</translation>
 <translation id="5694689722959820210">Loo vahelehegrupp</translation>

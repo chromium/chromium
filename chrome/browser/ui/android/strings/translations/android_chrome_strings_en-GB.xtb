@@ -210,6 +210,7 @@ Only someone with your passphrase can read your encrypted data. The passphrase i
 <translation id="1820408774134375111">Sign-in bottom sheet</translation>
 <translation id="1824902652744048041">Tap Delete browsing data</translation>
 <translation id="1829244130665387512">Find in page</translation>
+<translation id="1831587114257679402">Built for safety so that you can browse confidently</translation>
 <translation id="1832459821645506983">Yes, I’m in</translation>
 <translation id="1845958458910716240">To protect your data, let Chrome remove permissions from sites that you haven't visited recently</translation>
 <translation id="1851551847729706116">Sharing <ph name="TAB_NAME" /> to this tab</translation>
@@ -2086,6 +2087,7 @@ To change this setting, <ph name="BEGIN_LINK" />delete the Chrome data in your a
 <translation id="8865415417596392024">Chrome data in your account</translation>
 <translation id="886968456388055613">Filter by who browsed</translation>
 <translation id="8872506776304248286">Open in app</translation>
+<translation id="8876112961028111440">Sign in to get your bookmarks, passwords, Autofill information and more across all your devices.</translation>
 <translation id="8880275451109933094">Two-page view</translation>
 <translation id="8890668505403261809">Search your Incognito tabs</translation>
 <translation id="8892234476517513962">You're already signed in</translation>

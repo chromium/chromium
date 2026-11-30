@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Allowed • Approximate</translation>
 <translation id="1323433172918577554">Show More</translation>
 <translation id="1333965224356556482">Don't allow sites to see your location</translation>
+<translation id="1352358548984352201">Add tabs, images and more as context to enhance your search</translation>
 <translation id="1369915414381695676">Site <ph name="SITE_NAME" /> added</translation>
 <translation id="1371239764779356792">Allow a site to save data on your device</translation>
 <translation id="1383876407941801731">Search</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Font Sans Serif</translation>
 <translation id="1861244985839668297">When on, sites can ask to use HID devices. When off, sites can’t use HID devices.</translation>
 <translation id="1861262398884155592">This folder is empty</translation>
+<translation id="1871213582159462941">Ask about a page or photo</translation>
 <translation id="1881806992065048905">New tab page appearance bottom sheet</translation>
 <translation id="1887786770086287077">Location access is off for this device. Turn it on in <ph name="BEGIN_LINK" />Android Settings<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Sites usually access files and folders on your device for features like automatically saving your work</translation>

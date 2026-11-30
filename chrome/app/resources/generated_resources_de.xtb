@@ -2579,6 +2579,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="3771721161825963003">Tabs vertikal anzeigen</translation>
 <translation id="3771851622616482156">Du wirst von dieser Website abgemeldet, auch in offenen Tabs</translation>
 <translation id="3772951945682043324">Keine kürzlich geschlossenen Tabs</translation>
+<translation id="3775389358290351377">Anbieter wechseln (Tab-Taste)</translation>
 <translation id="3775432569830822555">SSL-Serverzertifikat</translation>
 <translation id="3776508619697147021">Websites dürfen nachfragen, ob sie automatisch mehrere Dateien herunterladen dürfen</translation>
 <translation id="3776796446459804932">Diese Erweiterung verletzt die Chrome Web Store-Richtlinien.</translation>
@@ -3044,6 +3045,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="429530814437327574">Gestapelte Tabs anzeigen</translation>
 <translation id="4296632172536745000">Dein ursprüngliches Passwort für diese Website wurde in einer öffentlichen Datenpanne gefunden. Am <ph name="DATE" /> hast du den <ph name="BRAND" /> gebeten, dein Passwort automatisch zu ändern.</translation>
 <translation id="42981349822642051">Maximieren</translation>
+<translation id="4298381759837744019">In den Einstellungen nach „<ph name="QUERY" />“ suchen</translation>
 <translation id="4298660926525614540">Namen von Wechselmedien</translation>
 <translation id="4299022904780065004">Neues &amp;Inkognitofenster</translation>
 <translation id="4301231341924904092">Passwort ändern lassen</translation>
@@ -4276,6 +4278,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5689516760719285838">Standort</translation>
 <translation id="568984110402742489">Feedback kann nicht gesendet werden</translation>
 <translation id="5691772641933328258">Fingerabdruck nicht erkannt</translation>
+<translation id="5693100627879528952">Weitere Informationen zu den Einstellungen für Suchmaschinen und die Websitesuche</translation>
 <translation id="5693255400847650006">Mikrofon aktiv</translation>
 <translation id="5693806089748511108">Deine Skills</translation>
 <translation id="5694689722959820210">Tabgruppe erstellen</translation>

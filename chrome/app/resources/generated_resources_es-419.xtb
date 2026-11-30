@@ -2584,6 +2584,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="3771721161825963003">Mostrar las pestañas verticalmente</translation>
 <translation id="3771851622616482156">Saldrás de este sitio, incluso si está en pestañas abiertas.</translation>
 <translation id="3772951945682043324">No hay pestañas cerradas recientemente</translation>
+<translation id="3775389358290351377">Cambiar de proveedor (Tab)</translation>
 <translation id="3775432569830822555">Certificado del servidor SSL</translation>
 <translation id="3776508619697147021">Permitir que los sitios soliciten permiso para descargar múltiples archivos de forma automática</translation>
 <translation id="3776796446459804932">Esta extensión infringe la política de Chrome Web Store.</translation>
@@ -3049,6 +3050,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="429530814437327574">Mostrar apiladas</translation>
 <translation id="4296632172536745000">Se encontró tu contraseña original para este sitio en una violación de la seguridad de los datos pública. El <ph name="DATE" />, le pediste a <ph name="BRAND" /> que cambiara automáticamente tu contraseña.</translation>
 <translation id="42981349822642051">Expandir</translation>
+<translation id="4298381759837744019">Buscar “<ph name="QUERY" />” en la configuración</translation>
 <translation id="4298660926525614540">Nombres de los dispositivos de almacenamiento extraíbles</translation>
 <translation id="4299022904780065004">Nueva ventana de &amp;incógnito</translation>
 <translation id="4301231341924904092">Cambiarla por mí</translation>
@@ -4287,6 +4289,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="5689516760719285838">Ubicación</translation>
 <translation id="568984110402742489">No se pueden enviar los comentarios</translation>
 <translation id="5691772641933328258">No se reconoció la huella dactilar</translation>
+<translation id="5693100627879528952">Más información sobre la configuración del motor de búsqueda y de la búsqueda en sitios</translation>
 <translation id="5693255400847650006">Micrófono en uso</translation>
 <translation id="5693806089748511108">Tus habilidades</translation>
 <translation id="5694689722959820210">Crear un grupo de pestañas</translation>

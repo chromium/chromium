@@ -540,6 +540,7 @@
 <translation id="1594703455918849716">Тексеру бетіне өту</translation>
 <translation id="1596286373007273895">Қолжетімді</translation>
 <translation id="1596780725094407793">– ішкі домендерді қамтиды</translation>
+<translation id="1597359766734075461">Бетбелгілерді телефоннан алыңыз</translation>
 <translation id="1598163867407640634"><ph name="SITE_ETLD_PLUS_ONE" /> сайтын <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> көмегімен пайдалану</translation>
 <translation id="1598233202702788831">Әкімшіңіз жаңартуларды сөндірген.</translation>
 <translation id="1598293830962835699">Қажет кезде бөлінген көріністі тез жасаңыз.</translation>
@@ -2582,6 +2583,7 @@
 <translation id="3771721161825963003">Қойындыларды тігінен көрсету</translation>
 <translation id="3771851622616482156">Осы сайттан, оның ішінде ашық қойындылардан шығып кетесіз.</translation>
 <translation id="3772951945682043324">Жақында жабылған қойындылар жоқ.</translation>
+<translation id="3775389358290351377">Провайдерді ауыстыру (Tab)</translation>
 <translation id="3775432569830822555">SSL сервер сертификаты</translation>
 <translation id="3776508619697147021">Сайт автоматты түрде бірнеше файл жүктеп алуға рұқсат сұрай алады.</translation>
 <translation id="3776796446459804932">Бұл кеңейтім Chrome Web Store саясатын бұзады.</translation>
@@ -3047,6 +3049,7 @@
 <translation id="429530814437327574">Қабаттап көрсету</translation>
 <translation id="4296632172536745000">Бұл сайтқа арналған бастапқы құпия сөзіңіз баршаға ашық қолды болған деректерден табылды. <ph name="DATE" /> күні <ph name="BRAND" /> қызметінен құпия сөзіңізді автоматты түрде өзгертуді сұрадыңыз.</translation>
 <translation id="42981349822642051">Жаю</translation>
+<translation id="4298381759837744019">Параметрлерден "<ph name="QUERY" />" деп іздеу</translation>
 <translation id="4298660926525614540">Алынбалы жад атаулары</translation>
 <translation id="4299022904780065004">Жаңа инкогнито терезесі</translation>
 <translation id="4301231341924904092">Менің орныма өзгертсін</translation>
@@ -3222,6 +3225,7 @@
 <translation id="4490798467014431984">Бұл сайтта кеңейтімдерге рұқсат берілмейді.</translation>
 <translation id="4492265221907525667">Бұл жаңа эксперименттік функцияны пайдалану үшін аккаунтқа кіріңіз.</translation>
 <translation id="449232563137139956">Сайттар әдетте онлайн дүкендер немесе жаңалықтарға арналған фотосуреттер сияқты суреттерді көрсетеді.</translation>
+<translation id="4492544090316143330">Құпия сөздерді телефоннан алыңыз</translation>
 <translation id="4493167769966437077">Ешқашан ұсынылмаған аударма тілдерінен <ph name="LANGUAGE_NAME" /> тілін жою</translation>
 <translation id="4495002167047709180"><ph name="SITE" /> сайтында бұл кеңейтімді пайдалануға рұқсат берілсін бе?</translation>
 <translation id="4500055235123625757">Gemini <ph name="LINK_BEGIN" />кейбір веб-сайттарда<ph name="LINK_END" /> ойнатылған бейне немесе аудио туралы сұрақтарға жауап бере алады.</translation>
@@ -4281,6 +4285,7 @@
 <translation id="5689516760719285838">Локация</translation>
 <translation id="568984110402742489">Пікір жіберу мүмкін емес</translation>
 <translation id="5691772641933328258">Саусағыңыздың ізі танылмады</translation>
+<translation id="5693100627879528952">Іздеу жүйесі мен сайттан іздеу параметрлері туралы толық ақпарат</translation>
 <translation id="5693255400847650006">Микрофон қолданылып жатыр</translation>
 <translation id="5693806089748511108">Дағдыларыңыз</translation>
 <translation id="5694689722959820210">Қойындылар тобын жасау</translation>

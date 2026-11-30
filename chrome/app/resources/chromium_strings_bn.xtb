@@ -75,6 +75,7 @@
 <translation id="1820835682567584003">Chromium <ph name="AUTHENTICATION_PURPOSE" />-এর চেষ্টা করছে</translation>
 <translation id="1828328511398219809"><ph name="EXISTING_USER" /> আগেই সাইন-ইন করেছেন। আপনার ব্রাউজিংয়ের ডেটা আলাদা রাখতে, নিজের Chromium প্রোফাইলে <ph name="USER_EMAIL_ADDRESS" /> হিসেবে সাইন-ইন করুন। এছাড়াও আপনি <ph name="DEVICE" /> থেকে নিজের এক্সটেনশন ও আরও অনেক কিছু পাবেন।</translation>
 <translation id="183031085822326697">পরেরবার আপনার <ph name="DEVICE_TYPE" />-এ Chromium খোলার সময়, Google Password Manager ব্যবহার করার জন্য আপনাকে প্রম্পট দেখানো হবে।</translation>
+<translation id="1833464938462854539">আপনার বুকমার্ক করা সাইটে সবসময় ফিরে যেতে, Chromium-এ সাইন-ইন করার জন্য আপনার ফোনের ক্যামেরা দিয়ে QR কোড স্ক্যান করুন।</translation>
 <translation id="1838374766361614909">সার্চ সাফ করুন</translation>
 <translation id="18552579716432081">শুধুমাত্র এই ডিভাইস থেকে ব্রাউজ করা ডেটা মুছে দিতে, তা নিজের Google অ্যাকাউন্টে রেখে দেওয়ার সময়, <ph name="BEGIN_LINK" />Chromium থেকে সাইন-আউট করুন<ph name="END_LINK" />।</translation>
 <translation id="1857749206890802997">যেকোনও জায়গা থেকে নতুন ট্যাব গ্রুপ খুলতে বা তৈরি করতে আপনার ফোনে Chromium ডাউনলোড করুন।</translation>
@@ -142,6 +143,7 @@
 <translation id="2425157128016763890">দ্রুত ওভারভিউ পাওয়া ও ফলো-আপ প্রশ্ন জিজ্ঞাসা করার জন্য, Chromium-এ Gemini-র সাথে এই ডকুমেন্ট শেয়ার করতে "সারসংক্ষেপ তৈরি করুন" বিকল্পে ক্লিক করুন</translation>
 <translation id="2440750600860946460"><ph name="BEGIN_LINK" />Chromium-এর টুল<ph name="END_LINK" /> দিয়ে আপনি নিরাপদে ব্রাউজ ও কন্ট্রোল করতে পারবেন</translation>
 <translation id="2449487342837813167"><ph name="EXISTING_USER" /> আগেই সাইন-ইন করেছেন। আপনি আলাদাভাবে ব্রাউজ করতে চাইলে, নিজের Chromium প্রোফাইলে <ph name="USER_EMAIL_ADDRESS" /> হিসেবে সাইন-ইন করুন। এছাড়াও, আপনার সব ডিভাইসের পাসওয়ার্ড ও আরও অনেক কিছু পাবেন।</translation>
+<translation id="2450352156071813659">সব ডিভাইস জুড়ে আপনার সেভ করা পাসওয়ার্ড ব্যবহার করতে, Chromium-এ সাইন-ইন করার জন্য আপনার ফোনের ক্যামেরা দিয়ে QR কোড স্ক্যান করুন।</translation>
 <translation id="2451727308784734061">Password Manager চটপট অ্যাক্সেস করতে আপনার শর্টকাট ব্যবহার করুন। আপনি কম্পিউটারের হোম স্ক্রিন বা অ্যাপ লঞ্চারে শর্টকাট সরাতে পারবেন।</translation>
 <translation id="2478295928299953161">Chromium শীঘ্রই বন্ধ হয়ে যাবে</translation>
 <translation id="2483889755041906834">Chromium এ</translation>

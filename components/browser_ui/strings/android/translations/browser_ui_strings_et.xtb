@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Lubatud • Ligikaudne</translation>
 <translation id="1323433172918577554">Kuva rohkem</translation>
 <translation id="1333965224356556482">Ära luba saitidel minu asukohta näha</translation>
+<translation id="1352358548984352201">Otsingu täiustamiseks lisage kontekstina vahelehti, pilte ja muud.</translation>
 <translation id="1369915414381695676"><ph name="SITE_NAME" /> on lisatud</translation>
 <translation id="1371239764779356792">Saidil teie seadmesse andmete salvestamise lubamine</translation>
 <translation id="1383876407941801731">Otsi</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Sans Serifi font</translation>
 <translation id="1861244985839668297">Kui see on sisse lülitatud, võivad saidid küsida luba HID-seadmete kasutamiseks. Kui see on välja lülitatud, ei saa saidid HID-seadmeid kasutada.</translation>
 <translation id="1861262398884155592">See kaust on tühi</translation>
+<translation id="1871213582159462941">Küsige lehe või foto kohta</translation>
 <translation id="1881806992065048905">Uue vahelehe välimuse alumine leht</translation>
 <translation id="1887786770086287077">Juurdepääs asukohale on selle seadme puhul välja lülitatud. Lülitage see sisse <ph name="BEGIN_LINK" />Androidi seadetes<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Saidid pääsevad teie seadmes olevatele failidele ja kaustadele tavaliselt juurde teatud funktsioonide jaoks, näiteks teie töö automaatseks salvestamiseks</translation>

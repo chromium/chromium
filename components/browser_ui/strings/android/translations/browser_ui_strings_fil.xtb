@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Pinapayagan • Tinatantya</translation>
 <translation id="1323433172918577554">Magpakita Nang Higit Pa</translation>
 <translation id="1333965224356556482">Huwag payagan ang mga site na makita ang iyong lokasyon</translation>
+<translation id="1352358548984352201">Magdagdag ng mga tab, larawan, at higit pa bilang konteksto para mapahusay ang iyong paghahanap</translation>
 <translation id="1369915414381695676">Nadagdag na ang site ng <ph name="SITE_NAME" /></translation>
 <translation id="1371239764779356792">Payagan ang site na mag-save ang data sa iyong device</translation>
 <translation id="1383876407941801731">Hanapin</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Font Sans Serif</translation>
 <translation id="1861244985839668297">Kapag naka-on, puwedeng hilingin ng mga site na gumamit ng mga HID device. Kapag naka-off, hindi makakagamit ang mga site ng mga HID device.</translation>
 <translation id="1861262398884155592">Walang laman ang folder na ito</translation>
+<translation id="1871213582159462941">Magtanong tungkol sa isang page o larawan</translation>
 <translation id="1881806992065048905">Bottom sheet ng hitsura ng page ng bagong tab</translation>
 <translation id="1887786770086287077">Naka-off ang access sa lokasyon para sa device na ito. I-on ito sa <ph name="BEGIN_LINK" />Mga Setting ng Android<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Karaniwang ina-access ng mga site ang mga file at folder sa iyong device para sa mga feature gaya ng awtomatikong pag-save sa trabaho mo</translation>

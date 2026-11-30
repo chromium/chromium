@@ -1342,6 +1342,15 @@ ChromeOS M184 將是最後一個支援 Chrome 應用程式的 ChromeOS 版本。
 上限值並非採用這些政策定義的數值，而是這些設定值的 2 倍 (不過實際預期值約為 1.2 倍)。
 
 所有集區預設都會啟用這項功能，但此政策允許單獨停用 Proxy 集區的隨機化機制。</translation>
+<translation id="1862891578460546154">這項政策會設定啟用 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> 時佈建的受管理用戶端憑證。
+
+<ph name="COMMON_NAME_SOURCE_FIELD" /> 欄位會指定憑證主體通用名稱 (CN) 的來源：
+
+- 如果未設定或設為 <ph name="PROFILE_ID_VALUE" />，憑證的主體通用名稱會設為瀏覽器設定檔 ID。
+
+- 如果設為 <ph name="COMPUTER_NAME_VALUE" />，當使用者已同意分享裝置訊號或隸屬於受管理瀏覽器時，憑證的主體通用名稱就會設為電腦的主機名稱；否則，系統會改用瀏覽器設定檔 ID (<ph name="PROFILE_ID_VALUE" />)。注意：將此屬性設為 <ph name="COMPUTER_NAME_VALUE" />，將會在設定檔層級的憑證中使用裝置層級屬性，由於憑證中會包含電腦主機名稱，這可能會對非受管或共用的裝置產生隱私影響。
+
+如果停用或未設定 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" />，這項政策就不會有任何作用。</translation>
 <translation id="1865417998205858223">金鑰權限</translation>
 <translation id="1865867000796030567">如果將這項政策設為啟用，系統會使用零延遲、自動啟動的資訊站應用程式 <ph name="REQUIRED_PLATFORM_VERSION" /> 資訊清單鍵值，做為自動更新的目標版本前置字元。
 
@@ -10316,6 +10325,13 @@ Gemini 啟動功能僅支援部分國家/地區和語言。設定這項政策無
 
       如果將這項政策設為啟用或不設定，系統會啟用快速解答的單位轉換功能。
       如果停用這項政策，系統會停用快速解答的單位轉換功能。</translation>
+<translation id="7584167491998111123">控制 <ph name="PRODUCT_NAME" /> 中的 PDF 檢視器是否使用獨立處理程序 iframe (OOPIF)。這個架構更為簡潔，且更易於新增功能，因此將成為未來的 PDF 檢視器架構。現有的 GuestView PDF 檢視器架構已過時且複雜，即將遭到淘汰。
+
+如果將這項政策設為啟用或不設定，<ph name="PRODUCT_NAME" /> 將可以採用 OOPIF PDF 檢視器架構。在啟用或未設定的狀態下，預設行為將由 <ph name="PRODUCT_NAME" /> 決定。
+
+如果將這項政策設為停用，<ph name="PRODUCT_NAME" /> 會一律使用現有的 GuestView PDF 檢視器。這個檢視器會將具有獨立頁框樹狀結構的網頁嵌入至其他網頁。
+
+這項政策已在 M152 淘汰，並於 M160 移除。GuestView PDF 檢視器已移除，系統一律會採用獨立處理程序 iframe (OOPIF) PDF 檢視器架構。</translation>
 <translation id="7584363090329234690">允許使用生成式 AI VC 背景，但不改善 AI 模型</translation>
 <translation id="7585312329612243723">針對受管理瀏覽器的網址清單啟用「<ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" />」認證流程</translation>
 <translation id="7586199729147257934">啟用受管理瀏覽器的用戶端憑證佈建作業</translation>

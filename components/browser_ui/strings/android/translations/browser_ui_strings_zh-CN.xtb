@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">已允许 • 大致位置</translation>
 <translation id="1323433172918577554">展开</translation>
 <translation id="1333965224356556482">不允许网站查看您的位置信息</translation>
+<translation id="1352358548984352201">添加标签页、图片等作为背景信息，提升搜索体验</translation>
 <translation id="1369915414381695676">网站 <ph name="SITE_NAME" /> 已添加</translation>
 <translation id="1371239764779356792">允许某个网站将数据保存在您的设备上</translation>
 <translation id="1383876407941801731">搜索</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">字体：Sans Serif</translation>
 <translation id="1861244985839668297">开启此设置后，网站可以请求使用 HID 设备。关闭此设置后，网站无法使用 HID 设备。</translation>
 <translation id="1861262398884155592">此文件夹中没有内容</translation>
+<translation id="1871213582159462941">询问有关页面或照片的问题</translation>
 <translation id="1881806992065048905">“新标签页”页面外观底栏</translation>
 <translation id="1887786770086287077">此设备的位置信息使用权已关闭；若想开启这项权限，请转到 <ph name="BEGIN_LINK" />Android 设置<ph name="END_LINK" />。</translation>
 <translation id="1906181697255754968">网站通常会访问您设备上的文件和文件夹以实现某些功能（例如自动保存您的工作成果）</translation>

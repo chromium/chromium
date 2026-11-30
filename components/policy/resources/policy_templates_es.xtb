@@ -1397,6 +1397,15 @@ Esto afecta a los ajustes de <ph name="MAX_CONNECTIONS_PER_PROXY_POLICY_NAME" />
 En lugar de definir el límite superior, este es el doble de sus valores (aunque, en la práctica, el valor esperado suele ser 1,2 veces superior).
 
 Esta opción está habilitada de forma predeterminada en todos los grupos, pero esta política permite inhabilitarla específicamente en los grupos de proxies.</translation>
+<translation id="1862891578460546154">Esta política configura el certificado de cliente gestionado que se aprovisiona cuando se habilita <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" />.
+
+El campo <ph name="COMMON_NAME_SOURCE_FIELD" /> especifica el origen del nombre común del sujeto del certificado:
+
+- Si no se define o se le asigna el valor <ph name="PROFILE_ID_VALUE" />, el nombre común del sujeto del certificado será el ID del perfil del navegador.
+
+- Si se le asigna el valor <ph name="COMPUTER_NAME_VALUE" />, el nombre común del sujeto del certificado será el nombre de host del equipo cuando el usuario haya dado su consentimiento para compartir señales del dispositivo o esté asociado al navegador gestionado. De lo contrario, se usará el ID del perfil del navegador (<ph name="PROFILE_ID_VALUE" />). Nota: Si a esta propiedad se le asigna el valor <ph name="COMPUTER_NAME_VALUE" />, se usará una propiedad del dispositivo en un certificado asociado a un perfil. Esto puede afectar a la privacidad en dispositivos no administrados o compartidos, ya que el nombre de host del equipo se incluirá en el certificado.
+
+Esta política no tendrá efecto si <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> se ha inhabilitado o no se ha definido.</translation>
 <translation id="1865417998205858223">Permisos clave</translation>
 <translation id="1865867000796030567">Si se habilita esta política, el valor de la clave del archivo de manifiesto de <ph name="REQUIRED_PLATFORM_VERSION" /> de la aplicación de kiosco sin retardo con inicio automático se usará como prefijo de la versión seleccionada para la actualización automática.
 
@@ -10664,6 +10673,13 @@ Si no se define esta política, no se permitirán excepciones de <ph name="FLOAT
 
       Si se habilita esta política o no se establece, se activará la conversión de unidades de Respuestas rápidas.
       Si se inhabilita esta política, no se activará la conversión de unidades de Respuestas rápidas.</translation>
+<translation id="7584167491998111123">Controla si el visor de PDFs de <ph name="PRODUCT_NAME" /> usa un iframe fuera de proceso (OOPIF). Esta será la nueva arquitectura del visor de PDF en el futuro, ya que es más sencilla y facilita la incorporación de nuevas funciones. El visor de PDFs GuestView actual usa una arquitectura compleja y obsoleta que va a dejar de estar disponible.
+
+Si se habilita esta política o no se define, <ph name="PRODUCT_NAME" /> podrá usar la arquitectura del visor de PDFs OOPIF. Cuando se habilite o no se defina, <ph name="PRODUCT_NAME" /> decidirá el comportamiento predeterminado.
+
+Si se inhabilita esta política, <ph name="PRODUCT_NAME" /> usará únicamente el visor de PDFs GuestView actual. Inserta una página web con un árbol de marcos independiente en otra página web.
+
+Esta política se declaró obsoleta en la versión M152 y se eliminó en la versión M160. El visor de PDFs GuestView se ha eliminado y siempre se usa la arquitectura del visor de PDFs OOPIF.</translation>
 <translation id="7584363090329234690">Permitir IA generativa en VC Background sin mejorar los modelos de IA</translation>
 <translation id="7585312329612243723">Habilitar el flujo de atestación de <ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" /> para una lista de URLs en navegadores gestionados</translation>
 <translation id="7586199729147257934">Habilita el aprovisionamiento de certificados de cliente para navegadores gestionados</translation>

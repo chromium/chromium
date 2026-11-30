@@ -126,6 +126,7 @@
 <translation id="1276975447697633661">Select the file, then press <ph name="KEY" /></translation>
 <translation id="1279938420744323401"><ph name="DISPLAY_NAME" /> (<ph name="ANNOTATION" />)</translation>
 <translation id="1281746473742296584">{NUM_OF_FILES,plural, =1{Can't open file}other{Can't open files}}</translation>
+<translation id="1282910319809323663">{NUM_LINKS,plural, =1{+1 more}other{+# more}}</translation>
 <translation id="1283126956823499975">Something went wrong with setting up the device</translation>
 <translation id="1285992161347843613">Locate phone</translation>
 <translation id="1287002645302686982">A saved desk named <ph name="DESK_TEMPLATE_NAME" /> already exists</translation>
@@ -2189,6 +2190,7 @@ No devices connected.</translation>
 <translation id="6249795363855770621">Couldn't mark as complete. Please try again when online.</translation>
 <translation id="625369703868467034">Network health</translation>
 <translation id="6254629735336163724">Locked to horizontal</translation>
+<translation id="6259567134396197679">{NUM_LINKS,plural, =1{+1 more link}other{+# more links}}</translation>
 <translation id="6259776178973198997">Refresh Wi-Fi direct owners info</translation>
 <translation id="6260038345397266744"><ph name="TITLE" />. <ph name="DESCRIPTION" /></translation>
 <translation id="6267036997247669271"><ph name="NAME" />: Activating...</translation>

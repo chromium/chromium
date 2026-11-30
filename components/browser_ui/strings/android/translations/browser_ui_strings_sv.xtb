@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Tillåts • Ungefärlig</translation>
 <translation id="1323433172918577554">Visa fler</translation>
 <translation id="1333965224356556482">Tillåt inte att webbplatser ser din plats</translation>
+<translation id="1352358548984352201">Lägg till flikar, bilder med mera som sammanhang för att förbättra sökningen</translation>
 <translation id="1369915414381695676">Webbplatsen <ph name="SITE_NAME" /> har lagts till</translation>
 <translation id="1371239764779356792">Tillåt att en webbplats sparar data på enheten</translation>
 <translation id="1383876407941801731">Sök</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Font Sans Serif</translation>
 <translation id="1861244985839668297">När detta är aktiverat kan webbplatser be om att få använda HID-enheter. När detta är inaktiverat får webbplatser inte använda HID-enheter.</translation>
 <translation id="1861262398884155592">Mappen är tom</translation>
+<translation id="1871213582159462941">Fråga om en sida eller ett foto</translation>
 <translation id="1881806992065048905">Ark på nedre delen av skärmen för utseende på sidan Ny flik</translation>
 <translation id="1887786770086287077">Platsåtkomst har inaktiverats på enheten. Aktivera det i <ph name="BEGIN_LINK" />Android-inställningarna<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Åtkomst till filer och mappar på enheten brukar kunna behövas t.ex. för att spara det du gör på webbplatsen automatiskt</translation>

@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Valitse "Yksityisyys ja turvallisuus".</translation>
 <translation id="1411386976162024013">Lensin visuaalinen haku</translation>
 <translation id="1414315029670184034">Älä salli sivustojen käyttää kameraasi</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> haluaa ladata tiedoston ja avata sen Lompakossa.</translation>
 <translation id="1426410128494586442">Kyllä</translation>
 <translation id="1430915738399379752">Tulosta</translation>
 <translation id="1433478348197382180">Lukutila</translation>
@@ -2596,6 +2597,7 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="8909459547399237818">Valitse Salasanat ja sitten Lisää widget</translation>
 <translation id="891282356902782456">Salasana tallennetaan vain tälle laitteelle. Jos haluat käyttää sitä muilla laitteillasi, tallenna se Google-tilillesi (<ph name="EMAIL" />).</translation>
 <translation id="8915916167043355778">Sulje kaikki</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> haluaa ladata tiedoston ja lisätä sen kalenteriin.</translation>
 <translation id="892185197271200809">Kaikki menettävät heti pääsyn välilehtiryhmään "<ph name="GROUP_NAME" />", ja se poistetaan kaikilta laitteilta</translation>
 <translation id="8923178205567790913">Salasanat</translation>
 <translation id="8926498511977337209">Selaa incognito-tilassa</translation>

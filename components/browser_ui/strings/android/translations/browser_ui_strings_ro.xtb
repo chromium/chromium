@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Permisă • Aproximativă</translation>
 <translation id="1323433172918577554">Afișează mai multe</translation>
 <translation id="1333965224356556482">Nu permite site-urilor să-ți vadă locația</translation>
+<translation id="1352358548984352201">Adaugă file, imagini și nu numai drept context pentru a îmbunătăți căutarea</translation>
 <translation id="1369915414381695676">Site-ul <ph name="SITE_NAME" /> a fost adăugat</translation>
 <translation id="1371239764779356792">Permite unui site să salveze date pe dispozitiv</translation>
 <translation id="1383876407941801731">Caută</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Font Sans Serif</translation>
 <translation id="1861244985839668297">Când opțiunea este activată, site-urile pot solicita permisiunea de a folosi dispozitive HID. Când opțiunea este dezactivată, site-urile nu pot folosi dispozitive HID.</translation>
 <translation id="1861262398884155592">Acest dosar este gol</translation>
+<translation id="1871213582159462941">Întreabă despre o pagină sau o fotografie</translation>
 <translation id="1881806992065048905">Foaia din partea de jos cu aspectul paginii Filă nouă</translation>
 <translation id="1887786770086287077">Accesul la locație este dezactivat pentru acest dispozitiv. Activează-l în <ph name="BEGIN_LINK" />Setări Android<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Site-urile accesează de obicei fișiere și dosare de pe dispozitiv pentru funcții cum ar fi salvarea automată a ceea ce ai lucrat</translation>

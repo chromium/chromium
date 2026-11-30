@@ -2585,6 +2585,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="3771721161825963003">Mostrar pestañas verticalmente</translation>
 <translation id="3771851622616482156">Se cerrará tu sesión en este sitio, incluso si está en pestañas abiertas</translation>
 <translation id="3772951945682043324">No hay pestañas cerradas recientemente</translation>
+<translation id="3775389358290351377">Cambiar de proveedor (Tabulador)</translation>
 <translation id="3775432569830822555">Certificado de servidor SSL</translation>
 <translation id="3776508619697147021">Los sitios pueden solicitar permiso para descargar varios archivos automáticamente</translation>
 <translation id="3776796446459804932">Esta extensión infringe la política de Chrome Web Store.</translation>
@@ -3049,6 +3050,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="429530814437327574">Mostrar apilado</translation>
 <translation id="4296632172536745000">Tu contraseña original de este sitio se ha encontrado en una brecha pública de seguridad de datos. El <ph name="DATE" /> pediste a <ph name="BRAND" /> que cambiara automáticamente tu contraseña.</translation>
 <translation id="42981349822642051">Mostrar</translation>
+<translation id="4298381759837744019">Buscar "<ph name="QUERY" />" en la configuración</translation>
 <translation id="4298660926525614540">Nombres de almacenamiento extraíble</translation>
 <translation id="4299022904780065004">Nueva ventana de &amp;incógnito</translation>
 <translation id="4301231341924904092">Cambiar por mí</translation>
@@ -4285,6 +4287,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="5689516760719285838">Ubicación</translation>
 <translation id="568984110402742489">No se pueden enviar comentarios</translation>
 <translation id="5691772641933328258">Huella digital no reconocida</translation>
+<translation id="5693100627879528952">Más información sobre la configuración del buscador y de las búsquedas en el sitio</translation>
 <translation id="5693255400847650006">El micrófono se está usando</translation>
 <translation id="5693806089748511108">Tus habilidades</translation>
 <translation id="5694689722959820210">Crear grupo de pestañas</translation>

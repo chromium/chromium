@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Dozvoljeno • Približno</translation>
 <translation id="1323433172918577554">Prikaži više</translation>
 <translation id="1333965224356556482">Nemoj dozvoliti web lokacijama prikaz lokacije</translation>
+<translation id="1352358548984352201">Dodajte kartice, slike i drugo kao kontekst da biste poboljšali pretraživanje</translation>
 <translation id="1369915414381695676">Web lokacija <ph name="SITE_NAME" /> je dodana</translation>
 <translation id="1371239764779356792">Dozvolite web lokaciji da pohranjuje podatke na uređaj</translation>
 <translation id="1383876407941801731">Traži</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Font Sans Serif</translation>
 <translation id="1861244985839668297">Kada je ovo uključeno, web lokacije mogu zatražiti da koriste uređaje s ljudskim interfejsom. Kada je ovo isključeno, web lokacije ne mogu koristiti uređaje s ljudskim interfejsom.</translation>
 <translation id="1861262398884155592">Ovaj folder je prazan</translation>
+<translation id="1871213582159462941">Postavite pitanje o stranici ili fotografiji</translation>
 <translation id="1881806992065048905">Donja tabela izgleda stranice Nova kartica</translation>
 <translation id="1887786770086287077">Pristup lokaciji je isključen za ovaj uređaj. Uključite ga u <ph name="BEGIN_LINK" />Postavkama Androida<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Web lokacije obično pristupaju fajlovima i folderima na vašem uređaju radi funkcija kao što je automatsko snimanje napretka</translation>
