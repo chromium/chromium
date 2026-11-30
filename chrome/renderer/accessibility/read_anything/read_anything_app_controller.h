@@ -174,14 +174,14 @@ class ReadAnythingAppController
       read_anything::mojom::VoicePackInfoPtr voice_pack_info) override;
   void OnReadingModeHidden(bool tab_active,
                            read_anything::mojom::ReadAnythingPresentationState
-                               presentation_state) override;
+                               web_ui_owner) override;
   void OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
-      read_anything::mojom::ReadAnythingPresentationState presentation_state)
+      read_anything::mojom::ReadAnythingPresentationState web_ui_owner)
       override;
   void OnPresentationTransitioned(
       read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
-      read_anything::mojom::ReadAnythingPresentationState presentation_state)
+      read_anything::mojom::ReadAnythingPresentationState web_ui_owner)
       override;
   void OnTabWillDetach() override;
   void OnTabMuteStateChange(bool muted) override;
@@ -274,7 +274,7 @@ class ReadAnythingAppController
   int LineFocusStaticLine() const;
   int LineFocusCursorLine() const;
   int MaxLineWidth() const;
-  int ActivePresentationState() const;
+  int WebUiOwner() const;
   int InHiddenPresentationState() const;
   int InSidePanelPresentationState() const;
   int InImmersiveOverlayPresentationState() const;
@@ -517,9 +517,9 @@ class ReadAnythingAppController
   // perform cleaning operations on it.
   void ReadingModeWillClose();
 
-  // Applies the presentation state that a lifecycle message carries.
-  void ApplyPresentationState(
-      read_anything::mojom::ReadAnythingPresentationState presentation_state);
+  // Applies the WebUI owner that a lifecycle message carries.
+  void ApplyWebUiOwner(
+      read_anything::mojom::ReadAnythingPresentationState web_ui_owner);
 
   // Applies what the entry point that opened Reading Mode asks for, both when
   // it's shown and when it moves to the other presentation.

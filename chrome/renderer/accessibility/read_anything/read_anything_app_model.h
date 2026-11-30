@@ -806,14 +806,12 @@ class ReadAnythingAppModel {
 
   bool SelectionNodesContainedInDistilledContent() const;
 
-  read_anything::mojom::ReadAnythingPresentationState
-  active_presentation_state() const {
-    return active_presentation_state_;
+  read_anything::mojom::ReadAnythingPresentationState web_ui_owner() const {
+    return web_ui_owner_;
   }
-  void set_active_presentation_state(
-      read_anything::mojom::ReadAnythingPresentationState
-          active_presentation_state) {
-    active_presentation_state_ = active_presentation_state;
+  void set_web_ui_owner(
+      read_anything::mojom::ReadAnythingPresentationState web_ui_owner) {
+    web_ui_owner_ = web_ui_owner;
   }
 
   read_anything::mojom::ReadAnythingDistillationState distillation_state()
@@ -1040,8 +1038,8 @@ class ReadAnythingAppModel {
 
   // Whether Reading Mode is shown: from ReadAnythingAppController's
   // OnReadingModeShown() until OnReadingModeHidden() or OnTabWillDetach().
-  // Unlike active_presentation_state_, this is false while a side panel tab is
-  // in the background (the side panel keeps hosting the WebUI).
+  // Unlike web_ui_owner_, this is false while a side panel tab is in the
+  // background (the side panel keeps owning the WebUI).
   bool is_shown_ = false;
 
   // Whether the distillation delay timer should be reset.
@@ -1121,9 +1119,10 @@ class ReadAnythingAppModel {
   // Whether an early selection attempt has been logged for the current page.
   bool has_logged_early_selection_ = false;
 
-  read_anything::mojom::ReadAnythingPresentationState
-      active_presentation_state_ =
-          read_anything::mojom::ReadAnythingPresentationState::kUndefined;
+  // Tracks who owns the Reading Mode WebUI, not whether Reading Mode is shown
+  // (see is_shown_).
+  read_anything::mojom::ReadAnythingPresentationState web_ui_owner_ =
+      read_anything::mojom::ReadAnythingPresentationState::kUndefined;
   read_anything::mojom::ReadAnythingDistillationState distillation_state_ =
       read_anything::mojom::ReadAnythingDistillationState::kNotAttempted;
 

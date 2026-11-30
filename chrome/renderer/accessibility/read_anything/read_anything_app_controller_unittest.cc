@@ -6650,7 +6650,7 @@ TEST_F(ReadAnythingAppControllerTest, LogPageDuration_PdfInSidePanel) {
   base::HistogramTester histograms;
 
   model().SetIsPdf(true);
-  model().set_active_presentation_state(
+  model().set_web_ui_owner(
       read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
   model().set_page_start_time(base::TimeTicks::Now() - base::Seconds(15));
 
@@ -6685,7 +6685,7 @@ TEST_F(ReadAnythingAppControllerTest,
       "Accessibility.ReadAnything.PageDuration.WebPageInFullPage", 1);
   histograms.ExpectTotalCount(
       "Accessibility.ReadAnything.PageDuration.WebPageInSidePanel", 0);
-  EXPECT_EQ(model().active_presentation_state(),
+  EXPECT_EQ(model().web_ui_owner(),
             read_anything::mojom::ReadAnythingPresentationState::kInactive);
 }
 
@@ -6693,7 +6693,7 @@ TEST_F(ReadAnythingAppControllerTest, LogPageDuration_WebPageInFullPage) {
   base::HistogramTester histograms;
 
   model().SetIsPdf(false);
-  model().set_active_presentation_state(
+  model().set_web_ui_owner(
       read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
   model().set_page_start_time(base::TimeTicks::Now() - base::Seconds(30));
 
@@ -6702,7 +6702,7 @@ TEST_F(ReadAnythingAppControllerTest, LogPageDuration_WebPageInFullPage) {
   histograms.ExpectTotalCount(
       "Accessibility.ReadAnything.PageDuration.WebPageInFullPage", 1);
   EXPECT_FALSE(model().page_start_time().has_value());
-  EXPECT_EQ(model().active_presentation_state(),
+  EXPECT_EQ(model().web_ui_owner(),
             read_anything::mojom::ReadAnythingPresentationState::kInactive);
 }
 
@@ -7181,7 +7181,7 @@ TEST_F(ReadAnythingAppControllerTest,
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
       read_anything::mojom::ReadAnythingPresentationState::kInactive);
-  model().set_active_presentation_state(
+  model().set_web_ui_owner(
       read_anything::mojom::ReadAnythingPresentationState::kUndefined);
 
   // Content drawn while a cold host loads isn't recorded until Reading Mode is

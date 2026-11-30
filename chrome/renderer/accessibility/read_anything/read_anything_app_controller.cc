@@ -343,7 +343,7 @@ bool ReadAnythingAppController::IsUpdateProcessingPaused(
     return true;
   }
 
-  if (model_.active_presentation_state() ==
+  if (model_.web_ui_owner() ==
       read_anything::mojom::ReadAnythingPresentationState::
           kInImmersiveOverlay) {
     // We only want to block the processing/distillation pipeline if there is
@@ -1418,7 +1418,7 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
       .SetProperty<&ReadAnythingAppController::LineFocusCursorLine>(
           "lineFocusCursorLine")
       .SetProperty<&ReadAnythingAppController::MaxLineWidth>("maxLineWidth")
-      .SetProperty<&ReadAnythingAppController::ActivePresentationState>(
+      .SetProperty<&ReadAnythingAppController::WebUiOwner>(
           "activePresentationState")
       .SetProperty<&ReadAnythingAppController::InHiddenPresentationState>(
           "inHiddenPresentationState")
@@ -1858,8 +1858,8 @@ int ReadAnythingAppController::MaxLineWidth() const {
   return a11y::kMaxLineWidth;
 }
 
-int ReadAnythingAppController::ActivePresentationState() const {
-  return std::to_underlying(model_.active_presentation_state());
+int ReadAnythingAppController::WebUiOwner() const {
+  return std::to_underlying(model_.web_ui_owner());
 }
 
 int ReadAnythingAppController::InHiddenPresentationState() const {
@@ -2017,12 +2017,11 @@ std::string ReadAnythingAppController::GetHtmlId(
   return ax_node->GetStringAttribute(ax::mojom::StringAttribute::kHtmlId);
 }
 
-void ReadAnythingAppController::ApplyPresentationState(
-    read_anything::mojom::ReadAnythingPresentationState presentation_state) {
-  model_.set_active_presentation_state(presentation_state);
+void ReadAnythingAppController::ApplyWebUiOwner(
+    read_anything::mojom::ReadAnythingPresentationState web_ui_owner) {
+  model_.set_web_ui_owner(web_ui_owner);
   ExecuteJavaScript("chrome.readingMode.onPresentationStateReceived(" +
-                    base::ToString(static_cast<int>(presentation_state)) +
-                    ");");
+                    base::ToString(static_cast<int>(web_ui_owner)) + ");");
 }
 
 void ReadAnythingAppController::SendPinStateRequest() {
@@ -2753,7 +2752,7 @@ void ReadAnythingAppController::OnTtsEngineInstalled() {
 
 void ReadAnythingAppController::OnReadingModeHidden(
     bool tab_active,
-    read_anything::mojom::ReadAnythingPresentationState presentation_state) {
+    read_anything::mojom::ReadAnythingPresentationState web_ui_owner) {
   page_handler_->AckReadingModeHidden();
   // Record the session's metrics, unless Reading Mode was never shown (e.g.
   // closed while its host was still loading). Then mark it hidden before
@@ -2777,15 +2776,15 @@ void ReadAnythingAppController::OnReadingModeHidden(
     }
   }
 
-  // Apply the new state last, so that the session metrics above still see the
-  // host that was hidden (e.g. for PageDuration's view mode).
-  ApplyPresentationState(presentation_state);
+  // Apply the new owner last, so that the session metrics above still see the
+  // owner that was hidden (e.g. for PageDuration's view mode).
+  ApplyWebUiOwner(web_ui_owner);
 }
 
 void ReadAnythingAppController::OnReadingModeShown(
     read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
-    read_anything::mojom::ReadAnythingPresentationState presentation_state) {
-  ApplyPresentationState(presentation_state);
+    read_anything::mojom::ReadAnythingPresentationState web_ui_owner) {
+  ApplyWebUiOwner(web_ui_owner);
   model_.set_is_shown(true);
 
   // Readability's content can be drawn while Reading Mode is hidden (see
@@ -2811,7 +2810,7 @@ void ReadAnythingAppController::OnReadingModeShown(
   // the immersive overlay, a pending selection is processed even if there's
   // content.
   ProcessPendingUpdatesIfAllowed(
-      /*allow_selection_updates=*/model_.active_presentation_state() ==
+      /*allow_selection_updates=*/model_.web_ui_owner() ==
       read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
 
   // A Screen2x page that hasn't distilled yet (e.g. it's still loading)
@@ -2844,17 +2843,17 @@ void ReadAnythingAppController::OnReadingModeShown(
 
 void ReadAnythingAppController::OnPresentationTransitioned(
     read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
-    read_anything::mojom::ReadAnythingPresentationState presentation_state) {
+    read_anything::mojom::ReadAnythingPresentationState web_ui_owner) {
   // The session continues in the other presentation, so record the page
   // duration so far for the presentation it leaves, and keep timing for the
-  // new one. LogPageDuration() reads the presentation, so do this before
+  // new one. LogPageDuration() reads the WebUI owner, so do this before
   // applying the new one.
   if (model_.page_start_time().has_value() &&
-      model_.active_presentation_state() != presentation_state) {
+      model_.web_ui_owner() != web_ui_owner) {
     LogPageDuration();
     model_.set_page_start_time(base::TimeTicks::Now());
   }
-  ApplyPresentationState(presentation_state);
+  ApplyWebUiOwner(web_ui_owner);
   ApplyOpenTrigger(open_trigger);
   // The overlay pauses updates while it has content and the side panel
   // doesn't, so moving to the side panel processes the updates the overlay
@@ -2901,9 +2900,9 @@ void ReadAnythingAppController::OnTabWillDetach() {
     ReadingModeWillClose();
   }
 
-  // The browser doesn't send a presentation state when the tab detaches, so
-  // mark Reading Mode inactive after recording the session metrics above.
-  ApplyPresentationState(
+  // The browser doesn't send an owner update when the tab detaches, so clear
+  // the WebUI owner after recording the session metrics above.
+  ApplyWebUiOwner(
       read_anything::mojom::ReadAnythingPresentationState::kInactive);
 }
 
@@ -2990,7 +2989,7 @@ void ReadAnythingAppController::OnIsSpeechActiveChanged(bool is_speech_active) {
   }
   if (is_speech_active) {
     read_aloud_model_.LogPlaybackContext(
-        model_.active_presentation_state() ==
+        model_.web_ui_owner() ==
                 read_anything::mojom::ReadAnythingPresentationState::
                     kInImmersiveOverlay
             ? ReadAloudAppModel::ReadAnythingPlaybackContext::kImmersive
@@ -3127,7 +3126,7 @@ void ReadAnythingAppController::LogPageDuration() {
   model_.set_page_start_time(std::nullopt);
   std::string page_type = IsPdf() ? "Pdf" : "WebPage";
   std::string view_mode =
-      (model_.active_presentation_state() ==
+      (model_.web_ui_owner() ==
        read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay)
           ? "FullPage"
           : "SidePanel";
