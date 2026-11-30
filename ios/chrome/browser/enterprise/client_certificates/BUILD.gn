@@ -40,7 +40,9 @@ source_set("client_certificates") {
     "//ios/chrome/browser/enterprise/identifiers:profile_id_service_factory",
     "//ios/chrome/browser/policy/model",
     "//ios/chrome/browser/shared/model/application_context",
+    "//net",
     "//services/network/public/cpp",
+    "//url",
   ]
 }
 

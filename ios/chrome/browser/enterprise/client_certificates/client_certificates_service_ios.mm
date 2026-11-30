@@ -15,8 +15,8 @@
 #import "components/content_settings/core/browser/host_content_settings_map.h"
 #import "components/enterprise/client_certificates/ios/certificate_provisioning_service_ios.h"
 #import "components/enterprise/client_certificates/ios/client_identity_ios.h"
-#import "ios/chrome/browser/content_settings/model/host_content_settings_map_factory.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
+#import "net/cert/x509_certificate.h"
+#import "url/gurl.h"
 
 namespace client_certificates {
 
@@ -25,10 +25,9 @@ namespace {
 // URL in `ContentSettingsType::AUTO_SELECT_CERTIFICATE` content setting. The
 // format of the returned filters corresponds to the "filter" property of the
 // AutoSelectCertificateForUrls policy as documented at policy_templates.json.
-base::ListValue GetCertAutoSelectionFilters(ProfileIOS* profile,
-                                            const GURL& requesting_url) {
-  scoped_refptr<HostContentSettingsMap> host_content_settings_map =
-      ios::HostContentSettingsMapFactory::GetForProfile(profile);
+base::ListValue GetCertAutoSelectionFilters(
+    HostContentSettingsMap* host_content_settings_map,
+    const GURL& requesting_url) {
   base::Value setting = host_content_settings_map->GetWebsiteSetting(
       requesting_url, requesting_url,
       ContentSettingsType::AUTO_SELECT_CERTIFICATE, nullptr);
@@ -82,7 +81,7 @@ bool CertMatchesSelectionFilters(
 class ClientCertificatesServiceIOSImpl : public ClientCertificatesServiceIOS {
  public:
   ClientCertificatesServiceIOSImpl(
-      ProfileIOS* profile,
+      scoped_refptr<HostContentSettingsMap> host_content_settings_map,
       CertificateProvisioningServiceIOS*
           profile_certificate_provisioning_service,
       CertificateProvisioningServiceIOS*
@@ -101,7 +100,7 @@ class ClientCertificatesServiceIOSImpl : public ClientCertificatesServiceIOS {
       base::OnceCallback<void(std::unique_ptr<ClientIdentityIOS>)> callback,
       std::vector<std::optional<ClientIdentityIOS>> client_identities);
 
-  const raw_ptr<ProfileIOS> profile_;
+  const scoped_refptr<HostContentSettingsMap> host_content_settings_map_;
   const raw_ptr<CertificateProvisioningServiceIOS>
       profile_certificate_provisioning_service_;
   const raw_ptr<CertificateProvisioningServiceIOS>
@@ -112,24 +111,27 @@ class ClientCertificatesServiceIOSImpl : public ClientCertificatesServiceIOS {
 
 std::unique_ptr<ClientCertificatesServiceIOS>
 ClientCertificatesServiceIOS::Create(
-    ProfileIOS* profile,
+    scoped_refptr<HostContentSettingsMap> host_content_settings_map,
     CertificateProvisioningServiceIOS* profile_certificate_provisioning_service,
     CertificateProvisioningServiceIOS*
         browser_certificate_provisioning_service) {
   return std::make_unique<ClientCertificatesServiceIOSImpl>(
-      profile, profile_certificate_provisioning_service,
+      std::move(host_content_settings_map),
+      profile_certificate_provisioning_service,
       browser_certificate_provisioning_service);
 }
 
 ClientCertificatesServiceIOSImpl::ClientCertificatesServiceIOSImpl(
-    ProfileIOS* profile,
+    scoped_refptr<HostContentSettingsMap> host_content_settings_map,
     CertificateProvisioningServiceIOS* profile_certificate_provisioning_service,
     CertificateProvisioningServiceIOS* browser_certificate_provisioning_service)
-    : profile_(profile),
+    : host_content_settings_map_(std::move(host_content_settings_map)),
       profile_certificate_provisioning_service_(
           profile_certificate_provisioning_service),
       browser_certificate_provisioning_service_(
-          browser_certificate_provisioning_service) {}
+          browser_certificate_provisioning_service) {
+  CHECK(host_content_settings_map_);
+}
 
 ClientCertificatesServiceIOSImpl::~ClientCertificatesServiceIOSImpl() = default;
 
@@ -162,8 +164,8 @@ void ClientCertificatesServiceIOSImpl::GetMatchingIdentity(
     const GURL& requesting_url,
     base::OnceCallback<void(std::unique_ptr<ClientIdentityIOS>)> callback,
     std::vector<std::optional<ClientIdentityIOS>> client_identities) {
-  const base::ListValue auto_selection_filters =
-      GetCertAutoSelectionFilters(profile_, requesting_url);
+  const base::ListValue auto_selection_filters = GetCertAutoSelectionFilters(
+      host_content_settings_map_.get(), requesting_url);
   for (auto& identity : client_identities) {
     if (identity.has_value() && identity->is_valid()) {
       if (CertMatchesSelectionFilters(*identity, auto_selection_filters)) {

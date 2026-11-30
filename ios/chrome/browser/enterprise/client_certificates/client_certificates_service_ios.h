@@ -6,11 +6,12 @@
 #define IOS_CHROME_BROWSER_ENTERPRISE_CLIENT_CERTIFICATES_CLIENT_CERTIFICATES_SERVICE_IOS_H_
 
 #import "base/functional/callback_forward.h"
+#import "base/memory/scoped_refptr.h"
 #import "components/enterprise/client_certificates/ios/client_identity_ios.h"
 #import "components/keyed_service/core/keyed_service.h"
 
 class GURL;
-class ProfileIOS;
+class HostContentSettingsMap;
 
 namespace client_certificates {
 
@@ -22,7 +23,7 @@ class ClientCertificatesServiceIOS : public KeyedService {
   // the managed `profile_certificate_provisioning_service` and
   // `browser_certificate_provisioning_service`.
   static std::unique_ptr<ClientCertificatesServiceIOS> Create(
-      ProfileIOS* profile,
+      scoped_refptr<HostContentSettingsMap> host_content_settings_map,
       CertificateProvisioningServiceIOS*
           profile_certificate_provisioning_service,
       CertificateProvisioningServiceIOS*

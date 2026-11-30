@@ -70,7 +70,8 @@ class ClientCertificatesServiceIOSImplTest : public PlatformTest {
     browser_provisioning_service_ =
         std::make_unique<StrictMock<MockCertificateProvisioningServiceIOS>>();
     service_ = ClientCertificatesServiceIOS::Create(
-        profile_.get(), profile_provisioning_service_.get(),
+        ios::HostContentSettingsMapFactory::GetForProfile(profile_.get()),
+        profile_provisioning_service_.get(),
         browser_provisioning_service_.get());
 
     client_1_ =
