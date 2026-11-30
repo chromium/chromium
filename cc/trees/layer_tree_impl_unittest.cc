@@ -8,8 +8,10 @@
 #include <cinttypes>
 #include <optional>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/trace_event/traced_value.h"
@@ -2576,7 +2578,9 @@ class PersistentSwapPromise final : public SwapPromise {
 
 class NotPersistentSwapPromise final : public SwapPromise {
  public:
-  NotPersistentSwapPromise() = default;
+  explicit NotPersistentSwapPromise(
+      base::OnceClosure did_not_swap_callback = base::OnceClosure())
+      : did_not_swap_callback_(std::move(did_not_swap_callback)) {}
   ~NotPersistentSwapPromise() override = default;
 
   void DidActivate() override {}
@@ -2585,6 +2589,9 @@ class NotPersistentSwapPromise final : public SwapPromise {
 
   DidNotSwapAction DidNotSwap(DidNotSwapReason reason,
                               base::TimeTicks ts) override {
+    if (did_not_swap_callback_) {
+      std::move(did_not_swap_callback_).Run();
+    }
     return DidNotSwapAction::BREAK_PROMISE;
   }
   int64_t GetTraceId() const override { return 0; }
@@ -2594,6 +2601,7 @@ class NotPersistentSwapPromise final : public SwapPromise {
   }
 
  private:
+  base::OnceClosure did_not_swap_callback_;
   base::WeakPtrFactory<NotPersistentSwapPromise> weak_ptr_factory_{this};
 };
 
@@ -2663,6 +2671,30 @@ TEST_F(LayerTreeImplTest, NotPersistentSwapPromisesAreDroppedWhenSwapFails) {
         SwapPromise::DidNotSwapReason::SWAP_FAILS);
     EXPECT_FALSE(weak_promise);
   }
+}
+
+TEST_F(LayerTreeImplTest, BreakSwapPromisesWithReentrantQueue) {
+  LayerTreeImpl* active_tree = host_impl().active_tree();
+
+  auto queued = std::make_unique<NotPersistentSwapPromise>();
+  auto queued_weak = queued->AsWeakPtr();
+  auto queued_pinned = std::make_unique<NotPersistentSwapPromise>();
+  auto queued_pinned_weak = queued_pinned->AsWeakPtr();
+  auto keep_active = std::make_unique<PersistentSwapPromise>();
+  auto keep_active_weak = keep_active->AsWeakPtr();
+
+  active_tree->QueueSwapPromise(std::make_unique<NotPersistentSwapPromise>(
+      base::BindLambdaForTesting([&]() {
+        active_tree->QueueSwapPromise(std::move(queued));
+        active_tree->QueuePinnedSwapPromise(std::move(queued_pinned));
+      })));
+  active_tree->QueueSwapPromise(std::move(keep_active));
+
+  active_tree->BreakSwapPromises(SwapPromise::SWAP_FAILS);
+
+  EXPECT_TRUE(queued_weak);
+  EXPECT_TRUE(queued_pinned_weak);
+  EXPECT_TRUE(keep_active_weak);
 }
 
 TEST_F(LayerTreeImplTest, TrackPictureLayersWithPaintWorklets) {
