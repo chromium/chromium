@@ -85,6 +85,7 @@ source_set("eg2_tests") {
     "//ios/chrome/browser/download/model:test_support",
     "//ios/chrome/browser/enterprise/connectors/analysis/test:eg_test_support+eg2",
     "//ios/chrome/browser/infobars/ui_bundled/banners:public",
+    "//ios/chrome/browser/metrics/model:eg_test_support+eg2",
     "//ios/chrome/browser/shared/model/url:constants",
     "//ios/chrome/browser/shared/model/utils",
     "//ios/chrome/browser/shared/public/features",

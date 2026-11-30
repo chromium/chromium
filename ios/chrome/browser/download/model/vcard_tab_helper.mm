@@ -4,8 +4,11 @@
 
 #import "ios/chrome/browser/download/model/vcard_tab_helper.h"
 
+#import <utility>
+
 #import "base/files/file_path.h"
 #import "base/strings/sys_string_conversions.h"
+#import "ios/chrome/browser/download/model/download_task_util.h"
 #import "ios/chrome/browser/download/model/vcard_tab_helper_delegate.h"
 #import "ios/chrome/browser/shared/model/utils/mime_type_util.h"
 #import "ios/web/public/download/download_task.h"
@@ -21,9 +24,7 @@ VcardTabHelper::VcardTabHelper(web::WebState* web_state)
 }
 
 VcardTabHelper::~VcardTabHelper() {
-  for (auto& task : tasks_) {
-    task->RemoveObserver(this);
-  }
+  CancelPendingDownloads();
 }
 
 #pragma mark - Public
@@ -31,6 +32,11 @@ VcardTabHelper::~VcardTabHelper() {
 void VcardTabHelper::Download(std::unique_ptr<web::DownloadTask> task) {
   DCHECK(task->GetMimeType() == kVcardMimeType ||
          task->GetMimeType() == kXVcardMimeType);
+  // Drop hidden-tab downloads to prevent background tabs from presenting
+  // Contacts UI over another origin when later shown.
+  if (!web_state_->IsVisible()) {
+    return;
+  }
   web::DownloadTask* task_ptr = task.get();
 
   // Add the task to the set of unfinished tasks before calling
@@ -43,12 +49,12 @@ void VcardTabHelper::Download(std::unique_ptr<web::DownloadTask> task) {
 
 #pragma mark - WebStateObserver
 
-void VcardTabHelper::WasShown(web::WebState* web_state) {
+void VcardTabHelper::WasHidden(web::WebState* web_state) {
   CHECK_EQ(web_state_, web_state);
-  if (delegate_ && pending_vcard_) {
-    [delegate_ openVcardFromData:pending_vcard_];
-    pending_vcard_ = nil;
-  }
+  // Cancel in-flight downloads and pending disk reads when the tab leaves the
+  // foreground so they cannot complete in the background and unexpectedly
+  // present Contacts UI if the user later returns to this tab.
+  CancelPendingDownloads();
 }
 
 void VcardTabHelper::DidStartNavigation(
@@ -56,7 +62,7 @@ void VcardTabHelper::DidStartNavigation(
     web::NavigationContext* navigation_context) {
   CHECK_EQ(web_state_, web_state);
   if (!navigation_context->IsSameDocument()) {
-    pending_vcard_ = nil;
+    CancelPendingDownloads();
   }
 }
 
@@ -66,7 +72,7 @@ void VcardTabHelper::DidFinishNavigation(
   CHECK_EQ(web_state_, web_state);
   if (navigation_context->HasCommitted() &&
       !navigation_context->IsSameDocument()) {
-    pending_vcard_ = nil;
+    CancelPendingDownloads();
   }
 }
 
@@ -94,12 +100,15 @@ void VcardTabHelper::OnDownloadUpdated(web::DownloadTask* updated_task) {
 
 #pragma mark - Private
 
+void VcardTabHelper::CancelPendingDownloads() {
+  weak_factory_.InvalidateWeakPtrs();
+  CancelAndClearDownloadTasks(&tasks_, this);
+}
+
 void VcardTabHelper::OnDownloadDataRead(std::unique_ptr<web::DownloadTask> task,
                                         NSData* data) {
   DCHECK(task);
   if (web_state_->IsVisible()) {
     [delegate_ openVcardFromData:data];
-  } else {
-    pending_vcard_ = data;
   }
 }

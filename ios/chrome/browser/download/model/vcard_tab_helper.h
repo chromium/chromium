@@ -41,7 +41,8 @@ class VcardTabHelper : public web::DownloadTaskObserver,
     delegate_ = delegate;
   }
 
-  // Asynchronously downloads the Vcard file using the given `task`. Asks
+  // Asynchronously downloads the Vcard file using the given `task` when the
+  // WebState is visible; downloads triggered while hidden are dropped. Asks
   // delegate to open the Vcard when the download is complete.
   virtual void Download(std::unique_ptr<web::DownloadTask> task);
 
@@ -53,7 +54,7 @@ class VcardTabHelper : public web::DownloadTaskObserver,
   friend class web::WebStateUserData<VcardTabHelper>;
 
   // web::WebStateObserver overrides:
-  void WasShown(web::WebState* web_state) override;
+  void WasHidden(web::WebState* web_state) override;
   void DidStartNavigation(web::WebState* web_state,
                           web::NavigationContext* navigation_context) override;
   void DidFinishNavigation(web::WebState* web_state,
@@ -61,6 +62,10 @@ class VcardTabHelper : public web::DownloadTaskObserver,
 
   // web::DownloadTaskObserver overrides:
   void OnDownloadUpdated(web::DownloadTask* task) override;
+
+  // Cancels and clears all in-flight download tasks and invalidates pending
+  // asynchronous callbacks.
+  void CancelPendingDownloads();
 
   // Called when the downloaded data is available.
   void OnDownloadDataRead(std::unique_ptr<web::DownloadTask> task,
@@ -72,9 +77,6 @@ class VcardTabHelper : public web::DownloadTaskObserver,
   // Set of unfinished download tasks.
   std::set<std::unique_ptr<web::DownloadTask>, base::UniquePtrComparator>
       tasks_;
-
-  // The vcard downloaded while the tab was hidden.
-  NSData* pending_vcard_ = nil;
 
   base::ScopedObservation<web::WebState, web::WebStateObserver>
       web_state_observation_{this};

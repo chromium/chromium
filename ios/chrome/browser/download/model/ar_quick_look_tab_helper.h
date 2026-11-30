@@ -6,7 +6,6 @@
 #define IOS_CHROME_BROWSER_DOWNLOAD_MODEL_AR_QUICK_LOOK_TAB_HELPER_H_
 
 #import <memory>
-#import <optional>
 
 #import "base/memory/raw_ptr.h"
 #import "base/scoped_observation.h"
@@ -66,7 +65,8 @@ class ARQuickLookTabHelper
     delegate_ = delegate;
   }
 
-  // Downloads and previews the USDZ file given by `download_task`. Takes
+  // Downloads and previews the USDZ file given by `download_task` when the
+  // WebState is visible; downloads triggered while hidden are dropped. Takes
   // ownership of `download_task`.
   virtual void Download(std::unique_ptr<web::DownloadTask> download_task);
 
@@ -79,14 +79,15 @@ class ARQuickLookTabHelper
 
   // Previews the downloaded file given by current download task.
   void DidFinishDownload();
-  // Stops observing the current download task and resets the reference.
+  // Stops observing, cancels if unfinished, and resets the current download
+  // task.
   void RemoveCurrentDownload();
 
   // web::DownloadTaskObserver:
   void OnDownloadUpdated(web::DownloadTask* download_task) override;
 
   // web::WebStateObserver overrides:
-  void WasShown(web::WebState* web_state) override;
+  void WasHidden(web::WebState* web_state) override;
   void DidStartNavigation(web::WebState* web_state,
                           web::NavigationContext* navigation_context) override;
   void DidFinishNavigation(web::WebState* web_state,
@@ -96,22 +97,11 @@ class ARQuickLookTabHelper
   // not started.
   void ConfirmOrPreviewDownload(web::DownloadTask* download_task);
 
-  // Structure to hold the metadata of an AR Quick Look preview that completed
-  // while the web state was hidden, allowing it to be deferred.
-  struct PendingARPreview {
-    NSURL* file_url;
-    NSURL* canonical_url;
-    bool allow_content_scaling;
-  };
-
   raw_ptr<web::WebState> web_state_ = nullptr;
   __weak id<ARQuickLookTabHelperDelegate> delegate_ = nil;
 
   // The current download task.
   std::unique_ptr<web::DownloadTask> download_task_;
-
-  // The preview that completed while the tab was hidden.
-  std::optional<PendingARPreview> pending_preview_;
 
   base::ScopedObservation<web::WebState, web::WebStateObserver>
       web_state_observation_{this};

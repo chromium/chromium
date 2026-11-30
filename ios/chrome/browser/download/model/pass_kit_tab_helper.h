@@ -19,7 +19,6 @@
 #import "ios/web/public/web_state_observer.h"
 #import "ios/web/public/web_state_user_data.h"
 
-@class PKPass;
 @class RustUnzipper;
 @protocol WebContentCommands;
 namespace web {
@@ -67,8 +66,9 @@ class PassKitTabHelper : public web::WebStateUserData<PassKitTabHelper>,
 
   ~PassKitTabHelper() override;
 
-  // Asynchronously downloads pkpass file using the given `task`. Asks delegate
-  // to present "Add pkpass" dialog when the download is complete.
+  // Asynchronously downloads pkpass file using the given `task` when the
+  // WebState is visible; downloads triggered while hidden are dropped. Asks
+  // delegate to present "Add pkpass" dialog when the download is complete.
   virtual void Download(std::unique_ptr<web::DownloadTask> task);
 
   // Set the web content handler, used to display the passkit UI.
@@ -82,7 +82,7 @@ class PassKitTabHelper : public web::WebStateUserData<PassKitTabHelper>,
   friend class web::WebStateUserData<PassKitTabHelper>;
 
   // web::WebStateObserver overrides:
-  void WasShown(web::WebState* web_state) override;
+  void WasHidden(web::WebState* web_state) override;
   void DidStartNavigation(web::WebState* web_state,
                           web::NavigationContext* navigation_context) override;
   void DidFinishNavigation(web::WebState* web_state,
@@ -90,6 +90,10 @@ class PassKitTabHelper : public web::WebStateUserData<PassKitTabHelper>,
 
   // web::DownloadTaskObserver overrides:
   void OnDownloadUpdated(web::DownloadTask* task) override;
+
+  // Cancels and clears all in-flight download tasks and invalidates pending
+  // asynchronous callbacks.
+  void CancelPendingDownloads();
 
   // Called when the downloaded data of bundled passkits is available.
   void OnDownloadBundledPassesDataRead(DownloadPassKitResult uma_result,
@@ -115,9 +119,6 @@ class PassKitTabHelper : public web::WebStateUserData<PassKitTabHelper>,
 
   // Util used for unzipping through Rust.
   RustUnzipper* unzipper_;
-
-  // The passes downloaded while the tab was hidden.
-  NSArray<PKPass*>* pending_passes_ = nil;
 
   base::ScopedObservation<web::WebState, web::WebStateObserver>
       web_state_observation_{this};

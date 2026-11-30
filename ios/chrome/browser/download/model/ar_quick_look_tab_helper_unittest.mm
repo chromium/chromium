@@ -7,16 +7,18 @@
 #import <memory>
 #import <string>
 
+#import "base/memory/weak_ptr.h"
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "ios/chrome/browser/download/model/download_directory_util.h"
+#import "ios/chrome/browser/download/model/download_tab_helper_test_util.h"
 #import "ios/chrome/browser/shared/model/utils/mime_type_util.h"
 #import "ios/chrome/test/fakes/fake_ar_quick_look_tab_helper_delegate.h"
+#import "ios/web/public/download/download_task.h"
 #import "ios/web/public/test/download_task_test_util.h"
 #import "ios/web/public/test/fakes/fake_download_task.h"
-#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "net/base/apple/url_conversions.h"
@@ -60,6 +62,18 @@ class ARQuickLookTabHelperTest : public PlatformTest,
   FakeARQuickLookTabHelperDelegate* delegate() { return delegate_; }
 
   base::HistogramTester* histogram_tester() { return &histogram_tester_; }
+
+  // Creates a USDZ `FakeDownloadTask`, starts it via `tab_helper()`, and waits
+  // for the task to transition to in-progress.
+  web::FakeDownloadTask* StartInFlightUsdzDownload() {
+    auto task = std::make_unique<web::FakeDownloadTask>(GURL(kUrl), "other");
+    task->SetGeneratedFileName(base::FilePath(kTestUsdzFileName));
+    web::FakeDownloadTask* task_ptr = task.get();
+    web::test::WaitDownloadTaskUpdated observer(task_ptr);
+    tab_helper()->Download(std::move(task));
+    observer.Wait();
+    return task_ptr;
+  }
 
   web::FakeWebState web_state_;
 
@@ -549,85 +563,112 @@ TEST_P(ARQuickLookTabHelperTest, ForbiddenHttpResponse) {
       1);
 }
 
-// Tests deferring AR model preview when the tab is hidden.
-TEST_F(ARQuickLookTabHelperTest, DeferARPreviewWhenHidden) {
+// Tests that AR Quick Look downloads triggered while the tab is hidden are
+// dropped and not replayed when the tab is later shown.
+TEST_F(ARQuickLookTabHelperTest, DropsARPreviewWhenHidden) {
   web_state_.WasHidden();
 
   auto task = std::make_unique<web::FakeDownloadTask>(GURL(kUrl), "other");
   task->SetGeneratedFileName(base::FilePath(kTestUsdzFileName));
-  web::FakeDownloadTask* task_ptr = task.get();
+  base::WeakPtr<web::DownloadTask> weak_task = task->GetWeakPtr();
+  tab_helper()->Download(std::move(task));
 
-  {
-    web::test::WaitDownloadTaskUpdated observer(task_ptr);
-    tab_helper()->Download(std::move(task));
-    observer.Wait();
-  }
-
-  task_ptr->SetDone(true);
-
-  // The delegate should not be notified while hidden.
+  EXPECT_FALSE(weak_task);
   EXPECT_EQ(0U, delegate().fileURLs.count);
 
-  // Now, show the web state. The delegate should be notified.
   web_state_.WasShown();
+  EXPECT_EQ(0U, delegate().fileURLs.count);
+  histogram_tester()->ExpectTotalCount(kHistogramName, 0);
+}
+
+// Tests that an in-flight AR Quick Look download is cancelled and not replayed
+// if the tab becomes hidden before completion.
+TEST_F(ARQuickLookTabHelperTest, CancelsInFlightDownloadWhenHidden) {
+  web::FakeDownloadTask* task_ptr = StartInFlightUsdzDownload();
+  base::WeakPtr<web::DownloadTask> weak_task = task_ptr->GetWeakPtr();
+  DownloadCancellationObserver cancellation_observer(task_ptr);
+  ASSERT_TRUE(weak_task);
+
+  web_state_.WasHidden();
+  EXPECT_TRUE(cancellation_observer.cancelled());
+  EXPECT_FALSE(weak_task);
+  EXPECT_EQ(0U, delegate().fileURLs.count);
+
+  web_state_.WasShown();
+  EXPECT_EQ(0U, delegate().fileURLs.count);
+  histogram_tester()->ExpectBucketCount(
+      kHistogramName,
+      static_cast<base::HistogramBase::Sample32>(
+          IOSDownloadARModelState::kCreated),
+      1);
+  histogram_tester()->ExpectBucketCount(
+      kHistogramName,
+      static_cast<base::HistogramBase::Sample32>(
+          IOSDownloadARModelState::kStarted),
+      1);
+  histogram_tester()->ExpectBucketCount(
+      kHistogramName,
+      static_cast<base::HistogramBase::Sample32>(
+          IOSDownloadARModelState::kSuccessful),
+      0);
+  histogram_tester()->ExpectTotalCount(kHistogramName, 2);
+}
+
+// Tests that `WasHidden()` after a completed AR Quick Look download (e.g., when
+// `ARQuickLookCoordinator` presents `QLPreviewController` and notifies
+// `DidCoverWebContent()`) does not cancel the completed task, preserving the
+// downloaded file for preview.
+TEST_F(ARQuickLookTabHelperTest, WasHiddenAfterCompletionDoesNotCancelTask) {
+  web::FakeDownloadTask* task_ptr = StartInFlightUsdzDownload();
+  base::WeakPtr<web::DownloadTask> weak_task = task_ptr->GetWeakPtr();
+  DownloadCancellationObserver cancellation_observer(task_ptr);
+
+  task_ptr->SetDone(true);
   EXPECT_EQ(1U, delegate().fileURLs.count);
-  EXPECT_TRUE([delegate().fileURLs.firstObject isKindOfClass:[NSURL class]]);
-  EXPECT_TRUE(delegate().allowsContentScaling);
-  EXPECT_FALSE(delegate().canonicalWebPageURL);
+
+  web_state_.WasHidden();
+  EXPECT_FALSE(cancellation_observer.cancelled());
+  EXPECT_FALSE(weak_task);
 }
 
-// Tests that an AR model preview deferred while the WebState was hidden is
-// dropped upon observing a cross-document navigation start.
-TEST_F(ARQuickLookTabHelperTest, DeferredARDroppedOnNavigationStart) {
-  web_state_.WasHidden();
+// Tests that an in-flight AR Quick Look download is cancelled on cross-document
+// navigation start, while same-document navigation preserves it.
+TEST_F(ARQuickLookTabHelperTest, InFlightDownloadCancelledOnNavigationStart) {
+  web::FakeDownloadTask* task_ptr = StartInFlightUsdzDownload();
+  base::WeakPtr<web::DownloadTask> weak_task = task_ptr->GetWeakPtr();
+  DownloadCancellationObserver cancellation_observer(task_ptr);
+  ASSERT_TRUE(weak_task);
 
-  auto task = std::make_unique<web::FakeDownloadTask>(GURL(kUrl), "other");
-  task->SetGeneratedFileName(base::FilePath(kTestUsdzFileName));
-  web::FakeDownloadTask* task_ptr = task.get();
+  DispatchSameDocumentNavigationStarted(&web_state_);
+  EXPECT_FALSE(cancellation_observer.cancelled());
+  EXPECT_TRUE(weak_task);
 
-  {
-    web::test::WaitDownloadTaskUpdated observer(task_ptr);
-    tab_helper()->Download(std::move(task));
-    observer.Wait();
-  }
-
-  task_ptr->SetDone(true);
-  EXPECT_EQ(0U, delegate().fileURLs.count);
-
-  web::FakeNavigationContext context;
-  context.SetIsSameDocument(false);
-  web_state_.OnNavigationStarted(&context);
-
-  web_state_.WasShown();
+  DispatchCrossDocumentNavigationStarted(&web_state_);
+  EXPECT_TRUE(cancellation_observer.cancelled());
+  EXPECT_FALSE(weak_task);
   EXPECT_EQ(0U, delegate().fileURLs.count);
 }
 
-// Tests that an AR model preview deferred during provisional navigation is
-// dropped upon observing a committed cross-document navigation finish.
-TEST_F(ARQuickLookTabHelperTest, DeferredARDroppedOnNavigationFinish) {
-  web_state_.WasHidden();
+// Tests that an in-flight AR Quick Look download is cancelled when a committed
+// cross-document navigation finishes, while uncommitted and same-document
+// finishes preserve it.
+TEST_F(ARQuickLookTabHelperTest, InFlightDownloadCancelledOnNavigationFinish) {
+  web::FakeDownloadTask* task_ptr = StartInFlightUsdzDownload();
+  base::WeakPtr<web::DownloadTask> weak_task = task_ptr->GetWeakPtr();
+  DownloadCancellationObserver cancellation_observer(task_ptr);
+  ASSERT_TRUE(weak_task);
 
-  web::FakeNavigationContext context;
-  context.SetIsSameDocument(false);
-  context.SetHasCommitted(true);
-  web_state_.OnNavigationStarted(&context);
+  DispatchUncommittedCrossDocumentNavigationFinished(&web_state_);
+  EXPECT_FALSE(cancellation_observer.cancelled());
+  EXPECT_TRUE(weak_task);
 
-  auto task = std::make_unique<web::FakeDownloadTask>(GURL(kUrl), "other");
-  task->SetGeneratedFileName(base::FilePath(kTestUsdzFileName));
-  web::FakeDownloadTask* task_ptr = task.get();
+  DispatchCommittedSameDocumentNavigationFinished(&web_state_);
+  EXPECT_FALSE(cancellation_observer.cancelled());
+  EXPECT_TRUE(weak_task);
 
-  {
-    web::test::WaitDownloadTaskUpdated observer(task_ptr);
-    tab_helper()->Download(std::move(task));
-    observer.Wait();
-  }
-
-  task_ptr->SetDone(true);
-  EXPECT_EQ(0U, delegate().fileURLs.count);
-
-  web_state_.OnNavigationFinished(&context);
-
-  web_state_.WasShown();
+  DispatchCommittedCrossDocumentNavigationFinished(&web_state_);
+  EXPECT_TRUE(cancellation_observer.cancelled());
+  EXPECT_FALSE(weak_task);
   EXPECT_EQ(0U, delegate().fileURLs.count);
 }
 

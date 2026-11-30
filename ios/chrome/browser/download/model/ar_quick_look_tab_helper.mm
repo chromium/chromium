@@ -6,6 +6,7 @@
 
 #import <memory>
 #import <string>
+#import <utility>
 
 #import "base/apple/foundation_util.h"
 #import "base/files/file_path.h"
@@ -115,9 +116,7 @@ ARQuickLookTabHelper::ARQuickLookTabHelper(web::WebState* web_state)
 }
 
 ARQuickLookTabHelper::~ARQuickLookTabHelper() {
-  if (download_task_) {
-    RemoveCurrentDownload();
-  }
+  RemoveCurrentDownload();
 }
 
 #pragma mark - Public
@@ -125,9 +124,12 @@ ARQuickLookTabHelper::~ARQuickLookTabHelper() {
 void ARQuickLookTabHelper::Download(
     std::unique_ptr<web::DownloadTask> download_task) {
   DCHECK(download_task);
-  if (download_task_) {
-    RemoveCurrentDownload();
+  // Drop hidden-tab downloads to prevent background tabs from presenting AR
+  // Quick Look UI over another origin when later shown.
+  if (!web_state_->IsVisible()) {
+    return;
   }
+  RemoveCurrentDownload();
 
   base::FilePath download_dir;
   if (!GetTempDownloadsDirectory(&download_dir)) {
@@ -153,8 +155,9 @@ void ARQuickLookTabHelper::Download(
 
 void ARQuickLookTabHelper::DidFinishDownload() {
   DCHECK(IsDownloadCompleteOrFailed(download_task_.get()));
-  // Inform the delegate only if the download has been successful.
-  if (download_task_->GetHttpCode() == 401 ||
+  // Inform the delegate only if the WebState is visible and the download has
+  // been successful.
+  if (!web_state_->IsVisible() || download_task_->GetHttpCode() == 401 ||
       download_task_->GetHttpCode() == 403 || download_task_->GetErrorCode() ||
       !IsUsdzFileFormat(download_task_->GetMimeType(),
                         download_task_->GenerateFileName())) {
@@ -205,19 +208,24 @@ void ARQuickLookTabHelper::DidFinishDownload() {
 
   NSURL* file_url =
       base::apple::FilePathToNSURL(download_task_->GetResponsePath());
-  if (web_state_->IsVisible()) {
-    [delegate_ presentUSDZFileWithURL:file_url
-                         canonicalURL:canonical_url
-                             webState:web_state_
-                  allowContentScaling:allow_content_scaling];
-  } else {
-    pending_preview_ = {file_url, canonical_url, allow_content_scaling};
-  }
+  [delegate_ presentUSDZFileWithURL:file_url
+                       canonicalURL:canonical_url
+                           webState:web_state_
+                allowContentScaling:allow_content_scaling];
 }
 
 void ARQuickLookTabHelper::RemoveCurrentDownload() {
-  download_task_->RemoveObserver(this);
-  download_task_.reset();
+  if (!download_task_) {
+    return;
+  }
+  // Move the task out and remove this observer before calling `Cancel()` so
+  // synchronous `OnDownloadUpdated()` notifications cannot re-enter this
+  // helper.
+  std::unique_ptr<web::DownloadTask> download_task = std::move(download_task_);
+  download_task->RemoveObserver(this);
+  if (!download_task->IsDone()) {
+    download_task->Cancel();
+  }
 }
 
 #pragma mark - DownloadTaskObserver
@@ -246,15 +254,12 @@ void ARQuickLookTabHelper::OnDownloadUpdated(web::DownloadTask* download_task) {
 
 #pragma mark - WebStateObserver
 
-void ARQuickLookTabHelper::WasShown(web::WebState* web_state) {
+void ARQuickLookTabHelper::WasHidden(web::WebState* web_state) {
   CHECK_EQ(web_state_, web_state);
-  if (delegate_ && pending_preview_.has_value()) {
-    [delegate_ presentUSDZFileWithURL:pending_preview_->file_url
-                         canonicalURL:pending_preview_->canonical_url
-                             webState:web_state_
-                  allowContentScaling:pending_preview_->allow_content_scaling];
-    pending_preview_.reset();
-  }
+  // Cancel in-flight downloads when the tab leaves the foreground so they
+  // cannot complete in the background and unexpectedly present AR Quick Look
+  // UI if the user later returns to this tab.
+  RemoveCurrentDownload();
 }
 
 void ARQuickLookTabHelper::DidStartNavigation(
@@ -262,7 +267,7 @@ void ARQuickLookTabHelper::DidStartNavigation(
     web::NavigationContext* navigation_context) {
   CHECK_EQ(web_state_, web_state);
   if (!navigation_context->IsSameDocument()) {
-    pending_preview_.reset();
+    RemoveCurrentDownload();
   }
 }
 
@@ -272,6 +277,6 @@ void ARQuickLookTabHelper::DidFinishNavigation(
   CHECK_EQ(web_state_, web_state);
   if (navigation_context->HasCommitted() &&
       !navigation_context->IsSameDocument()) {
-    pending_preview_.reset();
+    RemoveCurrentDownload();
   }
 }
