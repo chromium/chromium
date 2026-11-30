@@ -181,7 +181,7 @@ class CONTENT_EXPORT ProcessLock {
 
   // Returns whether this ProcessLock can only be used for error pages.
   bool is_error_page() const {
-    return site_info_.has_value() && site_info_->is_error_page();
+    return site_info_.has_value() && site_info_->IsErrorPage();
   }
 
   // Returns whether this ProcessLock is used for a <webview> guest process.

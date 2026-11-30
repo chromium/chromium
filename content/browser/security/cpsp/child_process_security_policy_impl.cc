@@ -3044,7 +3044,7 @@ bool ChildProcessSecurityPolicyImpl::PerformJailAndCitadelChecks(
         if (site_info.IsSandboxed()) {
           out_failure_reason += "sandbox ";
         }
-        if (site_info.is_error_page()) {
+        if (site_info.IsErrorPage()) {
           out_failure_reason += "error ";
         }
         if (site_info.is_pdf()) {

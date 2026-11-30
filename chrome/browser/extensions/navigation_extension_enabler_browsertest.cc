@@ -30,10 +30,6 @@
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 
-#if !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_WIN)
-#include "content/public/common/url_constants.h"
-#endif  // !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_WIN)
-
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
@@ -248,9 +244,7 @@ IN_PROC_BROWSER_TEST_F(DisableExtensionBrowserTest,
   EXPECT_NE(subframe->GetSiteInstance(), extension_site_instance);
   auto& principal = subframe->GetSiteInstance()->GetSecurityPrincipal();
   if (content::SiteIsolationPolicy::IsErrorPageIsolationEnabled(false)) {
-    EXPECT_TRUE(principal.SchemeIs(content::kChromeErrorScheme));
-    EXPECT_EQ(GURL(content::kUnreachableWebDataURL).host(),
-              principal.GetHost());
+    EXPECT_TRUE(principal.IsErrorPage());
   } else {
     EXPECT_TRUE(principal.SchemeIs(kExtensionScheme));
     EXPECT_EQ(GURL(kExtensionInvalidRequestURL).host(), principal.GetHost());

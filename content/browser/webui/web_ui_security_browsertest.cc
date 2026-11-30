@@ -593,11 +593,10 @@ IN_PROC_BROWSER_TEST_F(WebUISecurityTest, WebUIFailedNavigation) {
   EXPECT_TRUE(root->current_frame_host()->GetEnabledBindings().empty());
 
   if (SiteIsolationPolicy::IsErrorPageIsolationEnabled(true)) {
-    EXPECT_EQ(root->current_frame_host()
-                  ->GetSiteInstance()
-                  ->GetSecurityPrincipal()
-                  .GetDeprecatedSiteURL(),
-              GURL(kUnreachableWebDataURL));
+    EXPECT_TRUE(root->current_frame_host()
+                    ->GetSiteInstance()
+                    ->GetSecurityPrincipal()
+                    .IsErrorPage());
   }
 
   ASSERT_TRUE(embedded_test_server()->Start());

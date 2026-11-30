@@ -601,6 +601,10 @@ bool SiteInfo::IsGuest() const {
   return is_guest_;
 }
 
+bool SiteInfo::IsErrorPage() const {
+  return site_url_ == GetErrorPageSiteAndLockURL();
+}
+
 bool SiteInfo::IsWebUI() const {
   return std::ranges::contains(URLDataManagerBackend::GetWebUISchemes(),
                                site_url_.scheme());
@@ -860,7 +864,7 @@ bool SiteInfo::ShouldUseProcessPerSite(BrowserContext* browser_context) const {
   // Error pages should use process-per-site model, as it is useful to
   // consolidate them to minimize resource usage and there is no security
   // drawback to combining them all in the same process.
-  if (is_error_page()) {
+  if (IsErrorPage()) {
     return true;
   }
 
@@ -904,10 +908,6 @@ void SiteInfo::WriteIntoTrace(perfetto::TracedValue context) const {
   dict.Add("is_guest", is_guest_);
   dict.Add("is_fenced", is_fenced_);
   dict.Add("shard", SiteShardToString(shard_));
-}
-
-bool SiteInfo::is_error_page() const {
-  return site_url_ == GetErrorPageSiteAndLockURL();
 }
 
 // static

@@ -2461,12 +2461,12 @@ IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest,
       EXPECT_NE(
           site_instance,
           shell()->web_contents()->GetPrimaryMainFrame()->GetSiteInstance());
-      EXPECT_EQ(kUnreachableWebDataURL, shell()
-                                            ->web_contents()
-                                            ->GetPrimaryMainFrame()
-                                            ->GetSiteInstance()
-                                            ->GetSecurityPrincipal()
-                                            .GetDeprecatedSiteURL());
+      EXPECT_TRUE(shell()
+                      ->web_contents()
+                      ->GetPrimaryMainFrame()
+                      ->GetSiteInstance()
+                      ->GetSecurityPrincipal()
+                      .IsErrorPage());
     } else {
       EXPECT_EQ(
           site_instance,
@@ -2487,12 +2487,12 @@ IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest,
     EXPECT_TRUE(observer.has_committed());
     EXPECT_TRUE(observer.is_error());
     if (SiteIsolationPolicy::IsErrorPageIsolationEnabled(true)) {
-      EXPECT_EQ(kUnreachableWebDataURL, shell()
-                                            ->web_contents()
-                                            ->GetPrimaryMainFrame()
-                                            ->GetSiteInstance()
-                                            ->GetSecurityPrincipal()
-                                            .GetDeprecatedSiteURL());
+      EXPECT_TRUE(shell()
+                      ->web_contents()
+                      ->GetPrimaryMainFrame()
+                      ->GetSiteInstance()
+                      ->GetSecurityPrincipal()
+                      .IsErrorPage());
       EXPECT_EQ(process_id, shell()
                                 ->web_contents()
                                 ->GetPrimaryMainFrame()
@@ -2546,12 +2546,12 @@ IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest,
         site_instance,
         shell()->web_contents()->GetPrimaryMainFrame()->GetSiteInstance());
     if (SiteIsolationPolicy::IsErrorPageIsolationEnabled(true)) {
-      EXPECT_EQ(kUnreachableWebDataURL, shell()
-                                            ->web_contents()
-                                            ->GetPrimaryMainFrame()
-                                            ->GetSiteInstance()
-                                            ->GetSecurityPrincipal()
-                                            .GetDeprecatedSiteURL());
+      EXPECT_TRUE(shell()
+                      ->web_contents()
+                      ->GetPrimaryMainFrame()
+                      ->GetSiteInstance()
+                      ->GetSecurityPrincipal()
+                      .IsErrorPage());
     }
   }
 
@@ -2619,12 +2619,12 @@ IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest, ErrorPageNetworkError) {
         site_instance,
         shell()->web_contents()->GetPrimaryMainFrame()->GetSiteInstance());
     if (SiteIsolationPolicy::IsErrorPageIsolationEnabled(true)) {
-      EXPECT_EQ(kUnreachableWebDataURL, shell()
-                                            ->web_contents()
-                                            ->GetPrimaryMainFrame()
-                                            ->GetSiteInstance()
-                                            ->GetSecurityPrincipal()
-                                            .GetDeprecatedSiteURL());
+      EXPECT_TRUE(shell()
+                      ->web_contents()
+                      ->GetPrimaryMainFrame()
+                      ->GetSiteInstance()
+                      ->GetSecurityPrincipal()
+                      .IsErrorPage());
     }
   }
 }
@@ -4792,11 +4792,10 @@ IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest,
     ASSERT_FALSE(NavigateToURL(shell(), url));
     EXPECT_FALSE(observer.last_navigation_succeeded());
     if (SiteIsolationPolicy::IsErrorPageIsolationEnabled(true)) {
-      EXPECT_EQ(GURL(kUnreachableWebDataURL),
-                web_contents->GetPrimaryMainFrame()
-                    ->GetSiteInstance()
-                    ->GetSecurityPrincipal()
-                    .GetDeprecatedSiteURL());
+      EXPECT_TRUE(web_contents->GetPrimaryMainFrame()
+                      ->GetSiteInstance()
+                      ->GetSecurityPrincipal()
+                      .IsErrorPage());
     }
   }
 
@@ -4813,9 +4812,7 @@ IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest,
   }
   RenderFrameHostImpl* rfh =
       static_cast<RenderFrameHostImpl*>(web_contents->GetPrimaryMainFrame());
-  EXPECT_NE(
-      GURL(kUnreachableWebDataURL),
-      rfh->GetSiteInstance()->GetSecurityPrincipal().GetDeprecatedSiteURL());
+  EXPECT_FALSE(rfh->GetSiteInstance()->GetSecurityPrincipal().IsErrorPage());
 
   // Note that the error page's origin was opaque with a.com as the precursor.
   // This becomes the initiator origin for the about:blank navigation, and it

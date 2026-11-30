@@ -28,6 +28,7 @@
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/content_features.h"
@@ -1207,7 +1208,8 @@ IN_PROC_BROWSER_TEST_F(ShardBrowserTest, IsolatedMainFrameErrorPage) {
 
   RenderFrameHostImpl* error_rfh = web_contents()->GetPrimaryMainFrame();
   EXPECT_TRUE(error_rfh->IsErrorDocument());
-  EXPECT_TRUE(error_rfh->GetSiteInstance()->GetSiteInfo().is_error_page());
+  EXPECT_TRUE(
+      error_rfh->GetSiteInstance()->GetSecurityPrincipal().IsErrorPage());
   EXPECT_TRUE(error_rfh->GetProcess()->GetProcessLock().is_error_page());
   EXPECT_NE(isolated_process_id, error_rfh->GetProcess()->GetID());
   EXPECT_EQ(SiteShard::kDefault, GetSiteInstanceShard(error_rfh));
@@ -1476,7 +1478,8 @@ IN_PROC_BROWSER_TEST_F(NoErrorPageIsolationShardBrowserTest,
 
     RenderFrameHostImpl* error_rfh = web_contents()->GetPrimaryMainFrame();
     EXPECT_TRUE(error_rfh->IsErrorDocument());
-    EXPECT_FALSE(error_rfh->GetSiteInstance()->GetSiteInfo().is_error_page());
+    EXPECT_FALSE(
+        error_rfh->GetSiteInstance()->GetSecurityPrincipal().IsErrorPage());
     EXPECT_TRUE(error_rfh->GetLastCommittedOrigin().opaque());
     EXPECT_EQ(
         url::SchemeHostPort(error_url),

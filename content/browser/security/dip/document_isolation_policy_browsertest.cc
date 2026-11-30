@@ -18,6 +18,7 @@
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/content_navigation_policy.h"
+#include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_isolation_mode.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/common/content_features.h"
@@ -2314,7 +2315,8 @@ IN_PROC_BROWSER_TEST_P(DocumentIsolationPolicyBrowserTest,
       current_frame_host()->child_at(0)->current_frame_host();
   EXPECT_EQ(main_document->GetSiteInstance()->GetProcess(),
             sub_document->GetSiteInstance()->GetProcess());
-  EXPECT_FALSE(sub_document->GetSiteInstance()->GetSiteInfo().is_error_page());
+  EXPECT_FALSE(
+      sub_document->GetSiteInstance()->GetSecurityPrincipal().IsErrorPage());
 }
 
 // Check that logical cross-origin isolation set by the content embedder works

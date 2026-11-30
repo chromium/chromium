@@ -161,9 +161,7 @@ bool IsExpectedSubframeErrorTransition(SiteInstance* start_site_instance,
   }
 
   bool is_error_page_site_instance =
-      (static_cast<SiteInstanceImpl*>(end_site_instance)
-           ->GetSiteInfo()
-           .is_error_page());
+      end_site_instance->GetSecurityPrincipal().IsErrorPage();
 
   if (!SiteIsolationPolicy::IsErrorPageIsolationEnabled(
           /*in_main_frame=*/false)) {

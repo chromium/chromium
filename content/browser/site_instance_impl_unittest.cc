@@ -2319,7 +2319,7 @@ TEST_F(SiteInstanceTest, ErrorPage) {
   const GURL non_error_page_url("http://foo.com");
   const GURL error_page_url(kUnreachableWebDataURL);
 
-  // Verify that error SiteInfos are marked by is_error_page() set to true and
+  // Verify that error SiteInfos return true from IsErrorPage() and
   // are not cross origin isolated.
   const auto error_site_info = SiteInfo::CreateForErrorPage(
       CreateStoragePartitionConfigForTesting(),
@@ -2327,7 +2327,7 @@ TEST_F(SiteInstanceTest, ErrorPage) {
       WebExposedIsolationInfo::CreateNonIsolated(),
       WebExposedIsolationLevel::kNotIsolated,
       /*cross_origin_isolation_key=*/std::nullopt, context()->UniqueToken());
-  EXPECT_TRUE(error_site_info.is_error_page());
+  EXPECT_TRUE(error_site_info.IsErrorPage());
   EXPECT_FALSE(error_site_info.web_exposed_isolation_info().is_isolated());
   EXPECT_FALSE(error_site_info.IsGuest());
 

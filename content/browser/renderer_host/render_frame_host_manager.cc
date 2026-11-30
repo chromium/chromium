@@ -269,7 +269,7 @@ bool IsSiteInstanceCompatibleWithErrorIsolation(
   // page SiteInstance but the navigation will fail and actually need an error
   // page SiteInstance.
   bool is_site_instance_for_error_page =
-      site_instance->GetSiteInfo().is_error_page();
+      site_instance->GetSecurityPrincipal().IsErrorPage();
   bool should_be_error_page_isolated =
       (error_page_process != ErrorPageProcess::kNotErrorPage &&
        error_page_process != ErrorPageProcess::kPostCommitErrorPage);

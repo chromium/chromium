@@ -12775,8 +12775,8 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
   EXPECT_NE(entry1->GetFrameEntry(root), entry2->GetFrameEntry(root));
   EXPECT_EQ(site_instance1, entry1->GetFrameEntry(root)->site_instance());
   EXPECT_NE(site_instance1, entry2->GetFrameEntry(root)->site_instance());
-  EXPECT_FALSE(entry1->site_instance()->GetSiteInfo().is_error_page());
-  EXPECT_TRUE(entry2->site_instance()->GetSiteInfo().is_error_page());
+  EXPECT_FALSE(entry1->site_instance()->GetSecurityPrincipal().IsErrorPage());
+  EXPECT_TRUE(entry2->site_instance()->GetSecurityPrincipal().IsErrorPage());
   EXPECT_EQ(main_url, entry1->GetFrameEntry(root)->url());
   EXPECT_EQ(main_url, entry2->GetFrameEntry(root)->url());
 }
@@ -18706,8 +18706,7 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
       success_site_instance->IsRelatedSiteInstance(error_site_instance.get()));
   EXPECT_NE(success_site_instance->GetOrCreateProcessForTesting()->GetID(),
             error_site_instance->GetProcess()->GetID());
-  EXPECT_EQ(GURL(kUnreachableWebDataURL),
-            error_site_instance->GetSecurityPrincipal().GetDeprecatedSiteURL());
+  EXPECT_TRUE(error_site_instance->GetSecurityPrincipal().IsErrorPage());
 
   EXPECT_TRUE(
       error_site_instance->GetProcess()->GetProcessLock().is_error_page());
@@ -18885,8 +18884,7 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
   scoped_refptr<SiteInstance> error_site_instance =
       popup_main_frame->GetSiteInstance();
   EXPECT_NE(original_site_instance, error_site_instance);
-  EXPECT_EQ(GURL(kUnreachableWebDataURL),
-            error_site_instance->GetSecurityPrincipal().GetDeprecatedSiteURL());
+  EXPECT_TRUE(error_site_instance->GetSecurityPrincipal().IsErrorPage());
 
   // The URL displayed in the URL bar is about:blank.
   EXPECT_EQ(GURL("about:blank"), popup_contents->GetVisibleURL());

@@ -203,7 +203,7 @@ scoped_refptr<SiteInstanceImpl> SiteInstanceImpl::CreateForServiceWorker(
       instance->GetSiteInstanceForURL(url_info,
                                       /* allow_default_instance */ false);
 
-  CHECK(!site_instance->GetSiteInfo().is_error_page(),
+  CHECK(!site_instance->GetSecurityPrincipal().IsErrorPage(),
         base::NotFatalUntil::M158);
   CHECK_EQ(site_instance->GetSecurityPrincipal().IsGuest(), is_guest,
            base::NotFatalUntil::M158);
@@ -916,8 +916,9 @@ bool SiteInstanceImpl::IsSuitableForUrlInfo(const UrlInfo& url_info) {
   // Renderer-initiated navigations will handle about:blank navigations
   // elsewhere and leave them in the source SiteInstance, along with
   // about:srcdoc and data:.
-  if (url.IsAboutBlank() && !site_info_.is_error_page())
+  if (url.IsAboutBlank() && !site_info_.IsErrorPage()) {
     return true;
+  }
 
   // The is_sandboxed flags and unique_sandbox_ids must match for this to be a
   // suitable SiteInstance.

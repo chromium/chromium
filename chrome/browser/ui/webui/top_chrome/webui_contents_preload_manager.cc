@@ -133,8 +133,7 @@ content::WebUIController* GetWebUIController(
 }
 
 bool IsShowingErrorPage(content::WebContents* web_contents) {
-  return web_contents->GetSiteInstance()->GetSecurityPrincipal().SchemeIs(
-      content::kChromeErrorScheme);
+  return web_contents->GetSiteInstance()->GetSecurityPrincipal().IsErrorPage();
 }
 
 views::Widget* GetLastActiveBrowserWidget(

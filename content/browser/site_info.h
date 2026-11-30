@@ -242,6 +242,7 @@ class CONTENT_EXPORT SiteInfo : public SecurityPrincipal {
   ~SiteInfo() override;
   bool IsSandboxed() const override;
   bool IsGuest() const override;
+  bool IsErrorPage() const override;
   bool IsWebUI() const override;
   bool IsOriginKeyed() const override;
   const StoragePartitionConfig& GetStoragePartitionConfig() const override;
@@ -376,7 +377,6 @@ class CONTENT_EXPORT SiteInfo : public SecurityPrincipal {
     return web_exposed_isolation_level_;
   }
 
-  bool is_error_page() const;
   bool is_jit_disabled() const { return is_jit_disabled_; }
   bool are_v8_optimizations_disabled() const {
     return are_v8_optimizations_disabled_;

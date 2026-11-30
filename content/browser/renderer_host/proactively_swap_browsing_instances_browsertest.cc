@@ -12,6 +12,7 @@
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/content_navigation_policy.h"
+#include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_instance_process_assignment.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/back_forward_cache_util.h"
@@ -69,9 +70,8 @@ bool IsMainFrameOriginOpaqueAndCompatibleWithURL(Shell* shell,
       url);
 }
 
-bool HasErrorPageSiteInfo(SiteInstance* site_instance) {
-  auto* site_instance_impl = static_cast<SiteInstanceImpl*>(site_instance);
-  return site_instance_impl->GetSiteInfo().is_error_page();
+bool HasErrorPageSecurityPrincipal(SiteInstance* site_instance) {
+  return site_instance->GetSecurityPrincipal().IsErrorPage();
 }
 
 class BrowsingContextGroupSwapObserver : public WebContentsObserver {
@@ -157,7 +157,7 @@ IN_PROC_BROWSER_TEST_P(
 
   scoped_refptr<SiteInstance> initial_instance =
       shell()->web_contents()->GetPrimaryMainFrame()->GetSiteInstance();
-  EXPECT_TRUE(HasErrorPageSiteInfo(initial_instance.get()));
+  EXPECT_TRUE(HasErrorPageSecurityPrincipal(initial_instance.get()));
   EXPECT_TRUE(IsMainFrameOriginOpaqueAndCompatibleWithURL(shell(), error_url));
   EXPECT_TRUE(success_site_instance->IsRelatedSiteInstance(
       shell()->web_contents()->GetPrimaryMainFrame()->GetSiteInstance()));

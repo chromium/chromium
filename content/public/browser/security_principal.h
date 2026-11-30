@@ -48,6 +48,20 @@ class CONTENT_EXPORT SecurityPrincipal {
   // Returns true if this SecurityPrincipal is used for a <webview> guest.
   virtual bool IsGuest() const = 0;
 
+  // Returns true if this SecurityPrincipal is for process-isolated error pages.
+  // Main frame error pages are isolated by default. Subframe error pages are
+  // also isolated, except when partial Site Isolation is disabled (e.g., on
+  // low-memory Android devices). Embedders can opt out via
+  // ContentBrowserClient::ShouldIsolateErrorPage(). Use
+  // SiteIsolationPolicy::IsErrorPageIsolationEnabled() to check the current
+  // policy. Error pages that are not isolated commit in either the frame's
+  // current process or the destination URL's process, use a regular
+  // principal, and return false here.
+  //
+  // To check whether a particular document is an error page regardless of
+  // isolation, use RenderFrameHost::IsErrorDocument() instead.
+  virtual bool IsErrorPage() const = 0;
+
   // Returns true if the scheme of this SecurityPrincipal is for a WebUI page
   // (chrome://, chrome-untrusted://, devtools://, chrome-search://). For the
   // full list of recognized WebUI schemes, see

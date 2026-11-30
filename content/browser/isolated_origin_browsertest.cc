@@ -5236,8 +5236,8 @@ IN_PROC_BROWSER_TEST_F(IsolatedOriginTest, SubframeErrorPages) {
     } else {
       EXPECT_TRUE(child1->current_frame_host()
                       ->GetSiteInstance()
-                      ->GetSiteInfo()
-                      .is_error_page());
+                      ->GetSecurityPrincipal()
+                      .IsErrorPage());
     }
   }
 
@@ -5268,8 +5268,8 @@ IN_PROC_BROWSER_TEST_F(IsolatedOriginTest, SubframeErrorPages) {
                   /*in_main_frame=*/false),
               child2->current_frame_host()
                   ->GetSiteInstance()
-                  ->GetSiteInfo()
-                  .is_error_page());
+                  ->GetSecurityPrincipal()
+                  .IsErrorPage());
   }
 }
 

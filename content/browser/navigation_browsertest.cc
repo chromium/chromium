@@ -62,6 +62,7 @@
 #include "content/public/browser/network_service_util.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/web_contents.h"
@@ -10060,8 +10061,8 @@ IN_PROC_BROWSER_TEST_F(NavigationBrowserTest,
     EXPECT_NE(process_b, error_page_process);
     EXPECT_TRUE(child->current_frame_host()
                     ->GetSiteInstance()
-                    ->GetSiteInfo()
-                    .is_error_page());
+                    ->GetSecurityPrincipal()
+                    .IsErrorPage());
   } else {
     EXPECT_EQ(process_a, error_page_process);
   }

@@ -699,11 +699,10 @@ IN_PROC_BROWSER_TEST_F(ChromeNavigationBrowserTest,
     ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
     EXPECT_FALSE(observer.last_navigation_succeeded());
     EXPECT_EQ(url, observer.last_navigation_url());
-    EXPECT_EQ(GURL(content::kUnreachableWebDataURL),
-              web_contents->GetPrimaryMainFrame()
-                  ->GetSiteInstance()
-                  ->GetSecurityPrincipal()
-                  .GetDeprecatedSiteURL());
+    EXPECT_TRUE(web_contents->GetPrimaryMainFrame()
+                    ->GetSiteInstance()
+                    ->GetSecurityPrincipal()
+                    .IsErrorPage());
   }
 
   // Install an extension, which will redirect all navigations to a.com URLs to
@@ -745,11 +744,10 @@ IN_PROC_BROWSER_TEST_F(ChromeNavigationBrowserTest,
     observer.Wait();
     EXPECT_TRUE(observer.last_navigation_succeeded());
     EXPECT_EQ(GURL(url::kAboutBlankURL), observer.last_navigation_url());
-    EXPECT_NE(GURL(content::kUnreachableWebDataURL),
-              web_contents->GetPrimaryMainFrame()
-                  ->GetSiteInstance()
-                  ->GetSecurityPrincipal()
-                  .GetDeprecatedSiteURL());
+    EXPECT_FALSE(web_contents->GetPrimaryMainFrame()
+                     ->GetSiteInstance()
+                     ->GetSecurityPrincipal()
+                     .IsErrorPage());
   }
 
   // In the above setup, the reload was carried out with the error page being

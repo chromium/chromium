@@ -221,6 +221,7 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/runtime_feature_state/runtime_feature_state_document_data.h"
 #include "content/public/browser/secure_payment_confirmation_utils.h"
+#include "content/public/browser/security_principal.h"
 #include "content/public/browser/shared_cors_origin_access_list.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/sms_fetcher.h"
@@ -14127,7 +14128,7 @@ void RenderFrameHostImpl::SetWebUI(NavigationRequest& request) {
   // Verify expectation that WebUI should not be created for error pages.
   // TODO(522875554): CHECK-exclusion: Convert to a CHECK once we are confident
   // it won't be triggered.
-  DCHECK(!GetSiteInstance()->GetSiteInfo().is_error_page());
+  DCHECK(!GetSiteInstance()->GetSecurityPrincipal().IsErrorPage());
 
   // Ensure that the RenderFrameHost's process is locked.  Usually this happens
   // as part of creating a speculative RFH for WebUI navigations, but it's also
@@ -16087,7 +16088,7 @@ bool RenderFrameHostImpl::ShouldBypassSecurityChecksForErrorPage(
   }
 
   if (SiteIsolationPolicy::IsErrorPageIsolationEnabled(is_main_frame())) {
-    if (GetSiteInstance()->GetSiteInfo().is_error_page()) {
+    if (GetSiteInstance()->GetSecurityPrincipal().IsErrorPage()) {
       if (should_commit_error_page) {
         *should_commit_error_page = true;
       }
