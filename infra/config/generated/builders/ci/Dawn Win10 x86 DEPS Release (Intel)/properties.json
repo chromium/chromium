@@ -67,7 +67,7 @@
       ],
       "mirroring_builder_group_and_names": [
         {
-          "builder": "dawn-win10-x86-deps-rel",
+          "builder": "dawn-win-x86-intel-deps-rel",
           "group": "tryserver.chromium.dawn"
         }
       ],
