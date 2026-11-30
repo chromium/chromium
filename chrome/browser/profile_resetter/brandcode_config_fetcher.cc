@@ -70,6 +70,7 @@ BrandcodeConfigFetcher::BrandcodeConfigFetcher(
           trigger: "'Reset Settings' invocation from Chrome settings."
           data: "Brandcode."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://tools.google.com/service/update2"
         }
         policy {
           cookies_allowed: NO

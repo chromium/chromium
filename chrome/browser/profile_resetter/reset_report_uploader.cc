@@ -73,6 +73,7 @@ void ResetReportUploader::DispatchReportInternal(
             "chrome/browser/profile_resetter/profile_reset_report.proto "
             "for details."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://sb-ssl.google.com/safebrowsing/clientreport/chrome-reset"
         }
         policy {
           cookies_allowed: NO
