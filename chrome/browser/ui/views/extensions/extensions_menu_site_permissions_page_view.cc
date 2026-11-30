@@ -62,7 +62,7 @@ constexpr size_t kOnAllSitesButtonIndex = 2;
 
 // Returns the site access button in a site permissions `page`.
 std::vector<views::RadioButton*> GetSiteAccessButtons(views::View* page) {
-  std::vector<raw_ptr<views::View, DanglingUntriaged>> buttons;
+  views::View::Views buttons;
   page->GetViewsInGroup(kSiteAccessButtonsId, &buttons);
 
   std::vector<views::RadioButton*> site_access_buttons;

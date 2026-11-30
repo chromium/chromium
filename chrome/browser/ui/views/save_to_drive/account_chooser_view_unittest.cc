@@ -56,8 +56,7 @@ void VerifyAccountChooserViewFooter(views::View* footer_view) {
 
 void TestSingleAccount(AccountChooserView* account_chooser_view,
                        const AccountInfo& account) {
-  std::vector<raw_ptr<views::View, DanglingUntriaged>> children =
-      account_chooser_view->children();
+  views::View::Views children = account_chooser_view->children();
   ASSERT_EQ(children.size(), 3u);  // header + body + footer
 
   // check header contents
@@ -67,8 +66,7 @@ void TestSingleAccount(AccountChooserView* account_chooser_view,
 
   // check body contents
   views::View* body_view = children.at(1);
-  std::vector<raw_ptr<views::View, DanglingUntriaged>> body_view_children =
-      body_view->children();
+  views::View::Views body_view_children = body_view->children();
   ASSERT_EQ(body_view_children.size(), 3u);  // 2 separators + account
   EXPECT_TRUE(VerifyAccountChooserRow(
       // Extra flex layout view around the account row for correct spacing.
@@ -80,8 +78,7 @@ void TestSingleAccount(AccountChooserView* account_chooser_view,
 
 void TestMultiAccount(AccountChooserView* account_chooser_view,
                       const std::vector<AccountInfo>& accounts) {
-  std::vector<raw_ptr<views::View, DanglingUntriaged>> children =
-      account_chooser_view->children();
+  views::View::Views children = account_chooser_view->children();
   ASSERT_EQ(children.size(), 3u);  // header + body + footer
 
   // check header contents

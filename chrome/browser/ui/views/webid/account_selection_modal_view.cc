@@ -1304,8 +1304,7 @@ void AccountSelectionModalView::
   idp_picker_ = nullptr;
   verifying_focus_view_ = nullptr;
 
-  const std::vector<raw_ptr<views::View, DanglingUntriaged>> child_views =
-      children();
+  const Views child_views = children();
   for (views::View* child_view : child_views) {
     if (child_view != header_view_) {
       RemoveChildViewT(child_view);

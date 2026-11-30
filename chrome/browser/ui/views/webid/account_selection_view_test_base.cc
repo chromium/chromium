@@ -145,8 +145,7 @@ void AccountSelectionViewTestBase::CheckNonHoverableAccountRow(
     views::View* row,
     const std::string& account_suffix,
     bool has_display_identifier) {
-  std::vector<raw_ptr<views::View, DanglingUntriaged>> row_children =
-      row->children();
+  views::View::Views row_children = row->children();
   ASSERT_EQ(row_children.size(), 2u);
 
   // Check the image.
@@ -161,8 +160,7 @@ void AccountSelectionViewTestBase::CheckNonHoverableAccountRow(
   ASSERT_TRUE(layout_manager);
   EXPECT_EQ(layout_manager->GetOrientation(),
             views::BoxLayout::Orientation::kVertical);
-  std::vector<raw_ptr<views::View, DanglingUntriaged>> text_view_children =
-      text_view->children();
+  views::View::Views text_view_children = text_view->children();
   unsigned int expected_children = has_display_identifier ? 2u : 1u;
   ASSERT_EQ(text_view_children.size(), expected_children);
 
@@ -185,7 +183,7 @@ void AccountSelectionViewTestBase::CheckNonHoverableAccountRow(
 }
 
 void AccountSelectionViewTestBase::CheckHoverableAccountRows(
-    const std::vector<raw_ptr<views::View, DanglingUntriaged>>& accounts,
+    const views::View::Views& accounts,
     const std::vector<std::string>& account_suffixes,
     size_t& accounts_index,
     bool expect_idp,
