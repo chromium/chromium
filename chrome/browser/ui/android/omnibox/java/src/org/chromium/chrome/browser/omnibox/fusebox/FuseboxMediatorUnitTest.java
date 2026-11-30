@@ -2424,6 +2424,35 @@ public class FuseboxMediatorUnitTest {
     }
 
     @Test
+    public void updateCurrentlyAttachedTabs_recordsNewlyAttachedTabCount() {
+        // Verifies only the 2 newly attached tabs are counted, excluding the pre-attached tab.
+        addTabAttachment(mockTab(101, /* webContentsReady= */ true));
+        mockTab(102, /* webContentsReady= */ true);
+        mockTab(103, /* webContentsReady= */ true);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        FuseboxMetrics.TAB_PICKER_TABS_ATTACHED_HISTOGRAM, 2);
+
+        mMediator.updateCurrentlyAttachedTabs(Set.of(101, 102, 103));
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void updateCurrentlyAttachedTabs_noNewTabs_doesNotRecordTabsAttached() {
+        // Verifies TabPickerTabsAttached is not recorded when no new tabs are attached.
+        addTabAttachment(mockTab(101, /* webContentsReady= */ true));
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(FuseboxMetrics.TAB_PICKER_TABS_ATTACHED_HISTOGRAM)
+                        .build();
+
+        mMediator.updateCurrentlyAttachedTabs(Set.of());
+
+        watcher.assertExpected();
+    }
+
+    @Test
     public void onTabPickerClicked_launchesTabPickerActivity() {
         mModel.get(FuseboxProperties.POPUP_ATTACH_TAB_PICKER_CLICKED).run();
         assertTrue(mMediator.wasPopupItemSelected());

@@ -1099,6 +1099,9 @@ class FuseboxMediator implements BackPressHandler {
         Set<Integer> currentAttachedIds = mModelList.getAttachedTabIds();
         Set<Integer> newlyAddedTabIds = new HashSet<>(selectedTabIds);
         newlyAddedTabIds.removeAll(currentAttachedIds);
+        if (!newlyAddedTabIds.isEmpty()) {
+            FuseboxMetrics.recordTabPickerTabsAttached(newlyAddedTabIds.size());
+        }
         boolean isPartOfMultiTabSelection = newlyAddedTabIds.size() > 1;
 
         try (var ignored = mModelList.beginBatchEdit()) {

@@ -102,6 +102,10 @@ public class FuseboxMetrics {
             "Omnibox.MobileFusebox.AttachmentCountAtSubmission.Tab";
 
     @VisibleForTesting
+    static final String TAB_PICKER_TABS_ATTACHED_HISTOGRAM =
+            "Omnibox.MobileFusebox.TabPickerTabsAttached";
+
+    @VisibleForTesting
     static final String ATTACHMENT_ICON_FALLBACK_HISTOGRAM =
             "Omnibox.MobileFusebox.AttachmentIconFallback";
 
@@ -814,6 +818,10 @@ public class FuseboxMetrics {
 
     static void recordTabPickerOutcome(@MobileFuseboxPickerOutcome int outcome) {
         recordPickerOutcome(MobileFuseboxPickerAttachmentType.TABS, outcome);
+    }
+
+    static void recordTabPickerTabsAttached(int count) {
+        RecordHistogram.recordCount100Histogram(TAB_PICKER_TABS_ATTACHED_HISTOGRAM, count);
     }
 
     private static void recordPickerOutcome(

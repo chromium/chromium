@@ -194,6 +194,18 @@ public class FuseboxMetricsUnitTest {
     }
 
     @Test
+    public void testRecordTabPickerTabsAttached() {
+        int attachedCount = 2;
+        var histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        FuseboxMetrics.TAB_PICKER_TABS_ATTACHED_HISTOGRAM, attachedCount);
+
+        FuseboxMetrics.recordTabPickerTabsAttached(attachedCount);
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
     public void testNotifyAttachmentLabelFallback() {
         HistogramWatcher histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
