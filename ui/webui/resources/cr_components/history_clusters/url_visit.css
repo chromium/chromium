@@ -16,8 +16,22 @@
   min-height: 48px;
 }
 
+:host-context([history-page-refresh-enabled]) {
+  background-color: var(--cr-card-background-color);
+  box-shadow: var(--cr-card-shadow);
+  box-sizing: border-box;
+  padding: 14px 0;
+}
+
 :host(:hover) {
   background-color: var(--cr-hover-background-color);
+}
+
+/* The translucent hover color needs the card color below it. */
+:host(:hover):host-context([history-page-refresh-enabled]) {
+  background-color: var(--cr-card-background-color);
+  background-image: linear-gradient(
+      var(--cr-hover-background-color), var(--cr-hover-background-color));
 }
 
 .suffix-icons {
@@ -50,6 +64,10 @@
   --cr-icon-button-margin-end: 8px;
 }
 
+:host-context([history-page-refresh-enabled]) .icon-more-vert {
+  --cr-icon-button-margin-end: 20px;
+}
+
 #header {
   align-items: center;
   display: flex;
@@ -61,6 +79,10 @@
 
 :host([in-side-panel_]) #header {
   padding-inline-start: 8px;
+}
+
+:host-context([history-page-refresh-enabled]) #header {
+  padding-inline-start: 18px;
 }
 
 a {

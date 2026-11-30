@@ -26,6 +26,10 @@
     padding-top: 8px;
   }
 
+  :host-context([history-page-refresh-enabled]) {
+    padding-bottom: 24px;
+  }
+
   :host([in-side-panel]) #container {
     background: var(--color-side-panel-card-background);
     border-radius: 12px;
@@ -40,6 +44,13 @@
     box-shadow: inset 0 0 0 2px var(--cr-focus-outline-color);
   }
 
+  :host(:focus:focus-visible):host-context([history-page-refresh-enabled])
+      #container {
+    box-shadow: none;
+    outline: 2px solid var(--cr-focus-outline-color);
+    outline-offset: 2px;
+  }
+
   :host([has-hidden-visits_]) #container {
     /* For containers with a "Show More" button, add some additional spacing for
        the pill button by adding a margin on the container. */
@@ -50,6 +61,24 @@
     margin-bottom: 8px;
   }
 
+  :host-context([history-page-refresh-enabled]) url-visit {
+    border-radius: 4px;
+
+    & + url-visit {
+      margin-top: 2px;
+    }
+
+    &:first-of-type {
+      border-start-end-radius: 16px;
+      border-start-start-radius: 16px;
+    }
+
+    &:last-of-type {
+      border-end-end-radius: 16px;
+      border-end-start-radius: 16px;
+    }
+  }
+
   /* We need an inner container div to apply spacing between clusters. This is
      because iron-list ignores the margin on the host element. */
   :host(:not([in-side-panel])) #container {
@@ -57,6 +86,13 @@
     border-radius: var(--cr-card-border-radius);
     box-shadow: var(--cr-card-shadow);
     padding: var(--cluster-padding-vertical) 0;
+  }
+
+  :host-context([history-page-refresh-enabled]) #container {
+    background-color: transparent;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
   }
 
   .label-row {
@@ -76,6 +112,10 @@
     padding-inline-start: 16px;
   }
 
+  :host-context([history-page-refresh-enabled]) .label-row {
+    padding: 16px 20px;
+  }
+
   #label {
     color: var(--cr-primary-text-color);
     font-size: 16px;
@@ -86,6 +126,10 @@
     font-size: .875rem;  /* 14px */
     line-height: calc(10/7); /* 20px */
     margin-inline-end: 16px;
+  }
+
+  :host-context([history-page-refresh-enabled]) #label {
+    line-height: 24px;
   }
 
   .timestamp {
@@ -120,6 +164,10 @@
     /* 2px left and right margin so related searches don't overlap container
      * focus indicator. */
     margin: 16px 2px;
+  }
+
+  :host-context([history-page-refresh-enabled]) #related-searches {
+    margin: 16px 20px 0;
   }
 
   /*TODO(mfacey): Figure out appropriate non side panel color to show carousel
