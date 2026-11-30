@@ -4,9 +4,16 @@
 
 #import "ios/chrome/browser/crash_report/model/crash_helper.h"
 
+#import <memory>
+
+#import "base/files/file_path.h"
+#import "base/files/scoped_temp_dir.h"
+#import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/test/task_environment.h"
 #import "components/breadcrumbs/core/crash_reporter_breadcrumb_constants.h"
 #import "components/breadcrumbs/core/crash_reporter_breadcrumb_observer.h"
+#import "components/crash/core/app/crashpad.h"
 #import "components/crash/core/common/reporter_running_ios.h"
 #import "components/previous_session_info/previous_session_info.h"
 #import "ios/chrome/browser/crash_report/model/crash_keys_helper.h"
@@ -15,6 +22,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "third_party/crashpad/crashpad/client/crash_report_database.h"
 #import "third_party/ocmock/gtest_support.h"
 
 namespace {
@@ -126,6 +134,38 @@ TEST_F(CrashHelperTest, IsUploadingEnabled) {
   EXPECT_FALSE(crash_helper::common::UserEnabledUploading());
   crash_helper::SetEnabled(true);
   EXPECT_TRUE(crash_helper::common::UserEnabledUploading());
+}
+
+// Tests that `GetPendingCrashReportCount()` returns the pending report count
+// while Crashpad is running and returns 0 when Crashpad is not running.
+TEST_F(CrashHelperTest, GetPendingCrashReportCount) {
+  ASSERT_FALSE(crash_reporter::internal::GetCrashReportDatabase());
+  EXPECT_EQ(crash_helper::GetPendingCrashReportCount(), 0);
+  base::ScopedTempDir database_dir;
+  ASSERT_TRUE(database_dir.CreateUniqueTempDir());
+  base::FilePath database_path = database_dir.GetPath();
+  std::unique_ptr<crashpad::CrashReportDatabase> database =
+      crashpad::CrashReportDatabase::Initialize(database_path);
+  ASSERT_TRUE(database);
+
+  crash_reporter::SetCrashpadRunning(false);
+  crash_reporter::internal::SetCrashReportDatabaseForTesting(database.get(),
+                                                             &database_path);
+  base::ScopedClosureRunner reset_database(base::BindOnce([] {
+    crash_reporter::SetCrashpadRunning(false);
+    crash_reporter::internal::SetCrashReportDatabaseForTesting(nullptr,
+                                                               nullptr);
+  }));
+  crash_reporter::SetCrashpadRunning(true);
+
+  EXPECT_EQ(crash_helper::GetPendingCrashReportCount(), 0);
+
+  ASSERT_TRUE(crash_reporter::ProcessExternalDump("external-source", {}, {}));
+  ASSERT_TRUE(crash_reporter::ProcessExternalDump("external-source", {}, {}));
+  EXPECT_EQ(crash_helper::GetPendingCrashReportCount(), 2);
+
+  crash_reporter::SetCrashpadRunning(false);
+  EXPECT_EQ(crash_helper::GetPendingCrashReportCount(), 0);
 }
 
 }  // namespace

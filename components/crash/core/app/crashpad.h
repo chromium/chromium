@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_CRASH_CORE_APP_CRASHPAD_H_
 #define COMPONENTS_CRASH_CORE_APP_CRASHPAD_H_
 
+#include <stddef.h>
 #include <stdint.h>
 #include <time.h>
 
@@ -280,6 +281,10 @@ void ProcessIntermediateDump(
 
 // Requests that the handler begin in-process uploading of any pending reports.
 void StartProcessingPendingReports();
+
+// Returns the number of crash reports pending upload without scanning
+// completed reports.
+size_t GetPendingReportCount();
 #endif
 
 #if BUILDFLAG(IS_ANDROID)

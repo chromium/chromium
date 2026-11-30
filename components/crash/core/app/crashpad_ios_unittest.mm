@@ -13,6 +13,7 @@
 #import "components/crash/core/common/reporter_running_ios.h"
 #include "testing/platform_test.h"
 #include "third_party/crashpad/crashpad/client/crash_report_database.h"
+#include "third_party/crashpad/crashpad/util/misc/metrics.h"
 
 namespace {
 
@@ -90,4 +91,58 @@ TEST_F(CrashpadIOS, ProcessExternalDump) {
   EXPECT_EQ(UNSAFE_TODO(memcmp(attachment_data, result_buffer,
                                sizeof(attachment_data))),
             0);
+}
+
+// Tests that `GetPendingReportCount()` counts only pending reports (including
+// user-requested uploads) and ignores completed reports.
+TEST_F(CrashpadIOS, GetPendingReportCount) {
+  EXPECT_EQ(crash_reporter::GetPendingReportCount(), 0u);
+
+  ScopedTestCrashDatabaseDir scoped_test_crash_database_dir;
+  scoped_test_crash_database_dir.Init();
+  crashpad::CrashReportDatabase* database =
+      scoped_test_crash_database_dir.Database();
+
+  EXPECT_EQ(crash_reporter::GetPendingReportCount(), 0u);
+
+  ASSERT_TRUE(crash_reporter::ProcessExternalDump("external-source", {}, {}));
+  ASSERT_TRUE(crash_reporter::ProcessExternalDump("external-source", {}, {}));
+  EXPECT_EQ(crash_reporter::GetPendingReportCount(), 2u);
+
+  std::vector<crashpad::CrashReportDatabase::Report> pending_reports;
+  ASSERT_EQ(database->GetPendingReports(&pending_reports),
+            crashpad::CrashReportDatabase::kNoError);
+  ASSERT_EQ(pending_reports.size(), 2u);
+
+  // Skip one report (moves it to completed as `NotUploaded`).
+  ASSERT_EQ(database->SkipReportUpload(
+                pending_reports[0].uuid,
+                crashpad::Metrics::CrashSkippedReason::kUploadsDisabled),
+            crashpad::CrashReportDatabase::kNoError);
+  EXPECT_EQ(crash_reporter::GetPendingReportCount(), 1u);
+
+  std::vector<crash_reporter::Report> all_reports;
+  crash_reporter::GetReports(&all_reports);
+  EXPECT_EQ(all_reports.size(), 2u);
+
+  // Mark the second report uploaded (moves it to completed as `Uploaded`).
+  std::unique_ptr<const crashpad::CrashReportDatabase::UploadReport>
+      upload_report;
+  ASSERT_EQ(
+      database->GetReportForUploading(pending_reports[1].uuid, &upload_report),
+      crashpad::CrashReportDatabase::kNoError);
+  ASSERT_EQ(database->RecordUploadComplete(std::move(upload_report),
+                                           "remote-report-id"),
+            crashpad::CrashReportDatabase::kNoError);
+  EXPECT_EQ(crash_reporter::GetPendingReportCount(), 0u);
+
+  all_reports.clear();
+  crash_reporter::GetReports(&all_reports);
+  EXPECT_EQ(all_reports.size(), 2u);
+
+  // Requesting upload on a skipped report moves it back to pending
+  // (`Pending_UserRequested`).
+  ASSERT_EQ(database->RequestUpload(pending_reports[0].uuid),
+            crashpad::CrashReportDatabase::kNoError);
+  EXPECT_EQ(crash_reporter::GetPendingReportCount(), 1u);
 }

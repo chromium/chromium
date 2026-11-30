@@ -14,6 +14,7 @@
 
 #import "base/apple/backup_util.h"
 #import "base/auto_reset.h"
+#import "base/critical_closure.h"
 #import "base/debug/crash_logging.h"
 #import "base/feature_list.h"
 #import "base/files/file_enumerator.h"
@@ -25,6 +26,7 @@
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/no_destructor.h"
+#import "base/numerics/safe_conversions.h"
 #import "base/path_service.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
@@ -202,7 +204,9 @@ void UploadCrashReports() {
     dispatch_once(&once_token, ^{
       base::ThreadPool::PostTask(
           FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
-          base::BindOnce(&ProcessIntermediateDumps));
+          base::MakeCriticalClosure("crash_helper::ProcessIntermediateDumps",
+                                    base::BindOnce(&ProcessIntermediateDumps),
+                                    /*is_immediate=*/true));
       return;
     });
   }
@@ -216,19 +220,10 @@ void ProcessIntermediateReportsForSafeMode() {
 }
 
 int GetPendingCrashReportCount() {
-  int count = 0;
-  if (crash_reporter::IsCrashpadRunning()) {
-    std::vector<crash_reporter::Report> reports;
-    crash_reporter::GetReports(&reports);
-    for (auto& report : reports) {
-      if (report.state == crash_reporter::ReportUploadState::Pending ||
-          report.state ==
-              crash_reporter::ReportUploadState::Pending_UserRequested) {
-        count++;
-      }
-    }
+  if (!crash_reporter::IsCrashpadRunning()) {
+    return 0;
   }
-  return count;
+  return base::saturated_cast<int>(crash_reporter::GetPendingReportCount());
 }
 
 // Records the current process uptime in the kUptimeAtRestoreInMs. This

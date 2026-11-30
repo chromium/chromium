@@ -161,6 +161,19 @@ void StartProcessingPendingReports() {
   GetCrashpadClient().StartProcessingPendingReports();
 }
 
+size_t GetPendingReportCount() {
+  crashpad::CrashReportDatabase* database = internal::GetCrashReportDatabase();
+  if (!database) {
+    return 0;
+  }
+  std::vector<crashpad::CrashReportDatabase::Report> pending_reports;
+  if (database->GetPendingReports(&pending_reports) !=
+      crashpad::CrashReportDatabase::kNoError) {
+    return 0;
+  }
+  return pending_reports.size();
+}
+
 namespace internal {
 
 bool PlatformCrashpadInitialization(

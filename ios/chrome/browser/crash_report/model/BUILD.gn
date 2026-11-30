@@ -73,6 +73,7 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//components/breadcrumbs/core",
+    "//components/crash/core/app",
     "//components/crash/core/common:reporter_running_ios",
     "//components/previous_session_info",
     "//ios/chrome/browser/crash_report/model/breadcrumbs",
