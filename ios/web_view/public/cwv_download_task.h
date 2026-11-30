@@ -38,11 +38,13 @@ CWV_EXPORT
 
 // The URL that the download request originally attempted to fetch. This may
 // differ from the final download URL if there were redirects.
-@property(nonatomic, readonly) NSURL* originalURL;
+// This is nil when the URL is invalid.
+@property(nonatomic, nullable, readonly) NSURL* originalURL;
 
 // The URL that the download request attempted to fetch after redirection.
 // This may differ from the Original download URL if there were redirects.
-@property(nonatomic, readonly) NSURL* redirectedURL;
+// This is nil when the URL is invalid.
+@property(nonatomic, nullable, readonly) NSURL* redirectedURL;
 
 // The host of the frame that initiated the download (if available).
 @property(nonatomic, readonly) NSString* originatingHost;
