@@ -321,9 +321,9 @@ void PolicyUIHandler::SetLocalTestPoliciesImpl(const std::string& policies) {
 
   CHECK(local_test_provider);
 
-  profile_->GetPolicyConnector()->UseLocalTestPolicyProvider();
-
-  local_test_provider->LoadJsonPolicies(policies);
+  if (local_test_provider->LoadJsonPolicies(policies)) {
+    profile_->GetPolicyConnector()->UseLocalTestPolicyProvider();
+  }
 }
 
 void PolicyUIHandler::HandleRevertLocalTestPolicies(

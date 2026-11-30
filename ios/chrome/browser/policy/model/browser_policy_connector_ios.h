@@ -40,8 +40,8 @@ class BrowserPolicyConnectorIOS : public policy::BrowserPolicyConnector {
 
   ~BrowserPolicyConnectorIOS() override;
 
-  // If the kLocalTestPoliciesForNextStartup pref is non-empty, read and apply
-  // the policies stored in it, and then clear the pref.
+  // If the kLocalTestPoliciesForNextStartup pref is non-empty, clear it and
+  // then apply the policies stored in it only if they are valid.
   void MaybeApplyLocalTestPolicies(PrefService* local_state);
 
   // Returns the platform provider used by this BrowserPolicyConnectorIOS. Can

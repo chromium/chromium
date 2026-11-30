@@ -29,10 +29,13 @@ LocalTestPolicyProvider::CreateIfAllowed(version_info::Channel channel) {
 
 LocalTestPolicyProvider::~LocalTestPolicyProvider() = default;
 
-void LocalTestPolicyProvider::LoadJsonPolicies(
+bool LocalTestPolicyProvider::LoadJsonPolicies(
     const std::string& json_policies_string) {
-  loader_.SetPolicyListJson(json_policies_string);
+  if (!loader_.SetPolicyListJson(json_policies_string)) {
+    return false;
+  }
   RefreshPolicies(PolicyFetchReason::kUnspecified);
+  return true;
 }
 
 void LocalTestPolicyProvider::SetUserAffiliated(bool affiliated) {

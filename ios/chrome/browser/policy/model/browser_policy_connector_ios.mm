@@ -75,13 +75,18 @@ void BrowserPolicyConnectorIOS::MaybeApplyLocalTestPolicies(
   if (policies_to_apply.empty()) {
     return;
   }
+
+  local_state->ClearPref(
+      policy::policy_prefs::kLocalTestPoliciesForNextStartup);
+  if (!local_test_provider_ ||
+      !local_test_provider_->LoadJsonPolicies(policies_to_apply)) {
+    return;
+  }
+
   for (ConfigurationPolicyProvider* provider : GetPolicyProviders()) {
     provider->set_active(false);
   }
   local_test_provider_->set_active(true);
-  local_test_provider_->LoadJsonPolicies(policies_to_apply);
-  local_state->ClearPref(
-      policy::policy_prefs::kLocalTestPoliciesForNextStartup);
 }
 
 void BrowserPolicyConnectorIOS::Init(

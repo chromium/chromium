@@ -5,22 +5,180 @@
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "base/memory/raw_ptr.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "components/policy/core/common/local_test_policy_provider.h"
 #include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_namespace.h"
+#include "components/policy/core/common/policy_pref_names.h"
 #include "components/policy/core/common/policy_types.h"
+#include "components/policy/policy_constants.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/version_info/channel.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace policy {
+
+namespace {
+
+constexpr char kLocalTestPolicies[] =
+    R"([{"level":1,"scope":1,"source":5,"name":"AuthServerAllowlist",)"
+    R"("value":"https://test.example/"}])";
+
+class TestChromeBrowserPolicyConnector : public ChromeBrowserPolicyConnector {
+ public:
+  explicit TestChromeBrowserPolicyConnector(bool create_test_provider)
+      : create_test_provider_(create_test_provider) {}
+
+  void Shutdown() override {
+    platform_provider_ = nullptr;
+    ChromeBrowserPolicyConnector::Shutdown();
+  }
+
+  MockConfigurationPolicyProvider* platform_provider() {
+    return platform_provider_;
+  }
+
+ protected:
+  std::vector<std::unique_ptr<ConfigurationPolicyProvider>>
+  CreatePolicyProviders() override {
+    auto platform_provider =
+        std::make_unique<testing::NiceMock<MockConfigurationPolicyProvider>>();
+    platform_provider->SetDefaultReturns(
+        /*is_initialization_complete_return=*/true,
+        /*is_first_policy_load_complete_return=*/true);
+    PolicyMap policies;
+    policies.Set(key::kAuthServerAllowlist, POLICY_LEVEL_MANDATORY,
+                 POLICY_SCOPE_MACHINE, POLICY_SOURCE_PLATFORM,
+                 base::Value("https://managed.example/"), nullptr);
+    platform_provider->UpdateChromePolicy(policies);
+    platform_provider_ = platform_provider.get();
+    std::vector<std::unique_ptr<ConfigurationPolicyProvider>> providers;
+    providers.push_back(std::move(platform_provider));
+    if (create_test_provider_) {
+      auto test_provider =
+          LocalTestPolicyProvider::CreateIfAllowed(version_info::Channel::DEV);
+      test_provider->set_active(false);
+      SetLocalTestPolicyProviderForTesting(test_provider.get());
+      providers.push_back(std::move(test_provider));
+    }
+    return providers;
+  }
+
+ private:
+  const bool create_test_provider_;
+  raw_ptr<MockConfigurationPolicyProvider> platform_provider_ = nullptr;
+};
+
+}  // namespace
+
+class ChromeBrowserPolicyConnectorLocalTestPoliciesTest : public testing::Test {
+ protected:
+  void SetUp() override {
+    LocalTestPolicyProvider::RegisterLocalStatePrefs(local_state_.registry());
+  }
+
+  void TearDown() override {
+    if (connector_) {
+      connector_->Shutdown();
+    }
+  }
+
+  void CreateConnector(bool create_test_provider = true) {
+    connector_ = std::make_unique<TestChromeBrowserPolicyConnector>(
+        create_test_provider);
+    connector_->GetPolicyService();
+  }
+
+  void ProcessPolicyUpdates() {
+    task_environment_.GetMainThreadTaskRunner()->PostTask(
+        FROM_HERE, task_environment_.QuitClosure());
+    task_environment_.RunUntilQuit();
+  }
+
+  void ExpectAuthServerAllowlistPolicy(const std::string& expected) {
+    const base::Value* value =
+        connector_->GetPolicyService()
+            ->GetPolicies(PolicyNamespace(POLICY_DOMAIN_CHROME, std::string()))
+            .GetValue(key::kAuthServerAllowlist, base::Value::Type::STRING);
+    ASSERT_TRUE(value);
+    EXPECT_EQ(expected, value->GetString());
+  }
+
+  base::test::TaskEnvironment task_environment_;
+  TestingPrefServiceSimple local_state_;
+  std::unique_ptr<TestChromeBrowserPolicyConnector> connector_;
+};
+
+TEST_F(ChromeBrowserPolicyConnectorLocalTestPoliciesTest,
+       MalformedPrefKeepsRealPolicies) {
+  CreateConnector();
+  auto* test_provider = static_cast<LocalTestPolicyProvider*>(
+      connector_->local_test_policy_provider());
+  ASSERT_TRUE(test_provider);
+  ASSERT_FALSE(test_provider->is_active());
+
+  for (const char* input : {"not-json", "{}", "[1]", "[{}]"}) {
+    SCOPED_TRACE(input);
+    local_state_.SetString(policy_prefs::kLocalTestPoliciesForNextStartup,
+                           input);
+
+    connector_->MaybeApplyLocalTestPolicies(&local_state_);
+    connector_->platform_provider()->RefreshWithSamePolicies();
+    ProcessPolicyUpdates();
+
+    EXPECT_FALSE(local_state_.HasPrefPath(
+        policy_prefs::kLocalTestPoliciesForNextStartup));
+    EXPECT_FALSE(test_provider->is_active());
+    EXPECT_TRUE(test_provider->GetPolicies().empty());
+    ExpectAuthServerAllowlistPolicy("https://managed.example/");
+  }
+}
+
+TEST_F(ChromeBrowserPolicyConnectorLocalTestPoliciesTest,
+       MissingTestProviderConsumesPref) {
+  CreateConnector(/*create_test_provider=*/false);
+  ASSERT_FALSE(connector_->local_test_policy_provider());
+  local_state_.SetString(policy_prefs::kLocalTestPoliciesForNextStartup,
+                         kLocalTestPolicies);
+
+  connector_->MaybeApplyLocalTestPolicies(&local_state_);
+  ProcessPolicyUpdates();
+
+  EXPECT_FALSE(
+      local_state_.HasPrefPath(policy_prefs::kLocalTestPoliciesForNextStartup));
+  ExpectAuthServerAllowlistPolicy("https://managed.example/");
+}
+
+TEST_F(ChromeBrowserPolicyConnectorLocalTestPoliciesTest,
+       ValidPrefActivatesTestProvider) {
+  CreateConnector();
+  auto* test_provider = static_cast<LocalTestPolicyProvider*>(
+      connector_->local_test_policy_provider());
+  ASSERT_TRUE(test_provider);
+  local_state_.SetString(policy_prefs::kLocalTestPoliciesForNextStartup,
+                         kLocalTestPolicies);
+
+  connector_->MaybeApplyLocalTestPolicies(&local_state_);
+  ProcessPolicyUpdates();
+
+  EXPECT_FALSE(
+      local_state_.HasPrefPath(policy_prefs::kLocalTestPoliciesForNextStartup));
+  EXPECT_TRUE(test_provider->is_active());
+  EXPECT_EQ(kLocalTestPolicies, test_provider->GetPolicies());
+  ExpectAuthServerAllowlistPolicy("https://test.example/");
+}
 
 #if !BUILDFLAG(IS_CHROMEOS)
 // HasMachineLevelPolicies() is not implemented on ChromeOS.

@@ -343,6 +343,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "browser_dm_token_storage_ios_unittest.mm",
+    "browser_policy_connector_ios_unittest.mm",
     "browser_signin_policy_handler_unittest.mm",
     "client_data_delegate_ios_unittest.cc",
     "cloud/user_policy_signin_service_unittest.mm",

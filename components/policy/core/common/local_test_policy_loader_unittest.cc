@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "base/json/json_writer.h"
 #include "base/values.h"
 #include "components/policy/core/common/policy_bundle.h"
 #include "components/policy/core/common/policy_types.h"
@@ -186,9 +187,7 @@ TEST_F(LocalTestPolicyLoaderTest, InvalidInput_MissingScope) {
   std::unique_ptr<LocalTestPolicyLoader> policy_loader =
       std::make_unique<LocalTestPolicyLoader>();
 
-  EXPECT_DEATH_IF_SUPPORTED(
-      {
-        policy_loader->SetPolicyListJson(R"(
+  EXPECT_FALSE(policy_loader->SetPolicyListJson(R"(
     [
       {
         "level": 0,
@@ -203,18 +202,14 @@ TEST_F(LocalTestPolicyLoaderTest, InvalidInput_MissingScope) {
         "name": "b",
         "value": "test"
       }
-    ])");
-      },
-      "");
+    ])"));
 }
 
 TEST_F(LocalTestPolicyLoaderTest, InvalidInput_MissingName) {
   std::unique_ptr<LocalTestPolicyLoader> policy_loader =
       std::make_unique<LocalTestPolicyLoader>();
 
-  EXPECT_DEATH_IF_SUPPORTED(
-      {
-        policy_loader->SetPolicyListJson(R"(
+  EXPECT_FALSE(policy_loader->SetPolicyListJson(R"(
     [
       {
         "level": 0,
@@ -229,16 +224,33 @@ TEST_F(LocalTestPolicyLoaderTest, InvalidInput_MissingName) {
         "source": 2,
         "value": "test"
       }
-    ])");
-      },
-      "");
+    ])"));
 }
 
 TEST_F(LocalTestPolicyLoaderTest, InvalidInput_NotList) {
   std::unique_ptr<LocalTestPolicyLoader> policy_loader =
       std::make_unique<LocalTestPolicyLoader>();
-  // Not a list
-  EXPECT_DEATH_IF_SUPPORTED({ policy_loader->SetPolicyListJson(R"({})"); }, "");
+  ASSERT_TRUE(policy_loader->SetPolicyListJson(R"(
+    [
+      {
+        "level": 0,
+        "scope": 0,
+        "source": 0,
+        "name": "a",
+        "value": 3
+      }
+    ])"));
+  const std::string previous = policy_loader->policies();
+
+  // Persisted input that is not a list must not crash or replace policies.
+  EXPECT_FALSE(policy_loader->SetPolicyListJson(R"({})"));
+  EXPECT_FALSE(policy_loader->SetPolicyListJson("not-json"));
+  EXPECT_EQ(previous, policy_loader->policies());
+  base::ListValue expected_policies;
+  expected_policies.Append(PolicyAsDict(
+      POLICY_LEVEL_RECOMMENDED, POLICY_SCOPE_USER,
+      POLICY_SOURCE_ENTERPRISE_DEFAULT, /*name=*/"a", base::Value(3)));
+  LoadAndVerifyPolicies(policy_loader.get(), expected_policies);
 }
 
 TEST_F(LocalTestPolicyLoaderTest, InvalidInput_PolicyNotDict) {
@@ -246,8 +258,9 @@ TEST_F(LocalTestPolicyLoaderTest, InvalidInput_PolicyNotDict) {
       std::make_unique<LocalTestPolicyLoader>();
 
   // Entry not a dictionary
-  EXPECT_DEATH_IF_SUPPORTED({ policy_loader->SetPolicyListJson(R"([[]])"); },
-                            "");
+  EXPECT_FALSE(policy_loader->SetPolicyListJson(R"([[]])"));
+  EXPECT_FALSE(policy_loader->SetPolicyListJson(R"([1])"));
+  EXPECT_FALSE(policy_loader->SetPolicyListJson(R"([{}])"));
 }
 
 TEST_F(LocalTestPolicyLoaderTest, InvalidInput_PolicyLevel) {
@@ -255,9 +268,7 @@ TEST_F(LocalTestPolicyLoaderTest, InvalidInput_PolicyLevel) {
       std::make_unique<LocalTestPolicyLoader>();
 
   // Invalid policy level
-  EXPECT_DEATH_IF_SUPPORTED(
-      {
-        policy_loader->SetPolicyListJson(R"(
+  EXPECT_FALSE(policy_loader->SetPolicyListJson(R"(
     [
       {
         "level": 4,
@@ -266,9 +277,7 @@ TEST_F(LocalTestPolicyLoaderTest, InvalidInput_PolicyLevel) {
         "name": "a",
         "value": 3
       }
-    ])");
-      },
-      "");
+    ])"));
 }
 
 TEST_F(LocalTestPolicyLoaderTest, InvalidInput_PolicyScope) {
@@ -276,9 +285,7 @@ TEST_F(LocalTestPolicyLoaderTest, InvalidInput_PolicyScope) {
       std::make_unique<LocalTestPolicyLoader>();
 
   // Invalid policy scope
-  EXPECT_DEATH_IF_SUPPORTED(
-      {
-        policy_loader->SetPolicyListJson(R"(
+  EXPECT_FALSE(policy_loader->SetPolicyListJson(R"(
     [
       {
         "level": 0,
@@ -287,9 +294,7 @@ TEST_F(LocalTestPolicyLoaderTest, InvalidInput_PolicyScope) {
         "name": "a",
         "value": 3
       }
-    ])");
-      },
-      "");
+    ])"));
 }
 
 TEST_F(LocalTestPolicyLoaderTest, InvalidInput_PolicySource) {
@@ -297,9 +302,7 @@ TEST_F(LocalTestPolicyLoaderTest, InvalidInput_PolicySource) {
       std::make_unique<LocalTestPolicyLoader>();
 
   // Invalid policy source
-  EXPECT_DEATH_IF_SUPPORTED(
-      {
-        policy_loader->SetPolicyListJson(R"(
+  EXPECT_FALSE(policy_loader->SetPolicyListJson(R"(
     [
       {
         "level": 0,
@@ -308,9 +311,110 @@ TEST_F(LocalTestPolicyLoaderTest, InvalidInput_PolicySource) {
         "name": "a",
         "value": 3
       }
-    ])");
-      },
-      "");
+    ])"));
+}
+
+TEST_F(LocalTestPolicyLoaderTest, InvalidEntriesPreservePolicies) {
+  LocalTestPolicyLoader loader;
+  base::ListValue expected_policies;
+  expected_policies.Append(PolicyAsDict(
+      POLICY_LEVEL_RECOMMENDED, POLICY_SCOPE_USER,
+      POLICY_SOURCE_ENTERPRISE_DEFAULT, /*name=*/"a", base::Value(3)));
+  const std::string valid_json = *base::WriteJson(expected_policies);
+  ASSERT_TRUE(loader.SetPolicyListJson(valid_json));
+
+  for (const base::Value& invalid_entry :
+       {base::Value(1), base::Value(base::DictValue()),
+        base::Value(base::ListValue())}) {
+    base::ListValue policies = expected_policies.Clone();
+    policies.Append(invalid_entry.Clone());
+    EXPECT_FALSE(loader.SetPolicyListJson(*base::WriteJson(policies)));
+    EXPECT_EQ(valid_json, loader.policies());
+    LoadAndVerifyPolicies(&loader, expected_policies);
+  }
+
+  for (const char* field : {"level", "scope", "source"}) {
+    SCOPED_TRACE(field);
+    base::ListValue policies = expected_policies.Clone();
+    policies.front().GetDict().Set(field, -1);
+    EXPECT_FALSE(loader.SetPolicyListJson(*base::WriteJson(policies)));
+    EXPECT_EQ(valid_json, loader.policies());
+    LoadAndVerifyPolicies(&loader, expected_policies);
+  }
+
+  for (const char* field : {"namespace", "name", "value"}) {
+    SCOPED_TRACE(field);
+    base::ListValue policies = expected_policies.Clone();
+    if (std::string(field) == "value") {
+      policies.front().GetDict().Remove(field);
+    } else {
+      policies.front().GetDict().Set(field, 1);
+    }
+    EXPECT_FALSE(loader.SetPolicyListJson(*base::WriteJson(policies)));
+    EXPECT_EQ(valid_json, loader.policies());
+    LoadAndVerifyPolicies(&loader, expected_policies);
+  }
+
+  for (const char* field : {"namespace", "name"}) {
+    SCOPED_TRACE(field);
+    base::ListValue policies = expected_policies.Clone();
+    base::DictValue invalid_policy =
+        expected_policies.front().GetDict().Clone();
+    invalid_policy.Set(field, "");
+    policies.Append(std::move(invalid_policy));
+    EXPECT_FALSE(loader.SetPolicyListJson(*base::WriteJson(policies)));
+    EXPECT_EQ(valid_json, loader.policies());
+    LoadAndVerifyPolicies(&loader, expected_policies);
+  }
+}
+
+TEST_F(LocalTestPolicyLoaderTest, ExplicitChromeNamespace) {
+  LocalTestPolicyLoader loader;
+  base::ListValue expected_policies;
+  expected_policies.Append(PolicyAsDict(
+      POLICY_LEVEL_RECOMMENDED, POLICY_SCOPE_USER,
+      POLICY_SOURCE_ENTERPRISE_DEFAULT, /*name=*/"a", base::Value(3)));
+  base::ListValue policies = expected_policies.Clone();
+  policies.front().GetDict().Set("namespace", "chrome");
+
+  ASSERT_TRUE(loader.SetPolicyListJson(*base::WriteJson(policies)));
+  LoadAndVerifyPolicies(&loader, expected_policies);
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(LocalTestPolicyLoaderTest, UnsupportedSourcesPreservePolicies) {
+  LocalTestPolicyLoader loader;
+  base::ListValue expected_policies;
+  expected_policies.Append(PolicyAsDict(
+      POLICY_LEVEL_RECOMMENDED, POLICY_SCOPE_USER,
+      POLICY_SOURCE_ENTERPRISE_DEFAULT, /*name=*/"a", base::Value(3)));
+  const std::string valid_json = *base::WriteJson(expected_policies);
+  ASSERT_TRUE(loader.SetPolicyListJson(valid_json));
+
+  for (PolicySource source :
+       {POLICY_SOURCE_ACTIVE_DIRECTORY,
+        POLICY_SOURCE_DEVICE_LOCAL_ACCOUNT_OVERRIDE_DEPRECATED,
+        POLICY_SOURCE_PRIORITY_CLOUD_DEPRECATED, POLICY_SOURCE_CLOUD_FROM_ASH,
+        POLICY_SOURCE_RESTRICTED_MANAGED_GUEST_SESSION_OVERRIDE}) {
+    SCOPED_TRACE(source);
+    base::ListValue policies;
+    policies.Append(PolicyAsDict(POLICY_LEVEL_RECOMMENDED, POLICY_SCOPE_USER,
+                                 source, /*name=*/"a", base::Value(1)));
+    policies.Append(policies.front().Clone());
+
+    EXPECT_FALSE(loader.SetPolicyListJson(*base::WriteJson(policies)));
+    EXPECT_EQ(valid_json, loader.policies());
+    LoadAndVerifyPolicies(&loader, expected_policies);
+  }
+}
+#endif
+
+TEST_F(LocalTestPolicyLoaderTest, EmptyListClearsPolicies) {
+  LocalTestPolicyLoader loader;
+  ASSERT_TRUE(loader.SetPolicyListJson(
+      R"([{"level":0,"scope":0,"source":0,"name":"a","value":3},])"));
+  ASSERT_TRUE(loader.SetPolicyListJson("[]"));
+  LoadAndVerifyPolicies(&loader, base::ListValue());
 }
 
 }  // namespace policy

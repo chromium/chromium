@@ -273,15 +273,17 @@ void ChromeBrowserPolicyConnector::MaybeApplyLocalTestPolicies(
   if (policies_to_apply.empty()) {
     return;
   }
+  local_state->ClearPref(policy_prefs::kLocalTestPoliciesForNextStartup);
 
   LocalTestPolicyProvider* test_provider =
       local_test_provider_for_testing_ ? static_cast<LocalTestPolicyProvider*>(
                                              local_test_provider_for_testing_)
                                        : local_test_provider_.get();
+  if (!test_provider || !test_provider->LoadJsonPolicies(policies_to_apply)) {
+    return;
+  }
   test_provider->set_active(true);
   GetPolicyService()->UseLocalTestPolicyProvider(test_provider);
-  test_provider->LoadJsonPolicies(policies_to_apply);
-  local_state->ClearPref(policy_prefs::kLocalTestPoliciesForNextStartup);
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)

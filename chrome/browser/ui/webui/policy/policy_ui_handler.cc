@@ -370,6 +370,9 @@ void PolicyUIHandler::SetLocalTestPoliciesImpl(
           g_browser_process->browser_policy_connector()
               ->local_test_policy_provider());
   CHECK(local_test_provider);
+  if (!local_test_provider->LoadJsonPolicies(policies)) {
+    return;
+  }
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   profile_->GetPrefs()->ClearPref(
@@ -380,8 +383,6 @@ void PolicyUIHandler::SetLocalTestPoliciesImpl(
 #endif
 
   profile_->GetProfilePolicyConnector()->UseLocalTestPolicyProvider();
-
-  local_test_provider->LoadJsonPolicies(policies);
 }
 
 void PolicyUIHandler::HandleRevertLocalTestPolicies(

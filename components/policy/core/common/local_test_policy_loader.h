@@ -27,10 +27,11 @@ class POLICY_EXPORT LocalTestPolicyLoader {
   // |policy_list_json| should be a json string containing a list of
   // dictionaries. Each dictionary represents a policy and should
   // contain a key-value pair for the level(int), scope(int), source(int),
-  // name and value of the policy.
-  void SetPolicyListJson(const std::string& policy_list_json);
+  // name and value of the policy. Returns false for invalid input without
+  // changing the existing policies.
+  bool SetPolicyListJson(const std::string& policy_list_json);
 
-  void VerifyJsonContents(base::DictValue* policy_dict);
+  bool VerifyJsonContents(base::DictValue* policy_dict);
 
   void ClearPolicies();
 

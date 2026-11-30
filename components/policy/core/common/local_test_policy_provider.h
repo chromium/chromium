@@ -28,7 +28,8 @@ class POLICY_EXPORT LocalTestPolicyProvider
 
   ~LocalTestPolicyProvider() override;
 
-  void LoadJsonPolicies(const std::string& json_policies_string);
+  // Returns false for invalid input without updating policies.
+  bool LoadJsonPolicies(const std::string& json_policies_string);
   void ClearPolicies();
   void SetUserAffiliated(bool affiliated);
   const std::string& GetPolicies() const;

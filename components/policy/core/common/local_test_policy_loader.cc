@@ -28,6 +28,26 @@ const char kName[] = "name";
 const char kValue[] = "value";
 const char kLocalTestId[] = "local_test_id";
 
+bool IsValidPolicySource(int source) {
+  if (source < 0 || source >= policy::POLICY_SOURCE_COUNT) {
+    return false;
+  }
+#if BUILDFLAG(IS_CHROMEOS)
+  return true;
+#else
+  switch (static_cast<policy::PolicySource>(source)) {
+    case policy::POLICY_SOURCE_ENTERPRISE_DEFAULT:
+    case policy::POLICY_SOURCE_COMMAND_LINE:
+    case policy::POLICY_SOURCE_CLOUD:
+    case policy::POLICY_SOURCE_PLATFORM:
+    case policy::POLICY_SOURCE_MERGED:
+      return true;
+    default:
+      return false;
+  }
+#endif
+}
+
 policy::PolicyMap GetPolicyMapWithEntry(base::DictValue* policy_dict) {
   policy::PolicyLevel level =
       static_cast<policy::PolicyLevel>(*policy_dict->FindInt(kLevel));
@@ -58,20 +78,26 @@ PolicyBundle LocalTestPolicyLoader::Load() {
   return bundle_.Clone();
 }
 
-void LocalTestPolicyLoader::SetPolicyListJson(
+bool LocalTestPolicyLoader::SetPolicyListJson(
     const std::string& policy_list_json) {
   std::map<std::string, PolicyBundle> bundles;
   auto policies = base::JSONReader::ReadAndReturnValueWithError(
       policy_list_json, base::JSONParserOptions::JSON_ALLOW_TRAILING_COMMAS);
 
-  CHECK(policies.has_value() && policies->is_list())
-      << "List of policies expected";
+  if (!policies.has_value() || !policies->is_list()) {
+    LOG(ERROR) << "List of policies expected";
+    return false;
+  }
 
   for (auto& policy : policies->GetList()) {
-    CHECK(policy.is_dict())
-        << "A dictionary is expected for each policy definition";
+    if (!policy.is_dict()) {
+      LOG(ERROR) << "A dictionary is expected for each policy definition";
+      return false;
+    }
     base::DictValue& policy_dict = policy.GetDict();
-    VerifyJsonContents(&policy_dict);
+    if (!VerifyJsonContents(&policy_dict)) {
+      return false;
+    }
 
     std::string key = base::StringPrintf(
         "%i_%i_%i", *policy_dict.FindInt(kLevel), *policy_dict.FindInt(kScope),
@@ -106,26 +132,43 @@ void LocalTestPolicyLoader::SetPolicyListJson(
   std::vector<std::unique_ptr<PolicyMigrator>> migrators;
   bundle_ = PolicyServiceImpl::MergePolicyBundles(bundles_to_merge, migrators);
   policies_ = policy_list_json;
+  return true;
 }
 
-void LocalTestPolicyLoader::VerifyJsonContents(base::DictValue* policy_dict) {
+bool LocalTestPolicyLoader::VerifyJsonContents(base::DictValue* policy_dict) {
   auto level_int = policy_dict->FindInt(kLevel);
-  CHECK(level_int.has_value() &&
-        *level_int <= static_cast<int>(PolicyLevel::POLICY_LEVEL_MAX))
-      << "Invalid level found";
-  auto scope_int = policy_dict->FindInt(kScope);
-  CHECK(scope_int.has_value() &&
-        *scope_int <= static_cast<int>(PolicyScope::POLICY_SCOPE_MAX))
-      << "Invalid scope found";
-  auto source_int = policy_dict->FindInt(kSource);
-  CHECK(source_int.has_value() &&
-        *source_int < static_cast<int>(PolicySource::POLICY_SOURCE_COUNT))
-      << "Invalid source found";
-  if (policy_dict->Find(kNamespace)) {
-    CHECK(policy_dict->FindString(kNamespace)) << "Invalid namespace found";
+  if (!level_int.has_value() || *level_int < 0 ||
+      *level_int > static_cast<int>(PolicyLevel::POLICY_LEVEL_MAX)) {
+    LOG(ERROR) << "Invalid level found";
+    return false;
   }
-  CHECK(policy_dict->FindString(kName)) << "Invalid name found";
-  CHECK(policy_dict->contains(kValue)) << "Invalid value found";
+  auto scope_int = policy_dict->FindInt(kScope);
+  if (!scope_int.has_value() || *scope_int < 0 ||
+      *scope_int > static_cast<int>(PolicyScope::POLICY_SCOPE_MAX)) {
+    LOG(ERROR) << "Invalid scope found";
+    return false;
+  }
+  auto source_int = policy_dict->FindInt(kSource);
+  if (!source_int.has_value() || !IsValidPolicySource(*source_int)) {
+    LOG(ERROR) << "Invalid source found";
+    return false;
+  }
+  auto component_id = policy_dict->FindStr(kNamespace);
+  if (policy_dict->Find(kNamespace) &&
+      (!component_id || component_id->empty())) {
+    LOG(ERROR) << "Invalid namespace found";
+    return false;
+  }
+  auto name = policy_dict->FindStr(kName);
+  if (!name || name->empty()) {
+    LOG(ERROR) << "Invalid name found";
+    return false;
+  }
+  if (!policy_dict->contains(kValue)) {
+    LOG(ERROR) << "Invalid value found";
+    return false;
+  }
+  return true;
 }
 
 void LocalTestPolicyLoader::ClearPolicies() {
