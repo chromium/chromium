@@ -62,9 +62,15 @@ class CONTENT_EXPORT AXCanvasAnnotator : public AXAnnotator {
 
  private:
   struct CanvasAnnotationInfo {
+    CanvasAnnotationInfo();
+    ~CanvasAnnotationInfo();
+
     std::string text;
-    bool is_pending = false;
     std::optional<size_t> last_bitmap_hash;
+    // Present while an OCR request is in flight. Resetting or erasing this
+    // entry invalidates the factory and cancels the pending Mojo callback.
+    std::optional<base::WeakPtrFactory<AXCanvasAnnotator>>
+        pending_request_weak_factory;
   };
 
   void AddCanvasAnnotationForNode(const blink::WebAXObject& src,
@@ -121,12 +127,14 @@ class CONTENT_EXPORT AXCanvasAnnotator : public AXAnnotator {
   // A reference to the OCR service.
   mojo::Remote<screen_ai::mojom::ScreenAIAnnotator> annotator_remote_;
 
+  bool annotations_enabled_ = false;
+
   // Keeps track of the automatic annotations for each canvas, keyed by
   // AXNodeData::id so entries can still be looked up and erased after an
-  // AXObject is detached.
+  // AXObject is detached. Placed near the end because entries hold
+  // per-request WeakPtrFactory instances that must be destroyed before
+  // earlier members.
   std::unordered_map<int, CanvasAnnotationInfo> canvas_annotations_;
-
-  bool annotations_enabled_ = false;
 
   base::WeakPtrFactory<AXCanvasAnnotator> weak_factory_{this};
 };

@@ -33,6 +33,7 @@
           `${window.location.protocol}//b.com:${window.location.port}` +
           '/ocr/just_one_letter.png';
       const crossOriginImg = await loadImage(crossOriginUrl);
+      window.crossOriginImg = crossOriginImg;
       createCanvasWithImage('cross_origin_canvas', crossOriginImg);
 
       // Since OCR is scheduled asynchronously after a delay, draw a second
@@ -44,6 +45,19 @@
 
       document.title = 'loaded';
     })();
+
+    window.taintSameOriginCanvas = () => {
+      const canvas = document.getElementById('same_origin_canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(window.crossOriginImg, 0, 0);
+    };
+
+    window.drawBasicTextOnTaintedCanvas = () => {
+      const canvas = document.getElementById('same_origin_canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'black';
+      ctx.fillText('SameOriginLabel', 10, 50);
+    };
   </script>
 </body>
 </html>

@@ -72,6 +72,9 @@ std::string ExtractOcrText(
 
 }  // namespace
 
+AXCanvasAnnotator::CanvasAnnotationInfo::CanvasAnnotationInfo() = default;
+AXCanvasAnnotator::CanvasAnnotationInfo::~CanvasAnnotationInfo() = default;
+
 AXCanvasAnnotator::AXCanvasAnnotator(
     RenderAccessibilityImpl* const render_accessibility)
     : render_accessibility_(CHECK_DEREF(render_accessibility)) {}
@@ -139,8 +142,8 @@ bool AXCanvasAnnotator::ConnectOcrIfNeeded() {
 void AXCanvasAnnotator::OnOcrDisconnected() {
   annotator_remote_.reset();
   for (auto& [ax_id, info] : canvas_annotations_) {
-    if (info.is_pending) {
-      info.is_pending = false;
+    if (info.pending_request_weak_factory.has_value()) {
+      info.pending_request_weak_factory.reset();
       // Reset the cached bitmap hash so that if the canvas still needs OCR,
       // it can be re-evaluated when the service reconnects.
       info.last_bitmap_hash.reset();
@@ -166,8 +169,9 @@ void AXCanvasAnnotator::AddDebuggingAttributes(
               "Canvas annotations size: "
            << canvas_annotations_.size();
   for (const auto& [ax_id, info] : canvas_annotations_) {
-    DVLOG(1) << "  AXID: " << ax_id
-             << ", is_pending: " << (info.is_pending ? "true" : "false")
+    DVLOG(1) << "  AXID: " << ax_id << ", is_pending: "
+             << (info.pending_request_weak_factory.has_value() ? "true"
+                                                               : "false")
              << ", text: \"" << info.text << "\"";
   }
 }
@@ -177,7 +181,11 @@ void AXCanvasAnnotator::AddCanvasAnnotationForNode(
     ui::AXNodeData& dst) {
   if (src.IsDetached() || src.IsIgnored()) {
     // Skip ignored canvases without evicting cached OCR text so hidden static
-    // canvases keep their annotation when shown again.
+    // canvases keep their annotation when shown again. As a result, if a
+    // hidden canvas is tainted and then resized back to origin-clean before
+    // being shown again, the stale pre-taint text can be attached until the
+    // next OCR pass runs. This only uses pre-taint text and never exposes
+    // tainted pixels.
     return;
   }
 
@@ -197,6 +205,14 @@ void AXCanvasAnnotator::RefreshCanvasAnnotation(const blink::WebAXObject& src,
   CHECK(!src.IsDetached());
   CHECK(!src.IsIgnored());
 
+  // Discard cached or in-flight OCR state when the canvas is no longer
+  // origin-clean, while leaving Basic Mode 2D text annotations on `dst`
+  // intact.
+  if (!src.GetNode().DynamicTo<blink::WebElement>().IsCanvasOriginClean()) {
+    EvictCanvasAnnotation(src, ax_id);
+    return;
+  }
+
   // Do not initiate image extraction if OCR was not requested for this canvas.
   if (!src.HasRequestedOCR()) {
     return;
@@ -206,7 +222,7 @@ void AXCanvasAnnotator::RefreshCanvasAnnotation(const blink::WebAXObject& src,
   // OnCanvasAnnotated() triggers a follow-up serialization pass that will
   // process the latest canvas state.
   CanvasAnnotationInfo& info = canvas_annotations_[ax_id];
-  if (info.is_pending) {
+  if (info.pending_request_weak_factory.has_value()) {
     return;
   }
 
@@ -277,12 +293,13 @@ void AXCanvasAnnotator::RefreshCanvasAnnotation(const blink::WebAXObject& src,
   // OCR service connection have succeeded and the request is being dispatched.
   src.ClearHasRequestedOCR();
 
-  info.is_pending = true;
+  info.pending_request_weak_factory.emplace(this);
   info.last_bitmap_hash = bitmap_hash;
 
   annotator_remote_->PerformOcrAndReturnAnnotation(
-      bitmap, base::BindOnce(&AXCanvasAnnotator::OnCanvasAnnotated,
-                             weak_factory_.GetWeakPtr(), ax_id));
+      bitmap,
+      base::BindOnce(&AXCanvasAnnotator::OnCanvasAnnotated,
+                     info.pending_request_weak_factory->GetWeakPtr(), ax_id));
 }
 
 void AXCanvasAnnotator::EvictCanvasAnnotation(const blink::WebAXObject& src,
@@ -301,13 +318,14 @@ void AXCanvasAnnotator::KeepCachedCanvasAnnotation(
 void AXCanvasAnnotator::SetCanvasAnnotation(CanvasAnnotationInfo& info,
                                             std::string text) {
   info.text = std::move(text);
-  info.is_pending = false;
+  info.pending_request_weak_factory.reset();
 }
 
 void AXCanvasAnnotator::OnCanvasAnnotated(
     int ax_id,
     screen_ai::mojom::VisualAnnotationPtr visual_annotation) {
-  if (!FindPendingAnnotation(ax_id)) {
+  CanvasAnnotationInfo* info = FindPendingAnnotation(ax_id);
+  if (!info) {
     return;
   }
 
@@ -322,12 +340,15 @@ void AXCanvasAnnotator::OnCanvasAnnotated(
   // can also synchronously serialize (re-entering Annotate() and
   // PruneStaleAnnotations()) or run observers that destroy this annotator or
   // replace `ax_context_`.
+  // Guard with the per-request WeakPtr so both annotator destruction and
+  // re-entrant eviction or replacement of this request are detected.
   // TODO(crbug.com/498093320): Replace synchronous UpdateAXForAllDocuments()
   // with an asynchronous post-layout callback (e.g. RunAfterAXLayoutClean())
   // once available.
-  base::WeakPtr<AXCanvasAnnotator> weak_this = weak_factory_.GetWeakPtr();
+  base::WeakPtr<AXCanvasAnnotator> request_weak_ptr =
+      info->pending_request_weak_factory->GetWeakPtr();
   ax_context->UpdateAXForAllDocuments();
-  if (!weak_this) {
+  if (!request_weak_ptr) {
     return;
   }
   ax_context = render_accessibility_->GetAXContext();
@@ -357,6 +378,14 @@ void AXCanvasAnnotator::ApplyCanvasAnnotation(
     EvictCanvasAnnotation(canvas, ax_id);
     return;
   }
+  if (!canvas.GetNode().DynamicTo<blink::WebElement>().IsCanvasOriginClean()) {
+    const bool had_cached_text = !info->text.empty();
+    EvictCanvasAnnotation(canvas, ax_id);
+    if (had_cached_text) {
+      MarkCanvasDirty(canvas, ax_context);
+    }
+    return;
+  }
 
   std::string text = ExtractOcrText(visual_annotation);
   const bool text_changed = info->text != text;
@@ -373,11 +402,12 @@ void AXCanvasAnnotator::ApplyCanvasAnnotation(
 AXCanvasAnnotator::CanvasAnnotationInfo*
 AXCanvasAnnotator::FindPendingAnnotation(int ax_id) {
   auto* info = base::FindOrNull(canvas_annotations_, ax_id);
-  if (!info || !info->is_pending) {
+  if (!info || !info->pending_request_weak_factory.has_value()) {
     return nullptr;
   }
-  // Disabling or resetting annotations always clears `is_pending` across the
-  // cache, so a pending entry can only exist while annotations are enabled.
+  // Disabling or resetting annotations always clears
+  // `pending_request_weak_factory` across the cache, so a pending entry can
+  // only exist while annotations are enabled.
   CHECK(annotations_enabled_);
   return info;
 }

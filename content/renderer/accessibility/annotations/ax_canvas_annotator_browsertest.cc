@@ -24,6 +24,12 @@
 #include "mojo/public/cpp/system/message_pipe.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+#include "third_party/blink/public/web/web_ax_object.h"
+#include "third_party/blink/public/web/web_document.h"
+#include "third_party/blink/public/web/web_element.h"
+#include "third_party/blink/public/web/web_local_frame.h"
+#include "third_party/blink/public/web/web_settings.h"
+#include "third_party/blink/public/web/web_view.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/accessibility/accessibility_features.h"
@@ -202,6 +208,15 @@ class AXCanvasAnnotatorTest : public RenderAccessibilityImplTest {
   void AdvancePastOcrDelayAndSerialize() {
     task_environment_.FastForwardBy(base::Milliseconds(1200));
     SendPendingAccessibilityEvents();
+  }
+
+  void ReserializeCanvas() {
+    ClearHandledUpdates();
+    blink::WebElement element =
+        GetMainFrame()->GetDocument().GetElementById("c");
+    MarkSubtreeDirty(blink::WebAXObject::FromWebNode(element));
+    SendPendingAccessibilityEvents();
+    EXPECT_NE(FindCanvasNode(GetLastAccUpdate()), nullptr);
   }
 
   void LoadCanvasPage(
@@ -488,6 +503,70 @@ TEST_F(AXCanvasAnnotatorTest, CallbackWithDirtyLayoutUpdatesWithoutCrashing) {
   SendPendingAccessibilityEvents();
 
   EXPECT_EQ(GetLatestCanvasAnnotation(), "First line\nSecond line");
+}
+
+TEST_F(AXCanvasAnnotatorTest,
+       PurgesCachedAnnotationWhenCanvasBecomesNonOriginClean) {
+  LoadCanvasPage();
+  EXPECT_EQ(AnnotateCanvasWithOcr(SK_ColorRED, "InitialOcrText"),
+            "InitialOcrText");
+
+  // Blocking canvas readback makes IsCanvasOriginClean() false; re-serializing
+  // must purge the cached OCR annotation.
+  web_view_->GetSettings()->SetDisableReadingFromCanvas(true);
+  ReserializeCanvas();
+  EXPECT_TRUE(GetLatestCanvasAnnotation().empty());
+
+  // Re-enabling canvas readback without a new OCR pass confirms the cached
+  // entry was erased rather than merely suppressed while tainted.
+  web_view_->GetSettings()->SetDisableReadingFromCanvas(false);
+  ReserializeCanvas();
+  EXPECT_TRUE(GetLatestCanvasAnnotation().empty());
+}
+
+TEST_F(AXCanvasAnnotatorTest,
+       IgnoresInFlightCallbackWhenCanvasBecomesNonOriginClean) {
+  LoadCanvasPage();
+  EXPECT_EQ(AnnotateCanvasWithOcr(SK_ColorRED, "InitialOcrText"),
+            "InitialOcrText");
+
+  const size_t pending_req = DrawAndWaitForOcrRequest(SK_ColorGREEN);
+
+  // Canvas becomes non-origin-clean while the second OCR request is still in
+  // flight and before a reserialization runs. Returning the same text ensures
+  // `text_changed` is false, so the test fails if ApplyCanvasAnnotation() drops
+  // either the origin-clean guard or the `had_cached_text` dirtying branch.
+  web_view_->GetSettings()->SetDisableReadingFromCanvas(true);
+  ClearHandledUpdates();
+  fake_annotator_.RunCallback(pending_req, {"InitialOcrText"});
+  SendPendingAccessibilityEvents();
+  ASSERT_NE(FindCanvasNode(GetLastAccUpdate()), nullptr);
+  EXPECT_TRUE(GetLatestCanvasAnnotation().empty());
+}
+
+TEST_F(AXCanvasAnnotatorTest,
+       IgnoresPreTaintCallbackAfterCanvasBecomesOriginCleanAgain) {
+  LoadCanvasPage();
+  const size_t pre_taint_req = DrawAndWaitForOcrRequest(SK_ColorRED);
+
+  // Tainting and re-serializing evicts the pending pre-taint entry and cancels
+  // its callback. Dispatching a second OCR request after readback is re-enabled
+  // while `pre_taint_req` is still unresolved verifies that resolving
+  // `pre_taint_req` neither applies stale text nor drops `post_clear_req`.
+  web_view_->GetSettings()->SetDisableReadingFromCanvas(true);
+  ReserializeCanvas();
+  web_view_->GetSettings()->SetDisableReadingFromCanvas(false);
+
+  const size_t post_clear_req = DrawAndWaitForOcrRequest(SK_ColorGREEN);
+
+  ClearHandledUpdates();
+  fake_annotator_.RunCallback(pre_taint_req, {"StalePreTaintOcr"});
+  SendPendingAccessibilityEvents();
+  EXPECT_TRUE(GetHandledAccUpdates().empty());
+
+  fake_annotator_.RunCallback(post_clear_req, {"FreshPostClearOcr"});
+  SendPendingAccessibilityEvents();
+  EXPECT_EQ(GetLatestCanvasAnnotation(), "FreshPostClearOcr");
 }
 
 class AXCanvasAnnotatorLazyModeTest : public AXCanvasAnnotatorTest {

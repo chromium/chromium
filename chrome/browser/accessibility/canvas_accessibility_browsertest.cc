@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -73,6 +74,19 @@ std::string WaitForCanvasAnnotation(content::WebContents* web_contents) {
     return !annotation.empty();
   }));
   return annotation;
+}
+
+std::optional<std::string> GetCanvasAnnotationByHtmlId(
+    content::WebContents* web_contents,
+    const std::string& html_id) {
+  ui::AXTreeUpdate tree_update =
+      content::GetAccessibilityTreeSnapshot(web_contents);
+  const ui::AXNodeData* node = FindNodeByHtmlId(tree_update, html_id);
+  if (!node) {
+    return std::nullopt;
+  }
+  return node->GetStringAttribute(
+      ax::mojom::StringAttribute::kCanvasAnnotation);
 }
 
 class CanvasAccessibilityBrowserTest
@@ -261,6 +275,23 @@ IN_PROC_BROWSER_TEST_P(CanvasAccessibilityBrowserTest,
     }));
     EXPECT_EQ(same_origin_annotation, "ABC\nDEF\nGHI\nJKL");
     EXPECT_TRUE(cross_origin_annotation.empty());
+
+    // Tainting the annotated same-origin canvas must immediately purge the
+    // cached OCR annotation from the accessibility tree.
+    ASSERT_TRUE(content::ExecJs(web_contents(), "taintSameOriginCanvas();"));
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return GetCanvasAnnotationByHtmlId(web_contents(),
+                                         "same_origin_canvas") == "";
+    }));
+
+    // Same-origin text drawn via fillText() onto the tainted canvas is still
+    // surfaced via Basic Mode without reviving stale OCR text.
+    ASSERT_TRUE(
+        content::ExecJs(web_contents(), "drawBasicTextOnTaintedCanvas();"));
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return GetCanvasAnnotationByHtmlId(
+                 web_contents(), "same_origin_canvas") == "SameOriginLabel";
+    }));
   } else {
     ui::AXTreeUpdate tree_update =
         content::GetAccessibilityTreeSnapshot(web_contents());
