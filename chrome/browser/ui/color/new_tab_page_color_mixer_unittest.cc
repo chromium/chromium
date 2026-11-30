@@ -56,8 +56,7 @@ void ExpectThreadsRailColors(const ui::ColorProvider& provider,
   EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailFlyoutMenuBackground),
             expected.flyout_bg);
   EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailContainerBackground),
-            color_utils::AlphaBlend(expected.primary_font, expected.bg,
-                                    static_cast<SkAlpha>(0.08f * 255)));
+            expected.surface_container);
   EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailSurfaceContainer),
             expected.surface_container);
   EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailSurfaceContainerHigh),
@@ -118,7 +117,7 @@ TEST(NewTabPageColorMixer, LightAndDarkThemeColors) {
               .secondary_font = gfx::kGoogleGrey700,
               .flyout_bg = provider.GetColor(ui::kColorMenuBackground),
               .surface_container = SK_ColorWHITE,
-              .surface_container_high = toolbar_color,
+              .surface_container_high = gfx::kGoogleGrey050,
               .primary = provider.GetColor(ui::kColorButtonBackgroundProminent),
               .tooltip_bg = provider.GetColor(ui::kColorPrimaryBackground),
               .state_bg = SkColorSetA(gfx::kGoogleGrey900,
@@ -139,8 +138,12 @@ TEST(NewTabPageColorMixer, LightAndDarkThemeColors) {
               .primary_font = gfx::kGoogleGrey200,
               .secondary_font = gfx::kGoogleGrey500,
               .flyout_bg = provider.GetColor(ui::kColorMenuBackground),
-              .surface_container = gfx::kGoogleGrey900,
-              .surface_container_high = toolbar_color,
+              .surface_container = color_utils::AlphaBlend(
+                  SK_ColorWHITE, gfx::kGoogleGrey800,
+                  static_cast<SkAlpha>(0.08f * SK_AlphaOPAQUE)),
+              .surface_container_high = color_utils::AlphaBlend(
+                  SK_ColorWHITE, gfx::kGoogleGrey800,
+                  static_cast<SkAlpha>(0.04f * SK_AlphaOPAQUE)),
               .primary = provider.GetColor(ui::kColorButtonBackgroundProminent),
               .tooltip_bg = provider.GetColor(ui::kColorPrimaryBackground),
               .state_bg = SkColorSetA(gfx::kGoogleGrey200,
@@ -203,7 +206,7 @@ TEST(NewTabPageColorMixer, CustomColorComprehensiveThemeColors) {
           .secondary_font = expected_secondary_font,
           .flyout_bg = SK_ColorWHITE,
           .surface_container = SK_ColorWHITE,
-          .surface_container_high = gfx::kGoogleGrey100,
+          .surface_container_high = gfx::kGoogleGrey050,
           .primary = expected_primary,
           .tooltip_bg = SK_ColorWHITE,
           .state_bg = SkColorSetA(gfx::kGoogleGrey900,
@@ -237,17 +240,23 @@ TEST(NewTabPageColorMixer, CustomExtensionThemeThreadsRailColors) {
       color_utils::kMinimumVisibleContrastRatio);
   EXPECT_GE(color_utils::GetContrastRatio(expected_primary, contrasting_color),
             color_utils::kMinimumVisibleContrastRatio);
+  const SkColor expected_elevated_surface =
+      color_utils::AlphaBlend(SK_ColorWHITE, contrasting_color,
+                              static_cast<SkAlpha>(0.08f * SK_AlphaOPAQUE));
+  const SkColor expected_surface_container_high =
+      color_utils::AlphaBlend(SK_ColorWHITE, contrasting_color,
+                              static_cast<SkAlpha>(0.04f * SK_AlphaOPAQUE));
   ExpectThreadsRailColors(
       provider,
       {
           .bg = contrasting_color,
           .primary_font = expected_primary_font,
           .secondary_font = expected_secondary_font,
-          .flyout_bg = gfx::kGoogleGrey900,
-          .surface_container = gfx::kGoogleGrey900,
-          .surface_container_high = gfx::kGoogleGrey800,
+          .flyout_bg = expected_elevated_surface,
+          .surface_container = expected_elevated_surface,
+          .surface_container_high = expected_surface_container_high,
           .primary = expected_primary,
-          .tooltip_bg = gfx::kGoogleGrey900,
+          .tooltip_bg = expected_elevated_surface,
           .state_bg =
               SkColorSetA(SK_ColorWHITE, static_cast<SkAlpha>(0.1f * 255)),
           .divider = gfx::kGoogleGrey700,
@@ -278,6 +287,14 @@ TEST(NewTabPageColorMixer, DefaultColorComprehensiveThemeColor) {
   EXPECT_EQ(provider.GetColor(kColorNewTabPageLink), gfx::kGoogleBlue600);
   EXPECT_EQ(provider.GetColor(kColorNewTabPageMostVisitedTileBackground),
             gfx::kGoogleGrey100);
+  EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailBackground),
+            gfx::kGoogleGrey100);
+  EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailSurfaceContainerHigh),
+            gfx::kGoogleGrey050);
+  EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailSurfaceContainer),
+            SK_ColorWHITE);
+  EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailContainerBackground),
+            SK_ColorWHITE);
 }
 
 }  // namespace

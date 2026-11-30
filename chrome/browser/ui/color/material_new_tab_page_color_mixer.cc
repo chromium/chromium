@@ -108,7 +108,7 @@ void AddMaterialNewTabPageColorMixer(ui::ColorProvider* provider,
   mixer[kColorNewTabPageThreadsRailFlyoutMenuBackground] = {
       ui::kColorMenuBackground};
   mixer[kColorNewTabPageThreadsRailContainerBackground] = {
-      ui::kColorSysBaseContainerElevated};
+      kColorNewTabPageThreadsRailSurfaceContainer};
   mixer[kColorNewTabPageThreadsRailSurfaceContainer] = {
       ui::kColorSysBaseContainerElevated};
   mixer[kColorNewTabPageThreadsRailSurfaceContainerHigh] = {
