@@ -346,7 +346,7 @@ class CaptionBubbleFrameView : public views::BubbleFrameView {
   }
 
  private:
-  const std::vector<raw_ptr<views::View, DanglingUntriaged>> buttons_;
+  const Views buttons_;
   const raw_ptr<views::ScrollView> scrollable_;
 };
 
@@ -1077,7 +1077,7 @@ void CaptionBubble::Init() {
   header_container_ = AddChildViewRaw(std::move(header_container));
   AddChildViewRaw(std::move(content_container));
 
-  std::vector<raw_ptr<views::View, DanglingUntriaged>> buttons = GetButtons();
+  views::View::Views buttons = GetButtons();
   for (views::View* button : buttons) {
     button->SetPaintToLayer();
     button->layer()->SetFillsBoundsOpaquely(false);
