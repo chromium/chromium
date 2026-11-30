@@ -9,6 +9,9 @@
 
 namespace {
 
+// Bounds of a view filling a folded iPhone Duo's screen in portrait.
+constexpr CGRect kFoldedViewBounds = {{0, 0}, {466, 678}};
+
 // Returns a trait collection with `size_class` as its horizontal size class.
 UITraitCollection* TraitsWithHorizontalSizeClass(
     UIUserInterfaceSizeClass size_class) {
@@ -45,6 +48,23 @@ TEST_F(VerticalBarUtilTest, DuoBehaviorFollowsHorizontalSizeClass) {
   }
 }
 
+// Tests that the vertical bar is supported on iPhone Duo, and that its folded
+// layout is used outside of regular widths.
+TEST_F(VerticalBarUtilTest, SupportedOnDuo) {
+  if (!IsDuoDevice()) {
+    GTEST_SKIP() << "Requires an iPhone Duo simulator.";
+  }
+  if (@available(iOS 27.1, *)) {
+    EXPECT_TRUE(IsDuoVerticalBarSupported());
+    EXPECT_TRUE(IsDuoFoldedLayout(
+        TraitsWithHorizontalSizeClass(UIUserInterfaceSizeClassCompact)));
+    EXPECT_FALSE(IsDuoFoldedLayout(
+        TraitsWithHorizontalSizeClass(UIUserInterfaceSizeClassRegular)));
+  } else {
+    GTEST_SKIP() << "Requires iOS 27.1.";
+  }
+}
+
 // Tests that other devices keep the system default for every width.
 TEST_F(VerticalBarUtilTest, NonDuoKeepsSystemDefault) {
   if (IsDuoDevice()) {
@@ -61,10 +81,75 @@ TEST_F(VerticalBarUtilTest, NonDuoKeepsSystemDefault) {
 
 #endif
 
+// Tests that the vertical bar and its folded layout aren't supported on other
+// devices.
+TEST_F(VerticalBarUtilTest, NotSupportedOnNonDuo) {
+  if (IsDuoDevice()) {
+    GTEST_SKIP() << "Requires a non-Duo simulator.";
+  }
+  EXPECT_FALSE(IsDuoVerticalBarSupported());
+  EXPECT_FALSE(IsDuoFoldedLayout(
+      TraitsWithHorizontalSizeClass(UIUserInterfaceSizeClassCompact)));
+}
+
+// Tests that, wherever the vertical bar is supported, its folded layout is
+// used for compact and unspecified widths and not for regular ones, where the
+// bar is disabled, and that the support set for testing is restored after.
+TEST_F(VerticalBarUtilTest, FoldedLayoutFollowsHorizontalSizeClass) {
+  const bool supported = IsDuoVerticalBarSupported();
+  {
+    ScopedDuoVerticalBarSupportedForTesting scoped_supported;
+    EXPECT_TRUE(IsDuoVerticalBarSupported());
+    EXPECT_TRUE(IsDuoFoldedLayout(
+        TraitsWithHorizontalSizeClass(UIUserInterfaceSizeClassCompact)));
+    EXPECT_TRUE(IsDuoFoldedLayout(
+        TraitsWithHorizontalSizeClass(UIUserInterfaceSizeClassUnspecified)));
+    EXPECT_FALSE(IsDuoFoldedLayout(
+        TraitsWithHorizontalSizeClass(UIUserInterfaceSizeClassRegular)));
+#if defined(__IPHONE_27_1) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_27_1
+    if (@available(iOS 27.1, *)) {
+      EXPECT_EQ(UIVerticalBarBehaviorAutomatic,
+                PreferredVerticalBarBehavior(TraitsWithHorizontalSizeClass(
+                    UIUserInterfaceSizeClassCompact)));
+      EXPECT_EQ(UIVerticalBarBehaviorDisabled,
+                PreferredVerticalBarBehavior(TraitsWithHorizontalSizeClass(
+                    UIUserInterfaceSizeClassRegular)));
+    }
+#endif
+  }
+  EXPECT_EQ(supported, IsDuoVerticalBarSupported());
+}
+
 // Tests that the bar is inactive when the system reports no bar edge, as for
 // standalone trait collections and non-Duo devices. The active case needs a
 // real Duo window and is covered by EarlGrey tests.
 TEST_F(VerticalBarUtilTest, InactiveWithoutSystemBarEdge) {
   EXPECT_FALSE(IsVerticalBarActive(
       TraitsWithHorizontalSizeClass(UIUserInterfaceSizeClassCompact)));
+}
+
+// Tests that there's no column frame when the bar is inactive.
+TEST_F(VerticalBarUtilTest, NoColumnFrameWhenInactive) {
+  UIView* view = [[UIView alloc] initWithFrame:kFoldedViewBounds];
+  EXPECT_TRUE(CGRectIsNull(VerticalBarColumnFrame(view)));
+}
+
+// Tests that the column is the full-height strip under the larger side inset,
+// the right one when equal, and that there's none without side insets or
+// before the view is laid out.
+TEST_F(VerticalBarUtilTest, ColumnFrameForSafeArea) {
+  CGRect bounds = kFoldedViewBounds;
+  EXPECT_TRUE(CGRectEqualToRect(CGRectMake(382, 0, 84, 678),
+                                VerticalBarColumnFrameForSafeArea(
+                                    bounds, UIEdgeInsetsMake(0, 0, 34, 84))));
+  EXPECT_TRUE(CGRectEqualToRect(CGRectMake(0, 0, 84, 678),
+                                VerticalBarColumnFrameForSafeArea(
+                                    bounds, UIEdgeInsetsMake(0, 84, 34, 0))));
+  EXPECT_TRUE(CGRectEqualToRect(CGRectMake(426, 0, 40, 678),
+                                VerticalBarColumnFrameForSafeArea(
+                                    bounds, UIEdgeInsetsMake(0, 40, 0, 40))));
+  EXPECT_TRUE(CGRectIsNull(VerticalBarColumnFrameForSafeArea(
+      bounds, UIEdgeInsetsMake(82, 0, 34, 0))));
+  EXPECT_TRUE(CGRectIsNull(VerticalBarColumnFrameForSafeArea(
+      CGRectZero, UIEdgeInsetsMake(0, 0, 34, 84))));
 }
