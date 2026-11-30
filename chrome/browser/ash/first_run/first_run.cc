@@ -56,14 +56,12 @@ bool IsRegularUserOrSupervisedChild(const user_manager::User& user) {
 }
 
 // Getting started module is shown to unmanaged regular and child accounts.
-bool ShouldShowGetStarted(Profile* profile, const user_manager::User& user) {
-  // TODO(crbug.com/278643115): IsChild() is redundant with UserType::kChild.
-  // Drop it so this no longer needs the Profile.
-  // Child users are managed. These are not EDU accounts though, should still
-  // see the getting started module.
-  if (profile->IsChild())
-    return true;
+bool ShouldShowGetStarted(const user_manager::User& user) {
   switch (user.GetType()) {
+    case user_manager::UserType::kChild:
+      // Child users are managed. These are not EDU accounts though, should
+      // still see the getting started module.
+      return true;
     case user_manager::UserType::kRegular:
       // The user's policy status is known once its Profile has been added,
       // which happened before the session started. If it isn't, treat the
@@ -130,7 +128,7 @@ bool ShouldLaunchHelpApp(Profile* profile) {
   // Even if we don't launch the help app now, define the preferences for what
   // should be shown in the app when it is launched.
   prefs.SetBoolean(ash::help_app::prefs::kHelpAppShouldShowGetStarted,
-                   ShouldShowGetStarted(profile, user));
+                   ShouldShowGetStarted(user));
   prefs.SetBoolean(ash::help_app::prefs::kHelpAppTabletModeDuringOobe,
                    display::Screen::Get()->InTabletMode());
 
@@ -173,8 +171,9 @@ bool ShouldLaunchHelpApp(Profile* profile) {
     return false;
 
   // Child accounts show up as managed, so check this first.
-  if (profile->IsChild())
+  if (user.IsChild()) {
     return true;
+  }
 
   if (user.is_managed().value_or(false)) {
     return false;
