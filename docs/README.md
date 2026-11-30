@@ -244,8 +244,6 @@ used when committed.
 *   [Tips for Debugging on Linux](linux/debugging.md)
 *   [Linux GTK Theme Integration](linux/gtk_theme_integration.md) - Having
     Chrome match the GTK+ theme.
-*   [Browser Plugins on Linux](linux/plugins.md) - A collection of links to
-    information on how browser plugins work on Linux
 *   [Linux Crash Dumping](linux/crash_dumping.md) - How Breakpad uploads crash
     reports to Google crash servers.
 *   [Linux Minidump to Core](linux/minidump_to_core.md) - How to convert a
@@ -262,13 +260,8 @@ used when committed.
     between Chromium and Linux.
 *   [Linux Sublime Development](sublime_ide.md) - Using Sublime as an IDE
     for Chromium development on Linux.
-*   [Building and Debugging GTK](linux/building_debug_gtk.md) - Building
-    Chromium against GTK using lower optimization levels and/or more debugging
-    symbols.
 *   [Debugging GTK](linux/debugging_gtk.md) - Using the GTK Debug packages and
     related tools.
-*   [Chroot Notes](linux/using_a_chroot.md) - Setting up a chroot to work around
-    libfreetype differences in some versions of Linux.
 *   [Linux Sandboxing](../sandbox/linux/README.md) - The Linux multi-process model to
     isolate browser components with different privileges.
 *   [Zygote Process](linux/zygote.md) - How the Linux Zygote process, used to

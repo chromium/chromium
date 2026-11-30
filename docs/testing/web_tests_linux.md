@@ -13,13 +13,6 @@
 See [Web Tests](web_tests.md)
 for full documentation about set up and available options.
 
-## Pixel Tests
-
-The pixel test results were generated on Ubuntu 10.4 (Lucid). If you're running
-a newer version of Ubuntu, you will get some pixel test failures due to changes
-in freetype or fonts.  In this case, you can create a Lucid 64 chroot using
-`build/install-chroot.sh` to compile and run tests.
-
 ## Fonts
 
 1.  Make sure you have all the dependencies installed by running
@@ -55,11 +48,6 @@ If `fast/dom/object-plugin-hides-properties.html` and
 
 *   Make sure you have wdiff installed: `sudo apt-get install wdiff` to get
     prettier diff output.
-*   Some pixel tests may fail due to processor-specific rounding errors. Build
-    using a chroot jail with Lucid 64-bit user space to be sure that your system
-    matches the checked in baselines.  You can use `build/install-chroot.sh` to
-    set up a Lucid 64 chroot. Learn more about
-    [using a linux chroot](/docs/linux/using_a_chroot.md).
 
 ## Getting a web test into a debugger
 

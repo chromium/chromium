@@ -28,19 +28,10 @@ Eclipse 4.6.1 (Neon) is known to work with Chromium for Linux.
     *   Tip: The packaged version of eclipse in distros may not work correctly
         with the latest CDT plugin (installed below). Best to get them all from
         the same source.
-    *   Googlers: The version installed on Goobuntu works fine. The UI will be
-        much more responsive if you do not install the google3 plug-ins. Just
-        uncheck all the boxes at first launch.
 *   Unpack the distribution and edit the eclipse/eclipse.ini to increase the
     heap available to java. For instance:
     *   Change `-Xms40m` to `-Xms1024m` (minimum heap) and `-Xmx256m` to
         `-Xmx3072m` (maximum heap).
-    *   Googlers: Edit `~/.eclipse/init.sh` to add this:
-
-```
-export ECLIPSE_MEM_START="1024M"
-export ECLIPSE_MEM_MAX="3072M"
-```
 
 The large heap size prevents out of memory errors if you include many Chrome
 subprojects that Eclipse is maintaining code indices for.
@@ -138,7 +129,7 @@ In the Project Explorer on the left side:
     *   Include only
     *   Files, all children (recursive)
     *   Name matches
-        `.*\.(c|cc|cpp|h|mm|inl|idl|js|json|css|html|gyp|gypi|grd|grdp|gn|gni|mojom)`
+        `.*\.(c|cc|cpp|h|mm|inl|idl|js|json|css|html|grd|grdp|gn|gni|mojom)`
         regular expression
 1.  Add another filter:
     *   Exclude all
@@ -207,16 +198,15 @@ Let the C++ indexer run.  It will take a while (10s of minutes).
 ### Optional: Building inside Eclipse
 
 This allows Eclipse to automatically discover include directories and symbols.
-If you use gold or ninja (both recommended) you'll need to tell Eclipse about
-your path.
+Eclipse needs to find `autoninja` from depot_tools on your path.
 
 1.  echo $PATH from a shell and copy it to the clipboard
 1.  Open Window > Preferences > C/C++ > Build > Environment
-1.  Select "Replace native environment with specified one" (since gold and ninja
-    must be at the start of your path)
+1.  Select "Replace native environment with specified one" (since depot_tools
+    must be on your path)
 1.  Click "Add..."
 1.  For name, enter `PATH`
-1.  For value, paste in your path with the ninja and gold directories.
+1.  For value, paste in your path, including the depot_tools directory.
 1.  Click "OK"
 
 To create a Make target:
@@ -226,7 +216,7 @@ To create a Make target:
 1.  name the target (e.g. base\_unittests)
 1.  Unclick the Build Command: Use builder Settings and type whatever build
     command you would use to build this target (e.g.
-   `ninja -C out/Debug base_unittests`).
+   `autoninja -C out/Debug base_unittests`).
 1.  Return to the project properties page a under the C/C++ Build, change the
     Build Location/Build Directory to be /path/to/chromium/src
     1.  In theory `${workspace_loc}` should work, but it doesn't for me.
@@ -239,12 +229,6 @@ You should see the build proceeding in the Console View and errors will be
 parsed and appear in the Problems View. (Note that sometimes multi-line compiler
 errors only show up partially in the Problems view and you'll want to look at
 the full error in the Console).
-
-(Eclipse 3.8 has a bug where the console scrolls too slowly if you're doing a
-fast build, e.g. with remote execution.  To work around, go to Window >
-Preferences and
-search for "console".  Under C/C++ console, set "Limit console output" to
-2147483647, the maximum value.)
 
 ### Optional: Multiple build targets
 

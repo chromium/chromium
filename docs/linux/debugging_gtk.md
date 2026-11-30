@@ -30,9 +30,6 @@ NOTE: I tried debugging pango in a similar manner, but for some reason gdb
 didn't pick up the symbols from the symbols from the `-dbg` package. I ended up
 building from source and setting my `LD_LIBRARY_PATH`.
 
-See [building_debug_gtk.md](building_debug_gtk.md) for more on how
-to build your own debug version of GTK.
-
 ## Parasite
 
 http://chipx86.github.com/gtkparasite/ is great. Go check out the site for more
