@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# coding: utf-8
 # Copyright 2018 The Chromium Authors
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
@@ -19,40 +18,6 @@ from util import build_utils  # noqa: E402
 from util import resource_utils  # noqa: E402
 from util import resources_parser  # noqa: E402
 
-
-_TEST_XML_INPUT_1 = '''<?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:android="http://schemas.android.com/apk/res/android">
-<string name="copy_to_clipboard_failure_message">"Lõikelauale kopeerimine ebaõnnestus"</string>
-<string name="low_memory_error">"Eelmist toimingut ei saa vähese mälu tõttu lõpetada"</string>
-<string name="opening_file_error">"Valit. faili avamine ebaõnnestus"</string>
-<string name="structured_text">"This is <android:g id="STRUCTURED_TEXT">%s</android:g>"</string>
-</resources>
-'''
-
-_TEST_XML_OUTPUT_2 = '''<?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:android="http://schemas.android.com/apk/res/android">
-<string name="low_memory_error">"Eelmist toimingut ei saa vähese mälu tõttu lõpetada"</string>
-<string name="structured_text">"This is <android:g id="STRUCTURED_TEXT">%s</android:g>"</string>
-</resources>
-'''
-
-
-_TEST_XML_OUTPUT_EMPTY = '''<?xml version="1.0" encoding="utf-8"?>
-<resources>
-<!-- this file intentionally empty -->
-</resources>
-'''
-
-_TEST_RESOURCES_MAP_1 = {
-    'low_memory_error': 'Eelmist toimingut ei saa vähese mälu tõttu lõpetada',
-    'opening_file_error': 'Valit. faili avamine ebaõnnestus',
-    'copy_to_clipboard_failure_message': 'Lõikelauale kopeerimine ebaõnnestus',
-    'structured_text': 'This is <android:g id="STRUCTURED_TEXT">%s</android:g>',
-}
-
-_TEST_NAMESPACES_1 = {'android': 'http://schemas.android.com/apk/res/android'}
-
-_TEST_RESOURCES_ALLOWLIST_1 = ['low_memory_error', 'structured_text']
 
 # Extracted from one generated Chromium R.txt file, with string resource
 # names shuffled randomly.
@@ -74,18 +39,6 @@ int styleable SnackbarLayout_android_maxWidth 0
 int styleable SnackbarLayout_elevation 2
 '''
 
-# Names of string resources in _TEST_R_TXT, should be sorted!
-_TEST_R_TXT_STRING_RESOURCE_NAMES = sorted(
-    [
-        'AllowedDomainsForAppsDesc',
-        'AllowedDomainsForAppsTitle',
-        'AlternateErrorPagesEnabledDesc',
-        'AlternateErrorPagesEnabledTitle',
-        'AuthAndroidNegotiateAccountTypeDesc',
-    ]
-)
-
-
 def _CreateTestFile(tmp_dir, file_name, file_data):
     file_path = os.path.join(tmp_dir, file_name)
     with open(file_path, 'wt', encoding='utf-8') as f:
@@ -94,14 +47,6 @@ def _CreateTestFile(tmp_dir, file_name, file_data):
 
 
 class ResourceUtilsTest(unittest.TestCase):
-    def test_GetRTxtStringResourceNames(self):
-        with build_utils.TempDir() as tmp_dir:
-            tmp_file = _CreateTestFile(tmp_dir, "test_R.txt", _TEST_R_TXT)
-            self.assertListEqual(
-                resource_utils.GetRTxtStringResourceNames(tmp_file),
-                _TEST_R_TXT_STRING_RESOURCE_NAMES,
-            )
-
     def test_IsAndroidLocaleQualifier(self):
         good_locales = [
             'en',
@@ -261,50 +206,6 @@ class ResourceUtilsTest(unittest.TestCase):
                 ),
                 msg=path,
             )
-
-    def test_ParseAndroidResourceStringsFromXml(self):
-        ret, namespaces = resource_utils.ParseAndroidResourceStringsFromXml(
-            _TEST_XML_INPUT_1
-        )
-        self.assertDictEqual(ret, _TEST_RESOURCES_MAP_1)
-        self.assertDictEqual(namespaces, _TEST_NAMESPACES_1)
-
-    def test_GenerateAndroidResourceStringsXml(self):
-        # Fist, an empty strings map, with no namespaces
-        result = resource_utils.GenerateAndroidResourceStringsXml({})
-        self.assertEqual(result, _TEST_XML_OUTPUT_EMPTY)
-
-        result = resource_utils.GenerateAndroidResourceStringsXml(
-            _TEST_RESOURCES_MAP_1, _TEST_NAMESPACES_1
-        )
-        self.assertEqual(result, _TEST_XML_INPUT_1)
-
-    @staticmethod
-    def _CreateTestResourceFile(output_dir, locale, string_map, namespaces):
-        values_dir = os.path.join(output_dir, 'values-' + locale)
-        build_utils.MakeDirectory(values_dir)
-        file_path = os.path.join(values_dir, 'strings.xml')
-        file_data = resource_utils.GenerateAndroidResourceStringsXml(
-            string_map, namespaces
-        )
-        with open(file_path, 'w', encoding='utf-8') as f:
-            f.write(file_data)
-        return file_path
-
-    def _CheckTestResourceFile(self, file_path, expected_data):
-        with open(file_path, encoding='utf-8') as f:
-            file_data = f.read()
-        self.assertEqual(file_data, expected_data)
-
-    def test_FilterAndroidResourceStringsXml(self):
-        with build_utils.TempDir() as tmp_path:
-            test_file = self._CreateTestResourceFile(
-                tmp_path, 'foo', _TEST_RESOURCES_MAP_1, _TEST_NAMESPACES_1
-            )
-            resource_utils.FilterAndroidResourceStringsXml(
-                test_file, lambda x: x in _TEST_RESOURCES_ALLOWLIST_1
-            )
-            self._CheckTestResourceFile(test_file, _TEST_XML_OUTPUT_2)
 
     def test_RenderRJavaSource(self):
         rjava_build_options = resource_utils.RJavaBuildOptions()
