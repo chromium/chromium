@@ -72,6 +72,39 @@
 
 namespace blink {
 
+namespace {
+
+template <typename T>
+bool AppendTransferable(T* object,
+                        wtf_size_t object_index,
+                        HeapVector<Member<T>>& collection,
+                        ExceptionState& exception_state) {
+  if (collection.Contains(object)) {
+    const char* name = T::GetStaticWrapperTypeInfo()->interface_name;
+    exception_state.ThrowDOMException(
+        DOMExceptionCode::kDataCloneError,
+        StrCat({name, " at index ", String::Number(object_index),
+                " is a duplicate of an earlier ", name, "."}));
+    return false;
+  }
+  collection.push_back(object);
+  return true;
+}
+
+template <typename TransferListType, typename T>
+bool AppendTransferable(T* object,
+                        wtf_size_t object_index,
+                        Transferables& transferables,
+                        HeapVector<Member<T>> TransferListType::* member,
+                        ExceptionState& exception_state) {
+  TransferListType* transfer_list =
+      transferables.GetOrCreateTransferList<TransferListType>();
+  return AppendTransferable(object, object_index, transfer_list->*member,
+                            exception_state);
+}
+
+}  // namespace
+
 // static
 bool V8ScriptValueSerializerForModules::ExtractTransferable(
     v8::Isolate* isolate,
@@ -89,50 +122,25 @@ bool V8ScriptValueSerializerForModules::ExtractTransferable(
     return false;
 
   if (VideoFrame* video_frame = V8VideoFrame::ToWrappable(isolate, object)) {
-    VideoFrameTransferList* transfer_list =
-        transferables.GetOrCreateTransferList<VideoFrameTransferList>();
-    if (transfer_list->video_frames.Contains(video_frame)) {
-      exception_state.ThrowDOMException(
-          DOMExceptionCode::kDataCloneError,
-          StrCat({"VideoFrame at index ", String::Number(object_index),
-                  " is a duplicate of an earlier VideoFrame."}));
-      return false;
-    }
-    transfer_list->video_frames.push_back(video_frame);
-    return true;
+    return AppendTransferable(video_frame, object_index, transferables,
+                              &VideoFrameTransferList::video_frames,
+                              exception_state);
   }
 
   if (AudioData* audio_data = V8AudioData::ToWrappable(isolate, object)) {
-    AudioDataTransferList* transfer_list =
-        transferables.GetOrCreateTransferList<AudioDataTransferList>();
-    if (transfer_list->audio_data_collection.Contains(audio_data)) {
-      exception_state.ThrowDOMException(
-          DOMExceptionCode::kDataCloneError,
-          StrCat({"AudioData at index ", String::Number(object_index),
-                  " is a duplicate of an earlier AudioData."}));
-      return false;
-    }
-    transfer_list->audio_data_collection.push_back(audio_data);
-    return true;
+    return AppendTransferable(audio_data, object_index, transferables,
+                              &AudioDataTransferList::audio_data_collection,
+                              exception_state);
   }
 
   if (RTCDataChannel* channel =
           V8RTCDataChannel::ToWrappable(isolate, object)) {
     if (RuntimeEnabledFeatures::TransferableRTCDataChannelEnabled(
             CurrentExecutionContext(isolate))) {
-      RTCDataChannelTransferList* transfer_list =
-          transferables.GetOrCreateTransferList<RTCDataChannelTransferList>();
-
-      if (transfer_list->data_channel_collection.Contains(channel)) {
-        exception_state.ThrowDOMException(
-            DOMExceptionCode::kDataCloneError,
-            StrCat({"RTCDataChannel at index ", String::Number(object_index),
-                    " is a duplicate of an earlier RTCDataChannel."}));
-        return false;
-      }
-
-      transfer_list->data_channel_collection.push_back(channel);
-      return true;
+      return AppendTransferable(
+          channel, object_index, transferables,
+          &RTCDataChannelTransferList::data_channel_collection,
+          exception_state);
     }
   }
 
@@ -140,15 +148,9 @@ bool V8ScriptValueSerializerForModules::ExtractTransferable(
           V8MediaStreamTrack::ToWrappable(isolate, object)) {
     if (RuntimeEnabledFeatures::MediaStreamTrackTransferEnabled(
             CurrentExecutionContext(isolate))) {
-      if (transferables.media_stream_tracks.Contains(track)) {
-        exception_state.ThrowDOMException(
-            DOMExceptionCode::kDataCloneError,
-            StrCat({"MediaStreamTrack at index ", String::Number(object_index),
-                    " is a duplicate of an earlier MediaStreamTrack."}));
-        return false;
-      }
-      transferables.media_stream_tracks.push_back(track);
-      return true;
+      return AppendTransferable(track, object_index,
+                                transferables.media_stream_tracks,
+                                exception_state);
     }
   }
 
