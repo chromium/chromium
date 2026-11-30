@@ -32,7 +32,6 @@ shim_headers("minizip_shim") {
     "minizip/crypt.h",
     "minizip/ioapi.h",
     "minizip/iowin32.h",
-    "minizip/mztools.h",
     "minizip/unzip.h",
     "minizip/zip.h",
   ]
