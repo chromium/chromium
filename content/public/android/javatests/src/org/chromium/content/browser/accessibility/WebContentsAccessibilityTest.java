@@ -1077,10 +1077,12 @@ public class WebContentsAccessibilityTest {
 
     @Test
     @SmallTest
-    @DisabledTest(message = "crbug.com/490529464")
     @MinAndroidSdkLevel(Build.VERSION_CODES.TIRAMISU)
     @EnableFeatures(ContentFeatures.ACCESSIBILITY_REQUEST_SCOPED_CONTENT_CHANGED_EVENTS)
     public void testStaleNode_LabeledBy() throws Throwable {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> AccessibilityStateTestHelper.setIsAccessibilityToolPresentForTesting(true));
+
         // HTML from description.
         String html =
                 """
@@ -1108,11 +1110,6 @@ public class WebContentsAccessibilityTest {
         // To avoid targeting root node
         mActivityTestRule.mWcax.setMaxContentChangedEventsToFireForTesting(10);
 
-        var histogramWatcher =
-                HistogramWatcher.newBuilder()
-                        .expectIntRecord(ACCESSIBILITY_FAKE_CACHE_PERCENTAGE_STALE_NODES, 0)
-                        .build();
-
         int label1Vvid = waitForNodeMatching(sViewIdResourceNameMatcher, "label1");
         int infoPanel1Vvid = waitForNodeMatching(sViewIdResourceNameMatcher, "info_panel_1");
         int infoPanel2Vvid = waitForNodeMatching(sViewIdResourceNameMatcher, "info_panel_2");
@@ -1137,11 +1134,17 @@ public class WebContentsAccessibilityTest {
         // Signal end of test to trigger validation.
         mActivityTestRule.sendEndOfTestSignal();
 
-        // Record histograms.
-        mActivityTestRule.mWcax.forceRecordFakeCacheHistogramsForTesting();
-
-        // Assert histogram was recorded.
-        histogramWatcher.assertExpected();
+        // Record histograms on UI thread to match experiment callback threading.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    var histogramWatcher =
+                            HistogramWatcher.newBuilder()
+                                    .expectIntRecord(
+                                            ACCESSIBILITY_FAKE_CACHE_PERCENTAGE_STALE_NODES, 0)
+                                    .build();
+                    mActivityTestRule.mWcax.forceRecordFakeCacheHistogramsForTesting();
+                    histogramWatcher.assertExpected();
+                });
     }
 
     /** Test that UMA histograms are recorded for AX Mode Complete. */
