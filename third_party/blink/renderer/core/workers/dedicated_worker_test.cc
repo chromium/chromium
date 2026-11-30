@@ -16,6 +16,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/threading/thread_restrictions.h"
+#include "net/http/http_response_headers.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-blink.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -780,7 +781,8 @@ TEST_F(DedicatedWorkerTest, TopLevelFrameSecurityOrigin) {
       ->GetSecurityContext()
       .SetSecurityOriginForTesting(security_origin);
   StartWorker("", WorkerObject()->CreateGlobalScopeCreationParams(
-                      script_url, mojo::NullReceiver(), mojo::NullReceiver()));
+                      script_url, script_url, mojo::NullReceiver(),
+                      mojo::NullReceiver(), /*response_headers=*/nullptr));
   WaitUntilWorkerIsRunning();
   base::RunLoop run_loop;
 
@@ -807,7 +809,8 @@ TEST_F(DedicatedWorkerTest, TopLevelFrameSecurityOrigin) {
 
               auto nested_worker_params =
                   nested_worker_object->CreateGlobalScopeCreationParams(
-                      script_url, mojo::NullReceiver(), mojo::NullReceiver());
+                      script_url, script_url, mojo::NullReceiver(),
+                      mojo::NullReceiver(), /*response_headers=*/nullptr);
               ASSERT_TRUE(
                   nested_worker_params->top_level_frame_security_origin);
               EXPECT_TRUE(nested_worker_params->top_level_frame_security_origin
@@ -2064,9 +2067,18 @@ class DedicatedWorkerPermissionsPolicyTest : public PageTestBase {
 
   std::unique_ptr<GlobalScopeCreationParams> CreateGlobalScopeCreationParams(
       DedicatedWorker* worker,
-      const KURL& script_url) {
+      const KURL& script_url,
+      std::string_view permissions_policy_header = "",
+      const KURL& final_response_url = KURL()) {
+    net::HttpResponseHeaders::Builder builder(net::HttpVersion(1, 1), "200 OK");
+    if (!permissions_policy_header.empty()) {
+      builder.AddHeader("Permissions-Policy", permissions_policy_header);
+    }
+    scoped_refptr<net::HttpResponseHeaders> headers = builder.Build();
     return worker->CreateGlobalScopeCreationParams(
-        script_url, mojo::NullReceiver(), mojo::NullReceiver());
+        script_url,
+        final_response_url.IsNull() ? script_url : final_response_url,
+        mojo::NullReceiver(), mojo::NullReceiver(), headers.get());
   }
 
   void StartWorker(DedicatedWorker* worker) { worker->Start(); }
@@ -2364,12 +2376,115 @@ TEST_F(DedicatedWorkerPermissionsPolicyTest,
   ASSERT_FALSE(exception_state.HadException());
   ASSERT_TRUE(worker);
 
-  auto params = CreateGlobalScopeCreationParams(worker, script_url);
+  auto params = CreateGlobalScopeCreationParams(worker, script_url, "usb=()");
   ASSERT_TRUE(params->worker_permissions_policy);
   EXPECT_TRUE(params->worker_permissions_policy->IsFeatureEnabled(
       network::mojom::PermissionsPolicyFeature::kGeolocation));
   EXPECT_TRUE(params->worker_permissions_policy->IsFeatureEnabled(
       network::mojom::PermissionsPolicyFeature::kUsb));
+}
+
+TEST_F(DedicatedWorkerPermissionsPolicyTest, HeaderRestrictsDelegatedFeatures) {
+  DummyExceptionStateForTesting exception_state;
+  KURL script_url("https://example.com/worker.js");
+  DedicatedWorker* worker =
+      CreateWorkerWithAllow(script_url.GetString(), String(), exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+  ASSERT_TRUE(worker);
+
+  auto params =
+      CreateGlobalScopeCreationParams(worker, script_url, "serial=()");
+  ASSERT_TRUE(params->worker_permissions_policy);
+  EXPECT_TRUE(params->worker_permissions_policy->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kGeolocation));
+  EXPECT_TRUE(params->worker_permissions_policy->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kUsb));
+  EXPECT_FALSE(params->worker_permissions_policy->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kSerial));
+  EXPECT_EQ(GetPage().GetConsoleMessageStorage().size(), 0u);
+}
+
+TEST_F(DedicatedWorkerPermissionsPolicyTest,
+       HeaderCannotEnableFeaturesThatWereNotDelegated) {
+  DummyExceptionStateForTesting exception_state;
+  KURL script_url("https://example.com/worker.js");
+  DedicatedWorker* worker = CreateWorkerWithAllow(
+      script_url.GetString(), "usb 'none'", exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+  ASSERT_TRUE(worker);
+
+  auto params =
+      CreateGlobalScopeCreationParams(worker, script_url, "usb=(self)");
+  ASSERT_TRUE(params->worker_permissions_policy);
+  EXPECT_TRUE(params->worker_permissions_policy->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kSerial));
+  EXPECT_FALSE(params->worker_permissions_policy->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kUsb));
+}
+
+TEST_F(DedicatedWorkerPermissionsPolicyTest,
+       HeaderUnrecognizedFeatureLogsWarning) {
+  DummyExceptionStateForTesting exception_state;
+  KURL script_url("https://example.com/worker.js");
+  DedicatedWorker* worker =
+      CreateWorkerWithAllow(script_url.GetString(), String(), exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+  ASSERT_TRUE(worker);
+
+  auto params = CreateGlobalScopeCreationParams(
+      worker, script_url, "serial=(), unknown-feature=()");
+  ASSERT_TRUE(params->worker_permissions_policy);
+  EXPECT_FALSE(params->worker_permissions_policy->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kSerial));
+  EXPECT_TRUE(params->worker_permissions_policy->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kUsb));
+  EXPECT_EQ(GetPage().GetConsoleMessageStorage().size(), 0u);
+  ASSERT_EQ(params->permissions_policy_console_messages.size(), 1u);
+  EXPECT_EQ(params->permissions_policy_console_messages[0].first,
+            mojom::blink::ConsoleMessageLevel::kWarning);
+  EXPECT_EQ(params->permissions_policy_console_messages[0].second,
+            "Error with Permissions-Policy header: Unrecognized feature: "
+            "'unknown-feature'.");
+}
+
+TEST_F(DedicatedWorkerPermissionsPolicyTest,
+       InvalidHeaderLogsErrorAndIsIgnored) {
+  DummyExceptionStateForTesting exception_state;
+  KURL script_url("https://example.com/worker.js");
+  DedicatedWorker* worker =
+      CreateWorkerWithAllow(script_url.GetString(), String(), exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+  ASSERT_TRUE(worker);
+
+  auto params = CreateGlobalScopeCreationParams(worker, script_url, "serial=(");
+  ASSERT_TRUE(params->worker_permissions_policy);
+  EXPECT_TRUE(params->worker_permissions_policy->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kSerial));
+  EXPECT_EQ(GetPage().GetConsoleMessageStorage().size(), 0u);
+  ASSERT_EQ(params->permissions_policy_console_messages.size(), 1u);
+  EXPECT_EQ(params->permissions_policy_console_messages[0].first,
+            mojom::blink::ConsoleMessageLevel::kError);
+  EXPECT_EQ(params->permissions_policy_console_messages[0].second,
+            "Error with Permissions-Policy header: Parse of permissions policy "
+            "failed because of errors reported by structured header parser.");
+}
+
+TEST_F(DedicatedWorkerPermissionsPolicyTest, LocalSchemeResponseIgnoresHeader) {
+  DummyExceptionStateForTesting exception_state;
+  KURL script_url("https://example.com/worker.js");
+  KURL data_url("data:text/javascript,");
+  DedicatedWorker* worker =
+      CreateWorkerWithAllow(script_url.GetString(), String(), exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+  ASSERT_TRUE(worker);
+
+  auto params = CreateGlobalScopeCreationParams(worker, script_url, "serial=()",
+                                                data_url);
+  ASSERT_TRUE(params->worker_permissions_policy);
+  EXPECT_TRUE(params->worker_permissions_policy->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kSerial));
+  EXPECT_TRUE(params->permissions_policy_console_messages.empty());
+  EXPECT_EQ(GetPage().GetConsoleMessageStorage().size(), 0u);
 }
 
 TEST_F(DedicatedWorkerTest, PermissionsPolicyInWorkerGlobalScope) {
@@ -2399,8 +2514,13 @@ TEST_F(DedicatedWorkerTest, PermissionsPolicyInWorkerGlobalScope) {
   ASSERT_FALSE(exception_state.HadException());
   ASSERT_TRUE(worker);
 
+  net::HttpResponseHeaders::Builder builder(net::HttpVersion(1, 1), "200 OK");
+  builder.AddHeader("Permissions-Policy", "serial=(), unknown-feature=()");
+  scoped_refptr<net::HttpResponseHeaders> headers = builder.Build();
+
   StartWorker("", worker->CreateGlobalScopeCreationParams(
-                      script_url, mojo::NullReceiver(), mojo::NullReceiver()));
+                      script_url, script_url, mojo::NullReceiver(),
+                      mojo::NullReceiver(), headers.get()));
   WaitUntilWorkerIsRunning();
 
   RunOnWorkerThread(
@@ -2409,6 +2529,20 @@ TEST_F(DedicatedWorkerTest, PermissionsPolicyInWorkerGlobalScope) {
             network::mojom::PermissionsPolicyFeature::kGeolocation));
         EXPECT_FALSE(execution_context->IsFeatureEnabled(
             network::mojom::PermissionsPolicyFeature::kUsb));
+        EXPECT_FALSE(execution_context->IsFeatureEnabled(
+            network::mojom::PermissionsPolicyFeature::kSerial));
+
+        auto* worker_global_scope = To<WorkerGlobalScope>(execution_context);
+        ConsoleMessageStorage* console_messages =
+            worker_global_scope->GetThread()->GetConsoleMessageStorage();
+        ASSERT_EQ(console_messages->size(), 1u);
+        EXPECT_EQ(console_messages->at(0)->GetSource(),
+                  mojom::blink::ConsoleMessageSource::kSecurity);
+        EXPECT_EQ(console_messages->at(0)->GetLevel(),
+                  mojom::blink::ConsoleMessageLevel::kWarning);
+        EXPECT_EQ(console_messages->at(0)->Message(),
+                  "Error with Permissions-Policy header: Unrecognized feature: "
+                  "'unknown-feature'.");
       }));
 }
 

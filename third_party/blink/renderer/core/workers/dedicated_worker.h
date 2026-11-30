@@ -40,6 +40,10 @@
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "v8/include/v8-inspector.h"
 
+namespace net {
+class HttpResponseHeaders;
+}  // namespace net
+
 namespace blink {
 
 class DedicatedWorkerMessagingProxy;
@@ -177,10 +181,12 @@ class CORE_EXPORT DedicatedWorker final
           dip_reporting_observer);
   std::unique_ptr<GlobalScopeCreationParams> CreateGlobalScopeCreationParams(
       const KURL& script_url,
+      const KURL& final_response_url,
       mojo::PendingReceiver<mojom::blink::ReportingObserver>
           coep_reporting_observer,
       mojo::PendingReceiver<mojom::blink::ReportingObserver>
-          dip_reporting_observer);
+          dip_reporting_observer,
+      const net::HttpResponseHeaders* response_headers);
 
   scoped_refptr<WebWorkerFetchContext> CreateWebWorkerFetchContext();
   // May return nullptr.

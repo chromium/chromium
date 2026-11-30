@@ -47,6 +47,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/worker_or_worklet_script_controller.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/frame/policy_container.h"
+#include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/inspector/console_message_storage.h"
 #include "third_party/blink/renderer/core/inspector/inspector_issue_storage.h"
 #include "third_party/blink/renderer/core/inspector/inspector_task_runner.h"
@@ -661,6 +662,8 @@ void WorkerThread::InitializeOnWorkerThread(
           "Worker.TopLevelScript.Initialization2GlobalScopeCreation",
           timer.Elapsed());
     }
+    auto permissions_policy_console_messages = std::move(
+        global_scope_creation_params->permissions_policy_console_messages);
     global_scope_ =
         CreateWorkerGlobalScope(std::move(global_scope_creation_params));
     worker_scheduler_->InitializeOnWorkerThread(global_scope_);
@@ -669,6 +672,11 @@ void WorkerThread::InitializeOnWorkerThread(
     worker_inspector_controller_ = WorkerInspectorController::Create(
         this, url_for_debugger, inspector_task_runner_,
         std::move(devtools_params));
+
+    for (const auto& [level, message] : permissions_policy_console_messages) {
+      global_scope_->AddConsoleMessage(MakeGarbageCollected<ConsoleMessage>(
+          mojom::blink::ConsoleMessageSource::kSecurity, level, message));
+    }
 
     if (auto* worker_global_scope =
             DynamicTo<WorkerGlobalScope>(GlobalScope())) {

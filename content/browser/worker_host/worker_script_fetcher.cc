@@ -714,6 +714,7 @@ WorkerScriptFetcher::CreateFactoryBundle(
   return factory_bundle;
 }
 
+// LINT.IfChange(DetermineFinalResponseUrl)
 GURL WorkerScriptFetcher::DetermineFinalResponseUrl(
     const GURL& initial_request_url,
     blink::mojom::WorkerMainScriptLoadParams* main_script_load_params) {
@@ -744,6 +745,7 @@ GURL WorkerScriptFetcher::DetermineFinalResponseUrl(
   // No redirection happened. The initial request URL was used for the response.
   return initial_request_url;
 }
+// LINT.ThenChange(//third_party/blink/renderer/core/workers/dedicated_worker.cc:DetermineFinalResponseUrl)
 
 // static
 PolicyContainerPolicies

@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/workers/dedicated_worker.h"
 
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -15,8 +16,10 @@
 #include "base/trace_event/typed_macros.h"
 #include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/http/http_response_headers.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
 #include "services/network/public/mojom/fetch_api.mojom-blink.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/blob/blob_utils.h"
 #include "third_party/blink/public/mojom/browser_interface_broker.mojom-blink.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
@@ -46,6 +49,8 @@
 #include "third_party/blink/renderer/core/loader/worker_fetch_context.h"
 #include "third_party/blink/renderer/core/origin_trials/origin_trial_context.h"
 #include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/core/permissions_policy/permissions_policy_parser.h"
+#include "third_party/blink/renderer/core/permissions_policy/policy_helper.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/core/script/script.h"
 #include "third_party/blink/renderer/core/script_type_names.h"
@@ -63,11 +68,13 @@
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher_properties.h"
+#include "third_party/blink/renderer/platform/network/http_names.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/runtime_feature_state/runtime_feature_state_override_context.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/weborigin/security_policy.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
+#include "url/gurl.h"
 
 namespace blink {
 
@@ -473,6 +480,30 @@ void DedicatedWorker::OnScriptLoadStarted(
       std::move(dip_reporting_observer));
 }
 
+namespace {
+
+// LINT.IfChange(DetermineFinalResponseUrl)
+// Mirrors WorkerScriptFetcher::DetermineFinalResponseUrl() in content/browser.
+GURL DetermineFinalResponseUrl(
+    const GURL& initial_request_url,
+    const WorkerMainScriptLoadParameters& main_script_load_params) {
+  if (initial_request_url.SchemeIsLocal()) {
+    return initial_request_url;
+  }
+  const network::mojom::URLResponseHead* url_response_head =
+      main_script_load_params.response_head.get();
+  if (!url_response_head->url_list_via_service_worker.empty()) {
+    return url_response_head->url_list_via_service_worker.back();
+  }
+  if (!main_script_load_params.redirect_infos.empty()) {
+    return main_script_load_params.redirect_infos.back().new_url;
+  }
+  return initial_request_url;
+}
+// LINT.ThenChange(//content/browser/worker_host/worker_script_fetcher.cc:DetermineFinalResponseUrl)
+
+}  // namespace
+
 void DedicatedWorker::ContinueStartInternal(
     const KURL& script_url,
     std::unique_ptr<WorkerMainScriptLoadParameters>
@@ -488,13 +519,19 @@ void DedicatedWorker::ContinueStartInternal(
   if (!GetExecutionContext()) {
     return;
   }
+  CHECK(worker_main_script_load_params);
+  CHECK(worker_main_script_load_params->response_head);
+  const GURL final_response_url = DetermineFinalResponseUrl(
+      GURL(script_url), *worker_main_script_load_params);
+  std::unique_ptr<GlobalScopeCreationParams> creation_params =
+      CreateGlobalScopeCreationParams(
+          script_url, KURL(final_response_url),
+          std::move(coep_reporting_observer), std::move(dip_reporting_observer),
+          worker_main_script_load_params->response_head->headers.get());
   context_proxy_->StartWorkerGlobalScope(
-      CreateGlobalScopeCreationParams(script_url,
-                                      std::move(coep_reporting_observer),
-                                      std::move(dip_reporting_observer)),
-      std::move(worker_main_script_load_params), options_, script_url,
-      *outside_fetch_client_settings_object_, v8_stack_trace_id_, token_,
-      std::move(pending_dedicated_worker_host_),
+      std::move(creation_params), std::move(worker_main_script_load_params),
+      options_, script_url, *outside_fetch_client_settings_object_,
+      v8_stack_trace_id_, token_, std::move(pending_dedicated_worker_host_),
       std::move(back_forward_cache_controller_host),
       std::move(policy_container));
 }
@@ -521,15 +558,27 @@ BeginFrameProviderParams CreateBeginFrameProviderParams(
   return begin_frame_provider_params;
 }
 
+String GetHeader(const net::HttpResponseHeaders* response_headers,
+                 const AtomicString& header_name) {
+  if (!response_headers) {
+    return g_empty_string;
+  }
+  std::optional<std::string> header =
+      response_headers->GetNormalizedHeader(header_name.Utf8());
+  return header ? String(*header) : g_empty_string;
+}
+
 }  // namespace
 
 std::unique_ptr<GlobalScopeCreationParams>
 DedicatedWorker::CreateGlobalScopeCreationParams(
     const KURL& script_url,
+    const KURL& final_response_url,
     mojo::PendingReceiver<mojom::blink::ReportingObserver>
         coep_reporting_observer,
     mojo::PendingReceiver<mojom::blink::ReportingObserver>
-        dip_reporting_observer) {
+        dip_reporting_observer,
+    const net::HttpResponseHeaders* response_headers) {
   base::UnguessableToken parent_devtools_token;
   std::unique_ptr<WorkerSettings> settings;
   ExecutionContext* execution_context = GetExecutionContext();
@@ -609,16 +658,40 @@ DedicatedWorker::CreateGlobalScopeCreationParams(
   params->dedicated_worker_start_time = start_time_;
 
   if (RuntimeEnabledFeatures::PermissionsPolicyForDedicatedWorkersEnabled()) {
-    const url::Origin worker_origin =
-        (params->origin_to_use ? params->origin_to_use.get()
-                               : execution_context->GetSecurityOrigin())
-            ->ToUrlOrigin();
+    const SecurityOrigin* worker_origin =
+        params->origin_to_use ? params->origin_to_use.get()
+                              : execution_context->GetSecurityOrigin();
+    const GURL final_response_gurl(final_response_url);
+    network::ParsedPermissionsPolicy header_policy;
+    if (!final_response_gurl.SchemeIsLocal()) {
+      String permissions_policy_header =
+          GetHeader(response_headers, http_names::kPermissionsPolicy);
+      if (!permissions_policy_header.empty()) {
+        PolicyParserMessageBuffer feature_policy_logger(
+            "",
+            /*discard_message=*/true);
+        PolicyParserMessageBuffer permissions_policy_logger(
+            "Error with Permissions-Policy header: ");
+        // TODO(https://crbug.com/562705553): We actually need to pass the
+        // worker's ExecutionContext to ParseHeader(), but for that we need to
+        // move parsing to the worker thread.
+        header_policy = PermissionsPolicyParser::ParseHeader(
+            /*feature_policy_header=*/g_empty_string, permissions_policy_header,
+            *worker_origin, feature_policy_logger, permissions_policy_logger);
+
+        for (const auto& message : permissions_policy_logger.GetMessages()) {
+          params->permissions_policy_console_messages.emplace_back(
+              message.level, message.content);
+        }
+      }
+    }
+
     params->worker_permissions_policy =
         network::PermissionsPolicy::CreateFromParentPolicy(
             execution_context->GetSecurityContext().GetPermissionsPolicy(),
-            // TODO(https://crbug.com/562705553): Parse the Permissions-Policy
-            // header and take header_policy into account.
-            /*header_policy=*/{}, parsed_allow_parameter_, worker_origin);
+            header_policy, parsed_allow_parameter_,
+            worker_origin->ToUrlOrigin(),
+            network::PermissionsPolicy::IsHeaderlessUrl(final_response_gurl));
   }
 
   // Store the creator's document policy for inheritance by local-scheme

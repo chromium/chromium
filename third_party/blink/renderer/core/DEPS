@@ -191,6 +191,10 @@ specific_include_rules = {
         "+testing/libfuzzer",
     ],
     "data_object_item.cc" : [ "+ui/gfx/codec" ],
+    "dedicated_worker(_test)?\\.cc" : [
+        "+net/http/http_response_headers.h",
+        "+url/gurl.h",
+    ],
     "chrome_client.h" : [
         "+ui/gfx/delegated_ink_metadata.h",
         "+components/viz/common/surfaces/frame_sink_id.h",
