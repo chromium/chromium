@@ -150,6 +150,11 @@ PrefHashCalculator::ValidationResult PrefHashCalculator::ValidateHmac(
     const std::string& path,
     const std::string& value_as_string,
     const std::string& digest_string) const {
+  // Verify the local HMAC first so valid prefs short-circuit the Windows
+  // enterprise check below (which loads netapi32.dll / queries Azure AD).
+  if (HmacVerify(path, value_as_string, digest_string)) {
+    return VALID_HMAC;
+  }
 #if BUILDFLAG(IS_WIN)
   // On enterprise-managed devices, bypass legacy HMAC validation. This is to
   // support roaming user profiles, where the device-specific HMAC would fail
@@ -159,8 +164,7 @@ PrefHashCalculator::ValidationResult PrefHashCalculator::ValidateHmac(
     return VALID_HMAC;
   }
 #endif
-  return HmacVerify(path, value_as_string, digest_string) ? VALID_HMAC
-                                                          : INVALID_HMAC;
+  return INVALID_HMAC;
 }
 
 std::optional<std::string> PrefHashCalculator::CalculateEncryptedHash(

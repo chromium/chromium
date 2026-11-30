@@ -13,6 +13,7 @@
 
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -251,13 +252,14 @@ enum SettingsEnforcementGroup {
 
 SettingsEnforcementGroup GetSettingsEnforcementGroup() {
 #if BUILDFLAG(IS_WIN)
-  if (!g_disable_domain_check_for_testing) {
-    static const bool is_domain_joined = base::IsEnterpriseDevice();
-    if (is_domain_joined &&
-        !base::FeatureList::IsEnabled(
-            tracked::kEnableEncryptedTrackedPrefOnEnterprise)) {
-      return GROUP_NO_ENFORCEMENT;
-    }
+  // Check the default-enabled feature before `base::IsEnterpriseDevice()`
+  // (already cached internally) so default startups short-circuit loading
+  // netapi32.dll and querying Azure AD on the main thread.
+  if (!g_disable_domain_check_for_testing &&
+      !base::FeatureList::IsEnabled(
+          tracked::kEnableEncryptedTrackedPrefOnEnterprise) &&
+      base::IsEnterpriseDevice()) {
+    return GROUP_NO_ENFORCEMENT;
   }
 #endif
 

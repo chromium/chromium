@@ -2392,6 +2392,9 @@ class PrefHashBrowserTestEnterpriseEncryptedHmacFallback
         user_prefs::tracked::kTrackedPrefHistogramResetEncrypted, 0);
   }
 
+ protected:
+  bool ShouldDisableDomainCheck() const override { return false; }
+
  private:
   base::test::ScopedFeatureList feature_list_;
   std::optional<base::AutoReset<bool>> is_enterprise_device_for_testing_;
@@ -2447,6 +2450,9 @@ class PrefHashBrowserTestEnterpriseEncryptedTampered
         user_prefs::tracked::kTrackedPrefHistogramResetEncrypted,
         2 /* homepage reporting_id */, 1);
   }
+
+ protected:
+  bool ShouldDisableDomainCheck() const override { return false; }
 
  private:
   base::test::ScopedFeatureList feature_list_;
