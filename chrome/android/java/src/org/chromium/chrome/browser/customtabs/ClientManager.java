@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.customtabs;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
+import android.annotation.SuppressLint;
+import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -22,6 +24,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.browser.customtabs.CustomTabsCallback;
 import androidx.browser.customtabs.CustomTabsService;
 import androidx.browser.customtabs.CustomTabsService.Relation;
+import androidx.browser.customtabs.CustomTabsSessionTokenUtils;
 import androidx.browser.customtabs.EngagementSignalsCallback;
 import androidx.browser.customtabs.PostMessageServiceConnection;
 
@@ -30,6 +33,7 @@ import org.chromium.base.TriState;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
+import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.Contract;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -58,6 +62,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -176,12 +181,13 @@ class ClientManager {
     /** Per-session values. */
     private static class SessionParams {
         public final int uid;
-        public final int pid;
+        private int mPid;
         private @Nullable BrowserCallbackWrapper mCallback;
+        private @Nullable IBinder mCallbackBinder;
         private @Nullable EngagementSignalsCallback mEngagementSignalsCallback;
         public final DisconnectCallback disconnectCallback;
         public final @Nullable PostMessageHandler postMessageHandler;
-        public final @Nullable PostMessageServiceConnection serviceConnection;
+        private @Nullable PostMessageServiceConnection mServiceConnection;
         public final Set<Origin> mLinkedOrigins = new HashSet<>();
         public @Nullable ChromeOriginVerifier originVerifier;
         public boolean mIgnoreFragments;
@@ -206,23 +212,64 @@ class ClientManager {
                 int uid,
                 int pid,
                 BrowserCallbackWrapper callback,
+                @Nullable IBinder callbackBinder,
                 DisconnectCallback disconnectCallback,
                 @Nullable PostMessageHandler postMessageHandler,
                 @Nullable PostMessageServiceConnection serviceConnection,
                 @Nullable EngagementSignalsHandler engagementSignalsHandler) {
             this.uid = uid;
-            this.pid = pid;
+            mPid = pid;
             mPackageName = getPackageName(context, uid);
             mCallback = callback;
+            mCallbackBinder = callbackBinder;
             this.disconnectCallback = disconnectCallback;
             this.postMessageHandler = postMessageHandler;
-            this.serviceConnection = serviceConnection;
+            mServiceConnection = serviceConnection;
             if (postMessageHandler != null) {
                 assert mPackageName != null;
-                assumeNonNull(this.serviceConnection);
-                this.serviceConnection.setPackageName(mPackageName);
+                assumeNonNull(mServiceConnection);
+                mServiceConnection.setPackageName(mPackageName);
             }
             mEngagementSignalsHandler = engagementSignalsHandler;
+        }
+
+        public int getPid() {
+            return mPid;
+        }
+
+        public @Nullable PostMessageServiceConnection getServiceConnection() {
+            return mServiceConnection;
+        }
+
+        public void cleanUpOriginVerifier() {
+            ChromeOriginVerifier verifier = originVerifier;
+            originVerifier = null;
+            if (verifier != null) {
+                PostTask.runOrPostTask(TaskTraits.UI_DEFAULT, verifier::cleanUp);
+            }
+        }
+
+        public void updateClientOnReattach(
+                Context context,
+                int pid,
+                @Nullable PostMessageServiceConnection newServiceConnection) {
+            mPid = pid;
+            cleanUpOriginVerifier();
+            if (newServiceConnection != null && mServiceConnection != newServiceConnection) {
+                if (mPackageName != null) {
+                    newServiceConnection.setPackageName(mPackageName);
+                }
+                PostMessageServiceConnection previousServiceConnection = mServiceConnection;
+                mServiceConnection = newServiceConnection;
+                if (postMessageHandler != null) {
+                    postMessageHandler.setPostMessageBackend(newServiceConnection);
+                }
+                if (previousServiceConnection != null) {
+                    PostTask.runOrPostTask(
+                            TaskTraits.UI_DEFAULT,
+                            () -> previousServiceConnection.cleanup(context));
+                }
+            }
         }
 
         /** Overrides package name with given String. TO be used for testing only. */
@@ -277,8 +324,14 @@ class ClientManager {
             return mCallback;
         }
 
-        public void setCallback(@Nullable BrowserCallbackWrapper callback) {
+        public @Nullable IBinder getCallbackBinder() {
+            return mCallbackBinder;
+        }
+
+        public void setCallback(
+                @Nullable BrowserCallbackWrapper callback, @Nullable IBinder callbackBinder) {
             mCallback = callback;
+            mCallbackBinder = callbackBinder;
         }
 
         public @Nullable EngagementSignalsCallback getEngagementSignalsCallback() {
@@ -335,6 +388,54 @@ class ClientManager {
     }
 
     /**
+     * Returns whether {@code session} has a non-null callback and passes caller/creator UID
+     * validation for registration under {@code uid}.
+     */
+    public synchronized boolean canRegisterSession(@Nullable SessionHolder session, int uid) {
+        if (session == null) return false;
+        return hasCallback(session) && isRegistrationUidAllowedLocked(session, uid);
+    }
+
+    private static boolean hasCallback(SessionHolder session) {
+        return switch (session) {
+            case SessionHolder.AuthTab authTab -> authTab.getToken().getCallback() != null;
+            case SessionHolder.CustomTab customTab -> customTab.getToken().getCallback() != null;
+        };
+    }
+
+    private static @Nullable BrowserCallbackWrapper createCallbackWrapper(SessionHolder session) {
+        return switch (session) {
+            case SessionHolder.AuthTab authTab -> {
+                var callback = authTab.getToken().getCallback();
+                yield callback == null ? null : new BrowserCallbackWrapper(callback);
+            }
+            case SessionHolder.CustomTab customTab -> {
+                var callback = customTab.getToken().getCallback();
+                yield callback == null ? null : new BrowserCallbackWrapper(callback);
+            }
+        };
+    }
+
+    private boolean isRegistrationUidAllowedLocked(SessionHolder session, int uid) {
+        if (!ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()) return true;
+        if (session.hasId()) {
+            PendingIntent sessionId = getSessionId(session);
+            if (sessionId != null) {
+                int creatorUid = sessionId.getCreatorUid();
+                // On Android, valid app UIDs are positive and cancelled PendingIntents return -1;
+                // in Robolectric, unconfigured ShadowPendingIntent instances default to 0.
+                boolean isUnconfiguredRobolectricIntent =
+                        BuildConfig.IS_ROBOLECTRIC && creatorUid == 0;
+                if (!isUnconfiguredRobolectricIntent && (creatorUid < 0 || creatorUid != uid)) {
+                    return false;
+                }
+            }
+        }
+        SessionParams existingParams = mSessionParams.get(session);
+        return existingParams == null || existingParams.uid == uid;
+    }
+
+    /**
      * Creates a new session.
      *
      * @param session Session provided by the client.
@@ -356,22 +457,29 @@ class ClientManager {
                         && serviceConnection != null
                         && engagementSignalsHandler != null);
 
-        @Nullable BrowserCallbackWrapper callbackWrapper =
-                switch (session) {
-                    case SessionHolder.AuthTab authTab -> {
-                        var callback = authTab.getToken().getCallback();
-                        yield callback == null ? null : new BrowserCallbackWrapper(callback);
-                    }
-                    case SessionHolder.CustomTab customTab -> {
-                        var callback = customTab.getToken().getCallback();
-                        yield callback == null ? null : new BrowserCallbackWrapper(callback);
-                    }
-                };
+        @Nullable BrowserCallbackWrapper callbackWrapper = createCallbackWrapper(session);
         if (callbackWrapper == null) return false;
+        if (!isRegistrationUidAllowedLocked(session, uid)) return false;
 
-        if (mSessionParams.containsKey(session)) {
-            SessionParams params = mSessionParams.get(session);
-            params.setCallback(callbackWrapper);
+        @Nullable IBinder callbackBinder =
+                ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()
+                        ? getCallbackBinder(session)
+                        : null;
+        SessionParams existingParams = mSessionParams.get(session);
+        if (existingParams != null) {
+            IBinder previousBinder = existingParams.getCallbackBinder();
+            existingParams.setCallback(callbackWrapper, callbackBinder);
+            if (ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()
+                    && !Objects.equals(previousBinder, callbackBinder)) {
+                existingParams.updateClientOnReattach(
+                        ContextUtils.getApplicationContext(), pid, serviceConnection);
+                // HashMap#put preserves the existing key instance when equals() matches on the
+                // PendingIntent session ID. Remove first so mSessionParams.keySet() (used by
+                // cleanupAll() and uidToSessions()) stores the token with the latest callback
+                // IBinder.
+                mSessionParams.remove(session);
+                mSessionParams.put(session, existingParams);
+            }
         } else {
             SessionParams params =
                     new SessionParams(
@@ -379,6 +487,7 @@ class ClientManager {
                             uid,
                             pid,
                             callbackWrapper,
+                            callbackBinder,
                             onDisconnect,
                             postMessageHandler,
                             serviceConnection,
@@ -387,6 +496,89 @@ class ClientManager {
         }
 
         return true;
+    }
+
+    private static @Nullable PendingIntent getSessionId(SessionHolder session) {
+        return switch (session) {
+            case SessionHolder.AuthTab authTab -> authTab.getToken().getId();
+            case SessionHolder.CustomTab customTab ->
+                    CustomTabsSessionTokenUtils.getSessionId(customTab.getToken());
+        };
+    }
+
+    @SuppressLint("RestrictedApi")
+    private static @Nullable IBinder getCallbackBinder(SessionHolder session) {
+        return switch (session) {
+            case SessionHolder.AuthTab authTab -> authTab.getToken().getCallbackBinder();
+            case SessionHolder.CustomTab customTab ->
+                    CustomTabsSessionTokenUtils.getCallbackBinder(customTab.getToken());
+        };
+    }
+
+    private static boolean isCallbackMatchingParams(SessionHolder session, SessionParams params) {
+        if (!session.hasId()) return true;
+        IBinder callbackBinder = getCallbackBinder(session);
+        return callbackBinder != null && callbackBinder.equals(params.getCallbackBinder());
+    }
+
+    /**
+     * Verifies that {@code session} may be used by {@code uid} when {@link
+     * ChromeFeatureList#sCctVerifySessionCallerUid} is enabled. Checks both registered session UID
+     * ownership and active callback {@link IBinder} matching. When the kill switch is disabled,
+     * returns {@code session != null} so callers fall through to legacy checks.
+     */
+    public synchronized boolean verifySessionCaller(@Nullable SessionHolder session, int uid) {
+        if (session == null) return false;
+        if (!ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()) return true;
+        SessionParams params = mSessionParams.get(session);
+        return params != null && params.uid == uid && isCallbackMatchingParams(session, params);
+    }
+
+    /**
+     * Verifies that {@code session} is registered in {@link ClientManager} and, when {@link
+     * ChromeFeatureList#sCctVerifySessionCallerUid} is enabled, owned by {@code uid} with the
+     * active callback {@link IBinder}.
+     */
+    public synchronized boolean verifyRegisteredSessionCaller(
+            @Nullable SessionHolder session, int uid) {
+        if (session == null) return false;
+        SessionParams params = mSessionParams.get(session);
+        if (params == null) return false;
+        if (!ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()) return true;
+        return params.uid == uid && isCallbackMatchingParams(session, params);
+    }
+
+    /**
+     * Returns whether {@code uid} may access the active handler for {@code session}.
+     *
+     * <p>When {@link ChromeFeatureList#sCctVerifySessionCallerUid} is disabled, returns {@code
+     * session != null}. Otherwise, when {@code session} is registered in {@link ClientManager}, the
+     * caller UID and callback {@link IBinder} must match the registered session; when {@code
+     * session} is not registered (e.g. a Binder-only session token), access is permitted only if
+     * {@code session} does not rely on a {@link PendingIntent} session ID for equality.
+     */
+    public synchronized boolean canCallerAccessActiveSession(
+            @Nullable SessionHolder session, int uid) {
+        if (session == null) return false;
+        if (!ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()) return true;
+        SessionParams params = mSessionParams.get(session);
+        if (params != null) {
+            return params.uid == uid && isCallbackMatchingParams(session, params);
+        }
+        return !session.hasId();
+    }
+
+    /**
+     * Returns whether {@code session}'s callback Binder matches the currently active callback for
+     * that session. Returns {@code true} when {@code !session.hasId()} because Binder-only tokens
+     * already enforce {@link IBinder} identity in {@link SessionHolder#equals}.
+     */
+    @VisibleForTesting
+    synchronized boolean isActiveCallbackForSession(@Nullable SessionHolder session) {
+        if (session == null) return false;
+        if (!session.hasId()) return true;
+        SessionParams params = mSessionParams.get(session);
+        return params != null && isCallbackMatchingParams(session, params);
     }
 
     /**
@@ -423,6 +615,10 @@ class ClientManager {
             SessionHolder session, int uid, @Nullable String url, boolean lowConfidence) {
         SessionParams params = mSessionParams.get(session);
         if (params == null || params.uid != uid) return false;
+        if (ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()
+                && !isCallbackMatchingParams(session, params)) {
+            return false;
+        }
         boolean firstLowConfidencePrediction =
                 TextUtils.isEmpty(url) && lowConfidence && !params.lowConfidencePrediction;
         params.setPredictionMetrics(url, lowConfidence);
@@ -474,7 +670,7 @@ class ClientManager {
         return urlsMatch ? PredictionStatus.GOOD : PredictionStatus.BAD;
     }
 
-    public boolean isSessionValid(SessionHolder session) {
+    public synchronized boolean isSessionValid(SessionHolder session) {
         return mSessionParams.get(session) != null;
     }
 
@@ -509,12 +705,18 @@ class ClientManager {
         params.resetPredictionMetrics();
     }
 
-    public int postMessage(SessionHolder session, String message) {
-        return callOnSession(
-                session,
-                CustomTabsService.RESULT_FAILURE_MESSAGING_ERROR,
-                params ->
-                        assumeNonNull(params.postMessageHandler).postMessageFromClientApp(message));
+    public synchronized int postMessage(SessionHolder session, int uid, String message) {
+        SessionParams params = mSessionParams.get(session);
+        if (params == null) {
+            return ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled() && session.hasId()
+                    ? CustomTabsService.RESULT_FAILURE_DISALLOWED
+                    : CustomTabsService.RESULT_FAILURE_MESSAGING_ERROR;
+        }
+        if (ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()
+                && (params.uid != uid || !isCallbackMatchingParams(session, params))) {
+            return CustomTabsService.RESULT_FAILURE_DISALLOWED;
+        }
+        return assumeNonNull(params.postMessageHandler).postMessageFromClientApp(message);
     }
 
     /**
@@ -525,7 +727,7 @@ class ClientManager {
                 session,
                 false,
                 params ->
-                        assumeNonNull(params.serviceConnection)
+                        assumeNonNull(params.getServiceConnection())
                                 .bindSessionToPostMessageService(
                                         ContextUtils.getApplicationContext()));
     }
@@ -573,6 +775,12 @@ class ClientManager {
                 callback);
     }
 
+    private synchronized boolean isSessionCallbackStillActive(
+            SessionHolder session, SessionParams expectedParams) {
+        return mSessionParams.get(session) == expectedParams
+                && isCallbackMatchingParams(session, expectedParams);
+    }
+
     /** Can't be called on UI Thread. */
     private synchronized boolean validateRelationshipInternal(
             SessionHolder session,
@@ -583,10 +791,18 @@ class ClientManager {
             @Nullable Runnable internalCallback) {
         SessionParams params = mSessionParams.get(session);
         if (params == null || TextUtils.isEmpty(params.getPackageName())) return false;
+        if (ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()
+                && !isCallbackMatchingParams(session, params)) {
+            return false;
+        }
 
         OriginVerificationListener listener =
                 (packageName, verifiedOrigin, verified, online) -> {
                     assert origin.equals(verifiedOrigin);
+                    if (ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()
+                            && !isSessionCallbackStillActive(session, params)) {
+                        return;
+                    }
 
                     BrowserCallbackWrapper callback = getCallbackForSession(session);
                     if (callback != null) {
@@ -613,18 +829,26 @@ class ClientManager {
                     }
                 };
 
-        params.originVerifier =
+        ChromeOriginVerifier verifier =
                 ChromeOriginVerifierFactory.create(
                         params.getPackageName(), relation, /* webContents= */ null);
+        params.originVerifier = verifier;
 
         ChromeBrowserInitializer.getInstance()
                 .runNowOrAfterFullBrowserStarted(
                         () ->
                                 PostTask.runOrPostTask(
                                         TaskTraits.UI_DEFAULT,
-                                        () ->
-                                                assumeNonNull(params.originVerifier)
-                                                        .start(listener, origin)));
+                                        () -> {
+                                            if (ChromeFeatureList.sCctVerifySessionCallerUid
+                                                            .isEnabled()
+                                                    && !isSessionCallbackStillActive(
+                                                            session, params)) {
+                                                verifier.cleanUp();
+                                                return;
+                                            }
+                                            verifier.start(listener, origin);
+                                        }));
         if (relation == CustomTabsService.RELATION_HANDLE_ALL_URLS
                 && mInstalledAppProviderWrapper.isAppInstalledAndAssociatedWithOrigin(
                         params.getPackageName(), origin)) {
@@ -698,7 +922,12 @@ class ClientManager {
      * @return The PID associated with the client owning the given session.
      */
     public int getClientPidForSession(@Nullable SessionHolder session) {
-        return callOnSession(session, -1, params -> params.pid);
+        return callOnSession(session, -1, SessionParams::getPid);
+    }
+
+    @Nullable PostMessageServiceConnection getServiceConnectionForTesting(
+            @Nullable SessionHolder session) {
+        return callOnSession(session, null, SessionParams::getServiceConnection);
     }
 
     /**
@@ -921,10 +1150,11 @@ class ClientManager {
                 session,
                 params -> {
                     mSessionParams.remove(session);
-                    if (params.serviceConnection != null) {
-                        params.serviceConnection.cleanup(ContextUtils.getApplicationContext());
+                    PostMessageServiceConnection serviceConnection = params.getServiceConnection();
+                    if (serviceConnection != null) {
+                        serviceConnection.cleanup(ContextUtils.getApplicationContext());
                     }
-                    if (params.originVerifier != null) params.originVerifier.cleanUp();
+                    params.cleanUpOriginVerifier();
                     if (params.disconnectCallback != null) params.disconnectCallback.run(session);
                     mUidHasCalledWarmup.delete(params.uid);
                 });
@@ -934,17 +1164,28 @@ class ClientManager {
      * Destroys session when its callback become invalid if the callback is used as identifier.
      *
      * @param session The session with invalid callback.
+     * @return Whether cleanup was accepted for {@code session} (false if ignored due to a
+     *     non-matching callback {@link IBinder}).
      */
-    public synchronized void cleanupSession(SessionHolder session) {
+    public synchronized boolean cleanupSession(@Nullable SessionHolder session) {
+        if (session == null) return false;
+        if (ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()
+                && !isActiveCallbackForSession(session)) {
+            return false;
+        }
         if (session.hasId() && mSessionParams.containsKey(session)) {
-            SessionParams params = mSessionParams.get(session);
+            SessionParams params = assumeNonNull(mSessionParams.get(session));
             // Leave session parameters, so client might update callback later.
             // The session will be completely removed when system runs low on memory.
             // {@see #cleanupUnusedSessions}
-            params.setCallback(null);
+            params.setCallback(null, null);
+            if (ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()) {
+                params.cleanUpOriginVerifier();
+            }
         } else {
             cleanupSessionInternal(session);
         }
+        return true;
     }
 
     /** Clean up all sessions which are not currently used. */

@@ -48,7 +48,7 @@ public class PostMessageHandler implements OriginVerificationListener {
     static final String POST_MESSAGE_ORIGIN = "androidx.browser.customtabs.POST_MESSAGE_ORIGIN";
 
     private final MessageCallback mMessageCallback;
-    private final PostMessageBackend mPostMessageBackend;
+    private PostMessageBackend mPostMessageBackend;
     private @Nullable WebContents mWebContents;
     private @Nullable WebContentsObserver mWebContentsObserver;
     private MessagePort @Nullable [] mChannel;
@@ -257,6 +257,31 @@ public class PostMessageHandler implements OriginVerificationListener {
         mWebContents = null;
         mPostMessageSourceUri = null;
         mPostMessageTargetUri = null;
+    }
+
+    /**
+     * Replaces the {@link PostMessageBackend} when a pending session re-attaches with a new
+     * callback binder, disconnecting any channel bound to the previous backend while preserving the
+     * current {@link WebContents} association.
+     */
+    public void setPostMessageBackend(PostMessageBackend postMessageBackend) {
+        PostTask.runOrPostTask(
+                TaskTraits.UI_DEFAULT,
+                () -> {
+                    if (mPostMessageBackend == postMessageBackend) return;
+                    PostMessageBackend previousBackend = mPostMessageBackend;
+                    mPostMessageBackend = postMessageBackend;
+                    mPostMessageSourceUri = null;
+                    mPostMessageTargetUri = null;
+                    if (mChannel != null) {
+                        closeChannelPort();
+                        previousBackend.onDisconnectChannel(ContextUtils.getApplicationContext());
+                    }
+                });
+    }
+
+    public PostMessageBackend getPostMessageBackendForTesting() {
+        return mPostMessageBackend;
     }
 
     /**

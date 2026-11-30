@@ -2179,6 +2179,9 @@ if (_is_default_toolchain) {
   # code is in a DFM.
   android_library("base_module_java") {
     sources = [
+      # Must stay in the same module (ClassLoader) as
+      # //third_party/androidx:androidx_browser_browser_java below.
+      "java/src/androidx/browser/customtabs/CustomTabsSessionTokenUtils.java",
       "java/src/org/chromium/chrome/browser/DeferredStartupHandler.java",
       "java/src/org/chromium/chrome/browser/GracefulShutdownService.java",
       "java/src/org/chromium/chrome/browser/actor/ActorForegroundService.java",
@@ -2274,7 +2277,9 @@ if (_is_default_toolchain) {
 
       # Deps to pull services into base module.
       # TODO(crbug.com/40148088): Consider moving these to the chrome module to
-      # reduce base dex size.
+      # reduce base dex size. If moving androidx_browser_browser_java, move
+      # CustomTabsSessionTokenUtils.java above with it so they share a
+      # ClassLoader under isolated splits.
       "//base:service_loader_java",
       "//chrome/android/modules/on_demand:provider_java",
       "//components/background_task_scheduler:background_task_scheduler_java",

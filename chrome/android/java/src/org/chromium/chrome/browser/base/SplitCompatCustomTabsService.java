@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.base;
 
+import android.annotation.SuppressLint;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -13,6 +15,7 @@ import android.os.IBinder;
 import androidx.browser.auth.AuthTabSessionToken;
 import androidx.browser.customtabs.CustomTabsService;
 import androidx.browser.customtabs.CustomTabsSessionToken;
+import androidx.browser.customtabs.CustomTabsSessionTokenUtils;
 import androidx.browser.customtabs.EngagementSignalsCallback;
 import androidx.browser.customtabs.ExperimentalPrefetch;
 import androidx.browser.customtabs.PrefetchOptions;
@@ -20,8 +23,16 @@ import androidx.browser.customtabs.PrefetchOptions;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * CustomTabsService base class which will call through to the given {@link Impl}. This class must
@@ -30,6 +41,13 @@ import java.util.List;
 @NullMarked
 public class SplitCompatCustomTabsService extends CustomTabsService {
     private final String mServiceClassName;
+    private final Object mActivePendingTokensLock = new Object();
+    private final Map<PendingIntent, CustomTabsSessionToken> mActivePendingCustomTabTokens =
+            new HashMap<>();
+    private final Map<PendingIntent, AuthTabSessionToken> mActivePendingAuthTabTokens =
+            new HashMap<>();
+    private final Set<IBinder> mActiveBinderOnlyCustomTabBinders = new HashSet<>();
+    private final Set<IBinder> mActiveBinderOnlyAuthTabBinders = new HashSet<>();
     private Impl mImpl;
 
     public SplitCompatCustomTabsService(String serviceClassName) {
@@ -64,13 +82,33 @@ public class SplitCompatCustomTabsService extends CustomTabsService {
     }
 
     @Override
+    public void onDestroy() {
+        synchronized (mActivePendingTokensLock) {
+            mActivePendingCustomTabTokens.clear();
+            mActivePendingAuthTabTokens.clear();
+            mActiveBinderOnlyCustomTabBinders.clear();
+            mActiveBinderOnlyAuthTabBinders.clear();
+        }
+        super.onDestroy();
+    }
+
+    @Override
     protected boolean warmup(long flags) {
         return mImpl.warmup(flags);
     }
 
     @Override
     protected boolean newSession(CustomTabsSessionToken sessionToken) {
-        return mImpl.newSession(sessionToken);
+        if (!ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()) {
+            return mImpl.newSession(sessionToken);
+        }
+        return registerSession(
+                sessionToken,
+                CustomTabsSessionTokenUtils.getSessionId(sessionToken),
+                mActivePendingCustomTabTokens,
+                mActiveBinderOnlyCustomTabBinders,
+                () -> mImpl.newSession(sessionToken),
+                this::safeSuperCleanUpSession);
     }
 
     @Override
@@ -142,8 +180,17 @@ public class SplitCompatCustomTabsService extends CustomTabsService {
 
     @Override
     protected boolean cleanUpSession(CustomTabsSessionToken sessionToken) {
-        mImpl.cleanUpSession(sessionToken);
-        return super.cleanUpSession(sessionToken);
+        if (!ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()) {
+            mImpl.cleanUpSession(sessionToken);
+            return super.cleanUpSession(sessionToken);
+        }
+        return cleanUpSessionInternal(
+                sessionToken,
+                CustomTabsSessionTokenUtils.getSessionId(sessionToken),
+                mActivePendingCustomTabTokens,
+                mActiveBinderOnlyCustomTabBinders,
+                () -> mImpl.cleanUpSession(sessionToken),
+                () -> safeSuperCleanUpSession(sessionToken));
     }
 
     @Override
@@ -168,13 +215,144 @@ public class SplitCompatCustomTabsService extends CustomTabsService {
 
     @Override
     protected boolean cleanUpSession(AuthTabSessionToken sessionToken) {
-        mImpl.cleanUpSession(sessionToken);
-        return super.cleanUpSession(sessionToken);
+        if (!ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()) {
+            mImpl.cleanUpSession(sessionToken);
+            return super.cleanUpSession(sessionToken);
+        }
+        return cleanUpSessionInternal(
+                sessionToken,
+                sessionToken.getId(),
+                mActivePendingAuthTabTokens,
+                mActiveBinderOnlyAuthTabBinders,
+                () -> mImpl.cleanUpSession(sessionToken),
+                () -> safeSuperCleanUpSession(sessionToken));
     }
 
     @Override
     protected boolean registerAuthTabSession(AuthTabSessionToken sessionToken) {
-        return mImpl.newAuthTabSession(sessionToken);
+        if (!ChromeFeatureList.sCctVerifySessionCallerUid.isEnabled()) {
+            return mImpl.newAuthTabSession(sessionToken);
+        }
+        return registerSession(
+                sessionToken,
+                sessionToken.getId(),
+                mActivePendingAuthTabTokens,
+                mActiveBinderOnlyAuthTabBinders,
+                () -> mImpl.newAuthTabSession(sessionToken),
+                this::safeSuperCleanUpSession);
+    }
+
+    private <T> boolean registerSession(
+            T sessionToken,
+            @Nullable PendingIntent sessionId,
+            Map<PendingIntent, T> pendingTokens,
+            Set<IBinder> binderOnlyBinders,
+            BooleanSupplier implRegister,
+            Consumer<T> superCleanUp) {
+        IBinder newBinder = getCallbackBinder(sessionToken);
+        T previousToUnlink = null;
+        boolean success;
+        synchronized (mActivePendingTokensLock) {
+            success = implRegister.getAsBoolean();
+            if (success) {
+                if (sessionId != null) {
+                    T previous = pendingTokens.put(sessionId, sessionToken);
+                    if (previous != null) {
+                        IBinder previousBinder = getCallbackBinder(previous);
+                        if (previousBinder != null
+                                && !previousBinder.equals(newBinder)
+                                && !isBinderStillActiveLocked(previousBinder)) {
+                            previousToUnlink = previous;
+                        }
+                    }
+                } else if (newBinder != null) {
+                    binderOnlyBinders.add(newBinder);
+                }
+            }
+        }
+        if (!success) {
+            superCleanUp.accept(sessionToken);
+            return false;
+        }
+        if (previousToUnlink != null) {
+            superCleanUp.accept(previousToUnlink);
+        }
+        return true;
+    }
+
+    private <T> boolean cleanUpSessionInternal(
+            T sessionToken,
+            @Nullable PendingIntent sessionId,
+            Map<PendingIntent, T> pendingTokens,
+            Set<IBinder> binderOnlyBinders,
+            Runnable implCleanUp,
+            BooleanSupplier superCleanUp) {
+        boolean shouldUnlink = true;
+        IBinder binder = getCallbackBinder(sessionToken);
+        synchronized (mActivePendingTokensLock) {
+            if (sessionId != null) {
+                T active = pendingTokens.get(sessionId);
+                if (active != null && Objects.equals(getCallbackBinder(active), binder)) {
+                    pendingTokens.remove(sessionId);
+                }
+            } else if (binder != null) {
+                binderOnlyBinders.remove(binder);
+            }
+            if (binder != null && isBinderStillActiveLocked(binder)) {
+                shouldUnlink = false;
+            }
+        }
+        implCleanUp.run();
+        return shouldUnlink && superCleanUp.getAsBoolean();
+    }
+
+    private boolean isBinderStillActiveLocked(IBinder binder) {
+        if (mActiveBinderOnlyCustomTabBinders.contains(binder)
+                || mActiveBinderOnlyAuthTabBinders.contains(binder)) {
+            return true;
+        }
+        for (CustomTabsSessionToken token : mActivePendingCustomTabTokens.values()) {
+            if (binder.equals(CustomTabsSessionTokenUtils.getCallbackBinder(token))) {
+                return true;
+            }
+        }
+        for (AuthTabSessionToken token : mActivePendingAuthTabTokens.values()) {
+            if (binder.equals(getAuthTabCallbackBinder(token))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static @Nullable IBinder getCallbackBinder(Object token) {
+        if (token instanceof CustomTabsSessionToken ctToken) {
+            return CustomTabsSessionTokenUtils.getCallbackBinder(ctToken);
+        }
+        return getAuthTabCallbackBinder((AuthTabSessionToken) token);
+    }
+
+    @SuppressLint("RestrictedApi")
+    private static @Nullable IBinder getAuthTabCallbackBinder(AuthTabSessionToken token) {
+        return token.getCallbackBinder();
+    }
+
+    private boolean safeSuperCleanUpSession(CustomTabsSessionToken sessionToken) {
+        return safeRunSuperCleanUp(() -> super.cleanUpSession(sessionToken));
+    }
+
+    private boolean safeSuperCleanUpSession(AuthTabSessionToken sessionToken) {
+        return safeRunSuperCleanUp(() -> super.cleanUpSession(sessionToken));
+    }
+
+    private static boolean safeRunSuperCleanUp(BooleanSupplier cleanUpCall) {
+        try {
+            return cleanUpCall.getAsBoolean();
+        } catch (NullPointerException e) {
+            // Concurrent binderDied() or an earlier rejected/superseded registration sharing this
+            // callback IBinder may have already removed the DeathRecipient entry, causing
+            // BinderProxy#unlinkToDeath(null, 0) to throw NullPointerException.
+            return false;
+        }
     }
 
     /**

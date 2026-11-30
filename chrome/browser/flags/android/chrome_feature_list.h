@@ -151,6 +151,7 @@ BASE_DECLARE_FEATURE(kCCTResetTimeoutSkipConfigurationChanges);
 BASE_DECLARE_FEATURE(kCCTResizableForThirdParties);
 BASE_DECLARE_FEATURE(kCCTRetainingStateInMemory);
 BASE_DECLARE_FEATURE(kCCTTabModalDialog);
+BASE_DECLARE_FEATURE(kCCTVerifySessionCallerUid);
 BASE_DECLARE_FEATURE(kCacheIsGoogleSigned);
 BASE_DECLARE_FEATURE(kCacheIsMultiInstanceApi31Enabled);
 BASE_DECLARE_FEATURE(kCctTabResumption);

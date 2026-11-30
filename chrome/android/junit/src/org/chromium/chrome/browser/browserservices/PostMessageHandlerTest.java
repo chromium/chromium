@@ -701,6 +701,63 @@ public class PostMessageHandlerTest {
                 mHandler.postMessageFromClientApp("message after render process gone"));
     }
 
+    @Test
+    public void testSetPostMessageBackendDisconnectsOldChannelAndPreservesWebContents() {
+        resetAndFinishInitialNavigation();
+        mHandler.initializeWithPostMessageUri(SOURCE_URI, TARGET_URI);
+        verify(mPostMessageBackend).onNotifyMessageChannelReady(null);
+
+        PostMessageBackend newBackend = mock(PostMessageBackend.class);
+        mHandler.setPostMessageBackend(newBackend);
+
+        verify(mFirstLocalPort).close();
+        verify(mPostMessageBackend).onDisconnectChannel(any());
+        assertEquals(mWebContents, mHandler.getWebContentsForTesting());
+        assertNull(mHandler.getPostMessageUriForTesting());
+        assertNull(mHandler.getPostMessageTargetUriForTesting());
+        assertEquals(newBackend, mHandler.getPostMessageBackendForTesting());
+
+        mHandler.initializeWithPostMessageUri(SOURCE_URI, TARGET_URI);
+        ArgumentCaptor<MessageCallback> secondCallbackCaptor =
+                ArgumentCaptor.forClass(MessageCallback.class);
+        verify(mSecondLocalPort).setMessageCallback(secondCallbackCaptor.capture(), any());
+        verify(newBackend).onNotifyMessageChannelReady(null);
+
+        secondCallbackCaptor
+                .getValue()
+                .onMessage(new MessagePayload("hello_reattached"), null, TARGET_URI.toString());
+        verify(newBackend).onPostMessage(eq("hello_reattached"), any(Bundle.class));
+        verify(mPostMessageBackend, never()).onPostMessage(any(), any());
+    }
+
+    @Test
+    public void testSetPostMessageBackendFromBackgroundThreadDefersFieldMutationToUiThread()
+            throws Exception {
+        resetAndFinishInitialNavigation();
+        mHandler.initializeWithPostMessageUri(SOURCE_URI, TARGET_URI);
+        verify(mPostMessageBackend).onNotifyMessageChannelReady(null);
+
+        PostMessageBackend newBackend = mock(PostMessageBackend.class);
+        Thread binderThread = new Thread(() -> mHandler.setPostMessageBackend(newBackend));
+        binderThread.start();
+        binderThread.join();
+
+        // Field updates and channel teardown must wait for the UI thread rather than racing on the
+        // calling Binder thread.
+        assertEquals(mPostMessageBackend, mHandler.getPostMessageBackendForTesting());
+        assertEquals(SOURCE_URI, mHandler.getPostMessageUriForTesting());
+        assertEquals(TARGET_URI, mHandler.getPostMessageTargetUriForTesting());
+        verify(mFirstLocalPort, never()).close();
+
+        ShadowLooper.runUiThreadTasks();
+
+        verify(mFirstLocalPort).close();
+        verify(mPostMessageBackend).onDisconnectChannel(any());
+        assertEquals(newBackend, mHandler.getPostMessageBackendForTesting());
+        assertNull(mHandler.getPostMessageUriForTesting());
+        assertNull(mHandler.getPostMessageTargetUriForTesting());
+    }
+
     /** Builds an opaque {@link org.chromium.url.Origin}, as a sandboxed frame would have. */
     private static org.chromium.url.Origin createOpaqueOrigin() {
         org.chromium.url.internal.mojom.Origin mojom = new org.chromium.url.internal.mojom.Origin();
