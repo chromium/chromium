@@ -54,4 +54,11 @@
                                            animated:YES];
 }
 
+- (void)stop {
+  [self.mediator disconnect];
+  self.mediator = nil;
+  self.viewController.delegate = nil;
+  self.viewController = nil;
+}
+
 @end

@@ -38,6 +38,7 @@
 }
 
 - (void)stop {
+  [_viewController disconnect];
   _viewController = nil;
 }
 

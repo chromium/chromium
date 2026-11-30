@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/settings/ui_bundled/content_settings/default_page_mode_mediator.h"
 
+#import "base/memory/raw_ptr.h"
 #import "components/content_settings/core/browser/host_content_settings_map.h"
 #import "components/content_settings/core/common/content_settings.h"
 #import "components/content_settings/core/common/content_settings_pattern.h"
@@ -16,11 +17,11 @@
 
 @property(nonatomic, strong) ContentSettingBackedBoolean* requestDesktopSetting;
 
-@property(nonatomic, assign) feature_engagement::Tracker* tracker;
-
 @end
 
-@implementation DefaultPageModeMediator
+@implementation DefaultPageModeMediator {
+  raw_ptr<feature_engagement::Tracker> _tracker;
+}
 
 - (instancetype)initWithSettingsMap:(HostContentSettingsMap*)settingsMap
                             tracker:(feature_engagement::Tracker*)tracker {
@@ -45,15 +46,28 @@
   [self updateConsumer];
 }
 
+- (void)disconnect {
+  [self.requestDesktopSetting stop];
+  self.requestDesktopSetting.observer = nil;
+  self.requestDesktopSetting = nil;
+  _tracker = nullptr;
+  _consumer = nil;
+}
+
 #pragma mark - DefaultPageModeTableViewControllerDelegate
 
 - (void)didSelectMode:(DefaultPageMode)selectedMode {
+  if (!self.requestDesktopSetting) {
+    return;
+  }
   BOOL newValue = selectedMode == DefaultPageModeDesktop;
   if (self.requestDesktopSetting.value == newValue) {
     return;
   }
 
-  self.tracker->NotifyEvent(feature_engagement::events::kDefaultSiteViewUsed);
+  if (_tracker) {
+    _tracker->NotifyEvent(feature_engagement::events::kDefaultSiteViewUsed);
+  }
 
   self.requestDesktopSetting.value = newValue;
   [self updateConsumer];
@@ -74,6 +88,9 @@
 }
 
 - (void)updateConsumer {
+  if (!self.requestDesktopSetting) {
+    return;
+  }
   [self.consumer setDefaultPageMode:[self defaultMode]];
 }
 

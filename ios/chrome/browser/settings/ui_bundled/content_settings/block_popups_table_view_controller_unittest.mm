@@ -15,6 +15,7 @@
 #import "ios/chrome/browser/content_settings/model/host_content_settings_map_factory.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_detail_text_item.h"
+#import "ios/chrome/browser/shared/ui/table_view/cells/table_view_switch_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller_test.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -37,6 +38,12 @@ class BlockPopupsTableViewControllerTest
     LegacyChromeTableViewControllerTest::SetUp();
     TestProfileIOS::Builder builder;
     profile_ = std::move(builder).Build();
+  }
+
+  void TearDown() override {
+    [base::apple::ObjCCastStrict<BlockPopupsTableViewController>(controller())
+        settingsWillBeDismissed];
+    LegacyChromeTableViewControllerTest::TearDown();
   }
 
   LegacyChromeTableViewController* InstantiateController() override {
@@ -283,6 +290,37 @@ TEST_F(BlockPopupsTableViewControllerTest, TestMultipleAllowedItemsDeleted2) {
             ios::HostContentSettingsMapFactory::GetForProfile(profile_.get())
                 ->GetContentSetting(GURL(kAllowedURL3), GURL(kAllowedURL3),
                                     ContentSettingsType::POPUPS));
+}
+
+// Tests that dismissal disconnects observers and C++ references before profile
+// teardown.
+TEST_F(BlockPopupsTableViewControllerTest, TestDisconnectOnDismissal) {
+  SetDisallowPopups();
+  AddAllowedPattern(kAllowedPattern, GURL(kAllowedURL));
+  CreateController();
+  BlockPopupsTableViewController* popups_controller =
+      base::apple::ObjCCastStrict<BlockPopupsTableViewController>(controller());
+  TableViewSwitchItem* switch_item =
+      base::apple::ObjCCastStrict<TableViewSwitchItem>(GetTableViewItem(0, 0));
+  ASSERT_TRUE(switch_item.on);
+
+  // Removing from parent invokes `settingsWillBeDismissed`, which disconnects
+  // observers and clears C++ pointers.
+  [popups_controller didMoveToParentViewController:nil];
+
+  // Content setting changes after dismissal must not update the controller.
+  SetAllowPopups();
+  EXPECT_TRUE(switch_item.on);
+
+  // Destroying the profile while the controller is still retained must not
+  // trigger observer or dangling `raw_ptr` failures.
+  profile_.reset();
+
+  // Post-disconnect calls must safely no-op.
+  [popups_controller deleteItems:@[ [NSIndexPath indexPathForRow:0
+                                                       inSection:1] ]];
+  [popups_controller loadModel];
+  [popups_controller settingsWillBeDismissed];
 }
 
 }  // namespace

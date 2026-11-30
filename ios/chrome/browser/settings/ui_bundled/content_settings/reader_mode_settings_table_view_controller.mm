@@ -34,7 +34,7 @@ typedef NS_ENUM(NSInteger, ItemType) {
     BooleanObserver,
     DistilledPagePrefsObserving>
 
-@property(nonatomic, strong, readonly) PrefBackedBoolean* showSuggestionEnabled;
+@property(nonatomic, strong) PrefBackedBoolean* showSuggestionEnabled;
 @property(nonatomic, strong) TableViewSwitchItem* showSuggestionItem;
 @property(nonatomic, strong) TableViewSwitchItem* showHyperlinksItem;
 
@@ -67,6 +67,16 @@ typedef NS_ENUM(NSInteger, ItemType) {
   return self;
 }
 
+#pragma mark - Public
+
+- (void)disconnect {
+  _observerBridge.reset();
+  _distilledPagePrefs = nullptr;
+  [self.showSuggestionEnabled stop];
+  self.showSuggestionEnabled.observer = nil;
+  self.showSuggestionEnabled = nil;
+}
+
 #pragma mark - UIViewController
 
 - (void)viewDidLoad {
@@ -79,6 +89,9 @@ typedef NS_ENUM(NSInteger, ItemType) {
 
 - (void)loadModel {
   [super loadModel];
+  if (!_distilledPagePrefs || !self.showSuggestionEnabled) {
+    return;
+  }
 
   TableViewModel* model = self.tableViewModel;
   [model addSectionWithIdentifier:SectionIdentifierSuggestion];
@@ -129,12 +142,18 @@ typedef NS_ENUM(NSInteger, ItemType) {
 #pragma mark - Switch Actions
 
 - (void)showSuggestionSwitchToggled:(UISwitch*)sender {
+  if (!self.showSuggestionEnabled) {
+    return;
+  }
   BOOL newSwitchValue = sender.isOn;
   self.showSuggestionItem.on = newSwitchValue;
   [self.showSuggestionEnabled setValue:newSwitchValue];
 }
 
 - (void)showHyperlinksSwitchToggled:(UISwitch*)sender {
+  if (!_distilledPagePrefs) {
+    return;
+  }
   BOOL newSwitchValue = sender.isOn;
   self.showHyperlinksItem.on = newSwitchValue;
   _distilledPagePrefs->SetLinksEnabled(newSwitchValue);
@@ -154,6 +173,15 @@ typedef NS_ENUM(NSInteger, ItemType) {
 - (void)onChangeLinksEnabled:(bool)enabled {
   self.showHyperlinksItem.on = enabled;
   [self reconfigureCellsForItems:@[ self.showHyperlinksItem ]];
+}
+
+#pragma mark - Settings
+
+// Invoked by `SettingsNavigationController` and
+// `SettingsRootTableViewController` when this controller is dismissed or
+// popped.
+- (void)settingsWillBeDismissed {
+  [self disconnect];
 }
 
 @end

@@ -105,10 +105,23 @@ typedef NS_ENUM(NSInteger, ItemType) {
   self.tableView.allowsMultipleSelectionDuringEditing = YES;
 }
 
+#pragma mark - Public
+
+- (void)settingsWillBeDismissed {
+  [_disablePopupsSetting stop];
+  _disablePopupsSetting.observer = nil;
+  _disablePopupsSetting = nil;
+  _settingsMap = nullptr;
+  _prefService = nullptr;
+}
+
 #pragma mark - SettingsRootTableViewController
 
 - (void)loadModel {
   [super loadModel];
+  if (!_prefService || !_disablePopupsSetting) {
+    return;
+  }
 
   TableViewModel* model = self.tableViewModel;
 
@@ -224,6 +237,9 @@ typedef NS_ENUM(NSInteger, ItemType) {
 #pragma mark - Actions
 
 - (void)blockPopupsSwitchChanged:(UISwitch*)switchView {
+  if (!_disablePopupsSetting) {
+    return;
+  }
   // Update the setting.
   [_disablePopupsSetting setValue:switchView.on];
 
@@ -263,6 +279,9 @@ typedef NS_ENUM(NSInteger, ItemType) {
 // Deletes the item at the `indexPaths`. Removes the SectionIdentifierExceptions
 // if it is now empty.
 - (void)deleteItemAtIndexPaths:(NSArray<NSIndexPath*>*)indexPaths {
+  if (!_settingsMap) {
+    return;
+  }
   NSSortDescriptor* sortDescriptor =
       [[NSSortDescriptor alloc] initWithKey:@"item" ascending:NO];
   indexPaths = [indexPaths sortedArrayUsingDescriptors:@[ sortDescriptor ]];
@@ -315,6 +334,9 @@ typedef NS_ENUM(NSInteger, ItemType) {
 // add items set by the user to `_exceptions`,
 // add items set by the policy to `_allowPopupsByPolicy`.
 - (void)populateExceptionsList {
+  if (!_settingsMap) {
+    return;
+  }
   // The body of this method was mostly copied from
   // chrome/browser/ui/webui/options/content_settings_handler.cc and simplified
   // to only deal with urls/patterns that allow popups.

@@ -92,6 +92,8 @@
 
 - (void)contentSettingsTableViewControllerSelectedDefaultPageMode:
     (ContentSettingsTableViewController*)controller {
+  [_defaultModeViewCoordinator stop];
+
   _defaultModeViewCoordinator = [[DefaultPageModeCoordinator alloc]
       initWithBaseNavigationController:_baseNavigationController
                                browser:self.browser];

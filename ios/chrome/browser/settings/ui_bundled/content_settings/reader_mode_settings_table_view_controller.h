@@ -26,6 +26,9 @@ class PrefService;
 
 - (instancetype)initWithStyle:(UITableViewStyle)style NS_UNAVAILABLE;
 
+// Disconnects observers and C++ references.
+- (void)disconnect;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_SETTINGS_UI_BUNDLED_CONTENT_SETTINGS_READER_MODE_SETTINGS_TABLE_VIEW_CONTROLLER_H_

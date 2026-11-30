@@ -32,6 +32,9 @@ class HostContentSettingsMap;
 
 @property(nonatomic, weak) id<DefaultPageModeConsumer> consumer;
 
+// Disconnects observers and C++ references.
+- (void)disconnect;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_SETTINGS_UI_BUNDLED_CONTENT_SETTINGS_DEFAULT_PAGE_MODE_MEDIATOR_H_

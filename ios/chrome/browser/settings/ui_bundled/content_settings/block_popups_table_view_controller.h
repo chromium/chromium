@@ -21,6 +21,10 @@ class PrefService;
 
 - (instancetype)initWithStyle:(UITableViewStyle)style NS_UNAVAILABLE;
 
+// Disconnects observers and C++ references when settings are dismissed or
+// popped.
+- (void)settingsWillBeDismissed;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_SETTINGS_UI_BUNDLED_CONTENT_SETTINGS_BLOCK_POPUPS_TABLE_VIEW_CONTROLLER_H_
