@@ -112,6 +112,7 @@ void NtpBackgroundService::FetchCollectionInfo(
           data:
             "The Backdrop protocol buffer messages. No user data is included."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://clients3.google.com/cast/chromecast/home/wallpaper/collections"
           internal {
             contacts {
             email: "chrome-desktop-ntp@google.com"
@@ -314,6 +315,7 @@ void NtpBackgroundService::VerifyImageURL(
           data:
             "The HTTP headers for a NTP background image."
           destination: GOOGLE_OWNED_SERVICE
+          static_content: true
           internal {
             contacts {
             email: "chrome-desktop-ntp@google.com"
@@ -463,6 +465,7 @@ void NtpBackgroundService::FetchNextCollectionImage(
             "The Backdrop protocol buffer messages. ApplicationLocale is "
             "included in the request."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://clients3.google.com/cast/chromecast/home/wallpaper/image"
           internal {
             contacts {
             email: "chrome-desktop-ntp@google.com"
@@ -569,6 +572,7 @@ void NtpBackgroundService::FetchCollectionImageInfoInternal(
           data:
             "The Backdrop protocol buffer messages. No user data is included."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://clients3.google.com/cast/chromecast/home/wallpaper/collection-images"
           internal {
             contacts {
             email: "chrome-desktop-ntp@google.com"
