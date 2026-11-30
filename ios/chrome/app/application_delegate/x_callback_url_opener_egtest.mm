@@ -134,6 +134,13 @@ std::unique_ptr<net::test_server::HttpResponse> StandardResponse(
   GURL gurl(url_string);
   [ChromeEarlGrey sceneOpenURL:gurl];
 
+  // Synchronizes on the switch to the new incognito tab and its page load
+  // before polling the page content. Polling earlier runs JavaScript in a web
+  // state that is not ready yet, which can block until the JavaScript timeout
+  // and exhaust the page load timeout.
+  [ChromeEarlGrey waitForIncognitoTabCount:1];
+  [ChromeEarlGrey waitForPageToFinishLoading];
+
   [ChromeEarlGrey waitForWebStateContainingText:"Search Result"];
   [ChromeEarlGrey waitForWebStateContainingText:"some text"];
   GREYAssertTrue([ChromeEarlGrey isIncognitoMode],
