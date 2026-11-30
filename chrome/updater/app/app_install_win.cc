@@ -769,14 +769,8 @@ void AppInstallControllerImpl::DoInstallAppOffline(
 }
 
 void AppInstallControllerImpl::HandleOsNotSupported() {
-  const std::wstring lang = base::UTF8ToWide(GetTagLanguage());
-  UpdateService::UpdateState update_state;
-  update_state.app_id = app_id_;
-  update_state.state = UpdateService::UpdateState::State::kUpdateError;
-  update_state.error_category = UpdateService::ErrorCategory::kInstall;
-  observer_completion_info_ = HandleInstallResult(update_state, lang);
-  observer_completion_info_->completion_text = base::WideToUTF16(
-      GetLocalizedString(IDS_UPDATER_OS_NOT_SUPPORTED_BASE, lang));
+  observer_completion_info_ = MakeOsNotSupportedCompletionInfo(
+      app_id_, base::UTF8ToWide(GetTagLanguage()));
   InstallComplete(UpdateService::Result::kInstallFailed);
 }
 
@@ -1467,6 +1461,20 @@ ObserverCompletionInfo HandleInstallResult(
           "%s?product=%s&error=%d", HELP_CENTER_URL,
           base::EscapeUrlEncodedData(update_state.app_id, false), error_code)),
       .apps_info = {MakeAppCompletionInfo(update_state, error_code)}};
+}
+
+ObserverCompletionInfo MakeOsNotSupportedCompletionInfo(
+    const std::string& app_id,
+    const std::wstring& lang) {
+  UpdateService::UpdateState update_state;
+  update_state.app_id = app_id;
+  update_state.state = UpdateService::UpdateState::State::kUpdateError;
+  update_state.error_category = UpdateService::ErrorCategory::kInstall;
+  update_state.error_code = GOOPDATE_E_OS_NOT_SUPPORTED;
+  ObserverCompletionInfo info = HandleInstallResult(update_state, lang);
+  info.completion_text = base::WideToUTF16(
+      GetLocalizedString(IDS_UPDATER_OS_NOT_SUPPORTED_BASE, lang));
+  return info;
 }
 
 int GetInstallExitCode(base::optional_ref<const ObserverCompletionInfo> info) {

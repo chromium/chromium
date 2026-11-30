@@ -567,6 +567,8 @@ query string reports (`{ErrorCode}`), even if `--silent` hides the UI. The
 metainstaller reports its own failures with codes in the 73000 range. The
 updater reports the following codes for specific failures:
 
+*   `GOOPDATE_E_OS_NOT_SUPPORTED` (`0x80040811`): an offline installation is
+    for an OS that the app doesn't support.
 *   `kErrorNoErrorCode` (`75087`): the installation failed without an error
     code.
 

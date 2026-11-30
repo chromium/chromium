@@ -516,4 +516,22 @@ TEST(AppInstallWinGetInstallExitCodeTest, ErrorWithoutErrorCode) {
             kErrorNoErrorCode);
 }
 
+TEST(AppInstallWinMakeOsNotSupportedCompletionInfoTest, ReportsOsNotSupported) {
+  const ObserverCompletionInfo info =
+      MakeOsNotSupportedCompletionInfo("test1", /*lang=*/{});
+  EXPECT_EQ(info.completion_code, CompletionCodes::COMPLETION_CODE_ERROR);
+  EXPECT_EQ(
+      info.completion_text,
+      base::WideToUTF16(GetLocalizedString(IDS_UPDATER_OS_NOT_SUPPORTED_BASE)));
+  EXPECT_EQ(info.help_url.query(),
+            base::StrCat({"product=test1&error=",
+                          base::NumberToString(GOOPDATE_E_OS_NOT_SUPPORTED)}));
+  ASSERT_EQ(info.apps_info.size(), 1u);
+  EXPECT_EQ(info.apps_info[0].app_id, "test1");
+  EXPECT_EQ(info.apps_info[0].completion_code,
+            CompletionCodes::COMPLETION_CODE_ERROR);
+  EXPECT_EQ(info.apps_info[0].error_code, GOOPDATE_E_OS_NOT_SUPPORTED);
+  EXPECT_EQ(GetInstallExitCode(info), GOOPDATE_E_OS_NOT_SUPPORTED);
+}
+
 }  // namespace updater

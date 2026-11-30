@@ -83,6 +83,13 @@ class AppInstallProgressForwarder : public AppInstallProgress {
     const UpdateService::UpdateState& update_state,
     const std::wstring& lang);
 
+// Returns the result of installing `app_id` on an OS that the app doesn't
+// support, with text localized in `lang`. The result reports
+// `GOOPDATE_E_OS_NOT_SUPPORTED`.
+[[nodiscard]] ObserverCompletionInfo MakeOsNotSupportedCompletionInfo(
+    const std::string& app_id,
+    const std::wstring& lang);
+
 // Returns the exit code of an install that completed with `info`:
 // `kErrorNoObserverCompletionInfo` if `info` is empty, else `kErrorOk` if the
 // install didn't fail, else `kErrorNoApps` if `info` has no apps, else the

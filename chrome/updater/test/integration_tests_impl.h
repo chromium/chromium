@@ -600,6 +600,13 @@ void InstallApp(UpdaterScope scope,
 
 void UninstallApp(UpdaterScope scope, const std::string& app_id);
 
+// Windows only. Runs an offline install of a test app whose installer reports
+// `installer_result` and `installer_error`. Expects the install to exit with
+// `kErrorOk` if `installer_result` is `InstallerApiResult::kSuccess`, else with
+// `installer_error` if it isn't 0, else with
+// `kErrorApplicationInstallerFailed`. `installer_result` must be an
+// `InstallerApiResult` other than `kExitCode`, and must be `kSuccess` unless
+// `is_silent_install`. `installer_error` must not be a reboot code.
 void RunOfflineInstall(UpdaterScope scope,
                        bool is_legacy_install,
                        bool is_silent_install,
