@@ -231,7 +231,9 @@ class UpdaterObserver : public DYNAMICIIDSIMPL(IUpdaterObserver) {
   base::OnceCallback<void(base::expected<UpdateService::Result, RpcError>)>
       callback_;
 
-  UpdateService::Result result_ = UpdateService::Result::kSuccess;
+  // If the server dies before calling `OnComplete()`, COM rundown destroys
+  // this observer and delivers `result_`, which must not report success.
+  UpdateService::Result result_ = UpdateService::Result::kIPCConnectionFailed;
 };
 
 class UpdaterCallback : public DYNAMICIIDSIMPL(IUpdaterCallback) {
