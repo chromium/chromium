@@ -11,7 +11,7 @@
 import("//buildtools/deps_revisions.gni")
 
 assert(
-    libcxx_revision == "94b3fb7cac4a5fbf7353ff26e6f23adf4ea7dbe8",
+    libcxx_revision == "be22c1a02b6dc6c2e5a3f1dcd0fa9518e756441d",
     "libcxx_headers.gni and third_party/libc++ are out of sync.$0x0A$0x0AIf you were messing around with the libc++ repository, run:$0x0A`buildtools/third_party/libc++/generate_libcxx_headers.py`$0x0A$0x0AIf the script doesn't resolve the error, file a bug to msta@ with reproduction details.$0x0A")
 
 libcxx_headers = [
@@ -551,6 +551,7 @@ libcxx_headers = [
   "//third_party/libc++/src/include/__iterator/projected.h",
   "//third_party/libc++/src/include/__iterator/ranges_iterator_traits.h",
   "//third_party/libc++/src/include/__iterator/readable_traits.h",
+  "//third_party/libc++/src/include/__iterator/repeat_iterator.h",
   "//third_party/libc++/src/include/__iterator/reverse_access.h",
   "//third_party/libc++/src/include/__iterator/reverse_iterator.h",
   "//third_party/libc++/src/include/__iterator/segmented_iterator.h",
