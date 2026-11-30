@@ -11,6 +11,7 @@
 #include "base/compiler_specific.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
+#include "build/build_config.h"
 #include "components/performance_manager/graph/frame_node_impl.h"
 #include "components/performance_manager/graph/graph_impl.h"
 #include "components/performance_manager/graph/page_node_impl.h"
@@ -21,6 +22,10 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "content/public/common/url_constants.h"
+#endif
 
 namespace performance_manager {
 
@@ -67,6 +72,31 @@ const base::TickClock* g_tick_clock_for_testing = nullptr;
 base::TimeTicks NowTicks() {
   return g_tick_clock_for_testing ? g_tick_clock_for_testing->NowTicks()
                                   : base::TimeTicks::Now();
+}
+
+struct NavigationDetails {
+  int64_t navigation_id = 0;
+  // Computed when the navigation started, including client redirect
+  // inheritance. Defaults to true to match the PageNode default.
+  bool is_user_or_browser_initiated = true;
+#if BUILDFLAG(IS_ANDROID)
+  // Whether the navigation is to a chrome-native:// URL. Defaults to false to
+  // match the PageNode default.
+  bool is_native_page = false;
+#endif
+};
+
+NavigationDetails CreateNavigationDetails(
+    content::NavigationHandle* navigation_handle) {
+  return {
+      .navigation_id = navigation_handle->GetNavigationId(),
+      .is_user_or_browser_initiated =
+          IsUserOrBrowserInitiated(navigation_handle),
+#if BUILDFLAG(IS_ANDROID)
+      .is_native_page =
+          navigation_handle->GetURL().SchemeIs(content::kChromeNativeScheme),
+#endif
+  };
 }
 
 }  // namespace
@@ -168,25 +198,27 @@ class PageLoadTrackerDecorator::WebContentsObserver
     PageLoadTrackerDecorator::UpdateLoadIdleStatePage(page_node_);
   }
 
-  // The page node's IsUserOrBrowserInitiatedLoad() property is set when a
-  // navigation starts, so that the new renderer process gets the right priority
-  // before commit. It becomes the value of the current document when the
-  // navigation commits, and reverts to it when the navigation doesn't commit.
-  // When navigations overlap, the page follows the most recently started
-  // pending one (see UpdateIsUserOrBrowserInitiatedLoad()).
+  // The page node's IsUserOrBrowserInitiatedLoad() property (and, on Android,
+  // IsNativePageLoad()) is set when a navigation starts, so that the new
+  // renderer process gets the right priority before commit. Each becomes the
+  // value of the current document when the navigation commits, and reverts to
+  // it when the navigation doesn't commit. When navigations overlap, the page
+  // follows the most recently started pending one (see
+  // UpdateNavigationProperties()).
   //
   // A navigation that isn't user- or browser-initiated but starts shortly after
   // the current document committed is a client redirect (e.g. link shorteners,
-  // SSO, meta-refresh) and inherits the current document's value (see
+  // SSO, meta-refresh) and inherits the current document's
+  // IsUserOrBrowserInitiatedLoad() value (see
   // kClientRedirectInheritanceWindow).
   //
-  // Known gap, acceptable because it is short and at worst gives a load the
-  // boost it had before this property existed (or withholds it only briefly):
-  // between WebContentsObserver::DidStartLoading() and DidStartNavigation(),
-  // the page is loading but still has the previous value. This window includes
-  // waiting for a beforeunload handler, if the current document has one.
-  // A new page's first navigation isn't affected: the initial empty document
-  // has no beforeunload handler, so the navigation starts in the same task that
+  // Known gap, acceptable because it is short and at worst briefly gives a load
+  // the wrong boost (or withholds it briefly): between
+  // WebContentsObserver::DidStartLoading() and DidStartNavigation(), the page
+  // is loading but still has the previous value. This window includes waiting
+  // for a beforeunload handler, if the current document has one. A page without
+  // a beforeunload handler (such as a new page's initial empty document or a
+  // native page) isn't delayed: the navigation starts in the same task that
   // begins loading.
   //
   // Known limitation: the synchronous about:blank commit of `window.open()` is
@@ -201,12 +233,11 @@ class PageLoadTrackerDecorator::WebContentsObserver
     if (!IsPrimaryMainFrameCrossDocument(navigation_handle)) {
       return;
     }
-    const bool is_user_or_browser_initiated =
-        IsUserOrBrowserInitiated(navigation_handle) ||
+    NavigationDetails details = CreateNavigationDetails(navigation_handle);
+    details.is_user_or_browser_initiated |=
         IsClientRedirectOfUserOrBrowserInitiatedDocument();
-    pending_navigations_.push_back(
-        {navigation_handle->GetNavigationId(), is_user_or_browser_initiated});
-    UpdateIsUserOrBrowserInitiatedLoad();
+    pending_navigations_.push_back(details);
+    UpdateNavigationProperties();
   }
 
   void DidFinishNavigation(
@@ -216,26 +247,24 @@ class PageLoadTrackerDecorator::WebContentsObserver
     if (!IsPrimaryMainFrameCrossDocument(navigation_handle)) {
       return;
     }
-    bool is_user_or_browser_initiated;
+    NavigationDetails details;
     auto it = std::ranges::find(pending_navigations_,
                                 navigation_handle->GetNavigationId(),
-                                &PendingNavigation::navigation_id);
+                                &NavigationDetails::navigation_id);
     if (it != pending_navigations_.end()) {
-      is_user_or_browser_initiated = it->is_user_or_browser_initiated;
+      details = *it;
       pending_navigations_.erase(it);
     } else {
       // The navigation started before this observer observed it. Its start time
       // is unknown, so client redirect inheritance can't be evaluated. At
       // worst, a client redirect isn't boosted.
-      is_user_or_browser_initiated =
-          IsUserOrBrowserInitiated(navigation_handle);
+      details = CreateNavigationDetails(navigation_handle);
     }
     if (navigation_handle->HasCommitted()) {
-      is_current_document_user_or_browser_initiated_ =
-          is_user_or_browser_initiated;
+      current_navigation_ = details;
       current_document_commit_time_ = NowTicks();
     }
-    UpdateIsUserOrBrowserInitiatedLoad();
+    UpdateNavigationProperties();
   }
 
  private:
@@ -270,21 +299,26 @@ class PageLoadTrackerDecorator::WebContentsObserver
   // browser-initiated, i.e. it starts shortly after that document committed.
   bool IsClientRedirectOfUserOrBrowserInitiatedDocument() const
       VALID_BROWSER_THREAD_REQUIRED(content::BrowserThread::UI) {
-    return is_current_document_user_or_browser_initiated_ &&
+    return current_navigation_.is_user_or_browser_initiated &&
            current_document_commit_time_.has_value() &&
            NowTicks() - *current_document_commit_time_ <=
                kClientRedirectInheritanceWindow;
   }
 
-  // Sets the page node's IsUserOrBrowserInitiatedLoad() property to the value
-  // of the most recently started pending navigation, or of the current
+  // Sets the page node's navigation-derived properties
+  // (IsUserOrBrowserInitiatedLoad() and, on Android, IsNativePageLoad()) to the
+  // values of the most recently started pending navigation, or of the current
   // document if no navigation is pending.
-  void UpdateIsUserOrBrowserInitiatedLoad()
+  void UpdateNavigationProperties()
       VALID_BROWSER_THREAD_REQUIRED(content::BrowserThread::UI) {
+    const NavigationDetails& details = pending_navigations_.empty()
+                                           ? current_navigation_
+                                           : pending_navigations_.back();
     page_node_->SetIsUserOrBrowserInitiatedLoad(
-        pending_navigations_.empty()
-            ? is_current_document_user_or_browser_initiated_
-            : pending_navigations_.back().is_user_or_browser_initiated);
+        details.is_user_or_browser_initiated);
+#if BUILDFLAG(IS_ANDROID)
+    page_node_->SetIsNativePageLoad(details.is_native_page);
+#endif
   }
 
   const raw_ptr<PageNodeImpl> page_node_;
@@ -308,27 +342,20 @@ class PageLoadTrackerDecorator::WebContentsObserver
   LoadingState loading_state_ GUARDED_BY_BROWSER_THREAD(
       content::BrowserThread::UI) = LoadingState::kNotLoading;
 
-  // Whether the navigation that committed the current document of the primary
-  // main frame was user- or browser-initiated. Reflected on the page node while
-  // no navigation is pending. Defaults to true to match the PageNode default.
-  bool is_current_document_user_or_browser_initiated_
-      GUARDED_BY_BROWSER_THREAD(content::BrowserThread::UI) = true;
+  // Details of the navigation that committed the current document of the
+  // primary main frame. Reflected on the page node while no navigation is
+  // pending.
+  NavigationDetails current_navigation_
+      GUARDED_BY_BROWSER_THREAD(content::BrowserThread::UI);
 
   // When the current document of the primary main frame committed. Used to
   // detect client redirects. Unset until the first commit.
   std::optional<base::TimeTicks> current_document_commit_time_
       GUARDED_BY_BROWSER_THREAD(content::BrowserThread::UI);
 
-  struct PendingNavigation {
-    int64_t navigation_id;
-    // Computed when the navigation started, including client redirect
-    // inheritance.
-    bool is_user_or_browser_initiated;
-  };
-
   // Pending primary main frame cross-document navigations, in the order they
   // started. The page node reflects the most recently started one.
-  std::vector<PendingNavigation> pending_navigations_
+  std::vector<NavigationDetails> pending_navigations_
       GUARDED_BY_BROWSER_THREAD(content::BrowserThread::UI);
 };
 

@@ -178,6 +178,13 @@ bool PageNodeImpl::IsUserOrBrowserInitiatedLoad() const {
   return is_user_or_browser_initiated_load_.value();
 }
 
+#if BUILDFLAG(IS_ANDROID)
+bool PageNodeImpl::IsNativePageLoad() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return is_native_page_load_.value();
+}
+#endif
+
 ukm::SourceId PageNodeImpl::GetUkmSourceID() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return ukm_source_id_.value();
@@ -351,6 +358,13 @@ void PageNodeImpl::SetIsUserOrBrowserInitiatedLoad(
   is_user_or_browser_initiated_load_.SetAndMaybeNotify(
       this, is_user_or_browser_initiated_load);
 }
+
+#if BUILDFLAG(IS_ANDROID)
+void PageNodeImpl::SetIsNativePageLoad(bool is_native_page_load) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  is_native_page_load_.SetAndMaybeNotify(this, is_native_page_load);
+}
+#endif
 
 void PageNodeImpl::SetType(PageType type) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);

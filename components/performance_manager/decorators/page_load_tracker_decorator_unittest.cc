@@ -8,6 +8,7 @@
 
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "components/performance_manager/graph/frame_node_impl.h"
 #include "components/performance_manager/graph/page_node_impl.h"
 #include "components/performance_manager/graph/process_node_impl.h"
@@ -540,5 +541,46 @@ TEST_F(PageLoadTrackerDecoratorTest,
   navigation->Commit();
   EXPECT_FALSE(page_node->IsUserOrBrowserInitiatedLoad());
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(PageLoadTrackerDecoratorTest, NativePageLoad) {
+  auto* page_node = GetPageNode();
+  EXPECT_FALSE(page_node->IsNativePageLoad());
+
+  // Navigating to a chrome-native:// URL sets IsNativePageLoad() before commit.
+  auto native_navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("chrome-native://newtab/"), web_contents());
+  native_navigation->Start();
+  EXPECT_TRUE(page_node->IsNativePageLoad());
+  native_navigation->Commit();
+  EXPECT_TRUE(page_node->IsNativePageLoad());
+
+  // An aborted non-native navigation reverts to the committed native document.
+  auto aborted_navigation =
+      content::NavigationSimulator::CreateBrowserInitiated(GURL(kUrl1),
+                                                           web_contents());
+  aborted_navigation->Start();
+  EXPECT_FALSE(page_node->IsNativePageLoad());
+  aborted_navigation->Fail(net::ERR_ABORTED);
+  EXPECT_TRUE(page_node->IsNativePageLoad());
+
+  // Overlapping navigations follow the most recently started pending one, and
+  // revert to the older pending navigation if the newer one fails.
+  auto older_navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL(kUrl1), web_contents());
+  older_navigation->ReadyToCommit();
+  EXPECT_FALSE(page_node->IsNativePageLoad());
+
+  auto newer_navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("chrome-native://bookmarks/"), web_contents());
+  newer_navigation->Start();
+  EXPECT_TRUE(page_node->IsNativePageLoad());
+  newer_navigation->Fail(net::ERR_ABORTED);
+  EXPECT_FALSE(page_node->IsNativePageLoad());
+
+  older_navigation->Commit();
+  EXPECT_FALSE(page_node->IsNativePageLoad());
+}
+#endif
 
 }  // namespace performance_manager

@@ -15,6 +15,7 @@
 #include "base/observer_list_types.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
+#include "build/build_config.h"
 #include "components/performance_manager/public/graph/node.h"
 #include "components/performance_manager/public/graph/node_set_view.h"
 #include "components/performance_manager/public/mojom/lifecycle.mojom.h"
@@ -173,6 +174,14 @@ class PageNode : public TypedNode<PageNode> {
   // page loaded.
   // See PageNodeObserver::OnIsUserOrBrowserInitiatedLoadChanged.
   virtual bool IsUserOrBrowserInitiatedLoad() const = 0;
+
+#if BUILDFLAG(IS_ANDROID)
+  // Returns true if the current (or most recent) top-level navigation is to a
+  // chrome-native:// URL (rendered natively in the browser process rather than
+  // by the renderer).
+  // See PageNodeObserver::OnIsNativePageLoadChanged.
+  virtual bool IsNativePageLoad() const = 0;
+#endif
 
   // Returns the UKM source ID associated with the URL of the main frame of
   // this page.
@@ -358,6 +367,11 @@ class PageNodeObserver : public base::CheckedObserver {
   // Invoked when the IsUserOrBrowserInitiatedLoad property changes.
   virtual void OnIsUserOrBrowserInitiatedLoadChanged(
       const PageNode* page_node) {}
+
+#if BUILDFLAG(IS_ANDROID)
+  // Invoked when the IsNativePageLoad property changes.
+  virtual void OnIsNativePageLoadChanged(const PageNode* page_node) {}
+#endif
 
   // Invoked when the UkmSourceId property changes.
   virtual void OnUkmSourceIdChanged(const PageNode* page_node) {}

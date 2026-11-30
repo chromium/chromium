@@ -81,6 +81,10 @@ base::DictValue PageNodeImplDescriber::DescribePageNodeData(
              PageNode::ToString(page_node_impl->loading_state_.value()));
   result.Set("is_user_or_browser_initiated_load",
              page_node_impl->is_user_or_browser_initiated_load_.value());
+#if BUILDFLAG(IS_ANDROID)
+  result.Set("is_native_page_load",
+             page_node_impl->is_native_page_load_.value());
+#endif
   result.Set("ukm_source_id",
              base::NumberToString(page_node_impl->ukm_source_id_.value()));
   result.Set("lifecycle_state",

@@ -103,17 +103,14 @@ void LoadingPageVoter::OnPageNodeAdded(const PageNode* page_node) {
   PageLiveStateDecorator::Data::GetOrCreateForPageNode(page_node)->AddObserver(
       this);
   // A new page isn't loading yet (see OnLoadingStateChanged()).
-  CHECK(!IsLoading(page_node->GetLoadingState()));
+  CHECK(!IsEligiblePageLoad(page_node));
 }
 
 void LoadingPageVoter::OnBeforePageNodeRemoved(const PageNode* page_node) {
   PageLiveStateDecorator::Data::GetOrCreateForPageNode(page_node)
       ->RemoveObserver(this);
-  if (IsLoading(page_node->GetLoadingState())) {
-    voting_channel_.SetVote(page_node, std::nullopt);
-    if (IsInActiveTab(page_node)) {
-      OnActiveTabLoadStopped(page_node);
-    }
+  if (IsEligiblePageLoad(page_node)) {
+    OnIsEligiblePageLoadEnded(page_node);
   }
   CHECK(!active_tab_load_timers_.contains(page_node));
 }
@@ -121,32 +118,29 @@ void LoadingPageVoter::OnBeforePageNodeRemoved(const PageNode* page_node) {
 void LoadingPageVoter::OnLoadingStateChanged(
     const PageNode* page_node,
     PageNode::LoadingState previous_state) {
-  const bool is_loading = IsLoading(page_node->GetLoadingState());
-  if (IsLoading(previous_state) == is_loading) {
+#if BUILDFLAG(IS_ANDROID)
+  // Native page loads are never voted for (any prior vote was already cleared
+  // in OnIsNativePageLoadChanged()).
+  if (page_node->IsNativePageLoad()) {
+    return;
+  }
+#endif
+  const bool is_loading = IsLoadingState(page_node->GetLoadingState());
+  if (IsLoadingState(previous_state) == is_loading) {
     return;
   }
 
-  const bool is_in_active_tab = IsInActiveTab(page_node);
-  if (!is_loading) {
-    voting_channel_.SetVote(page_node, std::nullopt);
-    if (is_in_active_tab) {
-      OnActiveTabLoadStopped(page_node);
-    }
-    return;
-  }
-
-  if (is_in_active_tab) {
-    voting_channel_.SetVote(page_node, GetActiveTabVote());
-    OnActiveTabLoadStarted(page_node);
-  } else if (ShouldVoteForBackgroundPage(page_node)) {
-    voting_channel_.SetVote(page_node, GetBackgroundVote());
+  if (is_loading) {
+    OnIsEligiblePageLoadStarted(page_node);
+  } else {
+    OnIsEligiblePageLoadEnded(page_node);
   }
 }
 
 void LoadingPageVoter::OnIsUserOrBrowserInitiatedLoadChanged(
     const PageNode* page_node) {
   // Only background loading pages are affected.
-  if (!IsLoading(page_node->GetLoadingState()) || IsInActiveTab(page_node)) {
+  if (!IsEligiblePageLoad(page_node) || IsInActiveTab(page_node)) {
     return;
   }
   // Happens when a navigation starts after the page started loading
@@ -158,6 +152,22 @@ void LoadingPageVoter::OnIsUserOrBrowserInitiatedLoadChanged(
     voting_channel_.SetVote(page_node, std::nullopt);
   }
 }
+
+#if BUILDFLAG(IS_ANDROID)
+void LoadingPageVoter::OnIsNativePageLoadChanged(const PageNode* page_node) {
+  // Nothing to update if the page isn't in a loading state (it has no vote,
+  // and OnLoadingStateChanged() will handle voting if a load is about to
+  // start).
+  if (!IsLoadingState(page_node->GetLoadingState())) {
+    return;
+  }
+  if (page_node->IsNativePageLoad()) {
+    OnIsEligiblePageLoadEnded(page_node);
+  } else {
+    OnIsEligiblePageLoadStarted(page_node);
+  }
+}
+#endif
 
 void LoadingPageVoter::OnEmbedderFrameNodeChanged(
     const PageNode* page_node,
@@ -181,7 +191,8 @@ void LoadingPageVoter::OnIsActiveTabChanged(const PageNode* page_node) {
   OnSubtreeActiveTabChanged(page_node, IsActiveTab(page_node));
 }
 
-bool LoadingPageVoter::IsLoading(PageNode::LoadingState loading_state) const {
+bool LoadingPageVoter::IsLoadingState(
+    PageNode::LoadingState loading_state) const {
   switch (loading_state) {
     case PageNode::LoadingState::kLoading:
       return true;
@@ -200,9 +211,37 @@ bool LoadingPageVoter::IsLoading(PageNode::LoadingState loading_state) const {
   }
 }
 
+bool LoadingPageVoter::IsEligiblePageLoad(const PageNode* page_node) const {
+#if BUILDFLAG(IS_ANDROID)
+  // Native pages (chrome-native://) are rendered natively in the browser
+  // process; their renderer only commits an empty document and shouldn't be
+  // boosted or block background loads.
+  if (page_node->IsNativePageLoad()) {
+    return false;
+  }
+#endif
+  return IsLoadingState(page_node->GetLoadingState());
+}
+
+void LoadingPageVoter::OnIsEligiblePageLoadStarted(const PageNode* page_node) {
+  if (IsInActiveTab(page_node)) {
+    voting_channel_.SetVote(page_node, GetActiveTabVote());
+    OnActiveTabLoadStarted(page_node);
+  } else if (ShouldVoteForBackgroundPage(page_node)) {
+    voting_channel_.SetVote(page_node, GetBackgroundVote());
+  }
+}
+
+void LoadingPageVoter::OnIsEligiblePageLoadEnded(const PageNode* page_node) {
+  voting_channel_.SetVote(page_node, std::nullopt);
+  if (IsInActiveTab(page_node)) {
+    OnActiveTabLoadStopped(page_node);
+  }
+}
+
 bool LoadingPageVoter::ShouldVoteForBackgroundPage(
     const PageNode* page_node) const {
-  CHECK(IsLoading(page_node->GetLoadingState()));
+  CHECK(IsEligiblePageLoad(page_node));
   CHECK(!IsInActiveTab(page_node));
 
   // All background loading pages get a vote when not in
@@ -232,7 +271,7 @@ void LoadingPageVoter::OnSubtreeActiveTabChanged(
     bool is_in_active_tab) {
   std::vector<const PageNode*> loading_pages;
   ForEachPageInSubtree(root_or_subpage, [&](const PageNode* page_node) {
-    if (IsLoading(page_node->GetLoadingState())) {
+    if (IsEligiblePageLoad(page_node)) {
       loading_pages.push_back(page_node);
     }
   });
@@ -298,7 +337,7 @@ void LoadingPageVoter::OnActiveTabLoadTimeout(const PageNode* page_node) {
 
 void LoadingPageVoter::SetVotesForBackgroundPages() {
   for (const PageNode* page_node : graph_->GetAllPageNodes()) {
-    if (IsLoading(page_node->GetLoadingState()) && !IsInActiveTab(page_node) &&
+    if (IsEligiblePageLoad(page_node) && !IsInActiveTab(page_node) &&
         ShouldVoteForBackgroundPage(page_node)) {
       voting_channel_.SetVote(page_node, GetBackgroundVote());
     }
@@ -307,7 +346,7 @@ void LoadingPageVoter::SetVotesForBackgroundPages() {
 
 void LoadingPageVoter::ClearVotesForBackgroundPages() {
   for (const PageNode* page_node : graph_->GetAllPageNodes()) {
-    if (IsLoading(page_node->GetLoadingState()) && !IsInActiveTab(page_node)) {
+    if (IsEligiblePageLoad(page_node) && !IsInActiveTab(page_node)) {
       voting_channel_.SetVote(page_node, std::nullopt);
     }
   }

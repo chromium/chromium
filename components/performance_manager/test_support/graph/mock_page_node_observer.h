@@ -47,6 +47,9 @@ class LenientMockPageNodeObserver : public PageNodeObserver {
               OnIsUserOrBrowserInitiatedLoadChanged,
               (const PageNode*),
               (override));
+#if BUILDFLAG(IS_ANDROID)
+  MOCK_METHOD(void, OnIsNativePageLoadChanged, (const PageNode*), (override));
+#endif
   MOCK_METHOD(void, OnUkmSourceIdChanged, (const PageNode*), (override));
   MOCK_METHOD(void, OnPageLifecycleStateChanged, (const PageNode*), (override));
   MOCK_METHOD(void,

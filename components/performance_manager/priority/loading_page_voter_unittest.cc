@@ -4,6 +4,7 @@
 
 #include "components/performance_manager/priority/loading_page_voter.h"
 
+#include "build/build_config.h"
 #include "components/performance_manager/public/decorators/page_live_state_decorator.h"
 #include "components/performance_manager/public/graph/graph.h"
 #include "components/performance_manager/test_support/graph_test_harness.h"
@@ -778,5 +779,48 @@ TEST_F(LoadingPageVoterV1Test, LoadingStates) {
   page->SetLoadingState(PageNode::LoadingState::kLoadedIdle);
   EXPECT_EQ(observer().GetVoteCount(), 0u);
 }
+
+#if BUILDFLAG(IS_ANDROID)
+// Tests that native page loads (chrome-native://) are neither boosted nor
+// prevent background loads from being boosted.
+TEST_F(LoadingPageVoterTest, NativePageLoadNotBoosted) {
+  auto active_page = CreateNode<PageNodeImpl>();
+  SetIsActiveTab(active_page.get(), true);
+  auto background_page = CreateNode<PageNodeImpl>();
+
+  // Neither an active nor a background native page load is boosted.
+  active_page->SetIsNativePageLoad(true);
+  active_page->SetLoadingState(PageNode::LoadingState::kLoading);
+  background_page->SetIsNativePageLoad(true);
+  background_page->SetLoadingState(PageNode::LoadingState::kLoading);
+  EXPECT_EQ(observer().GetVoteCount(), 0u);
+
+  // A non-native background load is still boosted while the active tab is
+  // loading a native page.
+  background_page->SetIsNativePageLoad(false);
+  EXPECT_EQ(observer().GetVoteCount(), 1u);
+  EXPECT_TRUE(observer().HasVote(voter_id(), background_page.get(),
+                                 base::Process::Priority::kUserVisible,
+                                 LoadingPageVoter::kPageIsLoadingReason));
+
+  // Switching the active tab to a non-native load mid-flight boosts it and
+  // suppresses the background load; switching back reverses both.
+  active_page->SetIsNativePageLoad(false);
+  EXPECT_EQ(observer().GetVoteCount(), 1u);
+  EXPECT_TRUE(observer().HasVote(voter_id(), active_page.get(),
+                                 base::Process::Priority::kUserBlocking,
+                                 LoadingPageVoter::kPageIsLoadingReason));
+
+  active_page->SetIsNativePageLoad(true);
+  EXPECT_EQ(observer().GetVoteCount(), 1u);
+  EXPECT_TRUE(observer().HasVote(voter_id(), background_page.get(),
+                                 base::Process::Priority::kUserVisible,
+                                 LoadingPageVoter::kPageIsLoadingReason));
+
+  active_page->SetLoadingState(PageNode::LoadingState::kLoadedIdle);
+  background_page->SetLoadingState(PageNode::LoadingState::kLoadedIdle);
+  EXPECT_EQ(observer().GetVoteCount(), 0u);
+}
+#endif
 
 }  // namespace performance_manager::priority

@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "build/build_config.h"
 #include "components/performance_manager/public/decorators/page_live_state_decorator.h"
 #include "components/performance_manager/public/graph/page_node.h"
 #include "components/performance_manager/public/priority/priority.h"
@@ -28,6 +29,10 @@ namespace priority {
 // the active tab. The vote is cast on the PageNode, and thus applies to all of
 // its frames. This makes loading in the active tab fast while preventing
 // background loads from freezing.
+//
+// On Android, native page loads (chrome-native://) are skipped: they are
+// rendered natively in the browser process and the placeholder renderer is not
+// relevant to the page load.
 //
 // With `restrict_background_votes` (features::kPMLoadingPageVoterV2), a vote is
 // only cast for a background loading page if:
@@ -72,6 +77,9 @@ class LoadingPageVoter : public PriorityVoter,
                              PageNode::LoadingState previous_state) override;
   void OnIsUserOrBrowserInitiatedLoadChanged(
       const PageNode* page_node) override;
+#if BUILDFLAG(IS_ANDROID)
+  void OnIsNativePageLoadChanged(const PageNode* page_node) override;
+#endif
   void OnEmbedderFrameNodeChanged(const PageNode* page_node,
                                   const FrameNode* previous_embedder) override;
 
@@ -82,7 +90,15 @@ class LoadingPageVoter : public PriorityVoter,
 
  private:
   // Returns true if `loading_state` represents an actively loading state.
-  bool IsLoading(PageNode::LoadingState loading_state) const;
+  bool IsLoadingState(PageNode::LoadingState loading_state) const;
+
+  // Returns true if `page_node` has an active load eligible for voting
+  // (excludes native page loads on Android).
+  bool IsEligiblePageLoad(const PageNode* page_node) const;
+
+  // Invoked when `page_node` begins or ceases to have an eligible page load.
+  void OnIsEligiblePageLoadStarted(const PageNode* page_node);
+  void OnIsEligiblePageLoadEnded(const PageNode* page_node);
 
   // Returns true if this voter should cast a vote for a loading background
   // `page_node`.
