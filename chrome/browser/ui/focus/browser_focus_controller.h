@@ -46,6 +46,8 @@ class BrowserFocusController {
   BrowserFocusController(ui::BaseWindow* base_window,
                          ui::UnownedUserDataHost& host);
 
+  const ui::BaseWindow& base_window() const { return *base_window_; }
+
  private:
   const raw_ref<ui::BaseWindow> base_window_;
   ui::ScopedUnownedUserData<BrowserFocusController> scoped_data_holder_;

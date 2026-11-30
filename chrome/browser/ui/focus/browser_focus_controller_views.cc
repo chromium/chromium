@@ -24,6 +24,7 @@
 #include "components/feature_engagement/public/tracker.h"
 #include "components/user_education/common/help_bubble/help_bubble_factory_registry.h"
 #include "components/user_education/views/help_bubble_view.h"
+#include "ui/base/base_window.h"
 #include "ui/views/accessible_pane_view.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
@@ -33,6 +34,7 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 
 BrowserFocusControllerViews::BrowserFocusControllerViews(
     ui::BaseWindow* base_window,
@@ -82,9 +84,7 @@ bool BrowserFocusControllerViews::
 
   // TODO: this fixes https://crbug.com/40668249 and https://crbug.com/40674460,
   // but a more general solution should be desirable to find any bubbles
-  // anchored in the views hierarchy. For anchors that aren't Views, consider
-  // looking the bubbles up through ui::AnchoredDialogRegistry, which already
-  // knows about them for Tab traversal.
+  // anchored in the views hierarchy.
   views::DialogDelegate* bubble = nullptr;
   if (auto* control = toolbar_button_provider_->GetAppMenuControl()) {
     auto* dialog = control->GetDialogDelegate();
@@ -135,6 +135,37 @@ bool BrowserFocusControllerViews::
           dialog && !user_education::HelpBubbleView::IsHelpBubble(dialog)) {
         bubble = dialog;
         break;
+      }
+    }
+  }
+
+  // Fall back to any visible, activatable, focus-traversable bubble anchored to
+  // a non-Views TrackedElement in this browser window (e.g. side panel toolbar
+  // or permission chip anchors in per-document WebUI ElementContexts not
+  // tracked by `browser_elements_`).
+  if (!bubble) {
+    if (views::Widget* const browser_widget =
+            views::Widget::GetWidgetForNativeWindow(
+                base_window().GetNativeWindow());
+        browser_widget && browser_widget->GetNativeView()) {
+      for (views::Widget* const child :
+           views::Widget::GetAllOwnedWidgets(browser_widget->GetNativeView())) {
+        if (child->IsClosed() || !child->IsVisible() || !child->CanActivate()) {
+          continue;
+        }
+        views::BubbleDialogDelegate* const dialog =
+            child->widget_delegate()
+                ? child->widget_delegate()->AsBubbleDialogDelegate()
+                : nullptr;
+        if (!dialog || user_education::HelpBubbleView::IsHelpBubble(dialog)) {
+          continue;
+        }
+        const views::BubbleAnchor anchor = dialog->GetAnchor();
+        if (anchor.GetIfElement() &&
+            views::BubbleDialogDelegate::GetAnchoredDialog(anchor) == dialog) {
+          bubble = dialog;
+          break;
+        }
       }
     }
   }
