@@ -11,6 +11,7 @@
 #include <list>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -27,6 +28,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "services/image_annotation/image_annotation_metrics.h"
 #include "services/image_annotation/public/mojom/image_annotation.mojom.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
@@ -271,13 +273,18 @@ class Annotator : public mojom::Annotator {
                             const std::optional<std::string>& error);
 
   // Adds the given results to the cache (if successful) and notifies clients.
+  // When `manta_failure_result` is set, also reports `MantaImageResult`
+  // (`kSucceeded` for keys present in `results`, and `*manta_failure_result`
+  // otherwise).
   void ProcessResults(
       const std::set<RequestKey>& request_keys,
-      const std::map<std::string, mojom::AnnotateImageResultPtr>& results);
+      const std::map<std::string, mojom::AnnotateImageResultPtr>& results,
+      std::optional<MantaImageResult> manta_failure_result = std::nullopt);
 
   void ProcessResult(
       const RequestKey& request_key,
-      const std::map<std::string, mojom::AnnotateImageResultPtr>& results);
+      const std::map<std::string, mojom::AnnotateImageResultPtr>& results,
+      std::optional<MantaImageResult> manta_failure_result = std::nullopt);
 
   std::string ComputePreferredLanguage(const std::string& page_lang) const;
 

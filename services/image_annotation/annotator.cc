@@ -700,9 +700,13 @@ Annotator::Annotator(
 
 Annotator::~Annotator() {
   // Report any clients still connected at service shutdown.
+  const bool use_manta = features::IsImageDescriptionsAlternateRoutingEnabled();
   for (const auto& request_info_kv : request_infos_) {
     for ([[maybe_unused]] const auto& unused : request_info_kv.second) {
       ReportClientResult(ClientResult::kShutdown);
+      if (use_manta) {
+        ReportMantaImageResult(MantaImageResult::kShutdown);
+      }
     }
   }
 }
@@ -942,7 +946,7 @@ void Annotator::OnJpgImageDataReceived(
     // `image_bytes` or occupying a batch throttle slot.
     ReportImageRequestIncludesDesc(false);
     ReportImageRequestIncludesIcon(false);
-    ProcessResult(request_key, {});
+    ProcessResult(request_key, {}, MantaImageResult::kSkippedByPolicy);
     return;
   }
 
@@ -1214,18 +1218,19 @@ void Annotator::OnMantaBatchResponseReceived(
   if (status.status_code != manta::MantaStatusCode::kOk) {
     DVLOG(1) << "Manta image annotation batch request failed with status: "
              << base::ToString(status.status_code);
-    ProcessResults(all_keys, {});
+    ProcessResults(all_keys, {}, MantaImageResult::kRequestFailed);
     return;
   }
 
   const base::DictValue* results_by_tag =
       dict.FindDict(manta::anchovy::kResultsByTagKey);
   if (!results_by_tag || results_by_tag->empty()) {
-    ProcessResults(all_keys, {});
+    ProcessResults(all_keys, {}, MantaImageResult::kEmptyResponse);
     return;
   }
 
   std::map<std::string, mojom::AnnotateImageResultPtr> results;
+  std::set<RequestKey> filtered_keys;
   for (size_t i = 0; i < request_keys.size(); ++i) {
     // `SendRequestBatchToServer` sent `request_keys[i]` with tag `"i"`, and
     // `AnchovyProtoHelper` groups all candidates echoed with tag `"i"` under
@@ -1241,15 +1246,21 @@ void Annotator::OnMantaBatchResponseReceived(
         ExtractMantaAnnotations(*tag_results);
     // Only populate and cache results for images that yielded at least one
     // valid annotation; omitted or fully filtered tags remain absent from
-    // `results` so ProcessResults() resolves them with kFailure without
-    // caching.
+    // `results` so ProcessResult() resolves them with kFailure without caching.
     if (!annotations.empty()) {
       results[request_keys[i].MakeImageId()] =
           mojom::AnnotateImageResult::NewAnnotations(std::move(annotations));
+    } else {
+      filtered_keys.insert(request_keys[i]);
     }
   }
 
-  ProcessResults(all_keys, results);
+  for (const auto& request_key : all_keys) {
+    ProcessResult(request_key, results,
+                  filtered_keys.contains(request_key)
+                      ? MantaImageResult::kAllCandidatesFiltered
+                      : MantaImageResult::kEmptyResponse);
+  }
 }
 
 void Annotator::OnServerResponseReceived(
@@ -1295,7 +1306,8 @@ void Annotator::OnServerResponseReceived(
 
 void Annotator::ProcessResult(
     const RequestKey& request_key,
-    const std::map<std::string, mojom::AnnotateImageResultPtr>& results) {
+    const std::map<std::string, mojom::AnnotateImageResultPtr>& results,
+    const std::optional<MantaImageResult> manta_failure_result) {
   pending_requests_.erase(request_key);
 
   // The lookup will be successful if there is a valid result (i.e. not an
@@ -1326,21 +1338,31 @@ void Annotator::ProcessResult(
   const auto client_result = result_lookup != results.end()
                                  ? ClientResult::kSucceeded
                                  : ClientResult::kFailed;
+  const std::optional<MantaImageResult> manta_result =
+      result_lookup != results.end()
+          ? (manta_failure_result.has_value()
+                 ? std::optional(MantaImageResult::kSucceeded)
+                 : std::nullopt)
+          : manta_failure_result;
 
   // Notify clients of success or failure.
   for (auto& info : request_info_it->second) {
     std::move(info.callback).Run(image_result.Clone());
     ReportClientResult(client_result);
+    if (manta_result.has_value()) {
+      ReportMantaImageResult(*manta_result);
+    }
   }
   request_infos_.erase(request_info_it);
 }
 
 void Annotator::ProcessResults(
     const std::set<RequestKey>& request_keys,
-    const std::map<std::string, mojom::AnnotateImageResultPtr>& results) {
+    const std::map<std::string, mojom::AnnotateImageResultPtr>& results,
+    const std::optional<MantaImageResult> manta_failure_result) {
   // Process each request key for which we expect to have results.
   for (const RequestKey& request_key : request_keys) {
-    ProcessResult(request_key, results);
+    ProcessResult(request_key, results, manta_failure_result);
   }
 }
 
@@ -1358,6 +1380,10 @@ void Annotator::RemoveRequestInfo(
   // Notify client of cancellation / failure.
   ReportClientResult(canceled ? ClientResult::kCanceled
                               : ClientResult::kFailed);
+  if (features::IsImageDescriptionsAlternateRoutingEnabled()) {
+    ReportMantaImageResult(canceled ? MantaImageResult::kCanceled
+                                    : MantaImageResult::kLocalProcessingFailed);
+  }
   std::move(request_info_it->callback)
       .Run(mojom::AnnotateImageResult::NewErrorCode(
           canceled ? mojom::AnnotateImageError::kCanceled

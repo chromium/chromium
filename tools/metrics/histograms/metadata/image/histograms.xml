@@ -116,9 +116,10 @@ chromium-metrics-reviews@google.com.
 </variants>
 
 <histogram name="ImageAnnotationService.AccessibilityV1.CacheHit"
-    enum="BooleanCacheHit" expires_after="2027-02-28">
+    enum="BooleanCacheHit" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -132,9 +133,10 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ImageAnnotationService.AccessibilityV1.ClientResult"
-    enum="ImageAnnotationServiceClientResult" expires_after="2027-04-11">
+    enum="ImageAnnotationServiceClientResult" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -147,9 +149,10 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ImageAnnotationService.AccessibilityV1.DescFailure"
-    enum="DescFailureReason" expires_after="2027-03-01">
+    enum="DescFailureReason" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -159,14 +162,15 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ImageAnnotationService.AccessibilityV1.DescType"
-    enum="ImageAnnotationServiceDescType" expires_after="2027-03-01">
+    enum="ImageAnnotationServiceDescType" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
-    For each annotation backend run by the image annotation server, records the
-    gRPC status reported.
+    For each description annotation returned by the image annotation service,
+    records the annotation type (caption, label, or OCR).
 
     Warning: This histogram was expired from 2022-04-24 to 2023-06-23; data may
     be missing. Use data from M117+ only.
@@ -174,14 +178,17 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ImageAnnotationService.AccessibilityV1.EncodedJpegSizeKB"
-    units="KB" expires_after="2027-03-01">
+    units="bytes" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
     For each image sent from a client feature to the image annotation service,
-    reports the image's final size (in kilobytes) after resizing and reencoding.
+    reports the image's final size (in bytes) after resizing and reencoding.
+    Note: Despite the KB suffix in the histogram name, this metric has always
+    been recorded in bytes.
 
     Warning: This histogram was expired from 2022-04-24 to 2023-06-23; data may
     be missing. Use data from M117+ only.
@@ -189,9 +196,10 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ImageAnnotationService.AccessibilityV1.EngineKnown"
-    enum="BooleanKnown" expires_after="2027-06-20">
+    enum="BooleanKnown" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -205,18 +213,18 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ImageAnnotationService.AccessibilityV1.ImageRequestIncludesDesc"
-    enum="BooleanIncluded" expires_after="2027-06-20">
+    enum="BooleanIncluded" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
-    For each image request sent to the image annotation server, records whether
-    or not the description backend is included among the requested backends.
-
-    The description backend will not be included when the image is known to
-    violate the description model policy (i.e. be too small or have too-high an
-    aspect ratio).
+    For each uncached image processed by the image annotation service, records
+    whether the image meets the description size and aspect-ratio policy (and on
+    the legacy path, whether the description backend is included among the
+    requested backends). Logged as false for images skipped locally due to size
+    or aspect-ratio policy when using Manta.
 
     Warning: This histogram was expired from M105 to M117; data may be missing.
     Use data from M117+ only.
@@ -225,17 +233,18 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ImageAnnotationService.AccessibilityV1.ImageRequestIncludesIcon"
-    enum="BooleanIncluded" expires_after="2027-06-20">
+    enum="BooleanIncluded" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
-    For each image request sent to the image annotation server, records whether
-    or not the icon backend is included among the requested backends.
-
-    The icon backend will not be included when the image is known to violate the
-    icon model policy (i.e. be too large or have too-high an aspect ratio).
+    For each uncached image processed by the image annotation service, records
+    whether the image meets the icon size and aspect-ratio policy (and on the
+    legacy path, whether the icon backend is included among the requested
+    backends). Logged as false for images skipped locally due to size or
+    aspect-ratio policy when using Manta.
 
     Warning: This histogram was expired from M105 to M117; data may be missing.
     Use data from M117+ only.
@@ -243,9 +252,10 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ImageAnnotationService.AccessibilityV1.JsonParseSuccess"
-    enum="BooleanSuccess" expires_after="2027-06-20">
+    enum="BooleanSuccess" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -257,10 +267,25 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="ImageAnnotationService.AccessibilityV1.PixelFetchSuccess"
-    enum="BooleanSuccess" expires_after="2027-06-20">
+<histogram name="ImageAnnotationService.AccessibilityV1.MantaImageResult"
+    enum="ImageAnnotationServiceMantaImageResult" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
+  <owner>chrome-a11y-core@google.com</owner>
+  <summary>
+    For each uncached client image request (including coalesced duplicate
+    requests) handled through Manta, reports the detailed outcome (separating
+    empty server responses, client-filtered candidates, and local size-policy
+    skips from server or pixel-fetch failures).
+  </summary>
+</histogram>
+
+<histogram name="ImageAnnotationService.AccessibilityV1.PixelFetchSuccess"
+    enum="BooleanSuccess" expires_after="2027-11-23">
+  <owner>dtseng@chromium.org</owner>
+  <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -274,9 +299,10 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ImageAnnotationService.AccessibilityV1.ServerHttpResponseCode"
-    enum="HttpResponseCode" expires_after="2027-02-07">
+    enum="HttpResponseCode" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -289,9 +315,10 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ImageAnnotationService.AccessibilityV1.ServerLatencyMs"
-    units="ms" expires_after="2027-06-20">
+    units="ms" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -304,9 +331,10 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ImageAnnotationService.AccessibilityV1.ServerNetError"
-    enum="NetErrorCodes" expires_after="2027-06-20">
+    enum="NetErrorCodes" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -319,9 +347,10 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ImageAnnotationService.AccessibilityV1.ServerRequestSizeKB"
-    units="KB" expires_after="2027-04-01">
+    units="KB" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -336,9 +365,10 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ImageAnnotationService.AccessibilityV1.ServerResponseSizeBytes"
-    units="bytes" expires_after="2027-06-20">
+    units="bytes" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -351,9 +381,10 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ImageAnnotationService.AccessibilityV1.SourcePixelCount"
-    units="pixels" expires_after="2027-06-20">
+    units="pixels" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -368,9 +399,10 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ImageAnnotationService.{ImageAnnotationServiceAnnotationType}.AccessibilityV1.Confidence"
-    units="%" expires_after="2027-06-20">
+    units="%" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -386,9 +418,10 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ImageAnnotationService.{ImageAnnotationServiceAnnotationType}.AccessibilityV1.Empty"
-    enum="BooleanEmpty" expires_after="2027-06-20">
+    enum="BooleanEmpty" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
@@ -405,9 +438,10 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ImageAnnotationService.{ImageAnnotationServiceAnnotationType}.AccessibilityV1.Status"
-    enum="GoogleRpcCode" expires_after="2027-06-20">
+    enum="GoogleRpcCode" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>mschillaci@google.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>

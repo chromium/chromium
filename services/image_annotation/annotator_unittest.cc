@@ -1485,6 +1485,7 @@ TEST(AnnotatorTest, ProcessorDies) {
               UnorderedElementsAre(
                   Bucket(static_cast<int32_t>(ClientResult::kCanceled), 1),
                   Bucket(static_cast<int32_t>(ClientResult::kSucceeded), 2)));
+  histogram_tester.ExpectTotalCount(metrics_internal::kMantaImageResult, 0);
 }
 
 // Test that multiple concurrent requests are handled in the same batch.
@@ -5152,6 +5153,13 @@ TEST(AnnotatorTest,
                                      ClientResult::kSucceeded, 2);
   histogram_tester.ExpectBucketCount(metrics_internal::kClientResult,
                                      ClientResult::kFailed, 2);
+  histogram_tester.ExpectBucketCount(metrics_internal::kMantaImageResult,
+                                     MantaImageResult::kSucceeded, 2);
+  histogram_tester.ExpectBucketCount(metrics_internal::kMantaImageResult,
+                                     MantaImageResult::kEmptyResponse, 1);
+  histogram_tester.ExpectBucketCount(metrics_internal::kMantaImageResult,
+                                     MantaImageResult::kAllCandidatesFiltered,
+                                     1);
   // Extraneous tags "99" and "" must not emit description metrics.
   histogram_tester.ExpectTotalCount(metrics_internal::kDescType, 2);
 
@@ -5549,6 +5557,171 @@ TEST(AnnotatorTest, AnchovyAsyncInFlightDuplicateAndTeardown) {
            std::move(pending_calls[0].status));
   histogram_tester.ExpectBucketCount(metrics_internal::kClientResult,
                                      ClientResult::kShutdown, 2);
+  histogram_tester.ExpectBucketCount(metrics_internal::kMantaImageResult,
+                                     MantaImageResult::kSucceeded, 1);
+  histogram_tester.ExpectBucketCount(metrics_internal::kMantaImageResult,
+                                     MantaImageResult::kShutdown, 2);
+  histogram_tester.ExpectTotalCount(metrics_internal::kMantaImageResult, 3);
+}
+
+// Verifies that MantaImageResult separates out-of-policy size skips, backend
+// RPC failures, empty server responses, client-filtered candidates, local
+// pixel-fetch failures, and client cancellations while matching ClientResult
+// total counts 1:1.
+TEST(AnnotatorTest, AnchovyMantaImageResultDistinguishesAllOutcomes) {
+  base::test::ScopedFeatureList enabled_features;
+  enabled_features.InitAndEnableFeature(
+      features::kImageDescriptionsAlternateRouting);
+
+  base::test::TaskEnvironment test_task_env(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  TestServerURLLoaderFactory test_url_factory(
+      "https://ia-pa.googleapis.com/v1/");
+  base::HistogramTester histogram_tester;
+
+  auto fake_provider = std::make_unique<FakeAnchovyProvider>(
+      base::DictValue(), manta::MantaStatusCode::kBackendFailure);
+  FakeAnchovyProvider* provider_ptr = fake_provider.get();
+
+  constexpr base::TimeDelta kBatchThrottle = base::Milliseconds(300);
+  Annotator annotator(
+      GURL(kTestServerUrl), GURL(""), std::string() /* api_key */,
+      kBatchThrottle, /*batch_size=*/10, /*min_ocr_confidence=*/0.7,
+      test_url_factory.AsSharedURLLoaderFactory(), std::move(fake_provider),
+      std::make_unique<TestAnnotatorClient>());
+  mojo::Remote<mojom::Annotator> remote_annotator;
+  annotator.BindReceiverForTesting(
+      remote_annotator.BindNewPipeAndPassReceiver());
+
+  // 1. Out-of-policy small image (< 16x16) -> kSkippedByPolicy.
+  {
+    TestImageProcessor proc;
+    std::optional<mojom::AnnotateImageError> err;
+    std::vector<mojom::Annotation> ann;
+    base::RunLoop loop;
+    remote_annotator->AnnotateImage(
+        "https://example.com/small.jpg", "en", proc.GetPendingRemote(),
+        base::BindOnce(&ReportResult, &err, &ann).Then(loop.QuitClosure()));
+    proc.WaitForGetJpgImageData();
+    std::move(proc.callbacks()[0]).Run({1, 2}, /*width=*/10, /*height=*/10);
+    proc.callbacks().pop_back();
+    loop.Run();
+    EXPECT_EQ(err, mojom::AnnotateImageError::kFailure);
+  }
+
+  // 2. Empty pixel bytes from ImageProcessor -> kLocalProcessingFailed.
+  {
+    TestImageProcessor proc;
+    std::optional<mojom::AnnotateImageError> err;
+    std::vector<mojom::Annotation> ann;
+    base::RunLoop loop;
+    remote_annotator->AnnotateImage(
+        "https://example.com/unreadable.jpg", "en", proc.GetPendingRemote(),
+        base::BindOnce(&ReportResult, &err, &ann).Then(loop.QuitClosure()));
+    proc.WaitForGetJpgImageData();
+    std::move(proc.callbacks()[0]).Run({}, kDescDim, kDescDim);
+    proc.callbacks().pop_back();
+    loop.Run();
+    EXPECT_EQ(err, mojom::AnnotateImageError::kFailure);
+  }
+
+  // 3. Client disconnects ImageProcessor mid-fetch -> kCanceled.
+  {
+    TestImageProcessor proc;
+    std::optional<mojom::AnnotateImageError> err;
+    std::vector<mojom::Annotation> ann;
+    base::RunLoop loop;
+    remote_annotator->AnnotateImage(
+        "https://example.com/canceled.jpg", "en", proc.GetPendingRemote(),
+        base::BindOnce(&ReportResult, &err, &ann).Then(loop.QuitClosure()));
+    proc.WaitForGetJpgImageData();
+    proc.Reset();
+    loop.Run();
+    EXPECT_EQ(err, mojom::AnnotateImageError::kCanceled);
+  }
+
+  // 4. Non-OK Manta status (`kBackendFailure`) -> kRequestFailed.
+  {
+    TestImageProcessor proc;
+    std::optional<mojom::AnnotateImageError> err;
+    std::vector<mojom::Annotation> ann;
+    base::RunLoop loop;
+    remote_annotator->AnnotateImage(
+        "https://example.com/rpc_fail.jpg", "en", proc.GetPendingRemote(),
+        base::BindOnce(&ReportResult, &err, &ann).Then(loop.QuitClosure()));
+    proc.WaitForGetJpgImageData();
+    std::move(proc.callbacks()[0]).Run({3, 4}, kDescDim, kDescDim);
+    proc.callbacks().pop_back();
+    test_task_env.FastForwardBy(kBatchThrottle);
+    loop.Run();
+    EXPECT_EQ(err, mojom::AnnotateImageError::kFailure);
+  }
+
+  // 5. Healthy `kOk` Manta response with empty dictionary -> kEmptyResponse.
+  provider_ptr->SetFakeResult(
+      base::DictValue().Set(manta::anchovy::kResultsByTagKey,
+                            base::DictValue()),
+      manta::MantaStatusCode::kOk);
+  {
+    TestImageProcessor proc;
+    std::optional<mojom::AnnotateImageError> err;
+    std::vector<mojom::Annotation> ann;
+    base::RunLoop loop;
+    remote_annotator->AnnotateImage(
+        "https://example.com/empty_ok.jpg", "en", proc.GetPendingRemote(),
+        base::BindOnce(&ReportResult, &err, &ann).Then(loop.QuitClosure()));
+    proc.WaitForGetJpgImageData();
+    std::move(proc.callbacks()[0]).Run({5, 6}, kDescDim, kDescDim);
+    proc.callbacks().pop_back();
+    test_task_env.FastForwardBy(kBatchThrottle);
+    loop.Run();
+    EXPECT_EQ(err, mojom::AnnotateImageError::kFailure);
+  }
+
+  // 6. Non-empty candidate list filtered out by client confidence threshold ->
+  // kAllCandidatesFiltered.
+  {
+    base::ListValue tag0;
+    tag0.Append(base::DictValue()
+                    .Set("type", manta::anchovy::kTypeOcr)
+                    .Set("text", "blurry")
+                    .Set("score", 0.2));
+    provider_ptr->SetFakeResult(
+        base::DictValue().Set(manta::anchovy::kResultsByTagKey,
+                              base::DictValue().Set("0", std::move(tag0))),
+        manta::MantaStatusCode::kOk);
+
+    TestImageProcessor proc;
+    std::optional<mojom::AnnotateImageError> err;
+    std::vector<mojom::Annotation> ann;
+    base::RunLoop loop;
+    remote_annotator->AnnotateImage(
+        "https://example.com/filtered.jpg", "en", proc.GetPendingRemote(),
+        base::BindOnce(&ReportResult, &err, &ann).Then(loop.QuitClosure()));
+    proc.WaitForGetJpgImageData();
+    std::move(proc.callbacks()[0]).Run({7, 8}, kDescDim, kDescDim);
+    proc.callbacks().pop_back();
+    test_task_env.FastForwardBy(kBatchThrottle);
+    loop.Run();
+    EXPECT_EQ(err, mojom::AnnotateImageError::kFailure);
+  }
+
+  histogram_tester.ExpectBucketCount(metrics_internal::kMantaImageResult,
+                                     MantaImageResult::kSkippedByPolicy, 1);
+  histogram_tester.ExpectBucketCount(metrics_internal::kMantaImageResult,
+                                     MantaImageResult::kLocalProcessingFailed,
+                                     1);
+  histogram_tester.ExpectBucketCount(metrics_internal::kMantaImageResult,
+                                     MantaImageResult::kCanceled, 1);
+  histogram_tester.ExpectBucketCount(metrics_internal::kMantaImageResult,
+                                     MantaImageResult::kRequestFailed, 1);
+  histogram_tester.ExpectBucketCount(metrics_internal::kMantaImageResult,
+                                     MantaImageResult::kEmptyResponse, 1);
+  histogram_tester.ExpectBucketCount(metrics_internal::kMantaImageResult,
+                                     MantaImageResult::kAllCandidatesFiltered,
+                                     1);
+  histogram_tester.ExpectTotalCount(metrics_internal::kMantaImageResult, 6);
+  histogram_tester.ExpectTotalCount(metrics_internal::kClientResult, 6);
 }
 
 }  // namespace image_annotation

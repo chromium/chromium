@@ -137,4 +137,8 @@ void ReportClientResult(const ClientResult result) {
   UMA_HISTOGRAM_ENUMERATION(metrics_internal::kClientResult, result);
 }
 
+void ReportMantaImageResult(const MantaImageResult result) {
+  UMA_HISTOGRAM_ENUMERATION(metrics_internal::kMantaImageResult, result);
+}
+
 }  // namespace image_annotation

@@ -29,6 +29,8 @@ constexpr char kImageRequestIncludesIcon[] =
     "ImageAnnotationService.AccessibilityV1.ImageRequestIncludesIcon";
 constexpr char kJsonParseSuccess[] =
     "ImageAnnotationService.AccessibilityV1.JsonParseSuccess";
+inline constexpr char kMantaImageResult[] =
+    "ImageAnnotationService.AccessibilityV1.MantaImageResult";
 constexpr char kPixelFetchSuccess[] =
     "ImageAnnotationService.AccessibilityV1.PixelFetchSuccess";
 constexpr char kServerHttpResponseCode[] =
@@ -63,6 +65,27 @@ enum class ClientResult {
   kShutdown = 4,
   kMaxValue = kShutdown,
 };
+
+// Detailed outcome per uncached client request (including coalesced duplicate
+// requests) routed through Manta, separating empty server responses,
+// client-filtered candidates, and local size-policy skips from actual
+// failures.
+//
+// Logged in metrics - do not reuse or reassign values.
+//
+// LINT.IfChange(MantaImageResult)
+enum class MantaImageResult {
+  kSucceeded = 0,
+  kEmptyResponse = 1,
+  kSkippedByPolicy = 2,
+  kRequestFailed = 3,
+  kLocalProcessingFailed = 4,
+  kCanceled = 5,
+  kShutdown = 6,
+  kAllCandidatesFiltered = 7,
+  kMaxValue = kAllCandidatesFiltered,
+};
+// LINT.ThenChange(//tools/metrics/histograms/enums.xml:ImageAnnotationServiceMantaImageResult)
 
 // Report whether or not annotations for an image were already stored in the
 // service cache.
@@ -126,10 +149,13 @@ void ReportSourcePixelCount(size_t pixel_count);
 
 // Report the size of a single encoded image to be sent to the image annotation
 // service.
-void ReportEncodedJpegSize(size_t size_kb);
+void ReportEncodedJpegSize(size_t size_bytes);
 
 // Report the result of the image annotation request for a client.
 void ReportClientResult(ClientResult result);
+
+// Report the detailed per-image result for requests handled through Manta.
+void ReportMantaImageResult(MantaImageResult result);
 
 }  // namespace image_annotation
 
