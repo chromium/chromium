@@ -71,8 +71,8 @@ ExtractOAuth2TokenPairResponse(const std::string& data) {
   if (!id_token) {
     LOG(ERROR) << "Missing ID token on refresh token fetch response.";
   }
-  gaia::TokenServiceFlags service_flags =
-      gaia::ParseServiceFlags(id_token ? *id_token : std::string());
+  gaia::IdTokenClaims id_token_claims =
+      id_token ? gaia::ParseIdTokenClaims(*id_token) : gaia::IdTokenClaims();
 
   bool is_bound_to_key = false;
   // If present, indicates special rules of how the token must be used.
@@ -84,7 +84,8 @@ ExtractOAuth2TokenPairResponse(const std::string& data) {
 
   return std::make_unique<const GaiaAuthConsumer::ClientOAuthResult>(
       *refresh_token, *access_token, *expires_in_secs,
-      service_flags.is_under_advanced_protection, is_bound_to_key);
+      id_token_claims.service_flags.is_under_advanced_protection,
+      is_bound_to_key, std::move(id_token_claims.gaia_id));
 }
 
 // Parses server responses for token revocation.

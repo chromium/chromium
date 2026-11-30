@@ -5,8 +5,10 @@
 #include "google_apis/gaia/oauth2_id_token_decoder.h"
 
 #include <string>
-#include <vector>
+#include <string_view>
 
+#include "base/base64url.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace {
@@ -92,6 +94,57 @@ TEST_F(OAuth2IdTokenDecoderTest, AdvancedProtection) {
       gaia::ParseServiceFlags(kIdTokenChildAndAdvancedProtectionAccount);
   EXPECT_TRUE(service_flags.is_child_account);
   EXPECT_TRUE(service_flags.is_under_advanced_protection);
+}
+
+std::string MakeJwtWithPayload(std::string_view json_payload) {
+  return "dummy-header." +
+         base::Base64UrlEncode(json_payload,
+                               base::Base64UrlEncodePolicy::OMIT_PADDING) +
+         ".dummy-signature";
+}
+
+TEST_F(OAuth2IdTokenDecoderTest, ParseIdTokenClaimsValid) {
+  const std::string token =
+      MakeJwtWithPayload(R"({"sub":"1234567890","services":["tia","uca"]})");
+  gaia::IdTokenClaims claims = gaia::ParseIdTokenClaims(token);
+  EXPECT_EQ(claims.gaia_id, GaiaId("1234567890"));
+  EXPECT_TRUE(claims.service_flags.is_child_account);
+  EXPECT_TRUE(claims.service_flags.is_under_advanced_protection);
+}
+
+TEST_F(OAuth2IdTokenDecoderTest, ParseIdTokenClaimsMissingOrInvalid) {
+  EXPECT_FALSE(
+      gaia::ParseIdTokenClaims(kIdTokenInvalidJwt).gaia_id.has_value());
+  EXPECT_FALSE(
+      gaia::ParseIdTokenClaims(kIdTokenInvalidJson).gaia_id.has_value());
+  EXPECT_FALSE(gaia::ParseIdTokenClaims(MakeJwtWithPayload(R"({"sub":""})"))
+                   .gaia_id.has_value());
+  EXPECT_FALSE(gaia::ParseIdTokenClaims(MakeJwtWithPayload(R"({"sub":12345})"))
+                   .gaia_id.has_value());
+}
+
+TEST_F(OAuth2IdTokenDecoderTest, ParseIdTokenClaimsPartialAndMixedPayloads) {
+  {
+    gaia::IdTokenClaims claims =
+        gaia::ParseIdTokenClaims(MakeJwtWithPayload(R"({"services":["tia"]})"));
+    EXPECT_FALSE(claims.gaia_id.has_value());
+    EXPECT_FALSE(claims.service_flags.is_child_account);
+    EXPECT_TRUE(claims.service_flags.is_under_advanced_protection);
+  }
+  {
+    gaia::IdTokenClaims claims =
+        gaia::ParseIdTokenClaims(MakeJwtWithPayload(R"({"sub":"1234567890"})"));
+    EXPECT_EQ(claims.gaia_id, GaiaId("1234567890"));
+    EXPECT_FALSE(claims.service_flags.is_child_account);
+    EXPECT_FALSE(claims.service_flags.is_under_advanced_protection);
+  }
+  {
+    gaia::IdTokenClaims claims = gaia::ParseIdTokenClaims(
+        MakeJwtWithPayload(R"({"sub":"1234567890","services":[123,"tia"]})"));
+    EXPECT_EQ(claims.gaia_id, GaiaId("1234567890"));
+    EXPECT_FALSE(claims.service_flags.is_child_account);
+    EXPECT_TRUE(claims.service_flags.is_under_advanced_protection);
+  }
 }
 
 }  // namespace

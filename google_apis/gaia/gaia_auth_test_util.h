@@ -44,6 +44,10 @@ std::string CreateListAccountsResponseInBinaryFormat(
 std::unique_ptr<DeviceManagementErrorDetails>
 CreateFakeDeviceManagementErrorDetails();
 
+// Creates an unsigned fake OAuth2 JWT ID token containing the `sub` (`gaia_id`)
+// claim for testing.
+std::string CreateFakeIdToken(const GaiaId& gaia_id);
+
 }  // namespace gaia
 
 #endif  // GOOGLE_APIS_GAIA_GAIA_AUTH_TEST_UTIL_H_

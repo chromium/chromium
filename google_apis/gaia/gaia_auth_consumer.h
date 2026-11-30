@@ -6,10 +6,12 @@
 #define GOOGLE_APIS_GAIA_GAIA_AUTH_CONSUMER_H_
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/component_export.h"
+#include "google_apis/gaia/gaia_id.h"
 
 class GoogleServiceAuthError;
 class OAuthMultiloginResult;
@@ -23,7 +25,8 @@ class COMPONENT_EXPORT(GOOGLE_APIS) GaiaAuthConsumer {
                       const std::string& access_token,
                       int expires_in_secs,
                       bool is_under_advanced_protection,
-                      bool is_bound_to_key);
+                      bool is_bound_to_key,
+                      std::optional<GaiaId> gaia_id = std::nullopt);
     ClientOAuthResult(const ClientOAuthResult& other);
     ClientOAuthResult& operator=(const ClientOAuthResult& other);
     ~ClientOAuthResult();
@@ -46,6 +49,10 @@ class COMPONENT_EXPORT(GOOGLE_APIS) GaiaAuthConsumer {
 
     // Whether the refresh token is bound to key.
     bool is_bound_to_key;
+
+    // Authenticated Gaia ID (`sub` claim) extracted from the ID token, if
+    // present and valid.
+    std::optional<GaiaId> gaia_id;
   };
 
   // Possible server responses to a token revocation request.

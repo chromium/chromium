@@ -8,6 +8,8 @@
 
 #include "base/base64.h"
 #include "base/base64url.h"
+#include "base/json/json_writer.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/list_accounts_response.pb.h"
@@ -94,6 +96,18 @@ CreateFakeDeviceManagementErrorDetails() {
 #else
   return std::make_unique<FakeDeviceManagementErrorDetails>();
 #endif
+}
+
+std::string CreateFakeIdToken(const GaiaId& gaia_id) {
+  base::DictValue payload;
+  if (!gaia_id.empty()) {
+    payload.Set("sub", gaia_id.ToString());
+  }
+  std::string json_payload = base::WriteJson(payload).value_or("{}");
+  return "dummy-header." +
+         base::Base64UrlEncode(json_payload,
+                               base::Base64UrlEncodePolicy::OMIT_PADDING) +
+         ".dummy-signature";
 }
 
 }  // namespace gaia

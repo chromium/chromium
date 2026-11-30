@@ -4,16 +4,18 @@
 
 #include "google_apis/gaia/oauth2_id_token_decoder.h"
 
-#include <algorithm>
-#include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/base64url.h"
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/strings/string_split.h"
 #include "base/values.h"
+#include "google_apis/gaia/gaia_id.h"
 
 namespace {
 
@@ -24,8 +26,9 @@ const char kChildAccountServiceFlag[] = "uca";
 // protection program.
 const char kAdvancedProtectionAccountServiceFlag[] = "tia";
 
-// The key indexing service flags in the ID token JSON.
+// Keys in the ID token JSON payload.
 const char kServicesKey[] = "services";
+constexpr char kSubjectKey[] = "sub";
 
 // Decodes the JWT ID token to a dictionary. Returns whether the decoding was
 // successful.
@@ -55,31 +58,27 @@ std::optional<base::DictValue> DecodeIdToken(std::string_view id_token) {
   return std::move(decoded_payload->GetDict());
 }
 
-// Obtains a vector of service flags from the encoded JWT ID token. Returns
-// whether decoding the ID token and obtaining the list of service flags from it
-// was successful.
-bool GetServiceFlags(std::string_view id_token,
-                     std::vector<std::string>* out_service_flags) {
-  DCHECK(out_service_flags->empty());
-
-  std::optional<base::DictValue> decoded_payload = DecodeIdToken(id_token);
-  if (!decoded_payload.has_value()) {
-    VLOG(1) << "Failed to decode the id_token";
-    return false;
-  }
+gaia::TokenServiceFlags ParseServiceFlagsFromPayload(
+    const base::DictValue& decoded_payload) {
+  gaia::TokenServiceFlags token_service_flags;
   const base::ListValue* service_flags_value_raw =
-      decoded_payload->FindList(kServicesKey);
+      decoded_payload.FindList(kServicesKey);
   if (service_flags_value_raw == nullptr) {
     VLOG(1) << "Missing service flags in the id_token";
-    return false;
+    return token_service_flags;
   }
   for (const auto& flag_value : *service_flags_value_raw) {
-    const std::string& flag = flag_value.GetString();
-    if (flag.size()) {
-      out_service_flags->push_back(flag);
+    const std::string* flag = flag_value.GetIfString();
+    if (!flag) {
+      continue;
+    }
+    if (*flag == kChildAccountServiceFlag) {
+      token_service_flags.is_child_account = true;
+    } else if (*flag == kAdvancedProtectionAccountServiceFlag) {
+      token_service_flags.is_under_advanced_protection = true;
     }
   }
-  return true;
+  return token_service_flags;
 }
 
 }  // namespace
@@ -87,21 +86,23 @@ bool GetServiceFlags(std::string_view id_token,
 namespace gaia {
 
 TokenServiceFlags ParseServiceFlags(const std::string& id_token) {
-  TokenServiceFlags token_service_flags;
-  std::vector<std::string> service_flags;
-  if (!GetServiceFlags(id_token, &service_flags)) {
-    // If service flags can’t be obtained, then assume these service flags
-    // are not set.
-    VLOG(1) << "Assuming the account doesn't have any service flag set "
-            << "due to decoding failure";
-    return token_service_flags;
+  return ParseIdTokenClaims(id_token).service_flags;
+}
+
+IdTokenClaims ParseIdTokenClaims(std::string_view id_token) {
+  IdTokenClaims claims;
+  std::optional<base::DictValue> decoded_payload = DecodeIdToken(id_token);
+  if (!decoded_payload.has_value()) {
+    VLOG(1) << "Failed to decode the id_token";
+    return claims;
   }
 
-  token_service_flags.is_child_account =
-      std::ranges::contains(service_flags, kChildAccountServiceFlag);
-  token_service_flags.is_under_advanced_protection = std::ranges::contains(
-      service_flags, kAdvancedProtectionAccountServiceFlag);
-  return token_service_flags;
+  claims.service_flags = ParseServiceFlagsFromPayload(*decoded_payload);
+  if (const std::string* sub = decoded_payload->FindString(kSubjectKey);
+      sub && !sub->empty()) {
+    claims.gaia_id = GaiaId(*sub);
+  }
+  return claims;
 }
 
 }  // namespace gaia

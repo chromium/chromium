@@ -22,6 +22,7 @@
 #include "build/build_config.h"
 #include "google_apis/credentials_mode.h"
 #include "google_apis/gaia/gaia_auth_consumer.h"
+#include "google_apis/gaia/gaia_auth_test_util.h"
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -39,6 +40,7 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "url/gurl.h"
 
 using ::testing::_;
@@ -286,6 +288,80 @@ TEST_F(GaiaAuthFetcherTest, StartAuthCodeForOAuth2TokenExchangeSuccess) {
 
   auth.TestOnURLLoadCompleteInternal(net::OK, net::HTTP_OK,
                                      kGetTokenPairValidResponse);
+  EXPECT_FALSE(auth.HasPendingFetch());
+}
+
+TEST_F(GaiaAuthFetcherTest,
+       StartAuthCodeForOAuth2TokenExchangeWithIdTokenClaims) {
+  const GaiaId kExpectedGaiaId("1234567890");
+  const std::string response = absl::StrFormat(
+      R"({
+          "refresh_token": "rt1",
+          "access_token": "at1",
+          "expires_in": 3600,
+          "id_token": "%s"
+         })",
+      gaia::CreateFakeIdToken(kExpectedGaiaId));
+
+  MockGaiaConsumer consumer;
+  EXPECT_CALL(consumer,
+              OnClientOAuthSuccess(GaiaAuthConsumer::ClientOAuthResult(
+                  "rt1", "at1", 3600, /*is_under_advanced_protection=*/false,
+                  /*is_bound_to_key=*/false, kExpectedGaiaId)))
+      .Times(1);
+
+  TestGaiaAuthFetcher auth(&consumer, GetURLLoaderFactory());
+  auth.StartAuthCodeForOAuth2TokenExchange("auth_code");
+  auth.TestOnURLLoadCompleteInternal(net::OK, net::HTTP_OK, response);
+  EXPECT_FALSE(auth.HasPendingFetch());
+}
+
+TEST_F(GaiaAuthFetcherTest,
+       StartAuthCodeForOAuth2TokenExchangeWithAdvancedProtectionIdToken) {
+  const GaiaId kExpectedGaiaId("1234567890");
+  const std::string id_token =
+      "dummy-header." +
+      base::Base64UrlEncode(R"({"sub":"1234567890","services":["tia"]})",
+                            base::Base64UrlEncodePolicy::OMIT_PADDING) +
+      ".dummy-signature";
+  const std::string response = absl::StrFormat(
+      R"({
+          "refresh_token": "rt1",
+          "access_token": "at1",
+          "expires_in": 3600,
+          "id_token": "%s"
+         })",
+      id_token);
+
+  MockGaiaConsumer consumer;
+  EXPECT_CALL(consumer,
+              OnClientOAuthSuccess(GaiaAuthConsumer::ClientOAuthResult(
+                  "rt1", "at1", 3600, /*is_under_advanced_protection=*/true,
+                  /*is_bound_to_key=*/false, kExpectedGaiaId)))
+      .Times(1);
+
+  TestGaiaAuthFetcher auth(&consumer, GetURLLoaderFactory());
+  auth.StartAuthCodeForOAuth2TokenExchange("auth_code");
+  auth.TestOnURLLoadCompleteInternal(net::OK, net::HTTP_OK, response);
+  EXPECT_FALSE(auth.HasPendingFetch());
+}
+
+TEST_F(GaiaAuthFetcherTest,
+       StartAuthCodeForOAuth2TokenExchangeWithoutIdTokenClaims) {
+  constexpr char kResponseWithoutIdToken[] =
+      R"({"refresh_token":"rt1","access_token":"at1","expires_in":3600})";
+
+  MockGaiaConsumer consumer;
+  EXPECT_CALL(consumer,
+              OnClientOAuthSuccess(GaiaAuthConsumer::ClientOAuthResult(
+                  "rt1", "at1", 3600, /*is_under_advanced_protection=*/false,
+                  /*is_bound_to_key=*/false, std::nullopt)))
+      .Times(1);
+
+  TestGaiaAuthFetcher auth(&consumer, GetURLLoaderFactory());
+  auth.StartAuthCodeForOAuth2TokenExchange("auth_code");
+  auth.TestOnURLLoadCompleteInternal(net::OK, net::HTTP_OK,
+                                     kResponseWithoutIdToken);
   EXPECT_FALSE(auth.HasPendingFetch());
 }
 
