@@ -28,6 +28,7 @@ import org.chromium.url.GURL;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Implements a fake Contextual Search server, for testing purposes. TODO(donnd): rename this class
@@ -52,10 +53,10 @@ class ContextualSearchFakeServer
 
     private FakeResolveSearch mActiveResolveSearch;
 
-    private String mLoadedUrl;
-    private int mLoadedUrlCount;
+    private volatile String mLoadedUrl;
+    private final AtomicInteger mLoadedUrlCount = new AtomicInteger();
 
-    private String mSearchTermRequested;
+    private volatile String mSearchTermRequested;
     private boolean mIsExactResolve;
     private ContextualSearchContext mSearchContext;
 
@@ -211,8 +212,8 @@ class ContextualSearchFakeServer
     public class FakeResolveSearch extends FakeSearch {
         protected final ResolvedSearchTerm mResolvedSearchTerm;
 
-        boolean mDidStartResolution;
-        boolean mDidFinishResolution;
+        volatile boolean mDidStartResolution;
+        volatile boolean mDidFinishResolution;
 
         /**
          * @param nodeId The id of the node where the touch event will be simulated.
@@ -419,7 +420,7 @@ class ContextualSearchFakeServer
         @Override
         public void loadUrl(String url, boolean shouldLoadImmediately) {
             mLoadedUrl = url;
-            mLoadedUrlCount++;
+            mLoadedUrlCount.incrementAndGet();
 
             super.loadUrl(url, shouldLoadImmediately);
             mContentsObserver = new ContentsObserver(getWebContents());
@@ -483,7 +484,7 @@ class ContextualSearchFakeServer
      */
     @VisibleForTesting
     int getLoadedUrlCount() {
-        return mLoadedUrlCount;
+        return mLoadedUrlCount.get();
     }
 
     /**
@@ -499,7 +500,7 @@ class ContextualSearchFakeServer
     void reset() {
         mLoadedUrl = null;
         mSearchTermRequested = null;
-        mLoadedUrlCount = 0;
+        mLoadedUrlCount.set(0);
         mIsExactResolve = false;
         mSearchContext = null;
         mExpectedFakeResolveSearch = null;

@@ -131,14 +131,13 @@ public class ContextualSearchCriticalTest extends ContextualSearchInstrumentatio
     @SmallTest
     @Feature({"ContextualSearch"})
     // Previously disabled: crbug.com/40540137
-    @DisabledTest(message = "crbug.com/377363763")
     public void testSearchTermResolutionError() throws Exception {
         simulateSlowResolveSearch("states");
         assertSearchTermRequested();
         fakeResponse(false, 403, "", "", "", false);
         assertLoadedNoUrl();
         expandPanelAndAssert();
-        assertLoadedNormalPriorityUrl();
+        waitForNormalPriorityUrlLoaded();
     }
 
     // ============================================================================================

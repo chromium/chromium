@@ -327,7 +327,7 @@ public class ContextualSearchInstrumentationBase {
     protected static final String RELATED_SEARCHES_NODE = "intelligence";
 
     private static final String TAG = "CSIBase";
-    private static final int TEST_TIMEOUT = 1500;
+    private static final long TEST_TIMEOUT = CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL_LONG;
     private static final int TEST_EXPECTED_FAILURE_TIMEOUT = 1000;
 
     private static final int PANEL_INTERACTION_RETRY_DELAY_MS = 200;
@@ -1061,10 +1061,14 @@ public class ContextualSearchInstrumentationBase {
     protected void waitForNormalPriorityUrlLoaded() {
         CriteriaHelper.pollInstrumentationThread(
                 () -> {
-                    Criteria.checkThat(mFakeServer.getLoadedUrl(), Matchers.notNullValue());
+                    String loadedUrl = mFakeServer.getLoadedUrl();
+                    Criteria.checkThat(loadedUrl, Matchers.notNullValue());
                     Criteria.checkThat(
-                            mFakeServer.getLoadedUrl(),
-                            Matchers.containsString(NORMAL_PRIORITY_SEARCH_ENDPOINT));
+                            loadedUrl, Matchers.containsString(NORMAL_PRIORITY_SEARCH_ENDPOINT));
+                    Criteria.checkThat(
+                            loadedUrl,
+                            Matchers.not(
+                                    Matchers.containsString(CONTEXTUAL_SEARCH_PREFETCH_PARAM)));
                 },
                 TEST_TIMEOUT,
                 DEFAULT_POLLING_INTERVAL);
@@ -1316,13 +1320,15 @@ public class ContextualSearchInstrumentationBase {
                     if (mFakeServer.getContentsObserver() != null) {
                         mFakeServer.getContentsObserver().onVisibilityChanged(Visibility.VISIBLE);
                     }
-                    mPanel.animatePanelToState(
-                            PanelState.EXPANDED,
-                            StateChangeReason.UNKNOWN,
-                            PANEL_INTERACTION_RETRY_DELAY_MS);
                     float tapX = (mPanel.getOffsetX() + mPanel.getWidth()) / 2f;
                     float tapY = (mPanel.getOffsetY() + mPanel.getBarContainerHeight()) / 2f;
                     mPanel.handleBarClick(tapX, tapY);
+                    if (!mPanel.isExpanded() && !mPanel.isHeightAnimationRunning()) {
+                        mPanel.animatePanelToState(
+                                PanelState.EXPANDED,
+                                StateChangeReason.UNKNOWN,
+                                PANEL_INTERACTION_RETRY_DELAY_MS);
+                    }
                 });
     }
 
