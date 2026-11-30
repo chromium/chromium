@@ -234,6 +234,10 @@ class CaptivePortalServiceTest : public testing::Test,
     return service()->backoff_entry_->GetTimeUntilRelease();
   }
 
+  void ResetBackoffEntry(CaptivePortalResult result) {
+    service()->ResetBackoffEntry(result);
+  }
+
   void set_initial_backoff_no_portal(
       base::TimeDelta initial_backoff_no_portal) {
     service()->recheck_policy().initial_backoff_no_portal_ms =
@@ -469,6 +473,20 @@ TEST_F(CaptivePortalServiceTest, CaptivePortalPrefEnabledWhilePending) {
 TEST_F(CaptivePortalServiceTest, CaptivePortalDisableForTests) {
   Initialize(CaptivePortalService::DISABLED_FOR_TESTING);
   RunDisabledTest(0);
+}
+
+TEST_F(CaptivePortalServiceTest, CaptivePortalDisableForTestsNoBackoff) {
+  Initialize(CaptivePortalService::DISABLED_FOR_TESTING);
+  set_initial_backoff_portal(base::Seconds(100));
+  ResetBackoffEntry(RESULT_INTERNET_CONNECTED);
+  for (int i = 0; i < 3; ++i) {
+    RunDisabledTest(0);
+  }
+  EnableCaptivePortalDetectionPreference(false);
+  RunDisabledTest(0);
+  EnableCaptivePortalDetectionPreference(true);
+  RunDisabledTest(0);
+  EXPECT_EQ(base::TimeDelta(), GetTimeUntilNextRequest());
 }
 
 // Checks that jitter gives us values in the correct range.

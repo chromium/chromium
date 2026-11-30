@@ -49,7 +49,7 @@ class CaptivePortalService : public KeyedService {
  public:
   enum TestingState {
     NOT_TESTING,
-    DISABLED_FOR_TESTING,        // The service is always disabled.
+    DISABLED_FOR_TESTING,        // Always disabled, without throttling.
     IGNORE_REQUESTS_FOR_TESTING  // Disables actual portal checks.
   };
 

@@ -108,6 +108,9 @@ void CaptivePortalService::DetectCaptivePortal() {
     return;
 
   base::TimeDelta time_until_next_check = backoff_entry_->GetTimeUntilRelease();
+  if (testing_state_ == DISABLED_FOR_TESTING) {
+    CHECK_EQ(time_until_next_check, base::TimeDelta());
+  }
 
   // Start asynchronously.
   state_ = STATE_TIMER_RUNNING;
@@ -126,12 +129,16 @@ void CaptivePortalService::DetectCaptivePortalInternal() {
 
   // When not enabled, just claim there's an Internet connection.
   if (!enabled_) {
-    // Count this as a success, so the backoff entry won't apply exponential
-    // backoff, but will apply the standard delay.
-    backoff_entry_->InformOfRequest(true);
+    if (testing_state_ != DISABLED_FOR_TESTING) {
+      // Count this as a success, so the backoff entry won't apply exponential
+      // backoff, but will apply the standard delay.
+      backoff_entry_->InformOfRequest(true);
+    }
     OnResult(RESULT_INTERNET_CONNECTED, GURL());
     return;
   }
+
+  CHECK_NE(testing_state_, DISABLED_FOR_TESTING);
 
   net::NetworkTrafficAnnotationTag traffic_annotation =
       net::DefineNetworkTrafficAnnotation("captive_portal_service", R"(
