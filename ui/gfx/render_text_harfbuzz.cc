@@ -195,6 +195,48 @@ bool RunRequestsTextPresentation(std::u16string_view text) {
   return text.find(kVariationSelector15) != std::u16string_view::npos;
 }
 
+constexpr char16_t kZeroWidthJoiner = 0x200D;
+constexpr char16_t kCombiningEnclosingCircleBackslash = 0x20E0;
+
+// Returns true if `text` contains a bare text-default emoji: a codepoint with
+// the Unicode `Emoji` property but not `Emoji_Presentation` (e.g. U+2764 HEAVY
+// BLACK HEART or U+2600 BLACK SUN WITH RAYS) in a run that nothing gives emoji
+// presentation. Per Unicode UTS #51 such codepoints default to text
+// presentation. To stay aligned with Blink's emoji segmentation (see
+// third_party/emoji-segmenter), the run doesn't qualify if it contains:
+//   * VS-15, VS-16 or an `Emoji_Presentation=Yes` codepoint, which the other
+//     passes in ShapeRuns handle (see RunRequestsTextPresentation and
+//     RunRequestsEmojiPresentation);
+//   * an `Emoji_Modifier_Base` codepoint (e.g. U+270C VICTORY HAND), which
+//     Blink presents as emoji even on its own;
+//   * U+200D ZERO WIDTH JOINER or U+20E0 COMBINING ENCLOSING CIRCLE BACKSLASH,
+//     because Blink presents emoji ZWJ sequences and emoji followed by U+20E0
+//     as emoji.
+// Keycap bases (0-9, '#' and '*') have the `Emoji` property only so that they
+// can form keycap sequences, so on their own they don't count.
+bool RunHasBareTextDefaultEmoji(std::u16string_view text) {
+  if (RunRequestsEmojiPresentation(text) || RunRequestsTextPresentation(text)) {
+    return false;
+  }
+  bool has_text_default_emoji = false;
+  for (base::i18n::UTF16CharIterator iter(text); !iter.end(); iter.Advance()) {
+    const UChar32 codepoint = iter.get();
+    if (codepoint == kZeroWidthJoiner ||
+        codepoint == kCombiningEnclosingCircleBackslash ||
+        u_hasBinaryProperty(codepoint, UCHAR_EMOJI_MODIFIER_BASE)) {
+      return false;
+    }
+    // Since RunRequestsEmojiPresentation() returned false, any `Emoji`
+    // codepoint here is text-default.
+    if (u_hasBinaryProperty(codepoint, UCHAR_EMOJI) &&
+        !base::IsAsciiDigit(codepoint) && codepoint != '#' &&
+        codepoint != '*') {
+      has_text_default_emoji = true;
+    }
+  }
+  return has_text_default_emoji;
+}
+
 // Returns true if `typeface` provides color emoji glyphs. Mirrors the table
 // set used by Blink's ColorTableLookup so native UI behavior stays aligned
 // with Web content.
@@ -231,6 +273,12 @@ const char* GetPlatformColorEmojiFontName() {
 // pre-pass mirrors that behavior. Other platforms currently find an
 // appropriate monochrome fallback after skipping their color emoji fonts, so
 // they do not need a hard-coded text-emoji family here.
+//
+// On Windows the same family is also tried, before DirectWrite fallback, for
+// bare text-default emoji that the primary fonts don't cover (see
+// RunHasBareTextDefaultEmoji): DirectWrite returns Segoe UI Emoji for many of
+// those, whereas Blink prefers Segoe UI Symbol. Other platforms still use the
+// OS fallback for them.
 const char* GetPlatformTextEmojiFontName() {
 #if BUILDFLAG(IS_WIN)
   return "Segoe UI Symbol";
@@ -2394,9 +2442,10 @@ bool RenderTextHarfBuzz::ShapeRuns(
   base::flat_set<SkTypefaceID> fallback_fonts_already_tried;
   std::vector<Font> fallback_font_candidates;
 
-  // Helper to run an emoji presentation pre-pass (VS-15 text presentation or
-  // VS-16 color emoji presentation) on matching runs before primary/fallback
-  // shaping. Keeps run order stable and removes only fully shaped runs.
+  // Helper to run an emoji presentation pass on matching runs with a platform
+  // emoji font: the VS-15 text presentation and VS-16 color emoji presentation
+  // pre-passes before primary shaping, and the bare text-default emoji pass
+  // after it. Keeps run order stable and removes only fully shaped runs.
   auto try_emoji_prepass = [&](const char* emoji_font_name,
                                bool require_color_emoji, auto&& predicate) {
     if (!emoji_font_name) {
@@ -2503,6 +2552,27 @@ bool RenderTextHarfBuzz::ShapeRuns(
       return true;
     }
   }
+
+  // Pass for bare text-default emoji runs that the primary fonts couldn't
+  // shape.
+  //
+  // Codepoints with the Unicode `Emoji` property but not `Emoji_Presentation`
+  // (e.g. U+2764 HEAVY BLACK HEART) default to text presentation per Unicode
+  // UTS #51 when no variation selector follows. Blink honors that: it treats
+  // them as FontFallbackPriority::kEmojiText during system fallback (see
+  // FontCache::PlatformFallbackFontForCharacter) and prefers a monochrome
+  // font, Segoe UI Symbol on Windows. DirectWrite fallback (GetFallbackFont
+  // below) returns Segoe UI Emoji for many of them instead, so without this
+  // pass the same string renders in color in native UI but monochrome in Web
+  // content.
+  //
+  // Like Blink, this only runs after the primary fonts, so a primary font
+  // glyph still wins. Runs that the text-emoji font can't fully shape fall
+  // through to the regular fallback pipeline below. If this resolves every
+  // remaining run, the worklist below is a no-op and the shaping is recorded
+  // as ShapeRunFallback::FALLBACK.
+  try_emoji_prepass(GetPlatformTextEmojiFontName(),
+                    /*require_color_emoji=*/false, RunHasBareTextDefaultEmoji);
 
   const Font& primary_font = font_list().GetPrimaryFont();
 

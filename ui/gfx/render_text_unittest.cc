@@ -7354,6 +7354,58 @@ TEST_F(RenderTextTest, HarfBuzz_MixedEmojiAndVS15RunsInSameBatch) {
 #endif
 }
 
+// Verifies that bare text-default emoji (`Emoji` but not `Emoji_Presentation`,
+// with no variation selector) get text presentation like in Blink, while the
+// same codepoints followed by VS-16 still get emoji presentation. On Windows,
+// DirectWrite fallback returns Segoe UI Emoji for codepoints the primary font
+// lacks, so ShapeRuns tries the platform text-emoji font (Segoe UI Symbol)
+// first. Other platforms still use the OS fallback for bare text-default
+// emoji. See crbug.com/520656242.
+TEST_F(RenderTextTest, HarfBuzz_BareTextDefaultEmojiPrefersTextPresentation) {
+  RenderTextHarfBuzz* render_text = GetRenderText();
+
+  // U+2764 HEAVY BLACK HEART: shown bare in the omnibox for URLs containing
+  //   U+2764 U+FE0F, since URL formatting keeps the VS-16 percent-escaped.
+  // U+2600 BLACK SUN WITH RAYS: BMP, routinely colored by platform font
+  //   fallback.
+  for (const char16_t* sequence : {u"\u2764", u"\u2600"}) {
+    SCOPED_TRACE(sequence);
+    render_text->SetText(sequence);
+    render_text->SetDisplayRect(Rect(1000, 50));
+    const internal::TextRunList* run_list = GetHarfBuzzRunList();
+    ASSERT_EQ(1U, run_list->size());
+    const internal::TextRunHarfBuzz* run = run_list->runs()[0].get();
+    EXPECT_GT(run->shape.glyph_count, 0U);
+#if BUILDFLAG(IS_WIN)
+    EXPECT_EQ(0U, run->CountMissingGlyphs());
+    EXPECT_FALSE(
+        TypefaceMayRenderColorEmojiForTest(run->font_params.skia_face.get()))
+        << "Bare text-default emoji was shaped with a color-emoji typeface";
+
+    // An explicit VS-16 still requests emoji presentation.
+    render_text->SetText(std::u16string(sequence) + u"\uFE0F");
+    run_list = GetHarfBuzzRunList();
+    ASSERT_EQ(1U, run_list->size());
+    run = run_list->runs()[0].get();
+    EXPECT_EQ(0U, run->CountMissingGlyphs());
+    EXPECT_TRUE(
+        TypefaceMayRenderColorEmojiForTest(run->font_params.skia_face.get()))
+        << "VS-16 run was not shaped with a color-emoji typeface";
+#endif
+  }
+
+#if BUILDFLAG(IS_WIN)
+  // A text-default emoji that the primary font covers, U+00A9 COPYRIGHT SIGN,
+  // keeps using the primary font: like in Blink, the text-emoji font is only a
+  // fallback.
+  render_text->SetText(u"\u00A9");
+  const internal::TextRunList* run_list = GetHarfBuzzRunList();
+  ASSERT_EQ(1U, run_list->size());
+  EXPECT_EQ(render_text->font_list().GetPrimaryFont().GetFontName(),
+            run_list->runs()[0]->font_params.font.GetFontName());
+#endif
+}
+
 TEST_F(RenderTextTest, HarfBuzz_OrphanedVariationSelector) {
   RenderTextHarfBuzz* render_text = GetRenderText();
 
