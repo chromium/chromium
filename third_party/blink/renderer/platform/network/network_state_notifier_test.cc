@@ -1174,4 +1174,59 @@ TEST_F(NetworkStateNotifierTest, RemoveObserverWhileNotifying) {
   observer->task_runner_ = nullptr;
 }
 
+TEST_F(NetworkStateNotifierTest, ScopedStateRestoresStateAndOverrides) {
+  SetOnLine(true);
+  SetConnection(kWebConnectionTypeWifi, 10.0,
+                WebEffectiveConnectionType::kType4G, base::Milliseconds(50),
+                base::Milliseconds(25), 75.0, SaveData::kOff);
+
+  StateObserver observer;
+  std::unique_ptr<NetworkStateNotifier::NetworkStateObserverHandle>
+      connection_handle = notifier_.AddConnectionObserver(
+          observer.GetObserver(), GetTaskRunner());
+  std::unique_ptr<NetworkStateNotifier::NetworkStateObserverHandle>
+      online_handle =
+          notifier_.AddOnLineObserver(observer.GetObserver(), GetTaskRunner());
+
+  {
+    ScopedNetworkStateNotifierStateForTesting scoped_state(notifier_);
+    notifier_.SetOnLine(false);
+    notifier_.SetWebConnection(kWebConnectionTypeCellular3G, 1.5);
+    notifier_.SetNetworkQuality(WebEffectiveConnectionType::kType2G,
+                                base::Milliseconds(1800),
+                                base::Milliseconds(900), 100);
+    notifier_.SetNetworkQualityWebHoldback(
+        WebEffectiveConnectionType::kTypeSlow2G);
+    notifier_.SetSaveDataEnabled(true);
+    notifier_.SetSaveDataEnabledOverride(true);
+    notifier_.SetNetworkConnectionInfoOverride(
+        false, kWebConnectionTypeCellular2G,
+        WebEffectiveConnectionType::kTypeSlow2G, 3600, 0.05);
+    RunPendingTasks();
+  }
+
+  // Destruction should not notify observers.
+  const int callbacks_before_drain = observer.CallbackCount();
+  RunPendingTasks();
+  EXPECT_EQ(callbacks_before_drain, observer.CallbackCount());
+
+  // State and overrides should be restored to the pre-scope values.
+  EXPECT_TRUE(notifier_.OnLine());
+  EXPECT_EQ(kWebConnectionTypeWifi, notifier_.ConnectionType());
+  EXPECT_EQ(10.0, notifier_.MaxBandwidth());
+  EXPECT_EQ(WebEffectiveConnectionType::kType4G, notifier_.EffectiveType());
+  EXPECT_EQ(base::Milliseconds(50), notifier_.HttpRtt());
+  EXPECT_EQ(base::Milliseconds(25), notifier_.TransportRtt());
+  EXPECT_EQ(75.0, notifier_.DownlinkThroughputMbps());
+  EXPECT_FALSE(notifier_.SaveDataEnabled());
+  EXPECT_EQ(std::nullopt, notifier_.GetWebHoldbackEffectiveType());
+
+  // Override fields themselves should also be restored (not just
+  // has_override_).
+  notifier_.SetSaveDataEnabledOverride(false);
+  EXPECT_EQ(kWebConnectionTypeOther, notifier_.ConnectionType());
+  EXPECT_EQ(WebEffectiveConnectionType::kTypeUnknown,
+            notifier_.EffectiveType());
+}
+
 }  // namespace blink

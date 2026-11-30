@@ -9,6 +9,7 @@
 #include "third_party/blink/renderer/platform/fonts/font_cache.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/loader/fetch/memory_cache.h"
+#include "third_party/blink/renderer/platform/network/network_state_notifier.h"
 #include "third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.h"
 #include "third_party/blink/renderer/platform/scheduler/public/main_thread_scheduler.h"
 #include "third_party/blink/renderer/platform/wtf/wtf.h"
@@ -39,6 +40,12 @@ TaskEnvironment::~TaskEnvironment() {
   // GC destroys any `SimpleFontData` before the isolate is torn down.
   FontCache::Get().Invalidate();
 
+  // Restore process-global NetworkStateNotifier state (such as save-data or
+  // connection overrides) to its pre-test snapshot so tests cannot pollute
+  // subsequent tests in the same batch while preserving process-level test
+  // harness initialization.
+  network_state_restorer_.reset();
+
   main_thread_overrider_.reset();
   main_thread_isolate_.reset();
   scheduler_->Shutdown();
@@ -48,6 +55,9 @@ TaskEnvironment::TaskEnvironment(
     base::test::TaskEnvironment&& scoped_task_environment)
     : base::test::TaskEnvironment(std::move(scoped_task_environment)) {
   CHECK(IsMainThread());
+  network_state_restorer_ =
+      std::make_unique<ScopedNetworkStateNotifierStateForTesting>(
+          GetNetworkStateNotifier());
   scheduler_ =
       std::make_unique<scheduler::MainThreadSchedulerImpl>(sequence_manager());
   DeferredInitFromSubclass(scheduler_->DefaultTaskQueue()->GetTaskQueue());

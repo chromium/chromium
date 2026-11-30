@@ -504,4 +504,23 @@ void NetworkStateNotifier::GetMetricsWithWebHoldback(
   *save_data = state.save_data;
 }
 
+ScopedNetworkStateNotifierStateForTesting::
+    ScopedNetworkStateNotifierStateForTesting(NetworkStateNotifier& notifier)
+    : notifier_(notifier) {
+  DCHECK(IsMainThread());
+  base::AutoLock locker(notifier_->lock_);
+  saved_state_ = notifier_->state_;
+  saved_has_override_ = notifier_->has_override_;
+  saved_override_ = notifier_->override_;
+}
+
+ScopedNetworkStateNotifierStateForTesting::
+    ~ScopedNetworkStateNotifierStateForTesting() {
+  DCHECK(IsMainThread());
+  base::AutoLock locker(notifier_->lock_);
+  notifier_->state_ = saved_state_;
+  notifier_->has_override_ = saved_has_override_;
+  notifier_->override_ = saved_override_;
+}
+
 }  // namespace blink

@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_TESTING_TASK_ENVIRONMENT_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_TESTING_TASK_ENVIRONMENT_H_
 
+#include <memory>
 #include <optional>
 
 #include "base/test/task_environment.h"
@@ -12,6 +13,10 @@
 #include "third_party/blink/renderer/platform/testing/main_thread_isolate.h"
 #include "third_party/blink/renderer/platform/testing/scoped_main_thread_overrider.h"
 #include "v8/include/v8-forward.h"
+
+namespace blink {
+class ScopedNetworkStateNotifierStateForTesting;
+}
 
 namespace blink::scheduler {
 class MainThreadSchedulerImpl;
@@ -62,6 +67,8 @@ class TaskEnvironment : public base::test::TaskEnvironment {
   std::unique_ptr<scheduler::MainThreadSchedulerImpl> scheduler_;
   std::optional<MainThreadIsolate> main_thread_isolate_;
   std::optional<ScopedMainThreadOverrider> main_thread_overrider_;
+  std::unique_ptr<ScopedNetworkStateNotifierStateForTesting>
+      network_state_restorer_;
 };
 
 }  // namespace blink::test

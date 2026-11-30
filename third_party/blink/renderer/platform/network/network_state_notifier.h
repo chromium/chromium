@@ -30,6 +30,7 @@
 #include <optional>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/notreached.h"
 #include "base/rand_util.h"
 #include "base/synchronization/lock.h"
@@ -316,6 +317,7 @@ class PLATFORM_EXPORT NetworkStateNotifier {
 
  private:
   friend class NetworkStateObserverHandle;
+  friend class ScopedNetworkStateNotifierStateForTesting;
 
   // This helper scope issues required notifications when mutating the state if
   // something has changed.  It's only possible to mutate the state on the main
@@ -381,6 +383,29 @@ class PLATFORM_EXPORT NetworkStateNotifier {
 };
 
 PLATFORM_EXPORT NetworkStateNotifier& GetNetworkStateNotifier();
+
+// Snapshots a NetworkStateNotifier's state and overrides on construction and
+// restores them on destruction without notifying observers. Intended for test
+// teardown to prevent cross-test state pollution while preserving process-level
+// test harness initialization (e.g., TestBlinkWebUnitTestSupport).
+class PLATFORM_EXPORT ScopedNetworkStateNotifierStateForTesting {
+  USING_FAST_MALLOC(ScopedNetworkStateNotifierStateForTesting);
+
+ public:
+  explicit ScopedNetworkStateNotifierStateForTesting(
+      NetworkStateNotifier& notifier);
+  ScopedNetworkStateNotifierStateForTesting(
+      const ScopedNetworkStateNotifierStateForTesting&) = delete;
+  ScopedNetworkStateNotifierStateForTesting& operator=(
+      const ScopedNetworkStateNotifierStateForTesting&) = delete;
+  ~ScopedNetworkStateNotifierStateForTesting();
+
+ private:
+  const raw_ref<NetworkStateNotifier> notifier_;
+  NetworkStateNotifier::NetworkState saved_state_;
+  bool saved_has_override_ = false;
+  NetworkStateNotifier::NetworkState saved_override_;
+};
 
 }  // namespace blink
 
