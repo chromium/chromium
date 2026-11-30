@@ -31,7 +31,6 @@ static_library("optin") {
     "//components/prefs",
     "//components/session_manager/core",
     "//components/user_manager",
-    "//third_party/nearby:presence_types",
     "//third_party/private_membership",
   ]
 

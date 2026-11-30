@@ -150,7 +150,6 @@ static_library("file_manager") {
     "//skia",
     "//storage/browser",
     "//storage/common",
-    "//third_party/nearby:presence_types",
     "//third_party/private_membership",
     "//ui/base/clipboard",
     "//ui/base/clipboard:file_info",

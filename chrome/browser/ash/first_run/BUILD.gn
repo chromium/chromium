@@ -35,7 +35,6 @@ static_library("first_run") {
     "//content/public/common",
     "//extensions/browser",
     "//extensions/common",
-    "//third_party/nearby:presence_types",
     "//third_party/private_membership",
     "//ui/display",
     "//ui/events",
