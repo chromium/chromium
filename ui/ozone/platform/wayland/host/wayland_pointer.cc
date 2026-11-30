@@ -104,6 +104,12 @@ void WaylandPointer::OnEnter(void* data,
   if (!window) {
     return;
   }
+  // Drag-and-drop can synthesize pointer focus before wl_pointer.enter. In
+  // that case the delegate will not change focus, so restore the cursor here
+  // using the new enter serial.
+  if (window->HasPointerFocus()) {
+    window->OnPointerFocusChanged(true);
+  }
   self->delegate_->OnPointerFocusChanged(
       window,
       gfx::PointF(static_cast<float>(wl_fixed_to_double(surface_x)),

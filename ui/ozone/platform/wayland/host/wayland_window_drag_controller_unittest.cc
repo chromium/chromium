@@ -19,7 +19,11 @@
 #include "base/test/mock_callback.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/cursor/cursor.h"
+#include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
+#include "ui/base/cursor/platform_cursor.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
 #include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/events/base_event_utils.h"
@@ -30,6 +34,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/native_ui_types.h"
+#include "ui/ozone/platform/wayland/host/wayland_cursor_factory.h"
 #include "ui/ozone/platform/wayland/host/wayland_cursor_position.h"
 #include "ui/ozone/platform/wayland/host/wayland_data_device.h"
 #include "ui/ozone/platform/wayland/host/wayland_data_device_manager.h"
@@ -62,6 +67,7 @@
 
 using testing::_;
 using testing::Mock;
+using testing::Ne;
 using testing::Return;
 using testing::Values;
 
@@ -1019,6 +1025,68 @@ TEST_P(WaylandWindowDragControllerTest, DragToOtherWindowSnapDragDrop_TOUCH) {
   SendDndDropAndFinished();
   SendTouchUp(0 /*touch id*/);
   EXPECT_FALSE(window_manager()->GetCurrentPointerOrTouchFocusedWindow());
+}
+
+// The cursor must be restored when wl_pointer.enter arrives after the drag
+// controller has already restored pointer focus via wl_data_device.enter.
+TEST_P(WaylandWindowDragControllerTest, RestoreCursorAfterDrag) {
+  SendPointerEnter(window_.get(), &delegate_);
+
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(16, 16);
+  bitmap.eraseColor(SK_ColorBLACK);
+  WaylandCursorFactory cursor_factory(connection_.get());
+  auto cursor = cursor_factory.CreateImageCursor(
+      mojom::CursorType::kCustom, bitmap, gfx::Point(5, 8), 1.0f);
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    EXPECT_CALL(*server->seat()->pointer(), SetCursor(Ne(nullptr), 5, 8));
+    // Send the drag enter explicitly, after the pointer has left the window.
+    server->data_device_manager()
+        ->data_device()
+        ->disable_auto_send_start_drag_events();
+  });
+  window_->SetCursor(cursor);
+  SendPointerPress(window_.get(), &delegate_, BTN_LEFT);
+  SendPointerMotion(window_.get(), &delegate_, {10, 10});
+
+  GetWaylandToplevelExtension(*window_)->StartWindowDraggingSessionIfNeeded(
+      DragEventSource::kMouse, /*allow_system_drag=*/false);
+  ASSERT_EQ(State::kAttached, drag_controller_state());
+  SendPointerLeave(window_.get(), &delegate_);
+  ASSERT_FALSE(window_->HasPointerFocus());
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    auto* pointer = server->seat()->pointer();
+    Mock::VerifyAndClearExpectations(pointer);
+    // Pointer leave invalidated the enter serial, so the cursor cannot be set
+    // until a new wl_pointer.enter arrives.
+    EXPECT_CALL(*pointer, SetCursor(_, _, _)).Times(0);
+  });
+
+  EXPECT_CALL(delegate_, DispatchEvent(_)).Times(1);
+  SendDndEnter(window_.get(), {10, 10});
+  ASSERT_TRUE(window_->HasPointerFocus());
+
+  EXPECT_CALL(delegate_, DispatchEvent(_)).Times(1);
+  SendDndMotionForWindowDrag({20, 10});
+  EXPECT_CALL(delegate_, DispatchEvent(_)).Times(1);
+  SendDndDropAndFinished();
+  ASSERT_EQ(State::kIdle, drag_controller_state());
+  ASSERT_TRUE(window_->HasPointerFocus());
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    auto* pointer = server->seat()->pointer();
+    Mock::VerifyAndClearExpectations(pointer);
+    EXPECT_CALL(*pointer, SetCursor(Ne(nullptr), 5, 8));
+  });
+
+  // The real enter must restore the cursor without another mouse movement or
+  // an explicit SetCursor call, even though the focused window is unchanged.
+  SendPointerEnter(window_.get(), &delegate_);
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    Mock::VerifyAndClearExpectations(server->seat()->pointer());
+  });
 }
 
 // Verifies wl_data_device::leave events are properly handled and propagated
