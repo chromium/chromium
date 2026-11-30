@@ -94,6 +94,7 @@ std::vector<uint8_t> Sign(SignatureKind kind,
                           const crypto::keypair::PrivateKey& key,
                           base::span<const uint8_t> data) {
   CHECK(CanUseKeyForSignatureKind(kind, key.key(), kOneShot));
+  OpenSSLErrStackTracer err_tracer(FROM_HERE);
 
   const EVP_MD* const md = DigestForSignatureKind(kind);
   EVP_PKEY_CTX* pkctx;
@@ -116,6 +117,7 @@ bool Verify(SignatureKind kind,
             base::span<const uint8_t> data,
             base::span<const uint8_t> signature) {
   CHECK(CanUseKeyForSignatureKind(kind, key.key(), kOneShot));
+  OpenSSLErrStackTracer err_tracer(FROM_HERE);
 
   const EVP_MD* const md = DigestForSignatureKind(kind);
   EVP_PKEY_CTX* pkctx;
@@ -145,6 +147,7 @@ Signer::~Signer() = default;
 
 void Signer::Update(base::span<const uint8_t> data) {
   CHECK(sign_context_);
+  OpenSSLErrStackTracer err_tracer(FROM_HERE);
   CHECK(EVP_DigestSignUpdate(sign_context_.get(), data.data(), data.size()));
 }
 

@@ -4,9 +4,14 @@
 
 #include "crypto/sign.h"
 
+#include <stdint.h>
+
+#include <array>
+
 #include "base/test/gtest_util.h"
 #include "crypto/test_support.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/boringssl/src/include/openssl/err.h"
 
 namespace {
 
@@ -455,6 +460,48 @@ TEST(Sign, VerifyRSAPSSKnownAnswer) {
   signature[0] ^= 1;
   EXPECT_FALSE(crypto::sign::Verify(SignatureKind::RSA_PSS_SHA256, *pub_key,
                                     kPSSMessage, signature));
+}
+
+TEST(Sign, VerifyFailureClearsErrorStack) {
+  constexpr std::array<uint8_t, 4> kData = {1, 2, 3, 4};
+  constexpr std::array<uint8_t, 8> kBadSig = {0, 1, 2, 3, 4, 5, 6, 7};
+
+  auto check_clears_errors = [&](const PublicKey& pub, SignatureKind kind,
+                                 bool check_streaming) {
+    ERR_clear_error();
+    EXPECT_FALSE(crypto::sign::Verify(kind, pub, kData, kBadSig));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+
+    EXPECT_FALSE(crypto::sign::Verify(kind, pub, kData, {}));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+
+    if (check_streaming) {
+      crypto::sign::Verifier verifier(kind, pub, kBadSig);
+      verifier.Update(kData);
+      EXPECT_FALSE(verifier.Finish());
+      EXPECT_EQ(ERR_peek_error(), 0u);
+    }
+  };
+
+  check_clears_errors(crypto::test::FixedRsa2048PublicKeyForTesting(),
+                      SignatureKind::RSA_PKCS1_SHA256, true);
+  check_clears_errors(crypto::test::FixedRsa2048PublicKeyForTesting(),
+                      SignatureKind::RSA_PSS_SHA256, true);
+  check_clears_errors(crypto::test::FixedEcP256PublicKeyForTesting(),
+                      SignatureKind::ECDSA_SHA256, true);
+  check_clears_errors(crypto::test::FixedEd25519PublicKeyForTesting(),
+                      SignatureKind::ED25519, false);
+  check_clears_errors(crypto::test::FixedMldsa44PublicKeyForTesting(),
+                      SignatureKind::MLDSA_44, false);
+
+  constexpr std::array<uint8_t, 256> kBadRsaSig = {};
+  const PublicKey rsa_pub = crypto::test::FixedRsa2048PublicKeyForTesting();
+  for (SignatureKind kind :
+       {SignatureKind::RSA_PKCS1_SHA256, SignatureKind::RSA_PSS_SHA256}) {
+    ERR_clear_error();
+    EXPECT_FALSE(crypto::sign::Verify(kind, rsa_pub, kData, kBadRsaSig));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+  }
 }
 
 }  // namespace
