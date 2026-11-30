@@ -4,6 +4,7 @@
 package org.chromium.ui.display;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.mockito.Mockito.doReturn;
 
 import android.content.Context;
@@ -206,6 +207,32 @@ public class DisplayAndroidManagerTest {
                 "External Display absolute bounds incorrect after density update.",
                 new Rect(0, -1080, 1920, 0),
                 displayAndroidManager.mIdMap.get(externalDisplayId).getBounds());
+    }
+
+    @Test
+    @DisableFeatures({UiAndroidFeatures.ANDROID_USE_DISPLAY_TOPOLOGY})
+    public void testGetDisplayAndroidForRemovedDisplay() {
+        final DisplayAndroidManager displayAndroidManager = DisplayAndroidManager.getInstance();
+        final int externalDisplayId = ShadowDisplayManager.addDisplay("");
+        // A context on the display keeps returning this Display object after the display is gone.
+        final Display externalDisplay = mDisplayManager.getDisplay(externalDisplayId);
+        assertEquals(
+                externalDisplayId,
+                displayAndroidManager.getDisplayAndroid(externalDisplay).getDisplayId());
+
+        ShadowDisplayManager.removeDisplay(externalDisplayId);
+        ShadowLooper.idleMainLooper();
+        assertNull(
+                "The removed display should be unregistered",
+                displayAndroidManager.mIdMap.get(externalDisplayId));
+
+        assertEquals(
+                "A removed display should resolve to the primary display",
+                Display.DEFAULT_DISPLAY,
+                displayAndroidManager.getDisplayAndroid(externalDisplay).getDisplayId());
+        assertNull(
+                "A removed display should not be registered again",
+                displayAndroidManager.mIdMap.get(externalDisplayId));
     }
 
     @Test

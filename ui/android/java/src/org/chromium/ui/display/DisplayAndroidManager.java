@@ -339,6 +339,16 @@ public class DisplayAndroidManager {
 
             // 2. Only if it is STILL null, proceed to add
             if (displayAndroid == null) {
+                if (sdkDisplayId != mMainSdkDisplayId
+                        && getDisplayManager().getDisplay(sdkDisplayId) == null) {
+                    // The display has been removed. A context can still report it for a moment,
+                    // e.g. an activity whose configuration has already changed as the OS moves it
+                    // off the removed display. Don't add the display back; use the primary
+                    // display, where the OS moves such windows. The caller updates again once its
+                    // context reports the new display.
+                    DisplayAndroid primaryDisplay = mIdMap.get(mMainSdkDisplayId);
+                    if (primaryDisplay != null) return primaryDisplay;
+                }
                 displayAndroid = addDisplay(display, null);
             }
             return displayAndroid;
