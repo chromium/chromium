@@ -82,8 +82,7 @@ public class TabSwitcherActionMenuFacility extends Facility<CtaPageStation> {
      */
     public <T extends CtaPageStation> T selectCloseTabAndDisplayAnotherTab(
             BasePageStation.Builder<T> pageStationBuilder) {
-        return selectCloseTabTo()
-                .arriveAt(pageStationBuilder.initFrom(mHostStation).withIsSelectingTabs(1).build());
+        return selectCloseTabTo().reach(mHostStation.nextTabSelected(pageStationBuilder));
     }
 
     /**
