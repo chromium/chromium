@@ -10,8 +10,8 @@ export function getHtml(this: SettingsEmailIssuerIconElement) {
   return html`<!--_html_template_start_-->
 <img id="logo" is="cr-auto-img" static-encode clear-src
     auto-src="${this.sanitizedLogoUrl_}" alt="" @load="${this.onLogoLoad_}"
-    @error="${this.onLogoError_}" ?hidden="${!this.shouldShowLogo_()}">
-<site-favicon url="${this.issuerSite}" ?hidden="${this.shouldShowLogo_()}">
+    @error="${this.onLogoError_}" ?hidden="${!this.showLogo_}">
+<site-favicon url="${this.issuerSite}" ?hidden="${this.showLogo_}">
 </site-favicon>
 <!--_html_template_end_-->`;
 }

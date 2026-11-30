@@ -405,6 +405,10 @@ suite('ContactInfoPageUiTest', function() {
       },
     });
 
+    const emailList = page.shadowRoot.querySelector('#emailList');
+    assertTrue(!!emailList);
+    assertEquals('list', emailList.getAttribute('role'));
+
     const menuButtons =
         page.shadowRoot.querySelectorAll<HTMLElement>('.email-menu');
     assertEquals(3, menuButtons.length);
@@ -412,6 +416,9 @@ suite('ContactInfoPageUiTest', function() {
     const button0 = menuButtons[0]!;
     const button1 = menuButtons[1]!;
     const button2 = menuButtons[2]!;
+    assertEquals(
+        loadTimeData.getStringF('moreActionsFor', 'test1@example.com'),
+        button0.title);
 
     const item0 = button0.parentElement;
     const item1 = button1.parentElement;
@@ -419,6 +426,7 @@ suite('ContactInfoPageUiTest', function() {
     assertTrue(!!item0);
     assertTrue(!!item1);
     assertTrue(!!item2);
+    assertEquals('listitem', item0.getAttribute('role'));
 
     const start0 = item0.querySelector('.start');
     assertTrue(!!start0);
@@ -515,6 +523,28 @@ suite('ContactInfoPageUiTest', function() {
     const newStart0 = newItem0.querySelector('.start');
     assertTrue(!!newStart0);
     assertEquals('test2@example.com', newStart0.textContent.trim());
+  });
+
+  test('EmailMenuTitleEscapesHtml', async function() {
+    loadTimeData.overrideValues({emailVerificationProtocolEnabled: true});
+
+    const email = 'a&copy<tag>@example.com';
+    const page = await createContactInfoPage([], {
+      profile_enabled: {value: true},
+      email_verification_enabled: {value: true},
+      email_verification_state: {
+        type: chrome.settingsPrivate.PrefType.DICTIONARY,
+        value: {
+          [email]: {allowed: true, issuer_site: 'https://example.com'},
+        },
+      },
+    });
+
+    const menuButton =
+        page.shadowRoot.querySelector<HTMLElement>('.email-menu');
+    assertTrue(!!menuButton);
+    assertEquals(
+        loadTimeData.getStringF('moreActionsFor', email), menuButton.title);
   });
 
   test('EmailIssuerIconLogoChange', async function() {

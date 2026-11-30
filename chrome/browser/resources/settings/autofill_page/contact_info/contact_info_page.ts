@@ -559,6 +559,10 @@ export class SettingsContactInfoPageElement extends
     return this.getEmailVerificationStateEntry_(email)?.issuer_logo_url || '';
   }
 
+  protected getEmailMoreActionsTitle_(email: string): string {
+    return this.i18n('moreActionsFor', htmlEscape(email));
+  }
+
   private getEmailVerificationStateEntry_(email: string):
       EmailVerificationStateEntry|undefined {
     return this.emailVerificationStatePref_?.value?.[email];

@@ -65,7 +65,7 @@ export class SettingsEmailIssuerIconElement extends CrLitElement {
   accessor issuerSite: string = '';
   accessor logoUrl: string = '';
   protected accessor sanitizedLogoUrl_: string = '';
-  private accessor showLogo_: boolean = false;
+  protected accessor showLogo_: boolean = false;
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
@@ -77,10 +77,6 @@ export class SettingsEmailIssuerIconElement extends CrLitElement {
         this.showLogo_ = false;
       }
     }
-  }
-
-  protected shouldShowLogo_(): boolean {
-    return this.showLogo_ && Boolean(this.sanitizedLogoUrl_);
   }
 
   protected onLogoLoad_() {
