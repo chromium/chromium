@@ -102,25 +102,7 @@ class COMPONENT_EXPORT(VARIATIONS) VariationsLayers {
       const ProcessedStudy& processed_study,
       const EntropyProviders& entropy_providers) const;
 
-  // Creates an instance with `member_id` forced active in `layer_id` if both
-  // are valid in `seed`. Intended only for manual QA and developer testing.
-  static VariationsLayers CreateWithPinnedLayerMember(
-      const VariationsSeed& seed,
-      const EntropyProviders& entropy_providers,
-      uint32_t layer_id,
-      uint32_t member_id);
-
-  // Returns whether `layer_member_reference` targets the member replaced by
-  // a pinned layer member.
-  bool IsReferencingDisplacedLayerMember(
-      const LayerMemberReference& layer_member_reference) const;
-
  private:
-  struct LayerMemberKey {
-    uint32_t layer_id = 0;
-    uint32_t member_id = 0;
-  };
-
   struct LayerInfo {
     // Which layer member is active in the layer.
     uint32_t active_member_id;
@@ -133,13 +115,8 @@ class COMPONENT_EXPORT(VARIATIONS) VariationsLayers {
     NormalizedMurmurHashEntropyProvider remainder_entropy;
   };
 
-  VariationsLayers(const VariationsSeed& seed,
-                   const EntropyProviders& entropy_providers,
-                   std::optional<LayerMemberKey> pinned_member);
-
   void ConstructLayer(const EntropyProviders& entropy_providers,
-                      const Layer& layer_proto,
-                      std::optional<LayerMemberKey> pinned_member);
+                      const Layer& layer_proto);
 
   // Finds the layer with the given `layer_id`. Returns nullptr if there isn't a
   // layer with this id or the layer is invalid.
@@ -157,8 +134,6 @@ class COMPONENT_EXPORT(VARIATIONS) VariationsLayers {
 
   NormalizedMurmurHashEntropyProvider nil_entropy_;
   std::map<uint32_t, LayerInfo> active_member_for_layer_;
-  // Natural member replaced by a pinned layer member, if any.
-  std::optional<LayerMemberKey> displaced_layer_member_;
 };
 
 }  // namespace variations
