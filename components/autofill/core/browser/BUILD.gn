@@ -1536,7 +1536,7 @@ static_library("browser") {
     "//components/consent_auditor",
     "//components/device_reauth",
     "//components/facilitated_payments/core/features",
-    "//components/feature_engagement",
+    "//components/feature_engagement/public",
     "//components/google/core/common",
     "//components/history/core/browser",
     "//components/image_fetcher/core",
@@ -1606,7 +1606,6 @@ static_library("browser") {
     deps += [
       "//components/autofill/android:main_autofill_jni_headers",
       "//components/autofill/android:payments_jni_headers",
-      "//components/messages/android:feature_flags",
       "//components/resources:android_resources",
     ]
   }
@@ -1947,7 +1946,7 @@ static_library("test_support") {
     "//components/consent_auditor:test_support",
     "//components/device_reauth",
     "//components/device_reauth:test_support",
-    "//components/feature_engagement",
+    "//components/feature_engagement/public",
     "//components/leveldb_proto",
     "//components/metrics",
     "//components/optimization_guide/proto:optimization_guide_proto",
@@ -2460,7 +2459,7 @@ source_set("unit_tests") {
     "//components/device_reauth",
     "//components/device_reauth:test_support",
     "//components/facilitated_payments/core/features",
-    "//components/feature_engagement",
+    "//components/feature_engagement/public",
     "//components/history/core/browser",
     "//components/image_fetcher/core",
     "//components/image_fetcher/core:test_support",
