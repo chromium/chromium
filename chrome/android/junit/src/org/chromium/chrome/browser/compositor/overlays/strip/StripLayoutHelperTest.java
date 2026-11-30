@@ -7285,6 +7285,37 @@ public class StripLayoutHelperTest {
     }
 
     @Test
+    public void testKeyboardShortcut_MoveSelectedStripView_ButtonFocused_ReturnsFalse() {
+        initializeTest(/* tabIndex= */ 0);
+        mStripLayoutHelper.onTabStateInitialized();
+        mStripLayoutHelper.getNewTabButton().setKeyboardFocused(true);
+
+        assertFalse(
+                "Should not reorder when a button is keyboard focused.",
+                mStripLayoutHelper.moveSelectedStripView(/* toLeft= */ true));
+    }
+
+    @Test
+    public void testKeyboardShortcut_MoveSelectedStripView_UninitializedOrDying_ReturnsFalse() {
+        mStripLayoutHelper = createStripLayoutHelper(/* rtl= */ false, /* incognito= */ false);
+        mStripLayoutHelper.setTabModelStartupInfo(5, 2, false);
+        mStripLayoutHelper.getStripLayoutTabsForTesting()[0].setKeyboardFocused(true);
+        assertFalse(
+                "Should not reorder before tab model and tab state are initialized.",
+                mStripLayoutHelper.moveSelectedStripView(/* toLeft= */ true));
+
+        initializeTest(/* tabIndex= */ 0);
+        groupTabs(0, 2, TAB_GROUP_ID_1);
+        StripLayoutView[] views = mStripLayoutHelper.getStripLayoutViewsForTesting();
+        StripLayoutGroupTitle groupTitle = (StripLayoutGroupTitle) views[0];
+        groupTitle.setKeyboardFocused(true);
+        groupTitle.setIsDying(true);
+        assertFalse(
+                "Should not reorder a dying group title.",
+                mStripLayoutHelper.moveSelectedStripView(/* toLeft= */ true));
+    }
+
+    @Test
     @Feature("Pinned Tabs")
     public void testTabsDrawXAndWidth_PinnedTabs() {
         doTestTabsDrawXAndWidth_PinnedTabs(/* rtl= */ false);

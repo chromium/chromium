@@ -2799,8 +2799,14 @@ public class StripLayoutHelper
      * @return Whether the item was successfully reordered.
      */
     public boolean moveSelectedStripView(boolean toLeft) {
+        if (mModel == null || !mTabStateInitialized) return false;
         @Nullable StripLayoutView focusedView = getKeyboardFocusedView();
-        if (focusedView == null) return false;
+        if (focusedView == null || focusedView.isDying()) return false;
+        if (focusedView instanceof StripLayoutTab stripTab) {
+            if (stripTab.getTabId() == Tab.INVALID_TAB_ID) return false;
+        } else if (!(focusedView instanceof StripLayoutGroupTitle)) {
+            return false;
+        }
         mReorderDelegate.reorderViewInDirection(
                 mTabDelegate, mStripViews, mStripGroupTitles, mStripTabs, focusedView, toLeft);
         return true;
