@@ -235,7 +235,9 @@ void DecompressIfNeeded(std::string_view data, Buffer* output) {
   output->resize(GetDecompressedSize(codec, data));
   bool success =
       DecompressInto(codec, data, base::as_writable_byte_span(*output));
-  CHECK(success, base::NotFatalUntil::M163);
+  // TODO(crbug.com/589334683): CHECK-exclusion: Convert to a CHECK once we
+  // are confident it won't be triggered.
+  DCHECK(success);
 }
 
 }  // namespace
