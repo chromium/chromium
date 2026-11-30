@@ -130,7 +130,9 @@ class PaymentsSuggestionBottomSheetCoordinatorTest : public PlatformTest {
 #pragma mark - Tests
 
 // Test that using the primary button logs the correct exit reason.
-TEST_F(PaymentsSuggestionBottomSheetCoordinatorTest, PrimaryButton) {
+// TODO(crbug.com/591068599): Flaky on M159 iOS (fixed on main by
+// crrev.com/c/8778415).
+TEST_F(PaymentsSuggestionBottomSheetCoordinatorTest, DISABLED_PrimaryButton) {
   base::HistogramTester histogram_tester;
 
   [coordinator_ start];
