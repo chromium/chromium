@@ -458,7 +458,6 @@ void BaseRenderingContext2D::CreateSharedImagePool(
   // If the context is lost we don't want to re-create it here, the resulting
   // SharedImage pool would be invalid anyway.
   if (!context_provider_wrapper ||
-      !context_provider_wrapper->ContextProvider().RasterInterface() ||
       context_provider_wrapper->ContextProvider().IsContextLost()) {
     return;
   }
