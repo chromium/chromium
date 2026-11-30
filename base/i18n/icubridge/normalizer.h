@@ -37,6 +37,19 @@ class BASE_I18N_EXPORT IcuBridge::Normalizer {
   // `normalization_form` and returns the normalized UTF-16 string.
   virtual std::u16string Normalize(NormalizationForm normalization_form,
                                    std::u16string_view input) const = 0;
+
+  // Returns true if `input` is already in `normalization_form`, i.e. if
+  // Normalize() would return it unchanged. It does not build the normalized
+  // string, so it is cheaper than Normalize(), and callers can use it to skip
+  // Normalize() in the common case of normalized input.
+  // This also holds for input with an unpaired surrogate, but what Normalize()
+  // does with one depends on the backend: the ICU4C backend keeps it, and the
+  // ICU4X backend replaces it with U+FFFD.
+  // If the check fails inside ICU, this returns false, so that callers fall
+  // back to Normalize(), even though Normalize() then returns `input`
+  // unchanged.
+  virtual bool IsNormalized(NormalizationForm normalization_form,
+                            std::u16string_view input) const = 0;
 };
 
 BASE_I18N_EXPORT std::unique_ptr<IcuBridge::Normalizer> CreateIcu4xNormalizer(

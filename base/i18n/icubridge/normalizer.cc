@@ -10,6 +10,8 @@
 #include "base/check.h"
 #include "base/i18n/icubridge/icu_bridge_helpers.h"
 #include "base/no_destructor.h"
+#include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "third_party/icu/source/common/unicode/normalizer2.h"
@@ -158,6 +160,13 @@ std::string NormalizeUtf8(const Icu4xNormalizerT* normalizer,
   return normalizer->normalize(utf8_input);
 }
 
+template <typename Icu4xNormalizerT>
+bool IsNormalizedUtf16(const Icu4xNormalizerT* normalizer,
+                       std::u16string_view input) {
+  CHECK(normalizer) << "Normalizer must not be null.";
+  return normalizer->is_normalized16(input);
+}
+
 // Concrete hidden normalizer implementations
 class Icu4xNormalizer : public IcuBridge::Normalizer {
  public:
@@ -185,6 +194,19 @@ class Icu4xNormalizer : public IcuBridge::Normalizer {
 
     return base::UTF8ToUTF16(utf8_normalized);
   }
+
+  bool IsNormalized(NormalizationForm normalization_form,
+                    std::u16string_view input) const override {
+    switch (normalization_form) {
+      case NormalizationForm::NFC:
+        return IsNormalizedUtf16(GetIcu4xNfcNormalizer(), input);
+      case NormalizationForm::NFKC:
+        return IsNormalizedUtf16(GetIcu4xNfkcNormalizer(), input);
+      case NormalizationForm::NFD:
+        return IsNormalizedUtf16(GetIcu4xNfdNormalizer(), input);
+    }
+    NOTREACHED();
+  }
 };
 
 class Icu4cNormalizer : public IcuBridge::Normalizer {
@@ -194,21 +216,16 @@ class Icu4cNormalizer : public IcuBridge::Normalizer {
 
   std::u16string Normalize(NormalizationForm normalization_form,
                            std::u16string_view input) const override {
-    const icu::Normalizer2* normalizer = nullptr;
-
-    switch (normalization_form) {
-      case NormalizationForm::NFC:
-        normalizer = GetIcu4cNfcNormalizer();
-        break;
-      case NormalizationForm::NFD:
-        normalizer = GetIcu4cNfdNormalizer();
-        break;
-      case NormalizationForm::NFKC:
-        normalizer = GetIcu4cNfkcNormalizer();
-        break;
-    }
-
+    const icu::Normalizer2* normalizer = GetNormalizer(normalization_form);
     CHECK(normalizer) << "Normalizer must not be null.";
+    // ICU4C can't take input longer than INT32_MAX code units: casting the
+    // length would wrap, and a negative length makes ICU read `input` as
+    // NUL-terminated, past its end. Treat it like a normalization failure and
+    // return the input unchanged. This isn't an ICU data problem, so it isn't
+    // reported with DumpNormalizationFailure().
+    if (!base::IsValueInRangeForNumericType<int32_t>(input.length())) {
+      return std::u16string(input);
+    }
     icu::UnicodeString unicode_input(input.data(),
                                      static_cast<int32_t>(input.length()));
     icu::UnicodeString unicode_normalized;
@@ -223,6 +240,41 @@ class Icu4cNormalizer : public IcuBridge::Normalizer {
     }
 
     return UnicodeStringToString16(unicode_normalized);
+  }
+
+  bool IsNormalized(NormalizationForm normalization_form,
+                    std::u16string_view input) const override {
+    const icu::Normalizer2* normalizer = GetNormalizer(normalization_form);
+    CHECK(normalizer) << "Normalizer must not be null.";
+    // ICU4C can't take input longer than INT32_MAX code units. Report it as
+    // not normalized, like any other failure, so that callers fall back to
+    // Normalize().
+    if (!base::IsValueInRangeForNumericType<int32_t>(input.length())) {
+      return false;
+    }
+    // A read-only alias of `input`, so that nothing is copied.
+    const icu::UnicodeString unicode_input(
+        /*isTerminated=*/false, input.data(),
+        static_cast<int32_t>(input.length()));
+    UErrorCode status = U_ZERO_ERROR;
+    const bool is_normalized = normalizer->isNormalized(unicode_input, status);
+    // On failure, report the input as not normalized, so that callers fall
+    // back to Normalize().
+    return U_SUCCESS(status) && is_normalized;
+  }
+
+ private:
+  static const icu::Normalizer2* GetNormalizer(
+      NormalizationForm normalization_form) {
+    switch (normalization_form) {
+      case NormalizationForm::NFC:
+        return GetIcu4cNfcNormalizer();
+      case NormalizationForm::NFD:
+        return GetIcu4cNfdNormalizer();
+      case NormalizationForm::NFKC:
+        return GetIcu4cNfkcNormalizer();
+    }
+    NOTREACHED();
   }
 };
 
