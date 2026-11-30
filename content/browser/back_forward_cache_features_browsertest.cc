@@ -193,6 +193,32 @@ class BackForwardCacheWithDedicatedWorkerBrowserTest
         .ExtractInt();
   }
 
+  // Starts `worker_script` in a dedicated worker on `rfh`, sends response
+  // headers and an initial chunk on `fetch_response` (without calling Done()),
+  // and waits for the worker to post back that `fetch()` resolved (which
+  // guarantees ResponseBodyLoader::DrainAsBytesConsumer() has run).
+  void StartFetchInWorkerAndAwaitHeaders(
+      RenderFrameHostImpl* rfh,
+      std::string_view worker_script,
+      net::test_server::ControllableHttpResponse* fetch_response) {
+    EXPECT_TRUE(ExecJs(rfh,
+                       JsReplace(R"(
+                         const blob = new Blob([$1]);
+                         const blobURL = URL.createObjectURL(blob);
+                         window.dedicatedWorker = new Worker(blobURL);
+                         window.headersReceivedPromise = new Promise(resolve => {
+                           window.dedicatedWorker.addEventListener(
+                               'message', e => resolve(e.data));
+                         });
+                       )",
+                                 worker_script),
+                       EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
+    fetch_response->WaitForRequest();
+    fetch_response->Send(net::HTTP_OK, "text/plain");
+    fetch_response->Send("body");
+    EXPECT_EQ("headers_received", EvalJs(rfh, "window.headersReceivedPromise"));
+  }
+
  private:
   base::test::ScopedFeatureList feature_list_;
   WebTransportSimpleTestServer server_;
@@ -628,21 +654,14 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(NavigateToURL(shell(), url_a));
   RenderFrameHostImplWrapper rfh_a(current_frame_host());
 
-  // Call fetch in a dedicated worker before navigating away.
+  // Call fetch in a dedicated worker before navigating away, and wait for its
+  // response headers before freezing the page so DrainAsBytesConsumer() runs
+  // first.
   std::string worker_script =
-      JsReplace("fetch($1)", https_server()->GetURL("a.test", "/fetch"));
-  EXPECT_TRUE(ExecJs(rfh_a.get(), JsReplace(R"(
-    const blob = new Blob([$1]);
-    const blobURL = URL.createObjectURL(blob);
-    const worker = new Worker(blobURL);
-  )",
-                                            worker_script)));
-  // Send response header and a piece of the body. This receiving the response
-  // doesn't end (i.e. Done is not called) before navigating away. In this case,
-  // the page will be evicted when the page is frozen.
-  fetch_response.WaitForRequest();
-  fetch_response.Send(net::HTTP_OK, "text/plain");
-  fetch_response.Send("body");
+      JsReplace("fetch($1).then(() => postMessage('headers_received'));",
+                https_server()->GetURL("a.test", "/fetch"));
+  StartFetchInWorkerAndAwaitHeaders(rfh_a.get(), worker_script,
+                                    &fetch_response);
 
   // Navigate to B.
   EXPECT_TRUE(NavigateToURL(shell(), url_b));
@@ -687,27 +706,21 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(NavigateToURL(shell(), url_a));
   RenderFrameHostImplWrapper rfh_a(current_frame_host());
 
-  // Call fetch in a nested dedicated worker before navigating away.
+  // Call fetch in a nested dedicated worker before navigating away, and wait
+  // for its response headers before freezing the page so DrainAsBytesConsumer()
+  // runs first.
   std::string child_worker_script =
-      JsReplace("fetch($1)", https_server()->GetURL("a.test", "/fetch"));
+      JsReplace("fetch($1).then(() => postMessage('headers_received'));",
+                https_server()->GetURL("a.test", "/fetch"));
   std::string parent_worker_script = JsReplace(R"(
     const blob = new Blob([$1]);
     const blobURL = URL.createObjectURL(blob);
-    const worker = new Worker(blobURL);
+    self.nestedWorker = new Worker(blobURL);
+    self.nestedWorker.addEventListener('message', e => postMessage(e.data));
   )",
                                                child_worker_script);
-  EXPECT_TRUE(ExecJs(rfh_a.get(), JsReplace(R"(
-    const blob = new Blob([$1]);
-    const blobURL = URL.createObjectURL(blob);
-    const worker = new Worker(blobURL);
-  )",
-                                            parent_worker_script)));
-  // Send response header and a piece of the body. This receiving the response
-  // doesn't end (i.e. Done is not called) before navigating away. In this case,
-  // the page will be evicted when the page is frozen.
-  fetch_response.WaitForRequest();
-  fetch_response.Send(net::HTTP_OK, "text/plain");
-  fetch_response.Send("body");
+  StartFetchInWorkerAndAwaitHeaders(rfh_a.get(), parent_worker_script,
+                                    &fetch_response);
 
   // Navigate to B.
   EXPECT_TRUE(NavigateToURL(shell(), url_b));
