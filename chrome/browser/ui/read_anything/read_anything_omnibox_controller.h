@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/ui/page_action/page_action_observer.h"
 #include "chrome/browser/ui/read_anything/read_anything_enums.h"
@@ -44,6 +45,7 @@ class ReadAnythingOmniboxController : public tabs::ContentsObservingTabFeature,
   void OnWillClose(ReadAnythingCloseReason reason) override;
 
   void SetDwellTimeForTesting(base::TimeTicks test_time) {
+    shown_duration_ = base::TimeDelta();
     entry_point_shown_time_ = test_time;
   }
 
@@ -54,6 +56,8 @@ class ReadAnythingOmniboxController : public tabs::ContentsObservingTabFeature,
 
   // page_actions::PageActionObserver:
   void OnPageActionIconShown(
+      const page_actions::PageActionState& page_action) override;
+  void OnPageActionIconHidden(
       const page_actions::PageActionState& page_action) override;
 
  protected:
@@ -103,6 +107,13 @@ class ReadAnythingOmniboxController : public tabs::ContentsObservingTabFeature,
   // Stops any running timers.
   void StopTimers();
 
+  // Accumulates the current visible interval into `shown_duration_` and stops
+  // the dwell timer.
+  void PauseDwellTimer();
+
+  // Clears both `shown_duration_` and `entry_point_shown_time_`.
+  void ResetDwellTime();
+
   // If the omnibox chip is irrelevant now. e.g. because the tab is no longer
   // active or RM is already open.
   bool IsIrrelevant();
@@ -110,9 +121,13 @@ class ReadAnythingOmniboxController : public tabs::ContentsObservingTabFeature,
   // Logs the UKM metrics for the omnibox entry point.
   void LogUkm();
 
-  // When the entry point was last shown on the current page. Null if it hasn't
-  // been shown.
+  // When the entry point was last shown on the current page. Null if it is
+  // currently hidden or hasn't been shown.
   base::TimeTicks entry_point_shown_time_;
+
+  // Cumulative time the entry point has been visible on the current page
+  // before the current `entry_point_shown_time_` interval.
+  base::TimeDelta shown_duration_;
 
   // The cached result of CheckIfShouldSuggestReadingMode.
   bool was_last_checked_page_distillable_ = false;

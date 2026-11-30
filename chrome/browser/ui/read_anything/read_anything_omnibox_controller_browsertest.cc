@@ -17,6 +17,7 @@
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -32,7 +33,9 @@
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/animations/side_panel_animations.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -138,11 +141,33 @@ class ReadAnythingOmniboxControllerTestBase
     controller->SetDwellTimeForTesting(time);
   }
 
-  void WaitForDebounce() {
+  void WaitForDuration(base::TimeDelta duration) {
     base::RunLoop run_loop;
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-        FROM_HERE, run_loop.QuitClosure(), base::Seconds(1));
+        FROM_HERE, run_loop.QuitClosure(), duration);
     run_loop.Run();
+  }
+
+  void WaitForDebounce() { WaitForDuration(base::Seconds(1)); }
+
+  // Shows the entry point on the first of two tabs with `dwell` already
+  // counted.
+  void ShowEntryPointOnFirstTab(base::TimeDelta dwell) {
+    chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+    browser()->GetTabStripModel()->ActivateTabAt(0);
+    RegisterPageActionObserver();
+    NavigateToDistillablePage();
+    WaitForPageActionShowing(true);
+    MockDwellTime(dwell);
+  }
+
+  void WaitForShowArticleDecision(
+      const base::HistogramTester& histogram_tester) {
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return histogram_tester.GetBucketCount(
+                 "Accessibility.ReadAnything.OmniboxChipDecision",
+                 ReadAnythingOmniboxChipDecision::kShowArticle) == 1;
+    }));
   }
 
   void NavigateToDistillablePage(
@@ -450,6 +475,36 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(GetOmniboxIgnoredCount(), 0);
 }
 
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingOmniboxControllerBrowserTest,
+    PrimaryPageChanged_DoesNotCountBackgroundTimeAsDwellTime) {
+  ShowEntryPointOnFirstTab(base::Milliseconds(1500));
+
+  // Backgrounding Tab 0 should pause the dwell timer.
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  WaitForDuration(base::Seconds(2));
+
+  // Switching back and navigating away immediately stays under the 3s
+  // threshold.
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  EXPECT_TRUE(NavigateToURL(browser(), GURL("https://www.youtube.com")));
+  EXPECT_EQ(GetOmniboxIgnoredCount(), 0);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingOmniboxControllerBrowserTest,
+    PrimaryPageChanged_CountsCumulativeForegroundDwellTimeAcrossTabSwitches) {
+  ShowEntryPointOnFirstTab(base::Milliseconds(2500));
+
+  // Switching away pauses the timer; switching back resumes it.
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  WaitForDuration(base::Seconds(1));
+
+  EXPECT_TRUE(NavigateToURL(browser(), GURL("https://www.youtube.com")));
+  EXPECT_EQ(GetOmniboxIgnoredCount(), 1);
+}
+
 IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
                        PrimaryPageChangedWithIphShowing_LogsNotOpenedAfterIph) {
   base::HistogramTester histogram_tester;
@@ -705,6 +760,68 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   EXPECT_EQ(GetOmniboxIgnoredCount(), 0);
 }
 
+IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
+                       TabDetached_DoesNotCountBackgroundTimeAsDwellTime) {
+  ShowEntryPointOnFirstTab(base::Milliseconds(1500));
+
+  // Backgrounding Tab 0 should pause the dwell timer.
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  WaitForDuration(base::Seconds(2));
+
+  browser()->GetTabStripModel()->CloseWebContentsAt(0,
+                                                    TabCloseTypes::CLOSE_NONE);
+  EXPECT_EQ(GetOmniboxIgnoredCount(), 0);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingOmniboxControllerBrowserTest,
+    TabDetached_CountsCumulativeForegroundDwellTimeAcrossTabSwitches) {
+  ShowEntryPointOnFirstTab(base::Milliseconds(2500));
+
+  // Switching away pauses the timer; switching back resumes it.
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  WaitForDuration(base::Seconds(1));
+
+  browser()->GetTabStripModel()->GetActiveTab()->Close();
+  EXPECT_EQ(GetOmniboxIgnoredCount(), 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
+                       TabDetached_DoesNotUpdateIgnoredCountIfActionPinned) {
+  base::HistogramTester histogram_tester;
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  RegisterPageActionObserver();
+  PinnedToolbarActionsModel::Get(browser()->GetProfile())
+      ->UpdatePinnedState(kActionSidePanelShowReadAnything, true);
+
+  NavigateToDistillablePage();
+  WaitForShowArticleDecision(histogram_tester);
+  ExpectPageActionStateImmediate(false);
+
+  MockLongDwellTime();
+  browser()->GetTabStripModel()->GetActiveTab()->Close();
+  EXPECT_EQ(GetOmniboxIgnoredCount(), 0);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingOmniboxControllerBrowserTest,
+    TabDetached_DoesNotUpdateIgnoredCountIfActionSuppressed) {
+  base::HistogramTester histogram_tester;
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  RegisterPageActionObserver();
+  NavigateToDistillablePage();
+  // Suppress page actions after navigation before the 1s debounce fires.
+  page_actions::PageActionController::From(browser()->GetActiveTabInterface())
+      ->SetShouldHidePageActions(true);
+  WaitForShowArticleDecision(histogram_tester);
+  ExpectPageActionStateImmediate(false);
+
+  MockLongDwellTime();
+  browser()->GetTabStripModel()->GetActiveTab()->Close();
+  EXPECT_EQ(GetOmniboxIgnoredCount(), 0);
+}
+
 IN_PROC_BROWSER_TEST_F(
     ReadAnythingOmniboxControllerBrowserTest,
     PrimaryPageChanged_DoesNotUpdateIgnoredCountIfOmniboxUsed) {
@@ -895,6 +1012,34 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
 
   // The entry point shows once the side panel's close animation ends.
   WaitForPageActionShowing(true);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
+                       DeactivateSidePanelByUser_RestartsDwellTime) {
+  RegisterPageActionObserver();
+  NavigateToDistillablePage();
+  WaitForPageActionShowing(true);
+  MockLongDwellTime();
+
+  // Open Reading Mode from another entry point, so the omnibox entry point
+  // isn't marked as used.
+  ReadAnythingEntryPointController::ShowUI(
+      browser(), ReadAnythingOpenTrigger::kAppMenu,
+      ReadAnythingEntryPointController::Presentation::kSidePanel);
+  auto* side_panel_ui = SidePanelUI::From(browser());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return side_panel_ui->IsSidePanelEntryShowing(
+        SidePanelEntryKey(SidePanelEntryId::kReadAnything));
+  }));
+  ExpectPageActionStateImmediate(false);
+
+  ReadAnythingEntryPointController::ToggleUI(browser(),
+                                             ReadAnythingOpenTrigger::kAppMenu);
+  WaitForPageActionShowing(true);
+
+  // Time shown before Reading Mode was opened doesn't count after it closes.
+  EXPECT_TRUE(NavigateToURL(browser(), GURL("https://www.youtube.com")));
+  EXPECT_EQ(GetOmniboxIgnoredCount(), 0);
 }
 
 IN_PROC_BROWSER_TEST_F(
