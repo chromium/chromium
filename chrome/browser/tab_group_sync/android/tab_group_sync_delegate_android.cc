@@ -6,6 +6,8 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "base/check.h"
+#include "chrome/browser/profiles/profile.h"
 #include "components/saved_tab_groups/public/android/tab_group_sync_conversions_bridge.h"
 #include "components/saved_tab_groups/public/android/tab_group_sync_conversions_utils.h"
 #include "components/saved_tab_groups/public/types.h"
@@ -17,9 +19,13 @@
 namespace tab_groups {
 
 TabGroupSyncDelegateAndroid::TabGroupSyncDelegateAndroid(
+    Profile* profile,
     base::android::ScopedJavaLocalRef<jobject> j_delegate_deps) {
+  CHECK(profile);
+  CHECK(!profile->IsOffTheRecord());
   JNIEnv* env = base::android::AttachCurrentThread();
-  java_obj_.Reset(env, Java_TabGroupSyncDelegate_create(env, j_delegate_deps));
+  java_obj_.Reset(
+      env, Java_TabGroupSyncDelegate_create(env, profile, j_delegate_deps));
 }
 
 TabGroupSyncDelegateAndroid::~TabGroupSyncDelegateAndroid() {

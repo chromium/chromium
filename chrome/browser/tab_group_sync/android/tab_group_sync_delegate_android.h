@@ -14,13 +14,17 @@
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/types.h"
 
+class Profile;
+
 namespace tab_groups {
 
 // Android implementation of TabGroupSyncDelegate. Owns the Java object and
 // passes all the calls to it which hosts all the interaction logic.
 class TabGroupSyncDelegateAndroid : public TabGroupSyncDelegate {
  public:
-  explicit TabGroupSyncDelegateAndroid(
+  // `profile` must be non-null and not off-the-record.
+  TabGroupSyncDelegateAndroid(
+      Profile* profile,
       base::android::ScopedJavaLocalRef<jobject> j_delegate_deps);
   ~TabGroupSyncDelegateAndroid() override;
 

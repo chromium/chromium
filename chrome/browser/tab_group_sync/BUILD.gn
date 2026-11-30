@@ -154,6 +154,7 @@ if (is_android) {
     deps = [
       ":delegate_jni_headers",
       "//base",
+      "//chrome/browser/profiles:profile",
       "//components/saved_tab_groups/delegate",
       "//components/saved_tab_groups/public",
       "//components/saved_tab_groups/public:conversion_utils",
