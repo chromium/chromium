@@ -636,9 +636,13 @@ void ExpectIdleHistogramBucketCount(const char* histogram,
       selectElementWithMatcher:grey_allOf(grey_accessibilityLabel(title),
                                           grey_sufficientlyVisible(), nil)]
       atIndex:0] performAction:grey_longPress()];
-  // Tap somewhere else to dismiss and leave switcher by tap "Done" button.
-  [[EarlGrey selectElementWithMatcher:grey_keyWindow()]
-      performAction:grey_tap()];
+  id<GREYMatcher> contextMenu =
+      grey_kindOfClassName(@"_UIContextMenuContainerView");
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:contextMenu];
+  GREYAssertTrue([ChromeEarlGreyUI dismissContextMenuIfPresent],
+                 @"Failed to dismiss context menu.");
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:contextMenu];
+  // Leave switcher by tap "Done" button.
   [ChromeEarlGrey
       waitForSufficientlyVisibleElementWithMatcher:TabGridDoneButton()];
   HideTabGrid();
