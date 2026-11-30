@@ -45,6 +45,7 @@ struct TestPasskeyCredentialOverrides {
   NSData* encrypted = nil;
   NSData* security_domain_encrypted = nil;
   int32_t device_auth_key_version = 0;
+  NSNumber* trusted_vault_key_version = nil;
   int64_t creation_time = kDefaultCreationTime;
   int64_t last_used_time = kDefaultLastUsedTime;
   BOOL hidden = NO;

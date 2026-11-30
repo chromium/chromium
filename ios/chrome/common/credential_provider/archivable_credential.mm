@@ -29,6 +29,7 @@ NSString* const kACPrivateKeyKey = @"privateKey";
 NSString* const kACEncryptedKey = @"encrypted";
 NSString* const kACSecurityDomainEncryptedKey = @"securityDomainEncrypted";
 NSString* const kACDeviceAuthKeyVersionKey = @"deviceAuthKeyVersion";
+NSString* const kACTrustedVaultKeyVersionKey = @"trustedVaultKeyVersion";
 NSString* const kACCreationTimeKey = @"creationTime";
 NSString* const kACLastUsedTimeKey = @"lastUsedTime";
 NSString* const kACHiddenKey = @"hidden";
@@ -47,6 +48,11 @@ BOOL dataAreEqual(NSData* lhs, NSData* rhs) {
   return rhs == lhs || [rhs isEqualToData:lhs];
 }
 
+// Returns whether `lhs` and `rhs` are equal or both `nil`.
+BOOL numbersAreEqual(NSNumber* lhs, NSNumber* rhs) {
+  return rhs == lhs || [rhs isEqualToNumber:lhs];
+}
+
 }  // namespace
 
 @implementation NSCoder (ArchivableCredential)
@@ -57,6 +63,10 @@ BOOL dataAreEqual(NSData* lhs, NSData* rhs) {
 
 - (id)decodeNSDataForKey:(NSString*)key {
   return [self decodeObjectOfClass:[NSData class] forKey:key];
+}
+
+- (NSNumber*)decodeNSNumberForKey:(NSString*)key {
+  return [self decodeObjectOfClass:[NSNumber class] forKey:key];
 }
 
 @end
@@ -82,6 +92,7 @@ BOOL dataAreEqual(NSData* lhs, NSData* rhs) {
 @synthesize encrypted = _encrypted;
 @synthesize securityDomainEncrypted = _securityDomainEncrypted;
 @synthesize deviceAuthKeyVersion = _deviceAuthKeyVersion;
+@synthesize trustedVaultKeyVersion = _trustedVaultKeyVersion;
 @synthesize creationTime = _creationTime;
 @synthesize lastUsedTime = _lastUsedTime;
 @synthesize hidden = _hidden;
@@ -105,6 +116,7 @@ BOOL dataAreEqual(NSData* lhs, NSData* rhs) {
                        encrypted:credential.encrypted
          securityDomainEncrypted:credential.securityDomainEncrypted
             deviceAuthKeyVersion:credential.deviceAuthKeyVersion
+          trustedVaultKeyVersion:credential.trustedVaultKeyVersion
                     creationTime:credential.creationTime
                     lastUsedTime:credential.lastUsedTime
                           hidden:credential.hidden
@@ -168,6 +180,7 @@ BOOL dataAreEqual(NSData* lhs, NSData* rhs) {
                       encrypted:(NSData*)encrypted
         securityDomainEncrypted:(NSData*)securityDomainEncrypted
            deviceAuthKeyVersion:(int32_t)deviceAuthKeyVersion
+         trustedVaultKeyVersion:(NSNumber*)trustedVaultKeyVersion
                    creationTime:(int64_t)creationTime
                    lastUsedTime:(int64_t)lastUsedTime
                          hidden:(BOOL)hidden
@@ -189,6 +202,7 @@ BOOL dataAreEqual(NSData* lhs, NSData* rhs) {
     _encrypted = encrypted;
     _securityDomainEncrypted = securityDomainEncrypted;
     _deviceAuthKeyVersion = deviceAuthKeyVersion;
+    _trustedVaultKeyVersion = trustedVaultKeyVersion;
     _creationTime = creationTime;
     _lastUsedTime = lastUsedTime;
     _hidden = hidden;
@@ -255,6 +269,8 @@ BOOL dataAreEqual(NSData* lhs, NSData* rhs) {
            dataAreEqual(self.securityDomainEncrypted,
                         otherCredential.securityDomainEncrypted) &&
            self.deviceAuthKeyVersion == otherCredential.deviceAuthKeyVersion &&
+           numbersAreEqual(self.trustedVaultKeyVersion,
+                           otherCredential.trustedVaultKeyVersion) &&
            self.creationTime == otherCredential.creationTime &&
            self.lastUsedTime == otherCredential.lastUsedTime &&
            self.hidden == otherCredential.hidden &&
@@ -292,6 +308,8 @@ BOOL dataAreEqual(NSData* lhs, NSData* rhs) {
                  forKey:kACSecurityDomainEncryptedKey];
     [coder encodeInt32:self.deviceAuthKeyVersion
                 forKey:kACDeviceAuthKeyVersionKey];
+    [coder encodeObject:self.trustedVaultKeyVersion
+                 forKey:kACTrustedVaultKeyVersionKey];
     [coder encodeInt64:self.creationTime forKey:kACCreationTimeKey];
     [coder encodeInt64:self.lastUsedTime forKey:kACLastUsedTimeKey];
     [coder encodeBool:self.hidden forKey:kACHiddenKey];
@@ -332,6 +350,8 @@ BOOL dataAreEqual(NSData* lhs, NSData* rhs) {
             [coder decodeNSDataForKey:kACSecurityDomainEncryptedKey]
            deviceAuthKeyVersion:
                [coder decodeInt32ForKey:kACDeviceAuthKeyVersionKey]
+         trustedVaultKeyVersion:
+             [coder decodeNSNumberForKey:kACTrustedVaultKeyVersionKey]
                    creationTime:[coder decodeInt64ForKey:kACCreationTimeKey]
                    lastUsedTime:[coder decodeInt64ForKey:kACLastUsedTimeKey]
                          hidden:[coder decodeBoolForKey:kACHiddenKey]

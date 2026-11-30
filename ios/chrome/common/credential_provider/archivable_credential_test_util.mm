@@ -26,6 +26,7 @@ ArchivableCredential* TestPasskeyCredential(
                     encrypted:overrides.encrypted
       securityDomainEncrypted:overrides.security_domain_encrypted
          deviceAuthKeyVersion:overrides.device_auth_key_version
+       trustedVaultKeyVersion:overrides.trusted_vault_key_version
                  creationTime:overrides.creation_time
                  lastUsedTime:overrides.last_used_time
                        hidden:overrides.hidden

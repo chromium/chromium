@@ -74,6 +74,11 @@
 // `securityDomainEncrypted`. Used by passkeys only.
 @property(nonatomic, readonly) int32_t deviceAuthKeyVersion;
 
+// Key version of the trusted vault key used to encrypt the passkey's secrets
+// (corresponds to `WebauthnCredentialSpecifics::key_version`), or `nil` if
+// unset. Used by passkeys only.
+@property(nonatomic, readonly) NSNumber* trustedVaultKeyVersion;
+
 // Passkey creation time in milliseconds. Used by passkeys only.
 @property(nonatomic, readonly) int64_t creationTime;
 

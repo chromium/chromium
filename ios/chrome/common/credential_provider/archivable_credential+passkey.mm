@@ -50,6 +50,10 @@ sync_pb::WebauthnCredentialSpecifics PasskeyFromCredential(
     credential_specifics.set_hidden_time(credential.hiddenTime);
   }
   credential_specifics.set_edited_by_user(credential.editedByUser);
+  if (credential.trustedVaultKeyVersion) {
+    credential_specifics.set_key_version(
+        credential.trustedVaultKeyVersion.intValue);
+  }
 
   if ([credential.privateKey length] > 0) {
     credential_specifics.set_private_key(DataToString(credential.privateKey));
@@ -75,6 +79,8 @@ sync_pb::WebauthnCredentialSpecifics PasskeyFromCredential(
   // Any passkey member which contains a string of bytes with potentially non
   // ASCII characters is hex encoded first before being transformed into an
   // NSString object.
+  NSNumber* trustedVaultKeyVersion =
+      passkey.has_key_version() ? @(passkey.key_version()) : nil;
   return [self initWithFavicon:favicon
                           gaia:gaia
               recordIdentifier:RecordIdentifierForPasskey(passkey)
@@ -88,6 +94,7 @@ sync_pb::WebauthnCredentialSpecifics PasskeyFromCredential(
                      encrypted:StringToData(passkey.encrypted())
        securityDomainEncrypted:StringToData(passkey.security_domain_encrypted())
           deviceAuthKeyVersion:passkey.device_authorization_key_version()
+        trustedVaultKeyVersion:trustedVaultKeyVersion
                   creationTime:passkey.creation_time()
                   lastUsedTime:passkey.last_used_time_windows_epoch_micros()
                         hidden:passkey.hidden()

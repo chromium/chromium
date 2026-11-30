@@ -166,6 +166,8 @@ TEST_F(ArchivableCredentialTest, retrievePasskeyData) {
               unarchivedCredential.securityDomainEncrypted);
   EXPECT_EQ(credential.deviceAuthKeyVersion,
             unarchivedCredential.deviceAuthKeyVersion);
+  EXPECT_NSEQ(credential.trustedVaultKeyVersion,
+              unarchivedCredential.trustedVaultKeyVersion);
   EXPECT_EQ(credential.creationTime, unarchivedCredential.creationTime);
   EXPECT_EQ(credential.hidden, unarchivedCredential.hidden);
   EXPECT_EQ(credential.hiddenTime, unarchivedCredential.hiddenTime);
@@ -217,6 +219,7 @@ TEST_F(ArchivableCredentialTest, passkeyEquality) {
   EXPECT_NSEQ(credential, credentialIdentical);
   EXPECT_EQ(credential.hash, credentialIdentical.hash);
 
+  NSNumber* trusted_vault_key_version = @44;
   ArchivableCredential* credentialSameIdentifier =
       TestPasskeyCredential(TestPasskeyCredentialOverrides{
           .favicon = @"other_favicon",
@@ -231,6 +234,7 @@ TEST_F(ArchivableCredentialTest, passkeyEquality) {
           .security_domain_encrypted =
               TestDataFromString("other_securityDomainEncrypted"),
           .device_auth_key_version = 43,
+          .trusted_vault_key_version = trusted_vault_key_version,
           .creation_time = kDefaultCreationTime + 10,
           .last_used_time = kDefaultLastUsedTime + 10,
           .hidden = NO,
@@ -285,6 +289,75 @@ TEST_F(ArchivableCredentialTest, PasskeyFromCredentialSecurityDomainEncrypted) {
   EXPECT_FALSE(roundtrip.has_encrypted());
   EXPECT_EQ(roundtrip.security_domain_encrypted(), "encrypted_secrets");
   EXPECT_EQ(roundtrip.device_authorization_key_version(), 7);
+}
+
+// Tests that `NSSecureCoding` preserves a non-`nil` `trustedVaultKeyVersion`,
+// and that equality distinguishes `trustedVaultKeyVersion = @0` from `nil`.
+TEST_F(ArchivableCredentialTest, TrustedVaultKeyVersionCodingAndEquality) {
+  ArchivableCredential* credential_v0 = TestPasskeyCredential(
+      TestPasskeyCredentialOverrides { .trusted_vault_key_version = @0 });
+  ArchivableCredential* credential_nil = TestPasskeyCredential();
+  EXPECT_NSNE(credential_v0, credential_nil);
+
+  NSError* error = nil;
+  NSData* data = [NSKeyedArchiver archivedDataWithRootObject:credential_v0
+                                       requiringSecureCoding:YES
+                                                       error:&error];
+  ASSERT_TRUE(data);
+  EXPECT_FALSE(error);
+
+  ArchivableCredential* unarchived =
+      [NSKeyedUnarchiver unarchivedObjectOfClass:[ArchivableCredential class]
+                                        fromData:data
+                                           error:&error];
+  ASSERT_TRUE(unarchived);
+  EXPECT_FALSE(error);
+  EXPECT_NSEQ(unarchived.trustedVaultKeyVersion, @0);
+  EXPECT_NSEQ(credential_v0, unarchived);
+}
+
+// Tests that `initWithFavicon:gaia:passkey:` and `PasskeyFromCredential`
+// preserve `key_version` presence and value.
+TEST_F(ArchivableCredentialTest, PasskeyFromCredentialPreservesKeyVersion) {
+  sync_pb::WebauthnCredentialSpecifics passkey_without_version;
+  passkey_without_version.set_sync_id("sync_id_16_bytes");
+  passkey_without_version.set_credential_id("cred_id_16_bytes");
+  passkey_without_version.set_rp_id("example.com");
+  passkey_without_version.set_user_id("user_id");
+  passkey_without_version.set_encrypted("encrypted_secrets");
+
+  ArchivableCredential* cred_without_version =
+      [[ArchivableCredential alloc] initWithFavicon:@"favicon"
+                                               gaia:@"gaia"
+                                            passkey:passkey_without_version];
+  EXPECT_NSEQ(cred_without_version.trustedVaultKeyVersion, nil);
+  EXPECT_FALSE(PasskeyFromCredential(cred_without_version).has_key_version());
+
+  sync_pb::WebauthnCredentialSpecifics passkey_with_v0 =
+      passkey_without_version;
+  passkey_with_v0.set_key_version(0);
+  ArchivableCredential* cred_with_v0 =
+      [[ArchivableCredential alloc] initWithFavicon:@"favicon"
+                                               gaia:@"gaia"
+                                            passkey:passkey_with_v0];
+  EXPECT_NSEQ(cred_with_v0.trustedVaultKeyVersion, @0);
+  sync_pb::WebauthnCredentialSpecifics roundtrip_v0 =
+      PasskeyFromCredential(cred_with_v0);
+  EXPECT_TRUE(roundtrip_v0.has_key_version());
+  EXPECT_EQ(roundtrip_v0.key_version(), 0);
+
+  sync_pb::WebauthnCredentialSpecifics passkey_with_v7 =
+      passkey_without_version;
+  passkey_with_v7.set_key_version(7);
+  ArchivableCredential* cred_with_v7 =
+      [[ArchivableCredential alloc] initWithFavicon:@"favicon"
+                                               gaia:@"gaia"
+                                            passkey:passkey_with_v7];
+  EXPECT_NSEQ(cred_with_v7.trustedVaultKeyVersion, @7);
+  sync_pb::WebauthnCredentialSpecifics roundtrip_v7 =
+      PasskeyFromCredential(cred_with_v7);
+  EXPECT_TRUE(roundtrip_v7.has_key_version());
+  EXPECT_EQ(roundtrip_v7.key_version(), 7);
 }
 
 }  // namespace
