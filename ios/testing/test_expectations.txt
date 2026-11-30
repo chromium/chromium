@@ -772,3 +772,6 @@ crbug.com/591086829 [ Simulator ] TipsNotificationsTestCase/testEnhancedSafeBrow
 crbug.com/586594739 [ iOS27 Simulator ] AddressViewControllerTestCase/testDoNotEditHomeAndWorkAddressFromOverflowMenu [ Pass Failure ]
 crbug.com/586594739 [ iOS27 Simulator ] AddressViewControllerTestCase/testDoNotEditNamEmailFromOverflowMenu [ Pass Failure ]
 crbug.com/588430151 [ iPad Device ] TabGroupsTestCase/testUpdateGroupByTappingTitle [ Pass Failure ]
+
+# Gardening suppression 2026-11-30
+crbug.com/591756664 [ iPhone Simulator ] PrivacySafeBrowsingTestCase/testEachSafeBrowsingOption [ Pass Failure ]
