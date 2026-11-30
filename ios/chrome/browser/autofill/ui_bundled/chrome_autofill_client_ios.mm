@@ -170,6 +170,9 @@ ChromeAutofillClientIOS::ChromeAutofillClientIOS(
       ablation_study_(GetApplicationContext()->GetLocalState()),
       form_predictions_tracker_(
           std::make_unique<FormPredictionsTracker>(this)) {
+  if (infobar_manager_) {
+    infobar_manager_observation_.Observe(infobar_manager_);
+  }
   if (base::FeatureList::IsEnabled(features::kAutofillAiWithDataSchema)) {
     autofill_ai_manager_ = std::make_unique<AutofillAiManager>(
         this, StrikeDatabaseFactory::GetForProfile(profile));
@@ -233,6 +236,13 @@ ChromeAutofillClientIOS::ChromeAutofillClientIOS(
 
 ChromeAutofillClientIOS::~ChromeAutofillClientIOS() {
   HideSuggestions(SuggestionHidingReason::kTabGone, /*product=*/std::nullopt);
+}
+
+void ChromeAutofillClientIOS::OnManagerWillBeDestroyed(
+    infobars::InfoBarManager* manager) {
+  CHECK(infobar_manager_observation_.IsObservingSource(manager));
+  infobar_manager_observation_.Reset();
+  infobar_manager_ = nullptr;
 }
 
 void ChromeAutofillClientIOS::SetBaseViewController(
@@ -539,6 +549,9 @@ void ChromeAutofillClientIOS::ConfirmSaveAddressProfile(
     const AutofillProfile* original_profile,
     SaveAddressBubbleType save_address_bubble_type,
     AddressProfileSavePromptCallback callback) {
+  if (!infobar_manager_) {
+    return;
+  }
   for (infobars::InfoBar* infobar : infobar_manager_->infobars()) {
     AutofillSaveUpdateAddressProfileDelegateIOS* existing_delegate =
         AutofillSaveUpdateAddressProfileDelegateIOS::FromInfobarDelegate(
@@ -910,6 +923,9 @@ PasswordFormClassification ChromeAutofillClientIOS::ClassifyAsPasswordForm(
 
 AutofillSaveCardInfoBarDelegateIOS*
 ChromeAutofillClientIOS::GetAutofillSaveCardInfoBarDelegateIOS() {
+  if (!infobar_manager_) {
+    return nullptr;
+  }
   const auto save_card_infobar = std::ranges::find(
       infobar_manager_->infobars(),
       infobars::InfoBarDelegate::AUTOFILL_CC_INFOBAR_DELEGATE_MOBILE,
@@ -921,6 +937,9 @@ ChromeAutofillClientIOS::GetAutofillSaveCardInfoBarDelegateIOS() {
 }
 
 void ChromeAutofillClientIOS::RemoveAutofillSaveCardInfoBar() {
+  if (!infobar_manager_) {
+    return;
+  }
   const auto save_card_infobar = std::ranges::find(
       infobar_manager_->infobars(),
       infobars::InfoBarDelegate::AUTOFILL_CC_INFOBAR_DELEGATE_MOBILE,
@@ -938,7 +957,7 @@ void ChromeAutofillClientIOS::ShowEntityImportBubble(
     EntityImportPromptResultCallback prompt_result_callback) {
   // Enhanced Autofill is only available to signed-in users.
   std::optional<std::u16string> user_email = GetUserEmail();
-  if (!user_email.has_value()) {
+  if (!user_email.has_value() || !infobar_manager_) {
     std::move(prompt_result_callback)
         .Run(AutofillAiBubbleResult::kUnknown, std::nullopt, {});
     return;
@@ -1002,6 +1021,9 @@ void ChromeAutofillClientIOS::ShowAutofillAiFetchEntityFailureNotification() {
 }
 
 void ChromeAutofillClientIOS::ShowAutofillAiPreFetchFailureNotification() {
+  if (!infobar_manager_) {
+    return;
+  }
   const auto existing_infobar =
       std::ranges::find(infobar_manager_->infobars(),
                         infobars::InfoBarDelegate::
@@ -1025,6 +1047,9 @@ void ChromeAutofillClientIOS::ShowAutofillAiPrivateInferenceNotice() {
 
 AutofillAiSaveEntityInfoBarDelegateIOS*
 ChromeAutofillClientIOS::GetAutofillAiSaveEntityInfoBarDelegateIOS() {
+  if (!infobar_manager_) {
+    return nullptr;
+  }
   const auto existing_infobar = std::ranges::find(
       infobar_manager_->infobars(),
       infobars::InfoBarDelegate::AUTOFILL_AI_SAVE_ENTITY_INFOBAR_DELEGATE_IOS,

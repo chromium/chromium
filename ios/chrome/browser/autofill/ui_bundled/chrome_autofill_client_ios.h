@@ -13,6 +13,7 @@
 #import "base/callback_list.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
+#import "base/scoped_observation.h"
 #import "components/autofill/core/browser/country_type.h"
 #import "components/autofill/core/browser/crowdsourcing/autofill_crowdsourcing_manager.h"
 #import "components/autofill/core/browser/crowdsourcing/votes_uploader.h"
@@ -88,7 +89,8 @@ enum class SuggestionType;
 // - then ~WebStateImpl() invalidates weak_ptr(), and
 // - then ~SupportsUserData() destroys WebStateUserData and thus
 //   ChromeAutofillClientIOS.
-class ChromeAutofillClientIOS : public AutofillClientIOS {
+class ChromeAutofillClientIOS : public AutofillClientIOS,
+                                public infobars::InfoBarManager::Observer {
  public:
   ChromeAutofillClientIOS(
       ProfileIOS* profile,
@@ -260,6 +262,9 @@ class ChromeAutofillClientIOS : public AutofillClientIOS {
   void ConsiderAsSecureForTesting() { consider_as_secure_for_testing_ = true; }
 
  private:
+  // infobars::InfoBarManager::Observer:
+  void OnManagerWillBeDestroyed(infobars::InfoBarManager* manager) override;
+
   // Returns the account email of the signed-in user, or nullopt if there is no
   // signed-in user.
   std::optional<std::u16string> GetUserEmail();
@@ -283,19 +288,24 @@ class ChromeAutofillClientIOS : public AutofillClientIOS {
   void OnActorTaskStateChange(actor::ActorControlState previous_state,
                               actor::ActorControlState new_state);
 
-  raw_ptr<PrefService, DanglingUntriaged> pref_service_;
-  raw_ptr<syncer::SyncService, DanglingUntriaged> sync_service_;
+  raw_ptr<PrefService> pref_service_;
+  raw_ptr<syncer::SyncService> sync_service_;
   std::unique_ptr<AutofillCrowdsourcingManager> crowdsourcing_manager_;
   VotesUploader votes_uploader_{this};
-  raw_ptr<PersonalDataManager, DanglingUntriaged> personal_data_manager_;
-  raw_ptr<AutocompleteHistoryManager, DanglingUntriaged>
-      autocomplete_history_manager_;
+  raw_ptr<PersonalDataManager> personal_data_manager_;
+  raw_ptr<AutocompleteHistoryManager> autocomplete_history_manager_;
   raw_ptr<ProfileIOS> profile_;
   __weak id<AutofillClientIOSBridge> bridge_;
-  raw_ptr<signin::IdentityManager, DanglingUntriaged> identity_manager_;
+  raw_ptr<signin::IdentityManager> identity_manager_;
   std::unique_ptr<FormDataImporter> form_data_importer_;
   scoped_refptr<AutofillWebDataService> autofill_web_data_service_;
-  raw_ptr<infobars::InfoBarManager, DanglingUntriaged> infobar_manager_;
+  // Manager for infobars in the associated `WebState`; cleared in
+  // `OnManagerWillBeDestroyed()` when `InfoBarManagerImpl` self-deletes.
+  raw_ptr<infobars::InfoBarManager> infobar_manager_;
+  // Observation used to clear `infobar_manager_` on destruction.
+  base::ScopedObservation<infobars::InfoBarManager,
+                          infobars::InfoBarManager::Observer>
+      infobar_manager_observation_{this};
   const raw_ptr<LogRouter> log_router_;
   std::unique_ptr<LogManager> log_manager_;
   autofill_metrics::FormInteractionsUkmLogger form_interactions_ukm_logger_{
