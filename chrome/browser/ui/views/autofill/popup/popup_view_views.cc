@@ -811,7 +811,9 @@ void PopupViewViews::SelectPreviousRow() {
 }
 
 void PopupViewViews::SelectNextRow(PopupCellSelectionSource source) {
-  CHECK(!rows_.empty(), base::NotFatalUntil::M162);
+  // TODO(crbug.com/591317335): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!rows_.empty());
   std::optional<CellIndex> old_index = GetSelectedCell();
 
   size_t new_row = old_index ? old_index->first + 1u : 0u;
