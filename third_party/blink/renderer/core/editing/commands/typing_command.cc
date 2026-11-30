@@ -520,7 +520,21 @@ void TypingCommand::InsertText(
   bool change_selection =
       current_selection !=
       passed_selection_for_insertion_as_undo_step.AsSelection();
-  if (change_selection) {
+  // The new command starts with the canonicalized frame selection. A
+  // composition range can start inside a grapheme cluster, e.g. when an IME
+  // commits U+0915 U+094D and composes U+0924, so use the passed selection
+  // as-is like the open typing command case above does, as long as it stays
+  // within one editable root. Otherwise the composition isn't replaced
+  // (crbug.com/41250288).
+  const Position start = passed_selection_for_insertion_as_undo_step.Start();
+  const bool use_composition_selection =
+      composition_type != kTextCompositionNone &&
+      !command->EndingVisibleSelection().IsNone() &&
+      IsEditablePosition(start) &&
+      RootEditableElementOf(start) ==
+          RootEditableElementOf(
+              passed_selection_for_insertion_as_undo_step.End());
+  if (change_selection || use_composition_selection) {
     command->SetStartingSelection(passed_selection_for_insertion_as_undo_step);
     if (RuntimeEnabledFeatures::EditingUseDomPositionApiEnabled()) {
       command->SetStartingDomSelection(

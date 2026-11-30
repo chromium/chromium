@@ -3923,6 +3923,59 @@ TEST_F(InputMethodControllerTest, SetCompositionInTibetan) {
             GetSelectionTextFromBody());
 }
 
+// crbug.com/41250288: IBus m17n commits a conjunct prefix (U+0915 U+094D)
+// and starts a new composition (U+0924) that extends the previous grapheme
+// cluster. A DOM mutation in a composition event handler closes the open
+// typing command; the composition must still be replaced on commit.
+TEST_F(InputMethodControllerTest,
+       CommitCompositionInsideGraphemeClusterWithEventHandlerMutation) {
+  // Shipping configuration.
+  ScopedEditingUseDomPositionApiForTest use_dom_position_api(false);
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  Element* editable = InsertHtmlElement(
+      "<div id='sample' contenteditable></div><div id='log'></div>", "sample");
+  Element* script = GetDocument().CreateRawElement(html_names::kScriptTag);
+  script->SetInnerHTMLWithoutTrustedTypes(
+      "for (const type of ['compositionupdate', 'beforeinput', 'input']) {"
+      "  document.getElementById('sample').addEventListener(type, event => {"
+      "    document.getElementById('log').textContent += type;"
+      "  });"
+      "}");
+  GetDocument().body()->AppendChild(script);
+  UpdateAllLifecyclePhasesForTest();
+  editable->Focus();
+
+  Vector<ImeTextSpan> ime_text_spans;
+  Controller().CommitText(String(Vector<UChar>{0x915, 0x94D}), ime_text_spans,
+                          0);
+  Controller().SetComposition(String(Vector<UChar>{0x924}), ime_text_spans, 1,
+                              1);
+  Controller().CommitText(String(Vector<UChar>{0x925}), ime_text_spans, 0);
+  EXPECT_EQ(String(Vector<UChar>{0x915, 0x94D, 0x925}),
+            editable->textContent());
+}
+
+// The composition selection must not be used when a handler moves the
+// selection outside of the editable root.
+TEST_F(InputMethodControllerTest,
+       CommitCompositionAfterHandlerMovesSelectionToDocument) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  GetDocument().write("<body contenteditable>hello</body>");
+  Element* script = GetDocument().CreateRawElement(html_names::kScriptTag);
+  script->SetInnerHTMLWithoutTrustedTypes(
+      "document.body.addEventListener('beforeinput', event => {"
+      "  getSelection().setBaseAndExtent(document, 0,"
+      "                                  document.body.firstChild, 5);"
+      "}, {once: true});");
+  GetDocument().body()->AppendChild(script);
+  UpdateAllLifecyclePhasesForTest();
+  GetDocument().body()->Focus();
+
+  Controller().SetCompositionFromExistingText(Vector<ImeTextSpan>(), 0, 5);
+  Controller().CommitText("xy", Vector<ImeTextSpan>(), 0);
+  EXPECT_EQ("xy", GetDocument().body()->firstChild()->textContent());
+}
+
 TEST_F(InputMethodControllerTest, SetCompositionInDevanagari) {
   GetFrame().Selection().SetSelection(
       SetSelectionTextToBody("<div id='sample' contenteditable>\u0958|</div>"),
