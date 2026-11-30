@@ -612,7 +612,9 @@ bool WebGLRenderingContextWebGPUBase::Initialize(
   proxy_instance_ = std::make_unique<ProxyDawnInstanceForANGLE>(
       instance_, dawn_control_client_);
 
-  InitializeContext();
+  if (!InitializeContext(error_msg)) {
+    return false;
+  }
 
   // We are required to present to the compositor on context creation.
   EnsureDefaultFramebuffer();
@@ -4621,7 +4623,7 @@ void WebGLRenderingContextWebGPUBase::EnsureDefaultFramebuffer() {
 
 // Do the full initialization of EGL Display and EGL context from the WebGPU
 // device.
-void WebGLRenderingContextWebGPUBase::InitializeContext() {
+bool WebGLRenderingContextWebGPUBase::InitializeContext(String* error_msg) {
   // Use the static ANGLE bindings. Loading the GL driver dynamically is not
   // supported in the renderer process.
   GLGetProcAddressProc get_proc_address =
@@ -4657,8 +4659,11 @@ void WebGLRenderingContextWebGPUBase::InitializeContext() {
   CHECK(driver_.display != EGL_NO_DISPLAY);
 
   EGLint egl_version_major, egl_version_minor;
-  EGLFN(driver_, eglInitialize)(driver_.display, &egl_version_major,
-                                &egl_version_minor);
+  if (!EGLFN(driver_, eglInitialize)(driver_.display, &egl_version_major,
+                                     &egl_version_minor)) {
+    *error_msg = "Failed to initialize EGL display";
+    return false;
+  }
 
   // Setup the ANGLE platform for internal logging and trace events
   angle::InitializePlatform(driver_.display, get_proc_address);
@@ -4700,8 +4705,8 @@ void WebGLRenderingContextWebGPUBase::InitializeContext() {
       driver_.display, EGL_NO_CONFIG_KHR, nullptr, context_attribs.data());
   CHECK(driver_.context != EGL_NO_CONTEXT);
 
-  EGLFN(driver_, eglMakeCurrent)(driver_.display, EGL_NO_SURFACE,
-                                 EGL_NO_SURFACE, driver_.context);
+  CHECK(EGLFN(driver_, eglMakeCurrent)(driver_.display, EGL_NO_SURFACE,
+                                       EGL_NO_SURFACE, driver_.context));
 
   // With the context created, we can load the GL entry points
   driver_.driver_gl.InitializeStaticBindings(get_proc_address);
@@ -4770,6 +4775,7 @@ void WebGLRenderingContextWebGPUBase::InitializeContext() {
                             Host()->Size().height());
   GLFN(driver_, glScissor)(0, 0, Host()->Size().width(),
                            Host()->Size().height());
+  return true;
 }
 
 void WebGLRenderingContextWebGPUBase::UpdateDynamicBindings() {

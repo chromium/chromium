@@ -1333,7 +1333,7 @@ class MODULES_EXPORT WebGLRenderingContextWebGPUBase
   // Drawing Buffer.
   void EnsureDefaultFramebuffer();
 
-  void InitializeContext();
+  bool InitializeContext(String* error_msg);
   void UpdateDynamicBindings();
   void Destroy();
 
