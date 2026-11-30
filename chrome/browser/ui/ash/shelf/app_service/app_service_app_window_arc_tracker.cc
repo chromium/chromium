@@ -253,7 +253,9 @@ void AppServiceAppWindowArcTracker::OnAppRemoved(const std::string& app_id) {
   for (const auto session_id : session_ids_to_remove) {
     OnSessionDestroyed(session_id);
   }
-  CHECK(GetSessionIdsForApp(app_id).empty(), base::NotFatalUntil::M162);
+  // TODO(crbug.com/590753305): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(GetSessionIdsForApp(app_id).empty());
 }
 
 void AppServiceAppWindowArcTracker::OnTaskCreated(
