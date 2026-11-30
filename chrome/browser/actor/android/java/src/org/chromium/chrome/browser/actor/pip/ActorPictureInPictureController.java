@@ -28,6 +28,7 @@ import org.chromium.base.Callback;
 import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.PostTask;
+import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
@@ -40,6 +41,7 @@ import org.chromium.chrome.browser.actor.ActorUtils;
 import org.chromium.chrome.browser.actor.StoppedReason;
 import org.chromium.chrome.browser.actor.background_tabs.OffscreenRenderingManager;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceManager;
+import org.chromium.chrome.browser.actor.notifications.ActorBroadcastReceiver;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationFactory;
 import org.chromium.chrome.browser.actor.ui.R;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
@@ -117,10 +119,12 @@ public class ActorPictureInPictureController
         mToggleGlicCallback = toggleGlicCallback;
         mLastNormalSizeBeforePip = lastNormalSizeBeforePip;
         mOnPipChangedCallback = onPipChangedCallback;
-        // Initialize the AndroidX PiP delegate.
-        // Activity extends ComponentActivity, so this is valid.
+        // Use a sequenced runner so async setPictureInPictureParams IPCs stay off the UI thread
+        // while preserving FIFO order.
         mPipDelegate =
-                new BasicPictureInPicture(activity, PostTask.getBackgroundUserVisibleExecutor());
+                new BasicPictureInPicture(
+                        activity,
+                        PostTask.createSequencedTaskRunner(TaskTraits.USER_VISIBLE_MAY_BLOCK));
         mPipDelegate.addOnPictureInPictureEventListener(
                 ContextCompat.getMainExecutor(activity), this);
         updatePipState();
@@ -236,7 +240,7 @@ public class ActorPictureInPictureController
         }
 
         if (mInActorPiP && mPipOverlayCoordinator != null) {
-            updatePipOverlayStatus(newState);
+            mPipOverlayCoordinator.updateStatus(newState);
         }
     }
 
@@ -274,15 +278,6 @@ public class ActorPictureInPictureController
             mHandler.removeCallbacks(mExitPipRunnable);
             mExitPipRunnable = null;
         }
-    }
-
-    void updatePipOverlayStatus(@ActorTaskState int newState) {
-        if (!mInActorPiP || mPipOverlayCoordinator == null) return;
-
-        maybeGetActorService();
-        if (mActorService == null) return;
-        mPipOverlayCoordinator.updateStatus(newState);
-        updatePipState();
     }
 
     private void updatePausePlayActions() {
@@ -481,6 +476,7 @@ public class ActorPictureInPictureController
             mActorService.removeObserver(this);
             mActorService = null;
         }
+        mPipDelegate.removeOnPictureInPictureEventListener(this);
         // If the activity is finishing/destroyed, the OS will sweep up PiP parameters
         // automatically.
         if (!mActivity.isFinishing() && !mActivity.isDestroyed()) {
@@ -491,7 +487,7 @@ public class ActorPictureInPictureController
 
     @VisibleForTesting
     Intent createIntentForPauseResumeAction(@ActorTaskId int taskId, String actionName) {
-        Intent intent = new Intent(actionName).setPackage(mActivity.getPackageName());
+        Intent intent = new Intent(mActivity, ActorBroadcastReceiver.class).setAction(actionName);
 
         Profile profile = mProfileSupplier.get();
         if (profile != null) {
@@ -520,7 +516,8 @@ public class ActorPictureInPictureController
             ActorTask task = service.getCurrentActiveTask();
             if (task != null) {
                 mPipOverlayCoordinator.updateTitle(task.getTitle());
-                updatePipOverlayStatus(task.getState());
+                mPipOverlayCoordinator.updateStatus(task.getState());
+                updatePipState();
             }
         }
     }

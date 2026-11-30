@@ -5,6 +5,9 @@
 #ifndef CHROME_BROWSER_GLIC_ANDROID_GLIC_HELPER_ANDROID_H_
 #define CHROME_BROWSER_GLIC_ANDROID_GLIC_HELPER_ANDROID_H_
 
+#include <optional>
+
+#include "base/auto_reset.h"
 #include "base/functional/callback.h"
 
 namespace ui {
@@ -18,6 +21,18 @@ namespace glic {
 // notifications while the require-notifications param is set (the default).
 // Makes a JNI call and NotificationManager binder calls, so cache the result.
 bool CanActuateInBackground();
+
+// Returns whether `window_android` is backed by a visible, non-finishing,
+// non-Picture-in-Picture Android Activity. `window_android` may be null (in
+// which case this returns false) and is not retained.
+// TODO(crbug.com/591834433): Migrate
+// `GlicExperimentalTriggeringCoordinator::IsChromeInBackground()` to call this.
+bool IsWindowVisible(ui::WindowAndroid* window_android);
+
+// Overrides `IsWindowVisible()` for the lifetime of the returned
+// `base::AutoReset`.
+[[nodiscard]] base::AutoReset<std::optional<bool>> SetWindowVisibleForTesting(
+    bool visible);
 
 // Android microphone permission UI for Glic. Owned by GlicKeyedService, and
 // can be overridden in tests. Callbacks may run after the caller is gone, so

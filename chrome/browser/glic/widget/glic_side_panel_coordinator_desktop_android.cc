@@ -10,6 +10,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_views_bridge.h"
 #include "chrome/browser/glic/actor/glic_actor_task_manager.h"
+#include "chrome/browser/glic/android/glic_helper_android.h"
 #include "chrome/browser/glic/browser_ui/glic_toast.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_instance.h"
@@ -29,9 +30,23 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/tabs/public/tab_interface.h"
+#include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace glic {
+
+namespace {
+
+// Returns whether `tab`'s browser window is visible and not in
+// Picture-in-Picture (`BaseWindow::IsVisible()` remains true while an Android
+// PiP activity is paused).
+bool IsTabWindowVisible(const tabs::TabInterface& tab) {
+  const BrowserWindowInterface* browser = tab.GetBrowserWindowInterface();
+  const ui::BaseWindow* window = browser ? browser->GetWindow() : nullptr;
+  return window && IsWindowVisible(window->GetNativeWindow());
+}
+
+}  // namespace
 
 GlicSidePanelCoordinatorDesktopAndroid::GlicSidePanelCoordinatorDesktopAndroid(
     tabs::TabInterface* tab_interface,
@@ -195,6 +210,12 @@ void GlicSidePanelCoordinatorDesktopAndroid::MaybeShowResizeToast() {
   }
 
   if (!tab_ || !glic_service_) {
+    return;
+  }
+
+  // Entering Picture-in-Picture or backgrounding shrinks the window without a
+  // user-initiated narrow resize; keep tasks running and skip the toast.
+  if (!IsTabWindowVisible(*tab_)) {
     return;
   }
 

@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -20,6 +21,7 @@ import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.util.Size;
 import android.widget.FrameLayout;
 
@@ -43,6 +45,7 @@ import org.robolectric.shadows.ShadowLooper;
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.task.PostTask;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -55,6 +58,7 @@ import org.chromium.chrome.browser.actor.ActorTaskState;
 import org.chromium.chrome.browser.actor.StoppedReason;
 import org.chromium.chrome.browser.actor.background_tabs.OffscreenRenderingManager;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceManager;
+import org.chromium.chrome.browser.actor.notifications.ActorBroadcastReceiver;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationFactory;
 import org.chromium.chrome.browser.actor.ui.R;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
@@ -68,8 +72,10 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 
+import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.List;
+import java.util.Queue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -78,11 +84,17 @@ import java.util.function.Supplier;
 public class ActorPictureInPictureControllerTest {
     private static class TestActivity extends ComponentActivity {
         PictureInPictureParams mPictureInPictureParams;
+        Runnable mOnSetPictureInPictureParams;
 
         @Override
         public void setPictureInPictureParams(PictureInPictureParams params) {
             super.setPictureInPictureParams(params);
             mPictureInPictureParams = params;
+            if (mOnSetPictureInPictureParams != null) {
+                Runnable callback = mOnSetPictureInPictureParams;
+                mOnSetPictureInPictureParams = null;
+                callback.run();
+            }
         }
     }
 
@@ -397,6 +409,7 @@ public class ActorPictureInPictureControllerTest {
         mController.onPictureInPictureEvent(PictureInPictureDelegate.Event.ENTERED, null);
 
         verify(mMockCoordinator).updateTitle("Shopping Task");
+        clearInvocations(mActorService);
 
         // Change state
         int newState = ActorTaskState.ACTING;
@@ -404,6 +417,8 @@ public class ActorPictureInPictureControllerTest {
 
         verify(mMockCoordinator).updateStatus(newState);
         verify(mMockCoordinator, times(1)).updateTitle(any());
+        // Verify updatePipState() runs once per state change (not duplicated by overlay update).
+        verify(mActorService, times(1)).getCurrentActiveTask();
     }
 
     @Test
@@ -474,6 +489,26 @@ public class ActorPictureInPictureControllerTest {
     }
 
     @Test
+    public void testDestroy_RemovesPipEventListener() {
+        createMockActorTask(101, "Test Title", ActorTaskState.ACTING);
+
+        // Precondition: PiP mode callbacks from the Activity reach the controller before destroy().
+        mActivity.onPictureInPictureModeChanged(true, new Configuration());
+        ShadowLooper.idleMainLooper();
+        verify(mOnPipChangedCallback, times(1)).onResult(true);
+        verify(mOffscreenRenderingManager, times(1)).startOffscreenRendering(mTab, 1920, 1080);
+        verify(mActorService, times(1)).addObserver(mController);
+
+        mController.destroy();
+
+        mActivity.onPictureInPictureModeChanged(true, new Configuration());
+        ShadowLooper.idleMainLooper();
+        verify(mOnPipChangedCallback, times(1)).onResult(true);
+        verify(mOffscreenRenderingManager, times(1)).startOffscreenRendering(mTab, 1920, 1080);
+        verify(mActorService, times(1)).addObserver(mController);
+    }
+
+    @Test
     public void testCreateIntentForPauseResumeAction() {
         int taskId = 42;
         String action = "test_action";
@@ -481,8 +516,56 @@ public class ActorPictureInPictureControllerTest {
         Intent intent = mController.createIntentForPauseResumeAction(taskId, action);
 
         assertEquals(action, intent.getAction());
-        assertEquals(mActivity.getPackageName(), intent.getPackage());
+        assertNotNull(intent.getComponent());
+        assertEquals(mActivity.getPackageName(), intent.getComponent().getPackageName());
+        assertEquals(ActorBroadcastReceiver.class.getName(), intent.getComponent().getClassName());
         assertEquals(taskId, intent.getIntExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, -1));
+        assertEquals(
+                ActorMetrics.ActorPauseResumeSource.PIP,
+                intent.getIntExtra(NotificationConstants.EXTRA_ACTOR_PAUSE_RESUME_SOURCE, -1));
+    }
+
+    @Test
+    public void testRapidTaskStateChanges_SerializesCommitsInOrder() {
+        // Drain the constructor's initial commit before intercepting background tasks.
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        Queue<Runnable> queuedTasks = new ArrayDeque<>();
+        PostTask.setPrenativeThreadPoolExecutorForTesting(queuedTasks::add);
+
+        createMockActorTask(101, "Task", ActorTaskState.ACTING);
+        mController.onTaskStateChanged(101, ActorTaskState.ACTING);
+        assertEquals(1, queuedTasks.size());
+
+        boolean[] reentrantUpdateTriggered = new boolean[1];
+        mActivity.mOnSetPictureInPictureParams =
+                () -> {
+                    reentrantUpdateTriggered[0] = true;
+                    createMockActorTask(101, "Task", ActorTaskState.PAUSED_BY_USER);
+                    mController.onTaskStateChanged(101, ActorTaskState.PAUSED_BY_USER);
+                    // A sequenced runner must wait for the in-flight setPictureInPictureParams
+                    // call to finish before dispatching the next commit to the thread pool.
+                    assertTrue(queuedTasks.isEmpty());
+                };
+
+        queuedTasks.remove().run();
+        assertTrue(reentrantUpdateTriggered[0]);
+        assertNotNull(mActivity.mPictureInPictureParams);
+        List<RemoteAction> actingActions = mActivity.mPictureInPictureParams.getActions();
+        assertEquals(1, actingActions.size());
+        assertEquals(
+                mActivity.getString(R.string.actor_pip_working_status),
+                actingActions.get(0).getTitle());
+
+        assertEquals(1, queuedTasks.size());
+        queuedTasks.remove().run();
+        assertTrue(queuedTasks.isEmpty());
+
+        List<RemoteAction> pausedActions = mActivity.mPictureInPictureParams.getActions();
+        assertEquals(1, pausedActions.size());
+        assertEquals(
+                mActivity.getString(R.string.actor_pip_paused_status),
+                pausedActions.get(0).getTitle());
     }
 
     @Test

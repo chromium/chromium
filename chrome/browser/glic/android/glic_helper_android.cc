@@ -4,8 +4,12 @@
 
 #include "chrome/browser/glic/android/glic_helper_android.h"
 
+#include <optional>
+
 #include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
+#include "base/auto_reset.h"
+#include "base/check_is_test.h"
 #include "base/functional/callback.h"
 #include "ui/android/window_android.h"
 
@@ -18,11 +22,31 @@ namespace {
 
 constexpr char kRecordAudioPermission[] = "android.permission.RECORD_AUDIO";
 
+std::optional<bool> g_window_visible_override_for_testing;
+
 }  // namespace
 
 bool CanActuateInBackground() {
   return Java_GlicHelper_canActuateInBackground(
       jni_zero::AttachCurrentThread());
+}
+
+bool IsWindowVisible(ui::WindowAndroid* window_android) {
+  if (g_window_visible_override_for_testing.has_value()) {
+    CHECK_IS_TEST();
+    return *g_window_visible_override_for_testing;
+  }
+  if (!window_android) {
+    return false;
+  }
+  return Java_GlicHelper_isWindowVisible(jni_zero::AttachCurrentThread(),
+                                         window_android);
+}
+
+base::AutoReset<std::optional<bool>> SetWindowVisibleForTesting(bool visible) {
+  CHECK_IS_TEST();
+  return base::AutoReset<std::optional<bool>>(
+      &g_window_visible_override_for_testing, visible);
 }
 
 void MicPermissionUi::ShowMicPermissionDialog(

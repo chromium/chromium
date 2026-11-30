@@ -7,6 +7,7 @@
 #include "base/android/jni_android.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/glic/android/glic_helper_android.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
@@ -145,6 +146,37 @@ IN_PROC_BROWSER_TEST_F(GlicSidePanelCoordinatorDesktopAndroidBrowserTest,
   actor::ActorTask* task = actor_service->GetTask(task_id);
   ASSERT_TRUE(task);
   EXPECT_EQ(task->GetState(), actor::ActorTask::State::kPausedByUser);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicSidePanelCoordinatorDesktopAndroidBrowserTest,
+    ResizeAndDeferDoNotPauseTaskOrShowToastWhenWindowIsNotVisible) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK_AND_ASSIGN(actor::TaskId task_id, CreateActorTask(instance));
+
+  actor::ActorKeyedService* actor_service =
+      actor::ActorKeyedServiceFactory::GetActorKeyedService(GetProfile());
+  ASSERT_TRUE(actor_service);
+  actor::ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+  const actor::ActorTask::State initial_state = task->GetState();
+  ASSERT_NE(initial_state, actor::ActorTask::State::kPausedByUser);
+
+  auto window_visible_override = SetWindowVisibleForTesting(false);
+  EXPECT_CALL(mock_message_dispatcher_bridge_, EnqueueMessage(_, _, _, _))
+      .Times(0);
+
+  SidePanelEntryObserver* observer = GetCoordinatorAsObserver();
+  observer->OnEntryHiddenWithReason(coordinator()->GetEntryForTesting(),
+                                    SidePanelEntryHideReason::kWindowResized);
+  EXPECT_EQ(task->GetState(), initial_state);
+  EXPECT_EQ(coordinator()->state(),
+            GlicSidePanelCoordinator::State::kBackgrounded);
+
+  observer->OnEntryShowDeferred(coordinator()->GetEntryForTesting());
+  EXPECT_EQ(task->GetState(), initial_state);
+  EXPECT_EQ(coordinator()->state(),
+            GlicSidePanelCoordinator::State::kBackgrounded);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicSidePanelCoordinatorDesktopAndroidBrowserTest,
