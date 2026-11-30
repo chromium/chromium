@@ -2149,7 +2149,7 @@ bool SessionServiceImpl::HandleGenerateKeyHeader(
   ASSIGN_OR_RETURN(GenerateKeyParam param,
                    headers.GetNormalizedHeader("Secure-Session-GenerateKey")
                        .and_then(&GenerateKeyParam::Parse),
-                   [] { return false; });
+                   false);
 
   url::Origin provider_origin = url::Origin::Create(request.url());
   if (!sso_key_manager_.CanGenerateKey(provider_origin, param.target_origin)) {

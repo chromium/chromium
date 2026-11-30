@@ -64,7 +64,7 @@ GetAllKeysSlowly(crypto::UnexportableKeyProvider* key_provider,
       std::vector<std::unique_ptr<crypto::UnexportableSigningKey>> keys,
       CHECK_DEREF(key_provider->AsStatefulUnexportableKeyProvider())
           .GetAllKeysSlowly(),
-      [] { return ServiceError::kCryptoApiFailed; });
+      base::unexpected(ServiceError::kCryptoApiFailed));
 
   return base::ToVector(std::move(keys), [](auto& key) {
     return MakeRefCountedUnexportableSigningKey(std::move(key));

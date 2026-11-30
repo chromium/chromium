@@ -25,6 +25,7 @@
 #include "base/strings/string_split.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "base/types/expected_macros.h"
 #include "base/types/optional_util.h"
 #include "components/unexportable_keys/background_task_priority.h"
@@ -399,7 +400,7 @@ SessionErrorOr<void> CheckRelyingOrigin(
   // a non-registrable target origin could never match any registrable label
   // in `relying_origins`.
   ASSIGN_OR_RETURN(std::string target_label, GetOriginLabel(target_origin),
-                   [] { return SessionError::kTooManyRelyingOriginLabels; });
+                   base::unexpected(SessionError::kTooManyRelyingOriginLabels));
 
   constexpr size_t kMaxLabels = 5;
   absl::flat_hash_set<std::string> labels_seen;
@@ -782,10 +783,10 @@ class RegistrationFetcherImpl : public RegistrationFetcher {
           SessionError::kSessionProviderWellKnownUnavailable);
     }
 
-    ASSIGN_OR_RETURN(WellKnownParams params,
-                     ParseWellKnownJson(url_fetcher_->data_received()), [] {
-                       return SessionError::kSessionProviderWellKnownMalformed;
-                     });
+    ASSIGN_OR_RETURN(
+        WellKnownParams params,
+        ParseWellKnownJson(url_fetcher_->data_received()),
+        base::unexpected(SessionError::kSessionProviderWellKnownMalformed));
 
     if (params.provider_origin.has_value()) {
       return base::unexpected(
@@ -828,10 +829,10 @@ class RegistrationFetcherImpl : public RegistrationFetcher {
       return base::unexpected(SessionError::kRelyingPartyWellKnownUnavailable);
     }
 
-    ASSIGN_OR_RETURN(WellKnownParams params,
-                     ParseWellKnownJson(url_fetcher_->data_received()), [] {
-                       return SessionError::kRelyingPartyWellKnownMalformed;
-                     });
+    ASSIGN_OR_RETURN(
+        WellKnownParams params,
+        ParseWellKnownJson(url_fetcher_->data_received()),
+        base::unexpected(SessionError::kRelyingPartyWellKnownMalformed));
 
     if (params.relying_origins.has_value()) {
       return base::unexpected(
