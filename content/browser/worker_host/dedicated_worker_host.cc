@@ -528,8 +528,7 @@ void DedicatedWorkerHost::DidStartScriptLoad(
         worker_process_host_->GetDeprecatedID(), result->final_response_url);
   }
   if (!ChildProcessSecurityPolicyImpl::GetInstance()->CanCommitURL(
-          worker_process_host_->GetDeprecatedID(),
-          result->final_response_url)) {
+          worker_process_host_->GetID(), result->final_response_url)) {
     ScriptLoadStartFailed(network::URLLoaderCompletionStatus(net::ERR_ABORTED));
     return;
   }

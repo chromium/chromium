@@ -96,9 +96,8 @@ PresentationServiceImpl::~PresentationServiceImpl() {
 // static
 std::unique_ptr<PresentationServiceImpl> PresentationServiceImpl::Create(
     RenderFrameHost* render_frame_host) {
-  DVLOG(2) << __func__ << ": "
-           << render_frame_host->GetProcess()->GetDeprecatedID() << ", "
-           << render_frame_host->GetRoutingID();
+  DVLOG(2) << __func__ << ": " << render_frame_host->GetProcess()->GetID()
+           << ", " << render_frame_host->GetRoutingID();
   WebContents* web_contents =
       WebContents::FromRenderFrameHost(render_frame_host);
   CHECK(web_contents, base::NotFatalUntil::M159);

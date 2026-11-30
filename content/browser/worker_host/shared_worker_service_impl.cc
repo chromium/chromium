@@ -710,8 +710,7 @@ void SharedWorkerServiceImpl::StartWorker(
         host->GetProcessHost()->GetDeprecatedID(), result->final_response_url);
   }
   if (!ChildProcessSecurityPolicyImpl::GetInstance()->CanCommitURL(
-          host->GetProcessHost()->GetDeprecatedID(),
-          result->final_response_url)) {
+          host->GetProcessHost()->GetID(), result->final_response_url)) {
     DestroyHost(host.get());
     return;
   }

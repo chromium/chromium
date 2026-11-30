@@ -598,8 +598,8 @@ void RecordReadyToCommitMetrics(
         origin_agent_cluster_end_result,
     bool did_receive_early_hints_before_cross_origin_redirect) {
   bool is_main_frame = !new_rfh->GetParent();
-  bool is_same_process = old_rfh->GetProcess()->GetDeprecatedID() ==
-                         new_rfh->GetProcess()->GetDeprecatedID();
+  bool is_same_process =
+      old_rfh->GetProcess()->GetID() == new_rfh->GetProcess()->GetID();
 
   // Navigation.IsSameSiteInstance
   {
@@ -4082,7 +4082,7 @@ void NavigationRequest::OnRequestRedirected(
           GetSourceSiteInstance()
               ->GetOrCreateProcess(ProcessAllocationContext{
                   ProcessAllocationSource::kCanRequestURL})
-              ->GetDeprecatedID(),
+              ->GetID(),
           redirect_info.new_url)) {
     DVLOG(1) << "Denied unauthorized redirect for "
              << redirect_info.new_url.possibly_invalid_spec();
@@ -10455,9 +10455,8 @@ void NavigationRequest::ReadyToCommitNavigation(bool is_error) {
   // Record metrics for the time it takes to get to this state from the
   // beginning of the navigation.
   if (!IsSameDocument() && !is_error) {
-    is_same_process_ =
-        GetRenderFrameHost()->GetProcess()->GetDeprecatedID() ==
-        previous_render_frame_host->GetProcess()->GetDeprecatedID();
+    is_same_process_ = GetRenderFrameHost()->GetProcess()->GetID() ==
+                       previous_render_frame_host->GetProcess()->GetID();
 
     RecordReadyToCommitMetrics(
         previous_render_frame_host, GetRenderFrameHost(), *common_params_.get(),

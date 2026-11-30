@@ -21,6 +21,7 @@
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 #include "content/browser/renderer_host/render_widget_host_view_child_frame.h"
 #include "content/common/features.h"
+#include "content/public/common/child_process_id.h"
 #include "third_party/blink/public/common/frame/frame_visual_properties.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/mojom/frame/intrinsic_sizing_info.mojom.h"
@@ -124,13 +125,13 @@ void CrossProcessFrameConnector::RenderProcessGone() {
   has_crashed_ = true;
 
   RenderFrameHostImpl* current_child_rfh = current_child_frame_host();
-  int process_id = current_child_rfh->GetProcess()->GetDeprecatedID();
+  ChildProcessId process_id = current_child_rfh->GetProcess()->GetID();
 
   // If a parent, outer document or embedder of `current_child_rfh` has crashed
   // and has the same RPH, we only want to record the crash once.
   for (auto* rfh = current_child_rfh->GetParentOrOuterDocumentOrEmbedder(); rfh;
        rfh = rfh->GetParentOrOuterDocumentOrEmbedder()) {
-    if (rfh->GetProcess()->GetDeprecatedID() == process_id) {
+    if (rfh->GetProcess()->GetID() == process_id) {
       // The crash will be already logged by the ancestor - ignore this crash in
       // the current instance of the CrossProcessFrameConnector.
       is_crash_already_logged_ = true;

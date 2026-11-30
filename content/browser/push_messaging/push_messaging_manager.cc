@@ -216,7 +216,7 @@ void PushMessagingManager::Subscribe(
   // own registration.
   if (service_worker_registration->ancestor_frame_type() ==
       blink::mojom::AncestorFrameType::kFencedFrame) {
-    bad_message::ReceivedBadMessage(render_process_host_->GetDeprecatedID(),
+    bad_message::ReceivedBadMessage(render_process_host_->GetID(),
                                     bad_message::PMM_SUBSCRIBE_IN_FENCED_FRAME);
     return;
   }
