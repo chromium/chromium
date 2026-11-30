@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "base/auto_reset.h"
 #include "base/memory/raw_ref.h"
 #include "base/time/time.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
@@ -42,7 +43,8 @@ class WebContents;
 //     -> kEnded                     the omnibox shows focus for the NTP
 //     -> kAwaitingFullWebUIHandoff  the Views omnibox holds the focus for the
 //                                   Full WebUI omnibox
-//     -> kDropped                   not_auto_focused, not_ntp,
+//     -> kDropped                   not_activated_by_show, activated_late,
+//                                   not_auto_focused, not_ntp,
 //                                   startup_interrupted
 //   kAwaitingFullWebUIHandoff
 //     -> kEnded                     the handoff shows the Full WebUI omnibox
@@ -89,6 +91,12 @@ class OmniboxLatencyTracker {
     base::TimeTicks start_time;
   };
 
+  // On macOS and Linux, the window is activated after `Show()`, and Chrome
+  // shows its first window before macOS can activate the app. So a first
+  // activation more than this long after `Show()` is almost always the user
+  // bringing the window forward, and the sample would measure that wait.
+  static constexpr base::TimeDelta kMaxShowToActivationDelay = base::Seconds(3);
+
   explicit OmniboxLatencyTracker(BrowserWindowInterface& browser);
   OmniboxLatencyTracker(const OmniboxLatencyTracker&) = delete;
   OmniboxLatencyTracker& operator=(const OmniboxLatencyTracker&) = delete;
@@ -107,6 +115,11 @@ class OmniboxLatencyTracker {
   // restores its focus synchronously.
   static void OnWindowWillShow(BrowserWindowInterface* browser,
                                bool show_inactive);
+  // `BrowserView::Show()`, right after showing the window. On Windows and
+  // ChromeOS, where `Show()` normally activates the window synchronously, drops
+  // a journey whose window it didn't activate. On macOS and Linux, where the
+  // window is activated later, notes when it was first shown.
+  static void OnWindowShown(BrowserWindowInterface* browser);
   // `BrowserView`, after a focus restore on activation.
   static void OnFocusRestoreEnded(BrowserWindowInterface* browser);
   // `OmniboxViewViews::OnFocus()`, in Full WebUI mode before the Full WebUI
@@ -141,9 +154,14 @@ class OmniboxLatencyTracker {
   // that already ended or was dropped.
   void RestartJourneyForTesting(base::TimeTicks start_time);
   static void ResetStartupWindowForTesting();
+  // Overrides `kMaxShowToActivationDelay` until the returned object is
+  // destroyed.
+  [[nodiscard]] static base::AutoReset<base::TimeDelta>
+  SetMaxShowToActivationDelayForTesting(base::TimeDelta delay);
 
  private:
   void OnWindowWillShow(bool show_inactive);
+  void OnWindowShown();
   void OnFocusRestoreEnded();
   void OnFocusHeldForFullWebUI(content::WebContents* contents);
   void OnHeldFocusLost();
@@ -157,6 +175,8 @@ class OmniboxLatencyTracker {
   bool CheckFocus(content::WebContents* contents);
   // Whether `contents` is the window's active tab.
   bool IsActiveTab(const content::WebContents* contents);
+  // Whether the window's first activation came too long after its first show.
+  bool IsActivatedLate() const;
   base::TimeTicks GetApplicationStart() const;
 
   // Moves to `state`, which must be one of the transitions above, and
@@ -170,6 +190,9 @@ class OmniboxLatencyTracker {
   State state_ = State::kNotShown;
   // The application start, which the journey starts at.
   base::TimeTicks start_time_;
+  // When `Show()` first returned without activating the window. Null
+  // otherwise, e.g. if `Show()` activated it.
+  base::TimeTicks shown_time_;
   std::optional<base::TimeTicks> application_start_for_testing_;
   const char* last_drop_reason_for_testing_ = nullptr;
 };
