@@ -4,8 +4,11 @@
 
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/ui/gemini_zero_state_view_controller.h"
 
+#import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/intelligence/bwg/ui/gemini_ui_utils.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/browser/intelligence/zero_state_suggestions/ui/gemini_zero_state_constants.h"
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/ui/gemini_zero_state_mutator.h"
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/zero_state_suggestions_service.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
@@ -49,6 +52,47 @@ void ApplyDropShadow(UIView* view) {
   view.layer.shadowOffset = CGSizeZero;
 }
 
+// Returns the accessibility identifier for `suggestion` at `index`.
+NSString* AccessibilityIdentifierForSuggestion(ZeroStateSuggestion* suggestion,
+                                               NSUInteger index) {
+  switch (suggestion.type) {
+    case gemini::InputType::kSummarize:
+      return kGeminiZeroStateSummarizeChipAccessibilityIdentifier;
+    case gemini::InputType::kCreateFaq:
+      return kGeminiZeroStateFAQChipAccessibilityIdentifier;
+    case gemini::InputType::kWhatCanGeminiDo:
+      return kGeminiZeroStateWhatCanGeminiDoChipAccessibilityIdentifier;
+    case gemini::InputType::kUnknown:
+    case gemini::InputType::kText:
+    case gemini::InputType::kCheckThisSite:
+    case gemini::InputType::kFindRelatedSites:
+    case gemini::InputType::kAskAboutPage:
+    case gemini::InputType::kOmniboxSummarize:
+    case gemini::InputType::kZeroStateModelSuggestion:
+    case gemini::InputType::kDiscoveryCard:
+    case gemini::InputType::kOmniboxPrompt:
+    case gemini::InputType::kTransitionToLive:
+    case gemini::InputType::kOnboardingWhatCanGeminiDo:
+    case gemini::InputType::kOnboardingAskAboutPage:
+    case gemini::InputType::kOnboardingSummarize:
+    case gemini::InputType::kOnboardingNoIAmDone:
+    case gemini::InputType::kOnboardingKeepLearning:
+    case gemini::InputType::kSuggestedReply:
+    case gemini::InputType::kNanoBananaTurnThisPageIntoAComicStrip:
+    case gemini::InputType::kNanoBananaMakeAFolkArtIllustration:
+    case gemini::InputType::kNanoBananaMakeACustomMiniFigure:
+    case gemini::InputType::kNanoBananaGiveMeAGrungeMakeover:
+    case gemini::InputType::kNanoBananaTurnThisImageIntoAVintagePostcard:
+    case gemini::InputType::kNanoBananaTurnThisImageIntoAWatercolorPainting:
+    case gemini::InputType::kNanoBananaMakeThisImageLookLikeInstantFilm:
+    case gemini::InputType::kEditMenuPrompt:
+    case gemini::InputType::kAppSwitcherSummarize:
+    case gemini::InputType::kLivePrompt:
+      return GeminiZeroStateSuggestionChipAccessibilityIdentifier(index);
+  }
+  NOTREACHED();
+}
+
 }  // namespace
 
 @implementation GeminiZeroStateViewController {
@@ -77,6 +121,9 @@ void ApplyDropShadow(UIView* view) {
 
 - (void)viewDidLoad {
   [super viewDidLoad];
+
+  self.view.accessibilityIdentifier =
+      kGeminiZeroStateViewAccessibilityIdentifier;
 
   // Rather than `clipsToBounds`, a mask (see `viewDidLayoutSubviews`) clips the
   // content at the top edge only, so content overflowing when the sheet is
@@ -113,6 +160,8 @@ void ApplyDropShadow(UIView* view) {
 
   _greetingLabel = [[UILabel alloc] init];
   _greetingLabel.translatesAutoresizingMaskIntoConstraints = NO;
+  _greetingLabel.accessibilityIdentifier =
+      kGeminiZeroStateGreetingAccessibilityIdentifier;
   _greetingLabel.numberOfLines = 0;
   _greetingLabel.textAlignment = NSTextAlignmentCenter;
   _greetingLabel.font =
@@ -162,6 +211,8 @@ void ApplyDropShadow(UIView* view) {
   UIButton* closeButton = [UIButton buttonWithConfiguration:closeButtonConfig
                                               primaryAction:closeAction];
   closeButton.translatesAutoresizingMaskIntoConstraints = NO;
+  closeButton.accessibilityIdentifier =
+      kGeminiZeroStateCloseButtonAccessibilityIdentifier;
   closeButton.accessibilityLabel = l10n_util::GetNSString(IDS_IOS_ICON_CLOSE);
   ApplyDropShadow(closeButton);
   [self.view addSubview:closeButton];
@@ -238,6 +289,7 @@ void ApplyDropShadow(UIView* view) {
     if (i >= suggestions.count) {
       chipButton.hidden = YES;
       chipButton.userInteractionEnabled = NO;
+      chipButton.accessibilityIdentifier = nil;
       continue;
     }
 
@@ -247,6 +299,8 @@ void ApplyDropShadow(UIView* view) {
     UIButtonConfiguration* config = chipButton.configuration;
     config.title = suggestion.text;
     chipButton.configuration = config;
+    chipButton.accessibilityIdentifier =
+        AccessibilityIdentifierForSuggestion(suggestion, i);
     chipButton.hidden = NO;
     chipButton.userInteractionEnabled = YES;
     chipButton.titleLabel.alpha = 0.0;
@@ -361,6 +415,7 @@ void ApplyDropShadow(UIView* view) {
     UIButtonConfiguration* config = chipButton.configuration;
     config.title = kPlaceholderChipTitle;
     chipButton.configuration = config;
+    chipButton.accessibilityIdentifier = nil;
     chipButton.hidden = NO;
     chipButton.userInteractionEnabled = NO;
     chipButton.titleLabel.alpha = 0.0;

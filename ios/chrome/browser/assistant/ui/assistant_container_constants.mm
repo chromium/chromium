@@ -7,5 +7,8 @@
 NSString* const kAssistantContainerAccessibilityIdentifier =
     @"AssistantContainerAccessibilityIdentifier";
 
+NSString* const kAssistantContainerDimmingViewAccessibilityIdentifier =
+    @"AssistantContainerDimmingViewAccessibilityIdentifier";
+
 NSString* const kAssistantContainerGrabberAccessibilityIdentifier =
     @"AssistantContainerGrabberAccessibilityIdentifier";

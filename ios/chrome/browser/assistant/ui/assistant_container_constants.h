@@ -10,6 +10,9 @@
 // Accessibility identifier for the Assistant container view.
 extern NSString* const kAssistantContainerAccessibilityIdentifier;
 
+// Accessibility identifier for the Assistant container dimming view.
+extern NSString* const kAssistantContainerDimmingViewAccessibilityIdentifier;
+
 // Accessibility identifier for the Assistant container grabber button.
 extern NSString* const kAssistantContainerGrabberAccessibilityIdentifier;
 

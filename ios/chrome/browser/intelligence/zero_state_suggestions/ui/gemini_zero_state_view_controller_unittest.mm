@@ -7,6 +7,8 @@
 #import <UIKit/UIKit.h>
 
 #import "base/apple/foundation_util.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/browser/intelligence/zero_state_suggestions/ui/gemini_zero_state_constants.h"
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/ui/gemini_zero_state_mutator.h"
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/zero_state_suggestions_service.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
@@ -32,15 +34,6 @@ NSArray<UIButton*>* FindButtons(UIView* view) {
       view, ^BOOL(UIView* subview) {
         UIButton* button = base::apple::ObjCCast<UIButton>(subview);
         return !button.hidden && button.configuration.title.length > 0;
-      });
-}
-
-// Recursively finds the close UIButton instance in the view hierarchy.
-UIButton* FindCloseButton(UIView* view) {
-  return chrome_test_util::FindViewWithPredicate<UIButton>(
-      view, ^BOOL(UIView* subview) {
-        UIButton* button = base::apple::ObjCCast<UIButton>(subview);
-        return button.configuration.image && !button.configuration.title.length;
       });
 }
 
@@ -276,7 +269,9 @@ TEST_F(GeminiZeroStateViewControllerTest, TapChipButtonNotifiesMutator) {
 TEST_F(GeminiZeroStateViewControllerTest, TapCloseButtonNotifiesMutator) {
   [view_controller_ loadViewIfNeeded];
 
-  UIButton* close_button = FindCloseButton(view_controller_.view);
+  UIButton* close_button = chrome_test_util::FindViewById<UIButton>(
+      view_controller_.view,
+      kGeminiZeroStateCloseButtonAccessibilityIdentifier);
   ASSERT_NE(close_button, nil);
 
   OCMExpect([mock_mutator_ didTapZeroStateCloseButton]);
@@ -294,10 +289,10 @@ TEST_F(GeminiZeroStateViewControllerTest, DefaultGreetingWithoutUserFirstName) {
 
   [view_controller_ loadViewIfNeeded];
 
-  NSArray<UILabel*>* labels =
-      chrome_test_util::FindViewsByClass<UILabel>(view_controller_.view);
-  ASSERT_GE(labels.count, 1u);
-  EXPECT_NSEQ(labels[0].text, @"What do you want to work on?");
+  UILabel* greeting_label = chrome_test_util::FindViewById<UILabel>(
+      view_controller_.view, kGeminiZeroStateGreetingAccessibilityIdentifier);
+  ASSERT_NE(greeting_label, nil);
+  EXPECT_NSEQ(greeting_label.text, @"What do you want to work on?");
 }
 
 // Tests that the greeting label is personalized with the first name provided
@@ -308,10 +303,10 @@ TEST_F(GeminiZeroStateViewControllerTest,
 
   [view_controller_ loadViewIfNeeded];
 
-  NSArray<UILabel*>* labels =
-      chrome_test_util::FindViewsByClass<UILabel>(view_controller_.view);
-  ASSERT_GE(labels.count, 1u);
-  EXPECT_NSEQ(labels[0].text, @"What do you want to work on, Alex?");
+  UILabel* greeting_label = chrome_test_util::FindViewById<UILabel>(
+      view_controller_.view, kGeminiZeroStateGreetingAccessibilityIdentifier);
+  ASSERT_NE(greeting_label, nil);
+  EXPECT_NSEQ(greeting_label.text, @"What do you want to work on, Alex?");
 }
 
 // Tests that a whitespace-only user first name falls back to the default
@@ -321,10 +316,10 @@ TEST_F(GeminiZeroStateViewControllerTest, GreetingWithWhitespaceUserFirstName) {
 
   [view_controller_ loadViewIfNeeded];
 
-  NSArray<UILabel*>* labels =
-      chrome_test_util::FindViewsByClass<UILabel>(view_controller_.view);
-  ASSERT_GE(labels.count, 1u);
-  EXPECT_NSEQ(labels[0].text, @"What do you want to work on?");
+  UILabel* greeting_label = chrome_test_util::FindViewById<UILabel>(
+      view_controller_.view, kGeminiZeroStateGreetingAccessibilityIdentifier);
+  ASSERT_NE(greeting_label, nil);
+  EXPECT_NSEQ(greeting_label.text, @"What do you want to work on?");
 }
 
 // Tests that an empty user first name falls back to the default greeting.
@@ -333,10 +328,10 @@ TEST_F(GeminiZeroStateViewControllerTest, GreetingWithEmptyUserFirstName) {
 
   [view_controller_ loadViewIfNeeded];
 
-  NSArray<UILabel*>* labels =
-      chrome_test_util::FindViewsByClass<UILabel>(view_controller_.view);
-  ASSERT_GE(labels.count, 1u);
-  EXPECT_NSEQ(labels[0].text, @"What do you want to work on?");
+  UILabel* greeting_label = chrome_test_util::FindViewById<UILabel>(
+      view_controller_.view, kGeminiZeroStateGreetingAccessibilityIdentifier);
+  ASSERT_NE(greeting_label, nil);
+  EXPECT_NSEQ(greeting_label.text, @"What do you want to work on?");
 }
 
 // Tests that suggestion chips maintain their intrinsic height and are not
@@ -361,4 +356,109 @@ TEST_F(GeminiZeroStateViewControllerTest,
   EXPECT_NEAR(buttons[0].frame.size.height, buttons[1].frame.size.height, 1.0);
   EXPECT_LT(buttons[0].frame.size.height, 60.0);
   EXPECT_LT(buttons[1].frame.size.height, 60.0);
+}
+
+// Tests that the root view has its accessibility identifier and that suggestion
+// chip accessibility identifiers start unset on placeholders, reflect static
+// input types, fall back to index-based identifiers for dynamic suggestions,
+// and are cleared when chips are hidden or reset to placeholders.
+TEST_F(GeminiZeroStateViewControllerTest,
+       SuggestionChipAccessibilityIdentifiers) {
+  [view_controller_ loadViewIfNeeded];
+  EXPECT_NSEQ(view_controller_.view.accessibilityIdentifier,
+              kGeminiZeroStateViewAccessibilityIdentifier);
+
+  NSArray<UIButton*>* initial_buttons = FindButtons(view_controller_.view);
+  ASSERT_EQ(initial_buttons.count, 3u);
+  for (NSUInteger i = 0; i < initial_buttons.count; ++i) {
+    SCOPED_TRACE(testing::Message() << "Initial button index " << i);
+    EXPECT_EQ(initial_buttons[i].accessibilityIdentifier, nil);
+  }
+
+  ZeroStateSuggestion* summarize_suggestion =
+      CreateSuggestion(@"Summarize page", @"Summarize query");
+  summarize_suggestion.type = gemini::InputType::kSummarize;
+  ZeroStateSuggestion* faq_suggestion =
+      CreateSuggestion(@"Create FAQ", @"FAQ query");
+  faq_suggestion.type = gemini::InputType::kCreateFaq;
+  ZeroStateSuggestion* wcgd_suggestion =
+      CreateSuggestion(@"What can Gemini do", @"WCGD query");
+  wcgd_suggestion.type = gemini::InputType::kWhatCanGeminiDo;
+  [view_controller_ setZeroStateSuggestions:@[
+    summarize_suggestion, faq_suggestion, wcgd_suggestion
+  ]];
+
+  UIButton* summarize_chip = chrome_test_util::FindViewById<UIButton>(
+      view_controller_.view,
+      kGeminiZeroStateSummarizeChipAccessibilityIdentifier);
+  ASSERT_NE(summarize_chip, nil);
+  EXPECT_NSEQ(summarize_chip.configuration.title, @"Summarize page");
+
+  UIButton* faq_chip = chrome_test_util::FindViewById<UIButton>(
+      view_controller_.view, kGeminiZeroStateFAQChipAccessibilityIdentifier);
+  ASSERT_NE(faq_chip, nil);
+  EXPECT_NSEQ(faq_chip.configuration.title, @"Create FAQ");
+
+  UIButton* wcgd_chip = chrome_test_util::FindViewById<UIButton>(
+      view_controller_.view,
+      kGeminiZeroStateWhatCanGeminiDoChipAccessibilityIdentifier);
+  ASSERT_NE(wcgd_chip, nil);
+  EXPECT_NSEQ(wcgd_chip.configuration.title, @"What can Gemini do");
+
+  // Update with fewer than 3 dynamic/untyped suggestions and verify index-based
+  // fallback identifiers as well as clearing the hidden third chip.
+  ZeroStateSuggestion* model_suggestion =
+      CreateSuggestion(@"Key takeaways", @"Takeaways query");
+  model_suggestion.type = gemini::InputType::kZeroStateModelSuggestion;
+  ZeroStateSuggestion* untyped_suggestion =
+      CreateSuggestion(@"Untyped suggestion", @"Untyped query");
+  [view_controller_
+      setZeroStateSuggestions:@[ model_suggestion, untyped_suggestion ]];
+
+  UIButton* first_dynamic_chip = chrome_test_util::FindViewById<UIButton>(
+      view_controller_.view,
+      GeminiZeroStateSuggestionChipAccessibilityIdentifier(0));
+  ASSERT_NE(first_dynamic_chip, nil);
+  EXPECT_NSEQ(first_dynamic_chip.configuration.title, @"Key takeaways");
+
+  UIButton* second_dynamic_chip = chrome_test_util::FindViewById<UIButton>(
+      view_controller_.view,
+      GeminiZeroStateSuggestionChipAccessibilityIdentifier(1));
+  ASSERT_NE(second_dynamic_chip, nil);
+  EXPECT_NSEQ(second_dynamic_chip.configuration.title, @"Untyped suggestion");
+
+  EXPECT_EQ(chrome_test_util::FindViewById<UIButton>(
+                view_controller_.view,
+                kGeminiZeroStateSummarizeChipAccessibilityIdentifier),
+            nil);
+  EXPECT_EQ(chrome_test_util::FindViewById<UIButton>(
+                view_controller_.view,
+                kGeminiZeroStateFAQChipAccessibilityIdentifier),
+            nil);
+  EXPECT_EQ(chrome_test_util::FindViewById<UIButton>(
+                view_controller_.view,
+                kGeminiZeroStateWhatCanGeminiDoChipAccessibilityIdentifier),
+            nil);
+  EXPECT_EQ(chrome_test_util::FindViewById<UIButton>(
+                view_controller_.view,
+                GeminiZeroStateSuggestionChipAccessibilityIdentifier(2)),
+            nil);
+
+  // Resetting to nil clears all chip identifiers on placeholder buttons.
+  [view_controller_ setZeroStateSuggestions:nil];
+
+  EXPECT_EQ(chrome_test_util::FindViewById<UIButton>(
+                view_controller_.view,
+                GeminiZeroStateSuggestionChipAccessibilityIdentifier(0)),
+            nil);
+  EXPECT_EQ(chrome_test_util::FindViewById<UIButton>(
+                view_controller_.view,
+                GeminiZeroStateSuggestionChipAccessibilityIdentifier(1)),
+            nil);
+  NSArray<UIButton*>* placeholder_buttons = FindButtons(view_controller_.view);
+  ASSERT_EQ(placeholder_buttons.count, 3u);
+  for (NSUInteger i = 0; i < placeholder_buttons.count; ++i) {
+    SCOPED_TRACE(testing::Message() << "Button index " << i);
+    EXPECT_EQ(placeholder_buttons[i].accessibilityIdentifier, nil);
+  }
 }

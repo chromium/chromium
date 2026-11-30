@@ -10,6 +10,7 @@
 
 #import "base/check.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_accessibility_manager.h"
+#import "ios/chrome/browser/assistant/ui/assistant_container_constants.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_delegate.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_layout_utils.h"
@@ -641,6 +642,8 @@ AccessibilityNotificationPoster DefaultAccessibilityNotificationPoster() {
 - (void)setupDimmingView {
   _dimmingView = [[UIView alloc] init];
   _dimmingView.translatesAutoresizingMaskIntoConstraints = NO;
+  _dimmingView.accessibilityIdentifier =
+      kAssistantContainerDimmingViewAccessibilityIdentifier;
   _dimmingView.backgroundColor = UIColor.blackColor;
   _dimmingView.alpha = 0.0;
 

@@ -2,6 +2,14 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+source_set("constants") {
+  sources = [
+    "gemini_zero_state_constants.h",
+    "gemini_zero_state_constants.mm",
+  ]
+  frameworks = [ "Foundation.framework" ]
+}
+
 source_set("ui") {
   sources = [
     "gemini_zero_state_consumer.h",
@@ -11,9 +19,11 @@ source_set("ui") {
   ]
 
   deps = [
+    ":constants",
     "//base",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/intelligence/bwg/ui",
+    "//ios/chrome/browser/intelligence/bwg/utils:constants",
     "//ios/chrome/browser/shared/ui/symbols",
     "//ios/chrome/common/ui/colors",
     "//ios/chrome/common/ui/util",
@@ -26,8 +36,10 @@ source_set("unit_tests") {
   testonly = true
   sources = [ "gemini_zero_state_view_controller_unittest.mm" ]
   deps = [
+    ":constants",
     ":ui",
     "//base",
+    "//ios/chrome/browser/intelligence/bwg/utils:constants",
     "//ios/chrome/browser/intelligence/zero_state_suggestions",
     "//ios/chrome/test/app:test_support",
     "//testing/gtest",
