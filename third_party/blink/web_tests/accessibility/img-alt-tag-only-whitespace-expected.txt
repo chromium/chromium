@@ -4,11 +4,11 @@ CONSOLE MESSAGE: Image description:  Image
 
 
 
-This tests that images with alt tags that only have white space are not ignored.
+This tests that images with alt tags that only have white space are ignored, like an empty alt.
 
 On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
 
-PASS imagesGroup.childrenCount is 6
+PASS imagesGroup.childrenCount is 4
 PASS successfullyParsed is true
 
 TEST COMPLETE

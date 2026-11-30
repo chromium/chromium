@@ -3,7 +3,6 @@ android.webkit.WebView focusable focused has_image
 ++++android.widget.Image has_image interesting content_description='pipe'
 ++++android.widget.TextView name=' '
 ++++android.widget.TextView name=' '
-++++android.widget.Image has_image content_description='  '
 ++++android.widget.TextView name=' '
 ++++android.widget.Image has_image interesting content_description='SVG face'
 ++++android.widget.TextView name=' '

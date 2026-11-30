@@ -1,7 +1,6 @@
 android.webkit.WebView focusable focused scrollable
 ++android.view.View
 ++++android.widget.Image name='x'
-++++android.widget.Image name=' '
 ++++android.widget.Image
 ++++android.widget.Image
 ++++android.widget.Image

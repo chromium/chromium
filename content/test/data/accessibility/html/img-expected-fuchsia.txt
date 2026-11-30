@@ -6,7 +6,6 @@ UNKNOWN focusable has_input_focus
 ++++++++UNKNOWN label=' '
 ++++++STATIC_TEXT label=' '
 ++++++++UNKNOWN label=' '
-++++++IMAGE label='  '
 ++++++STATIC_TEXT label=' '
 ++++++IMAGE label='SVG face'
 ++++++STATIC_TEXT label=' '

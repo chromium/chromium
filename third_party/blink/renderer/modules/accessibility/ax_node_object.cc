@@ -1233,12 +1233,23 @@ AXObjectInclusion AXNodeObject::ShouldIncludeBasedOnSemantics(
   }
 
   if (IsImage() && !IsA<SVGElement>(node)) {
-    String alt = GetElement()->FastGetAttribute(kAltAttr);
+    const AtomicString& alt = GetElement()->FastGetAttribute(kAltAttr);
     // A null alt attribute means the attribute is not present. We assume this
     // is a mistake, and expose the image so that it can be repaired.
     // In contrast, alt="" is treated as intentional markup to ignore the image.
-    if (!alt.empty() || alt.IsNull())
+    // An alt that contains only whitespace is treated like alt="" for tree
+    // inclusion so the image is ignored as decorative (matching WebKit and the
+    // HTML-AAM WPT per w3c/aria#2706).
+    if (alt.IsNull()) {
       return kIncludeObject;
+    }
+    const bool alt_is_empty =
+        RuntimeEnabledFeatures::AccessibilityWhitespaceOnlyAltIsEmptyEnabled()
+            ? alt.GetString().ContainsOnlyWhitespaceOrEmpty()
+            : alt.empty();
+    if (!alt_is_empty) {
+      return kIncludeObject;
+    }
     if (ignored_reasons)
       ignored_reasons->push_back(IgnoredReason(kAXEmptyAlt));
     return kIgnoreObject;

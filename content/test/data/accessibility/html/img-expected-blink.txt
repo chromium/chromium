@@ -6,7 +6,6 @@ rootWebArea
 ++++++++inlineTextBox name=' '
 ++++++staticText name=' '
 ++++++++inlineTextBox name=' '
-++++++image name='  '
 ++++++staticText name=' '
 ++++++image name='SVG face'
 ++++++staticText name=' '
