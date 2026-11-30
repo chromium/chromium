@@ -111,6 +111,7 @@ public class DeprecatedChromePreferenceKeys {
                 "Chrome.Segmentation.ShowQueryTiles",
                 "Chrome.SigninPromo.NTPImpressions",
                 "Chrome.StartSurface.IncognitoTabCount",
+                "Chrome.StartSurface.IsLastVisitedTabSRP",
                 "Chrome.StartSurface.RegularTabCount",
                 "Chrome.Swaa.Status",
                 "Chrome.Swaa.Timestamp",

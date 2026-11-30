@@ -6121,15 +6121,6 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     @VisibleForTesting
     public void saveState() {
         mTabModelOrchestrator.saveState();
-
-        // Save whether the current tab is a search result page into preferences.
-        Tab currentStandardTab = TabModelUtils.getCurrentTab(mTabModelSelector.getModel(false));
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(
-                        ChromePreferenceKeys.IS_LAST_VISITED_TAB_SRP,
-                        currentStandardTab != null
-                                && UrlUtilities.isGoogleSearchUrl(
-                                        currentStandardTab.getUrl().getSpec()));
     }
 
     @Override

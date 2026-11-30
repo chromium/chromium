@@ -815,8 +815,6 @@ public final class ChromePreferenceKeys {
 
     public static final String IS_MVT_VISIBLE = "Chrome.NtpCustomization.IsMvtVisible";
 
-    public static final String IS_LAST_VISITED_TAB_SRP = "Chrome.StartSurface.IsLastVisitedTabSRP";
-
     public static final String RLZ_NOTIFIED = "rlz_first_search_notified";
 
     /**
@@ -1193,7 +1191,6 @@ public final class ChromePreferenceKeys {
                 IN_APP_UPDATE_RESTART_BACKOFF_TIMESTAMP,
                 IN_APP_UPDATE_RESTART_TASK_SCHEDULED,
                 IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE,
-                IS_LAST_VISITED_TAB_SRP,
                 IS_DSE_GOOGLE,
                 IS_MVT_VISIBLE,
                 LAST_SESSION_BROWSER_EXIT_REASON,
