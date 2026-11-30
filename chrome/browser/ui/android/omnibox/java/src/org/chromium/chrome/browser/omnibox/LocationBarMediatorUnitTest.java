@@ -5951,6 +5951,31 @@ public class LocationBarMediatorUnitTest {
     }
 
     @Test
+    public void testUpdateActivationChip_pageClassificationEligibility() {
+        setUpMediatorAndCoordinator();
+        mFuseboxLayoutModeSupplier.set(FuseboxLayoutMode.SUGGESTIONS_POPOVER);
+        AutocompleteInput input = mSessionState.getAutocompleteInput();
+        input.setRequestType(AutocompleteRequestType.SEARCH);
+        input.setPreviewMatchUrl(null);
+        mMediator.beginInput(input);
+        clearInvocations(mLocationBarLayout);
+
+        input.setPageClassification(PageClassification.INVALID_SPEC);
+        mMediator.updateActivationChip();
+        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.HIDDEN);
+        clearInvocations(mLocationBarLayout);
+
+        input.setPageClassification(PageClassification.OTHER_ON_CCT);
+        mMediator.updateActivationChip();
+        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.HIDDEN);
+        clearInvocations(mLocationBarLayout);
+
+        input.setPageClassification(PageClassification.HOME_PAGE);
+        mMediator.updateActivationChip();
+        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_INACTIVE);
+    }
+
+    @Test
     public void testOnUrlFocusChange_focusFromDraftingNoFocus_showsActivationChip() {
         mFuseboxLayoutModeSupplier.set(FuseboxLayoutMode.SUGGESTIONS_POPOVER);
         setupSession(DisplayState.DRAFTING_NO_FOCUS, /* textDiffers= */ true);

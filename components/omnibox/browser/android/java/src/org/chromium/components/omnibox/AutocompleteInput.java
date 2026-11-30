@@ -281,7 +281,7 @@ public class AutocompleteInput implements UserData {
                     PageClassification.OTHER,
                     PageClassification.ANDROID_SHORTCUTS_WIDGET ->
                     PageClassification.OTHER_OMNIBOX_COMPOSEBOX;
-            // LINT.ThenChange(/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/fusebox/FuseboxCoordinator.java:FuseboxSupportedPageClassifications)
+            // LINT.ThenChange(//components/omnibox/browser/android/java/src/org/chromium/components/omnibox/PageClassificationUtils.java:FuseboxSupportedPageClassifications)
             default -> {
                 // TODO(crbug.com/474808407): address the issue with top resumed activity change and
                 // remove condition, making assertion live again.

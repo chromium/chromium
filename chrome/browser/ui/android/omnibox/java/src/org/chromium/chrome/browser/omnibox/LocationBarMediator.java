@@ -3913,6 +3913,11 @@ public class LocationBarMediator
                 || mCurrentInput.getDisplayState() == DisplayState.DRAFTING_NO_FOCUS) {
             return false;
         }
+        boolean isOneStepAimAccessEnabled = ChromeFeatureList.sOneStepAimAccess.isEnabled();
+        if (!PageClassificationUtils.isFuseboxSupportedPageClassification(
+                mCurrentInput.getRawPageClassification(), isOneStepAimAccessEnabled)) {
+            return false;
+        }
         Profile profile = mProfileSupplier.get();
         return profile == null
                 || profile.getNativeBrowserContextPointer() == 0

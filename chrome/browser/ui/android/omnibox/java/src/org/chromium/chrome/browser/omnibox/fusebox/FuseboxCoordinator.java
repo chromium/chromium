@@ -46,12 +46,12 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager.ScrimClient;
-import org.chromium.components.metrics.OmniboxEventProtosIntDef.PageClassification;
 import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.AutocompleteInput.AutocompleteState;
 import org.chromium.components.omnibox.AutocompleteInput.DisplayState;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.PageClassificationUtils;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.search_engines.TemplateUrlService.TemplateUrlServiceObserver;
 import org.chromium.ui.AsyncLayoutInflater;
@@ -368,20 +368,11 @@ public class FuseboxCoordinator implements TemplateUrlServiceObserver {
         // Additionally these values may change at runtime, e.g. if the user starts Chrome on phone
         // and moves to Android Auto.
         boolean isSupportedDeviceType = OmniboxCapabilities.isFuseboxSupportedDeviceType();
+        boolean isOneStepAimAccessEnabled = ChromeFeatureList.sOneStepAimAccess.isEnabled();
         boolean isSupportedPageClass =
-                switch (session.getAutocompleteInput().getRawPageClassification()) {
-                    // LINT.IfChange(FuseboxSupportedPageClassifications)
-                    case PageClassification.INSTANT_NTP_WITH_OMNIBOX_AS_STARTING_FOCUS,
-                            PageClassification.SEARCH_RESULT_PAGE_NO_SEARCH_TERM_REPLACEMENT,
-                            PageClassification.BLANK,
-                            PageClassification.HOME_PAGE,
-                            PageClassification.OTHER ->
-                            true;
-                    case PageClassification.ANDROID_SHORTCUTS_WIDGET ->
-                            ChromeFeatureList.sOneStepAimAccess.isEnabled();
-                    // LINT.ThenChange(/components/omnibox/browser/android/java/src/org/chromium/components/omnibox/AutocompleteInput.java:FuseboxSupportedPageClassifications)
-                    default -> false;
-                };
+                PageClassificationUtils.isFuseboxSupportedPageClassification(
+                        session.getAutocompleteInput().getRawPageClassification(),
+                        isOneStepAimAccessEnabled);
 
         // Terminate any current input to re-set session and re-install observers.
         // This should ideally be an assert ensuring that we don't begin a new input while the old
