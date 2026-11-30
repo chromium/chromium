@@ -58,3 +58,9 @@
 -SurfaceEmbedBrowserTest.MultilevelFocusAndInput
 -SurfaceEmbedBrowserTest.FocusAndInputWithInnerWebContents
 -SurfaceEmbedBrowserTest.IntersectionObserverIgnoresEmbedderScrollOffsetUnlikeIframe
+
+# TODO(crbug.com/580955938): The test has been crashing since
+# https://crrev.com/c/8854660 with "DCHECK failed: !displays.empty()" in
+# display::FindDisplayWithBiggestIntersection(), because it opens a pop-up
+# window and the screen has no display on the iOS Blink and tvOS ports.
+-LoginDetectionBrowserTest.PopUpBasedOAuthLoginFlow
