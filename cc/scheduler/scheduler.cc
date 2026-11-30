@@ -64,9 +64,7 @@ Scheduler::Scheduler(
       begin_impl_frame_tracker_(FROM_HERE) {
   if (settings.wait_for_all_pipeline_stages_before_draw) {
     state_machine_ = std::make_unique<HeadlessSchedulerStateMachine>(settings);
-  } else if (settings.using_synchronous_renderer_compositor &&
-             base::FeatureList::IsEnabled(
-                 features::kWebviewSchedulerStateMachine)) {
+  } else if (settings.using_synchronous_renderer_compositor) {
     state_machine_ = std::make_unique<WebviewSchedulerStateMachine>(settings);
   } else {
     state_machine_ = std::make_unique<SchedulerStateMachine>(settings);

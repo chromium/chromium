@@ -437,8 +437,7 @@ bool SchedulerStateMachine::ShouldDraw() const {
 }
 
 bool SchedulerStateMachine::ShouldActivateSyncTreeBeforeDraw() const {
-  return (!settings_.using_synchronous_renderer_compositor &&
-          active_tree_needs_first_draw_);
+  return active_tree_needs_first_draw_;
 }
 
 bool SchedulerStateMachine::ShouldActivateSyncTree() const {
@@ -517,8 +516,7 @@ bool SchedulerStateMachine::CouldSendBeginMainFrame() const {
 }
 
 bool SchedulerStateMachine::ShouldBlockBeginMainFrameWhenIdle() const {
-  return (!settings_.using_synchronous_renderer_compositor &&
-          begin_impl_frame_state_ == BeginImplFrameState::IDLE);
+  return begin_impl_frame_state_ == BeginImplFrameState::IDLE;
 }
 
 bool SchedulerStateMachine::ShouldSendBeginMainFrame() const {
@@ -703,24 +701,7 @@ bool SchedulerStateMachine::ShouldPrepareTiles() const {
 }
 
 bool SchedulerStateMachine::ShouldInvalidateLayerTreeFrameSink() const {
-  // Do not invalidate more than once per begin frame.
-  if (did_invalidate_layer_tree_frame_sink_)
-    return false;
-
-  // Only the synchronous compositor requires invalidations.
-  if (!settings_.using_synchronous_renderer_compositor)
-    return false;
-
-  // Invalidations are only performed inside a BeginFrame.
-  if (begin_impl_frame_state_ != BeginImplFrameState::INSIDE_BEGIN_FRAME)
-    return false;
-
-  // Don't invalidate for draw if we cannnot draw.
-  // TODO(sunnyps): needs_prepare_tiles_ is needed here because PrepareTiles is
-  // called only inside the deadline / draw phase. We could remove this if we
-  // allowed PrepareTiles to happen in OnBeginImplFrame.
-  return (needs_redraw_ && !PendingDrawsShouldBeAborted()) ||
-         needs_prepare_tiles_;
+  return false;
 }
 
 SchedulerStateMachine::Action SchedulerStateMachine::NextAction() const {
@@ -1336,8 +1317,7 @@ SchedulerStateMachine::BeginImplFrameDeadlineMode
 SchedulerStateMachine::CurrentBeginImplFrameDeadlineMode() const {
   const bool outside_begin_frame =
       begin_impl_frame_state_ != BeginImplFrameState::INSIDE_BEGIN_FRAME;
-  if (settings_.using_synchronous_renderer_compositor || outside_begin_frame) {
-    // No deadline for synchronous compositor, or when outside the begin frame.
+  if (outside_begin_frame) {
     return BeginImplFrameDeadlineMode::NONE;
   } else if (ShouldBlockDeadlineIndefinitely()) {
     // We do not want to wait for a deadline because we're waiting for full
