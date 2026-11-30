@@ -180,8 +180,9 @@ class ServerSkillsMatchChecker
  public:
   using Matcher = testing::Matcher<std::vector<sync_pb::SkillSpecifics>>;
 
-  explicit ServerSkillsMatchChecker(const Matcher& matcher)
-      : matcher_(matcher) {}
+  ServerSkillsMatchChecker(fake_server::FakeServer* fake_server,
+                           const Matcher& matcher)
+      : FakeServerMatchStatusChecker(fake_server), matcher_(matcher) {}
 
   // fake_server::FakeServerMatchStatusChecker overrides.
   bool IsExitConditionSatisfied(std::ostream* os) override {
@@ -346,6 +347,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSkillsSyncTest, ShouldApplyRemoteUpdates) {
 
   ASSERT_TRUE(
       ServerSkillsMatchChecker(
+          GetFakeServer(),
           UnorderedElementsAre(
               HasSkillSpecifics(skill1->id, "source_skill_id", "skill1",
                                 "icon1", "prompt1",
@@ -436,6 +438,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSkillsSyncTest,
   // preserved.
   EXPECT_TRUE(
       ServerSkillsMatchChecker(
+          GetFakeServer(),
           UnorderedElementsAre(AllOf(
               HasSkillSpecifics(kSkillId, "source_skill_id", "updated name",
                                 "updated icon", "updated prompt",
@@ -492,12 +495,13 @@ IN_PROC_BROWSER_TEST_P(SingleClientSkillsSyncTest,
       skill_id, "updated name", "updated icon", "updated prompt");
   ASSERT_NE(skill, nullptr);
 
-  EXPECT_TRUE(ServerSkillsMatchChecker(
-                  UnorderedElementsAre(HasSkillSpecifics(
-                      skill_id, "newly_supported_source_skill_id",
-                      "updated name", "updated icon", "updated prompt",
-                      /*description=*/"")))
-                  .Wait());
+  EXPECT_TRUE(
+      ServerSkillsMatchChecker(
+          GetFakeServer(), UnorderedElementsAre(HasSkillSpecifics(
+                               skill_id, "newly_supported_source_skill_id",
+                               "updated name", "updated icon", "updated prompt",
+                               /*description=*/"")))
+          .Wait());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

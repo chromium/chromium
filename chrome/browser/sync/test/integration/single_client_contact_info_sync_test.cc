@@ -121,8 +121,9 @@ class FakeServerSpecificsChecker
  public:
   using Matcher = testing::Matcher<std::vector<std::string>>;
 
-  explicit FakeServerSpecificsChecker(const Matcher& matcher)
-      : matcher_(matcher) {}
+  FakeServerSpecificsChecker(fake_server::FakeServer* fake_server,
+                             const Matcher& matcher)
+      : FakeServerMatchStatusChecker(fake_server), matcher_(matcher) {}
 
   // StatusChangeChecker implementation.
   bool IsExitConditionSatisfied(std::ostream* os) override {
@@ -220,6 +221,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest, UploadProfile) {
   ASSERT_TRUE(SetupSyncAndHideAccountNameEmailProfile());
   GetPersonalDataManager()->address_data_manager().AddProfile(kProfile);
   EXPECT_TRUE(FakeServerSpecificsChecker(
+                  GetFakeServer(),
                   UnorderedElementsAre(
                       AsContactInfoSpecifics(kProfile).SerializeAsString()))
                   .Wait());
@@ -258,6 +260,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest, FinalizeAfterImport) {
   GetPersonalDataManager()->address_data_manager().AddProfile(kDummyProfile);
   EXPECT_TRUE(
       FakeServerSpecificsChecker(
+          GetFakeServer(),
           UnorderedElementsAre(
               AsContactInfoSpecifics(unfinalized_profile).SerializeAsString(),
               AsContactInfoSpecifics(kDummyProfile).SerializeAsString()))

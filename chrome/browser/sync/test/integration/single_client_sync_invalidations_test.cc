@@ -168,7 +168,8 @@ class GetUpdatesFailureChecker : public SingleClientStatusChangeChecker {
 class NotificationHintChecker
     : public fake_server::FakeServerMatchStatusChecker {
  public:
-  explicit NotificationHintChecker(DataType type) : type_(type) {}
+  NotificationHintChecker(fake_server::FakeServer* fake_server, DataType type)
+      : FakeServerMatchStatusChecker(fake_server), type_(type) {}
 
   bool IsExitConditionSatisfied(std::ostream* os) override {
     *os << "Waiting for a notification hint for "
@@ -459,7 +460,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
   // notification hint, this acts as a deterministic barrier proving no async
   // self-invalidation from the local `DEVICE_INFO` commit was in flight either.
   const base::Uuid remote_bookmark_uuid = InjectSyncedBookmark(GetFakeServer());
-  ASSERT_TRUE(NotificationHintChecker(syncer::BOOKMARKS).Wait());
+  ASSERT_TRUE(
+      NotificationHintChecker(GetFakeServer(), syncer::BOOKMARKS).Wait());
   ASSERT_TRUE(bookmarks_helper::BookmarksUuidChecker(/*profile=*/0,
                                                      remote_bookmark_uuid)
                   .Wait());
@@ -680,7 +682,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
   // has to be triggered right after we loaded persisted invalidations.
   GetSyncService(0)->TriggerRefresh(
       syncer::SyncService::TriggerRefreshSource::kUnknown, {syncer::BOOKMARKS});
-  EXPECT_TRUE(NotificationHintChecker(syncer::BOOKMARKS).Wait());
+  EXPECT_TRUE(
+      NotificationHintChecker(GetFakeServer(), syncer::BOOKMARKS).Wait());
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
@@ -722,7 +725,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientSyncInvalidationsTest,
   GetSyncService(0)->TriggerRefresh(
       syncer::SyncService::TriggerRefreshSource::kUnknown,
       {syncer::DEVICE_INFO});
-  EXPECT_TRUE(NotificationHintChecker(syncer::DEVICE_INFO).Wait());
+  EXPECT_TRUE(
+      NotificationHintChecker(GetFakeServer(), syncer::DEVICE_INFO).Wait());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

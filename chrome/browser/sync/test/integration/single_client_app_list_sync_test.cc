@@ -65,7 +65,9 @@ base::flat_set<std::string> GetServerAppListItemIds(
 class FakeServerAppListChecker
     : public fake_server::FakeServerMatchStatusChecker {
  public:
-  explicit FakeServerAppListChecker(std::vector<std::string> expected_app_ids) {
+  FakeServerAppListChecker(fake_server::FakeServer* fake_server,
+                           std::vector<std::string> expected_app_ids)
+      : FakeServerMatchStatusChecker(fake_server) {
     expected_app_ids.push_back(app_constants::kChromeAppId);
     expected_app_ids.push_back(extensions::kWebStoreAppId);
     expected_app_ids_ = base::MakeFlatSet<std::string>(expected_app_ids);
@@ -207,7 +209,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientAppListSyncTest, AppListSomeApps) {
   // Default apps: chrome + web store.
   ASSERT_EQ(kNumApps + 2u, service->sync_items().size());
 
-  EXPECT_TRUE(FakeServerAppListChecker(app_ids).Wait());
+  EXPECT_TRUE(FakeServerAppListChecker(GetFakeServer(), app_ids).Wait());
 }
 
 IN_PROC_BROWSER_TEST_F(SingleClientAppListSyncTest, LocalStorage) {

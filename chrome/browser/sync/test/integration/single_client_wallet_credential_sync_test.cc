@@ -37,7 +37,8 @@ using wallet_helper::kDefaultBillingAddressID;
 // expected entries on the FakeServer.
 class ServerCvcChecker : public fake_server::FakeServerMatchStatusChecker {
  public:
-  explicit ServerCvcChecker(const size_t expected_count);
+  ServerCvcChecker(fake_server::FakeServer* fake_server,
+                   const size_t expected_count);
   ~ServerCvcChecker() override;
   ServerCvcChecker(const ServerCvcChecker&) = delete;
   ServerCvcChecker& operator=(const ServerCvcChecker&) = delete;
@@ -49,8 +50,10 @@ class ServerCvcChecker : public fake_server::FakeServerMatchStatusChecker {
   const size_t expected_count_;
 };
 
-ServerCvcChecker::ServerCvcChecker(const size_t expected_count)
-    : expected_count_(expected_count) {}
+ServerCvcChecker::ServerCvcChecker(fake_server::FakeServer* fake_server,
+                                   const size_t expected_count)
+    : FakeServerMatchStatusChecker(fake_server),
+      expected_count_(expected_count) {}
 
 ServerCvcChecker::~ServerCvcChecker() = default;
 
@@ -617,7 +620,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientWalletCredentialSyncTest,
 
   // The count for CVCs on the fake server is still 2 as we reconcile the CVC
   // data on the wallet sync bridge.
-  EXPECT_TRUE(ServerCvcChecker(/*expected_count=*/2ul).Wait());
+  EXPECT_TRUE(ServerCvcChecker(GetFakeServer(), /*expected_count=*/2ul).Wait());
 
   // Creating an update for the card to force a sync of the new data and trigger
   // the reconcile flow on the wallet sync bridge.
@@ -631,6 +634,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientWalletCredentialSyncTest,
 
   // Verify that Chrome sync server has deleted the orphaned CVC by verifying
   // the count and the CVC value on the card.
-  EXPECT_TRUE(ServerCvcChecker(/*expected_count=*/1ul).Wait());
+  EXPECT_TRUE(ServerCvcChecker(GetFakeServer(), /*expected_count=*/1ul).Wait());
   EXPECT_FALSE(paydm->GetCreditCards()[0]->cvc().empty());
 }

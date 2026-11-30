@@ -131,8 +131,9 @@ class FakeServerSpecificsChecker
   using Matcher =
       testing::Matcher<std::vector<sync_pb::AutofillValuableSpecifics>>;
 
-  explicit FakeServerSpecificsChecker(const Matcher& matcher)
-      : matcher_(matcher) {}
+  FakeServerSpecificsChecker(fake_server::FakeServer* fake_server,
+                             const Matcher& matcher)
+      : FakeServerMatchStatusChecker(fake_server), matcher_(matcher) {}
 
   // StatusChangeChecker implementation.
   bool IsExitConditionSatisfied(std::ostream* os) override {
@@ -494,7 +495,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientValuablesSyncTest, NotUploadLocalEntity) {
   const EntityInstance vehicle =
       autofill::test::GetVehicleEntityInstanceWithRandomGuid();
   edm.AddOrUpdateEntityInstance(vehicle);
-  EXPECT_TRUE(FakeServerSpecificsChecker(testing::IsEmpty()).Wait());
+  EXPECT_TRUE(
+      FakeServerSpecificsChecker(GetFakeServer(), testing::IsEmpty()).Wait());
 }
 
 // Verifies that a new Wallet entity created locally is committed to the sync
@@ -505,15 +507,16 @@ IN_PROC_BROWSER_TEST_P(SingleClientValuablesSyncTest, UploadWalletEntity) {
   ASSERT_THAT(edm.GetEntityInstances(), testing::IsEmpty());
   const EntityInstance vehicle = GetServerVehicleEntityInstanceWithRandomGuid();
   edm.AddOrUpdateEntityInstance(vehicle);
-  EXPECT_TRUE(
-      FakeServerSpecificsChecker(UnorderedElementsAre(EqualsProto(
-                                     AsAutofillValuableSpecifics(vehicle))))
-          .Wait());
+  EXPECT_TRUE(FakeServerSpecificsChecker(
+                  GetFakeServer(), UnorderedElementsAre(EqualsProto(
+                                       AsAutofillValuableSpecifics(vehicle))))
+                  .Wait());
 
   const EntityInstance vehicle2 =
       GetServerVehicleEntityInstanceWithRandomGuid();
   edm.AddOrUpdateEntityInstance(vehicle2);
   EXPECT_TRUE(FakeServerSpecificsChecker(
+                  GetFakeServer(),
                   UnorderedElementsAre(
                       EqualsProto(AsAutofillValuableSpecifics(vehicle)),
                       EqualsProto(AsAutofillValuableSpecifics(vehicle2))))
@@ -533,10 +536,11 @@ IN_PROC_BROWSER_TEST_P(SingleClientValuablesSyncTest,
       MakeAttribute(AttributeTypeName::kVehicleModel, u"Q2"));
   // Update vehicle
   edm.AddOrUpdateEntityInstance(updated_vehicle);
-  EXPECT_TRUE(FakeServerSpecificsChecker(
-                  UnorderedElementsAre(EqualsProto(
-                      AsAutofillValuableSpecifics(updated_vehicle))))
-                  .Wait());
+  EXPECT_TRUE(
+      FakeServerSpecificsChecker(
+          GetFakeServer(), UnorderedElementsAre(EqualsProto(
+                               AsAutofillValuableSpecifics(updated_vehicle))))
+          .Wait());
 }
 
 // Verifies that simultaneous local and remote changes are applied consistently.
@@ -567,6 +571,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientValuablesSyncTest,
   edm.AddOrUpdateEntityInstance(updated_vehicle3);
   EXPECT_TRUE(
       FakeServerSpecificsChecker(
+          GetFakeServer(),
           Contains(EqualsProto(AsAutofillValuableSpecifics(updated_vehicle3))))
           .Wait());
 
@@ -600,6 +605,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientValuablesSyncTest,
   edm.AddOrUpdateEntityInstance(updated_vehicle1);
   EXPECT_TRUE(
       FakeServerSpecificsChecker(
+          GetFakeServer(),
           Contains(EqualsProto(AsAutofillValuableSpecifics(updated_vehicle1))))
           .Wait());
 
@@ -660,6 +666,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientValuablesSyncTest,
       GetServerVehicleEntityInstanceWithRandomGuid();
   edm.AddOrUpdateEntityInstance(locally_committed_vehicle);
   EXPECT_TRUE(FakeServerSpecificsChecker(
+                  GetFakeServer(),
                   UnorderedElementsAre(EqualsProto(
                       AsAutofillValuableSpecifics(locally_committed_vehicle))))
                   .Wait());

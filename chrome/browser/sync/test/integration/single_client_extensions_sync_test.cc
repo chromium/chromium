@@ -58,8 +58,10 @@ base::flat_set<std::string> GetRemoteExtensionIds(
 class TestServerExtensionIds
     : public fake_server::FakeServerMatchStatusChecker {
  public:
-  explicit TestServerExtensionIds(base::flat_set<std::string> extension_ids)
-      : expected_extension_ids_(extension_ids) {}
+  TestServerExtensionIds(fake_server::FakeServer* fake_server,
+                         base::flat_set<std::string> extension_ids)
+      : FakeServerMatchStatusChecker(fake_server),
+        expected_extension_ids_(extension_ids) {}
 
   // FakeServerMatchStatusChecker:
   bool IsExitConditionSatisfied(std::ostream* os) override {
@@ -98,7 +100,7 @@ INSTANTIATE_TEST_SUITE_P(,
 
 IN_PROC_BROWSER_TEST_P(SingleClientExtensionsSyncTest, StartWithNoExtensions) {
   ASSERT_TRUE(SetupSync());
-  ASSERT_TRUE(TestServerExtensionIds({}).Wait());
+  ASSERT_TRUE(TestServerExtensionIds(GetFakeServer(), {}).Wait());
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientExtensionsSyncTest,
@@ -117,9 +119,10 @@ IN_PROC_BROWSER_TEST_P(SingleClientExtensionsSyncTest,
   if (GetSetupSyncMode() == SyncTest::SetupSyncMode::kSyncTransportOnly) {
     // Only the extension that was added after syncing was turned on should
     // arrive on the server.
-    EXPECT_TRUE(TestServerExtensionIds({id2}).Wait());
+    EXPECT_TRUE(TestServerExtensionIds(GetFakeServer(), {id2}).Wait());
   } else {
-    EXPECT_TRUE(TestServerExtensionIds({id0, id1, id2}).Wait());
+    EXPECT_TRUE(
+        TestServerExtensionIds(GetFakeServer(), {id0, id1, id2}).Wait());
   }
 }
 
@@ -130,7 +133,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientExtensionsSyncTest, InstallSomeExtensions) {
   std::string id1 = InstallExtension(GetProfile(0), 1);
   std::string id2 = InstallExtension(GetProfile(0), 2);
 
-  ASSERT_TRUE(TestServerExtensionIds({id0, id1, id2}).Wait());
+  ASSERT_TRUE(TestServerExtensionIds(GetFakeServer(), {id0, id1, id2}).Wait());
 }
 
 // Waits until the number of installed extensions in `profile` equals
@@ -162,7 +165,7 @@ class InstalledExtensionCountChecker : public SingleClientStatusChangeChecker {
 IN_PROC_BROWSER_TEST_P(SingleClientExtensionsSyncTest, UninstallWinsConflicts) {
   ASSERT_TRUE(SetupSync());
   std::string id0 = InstallExtension(GetProfile(0), 0);
-  ASSERT_TRUE(TestServerExtensionIds({id0}).Wait());
+  ASSERT_TRUE(TestServerExtensionIds(GetFakeServer(), {id0}).Wait());
 
   std::vector<sync_pb::SyncEntity> server_extensions =
       GetFakeServer()->GetSyncEntitiesByDataType(syncer::EXTENSIONS);

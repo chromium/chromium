@@ -67,8 +67,9 @@ class FakeServerValuableMetadataChecker
   using Matcher =
       testing::Matcher<std::vector<sync_pb::AutofillValuableMetadataSpecifics>>;
 
-  explicit FakeServerValuableMetadataChecker(const Matcher& matcher)
-      : matcher_(matcher) {}
+  FakeServerValuableMetadataChecker(fake_server::FakeServer* fake_server,
+                                    const Matcher& matcher)
+      : FakeServerMatchStatusChecker(fake_server), matcher_(matcher) {}
 
   bool IsExitConditionSatisfied(std::ostream* os) override {
     *os << "Waiting for server valuable metadata to match: ";
@@ -240,6 +241,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientValuableMetadataSyncTest,
   WaitForNumberOfEntityInstances(1, edm);
   EXPECT_TRUE(
       FakeServerValuableMetadataChecker(
+          GetFakeServer(),
           UnorderedElementsAre(EqualsProto(AsAutofillValuableMetadataSpecifics(
               vehicle.metadata(), sync_pb::AutofillValuableMetadataSpecifics::
                                       VEHICLE_REGISTRATION))))
@@ -263,6 +265,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientValuableMetadataSyncTest,
   WaitForNumberOfEntityInstances(1, edm);
   EXPECT_TRUE(
       FakeServerValuableMetadataChecker(
+          GetFakeServer(),
           UnorderedElementsAre(EqualsProto(AsAutofillValuableMetadataSpecifics(
               vehicle.metadata(), sync_pb::AutofillValuableMetadataSpecifics::
                                       VEHICLE_REGISTRATION))))
@@ -280,6 +283,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientValuableMetadataSyncTest,
   WaitForNumberOfEntityInstances(1, edm);
   EXPECT_TRUE(
       FakeServerValuableMetadataChecker(
+          GetFakeServer(),
           UnorderedElementsAre(EqualsProto(AsAutofillValuableMetadataSpecifics(
               updated_metadata, sync_pb::AutofillValuableMetadataSpecifics::
                                     VEHICLE_REGISTRATION))))
@@ -324,6 +328,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientValuableMetadataSyncTest,
 
   EXPECT_TRUE(
       FakeServerValuableMetadataChecker(
+          GetFakeServer(),
           UnorderedElementsAre(EqualsProto(AsAutofillValuableMetadataSpecifics(
               vehicle2_metadata, sync_pb::AutofillValuableMetadataSpecifics::
                                      VEHICLE_REGISTRATION))))
@@ -341,12 +346,14 @@ IN_PROC_BROWSER_TEST_P(SingleClientValuableMetadataSyncTest,
   edm->AddOrUpdateEntityInstance(local_vehicle);
   WaitForNumberOfEntityInstances(1, edm);
   EXPECT_THAT(GetMetadataEntries(), ElementsAre(local_vehicle.metadata()));
-  EXPECT_TRUE(FakeServerValuableMetadataChecker(IsEmpty()).Wait());
+  EXPECT_TRUE(
+      FakeServerValuableMetadataChecker(GetFakeServer(), IsEmpty()).Wait());
 
   base::Time last_used = base::Time::FromSecondsSinceUnixEpoch(500);
   edm->RecordEntityUsed(local_vehicle.guid(), last_used);
   WaitForNumberOfEntityInstances(1, edm);
-  EXPECT_TRUE(FakeServerValuableMetadataChecker(IsEmpty()).Wait());
+  EXPECT_TRUE(
+      FakeServerValuableMetadataChecker(GetFakeServer(), IsEmpty()).Wait());
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)

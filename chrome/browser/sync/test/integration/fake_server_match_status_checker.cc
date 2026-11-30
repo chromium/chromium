@@ -13,7 +13,12 @@
 namespace fake_server {
 
 FakeServerMatchStatusChecker::FakeServerMatchStatusChecker()
-    : fake_server_(sync_datatype_helper::test()->GetFakeServer()) {
+    : FakeServerMatchStatusChecker(
+          sync_datatype_helper::test()->GetFakeServer()) {}
+
+FakeServerMatchStatusChecker::FakeServerMatchStatusChecker(
+    FakeServer* fake_server)
+    : fake_server_(fake_server) {
   CHECK(fake_server_);
   fake_server_->AddObserver(this);
 }

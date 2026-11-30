@@ -112,8 +112,10 @@ void FillPasswordClientTagFromInvitation(
 class ServerPasswordInvitationChecker
     : public fake_server::FakeServerMatchStatusChecker {
  public:
-  explicit ServerPasswordInvitationChecker(size_t expected_count)
-      : expected_count_(expected_count) {}
+  ServerPasswordInvitationChecker(fake_server::FakeServer* fake_server,
+                                  size_t expected_count)
+      : FakeServerMatchStatusChecker(fake_server),
+        expected_count_(expected_count) {}
 
   bool IsExitConditionSatisfied(std::ostream* os) override {
     *os << "Waiting for incoming invitation entity count on the server: "
@@ -307,7 +309,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientIncomingPasswordSharingInvitationTest,
   // Check that all the invitations are eventually deleted from the server.
   // PasswordFormsAddedChecker above guarantees that there is an invitation
   // present on the server (which was injected earlier).
-  EXPECT_TRUE(ServerPasswordInvitationChecker(/*expected_count=*/0).Wait());
+  EXPECT_TRUE(
+      ServerPasswordInvitationChecker(GetFakeServer(), /*expected_count=*/0)
+          .Wait());
 }
 
 // ChromeOS does not support signing out of a primary account, which these test
@@ -342,7 +346,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientIncomingPasswordSharingInvitationTest,
                       PasswordForm::Type::kReceivedViaSharing)))));
 
   // Check that all the invitations are deleted from the server.
-  EXPECT_TRUE(ServerPasswordInvitationChecker(/*expected_count=*/0).Wait());
+  EXPECT_TRUE(
+      ServerPasswordInvitationChecker(GetFakeServer(), /*expected_count=*/0)
+          .Wait());
 }
 
 IN_PROC_BROWSER_TEST_P(
@@ -387,7 +393,9 @@ IN_PROC_BROWSER_TEST_P(
 
   // Verify that the invitation has been processed and a tombstone has been
   // uploaded.
-  ASSERT_TRUE(ServerPasswordInvitationChecker(/*expected_count=*/0).Wait());
+  ASSERT_TRUE(
+      ServerPasswordInvitationChecker(GetFakeServer(), /*expected_count=*/0)
+          .Wait());
 
   // The invitation should be ignored because the same password already exists.
   EXPECT_THAT(

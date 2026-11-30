@@ -51,7 +51,9 @@ class FakeServerAppChecker : public fake_server::FakeServerMatchStatusChecker {
   // Waits for the APPS entities in the server to be those with ids `app_ids`.
   // Depending on the platform some apps are auto-installed and synced, so they
   // are implicitly added to the expected set of ids.
-  explicit FakeServerAppChecker(std::vector<std::string> expected_app_ids) {
+  FakeServerAppChecker(fake_server::FakeServer* fake_server,
+                       std::vector<std::string> expected_app_ids)
+      : FakeServerMatchStatusChecker(fake_server) {
     if (base::FeatureList::IsEnabled(extensions_features::kWebstoreHostedApp)) {
       expected_app_ids.push_back(extensions::kWebStoreAppId);
     }
@@ -123,7 +125,7 @@ class SingleClientExtensionAppsSyncTest : public SyncTest {
 
 IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest, StartWithNoApps) {
   ASSERT_TRUE(SetupSync());
-  ASSERT_TRUE(FakeServerAppChecker({}).Wait());
+  ASSERT_TRUE(FakeServerAppChecker(GetFakeServer(), {}).Wait());
 }
 
 IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest,
@@ -134,7 +136,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest,
   const std::string id1 = InstallHostedApp(GetProfile(0), 1);
 
   ASSERT_TRUE(SetupSync());
-  ASSERT_TRUE(FakeServerAppChecker({id0, id1}).Wait());
+  ASSERT_TRUE(FakeServerAppChecker(GetFakeServer(), {id0, id1}).Wait());
 }
 
 IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest,
@@ -145,7 +147,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest,
   const std::string id1 = InstallPlatformApp(GetProfile(0), 1);
 
   ASSERT_TRUE(SetupSync());
-  ASSERT_TRUE(FakeServerAppChecker({id0, id1}).Wait());
+  ASSERT_TRUE(FakeServerAppChecker(GetFakeServer(), {id0, id1}).Wait());
 }
 
 IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest,
@@ -155,7 +157,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest,
   const std::string id0 = InstallHostedApp(GetProfile(0), 0);
   const std::string id1 = InstallHostedApp(GetProfile(0), 1);
 
-  ASSERT_TRUE(FakeServerAppChecker({id0, id1}).Wait());
+  ASSERT_TRUE(FakeServerAppChecker(GetFakeServer(), {id0, id1}).Wait());
 }
 
 IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest,
@@ -165,7 +167,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest,
   const std::string id0 = InstallPlatformApp(GetProfile(0), 0);
   const std::string id1 = InstallPlatformApp(GetProfile(0), 1);
 
-  ASSERT_TRUE(FakeServerAppChecker({id0, id1}).Wait());
+  ASSERT_TRUE(FakeServerAppChecker(GetFakeServer(), {id0, id1}).Wait());
 }
 
 IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest, InstallSomeApps) {
@@ -174,7 +176,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest, InstallSomeApps) {
   const std::string id0 = InstallHostedApp(GetProfile(0), 0);
   const std::string id1 = InstallPlatformApp(GetProfile(0), 1);
 
-  ASSERT_TRUE(FakeServerAppChecker({id0, id1}).Wait());
+  ASSERT_TRUE(FakeServerAppChecker(GetFakeServer(), {id0, id1}).Wait());
 }
 
 std::vector<sync_pb::SyncEntity> FilterForBookmarkApps(
@@ -193,7 +195,8 @@ std::vector<sync_pb::SyncEntity> FilterForBookmarkApps(
 class NoBookmarkAppServerChecker
     : public fake_server::FakeServerMatchStatusChecker {
  public:
-  NoBookmarkAppServerChecker() = default;
+  explicit NoBookmarkAppServerChecker(fake_server::FakeServer* fake_server)
+      : FakeServerMatchStatusChecker(fake_server) {}
   ~NoBookmarkAppServerChecker() override = default;
   // StatusChangeChecker implementation.
   bool IsExitConditionSatisfied(std::ostream* os) override {
@@ -240,7 +243,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest, NoBookmarkApps) {
   ASSERT_TRUE(SetupSync());
   // Since bookmark apps are deprecated (https://crbug.com/40591010), the client
   // should have deleted it from the server.
-  EXPECT_TRUE(NoBookmarkAppServerChecker().Wait());
+  EXPECT_TRUE(NoBookmarkAppServerChecker(GetFakeServer()).Wait());
 }
 
 }  // namespace
