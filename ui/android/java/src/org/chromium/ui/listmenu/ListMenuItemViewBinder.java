@@ -187,15 +187,15 @@ public class ListMenuItemViewBinder {
                 }
             }
         } else if (propertyKey == ListMenuItemProperties.SHOULD_TINT_END_ICON) {
-            Boolean shouldTintEndIcon = model.get(ListMenuItemProperties.SHOULD_TINT_END_ICON);
             ImageView endIcon = getEndIcon(view);
             if (endIcon != null) {
+                Boolean shouldTintEndIcon = model.get(ListMenuItemProperties.SHOULD_TINT_END_ICON);
                 if (shouldTintEndIcon != null && !shouldTintEndIcon) {
                     ImageViewCompat.setImageTintList(endIcon, null);
                 } else {
                     int tintColorId =
                             model.get(ListMenuItemProperties.ICON_TINT_COLOR_STATE_LIST_ID);
-                    ListMenuUtils.applyTintToAllIcons(view, tintColorId);
+                    ListMenuUtils.applyTintToAllIcons(endIcon, tintColorId);
                 }
             }
         } else if (propertyKey == ListMenuItemProperties.TEXT_APPEARANCE_ID) {
@@ -362,12 +362,19 @@ public class ListMenuItemViewBinder {
 
     private static void hideStartIcon(@Nullable ImageView startIcon, boolean keepIconSpacing) {
         if (startIcon == null) return;
+        int targetVisibility = keepIconSpacing ? View.INVISIBLE : View.GONE;
+        if (startIcon.getDrawable() == null && startIcon.getVisibility() == targetVisibility) {
+            return;
+        }
         startIcon.setImageDrawable(null);
-        startIcon.setVisibility(keepIconSpacing ? View.INVISIBLE : View.GONE);
+        startIcon.setVisibility(targetVisibility);
     }
 
     private static void hideEndIcon(@Nullable ImageView endIcon) {
         if (endIcon == null) return;
+        if (endIcon.getDrawable() == null && endIcon.getVisibility() == View.GONE) {
+            return;
+        }
         endIcon.setImageDrawable(null);
         endIcon.setVisibility(View.GONE);
     }

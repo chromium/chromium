@@ -4,6 +4,8 @@
 
 package org.chromium.ui.listmenu;
 
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 import android.content.Context;
@@ -672,5 +674,150 @@ public class ListMenuItemViewBinderUnitTest {
                 keepSpacingModel, mListItemView, ListMenuItemProperties.START_ICON_ID);
         Assert.assertNull(mStartIcon.getDrawable());
         Assert.assertEquals(View.INVISIBLE, mStartIcon.getVisibility());
+    }
+
+    @Test
+    public void testHideIcons_skipsRedundantResetsWhenAlreadyHidden() {
+        RecordingImageView startIcon =
+                new RecordingImageView(mContext, R.id.menu_item_icon, View.GONE);
+        RecordingImageView endIcon =
+                new RecordingImageView(mContext, R.id.menu_item_end_icon, View.GONE);
+        LinearLayout container = new LinearLayout(mContext);
+        container.addView(startIcon);
+        container.addView(endIcon);
+
+        PropertyModel propertyModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(ListMenuItemProperties.START_ICON_ID, Resources.ID_NULL)
+                        .with(ListMenuItemProperties.END_ICON_ID, Resources.ID_NULL)
+                        .build();
+
+        ListMenuItemViewBinder.binder(
+                propertyModel, container, ListMenuItemProperties.START_ICON_ID);
+        Assert.assertEquals(0, startIcon.mSetImageDrawableCalls);
+        Assert.assertEquals(0, startIcon.mSetVisibilityCalls);
+
+        ListMenuItemViewBinder.binder(propertyModel, container, ListMenuItemProperties.END_ICON_ID);
+        Assert.assertEquals(0, endIcon.mSetImageDrawableCalls);
+        Assert.assertEquals(0, endIcon.mSetVisibilityCalls);
+
+        PropertyModel keepSpacingModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(ListMenuItemProperties.START_ICON_ID, Resources.ID_NULL)
+                        .with(ListMenuItemProperties.KEEP_START_ICON_SPACING_WHEN_HIDDEN, true)
+                        .build();
+        ListMenuItemViewBinder.binder(
+                keepSpacingModel, container, ListMenuItemProperties.START_ICON_ID);
+        Assert.assertEquals(1, startIcon.mSetImageDrawableCalls);
+        Assert.assertEquals(1, startIcon.mSetVisibilityCalls);
+        Assert.assertEquals(View.INVISIBLE, startIcon.getVisibility());
+
+        // Calling again with the same target visibility should be a no-op.
+        ListMenuItemViewBinder.binder(
+                keepSpacingModel, container, ListMenuItemProperties.START_ICON_ID);
+        Assert.assertEquals(1, startIcon.mSetImageDrawableCalls);
+        Assert.assertEquals(1, startIcon.mSetVisibilityCalls);
+    }
+
+    @Test
+    public void testHideIcons_clearsNonNullDrawableWhenAlreadyGone() {
+        Drawable startDrawable =
+                AppCompatResources.getDrawable(mContext, R.drawable.ic_delete_fill_24dp);
+        Drawable endDrawable =
+                AppCompatResources.getDrawable(mContext, R.drawable.ic_delete_fill_24dp);
+        Assert.assertNotNull(startDrawable);
+        Assert.assertNotNull(endDrawable);
+
+        RecordingImageView startIcon =
+                new RecordingImageView(mContext, R.id.menu_item_icon, View.GONE);
+        RecordingImageView endIcon =
+                new RecordingImageView(mContext, R.id.menu_item_end_icon, View.GONE);
+        startIcon.setImageDrawable(startDrawable);
+        endIcon.setImageDrawable(endDrawable);
+        startIcon.resetCounts();
+        endIcon.resetCounts();
+
+        LinearLayout container = new LinearLayout(mContext);
+        container.addView(startIcon);
+        container.addView(endIcon);
+
+        PropertyModel propertyModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(ListMenuItemProperties.START_ICON_ID, Resources.ID_NULL)
+                        .with(ListMenuItemProperties.END_ICON_ID, Resources.ID_NULL)
+                        .build();
+
+        ListMenuItemViewBinder.binder(
+                propertyModel, container, ListMenuItemProperties.START_ICON_ID);
+        ListMenuItemViewBinder.binder(propertyModel, container, ListMenuItemProperties.END_ICON_ID);
+
+        Assert.assertNull(startIcon.getDrawable());
+        Assert.assertEquals(View.GONE, startIcon.getVisibility());
+        Assert.assertEquals(1, startIcon.mSetImageDrawableCalls);
+
+        Assert.assertNull(endIcon.getDrawable());
+        Assert.assertEquals(View.GONE, endIcon.getVisibility());
+        Assert.assertEquals(1, endIcon.mSetImageDrawableCalls);
+    }
+
+    @Test
+    public void testShouldTintEndIconProperty_tintsOnlyEndIconAndSkipsWhenAbsent() {
+        ColorStateList expectedTint =
+                mContext.getColorStateList(R.color.default_text_color_link_baseline);
+        PropertyModel propertyModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(
+                                ListMenuItemProperties.ICON_TINT_COLOR_STATE_LIST_ID,
+                                R.color.default_text_color_link_baseline)
+                        .with(ListMenuItemProperties.SHOULD_TINT_END_ICON, true)
+                        .build();
+
+        ListMenuItemViewBinder.binder(
+                propertyModel, mListItemView, ListMenuItemProperties.SHOULD_TINT_END_ICON);
+
+        Assert.assertNull(mStartIcon.getImageTintList());
+        Assert.assertEquals(expectedTint, mEndIcon.getImageTintList());
+
+        // When endIcon is absent, SHOULD_TINT_END_ICON is not read and startIcon is not tinted.
+        ViewGroup viewWithoutEndIcon = new LinearLayout(mContext);
+        ImageView startIconOnly = new ImageView(mContext);
+        startIconOnly.setId(R.id.menu_item_icon);
+        viewWithoutEndIcon.addView(startIconOnly);
+        PropertyModel spiedModel = spy(propertyModel);
+
+        ListMenuItemViewBinder.binder(
+                spiedModel, viewWithoutEndIcon, ListMenuItemProperties.SHOULD_TINT_END_ICON);
+
+        Assert.assertNull(startIconOnly.getImageTintList());
+        verify(spiedModel, never()).get(ListMenuItemProperties.SHOULD_TINT_END_ICON);
+    }
+
+    private static class RecordingImageView extends ImageView {
+        int mSetImageDrawableCalls;
+        int mSetVisibilityCalls;
+
+        RecordingImageView(Context context, int id, int visibility) {
+            super(context);
+            setId(id);
+            setVisibility(visibility);
+            resetCounts();
+        }
+
+        void resetCounts() {
+            mSetImageDrawableCalls = 0;
+            mSetVisibilityCalls = 0;
+        }
+
+        @Override
+        public void setImageDrawable(Drawable drawable) {
+            mSetImageDrawableCalls++;
+            super.setImageDrawable(drawable);
+        }
+
+        @Override
+        public void setVisibility(int visibility) {
+            mSetVisibilityCalls++;
+            super.setVisibility(visibility);
+        }
     }
 }
