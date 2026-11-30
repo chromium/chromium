@@ -29,6 +29,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+#include "third_party/blink/renderer/core/html/html_capability_element_base.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/layout/adjust_for_absolute_zoom.h"
 #include "third_party/blink/renderer/core/layout/layout_box.h"
@@ -1372,6 +1373,10 @@ bool ViewTransition::HasIncompatibleStyle() const {
     return false;
   }
 
+  if (IsA<HTMLCapabilityElementBase>(source)) {
+    return true;
+  }
+
   const ComputedStyle* style = source->GetComputedStyle();
   if (!style) {
     return false;
@@ -1440,6 +1445,10 @@ void ViewTransition::OnRenderingPausedTimeout() {
 }
 
 bool ViewTransition::UnsupportedCapture() {
+  if (IsA<HTMLCapabilityElementBase>(Scope())) {
+    return true;
+  }
+
   if (scope_) {
     // Skip if the scope was disconnected, moved documents, or became the
     // document element.

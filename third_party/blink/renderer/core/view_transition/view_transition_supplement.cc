@@ -18,6 +18,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+#include "third_party/blink/renderer/core/html/html_capability_element_base.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/page/page_animator.h"
@@ -145,8 +146,10 @@ DOMViewTransition* ViewTransitionSupplement::StartTransition(
   DCHECK(!GetTransition(element))
       << "SkipTransition() should finish previously active view transition";
 
-  // We need to be connected to a view to have a transition.
-  if (!element.isConnected() || !document.View()) {
+  // We need to be connected to a view to have a transition. Capability
+  // elements cannot host view transitions.
+  if (!element.isConnected() || !document.View() ||
+      IsA<HTMLCapabilityElementBase>(element)) {
     return ViewTransition::CreateSkipped(
                &element, callback,
                ViewTransition::PromiseResponse::kRejectInvalidState,
