@@ -4,7 +4,6 @@
 
 #include "services/network/public/cpp/client_hints.h"
 
-#include <algorithm>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -12,9 +11,7 @@
 
 #include "base/containers/fixed_flat_map.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
-#include "base/strings/string_tokenizer.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "net/http/structured_headers.h"
@@ -40,19 +37,12 @@ struct ClientHintNameComparator {
   }
 };
 
-consteval auto MakeDecodeMap() {
-  std::pair<std::string_view, network::mojom::WebClientHintsType>
-      data[kClientHintToNameMap.size()] = {};
-  size_t i = 0;
-  for (const auto& [type, header] : kClientHintToNameMap) {
-    data[i++] = {header, type};
-  }
-  return base::MakeFixedFlatMap<std::string_view,
-                                network::mojom::WebClientHintsType>(
-      std::move(data), ClientHintNameComparator());
-}
-
-constexpr auto kDecodeMap = MakeDecodeMap();
+constexpr auto kDecodeMap =
+    base::MakeFixedFlatMap<std::string_view,
+                           network::mojom::WebClientHintsType>(
+        kClientHintToNameMap,
+        ClientHintNameComparator(),
+        [](const auto& entry) { return std::pair(entry.second, entry.first); });
 
 }  // namespace
 
