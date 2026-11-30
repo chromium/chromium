@@ -207,7 +207,7 @@ bool ParseEnumFromDictionary(
   if (!value)
     return false;
 
-  const std::string& str = value->GetString();
+  std::string_view str = value->GetStr();
   T enum_value = converter(str);
   if (enum_value == none_value) {
     PopulateInvalidEnumValueError(key, str, error, error_path_reversed);

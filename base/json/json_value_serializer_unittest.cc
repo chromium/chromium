@@ -323,9 +323,7 @@ TEST(JSONValueSerializerTest, UnicodeStrings) {
       deserializer.Deserialize(nullptr, nullptr);
   ASSERT_TRUE(deserial_root);
   const DictValue* deserial_root_dict = deserial_root->GetIfDict();
-  const std::string* web_value = deserial_root_dict->FindString("web");
-  ASSERT_TRUE(web_value);
-  ASSERT_EQ("\xE7\xBD\x91\xE9\xA1\xB5", *web_value);
+  ASSERT_EQ("\xE7\xBD\x91\xE9\xA1\xB5", deserial_root_dict->FindStr("web"));
 }
 
 TEST(JSONValueSerializerTest, HexStrings) {
@@ -347,9 +345,7 @@ TEST(JSONValueSerializerTest, HexStrings) {
       deserializer.Deserialize(nullptr, nullptr);
   ASSERT_TRUE(deserial_root);
   DictValue* deserial_root_dict = deserial_root->GetIfDict();
-  const std::string* test_value = deserial_root_dict->FindString("test");
-  ASSERT_TRUE(test_value);
-  ASSERT_EQ("\u0001\u0002", *test_value);
+  ASSERT_EQ("\u0001\u0002", deserial_root_dict->FindStr("test"));
 
   // Test converting escaped regular chars
   static const char kEscapedChars[] = "{\"test\":\"\\u0067\\u006f\"}";
@@ -357,9 +353,7 @@ TEST(JSONValueSerializerTest, HexStrings) {
   deserial_root = deserializer2.Deserialize(nullptr, nullptr);
   ASSERT_TRUE(deserial_root);
   deserial_root_dict = deserial_root->GetIfDict();
-  test_value = deserial_root_dict->FindString("test");
-  ASSERT_TRUE(test_value);
-  ASSERT_EQ("go", *test_value);
+  ASSERT_EQ("go", deserial_root_dict->FindStr("test"));
 }
 
 TEST(JSONValueSerializerTest, JSONReaderComments) {
@@ -379,7 +373,7 @@ TEST(JSONValueSerializerTest, JSONReaderComments) {
   ASSERT_EQ(1U, list->size());
   const Value& elt = (*list)[0];
   ASSERT_TRUE(elt.is_string());
-  ASSERT_EQ("// ok\n /* foo */ ", elt.GetString());
+  ASSERT_EQ("// ok\n /* foo */ ", elt.GetStr());
 
   // You can't nest comments.
   ASSERT_FALSE(JSONReader::Read("/* /* inner */ outer */ [ 1 ]",
@@ -416,9 +410,7 @@ TEST_F(JSONFileValueSerializerTest, Roundtrip) {
   ASSERT_TRUE(root_dict->FindBool("bool").value());
   ASSERT_EQ(42, root_dict->FindInt("int").value());
 
-  const std::string* string_value = root_dict->FindString("string");
-  ASSERT_TRUE(string_value);
-  ASSERT_EQ("hello", *string_value);
+  ASSERT_EQ("hello", root_dict->FindStr("string"));
 
   // Now try writing.
   const FilePath written_file_path =

@@ -6,6 +6,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +27,13 @@
 #include "testing/gmock/include/gmock/gmock.h"
 
 namespace base {
+
+namespace {
+
+using ::testing::MatchesRegex;
+using ::testing::Optional;
+
+}  // namespace
 
 // Test parameter indicates if a persistent memory allocator should be used
 // for histogram allocation. False will allocate histograms from the process
@@ -522,7 +530,7 @@ TEST_P(SparseHistogramTest, WriteAscii) {
       R"(4   -+O +\(5 = 25.0%\)\n)"
       R"(10  -+O +\(15 = 75.0%\)\n)";
 
-  EXPECT_THAT(output, testing::MatchesRegex(kOutputFormatRe));
+  EXPECT_THAT(output, MatchesRegex(kOutputFormatRe));
 }
 
 TEST_P(SparseHistogramTest, ToGraphDict) {
@@ -532,16 +540,15 @@ TEST_P(SparseHistogramTest, ToGraphDict) {
   histogram->AddCount(/*value=*/10, /*count=*/15);
 
   base::DictValue output = histogram->ToGraphDict();
-  std::string* header = output.FindString("header");
-  std::string* body = output.FindString("body");
-
   const char kOutputHeaderFormatRe[] =
       R"(Histogram: HTMLOut recorded 20 samples.*)";
   const char kOutputBodyFormatRe[] = R"(4   -+O +\(5 = 25.0%\)\n)"
                                      R"(10  -+O +\(15 = 75.0%\)\n)";
 
-  EXPECT_THAT(*header, testing::MatchesRegex(kOutputHeaderFormatRe));
-  EXPECT_THAT(*body, testing::MatchesRegex(kOutputBodyFormatRe));
+  EXPECT_THAT(output.FindStr("header"),
+              Optional(MatchesRegex(kOutputHeaderFormatRe)));
+  EXPECT_THAT(output.FindStr("body"),
+              Optional(MatchesRegex(kOutputBodyFormatRe)));
 }
 
 }  // namespace base

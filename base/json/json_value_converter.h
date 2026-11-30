@@ -229,7 +229,7 @@ class CustomFieldConverter : public ValueConverter<FieldType> {
   CustomFieldConverter& operator=(const CustomFieldConverter&) = delete;
 
   bool Convert(const base::Value& value, FieldType* field) const override {
-    return value.is_string() && convert_func_(value.GetString(), field);
+    return value.is_string() && convert_func_(value.GetStr(), field);
   }
 
  private:

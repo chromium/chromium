@@ -5,7 +5,6 @@
 #include "base/i18n/language_tag_value_converters.h"
 
 #include <optional>
-#include <string>
 
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
@@ -22,11 +21,7 @@ std::optional<LanguageTag> ValueToLanguageTag(const base::Value* value) {
 }
 
 std::optional<LanguageTag> ValueToLanguageTag(const base::Value& value) {
-  const std::string* str = value.GetIfString();
-  if (!str) {
-    return std::nullopt;
-  }
-  return GetLanguageTagFromString(*str);
+  return value.GetIfStr().and_then(&GetLanguageTagFromString);
 }
 
 }  // namespace base::i18n

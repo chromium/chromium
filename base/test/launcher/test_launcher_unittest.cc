@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <optional>
+#include <ranges>
 #include <tuple>
 
 #include "base/base64.h"
@@ -785,9 +786,8 @@ bool ValidateStringList(const std::optional<DictValue>& root,
     return false;
   }
 
-  for (unsigned i = 0; i < values.size(); i++) {
-    if (!(*list)[i].is_string() &&
-        (*list)[i].GetString().compare(values.at(i))) {
+  for (auto [actual, expected] : std::views::zip(*list, values)) {
+    if (actual.GetIfStr() != expected) {
       ADD_FAILURE() << "Expected list values do not match actual list";
       return false;
     }

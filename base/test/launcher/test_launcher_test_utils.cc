@@ -5,6 +5,8 @@
 #include "base/test/launcher/test_launcher_test_utils.h"
 
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/files/file_util.h"
 #include "base/json/json_reader.h"
@@ -15,14 +17,6 @@
 namespace base::test_launcher_utils {
 
 namespace {
-
-// Helper function to return |DictValue::FindString| by value instead of
-// pointer to string, or empty string if nullptr.
-std::string FindStringKeyOrEmpty(const DictValue& dict,
-                                 const std::string& key) {
-  const std::string* value = dict.FindString(key);
-  return value ? *value : std::string();
-}
 
 // Find and return test case with name |test_suite_name|,
 // return null if missing.
@@ -42,13 +36,13 @@ const testing::TestSuite* GetTestSuite(const std::string& test_suite_name) {
 bool ValidateKeyValue(const DictValue& dict,
                       const std::string& key,
                       const std::string& expected_value) {
-  std::string actual_value = FindStringKeyOrEmpty(dict, key);
-  bool result = !actual_value.compare(expected_value);
-  if (!result) {
+  std::string_view actual_value = dict.FindStr(key).value_or("");
+  if (actual_value != expected_value) {
     ADD_FAILURE() << key << " expected value: " << expected_value
                   << ", actual: " << actual_value;
+    return false;
   }
-  return result;
+  return true;
 }
 
 bool ValidateKeyValue(const DictValue& dict,

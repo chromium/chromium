@@ -120,10 +120,7 @@ TEST(JsonSchemaCompilerMovableObjectsTest, MovableObjectsTest) {
   EXPECT_FALSE(parent2.choice.as_movable_pod);
   ASSERT_TRUE(parent2.choice.as_string);
   EXPECT_EQ("string", *parent2.choice.as_string);
-  const std::string* blob_string =
-      parent2.blob.additional_properties.FindString("key");
-  EXPECT_TRUE(blob_string);
-  EXPECT_EQ("val", *blob_string);
+  EXPECT_EQ("val", parent2.blob.additional_properties.FindStr("key"));
 
   {
     objects_movable::MovableParent parent_with_pod_choice;

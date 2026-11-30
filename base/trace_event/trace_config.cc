@@ -189,7 +189,7 @@ bool TraceConfig::ProcessFilterConfig::IsEnabled(
 }
 
 TraceConfig::EventFilterConfig::EventFilterConfig(
-    const std::string& predicate_name)
+    std::string_view predicate_name)
     : predicate_name_(predicate_name) {}
 
 TraceConfig::EventFilterConfig::~EventFilterConfig() = default;
@@ -253,7 +253,7 @@ bool TraceConfig::EventFilterConfig::GetArgAsSet(
   }
   for (const Value& item : *list) {
     if (item.is_string()) {
-      out_set->insert(item.GetString());
+      out_set->emplace(item.GetStr());
     }
   }
   return true;
@@ -430,8 +430,8 @@ void TraceConfig::InitializeDefault() {
 
 void TraceConfig::InitializeFromConfigDict(const DictValue& dict) {
   record_mode_ = RECORD_UNTIL_FULL;
-  const std::string* record_mode = dict.FindString(kRecordModeParam);
-  if (record_mode) {
+  if (std::optional<std::string_view> record_mode =
+          dict.FindStr(kRecordModeParam)) {
     if (*record_mode == kRecordUntilFull) {
       record_mode_ = RECORD_UNTIL_FULL;
     } else if (*record_mode == kRecordContinuously) {
@@ -485,7 +485,7 @@ void TraceConfig::InitializeFromConfigDict(const DictValue& dict) {
     const ListValue* systrace_events = dict.FindList(kSystraceEventsParam);
     if (systrace_events) {
       for (const Value& value : *systrace_events) {
-        systrace_events_.insert(value.GetString());
+        systrace_events_.emplace(value.GetStr());
       }
     }
   }
@@ -569,7 +569,7 @@ void TraceConfig::SetMemoryDumpConfigFromConfigDict(
     for (const Value& item : *allowed_modes_list) {
       DCHECK(item.is_string());
       memory_dump_config_.allowed_dump_modes.insert(
-          StringToMemoryDumpLevelOfDetail(item.GetString()));
+          StringToMemoryDumpLevelOfDetail(item.GetStr()));
     }
   } else {
     // If allowed modes param is not given then allow all modes by default.
@@ -594,8 +594,8 @@ void TraceConfig::SetMemoryDumpConfigFromConfigDict(
         interval = trigger_dict.FindInt(kPeriodicIntervalLegacyParam);
         dump_config.trigger_type = MemoryDumpType::kPeriodicInterval;
       } else {
-        const std::string* trigger_type_str =
-            trigger_dict.FindString(kTriggerTypeParam);
+        std::optional<std::string_view> trigger_type_str =
+            trigger_dict.FindStr(kTriggerTypeParam);
         DCHECK(trigger_type_str);
         dump_config.trigger_type = StringToMemoryDumpType(*trigger_type_str);
       }
@@ -603,8 +603,8 @@ void TraceConfig::SetMemoryDumpConfigFromConfigDict(
       DCHECK_GT(*interval, 0);
       dump_config.min_time_between_dumps_ms = static_cast<uint32_t>(*interval);
 
-      const std::string* level_of_detail_str =
-          trigger_dict.FindString(kTriggerModeParam);
+      std::optional<std::string_view> level_of_detail_str =
+          trigger_dict.FindStr(kTriggerModeParam);
       DCHECK(level_of_detail_str);
       dump_config.level_of_detail =
           StringToMemoryDumpLevelOfDetail(*level_of_detail_str);
@@ -642,7 +642,7 @@ void TraceConfig::SetHistogramNamesFromConfigList(
     const ListValue& histogram_names) {
   histogram_names_.clear();
   for (const Value& value : histogram_names) {
-    histogram_names_.insert(value.GetString());
+    histogram_names_.emplace(value.GetStr());
   }
 }
 
@@ -656,8 +656,8 @@ void TraceConfig::SetEventFiltersFromConfigList(
     }
     const DictValue& event_filter_dict = event_filter.GetDict();
 
-    const std::string* predicate_name =
-        event_filter_dict.FindString(kFilterPredicateParam);
+    std::optional<std::string_view> predicate_name =
+        event_filter_dict.FindStr(kFilterPredicateParam);
     CHECK(predicate_name) << "Invalid predicate name in category event filter.";
 
     event_filters_.emplace_back(*predicate_name)

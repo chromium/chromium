@@ -352,9 +352,9 @@ std::string HistogramTester::SnapshotToString(
   // The header message describes this histogram samples (name of the histogram
   // and median of the samples). The body contains an ASCII art histogram of the
   // samples.
-  tmp.append(*graph_dict.FindString("header"));
+  tmp.append(*graph_dict.FindStr("header"));
   tmp.append("\n");
-  tmp.append(*graph_dict.FindString("body"));
+  tmp.append(*graph_dict.FindStr("body"));
   return tmp;
 }
 

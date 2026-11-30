@@ -12,6 +12,7 @@
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/values.h"
 #include "extensions/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -234,9 +235,7 @@ TEST(JsonSchemaCompilerSimpleTest, OnTestTypeFiredCreate) {
     ASSERT_TRUE(number_value);
     some_test_type.number = *number_value;
 
-    const std::string* string_value = expected.FindString("string");
-    ASSERT_TRUE(string_value);
-    some_test_type.string = *string_value;
+    ASSERT_OK_AND_ASSIGN(some_test_type.string, expected.FindStr("string"));
 
     std::optional<int> int_value = expected.FindInt("integer");
     ASSERT_TRUE(int_value);

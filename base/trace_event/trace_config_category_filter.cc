@@ -212,12 +212,11 @@ void TraceConfigCategoryFilter::SetCategoriesFromIncludedList(
     if (!item.is_string()) {
       continue;
     }
-    const std::string& category = item.GetString();
-    if (category.compare(0, strlen(TRACE_DISABLED_BY_DEFAULT("")),
-                         TRACE_DISABLED_BY_DEFAULT("")) == 0) {
-      disabled_categories_.push_back(category);
+    std::string_view category = item.GetStr();
+    if (category.starts_with(TRACE_DISABLED_BY_DEFAULT(""))) {
+      disabled_categories_.emplace_back(category);
     } else {
-      included_categories_.push_back(category);
+      included_categories_.emplace_back(category);
     }
   }
 }
@@ -227,7 +226,7 @@ void TraceConfigCategoryFilter::SetCategoriesFromExcludedList(
   excluded_categories_.clear();
   for (const Value& item : excluded_list) {
     if (item.is_string()) {
-      excluded_categories_.push_back(item.GetString());
+      excluded_categories_.emplace_back(item.GetStr());
     }
   }
 }

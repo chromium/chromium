@@ -77,7 +77,7 @@ bool PopulateItem(const base::Value& from, double& out, std::u16string& error) {
 bool PopulateItem(const base::Value& from, std::string& out) {
   if (!from.is_string())
     return false;
-  out = from.GetString();
+  out = from.GetStr();
   return true;
 }
 
@@ -87,7 +87,7 @@ bool PopulateItem(const base::Value& from,
   if (!from.is_string()) {
     return ReportError(from, base::Value::Type::STRING, error);
   }
-  out = from.GetString();
+  out = from.GetStr();
   return true;
 }
 

@@ -4,7 +4,12 @@
 
 #include "base/json/json_value_converter.h"
 
+#include <string>
+#include <string_view>
+
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/expected_macros.h"
+#include "base/values.h"
 
 namespace base::internal {
 
@@ -21,22 +26,18 @@ bool BasicValueConverter<int>::Convert(const base::Value& value,
 
 bool BasicValueConverter<std::string>::Convert(const base::Value& value,
                                                std::string* field) const {
-  if (!value.is_string()) {
-    return false;
-  }
+  ASSIGN_OR_RETURN(std::string_view str, value.GetIfStr(), false);
   if (field) {
-    *field = value.GetString();
+    *field = str;
   }
   return true;
 }
 
 bool BasicValueConverter<std::u16string>::Convert(const base::Value& value,
                                                   std::u16string* field) const {
-  if (!value.is_string()) {
-    return false;
-  }
+  ASSIGN_OR_RETURN(std::string_view str, value.GetIfStr(), false);
   if (field) {
-    *field = base::UTF8ToUTF16(value.GetString());
+    *field = base::UTF8ToUTF16(str);
   }
   return true;
 }

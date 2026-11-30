@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/json/json_reader.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -54,12 +55,9 @@ struct SimpleMessage {
     if (!dict) {
       return false;
     }
-    const std::string* str = dict->FindString("val");
-    if (!str) {
-      return false;
-    }
+    ASSIGN_OR_RETURN(std::string_view str, dict->FindStr("val"), false);
     if (result) {
-      *result = *str;
+      *result = str;
     }
     return true;
   }

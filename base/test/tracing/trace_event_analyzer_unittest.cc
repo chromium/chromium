@@ -17,7 +17,6 @@
 #include "base/trace_event/trace_buffer.h"
 #include "base/trace_event/trace_log.h"
 #include "base/trace_event/traced_value.h"
-#include "base/types/optional_util.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -803,8 +802,7 @@ TEST_F(TraceEventAnalyzerTest, ComplexArgument) {
 
   ASSERT_TRUE(events[0]->HasDictArg("arg"));
   base::DictValue arg = events[0]->GetKnownArgAsDict("arg");
-  EXPECT_EQ(std::optional<std::string>("value"),
-            base::OptionalFromPtr(arg.FindString("property")));
+  EXPECT_EQ("value", arg.FindStr("property"));
 }
 
 TEST_F(TraceEventAnalyzerTest, AssociateNestableAsyncEvents) {

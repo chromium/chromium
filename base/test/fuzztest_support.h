@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -58,7 +59,8 @@ auto ArbitraryValueString() {
   return fuzztest::ReversibleMap(
       [](std::string string) { return base::Value(std::move(string)); },
       [](const base::Value& value) {
-        return Wrap<std::string>(value.GetIfString());
+        return value.GetIfStr().transform(
+            [](std::string_view s) { return std::tuple<std::string>(s); });
       },
       fuzztest::Utf8String());
 }

@@ -10,6 +10,7 @@
 
 #include <climits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,9 @@
 
 namespace base {
 namespace {
+
+using ::testing::MatchesRegex;
+using ::testing::Optional;
 
 const char kExpiredHistogramName[] = "ExpiredHistogram";
 
@@ -1069,7 +1073,7 @@ TEST_P(HistogramTest, WriteAscii) {
       R"(4  -+O \s* \(5 = 100\.0%\) \{0\.0%\}\n)"
       R"(7  \.\.\. \n)";
 
-  EXPECT_THAT(output, testing::MatchesRegex(kOutputFormatRe));
+  EXPECT_THAT(output, MatchesRegex(kOutputFormatRe));
 }
 
 TEST_P(HistogramTest, ToGraphDict) {
@@ -1079,9 +1083,6 @@ TEST_P(HistogramTest, ToGraphDict) {
   histogram->AddCount(/*value=*/4, /*count=*/5);
 
   base::DictValue output = histogram->ToGraphDict();
-  const std::string* header = output.FindString("header");
-  const std::string* body = output.FindString("body");
-
   const char kOutputHeaderFormatRe[] =
       R"(Histogram: HTMLOut recorded 5 samples, mean = 4\.0.*)";
   const char kOutputBodyFormatRe[] =
@@ -1089,8 +1090,10 @@ TEST_P(HistogramTest, ToGraphDict) {
       R"(4  -+O \s*  \(5 = 100\.0%\) \{0\.0%\}\n)"
       R"(7  \.\.\. \n)";
 
-  EXPECT_THAT(*header, testing::MatchesRegex(kOutputHeaderFormatRe));
-  EXPECT_THAT(*body, testing::MatchesRegex(kOutputBodyFormatRe));
+  EXPECT_THAT(output.FindStr("header"),
+              Optional(MatchesRegex(kOutputHeaderFormatRe)));
+  EXPECT_THAT(output.FindStr("body"),
+              Optional(MatchesRegex(kOutputBodyFormatRe)));
 }
 
 // Tests ToGraphDict() returns deterministic length size and normalizes to
@@ -1107,9 +1110,6 @@ TEST_P(HistogramTest, ToGraphDictNormalize) {
   histogram->AddCount(/*value=*/value_bucket_2, /*count=*/count_bucket_2);
 
   base::DictValue output = histogram->ToGraphDict();
-  std::string* header = output.FindString("header");
-  std::string* body = output.FindString("body");
-
   const char kOutputHeaderFormatRe[] =
       R"(Histogram: AsciiOut recorded 120 samples, mean = 4\.3.*)";
   const char kOutputBodyFormatRe[] =
@@ -1120,8 +1120,10 @@ TEST_P(HistogramTest, ToGraphDictNormalize) {
       R"(--------------------O \s* \(40 = 33\.3%\) \{66\.7%\}\n)"
       R"(6  \.\.\. \n)";
 
-  EXPECT_THAT(*header, testing::MatchesRegex(kOutputHeaderFormatRe));
-  EXPECT_THAT(*body, testing::MatchesRegex(kOutputBodyFormatRe));
+  EXPECT_THAT(output.FindStr("header"),
+              Optional(MatchesRegex(kOutputHeaderFormatRe)));
+  EXPECT_THAT(output.FindStr("body"),
+              Optional(MatchesRegex(kOutputBodyFormatRe)));
 }
 
 }  // namespace base

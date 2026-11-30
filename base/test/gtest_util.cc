@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "base/files/file_path.h"
@@ -14,6 +15,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/test/values_test_util.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -100,18 +102,20 @@ bool ReadTestNamesFromFile(const FilePath& path,
     }
 
     const DictValue& dict = item.GetDict();
-    const std::string* test_case_name = dict.FindString("test_case_name");
-    if (!test_case_name || !IsStringASCII(*test_case_name)) {
+    ASSIGN_OR_RETURN(std::string_view test_case_name,
+                     dict.FindStr("test_case_name"), false);
+    if (!IsStringASCII(test_case_name)) {
       return false;
     }
 
-    const std::string* test_name = dict.FindString("test_name");
-    if (!test_name || !IsStringASCII(*test_name)) {
+    ASSIGN_OR_RETURN(std::string_view test_name, dict.FindStr("test_name"),
+                     false);
+    if (!IsStringASCII(test_name)) {
       return false;
     }
 
-    const std::string* file = dict.FindString("file");
-    if (!file || !IsStringASCII(*file)) {
+    ASSIGN_OR_RETURN(std::string_view file, dict.FindStr("file"), false);
+    if (!IsStringASCII(file)) {
       return false;
     }
 
@@ -121,9 +125,9 @@ bool ReadTestNamesFromFile(const FilePath& path,
     }
 
     TestIdentifier test_data;
-    test_data.test_case_name = *test_case_name;
-    test_data.test_name = *test_name;
-    test_data.file = *file;
+    test_data.test_case_name = test_case_name;
+    test_data.test_name = test_name;
+    test_data.file = file;
     test_data.line = *line;
     result.push_back(test_data);
   }

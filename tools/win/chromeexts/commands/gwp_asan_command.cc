@@ -24,6 +24,7 @@
 #include "base/strings/sys_string_conversions.h"
 #include "base/values.h"
 #include "components/gwp_asan/crash_handler/crash_handler.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "tools/win/chromeexts/commands/task_trace_utils.h"
 
 namespace tools::win::chromeexts {
@@ -369,10 +370,10 @@ HRESULT GwpAsanCommand::SymbolizeStackTrace(
     return E_FAIL;
   }
 
-  std::map<std::string, base::ListValue*> address_symbol_map;
-  for (size_t i = 0; i < address_list.size(); i++) {
-    address_symbol_map[address_list[i].GetDict().Find("Address")->GetString()] =
-        address_list[i].GetDict().FindList("Symbol");
+  absl::flat_hash_map<std::string, base::ListValue*> address_symbol_map;
+  for (base::Value& entry : address_list) {
+    base::DictValue& dict = entry.GetDict();
+    address_symbol_map[*dict.FindStr("Address")] = dict.FindList("Symbol");
   }
 
   for (size_t i = 0; i < stack_offset_addresses.size(); i++) {
@@ -385,13 +386,11 @@ HRESULT GwpAsanCommand::SymbolizeStackTrace(
     base::ListValue& symbol_list =
         *(address_symbol_map[stack_offset_addresses[i]]);
     base::Value& symbol = symbol_list[symbol_list.size() - 1];
-    const char* function_name =
-        symbol.GetDict().Find("FunctionName")->GetString().c_str();
-    const char* file_name =
-        symbol.GetDict().Find("FileName")->GetString().c_str();
+    std::string function_name(*symbol.GetDict().FindStr("FunctionName"));
+    std::string file_name(*symbol.GetDict().FindStr("FileName"));
     int line_number = symbol.GetDict().Find("Line")->GetInt();
     Printf("#%d\t%s\t%s at %s:%d\n", i, stack_offset_addresses[i].c_str(),
-           function_name, file_name, line_number);
+           function_name.c_str(), file_name.c_str(), line_number);
   }
   return S_OK;
 }

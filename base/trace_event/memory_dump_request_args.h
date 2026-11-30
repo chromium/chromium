@@ -12,6 +12,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "base/base_export.h"
 #include "base/functional/callback_forward.h"
@@ -109,13 +110,13 @@ using ProcessMemoryDumpCallback =
 
 BASE_EXPORT const char* MemoryDumpTypeToString(const MemoryDumpType& dump_type);
 
-BASE_EXPORT MemoryDumpType StringToMemoryDumpType(const std::string& str);
+BASE_EXPORT MemoryDumpType StringToMemoryDumpType(std::string_view str);
 
 BASE_EXPORT const char* MemoryDumpLevelOfDetailToString(
     const MemoryDumpLevelOfDetail& level_of_detail);
 
 BASE_EXPORT MemoryDumpLevelOfDetail
-StringToMemoryDumpLevelOfDetail(const std::string& str);
+StringToMemoryDumpLevelOfDetail(std::string_view str);
 
 }  // namespace trace_event
 }  // namespace base

@@ -227,9 +227,9 @@ HistogramBase::CountAndBucketData HistogramBase::GetCountAndBucketData() const {
 
 void HistogramBase::WriteAscii(std::string* output) const {
   base::DictValue graph_dict = ToGraphDict();
-  output->append(*graph_dict.FindString("header"));
+  output->append(*graph_dict.FindStr("header"));
   output->append("\n");
-  output->append(*graph_dict.FindString("body"));
+  output->append(*graph_dict.FindStr("body"));
 }
 
 // static

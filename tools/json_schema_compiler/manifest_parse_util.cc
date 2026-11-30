@@ -10,6 +10,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/values.h"
 
 namespace json_schema_compiler {
 namespace manifest_parse_util {
@@ -157,8 +158,8 @@ bool ParseFromDictionary(const base::DictValue& dict,
                          std::string& out,
                          std::u16string& error,
                          std::vector<std::string_view>& error_path_reversed) {
-  return ParseHelper(dict, key, base::Value::Type::STRING,
-                     &base::Value::GetString, out, error, error_path_reversed);
+  return ParseHelper(dict, key, base::Value::Type::STRING, &base::Value::GetStr,
+                     out, error, error_path_reversed);
 }
 
 }  // namespace manifest_parse_util

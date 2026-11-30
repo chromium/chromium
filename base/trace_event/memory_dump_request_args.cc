@@ -4,6 +4,8 @@
 
 #include "base/trace_event/memory_dump_request_args.h"
 
+#include <string_view>
+
 #include "base/notreached.h"
 
 namespace base::trace_event {
@@ -21,7 +23,7 @@ const char* MemoryDumpTypeToString(const MemoryDumpType& dump_type) {
   NOTREACHED();
 }
 
-MemoryDumpType StringToMemoryDumpType(const std::string& str) {
+MemoryDumpType StringToMemoryDumpType(std::string_view str) {
   if (str == "periodic_interval") {
     return MemoryDumpType::kPeriodicInterval;
   }
@@ -47,8 +49,7 @@ const char* MemoryDumpLevelOfDetailToString(
   NOTREACHED();
 }
 
-MemoryDumpLevelOfDetail StringToMemoryDumpLevelOfDetail(
-    const std::string& str) {
+MemoryDumpLevelOfDetail StringToMemoryDumpLevelOfDetail(std::string_view str) {
   if (str == "background") {
     return MemoryDumpLevelOfDetail::kBackground;
   }

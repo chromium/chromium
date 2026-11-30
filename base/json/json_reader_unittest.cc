@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cmath>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -100,7 +101,7 @@ TEST(JSONReaderTest, EmbeddedComments) {
                           JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(root);
   ASSERT_TRUE(root->is_string());
-  EXPECT_EQ("sample string", root->GetString());
+  EXPECT_EQ("sample string", root->GetStr());
   root = JSONReader::Read("[1, /* comment, 2 ] */ \n 3]",
                           JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(root);
@@ -300,7 +301,7 @@ TEST(JSONReaderTest, SimpleString) {
       JSONReader::Read("\"hello world\"", JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(root);
   ASSERT_TRUE(root->is_string());
-  EXPECT_EQ("hello world", root->GetString());
+  EXPECT_EQ("hello world", root->GetStr());
 }
 
 TEST(JSONReaderTest, EmptyString) {
@@ -308,7 +309,7 @@ TEST(JSONReaderTest, EmptyString) {
       JSONReader::Read("\"\"", JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(root);
   ASSERT_TRUE(root->is_string());
-  EXPECT_EQ("", root->GetString());
+  EXPECT_EQ("", root->GetStr());
 }
 
 TEST(JSONReaderTest, BasicStringEscapes) {
@@ -316,7 +317,7 @@ TEST(JSONReaderTest, BasicStringEscapes) {
       "\" \\\"\\\\\\/\\b\\f\\n\\r\\t\"", JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(root);
   ASSERT_TRUE(root->is_string());
-  EXPECT_EQ(" \"\\/\b\f\n\r\t", root->GetString());
+  EXPECT_EQ(" \"\\/\b\f\n\r\t", root->GetStr());
 }
 
 TEST(JSONReaderTest, UnicodeEscapes) {
@@ -325,8 +326,7 @@ TEST(JSONReaderTest, UnicodeEscapes) {
       "\"\\x41\\xFF\\x00\\u1234\\u0000\"", JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(root);
   ASSERT_TRUE(root->is_string());
-  const std::string& str_val = root->GetString();
-  EXPECT_EQ(std::wstring(L"A\x00FF\0\x1234\0", 5), UTF8ToWide(str_val));
+  EXPECT_EQ(std::wstring(L"A\x00FF\0\x1234\0", 5), UTF8ToWide(root->GetStr()));
 
   // The contents of a Unicode escape may only be four hex chars. Previously the
   // parser accepted things like "0x01" and "0X01".
@@ -464,9 +464,7 @@ TEST(JSONReaderTest, CompleteDictionary) {
   const Value* null_val = root1_dict->Find("null");
   ASSERT_TRUE(null_val);
   EXPECT_TRUE(null_val->is_none());
-  const std::string* str_val = root1_dict->FindString("S");
-  ASSERT_TRUE(str_val);
-  EXPECT_EQ("str", *str_val);
+  EXPECT_EQ("str", root1_dict->FindStr("S"));
   auto bool_val = root1_dict->FindBool("bool");
   ASSERT_TRUE(bool_val);
   ASSERT_FALSE(*bool_val);
@@ -642,17 +640,14 @@ TEST(JSONReaderTest, UTF8Input) {
                                                JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(root);
   ASSERT_TRUE(root->is_string());
-  const std::string& str_val = root->GetString();
-  EXPECT_EQ(L"\x7f51\x9875", UTF8ToWide(str_val));
+  EXPECT_EQ(L"\x7f51\x9875", UTF8ToWide(root->GetStr()));
 
   root = JSONReader::Read("{\"path\": \"/tmp/\xc3\xa0\xc3\xa8\xc3\xb2.png\"}",
                           JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(root);
   const DictValue* root_dict = root->GetIfDict();
   ASSERT_TRUE(root_dict);
-  const std::string* maybe_string = root_dict->FindString("path");
-  ASSERT_TRUE(maybe_string);
-  EXPECT_EQ("/tmp/\xC3\xA0\xC3\xA8\xC3\xB2.png", *maybe_string);
+  EXPECT_EQ("/tmp/\xC3\xA0\xC3\xA8\xC3\xB2.png", root_dict->FindStr("path"));
 
   // JSON can encode non-characters.
   const char* const noncharacters[] = {
@@ -700,7 +695,7 @@ TEST(JSONReaderTest, UTF8Input) {
     ASSERT_TRUE(root->is_string());
     UNSAFE_TODO(
         EXPECT_EQ(std::string(noncharacter + 1, strlen(noncharacter) - 2),
-                  root->GetString()));
+                  root->GetStr()));
   }
 }
 
@@ -721,13 +716,13 @@ TEST(JSONReaderTest, UTF16Escapes) {
   EXPECT_EQ(
       "\xe2\x82\xac"
       "3,14",
-      root->GetString());
+      root->GetStr());
 
   root = JSONReader::Read("\"\\ud83d\\udca9\\ud83d\\udc6c\"",
                           JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(root);
   ASSERT_TRUE(root->is_string());
-  EXPECT_EQ("\xf0\x9f\x92\xa9\xf0\x9f\x91\xac", root->GetString());
+  EXPECT_EQ("\xf0\x9f\x92\xa9\xf0\x9f\x91\xac", root->GetStr());
 }
 
 TEST(JSONReaderTest, InvalidUTF16Escapes) {
@@ -771,7 +766,7 @@ TEST(JSONReaderTest, LiteralRoots) {
   root = JSONReader::Read("\"root\"", JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(root);
   ASSERT_TRUE(root->is_string());
-  EXPECT_EQ("root", root->GetString());
+  EXPECT_EQ("root", root->GetStr());
 }
 
 TEST(JSONReaderTest, ReadFromFile) {
@@ -853,15 +848,15 @@ TEST(JSONReaderTest, StringOptimizations) {
   EXPECT_EQ(3.14, dict_literal_1.GetDouble());
 
   ASSERT_TRUE(dict_string_0.is_string());
-  EXPECT_EQ("bat", dict_string_0.GetString());
+  EXPECT_EQ("bat", dict_string_0.GetStr());
 
   ASSERT_TRUE(dict_string_1.is_string());
-  EXPECT_EQ("cow", dict_string_1.GetString());
+  EXPECT_EQ("cow", dict_string_1.GetStr());
 
   ASSERT_TRUE(list_value_0.is_string());
-  EXPECT_EQ("a", list_value_0.GetString());
+  EXPECT_EQ("a", list_value_0.GetStr());
   ASSERT_TRUE(list_value_1.is_string());
-  EXPECT_EQ("b", list_value_1.GetString());
+  EXPECT_EQ("b", list_value_1.GetStr());
 }
 
 // A smattering of invalid JSON designed to test specific portions of the
@@ -908,7 +903,7 @@ TEST(JSONReaderTest, ASCIIControlCodes) {
     auto root = JSONReader::Read(json, JSON_PARSE_CHROMIUM_EXTENSIONS);
     ASSERT_TRUE(root);
     ASSERT_TRUE(root->is_string());
-    EXPECT_EQ(5u, root->GetString().length());
+    EXPECT_EQ(5u, root->GetStr().length());
   }
 
   {
@@ -959,7 +954,7 @@ TEST(JSONReaderTest, Decode4ByteUtf8Char) {
   ASSERT_TRUE(list);
   ASSERT_EQ(5u, list->size());
   ASSERT_TRUE((*list)[0].is_string());
-  EXPECT_EQ("\xF0\x9F\x98\x87", (*list)[0].GetString());
+  EXPECT_EQ("\xF0\x9F\x98\x87", (*list)[0].GetStr());
 }
 
 TEST(JSONReaderTest, DecodeUnicodeNonCharacter) {
@@ -1056,7 +1051,7 @@ TEST(JSONReaderTest, ReplaceInvalidCharacters) {
   ASSERT_TRUE(value);
   ASSERT_TRUE(value->is_string());
   // Expect three U+FFFD (one for each UTF-8 byte in the invalid code point).
-  EXPECT_EQ(U_FFFD U_FFFD U_FFFD, value->GetString());
+  EXPECT_EQ(U_FFFD U_FFFD U_FFFD, value->GetStr());
 
   // U+DFFF is a lone low surrogate.
   const std::string invalid_low = "\"\xED\xBF\xBF\"";
@@ -1064,7 +1059,7 @@ TEST(JSONReaderTest, ReplaceInvalidCharacters) {
   ASSERT_TRUE(value);
   ASSERT_TRUE(value->is_string());
   // Expect three U+FFFD (one for each UTF-8 byte in the invalid code point).
-  EXPECT_EQ(U_FFFD U_FFFD U_FFFD, value->GetString());
+  EXPECT_EQ(U_FFFD U_FFFD U_FFFD, value->GetStr());
 }
 
 TEST(JSONReaderTest, ReplaceInvalidUTF16EscapeSequence) {
@@ -1074,14 +1069,14 @@ TEST(JSONReaderTest, ReplaceInvalidUTF16EscapeSequence) {
       JSONReader::Read(invalid_high, JSON_REPLACE_INVALID_CHARACTERS);
   ASSERT_TRUE(value);
   ASSERT_TRUE(value->is_string());
-  EXPECT_EQ("_" U_FFFD "_", value->GetString());
+  EXPECT_EQ("_" U_FFFD "_", value->GetStr());
 
   // U+DFFF is a lone low surrogate.
   const std::string invalid_low = "\"_\\uDFFF_\"";
   value = JSONReader::Read(invalid_low, JSON_REPLACE_INVALID_CHARACTERS);
   ASSERT_TRUE(value);
   ASSERT_TRUE(value->is_string());
-  EXPECT_EQ("_" U_FFFD "_", value->GetString());
+  EXPECT_EQ("_" U_FFFD "_", value->GetStr());
 }
 
 TEST(JSONReaderTest, InvalidUTF16HighSurrogates) {
@@ -1093,7 +1088,7 @@ TEST(JSONReaderTest, InvalidUTF16HighSurrogates) {
       JSONReader::Read(surrogate_and_dquote, JSON_REPLACE_INVALID_CHARACTERS);
   ASSERT_TRUE(value);
   ASSERT_TRUE(value->is_string());
-  EXPECT_EQ("\xEF\xBF\xBD", value->GetString());
+  EXPECT_EQ("\xEF\xBF\xBD", value->GetStr());
 
   // However, when not replacing invalid characters, the entire parse is
   // invalid.
@@ -1111,7 +1106,7 @@ TEST(JSONReaderTest, InvalidUTF16HighSurrogatesAndEscapes) {
       JSONReader::Read(surrogate_and_dquote, JSON_REPLACE_INVALID_CHARACTERS);
   ASSERT_TRUE(value);
   ASSERT_TRUE(value->is_string());
-  EXPECT_EQ(U_FFFD "\"abc", value->GetString());
+  EXPECT_EQ(U_FFFD "\"abc", value->GetStr());
 
   // However, when not replacing invalid characters, the entire parse is
   // invalid.

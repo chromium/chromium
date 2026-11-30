@@ -14,7 +14,9 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -220,8 +222,8 @@ void TraceEventTestFixture::OnTraceDataCollected(
   }
 }
 
-static bool CompareJsonValues(const std::string& lhs,
-                              const std::string& rhs,
+static bool CompareJsonValues(std::string_view lhs,
+                              std::string_view rhs,
                               CompareOp op) {
   switch (op) {
     case IS_EQUAL:
@@ -234,7 +236,8 @@ static bool CompareJsonValues(const std::string& lhs,
 
 static bool IsKeyValueInDict(const JsonKeyValue* key_value,
                              const DictValue* dict) {
-  const std::string* value_str = dict->FindStringByDottedPath(key_value->key);
+  std::optional<std::string_view> value_str =
+      dict->FindStrByDottedPath(key_value->key);
   if (value_str &&
       CompareJsonValues(*value_str, key_value->value, key_value->op)) {
     return true;
@@ -281,8 +284,7 @@ void TraceEventTestFixture::DropTracedMetadataRecords() {
     if (!value.is_dict()) {
       return false;
     }
-    const std::string* ph = value.GetDict().FindString("ph");
-    return ph && *ph == "M";
+    return value.GetDict().FindStr("ph") == "M";
   });
 }
 
@@ -330,7 +332,7 @@ bool IsStringInDict(const char* string_to_match, const DictValue* dict) {
       continue;
     }
 
-    if (pair.second.GetString().find(string_to_match) != std::string::npos) {
+    if (pair.second.GetStr().contains(string_to_match)) {
       return true;
     }
   }
@@ -482,7 +484,7 @@ void ValidateAllTraceMacrosCreatedData(const ListValue& trace_parsed) {
   EXPECT_FIND_("TRACE_EVENT0 call");
   {
     EXPECT_TRUE((item = FindTraceEntry(trace_parsed, "TRACE_EVENT0 call")));
-    EXPECT_EQ(*item->FindString("ph"), "X");
+    EXPECT_EQ(item->FindStr("ph"), "X");
     item = FindTraceEntry(trace_parsed, "TRACE_EVENT0 call", item);
     EXPECT_FALSE(item);
   }
@@ -496,13 +498,13 @@ void ValidateAllTraceMacrosCreatedData(const ListValue& trace_parsed) {
   EXPECT_SUB_FIND_("value\\2");
 
   EXPECT_FIND_("TRACE_EVENT_INSTANT0 call");
-  { EXPECT_EQ(*item->FindString("s"), "g"); }
+  EXPECT_EQ(item->FindStr("s"), "g");
   EXPECT_FIND_("TRACE_EVENT_INSTANT1 call");
-  { EXPECT_EQ(*item->FindString("s"), "p"); }
+  EXPECT_EQ(item->FindStr("s"), "p");
   EXPECT_SUB_FIND_("name1");
   EXPECT_SUB_FIND_("value1");
   EXPECT_FIND_("TRACE_EVENT_INSTANT2 call");
-  { EXPECT_EQ(*item->FindString("s"), "t"); }
+  EXPECT_EQ(item->FindStr("s"), "t");
   EXPECT_SUB_FIND_("name1");
   EXPECT_SUB_FIND_("value1");
   EXPECT_SUB_FIND_("name2");
@@ -547,14 +549,14 @@ void ValidateAllTraceMacrosCreatedData(const ListValue& trace_parsed) {
 
   EXPECT_FIND_("TRACE_COUNTER1 call");
   {
-    EXPECT_EQ(*item->FindString("ph"), "C");
+    EXPECT_EQ(item->FindStr("ph"), "C");
 
     EXPECT_EQ(*item->FindIntByDottedPath("args.value"), 31415);
   }
 
   EXPECT_FIND_("TRACE_COUNTER2 call");
   {
-    EXPECT_EQ(*item->FindString("ph"), "C");
+    EXPECT_EQ(item->FindStr("ph"), "C");
 
     EXPECT_EQ(*item->FindIntByDottedPath("args.a"), 30000);
 
@@ -563,7 +565,7 @@ void ValidateAllTraceMacrosCreatedData(const ListValue& trace_parsed) {
 
   EXPECT_FIND_("TRACE_COUNTER_WITH_TIMESTAMP1 call");
   {
-    EXPECT_EQ(*item->FindString("ph"), "C");
+    EXPECT_EQ(item->FindStr("ph"), "C");
 
     EXPECT_EQ(*item->FindIntByDottedPath("args.value"), 31415);
 
@@ -572,7 +574,7 @@ void ValidateAllTraceMacrosCreatedData(const ListValue& trace_parsed) {
 
   EXPECT_FIND_("TRACE_COUNTER_WITH_TIMESTAMP2 call");
   {
-    EXPECT_EQ(*item->FindString("ph"), "C");
+    EXPECT_EQ(item->FindStr("ph"), "C");
 
     EXPECT_EQ(*item->FindIntByDottedPath("args.a"), 30000);
 
@@ -583,18 +585,18 @@ void ValidateAllTraceMacrosCreatedData(const ListValue& trace_parsed) {
 
   EXPECT_FIND_("TRACE_COUNTER_ID1 call");
   {
-    EXPECT_EQ(*item->FindString("id"), "0x319009");
+    EXPECT_EQ(item->FindStr("id"), "0x319009");
 
-    EXPECT_EQ(*item->FindString("ph"), "C");
+    EXPECT_EQ(item->FindStr("ph"), "C");
 
     EXPECT_EQ(*item->FindIntByDottedPath("args.value"), 31415);
   }
 
   EXPECT_FIND_("TRACE_COUNTER_ID2 call");
   {
-    EXPECT_EQ(*item->FindString("id"), "0x319009");
+    EXPECT_EQ(item->FindStr("id"), "0x319009");
 
-    EXPECT_EQ(*item->FindString("ph"), "C");
+    EXPECT_EQ(item->FindStr("ph"), "C");
 
     EXPECT_EQ(*item->FindIntByDottedPath("args.a"), 30000);
 
@@ -616,43 +618,43 @@ void ValidateAllTraceMacrosCreatedData(const ListValue& trace_parsed) {
 
   EXPECT_FIND_("tracked object 1");
   {
-    EXPECT_EQ(*item->FindString("ph"), "N");
+    EXPECT_EQ(item->FindStr("ph"), "N");
     EXPECT_FALSE(item->contains("scope"));
-    EXPECT_EQ(*item->FindString("id"), "0x42");
+    EXPECT_EQ(item->FindStr("id"), "0x42");
 
     item = FindTraceEntry(trace_parsed, "tracked object 1", item);
     EXPECT_TRUE(item);
-    EXPECT_EQ(*item->FindString("ph"), "O");
+    EXPECT_EQ(item->FindStr("ph"), "O");
     EXPECT_FALSE(item->contains("scope"));
-    EXPECT_EQ(*item->FindString("id"), "0x42");
-    EXPECT_EQ(*item->FindStringByDottedPath("args.snapshot"), "hello");
+    EXPECT_EQ(item->FindStr("id"), "0x42");
+    EXPECT_EQ(item->FindStrByDottedPath("args.snapshot"), "hello");
 
     item = FindTraceEntry(trace_parsed, "tracked object 1", item);
     EXPECT_TRUE(item);
-    EXPECT_EQ(*item->FindString("ph"), "D");
+    EXPECT_EQ(item->FindStr("ph"), "D");
     EXPECT_FALSE(item->contains("scope"));
-    EXPECT_EQ(*item->FindString("id"), "0x42");
+    EXPECT_EQ(item->FindStr("id"), "0x42");
   }
 
   EXPECT_FIND_("tracked object 3");
   {
     auto* id_hash = "0x6a31ee0fa7951e05";
-    EXPECT_EQ(*item->FindString("ph"), "N");
-    EXPECT_EQ(*item->FindString("scope"), "scope");
-    EXPECT_EQ(*item->FindString("id"), id_hash);
+    EXPECT_EQ(item->FindStr("ph"), "N");
+    EXPECT_EQ(item->FindStr("scope"), "scope");
+    EXPECT_EQ(item->FindStr("id"), id_hash);
 
     item = FindTraceEntry(trace_parsed, "tracked object 3", item);
     EXPECT_TRUE(item);
-    EXPECT_EQ(*item->FindString("ph"), "O");
-    EXPECT_EQ(*item->FindString("scope"), "scope");
-    EXPECT_EQ(*item->FindString("id"), id_hash);
-    EXPECT_EQ(*item->FindStringByDottedPath("args.snapshot"), "hello");
+    EXPECT_EQ(item->FindStr("ph"), "O");
+    EXPECT_EQ(item->FindStr("scope"), "scope");
+    EXPECT_EQ(item->FindStr("id"), id_hash);
+    EXPECT_EQ(item->FindStrByDottedPath("args.snapshot"), "hello");
 
     item = FindTraceEntry(trace_parsed, "tracked object 3", item);
     EXPECT_TRUE(item);
-    EXPECT_EQ(*item->FindString("ph"), "D");
-    EXPECT_EQ(*item->FindString("scope"), "scope");
-    EXPECT_EQ(*item->FindString("id"), id_hash);
+    EXPECT_EQ(item->FindStr("ph"), "D");
+    EXPECT_EQ(item->FindStr("scope"), "scope");
+    EXPECT_EQ(item->FindStr("id"), id_hash);
   }
 
   EXPECT_FIND_(kControlCharacters);
@@ -660,36 +662,36 @@ void ValidateAllTraceMacrosCreatedData(const ListValue& trace_parsed) {
 
   EXPECT_FIND_("async default process scope");
   {
-    EXPECT_EQ(*item->FindString("ph"), "S");
+    EXPECT_EQ(item->FindStr("ph"), "S");
 
-    EXPECT_EQ(*item->FindString("id"), "0x1000");
+    EXPECT_EQ(item->FindStr("id"), "0x1000");
   }
 
   EXPECT_FIND_("async local id");
   {
-    EXPECT_EQ(*item->FindString("ph"), "S");
+    EXPECT_EQ(item->FindStr("ph"), "S");
 
-    EXPECT_EQ(*item->FindStringByDottedPath("id2.local"), "0x2000");
+    EXPECT_EQ(item->FindStrByDottedPath("id2.local"), "0x2000");
   }
 
   EXPECT_FIND_("async global id");
   {
-    EXPECT_EQ(*item->FindString("ph"), "S");
+    EXPECT_EQ(item->FindStr("ph"), "S");
 
     const char kIdPath[] = "id";
-    EXPECT_EQ(*item->FindStringByDottedPath(kIdPath), "0x3000");
+    EXPECT_EQ(item->FindStrByDottedPath(kIdPath), "0x3000");
   }
 
   EXPECT_FIND_("async global id with scope string");
   {
-    EXPECT_EQ(*item->FindString("ph"), "S");
+    EXPECT_EQ(item->FindStr("ph"), "S");
 
     const char kIdPath[] = "id";
-    EXPECT_EQ(*item->FindStringByDottedPath(kIdPath), "0x4000");
+    EXPECT_EQ(item->FindStrByDottedPath(kIdPath), "0x4000");
 
     const char kExpectedScope[] = "test_all:scope string";
 
-    EXPECT_EQ(*item->FindStringByDottedPath("scope"), kExpectedScope);
+    EXPECT_EQ(item->FindStrByDottedPath("scope"), kExpectedScope);
   }
 }
 
@@ -718,8 +720,7 @@ void ValidateInstantEventPresentOnEveryThread(const ListValue& trace_parsed,
       continue;
     }
 
-    const std::string* name = dict->FindString("name");
-    if (!name || *name != "multi thread event") {
+    if (dict->FindStr("name") != "multi thread event") {
       continue;
     }
 
@@ -934,16 +935,12 @@ TEST_F(TraceEventTestFixture, AsyncBeginEndPointerNotMangled) {
   EXPECT_TRUE(async_begin2);
   EXPECT_TRUE(async_end);
 
-  std::string async_begin_id_str =
-      *async_begin->FindStringByDottedPath("id2.local");
-  std::string async_begin2_id_str =
-      *async_begin2->FindStringByDottedPath("id2.local");
-  std::string async_end_id_str =
-      *async_end->FindStringByDottedPath("id2.local");
+  std::string_view async_begin_id_str =
+      *async_begin->FindStrByDottedPath("id2.local");
 
   // Since all ids are process-local and not mangled, they should be equal.
-  EXPECT_STREQ(async_begin_id_str.c_str(), async_begin2_id_str.c_str());
-  EXPECT_STREQ(async_begin_id_str.c_str(), async_end_id_str.c_str());
+  EXPECT_EQ(async_begin_id_str, async_begin2->FindStrByDottedPath("id2.local"));
+  EXPECT_EQ(async_begin_id_str, async_end->FindStrByDottedPath("id2.local"));
 }
 
 // Test that data sent from other threads is gathered
@@ -1083,8 +1080,7 @@ TEST_F(TraceEventTestFixture, DeepCopy) {
   ASSERT_TRUE(entry->FindIntByDottedPath("args.arg1"));
   EXPECT_EQ(*entry->FindIntByDottedPath("args.arg1"), 5);
 
-  ASSERT_TRUE(entry->FindStringByDottedPath("args.arg2"));
-  EXPECT_EQ(*entry->FindStringByDottedPath("args.arg2"), "val");
+  EXPECT_EQ(entry->FindStrByDottedPath("args.arg2"), "val");
 }
 
 // Test that TraceResultBuffer outputs the correct result whether it is added
@@ -1258,7 +1254,7 @@ TEST_F(TraceEventTestFixture, ConvertableTypes) {
   args_dict = dict->FindDict("args");
   ASSERT_TRUE(args_dict);
 
-  EXPECT_EQ(*args_dict->FindString("str"), "string value 1");
+  EXPECT_EQ(args_dict->FindStr("str"), "string value 1");
 
   convertable_dict = args_dict->FindDict("convert");
   ASSERT_TRUE(convertable_dict);
@@ -1271,7 +1267,7 @@ TEST_F(TraceEventTestFixture, ConvertableTypes) {
   args_dict = dict->FindDict("args");
   ASSERT_TRUE(args_dict);
 
-  EXPECT_EQ(*args_dict->FindString("str"), "string value 2");
+  EXPECT_EQ(args_dict->FindStr("str"), "string value 2");
 
   convertable_dict = args_dict->FindDict("convert");
   ASSERT_TRUE(convertable_dict);
@@ -1366,33 +1362,33 @@ TEST_F(TraceEventTestFixture, PrimitiveArgs) {
   ASSERT_TRUE(dict);
   args_dict = dict->FindDict("args");
   ASSERT_TRUE(args_dict);
-  EXPECT_EQ(*args_dict->FindString("float_infinity"), "Infinity");
+  EXPECT_EQ(args_dict->FindStr("float_infinity"), "Infinity");
   dict = FindNamePhase("event6b", "X");
   ASSERT_TRUE(dict);
   args_dict = dict->FindDict("args");
   ASSERT_TRUE(args_dict);
-  EXPECT_EQ(*args_dict->FindString("float_neg_infinity"), "-Infinity");
+  EXPECT_EQ(args_dict->FindStr("float_neg_infinity"), "-Infinity");
 
   // NaN is serialized to JSON as a string.
   dict = FindNamePhase("event7", "X");
   ASSERT_TRUE(dict);
   args_dict = dict->FindDict("args");
   ASSERT_TRUE(args_dict);
-  EXPECT_EQ(*args_dict->FindString("double_nan"), "NaN");
+  EXPECT_EQ(args_dict->FindStr("double_nan"), "NaN");
 
   // NULL pointers should be serialized as "0x0".
   dict = FindNamePhase("event8", "X");
   ASSERT_TRUE(dict);
   args_dict = dict->FindDict("args");
   ASSERT_TRUE(args_dict);
-  EXPECT_EQ(*args_dict->FindString("pointer_null"), "0x0");
+  EXPECT_EQ(args_dict->FindStr("pointer_null"), "0x0");
 
   // Other pointers should be serlized as a hex string.
   dict = FindNamePhase("event9", "X");
   ASSERT_TRUE(dict);
   args_dict = dict->FindDict("args");
   ASSERT_TRUE(args_dict);
-  EXPECT_EQ(*args_dict->FindString("pointer_badf00d"), "0xbadf00d");
+  EXPECT_EQ(args_dict->FindStr("pointer_badf00d"), "0xbadf00d");
 
   dict = FindNamePhase("event10", "X");
   ASSERT_TRUE(dict);
@@ -1577,7 +1573,7 @@ TEST_F(TraceEventTestFixture, ContextLambda) {
   const DictValue* args_dict = dict->FindDict("args");
   ASSERT_TRUE(args_dict);
 
-  EXPECT_EQ(*args_dict->FindString("arg"), "foobar");
+  EXPECT_EQ(args_dict->FindStr("arg"), "foobar");
 }
 
 }  // namespace base::trace_event

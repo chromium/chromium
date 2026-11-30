@@ -127,7 +127,7 @@ class BASE_EXPORT TraceConfig {
 
   class BASE_EXPORT EventFilterConfig {
    public:
-    explicit EventFilterConfig(const std::string& predicate_name);
+    explicit EventFilterConfig(std::string_view predicate_name);
     EventFilterConfig(const EventFilterConfig& tc);
 
     ~EventFilterConfig();

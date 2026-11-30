@@ -80,7 +80,7 @@ TEST(LanguageTagTest, ValueConversions) {
   // LanguageTagToValue
   base::Value value = LanguageTagToValue(en_tag);
   EXPECT_TRUE(value.is_string());
-  EXPECT_EQ(value.GetString(), "en-US");
+  EXPECT_EQ(value.GetStr(), "en-US");
 
   // ValueToLanguageTag (valid)
   EXPECT_THAT(ValueToLanguageTag(value), OptionalToString("en-US"));

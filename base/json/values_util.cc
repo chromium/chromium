@@ -6,11 +6,13 @@
 
 #include <array>
 #include <optional>
+#include <string_view>
 
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
+#include "base/types/expected_macros.h"
 #include "base/unguessable_token.h"
 
 // Warning: The Values involved could be stored on persistent storage like files
@@ -28,13 +30,10 @@ std::optional<int64_t> ValueToInt64(const Value* value) {
 }
 
 std::optional<int64_t> ValueToInt64(const Value& value) {
-  const std::string* str = value.GetIfString();
-  if (!str) {
-    return std::nullopt;
-  }
+  ASSIGN_OR_RETURN(std::string_view str, value.GetIfStr());
 
   int64_t integer;
-  if (!StringToInt64(*str, &integer)) {
+  if (!StringToInt64(str, &integer)) {
     return std::nullopt;
   }
 
@@ -82,11 +81,7 @@ std::optional<FilePath> ValueToFilePath(const Value* value) {
 }
 
 std::optional<FilePath> ValueToFilePath(const Value& value) {
-  const std::string* str = value.GetIfString();
-  if (!str) {
-    return std::nullopt;
-  }
-  return FilePath::FromUTF8Unsafe(*str);
+  return value.GetIfStr().transform(&FilePath::FromUTF8Unsafe);
 }
 
 Value UnguessableTokenToValue(UnguessableToken token) {
@@ -98,12 +93,9 @@ std::optional<UnguessableToken> ValueToUnguessableToken(const Value* value) {
 }
 
 std::optional<UnguessableToken> ValueToUnguessableToken(const Value& value) {
-  const std::string* str = value.GetIfString();
-  if (!str) {
-    return std::nullopt;
-  }
+  ASSIGN_OR_RETURN(std::string_view str, value.GetIfStr());
   std::array<uint64_t, 2> words;
-  if (!HexStringToSpan(*str, as_writable_byte_span(words))) {
+  if (!HexStringToSpan(str, as_writable_byte_span(words))) {
     return std::nullopt;
   }
   return UnguessableToken::Deserialize(words[0], words[1]);

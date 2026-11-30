@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <optional>
 #include <set>
+#include <string_view>
 
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
@@ -20,6 +21,7 @@
 #include "base/trace_event/trace_buffer.h"
 #include "base/trace_event/trace_config.h"
 #include "base/trace_event/trace_log.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 
 namespace {
@@ -53,13 +55,12 @@ bool TraceEvent::SetFromJSON(const base::Value* event_value) {
   }
 
   const base::DictValue& event_dict = event_value->GetDict();
-  const std::string* maybe_phase = event_dict.FindString("ph");
-  if (!maybe_phase) {
+  ASSIGN_OR_RETURN(std::string_view phase_str, event_dict.FindStr("ph"), [] {
     LOG(ERROR) << "ph is missing from TraceEvent JSON";
     return false;
-  }
+  });
 
-  phase = *maybe_phase->data();
+  phase = phase_str.empty() ? '\0' : phase_str.front();
 
   bool may_have_duration = (phase == TRACE_EVENT_PHASE_COMPLETE);
   bool require_origin = (phase != TRACE_EVENT_PHASE_METADATA);
@@ -102,31 +103,26 @@ bool TraceEvent::SetFromJSON(const base::Value* event_value) {
       duration = *maybe_duration;
     }
   }
-  const std::string* maybe_category = event_dict.FindString("cat");
-  if (!maybe_category) {
+  ASSIGN_OR_RETURN(category, event_dict.FindStr("cat"), [] {
     LOG(ERROR) << "cat is missing from TraceEvent JSON";
     return false;
-  }
-  category = *maybe_category;
-  const std::string* maybe_name = event_dict.FindString("name");
-  if (!maybe_name) {
+  });
+  ASSIGN_OR_RETURN(name, event_dict.FindStr("name"), [] {
     LOG(ERROR) << "name is missing from TraceEvent JSON";
     return false;
-  }
-  name = *maybe_name;
+  });
   const base::DictValue* maybe_args = event_dict.FindDict("args");
   if (!maybe_args) {
     // If argument filter is enabled, the arguments field contains a string
     // value.
-    const std::string* maybe_stripped_args = event_dict.FindString("args");
-    if (!maybe_stripped_args || *maybe_stripped_args != "__stripped__") {
+    if (event_dict.FindStr("args") != "__stripped__") {
       LOG(ERROR) << "args is missing from TraceEvent JSON";
       return false;
     }
   }
   const base::DictValue* maybe_id2 = nullptr;
   if (require_id) {
-    const std::string* maybe_id = event_dict.FindString("id");
+    std::optional<std::string_view> maybe_id = event_dict.FindStr("id");
     maybe_id2 = event_dict.FindDict("id2");
     if (!maybe_id && !maybe_id2) {
       LOG(ERROR)
@@ -146,12 +142,12 @@ bool TraceEvent::SetFromJSON(const base::Value* event_value) {
   if (maybe_thread_timestamp) {
     thread_timestamp = *maybe_thread_timestamp;
   }
-  const std::string* maybe_scope = event_dict.FindString("scope");
-  if (maybe_scope) {
+  if (std::optional<std::string_view> maybe_scope =
+          event_dict.FindStr("scope")) {
     scope = *maybe_scope;
   }
-  const std::string* maybe_bind_id = event_dict.FindString("bind_id");
-  if (maybe_bind_id) {
+  if (std::optional<std::string_view> maybe_bind_id =
+          event_dict.FindStr("bind_id")) {
     bind_id = *maybe_bind_id;
   }
   std::optional<bool> maybe_flow_out = event_dict.FindBool("flow_out");
@@ -164,12 +160,12 @@ bool TraceEvent::SetFromJSON(const base::Value* event_value) {
   }
 
   if (maybe_id2) {
-    const std::string* maybe_global_id2 = maybe_id2->FindString("global");
-    if (maybe_global_id2) {
+    if (std::optional<std::string_view> maybe_global_id2 =
+            maybe_id2->FindStr("global")) {
       global_id2 = *maybe_global_id2;
     }
-    const std::string* maybe_local_id2 = maybe_id2->FindString("local");
-    if (maybe_local_id2) {
+    if (std::optional<std::string_view> maybe_local_id2 =
+            maybe_id2->FindStr("local")) {
       local_id2 = *maybe_local_id2;
     }
   }
@@ -180,7 +176,7 @@ bool TraceEvent::SetFromJSON(const base::Value* event_value) {
     for (auto pair : *maybe_args) {
       switch (pair.second.type()) {
         case base::Value::Type::STRING:
-          arg_strings[pair.first] = pair.second.GetString();
+          arg_strings[pair.first] = pair.second.GetStr();
           break;
 
         case base::Value::Type::INTEGER:

@@ -267,10 +267,7 @@ TEST(IdlCompiler, ObjectTypes) {
   std::optional<ObjectFunction1::Params> params =
       ObjectFunction1::Params::Create(list);
   ASSERT_TRUE(params != std::nullopt);
-  const std::string* tmp =
-      params->icon.additional_properties.FindString("hello");
-  ASSERT_TRUE(tmp);
-  EXPECT_EQ("world", *tmp);
+  EXPECT_EQ("world", params->icon.additional_properties.FindStr("hello"));
 }
 
 // Tests using IDL "choices" in manifest key-specified types.
