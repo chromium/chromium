@@ -637,9 +637,7 @@ class SearchJourneyCueBrowserTest : public SearchJourneyRestoreBrowserTest {
  public:
   SearchJourneyCueBrowserTest() {
     cueing_feature_list_.InitWithFeatures(
-        {contextual_cueing::kContextualCueingV2,
-         contextual_cueing::kContextualCueingV2MultiSource},
-        {});
+        {contextual_cueing::kContextualCueingV2}, {});
   }
 
  protected:

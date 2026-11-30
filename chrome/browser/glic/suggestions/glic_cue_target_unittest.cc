@@ -924,24 +924,6 @@ TEST_F(GlicCueTargetAsyncTest,
   EXPECT_FALSE(trailing_eligible);
 }
 
-class GlicCueTargetV1AsyncTest : public GlicCueTargetAsyncTest {
- public:
-  GlicCueTargetV1AsyncTest()
-      : GlicCueTargetAsyncTest(/*enable_v2_multi_source=*/false) {}
-};
-
-TEST_F(GlicCueTargetV1AsyncTest,
-       CategoryClassifierObservation_DisabledWhenV2MultiSourceOff) {
-  EXPECT_FALSE(classifier_bridge_->demand_active());
-  EXPECT_FALSE(GetTestSyncService()->HasObserver(cue_tab_state_.get()));
-
-  SetHistorySyncEnabled(false);
-  EXPECT_FALSE(classifier_bridge_->demand_active());
-
-  SetHistorySyncEnabled(true);
-  EXPECT_FALSE(classifier_bridge_->demand_active());
-}
-
 TEST_F(GlicCueTargetTest, RequiresModelExecutionAndSupportsIntrusiveness) {
   EXPECT_TRUE(target_->RequiresModelExecution());
   EXPECT_TRUE(target_->SupportsIntrusiveness(

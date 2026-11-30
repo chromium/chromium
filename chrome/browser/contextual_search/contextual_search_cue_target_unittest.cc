@@ -544,7 +544,6 @@ class ContextualSearchCueTargetAsyncTest
             {contextual_cueing::kContextualCueingV2,
              {{"ContextualCueingV2EduClassifierThreshold", "0.7"},
               {"ContextualCueingV2ShoppingClassifierThreshold", "0.6"}}},
-            {contextual_cueing::kContextualCueingV2MultiSource, {}},
             {contextual_tasks::kContextualSearchContextualCuesHandleEdu, {}},
             {contextual_tasks::kContextualSearchContextualCuesHandleShopping,
              {}},

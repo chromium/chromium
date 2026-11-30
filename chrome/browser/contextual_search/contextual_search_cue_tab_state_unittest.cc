@@ -354,24 +354,5 @@ TEST_F(ContextualSearchCueTabStateTest,
   EXPECT_FALSE(classifier_bridge_->demand_active());
 }
 
-class ContextualSearchCueTabStateV1Test
-    : public ContextualSearchCueTabStateTest {
- public:
-  ContextualSearchCueTabStateV1Test()
-      : ContextualSearchCueTabStateTest(/*enable_v2_multi_source=*/false) {}
-};
-
-TEST_F(ContextualSearchCueTabStateV1Test,
-       CategoryClassifierObservation_DisabledWhenV2MultiSourceOff) {
-  EXPECT_FALSE(classifier_bridge_->demand_active());
-  EXPECT_FALSE(GetTestSyncService()->HasObserver(cue_tab_state_.get()));
-
-  SetHistorySyncEnabled(false);
-  EXPECT_FALSE(classifier_bridge_->demand_active());
-
-  SetHistorySyncEnabled(true);
-  EXPECT_FALSE(classifier_bridge_->demand_active());
-}
-
 }  // namespace
 }  // namespace contextual_search

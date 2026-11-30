@@ -1056,13 +1056,10 @@ void IndigoPageActionController::ShowAnchoredMessage(
 }
 
 bool IndigoPageActionController::ShouldOfferContextMenuSnoozeIph() const {
-  // Users who can receive Indigo cues from Contextual Cueing (which requires
-  // multi-source cueing to consider Indigo's cue target at all) may already
-  // see a proactive anchored message, so they are not offered this promo.
+  // Users who can receive Indigo cues from Contextual Cueing may already see
+  // a proactive anchored message, so they are not offered this promo.
   const bool cued_via_contextual_cues =
       base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2) &&
-      base::FeatureList::IsEnabled(
-          contextual_cueing::kContextualCueingV2MultiSource) &&
       base::FeatureList::IsEnabled(features::kIndigoContextualCueingV2);
   return base::FeatureList::IsEnabled(features::kIndigoContextMenu) &&
          !cued_via_contextual_cues;

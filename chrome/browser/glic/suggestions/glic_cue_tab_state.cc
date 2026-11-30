@@ -48,16 +48,13 @@ GlicCueTabState::GlicCueTabState(tabs::TabInterface& tab)
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
   optimization_guide_keyed_service_ =
       OptimizationGuideKeyedServiceFactory::GetForProfile(profile);
-  if (base::FeatureList::IsEnabled(
-          contextual_cueing::kContextualCueingV2MultiSource)) {
-    annotation_service_ =
-        PageContentAnnotationsServiceFactory::GetForProfile(profile);
-    sync_service_ = SyncServiceFactory::GetForProfile(profile);
-    if (sync_service_) {
-      sync_service_observation_.Observe(sync_service_);
-    }
-    UpdateCategoryClassifierObservation();
+  annotation_service_ =
+      PageContentAnnotationsServiceFactory::GetForProfile(profile);
+  sync_service_ = SyncServiceFactory::GetForProfile(profile);
+  if (sync_service_) {
+    sync_service_observation_.Observe(sync_service_);
   }
+  UpdateCategoryClassifierObservation();
   last_committed_url_ = web_contents->GetLastCommittedURL();
 }
 
@@ -131,10 +128,7 @@ void GlicCueTabState::UpdateCategoryClassifierObservation() {
   if (!annotation_service_) {
     return;
   }
-  const bool should_observe =
-      base::FeatureList::IsEnabled(
-          contextual_cueing::kContextualCueingV2MultiSource) &&
-      IsHistorySyncEnabled();
+  const bool should_observe = IsHistorySyncEnabled();
   if (should_observe == is_observing_category_classifier_) {
     return;
   }

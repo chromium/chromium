@@ -212,11 +212,6 @@ class IndigoPageActionControllerTestBase : public testing::Test {
     if (IsContextualCuesMode()) {
       enabled_features.emplace_back(contextual_cueing::kContextualCueingV2,
                                     base::FieldTrialParams());
-      // Contextual Cueing only considers Indigo's cue target when multi-source
-      // cueing is enabled.
-      enabled_features.emplace_back(
-          contextual_cueing::kContextualCueingV2MultiSource,
-          base::FieldTrialParams());
       enabled_features.emplace_back(features::kIndigoContextualCueingV2,
                                     base::FieldTrialParams());
     } else {
@@ -3008,24 +3003,6 @@ TEST_P(IndigoPageActionControllerTest,
   ClickAnchoredMessage();
   controller_->InvokeAction(EntryPoint::kContextMenu);
   testing::Mock::VerifyAndClearExpectations(&mock_user_education);
-
-  // With Contextual Cueing otherwise enabled for Indigo, the promo is still
-  // shown when `kContextualCueingV2MultiSource` is disabled, since Contextual
-  // Cueing then never considers Indigo's cue target.
-  if (IsContextualCuesMode()) {
-    base::test::ScopedFeatureList no_multi_source_list;
-    no_multi_source_list.InitAndDisableFeature(
-        contextual_cueing::kContextualCueingV2MultiSource);
-    EXPECT_CALL(mock_user_education,
-                MaybeShowFeaturePromo(IsFeaturePromo(
-                    feature_engagement::kIPHIndigoContextMenuSnoozeFeature)))
-        .Times(1);
-    GURL url2("https://example.com/pdp2");
-    ExpectOptimizationGuideDecision(url2, OptimizationGuideDecision::kTrue);
-    content::NavigationSimulator::NavigateAndCommitFromBrowser(
-        tab_interface_->GetContents(), url2);
-    testing::Mock::VerifyAndClearExpectations(&mock_user_education);
-  }
 }
 
 TEST_P(IndigoPageActionControllerTest,

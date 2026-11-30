@@ -103,8 +103,6 @@ class SearchJourneyInteractiveUiTest
     enabled_features.push_back(
         {contextual_cueing::kContextualCueingV2,
          {{contextual_cueing::kDisableCueBackoff.name, "true"}}});
-    enabled_features.push_back(
-        {contextual_cueing::kContextualCueingV2MultiSource, {}});
     std::vector<base::test::FeatureRef> disabled_features =
         GetDefaultDisabledFeatures();
     if (IsRearchitectureEnabled()) {
