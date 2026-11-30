@@ -5,6 +5,8 @@
 import("//build/config/android/rules.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
+testonly = true
+
 _enable_generated_benchmark = false
 
 generate_jni("benchmark_jni") {
@@ -12,11 +14,15 @@ generate_jni("benchmark_jni") {
 }
 
 android_library("benchmark_java") {
-  sources = [ "java/src/org/jni_zero/benchmark/Benchmark.java" ]
+  sources = [
+    "java/src/org/jni_zero/benchmark/Benchmark.java",
+    "java/src/org/jni_zero/benchmark/BenchmarkActivity.java",
+  ]
 
   deps = [
     ":benchmark_jni_java",
     "//base:base_java",
+    "//third_party/android_deps:protobuf_lite_runtime_java",
     "//third_party/jni_zero:jni_zero_java",
   ]
   if (_enable_generated_benchmark) {
@@ -30,7 +36,6 @@ generate_jar_jni("system_jni") {
 }
 
 source_set("benchmark_native_side") {
-  testonly = true
   deps = [
     ":benchmark_jni",
     ":system_jni",
@@ -44,4 +49,24 @@ source_set("benchmark_native_side") {
   if (_enable_generated_benchmark) {
     deps += [ "//third_party/jni_zero/benchmarks/generated:generated_header" ]
   }
+}
+
+shared_library_with_jni("libjni_zero_benchmark") {
+  deps = [
+    ":benchmark_native_side",
+    "//third_party/jni_zero",
+  ]
+  configs -= [ "//build/config/android:hide_all_but_jni_onload" ]
+  configs += [ "//build/config/android:hide_all_but_jni" ]
+  java_targets = [ ":jni_zero_benchmark_apk" ]
+  remove_uncalled_jni = true
+}
+
+android_apk("jni_zero_benchmark_apk") {
+  apk_name = "JniZeroBenchmark"
+  android_manifest = "AndroidManifest.xml"
+  deps = [ ":benchmark_java" ]
+  shared_libraries = [ ":libjni_zero_benchmark" ]
+  srcjar_deps = [ ":libjni_zero_benchmark__jni_registration" ]
+  proguard_enabled = !is_java_debug
 }

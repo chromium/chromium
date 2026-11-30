@@ -63,6 +63,10 @@ public class Benchmark {
         sb.append(runJavaToNativeSafePointersBenchmark()).append('\n');
         sb.append(BenchmarkJni.get().runNativeToJavaSafePointersBenchmark()).append('\n');
 
+        for (String line : sb.toString().split("\n")) {
+            Log.i(TAG, line);
+        }
+
         File basedir =
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
         File outputFile = new File(basedir, "benchmark_log.txt");
