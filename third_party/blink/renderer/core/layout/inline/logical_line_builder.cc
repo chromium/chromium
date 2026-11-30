@@ -22,6 +22,7 @@
 #include "third_party/blink/renderer/core/layout/layout_text_combine.h"
 #include "third_party/blink/renderer/core/layout/logical_box_fragment.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/stable_sort.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/text/bidi_paragraph.h"
 
 namespace blink {
@@ -677,6 +678,9 @@ void LogicalLineBuilder::PlaceRubyAnnotation(
   }
   annotation_builder.CreateLine(&annotation_line, line_items,
                                 /* main_line_helper */ nullptr);
+  if (RuntimeEnabledFeatures::RubyDeferFloatsEnabled()) {
+    has_floating_items_ |= annotation_builder.HasFloatingItems();
+  }
   ApplyLeftAndRightExpansion(insets.first, insets.second,
                              base::span(*line_items));
 

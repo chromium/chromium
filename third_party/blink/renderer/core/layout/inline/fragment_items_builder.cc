@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/core/layout/inline/inline_cursor.h"
 #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
 #include "third_party/blink/renderer/core/layout/svg/svg_text_layout_algorithm.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -149,6 +150,14 @@ void FragmentItemsBuilder::AddLine(const PhysicalLineBoxFragment& line_fragment,
     const wtf_size_t annotation_line_start_index = items_.size();
     const LayoutUnit line_height = annotation_line.metrics.LineHeight();
     if (!annotation_line->FirstInFlowChild()) {
+      if (RuntimeEnabledFeatures::RubyDeferFloatsEnabled()) {
+        if (line_fragment.IsHiddenDueToLayout()) {
+          for (auto& item : *annotation_line.line_items) {
+            item.is_hidden_due_to_layout = true;
+          }
+        }
+        AddItems(base::span(*annotation_line.line_items));
+      }
       continue;
     }
 

@@ -6045,6 +6045,11 @@
       status: "stable",
     },
     {
+      // https://crbug.com/591253706
+      name: "RubyDeferFloats",
+      status: "stable",
+    },
+    {
       // Lets the outer line breaker, not the sub-line breakers for ruby base
       // and annotations, decide when to apply `overflow-wrap` emergency
       // breaking, so a ruby wraps at an earlier break opportunity first.
