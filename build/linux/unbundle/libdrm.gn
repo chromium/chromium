@@ -11,7 +11,10 @@ pkg_config("system_libdrm") {
 
 shim_headers("libdrm_shim") {
   root_path = "src/include"
-  headers = [ "drm.h" ]
+  headers = [
+    "drm.h",
+    "drm/drm_fourcc.h",
+  ]
 }
 
 source_set("libdrm") {
