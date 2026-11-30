@@ -1015,7 +1015,6 @@ scoped_refptr<StaticBitmapImage> WebGLRenderingContextBase::GetImage() {
         SharedGpuContext::ContextProviderWrapper();
 
     if (!shared_context_wrapper ||
-        !shared_context_wrapper->ContextProvider().RasterInterface() ||
         shared_context_wrapper->ContextProvider().IsContextLost()) {
       return nullptr;
     }

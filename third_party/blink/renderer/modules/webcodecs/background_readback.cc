@@ -107,9 +107,7 @@ gpu::raster::RasterInterface* GetSharedGpuRasterInterface() {
 void ClearGLError() {
   auto wrapper = blink::SharedGpuContext::GetExistingContextProviderWrapper();
   if (wrapper && !wrapper->ContextProvider().IsContextLost()) {
-    if (auto* ri = wrapper->ContextProvider().RasterInterface()) {
-      ri->GetError();
-    }
+    wrapper->ContextProvider().RasterInterface()->GetError();
   }
 }
 
