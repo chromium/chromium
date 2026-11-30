@@ -11,7 +11,6 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "extensions/browser/cws_item_service.pb.h"
 #include "extensions/buildflags/buildflags.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -27,6 +26,7 @@ class URLResponseHead;
 
 namespace extensions {
 
+class FetchItemSnippetResponse;
 class WebstoreDataFetcherDelegate;
 
 // WebstoreDataFetcher fetches web store data and parses it into a

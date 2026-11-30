@@ -3265,6 +3265,7 @@ source_set("browser_tests") {
       "//components/web_package",
       "//components/webauthn/core/browser:test_support",
       "//extensions/browser:crx_installer",
+      "//extensions/browser:cws_item_service_proto",
       "//extensions/browser:test_support",
       "//extensions/browser:webstore_installer",
       "//extensions/browser/api:extensions_api_client",

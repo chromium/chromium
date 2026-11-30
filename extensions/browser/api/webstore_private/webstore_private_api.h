@@ -13,22 +13,14 @@
 #include "base/memory/raw_ptr.h"
 #include "base/values.h"
 #include "build/build_config.h"
-#include "components/policy/proto/device_management_backend.pb.h"
-#include "extensions/browser/active_install_data.h"
 #include "extensions/browser/api/webstore_private/extension_install_status.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_install_prompt_client.h"
-#include "extensions/browser/supervised_user_extensions_delegate.h"
 #include "extensions/browser/webstore_install_helper.h"
-#include "extensions/browser/webstore_install_result.h"
 #include "extensions/browser/webstore_installer.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/api/webstore_private.h"
 #include "third_party/skia/include/core/SkBitmap.h"
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "components/enterprise/browser/promotion/promotion_eligibility_checker.h"  // nogncheck
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -37,12 +29,22 @@ class GpuFeatureChecker;
 class WebContents;
 }  // namespace content
 
+#if !BUILDFLAG(IS_ANDROID)
+namespace enterprise_management {
+class GetUserEligiblePromotionsResponse;
+}  // namespace enterprise_management
+
+namespace enterprise_promotion {
+class PromotionEligibilityChecker;
+}  // namespace enterprise_promotion
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 namespace extensions {
 
 class Extension;
-class ExtensionInstallPromptClient;
-struct InstallApproval;
 class ScopedActiveInstall;
+enum class SupervisedExtensionApprovalResult;
+struct InstallApproval;
 
 class WebstorePrivateApi {
  public:

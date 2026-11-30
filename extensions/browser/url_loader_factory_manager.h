@@ -5,13 +5,14 @@
 #ifndef EXTENSIONS_BROWSER_URL_LOADER_FACTORY_MANAGER_H_
 #define EXTENSIONS_BROWSER_URL_LOADER_FACTORY_MANAGER_H_
 
+#include <vector>
+
 #include "base/types/pass_key.h"
-#include "content/public/browser/navigation_handle.h"
-#include "extensions/common/extension.h"
-#include "services/network/public/mojom/network_context.mojom.h"
+#include "services/network/public/mojom/network_context.mojom-forward.h"
 
 namespace content {
 class BrowserContext;
+class NavigationHandle;
 class RenderFrameHost;
 }  // namespace content
 
@@ -21,6 +22,7 @@ class Origin;
 
 namespace extensions {
 
+class Extension;
 class ScriptInjectionTracker;
 
 // This class manages URLLoaderFactory objects that handle network requests that

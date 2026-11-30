@@ -15,6 +15,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/storage_partition.h"
+#include "extensions/browser/cws_item_service.pb.h"
 #include "extensions/browser/webstore_data_fetcher_delegate.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension_urls.h"
