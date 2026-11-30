@@ -271,6 +271,7 @@ DeskMiniView::DeskMiniView(
   GetViewAccessibility().SetRole(
       desk_preview_->GetViewAccessibility().GetCachedRole());
   UpdateAccessibleName();
+  UpdateFocusColor();
 }
 
 DeskMiniView::~DeskMiniView() {
@@ -611,11 +612,6 @@ gfx::Size DeskMiniView::CalculatePreferredSize(
                    preview_bounds.height() - GetPreviewBorderInsets().bottom() +
                        2 * kLabelPreviewSpacing +
                        desk_name_view_->GetPreferredSize().height()};
-}
-
-void DeskMiniView::OnThemeChanged() {
-  views::View::OnThemeChanged();
-  UpdateFocusColor();
 }
 
 void DeskMiniView::OnContentChanged() {

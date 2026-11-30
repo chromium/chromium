@@ -150,7 +150,6 @@ class ASH_EXPORT DeskMiniView : public views::View,
   void Layout(PassKey) override;
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
-  void OnThemeChanged() override;
 
   // Desk::Observer:
   void OnContentChanged() override;
