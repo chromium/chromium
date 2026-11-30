@@ -374,9 +374,6 @@ public final class ChromePreferenceKeys {
             "Chrome.Feed.PreviousWidescreenState";
 
     public static final String FIRST_RUN_FLOW_COMPLETE = "first_run_flow";
-    // BACKUP_FLOW_SIGNIN_ACCOUNT_NAME used to be employed for the FRE too, thus the "first_run_"
-    // prefix. The string should NOT be changed without some sort of migration.
-    public static final String BACKUP_FLOW_SIGNIN_ACCOUNT_NAME = "first_run_signin_account_name";
 
     /** Timestamp for when the user opened a ChromeTabbedActivity for the first time. */
     public static final String FIRST_CTA_START_TIMESTAMP = "Chrome.FirstCtaStart.Timestamp";
@@ -1314,7 +1311,6 @@ public final class ChromePreferenceKeys {
                 APP_LOCALE,
                 BACKUP_FAILURE_COUNT,
                 BACKUP_FIRST_BACKUP_DONE,
-                BACKUP_FLOW_SIGNIN_ACCOUNT_NAME,
                 BACKUP_RESTORE_STATUS,
                 BACKUP_RESTORE_STATUS_RECORDED,
                 BOOKMARKS_LAST_USED_URL,

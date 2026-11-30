@@ -204,6 +204,7 @@ public class DeprecatedChromePreferenceKeys {
                 "displayed_data_reduction_snackbar_promo_saved_bytes",
                 "darken_websites_enabled",
                 "enhanced_bookmark_signin_promo_show_count",
+                "first_run_signin_account_name",
                 "first_run_signin_complete",
                 "first_run_signin_setup",
                 "first_run_tos_accepted",

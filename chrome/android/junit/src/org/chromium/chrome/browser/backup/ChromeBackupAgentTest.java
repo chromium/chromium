@@ -625,7 +625,6 @@ public class ChromeBackupAgentTest {
                 ChromeBackupAgentImpl.getRestoreStatus(),
                 equalTo(ChromeBackupAgentImpl.RestoreStatus.NO_SIGNED_IN_ACCOUNT_IN_BACKUP));
         verify(mSigninManager, never()).signin(any(CoreAccountInfo.class), anyInt(), any());
-        assertFalse(prefs.contains(ChromePreferenceKeys.BACKUP_FLOW_SIGNIN_ACCOUNT_NAME));
         verifyAccountSettingsBackupRestored(false);
     }
 
@@ -800,10 +799,6 @@ public class ChromeBackupAgentTest {
                 ChromeBackupAgentImpl.getRestoreStatus(),
                 equalTo(ChromeBackupAgentImpl.RestoreStatus.RESTORE_COMPLETED));
 
-        // Verify that the account is not recorded to trigger the sign-in flow later.
-        SharedPreferences prefs = ContextUtils.getAppSharedPreferences();
-        assertFalse(prefs.contains(ChromePreferenceKeys.BACKUP_FLOW_SIGNIN_ACCOUNT_NAME));
-
         // Verify that sign-in is triggered for the given account.
         verify(mSigninManager, timeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL))
                 .signin(eq(mAccountInfo), anyInt(), any());
@@ -836,10 +831,6 @@ public class ChromeBackupAgentTest {
 
         // Verify that the sign-in is not triggered immediately.
         verify(mSigninManager, never()).signin(any(CoreAccountInfo.class), anyInt(), any());
-
-        // Verify that the account is not recorded to trigger the sign-in flow later.
-        SharedPreferences prefs = ContextUtils.getAppSharedPreferences();
-        assertFalse(prefs.contains(ChromePreferenceKeys.BACKUP_FLOW_SIGNIN_ACCOUNT_NAME));
     }
 
     private void onRestore(
