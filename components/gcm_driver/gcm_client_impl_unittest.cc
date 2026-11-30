@@ -97,9 +97,7 @@ enum LastEvent {
   NONE,
   LOADING_COMPLETED,
   REGISTRATION_COMPLETED,
-  GET_TOKEN_COMPLETED,
   UNREGISTRATION_COMPLETED,
-  DELETE_TOKEN_COMPLETED,
   MESSAGE_SEND_ERROR,
   MESSAGE_RECEIVED,
   MESSAGES_DELETED,
@@ -121,9 +119,6 @@ const char kRegistrationResponsePrefix[] = "token=";
 const char kUnregistrationResponsePrefix[] = "deleted=";
 const char kRawData[] = "example raw data";
 
-const char kInstanceID[] = "iid_1";
-const char kScope[] = "GCM";
-const char kDeleteTokenResponse[] = "token=foo";
 constexpr base::TimeDelta kTokenInvalidationPeriod = base::Days(7);
 const char kMessageId[] = "0:12345%5678";
 
@@ -357,14 +352,9 @@ class GCMClientImplTest : public testing::Test, public GCMClient::Observer {
       scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
       const std::string& registration_id,
       GCMClient::Result result) override;
-  void OnGetTokenCompleted(const std::string& app_id,
-                           const std::string& token,
-                           GCMClient::Result result);
   void OnUnregisterFinished(
       scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
       GCMClient::Result result) override;
-  void OnDeleteTokenCompleted(const std::string& app_id,
-                              GCMClient::Result result);
   void OnSendFinished(const std::string& app_id,
                       const std::string& message_id,
                       GCMClient::Result result) override {}
@@ -672,27 +662,11 @@ void GCMClientImplTest::OnRegisterFinished(
   last_result_ = result;
 }
 
-void GCMClientImplTest::OnGetTokenCompleted(const std::string& app_id,
-                                            const std::string& token,
-                                            GCMClient::Result result) {
-  last_event_ = GET_TOKEN_COMPLETED;
-  last_app_id_ = app_id;
-  last_registration_id_ = token;
-  last_result_ = result;
-}
-
 void GCMClientImplTest::OnUnregisterFinished(
     scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
     GCMClient::Result result) {
   last_event_ = UNREGISTRATION_COMPLETED;
   last_app_id_ = gcm_registration_info->app_id;
-  last_result_ = result;
-}
-
-void GCMClientImplTest::OnDeleteTokenCompleted(const std::string& app_id,
-                                               GCMClient::Result result) {
-  last_event_ = DELETE_TOKEN_COMPLETED;
-  last_app_id_ = app_id;
   last_result_ = result;
 }
 
@@ -1170,6 +1144,47 @@ TEST_F(GCMClientImplTest, DispatchDownstreamMessgaesDeleted) {
   EXPECT_EQ(kExtensionAppId, last_app_id());
 }
 
+TEST_F(GCMClientImplTest, DispatchDownstreamMessageWithSubtype) {
+  AddRegistration(kSubtypeAppId, {kSender}, "reg_id");
+
+  std::map<std::string, std::string> expected_data;
+
+  MCSMessage message(BuildDownstreamMessage(
+      kSender, kProductCategoryForSubtypes, /*subtype=*/kSubtypeAppId,
+      expected_data, /*raw_data=*/std::string()));
+  ASSERT_TRUE(message.IsValid());
+  ReceiveMessageFromMCS(message);
+
+  EXPECT_EQ(MESSAGE_RECEIVED, last_event());
+  EXPECT_EQ(kSubtypeAppId, last_app_id());
+  EXPECT_EQ(expected_data, last_message().data);
+  EXPECT_EQ(kSender, last_message().sender_id);
+}
+
+TEST_F(GCMClientImplTest, DispatchDownstreamMessageWithFakeSubtype) {
+  // Victim non-extension registration.
+  AddRegistration(kSubtypeAppId, {kSender}, "reg_id_1");
+
+  // Malicious extension registration.
+  AddRegistration(kExtensionAppId, {kSender}, "reg_id_2");
+
+  std::map<std::string, std::string> expected_data;
+
+  // Message for `kExtensionAppId` should be delivered to the extension rather
+  // than the victim app, despite the malicious subtype property attempting to
+  // impersonate the victim app.
+  MCSMessage message(BuildDownstreamMessage(
+      kSender, /*category=*/kExtensionAppId, /*subtype=*/kSubtypeAppId,
+      expected_data, /*raw_data=*/std::string()));
+  ASSERT_TRUE(message.IsValid());
+  ReceiveMessageFromMCS(message);
+
+  EXPECT_EQ(MESSAGE_RECEIVED, last_event());
+  EXPECT_EQ(kExtensionAppId, last_app_id());
+  EXPECT_EQ(expected_data, last_message().data);
+  EXPECT_EQ(kSender, last_message().sender_id);
+}
+
 TEST_F(GCMClientImplTest, SendMessage) {
   OutgoingMessage message;
   message.id = "007";
@@ -1621,425 +1636,6 @@ TEST_F(GCMClientImplStartAndStopTest,
   PumpLoopUntilIdle();
   EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
   EXPECT_TRUE(ExistsRegistration("com.google.android.gms"));
-}
-
-class GCMClientInstanceIDTest : public GCMClientImplTest {
- public:
-  GCMClientInstanceIDTest();
-  ~GCMClientInstanceIDTest() override;
-
-  // GCMClient::Observer overrides:
-  void OnRegisterFinished(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-      const std::string& registration_id,
-      GCMClient::Result result) override;
-  void OnUnregisterFinished(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-      GCMClient::Result result) override;
-
-  void AddInstanceID(const std::string& app_id, const std::string& instance_id);
-  void RemoveInstanceID(const std::string& app_id);
-  void GetToken(const std::string& app_id,
-                const std::string& authorized_entity,
-                const std::string& scope);
-  void DeleteToken(const std::string& app_id,
-                   const std::string& authorized_entity,
-                   const std::string& scope);
-  void CompleteDeleteToken();
-  bool ExistsToken(const std::string& app_id,
-                   const std::string& authorized_entity,
-                   const std::string& scope) const;
-};
-
-GCMClientInstanceIDTest::GCMClientInstanceIDTest() = default;
-
-GCMClientInstanceIDTest::~GCMClientInstanceIDTest() = default;
-
-void GCMClientInstanceIDTest::OnRegisterFinished(
-    scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-    const std::string& registration_id,
-    GCMClient::Result result) {
-  ADD_FAILURE() << "Unexpected Observer::OnRegisterFinished call.";
-}
-
-void GCMClientInstanceIDTest::OnUnregisterFinished(
-    scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-    GCMClient::Result result) {
-  ADD_FAILURE() << "Unexpected Observer::OnUnregisterFinished call.";
-}
-
-void GCMClientInstanceIDTest::AddInstanceID(const std::string& app_id,
-                                            const std::string& instance_id) {
-  gcm_client()->AddInstanceIDData(app_id, instance_id, "123");
-}
-
-void GCMClientInstanceIDTest::RemoveInstanceID(const std::string& app_id) {
-  gcm_client()->RemoveInstanceIDData(app_id);
-}
-
-void GCMClientInstanceIDTest::GetToken(const std::string& app_id,
-                                       const std::string& authorized_entity,
-                                       const std::string& scope) {
-  auto instance_id_info = base::MakeRefCounted<InstanceIDTokenInfo>();
-  instance_id_info->app_id = app_id;
-  instance_id_info->authorized_entity = authorized_entity;
-  instance_id_info->scope = scope;
-  gcm_client()->GetToken(std::move(instance_id_info),
-                         base::BindOnce(&GCMClientImplTest::OnGetTokenCompleted,
-                                        base::Unretained(this), app_id));
-}
-
-void GCMClientInstanceIDTest::DeleteToken(const std::string& app_id,
-                                          const std::string& authorized_entity,
-                                          const std::string& scope) {
-  auto instance_id_info = base::MakeRefCounted<InstanceIDTokenInfo>();
-  instance_id_info->app_id = app_id;
-  instance_id_info->authorized_entity = authorized_entity;
-  instance_id_info->scope = scope;
-  gcm_client()->DeleteToken(
-      std::move(instance_id_info),
-      base::BindOnce(&GCMClientImplTest::OnDeleteTokenCompleted,
-                     base::Unretained(this), app_id));
-}
-
-void GCMClientInstanceIDTest::CompleteDeleteToken() {
-  std::string response(kDeleteTokenResponse);
-
-  EXPECT_TRUE(url_loader_factory()->SimulateResponseForPendingRequest(
-      GURL(kRegisterUrl), network::URLLoaderCompletionStatus(net::OK),
-      network::CreateURLResponseHead(net::HTTP_OK), response));
-
-  // Give a chance for GCMStoreImpl::Backend to finish persisting data.
-  PumpLoopUntilIdle();
-}
-
-bool GCMClientInstanceIDTest::ExistsToken(const std::string& app_id,
-                                          const std::string& authorized_entity,
-                                          const std::string& scope) const {
-  auto instance_id_info = base::MakeRefCounted<InstanceIDTokenInfo>();
-  instance_id_info->app_id = app_id;
-  instance_id_info->authorized_entity = authorized_entity;
-  instance_id_info->scope = scope;
-  return gcm_client()->registration_manager_->registrations().count(
-             std::move(instance_id_info)) > 0;
-}
-
-TEST_F(GCMClientInstanceIDTest, GetToken) {
-  AddInstanceID(kExtensionAppId, kInstanceID);
-
-  // Get a token.
-  EXPECT_FALSE(ExistsToken(kExtensionAppId, kSender, kScope));
-  GetToken(kExtensionAppId, kSender, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("token1"));
-
-  EXPECT_EQ(GET_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("token1", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsToken(kExtensionAppId, kSender, kScope));
-
-  // Get another token.
-  EXPECT_FALSE(ExistsToken(kExtensionAppId, kSender2, kScope));
-  GetToken(kExtensionAppId, kSender2, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("token2"));
-
-  EXPECT_EQ(GET_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("token2", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsToken(kExtensionAppId, kSender2, kScope));
-  // The 1st token still exists.
-  EXPECT_TRUE(ExistsToken(kExtensionAppId, kSender, kScope));
-}
-
-TEST_F(GCMClientInstanceIDTest, GetTokenFromCache) {
-  AddInstanceID(kExtensionAppId, kInstanceID);
-  GetToken(kExtensionAppId, kSender, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("token1"));
-  ASSERT_EQ(GET_TOKEN_COMPLETED, last_event());
-  reset_last_event();
-
-  // Requesting the same token before it becomes stale returns the cached token
-  // synchronously without issuing a network request.
-  clock()->Advance(kTokenInvalidationPeriod / 2);
-  GetToken(kExtensionAppId, kSender, kScope);
-
-  EXPECT_EQ(0, url_loader_factory()->NumPending());
-  EXPECT_EQ(GET_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("token1", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-}
-
-TEST_F(GCMClientInstanceIDTest, GetTokenError) {
-  AddInstanceID(kExtensionAppId, kInstanceID);
-
-  GetToken(kExtensionAppId, kSender, kScope);
-  ASSERT_TRUE(url_loader_factory()->SimulateResponseForPendingRequest(
-      kRegisterUrl, "Error=INVALID_SENDER"));
-
-  EXPECT_EQ(GET_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("", last_registration_id());
-  EXPECT_EQ(GCMClient::INVALID_PARAMETER, last_result());
-  EXPECT_FALSE(ExistsToken(kExtensionAppId, kSender, kScope));
-}
-
-TEST_F(GCMClientInstanceIDTest, GetTokenCancelledOnStop) {
-  AddInstanceID(kExtensionAppId, kInstanceID);
-  reset_last_event();
-
-  GetToken(kExtensionAppId, kSender, kScope);
-  ASSERT_EQ(1, url_loader_factory()->NumPending());
-
-  gcm_client()->Stop();
-
-  EXPECT_EQ(0, url_loader_factory()->NumPending());
-  EXPECT_EQ(NONE, last_event());
-}
-
-// Most tests in this file use kExtensionAppId which is special-cased by
-// InstanceIDUsesSubtypeForAppId in gcm_client_impl.cc. This test uses
-// kSubtypeAppId to cover the alternate case.
-TEST_F(GCMClientInstanceIDTest, GetTokenWithSubtype) {
-  ASSERT_EQ(GCMClientImpl::READY, gcm_client_state());
-
-  AddInstanceID(kSubtypeAppId, kInstanceID);
-
-  EXPECT_FALSE(ExistsToken(kSubtypeAppId, kSender, kScope));
-
-  // Get a token.
-  GetToken(kSubtypeAppId, kSender, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("token1"));
-  EXPECT_EQ(GET_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kSubtypeAppId, last_app_id());
-  EXPECT_EQ("token1", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsToken(kSubtypeAppId, kSender, kScope));
-
-  reset_last_event();
-
-  // Delete the token.
-  DeleteToken(kSubtypeAppId, kSender, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteDeleteToken());
-  EXPECT_EQ(DELETE_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kSubtypeAppId, last_app_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_FALSE(ExistsToken(kSubtypeAppId, kSender, kScope));
-}
-
-TEST_F(GCMClientInstanceIDTest, DeleteInvalidToken) {
-  AddInstanceID(kExtensionAppId, kInstanceID);
-
-  // Delete an invalid token.
-  DeleteToken(kExtensionAppId, "Foo@#$", kScope);
-  PumpLoopUntilIdle();
-
-  EXPECT_EQ(DELETE_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ(GCMClient::INVALID_PARAMETER, last_result());
-
-  reset_last_event();
-
-  // Delete a non-existing token.
-  DeleteToken(kExtensionAppId, kSender, kScope);
-  PumpLoopUntilIdle();
-
-  EXPECT_EQ(DELETE_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ(GCMClient::INVALID_PARAMETER, last_result());
-}
-
-TEST_F(GCMClientInstanceIDTest, DeleteSingleToken) {
-  AddInstanceID(kExtensionAppId, kInstanceID);
-
-  // Get a token.
-  EXPECT_FALSE(ExistsToken(kExtensionAppId, kSender, kScope));
-  GetToken(kExtensionAppId, kSender, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("token1"));
-
-  EXPECT_EQ(GET_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("token1", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsToken(kExtensionAppId, kSender, kScope));
-
-  reset_last_event();
-
-  // Get another token.
-  EXPECT_FALSE(ExistsToken(kExtensionAppId, kSender2, kScope));
-  GetToken(kExtensionAppId, kSender2, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("token2"));
-
-  EXPECT_EQ(GET_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("token2", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsToken(kExtensionAppId, kSender2, kScope));
-  // The 1st token still exists.
-  EXPECT_TRUE(ExistsToken(kExtensionAppId, kSender, kScope));
-
-  reset_last_event();
-
-  // Delete the 2nd token.
-  DeleteToken(kExtensionAppId, kSender2, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteDeleteToken());
-
-  EXPECT_EQ(DELETE_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  // The 2nd token is gone while the 1st token still exists.
-  EXPECT_TRUE(ExistsToken(kExtensionAppId, kSender, kScope));
-  EXPECT_FALSE(ExistsToken(kExtensionAppId, kSender2, kScope));
-
-  reset_last_event();
-
-  // Delete the 1st token.
-  DeleteToken(kExtensionAppId, kSender, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteDeleteToken());
-
-  EXPECT_EQ(DELETE_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  // Both tokens are gone now.
-  EXPECT_FALSE(ExistsToken(kExtensionAppId, kSender, kScope));
-  EXPECT_FALSE(ExistsToken(kExtensionAppId, kSender, kScope));
-
-  reset_last_event();
-
-  // Trying to delete the token again will get an error.
-  DeleteToken(kExtensionAppId, kSender, kScope);
-  PumpLoopUntilIdle();
-
-  EXPECT_EQ(DELETE_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ(GCMClient::INVALID_PARAMETER, last_result());
-}
-
-TEST_F(GCMClientInstanceIDTest, DeleteAllTokens) {
-  AddInstanceID(kExtensionAppId, kInstanceID);
-
-  // Get a token.
-  EXPECT_FALSE(ExistsToken(kExtensionAppId, kSender, kScope));
-  GetToken(kExtensionAppId, kSender, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("token1"));
-
-  EXPECT_EQ(GET_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("token1", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsToken(kExtensionAppId, kSender, kScope));
-
-  reset_last_event();
-
-  // Get another token.
-  EXPECT_FALSE(ExistsToken(kExtensionAppId, kSender2, kScope));
-  GetToken(kExtensionAppId, kSender2, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("token2"));
-
-  EXPECT_EQ(GET_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("token2", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsToken(kExtensionAppId, kSender2, kScope));
-  // The 1st token still exists.
-  EXPECT_TRUE(ExistsToken(kExtensionAppId, kSender, kScope));
-
-  reset_last_event();
-
-  // Delete all tokens.
-  DeleteToken(kExtensionAppId, "*", "*");
-  ASSERT_NO_FATAL_FAILURE(CompleteDeleteToken());
-
-  EXPECT_EQ(DELETE_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  // All tokens are gone now.
-  EXPECT_FALSE(ExistsToken(kExtensionAppId, kSender, kScope));
-  EXPECT_FALSE(ExistsToken(kExtensionAppId, kSender, kScope));
-}
-
-TEST_F(GCMClientInstanceIDTest, DeleteAllTokensBeforeGetAnyToken) {
-  AddInstanceID(kExtensionAppId, kInstanceID);
-
-  // Delete all tokens without getting a token first.
-  DeleteToken(kExtensionAppId, "*", "*");
-  // No need to call CompleteDeleteToken since unregistration request should
-  // not be triggered.
-  PumpLoopUntilIdle();
-
-  EXPECT_EQ(DELETE_TOKEN_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-}
-
-TEST_F(GCMClientInstanceIDTest, DispatchDownstreamMessageWithoutSubtype) {
-  AddInstanceID(kExtensionAppId, kInstanceID);
-  GetToken(kExtensionAppId, kSender, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("token1"));
-
-  std::map<std::string, std::string> expected_data;
-
-  MCSMessage message(BuildDownstreamMessage(
-      kSender, kExtensionAppId, std::string() /* subtype */, expected_data,
-      std::string() /* raw_data */));
-  EXPECT_TRUE(message.IsValid());
-  ReceiveMessageFromMCS(message);
-
-  EXPECT_EQ(MESSAGE_RECEIVED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ(expected_data.size(), last_message().data.size());
-  EXPECT_EQ(expected_data, last_message().data);
-  EXPECT_EQ(kSender, last_message().sender_id);
-}
-
-TEST_F(GCMClientInstanceIDTest, DispatchDownstreamMessageWithSubtype) {
-  AddInstanceID(kSubtypeAppId, kInstanceID);
-  GetToken(kSubtypeAppId, kSender, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("token1"));
-
-  std::map<std::string, std::string> expected_data;
-
-  MCSMessage message(BuildDownstreamMessage(
-      kSender, kProductCategoryForSubtypes, kSubtypeAppId /* subtype */,
-      expected_data, std::string() /* raw_data */));
-  EXPECT_TRUE(message.IsValid());
-  ReceiveMessageFromMCS(message);
-
-  EXPECT_EQ(MESSAGE_RECEIVED, last_event());
-  EXPECT_EQ(kSubtypeAppId, last_app_id());
-  EXPECT_EQ(expected_data.size(), last_message().data.size());
-  EXPECT_EQ(expected_data, last_message().data);
-  EXPECT_EQ(kSender, last_message().sender_id);
-}
-
-TEST_F(GCMClientInstanceIDTest, DispatchDownstreamMessageWithFakeSubtype) {
-  // Victim non-extension registration.
-  AddInstanceID(kSubtypeAppId, "iid_1");
-  GetToken(kSubtypeAppId, kSender, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("token1"));
-
-  // Malicious extension registration.
-  AddInstanceID(kExtensionAppId, "iid_2");
-  GetToken(kExtensionAppId, kSender, kScope);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("token2"));
-
-  std::map<std::string, std::string> expected_data;
-
-  // Message for kExtensionAppId should be delivered to the extension rather
-  // than the victim app, despite the malicious subtype property attempting to
-  // impersonate victim app.
-  MCSMessage message(BuildDownstreamMessage(
-      kSender, kExtensionAppId /* category */, kSubtypeAppId /* subtype */,
-      expected_data, std::string() /* raw_data */));
-  EXPECT_TRUE(message.IsValid());
-  ReceiveMessageFromMCS(message);
-
-  EXPECT_EQ(MESSAGE_RECEIVED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ(expected_data.size(), last_message().data.size());
-  EXPECT_EQ(expected_data, last_message().data);
-  EXPECT_EQ(kSender, last_message().sender_id);
 }
 
 }  // namespace gcm

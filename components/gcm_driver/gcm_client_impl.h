@@ -155,7 +155,6 @@ class GCMClientImpl : public GCMClient,
 
  private:
   friend class GCMClientImplTest;
-  friend class GCMClientInstanceIDTest;
 
   // Returns text representation of the enum State.
   std::string GetStateString() const;
