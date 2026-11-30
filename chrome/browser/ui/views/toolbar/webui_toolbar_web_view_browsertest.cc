@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <optional>
 #include <set>
 #include <string>
@@ -7348,10 +7349,8 @@ class WebUIToolbarFullyEnabledBrowserTest
 // caption when the vertical tab strip is shown, while the action itself is not.
 // Uses the extensions menu button, which is never moved to the overflow menu,
 // so this doesn't depend on the window width.
-// TODO(crbug.com/582480011): Deflake and re-enable.
-IN_PROC_BROWSER_TEST_F(
-    WebUIToolbarFullyEnabledBrowserTest,
-    DISABLED_IsPositionInWindowCaptionInExtensionsContainer) {
+IN_PROC_BROWSER_TEST_F(WebUIToolbarFullyEnabledBrowserTest,
+                       IsPositionInWindowCaptionInExtensionsContainer) {
   WebUIToolbarWebView* webui_toolbar_view = GetWebUIToolbarWebView(browser());
   ASSERT_TRUE(webui_toolbar_view);
   views::WebView* web_view = webui_toolbar_view->GetWebViewForTesting();
@@ -7366,58 +7365,44 @@ IN_PROC_BROWSER_TEST_F(
   // Draggable regions are only collected while the vertical tab strip is shown.
   tabs::VerticalTabStripStateController::From(browser())
       ->SetVerticalTabsEnabled(true);
+  // Showing the vertical tab strip moves the toolbar next to the caption
+  // buttons, which changes its width and shifts the extensions container.
+  views::test::RunScheduledLayout(
+      BrowserView::GetBrowserViewForBrowser(browser()));
 
-  // Returns the bounds of the extensions menu button, followed by the edges of
-  // the gap between it and the divider. Returns null until both are shown and
-  // done animating.
+  // Returns the width of toolbar-app, the bounds of the extensions menu button,
+  // and the edges of the gap between the button and the divider. Until both
+  // are shown and done animating, returns a string describing what is missing
+  // instead.
   static constexpr char kGetMenuButtonAndGapScript[] = R"(
-    (() => {
-      const container = document.querySelector('toolbar-app')
-          ?.shadowRoot?.querySelector('#extensions');
-      if (!container || container.shadowRoot.getAnimations().length) {
-        return null;
-      }
+    (async () => {
+      // Wait for an animation frame, so that running this script repeatedly
+      // doesn't starve the renderer of the frames that lay out the toolbar and
+      // report its draggable region.
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const app = document.querySelector('toolbar-app');
+      const container = app?.shadowRoot?.querySelector('#extensions');
+      if (!container) return 'no extensions container';
+      if (container.shadowRoot.getAnimations().length) return 'animating';
       const menu = Array.from(
           container.shadowRoot.querySelectorAll('webui-toolbar-extension'))
-          .find(el => el.state?.id === '');
+          .find(el => !!el.state?.id?.extensionsMenuButton);
       const button = menu?.shadowRoot?.querySelector('toolbar-chip-button');
+      if (!button) return 'no extensions menu button';
       const divider = container.shadowRoot.querySelector('toolbar-divider');
-      if (!button || !divider) return null;
+      if (!divider) return 'no divider';
       const m = button.getBoundingClientRect();
       const d = divider.getBoundingClientRect();
-      if (m.width === 0 || d.width === 0) return null;
+      if (m.width === 0 || d.width === 0) return 'menu button or divider empty';
       const gap = m.right <= d.left ? [m.right, d.left] : [d.right, m.left];
-      return [m.left, m.top, m.right, m.bottom, gap[0], gap[1]];
+      if (gap[1] <= gap[0]) return 'no gap between menu button and divider';
+      return [app.getBoundingClientRect().width, m.left, m.top, m.right,
+              m.bottom, gap[0], gap[1]];
     })())";
-  base::ListValue rects;
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    content::EvalJsResult result =
-        content::EvalJs(web_contents, kGetMenuButtonAndGapScript);
-    if (!result.is_list()) {
-      return false;
-    }
-    rects = result.ExtractList().Clone();
-    return true;
-  }));
-  ASSERT_EQ(6u, rects.size());
-  const double menu_left = rects[0].GetDouble();
-  const double menu_top = rects[1].GetDouble();
-  const double menu_right = rects[2].GetDouble();
-  const double menu_bottom = rects[3].GetDouble();
-  const double gap_start = rects[4].GetDouble();
-  const double gap_end = rects[5].GetDouble();
-  ASSERT_GT(gap_end, gap_start);
 
   // Convert from CSS pixels to DIPs in the WebView's coordinates.
   const double zoom = blink::ZoomLevelToZoomFactor(
       zoom::ZoomController::GetZoomLevelForWebContents(web_contents));
-  const int center_y = base::ClampFloor((menu_top + menu_bottom) / 2 * zoom);
-  const gfx::Point menu_center(
-      base::ClampFloor((menu_left + menu_right) / 2 * zoom), center_y);
-  // Controls are excluded from the draggable region by their enclosed integer
-  // bounds, so the middle of the gap is always draggable.
-  const gfx::Point gap(base::ClampFloor((gap_start + gap_end) / 2 * zoom),
-                       center_y);
 
   ToolbarView* toolbar = GetToolbarView();
   auto in_toolbar = [&](const gfx::Point& point_in_web_view) {
@@ -7425,10 +7410,71 @@ IN_PROC_BROWSER_TEST_F(
                                              point_in_web_view);
   };
 
-  // The draggable region is reported by the renderer asynchronously.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return toolbar->IsPositionInWindowCaption(in_toolbar(gap)); }));
-  EXPECT_FALSE(toolbar->IsPositionInWindowCaption(in_toolbar(menu_center)));
+  // The bounds come from the renderer's current layout, which script forces
+  // synchronously, while the draggable region is reported asynchronously after
+  // a later frame. So the region can lag behind the bounds, e.g. while the
+  // toolbar is still being resized or the extensions container is updating.
+  // Re-read the bounds on every attempt and wait until the region matches.
+  std::optional<gfx::Point> menu_center;
+  std::optional<gfx::Point> gap;
+  std::string last_state;
+  const bool region_matches_bounds = base::test::RunUntil([&]() {
+    content::EvalJsResult result =
+        content::EvalJs(web_contents, kGetMenuButtonAndGapScript);
+    if (result.is_string()) {
+      last_state = result.ExtractString();
+      return false;
+    }
+    if (!result.is_list()) {
+      last_state = "unexpected script result";
+      return false;
+    }
+    const base::ListValue& values = result.ExtractList();
+    CHECK_EQ(7u, values.size());
+    const double app_width = values[0].GetDouble();
+    const double menu_left = values[1].GetDouble();
+    const double menu_top = values[2].GetDouble();
+    const double menu_right = values[3].GetDouble();
+    const double menu_bottom = values[4].GetDouble();
+    const double gap_start = values[5].GetDouble();
+    const double gap_end = values[6].GetDouble();
+
+    // toolbar-app is laid out to fill the WebView in an animation frame after
+    // the WebView's new size reaches the renderer. Until then, the bounds don't
+    // reflect the final layout.
+    if (std::abs(app_width * zoom - web_view->width()) > 1) {
+      last_state = base::StringPrintf("toolbar-app width %.2f, WebView %d",
+                                      app_width * zoom, web_view->width());
+      return false;
+    }
+
+    const int center_y = base::ClampFloor((menu_top + menu_bottom) / 2 * zoom);
+    menu_center.emplace(base::ClampFloor((menu_left + menu_right) / 2 * zoom),
+                        center_y);
+    // Controls are excluded from the draggable region by their enclosed
+    // integer bounds, so the middle of the gap is always draggable.
+    gap.emplace(base::ClampFloor((gap_start + gap_end) / 2 * zoom), center_y);
+
+    // ToolbarView treats any point outside the WebUI toolbar as window caption,
+    // so make sure both points are within the WebView.
+    const gfx::Rect web_view_bounds = web_view->GetLocalBounds();
+    if (!web_view_bounds.Contains(*gap) ||
+        !web_view_bounds.Contains(*menu_center)) {
+      last_state = "points outside the WebView";
+      return false;
+    }
+
+    last_state = "draggable region doesn't match the bounds";
+    return toolbar->IsPositionInWindowCaption(in_toolbar(*gap)) &&
+           !toolbar->IsPositionInWindowCaption(in_toolbar(*menu_center));
+  });
+  EXPECT_TRUE(region_matches_bounds) << last_state;
+
+  // On timeout, report which of the expectations didn't hold.
+  ASSERT_TRUE(menu_center.has_value()) << last_state;
+  ASSERT_TRUE(gap.has_value()) << last_state;
+  EXPECT_TRUE(toolbar->IsPositionInWindowCaption(in_toolbar(*gap)));
+  EXPECT_FALSE(toolbar->IsPositionInWindowCaption(in_toolbar(*menu_center)));
 }
 
 // When all currently supported WebUI controls are enabled, check that Views
