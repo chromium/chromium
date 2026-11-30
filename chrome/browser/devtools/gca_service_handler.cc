@@ -4,6 +4,7 @@
 
 #include "chrome/browser/devtools/gca_service_handler.h"
 
+#include "base/notreached.h"
 #include "chrome/browser/devtools/aida_client.h"
 #include "chrome/browser/devtools/features.h"
 #include "chrome/browser/profiles/profile.h"
@@ -69,13 +70,30 @@ constexpr net::NetworkTrafficAnnotationTag kGcaTrafficAnnotation =
       }
     )");
 
+// Local and unbranded developer builds report Channel::UNKNOWN, so allow
+// UNKNOWN alongside CANARY and DEV while blocking BETA and STABLE from
+// reaching the staging endpoint.
+bool IsStagingAllowedChannel(version_info::Channel channel) {
+  switch (channel) {
+    case version_info::Channel::UNKNOWN:
+    case version_info::Channel::CANARY:
+    case version_info::Channel::DEV:
+      return true;
+    case version_info::Channel::BETA:
+    case version_info::Channel::STABLE:
+      return false;
+  }
+  NOTREACHED();
+}
+
 }  // namespace
 
 const net::NetworkTrafficAnnotationTag& GcaServiceHandler::TrafficAnnotation() {
   return kGcaTrafficAnnotation;
 }
 
-GcaServiceHandler::GcaServiceHandler() = default;
+GcaServiceHandler::GcaServiceHandler(version_info::Channel channel)
+    : channel_(channel) {}
 GcaServiceHandler::~GcaServiceHandler() = default;
 
 void GcaServiceHandler::CanMakeRequest(
@@ -92,6 +110,10 @@ void GcaServiceHandler::CanMakeRequest(
 }
 
 GURL GcaServiceHandler::BaseURL() const {
+  if (IsStagingAllowedChannel(channel_) &&
+      features::kDevToolsUseGcaApiStaging.Get()) {
+    return GURL("https://staging-aicode.sandbox.googleapis.com/");
+  }
   return GURL("https://aicode.googleapis.com/");
 }
 

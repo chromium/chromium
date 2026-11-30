@@ -139,6 +139,7 @@ BASE_DECLARE_FEATURE(kDevToolsGeminiRebranding);
 BASE_DECLARE_FEATURE(kDevToolsAiOriginTrialsApis);
 
 BASE_DECLARE_FEATURE(kDevToolsUseGcaApi);
+extern const base::FeatureParam<bool> kDevToolsUseGcaApiStaging;
 
 BASE_DECLARE_FEATURE(kDevToolsPlusButton);
 

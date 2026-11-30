@@ -10,6 +10,7 @@
 #include "chrome/browser/devtools/aida_service_handler.h"
 #include "chrome/browser/devtools/gca_service_handler.h"
 #include "chrome/browser/devtools/gdp_service_handler.h"
+#include "chrome/common/channel_info.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_util.h"
 
@@ -88,14 +89,15 @@ DevToolsHttpServiceRegistry::DevToolsHttpServiceRegistry() {
                               },
                               std::make_unique<AidaServiceHandler>(), {}));
   // User-Agent is allowed so GCA requests can pass the data collection opt-out.
-  services_.push_back(Service("gcaService",
-                              {
-                                  {"/v1beta:generateContent", "POST"},
-                                  {"/v1beta:streamGenerateContent", "POST"},
-                                  {"/v1beta:sendTelemetry", "POST"},
-                              },
-                              std::make_unique<GcaServiceHandler>(),
-                              {net::HttpRequestHeaders::kUserAgent}));
+  services_.push_back(
+      Service("gcaService",
+              {
+                  {"/v1beta:generateContent", "POST"},
+                  {"/v1beta:streamGenerateContent", "POST"},
+                  {"/v1beta:sendTelemetry", "POST"},
+              },
+              std::make_unique<GcaServiceHandler>(chrome::GetChannel()),
+              {net::HttpRequestHeaders::kUserAgent}));
   services_.push_back(
       Service("gdpService",
               {

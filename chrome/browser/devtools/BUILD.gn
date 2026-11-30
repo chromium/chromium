@@ -253,6 +253,7 @@ static_library("devtools") {
       "//chrome/browser/ui/hats",
       "//chrome/browser/ui/prefs",
       "//chrome/browser/ui/webui/top_chrome",
+      "//chrome/common:channel_info",
       "//components/infobars/content",
       "//components/infobars/core",
       "//components/javascript_dialogs",
@@ -656,6 +657,7 @@ source_set("unit_tests") {
       "devtools_select_file_dialog_unittest.cc",
       "devtools_settings_unittest.cc",
       "devtools_ui_bindings_unittest.cc",
+      "gca_service_handler_unittest.cc",
     ]
 
     if (!is_android) {
