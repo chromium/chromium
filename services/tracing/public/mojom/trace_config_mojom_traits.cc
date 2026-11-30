@@ -6,6 +6,8 @@
 
 #include <utility>
 
+#include "base/numerics/safe_conversions.h"
+#include "mojo/public/cpp/base/time_mojom_traits.h"
 #include "mojo/public/cpp/base/token_mojom_traits.h"
 #include "mojo/public/cpp/base/unguessable_token_mojom_traits.h"
 #include "services/tracing/public/mojom/data_source_config_mojom_traits.h"
@@ -80,13 +82,18 @@ bool StructTraits<tracing::mojom::TraceConfigDataView, perfetto::TraceConfig>::
   std::vector<perfetto::TraceConfig::BufferConfig> buffers;
   std::optional<base::Token> trace_uuid;
   std::optional<base::UnguessableToken> unique_session_name;
+  base::TimeDelta flush_period;
+  base::TimeDelta flush_timeout;
   if (!data.ReadDataSources(&data_sources) || !data.ReadBuffers(&buffers) ||
       !data.ReadPerfettoBuiltinDataSource(
           out->mutable_builtin_data_sources()) ||
       !data.ReadIncrementalStateConfig(
           out->mutable_incremental_state_config()) ||
       !data.ReadTraceUuid(&trace_uuid) ||
-      !data.ReadUniqueSessionName(&unique_session_name)) {
+      !data.ReadUniqueSessionName(&unique_session_name) ||
+      !data.ReadFlushPeriod(&flush_period) ||
+      !data.ReadFlushTimeout(&flush_timeout) || flush_period.is_negative() ||
+      flush_timeout.is_negative()) {
     return false;
   }
 
@@ -99,6 +106,16 @@ bool StructTraits<tracing::mojom::TraceConfigDataView, perfetto::TraceConfig>::
   }
 
   out->set_duration_ms(data.duration_ms());
+  // Only set when positive so that a config without a flush period or timeout
+  // round-trips without gaining explicit (but equivalent) zero fields.
+  if (flush_period.is_positive()) {
+    out->set_flush_period_ms(
+        base::saturated_cast<uint32_t>(flush_period.InMilliseconds()));
+  }
+  if (flush_timeout.is_positive()) {
+    out->set_flush_timeout_ms(
+        base::saturated_cast<uint32_t>(flush_timeout.InMilliseconds()));
+  }
   out->set_write_into_file(data.write_into_file());
 
   if (trace_uuid) {

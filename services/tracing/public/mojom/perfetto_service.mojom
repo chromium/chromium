@@ -7,6 +7,7 @@ module tracing.mojom;
 import "mojo/public/mojom/base/byte_string.mojom";
 import "mojo/public/mojom/base/file.mojom";
 import "mojo/public/mojom/base/shared_memory.mojom";
+import "mojo/public/mojom/base/time.mojom";
 import "mojo/public/mojom/base/token.mojom";
 import "mojo/public/mojom/base/unguessable_token.mojom";
 
@@ -243,6 +244,11 @@ struct TraceConfig {
   IncrementalStateConfig incremental_state_config;
 
   uint32 duration_ms;
+  // If positive, the service periodically flushes all data sources of the
+  // session with this period. Must not be negative.
+  mojo_base.mojom.TimeDelta flush_period;
+  // Timeout for flushes. Zero uses the service's default. Must not be negative.
+  mojo_base.mojom.TimeDelta flush_timeout;
   bool write_into_file;
   mojo_base.mojom.Token? trace_uuid;
   mojo_base.mojom.UnguessableToken? unique_session_name;
@@ -328,6 +334,14 @@ interface TracingSessionHost {
   // streaming proto format via ReadBuffers.
   DisableTracingAndEmitJson(string agent_label_filter,
                             handle<data_pipe_producer> stream) => ();
+
+  // Asks all data sources of the active tracing session to flush their data
+  // into the trace buffers (e.g. emitting any data they only write when
+  // flushed). |timeout| bounds how long the service waits for producers to
+  // acknowledge the flush; zero or negative uses the session's default flush
+  // timeout. |success| is false if the session isn't started (e.g. it failed to
+  // start) or the flush timed out.
+  Flush(mojo_base.mojom.TimeDelta timeout) => (bool success);
 };
 
 // Any client connecting to ConsumerHost should implement this interface which

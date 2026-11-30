@@ -6,6 +6,7 @@
 
 #include <limits>
 #include <string_view>
+#include <utility>
 
 #include "base/auto_reset.h"
 #include "base/check.h"
@@ -14,16 +15,20 @@
 #include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/shared_memory_switch.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "base/tracing/tracing_tls.h"
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "components/tracing/common/tracing_switches.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/data_pipe_drainer.h"
@@ -506,8 +511,21 @@ class ConsumerEndpoint : public perfetto::ConsumerEndpoint,
              FlushCallback callback,
              perfetto::FlushFlags) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    // TODO(skyostil): Implement flushing.
-    NOTREACHED();
+    // Note: the flush flags aren't forwarded over mojo; the service uses
+    // explicit consumer-SDK flags.
+    if (!tracing_session_host_) {
+      callback(false);
+      return;
+    }
+    // If the session host disconnects (or is reset) before replying, the
+    // response is dropped; report the flush as failed in that case.
+    tracing_session_host_->Flush(
+        base::Milliseconds(timeout_ms),
+        mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+            base::BindOnce(
+                [](FlushCallback callback, bool success) { callback(success); },
+                std::move(callback)),
+            false));
   }
 
   void ReadBuffers() override {

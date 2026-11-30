@@ -16,6 +16,7 @@
 #include "base/logging.h"
 #include "base/memory/ref_counted.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -24,6 +25,7 @@
 #include "base/unguessable_token.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "mojo/public/cpp/system/wait.h"
 #include "services/tracing/perfetto/perfetto_service.h"
@@ -36,6 +38,7 @@
 #include "third_party/perfetto/include/perfetto/ext/tracing/core/trace_stats.h"
 #include "third_party/perfetto/include/perfetto/trace_processor/basic_types.h"
 #include "third_party/perfetto/include/perfetto/trace_processor/trace_processor_storage.h"
+#include "third_party/perfetto/include/perfetto/tracing/core/flush_flags.h"
 #include "third_party/perfetto/include/perfetto/tracing/core/trace_config.h"
 #include "third_party/perfetto/protos/perfetto/common/tracing_service_state.gen.h"
 #include "third_party/perfetto/protos/perfetto/config/trace_config.pb.h"
@@ -226,6 +229,10 @@ ConsumerHost::TracingSession::TracingSession(
 }
 
 ConsumerHost::TracingSession::~TracingSession() {
+  // Close the pipe before pending reply callbacks (e.g.
+  // |request_buffer_usage_callback_|) are destroyed, as dropping them while the
+  // pipe is open is an error.
+  receiver_.reset();
   host_->service()->UnregisterTracingSession(this);
   if (host_->consumer_endpoint()) {
     host_->consumer_endpoint()->FreeBuffers();
@@ -288,13 +295,6 @@ void ConsumerHost::TracingSession::OnActiveServicePidRemoved(
 void ConsumerHost::TracingSession::OnActiveServicePidsInitialized() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   MaybeSendEnableTracingAck();
-}
-
-void ConsumerHost::TracingSession::RequestDisableTracing(
-    base::OnceClosure on_disabled_callback) {
-  DCHECK(!on_disabled_callback_);
-  on_disabled_callback_ = std::move(on_disabled_callback);
-  DisableTracing();
 }
 
 void ConsumerHost::TracingSession::OnEnableTracingTimeout() {
@@ -371,10 +371,6 @@ void ConsumerHost::TracingSession::OnTracingDisabled(const std::string& error) {
   }
 
   tracing_enabled_ = false;
-
-  if (on_disabled_callback_) {
-    std::move(on_disabled_callback_).Run();
-  }
 }
 
 void ConsumerHost::TracingSession::OnConsumerClientDisconnected() {
@@ -539,24 +535,23 @@ void ConsumerHost::TracingSession::OnSessionCloned(
            base::Token(args.uuid.lsb(), args.uuid.msb()));
 }
 
-void ConsumerHost::TracingSession::Flush(
-    uint32_t timeout,
-    base::OnceCallback<void(bool)> callback) {
+void ConsumerHost::TracingSession::Flush(base::TimeDelta timeout,
+                                         FlushCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  flush_callback_ = std::move(callback);
-  base::WeakPtr<TracingSession> weak_this = weak_factory_.GetWeakPtr();
+  // Perfetto's callback must be copyable. Perfetto may also drop it without
+  // running it (e.g. if there's no active Perfetto session): reply false then.
+  auto callback_holder =
+      base::MakeRefCounted<base::RefCountedData<FlushCallback>>(
+          mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback),
+                                                      false));
+  // A zero (or negative) timeout uses the session's default flush timeout.
   host_->consumer_endpoint()->Flush(
-      timeout,
-      [weak_this](bool success) {
-        if (!weak_this) {
-          return;
-        }
-
-        if (weak_this->flush_callback_) {
-          std::move(weak_this->flush_callback_).Run(success);
-        }
+      base::saturated_cast<uint32_t>(timeout.InMilliseconds()),
+      [callback_holder](bool success) {
+        std::move(callback_holder->data).Run(success);
       },
-      perfetto::FlushFlags(0));
+      perfetto::FlushFlags(perfetto::FlushFlags::Initiator::kConsumerSdk,
+                           perfetto::FlushFlags::Reason::kExplicit));
 }
 
 // static

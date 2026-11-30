@@ -16,6 +16,7 @@
 #include "base/process/process_handle.h"
 #include "base/sequence_checker.h"
 #include "base/threading/sequence_bound.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -67,7 +68,6 @@ class ConsumerHost : public perfetto::Consumer, public mojom::ConsumerHost {
     void OnTracingDisabled(const std::string& error);
     void OnSessionCloned(const OnSessionClonedArgs&);
     void OnConsumerClientDisconnected();
-    void Flush(uint32_t timeout, base::OnceCallback<void(bool)> callback);
     void CloneSession(const base::UnguessableToken& uuid,
                       CloneSessionCallback callback);
 
@@ -84,7 +84,6 @@ class ConsumerHost : public perfetto::Consumer, public mojom::ConsumerHost {
     void OnActiveServicePidAdded(base::ProcessId pid);
     void OnActiveServicePidRemoved(base::ProcessId pid);
     void OnActiveServicePidsInitialized();
-    void RequestDisableTracing(base::OnceClosure on_disabled_callback);
 
     // mojom::TracingSessionHost implementation.
     void ChangeTraceConfig(const perfetto::TraceConfig& config) override;
@@ -97,6 +96,7 @@ class ConsumerHost : public perfetto::Consumer, public mojom::ConsumerHost {
         const std::string& agent_label_filter,
         mojo::ScopedDataPipeProducerHandle stream,
         DisableTracingAndEmitJsonCallback callback) override;
+    void Flush(base::TimeDelta timeout, FlushCallback callback) override;
 
    private:
     void ExportJson();
@@ -117,8 +117,6 @@ class ConsumerHost : public perfetto::Consumer, public mojom::ConsumerHost {
     std::unique_ptr<perfetto::trace_processor::TraceProcessorStorage>
         trace_processor_;
     std::string json_agent_label_filter_;
-    base::OnceCallback<void(bool)> flush_callback_;
-    base::OnceClosure on_disabled_callback_;
     std::set<base::ProcessId> filtered_pids_;
     bool tracing_enabled_ = true;
 

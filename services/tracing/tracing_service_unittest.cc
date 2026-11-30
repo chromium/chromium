@@ -6,9 +6,11 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <utility>
 
+#include "base/barrier_closure.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
@@ -109,6 +111,21 @@ class TracingServiceTest : public testing::Test {
       }
     }
     return test_packet_count;
+  }
+
+  // Connects a mock producer with the given data source to the in-process
+  // Perfetto service.
+  std::unique_ptr<MockProducer> ConnectMockProducer(
+      const std::string& data_source_name) {
+    auto producer = std::make_unique<MockProducer>();
+    base::RunLoop on_producer_connected;
+    producer->Connect(perfetto_service(), "org.chromium-123");
+    EXPECT_CALL(*producer, OnConnect())
+        .WillOnce(
+            base::test::RunOnceClosure(on_producer_connected.QuitClosure()));
+    on_producer_connected.Run();
+    producer->RegisterDataSource(data_source_name);
+    return producer;
   }
 
   size_t ReadAndCountTestPackets(perfetto::TracingSession& session) {
@@ -260,6 +277,85 @@ TEST_F(TracingServiceTest, PerfettoClientConsumer) {
 
   // Read and verify the data.
   EXPECT_EQ(kNumPackets, ReadAndCountTestPackets(*session));
+}
+
+TEST_F(TracingServiceTest, PerfettoClientConsumerFlush) {
+  EnableClientApiConsumer();
+  std::unique_ptr<MockProducer> producer =
+      ConnectMockProducer("com.example.mock_data_source");
+
+  auto session =
+      perfetto::Tracing::NewTrace(perfetto::BackendType::kCustomBackend);
+  perfetto::TraceConfig perfetto_config;
+  perfetto_config.add_buffers()->set_size_kb(1024);
+  perfetto_config.add_data_sources()->mutable_config()->set_name(
+      "com.example.mock_data_source");
+  session->Setup(perfetto_config);
+
+  base::RunLoop wait_for_start;
+  std::unique_ptr<perfetto::TraceWriter> writer;
+  EXPECT_CALL(*producer, OnStartDataSource("com.example.mock_data_source", _))
+      .WillOnce(
+          [&](const std::string& name, perfetto::DataSourceInstanceID ds_id) {
+            writer = producer->CreateTraceWriter(ds_id);
+            wait_for_start.Quit();
+          });
+  session->Start();
+  wait_for_start.Run();
+
+  // A flush through the client API reaches the producer, which only writes
+  // data when flushed.
+  EXPECT_CALL(*producer, OnFlush()).WillOnce([&] {
+    // Only emits data when flushed.
+    MockProducer::WritePackets(*writer, 10);
+    writer->Flush();
+  });
+  base::RunLoop wait_for_flush;
+  bool flush_success = false;
+  session->Flush([&](bool success) {
+    flush_success = success;
+    wait_for_flush.Quit();
+  });
+  wait_for_flush.Run();
+  EXPECT_TRUE(flush_success);
+  base::RunLoop wait_for_stop;
+  session->SetOnStopCallback([&wait_for_stop] { wait_for_stop.Quit(); });
+  session->Stop();
+  wait_for_stop.Run();
+  EXPECT_EQ(10u, ReadAndCountTestPackets(*session));
+}
+
+TEST_F(TracingServiceTest, PerfettoClientConsumerPeriodicFlush) {
+  EnableClientApiConsumer();
+  std::unique_ptr<MockProducer> producer =
+      ConnectMockProducer("com.example.mock_data_source");
+
+  // The flush period must survive the trip through the mojo TraceConfig for
+  // the service to flush periodically.
+  auto session =
+      perfetto::Tracing::NewTrace(perfetto::BackendType::kCustomBackend);
+  perfetto::TraceConfig perfetto_config;
+  perfetto_config.add_buffers()->set_size_kb(1024);
+  perfetto_config.set_flush_period_ms(10);
+  perfetto_config.add_data_sources()->mutable_config()->set_name(
+      "com.example.mock_data_source");
+  session->Setup(perfetto_config);
+
+  // Wait for two periodic flushes, without any explicit flush request.
+  base::RunLoop wait_for_periodic_flushes;
+  base::RepeatingClosure barrier =
+      base::BarrierClosure(2, wait_for_periodic_flushes.QuitClosure());
+  EXPECT_CALL(*producer, OnFlush())
+      .WillOnce(base::test::RunClosure(barrier))
+      .WillOnce(base::test::RunClosure(barrier))
+      .WillRepeatedly([] {});
+  session->Start();
+  wait_for_periodic_flushes.Run();
+
+  base::RunLoop wait_for_stop;
+  session->SetOnStopCallback([&wait_for_stop] { wait_for_stop.Quit(); });
+  session->Stop();
+  wait_for_stop.Run();
 }
 
 TEST_F(TracingServiceTest, PerfettoClientConsumerLegacyJson) {

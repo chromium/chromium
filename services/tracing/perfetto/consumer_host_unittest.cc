@@ -6,10 +6,12 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/barrier_closure.h"
 #include "base/containers/extend.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
@@ -323,13 +325,33 @@ class ThreadedPerfettoService : public mojom::TracingSessionClient {
         base::BindOnce(
             &ConsumerHost::TracingSession::Flush,
             base::Unretained(consumer_.get()->tracing_session_for_testing()),
-            10000u,
+            base::Seconds(10),
             base::BindOnce(
                 [](base::OnceClosure callback, bool success) {
                   EXPECT_TRUE(success);
                   std::move(callback).Run();
                 },
                 std::move(on_flush_complete))));
+  }
+
+  // Issues two flushes back-to-back, so that the second one is requested while
+  // the first one is still pending.
+  void FlushTwice(base::OnceCallback<void(bool)> first_flush_callback,
+                  base::OnceCallback<void(bool)> second_flush_callback) {
+    EXPECT_CALL(*producer_, OnFlush()).Times(2);
+    task_runner_->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            [](ConsumerHost::TracingSession* session,
+               base::OnceCallback<void(bool)> first_flush_callback,
+               base::OnceCallback<void(bool)> second_flush_callback) {
+              session->Flush(base::Seconds(10),
+                             std::move(first_flush_callback));
+              session->Flush(base::Seconds(10),
+                             std::move(second_flush_callback));
+            },
+            base::Unretained(consumer_.get()->tracing_session_for_testing()),
+            std::move(first_flush_callback), std::move(second_flush_callback)));
   }
 
   void ExpectPid(base::ProcessId pid) {
@@ -378,12 +400,44 @@ class ThreadedPerfettoService : public mojom::TracingSessionClient {
     *tracing_enabled = tracing_enabled_;
   }
 
+  // Flushes the tracing session and returns whether the flush succeeded.
+  bool FlushAndWait() {
+    base::RunLoop wait_for_flush;
+    bool flush_success = false;
+    task_runner_->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &ConsumerHost::TracingSession::Flush,
+            base::Unretained(consumer_.get()->tracing_session_for_testing()),
+            base::TimeDelta(), base::BindLambdaForTesting([&](bool success) {
+              flush_success = success;
+              wait_for_flush.Quit();
+            })));
+    wait_for_flush.Run();
+    return flush_success;
+  }
+
   void ClearConsumer() {
     base::RunLoop wait_loop;
     task_runner_->PostTaskAndReply(
         FROM_HERE, base::BindLambdaForTesting([&]() { consumer_.reset(); }),
         wait_loop.QuitClosure());
     wait_loop.Run();
+  }
+
+  // Flushes over mojo and destroys the consumer from the producer's OnFlush(),
+  // i.e. while the reply to the flush is pending.
+  void DestroyConsumerDuringFlush() {
+    base::RunLoop wait_for_destruction;
+    EXPECT_CALL(*producer_, OnFlush()).WillOnce([&] {
+      consumer_.reset();
+      wait_for_destruction.Quit();
+    });
+    task_runner_->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&] {
+          (*tracing_session_host_)->Flush(base::TimeDelta(), base::DoNothing());
+        }));
+    wait_for_destruction.Run();
   }
 
   PerfettoService* perfetto_service() const { return perfetto_service_.get(); }
@@ -610,6 +664,58 @@ TEST_F(TracingConsumerTest, FlushProducers) {
   wait_for_packets.Run();
 
   EXPECT_EQ(10u, matching_packet_count());
+}
+
+TEST_F(TracingConsumerTest, ConcurrentFlushes) {
+  EnableTracingWithDataSourceName(kDataSourceName);
+
+  threaded_perfetto_service()->CreateProducer();
+  auto writer = threaded_perfetto_service()->CreateTraceWriter(kDataSourceName);
+
+  // Both flushes reach the producer, including the one requested while the
+  // other is pending.
+  base::RunLoop wait_for_flushes;
+  auto barrier = base::BarrierClosure(2, wait_for_flushes.QuitClosure());
+  std::optional<bool> first_flush_success;
+  std::optional<bool> second_flush_success;
+  threaded_perfetto_service()->FlushTwice(
+      base::BindLambdaForTesting([&](bool success) {
+        first_flush_success = success;
+        barrier.Run();
+      }),
+      base::BindLambdaForTesting([&](bool success) {
+        second_flush_success = success;
+        barrier.Run();
+      }));
+  wait_for_flushes.Run();
+
+  EXPECT_EQ(first_flush_success, true);
+  EXPECT_EQ(second_flush_success, true);
+}
+
+TEST_F(TracingConsumerTest, FlushWithoutActivePerfettoSession) {
+  // Perfetto rejects a config with too many buffers, so the tracing session
+  // has no active Perfetto session.
+  perfetto::TraceConfig config = GetDefaultTraceConfig(kDataSourceName);
+  for (int i = 0; i < 128; ++i) {
+    config.add_buffers()->set_size_kb(4);
+  }
+  threaded_perfetto_service()->EnableTracingWithConfig(config);
+
+  // Perfetto drops the flush callback without running it; the flush still
+  // fails instead of never replying.
+  EXPECT_FALSE(threaded_perfetto_service()->FlushAndWait());
+}
+
+TEST_F(TracingConsumerTest, DestroyConsumerWithPendingFlush) {
+  EnableTracingWithDataSourceName(kDataSourceName);
+
+  threaded_perfetto_service()->CreateProducer();
+  auto writer = threaded_perfetto_service()->CreateTraceWriter(kDataSourceName);
+
+  // Destroying the session while the reply to a flush is pending must not drop
+  // the reply callback while its pipe is still open.
+  threaded_perfetto_service()->DestroyConsumerDuringFlush();
 }
 
 TEST_F(TracingConsumerTest, LargeDataSize) {

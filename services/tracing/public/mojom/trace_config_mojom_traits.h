@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "base/time/time.h"
 #include "base/token.h"
 #include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/enum_traits.h"
@@ -160,6 +161,14 @@ class StructTraits<tracing::mojom::TraceConfigDataView, perfetto::TraceConfig> {
 
   static uint32_t duration_ms(const perfetto::TraceConfig& src) {
     return src.duration_ms();
+  }
+
+  static base::TimeDelta flush_period(const perfetto::TraceConfig& src) {
+    return base::Milliseconds(src.flush_period_ms());
+  }
+
+  static base::TimeDelta flush_timeout(const perfetto::TraceConfig& src) {
+    return base::Milliseconds(src.flush_timeout_ms());
   }
 
   static bool write_into_file(const perfetto::TraceConfig& src) {
