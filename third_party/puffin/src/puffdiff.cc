@@ -5,7 +5,9 @@
 #include "puffin/src/include/puffin/puffdiff.h"
 
 #include <inttypes.h>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -23,6 +25,7 @@
 #include "puffin/src/include/puffin/common.h"
 #include "puffin/src/include/puffin/puffer.h"
 #include "puffin/src/include/puffin/puffpatch.h"
+#include "puffin/src/include/puffin/stream.h"
 #include "puffin/src/include/puffin/utils.h"
 #include "puffin/src/logging.h"
 #include "puffin/src/puffin.pb.h"
@@ -101,6 +104,54 @@ bool CreatePatch(const Buffer& raw_patch,
   return true;
 }
 
+// Returns a Zucchini patch writer from `src_puff` to `dst_puff`, or nullptr on
+// failure.
+std::unique_ptr<zucchini::EnsemblePatchWriter> CreateZucchiniPatchWriter(
+    const Buffer& src_puff, const Buffer& dst_puff) {
+  zucchini::ConstBufferView src_bytes(src_puff.data(), src_puff.size());
+  zucchini::ConstBufferView dst_bytes(dst_puff.data(), dst_puff.size());
+  auto patch_writer =
+      std::make_unique<zucchini::EnsemblePatchWriter>(src_bytes, dst_bytes);
+  TEST_AND_RETURN_VALUE(
+      zucchini::GenerateBuffer(src_bytes, dst_bytes, patch_writer.get()) ==
+          zucchini::status::kStatusSuccess,
+      nullptr);
+  return patch_writer;
+}
+
+// TODO(crbug.com/588465553): Refactor `SerializeZucchiniPatch` and
+// `CompressZucchiniPatch` to return `Buffer` by value.
+
+// Serializes `patch_writer` into `zucchini_patch`, or returns false on failure.
+bool SerializeZucchiniPatch(
+    std::unique_ptr<zucchini::EnsemblePatchWriter> patch_writer,
+    Buffer* zucchini_patch) {
+  zucchini_patch->resize(patch_writer->SerializedSize());
+  return patch_writer->SerializeInto(
+      {zucchini_patch->data(), zucchini_patch->size()});
+}
+
+// Compresses `zucchini_patch` with Brotli into `compressed_patch`, or returns
+// false on failure. Pass `zucchini_patch` with `std::move` to free it on
+// return.
+bool CompressZucchiniPatch(Buffer zucchini_patch, Buffer* compressed_patch) {
+  // TODO(197361113) respect the CompressorType parameter for zucchini.
+  return BrotliEncode(zucchini_patch.data(), zucchini_patch.size(),
+                      compressed_patch);
+}
+
+// Reads `stream` and appends any ZIP deflate extents to `deflates`.
+// Returns false on stream I/O failure. Non-ZIP streams succeed with no
+// extents added.
+bool LocateDeflatesInZipStream(const UniqueStreamPtr& stream,
+                               vector<BitExtent>* deflates) {
+  uint64_t stream_size = 0;
+  TEST_AND_RETURN_FALSE(stream->GetSize(&stream_size));
+  Buffer data(stream_size);
+  TEST_AND_RETURN_FALSE(stream->Read(data.data(), data.size()));
+  return LocateDeflatesInZipArchive(data, deflates);
+}
+
 }  // namespace
 
 bool PuffDiff(UniqueStreamPtr src,
@@ -135,40 +186,37 @@ bool PuffDiff(UniqueStreamPtr src,
         return result;
       };
 
-  Buffer src_puff_buffer;
-  Buffer dst_puff_buffer;
+  uint64_t src_puff_size = 0;
+  uint64_t dst_puff_size = 0;
   vector<ByteExtent> src_puffs, dst_puffs;
-  TEST_AND_RETURN_FALSE(puff_deflate_stream(std::move(src), src_deflates,
-                                            &src_puff_buffer, &src_puffs));
-  TEST_AND_RETURN_FALSE(puff_deflate_stream(std::move(dst), dst_deflates,
-                                            &dst_puff_buffer, &dst_puffs));
-  if (patchAlgorithm == PatchAlgorithm::kZucchini) {
-    zucchini::ConstBufferView src_bytes(src_puff_buffer.data(),
-                                        src_puff_buffer.size());
-    zucchini::ConstBufferView dst_bytes(dst_puff_buffer.data(),
-                                        dst_puff_buffer.size());
+  Buffer zucchini_patch_buf;
+  {
+    Buffer src_puff_buffer;
+    Buffer dst_puff_buffer;
+    TEST_AND_RETURN_FALSE(puff_deflate_stream(std::move(src), src_deflates,
+                                              &src_puff_buffer, &src_puffs));
+    TEST_AND_RETURN_FALSE(puff_deflate_stream(std::move(dst), dst_deflates,
+                                              &dst_puff_buffer, &dst_puffs));
+    if (patchAlgorithm != PatchAlgorithm::kZucchini) {
+      return false;
+    }
+    src_puff_size = src_puff_buffer.size();
+    dst_puff_size = dst_puff_buffer.size();
 
-    zucchini::EnsemblePatchWriter patch_writer(src_bytes, dst_bytes);
-    auto status = zucchini::GenerateBuffer(src_bytes, dst_bytes, &patch_writer);
-    TEST_AND_RETURN_FALSE(status == zucchini::status::kStatusSuccess);
-
-    Buffer zucchini_patch_buf(patch_writer.SerializedSize());
-    patch_writer.SerializeInto(
-        {zucchini_patch_buf.data(), zucchini_patch_buf.size()});
-
-    // Use brotli to compress the zucchini patch.
-    // TODO(197361113) respect the CompressorType parameter for zucchini.
-    Buffer compressed_patch;
-    TEST_AND_RETURN_FALSE(BrotliEncode(zucchini_patch_buf.data(),
-                                       zucchini_patch_buf.size(),
-                                       &compressed_patch));
-
-    TEST_AND_RETURN_FALSE(CreatePatch(
-        compressed_patch, src_deflates, dst_deflates, src_puffs, dst_puffs,
-        src_puff_buffer.size(), dst_puff_buffer.size(), patchAlgorithm, patch));
-  } else {
-    return false;
+    auto patch_writer =
+        CreateZucchiniPatchWriter(src_puff_buffer, dst_puff_buffer);
+    TEST_AND_RETURN_FALSE(patch_writer != nullptr);
+    TEST_AND_RETURN_FALSE(
+        SerializeZucchiniPatch(std::move(patch_writer), &zucchini_patch_buf));
   }
+
+  Buffer compressed_patch;
+  TEST_AND_RETURN_FALSE(
+      CompressZucchiniPatch(std::move(zucchini_patch_buf), &compressed_patch));
+
+  TEST_AND_RETURN_FALSE(CreatePatch(
+      compressed_patch, src_deflates, dst_deflates, src_puffs, dst_puffs,
+      src_puff_size, dst_puff_size, patchAlgorithm, patch));
 
   return true;
 }
@@ -213,8 +261,6 @@ Status PuffDiff(const string& src_file_path,
   auto dst_deflates_byte = vector<ByteExtent>();
   auto src_deflates_bit = vector<BitExtent>();
   auto dst_deflates_bit = vector<BitExtent>();
-  auto src_puffs = vector<ByteExtent>();
-  auto dst_puffs = vector<ByteExtent>();
   puffin::UniqueStreamPtr src_stream =
       FileStream::Open(src_file_path, true, false);
   if (!src_stream) {
@@ -227,35 +273,12 @@ Status PuffDiff(const string& src_file_path,
     return Status::P_READ_OPEN_ERROR;
   }
 
-  // Get Src Deflates.
-  uint64_t src_stream_size = 0;
-  if (!src_stream->GetSize(&src_stream_size)) {
+  if (!LocateDeflatesInZipStream(src_stream, &src_deflates_bit) ||
+      !LocateDeflatesInZipStream(dest_stream, &dst_deflates_bit)) {
     src_stream->Close();
     dest_stream->Close();
     return Status::P_STREAM_ERROR;
   }
-  Buffer src_data(src_stream_size);
-  if (!src_stream->Read(src_data.data(), src_data.size())) {
-    src_stream->Close();
-    dest_stream->Close();
-    return Status::P_STREAM_ERROR;
-  }
-  puffin::LocateDeflatesInZipArchive(src_data, &src_deflates_bit);
-
-  // Get Dest Deflates.
-  uint64_t dest_stream_size = 0;
-  if (!dest_stream->GetSize(&dest_stream_size)) {
-    src_stream->Close();
-    dest_stream->Close();
-    return Status::P_STREAM_ERROR;
-  }
-  Buffer dest_data(dest_stream_size);
-  if (!dest_stream->Read(dest_data.data(), dest_data.size())) {
-    src_stream->Close();
-    dest_stream->Close();
-    return Status::P_STREAM_ERROR;
-  }
-  puffin::LocateDeflatesInZipArchive(dest_data, &dst_deflates_bit);
 
   if (src_deflates_bit.empty()) {
     if (!FindDeflateSubBlocks(src_stream, src_deflates_byte,
