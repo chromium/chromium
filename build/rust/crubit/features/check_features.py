@@ -47,11 +47,6 @@ BZL_VARIABLE = 'SUPPORTED_FEATURES'
 # Features from `SUPPORTED_FEATURES` that Chromium knowingly doesn't enable,
 # and the reasons why.
 KNOWN_EXCLUSIONS = {
-    'nonnull_smart_pointers': (
-        'TODO(https://crbug.com/584725061): Enable this feature.  This '
-        'requires adding `nullable.rs` (and `shared_ptr.rs` that it depends '
-        'on) to `cc_std` in `//build/rust/crubit/BUILD.gn`.'
-    ),
     'proto_references': (
         'This feature only affects C++ protobuf types, and Chromium '
         'doesn\'t use Crubit\'s protobuf integration.'

@@ -46,24 +46,30 @@ fn test_optional_field() {
 
 #[gtest(RustApiFromCppStd, UniquePtr)]
 fn test_unique_ptr() {
-    use ::cpp_std::unique_ptr;
+    use ::cpp_std::{unique_ptr, Nullable, OptionLike};
     use ::std_types::{CreateUniquePtr, GetValueFromUniquePtr};
 
     // `std::unique_ptr<int>` uses a layout-compatible type from `cpp_std`.
-    let ptr: unique_ptr<i32> = CreateUniquePtr(123);
+    // C++ smart pointers that are not annotated as non-null may be null, so
+    // they are wrapped in `Nullable` (see the `nonnull_smart_pointers` Crubit
+    // feature).  `OptionLike::into_option` converts `Nullable<unique_ptr<T>>`
+    // into `Option<unique_ptr<T>>`, and `From` converts `unique_ptr<T>` into
+    // `Nullable<unique_ptr<T>>`.
+    let ptr: Nullable<unique_ptr<i32>> = CreateUniquePtr(123);
+    let ptr: unique_ptr<i32> = ptr.into_option().unwrap();
     assert_eq!(*ptr, 123);
-    assert_eq!(GetValueFromUniquePtr(ptr), 123);
+    assert_eq!(GetValueFromUniquePtr(ptr.into()), 123);
 
     // Ownership can move between C++ and Rust.  (Both sides allocate and free
     // through C++ `operator new` and `operator delete`, because Rust code uses
     // `cpp_std::Allocator`.)
     //
     // Memory allocated by C++ can be freed by Rust.
-    let boxed = unique_ptr::into_box(CreateUniquePtr(456));
+    let boxed = unique_ptr::into_box(CreateUniquePtr(456).into_option().unwrap());
     assert_eq!(*boxed, 456);
 
     // Memory allocated by Rust can be freed by C++.
-    assert_eq!(GetValueFromUniquePtr(unique_ptr::new(789)), 789);
+    assert_eq!(GetValueFromUniquePtr(unique_ptr::new(789).into()), 789);
 }
 
 #[gtest(RustApiFromCppStd, Vector)]

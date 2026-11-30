@@ -207,7 +207,9 @@ if (enable_rust_api_from_cpp) {
         sources = [
           "${crubit_src_dir}/support/cc_std_impl/allocator.rs",
           "${crubit_src_dir}/support/cc_std_impl/non_null.rs",
+          "${crubit_src_dir}/support/cc_std_impl/nullable.rs",
           "${crubit_src_dir}/support/cc_std_impl/optional.rs",
+          "${crubit_src_dir}/support/cc_std_impl/shared_ptr.rs",
           "${crubit_src_dir}/support/cc_std_impl/string.rs",
           "${crubit_src_dir}/support/cc_std_impl/string_view.rs",
           "${crubit_src_dir}/support/cc_std_impl/unique_ptr.rs",

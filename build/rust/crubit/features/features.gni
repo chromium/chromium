@@ -65,6 +65,14 @@ crubit_globally_enabled_features = [
   # `const T*`).
   "iterator_item_references",
 
+  # `nonnull_smart_pointers` makes Crubit treat C++ smart pointers (e.g.
+  # `std::unique_ptr<T>`) as nullable, unless they are annotated as non-null.
+  # `rust_api_from_cpp` represents nullable smart pointers as
+  # `cc_std::std::Nullable<...>` (e.g. `Nullable<unique_ptr<T>>`), and
+  # `cpp_api_from_rust` represents bare Rust smart pointers (e.g.
+  # `cc_std::std::unique_ptr<T>`) as `_Nonnull` C++ smart pointers.
+  "nonnull_smart_pointers",
+
   # `reserve_standard_macros` makes Crubit avoid generating C++ identifiers
   # that clash with standard C/C++ macros (e.g. `stdin` or `assert`).
   "reserve_standard_macros",
