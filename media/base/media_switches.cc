@@ -578,7 +578,7 @@ const base::FeatureParam<std::string> kMediaFoundationClearKeyCdmPathForTesting{
 // When enabled, URLProvisionFetcher is hardened against SSRF and OOM by
 // restricting requests and redirects to HTTPS POST, and enforcing a maximum
 // response size.
-BASE_FEATURE(kHardenUrlProvisionFetcher, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kHardenUrlProvisionFetcher, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Prevents UrlProvisionFetcher from making a provisioning request. If
 // specified, any provisioning request made will not be sent to the provisioning
