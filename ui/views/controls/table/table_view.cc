@@ -47,6 +47,7 @@
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/accessibility/ax_virtual_view.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/background.h"
 #include "ui/views/controls/focus_ring.h"
 #include "ui/views/controls/highlight_path_generator.h"
 #include "ui/views/controls/scroll_view.h"
@@ -2674,6 +2675,8 @@ AXVirtualView* TableView::GetVirtualAccessibilityCell(
 void TableView::SetHeaderStyle(const TableHeaderStyle& style) {
   header_style_ = style;
   if (header_) {
+    header_->SetBackground(
+        views::CreateSolidBackground(header_->GetBackgroundColorId()));
     UpdateVisibleColumnSizes();
     PreferredSizeChanged();
     SchedulePaint();

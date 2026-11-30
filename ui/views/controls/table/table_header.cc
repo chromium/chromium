@@ -133,6 +133,7 @@ TableHeader::TableHeader(base::WeakPtr<TableView> table)
   HighlightPathGenerator::Install(
       this, std::make_unique<TableHeader::HighlightPathGenerator>());
   InstallFocusRing();
+  SetBackground(CreateSolidBackground(GetBackgroundColorId()));
 }
 
 TableHeader::~TableHeader() = default;
@@ -398,16 +399,6 @@ void TableHeader::OnGestureEvent(ui::GestureEvent* event) {
       return;
   }
   event->SetHandled();
-}
-
-void TableHeader::OnThemeChanged() {
-  View::OnThemeChanged();
-
-  // Note: If custom background tokens are set, then it's the custom token's
-  // responsibility to ensure platform specific colors are set in the
-  // appropriate mixers.
-  SetBackground(CreateSolidBackground(
-      GetColorProvider()->GetColor(GetBackgroundColorId())));
 }
 
 void TableHeader::ResizeColumnViaKeyboard(
