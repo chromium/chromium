@@ -53,6 +53,7 @@
 #include "ui/events/event_processor.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/keycodes/dom/dom_code.h"
+#include "ui/events/keycodes/dom/dom_key.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/events/test/keyboard_layout.h"
 #include "ui/gfx/canvas.h"
@@ -3089,6 +3090,30 @@ TEST_F(TextfieldTest, CutCopyPasteWithEditCommand) {
   SendKeyEvent(ui::VKEY_X, false, true);     // Cut it.
   EXPECT_EQ(u"oo", textfield_->GetText());
 }
+
+// Dedicated Cut/Copy/Paste keys (e.g. XF86Paste on Linux) have no
+// KeyboardCode and are identified only by their DomKey. Mac keyboards have no
+// such keys, and native Mac key events don't carry a DomKey through here.
+#if !BUILDFLAG(IS_MAC)
+TEST_F(TextfieldTest, CutCopyPasteWithDedicatedKeys) {
+  InitTextfield();
+  const auto send_key = [&](ui::DomCode code, ui::DomKey key) {
+    ui::KeyEvent event(ui::EventType::kKeyPressed, ui::VKEY_UNKNOWN, code,
+                       ui::EF_NONE, key, ui::EventTimeForNow());
+    input_method()->DispatchKeyEvent(&event);
+  };
+
+  textfield_->SetText(u"abc");
+  textfield_->SelectAll(false);
+  send_key(ui::DomCode::COPY, ui::DomKey::COPY);
+  EXPECT_EQ(u"abc", GetClipboardText(ui::ClipboardBuffer::kCopyPaste));
+  send_key(ui::DomCode::CUT, ui::DomKey::CUT);
+  EXPECT_EQ(u"", textfield_->GetText());
+  send_key(ui::DomCode::PASTE, ui::DomKey::PASTE);
+  send_key(ui::DomCode::PASTE, ui::DomKey::PASTE);
+  EXPECT_EQ(u"abcabc", textfield_->GetText());
+}
+#endif  // !BUILDFLAG(IS_MAC)
 
 TEST_F(TextfieldTest, SelectWordFromEmptySelection) {
   InitTextfield();

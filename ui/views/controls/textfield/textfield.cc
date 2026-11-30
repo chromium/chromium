@@ -52,6 +52,7 @@
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/gesture_event_details.h"
+#include "ui/events/keycodes/dom/dom_key.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/insets.h"
@@ -2609,6 +2610,20 @@ ui::TextEditCommand Textfield::GetCommandForKeyEvent(
 #endif
   const bool control = event.IsControlDown() || event.IsCommandDown();
   const bool alt = event.IsAltDown() || event.IsAltGrDown();
+
+  // Dedicated Cut, Copy and Paste keys (e.g. XF86Cut, XF86Copy and XF86Paste
+  // on Linux) have no KeyboardCode, so match them by DomKey.
+  switch (event.GetDomKey()) {
+    case ui::DomKey::CUT:
+      return ui::TextEditCommand::CUT;
+    case ui::DomKey::COPY:
+      return ui::TextEditCommand::COPY;
+    case ui::DomKey::PASTE:
+      return ui::TextEditCommand::PASTE;
+    default:
+      break;
+  }
+
   switch (event.key_code()) {
     case ui::VKEY_Z:
       if (control && !shift && !alt) {
