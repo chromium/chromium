@@ -31,15 +31,12 @@
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
-#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gmock/include/gmock/gmock.h"
-#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
-#import "ui/base/l10n/l10n_util.h"
 
 class GeminiFirstRunMediatorTest : public PlatformTest {
  public:
@@ -152,31 +149,6 @@ TEST_F(GeminiFirstRunMediatorTest, FirstRunConfiguration_Lightweight) {
               testing::ElementsAre(GeminiFirstRunStepIdentifier::kLightweight));
   EXPECT_TRUE([mediator_
       shouldShowBrandingHeaderForFirstRunType:GeminiFirstRunType::kNewUser]);
-}
-
-// Tests that the mediator returns the appropriate lightweight promo title
-// for each variant.
-TEST_F(GeminiFirstRunMediatorTest, LightweightPromoTitle_Variants) {
-  const struct TestCase {
-    std::string experiment_param;
-    int expected_title_id;
-  } kTestCases[] = {
-      {kGeminiFREExperimentParamLightweightConvenience,
-       IDS_IOS_BWG_LIGHTWEIGHT_PROMO_CONVENIENCE_TITLE},
-      {kGeminiFREExperimentParamLightweightPageSharing,
-       IDS_IOS_BWG_LIGHTWEIGHT_PROMO_PAGE_SHARING_TITLE},
-      {kGeminiFREExperimentParamLightweightDiverse,
-       IDS_IOS_BWG_LIGHTWEIGHT_PROMO_DIVERSE_TITLE},
-  };
-
-  for (const auto& test_case : kTestCases) {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeatureWithParameters(
-        kGeminiFREExperiment,
-        {{kGeminiFREExperimentParam, test_case.experiment_param}});
-    EXPECT_NSEQ([mediator_ lightweightPromoTitle],
-                l10n_util::GetNSString(test_case.expected_title_id));
-  }
 }
 
 // Tests that consenting to Live Gemini updates both the Live consent pref and

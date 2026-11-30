@@ -193,12 +193,10 @@ TEST_F(ActorFeaturesTest, IsGeminiLuminousEnabled_FeatureFlagDisabled) {
 }
 
 TEST_F(ActorFeaturesTest, GeminiFREExperimentVariants) {
-  // Enabled by default with Lightweight Convenience.
+  // Enabled by default with Lightweight.
   EXPECT_TRUE(IsGeminiFREExperimentEnabled());
   EXPECT_FALSE(IsGeminiVisualRichFREEnabled());
   EXPECT_TRUE(IsGeminiLightweightFREEnabled());
-  EXPECT_EQ(GetGeminiLightweightFREVariant(),
-            GeminiLightweightFREVariant::kConvenience);
 
   // Explicitly disabled.
   {
@@ -209,15 +207,13 @@ TEST_F(ActorFeaturesTest, GeminiFREExperimentVariants) {
     EXPECT_FALSE(IsGeminiLightweightFREEnabled());
   }
 
-  // Enabled with no parameters defaults to Lightweight Convenience.
+  // Enabled with no parameters defaults to Lightweight.
   {
     base::test::ScopedFeatureList scoped_feature_list;
     scoped_feature_list.InitAndEnableFeature(kGeminiFREExperiment);
     EXPECT_TRUE(IsGeminiFREExperimentEnabled());
     EXPECT_FALSE(IsGeminiVisualRichFREEnabled());
     EXPECT_TRUE(IsGeminiLightweightFREEnabled());
-    EXPECT_EQ(GetGeminiLightweightFREVariant(),
-              GeminiLightweightFREVariant::kConvenience);
   }
 
   // Enabled with explicit "visual-rich" parameter.
@@ -243,38 +239,18 @@ TEST_F(ActorFeaturesTest, GeminiFREExperimentVariants) {
     EXPECT_TRUE(IsGeminiFREExperimentEnabled());
     EXPECT_FALSE(IsGeminiVisualRichFREEnabled());
     EXPECT_TRUE(IsGeminiLightweightFREEnabled());
-    EXPECT_EQ(GetGeminiLightweightFREVariant(),
-              GeminiLightweightFREVariant::kConvenience);
   }
 
-  // Enabled with "lightweight-page-sharing" parameter.
+  // Enabled with an unrecognized/legacy parameter defaults to Lightweight.
   {
     base::test::ScopedFeatureList scoped_feature_list;
     base::FieldTrialParams params;
-    params[kGeminiFREExperimentParam] =
-        kGeminiFREExperimentParamLightweightPageSharing;
+    params[kGeminiFREExperimentParam] = "unknown-variant";
     scoped_feature_list.InitAndEnableFeatureWithParameters(kGeminiFREExperiment,
                                                            params);
     EXPECT_TRUE(IsGeminiFREExperimentEnabled());
     EXPECT_FALSE(IsGeminiVisualRichFREEnabled());
     EXPECT_TRUE(IsGeminiLightweightFREEnabled());
-    EXPECT_EQ(GetGeminiLightweightFREVariant(),
-              GeminiLightweightFREVariant::kPageSharing);
-  }
-
-  // Enabled with "lightweight-diverse" parameter.
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    base::FieldTrialParams params;
-    params[kGeminiFREExperimentParam] =
-        kGeminiFREExperimentParamLightweightDiverse;
-    scoped_feature_list.InitAndEnableFeatureWithParameters(kGeminiFREExperiment,
-                                                           params);
-    EXPECT_TRUE(IsGeminiFREExperimentEnabled());
-    EXPECT_FALSE(IsGeminiVisualRichFREEnabled());
-    EXPECT_TRUE(IsGeminiLightweightFREEnabled());
-    EXPECT_EQ(GetGeminiLightweightFREVariant(),
-              GeminiLightweightFREVariant::kDiverse);
   }
 }
 

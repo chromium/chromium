@@ -12,6 +12,7 @@
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_configuration.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -65,6 +66,18 @@ TEST_F(GeminiLightweightViewControllerTest, TestInitialization) {
   EXPECT_TRUE(view_controller_.view);
   EXPECT_EQ(view_controller_.stepIdentifier,
             GeminiFirstRunStepIdentifier::kLightweight);
+
+  // Match against `accessibilityLabel` because branded builds replace "Gemini"
+  // in `attributedText` with an inline `NSTextAttachment`.
+  NSString* expected_title =
+      l10n_util::GetNSString(IDS_IOS_BWG_LIGHTWEIGHT_PROMO_CONVENIENCE_TITLE);
+  UILabel* title_label = chrome_test_util::FindViewWithPredicate<UILabel>(
+      view_controller_.view, ^BOOL(UIView* candidate) {
+        return [candidate.accessibilityLabel isEqualToString:expected_title];
+      });
+  ASSERT_NE(nil, title_label);
+  EXPECT_GT(title_label.attributedText.length, 0u);
+  EXPECT_TRUE(title_label.accessibilityTraits & UIAccessibilityTraitHeader);
 }
 
 // Tests initialization with a managed account.

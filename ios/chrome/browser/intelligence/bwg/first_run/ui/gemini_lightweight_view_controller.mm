@@ -203,7 +203,8 @@ const CGFloat kMediumSpacing = 20.0;
       PreferredFontForTextStyle(UIFontTextStyleTitle1, UIFontWeightBold);
   mainTitleLabel.font = labelFont;
 
-  NSString* mainTitleString = [self.mutator lightweightPromoTitle];
+  NSString* mainTitleString =
+      l10n_util::GetNSString(IDS_IOS_BWG_LIGHTWEIGHT_PROMO_CONVENIENCE_TITLE);
   mainTitleLabel.attributedText =
       [GeminiUIUtils attributedStringWithGradientGeminiForTitle:mainTitleString
                                                            font:labelFont];

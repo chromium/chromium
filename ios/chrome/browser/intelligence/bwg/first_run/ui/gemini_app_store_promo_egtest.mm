@@ -53,20 +53,12 @@ id<GREYMatcher> AnyVisualRichSlideTitle() {
 }
 
 // Matcher for the title in the lightweight FRE.
-id<GREYMatcher> LightweightFRETitle(int string_id) {
-  NSString* expectedTitle = l10n_util::GetNSString(string_id);
-  return grey_allOf(grey_accessibilityLabel(expectedTitle),
+id<GREYMatcher> LightweightFRETitle() {
+  NSString* expected_title =
+      l10n_util::GetNSString(IDS_IOS_BWG_LIGHTWEIGHT_PROMO_CONVENIENCE_TITLE);
+  return grey_allOf(grey_accessibilityLabel(expected_title),
                     grey_accessibilityTrait(UIAccessibilityTraitHeader),
                     grey_sufficientlyVisible(), nil);
-}
-
-// Matcher for any lightweight FRE title.
-id<GREYMatcher> AnyLightweightFRETitle() {
-  return grey_anyOf(
-      LightweightFRETitle(IDS_IOS_BWG_LIGHTWEIGHT_PROMO_PAGE_SHARING_TITLE),
-      LightweightFRETitle(IDS_IOS_BWG_LIGHTWEIGHT_PROMO_DIVERSE_TITLE),
-      LightweightFRETitle(IDS_IOS_BWG_LIGHTWEIGHT_PROMO_CONVENIENCE_TITLE),
-      nil);
 }
 
 // Matcher for the main title header in the Gemini promo or FRE.
@@ -76,7 +68,7 @@ id<GREYMatcher> GeminiPromoMainTitle() {
                      l10n_util::GetNSString(IDS_IOS_BWG_PROMO_MAIN_TITLE)),
                  grey_accessibilityTrait(UIAccessibilityTraitHeader), nil);
   return grey_anyOf(legacyOrRefactoredTitle, AnyVisualRichSlideTitle(),
-                    AnyLightweightFRETitle(), nil);
+                    LightweightFRETitle(), nil);
 }
 
 // Helper to retrieve the XCUIApplication instance.

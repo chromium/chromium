@@ -1003,10 +1003,6 @@ const char kGeminiFREExperimentParam[] = "variant";
 const char kGeminiFREExperimentParamVisualRich[] = "visual-rich";
 const char kGeminiFREExperimentParamLightweightConvenience[] =
     "lightweight-convenience";
-const char kGeminiFREExperimentParamLightweightPageSharing[] =
-    "lightweight-page-sharing";
-const char kGeminiFREExperimentParamLightweightDiverse[] =
-    "lightweight-diverse";
 
 BASE_FEATURE(kGeminiFREExperiment, base::FEATURE_ENABLED_BY_DEFAULT);
 
@@ -1024,27 +1020,7 @@ bool IsGeminiVisualRichFREEnabled() {
 }
 
 bool IsGeminiLightweightFREEnabled() {
-  if (!base::FeatureList::IsEnabled(kGeminiFREExperiment)) {
-    return false;
-  }
-  std::string variant = base::GetFieldTrialParamValueByFeature(
-      kGeminiFREExperiment, kGeminiFREExperimentParam);
-  return variant.empty() ||
-         variant == kGeminiFREExperimentParamLightweightConvenience ||
-         variant == kGeminiFREExperimentParamLightweightPageSharing ||
-         variant == kGeminiFREExperimentParamLightweightDiverse;
-}
-
-GeminiLightweightFREVariant GetGeminiLightweightFREVariant() {
-  std::string variant = base::GetFieldTrialParamValueByFeature(
-      kGeminiFREExperiment, kGeminiFREExperimentParam);
-  if (variant == kGeminiFREExperimentParamLightweightPageSharing) {
-    return GeminiLightweightFREVariant::kPageSharing;
-  }
-  if (variant == kGeminiFREExperimentParamLightweightDiverse) {
-    return GeminiLightweightFREVariant::kDiverse;
-  }
-  return GeminiLightweightFREVariant::kConvenience;
+  return IsGeminiFREExperimentEnabled() && !IsGeminiVisualRichFREEnabled();
 }
 
 // Meant for experiments only.

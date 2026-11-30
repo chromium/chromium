@@ -920,20 +920,10 @@ constexpr FeatureEntry::FeatureParam
     kGeminiFREExperimentLightweightConvenience[] = {
         {kGeminiFREExperimentParam,
          kGeminiFREExperimentParamLightweightConvenience}};
-constexpr FeatureEntry::FeatureParam
-    kGeminiFREExperimentLightweightPageSharing[] = {
-        {kGeminiFREExperimentParam,
-         kGeminiFREExperimentParamLightweightPageSharing}};
-constexpr FeatureEntry::FeatureParam kGeminiFREExperimentLightweightDiverse[] =
-    {{kGeminiFREExperimentParam, kGeminiFREExperimentParamLightweightDiverse}};
 
 constexpr FeatureEntry::FeatureVariation kGeminiFREExperimentVariations[] = {
     {"Visual Rich", kGeminiFREExperimentVisualRich, nullptr},
-    {"Lightweight (Convenience)", kGeminiFREExperimentLightweightConvenience,
-     nullptr},
-    {"Lightweight (Page Sharing)", kGeminiFREExperimentLightweightPageSharing,
-     nullptr},
-    {"Lightweight (Diverse)", kGeminiFREExperimentLightweightDiverse, nullptr},
+    {"Lightweight", kGeminiFREExperimentLightweightConvenience, nullptr},
 };
 
 constexpr FeatureEntry::FeatureParam
