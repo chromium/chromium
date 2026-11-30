@@ -11887,21 +11887,6 @@
             ]
         }
     ],
-    "IOSLensOmnientShaderV2": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "LensOmnientShaderV2Enabled"
-                    ]
-                }
-            ]
-        }
-    ],
     "IOSLensOnIPad": [
         {
             "platforms": [

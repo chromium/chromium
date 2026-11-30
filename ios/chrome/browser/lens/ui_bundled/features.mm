@@ -17,7 +17,7 @@ BASE_FEATURE(kLensInitialLvfZoomLevel90Percent,
 
 BASE_FEATURE(kLensTripleCameraEnabled, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kLensOmnientShaderV2Enabled, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kLensOmnientShaderV2Enabled, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kLensStreamServiceWebChannelTransportEnabled,
              base::FEATURE_DISABLED_BY_DEFAULT);
