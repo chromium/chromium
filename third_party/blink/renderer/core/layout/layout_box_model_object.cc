@@ -445,10 +445,6 @@ bool LayoutBoxModelObject::ShouldBeHandledAsInline(
   if (style.IsInBlockifyingDisplay()) {
     return false;
   }
-  if ((style.HasOutOfFlowPosition() || style.IsFloating()) &&
-      RuntimeEnabledFeatures::LayoutNoInlineForOutOfFlowOrFloatingEnabled()) {
-    return false;
-  }
   if (style.IsDisplayInlineType()) {
     return true;
   }
@@ -483,8 +479,6 @@ void LayoutBoxModelObject::UpdateFromStyle() {
   SetHasBoxDecorationBackground(style.HasBoxDecorationBackground());
   SetInline(ShouldBeHandledAsInline(style));
   SetPositionState(ToPositionedState(style.GetPosition()));
-  CHECK(!IsInline() || !IsOutOfFlowPositioned() ||
-        !RuntimeEnabledFeatures::LayoutNoInlineForOutOfFlowOrFloatingEnabled());
   SetIsHorizontalWritingMode(style.IsHorizontalWritingMode());
 
   const bool is_fixed_container = ComputeIsFixedContainer(style);
