@@ -63,6 +63,23 @@ using ::testing::Not;
 using ::testing::SizeIs;
 using ::testing::VariantWith;
 
+MATCHER_P(HasAutoTodosFetchMode, expected_mode, "") {
+  if (arg.GetTypeName() !=
+      personal_context::proto::AutoTodosRequest::default_instance()
+          .GetTypeName()) {
+    *result_listener << "unexpected proto type: " << arg.GetTypeName();
+    return false;
+  }
+  const auto& request =
+      static_cast<const personal_context::proto::AutoTodosRequest&>(arg);
+  if (request.fetch_mode() != expected_mode) {
+    *result_listener << "whose fetch_mode is "
+                     << static_cast<int>(request.fetch_mode());
+    return false;
+  }
+  return true;
+}
+
 class MockLaunchpadServiceObserver : public LaunchpadService::Observer {
  public:
   MOCK_METHOD(void,
@@ -121,8 +138,11 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_ServiceSuccess) {
 
   EXPECT_CALL(
       mock_personal_context_service_,
-      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
-                   _, _, _))
+      FetchContext(
+          personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+          HasAutoTodosFetchMode(personal_context::proto::AutoTodosRequest::
+                                    FETCH_MODE_FORCE_REGENERATE),
+          _, _))
       .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
           base::ok(std::move(any_response)))));
 
@@ -206,8 +226,11 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_FiltersEmptyIdAndInvalidUrls) {
 
   EXPECT_CALL(
       mock_personal_context_service_,
-      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
-                   _, _, _))
+      FetchContext(
+          personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+          HasAutoTodosFetchMode(personal_context::proto::AutoTodosRequest::
+                                    FETCH_MODE_FORCE_REGENERATE),
+          _, _))
       .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
           base::ok(std::move(any_response)))));
 
@@ -251,8 +274,11 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_ReplacesPreviouslyCachedTasks) {
 
   EXPECT_CALL(
       mock_personal_context_service_,
-      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
-                   _, _, _))
+      FetchContext(
+          personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+          HasAutoTodosFetchMode(personal_context::proto::AutoTodosRequest::
+                                    FETCH_MODE_FORCE_REGENERATE),
+          _, _))
       .WillOnce(RunOnceCallback<3>(
           personal_context::FetchContextResult(base::ok(std::move(first_any)))))
       .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
@@ -364,8 +390,11 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_ParseError) {
 
   EXPECT_CALL(
       mock_personal_context_service_,
-      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
-                   _, _, _))
+      FetchContext(
+          personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+          HasAutoTodosFetchMode(personal_context::proto::AutoTodosRequest::
+                                    FETCH_MODE_FORCE_REGENERATE),
+          _, _))
       .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
           base::ok(std::move(any_response)))));
 

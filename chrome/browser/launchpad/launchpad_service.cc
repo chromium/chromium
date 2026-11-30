@@ -163,6 +163,8 @@ void LaunchpadService::GenerateTasks(GenerateTasksCallback callback) {
                     generation_metadata_);
 
   personal_context::proto::AutoTodosRequest request_metadata;
+  request_metadata.set_fetch_mode(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE);
   personal_context_service_->FetchContext(
       personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
       request_metadata, /*options=*/{},
