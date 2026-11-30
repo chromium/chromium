@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<style>
+a {
+  transition: fill 1s, stroke 1s, caret-color 1s, -webkit-text-stroke-color 1s;
+}
+a:link {
+  fill: blue;
+  stroke: blue;
+  caret-color: blue;
+  -webkit-text-stroke-color: blue;
+}
+#container {
+  fill: lime;
+  stroke: lime;
+  caret-color: lime;
+  -webkit-text-stroke-color: lime;
+}
+#container.changed {
+  fill: cyan;
+  stroke: cyan;
+  caret-color: cyan;
+  -webkit-text-stroke-color: cyan;
+}
+#visited {
+  z-index: 1;
+}
+#unvisited {
+  z-index: 2;
+}
+</style>
+<div id="container">
+  <a id="visited" href="">visited link</a>
+  <a id="unvisited" href="http://madeup.site.com">unvisited link</a>
+</div>
+<script>
+test(() => {
+  assert_equals(document.getAnimations().length, 0);
+  document.getElementById('container').className = 'changed';
+  const visited = document.getElementById('visited').getAnimations().length;
+  const unvisited =
+      document.getElementById('unvisited').getAnimations().length;
+  assert_equals(unvisited, visited,
+                'visited and unvisited links should start the same transitions');
+  assert_equals(visited, 4);
+}, 'Changing inherited values on the parent of a link does not leak visited ' +
+   'state via transitions');
+</script>
