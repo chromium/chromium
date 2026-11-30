@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/scoped_environment_variable_override.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_switcher/browser_switcher_prefs.h"
@@ -308,7 +309,7 @@ TEST_F(AlternativeBrowserDriverTest, CreateCommandLineContainsUrl) {
 
 #if BUILDFLAG(IS_POSIX)
 TEST_F(AlternativeBrowserDriverTest, CreateCommandLineExpandsTilde) {
-  setenv("HOME", "/home/foobar", true);
+  base::ScopedEnvironmentVariableOverride home_override("HOME", "/home/foobar");
 
   SetBrowserPath("/usr/bin/true");
   auto params = UTF8VectorToValueList({"~/file.txt", "/tmp/backup.txt~"});
@@ -323,10 +324,10 @@ TEST_F(AlternativeBrowserDriverTest, CreateCommandLineExpandsTilde) {
 }
 
 TEST_F(AlternativeBrowserDriverTest, CreateCommandLineExpandsEnvVars) {
-  setenv("A", "AAA", true);
-  setenv("B", "BBB", true);
-  setenv("CC", "CCC", true);
-  setenv("D", "DDD", true);
+  base::ScopedEnvironmentVariableOverride a_override("A", "AAA");
+  base::ScopedEnvironmentVariableOverride b_override("B", "BBB");
+  base::ScopedEnvironmentVariableOverride cc_override("CC", "CCC");
+  base::ScopedEnvironmentVariableOverride d_override("D", "DDD");
 
   SetBrowserPath("/usr/bin/true");
   auto params = UTF8VectorToValueList(
@@ -344,8 +345,8 @@ TEST_F(AlternativeBrowserDriverTest, CreateCommandLineExpandsEnvVars) {
 }
 
 TEST_F(AlternativeBrowserDriverTest, CreateCommandLineDoesntExpandUrlContent) {
-  setenv("A", "AAA", true);
-  setenv("B", "BBB", true);
+  base::ScopedEnvironmentVariableOverride a_override("A", "AAA");
+  base::ScopedEnvironmentVariableOverride b_override("B", "BBB");
 
   SetBrowserPath("/usr/bin/true");
   auto cmd_line = driver()->CreateCommandLine(GURL("http://evil.com/$A${B}"));
