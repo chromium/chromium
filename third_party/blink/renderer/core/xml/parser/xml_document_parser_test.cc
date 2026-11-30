@@ -8,6 +8,7 @@
 #include <libxml/encoding.h>
 #include <libxml/parser.h>
 #include <libxml/tree.h>
+#include <libxml/uri.h>
 #include <libxml/xmlmemory.h>
 #include <libxslt/transform.h>
 #include <libxslt/xsltInternals.h>
@@ -651,6 +652,58 @@ TEST(XMLDocumentParserTest, XsltTextCoalescingEmptyNode) {
   xsltFreeTransformContext(ctxt);
   xmlFreeDoc(source_doc);
   xsltFreeStylesheet(sheet);
+}
+
+TEST(XMLDocumentParserTest, URIEscapeStrClampedCapacityHeadroom) {
+  // Verify normal URI escaping behavior.
+  xmlChar* small =
+      xmlURIEscapeStr(BAD_CAST "http://example.com/a b", BAD_CAST ":/");
+  ASSERT_NE(small, nullptr);
+  EXPECT_STREQ(reinterpret_cast<const char*>(small),
+               "http://example.com/a%20b");
+  xmlFree(small);
+
+  // With maxItems = 100, construct an input of length 46 (initial capacity
+  // 46 + 20 = 66) whose growth sequence 66 -> 99 clamps to 100 when output
+  // offset reaches 97, leaving insufficient headroom (100 - 97 <= 3) for a
+  // 3-byte percent-escape plus NUL terminator.
+  constexpr int kMaxItems = 100;
+  constexpr size_t kUnescapedCount = 19;
+  constexpr size_t kEscapedCount = 26;
+  std::string input(kUnescapedCount + kEscapedCount, ' ');
+  std::fill_n(input.begin(), kUnescapedCount, 'a');
+
+  // Length 45 (19 'a' + 26 ' ') fits in capacity 99 (97 bytes + NUL).
+  xmlChar* ok = xmlURIEscapeStrWithMaxItemsForTesting(
+      reinterpret_cast<const xmlChar*>(input.c_str()), nullptr, kMaxItems);
+  ASSERT_NE(ok, nullptr);
+  xmlFree(ok);
+
+  // Adding one more character triggers reallocation at out == 97, where
+  // xmlGrowCapacity(99, 1, 1, 100) clamps to 100 and 100 - 97 <= 3 fails.
+  input.push_back('a');
+  xmlChar* escaped = xmlURIEscapeStrWithMaxItemsForTesting(
+      reinterpret_cast<const xmlChar*>(input.c_str()), nullptr, kMaxItems);
+  EXPECT_EQ(escaped, nullptr);
+  if (escaped) {
+    xmlFree(escaped);
+  }
+
+  // Verify that an initial string length of maxItems - 20 succeeds, while
+  // maxItems - 20 + 1 is rejected before allocation.
+  input.assign(kMaxItems - 20, 'a');
+  ok = xmlURIEscapeStrWithMaxItemsForTesting(
+      reinterpret_cast<const xmlChar*>(input.c_str()), nullptr, kMaxItems);
+  ASSERT_NE(ok, nullptr);
+  xmlFree(ok);
+
+  input.push_back('a');
+  escaped = xmlURIEscapeStrWithMaxItemsForTesting(
+      reinterpret_cast<const xmlChar*>(input.c_str()), nullptr, kMaxItems);
+  EXPECT_EQ(escaped, nullptr);
+  if (escaped) {
+    xmlFree(escaped);
+  }
 }
 
 }  // namespace blink

@@ -1633,33 +1633,36 @@ xmlURIUnescapeString(const char *str, int len, char *target) {
  * @param list  exception list string of chars not to escape
  * @returns a new escaped string or NULL in case of error.
  */
-xmlChar *
-xmlURIEscapeStr(const xmlChar *str, const xmlChar *list) {
+static xmlChar *
+xmlURIEscapeStrInternal(const xmlChar *str, const xmlChar *list, int maxItems) {
     xmlChar *ret, ch;
     const xmlChar *in;
     int len, out;
+
+#define URI_PADDING     20
+#define URI_ESCAPE_LEN  3       /* '%XX' */
 
     if (str == NULL)
 	return(NULL);
     if (str[0] == 0)
 	return(xmlStrdup(str));
     len = xmlStrlen(str);
-    if (len == 0)
+    if ((len == 0) || (len > maxItems - URI_PADDING))
         return(NULL);
 
-    len += 20;
+    len += URI_PADDING;
     ret = xmlMalloc(len);
     if (ret == NULL)
 	return(NULL);
     in = (const xmlChar *) str;
     out = 0;
     while(*in != 0) {
-	if (len - out <= 3) {
+	if (len - out <= URI_ESCAPE_LEN) {
             xmlChar *temp;
             int newSize;
 
-            newSize = xmlGrowCapacity(len, 1, 1, XML_MAX_ITEMS);
-            if (newSize < 0) {
+            newSize = xmlGrowCapacity(len, 1, 1, maxItems);
+            if ((newSize < 0) || (newSize - out <= URI_ESCAPE_LEN)) {
 		xmlFree(ret);
                 return(NULL);
             }
@@ -1695,6 +1698,21 @@ xmlURIEscapeStr(const xmlChar *str, const xmlChar *list) {
     }
     ret[out] = 0;
     return(ret);
+
+#undef URI_ESCAPE_LEN
+#undef URI_PADDING
+}
+
+xmlChar *
+xmlURIEscapeStr(const xmlChar *str, const xmlChar *list) {
+    return xmlURIEscapeStrInternal(str, list, XML_MAX_ITEMS);
+}
+
+xmlChar *
+xmlURIEscapeStrWithMaxItemsForTesting(const xmlChar *str,
+                                      const xmlChar *list,
+                                      int maxItems) {
+    return xmlURIEscapeStrInternal(str, list, maxItems);
 }
 
 /**

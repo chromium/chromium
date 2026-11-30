@@ -84,6 +84,11 @@ XMLPUBFUN void
 XMLPUBFUN xmlChar *
 		xmlURIEscapeStr         (const xmlChar *str,
 					 const xmlChar *list);
+XMLPUBFUN xmlChar *
+		xmlURIEscapeStrWithMaxItemsForTesting
+					(const xmlChar *str,
+					 const xmlChar *list,
+					 int maxItems);
 XMLPUBFUN char *
 		xmlURIUnescapeString	(const char *str,
 					 int len,

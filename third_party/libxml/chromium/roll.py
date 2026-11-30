@@ -76,7 +76,7 @@ PATCHES = [
     'xml-attr-extra.patch',
     'widen-extra-field-in-_xmlNode-to-an-int.patch',
     'parser-check-eof-trailing-whitespace.patch',
-    'patser-grow-capacity-check.patch',
+    'check-xmlGrowCapacity-result.patch',
 ]
 
 
@@ -348,13 +348,16 @@ def prepare_libxml_distribution(src_path, libxml2_repo_path, temp_dir):
             'git archive HEAD | tar -x -C "%s"' % temp_src_path,
             shell=True)
     with WorkingDir(temp_src_path):
-        os.remove('.gitignore')
+        valid_patches = []
         for patch in PATCHES:
+            patch_path = os.path.join(src_path, THIRD_PARTY_LIBXML_SRC, '..', 'chromium', patch)
+            if not os.path.exists(patch_path):
+                raise Exception('missing listed patch %s' % patch_path)
+            valid_patches.append(patch_path)
+        os.remove('.gitignore')
+        for patch in valid_patches:
             print('applying %s' % patch)
-            subprocess.check_call(
-                'patch -p1 --fuzz=0 < %s' % os.path.join(
-                    src_path, THIRD_PARTY_LIBXML_SRC, '..', 'chromium', patch),
-                shell=True)
+            subprocess.check_call('patch -p1 --fuzz=0 < %s' % patch, shell=True)
 
     with WorkingDir(temp_config_path):
         print('../src/autogen.sh %s' % XML_CONFIGURE_OPTIONS)
