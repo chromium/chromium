@@ -2581,6 +2581,7 @@
 <translation id="3771721161825963003">タブを縦方向に表示</translation>
 <translation id="3771851622616482156">タブで表示中のものも含め、このサイトからログアウトします</translation>
 <translation id="3772951945682043324">最近閉じたタブはありません</translation>
+<translation id="3775389358290351377">プロバイダを切り替える（Tab）</translation>
 <translation id="3775432569830822555">SSL サーバー証明書</translation>
 <translation id="3776508619697147021">サイトが複数のファイルの自動ダウンロードを要求できるようにする</translation>
 <translation id="3776796446459804932">この拡張機能は Chrome ウェブストアのポリシーに違反しています。</translation>
@@ -3046,6 +3047,7 @@
 <translation id="429530814437327574">縦並び表示</translation>
 <translation id="4296632172536745000">一般に報告されているデータ侵害で、このサイトの元のパスワードが検出されました。<ph name="DATE" /> に <ph name="BRAND" /> でパスワードを自動変更しました。</translation>
 <translation id="42981349822642051">展開</translation>
+<translation id="4298381759837744019">設定で「<ph name="QUERY" />」を検索</translation>
 <translation id="4298660926525614540">リムーバブル ストレージ名</translation>
 <translation id="4299022904780065004">新しいシークレット ウィンドウ(&amp;I)</translation>
 <translation id="4301231341924904092">自動で変更</translation>
@@ -4281,6 +4283,7 @@
 <translation id="5689516760719285838">位置情報</translation>
 <translation id="568984110402742489">フィードバックを送信できません</translation>
 <translation id="5691772641933328258">指紋を認識できません</translation>
+<translation id="5693100627879528952">検索エンジンとサイト内検索の設定の詳細</translation>
 <translation id="5693255400847650006">マイクを使用中</translation>
 <translation id="5693806089748511108">作成したスキル</translation>
 <translation id="5694689722959820210">タブグループを作成</translation>

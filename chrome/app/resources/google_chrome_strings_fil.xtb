@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="fil">
 <translation id="1001534784610492198">Na-corrupt o hindi wasto ang installer archive. Paki-download muli ang Google Chrome.</translation>
+<translation id="1003032879891166432">Para magamit ang iyong mga naka-save na password sa mga device, i-scan ang QR code gamit ang camera ng telepono mo para mag-sign in sa Chrome.</translation>
 <translation id="1006034097353797313">Magpatuloy kung saan ka huminto: Nire-restore ng Chrome ang iyong mga tab sa tuwing magre-restart ka. Para i-off ito, pumunta sa</translation>
 <translation id="1018937009655463387">Para i-share ang iyong window, payagan ang pag-record ng screen para sa Chrome sa System Settings.</translation>
 <translation id="1026101648481255140">Ituloy ang Pag-install</translation>
@@ -493,6 +494,7 @@ Hindi magawang bawiin ng Google Chrome ang iyong mga setting.</translation>
 <translation id="5947104538377036631">Shortcut ng Chrome</translation>
 <translation id="5960071705175224773">Binago ng hindi kilalang app ang iyong mga setting</translation>
 <translation id="5980111191913430208">Puwedeng mapinsala ng mga extension, app, at tema mula sa mga hindi kilalang source ang iyong device. Inirerekomenda ng Chrome na i-install lang ang mga ito mula sa <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /></translation>
+<translation id="5985355560468572884">Para palaging makabalik sa mga site na na-bookmark mo, i-scan ang QR code gamit ang camera ng iyong telepono para mag-sign in sa Chrome.</translation>
 <translation id="6004427865367382148">{COUNT,plural, =1{Nire-require ng iyong administrator na ilunsad mo ulit ang Chrome para ma-apply ang update. May Incognito o Isolated window na nakabukas. Hindi na ito muling magbubukas pagkatapos mong maglunsad ulit.}one{Nire-require ng iyong administrator na ilunsad mo ulit ang Chrome para ma-apply ang update. May # Incognito at Isolated window na nakabukas sa mga profile. Hindi na muling magbubukas ang mga ito pagkatapos mong maglunsad ulit.}other{Nire-require ng iyong administrator na ilunsad mo ulit ang Chrome para ma-apply ang update. May # na Incognito at Isolated window na nakabukas sa mga profile. Hindi na muling magbubukas ang mga ito pagkatapos mong maglunsad ulit.}}</translation>
 <translation id="6009821354356307391">Mag-follow up</translation>
 <translation id="6014316319780893079">Gamit ang <ph name="BEGIN_LINK" />mga tool mula sa Chrome<ph name="END_LINK" />, makakapag-browse ka nang ligtas at mananatili kang may kontrol</translation>

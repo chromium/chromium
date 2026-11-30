@@ -2582,6 +2582,7 @@
 <translation id="3771721161825963003">แสดงแท็บในแนวตั้ง</translation>
 <translation id="3771851622616482156">คุณจะออกจากระบบของเว็บไซต์นี้ รวมถึงในแท็บที่เปิดอยู่</translation>
 <translation id="3772951945682043324">ไม่มีแท็บที่เพิ่งปิด</translation>
+<translation id="3775389358290351377">เปลี่ยนผู้ให้บริการ (Tab)</translation>
 <translation id="3775432569830822555">ใบรับรองเซิร์ฟเวอร์ SSL</translation>
 <translation id="3776508619697147021">เว็บไซต์ขอดาวน์โหลดไฟล์หลายไฟล์โดยอัตโนมัติได้</translation>
 <translation id="3776796446459804932">ส่วนขยายนี้ละเมิดนโยบาย Chrome เว็บสโตร์</translation>
@@ -3047,6 +3048,7 @@
 <translation id="429530814437327574">แสดงแบบซ้อนกัน</translation>
 <translation id="4296632172536745000">ระบบพบรหัสผ่านเดิมของคุณสำหรับเว็บไซต์นี้ในการละเมิดข้อมูลสาธารณะ เมื่อวันที่ <ph name="DATE" /> คุณขอให้<ph name="BRAND" /> เปลี่ยนรหัสผ่านให้คุณโดยอัตโนมัติ</translation>
 <translation id="42981349822642051">ขยาย</translation>
+<translation id="4298381759837744019">ค้นหา "<ph name="QUERY" />" ในการตั้งค่า</translation>
 <translation id="4298660926525614540">ชื่อพื้นที่เก็บข้อมูลแบบถอดได้</translation>
 <translation id="4299022904780065004">&amp;หน้าต่างใหม่ที่ไม่ระบุตัวตน</translation>
 <translation id="4301231341924904092">เปลี่ยนรหัสผ่านให้ฉัน</translation>
@@ -4281,6 +4283,7 @@
 <translation id="5689516760719285838">ตำแหน่ง</translation>
 <translation id="568984110402742489">ส่งความคิดเห็นไม่ได้</translation>
 <translation id="5691772641933328258">ระบบไม่รู้จักลายนิ้วมือนี้</translation>
+<translation id="5693100627879528952">ดูข้อมูลเพิ่มเติมเกี่ยวกับการตั้งค่าเครื่องมือค้นหาและการค้นหาเว็บไซต์</translation>
 <translation id="5693255400847650006">ใช้ไมโครโฟนอยู่</translation>
 <translation id="5693806089748511108">ทักษะของคุณ</translation>
 <translation id="5694689722959820210">สร้างกลุ่มแท็บ</translation>

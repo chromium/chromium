@@ -2597,6 +2597,7 @@
 <translation id="3771721161825963003">세로로 탭 표시</translation>
 <translation id="3771851622616482156">열려 있는 탭을 포함하여 이 사이트에서 로그아웃됩니다.</translation>
 <translation id="3772951945682043324">최근에 닫은 탭 없음</translation>
+<translation id="3775389358290351377">제공업체 전환(Tab)</translation>
 <translation id="3775432569830822555">SSL 서버 인증서</translation>
 <translation id="3776508619697147021">사이트에서 여러 파일의 자동 다운로드를 요청할 수 있음</translation>
 <translation id="3776796446459804932">이 확장 프로그램은 Chrome 웹 스토어 정책을 위반합니다.</translation>
@@ -3060,6 +3061,7 @@
 <translation id="429530814437327574">스택형으로 표시</translation>
 <translation id="4296632172536745000">이 사이트의 원래 비밀번호가 공개 정보 유출로 인해 노출되었습니다. <ph name="DATE" />에 비밀번호를 자동으로 변경해 달라고 <ph name="BRAND" />에 요청했습니다.</translation>
 <translation id="42981349822642051">펼치기</translation>
+<translation id="4298381759837744019">설정에서 “<ph name="QUERY" />” 검색</translation>
 <translation id="4298660926525614540">이동식 저장소 이름</translation>
 <translation id="4299022904780065004">새 시크릿 창(&amp;I)</translation>
 <translation id="4301231341924904092">자동 변경</translation>
@@ -4298,6 +4300,7 @@
 <translation id="5689516760719285838">위치</translation>
 <translation id="568984110402742489">의견을 보낼 수 없음</translation>
 <translation id="5691772641933328258">지문을 인식할 수 없음</translation>
+<translation id="5693100627879528952">검색엔진 및 사이트 검색 설정 자세히 알아보기</translation>
 <translation id="5693255400847650006">마이크 사용 중</translation>
 <translation id="5693806089748511108">내 역량</translation>
 <translation id="5694689722959820210">탭 그룹 만들기</translation>

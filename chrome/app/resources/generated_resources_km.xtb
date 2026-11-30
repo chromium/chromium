@@ -541,6 +541,7 @@
 <translation id="1594703455918849716">ចូល​ទៅកាន់​ទំព័រការពិនិត្យ</translation>
 <translation id="1596286373007273895">អាចប្រើបាន</translation>
 <translation id="1596780725094407793">- រួម​ទាំងដូមែន​រង</translation>
+<translation id="1597359766734075461">ទទួលបាន​ចំណាំ​នៅលើ​ទូរសព្ទ​របស់អ្នក</translation>
 <translation id="1598163867407640634">ប្រើប្រាស់ <ph name="SITE_ETLD_PLUS_ONE" /> ដោយ​ប្រើ <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1598233202702788831">ការអាប់ដេតត្រូវបានបិទដំណើរការដោយអ្នកគ្រប់គ្រងរបស់អ្នក</translation>
 <translation id="1598293830962835699">បង្កើត​ទិដ្ឋភាព​បំបែក​បានយ៉ាងរហ័ស នៅពេល​អ្នកត្រូវការវា</translation>
@@ -3235,6 +3236,7 @@
 <translation id="4490798467014431984">កម្មវិធីបន្ថែម​មិនត្រូវបាន​អនុញ្ញាត​នៅលើ​គេហទំព័រនេះទេ</translation>
 <translation id="4492265221907525667">ដើម្បីប្រើមុខងារពិសោធន៍ថ្មីនេះ សូមចូលគណនី។</translation>
 <translation id="449232563137139956">ជាធម្មតា គេហទំព័របង្ហាញរូបភាព ដើម្បីផ្ដល់ទិដ្ឋភាពដូចជា រូបថតសម្រាប់ហាងនៅលើអ៊ីនធឺណិត ឬអត្ថបទព័ត៌មានជាដើម</translation>
+<translation id="4492544090316143330">ទទួលបានពាក្យសម្ងាត់​នៅលើ​ទូរសព្ទ​របស់អ្នក</translation>
 <translation id="4493167769966437077">ដកភាសា<ph name="LANGUAGE_NAME" />ចេញពី​ភាសា​ដែលមិន​ផ្ដល់ជូន​​ការ​បកប្រែ</translation>
 <translation id="4495002167047709180">អនុញ្ញាត​កម្មវិធី​បន្ថែម​នេះ​នៅលើ <ph name="SITE" /> ឬ?</translation>
 <translation id="4500055235123625757">Gemini អាចឆ្លើយសំណួរអំពីវីដេអូ ឬសំឡេងដែលអ្នកបានចាក់នៅលើ<ph name="LINK_BEGIN" />គេហទំព័រមួយចំនួន<ph name="LINK_END" />។</translation>

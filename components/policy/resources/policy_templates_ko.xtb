@@ -1424,6 +1424,15 @@ Manifest V2 확장 프로그램 지원이 중단되며 향후 모든 확장 프�
 해당 설정은 직접적인 상한값을 정의하지 않으며, 실제 상한값은 설정값의 2배가 됩니다(다만 실제 평균값은 앞서 언급했듯이 약 1.2배 수준입니다).
 
 이 기능은 기본적으로 모든 풀에서 사용 설정되어 있지만, 이 정책을 사용하면 프록시 풀에 한해 기능을 사용 중지할 수 있습니다.</translation>
+<translation id="1862891578460546154">이 정책은 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" />가 사용 설정되었을 때 프로비저닝되는 관리형 클라이언트 인증서를 구성합니다.
+
+<ph name="COMMON_NAME_SOURCE_FIELD" /> 필드는 다음과 같이 인증서의 주체 일반 이름(CN)의 소스를 지정합니다.
+
+- 설정하지 않거나 <ph name="PROFILE_ID_VALUE" />(으)로 설정하면 인증서의 주체 일반 이름이 브라우저 프로필 ID로 설정됩니다.
+
+- <ph name="COMPUTER_NAME_VALUE" />(으)로 설정하면 사용자가 기기 신호 공유에 동의했거나 관리 브라우저와 연결된 경우 인증서의 주체 일반 이름이 머신의 호스트 이름으로 설정됩니다. 그렇지 않으면 브라우저 프로필 ID(<ph name="PROFILE_ID_VALUE" />)로 대체됩니다. 참고: 이 속성을 <ph name="COMPUTER_NAME_VALUE" />(으)로 설정하면 프로필 범위 인증서에서 기기 수준 속성이 사용됩니다. 이 경우 머신 호스트 이름이 인증서에 포함되므로, 비관리 기기 또는 공유 기기에서 개인 정보 보호에 유의해야 합니다.
+
+<ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" />를 설정하지 않거나 사용 중지하면 이 정책은 아무런 영향을 미치지 않습니다.</translation>
 <translation id="1865417998205858223">주요 권한</translation>
 <translation id="1865867000796030567">정책을 사용으로 설정하면 지연 없이 자동 실행되는 키오스크 앱의 <ph name="REQUIRED_PLATFORM_VERSION" /> 매니페스트 키 값이 자동 업데이트 대상 버전 접두사로 사용됩니다.
 
@@ -10812,6 +10821,13 @@ Chrome의 Gemini에 관한 자세한 내용은 https://support.google.com/chrome
 
       정책을 사용 설정하거나 설정하지 않으면 빠른 답변 단위 변환이 사용 설정됩니다.
       정책을 사용 중지하면 빠른 답변 단위 변환이 사용 중지됩니다.</translation>
+<translation id="7584167491998111123"><ph name="PRODUCT_NAME" />의 PDF 뷰어에서 프로세스 외부 iframe(OOPIF)을 사용할지 여부를 제어합니다. 더 간단해지고 새로운 기능을 더 쉽게 추가할 수 있으므로 향후 새로운 PDF 뷰어 아키텍처가 될 것입니다. 기존 GuestView PDF 뷰어는 오래되고 복잡한 아키텍처로서 지원이 중단됩니다.
+
+정책을 '사용'으로 설정하거나 설정하지 않으면 <ph name="PRODUCT_NAME" />에서 OOPIF PDF 뷰어 아키텍처를 사용할 수 있습니다. 사용 설정하거나 설정하지 않으면 <ph name="PRODUCT_NAME" />에서 기본 동작을 결정합니다.
+
+정책을 '사용 안함'으로 설정하면 <ph name="PRODUCT_NAME" />에서 기존 GuestView PDF 뷰어만을 사용합니다. 별도의 프레임 트리가 있는 웹페이지를 다른 웹페이지에 삽입합니다.
+
+이 정책은 M152에서 지원 중단되었으며 M160에서 삭제되었습니다. GuestView PDF 뷰어가 삭제되었으며 프로세스 외부 iframe(OOPIF) PDF 뷰어 아키텍처가 항상 사용됩니다.</translation>
 <translation id="7584363090329234690">AI 모델을 개선하지 않고 생성형 AI VC 배경 허용</translation>
 <translation id="7585312329612243723">관리 브라우저의 URL 목록에 <ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" /> 증명 흐름 사용 설정</translation>
 <translation id="7586199729147257934">관리 브라우저의 클라이언트 인증서 프로비저닝 사용 설정</translation>
