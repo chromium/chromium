@@ -5,7 +5,8 @@
 package org.chromium.components.image_fetcher;
 
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
+import android.graphics.ImageDecoder;
+import android.graphics.ImageDecoder.OnHeaderDecodedListener;
 
 import androidx.annotation.VisibleForTesting;
 
@@ -28,18 +29,32 @@ public class CachedImageFetcher extends ImageFetcher {
     private static final String TAG = "CachedImageFetcher";
 
     static class ImageLoader {
+        private static OnHeaderDecodedListener createResizeListener(
+                int targetWidth, int targetHeight) {
+            return (decoder, info, source) ->
+                    ImageFetcher.configureDecoderForResize(
+                            decoder, info, targetWidth, targetHeight);
+        }
+
         /**
          * Attempt to load an image from disk with the given filepath.
          *
          * @param filePath The path to the image on disk (including the filename).
+         * @param targetWidth The desired width in pixels, or <= 0 to decode at full resolution.
+         * @param targetHeight The desired height in pixels, or <= 0 to decode at full resolution.
          * @return The Bitmap that's on disk or null if the there's no file or the decoding failed.
          */
-        @Nullable Bitmap tryToLoadImageFromDisk(@Nullable String filePath) {
+        @Nullable Bitmap tryToLoadImageFromDisk(
+                @Nullable String filePath, int targetWidth, int targetHeight) {
             if (filePath == null) return null;
-
-            if (new File(filePath).exists()) {
-                return BitmapFactory.decodeFile(filePath, null);
-            } else {
+            File file = new File(filePath);
+            if (!file.exists()) return null;
+            try {
+                return ImageDecoder.decodeBitmap(
+                        ImageDecoder.createSource(file),
+                        createResizeListener(targetWidth, targetHeight));
+            } catch (IOException | OutOfMemoryError e) {
+                Log.w(TAG, "Failed to decode: %s", filePath, e);
                 return null;
             }
         }
@@ -155,7 +170,11 @@ public class CachedImageFetcher extends ImageFetcher {
                 () -> {
                     // Try to read the bitmap from disk, then post back to the ui thread.
                     String filePath = getImageFetcherBridge().getFilePath(params.url);
-                    @Nullable Bitmap bitmap = mImageLoader.tryToLoadImageFromDisk(filePath);
+                    Bitmap bitmap =
+                            mImageLoader.tryToLoadImageFromDisk(
+                                    filePath,
+                                    params.shouldResize ? params.width : 0,
+                                    params.shouldResize ? params.height : 0);
                     PostTask.postTask(
                             TaskTraits.UI_USER_VISIBLE,
                             () -> {
@@ -174,7 +193,11 @@ public class CachedImageFetcher extends ImageFetcher {
                 () -> {
                     // Try to read the bitmap from disk, then post back to the ui thread.
                     String filePath = getImageFetcherBridge().getFilePath(params.url);
-                    @Nullable Bitmap bitmap = mImageLoader.tryToLoadImageFromDisk(filePath);
+                    Bitmap bitmap =
+                            mImageLoader.tryToLoadImageFromDisk(
+                                    filePath,
+                                    params.shouldResize ? params.width : 0,
+                                    params.shouldResize ? params.height : 0);
                     PostTask.postTask(
                             TaskTraits.UI_USER_VISIBLE,
                             () -> {
@@ -191,10 +214,6 @@ public class CachedImageFetcher extends ImageFetcher {
             @Nullable Bitmap cachedBitmap,
             long startTimeMillis) {
         if (cachedBitmap != null) {
-            // In case the image's dimensions on disk don't match the desired dimensions.
-            if (params.shouldResize) {
-                cachedBitmap = ImageFetcher.resizeImage(cachedBitmap, params.width, params.height);
-            }
             callback.onResult(cachedBitmap);
             reportEvent(params.clientName, ImageFetcherEvent.JAVA_DISK_CACHE_HIT);
             getImageFetcherBridge().reportCacheHitTime(params.clientName, startTimeMillis);
@@ -219,10 +238,6 @@ public class CachedImageFetcher extends ImageFetcher {
             @Nullable Bitmap cachedBitmap,
             long startTimeMillis) {
         if (cachedBitmap != null) {
-            // In case the image's dimensions on disk don't match the desired dimensions.
-            if (params.shouldResize) {
-                cachedBitmap = ImageFetcher.resizeImage(cachedBitmap, params.width, params.height);
-            }
             callback.onResult(
                     new ImageFetchResult(
                             cachedBitmap,
