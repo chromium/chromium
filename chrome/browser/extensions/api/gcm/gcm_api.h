@@ -5,7 +5,9 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_GCM_GCM_API_H_
 #define CHROME_BROWSER_EXTENSIONS_API_GCM_GCM_API_H_
 
+#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "chrome/common/extensions/api/gcm.h"
 #include "components/gcm_driver/gcm_client.h"
 #include "extensions/browser/extension_function.h"
@@ -20,6 +22,11 @@ class GCMDriver;
 class Profile;
 
 namespace extensions {
+
+#if !BUILDFLAG(IS_ANDROID)
+BASE_DECLARE_FEATURE(kExtensionGcmMakeRegisterNoOp);
+#endif  // !BUILDFLAG(IS_ANDROID)
+BASE_DECLARE_FEATURE(kExtensionGcmMakeSendNoOp);
 
 class GcmApiFunction : public ExtensionFunction {
  public:

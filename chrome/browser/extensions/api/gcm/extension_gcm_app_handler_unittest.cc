@@ -23,6 +23,7 @@
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -495,6 +496,27 @@ TEST_F(ExtensionGCMAppHandlerTest, AddAndRemoveAppHandler) {
 }
 
 TEST_F(ExtensionGCMAppHandlerTest, UnregisterOnExtensionUninstall) {
+#if !BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList feature_list{kExtensionGcmMakeRegisterNoOp};
+#endif  // !BUILDFLAG(IS_ANDROID)
+  scoped_refptr<const Extension> extension(CreateExtension());
+  LoadExtension(extension);
+
+  // Token deletion should be triggered when the extension is uninstalled, while
+  // legacy GCM unregistration is skipped.
+  UninstallExtension(extension.get());
+  waiter()->WaitUntilCompleted();
+  EXPECT_EQ(instance_id::InstanceID::SUCCESS,
+            gcm_app_handler()->delete_id_result());
+  EXPECT_EQ(gcm::GCMClient::UNKNOWN_ERROR,
+            gcm_app_handler()->unregistration_result());
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(ExtensionGCMAppHandlerTest, DeprecatedUnregisterOnExtensionUninstall) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kExtensionGcmMakeRegisterNoOp);
+
   scoped_refptr<const Extension> extension(CreateExtension());
   LoadExtension(extension);
 
@@ -511,16 +533,10 @@ TEST_F(ExtensionGCMAppHandlerTest, UnregisterOnExtensionUninstall) {
   waiter()->WaitUntilCompleted();
   EXPECT_EQ(instance_id::InstanceID::SUCCESS,
             gcm_app_handler()->delete_id_result());
-#if BUILDFLAG(IS_ANDROID)
-  // Unregistration is not supported on Android.
-  // TODO(crbug.com/421235963): Consider dropping support on other platforms.
-  EXPECT_EQ(gcm::GCMClient::UNKNOWN_ERROR,
-            gcm_app_handler()->unregistration_result());
-#else
   EXPECT_EQ(gcm::GCMClient::SUCCESS,
             gcm_app_handler()->unregistration_result());
-#endif
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ExtensionGCMAppHandlerTest, UpdateExtensionWithGcmPermissionKept) {
   scoped_refptr<const Extension> extension(CreateExtension());

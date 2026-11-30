@@ -9,12 +9,14 @@
     "properties": {
       "MAX_MESSAGE_SIZE": {
         "value": 4096,
+        "deprecated": "Sending messages via $(ref:gcm.send) is no longer supported.",
         "description": "The maximum size (in bytes) of all key/value pairs in a message."
       }
     },
     "functions": [
       {
         "name": "register",
+        "deprecated": "Please use $(ref:instanceID.getToken).",
         "type": "function",
         "description": "Registers the application with FCM. The registration ID will be returned by the <code>callback</code>. If <code>register</code> is called again with the same list of <code>senderIds</code>, the same registration ID will be returned.",
         "parameters": [
@@ -44,6 +46,7 @@
       },
       {
         "name": "unregister",
+        "deprecated": "Please use $(ref:instanceID.deleteToken) or $(ref:instanceID.deleteID).",
         "type": "function",
         "description": "Unregisters the application from FCM.",
         "parameters": [],
@@ -55,6 +58,7 @@
       },
       {
         "name": "send",
+        "deprecated": "Sending messages is no longer supported.",
         "type": "function",
         "description": "Sends a message according to its contents.",
         "parameters": [
@@ -145,6 +149,7 @@
       },
       {
         "name": "onSendError",
+        "deprecated": "Sending messages via $(ref:gcm.send) is no longer supported.",
         "type": "function",
         "description": "Fired when it was not possible to send a message to the FCM server.",
         "parameters": [

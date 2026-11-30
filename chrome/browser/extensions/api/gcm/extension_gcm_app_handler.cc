@@ -6,10 +6,12 @@
 
 #include <memory>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/lazy_instance.h"
 #include "base/location.h"
 #include "base/task/single_thread_task_runner.h"
+#include "build/build_config.h"
 #include "chrome/browser/extensions/api/gcm/gcm_api.h"
 #include "chrome/browser/gcm/gcm_profile_service_factory.h"
 #include "chrome/browser/gcm/instance_id/instance_id_profile_service_factory.h"
@@ -180,17 +182,24 @@ void ExtensionGCMAppHandler::OnDeleteIDCompleted(
     const std::string& app_id,
     instance_id::InstanceID::Result result) {
 #if BUILDFLAG(IS_ANDROID)
-  // The server-side unregister API is deprecated, so don't try to unregister.
-  // TODO(crbug.com/421235963): Consider deprecating on other platforms.
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&ExtensionGCMAppHandler::OnUnregisterCompleted,
-                                weak_factory_.GetWeakPtr(), app_id,
-                                gcm::GCMClient::UNKNOWN_ERROR));
+  const bool should_unregister = false;
 #else
-  GetGCMDriver()->Unregister(
-      app_id, base::BindOnce(&ExtensionGCMAppHandler::OnUnregisterCompleted,
-                             weak_factory_.GetWeakPtr(), app_id));
+  const bool should_unregister =
+      !base::FeatureList::IsEnabled(kExtensionGcmMakeRegisterNoOp);
 #endif  // BUILDFLAG(IS_ANDROID)
+  if (should_unregister) {
+    GetGCMDriver()->Unregister(
+        app_id, base::BindOnce(&ExtensionGCMAppHandler::OnUnregisterCompleted,
+                               weak_factory_.GetWeakPtr(), app_id));
+  } else {
+    // The server-side unregister API is deprecated, so don't try to
+    // unregister.
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&ExtensionGCMAppHandler::OnUnregisterCompleted,
+                       weak_factory_.GetWeakPtr(), app_id,
+                       gcm::GCMClient::UNKNOWN_ERROR));
+  }
 
   // InstanceIDDriver::RemoveInstanceID will delete the InstanceID itself.
   // Postpone to do it outside this calling context to avoid any risk to

@@ -6,6 +6,7 @@
 
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/extensions/api/gcm/extension_gcm_app_handler.h"
 #include "chrome/browser/extensions/api/gcm/gcm_api.h"
 #include "chrome/browser/extensions/extension_apitest.h"
@@ -16,7 +17,9 @@
 #include "components/sync/base/command_line_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "extensions/browser/api_test_utils.h"
 #include "extensions/buildflags/buildflags.h"
+#include "extensions/common/extension_builder.h"
 #include "extensions/test/result_catcher.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -117,13 +120,31 @@ const Extension* GcmApiTest::LoadTestExtension(
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-// Register and unregister are deprecated on the server. Don't test them.
-// TODO(crbug.com/421235963): Consider deprecating on other platforms.
-IN_PROC_BROWSER_TEST_F(GcmApiTest, RegisterValidation) {
+class GcmApiDeprecatedRegisterTest : public GcmApiTest {
+ protected:
+  GcmApiDeprecatedRegisterTest() {
+    feature_list_.InitAndDisableFeature(kExtensionGcmMakeRegisterNoOp);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class GcmApiNoOpRegisterTest : public GcmApiTest {
+ protected:
+  GcmApiNoOpRegisterTest() {
+    feature_list_.InitAndEnableFeature(kExtensionGcmMakeRegisterNoOp);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GcmApiDeprecatedRegisterTest, RegisterValidation) {
   ASSERT_TRUE(RunExtensionTest("gcm/functions/register_validation"));
 }
 
-IN_PROC_BROWSER_TEST_F(GcmApiTest, Register) {
+IN_PROC_BROWSER_TEST_F(GcmApiDeprecatedRegisterTest, Register) {
   StartCollecting();
   ASSERT_TRUE(RunExtensionTest("gcm/functions/register"));
 
@@ -133,19 +154,70 @@ IN_PROC_BROWSER_TEST_F(GcmApiTest, Register) {
   EXPECT_TRUE(std::ranges::contains(sender_ids, "Sender2"));
 }
 
-IN_PROC_BROWSER_TEST_F(GcmApiTest, Unregister) {
+IN_PROC_BROWSER_TEST_F(GcmApiDeprecatedRegisterTest, Unregister) {
   service()->AddExpectedUnregisterResponse(gcm::GCMClient::SUCCESS);
   service()->AddExpectedUnregisterResponse(gcm::GCMClient::SERVER_ERROR);
 
   ASSERT_TRUE(RunExtensionTest("gcm/functions/unregister"));
 }
+
+IN_PROC_BROWSER_TEST_F(GcmApiNoOpRegisterTest, RegisterReturnsError) {
+  StartCollecting();
+  scoped_refptr<const Extension> extension =
+      ExtensionBuilder("Test").AddAPIPermission("gcm").Build();
+  auto register_function = base::MakeRefCounted<GcmRegisterFunction>();
+  register_function->set_extension(extension.get());
+
+  EXPECT_EQ(
+      "Server error occurred.",
+      api_test_utils::RunFunctionAndReturnError(
+          register_function.get(), R"([["Sender1", "Sender2"]])", profile()));
+  EXPECT_TRUE(service()->last_registered_sender_ids().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(GcmApiNoOpRegisterTest, UnregisterReturnsError) {
+  scoped_refptr<const Extension> extension =
+      ExtensionBuilder("Test").AddAPIPermission("gcm").Build();
+  auto unregister_function = base::MakeRefCounted<GcmUnregisterFunction>();
+  unregister_function->set_extension(extension.get());
+
+  EXPECT_EQ("Function was called with invalid parameters.",
+            api_test_utils::RunFunctionAndReturnError(unregister_function.get(),
+                                                      "[]", profile()));
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-IN_PROC_BROWSER_TEST_F(GcmApiTest, SendValidation) {
+class GcmApiDeprecatedSendTest : public GcmApiTest {
+ protected:
+  GcmApiDeprecatedSendTest() {
+    feature_list_.InitAndDisableFeature(kExtensionGcmMakeSendNoOp);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class GcmApiNoOpSendTest : public GcmApiTest {
+ protected:
+  GcmApiNoOpSendTest() {
+    feature_list_.InitAndEnableFeature(kExtensionGcmMakeSendNoOp);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GcmApiNoOpSendTest, SendValidationAndNoOp) {
+  StartCollecting();
+  ASSERT_TRUE(RunExtensionTest("gcm/functions/send"));
+  EXPECT_TRUE(service()->last_receiver_id().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(GcmApiDeprecatedSendTest, SendValidation) {
   ASSERT_TRUE(RunExtensionTest("gcm/functions/send"));
 }
 
-IN_PROC_BROWSER_TEST_F(GcmApiTest, SendMessageData) {
+IN_PROC_BROWSER_TEST_F(GcmApiDeprecatedSendTest, SendMessageData) {
   StartCollecting();
   ASSERT_TRUE(RunExtensionTest("gcm/functions/send_message_data"));
 
@@ -162,7 +234,7 @@ IN_PROC_BROWSER_TEST_F(GcmApiTest, SendMessageData) {
   EXPECT_EQ("value2", iter->second);
 }
 
-IN_PROC_BROWSER_TEST_F(GcmApiTest, SendMessageDefaultTTL) {
+IN_PROC_BROWSER_TEST_F(GcmApiDeprecatedSendTest, SendMessageDefaultTTL) {
   StartCollecting();
   ASSERT_TRUE(RunExtensionTest("gcm/functions/send_message_default_ttl"));
 
@@ -257,9 +329,7 @@ IN_PROC_BROWSER_TEST_F(GcmApiTest, OnSendError) {
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-// Register and unregister are deprecated on the server. Don't test them.
-// TODO(crbug.com/421235963): Consider deprecating on other platforms.
-IN_PROC_BROWSER_TEST_F(GcmApiTest, Incognito) {
+IN_PROC_BROWSER_TEST_F(GcmApiDeprecatedRegisterTest, Incognito) {
   ResultCatcher catcher;
   catcher.RestrictToBrowserContext(profile());
   ResultCatcher incognito_catcher;

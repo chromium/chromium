@@ -12,9 +12,11 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "build/build_config.h"
 #include "chrome/browser/extensions/api/gcm/extension_gcm_app_handler.h"
 #include "chrome/browser/gcm/gcm_profile_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -85,6 +87,22 @@ bool IsMessageKeyValid(const std::string& key) {
 
 namespace extensions {
 
+#if !BUILDFLAG(IS_ANDROID)
+// If enabled, `chrome.gcm.register` and `chrome.gcm.unregister` return an error
+// immediately without making requests to `GCMDriver`. Used as a kill switch
+// during deprecation.
+// TODO(crbug.com/581224912): Enabled by default in November 2026; clean up
+// after soaking in Stable.
+BASE_FEATURE(kExtensionGcmMakeRegisterNoOp, base::FEATURE_ENABLED_BY_DEFAULT);
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+// If enabled, `chrome.gcm.send` resolves immediately after parameter validation
+// without sending messages via `GCMDriver`. Used as a kill switch during
+// deprecation.
+// TODO(crbug.com/581224912): Enabled by default in November 2026; clean up
+// after soaking in Stable.
+BASE_FEATURE(kExtensionGcmMakeSendNoOp, base::FEATURE_ENABLED_BY_DEFAULT);
+
 bool GcmApiFunction::PreRunValidation(std::string* error) {
   return IsGcmApiEnabled(error);
 }
@@ -103,7 +121,8 @@ bool GcmApiFunction::IsGcmApiEnabled(std::string* error) const {
 
 gcm::GCMDriver* GcmApiFunction::GetGCMDriver() const {
   return gcm::GCMProfileServiceFactory::GetForProfile(
-      Profile::FromBrowserContext(browser_context()))->driver();
+             Profile::FromBrowserContext(browser_context()))
+      ->driver();
 }
 
 GcmRegisterFunction::GcmRegisterFunction() = default;
@@ -115,19 +134,20 @@ ExtensionFunction::ResponseAction GcmRegisterFunction::Run() {
       api::gcm::Register::Params::Create(args());
   EXTENSION_FUNCTION_VALIDATE(params);
 
-#if BUILDFLAG(IS_ANDROID)
-  // This server API was deprecated by Firebase in 2019. Don't bother trying to
-  // implement register() on Android - it will just return an error.
-  // TODO(crbug.com/421235963): Consider deprecating on other platforms.
-  return RespondNow(Error(GcmResultToError(gcm::GCMClient::UNKNOWN_ERROR)));
-#else
-  GetGCMDriver()->Register(
-      extension()->id(), params->sender_ids,
-      base::BindOnce(&GcmRegisterFunction::CompleteFunctionWithResult, this));
+#if !BUILDFLAG(IS_ANDROID)
+  if (!base::FeatureList::IsEnabled(kExtensionGcmMakeRegisterNoOp)) {
+    GetGCMDriver()->Register(
+        extension()->id(), params->sender_ids,
+        base::BindOnce(&GcmRegisterFunction::CompleteFunctionWithResult, this));
 
-  // Register() might have returned synchronously.
-  return did_respond() ? AlreadyResponded() : RespondLater();
-#endif  // BUILDFLAG(IS_ANDROID)
+    // Register() might have returned synchronously.
+    return did_respond() ? AlreadyResponded() : RespondLater();
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+  // This server API was deprecated by Firebase in 2019 and returns
+  // DEPRECATED_ENDPOINT (mapped to SERVER_ERROR).
+  return RespondNow(Error(GcmResultToError(gcm::GCMClient::SERVER_ERROR)));
 }
 
 void GcmRegisterFunction::CompleteFunctionWithResult(
@@ -149,19 +169,21 @@ GcmUnregisterFunction::GcmUnregisterFunction() = default;
 GcmUnregisterFunction::~GcmUnregisterFunction() = default;
 
 ExtensionFunction::ResponseAction GcmUnregisterFunction::Run() {
-#if BUILDFLAG(IS_ANDROID)
-  // This server API was deprecated by Firebase in 2019. Don't bother trying to
-  // implement register() on Android - it will just return an error.
-  // TODO(crbug.com/421235963): Consider deprecating on other platforms.
-  return RespondNow(Error(GcmResultToError(gcm::GCMClient::UNKNOWN_ERROR)));
-#else
-  GetGCMDriver()->Unregister(
-      extension()->id(),
-      base::BindOnce(&GcmUnregisterFunction::CompleteFunctionWithResult, this));
+#if !BUILDFLAG(IS_ANDROID)
+  if (!base::FeatureList::IsEnabled(kExtensionGcmMakeRegisterNoOp)) {
+    GetGCMDriver()->Unregister(
+        extension()->id(),
+        base::BindOnce(&GcmUnregisterFunction::CompleteFunctionWithResult,
+                       this));
 
-  // Unregister might have responded already (synchronously).
-  return did_respond() ? AlreadyResponded() : RespondLater();
-#endif  // BUILDFLAG(IS_ANDROID)
+    // Unregister might have responded already (synchronously).
+    return did_respond() ? AlreadyResponded() : RespondLater();
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+  // This server API was deprecated by Firebase in 2019; without a valid
+  // registration, unregistering returns INVALID_PARAMETER.
+  return RespondNow(Error(GcmResultToError(gcm::GCMClient::INVALID_PARAMETER)));
 }
 
 void GcmUnregisterFunction::CompleteFunctionWithResult(
@@ -180,6 +202,13 @@ ExtensionFunction::ResponseAction GcmSendFunction::Run() {
   EXTENSION_FUNCTION_VALIDATE(params);
   EXTENSION_FUNCTION_VALIDATE(
       ValidateMessageData(params->message.data.additional_properties));
+
+  if (base::FeatureList::IsEnabled(kExtensionGcmMakeSendNoOp)) {
+    // The server API for sending messages has not worked for a while and
+    // silently drops messages, so respond with success immediately keeping the
+    // existing behavior (no message is actually sent).
+    return RespondNow(WithArguments(params->message.message_id));
+  }
 
   gcm::OutgoingMessage outgoing_message;
   outgoing_message.id = params->message.message_id;
