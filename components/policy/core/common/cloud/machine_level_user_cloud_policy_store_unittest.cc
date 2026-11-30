@@ -14,12 +14,14 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/cloud_policy_util.h"
 #include "components/policy/core/common/cloud/mock_cloud_policy_store.h"
 #include "components/policy/core/common/cloud/test/policy_builder.h"
+#include "components/policy/core/common/features.h"
 #include "components/policy/core/common/policy_switches.h"
 #include "components/policy/proto/cloud_policy.pb.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -258,6 +260,49 @@ TEST_F(MachineLevelUserCloudPolicyStoreTest, StoreThenLoadPolicy) {
       "Enterprise.CloudPolicy.LocalCacheSize.Machine", 1);
   histogram_tester.ExpectTotalCount(
       "Enterprise.CloudPolicy.LocalCacheSize.User", 0);
+
+  ::testing::Mock::VerifyAndClearExpectations(&observer_);
+}
+
+TEST_F(MachineLevelUserCloudPolicyStoreTest, LoadPolicyExceedingTwoMegabytes) {
+  // Machine level caches use the 20 MiB limit even when
+  // kUserPolicyCacheSizeLimit, which only applies to user caches, is disabled.
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kUserPolicyCacheSizeLimit);
+
+  policy_.payload().mutable_urlblocklist()->mutable_value()->add_entries(
+      std::string(3 * 1024 * 1024, 'a'));
+  policy_.Build();
+  ASSERT_GT(policy_.GetBlob().size(), 2u * 1024u * 1024u);
+  StoreDefaultPolicy(policy_.policy());
+
+  std::unique_ptr<MachineLevelUserCloudPolicyStore> loader = CreateStore();
+  EXPECT_CALL(observer_, OnStoreLoaded(loader.get()));
+  loader->LoadImmediately();
+
+  EXPECT_EQ(CloudPolicyStore::STATUS_OK, loader->status());
+  EXPECT_TRUE(loader->policy());
+  loader->RemoveObserver(&observer_);
+
+  ::testing::Mock::VerifyAndClearExpectations(&observer_);
+}
+
+TEST_F(MachineLevelUserCloudPolicyStoreTest,
+       LoadPolicyExceedingTwentyMegabytes) {
+  policy_.payload().mutable_urlblocklist()->mutable_value()->add_entries(
+      std::string(21 * 1024 * 1024, 'a'));
+  policy_.Build();
+  ASSERT_GT(policy_.GetBlob().size(), 20u * 1024u * 1024u);
+  StoreDefaultPolicy(policy_.policy());
+
+  std::unique_ptr<MachineLevelUserCloudPolicyStore> loader = CreateStore();
+  EXPECT_CALL(observer_, OnStoreError(loader.get()));
+  loader->LoadImmediately();
+
+  EXPECT_EQ(CloudPolicyStore::STATUS_LOAD_ERROR, loader->status());
+  EXPECT_FALSE(loader->policy());
+  loader->RemoveObserver(&observer_);
 
   ::testing::Mock::VerifyAndClearExpectations(&observer_);
 }

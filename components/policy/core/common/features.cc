@@ -29,7 +29,9 @@ BASE_FEATURE(kEnhancedSecurityEventFields,
 
 BASE_FEATURE(kUseCECFlagInPolicyData, base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kUserPolicyCacheSizeLimit2MB, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kUserPolicyCacheSizeLimit, base::FEATURE_ENABLED_BY_DEFAULT);
+const base::FeatureParam<int> kUserPolicyCacheSizeLimitMb{
+    &kUserPolicyCacheSizeLimit, "size_limit_mb", 20};
 
 #if BUILDFLAG(IS_ANDROID)
 BASE_FEATURE(kInitializePoliciesForSignedInUserInNewEntryPoints,

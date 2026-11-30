@@ -1199,7 +1199,7 @@ TEST_F(UserPolicySigninServiceTest,
 }
 
 TEST_F(UserPolicySigninServiceTest,
-       OversizedPolicyCacheTriggersImmediateRegistration) {
+       CorruptPolicyCacheTriggersImmediateRegistration) {
   base::ScopedTempDir temp_dir;
   ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
 
@@ -1210,10 +1210,9 @@ TEST_F(UserPolicySigninServiceTest,
   base::FilePath policy_file = policy_dir.AppendASCII("Policy");
   base::FilePath key_file = policy_dir.AppendASCII("Key");
 
-  // Create an oversized policy cache file exceeding the max cache size limit
-  // (> 5 MB, so it triggers STATUS_LOAD_ERROR under both 1 MB and 5 MB limits).
-  std::string oversized_data(5 * 1024 * 1024 + 1024, 'x');
-  ASSERT_TRUE(base::WriteFile(policy_file, oversized_data));
+  // Create a policy cache file that can't be parsed, so that loading it fails
+  // with STATUS_LOAD_ERROR.
+  ASSERT_TRUE(base::WriteFile(policy_file, "bogus_data"));
 
   // Build a UserCloudPolicyStore backed by this policy file.
   auto real_store = std::make_unique<UserCloudPolicyStore>(

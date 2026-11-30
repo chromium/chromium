@@ -6,6 +6,8 @@
 
 #include <stddef.h>
 
+#include <algorithm>
+#include <cstdint>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -57,17 +59,29 @@ const base::FilePath::CharType kExtensionInstallPolicyCacheFile[] =
 // data.
 const base::FilePath::CharType kExtensionInstallKeyCacheFile[] =
     FILE_PATH_LITERAL("User Extension Install Signing Key");
-// Maximum policy and key size that will be loaded, in bytes.
-const size_t kPolicySizeLimit = 1024 * 1024;
-constexpr size_t kPolicySizeLimit2MB = 2 * 1024 * 1024;
+// Maximum policy signing key size that will be loaded, in bytes.
 const size_t kKeySizeLimit = 16 * 1024;
 
-size_t GetPolicySizeLimit() {
-  if (base::FeatureList::GetInstance() &&
-      base::FeatureList::IsEnabled(features::kUserPolicyCacheSizeLimit2MB)) {
-    return kPolicySizeLimit2MB;
+// Returns the maximum number of bytes to read from a policy cache file of
+// `policy_scope`. Policy is downloaded and validated without a size limit, so
+// this only guards against reading a pathologically large file during startup.
+// Machine level caches are loaded before the FeatureList is initialized, so
+// features::kUserPolicyCacheSizeLimit only applies to user caches.
+size_t GetPolicySizeLimit(std::optional<PolicyScope> policy_scope) {
+  static constexpr size_t kPolicySizeLimit = 20 * 1024 * 1024;
+  // Limit for user caches when features::kUserPolicyCacheSizeLimit is
+  // disabled. It is also the lowest limit the feature parameter can set.
+  static constexpr int kUserPolicyFallbackSizeLimitMb = 2;
+
+  if (policy_scope != POLICY_SCOPE_USER || !base::FeatureList::GetInstance()) {
+    return kPolicySizeLimit;
   }
-  return kPolicySizeLimit;
+  const int limit_mb =
+      base::FeatureList::IsEnabled(features::kUserPolicyCacheSizeLimit)
+          ? std::max(features::kUserPolicyCacheSizeLimitMb.Get(),
+                     kUserPolicyFallbackSizeLimitMb)
+          : kUserPolicyFallbackSizeLimitMb;
+  return base::saturated_cast<size_t>(int64_t{limit_mb} * 1024 * 1024);
 }
 
 bool WriteStringToFile(const base::FilePath path, const std::string& data) {
@@ -272,7 +286,7 @@ PolicyLoadResult DesktopCloudPolicyStore::LoadPolicyFromDisk(
   std::string data;
 
   if (!base::ReadFileToStringWithMaxSize(policy_path, &data,
-                                         GetPolicySizeLimit()) ||
+                                         GetPolicySizeLimit(policy_scope)) ||
       !result.policy.ParseFromString(data)) {
     LOG_POLICY(WARNING, POLICY_FETCHING)
         << "Failed to read or parse policy data from " << policy_path.value();

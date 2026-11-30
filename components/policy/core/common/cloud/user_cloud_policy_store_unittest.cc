@@ -60,6 +60,38 @@ bool WriteStringToFile(const base::FilePath path, const std::string& data) {
   return true;
 }
 
+// Writes a valid user policy cache whose URLBlocklist has an entry of
+// `entry_size` bytes to `policy_path`, and its signing key to `key_path`.
+// Returns the serialized policy.
+std::string WriteLargePolicyCache(const base::FilePath& policy_path,
+                                  const base::FilePath& key_path,
+                                  size_t entry_size) {
+  UserPolicyBuilder builder;
+  builder.SetDefaultInitialSigningKey();
+  builder.payload().mutable_urlblocklist()->mutable_value()->add_entries(
+      std::string(entry_size, 'a'));
+  builder.Build();
+
+  std::string policy_data = builder.GetBlob();
+  EXPECT_TRUE(WriteStringToFile(policy_path, policy_data));
+
+  // Write the key to disk so that key validation succeeds.
+  enterprise_management::PolicySigningKey key;
+  key.set_signing_key(builder.policy().new_public_key());
+  key.set_signing_key_signature(
+      builder.policy().new_public_key_verification_signature_deprecated());
+  key.set_new_public_key_verification_data(
+      builder.policy().new_public_key_verification_data());
+  key.set_new_public_key_verification_data_signature(
+      builder.policy().new_public_key_verification_data_signature());
+  key.set_verification_key(GetPolicyVerificationKey());
+  std::string key_data;
+  EXPECT_TRUE(key.SerializeToString(&key_data));
+  EXPECT_TRUE(WriteStringToFile(key_path, key_data));
+
+  return policy_data;
+}
+
 }  // namespace
 
 class UserCloudPolicyStoreTest : public testing::Test {
@@ -597,39 +629,19 @@ TEST_F(UserCloudPolicyStoreTest, InvalidCachedVerificationSignature) {
   store2->RemoveObserver(&observer_);
 }
 
-TEST_F(UserCloudPolicyStoreTest, LoadPolicyExceedingOneMegabyte) {
-  // Generate a valid policy payload of ~1.5 MB (> 1 MB limit at ToT).
-  UserPolicyBuilder builder;
-  builder.SetDefaultInitialSigningKey();
-  std::string large_string(1500 * 1024, 'a');
-  builder.payload().mutable_urlblocklist()->mutable_value()->add_entries(
-      large_string);
-  builder.Build();
+TEST_F(UserCloudPolicyStoreTest, LoadPolicyExceedingTwoMegabytes) {
+  // A ~3 MiB cache is over the 2 MiB limit that applies when
+  // kUserPolicyCacheSizeLimit is disabled.
+  const std::string policy_data =
+      WriteLargePolicyCache(policy_file(), key_file(), 3 * 1024 * 1024);
+  ASSERT_GT(policy_data.size(), 2u * 1024u * 1024u);
 
-  std::string policy_data = builder.GetBlob();
-  ASSERT_GT(policy_data.size(), 1024u * 1024u);
-  ASSERT_TRUE(WriteStringToFile(policy_file(), policy_data));
-
-  // Write key to disk so key validation would succeed.
-  std::string key_data;
-  enterprise_management::PolicySigningKey key;
-  key.set_signing_key(builder.policy().new_public_key());
-  key.set_signing_key_signature(
-      builder.policy().new_public_key_verification_signature_deprecated());
-  key.set_new_public_key_verification_data(
-      builder.policy().new_public_key_verification_data());
-  key.set_new_public_key_verification_data_signature(
-      builder.policy().new_public_key_verification_data_signature());
-  key.set_verification_key(GetPolicyVerificationKey());
-  ASSERT_TRUE(key.SerializeToString(&key_data));
-  ASSERT_TRUE(WriteStringToFile(key_file(), key_data));
-
-  // With the feature disabled (kUserPolicyCacheSizeLimit2MB disabled),
-  // loading should fail with STATUS_LOAD_ERROR.
+  // With kUserPolicyCacheSizeLimit disabled, loading should fail with
+  // STATUS_LOAD_ERROR.
   {
     base::test::ScopedFeatureList scoped_feature_list;
     scoped_feature_list.InitAndDisableFeature(
-        features::kUserPolicyCacheSizeLimit2MB);
+        features::kUserPolicyCacheSizeLimit);
 
     std::unique_ptr<UserCloudPolicyStore> store_disabled =
         std::make_unique<UserCloudPolicyStore>(
@@ -654,9 +666,9 @@ TEST_F(UserCloudPolicyStoreTest, LoadPolicyExceedingOneMegabyte) {
     store_disabled->RemoveObserver(&observer_disabled);
   }
 
-  // With default features (kUserPolicyCacheSizeLimit2MB enabled by default),
-  // loading a ~1.5 MB cache should succeed with STATUS_OK and record cache
-  // size in KB.
+  // With default features (kUserPolicyCacheSizeLimit enabled by default, with a
+  // 20 MiB limit), loading a ~3 MiB cache should succeed with STATUS_OK and
+  // record the cache size in KB.
   base::HistogramTester histogram_tester;
   std::unique_ptr<UserCloudPolicyStore> store_default =
       std::make_unique<UserCloudPolicyStore>(
@@ -680,6 +692,99 @@ TEST_F(UserCloudPolicyStoreTest, LoadPolicyExceedingOneMegabyte) {
       1);
 
   store_default->RemoveObserver(&observer_default);
+}
+
+TEST_F(UserCloudPolicyStoreTest, LoadPolicyExceedingTwentyMegabytes) {
+  // A ~21 MiB cache is over the 20 MiB limit, so loading should fail with
+  // STATUS_LOAD_ERROR.
+  const std::string policy_data =
+      WriteLargePolicyCache(policy_file(), key_file(), 21 * 1024 * 1024);
+  ASSERT_GT(policy_data.size(), 20u * 1024u * 1024u);
+
+  std::unique_ptr<UserCloudPolicyStore> store =
+      std::make_unique<UserCloudPolicyStore>(
+          policy_file(), key_file(), dm_protocol::GetChromeUserPolicyType(),
+          base::SingleThreadTaskRunner::GetCurrentDefault());
+  store->SetSigninAccountId(PolicyBuilder::GetFakeAccountIdForTesting());
+  MockCloudPolicyStoreObserver observer;
+  store->AddObserver(&observer);
+
+  base::test::TestFuture<void> error_future;
+  EXPECT_CALL(observer, OnStoreError(AllOf(
+                            Eq(store.get()),
+                            Property(&CloudPolicyStore::status,
+                                     Eq(CloudPolicyStore::STATUS_LOAD_ERROR)))))
+      .WillOnce(base::test::RunOnceClosure(error_future.GetCallback()));
+
+  store->Load();
+  EXPECT_TRUE(error_future.Wait());
+  EXPECT_FALSE(store->policy());
+  store->RemoveObserver(&observer);
+}
+
+TEST_F(UserCloudPolicyStoreTest, LoadPolicyExceedingSizeLimitParameter) {
+  // The kUserPolicyCacheSizeLimitMb parameter sets the user cache limit, so a
+  // ~5 MiB cache fails to load with a 4 MiB limit.
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      features::kUserPolicyCacheSizeLimit,
+      {{features::kUserPolicyCacheSizeLimitMb.name, "4"}});
+
+  const std::string policy_data =
+      WriteLargePolicyCache(policy_file(), key_file(), 5 * 1024 * 1024);
+  ASSERT_GT(policy_data.size(), 4u * 1024u * 1024u);
+
+  std::unique_ptr<UserCloudPolicyStore> store =
+      std::make_unique<UserCloudPolicyStore>(
+          policy_file(), key_file(), dm_protocol::GetChromeUserPolicyType(),
+          base::SingleThreadTaskRunner::GetCurrentDefault());
+  store->SetSigninAccountId(PolicyBuilder::GetFakeAccountIdForTesting());
+  MockCloudPolicyStoreObserver observer;
+  store->AddObserver(&observer);
+
+  base::test::TestFuture<void> error_future;
+  EXPECT_CALL(observer, OnStoreError(AllOf(
+                            Eq(store.get()),
+                            Property(&CloudPolicyStore::status,
+                                     Eq(CloudPolicyStore::STATUS_LOAD_ERROR)))))
+      .WillOnce(base::test::RunOnceClosure(error_future.GetCallback()));
+
+  store->Load();
+  EXPECT_TRUE(error_future.Wait());
+  EXPECT_FALSE(store->policy());
+  store->RemoveObserver(&observer);
+}
+
+TEST_F(UserCloudPolicyStoreTest, LoadPolicyWithSizeLimitParameterBelowMinimum) {
+  // The user cache limit is never below 2 MiB, so a ~1.5 MiB cache loads even
+  // though the kUserPolicyCacheSizeLimitMb parameter is 1.
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      features::kUserPolicyCacheSizeLimit,
+      {{features::kUserPolicyCacheSizeLimitMb.name, "1"}});
+
+  const std::string policy_data =
+      WriteLargePolicyCache(policy_file(), key_file(), 1536 * 1024);
+  ASSERT_GT(policy_data.size(), 1u * 1024u * 1024u);
+  ASSERT_LT(policy_data.size(), 2u * 1024u * 1024u);
+
+  std::unique_ptr<UserCloudPolicyStore> store =
+      std::make_unique<UserCloudPolicyStore>(
+          policy_file(), key_file(), dm_protocol::GetChromeUserPolicyType(),
+          base::SingleThreadTaskRunner::GetCurrentDefault());
+  store->SetSigninAccountId(PolicyBuilder::GetFakeAccountIdForTesting());
+  MockCloudPolicyStoreObserver observer;
+  store->AddObserver(&observer);
+
+  base::test::TestFuture<void> loaded_future;
+  EXPECT_CALL(observer, OnStoreLoaded(store.get()))
+      .WillOnce(base::test::RunOnceClosure(loaded_future.GetCallback()));
+
+  store->Load();
+  EXPECT_TRUE(loaded_future.Wait());
+  EXPECT_EQ(CloudPolicyStore::STATUS_OK, store->status());
+  EXPECT_TRUE(store->policy());
+  store->RemoveObserver(&observer);
 }
 
 }  // namespace policy
