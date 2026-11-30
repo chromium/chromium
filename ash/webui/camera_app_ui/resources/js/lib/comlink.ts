@@ -298,8 +298,8 @@ export function expose(obj: any, ep: Endpoint = self as any) {
       ...(ev.data as Message),
     };
     if (!Array.isArray(path) || path.some(
-      (p) => p === '__proto__' || p === 'constructor' ||
-        p === 'prototype')) {
+      (p) => typeof p !== 'string' || p === '__proto__' ||
+        p === 'constructor' || p === 'prototype')) {
       return;
     }
     const argumentList = (ev.data.argumentList || []).map(fromWireValue);
