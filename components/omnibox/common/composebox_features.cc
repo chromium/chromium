@@ -99,7 +99,7 @@ const base::FeatureParam<std::string> kDynamicAimFulfillmentSrpInputMode(
 const base::FeatureParam<bool> kDynamicAimFulfillmentUseServerInputRules(
     &kDynamicAimFulfillment,
     "use_server_input_rules",
-    false);
+    true);
 
 bool IsDynamicAimFulfillmentEnabledForRealbox() {
   return base::FeatureList::IsEnabled(kDynamicAimFulfillment) &&
