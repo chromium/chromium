@@ -20,6 +20,10 @@ const float kDefaultPixelDeceleration = 2300.0f;
 const float kMaxCurveDurationForFling = 2.0f;
 const float kDefaultPhysicalDeceleration = 2.7559e-5f;  // inch/ms^2.
 
+// Chromium's standard Windows baseline DPI (matches kDefaultDPI in
+// ui/display/win/dpi.cc and input::kDefaultPixelsPerInch).
+const float kDefaultPixelsPerInch = 96.0f;
+
 inline gfx::Vector2dF GetPositionAtValue(const gfx::Vector2dF& end_point,
                                          double progress) {
   return gfx::ScaleVector2d(end_point, progress);
@@ -57,8 +61,15 @@ gfx::Vector2dF GetDuration(const gfx::Vector2dF& velocity,
 gfx::Vector2dF CalculateEndPoint(const gfx::Vector2dF& pixels_per_inch,
                                  const gfx::Vector2dF& velocity_pixels_per_ms,
                                  const gfx::Size& bounding_size) {
+  // Guard against non-positive PPI (e.g., fallback or uninitialized displays)
+  // to avoid division by zero and NaN fling distances.
+  const gfx::Vector2dF valid_pixels_per_inch(
+      pixels_per_inch.x() > 0 ? pixels_per_inch.x() : kDefaultPixelsPerInch,
+      pixels_per_inch.y() > 0 ? pixels_per_inch.y() : kDefaultPixelsPerInch);
+
   // deceleration is in pixels/ ms^2.
-  gfx::Vector2dF deceleration = GetDecelerationInPixelsPerMs2(pixels_per_inch);
+  gfx::Vector2dF deceleration =
+      GetDecelerationInPixelsPerMs2(valid_pixels_per_inch);
 
   // duration is in ms
   gfx::Vector2dF duration = GetDuration(velocity_pixels_per_ms, deceleration);

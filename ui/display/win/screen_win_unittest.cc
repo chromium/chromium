@@ -3777,6 +3777,11 @@ TEST_F(ScreenWinUninitializedForced1x, GetScaleFactorForHWND) {
   EXPECT_EQ(1.0, GetScreenWin()->GetScaleFactorForHWND(nullptr));
 }
 
+TEST_F(ScreenWinUninitializedForced1x, GetPixelsPerInch) {
+  EXPECT_EQ(gfx::Vector2dF(96, 96),
+            GetScreenWin()->GetPixelsPerInch(gfx::PointF(400, 300)));
+}
+
 namespace {
 
 // Forced 2x DPI for Other Tests without TestScreenWin.
@@ -3888,6 +3893,11 @@ TEST_F(ScreenWinUninitializedForced2x, GetSystemMetricsInDIP) {
 
 TEST_F(ScreenWinUninitializedForced2x, GetScaleFactorForHWND) {
   EXPECT_EQ(2.0, GetScreenWin()->GetScaleFactorForHWND(nullptr));
+}
+
+TEST_F(ScreenWinUninitializedForced2x, GetPixelsPerInch) {
+  EXPECT_EQ(gfx::Vector2dF(192, 192),
+            GetScreenWin()->GetPixelsPerInch(gfx::PointF(400, 300)));
 }
 
 namespace {

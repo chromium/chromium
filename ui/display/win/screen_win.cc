@@ -638,12 +638,13 @@ ScreenWinDisplay CreateFallbackPrimaryScreenDisplay() {
   float device_scale_factor = Display::HasForceDeviceScaleFactor()
                                   ? Display::GetForcedDeviceScaleFactor()
                                   : 1.0;
+  const int dpi = GetDPIFromScalingFactor(device_scale_factor);
   internal::DisplayInfo display_info(
       std::nullopt, monitor_info, /*config_path=*/std::nullopt,
       device_scale_factor,
       /*text_scale_multiplier*/ 1.0f, Display::kDefaultBitsPerPixel,
       /*sdr_white_level=*/1.0f, Display::ROTATE_0,
-      /*display_frequency=*/60.0f, gfx::Vector2dF(),
+      /*display_frequency=*/60.0f, gfx::Vector2dF(dpi, dpi),
       DISPLAYCONFIG_OUTPUT_TECHNOLOGY_OTHER, std::string());
   ScreenWinDisplay screen_win_display(display_info);
   screen_win_display.modifiable_display().set_detected(false);

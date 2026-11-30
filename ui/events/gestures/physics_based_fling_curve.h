@@ -23,6 +23,8 @@ class EVENTS_BASE_EXPORT PhysicsBasedFlingCurve : public GestureCurve {
   PhysicsBasedFlingCurve(
       const gfx::Vector2dF& velocity,
       base::TimeTicks start_timestamp,
+      // Display pixels per inch. Non-positive components (e.g., 0) fall back
+      // to the default 96 PPI.
       const gfx::Vector2dF& pixels_per_inch,
       // Multiplier for fling distance based on fling boosting
       const float boost_multiplier,

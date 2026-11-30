@@ -190,4 +190,25 @@ TEST(PhysicsBasedFlingCurveTest, ControlPointsWithSlopeGreaterThan1) {
   EXPECT_EQ(1.0f, curve.p2_for_testing().y());
 }
 
+TEST(PhysicsBasedFlingCurveTest, ZeroPixelsPerInchFallsBackToDefault) {
+  const gfx::Vector2dF fling_velocity(0, 5000);
+  base::TimeTicks now = base::TimeTicks::Now();
+  const gfx::Size viewport(1920, 1080);
+
+  PhysicsBasedFlingCurve curve(fling_velocity, now, gfx::Vector2dF(),
+                               kBoostMultiplierUnboosted, viewport);
+
+  gfx::Vector2dF offset;
+  gfx::Vector2dF velocity;
+  EXPECT_TRUE(curve.ComputeScrollOffset(now + base::Milliseconds(20), &offset,
+                                        &velocity));
+  EXPECT_EQ(0, offset.x());
+  EXPECT_NEAR(offset.y(), 98, 1);
+
+  EXPECT_FALSE(curve.ComputeScrollOffset(
+      now + base::Seconds(curve.curve_duration()), &offset, &velocity));
+  EXPECT_EQ(0, offset.x());
+  EXPECT_NEAR(offset.y(), 3239, 1);
+}
+
 }  // namespace ui
