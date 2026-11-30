@@ -1300,6 +1300,22 @@
             ]
         }
     ],
+    "AndroidZoomImmersive": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "AndroidZoomImmersive"
+                    ]
+                }
+            ]
+        }
+    ],
     "AnnotatedPageContentExtraction": [
         {
             "platforms": [
