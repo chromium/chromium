@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>System fallback uses the bold face of the fallback family</title>
+<link rel="match" href="font-weight-system-fallback-cjk-expected.html">
+<style>
+div {
+  font-family: Arimo;
+  font-size: 40px;
+  font-weight: bold;
+}
+</style>
+<!-- Arimo has no CJK glyphs, so this text falls back to a system font. The
+     fallback should use that family's bold face instead of synthetic bold. -->
+<div lang="ja">漢字</div>
