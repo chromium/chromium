@@ -218,13 +218,11 @@ constexpr char SearchEnginePreconnectorBrowserTest::kGoogleSearch[];
 
 class SearchEnginePreconnectorNoDelaysBrowserTest
     : public SearchEnginePreconnectorBrowserTest,
-      public testing::WithParamInterface<std::tuple<bool, bool>> {
+      public testing::WithParamInterface<bool> {
  public:
   SearchEnginePreconnectorNoDelaysBrowserTest() {
     std::vector<base::test::FeatureRefAndParams> enabled_features{
-        {features::kPreconnectToSearch, {{"startup_delay_ms", "1000000"}}},
-        {net::features::kSearchEnginePreconnectInterval,
-         {{"preconnect_interval", "0"}}}};
+        {features::kPreconnectToSearch, {{"startup_delay_ms", "1000000"}}}};
 
     std::vector<base::test::FeatureRef> disabled_features;
 
@@ -235,30 +233,18 @@ class SearchEnginePreconnectorNoDelaysBrowserTest
       disabled_features.emplace_back(features::kPreconnectFromKeyedService);
     }
 
-    if (SearchEnginePreconnect2Enabled()) {
-      enabled_features.push_back({net::features::kSearchEnginePreconnect2, {}});
-    } else {
-      disabled_features.emplace_back(net::features::kSearchEnginePreconnect2);
-    }
-
     feature_list_.InitWithFeaturesAndParameters(enabled_features,
                                                 disabled_features);
   }
 
-  bool PreconnectFromKeyedServiceEnabled() const override {
-    return std::get<0>(GetParam());
-  }
-  bool SearchEnginePreconnect2Enabled() const {
-    return std::get<1>(GetParam());
-  }
+  bool PreconnectFromKeyedServiceEnabled() const override { return GetParam(); }
 
   ~SearchEnginePreconnectorNoDelaysBrowserTest() override = default;
 };
 
 INSTANTIATE_TEST_SUITE_P(All,
                          SearchEnginePreconnectorNoDelaysBrowserTest,
-                         ::testing::Combine(::testing::Bool(),
-                                            ::testing::Bool()));
+                         ::testing::Bool());
 
 // Test routinely flakes on the Mac10.11 Tests bot (https://crbug.com/40726926).
 IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorNoDelaysBrowserTest,
@@ -277,8 +263,8 @@ IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorNoDelaysBrowserTest,
 
   // Check default URL is being preconnected and test URL is not.
   const GURL kDefaultUrl(kGoogleSearch);
-  WaitForPreresolveCountForURL(kDefaultUrl, 2);
-  EXPECT_EQ(2, preresolve_counts_[kDefaultUrl]);
+  WaitForPreresolveCountForURL(kDefaultUrl, 1);
+  EXPECT_EQ(1, preresolve_counts_[kDefaultUrl]);
   EXPECT_EQ(0, preresolve_counts_[GetTestURL("/").DeprecatedGetOriginAsURL()]);
 
   TemplateURLData data;
@@ -300,10 +286,6 @@ IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorNoDelaysBrowserTest,
   WaitForPreresolveCountForURL(GetTestURL("/"), 1);
   // Preconnect should occur for DSE.
   EXPECT_EQ(1, preresolve_counts_[GetTestURL("/").DeprecatedGetOriginAsURL()]);
-
-  WaitForPreresolveCountForURL(GetTestURL("/"), 2);
-  // Preconnect should occur again for DSE.
-  EXPECT_EQ(2, preresolve_counts_[GetTestURL("/").DeprecatedGetOriginAsURL()]);
 }
 
 // TODO(crbug.com/413293448): Flaky test
@@ -341,12 +323,8 @@ IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorNoDelaysBrowserTest,
   ASSERT_TRUE(template_url);
   model->SetUserSelectedDefaultSearchProvider(template_url);
 
-  // Reset the count if SearchEnginePreconnect2 is enabled, since the
-  // KeyedService may already spawn the preconnector, and will re-attempt
-  // preconnect automatically, resulting in flaky counts
-  if (SearchEnginePreconnect2Enabled()) {
-    preresolve_counts_[GetTestURL("/").DeprecatedGetOriginAsURL()] = 0;
-  }
+  // The keyed service may already have preconnected to the previous DSE.
+  preresolve_counts_[GetTestURL("/").DeprecatedGetOriginAsURL()] = 0;
 
   // Put the fake search URL to be preconnected in foreground.
   GetSearchEnginePreconnector()->StartPreconnecting(
@@ -363,7 +341,7 @@ IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorNoDelaysBrowserTest,
 
 class SearchEnginePreconnectorForegroundBrowserTest
     : public SearchEnginePreconnectorBrowserTest,
-      public testing::WithParamInterface<std::tuple<bool, bool, bool, bool>> {
+      public testing::WithParamInterface<std::tuple<bool, bool, bool>> {
  public:
   SearchEnginePreconnectorForegroundBrowserTest() {
     {
@@ -386,12 +364,6 @@ class SearchEnginePreconnectorForegroundBrowserTest
         disabled_features.emplace_back(features::kPreconnectFromKeyedService);
       }
 
-      if (SearchEnginePreconnect2Enabled()) {
-        enabled_features.push_back(
-            {net::features::kSearchEnginePreconnect2, {}});
-      } else {
-        disabled_features.emplace_back(net::features::kSearchEnginePreconnect2);
-      }
       feature_list_.InitWithFeaturesAndParameters(enabled_features,
                                                   disabled_features);
     }
@@ -405,10 +377,6 @@ class SearchEnginePreconnectorForegroundBrowserTest
     return std::get<2>(GetParam());
   }
 
-  bool SearchEnginePreconnect2Enabled() const {
-    return std::get<3>(GetParam());
-  }
-
   ~SearchEnginePreconnectorForegroundBrowserTest() override = default;
 
   base::SimpleTestTickClock tick_clock_;
@@ -417,7 +385,6 @@ class SearchEnginePreconnectorForegroundBrowserTest
 INSTANTIATE_TEST_SUITE_P(All,
                          SearchEnginePreconnectorForegroundBrowserTest,
                          ::testing::Combine(::testing::Bool(),
-                                            ::testing::Bool(),
                                             ::testing::Bool(),
                                             ::testing::Bool()));
 
@@ -469,12 +436,8 @@ IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorForegroundBrowserTest,
 
   GetSearchEnginePreconnector()->SetTickClockForTesting(&tick_clock_);
 
-  // Reset the count if SearchEnginePreconnect2 is enabled, since the
-  // KeyedService may already spawn the preconnector, and will re-attempt
-  // preconnect automatically, resulting in flaky counts
-  if (SearchEnginePreconnect2Enabled()) {
-    preresolve_counts_[GetTestURL("/").DeprecatedGetOriginAsURL()] = 0;
-  }
+  // The keyed service may already have preconnected to the previous DSE.
+  preresolve_counts_[GetTestURL("/").DeprecatedGetOriginAsURL()] = 0;
   if (load_page()) {
     ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
                                              GetTestURL(kSearchURLWithQuery)));
@@ -509,9 +472,7 @@ class SearchEnginePreconnectorKeepSocketBrowserTest
  public:
   SearchEnginePreconnectorKeepSocketBrowserTest() {
     feature_list_.InitWithFeaturesAndParameters(
-        {{features::kPreconnectToSearch, {{"startup_delay_ms", "1000000"}}},
-         {net::features::kSearchEnginePreconnectInterval,
-          {{"preconnect_interval", "60"}}}},
+        {{features::kPreconnectToSearch, {{"startup_delay_ms", "1000000"}}}},
         {});
   }
 
@@ -580,8 +541,6 @@ class SearchEnginePreconnectorDesktopAutoStartBrowserTest
     feature_list_.InitWithFeaturesAndParameters(
         {
             {features::kPreconnectToSearch, {{"startup_delay_ms", "0"}}},
-            {net::features::kSearchEnginePreconnectInterval,
-             {{"preconnect_interval", "0"}}},
         },
         {});
   }
@@ -591,22 +550,18 @@ class SearchEnginePreconnectorDesktopAutoStartBrowserTest
 
 IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorDesktopAutoStartBrowserTest,
                        AutoStartDesktop) {
-  int preresolve_count =
-      SearchEnginePreconnector::SearchEnginePreconnect2Enabled() ? 1 : 2;
   // Verifies that the default search is preconnected.
-  WaitForPreresolveCountForURL(GURL(kGoogleSearch), preresolve_count);
+  WaitForPreresolveCountForURL(GURL(kGoogleSearch), 1);
 }
 
 class SearchEnginePreconnectorEnabledOnlyBrowserTest
     : public SearchEnginePreconnectorBrowserTest,
-      public testing::WithParamInterface<std::tuple<bool, bool>> {
+      public testing::WithParamInterface<bool> {
  public:
   SearchEnginePreconnectorEnabledOnlyBrowserTest() {
     {
       std::vector<base::test::FeatureRefAndParams> enabled_features{
-          {features::kPreconnectToSearch, {{"startup_delay_ms", "1000000"}}},
-          {net::features::kSearchEnginePreconnectInterval,
-           {{"preconnect_interval", "60"}}}};
+          {features::kPreconnectToSearch, {{"startup_delay_ms", "1000000"}}}};
 
       std::vector<base::test::FeatureRef> disabled_features;
       if (PreconnectFromKeyedServiceEnabled()) {
@@ -616,32 +571,19 @@ class SearchEnginePreconnectorEnabledOnlyBrowserTest
         disabled_features.emplace_back(features::kPreconnectFromKeyedService);
       }
 
-      if (SearchEnginePreconnect2Enabled()) {
-        enabled_features.push_back(
-            {net::features::kSearchEnginePreconnect2, {}});
-      } else {
-        disabled_features.emplace_back(net::features::kSearchEnginePreconnect2);
-      }
-
       feature_list_.InitWithFeaturesAndParameters(enabled_features,
                                                   disabled_features);
     }
   }
 
-  bool PreconnectFromKeyedServiceEnabled() const override {
-    return std::get<0>(GetParam());
-  }
-  bool SearchEnginePreconnect2Enabled() const {
-    return std::get<1>(GetParam());
-  }
+  bool PreconnectFromKeyedServiceEnabled() const override { return GetParam(); }
 
   ~SearchEnginePreconnectorEnabledOnlyBrowserTest() override = default;
 };
 
 INSTANTIATE_TEST_SUITE_P(All,
                          SearchEnginePreconnectorEnabledOnlyBrowserTest,
-                         ::testing::Combine(::testing::Bool(),
-                                            ::testing::Bool()));
+                         ::testing::Bool());
 
 IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorEnabledOnlyBrowserTest,
                        AllowedSearch) {
@@ -699,8 +641,6 @@ class SearchEnginePreconnectorWithPreconnect2FeatureBrowserTest
   SearchEnginePreconnectorWithPreconnect2FeatureBrowserTest() {
     std::vector<base::test::FeatureRefAndParams> enabled_features{
         {features::kPreconnectToSearch, {{"startup_delay_ms", "1000000"}}},
-        {net::features::kSearchEnginePreconnectInterval,
-         {{"preconnect_interval", "0"}}},
         {net::features::kSearchEnginePreconnect2,
          {{"FallbackInLowPowerMode", "true"}}},
         {net::features::kQuicPreconnectInitialRtt,
@@ -750,8 +690,6 @@ class SearchEnginePreconnectorWithResetConnectionFailureOnSessionUsedBrowserTest
   SearchEnginePreconnectorWithResetConnectionFailureOnSessionUsedBrowserTest() {
     std::vector<base::test::FeatureRefAndParams> enabled_features{
         {features::kPreconnectToSearch, {{"startup_delay_ms", "1000000"}}},
-        {net::features::kSearchEnginePreconnectInterval,
-         {{"preconnect_interval", "0"}}},
         {net::features::kSearchEnginePreconnect2,
          {{"FallbackInLowPowerMode", "true"}}},
         {features::kResetConnectionFailureOnSessionUsed, {}}};
@@ -1335,8 +1273,6 @@ class SearchEnginePreconnectorWithBindReceiversEverytimeFeatureBrowserTest
     feature_list_.Reset();
     std::vector<base::test::FeatureRefAndParams> enabled_features{
         {features::kPreconnectToSearch, {{"startup_delay_ms", "1000000"}}},
-        {net::features::kSearchEnginePreconnectInterval,
-         {{"preconnect_interval", "0"}}},
         {net::features::kSearchEnginePreconnect2,
          {{"FallbackInLowPowerMode", "true"}}},
         {features::kRebindPreconnectReceivers, {}}};
@@ -1427,8 +1363,6 @@ class
     feature_list_.Reset();
     std::vector<base::test::FeatureRefAndParams> enabled_features{
         {features::kPreconnectToSearch, {{"startup_delay_ms", "1000000"}}},
-        {net::features::kSearchEnginePreconnectInterval,
-         {{"preconnect_interval", "0"}}},
         {net::features::kSearchEnginePreconnect2,
          {{"FallbackInLowPowerMode", "true"}}},
         {features::kAdjustPreconnectRetryInterval,
@@ -1535,6 +1469,18 @@ class SearchEnginePreconnectorKeepAliveConfigBrowserTestBase
   }
 
  protected:
+  static net::ConnectionKeepAliveConfig DefaultKeepAliveConfig() {
+    net::ConnectionKeepAliveConfig config;
+    config.idle_timeout =
+        base::Seconds(net::features::kIdleTimeoutInSeconds.default_value);
+    config.ping_interval =
+        base::Seconds(net::features::kPingIntervalInSeconds.default_value);
+    config.enable_connection_keep_alive = true;
+    config.quic_connection_options =
+        net::features::kQuicConnectionOptions.default_value;
+    return config;
+  }
+
   void SetUpFakeHttpsSearchEngine() {
     TemplateURLService* model =
         TemplateURLServiceFactory::GetForProfile(browser()->GetProfile());
@@ -1558,9 +1504,95 @@ class SearchEnginePreconnectorKeepAliveConfigBrowserTestBase
   mojo::Remote<network::mojom::NetworkContext> network_context_remote_;
 };
 
-class SearchEnginePreconnectorInitialRttBrowserTest
+class SearchEnginePreconnectorLifecycleBrowserTest
     : public SearchEnginePreconnectorKeepAliveConfigBrowserTestBase,
-      public ::testing::WithParamInterface<bool> {
+      public testing::WithParamInterface<bool> {
+ public:
+  SearchEnginePreconnectorLifecycleBrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{features::kPreconnectToSearch,
+          {{"skip_in_background", GetParam() ? "true" : "false"},
+           {"startup_delay_ms", "1000000"}}},
+         {features::kPreconnectManagerDirectFastPath, {}}},
+        {});
+  }
+
+  void SetUpOnMainThread() override {
+    SearchEnginePreconnectorKeepAliveConfigBrowserTestBase::SetUpOnMainThread();
+    tick_clock_.SetNowTicks(base::TimeTicks::Now());
+    GetSearchEnginePreconnector()->SetTickClockForTesting(&tick_clock_);
+  }
+
+ protected:
+  base::SimpleTestTickClock tick_clock_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         SearchEnginePreconnectorLifecycleBrowserTest,
+                         testing::Bool());
+
+IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorLifecycleBrowserTest,
+                       BackgroundSkipDoesNotScheduleRetries) {
+  auto* preconnector = GetSearchEnginePreconnector();
+  tick_clock_.Advance(base::Minutes(3));
+  ASSERT_FALSE(preconnector->IsBrowserAppLikelyInForeground());
+
+  preconnector->StartPreconnecting(/*with_startup_delay=*/false);
+  EXPECT_EQ(!GetParam(), preconnector->IsReconnectObserverBoundForTesting());
+  network_context_remote_.FlushForTesting();
+
+  EXPECT_EQ(!GetParam(), capturing_network_context_.preconnect_called());
+  EXPECT_FALSE(preconnector->IsPreconnectTimerRunningForTesting());
+  EXPECT_EQ(0, preconnector->GetConsecutiveConnectionFailureForTesting());
+
+  preconnector->OnWebContentsVisibilityChanged(
+      browser()->tab_strip_model()->GetActiveWebContents(), true);
+  network_context_remote_.FlushForTesting();
+
+  EXPECT_TRUE(capturing_network_context_.preconnect_called());
+  EXPECT_EQ(1, preresolve_counts_[GURL(kFakeSearch)]);
+  EXPECT_TRUE(remote_.is_bound());
+  EXPECT_FALSE(preconnector->IsPreconnectTimerRunningForTesting());
+}
+
+IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorLifecycleBrowserTest,
+                       StopIgnoresCallbacksAndCanRestart) {
+  auto* preconnector = GetSearchEnginePreconnector();
+  preconnector->StartPreconnecting(/*with_startup_delay=*/false);
+  network_context_remote_.FlushForTesting();
+  ASSERT_TRUE(remote_.is_bound());
+  ASSERT_EQ(1, preresolve_counts_[GURL(kFakeSearch)]);
+
+  preconnector->OnConnectionFailed();
+  ASSERT_TRUE(preconnector->IsPreconnectTimerRunningForTesting());
+  const int failures_before_stop =
+      preconnector->GetConsecutiveConnectionFailureForTesting();
+
+  preconnector->StopPreconnecting();
+  remote_.FlushForTesting();
+  EXPECT_FALSE(remote_.is_connected());
+  EXPECT_FALSE(preconnector->IsPreconnectTimerRunningForTesting());
+
+  preconnector->OnConnectionFailed();
+  EXPECT_FALSE(preconnector->IsPreconnectTimerRunningForTesting());
+  preconnector->OnSessionClosed(/*was_ever_used_to_create_streams=*/false);
+  EXPECT_FALSE(preconnector->IsPreconnectTimerRunningForTesting());
+  preconnector->OnNetworkEvent(net::NetworkChangeEvent::kConnected);
+  EXPECT_FALSE(preconnector->IsPreconnectTimerRunningForTesting());
+  EXPECT_EQ(failures_before_stop,
+            preconnector->GetConsecutiveConnectionFailureForTesting());
+
+  preconnector->StartPreconnecting(/*with_startup_delay=*/false);
+  network_context_remote_.FlushForTesting();
+  ASSERT_TRUE(remote_.is_connected());
+  EXPECT_EQ(2, preresolve_counts_[GURL(kFakeSearch)]);
+
+  remote_->OnConnectionFailed();
+  WaitForPreresolveCountForURL(GURL(kFakeSearch), 3);
+}
+
+class SearchEnginePreconnectorInitialRttBrowserTest
+    : public SearchEnginePreconnectorKeepAliveConfigBrowserTestBase {
  public:
   SearchEnginePreconnectorInitialRttBrowserTest() {
     std::vector<base::test::FeatureRefAndParams> enabled_features{
@@ -1568,24 +1600,14 @@ class SearchEnginePreconnectorInitialRttBrowserTest
          {{"skip_in_background", "false"}, {"startup_delay_ms", "3600000"}}},
         {::features::kPreconnectManagerDirectFastPath, {}},
         {net::features::kQuicPreconnectInitialRtt,
-         {{"QuicPreconnectInitialRttParam", "30ms"}}}};
-    std::vector<base::test::FeatureRef> disabled_features;
-    if (GetParam()) {
-      enabled_features.push_back({net::features::kSearchEnginePreconnect2,
-                                  {{"FallbackInLowPowerMode", "true"}}});
-    } else {
-      disabled_features.emplace_back(net::features::kSearchEnginePreconnect2);
-    }
-    feature_list_.InitWithFeaturesAndParameters(enabled_features,
-                                                disabled_features);
+         {{"QuicPreconnectInitialRttParam", "30ms"}}},
+        {net::features::kSearchEnginePreconnect2,
+         {{"FallbackInLowPowerMode", "true"}}}};
+    feature_list_.InitWithFeaturesAndParameters(enabled_features, {});
   }
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         SearchEnginePreconnectorInitialRttBrowserTest,
-                         ::testing::Bool());
-
-IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorInitialRttBrowserTest,
+IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorInitialRttBrowserTest,
                        SetsInitialRtt) {
   GetSearchEnginePreconnector()->StartPreconnecting(
       /*with_startup_delay=*/false);
@@ -1594,21 +1616,12 @@ IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorInitialRttBrowserTest,
   ASSERT_TRUE(capturing_network_context_.preconnect_called());
   EXPECT_EQ(capturing_network_context_.last_url(), GURL(kFakeSearch));
 
-  net::ConnectionKeepAliveConfig expected;
+  net::ConnectionKeepAliveConfig expected = DefaultKeepAliveConfig();
   expected.initial_rtt = base::Milliseconds(30);
-  if (GetParam()) {
-    expected.idle_timeout =
-        base::Seconds(net::features::kIdleTimeoutInSeconds.default_value);
-    expected.ping_interval =
-        base::Seconds(net::features::kPingIntervalInSeconds.default_value);
-    expected.enable_connection_keep_alive = true;
-    expected.quic_connection_options =
-        net::features::kQuicConnectionOptions.default_value;
-  }
   EXPECT_EQ(capturing_network_context_.last_keepalive_config(), expected);
 }
 
-IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorInitialRttBrowserTest,
+IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorInitialRttBrowserTest,
                        SuppressesPreconnectInLowPowerMode) {
   battery::OverrideIsBatterySaverEnabledForTesting(true);
   GetSearchEnginePreconnector()->StartPreconnecting(
@@ -1659,21 +1672,13 @@ IN_PROC_BROWSER_TEST_P(
   ASSERT_TRUE(capturing_network_context_.preconnect_called());
   EXPECT_EQ(capturing_network_context_.last_url(), GURL(kFakeSearch));
 
-  net::ConnectionKeepAliveConfig expected;
-  expected.idle_timeout =
-      base::Seconds(net::features::kIdleTimeoutInSeconds.default_value);
-  expected.ping_interval =
-      base::Seconds(net::features::kPingIntervalInSeconds.default_value);
-  expected.enable_connection_keep_alive = true;
+  net::ConnectionKeepAliveConfig expected = DefaultKeepAliveConfig();
   expected.initial_rtt = base::Milliseconds(30);
-  expected.quic_connection_options =
-      net::features::kQuicConnectionOptions.default_value;
   EXPECT_EQ(capturing_network_context_.last_keepalive_config(), expected);
 }
 
 class SearchEnginePreconnectorPriorityBoostBrowserTest
-    : public SearchEnginePreconnectorKeepAliveConfigBrowserTestBase,
-      public ::testing::WithParamInterface<bool> {
+    : public SearchEnginePreconnectorKeepAliveConfigBrowserTestBase {
  public:
   SearchEnginePreconnectorPriorityBoostBrowserTest() {
     std::vector<base::test::FeatureRefAndParams> enabled_features{
@@ -1682,22 +1687,11 @@ class SearchEnginePreconnectorPriorityBoostBrowserTest
         {::features::kPreconnectManagerDirectFastPath, {}},
         {net::features::kPreconnectPriorityBoost,
          {{"PreconnectInitialPriority", "medium"}}}};
-    std::vector<base::test::FeatureRef> disabled_features;
-    if (GetParam()) {
-      enabled_features.push_back({net::features::kSearchEnginePreconnect2, {}});
-    } else {
-      disabled_features.emplace_back(net::features::kSearchEnginePreconnect2);
-    }
-    feature_list_.InitWithFeaturesAndParameters(enabled_features,
-                                                disabled_features);
+    feature_list_.InitWithFeaturesAndParameters(enabled_features, {});
   }
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         SearchEnginePreconnectorPriorityBoostBrowserTest,
-                         ::testing::Bool());
-
-IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorPriorityBoostBrowserTest,
+IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorPriorityBoostBrowserTest,
                        SetsPreconnectPriorityInKeepAliveConfig) {
   GetSearchEnginePreconnector()->StartPreconnecting(
       /*with_startup_delay=*/false);
@@ -1706,17 +1700,8 @@ IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorPriorityBoostBrowserTest,
   ASSERT_TRUE(capturing_network_context_.preconnect_called());
   EXPECT_EQ(capturing_network_context_.last_url(), GURL(kFakeSearch));
 
-  net::ConnectionKeepAliveConfig expected;
+  net::ConnectionKeepAliveConfig expected = DefaultKeepAliveConfig();
   expected.preconnect_priority = net::RequestPriority::MEDIUM;
-  if (GetParam()) {
-    expected.idle_timeout =
-        base::Seconds(net::features::kIdleTimeoutInSeconds.default_value);
-    expected.ping_interval =
-        base::Seconds(net::features::kPingIntervalInSeconds.default_value);
-    expected.enable_connection_keep_alive = true;
-    expected.quic_connection_options =
-        net::features::kQuicConnectionOptions.default_value;
-  }
   EXPECT_EQ(capturing_network_context_.last_keepalive_config(), expected);
 }
 
@@ -1911,12 +1896,9 @@ class SearchEnginePreconnectorDeviceBoundSessionModeBrowserTest
             ModeToString(GetParam())}}},
          {features::kPreconnectToSearch,
           {{"skip_in_background", "false"},
-           // Large delay so that the preconnector itself does not run
-           // `PreconnectDSE()` during the test unless explicitly asked to.
+           // Keep the startup timer from firing during the test.
            {"startup_delay_ms", "3600000"}}}},
-        // SearchEnginePreconnect2 triggers `PreconnectDSE()` on visibility
-        // changes, which would make the prewarmer lifetime non-deterministic.
-        {net::features::kSearchEnginePreconnect2});
+        {});
   }
 
   bool IsSticky() const { return GetParam() != Mode::kFollowPreconnector; }
@@ -1946,13 +1928,12 @@ INSTANTIATE_TEST_SUITE_P(
 IN_PROC_BROWSER_TEST_P(
     SearchEnginePreconnectorDeviceBoundSessionModeBrowserTest,
     PrewarmerCreatedOnStart) {
-  auto* preconnector = GetSearchEnginePreconnector();
-  ASSERT_TRUE(preconnector);
-  // The keyed service is started with a startup delay, which is large, so the
-  // prewarmer can only have been created directly by `StartPreconnecting()`,
-  // which happens only in sticky modes.
+  // Use a standalone preconnector so visibility callbacks cannot bypass the
+  // startup delay.
+  SearchEnginePreconnector preconnector(browser()->GetProfile());
+  preconnector.StartPreconnecting(/*with_startup_delay=*/true);
   EXPECT_EQ(IsSticky(),
-            preconnector->HasDeviceBoundSessionPrewarmerForTesting());
+            preconnector.HasDeviceBoundSessionPrewarmerForTesting());
 }
 
 IN_PROC_BROWSER_TEST_P(
@@ -1962,10 +1943,6 @@ IN_PROC_BROWSER_TEST_P(
   // NavigationPredictorKeyedService) must not have a prewarmer in any mode.
   SearchEnginePreconnector preconnector(browser()->GetProfile());
   EXPECT_FALSE(preconnector.HasDeviceBoundSessionPrewarmerForTesting());
-
-  preconnector.StartPreconnecting(/*with_startup_delay=*/true);
-  EXPECT_EQ(IsSticky(),
-            preconnector.HasDeviceBoundSessionPrewarmerForTesting());
 }
 
 IN_PROC_BROWSER_TEST_P(
@@ -2065,8 +2042,7 @@ class SearchEnginePreconnectorPrewarmDictionaryBrowserTest
   SearchEnginePreconnectorPrewarmDictionaryBrowserTest()
       : SearchEnginePreconnectorPrewarmDictionaryBrowserTest(
             /*cleanup_mode=*/"hybrid",
-            /*timeout=*/"30s",
-            /*preconnect2_enabled=*/true) {}
+            /*timeout=*/"30s") {}
 
   void SetUpOnMainThread() override {
     GetSearchEnginePreconnector()->ResetStateForTesting();
@@ -2077,22 +2053,14 @@ class SearchEnginePreconnectorPrewarmDictionaryBrowserTest
  protected:
   SearchEnginePreconnectorPrewarmDictionaryBrowserTest(
       const std::string& cleanup_mode,
-      const std::string& timeout,
-      bool preconnect2_enabled = true) {
+      const std::string& timeout) {
     std::vector<base::test::FeatureRefAndParams> enabled_features{
         {features::kSearchEnginePrewarmDictionaryOnPreconnect,
          {{"SearchEnginePrewarmDictionaryCleanupMode", cleanup_mode},
           {"SearchEnginePrewarmDictionaryTimeout", timeout}}},
         {features::kPreconnectToSearch,
          {{"skip_in_background", "false"}, {"startup_delay_ms", "1000000"}}}};
-    std::vector<base::test::FeatureRef> disabled_features;
-    if (preconnect2_enabled) {
-      enabled_features.push_back({net::features::kSearchEnginePreconnect2, {}});
-    } else {
-      disabled_features.emplace_back(net::features::kSearchEnginePreconnect2);
-    }
-    feature_list_.InitWithFeaturesAndParameters(enabled_features,
-                                                disabled_features);
+    feature_list_.InitWithFeaturesAndParameters(enabled_features, {});
   }
 
  private:
@@ -2496,21 +2464,35 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 class SearchEnginePreconnectorPrewarmDictionaryWithoutPreconnect2BrowserTest
-    : public SearchEnginePreconnectorPrewarmDictionaryBrowserTest {
+    : public SearchEnginePreconnectorKeepAliveConfigBrowserTestBase {
  public:
-  SearchEnginePreconnectorPrewarmDictionaryWithoutPreconnect2BrowserTest()
-      : SearchEnginePreconnectorPrewarmDictionaryBrowserTest(
-            /*cleanup_mode=*/"hybrid",
-            /*timeout=*/"30s",
-            /*preconnect2_enabled=*/false) {}
+  SearchEnginePreconnectorPrewarmDictionaryWithoutPreconnect2BrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{features::kSearchEnginePrewarmDictionaryOnPreconnect,
+          {{"SearchEnginePrewarmDictionaryCleanupMode", "hybrid"},
+           {"SearchEnginePrewarmDictionaryTimeout", "30s"}}},
+         {features::kPreconnectToSearch,
+          {{"skip_in_background", "false"}, {"startup_delay_ms", "1000000"}}},
+         {features::kPreconnectManagerDirectFastPath, {}}},
+        {net::features::kSearchEnginePreconnect2});
+  }
 };
 
 IN_PROC_BROWSER_TEST_F(
     SearchEnginePreconnectorPrewarmDictionaryWithoutPreconnect2BrowserTest,
-    DoesNotPrewarmWhenPreconnect2Disabled) {
+    UsesConnectionKeepAliveWhenPreconnect2Disabled) {
   auto* preconnector = GetSearchEnginePreconnector();
   ASSERT_TRUE(preconnector);
 
   preconnector->StartPreconnecting(/*with_startup_delay=*/false);
-  EXPECT_FALSE(preconnector->HasPrewarmedDictionaryForTesting());
+  EXPECT_TRUE(preconnector->HasPrewarmedDictionaryForTesting());
+  network_context_remote_.FlushForTesting();
+
+  ASSERT_TRUE(capturing_network_context_.preconnect_called());
+  EXPECT_EQ(capturing_network_context_.last_url(), GURL(kFakeSearch));
+
+  EXPECT_EQ(capturing_network_context_.last_keepalive_config(),
+            DefaultKeepAliveConfig());
+  EXPECT_TRUE(remote_.is_bound());
+  EXPECT_FALSE(preconnector->IsPreconnectTimerRunningForTesting());
 }

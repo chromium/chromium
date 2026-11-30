@@ -579,7 +579,7 @@ chromium-metrics-reviews@google.com.
 
 <enum name="PreconnectTriggerEvent">
   <int value="0" label="kInitialPreconnect"/>
-  <int value="1" label="kPeriodicPreconnect"/>
+  <int value="1" label="kPeriodicPreconnect (Obsolete)"/>
   <int value="2" label="kSessionClosed"/>
   <int value="3" label="kNetworkEvent"/>
   <int value="4" label="kConnectionFailed"/>

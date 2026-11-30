@@ -56,7 +56,6 @@ BASE_DECLARE_FEATURE(kRebindPreconnectReceivers);
 BASE_DECLARE_FEATURE_PARAM(RebindReceiverEvent, kRebindReceiverEvent);
 
 BASE_DECLARE_FEATURE(kAdjustPreconnectRetryInterval);
-BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kPreconnectRetryInterval);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kPreconnectBackoffBaseTime);
 BASE_DECLARE_FEATURE_PARAM(double, kPreconnectBackoffMultiplier);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kPreconnectNetworkChangeInterval);
@@ -98,7 +97,7 @@ class WebContentVisibilityManager {
   raw_ptr<const base::TickClock> tick_clock_;
 };
 
-// Class to preconnect to the user's default search engine at regular intervals.
+// Class to maintain a connection to the user's default search engine.
 // Preconnects are made by |this| if the browser app is likely in foreground.
 class SearchEnginePreconnector
     : public content::PreconnectManager::Delegate,
@@ -109,7 +108,6 @@ class SearchEnginePreconnector
  public:
   static bool ShouldBeEnabledAsKeyedService();
   static bool ShouldBeEnabledForOffTheRecord();
-  static bool SearchEnginePreconnect2Enabled();
 
   explicit SearchEnginePreconnector(content::BrowserContext* browser_context);
   ~SearchEnginePreconnector() override;
@@ -173,6 +171,12 @@ class SearchEnginePreconnector
 
   void ResetStateForTesting();
 
+  bool IsPreconnectTimerRunningForTesting() const { return timer_.IsRunning(); }
+
+  bool IsReconnectObserverBoundForTesting() const {
+    return receiver_.is_bound();
+  }
+
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
   bool HasDeviceBoundSessionPrewarmerForTesting() const {
     return !!device_bound_session_prewarmer_;
@@ -232,8 +236,7 @@ class SearchEnginePreconnector
   // LINT.IfChange(PreconnectTriggerEvent)
   enum class PreconnectTriggerEvent {
     kInitialPreconnect = 0,
-    kPeriodicPreconnect = 1,  // This represents non SearchEnginePreconnect2
-                              // preconnects.
+    // kPeriodicPreconnect = 1,  // Obsolete.
     kSessionClosed = 2,
     kNetworkEvent = 3,
     kConnectionFailed = 4,
@@ -297,7 +300,7 @@ class SearchEnginePreconnector
   // Used to get keyed services.
   const raw_ptr<content::BrowserContext> browser_context_;
 
-  // Used to preconnect regularly.
+  // Used for delayed startup and event-driven preconnect retries.
   base::OneShotTimer timer_;
 
   std::unique_ptr<content::PreconnectManager> preconnect_manager_;

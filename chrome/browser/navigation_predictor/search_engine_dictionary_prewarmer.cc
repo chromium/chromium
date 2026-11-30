@@ -9,7 +9,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
-#include "net/base/features.h"
 #include "url/url_constants.h"
 
 namespace features {
@@ -58,7 +57,6 @@ SearchEngineDictionaryPrewarmer::SearchEngineDictionaryPrewarmer(
       cleanup_mode_(features::kSearchEnginePrewarmDictionaryCleanupMode.Get()),
       timeout_(features::kSearchEnginePrewarmDictionaryTimeout.Get()) {
   CHECK(browser_context_);
-  CHECK(base::FeatureList::IsEnabled(net::features::kSearchEnginePreconnect2));
   CHECK(base::FeatureList::IsEnabled(
       features::kSearchEnginePrewarmDictionaryOnPreconnect));
   CHECK(prewarm_url_.is_valid());

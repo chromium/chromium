@@ -308,10 +308,8 @@ NET_EXPORT BASE_DECLARE_FEATURE(kPartitionConnectionsByNetworkIsolationKey);
 // NetworkAnonymizationKey if one is available.
 NET_EXPORT BASE_DECLARE_FEATURE(kSplitHostCacheByNetworkAnonymizationKey);
 
-// Changes the interval between two search engine preconnect attempts.
-NET_EXPORT BASE_DECLARE_FEATURE(kSearchEnginePreconnectInterval);
-
-// Enables a more efficient SearchEnginePreconnector
+// Holds parameters for SearchEnginePreconnector connection keepalive and
+// retries.
 NET_EXPORT BASE_DECLARE_FEATURE(kSearchEnginePreconnect2);
 
 // The idle timeout for the SearchEnginePreconnector2 feature.
@@ -335,8 +333,8 @@ NET_EXPORT BASE_DECLARE_FEATURE_PARAM(int, kPingIntervalInSeconds);
 // (e.g. "ABCD,EFGH").
 NET_EXPORT BASE_DECLARE_FEATURE_PARAM(std::string, kQuicConnectionOptions);
 
-// Whether to fallback to the old preconnect interval when the device is in low
-// power mode.
+// Whether to use power-saving connection settings and retry intervals when the
+// device is in low power mode.
 NET_EXPORT BASE_DECLARE_FEATURE_PARAM(bool, kFallbackInLowPowerMode);
 
 // Enables Connection Keep-Alive feature for Http2

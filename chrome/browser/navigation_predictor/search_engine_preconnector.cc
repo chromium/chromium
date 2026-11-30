@@ -107,7 +107,7 @@ const int kDefaultStartupDelayMs = 5000;
 const bool kDefaultSkipInBackground = true;
 #endif
 
-constexpr int kPreconnectIntervalSec = 60;
+constexpr int kPreconnectIdleTimeoutForLowPowerSec = 60;
 constexpr int kPreconnectRetryDelayMs = 50;
 constexpr int kPreconnectIntervalForLowPowerSec = 30;
 
@@ -119,10 +119,6 @@ bool OnlyBindOnConnectionClosedOrFailed() {
   return RebindPreconnectReceiversEnabled() &&
          features::kRebindReceiverEvent.Get() ==
              features::RebindReceiverEvent::kOnlyOnConnectionClosedOrFailed;
-}
-
-base::TimeDelta GetPreconnectRetryInterval() {
-  return features::kPreconnectRetryInterval.Get();
 }
 
 base::TimeDelta GetPreconnectBackoffBaseTime() {
@@ -169,11 +165,6 @@ BASE_FEATURE_ENUM_PARAM(RebindReceiverEvent,
                         &kRebindReceiverEventOptions);
 
 BASE_FEATURE(kAdjustPreconnectRetryInterval, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE_PARAM(base::TimeDelta,
-                   kPreconnectRetryInterval,
-                   &kAdjustPreconnectRetryInterval,
-                   "kPreconnectRetryInterval",
-                   base::Milliseconds(kPreconnectRetryDelayMs));
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kPreconnectBackoffBaseTime,
                    &kAdjustPreconnectRetryInterval,
@@ -252,12 +243,6 @@ bool SearchEnginePreconnector::ShouldBeEnabledForOffTheRecord() {
   return enabled_for_otr;
 }
 
-bool SearchEnginePreconnector::SearchEnginePreconnect2Enabled() {
-  static bool preconnect2_enabled =
-      base::FeatureList::IsEnabled(net::features::kSearchEnginePreconnect2);
-  return preconnect2_enabled;
-}
-
 SearchEnginePreconnector::SearchEnginePreconnector(
     content::BrowserContext* browser_context)
     : browser_context_(browser_context) {
@@ -333,6 +318,7 @@ void SearchEnginePreconnector::StopPreconnecting() {
   }
 #endif
   timer_.Stop();
+  ResetReceiver();
   dictionary_prewarmer_.reset();
 }
 
@@ -359,6 +345,10 @@ void SearchEnginePreconnector::StartPreconnecting(bool with_startup_delay) {
 }
 
 void SearchEnginePreconnector::PreconnectDSE(bool is_startup) {
+  if (!preconnector_started_) {
+    return;
+  }
+
   CHECK(ShouldBeEnabledForOffTheRecord() || !browser_context_->IsOffTheRecord(),
         base::NotFatalUntil::M161);
   CHECK(!timer_.IsRunning(), base::NotFatalUntil::M161);
@@ -410,85 +400,63 @@ void SearchEnginePreconnector::PreconnectDSE(bool is_startup) {
       "IsBrowserAppLikelyInForeground",
       is_browser_app_likely_in_foreground);
 
-  if (!base::GetFieldTrialParamByFeatureAsBool(features::kPreconnectToSearch,
-                                               "skip_in_background",
-                                               kDefaultSkipInBackground) ||
-      is_browser_app_likely_in_foreground) {
-    std::optional<net::ConnectionKeepAliveConfig> keepalive_config;
-    mojo::PendingRemote<network::mojom::ConnectionChangeObserverClient>
-        observer;
-    if (SearchEnginePreconnect2Enabled()) {
-      keepalive_config = GetConnectionKeepAliveConfig();
+  if (base::GetFieldTrialParamByFeatureAsBool(features::kPreconnectToSearch,
+                                              "skip_in_background",
+                                              kDefaultSkipInBackground) &&
+      !is_browser_app_likely_in_foreground) {
+    return;
+  }
 
-      if ((RebindPreconnectReceiversEnabled() &&
-           !OnlyBindOnConnectionClosedOrFailed()) ||
-          (receiver_.is_bound() && bound_preconnect_url_ != preconnect_url)) {
-        ResetReceiver();
-      }
+  net::ConnectionKeepAliveConfig keepalive_config =
+      GetConnectionKeepAliveConfig();
+  mojo::PendingRemote<network::mojom::ConnectionChangeObserverClient> observer;
 
-      if (!receiver_.is_bound()) {
-        observer = receiver_.BindNewPipeAndPassRemote();
-        bound_preconnect_url_ = preconnect_url;
-        receiver_.set_disconnect_handler(base::BindOnce(
-            &SearchEnginePreconnector::OnReconnectObserverPipeDisconnected,
-            base::Unretained(this)));
-      }
-      if (auto* template_service = TemplateURLServiceFactory::GetForProfile(
-              Profile::FromBrowserContext(browser_context_));
-          template_service &&
-          !template_url_service_observation_.IsObservingSource(
-              template_service)) {
-        template_url_service_observation_.Reset();
-        template_url_service_observation_.Observe(template_service);
-      }
-    } else {
-      if (std::optional<base::TimeDelta> initial_rtt =
-              net::features::GetQuicPreconnectInitialRtt()) {
-        keepalive_config.emplace();
-        keepalive_config->initial_rtt = *initial_rtt;
-      }
-      if (std::optional<net::RequestPriority> preconnect_priority =
-              net::features::GetPreconnectInitialPriority()) {
-        if (!keepalive_config.has_value()) {
-          keepalive_config.emplace();
-        }
-        keepalive_config->preconnect_priority = *preconnect_priority;
-      }
-    }
+  if ((RebindPreconnectReceiversEnabled() &&
+       !OnlyBindOnConnectionClosedOrFailed()) ||
+      (receiver_.is_bound() && bound_preconnect_url_ != preconnect_url)) {
+    ResetReceiver();
+  }
 
-    std::move(reset_receiver).Cancel();
+  if (!receiver_.is_bound()) {
+    observer = receiver_.BindNewPipeAndPassRemote();
+    bound_preconnect_url_ = preconnect_url;
+    receiver_.set_disconnect_handler(base::BindOnce(
+        &SearchEnginePreconnector::OnReconnectObserverPipeDisconnected,
+        base::Unretained(this)));
+  }
+  if (auto* template_service = TemplateURLServiceFactory::GetForProfile(
+          Profile::FromBrowserContext(browser_context_));
+      template_service &&
+      !template_url_service_observation_.IsObservingSource(template_service)) {
+    template_url_service_observation_.Reset();
+    template_url_service_observation_.Observe(template_service);
+  }
+
+  std::move(reset_receiver).Cancel();
 
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
-    if (MaybeCreateDeviceBoundSessionPrewarmer(preconnect_url, is_startup)) {
-      std::move(reset_prewarmer).Cancel();
-    }
+  if (MaybeCreateDeviceBoundSessionPrewarmer(preconnect_url, is_startup)) {
+    std::move(reset_prewarmer).Cancel();
+  }
 #endif
 
-    if (MaybePrewarmDictionary(preconnect_url)) {
-      std::move(reset_dictionary_prewarmer).Cancel();
-    }
-
-    net::SchemefulSite schemeful_site(preconnect_url);
-    auto network_anonymziation_key =
-        net::NetworkAnonymizationKey::CreateSameSite(std::move(schemeful_site));
-
-    // Preconnection initiated by search engine is out of scope of connection
-    // allowlist, so there is no-op `network_restrictions_id`.
-    // See https://wicg.github.io/connection-allowlists/#threat-model.
-    GetPreconnectManager().StartPreconnectUrl(
-        preconnect_url, /*allow_credentials=*/true, network_anonymziation_key,
-        kSearchEnginePreconnectTrafficAnnotation,
-        /*storage_partition_config=*/nullptr,
-        network::GetNoOpNetworkRestrictionsId(), std::move(keepalive_config),
-        std::move(observer));
+  if (MaybePrewarmDictionary(preconnect_url)) {
+    std::move(reset_dictionary_prewarmer).Cancel();
   }
 
-  // Periodically preconnect to the DSE. If the browser app is likely in
-  // background, we will reattempt preconnect later.
-  if (!SearchEnginePreconnect2Enabled()) {
-    StartPreconnectWithDelay(GetPreconnectInterval(),
-                             PreconnectTriggerEvent::kPeriodicPreconnect);
-  }
+  net::SchemefulSite schemeful_site(preconnect_url);
+  auto network_anonymziation_key =
+      net::NetworkAnonymizationKey::CreateSameSite(std::move(schemeful_site));
+
+  // Preconnection initiated by search engine is out of scope of connection
+  // allowlist, so there is no-op `network_restrictions_id`.
+  // See https://wicg.github.io/connection-allowlists/#threat-model.
+  GetPreconnectManager().StartPreconnectUrl(
+      preconnect_url, /*allow_credentials=*/true, network_anonymziation_key,
+      kSearchEnginePreconnectTrafficAnnotation,
+      /*storage_partition_config=*/nullptr,
+      network::GetNoOpNetworkRestrictionsId(), std::move(keepalive_config),
+      std::move(observer));
 
   last_preconnect_attempt_time_ = base::TimeTicks::Now();
 }
@@ -507,22 +475,6 @@ GURL SearchEnginePreconnector::GetDefaultSearchEngineOriginURL() const {
 }
 
 base::TimeDelta SearchEnginePreconnector::GetPreconnectInterval() const {
-  // If the feature is not enabled or the device is in low power mode, we will
-  // use the old preconnect interval.
-  if (!SearchEnginePreconnect2Enabled()) {
-    int preconnect_interval = base::GetFieldTrialParamByFeatureAsInt(
-        net::features::kSearchEnginePreconnectInterval, "preconnect_interval",
-        kPreconnectIntervalSec);
-
-    // Add an extra delay to make sure the preconnect has expired if it wasn't
-    // used.
-    return base::Seconds(preconnect_interval) + GetPreconnectRetryInterval();
-  }
-
-  // If the device is in low power mode, we will use a longer preconnect
-  // interval. We do not add an extra delay which is added for the old
-  // preconnect interval since the connection keepalive will handle the
-  // expiration, and we already know that the connection is closed.
   if (ShouldSavePower()) {
     return base::Seconds(kPreconnectIntervalForLowPowerSec);
   }
@@ -530,7 +482,7 @@ base::TimeDelta SearchEnginePreconnector::GetPreconnectInterval() const {
   // If this is the first time failing, we should instantly retry, but we wait
   // a very small amount of time since a closed connection would likely mean
   // that there were something wrong in the connection.
-  // Otherwise, we backoff `GetPreconnectRetryInterval()` (default 50 ms for
+  // Otherwise, we backoff `GetPreconnectBackoffBaseTime()` (default 50 ms for
   // normal mode) * 2^n for the next preconnect attempt.
   return std::min(
       GetPreconnectBackoffBaseTime() * CalculateBackoffMultiplier() +
@@ -599,10 +551,6 @@ void SearchEnginePreconnector::OnWebContentsVisibilityChanged(
   WebContentVisibilityManager::OnWebContentsVisibilityChanged(web_contents,
                                                               is_in_foreground);
 
-  if (!SearchEnginePreconnect2Enabled()) {
-    return;
-  }
-
   // Early stop when the visibility change did not foreground a WebContents or
   // when the preconnector is not started. When `is_in_foreground` is true, the
   // call above adds `web_contents` to `visible_web_contents_` and refreshes the
@@ -646,6 +594,10 @@ void SearchEnginePreconnector::OnConnectionEstablished(
 
 void SearchEnginePreconnector::OnSessionClosed(
     bool was_ever_used_to_create_streams) {
+  if (!preconnector_started_) {
+    return;
+  }
+
   if (dictionary_prewarmer_) {
     dictionary_prewarmer_->OnSessionClosed();
   }
@@ -674,6 +626,10 @@ void SearchEnginePreconnector::OnSessionClosed(
 }
 
 void SearchEnginePreconnector::OnNetworkEvent(net::NetworkChangeEvent event) {
+  if (!preconnector_started_) {
+    return;
+  }
+
   // If the network event is `Connected`, we attempt preconnect. Otherwise,
   // we will ignore the events for now.
   if (event == net::NetworkChangeEvent::kConnected) {
@@ -690,6 +646,10 @@ void SearchEnginePreconnector::OnNetworkEvent(net::NetworkChangeEvent event) {
 }
 
 void SearchEnginePreconnector::OnConnectionFailed() {
+  if (!preconnector_started_) {
+    return;
+  }
+
   if (dictionary_prewarmer_) {
     dictionary_prewarmer_->OnConnectionFailed();
   }
@@ -704,7 +664,6 @@ void SearchEnginePreconnector::OnConnectionFailed() {
 
 void SearchEnginePreconnector::ResetStateForTesting() {
   StopPreconnecting();
-  ResetReceiver();
   template_url_service_observation_.Reset();
   preconnect_manager_.reset();
   consecutive_connection_failure_ = 0;
@@ -764,7 +723,6 @@ void SearchEnginePreconnector::RecordPreconnectAttemptHistogram(
 
 net::ConnectionKeepAliveConfig
 SearchEnginePreconnector::GetConnectionKeepAliveConfig() {
-  CHECK(SearchEnginePreconnect2Enabled());
   net::ConnectionKeepAliveConfig config;
   config.quic_connection_options = net::features::kQuicConnectionOptions.Get();
   // Keep `preconnect_priority` boosted even in `ShouldSavePower()`: unlike
@@ -775,11 +733,11 @@ SearchEnginePreconnector::GetConnectionKeepAliveConfig() {
     config.preconnect_priority = *preconnect_priority;
   }
 
-  // If the device is in low power mode, fallback to the old preconnect
-  // interval, disable connection keepalive, and leave `initial_rtt` unset so
+  // If the device is in low power mode, use a longer idle timeout,
+  // disable connection keepalive, and leave `initial_rtt` unset so
   // shortened QUIC handshake PTOs do not trigger extra retransmission wakeups.
   if (ShouldSavePower()) {
-    config.idle_timeout = base::Seconds(kPreconnectIntervalSec);
+    config.idle_timeout = base::Seconds(kPreconnectIdleTimeoutForLowPowerSec);
     config.ping_interval = base::TimeDelta();
     config.enable_connection_keep_alive = false;
     CHECK(config.IsValid());
@@ -807,7 +765,6 @@ SearchEnginePreconnector::GetConnectionKeepAliveConfig() {
 
 bool SearchEnginePreconnector::MaybePrewarmDictionary(const GURL& url) {
   if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme) ||
-      !SearchEnginePreconnect2Enabled() ||
       !base::FeatureList::IsEnabled(
           features::kSearchEnginePrewarmDictionaryOnPreconnect)) {
     return false;
