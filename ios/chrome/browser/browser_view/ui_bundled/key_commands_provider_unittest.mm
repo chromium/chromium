@@ -17,6 +17,8 @@
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
 #import "ios/chrome/browser/find_in_page/model/find_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/keyboard/ui_bundled/UIKeyCommand+Chrome.h"
 #import "ios/chrome/browser/lens/model/lens_browser_agent.h"
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_availability.h"
@@ -1096,4 +1098,32 @@ TEST_F(KeyCommandsProviderTest, TestReadingMode) {
   tab_helper->ActivateReader(ReaderModeAccessPoint::kAIHub);
   EXPECT_FALSE(CanPerform(@"keyCommand_addToReadingList"));
   EXPECT_FALSE(CanPerform(@"keyCommand_addToBookmarks"));
+}
+
+// Tests that reload and stop key commands are disabled while the active tab is
+// `kActorControlled`, and re-enabled in `kUserControlled` and `kInactive`.
+TEST_F(KeyCommandsProviderTest, CanPerform_ReloadAndStopDuringActuation) {
+  web::FakeWebState* web_state = InsertNewWebState(0);
+  ActorTabHelper::CreateForWebState(web_state);
+  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(web_state);
+  ASSERT_NE(nullptr, actor_tab_helper);
+
+  EXPECT_TRUE(CanPerform(@"keyCommand_reload"));
+  EXPECT_TRUE(CanPerform(@"keyCommand_stop"));
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+  EXPECT_FALSE(CanPerform(@"keyCommand_reload"));
+  EXPECT_FALSE(CanPerform(@"keyCommand_stop"));
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kUserControlled);
+  EXPECT_TRUE(CanPerform(@"keyCommand_reload"));
+  EXPECT_TRUE(CanPerform(@"keyCommand_stop"));
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+  EXPECT_FALSE(CanPerform(@"keyCommand_reload"));
+  EXPECT_FALSE(CanPerform(@"keyCommand_stop"));
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kInactive);
+  EXPECT_TRUE(CanPerform(@"keyCommand_reload"));
+  EXPECT_TRUE(CanPerform(@"keyCommand_stop"));
 }

@@ -573,10 +573,16 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
   }
   BOOL actorControlled =
       !_isIncognito && ActorTabHelper::IsActorControlled(webState);
-  BOOL canGoBack = self.navigationBrowserAgent &&
-                   self.navigationBrowserAgent->CanGoBack(webState);
-  BOOL canGoForward = self.navigationBrowserAgent &&
-                      self.navigationBrowserAgent->CanGoForward(webState);
+  WebNavigationBrowserAgent* navigationBrowserAgent =
+      self.navigationBrowserAgent;
+  BOOL canGoBack =
+      navigationBrowserAgent && navigationBrowserAgent->CanGoBack(webState);
+  BOOL canGoForward =
+      navigationBrowserAgent && navigationBrowserAgent->CanGoForward(webState);
+  BOOL canReload =
+      navigationBrowserAgent && navigationBrowserAgent->CanReload(webState);
+  BOOL canStop = navigationBrowserAgent &&
+                 navigationBrowserAgent->CanStopLoading(webState);
   BOOL shareEnabled = IsUrlShareable(webState);
   BOOL isNtp = IsVisibleURLNewTabPage(webState);
   BOOL isLoading = webState->IsLoading();
@@ -592,6 +598,8 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
     [consumer setActorControlled:actorControlled];
     [consumer setCanGoBack:canGoBack];
     [consumer setCanGoForward:canGoForward animated:animated];
+    [consumer setCanReload:canReload];
+    [consumer setCanStop:canStop];
     [consumer setShareEnabled:shareEnabled];
     [consumer setNTPVisible:isNtp
                   isLoading:isLoading

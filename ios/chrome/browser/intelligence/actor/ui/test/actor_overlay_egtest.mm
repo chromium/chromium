@@ -2,7 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <atomic>
+#import <memory>
+
 #import "base/functional/bind.h"
+#import "base/strings/string_number_conversions.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/actor/tools/test/actor_app_interface.h"
@@ -34,12 +38,14 @@ NSString* const kActorOverlayGlowAccessibilityIdentifier =
 constexpr char kPageAPath[] = "/page_a.html";
 constexpr char kPageBPath[] = "/page_b.html";
 constexpr char kPageCPath[] = "/page_c.html";
+constexpr char kReloadCountPath[] = "/reload_count.html";
 constexpr char kPageAText[] = "Page A";
 constexpr char kPageBText[] = "Page B";
 constexpr char kPageCText[] = "Page C";
 
 // Handles custom requests and serves test HTML pages.
 std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
+    std::atomic<int>* reload_count,
     const net::test_server::HttpRequest& request) {
   std::unique_ptr<net::test_server::BasicHttpResponse> http_response =
       std::make_unique<net::test_server::BasicHttpResponse>();
@@ -72,6 +78,12 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
     http_response->set_content("<html><body>Page C</body></html>");
     return http_response;
   }
+  if (request.relative_url == kReloadCountPath) {
+    int count = ++(*reload_count);
+    http_response->set_content("<html><body>Load " +
+                               base::NumberToString(count) + "</body></html>");
+    return http_response;
+  }
   return nullptr;
 }
 
@@ -100,7 +112,8 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 - (void)setUp {
   [super setUp];
   net::test_server::EmbeddedTestServer* testServer = self.testServer;
-  testServer->RegisterRequestHandler(base::BindRepeating(&HandleRequest));
+  testServer->RegisterRequestHandler(base::BindRepeating(
+      &HandleRequest, base::Owned(std::make_unique<std::atomic<int>>(0))));
   GREYAssertTrue(testServer->Start(), @"Test server failed to start.");
 }
 
@@ -535,6 +548,60 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   [[EarlGrey selectElementWithMatcher:chrome_test_util::BackButton()]
       performAction:grey_tap()];
   [ChromeEarlGrey waitForWebStateContainingText:kPageAText];
+}
+
+// Tests that on regular x regular toolbars (iPad and unfolded Duo), the reload
+// button is disabled and shows the interaction-limited snackbar when tapped
+// while the active tab is `kActorControlled`, re-enables when paused
+// (`kUserControlled`), and restores once `kInactive`.
+- (void)testToolbarReloadDisabledDuringActuation {
+  if (![ChromeEarlGrey isRegularXRegularSizeClass]) {
+    EARL_GREY_TEST_SKIPPED(
+        @"Primary toolbar reload button requires regular x regular.");
+  }
+
+  [ChromeEarlGrey loadURL:self.testServer->GetURL(kReloadCountPath)];
+  [ChromeEarlGrey waitForWebStateContainingText:"Load 1"];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::ReloadButton()]
+      assertWithMatcher:grey_enabled()];
+
+  // Enter actor-controlled state; reload greys out and tapping it shows the
+  // snackbar without reloading the page.
+  [ActorAppInterface setControlState:actor::ActorControlState::kActorControlled
+                  forWebStateAtIndex:0];
+  [self assertOverlayVisible:YES];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::ReloadButton()]
+      assertWithMatcher:grey_not(grey_enabled())];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::ReloadButton()]
+      performAction:grey_tap()];
+  [self assertInteractionLimitedSnackbarVisible:YES];
+  [ChromeEarlGrey waitForWebStateContainingText:"Load 1"];
+
+  // Pausing (`kUserControlled`) dismisses the snackbar and re-enables the
+  // reload button.
+  [ActorAppInterface setControlState:actor::ActorControlState::kUserControlled
+                  forWebStateAtIndex:0];
+  [self assertOverlayVisible:NO];
+  [self assertInteractionLimitedSnackbarVisible:NO];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::ReloadButton()]
+      assertWithMatcher:grey_enabled()];
+
+  // Resuming actuation disables it again.
+  [ActorAppInterface setControlState:actor::ActorControlState::kActorControlled
+                  forWebStateAtIndex:0];
+  [self assertOverlayVisible:YES];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::ReloadButton()]
+      assertWithMatcher:grey_not(grey_enabled())];
+
+  // Returning to inactive restores reload and tapping it loads the next count.
+  [ActorAppInterface setControlState:actor::ActorControlState::kInactive
+                  forWebStateAtIndex:0];
+  [self assertOverlayVisible:NO];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::ReloadButton()]
+      assertWithMatcher:grey_enabled()];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::ReloadButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForWebStateContainingText:"Load 2"];
 }
 
 // Tests that `kUserControlled` displays the glow without the scrim, lets web

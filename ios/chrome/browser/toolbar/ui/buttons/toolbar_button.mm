@@ -153,12 +153,7 @@ UIColor* NormalTintColor() {
     return;
   }
   [super setEnabled:enabled];
-  if (enabled) {
-    self.tintColor = NormalTintColor();
-  } else {
-    self.tintColor =
-        [NormalTintColor() colorWithAlphaComponent:kDisabledOpacity];
-  }
+  [self updateTintColor];
   [self updateAppearance];
 }
 
@@ -246,8 +241,15 @@ UIColor* NormalTintColor() {
   } else {
     _gradientView.hidden = YES;
     RemoveIPHImageStyleFromImageView(self.imageView);
-    self.tintColor = NormalTintColor();
+    [self updateTintColor];
   }
+}
+
+// Updates the tint color based on the enabled state.
+- (void)updateTintColor {
+  self.tintColor = self.enabled ? NormalTintColor()
+                                : [NormalTintColor()
+                                      colorWithAlphaComponent:kDisabledOpacity];
 }
 
 // Updates the mask on the background for the blue dot.

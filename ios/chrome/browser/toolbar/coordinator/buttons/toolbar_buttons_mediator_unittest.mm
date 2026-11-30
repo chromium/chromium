@@ -667,11 +667,12 @@ TEST_F(ToolbarButtonsMediatorTest, TestMutatorGoForward) {
       2, fake_web_state->GetNavigationManager()->GetLastCommittedItemIndex());
 }
 
-// Tests that back and forward buttons are disabled on the consumer and mutator
-// and history-menu navigations are blocked while the active tab is
-// `kActorControlled`, then restored when returning to `kInactive`.
+// Tests that back, forward, reload, and stop buttons are disabled on the
+// consumer and mutator and history-menu navigations are blocked while the
+// active tab is `kActorControlled`, then re-enabled in `kUserControlled` and
+// restored when returning to `kInactive`.
 TEST_F(ToolbarButtonsMediatorTest,
-       TestBackForwardDisabledAndBlockedWhenActorControlled) {
+       TestNavigationReloadStopDisabledAndBlockedWhenActorControlled) {
   constexpr char kTestURL0[] = "https://example.com/0";
   constexpr char kTestURL1[] = "https://example.com/1";
   constexpr char kTestURL2[] = "https://example.com/2";
@@ -700,6 +701,8 @@ TEST_F(ToolbarButtonsMediatorTest,
 
   OCMExpect([consumer_ setCanGoBack:YES]);
   OCMExpect([consumer_ setCanGoForward:YES animated:NO]);
+  OCMExpect([consumer_ setCanReload:YES]);
+  OCMExpect([consumer_ setCanStop:YES]);
   browser_->GetWebStateList()->InsertWebState(
       std::move(web_state),
       WebStateList::InsertionParams::AtIndex(0).Activate());
@@ -707,6 +710,8 @@ TEST_F(ToolbarButtonsMediatorTest,
 
   OCMExpect([consumer_ setCanGoBack:NO]);
   OCMExpect([consumer_ setCanGoForward:NO animated:NO]);
+  OCMExpect([consumer_ setCanReload:NO]);
+  OCMExpect([consumer_ setCanStop:NO]);
   actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
   EXPECT_OCMOCK_VERIFY(consumer_);
 
@@ -720,8 +725,33 @@ TEST_F(ToolbarButtonsMediatorTest,
   EXPECT_EQ(kNoNavigatedIndex, raw_nav_manager->last_navigated_index());
   EXPECT_EQ(kMiddleIndex, raw_nav_manager->GetLastCommittedItemIndex());
 
+  web::FakeWebState* active_web_state = static_cast<web::FakeWebState*>(
+      browser_->GetWebStateList()->GetActiveWebState());
+  [mediator_ reload];
+  EXPECT_FALSE(raw_nav_manager->ReloadWasCalled());
+  [mediator_ stop];
+  EXPECT_FALSE(active_web_state->was_stopped());
+
+  // Pausing (`kUserControlled`) re-enables the navigation, reload, and stop
+  // buttons on the consumer.
   OCMExpect([consumer_ setCanGoBack:YES]);
   OCMExpect([consumer_ setCanGoForward:YES animated:NO]);
+  OCMExpect([consumer_ setCanReload:YES]);
+  OCMExpect([consumer_ setCanStop:YES]);
+  actor_tab_helper->SetControlState(actor::ActorControlState::kUserControlled);
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ setCanGoBack:NO]);
+  OCMExpect([consumer_ setCanGoForward:NO animated:NO]);
+  OCMExpect([consumer_ setCanReload:NO]);
+  OCMExpect([consumer_ setCanStop:NO]);
+  actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ setCanGoBack:YES]);
+  OCMExpect([consumer_ setCanGoForward:YES animated:NO]);
+  OCMExpect([consumer_ setCanReload:YES]);
+  OCMExpect([consumer_ setCanStop:YES]);
   actor_tab_helper->SetControlState(actor::ActorControlState::kInactive);
   EXPECT_OCMOCK_VERIFY(consumer_);
 
@@ -731,6 +761,11 @@ TEST_F(ToolbarButtonsMediatorTest,
   [mediator_ navigateToPageForItem:target_item];
   EXPECT_EQ(kLastIndex, raw_nav_manager->last_navigated_index());
   EXPECT_EQ(kLastIndex, raw_nav_manager->GetLastCommittedItemIndex());
+
+  [mediator_ reload];
+  EXPECT_TRUE(raw_nav_manager->ReloadWasCalled());
+  [mediator_ stop];
+  EXPECT_TRUE(active_web_state->was_stopped());
 }
 
 // Tests that actor control state changes don't update inactive consumers.
@@ -747,6 +782,8 @@ TEST_F(ToolbarButtonsMediatorTest, TestActorControlDoesNotUpdateInactive) {
   OCMReject([consumer_ setActorControlled:OCMOCK_ANY]);
   OCMReject([consumer_ setCanGoBack:OCMOCK_ANY]);
   OCMReject([consumer_ setCanGoForward:OCMOCK_ANY animated:OCMOCK_ANY]);
+  OCMReject([consumer_ setCanReload:OCMOCK_ANY]);
+  OCMReject([consumer_ setCanStop:OCMOCK_ANY]);
   actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
   EXPECT_OCMOCK_VERIFY(consumer_);
 }

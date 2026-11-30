@@ -195,15 +195,19 @@ using base::UserMetricsAction;
     }
     return canPerformForward;
   }
+  if (sel_isEqual(action, @selector(keyCommand_reload))) {
+    return self.tabsCount > 0 && self.navigationAgent->CanReload();
+  }
+  if (sel_isEqual(action, @selector(keyCommand_stop))) {
+    return self.tabsCount > 0 && self.navigationAgent->CanStopLoading();
+  }
   if (sel_isEqual(action, @selector(keyCommand_showHistory))) {
     return !_browser->GetProfile()->IsOffTheRecord() && self.tabsCount > 0;
   }
   if (sel_isEqual(action, @selector(keyCommand_openLocation)) ||
       sel_isEqual(action, @selector(keyCommand_closeTab)) ||
       sel_isEqual(action, @selector(keyCommand_showBookmarks)) ||
-      sel_isEqual(action, @selector(keyCommand_reload)) ||
       sel_isEqual(action, @selector(keyCommand_voiceSearch)) ||
-      sel_isEqual(action, @selector(keyCommand_stop)) ||
       sel_isEqual(action, @selector(keyCommand_showHelp)) ||
       sel_isEqual(action, @selector(keyCommand_showDownloads)) ||
       sel_isEqual(action, @selector(keyCommand_select1)) ||

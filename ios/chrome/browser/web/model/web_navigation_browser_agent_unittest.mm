@@ -185,4 +185,70 @@ TEST_F(WebNavigationBrowserAgentTest, TestNavigationAllowedWithoutActorHelper) {
   EXPECT_EQ(kFirstIndex, navigation_manager->GetLastCommittedItemIndex());
 }
 
+// Tests that reload and stop availability and actions are blocked while the
+// active web state is `kActorControlled`, and restored on `kUserControlled`
+// and `kInactive`.
+TEST_F(WebNavigationBrowserAgentTest,
+       TestReloadAndStopBlockedAndDisabledWhenActorControlled) {
+  web::FakeWebState* web_state = static_cast<web::FakeWebState*>(
+      browser_->GetWebStateList()->GetActiveWebState());
+  ActorTabHelper::CreateForWebState(web_state);
+  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(web_state);
+  ASSERT_NE(nullptr, actor_tab_helper);
+
+  EXPECT_TRUE(agent_->CanReload());
+  EXPECT_TRUE(agent_->CanStopLoading());
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+  EXPECT_FALSE(agent_->CanReload());
+  EXPECT_FALSE(agent_->CanStopLoading());
+  EXPECT_FALSE(agent_->CanReload(web_state));
+  EXPECT_FALSE(agent_->CanStopLoading(web_state));
+
+  agent_->Reload();
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+  delegate_.NTPActiveForCurrentWebState = YES;
+  agent_->Reload();
+  EXPECT_FALSE([delegate_ didReloadForWebState:web_state]);
+  delegate_.NTPActiveForCurrentWebState = NO;
+
+  agent_->StopLoading();
+  EXPECT_FALSE(web_state->was_stopped());
+
+  // Pausing (`kUserControlled`) re-enables reload and stop.
+  actor_tab_helper->SetControlState(actor::ActorControlState::kUserControlled);
+  EXPECT_TRUE(agent_->CanReload());
+  EXPECT_TRUE(agent_->CanStopLoading());
+
+  // Returning to `kActorControlled` disables them again.
+  actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+  EXPECT_FALSE(agent_->CanReload());
+  EXPECT_FALSE(agent_->CanStopLoading());
+
+  // Returning to `kInactive` restores reload and stop execution.
+  actor_tab_helper->SetControlState(actor::ActorControlState::kInactive);
+  EXPECT_TRUE(agent_->CanReload());
+  EXPECT_TRUE(agent_->CanStopLoading());
+
+  agent_->Reload();
+  EXPECT_TRUE(navigation_manager_->ReloadWasCalled());
+
+  agent_->StopLoading();
+  EXPECT_TRUE(web_state->was_stopped());
+}
+
+// Tests that `CanReload` and `CanStopLoading` return false for null or
+// unrealized web states.
+TEST_F(WebNavigationBrowserAgentTest,
+       TestCanReloadAndCanStopLoadingHandleNullAndUnrealizedWebState) {
+  EXPECT_FALSE(agent_->CanReload(nullptr));
+  EXPECT_FALSE(agent_->CanStopLoading(nullptr));
+
+  web::FakeWebState* web_state = static_cast<web::FakeWebState*>(
+      browser_->GetWebStateList()->GetActiveWebState());
+  web_state->SetIsRealized(false);
+  EXPECT_FALSE(agent_->CanReload());
+  EXPECT_FALSE(agent_->CanStopLoading());
+}
+
 }  // namespace

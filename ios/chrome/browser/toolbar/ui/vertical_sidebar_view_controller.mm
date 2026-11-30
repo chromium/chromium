@@ -116,6 +116,14 @@
   _forwardButton.enabled = canGoForward;
 }
 
+- (void)setCanReload:(BOOL)canReload {
+  // The sidebar has no reload button.
+}
+
+- (void)setCanStop:(BOOL)canStop {
+  // The sidebar has no stop button.
+}
+
 - (void)setShareEnabled:(BOOL)enabled {
   // The omnibox has the share button while the sidebar is shown.
 }

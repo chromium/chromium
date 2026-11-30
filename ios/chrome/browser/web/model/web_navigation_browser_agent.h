@@ -47,8 +47,18 @@ class WebNavigationBrowserAgent
   bool CanGoForward();
   // Navigates forward.
   void GoForward();
+  // True if user-initiated stop loading is permitted on `web_state` (does not
+  // check whether a load is currently in progress).
+  bool CanStopLoading(const web::WebState* web_state) const;
+  // True if user-initiated stop loading is permitted on the active web state
+  // (does not check whether a load is currently in progress).
+  bool CanStopLoading() const;
   // Stops the active web state's loading.
   void StopLoading();
+  // True if the given `web_state` can reload.
+  bool CanReload(const web::WebState* web_state) const;
+  // True if it is possible to reload.
+  bool CanReload() const;
   // Reloads the active web state.
   void Reload();
   // Requests the "desktop" version of the current page in the active tab

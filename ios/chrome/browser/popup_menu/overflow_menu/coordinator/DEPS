@@ -78,3 +78,11 @@ include_rules = [
   "+ios/chrome/browser/window_activities/model/window_activity_helpers.h",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "^overflow_menu_mediator.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h",
+    # keep-sorted end
+  ],
+}

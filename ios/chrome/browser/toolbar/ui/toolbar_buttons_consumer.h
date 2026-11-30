@@ -19,6 +19,12 @@
 // Sets whether the forward button is enabled.
 - (void)setCanGoForward:(BOOL)canGoForward animated:(BOOL)animated;
 
+// Sets whether the reload button is enabled.
+- (void)setCanReload:(BOOL)canReload;
+
+// Sets whether the stop button is enabled.
+- (void)setCanStop:(BOOL)canStop;
+
 // Sets whether the share button is enabled.
 - (void)setShareEnabled:(BOOL)enabled;
 

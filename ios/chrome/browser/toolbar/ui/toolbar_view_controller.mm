@@ -243,7 +243,8 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   UIStackView* _leadingStackView;
   // Whether the active tab is currently controlled by the actor.
   BOOL _actorControlled;
-  // Tap recognizer for disabled back/forward buttons while actor-controlled.
+  // Tap recognizer for disabled back, forward, reload, and stop buttons while
+  // actor-controlled.
   UIGestureRecognizer* _disabledNavigationTapRecognizer;
   // The container for the location bar, which is transparent.
   UIView* _locationBarContainer;
@@ -332,6 +333,10 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   // Whether the share button in this toolbar is enabled.
   BOOL _shareEnabled;
 
+  // Whether the reload and stop buttons in this toolbar are enabled.
+  BOOL _canReload;
+  BOOL _canStop;
+
   // Used to record the latest fullscreen progress.
   CGFloat _fullscreenProgress;
 
@@ -379,6 +384,8 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
     _incognito = incognito;
     _topPosition = topPosition;
     _fullscreenProgress = 1.0;
+    _canReload = YES;
+    _canStop = YES;
   }
   return self;
 }
@@ -661,8 +668,9 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   _actorControlled = actorControlled;
   _disabledNavigationTapRecognizer.enabled = _actorControlled;
   // TODO(crbug.com/580006251): Set a VoiceOver `accessibilityHint` on
-  // `_backButton` and `_forwardButton` while `_actorControlled` is `YES` so
-  // VoiceOver users can discover why navigation is disabled.
+  // `_backButton`, `_forwardButton`, `_reloadButton`, and `_stopButton` while
+  // `_actorControlled` is `YES` so VoiceOver users can discover why navigation
+  // is disabled.
 }
 
 - (void)setCanGoBack:(BOOL)canGoBack {
@@ -713,6 +721,22 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
           forwardButton.enabled = NO;
         }
       }];
+}
+
+- (void)setCanReload:(BOOL)canReload {
+  if (canReload == _canReload) {
+    return;
+  }
+  _canReload = canReload;
+  _reloadButton.enabled = canReload;
+}
+
+- (void)setCanStop:(BOOL)canStop {
+  if (canStop == _canStop) {
+    return;
+  }
+  _canStop = canStop;
+  _stopButton.enabled = canStop;
 }
 
 - (void)setShareEnabled:(BOOL)enabled {
@@ -1759,8 +1783,10 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
                                       forwardButton:_forwardButton];
   }
   _reloadButton = [self.buttonFactory makeReloadButton];
+  _reloadButton.enabled = _canReload;
   [actions configureButton:_reloadButton ofType:ToolbarButtonTypeReload];
   _stopButton = [self.buttonFactory makeStopButton];
+  _stopButton.enabled = _canStop;
   [actions configureButton:_stopButton ofType:ToolbarButtonTypeStop];
   if (IsFiveButtonAppBarLayoutEnabled()) {
     _leadingShareButton = [self.buttonFactory makeShareButton];
@@ -1952,7 +1978,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   if (IsActorEnabled()) {
     _disabledNavigationTapRecognizer =
         [self.buttonActions disabledNavigationTapRecognizerForButtons:@[
-          _backButton, _forwardButton
+          _backButton, _forwardButton, _reloadButton, _stopButton
         ]];
     _disabledNavigationTapRecognizer.enabled = _actorControlled;
     [_leadingStackView addGestureRecognizer:_disabledNavigationTapRecognizer];
