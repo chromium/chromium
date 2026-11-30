@@ -5,17 +5,26 @@
 #ifndef CHROME_BROWSER_ENTERPRISE_CONNECTORS_REPORTING_EXTENSION_ACTOR_TRACKER_H_
 #define CHROME_BROWSER_ENTERPRISE_CONNECTORS_REPORTING_EXTENSION_ACTOR_TRACKER_H_
 
+#include <stddef.h>
+
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 
+class GURL;
+
 namespace content {
 class BrowserContext;
 }  // namespace content
+
+namespace download {
+class DownloadItem;
+}  // namespace download
 
 namespace enterprise_connectors {
 
@@ -42,6 +51,12 @@ class ExtensionActorTracker
     : public content::WebContentsObserver,
       public content::WebContentsUserData<ExtensionActorTracker> {
  public:
+  // The most downloads per tab whose actor is kept while they wait for their
+  // `DownloadItem`. A download that is not allowed, or that fails before the
+  // item is created, never uses its entry, so the oldest ones are dropped.
+  // 100 is arbitrary: far more than a tab should have pending at once.
+  static constexpr size_t kMaxPendingDownloads = 100;
+
   ~ExtensionActorTracker() override;
 
   ExtensionActorTracker(const ExtensionActorTracker&) = delete;
@@ -65,6 +80,26 @@ class ExtensionActorTracker
   static std::optional<extensions::ExtensionId> GetActiveActor(
       content::WebContents* web_contents);
 
+  // Saves the extension acting on `web_contents`, if any, as the actor of the
+  // download of `url`, for `TagDownload()` to attach. Call this when the
+  // download is checked for being allowed: the tab's actor can change before
+  // the `DownloadItem` is created (e.g. after a multiple-download prompt).
+  // `content_initiated` is true for a renderer-initiated download and false
+  // for a navigation. `from_download_cross_origin_redirect` is true for the
+  // second check of a renderer-initiated download that restarted as a
+  // navigation; nothing is saved then.
+  static void RecordPendingDownload(
+      content::WebContents* web_contents,
+      const GURL& url,
+      bool content_initiated,
+      bool from_download_cross_origin_redirect = false);
+
+  // Attaches to `download`, as `DownloadExtensionActorData`, the actor that
+  // `RecordPendingDownload()` saved for it, if any. Only navigation and
+  // renderer-initiated downloads are tagged: those are the only ones a page
+  // can start.
+  static void TagDownload(download::DownloadItem* download);
+
   // content::WebContentsObserver:
   void DidStartNavigation(
       content::NavigationHandle* navigation_handle) override;
@@ -83,6 +118,8 @@ class ExtensionActorTracker
  private:
   friend class content::WebContentsUserData<ExtensionActorTracker>;
 
+  struct PendingDownload;
+
   explicit ExtensionActorTracker(content::WebContents* web_contents);
 
   static void SetActiveActorInternal(
@@ -95,6 +132,9 @@ class ExtensionActorTracker
 
   std::optional<extensions::ExtensionId> active_actor_id_;
   bool is_initial_navigation_ = false;
+
+  // Oldest first. An entry is removed when its `DownloadItem` is tagged.
+  std::vector<PendingDownload> pending_downloads_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };

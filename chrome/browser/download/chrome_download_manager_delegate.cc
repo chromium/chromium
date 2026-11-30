@@ -188,6 +188,11 @@
 #endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 #endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) && \
+    BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/enterprise/connectors/reporting/extension_actor_tracker.h"
+#endif
+
 using content::BrowserThread;
 using content::DownloadManager;
 using download::DownloadItem;
@@ -2576,6 +2581,14 @@ void ChromeDownloadManagerDelegate::CheckDownloadAllowed(
   }
 #endif
 
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) && \
+    BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  // Save the extension acting on the tab now, for `AttachExtraInfo()`.
+  enterprise_connectors::ExtensionActorTracker::RecordPendingDownload(
+      web_contents, url, content_initiated,
+      from_download_cross_origin_redirect);
+#endif
+
   CanDownloadCallback cb = base::BindOnce(
       &ChromeDownloadManagerDelegate::OnCheckDownloadAllowedComplete,
       weak_ptr_factory_.GetWeakPtr(), std::move(check_download_allowed_cb));
@@ -2699,6 +2712,12 @@ void ChromeDownloadManagerDelegate::AttachExtraInfo(
     DownloadItemWebAppData::CreateAndAttachToItem(
         item, web_app::AppBrowserController::From(browser)->app_id());
   }
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) && \
+    BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  // Attach the extension that `CheckDownloadAllowed()` saved for this download.
+  enterprise_connectors::ExtensionActorTracker::TagDownload(item);
+#endif
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
