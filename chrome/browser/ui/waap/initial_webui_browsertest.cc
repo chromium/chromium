@@ -262,6 +262,7 @@ class InitialWebUIBrowserTestBase : public InProcessBrowserTest {
     content::WebContents::CreateParams new_contents_params(
         browser_context,
         content::SiteInstance::CreateForURL(browser_context, url));
+    new_contents_params.is_for_initial_webui = waap::IsForInitialWebUI(url);
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
     if (initializer) {
@@ -472,6 +473,7 @@ class InitialWebUINavigationTimelineBrowserTest : public InProcessBrowserTest {
                                                    ->GetActiveWebContents()
                                                    ->GetBrowserContext();
     content::WebContents::CreateParams new_contents_params(browser_context);
+    new_contents_params.is_for_initial_webui = waap::IsForInitialWebUI(url);
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
     if (initializer) {

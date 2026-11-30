@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -29,6 +30,7 @@
 #include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/web_contents_tester.h"
 #include "services/metrics/public/cpp/delegating_ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_source.h"
@@ -81,7 +83,10 @@ class InitialWebUIPageLoadMetricsObserverTest
   void SetUp() override {
     InitialWebUIWindowMetricsManager::ResetForTesting();
     ChromeRenderViewHostTestHarness::SetUp();
-    SetContents(CreateTestWebContents());
+    content::WebContents::CreateParams params(profile());
+    params.is_for_initial_webui = true;
+    SetContents(base::WrapUnique(
+        content::WebContentsTester::CreateTestWebContents(params)));
     ukm::InitializeSourceUrlRecorderForWebContents(web_contents());
     tester_ = std::make_unique<PageLoadMetricsObserverTester>(
         web_contents(), this,

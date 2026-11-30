@@ -1922,6 +1922,33 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarPrewarmSandboxBrowserTest,
                             "querySelector('#reload').touchUi"));
 }
 
+// Waits for a navigation to `target_url` and records whether it was an Initial
+// WebUI navigation.
+class InitialWebUINavigationObserver : public content::TestNavigationObserver {
+ public:
+  explicit InitialWebUINavigationObserver(const GURL& target_url)
+      : TestNavigationObserver(target_url) {}
+  InitialWebUINavigationObserver(content::WebContents* web_contents,
+                                 const GURL& target_url)
+      : TestNavigationObserver(target_url) {
+    RegisterAsObserver(web_contents);
+  }
+
+  std::optional<bool> is_initial_webui_navigation() const {
+    return is_initial_webui_navigation_;
+  }
+
+ protected:
+  void NavigationOfInterestDidFinish(
+      content::NavigationHandle* navigation_handle) override {
+    is_initial_webui_navigation_ =
+        navigation_handle->IsInitialWebUINavigation();
+  }
+
+ private:
+  std::optional<bool> is_initial_webui_navigation_;
+};
+
 class WebUIToolbarLifecyclePrewarmedBrowserTest
     : public WebUIToolbarLifecycleBrowserTest {
  public:
@@ -1992,7 +2019,7 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarLifecyclePrewarmedBrowserTest,
                        StandardLoad) {
   LifecycleTestSetup setup(browser());
 
-  content::TestNavigationObserver observer(
+  InitialWebUINavigationObserver observer(
       (GURL(chrome::kChromeUIWebUIToolbarURL)));
   observer.StartWatchingNewWebContents();
 
@@ -2013,6 +2040,7 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarLifecyclePrewarmedBrowserTest,
   widget->GetContentsView()->AddChildView(std::move(toolbar_view));
 
   observer.Wait();
+  EXPECT_EQ(true, observer.is_initial_webui_navigation());
 
   WaitForButtonControlsAndVerify(webui_toolbar);
 
@@ -2134,12 +2162,13 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarLifecycleNonPrewarmedBrowserTest,
 
   WebUIToolbarWebView* webui_toolbar = toolbar_view.get();
 
-  content::TestNavigationObserver non_prewarm_observer(
-      webui_toolbar->web_contents());
+  InitialWebUINavigationObserver non_prewarm_observer(
+      webui_toolbar->web_contents(), GURL(chrome::kChromeUIWebUIToolbarURL));
 
   widget->GetContentsView()->AddChildView(std::move(toolbar_view));
 
   non_prewarm_observer.Wait();
+  EXPECT_EQ(true, non_prewarm_observer.is_initial_webui_navigation());
 
   WaitForButtonControlsAndVerify(webui_toolbar);
 

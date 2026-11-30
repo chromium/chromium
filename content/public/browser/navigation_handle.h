@@ -974,9 +974,9 @@ class CONTENT_EXPORT NavigationHandle : public base::SupportsUserData {
   // render the browser's UI, instead of general web content, and it should go
   // synchronously from start to CommitNavigation. This navigation is treated
   // specially in some cases, such as skipping NavigationThrottles.
-  // Note: This is exposed in NavigationHandle because it needs to be present on
-  // both NavigationRequest and MockNavigationHandle. It's not actually needed
-  // outside of //content.
+  // This is only true for a navigation to an initial WebUI URL (see
+  // `ContentBrowserClient::IsInitialWebUIURL()`) in a WebContents created with
+  // `WebContents::CreateParams::is_for_initial_webui`.
   virtual bool IsInitialWebUINavigation() = 0;
 
   // Marks that for the navigation identified by `navigation_id` (if it exists

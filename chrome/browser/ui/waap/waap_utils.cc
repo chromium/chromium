@@ -103,16 +103,6 @@ void SetPrewarmColorProviderSource(content::WebContents* web_contents,
 
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-std::unique_ptr<content::WebContents> CreateWebUiContents(
-    Profile& contents_profile,
-    const GURL& url) {
-  // A SiteInstance for the WebUI URL, rather than an unassigned one, lets the
-  // WebUIs share a renderer process across windows.
-  return content::WebContents::Create(content::WebContents::CreateParams(
-      &contents_profile,
-      content::SiteInstance::CreateForURL(&contents_profile, url)));
-}
-
 void NavigateWebUiContents(content::WebContents& web_contents,
                            const GURL& url) {
   web_contents.GetController().LoadURL(url, content::Referrer(),
@@ -224,6 +214,19 @@ void PrewarmHelper::ConfigureCommonWebUiContents(
   }
 }
 
+// static
+std::unique_ptr<content::WebContents> PrewarmHelper::CreateWebUIContents(
+    Profile& contents_profile,
+    const GURL& url) {
+  // A SiteInstance for the WebUI URL, rather than an unassigned one, lets the
+  // WebUIs share a renderer process across windows.
+  content::WebContents::CreateParams params(
+      &contents_profile,
+      content::SiteInstance::CreateForURL(&contents_profile, url));
+  params.is_for_initial_webui = IsForInitialWebUI(url);
+  return content::WebContents::Create(params);
+}
+
 std::unique_ptr<content::WebContents> PrewarmHelper::PrewarmWebUiContents(
     Profile* profile,
     const GURL& url,
@@ -232,7 +235,7 @@ std::unique_ptr<content::WebContents> PrewarmHelper::PrewarmWebUiContents(
   Profile& contents_profile =
       webui::GetProfileForTopChromeWebUIContents(profile, url);
   std::unique_ptr<content::WebContents> web_contents =
-      CreateWebUiContents(contents_profile, url);
+      CreateWebUIContents(contents_profile, url);
 
   ConfigureWebUIContents(web_contents.get(), profile, task_manager_string_id);
 
@@ -260,7 +263,7 @@ PrewarmHelper::PrewarmUnboundWebUIContents(
   CHECK(top_chrome_profile);
   const GURL url(chrome::kChromeUIWebUIToolbarURL);
   std::unique_ptr<content::WebContents> web_contents =
-      CreateWebUiContents(*top_chrome_profile, url);
+      CreateWebUIContents(*top_chrome_profile, url);
 
   ConfigureCommonWebUiContents(web_contents.get(),
                                IDS_TASK_MANAGER_WEBUI_TOOLBAR,

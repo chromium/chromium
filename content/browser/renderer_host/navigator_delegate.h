@@ -223,6 +223,10 @@ class NavigatorDelegate {
 
   // Whether animations when performing forward transitions are supported.
   virtual bool SupportsForwardTransitionAnimation() = 0;
+
+  // Returns whether the embedder created the WebContents for the initial WebUI.
+  // See `WebContents::CreateParams::is_for_initial_webui`.
+  virtual bool IsForInitialWebUI() const = 0;
 };
 
 }  // namespace content

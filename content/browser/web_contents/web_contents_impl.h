@@ -1158,6 +1158,7 @@ class CONTENT_EXPORT WebContentsImpl
       HardwareBufferResultCallback callback) override;
 #endif
   bool SupportsForwardTransitionAnimation() override;
+  bool IsForInitialWebUI() const override;
 
 #if BUILDFLAG(IS_ANDROID)
   void SetSupportsForwardTransitionAnimation(bool supports);
@@ -2965,6 +2966,10 @@ class CONTENT_EXPORT WebContentsImpl
 #if BUILDFLAG(IS_ANDROID)
   bool supports_forward_transition_animation_ = true;
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+  // Set at creation from `CreateParams::is_for_initial_webui` and never mutated
+  // afterwards.
+  bool is_for_initial_webui_ = false;
 
   // True while any frame in this WebContents is changing RenderFrameHosts
   // during a navigation commit, including while the RenderFrameHostManager is

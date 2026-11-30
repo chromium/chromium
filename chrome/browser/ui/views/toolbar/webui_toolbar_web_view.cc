@@ -70,6 +70,7 @@
 #include "chrome/browser/ui/waap/initial_web_ui_manager.h"
 #include "chrome/browser/ui/waap/initial_webui_metrics_dispatcher.h"
 #include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
+#include "chrome/browser/ui/waap/waap_utils.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/browser/ui/webui/webui_toolbar/adapters/browser_controls_adapter_impl.h"
@@ -515,16 +516,17 @@ WebUIToolbarWebView::WebUIToolbarWebView(
 
   SetLayoutManager(std::make_unique<views::FillLayout>());
 
-  auto web_view = std::make_unique<WebUIToolbarInternalWebView>(
-      &webui::GetProfileForTopChromeWebUIContents(
-          browser->GetProfile(), GURL(chrome::kChromeUIWebUIToolbarURL)),
-      this);
-  std::unique_ptr<content::WebContents> pre_created_contents;
+  const GURL url(chrome::kChromeUIWebUIToolbarURL);
+  Profile& contents_profile =
+      webui::GetProfileForTopChromeWebUIContents(browser->GetProfile(), url);
+  auto web_view =
+      std::make_unique<WebUIToolbarInternalWebView>(&contents_profile, this);
+  std::unique_ptr<content::WebContents> toolbar_contents;
 
   if (auto* manager = InitialWebUIManager::From(browser)) {
-    pre_created_contents = manager->TakeToolbarContents();
+    toolbar_contents = manager->TakeToolbarContents();
   }
-  if (pre_created_contents) {
+  if (toolbar_contents) {
     is_preloaded_ = true;
     const bool pre_navigate =
         features::kWebUIReloadButtonPrewarmWebUIPreNavigate.Get();
@@ -542,21 +544,22 @@ WebUIToolbarWebView::WebUIToolbarWebView(
       // as soon as `LoadURL()` starts when the initial RenderFrameHost shares
       // the WebUI SiteInstance, see the comments of `GetLastCommittedEntry()`,
       // so also check `!entry->IsInitialEntry()`.
-      auto* entry =
-          pre_created_contents->GetController().GetLastCommittedEntry();
+      auto* entry = toolbar_contents->GetController().GetLastCommittedEntry();
       if (entry && !entry->IsInitialEntry() &&
-          GetWebUIToolbarUIFromWebContents(pre_created_contents.get())) {
+          GetWebUIToolbarUIFromWebContents(toolbar_contents.get())) {
         is_webui_navigation_finished_ = true;
       }
     }
-    Observe(pre_created_contents.get());
-    web_view->SetOwnedWebContents(std::move(pre_created_contents));
   } else {
-    content::WebContents* web_contents =
-        web_view->GetWebContents(GURL(chrome::kChromeUIWebUIToolbarURL));
-    Observe(web_contents);
-    InitialWebUIManager::ConfigureToolbarWebContents(web_contents, browser);
+    // The WebContents is created here rather than by `web_view`, so that it is
+    // created for the initial WebUI.
+    toolbar_contents =
+        waap::PrewarmHelper::CreateWebUIContents(contents_profile, url);
+    InitialWebUIManager::ConfigureToolbarWebContents(toolbar_contents.get(),
+                                                     browser);
   }
+  Observe(toolbar_contents.get());
+  web_view->SetOwnedWebContents(std::move(toolbar_contents));
 
   content::WebContents* web_contents = web_view->GetWebContents();
   if (web_contents) {

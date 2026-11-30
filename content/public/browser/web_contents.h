@@ -374,6 +374,17 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
 
     // See PrivilegedParams. Unset for ordinary WebContents.
     std::optional<PrivilegedParams> privileged_params;
+
+    // True if the WebContents is for the initial WebUI, i.e. the WebUI that
+    // renders the browser's own UI (see
+    // `ContentBrowserClient::IsInitialWebUIURL()`). A navigation is treated as
+    // an initial WebUI navigation (see
+    // `NavigationHandle::IsInitialWebUINavigation()`) only if it targets an
+    // initial WebUI URL in such a WebContents. In any other WebContents (e.g. a
+    // tab), a navigation to an initial WebUI URL is a regular navigation.
+    // Tests that create a WebContents to exercise initial WebUI navigations
+    // must set this as well.
+    bool is_for_initial_webui = false;
   };
 
   // Token that causes input to be blocked on this WebContents for at least as

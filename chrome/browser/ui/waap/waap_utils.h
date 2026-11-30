@@ -128,6 +128,15 @@ class PrewarmHelper {
                                      Profile* profile,
                                      int task_manager_string_id);
 
+  // Creates the WebContents of the Top Chrome WebUI at `url` in
+  // `contents_profile`, without configuring or navigating it. If `url` is the
+  // initial WebUI URL, the WebContents is created for the initial WebUI (see
+  // `content::WebContents::CreateParams::is_for_initial_webui`), so only a
+  // WebContents created here commits `url` as an initial WebUI navigation.
+  static std::unique_ptr<content::WebContents> CreateWebUIContents(
+      Profile& contents_profile,
+      const GURL& url);
+
   // Prewarms the WebContents of the Top Chrome WebUI at `url` for a window of
   // `profile`. Creates the WebContents in
   // webui::GetProfileForTopChromeWebUIContents() and configures it for

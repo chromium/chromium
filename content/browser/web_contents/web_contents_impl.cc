@@ -4519,6 +4519,8 @@ void WebContentsImpl::Init(const WebContents::CreateParams& params,
 
   privileged_params_ = params.privileged_params;
 
+  is_for_initial_webui_ = params.is_for_initial_webui;
+
   creator_location_ = params.creator_location;
 #if BUILDFLAG(IS_ANDROID)
   java_creator_location_ = params.java_creator_location;
@@ -10893,6 +10895,10 @@ void WebContentsImpl::SetSupportsForwardTransitionAnimation(bool supports) {
   supports_forward_transition_animation_ = supports;
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+bool WebContentsImpl::IsForInitialWebUI() const {
+  return is_for_initial_webui_;
+}
 
 void WebContentsImpl::DidChangeName(RenderFrameHostImpl* render_frame_host,
                                     const std::string& name) {

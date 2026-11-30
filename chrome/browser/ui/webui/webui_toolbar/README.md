@@ -343,6 +343,21 @@ Once the renderer process is initialized, Chrome commits the navigation to the
 reload button URL. To bypass network stack latency and standard IPC round-trips,
 the page and its resources are loaded entirely in-process.
 
+### Which Navigations Get This Handling
+
+Everything in this section only applies to the toolbar's own `WebContents`.
+`PrewarmHelper::CreateWebUIContents()` creates it with
+`content::WebContents::CreateParams::is_for_initial_webui` set, and
+`NavigationRequest` checks that flag along with the URL.
+
+If the toolbar URL is opened anywhere else, like a tab, it loads as a normal
+WebUI page. That is handy for debugging, and keeps shortcuts like skipping
+throttles limited to the toolbar.
+
+If you add a new place that hosts the toolbar, create its `WebContents` with
+`PrewarmHelper::CreateWebUIContents()`. Otherwise the page still loads, but
+silently loses this handling.
+
 The following sequence diagram illustrates the mock navigation loader and local
 resource factory workflow:
 

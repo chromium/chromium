@@ -1475,7 +1475,6 @@ std::unique_ptr<NavigationRequest> NavigationRequest::CreateRendererInitiated(
           /*is_secure_context_root=*/false,
           blink::mojom::ScriptInjectionPolicy::kNone,
           /*can_use_device_bound_session_js_api=*/false);
-  CHECK(!GetContentClient()->browser()->IsInitialWebUIURL(common_params->url));
 
   // CreateRendererInitiated() should only be triggered when the navigation is
   // initiated by a frame in the same process.
@@ -1853,11 +1852,27 @@ NavigationRequest::NavigationRequest(
   CheckSoftNavigationHeuristicsInvariants();
   ScopedCrashKeys crash_keys(*this);
 
+  // Whether this is an initial WebUI navigation is only decided below, so the
+  // code that created `commit_params_` must have left it unset.
+  CHECK(!commit_params_->is_initial_webui);
+  // A navigation is an initial WebUI navigation only if it targets an initial
+  // WebUI URL in a WebContents that the embedder created for the initial WebUI
+  // (see `WebContents::CreateParams::is_for_initial_webui`). In any other
+  // WebContents, e.g. a tab navigated to the same URL, it is a regular
+  // navigation. This is decided once here and stored in `commit_params_`, which
+  // is what `IsInitialWebUINavigation()` returns.
+  const bool web_contents_is_for_initial_webui =
+      GetDelegate()->IsForInitialWebUI();
+  commit_params_->is_initial_webui =
+      web_contents_is_for_initial_webui &&
+      GetContentClient()->browser()->IsInitialWebUIURL(common_params_->url);
+
   // It should not be possible to navigate away from the initial WebUI page,
   // except when recovering from a crash. We allow navigating away to
   // about:blank if `kDebugTopChromeWebUI` is enabled so that DevTools can
   // reload.
   bool current_rfh_is_initial_webui =
+      web_contents_is_for_initial_webui &&
       GetContentClient()->browser()->IsInitialWebUIURL(
           frame_tree_node_->current_frame_host()
               ->GetSiteInstance()
@@ -14127,7 +14142,7 @@ bool NavigationRequest::IsWaitingForAsyncBeforeUnload() const {
 }
 
 bool NavigationRequest::IsInitialWebUINavigation() {
-  return GetContentClient()->browser()->IsInitialWebUIURL(GetURL());
+  return commit_params_->is_initial_webui;
 }
 
 perfetto::NamedTrack NavigationRequest::GetNavigationTracingTrack() const {

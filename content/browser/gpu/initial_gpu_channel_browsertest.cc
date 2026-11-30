@@ -405,6 +405,7 @@ IN_PROC_BROWSER_TEST_F(InitialGpuChannelForTopChromeWebUIOnlyBrowserTest,
       shell()->web_contents()->GetSiteInstance());
   new_contents_params.site_instance = SiteInstance::CreateForURL(
       shell()->web_contents()->GetBrowserContext(), url);
+  new_contents_params.is_for_initial_webui = true;
   std::unique_ptr<WebContents> new_web_contents(
       WebContents::Create(new_contents_params));
   new_web_contents->WasHidden();

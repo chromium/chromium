@@ -151,6 +151,7 @@ IN_PROC_BROWSER_TEST_F(RendererStartupHelperBrowserTest,
   content::WebContents::CreateParams params(browser_context());
   params.site_instance =
       content::SiteInstance::CreateForURL(browser_context(), initial_url);
+  params.is_for_initial_webui = true;
   std::unique_ptr<content::WebContents> new_web_contents =
       content::WebContents::Create(params);
 

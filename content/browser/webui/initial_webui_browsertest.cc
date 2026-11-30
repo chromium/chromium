@@ -11,6 +11,7 @@
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/browser/webui/web_ui_data_source_impl.h"
 #include "content/common/features.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/webui_config.h"
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/common/content_client.h"
@@ -26,6 +27,7 @@
 #include "content/public/test/web_ui_browsertest_util.h"
 #include "content/shell/browser/shell.h"
 #include "content/test/content_browser_test_utils_internal.h"
+#include "services/network/public/mojom/content_security_policy.mojom.h"
 #include "url/url_constants.h"
 
 namespace content {
@@ -129,6 +131,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest, CommitInitialWebUI) {
   // renderer process flags are clear.
   new_contents_params.site_instance =
       SiteInstance::CreateForURL(contents()->GetBrowserContext(), url);
+  new_contents_params.is_for_initial_webui = true;
   std::unique_ptr<WebContents> new_web_contents(
       WebContents::Create(new_contents_params));
   NavigationControllerImpl& controller =
@@ -193,6 +196,77 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest, CommitInitialWebUI) {
         root_csp[0]->header->header_value);
   }
 }
+
+// Tests that a navigation to an initial WebUI URL is a regular navigation in a
+// WebContents that is not created for the initial WebUI, e.g. a tab.
+IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
+                       RegularNavigationInOtherWebContents) {
+  GURL url("chrome://foo.top-chrome");
+
+  auto& config_map = WebUIConfigMap::GetInstance();
+  config_map.AddWebUIConfig(
+      std::make_unique<TestWebUIV2EnabledConfig>("foo.top-chrome"));
+  base::ScopedClosureRunner cleanup_configs(base::BindLambdaForTesting([&]() {
+    WebUIConfigMap::GetInstance().RemoveConfig(GURL("chrome://foo.top-chrome"));
+  }));
+
+  // Make `url` an initial WebUI URL.
+  InitialWebUIOverrideContentBrowserClient content_browser_client(url);
+
+  // Use `SetRequestFilter()` to serve the main HTML from the browser process,
+  // since a regular navigation does not load the response body within the
+  // renderer process. Also let the page embed itself in a subframe.
+  WebUIDataSource* source = WebUIDataSource::CreateAndAdd(
+      contents()->GetBrowserContext(), "foo.top-chrome");
+  source->SetRequestFilter(
+      base::BindRepeating([](const std::string& path) { return path == ""; }),
+      base::BindRepeating([](const std::string& path,
+                             URLDataSource::GotDataCallback callback) {
+        std::move(callback).Run(base::MakeRefCounted<base::RefCountedString>(
+            "<!doctype html><body>bar</body>"));
+      }));
+  source->OverrideContentSecurityPolicy(
+      network::mojom::CSPDirectiveName::ChildSrc, "child-src 'self';");
+  source->OverrideContentSecurityPolicy(
+      network::mojom::CSPDirectiveName::FrameAncestors,
+      "frame-ancestors 'self';");
+  source->DisableDenyXFrameOptions();
+
+  // The shell's WebContents is not created for the initial WebUI, so the
+  // navigation is not an initial WebUI navigation.
+  TestNavigationManager navigation(contents(), url);
+  shell()->LoadURL(url);
+  ASSERT_TRUE(navigation.WaitForRequestStart());
+  EXPECT_FALSE(navigation.GetNavigationHandle()->IsInitialWebUINavigation());
+  ASSERT_TRUE(navigation.WaitForNavigationFinished());
+  EXPECT_TRUE(navigation.was_successful());
+
+  // Unlike the initial WebUI page, the committed page can be navigated away
+  // from.
+  EXPECT_TRUE(NavigateToURL(shell(), GURL("data:text/html,foo")));
+
+  // Unlike an initial WebUI navigation, the navigation does not have to start
+  // from the initial empty document, e.g. a tab that shows another page can
+  // navigate to `url`.
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+
+  // Unlike an initial WebUI navigation, the navigation can be
+  // renderer-initiated.
+  EXPECT_TRUE(NavigateToURLFromRenderer(shell(), url));
+
+  // Unlike an initial WebUI navigation, the navigation can be in a subframe.
+  TestNavigationObserver subframe_observer(contents());
+  EXPECT_TRUE(ExecJs(shell(), JsReplace(R"(
+      const frame = document.createElement('iframe');
+      frame.src = $1;
+      document.body.appendChild(frame);
+  )",
+                                        url)));
+  subframe_observer.Wait();
+  EXPECT_TRUE(subframe_observer.last_navigation_succeeded());
+  EXPECT_EQ(subframe_observer.last_navigation_url(), url);
+}
+
 // Verifies that V2 enablement is based on WebUIConfig.
 IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
                        V2EnabledBasedOnWebUIConfig) {
@@ -351,6 +425,7 @@ IN_PROC_BROWSER_TEST_P(InitialWebUINavigationFeatureEnabledBrowserTest,
       contents()->GetBrowserContext());
   new_contents_params.site_instance = SiteInstance::CreateForURL(
       contents()->GetBrowserContext(), initial_webui_url);
+  new_contents_params.is_for_initial_webui = true;
   std::unique_ptr<WebContents> new_web_contents(
       WebContents::Create(new_contents_params));
   NavigationControllerImpl& controller =

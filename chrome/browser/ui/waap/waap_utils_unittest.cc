@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/waap/waap_utils.h"
 
+#include <memory>
+#include <string>
+
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -18,9 +21,12 @@
 #include "components/performance_manager/public/graph/page_node.h"
 #include "components/performance_manager/public/performance_manager.h"
 #include "components/performance_manager/test_support/test_harness_helper.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/security_principal.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/url_constants.h"
+#include "content/public/test/navigation_simulator.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -38,6 +44,7 @@
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/color/color_provider_key.h"
+#include "ui/views/test/test_layout_provider.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace waap {
@@ -169,6 +176,40 @@ TEST_F(PrewarmHelperTest, PrewarmWebUiContentsUsesTopChromeWebUIProfile) {
   EXPECT_EQ(webui::GetTopChromeWebUIProfile(), contents->GetBrowserContext());
   EXPECT_EQ(profile(), webui::GetUserProfile(contents.get()));
   EXPECT_TRUE(PrefsTabHelper::FromWebContents(contents.get()));
+}
+
+// Tests that a navigation to the initial WebUI URL is an initial WebUI
+// navigation only in a WebContents that `CreateWebUIContents()` created for
+// that URL.
+TEST_F(PrewarmHelperTest, CreateWebUIContentsForInitialWebUI) {
+#if !BUILDFLAG(IS_ANDROID)
+  // The WebUI toolbar reads layout constants when its WebUI is created.
+  views::test::TestLayoutProvider layout_provider;
+#endif  // !BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList feature_list;
+  InitInitialWebUIFeatures(feature_list, /*enabled=*/true);
+  const GURL initial_webui_url(std::string(content::kChromeUIScheme) + "://" +
+                               kInitialWebUIHost);
+  {
+    std::unique_ptr<content::WebContents> contents =
+        PrewarmHelper::CreateWebUIContents(*profile(), initial_webui_url);
+    std::unique_ptr<content::NavigationSimulator> navigation =
+        content::NavigationSimulator::CreateBrowserInitiated(initial_webui_url,
+                                                             contents.get());
+    navigation->Start();
+    EXPECT_TRUE(navigation->GetNavigationHandle()->IsInitialWebUINavigation());
+  }
+  {
+    // A WebContents created for another Top Chrome WebUI.
+    std::unique_ptr<content::WebContents> contents =
+        PrewarmHelper::CreateWebUIContents(*profile(),
+                                           GURL("chrome://other.top-chrome/"));
+    std::unique_ptr<content::NavigationSimulator> navigation =
+        content::NavigationSimulator::CreateBrowserInitiated(initial_webui_url,
+                                                             contents.get());
+    navigation->Start();
+    EXPECT_FALSE(navigation->GetNavigationHandle()->IsInitialWebUINavigation());
+  }
 }
 
 #if !BUILDFLAG(IS_ANDROID)

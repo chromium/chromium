@@ -4985,8 +4985,9 @@ NavigationControllerImpl::CreateNavigationRequestFromLoadParams(
           /*force_new_document_sequence_number=*/false,
           /*navigation_metrics_token=*/base::UnguessableToken::Create(),
           /*commit_target_frame_token=*/std::nullopt,
-          /*is_initial_webui=*/
-          GetContentClient()->browser()->IsInitialWebUIURL(common_params->url),
+          // Whether this is an initial WebUI navigation is decided by the
+          // `NavigationRequest`.
+          /*is_initial_webui=*/false,
           /*permissions_policy_override=*/std::nullopt,
           /*internal_scroll_to_text_fragment=*/
           params.internal_scroll_to_text_fragment,

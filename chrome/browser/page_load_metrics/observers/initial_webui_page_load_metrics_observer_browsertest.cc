@@ -28,6 +28,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/browser/ui/waap/waap_ui_metrics_service.h"
+#include "chrome/browser/ui/waap/waap_utils.h"
 #include "chrome/browser/ui/waap/window_creation.h"
 #include "chrome/browser/ui/webui/metrics_reporter/metrics_reporter.h"
 #include "chrome/browser/ui/webui/metrics_reporter/metrics_reporter_service.h"
@@ -45,6 +46,7 @@
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -58,6 +60,7 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_source.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
@@ -224,6 +227,7 @@ class InitialWebUIPageLoadMetricsObserverBrowserTest
         browser_context,
         content::SiteInstance::CreateForURL(browser_context, url));
     new_contents_params.initially_hidden = initially_hidden;
+    new_contents_params.is_for_initial_webui = waap::IsForInitialWebUI(url);
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
 
@@ -246,6 +250,7 @@ class InitialWebUIPageLoadMetricsObserverBrowserTest
     content::WebContents::CreateParams new_contents_params(
         browser_context,
         content::SiteInstance::CreateForURL(browser_context, url));
+    new_contents_params.is_for_initial_webui = waap::IsForInitialWebUI(url);
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
 
@@ -765,6 +770,27 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIPageLoadMetricsObserverBrowserTest,
 
   EXPECT_THAT(GetEntriesForUrl("PageLoad", web_url), Not(IsEmpty()));
 }
+
+// Verify that a tab that navigates to the initial WebUI URL, which is a regular
+// navigation, is not observed.
+IN_PROC_BROWSER_TEST_F(InitialWebUIPageLoadMetricsObserverBrowserTest,
+                       TabNavigationToInitialWebUIURLIsNotObserved) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL(chrome::kChromeUIWebUIToolbarURL)));
+  const ukm::SourceId tab_source_id = browser()
+                                          ->GetTabStripModel()
+                                          ->GetActiveWebContents()
+                                          ->GetPrimaryMainFrame()
+                                          ->GetPageUkmSourceId();
+  // Navigate away to complete the page load.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
+
+  for (const auto& entry :
+       ukm_recorder_->GetEntriesByName("InitialWebUIPageLoad")) {
+    EXPECT_NE(entry->source_id, tab_source_id);
+  }
+}
+
 // Verify Window Metrics Manager paint notification and histograms using a new
 // window.
 IN_PROC_BROWSER_TEST_F(InitialWebUIPageLoadMetricsObserverBrowserTest,
@@ -802,6 +828,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIPageLoadMetricsObserverBrowserTest,
     content::WebContents::CreateParams new_contents_params(
         browser_context,
         content::SiteInstance::CreateForURL(browser_context, url));
+    new_contents_params.is_for_initial_webui = true;
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
 
