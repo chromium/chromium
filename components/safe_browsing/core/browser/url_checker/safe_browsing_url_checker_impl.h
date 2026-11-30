@@ -247,9 +247,6 @@ class SafeBrowsingUrlCheckerImpl : public mojom::SafeBrowsingUrlChecker {
     STATE_NONE,
     // We have one outstanding URL-check.
     STATE_CHECKING_URL,
-    // A warning must be shown, but it's delayed because of the Delayed Warnings
-    // experiment.
-    STATE_DELAYED_BLOCKING_PAGE,
     // We're displaying a blocking page.
     STATE_DISPLAYING_BLOCKING_PAGE,
     // The blocking page has returned *not* to proceed.

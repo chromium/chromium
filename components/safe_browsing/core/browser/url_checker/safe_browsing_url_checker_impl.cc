@@ -283,33 +283,6 @@ void SafeBrowsingUrlCheckerImpl::OnUrlResultInternalAndMaybeDeleteSelf(
   RecordCheckUrlTimeout(timed_out);
   TRACE_EVENT_END("safe_browsing", GetTracingTrack(this), "url", url.spec());
 
-  const bool is_prefetch = (load_flags_ & net::LOAD_PREFETCH);
-  // Handle main frame and subresources. We do this to catch resources flagged
-  // as phishing even if the top frame isn't flagged.
-  if (!is_prefetch && threat_type == SB_THREAT_TYPE_URL_PHISHING &&
-      base::FeatureList::IsEnabled(kDelayedWarnings)) {
-    if (state_ != STATE_DELAYED_BLOCKING_PAGE) {
-      // Delayed warnings experiment delays the warning until a user interaction
-      // happens. Create an interaction observer and continue like there wasn't
-      // a warning. The observer will create the interstitial when necessary.
-      UnsafeResource unsafe_resource =
-          MakeUnsafeResource(url, threat_type, threat_source.value(),
-                             std::move(rt_lookup_response), performed_check);
-      unsafe_resource.is_delayed_warning = true;
-      url_checker_delegate_
-          ->StartObservingInteractionsForDelayedBlockingPageHelper(
-              unsafe_resource);
-      state_ = STATE_DELAYED_BLOCKING_PAGE;
-    }
-    // Let the navigation continue in case of delayed warnings.
-    // No need to call ProcessUrls here, it'll return early.
-    RunNextCallbackAndMaybeDeleteSelf(
-        /*proceed=*/true,
-        /*showed_interstitial=*/false,
-        /*has_post_commit_interstitial_skipped=*/false, performed_check);
-    return;
-  }
-
   if (threat_type == SB_THREAT_TYPE_SAFE ||
       threat_type == SB_THREAT_TYPE_SUSPICIOUS_SITE ||
       threat_type == SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE) {
@@ -339,7 +312,7 @@ void SafeBrowsingUrlCheckerImpl::OnUrlResultInternalAndMaybeDeleteSelf(
     return;
   }
 
-  if (is_prefetch) {
+  if (load_flags_ & net::LOAD_PREFETCH) {
     // Destroy the prefetch with FINAL_STATUS_SAFE_BROWSING.
     url_checker_delegate_->MaybeDestroyNoStatePrefetchContents(
         web_contents_getter_);
@@ -377,13 +350,9 @@ void SafeBrowsingUrlCheckerImpl::CheckUrlImplAndMaybeDeleteSelf(
 void SafeBrowsingUrlCheckerImpl::ProcessUrlsAndMaybeDeleteSelf() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK_NE(STATE_BLOCKED, state_);
-  if (!base::FeatureList::IsEnabled(kDelayedWarnings)) {
-    DCHECK_NE(STATE_DELAYED_BLOCKING_PAGE, state_);
-  }
 
   if (state_ == STATE_CHECKING_URL ||
-      state_ == STATE_DISPLAYING_BLOCKING_PAGE ||
-      state_ == STATE_DELAYED_BLOCKING_PAGE) {
+      state_ == STATE_DISPLAYING_BLOCKING_PAGE) {
     return;
   }
 
@@ -568,8 +537,7 @@ void SafeBrowsingUrlCheckerImpl::BlockAndProcessUrlsAndMaybeDeleteSelf(
 void SafeBrowsingUrlCheckerImpl::OnBlockingPageCompleteAndMaybeDeleteSelf(
     PerformedCheck performed_check,
     UnsafeResource::UrlCheckResult result) {
-  DCHECK(state_ == STATE_DISPLAYING_BLOCKING_PAGE ||
-         state_ == STATE_DELAYED_BLOCKING_PAGE);
+  DCHECK_EQ(STATE_DISPLAYING_BLOCKING_PAGE, state_);
 
   if (result.proceed) {
     state_ = STATE_NONE;

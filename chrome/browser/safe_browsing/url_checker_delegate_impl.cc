@@ -6,23 +6,19 @@
 
 #include <algorithm>
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/preloading/prefetch/no_state_prefetch/chrome_no_state_prefetch_contents_delegate.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_io_data.h"
-#include "chrome/browser/safe_browsing/interstitials/user_interaction_observer.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_contents.h"
 #include "components/no_state_prefetch/common/no_state_prefetch_final_status.h"
 #include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/content/browser/interstitials/content_unsafe_resource_util.h"
 #include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
 #include "components/safe_browsing/content/browser/triggers/suspicious_site_trigger.h"
 #include "components/safe_browsing/core/browser/db/database_manager.h"
 #include "components/safe_browsing/core/browser/db/sb_protocol_manager_util.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -32,7 +28,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/android/customtabs/client_data_header_web_contents_observer.h"
-#include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/safe_browsing/android/suspicious_site_controller_android.h"
 #else
 #include "chrome/browser/safe_browsing/suspicious_site_warnings/suspicious_site_ui.h"  // nogncheck
@@ -55,30 +50,6 @@ void DestroyNoStatePrefetchContents(
           prerender::FINAL_STATUS_SAFE_BROWSING);
     }
   }
-}
-
-void CreateSafeBrowsingUserInteractionObserver(
-    const security_interstitials::UnsafeResource& resource,
-    scoped_refptr<SafeBrowsingUIManager> ui_manager) {
-  content::WebContents* web_contents =
-      unsafe_resource_util::GetWebContentsForResource(resource);
-  // Don't delay the interstitial for prerender pages.
-  if (!web_contents ||
-      prerender::ChromeNoStatePrefetchContentsDelegate::FromWebContents(
-          web_contents)) {
-    ui_manager->StartDisplayingBlockingPage(resource);
-    return;
-  }
-#if BUILDFLAG(IS_ANDROID)
-  // Don't delay the interstitial for Chrome Custom Tabs.
-  auto* tab_android = TabAndroid::FromWebContents(web_contents);
-  if (tab_android && tab_android->IsCustomTab()) {
-    ui_manager->StartDisplayingBlockingPage(resource);
-    return;
-  }
-#endif
-  SafeBrowsingUserInteractionObserver::CreateForWebContents(
-      web_contents, resource, ui_manager);
 }
 
 }  // namespace
@@ -121,17 +92,6 @@ void UrlCheckerDelegateImpl::StartDisplayingBlockingPageHelper(
       FROM_HERE,
       base::BindOnce(&SafeBrowsingUIManager::StartDisplayingBlockingPage,
                      ui_manager_, resource));
-}
-
-// Starts displaying the SafeBrowsing interstitial page.
-void UrlCheckerDelegateImpl::
-    StartObservingInteractionsForDelayedBlockingPageHelper(
-        const security_interstitials::UnsafeResource& resource) {
-  // Keep a post task here to avoid possible reentrancy into safe browsing
-  // code if it is running on the UI thread.
-  content::GetUIThreadTaskRunner({})->PostTask(
-      FROM_HERE, base::BindOnce(&CreateSafeBrowsingUserInteractionObserver,
-                                resource, ui_manager_));
 }
 
 bool UrlCheckerDelegateImpl::IsUrlAllowlisted(const GURL& url) {

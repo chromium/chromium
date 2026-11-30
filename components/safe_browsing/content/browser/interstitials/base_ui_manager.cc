@@ -478,16 +478,12 @@ void BaseUIManager::DisplayBlockingPage(const UnsafeResource& resource) {
   //
   // In other cases, the error interstitial is manually loaded here, after the
   // load is canceled:
-  // - Delayed Warning Experiment: When enabled, this method is only called
-  //   after the navigation completes and a user action occurs so the throttle
-  //   cannot be used.
   // - Async check: If the check is not able to complete before
   //   DidFinishNavigation, it won't hit the throttle.
   // - Client side detection phishing warning: CSD check starts after the
   //   navigation has completed, so the throttle cannot be used.
   const bool load_post_commit_error_page =
-      !AsyncCheckTracker::IsMainPageResourceLoadPending(resource) ||
-      resource.is_delayed_warning;
+      !AsyncCheckTracker::IsMainPageResourceLoadPending(resource);
   if (!load_post_commit_error_page) {
     AddUnsafeResource(unsafe_url, resource);
   }
@@ -500,10 +496,6 @@ void BaseUIManager::DisplayBlockingPage(const UnsafeResource& resource) {
       FROM_HERE, false /* proceed */,
       !load_post_commit_error_page /* showed_interstitial */,
       !load_post_commit_error_page /* has_post_commit_interstitial_skipped */);
-
-  if (!base::FeatureList::IsEnabled(safe_browsing::kDelayedWarnings)) {
-    DCHECK(!resource.is_delayed_warning);
-  }
 
   if (load_post_commit_error_page) {
     DCHECK(!IsAllowlisted(resource.url, resource.rfh_locator,

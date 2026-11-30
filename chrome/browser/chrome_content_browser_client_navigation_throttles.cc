@@ -163,11 +163,9 @@
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/interstitials/delayed_warning_navigation_throttle.h"
 #include "chrome/browser/safe_browsing/safe_browsing_service.h"
 #include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
 #include "components/safe_browsing/content/browser/url_checker/safe_browsing_navigation_throttle.h"
-#include "components/safe_browsing/core/common/features.h"
 #endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 #if BUILDFLAG(IS_MAC)
@@ -528,12 +526,6 @@ void CreateAndAddChromeThrottlesForNavigation(
           : nullptr;
   safe_browsing::SafeBrowsingNavigationThrottle::MaybeCreateAndAdd(registry,
                                                                    ui_manager);
-
-  if (base::FeatureList::IsEnabled(safe_browsing::kDelayedWarnings)) {
-    registry.AddThrottle(
-        std::make_unique<safe_browsing::DelayedWarningNavigationThrottle>(
-            registry));
-  }
   enterprise_data_protection::ViewSourceNavigationThrottle::MaybeCreateAndAdd(
       registry, ui_manager);
 #endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)

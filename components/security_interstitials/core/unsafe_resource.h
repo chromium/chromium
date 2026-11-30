@@ -107,10 +107,6 @@ struct UnsafeResource {
   // SB_THREAT_TYPE_*_PASSWORD_REUSE.
   std::string token;
 
-  // If true, this UnsafeResource is created because of the Delayed Warnings
-  // experiment.
-  bool is_delayed_warning;
-
   // If true, this UnsafeResource is created by a check that doesn't delay
   // navigation to complete. If false, it can either be the UnsafeResource is
   // not for navigation or it delays navigation. Default to false.

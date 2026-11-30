@@ -103,12 +103,6 @@ void AwUrlCheckerDelegateImpl::StartDisplayingBlockingPageHelper(
                      ui_manager_, resource, std::move(request)));
 }
 
-void AwUrlCheckerDelegateImpl::
-    StartObservingInteractionsForDelayedBlockingPageHelper(
-        const security_interstitials::UnsafeResource& resource) {
-  NOTREACHED() << "Delayed warnings not implemented for WebView";
-}
-
 bool AwUrlCheckerDelegateImpl::IsUrlAllowlisted(const GURL& url) {
   return allowlist_manager_->IsUrlAllowed(url);
 }

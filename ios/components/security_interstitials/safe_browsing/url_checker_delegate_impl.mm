@@ -99,10 +99,6 @@ void UrlCheckerDelegateImpl::StartDisplayingBlockingPageHelper(
                             /*has_post_commit_interstitial_skipped=*/false);
 }
 
-void UrlCheckerDelegateImpl::
-    StartObservingInteractionsForDelayedBlockingPageHelper(
-        const security_interstitials::UnsafeResource& resource) {}
-
 bool UrlCheckerDelegateImpl::IsUrlAllowlisted(const GURL& url) {
   return std::ranges::any_of(allowlist_domains_,
                              [&url](const std::string& domain) {

@@ -34,8 +34,6 @@ class UrlCheckerDelegateImpl : public UrlCheckerDelegate {
       const std::string& method,
       const net::HttpRequestHeaders& headers,
       bool has_user_gesture) override;
-  void StartObservingInteractionsForDelayedBlockingPageHelper(
-      const security_interstitials::UnsafeResource& resource) override;
 
   bool IsUrlAllowlisted(const GURL& url) override;
   void SetPolicyAllowlistDomains(

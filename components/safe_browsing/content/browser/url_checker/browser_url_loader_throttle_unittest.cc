@@ -62,8 +62,6 @@ class MockUrlCheckerDelegate : public UrlCheckerDelegate {
                     const std::string&,
                     const net::HttpRequestHeaders&,
                     bool));
-  MOCK_METHOD1(StartObservingInteractionsForDelayedBlockingPageHelper,
-               void(const security_interstitials::UnsafeResource&));
   MOCK_METHOD1(NotifySuspiciousSiteDetected,
                void(const base::RepeatingCallback<content::WebContents*()>&));
   MOCK_METHOD2(ShowSuspiciousSiteWarning,
