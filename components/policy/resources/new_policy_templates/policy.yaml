@@ -294,7 +294,8 @@ schema:
 # 'string-enum'. For 'main' policies, it describes how the policy behaves when
 # set to True or False, and whether the unset state is different from the
 # enabled/disabled states. For 'enum' policies, it lists all possible values
-# the policy can be set to along with a brief description.
+# the policy can be set to along with a brief description, and each item must
+# also define a 'name' field.
 items:
 - caption: Use the Chrome Root Store.
   value: true

@@ -5,9 +5,9 @@ desc: |-
 
   It means cookies set on a specific protocol (e.g. HTTPS) or port can be accessed from another.
 
-  Setting the policy to Enabled, cookies will not be bound to their originating scheme and port.
+  Setting the policy to 1, cookies will not be bound to their originating scheme and port.
 
-  Setting the policy to Disabled or not set, cookies will behave with origin-bound scope.
+  Setting the policy to 0 or not set, cookies will behave with origin-bound scope.
 
   This configuration will only apply to top-level domains (e.g. example.com) and not to
   subdomains (e.g. sub.example.com).
@@ -25,12 +25,6 @@ future_on:
  - chrome.*
  - chrome_os
  - android
-
-items:
-- caption: Cookies have origin-bound scope
-  value: 0
-- caption: Revert back to legacy cookie scope behavior
-  value: 1
 
 owners:
 - amarjotgill@chromium.org

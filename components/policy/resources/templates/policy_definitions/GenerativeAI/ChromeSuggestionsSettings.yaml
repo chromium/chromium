@@ -12,11 +12,6 @@ example_value: 1
 features:
   dynamic_refresh: true
   per_profile: true
-items:
-- caption: Allow Chrome suggestions
-  value: 0
-- caption: Disable Chrome suggestions
-  value: 1
 owners:
   - sophiechang@google.com
   - pulkitaga@google.com
