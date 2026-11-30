@@ -63,11 +63,8 @@ public class ScrollCaptureCallbackRenderTest {
     @Rule
     public RenderTestRule mRenderTestRule =
             RenderTestRule.Builder.withPublicCorpus()
-                    .setRevision(3)
-                    .setDescription(
-                            "FractionalScrollOffsets enabled: scrollBy no longer truncates"
-                                    + " sub-pixel offset, so bottom-viewport captures shift"
-                                    + " by up to one physical pixel.")
+                    .setRevision(2)
+                    .setDescription("new test html")
                     .setBugComponent(RenderTestRule.Component.UI_BROWSER_SHARING)
                     .build();
 
