@@ -85,6 +85,9 @@ class AppMenuIconController : public GlobalErrorObserver,
   // Returns the label text for the app menu button based on the |type| and
   // |severity|.
   static std::u16string GetIconLabel(IconType type, Severity severity);
+  static std::u16string GetIconLabel(IconType type,
+                                     Severity severity,
+                                     const UpgradeDetector* upgrade_detector);
 
   // Returns the accessible name for the app menu button based on the |type|.
   static std::u16string GetIconAccessibleName(IconType type);

@@ -8,12 +8,19 @@
 #include "base/test/run_until.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/test/test_browser_dialog.h"
 #include "chrome/browser/ui/views/critical_notification_bubble_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/toolbar/test_support/app_menu_test_accessor.h"
+#include "chrome/grit/branded_strings.h"
 #include "content/public/test/browser_test.h"
+#include "ui/base/l10n/l10n_util.h"
+#include "ui/base/mojom/dialog_button.mojom.h"
+#include "ui/strings/grit/ui_strings.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/test/widget_test.h"
+#include "ui/views/window/dialog_delegate.h"
 
 class OutdatedUpgradeBubbleTest : public DialogBrowserTest {
  public:
@@ -62,6 +69,40 @@ IN_PROC_BROWSER_TEST_F(OutdatedUpgradeBubbleTest, InvokeUi_Outdated) {
 IN_PROC_BROWSER_TEST_F(OutdatedUpgradeBubbleTest, InvokeUi_NoAutoUpdate) {
   ShowAndVerifyUi();
 }
+
+#if BUILDFLAG(IS_LINUX)
+IN_PROC_BROWSER_TEST_F(OutdatedUpgradeBubbleTest,
+                       OutdatedBubbleUsesLinuxCopyAndOkButton) {
+  views::Widget* browser_widget =
+      BrowserView::GetBrowserViewForBrowser(browser())->GetWidget();
+  views::Widget::Widgets before =
+      views::Widget::GetAllOwnedWidgets(browser_widget->GetNativeView());
+
+  ShowUi("Outdated");
+
+  views::Widget* bubble_widget = nullptr;
+  for (views::Widget* widget :
+       views::Widget::GetAllOwnedWidgets(browser_widget->GetNativeView())) {
+    if (!before.contains(widget) &&
+        widget->widget_delegate()->AsDialogDelegate()) {
+      bubble_widget = widget;
+      break;
+    }
+  }
+  ASSERT_TRUE(bubble_widget);
+  views::DialogDelegate* dialog_delegate =
+      bubble_widget->widget_delegate()->AsDialogDelegate();
+  EXPECT_EQ(dialog_delegate->GetWindowTitle(),
+            l10n_util::GetStringUTF16(IDS_UPGRADE_BUBBLE_MENU_ITEM));
+  EXPECT_EQ(dialog_delegate->GetDialogButtonLabel(ui::mojom::DialogButton::kOk),
+            l10n_util::GetStringUTF16(IDS_APP_OK));
+
+  views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+  dialog_delegate->AcceptDialog();
+  destroyed_waiter.Wait();
+  EXPECT_EQ(browser()->tab_strip_model()->count(), 1);
+}
+#endif
 
 // The critical upgrade dialog is intentionally only shown on Windows.
 #if BUILDFLAG(IS_WIN)

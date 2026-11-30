@@ -68,6 +68,11 @@ class FakeUpgradeDetector : public UpgradeDetector {
     NotifyUpgrade();
   }
 
+  using UpgradeDetector::set_upgrade_available;
+  using UpgradeDetector::UPGRADE_AVAILABLE_REGULAR;
+  using UpgradeDetector::UPGRADE_NEEDED_OUTDATED_INSTALL;
+  using UpgradeDetector::UPGRADE_NEEDED_OUTDATED_INSTALL_NO_AU;
+
   // UpgradeDetector:
   base::Time GetAnnoyanceLevelDeadline(
       UpgradeNotificationAnnoyanceLevel level) override;
@@ -152,6 +157,7 @@ class AppMenuIconControllerTest : public ::testing::TestWithParam<int> {
   }
 
   UpgradeDetector* upgrade_detector() { return &upgrade_detector_; }
+  FakeUpgradeDetector* fake_upgrade_detector() { return &upgrade_detector_; }
   Profile* profile() { return profile_.get(); }
   void ResetProfile() { profile_.reset(); }
   void CreateProfile() { profile_ = std::make_unique<TestingProfile>(); }
@@ -462,4 +468,39 @@ TEST_P(AppMenuIconControllerTest,
   CreateProfile();
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+TEST_P(AppMenuIconControllerTest, OutdatedInstallUsesGenericUpdateLabel) {
+  const std::u16string expected_outdated_label =
+      l10n_util::GetStringUTF16(IDS_APP_MENU_BUTTON_UPDATE);
+
+  fake_upgrade_detector()->set_upgrade_available(
+      FakeUpgradeDetector::UPGRADE_NEEDED_OUTDATED_INSTALL);
+  EXPECT_EQ(AppMenuIconController::GetIconLabel(
+                AppMenuIconController::IconType::kUpgradeNotification,
+                AppMenuIconController::Severity::kHigh, upgrade_detector()),
+            expected_outdated_label);
+
+  fake_upgrade_detector()->set_upgrade_available(
+      FakeUpgradeDetector::UPGRADE_NEEDED_OUTDATED_INSTALL_NO_AU);
+  EXPECT_EQ(AppMenuIconController::GetIconLabel(
+                AppMenuIconController::IconType::kUpgradeNotification,
+                AppMenuIconController::Severity::kHigh, upgrade_detector()),
+            expected_outdated_label);
+
+  fake_upgrade_detector()->set_upgrade_available(
+      FakeUpgradeDetector::UPGRADE_AVAILABLE_REGULAR);
+  const std::u16string regular_label = AppMenuIconController::GetIconLabel(
+      AppMenuIconController::IconType::kUpgradeNotification,
+      AppMenuIconController::Severity::kHigh, upgrade_detector());
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING) && \
+    (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX))
+  EXPECT_THAT(regular_label,
+              ::testing::AnyOf(
+                  l10n_util::GetStringUTF16(IDS_APP_MENU_BUTTON_UPDATE_ALT1),
+                  l10n_util::GetStringUTF16(IDS_APP_MENU_BUTTON_UPDATE_ALT2),
+                  l10n_util::GetStringUTF16(IDS_APP_MENU_BUTTON_UPDATE_ALT3)));
+#else
+  EXPECT_EQ(regular_label, expected_outdated_label);
+#endif
+}
 #endif  // !BUILDFLAG(IS_CHROMEOS)

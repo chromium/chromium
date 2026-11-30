@@ -1859,12 +1859,22 @@ Chromium is unable to recover your settings.
           Chromium is out of date
         </message>
       </if>
-      <message name="IDS_UPGRADE_BUBBLE_TITLE" desc="Text for the title of the upgrade bubble view.">
-        Can't update Chromium
-      </message>
-      <message name="IDS_UPGRADE_BUBBLE_TEXT" desc="Text for the upgrade bubble view full description.">
-        Chromium couldn't update to the latest version, so you're missing out on new features and security fixes.
-      </message>
+      <if expr="is_linux">
+        <message name="IDS_UPGRADE_BUBBLE_TITLE" desc="Text for the title of the upgrade bubble view on Linux when Chromium is out of date.">
+          Chromium is out of date
+        </message>
+        <message name="IDS_UPGRADE_BUBBLE_TEXT" desc="Text for the upgrade bubble view full description on Linux instructing the user to update via their system package manager.">
+          You're missing out on new features and security fixes. To update Chromium, use your package manager.
+        </message>
+      </if>
+      <if expr="not is_linux">
+        <message name="IDS_UPGRADE_BUBBLE_TITLE" desc="Text for the title of the upgrade bubble view.">
+          Can't update Chromium
+        </message>
+        <message name="IDS_UPGRADE_BUBBLE_TEXT" desc="Text for the upgrade bubble view full description.">
+          Chromium couldn't update to the latest version, so you're missing out on new features and security fixes.
+        </message>
+      </if>
 
       <!-- User menu errors -->
       <message name="IDS_SYNC_ERROR_USER_MENU_UPGRADE_BUTTON" desc="Button in the header of desktop user menu that prompts the user to update Chrome to fix the out-of-date Chrome client error.">

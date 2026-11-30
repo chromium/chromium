@@ -4,7 +4,11 @@
 
 #include "chrome/browser/ui/dialogs/outdated_upgrade_bubble.h"
 
+#include <tuple>
+#include <utility>
+
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/metrics/user_metrics.h"
 #include "base/strings/strcat.h"
 #include "base/task/thread_pool.h"
@@ -34,14 +38,15 @@
 
 namespace {
 
-// The URL to be used to re-install Chrome when auto-update failed for too long.
-const char* kUpdateBrowserRedirectUrl = "https://www.google.com/chrome";
-
 bool g_upgrade_bubble_is_showing = false;
 
 void OnWindowClosing() {
   g_upgrade_bubble_is_showing = false;
 }
+
+#if !BUILDFLAG(IS_LINUX)
+// The URL to be used to re-install Chrome when auto-update failed for too long.
+const char* kUpdateBrowserRedirectUrl = "https://www.google.com/chrome";
 
 void OnDialogAccepted(content::PageNavigator* navigator,
                       bool auto_update_enabled,
@@ -92,6 +97,7 @@ const char* GetUpdateUrlChannelSuffix(version_info::Channel channel) {
       return "";
   }
 }
+#endif  // !BUILDFLAG(IS_LINUX)
 
 }  // namespace
 
@@ -104,29 +110,31 @@ void ShowOutdatedUpgradeBubble(BrowserWindowInterface* browser,
 
   g_upgrade_bubble_is_showing = true;
 
+  ui::DialogModel::Builder dialog_builder;
+  dialog_builder.SetTitle(l10n_util::GetStringUTF16(IDS_UPGRADE_BUBBLE_TITLE))
+      .AddParagraph(
+          ui::DialogModelLabel(IDS_UPGRADE_BUBBLE_TEXT).set_is_secondary())
+      .SetDialogDestroyingCallback(base::BindOnce(&OnWindowClosing))
+      .SetCloseActionCallback(base::BindOnce(
+          &base::RecordAction,
+          base::UserMetricsAction("OutdatedUpgradeBubble.Later")));
+#if BUILDFLAG(IS_LINUX)
+  // Linux updates are managed by the system package manager rather than
+  // background self-update, so there is no reinstall or autoupdate action.
+  std::ignore = page_navigator;
+  dialog_builder.AddOkButton(base::DoNothing());
+#else
   auto update_url = std::string(kUpdateBrowserRedirectUrl) +
                     GetUpdateUrlChannelSuffix(chrome::GetChannel());
-
-  auto dialog_model =
-      ui::DialogModel::Builder()
-          .SetTitle(l10n_util::GetStringUTF16(IDS_UPGRADE_BUBBLE_TITLE))
-          .AddOkButton(
-              base::BindOnce(&OnDialogAccepted, page_navigator,
-                             auto_update_enabled, std::move(update_url)),
-              ui::DialogModel::Button::Params().SetLabel(
-                  l10n_util::GetStringUTF16(auto_update_enabled
-                                                ? IDS_REINSTALL_APP
-                                                : IDS_REENABLE_UPDATES)))
-          .AddParagraph(
-              ui::DialogModelLabel(IDS_UPGRADE_BUBBLE_TEXT).set_is_secondary())
-          .SetDialogDestroyingCallback(base::BindOnce(&OnWindowClosing))
-          .SetCloseActionCallback(base::BindOnce(
-              &base::RecordAction,
-              base::UserMetricsAction("OutdatedUpgradeBubble.Later")))
-          .Build();
+  dialog_builder.AddOkButton(
+      base::BindOnce(&OnDialogAccepted, page_navigator, auto_update_enabled,
+                     std::move(update_url)),
+      ui::DialogModel::Button::Params().SetLabel(l10n_util::GetStringUTF16(
+          auto_update_enabled ? IDS_REINSTALL_APP : IDS_REENABLE_UPDATES)));
+#endif
 
   chrome::ShowBubble(BrowserElements::From(browser)->GetContext(),
-                     kToolbarAppMenuButtonElementId, std::move(dialog_model));
+                     kToolbarAppMenuButtonElementId, dialog_builder.Build());
 
   base::RecordAction(
       auto_update_enabled

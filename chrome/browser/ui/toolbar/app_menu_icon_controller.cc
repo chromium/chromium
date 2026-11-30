@@ -200,6 +200,14 @@ void AppMenuIconController::OnUpgradeRecommended() {
 // static
 std::u16string AppMenuIconController::GetIconLabel(IconType type,
                                                    Severity severity) {
+  return GetIconLabel(type, severity, UpgradeDetector::GetInstance());
+}
+
+// static
+std::u16string AppMenuIconController::GetIconLabel(
+    IconType type,
+    Severity severity,
+    const UpgradeDetector* upgrade_detector) {
   if (severity == Severity::kNone) {
     return std::u16string();
   } else if (type == IconType::kUpgradeNotification) {
@@ -211,6 +219,10 @@ std::u16string AppMenuIconController::GetIconLabel(IconType type,
       }
     }
 #endif
+    if (upgrade_detector->is_outdated_install() ||
+        upgrade_detector->is_outdated_install_no_au()) {
+      return l10n_util::GetStringUTF16(IDS_APP_MENU_BUTTON_UPDATE);
+    }
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING) && \
     (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX))
     int message_id = IDS_APP_MENU_BUTTON_UPDATE;
