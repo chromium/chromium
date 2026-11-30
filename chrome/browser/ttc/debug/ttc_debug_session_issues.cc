@@ -18,6 +18,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
 #include "base/values.h"
+#include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
 #include "components/actor/public/mojom/actor_types.mojom-shared.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
@@ -793,6 +794,30 @@ void TtcDebugSession::RunDetectors() {
                      .title = "Microphone is muted",
                      .detail = "The capture device reports that it's muted."};
   });
+
+  SetCondition("speaker_muted", output_muted_, [] {
+    return IssueSpec{
+        .severity = IssueSeverity::kWarning,
+        .category = IssueCategory::kAudio,
+        .title = "Speaker is muted",
+        .detail = "The system output that plays the replies is muted."};
+  });
+
+  SetCondition(
+      "speaker_low",
+      !output_muted_ && output_level_ &&
+          *output_level_ < kTtcSpeakerVolumeMinPercent.Get() / 100.0f,
+      [&] {
+        return IssueSpec{
+            .severity = IssueSeverity::kInfo,
+            .category = IssueCategory::kAudio,
+            .title = "Speaker volume is low",
+            .detail =
+                "The system output volume may be too low to hear the "
+                "replies.",
+            .evidence = {{"output_level",
+                          base::StringPrintf("%.0f%%", *output_level_ * 100)}}};
+      });
 
   SetCondition(
       "playback_stalled",

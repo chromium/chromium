@@ -544,6 +544,15 @@ void TtcDebugSession::OnMicLevel(float rms) {
   }
 }
 
+void TtcDebugSession::OnOutputVolume(bool muted, std::optional<float> level) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (ended_) {
+    return;
+  }
+  output_muted_ = muted;
+  output_level_ = level;
+}
+
 void TtcDebugSession::OnClientFrame(const ClientFrame& frame) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (ended_) {
@@ -992,13 +1001,16 @@ void TtcDebugSession::ComputeStages(Snapshot& snapshot) const {
     if (Within(last_render_error_ms_, now, kErrorWindow)) {
       health = Health::kError;
       base::StrAppend(&detail, {", render error"});
-    } else if (Within(last_playback_ms_, now, kActivityWindow)) {
-      health = Health::kOk;
     } else if (live && HasUnplayedAudio() &&
                now - *last_audio_received_ms_ >
                    kPlaybackStallTimeout.InMillisecondsF()) {
       health = Health::kWarning;
       base::StrAppend(&detail, {", audio received but not played"});
+    } else if (output_muted_) {
+      health = Health::kWarning;
+      base::StrAppend(&detail, {", muted"});
+    } else if (Within(last_playback_ms_, now, kActivityWindow)) {
+      health = Health::kOk;
     }
     set(Stage::kSpeaker, health, std::move(detail));
   }

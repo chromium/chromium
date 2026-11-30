@@ -393,6 +393,7 @@ class TtcDebugSession final : public DebugSink {
   void OnCaptureFormat(const CaptureFormat& format) override;
   void OnCaptureMuted(bool muted) override;
   void OnMicLevel(float rms) override;
+  void OnOutputVolume(bool muted, std::optional<float> level) override;
   void OnClientFrame(const ClientFrame& frame) override;
   void OnFrameDropped() override;
   void OnTransportStateChanged(bool connected) override;
@@ -619,6 +620,8 @@ class TtcDebugSession final : public DebugSink {
   std::optional<double> last_speech_end_ms_;
 
   // Output.
+  bool output_muted_ = false;
+  std::optional<float> output_level_;
   int64_t audio_chunks_received_ = 0;
   int64_t audio_chunks_played_ = 0;
   std::optional<double> last_audio_received_ms_;

@@ -19,6 +19,7 @@
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/output_volume_monitor.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
+#include "components/ttc/app/public/debug_sink.h"
 #include "components/ttc/app/public/session_journal.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -67,6 +68,14 @@ class FakeSessionJournal : public SessionJournal {
 
  private:
   std::vector<Entry> entries_;
+};
+
+class FakeDebugSink : public DebugSink {
+ public:
+  void OnOutputVolume(bool muted, std::optional<float> level) override {
+    updates.push_back({.muted = muted, .level = level});
+  }
+  std::vector<OutputVolumeState> updates;
 };
 
 class SpeakerVolumeWarningDetectorTest : public testing::Test {
@@ -279,6 +288,20 @@ TEST_F(SpeakerVolumeWarningDetectorTest, MinVolumePercentFollowsParam) {
   SetVolume({.muted = false, .level = 0.69f});
   detector->OnModelAudioEnvelopeReady();
   EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kLow));
+}
+
+TEST_F(SpeakerVolumeWarningDetectorTest, ForwardsVolumeToDebugSink) {
+  FakeDebugSink debug_sink;
+
+  std::unique_ptr<SpeakerVolumeWarningDetector> detector =
+      SpeakerVolumeWarningDetector::MaybeCreate(journal_, RecordWarnings(),
+                                                &debug_sink);
+  ASSERT_TRUE(detector);
+  SetVolume({.muted = true, .level = std::nullopt});
+
+  EXPECT_THAT(debug_sink.updates,
+              ElementsAre(kAudible, OutputVolumeState{.muted = true,
+                                                      .level = std::nullopt}));
 }
 
 }  // namespace

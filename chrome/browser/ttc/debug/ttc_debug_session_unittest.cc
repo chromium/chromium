@@ -5,6 +5,7 @@
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -387,6 +388,27 @@ TEST_F(TtcDebugSessionTest, StageDetailsDescribeTheCapture) {
   EXPECT_EQ(StageHealth(Stage::kSpeaker), Health::kOk);
 }
 
+TEST_F(TtcDebugSessionTest, SpeakerStageWarnsWhenMuted) {
+  ReceiveAudio(1);
+  session_->OnClientFrame(DebugSink::PlaybackStatus{
+      .playback_progress = base::Milliseconds(200), .generation_id = 1});
+  EXPECT_EQ(StageHealth(Stage::kSpeaker), Health::kOk);
+
+  session_->OnOutputVolume(/*muted=*/true, /*level=*/0.5f);
+  EXPECT_EQ(StageHealth(Stage::kSpeaker), Health::kWarning);
+  EXPECT_THAT(session_->GetSnapshot()
+                  .stages[static_cast<size_t>(Stage::kSpeaker)]
+                  .detail,
+              HasSubstr("muted"));
+
+  session_->OnOutputVolume(/*muted=*/false, /*level=*/0.5f);
+  EXPECT_EQ(StageHealth(Stage::kSpeaker), Health::kOk);
+  EXPECT_THAT(session_->GetSnapshot()
+                  .stages[static_cast<size_t>(Stage::kSpeaker)]
+                  .detail,
+              testing::Not(HasSubstr("muted")));
+}
+
 TEST_F(TtcDebugSessionTest, RecordsExactAudio) {
   using Stream = TtcSessionAudioRecorder::Stream;
   const std::vector<int16_t> pcm = {1, -2, 3, -4};
@@ -742,6 +764,45 @@ TEST_F(TtcDebugSessionTest, MutedMicRaisedAndResolved) {
   session_->OnCaptureMuted(false);
   task_environment_.FastForwardBy(TtcDebugSession::kDetectorInterval);
   EXPECT_FALSE(OpenIssue("mic_muted"));
+}
+
+TEST_F(TtcDebugSessionTest, MutedSpeakerRaisedAndResolved) {
+  session_->OnOutputVolume(/*muted=*/true, /*level=*/0.15f);
+  task_environment_.FastForwardBy(TtcDebugSession::kDetectorInterval);
+  const TtcDebugSession::Issue* issue = OpenIssue("speaker_muted");
+  ASSERT_TRUE(issue);
+  EXPECT_EQ(issue->severity, IssueSeverity::kWarning);
+  EXPECT_EQ(session_->GetSnapshot().open_warnings, 1);
+  // Muting has its own issue, whatever the level.
+  EXPECT_FALSE(OpenIssue("speaker_low"));
+  session_->OnOutputVolume(/*muted=*/false, /*level=*/0.5f);
+  task_environment_.FastForwardBy(TtcDebugSession::kDetectorInterval);
+  EXPECT_FALSE(OpenIssue("speaker_muted"));
+  EXPECT_EQ(session_->GetSnapshot().open_warnings, 0);
+}
+
+TEST_F(TtcDebugSessionTest, LowSpeakerRaisedAndResolved) {
+  session_->OnOutputVolume(/*muted=*/false, /*level=*/0.15f);
+  task_environment_.FastForwardBy(TtcDebugSession::kDetectorInterval);
+  const TtcDebugSession::Issue* issue = OpenIssue("speaker_low");
+  ASSERT_TRUE(issue);
+  EXPECT_EQ(issue->severity, IssueSeverity::kInfo);
+  EXPECT_EQ(session_->GetSnapshot().open_warnings, 0);
+  EXPECT_THAT(issue->evidence,
+              testing::Contains(testing::Pair("output_level", "15%")));
+  EXPECT_FALSE(OpenIssue("speaker_muted"));
+
+  session_->OnOutputVolume(/*muted=*/false, /*level=*/0.2f);
+  task_environment_.FastForwardBy(TtcDebugSession::kDetectorInterval);
+  EXPECT_FALSE(OpenIssue("speaker_low"));
+
+  // A device without volume control is never low.
+  session_->OnOutputVolume(/*muted=*/false, /*level=*/0.15f);
+  task_environment_.FastForwardBy(TtcDebugSession::kDetectorInterval);
+  ASSERT_TRUE(OpenIssue("speaker_low"));
+  session_->OnOutputVolume(/*muted=*/false, /*level=*/std::nullopt);
+  task_environment_.FastForwardBy(TtcDebugSession::kDetectorInterval);
+  EXPECT_FALSE(OpenIssue("speaker_low"));
 }
 
 TEST_F(TtcDebugSessionTest, UnplayedAudioIsFlagged) {

@@ -247,9 +247,11 @@ void SessionControllerImpl::SetSessionLifecycle(SessionLifecycle lifecycle) {
       base::FeatureList::IsEnabled(kTtcSpeakerVolumeWarning)) {
     speaker_volume_warning_detector_ =
         SpeakerVolumeWarningDetector::MaybeCreate(
-            journal_, base::BindRepeating(
-                          &SessionControllerImpl::NotifySpeakerVolumeWarning,
-                          weak_ptr_factory_.GetWeakPtr()));
+            journal_,
+            base::BindRepeating(
+                &SessionControllerImpl::NotifySpeakerVolumeWarning,
+                weak_ptr_factory_.GetWeakPtr()),
+            GetDebugSink());
   }
 }
 

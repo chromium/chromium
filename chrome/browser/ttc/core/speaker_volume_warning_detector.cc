@@ -12,6 +12,7 @@
 #include "base/memory/ptr_util.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "components/actor/core/journal_details_builder.h"
+#include "components/ttc/app/public/debug_sink.h"
 #include "components/ttc/app/public/session_journal.h"
 
 namespace ttc {
@@ -19,9 +20,10 @@ namespace ttc {
 // static
 std::unique_ptr<SpeakerVolumeWarningDetector>
 SpeakerVolumeWarningDetector::MaybeCreate(SessionJournal& journal,
-                                          WarningCallback warning_callback) {
-  auto detector = base::WrapUnique(
-      new SpeakerVolumeWarningDetector(journal, std::move(warning_callback)));
+                                          WarningCallback warning_callback,
+                                          DebugSink* debug_sink) {
+  auto detector = base::WrapUnique(new SpeakerVolumeWarningDetector(
+      journal, std::move(warning_callback), debug_sink));
   if (!detector->Start()) {
     return nullptr;
   }
@@ -30,8 +32,11 @@ SpeakerVolumeWarningDetector::MaybeCreate(SessionJournal& journal,
 
 SpeakerVolumeWarningDetector::SpeakerVolumeWarningDetector(
     SessionJournal& journal,
-    WarningCallback warning_callback)
-    : journal_(journal), warning_callback_(std::move(warning_callback)) {}
+    WarningCallback warning_callback,
+    DebugSink* debug_sink)
+    : journal_(journal),
+      debug_sink_(debug_sink),
+      warning_callback_(std::move(warning_callback)) {}
 
 SpeakerVolumeWarningDetector::~SpeakerVolumeWarningDetector() = default;
 
@@ -67,6 +72,9 @@ void SpeakerVolumeWarningDetector::OnOutputVolumeChanged(
     details.Add("level", *state.level);
   }
   journal_->Log("TtcSystemSpeakerVolume", std::move(details).Build());
+  if (debug_sink_) {
+    debug_sink_->OnOutputVolume(state.muted, state.level);
+  }
 
   const bool was_muted = output_volume_ && output_volume_->muted;
   output_volume_ = state;
