@@ -26,3 +26,8 @@ source_set("decompress") {
   public_configs = [ ":system_zstd" ]
   public_deps = [ ":zstd_headers" ]
 }
+
+copy("zstd") {
+  sources = [ "/usr/bin/zstd" ]
+  outputs = [ "$root_out_dir/zstd" ]
+}
