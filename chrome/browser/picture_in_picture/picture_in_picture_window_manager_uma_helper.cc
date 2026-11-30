@@ -4,6 +4,7 @@
 
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager_uma_helper.h"
 
+#include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/time/default_tick_clock.h"
 
@@ -42,4 +43,11 @@ void PictureInPictureWindowManagerUmaHelper::MaybeRecordPictureInPictureChanged(
 void PictureInPictureWindowManagerUmaHelper::SetClockForTest(
     const base::TickClock* testing_clock) {
   clock_ = testing_clock;
+}
+
+// static
+void PictureInPictureWindowManagerUmaHelper::RecordDocumentPipCreateResult(
+    DocumentPipCreateResult result) {
+  base::UmaHistogramEnumeration("Media.DocumentPictureInPicture.CreateResult",
+                                result);
 }

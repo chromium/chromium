@@ -4105,6 +4105,26 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.DocumentPictureInPicture.CreateResult"
+    enum="DocumentPipCreateResult" expires_after="2027-11-13">
+  <owner>steimel@chromium.org</owner>
+  <owner>tluk@chromium.org</owner>
+  <owner>jiayuchen@microsoft.com</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <summary>
+    Records Attempt once per document picture-in-picture request reaching
+    PiP-specific browser-navigation validation, then at most one additional
+    sample for success or explicit rejection. When several validation checks
+    would fail, only the first rejection is recorded. Success means successful
+    compositor presentation feedback was observed for the window. Closing before
+    presentation is not recorded as a failure. Canceled or pending requests and
+    process crashes may leave an Attempt sample without an outcome. Use the
+    Attempt bucket, not the histogram's total count, as the request count.
+    Excludes earlier renderer and common navigation rejections, including
+    profile shutdown. Recorded on desktop platforms only.
+  </summary>
+</histogram>
+
 <histogram name="Media.DocumentPictureInPicture.RequestedInitialHeight"
     units="px" expires_after="2026-12-16">
   <owner>steimel@chromium.org</owner>

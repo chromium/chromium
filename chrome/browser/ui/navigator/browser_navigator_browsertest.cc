@@ -18,6 +18,7 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/file_system_access/file_system_access_features.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager_uma_helper.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
@@ -2072,6 +2073,15 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
   EXPECT_EQ(base::UTF8ToUTF16(expected_url), omnibox_view->GetText());
 }
 
+using DocumentPipCreateResult =
+    PictureInPictureWindowManagerUmaHelper::DocumentPipCreateResult;
+
+void ExpectCreateResult(const base::HistogramTester& histogram_tester,
+                        DocumentPipCreateResult result) {
+  histogram_tester.ExpectBucketCount(
+      "Media.DocumentPictureInPicture.CreateResult", result, 1);
+}
+
 // Dual-mode fixture for the Document Picture-in-Picture creation tests. The
 // bool parameter toggles `kDocumentPipStandaloneWindow`, so each test runs
 // against both the legacy Browser-backed path (param == false) and the
@@ -2201,6 +2211,7 @@ IN_PROC_BROWSER_TEST_P(BrowserNavigatorPictureInPictureTest,
 
 IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
                        Disposition_PictureInPicture_CantFromAnotherPip) {
+  base::HistogramTester histogram_tester;
   // Make sure that attempting to open a picture in picture window from a
   // picture in picture window fails.
   BrowserWindowInterface* pip = CreateEmptyBrowserForType(
@@ -2219,6 +2230,7 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
   Navigate(&params);
 
   EXPECT_EQ(params.browser, nullptr);
+  ExpectCreateResult(histogram_tester, DocumentPipCreateResult::kInvalidOpener);
 }
 
 IN_PROC_BROWSER_TEST_P(
@@ -2255,9 +2267,11 @@ IN_PROC_BROWSER_TEST_P(
   second_params.disposition = WindowOpenDisposition::kNewPictureInPicture;
   second_params.source_contents = pip_child;
   second_params.contents_to_insert = WebContents::Create(web_contents_params);
+  base::HistogramTester histogram_tester;
   EXPECT_EQ(nullptr, Navigate(&second_params));
   EXPECT_EQ(nullptr, second_params.browser);
   EXPECT_EQ(pip_child, manager->GetChildWebContents());
+  ExpectCreateResult(histogram_tester, DocumentPipCreateResult::kInvalidOpener);
 
   manager->ExitPictureInPicture();
 }
@@ -2265,6 +2279,7 @@ IN_PROC_BROWSER_TEST_P(
 IN_PROC_BROWSER_TEST_F(
     BrowserNavigatorTest,
     Disposition_PictureInPicture_CantWithoutASourceContents) {
+  base::HistogramTester histogram_tester;
   // Opening a picture-in-picture window without a source contents should fail.
   BrowserWindowInterface* pip = CreateEmptyBrowserForType(
       BrowserWindowInterface::TYPE_FLOATING, browser()->GetProfile());
@@ -2273,10 +2288,12 @@ IN_PROC_BROWSER_TEST_F(
   params.source_contents = nullptr;
 
   EXPECT_EQ(nullptr, Navigate(&params));
+  ExpectCreateResult(histogram_tester, DocumentPipCreateResult::kInvalidOpener);
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
                        Disposition_PictureInPicture_CantFromAboutBlank) {
+  base::HistogramTester histogram_tester;
   // Disallow document PiP windows from opening from a window with about:blank
   // in the omnibox
   BrowserWindowInterface* pip = CreateEmptyBrowserForType(
@@ -2288,6 +2305,37 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
   EXPECT_TRUE(tab->GetLastCommittedURL().IsAboutBlank());
   params.source_contents = tab;
   EXPECT_EQ(nullptr, Navigate(&params));
+  ExpectCreateResult(histogram_tester,
+                     DocumentPipCreateResult::kUnsupportedOpenerUrl);
+}
+
+IN_PROC_BROWSER_TEST_P(BrowserNavigatorPictureInPictureTest,
+                       Disposition_PictureInPicture_MissingOptions) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/simple.html")));
+  WebContents* opener = browser()->GetTabStripModel()->GetActiveWebContents();
+  base::HistogramTester histogram_tester;
+  NavigateParams params(
+      browser(),
+      WebContents::Create(WebContents::CreateParams(browser()->GetProfile())));
+  params.disposition = WindowOpenDisposition::kNewPictureInPicture;
+  params.source_contents = opener;
+  EXPECT_EQ(nullptr, Navigate(&params));
+  EXPECT_EQ(nullptr, params.browser);
+  ExpectCreateResult(histogram_tester,
+                     DocumentPipCreateResult::kMissingPipOptions);
+  auto* manager = PictureInPictureWindowManager::GetInstance();
+  EXPECT_EQ(nullptr, manager->GetWebContents());
+  EXPECT_EQ(nullptr, manager->GetChildWebContents());
+}
+
+IN_PROC_BROWSER_TEST_P(BrowserNavigatorPictureInPictureTest,
+                       NonPipNavigationDoesNotRecordCreateResult) {
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
+  histogram_tester.ExpectTotalCount(
+      "Media.DocumentPictureInPicture.CreateResult", 0);
 }
 
 class BrowserNavigatorStandalonePictureInPictureTest
@@ -2328,11 +2376,13 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/title1.html")));
 
+  base::HistogramTester histogram_tester;
   NavigateParams params = MakeStandalonePipNavigateParams();
   WebContents* child = params.contents_to_insert.get();
   params.source_contents = nullptr;
 
   EXPECT_EQ(nullptr, Navigate(&params));
+  ExpectCreateResult(histogram_tester, DocumentPipCreateResult::kInvalidOpener);
   EXPECT_EQ(nullptr, params.source_contents);
   EXPECT_EQ(browser(), params.browser);
   EXPECT_EQ(nullptr, params.navigated_or_inserted_contents);
@@ -2355,11 +2405,14 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorStandalonePictureInPictureTest,
                        Disposition_PictureInPicture_CantFromAboutBlank) {
   WebContents* opener = browser()->GetTabStripModel()->GetActiveWebContents();
   ASSERT_TRUE(opener->GetLastCommittedURL().IsAboutBlank());
+  base::HistogramTester histogram_tester;
   NavigateParams params = MakeStandalonePipNavigateParams();
   WebContents* child = params.contents_to_insert.get();
   params.source_contents = opener;
 
   EXPECT_EQ(nullptr, Navigate(&params));
+  ExpectCreateResult(histogram_tester,
+                     DocumentPipCreateResult::kUnsupportedOpenerUrl);
   EXPECT_EQ(opener, params.source_contents);
   EXPECT_EQ(browser(), params.browser);
   EXPECT_EQ(nullptr, params.navigated_or_inserted_contents);
@@ -2452,6 +2505,7 @@ IN_PROC_BROWSER_TEST_P(
       browser()->GetProfile()->GetPrefs(),
       policy::IncognitoModeAvailability::kForced);
 
+  base::HistogramTester histogram_tester;
   NavigateParams params = MakeNavigateParams(browser());
   params.disposition = ui::mojom::WindowOpenDisposition::kNewPictureInPicture;
   params.source_contents = tab;
@@ -2465,6 +2519,7 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_EQ(nullptr, params.navigated_or_inserted_contents);
   EXPECT_EQ(child, params.contents_to_insert.get());
   EXPECT_EQ(browser_count, GlobalBrowserCollection::GetInstance()->GetSize());
+  ExpectCreateResult(histogram_tester, DocumentPipCreateResult::kInvalidOpener);
   auto* manager = PictureInPictureWindowManager::GetInstance();
   EXPECT_EQ(nullptr, manager->GetWebContents());
   EXPECT_EQ(nullptr, manager->GetChildWebContents());

@@ -17,6 +17,40 @@ class TickClock;
 
 class PictureInPictureWindowManagerUmaHelper {
  public:
+  // Attempts and outcomes reaching Document PiP validation in the navigator.
+  // Earlier rejections, such as profile shutdown, are not recorded.
+  //
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  //
+  // LINT.IfChange(DocumentPipCreateResult)
+  enum class DocumentPipCreateResult {
+    // A request reached PiP-specific browser-navigation validation.
+    kAttempt = 0,
+
+    // The window's first successful compositor presentation was observed.
+    kSuccess = 1,
+
+    // The opener's URL is not allowed to open Document Picture-in-Picture.
+    kUnsupportedOpenerUrl = 2,
+
+    // There is no usable opener: no browser, a floating browser, no source
+    // contents, the opener is a Picture-in-Picture child, or its profile
+    // cannot create a browser window.
+    kInvalidOpener = 3,
+
+    // The child WebContents has no Picture-in-Picture window options.
+    kMissingPipOptions = 4,
+
+    // Entering Picture-in-Picture failed after validation: the manager did not
+    // register the child, the Browser window could not be created, or the
+    // standalone host already had a window open.
+    kEnterRejected = 5,
+
+    kMaxValue = kEnterRejected,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:DocumentPipCreateResult)
+
   PictureInPictureWindowManagerUmaHelper();
   ~PictureInPictureWindowManagerUmaHelper() = default;
 
@@ -30,6 +64,10 @@ class PictureInPictureWindowManagerUmaHelper {
   void MaybeRecordPictureInPictureChanged(bool is_picture_in_picture);
 
   void SetClockForTest(const base::TickClock* testing_clock);
+
+  // Records an attempt or outcome for a request reaching Document PiP
+  // validation.
+  static void RecordDocumentPipCreateResult(DocumentPipCreateResult result);
 
  private:
   std::optional<base::TimeTicks> current_enter_pip_time_;

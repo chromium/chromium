@@ -918,6 +918,19 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Close"/>
 </enum>
 
+<!-- LINT.IfChange(DocumentPipCreateResult) -->
+
+<enum name="DocumentPipCreateResult">
+  <int value="0" label="Attempt"/>
+  <int value="1" label="Success"/>
+  <int value="2" label="Unsupported opener URL"/>
+  <int value="3" label="Invalid opener"/>
+  <int value="4" label="Missing picture-in-picture options"/>
+  <int value="5" label="Enter rejected"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/picture_in_picture/picture_in_picture_window_manager_uma_helper.h:DocumentPipCreateResult) -->
+
 <enum name="EchoCancellationMode">
   <int value="0" label="Disabled"/>
   <int value="1" label="BrowserDecides"/>
