@@ -8,7 +8,6 @@
 #include "base/command_line.h"
 #include "base/feature.h"
 #include "base/feature_list.h"
-#include "base/logging.h"
 #include "build/build_config.h"
 #include "content/public/common/content_switches.h"
 #include "mojo/core/embedder/configuration.h"
@@ -32,11 +31,7 @@ BASE_FEATURE(kSkipMachVouchersInBrowser, base::FEATURE_DISABLED_BY_DEFAULT);
 }  // namespace
 
 void InitializeMojoCore() {
-  if (base::FeatureList::GetInstance()) {
-    mojo::core::InitFeatures();
-  } else {
-    DLOG(FATAL) << "Initializing Mojo without a FeatureList";
-  }
+  mojo::core::InitFeatures();
 
   mojo::core::Configuration config;
 
