@@ -458,25 +458,15 @@ class FakePageCategoryClassifierBridge
 
 class GlicCueTargetAsyncTest : public ChromeRenderViewHostTestHarness {
  public:
-  explicit GlicCueTargetAsyncTest(bool enable_v2_multi_source = true)
+  GlicCueTargetAsyncTest()
       : ChromeRenderViewHostTestHarness(
             base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
-    std::vector<base::test::FeatureRefAndParams> enabled_features = {
-        {contextual_cueing::kContextualCueingV2,
-         {{"ContextualCueingV2EduClassifierThreshold", "0.7"},
-          {"ContextualCueingV2ShoppingClassifierThreshold", "0.6"}}},
-    };
-    std::vector<base::test::FeatureRef> disabled_features;
-    if (enable_v2_multi_source) {
-      enabled_features.push_back(
-          {contextual_cueing::kContextualCueingV2MultiSource,
-           {{"ContextualCueingV2MultiSourceAnnotationTimeout", "3s"}}});
-    } else {
-      disabled_features.push_back(
-          contextual_cueing::kContextualCueingV2MultiSource);
-    }
-    feature_list_.InitWithFeaturesAndParameters(enabled_features,
-                                                disabled_features);
+    feature_list_.InitWithFeaturesAndParameters(
+        {{contextual_cueing::kContextualCueingV2,
+          {{"ContextualCueingV2EduClassifierThreshold", "0.7"},
+           {"ContextualCueingV2ShoppingClassifierThreshold", "0.6"},
+           {"ContextualCueingV2MultiSourceAnnotationTimeout", "3s"}}}},
+        {});
   }
 
   TestingProfile::TestingFactories GetTestingFactories() const override {

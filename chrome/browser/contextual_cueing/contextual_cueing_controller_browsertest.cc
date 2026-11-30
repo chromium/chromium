@@ -343,7 +343,6 @@ class ContextualCueingControllerBrowserTest
           {{"ContextualCueingV2DiscardShoppingPdfs", "true"},
            {"ContextualCueingV2TabListVisibility", "always"},
            {"ContextualCueingV2EnablePrivateInsightsLogging", "true"}}},
-         {kContextualCueingV2MultiSource, {}},
          {kContextualCueingV2AllowOverridingUcbScoring, {}}},
         /*disabled_features=*/{kContextualCueingV2EnforceAgeRestriction});
   }
@@ -356,8 +355,7 @@ class ContextualCueingControllerTabListNeverTest
     scoped_feature_list_.InitWithFeaturesAndParameters(
         {{kContextualCueingV2,
           {{"ContextualCueingV2DiscardShoppingPdfs", "true"},
-           {"ContextualCueingV2TabListVisibility", "never"}}},
-         {kContextualCueingV2MultiSource, {}}},
+           {"ContextualCueingV2TabListVisibility", "never"}}}},
         /*disabled_features=*/{kContextualCueingV2EnforceAgeRestriction});
   }
 };
@@ -374,7 +372,6 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerTabListNeverTest,
       ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
   set_default_target_eligible(true);
-  base::RunLoop().RunUntilIdle();
   base::RunLoop().RunUntilIdle();
 
   content::WebContents* background_contents =
@@ -430,8 +427,7 @@ class ContextualCueingControllerTabListOnlyIfMultipleTest
     scoped_feature_list_.InitWithFeaturesAndParameters(
         {{kContextualCueingV2,
           {{"ContextualCueingV2DiscardShoppingPdfs", "true"},
-           {"ContextualCueingV2TabListVisibility", "only-if-multiple"}}},
-         {kContextualCueingV2MultiSource, {}}},
+           {"ContextualCueingV2TabListVisibility", "only-if-multiple"}}}},
         /*disabled_features=*/{kContextualCueingV2EnforceAgeRestriction});
   }
 };
@@ -486,7 +482,6 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerTabListOnlyIfMultipleTest,
       ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
   set_default_target_eligible(true);
-  base::RunLoop().RunUntilIdle();
   base::RunLoop().RunUntilIdle();
 
   content::WebContents* background_contents =
@@ -571,7 +566,6 @@ IN_PROC_BROWSER_TEST_F(
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
   set_default_target_eligible(true);
   base::RunLoop().RunUntilIdle();
-  base::RunLoop().RunUntilIdle();
 
   content::WebContents* background_contents =
       browser()->GetTabStripModel()->GetWebContentsAt(0);
@@ -639,7 +633,6 @@ IN_PROC_BROWSER_TEST_F(
       ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
   set_default_target_eligible(true);
-  base::RunLoop().RunUntilIdle();
   base::RunLoop().RunUntilIdle();
 
   content::WebContents* background_contents =
@@ -2471,8 +2464,7 @@ class ContextualCueingControllerBrowserTestWithAgeRestriction
  public:
   void InitializeFeatureList() override {
     scoped_feature_list_.InitWithFeatures(
-        {kContextualCueingV2, kContextualCueingV2EnforceAgeRestriction,
-         kContextualCueingV2MultiSource},
+        {kContextualCueingV2, kContextualCueingV2EnforceAgeRestriction},
         /*disabled_features=*/{});
   }
 
@@ -2545,8 +2537,7 @@ class ContextualCueingControllerShowInSplitViewBrowserTest
         {{kContextualCueingV2,
           {{"ContextualCueingV2DiscardShoppingPdfs", "true"},
            {"ContextualCueingV2TabListVisibility", "always"},
-           {"ContextualCueingV2ShouldShowCueInSplitView", "true"}}},
-         {kContextualCueingV2MultiSource, {}}},
+           {"ContextualCueingV2ShouldShowCueInSplitView", "true"}}}},
         /*disabled_features=*/{kContextualCueingV2EnforceAgeRestriction});
   }
 };
@@ -2811,22 +2802,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
       [&]() { return !second_observer.GetCurrentPageActionState().showing; }));
 }
 
-class ContextualCueingControllerMultiSourceBrowserTest
-    : public ContextualCueingControllerBrowserTestBase {
- public:
-  void InitializeFeatureList() override {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{kContextualCueingV2,
-          {{"ContextualCueingV2DiscardShoppingPdfs", "true"},
-           {"ContextualCueingV2TabListVisibility", "always"},
-           {"ContextualCueingV2EnablePrivateInsightsLogging", "true"}}},
-         {kContextualCueingV2MultiSource, {}},
-         {kContextualCueingV2AllowOverridingUcbScoring, {}}},
-        /*disabled_features=*/{kContextualCueingV2EnforceAgeRestriction});
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        HistorySyncOff_LocalGeneratorSucceeds) {
   base::HistogramTester histogram_tester;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
@@ -2851,7 +2827,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
   VerifyProactiveCueDecision(ukm_recorder, ContextualCueingDecision::kSuccess);
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        HistorySyncOff_ModelExecutionTargetBlocked) {
   base::HistogramTester histogram_tester;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
@@ -2874,7 +2850,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
                              ContextualCueingDecision::kHistorySyncOff);
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        Navigation_EvaluatesCuesWithEarlySignals) {
   base::HistogramTester histogram_tester;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
@@ -2897,7 +2873,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
   VerifyProactiveCueDecision(ukm_recorder, ContextualCueingDecision::kSuccess);
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        TabActivation_DoesNotTriggerEvaluation) {
   base::HistogramTester histogram_tester;
 
@@ -2938,7 +2914,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
   histogram_tester.ExpectTotalCount("ContextualCueing.V2.Decision", 2);
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        SameDocumentNavigation_TriggersEvaluation) {
   base::HistogramTester histogram_tester;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
@@ -3022,7 +2998,7 @@ class TargetRegisteringObserver : public TabStripModelObserver {
   raw_ptr<TabStripModel> tab_strip_model_;
 };
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        InactiveTab_EvaluatesQuietCuesButNotLoudCues) {
   base::HistogramTester histogram_tester;
 
@@ -3083,7 +3059,7 @@ class AsyncTestCueTarget : public TestCueTarget {
 };
 
 IN_PROC_BROWSER_TEST_F(
-    ContextualCueingControllerMultiSourceBrowserTest,
+    ContextualCueingControllerBrowserTest,
     TabDeactivatedDuringEligibilityChecks_FiltersOutLoudOnlyTargetsAndEvaluatesQuiet) {
   base::HistogramTester histogram_tester;
 
@@ -3135,7 +3111,7 @@ IN_PROC_BROWSER_TEST_F(
                                      ContextualCueingDecision::kSuccess, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        MultiSourceOverridesUcbScoring) {
   base::HistogramTester histogram_tester;
 
@@ -3165,7 +3141,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
               override_target_ptr->anchored_message_shown_priority.has_value());
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        EvaluateCueForTarget_OnlyEvaluatesThatTarget) {
   base::HistogramTester histogram_tester;
 
@@ -3215,7 +3191,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
                             kProactiveCueLatencyAfterPageLoadName));
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        EvaluateCueForTarget_DoesNotReplaceExistingCueChip) {
   base::HistogramTester histogram_tester;
 
@@ -3261,27 +3237,8 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
   EXPECT_TRUE(cue_observer.GetCurrentPageActionState().showing);
 }
 
-class ContextualCueingControllerMultiSourceWithAgeRestrictionBrowserTest
-    : public ContextualCueingControllerBrowserTestBase {
- public:
-  void InitializeFeatureList() override {
-    scoped_feature_list_.InitWithFeatures(
-        {kContextualCueingV2, kContextualCueingV2MultiSource,
-         kContextualCueingV2EnforceAgeRestriction},
-        /*disabled_features=*/{});
-  }
-
-  void SetUserRestriction(bool is_restricted) {
-    auto account_info = identity_test_env()->MakePrimaryAccountAvailable(
-        "user@gmail.com", signin::ConsentLevel::kSignin);
-    AccountCapabilitiesTestMutator mutator(&account_info);
-    mutator.set_can_use_model_execution_features(!is_restricted);
-    identity_test_env()->UpdateAccountInfoForAccount(account_info);
-  }
-};
-
 IN_PROC_BROWSER_TEST_F(
-    ContextualCueingControllerMultiSourceWithAgeRestrictionBrowserTest,
+    ContextualCueingControllerBrowserTestWithAgeRestriction,
     AgeRestriction_LocalGeneratorSucceeds) {
   base::HistogramTester histogram_tester;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
@@ -3307,7 +3264,7 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 IN_PROC_BROWSER_TEST_F(
-    ContextualCueingControllerMultiSourceWithAgeRestrictionBrowserTest,
+    ContextualCueingControllerBrowserTestWithAgeRestriction,
     AgeRestriction_ModelExecutionTargetBlocked) {
   base::HistogramTester histogram_tester;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
@@ -3330,7 +3287,7 @@ IN_PROC_BROWSER_TEST_F(
                              ContextualCueingDecision::kAgeRestrictionEnforced);
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        QuietCueFallbackWhenLoudCapsExceeded) {
   auto* service =
       ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
@@ -3385,7 +3342,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
   EXPECT_FALSE(observer.anchored_message_showing_);
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        MESOnlyTargetBlockedWhenCapsExceeded) {
   auto* service =
       ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
@@ -3430,7 +3387,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
   EXPECT_FALSE(observer.visible_);
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        DowngradesToQuietOnDismiss) {
   cue_target()->eligible = false;
   auto target = std::make_unique<TestCueTarget>();
@@ -3496,7 +3453,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
   EXPECT_TRUE(observer.anchored_message_showing_);
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        HideCueForTargetOnlyHidesMatchingTarget) {
   cue_target()->eligible = false;
   auto target = std::make_unique<TestCueTarget>();
@@ -3534,7 +3491,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
   EXPECT_FALSE(observer.GetCurrentPageActionState().chip_showing);
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMultiSourceBrowserTest,
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        QuietCueAllowedAfterDismissal) {
   auto* service =
       ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
@@ -3872,7 +3829,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(
-    ContextualCueingControllerMultiSourceBrowserTest,
+    ContextualCueingControllerBrowserTest,
     CategoryClassifierObservation_DisabledInControllerAndGatedInTabState) {
   FakePageCategoryClassifierBridge* bridge =
       AttachFakeCategoryClassifierBridge();
@@ -3884,7 +3841,7 @@ IN_PROC_BROWSER_TEST_F(
           browser()->GetActiveTabInterface());
   ASSERT_TRUE(cs_tab_state);
 
-  // With V2MultiSource and History Sync enabled, GlicCueTabState and
+  // With History Sync enabled, GlicCueTabState and
   // ContextualSearchCueTabState observe SyncService and kCategoryClassifier.
   EXPECT_TRUE(bridge->demand_active());
   EXPECT_TRUE(GetTestSyncService()->HasObserver(tab_state));
@@ -3908,8 +3865,7 @@ IN_PROC_BROWSER_TEST_F(
 
   // Detach GlicCueTabState and ContextualSearchCueTabState to isolate
   // ContextualCueingController and verify that ContextualCueingController
-  // does not register for kCategoryClassifier when
-  // kContextualCueingV2MultiSource is enabled, even with History Sync on.
+  // does not register for kCategoryClassifier, even with History Sync on.
   tab_state->SetAnnotationServiceForTesting(nullptr);
   cs_tab_state->SetAnnotationServiceForTesting(nullptr);
 
@@ -3972,8 +3928,7 @@ class ContextualCueingControllerHistoricalTabsBrowserTest
           {{"ContextualCueingV2DiscardShoppingPdfs", "true"},
            {"ContextualCueingV2TabListVisibility", "always"},
            {"ContextualCueingV2EnablePrivateInsightsLogging", "true"},
-           {"ContextualCueingV2MaxNumHistoricalTabs", "5"}}},
-         {kContextualCueingV2MultiSource, {}}},
+           {"ContextualCueingV2MaxNumHistoricalTabs", "5"}}}},
         /*disabled_features=*/{kContextualCueingV2EnforceAgeRestriction});
   }
 };

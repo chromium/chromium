@@ -2978,8 +2978,8 @@ TEST_P(IndigoPageActionControllerTest,
       &mock_browser_window_interface_);
 
   // Shown once per eligible page load unless Indigo is cued via Contextual
-  // Cueing, which requires `kContextualCueingV2`,
-  // `kContextualCueingV2MultiSource` and `kIndigoContextualCueingV2` (all
+  // Cueing, which requires `kContextualCueingV2` and
+  // `kIndigoContextualCueingV2` (all
   // enabled by `IsContextualCuesMode()`, and all disabled otherwise).
   EXPECT_CALL(mock_user_education,
               MaybeShowFeaturePromo(IsFeaturePromo(

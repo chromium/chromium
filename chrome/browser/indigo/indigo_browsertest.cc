@@ -227,10 +227,8 @@ class IndigoBrowserTestMixin : public T {
       // cue on every page, and show the cues without backing off.
       enabled_features.push_back(
           {contextual_cueing::kContextualCueingV2,
-           {{contextual_cueing::kDisableCueBackoff.name, "true"}}});
-      enabled_features.push_back(
-          {contextual_cueing::kContextualCueingV2MultiSource,
-           {{contextual_cueing::kAnnotationTimeout.name, "3s"}}});
+           {{contextual_cueing::kDisableCueBackoff.name, "true"},
+            {contextual_cueing::kAnnotationTimeout.name, "3s"}}});
       enabled_features.push_back({features::kIndigoContextualCueingV2, {}});
       // Lets Contextual Cueing show cues without checking whether the account
       // is subject to age restrictions.

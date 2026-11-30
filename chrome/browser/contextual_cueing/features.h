@@ -14,11 +14,6 @@ namespace contextual_cueing {
 BASE_DECLARE_FEATURE(kContextualCueingV2);
 BASE_DECLARE_FEATURE(kContextualCueingV2EnforceAgeRestriction);
 
-// When enabled, the controller evaluates all registered CueTargets in parallel
-// via base::BarrierCallback and selects the winner with UCB scoring, replacing
-// the single-source Glic annotation-driven path.
-BASE_DECLARE_FEATURE(kContextualCueingV2MultiSource);
-
 // When enabled, a target returning true for OverridesUcbScoring() will bypass
 // the standard UCB scoring and automatically win the cue evaluation.
 BASE_DECLARE_FEATURE(kContextualCueingV2AllowOverridingUcbScoring);
