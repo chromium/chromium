@@ -11,6 +11,7 @@
 #include "components/guest_view/browser/guest_view_event.h"
 #include "extensions/browser/guest_view/web_view/web_view_constants.h"
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
+#include "third_party/blink/public/mojom/frame/find_in_page.mojom.h"
 
 using guest_view::GuestViewEvent;
 

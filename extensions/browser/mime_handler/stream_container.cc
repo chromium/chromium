@@ -11,6 +11,8 @@
 #include "base/task/sequenced_task_runner.h"
 #include "extensions/browser/mime_handler/mime_handler_body_cache.h"
 #include "net/http/http_response_headers.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
+#include "third_party/blink/public/mojom/loader/transferrable_url_loader.mojom.h"
 
 namespace extensions {
 
@@ -48,6 +50,10 @@ base::WeakPtr<StreamContainer> StreamContainer::GetWeakPtr() {
 blink::mojom::TransferrableURLLoaderPtr
 StreamContainer::TakeTransferrableURLLoader() {
   return std::move(transferrable_loader_);
+}
+
+const net::HttpResponseHeaders* StreamContainer::response_headers() const {
+  return response_head_->headers.get();
 }
 
 void StreamContainer::SetBodyCache(scoped_refptr<MimeHandlerBodyCache> cache) {

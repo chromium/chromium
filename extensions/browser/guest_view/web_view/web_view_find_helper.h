@@ -15,7 +15,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/values.h"
 #include "content/public/browser/web_contents.h"
-#include "third_party/blink/public/mojom/frame/find_in_page.mojom.h"
+#include "third_party/blink/public/mojom/frame/find_in_page.mojom-forward.h"
 #include "ui/gfx/geometry/rect.h"
 
 namespace extensions {
