@@ -2374,29 +2374,7 @@ IN_PROC_BROWSER_TEST_P(CrossOriginWorkerScriptTest, SameOriginScriptStillRuns) {
   EXPECT_FALSE(status->cors_error_status);
 }
 
-class XMLHttpRequestLoadIgnoreLimitsTest
-    : public WorkerTest,
-      public testing::WithParamInterface<bool> {
- public:
-  XMLHttpRequestLoadIgnoreLimitsTest() {
-    feature_list_.InitWithFeatureState(
-        blink::features::kRequiresLoadIgnoreLimitsForDomWindowsOnly,
-        GetParam());
-  }
-
-  bool IsRequiresLoadIgnoreLimitsForDomWindowsOnlyEnabled() const {
-    return GetParam();
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         XMLHttpRequestLoadIgnoreLimitsTest,
-                         testing::Bool());
-
-IN_PROC_BROWSER_TEST_P(XMLHttpRequestLoadIgnoreLimitsTest, WorkerContext) {
+IN_PROC_BROWSER_TEST_F(WorkerTest, WorkerLoadIgnoreLimits) {
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_TRUE(NavigateToURL(
       shell(), embedded_test_server()->GetURL("/workers/simple.html")));
@@ -2427,11 +2405,10 @@ IN_PROC_BROWSER_TEST_P(XMLHttpRequestLoadIgnoreLimitsTest, WorkerContext) {
   std::optional<network::ResourceRequest> worker_async_request =
       monitor.GetRequestInfo(worker_async_url);
   ASSERT_TRUE(worker_async_request.has_value());
-  EXPECT_FALSE(
-      (bool)(worker_async_request->load_flags & net::LOAD_IGNORE_LIMITS));
+  EXPECT_FALSE((bool)worker_async_request->load_flags &
+               net::LOAD_IGNORE_LIMITS);
 
-  // Sync XHR in a Worker context should set LOAD_IGNORE_LIMITS,
-  // only if kRequiresLoadIgnoreLimitsForDomWindowsOnly is disabled.
+  // Sync XHR in a Worker context should also not set LOAD_IGNORE_LIMITS.
   EXPECT_EQ("Echo", EvalJs(shell(), JsReplace(R"(
     new Promise((resolve, reject) => {
       const blob = new Blob([`
@@ -2451,8 +2428,7 @@ IN_PROC_BROWSER_TEST_P(XMLHttpRequestLoadIgnoreLimitsTest, WorkerContext) {
   std::optional<network::ResourceRequest> worker_sync_request =
       monitor.GetRequestInfo(worker_sync_url);
   ASSERT_TRUE(worker_sync_request.has_value());
-  EXPECT_EQ(!IsRequiresLoadIgnoreLimitsForDomWindowsOnlyEnabled(),
-            (bool)(worker_sync_request->load_flags & net::LOAD_IGNORE_LIMITS));
+  EXPECT_FALSE((bool)worker_sync_request->load_flags & net::LOAD_IGNORE_LIMITS);
 }
 
 // Regression test for https://crbug.com/571966729.

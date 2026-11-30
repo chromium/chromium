@@ -1052,9 +1052,6 @@ public final class ProductionSupportedFlagList {
                 "Determines whether to always flush Local State immediately after an UMA/UKM "
                         + "log upload."),
         Flag.baseFeature(
-                BlinkFeatures.REQUIRES_LOAD_IGNORE_LIMITS_FOR_DOM_WINDOWS_ONLY,
-                "When Enabled, Sync-XHR in workers cannot bypass load limits."),
-        Flag.baseFeature(
                 BlinkFeatures.RESAMPLING_SCROLL_EVENTS,
                 "Enables resampling GestureScrollUpdate events at VSync time."),
         Flag.baseFeature(

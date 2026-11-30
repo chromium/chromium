@@ -4,9 +4,7 @@
 
 #include "third_party/blink/renderer/core/xmlhttprequest/xml_http_request.h"
 
-#include "base/test/scoped_feature_list.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
@@ -43,28 +41,7 @@ TEST_F(XMLHttpRequestTest, ForbiddenRequestHeaderWithLocalOrigin) {
   EXPECT_FALSE(xhr->HasRequestHeaderForTesting(AtomicString("host")));
 }
 
-class XMLHttpRequestLoadIgnoreLimitsTest
-    : public PageTestBase,
-      public testing::WithParamInterface<bool> {
- protected:
-  XMLHttpRequestLoadIgnoreLimitsTest() {
-    feature_list_.InitWithFeatureState(
-        features::kRequiresLoadIgnoreLimitsForDomWindowsOnly, GetParam());
-  }
-
-  bool IsRequiresLoadIgnoreLimitsForDomWindowsOnlyEnabled() const {
-    return GetParam();
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         XMLHttpRequestLoadIgnoreLimitsTest,
-                         testing::Bool());
-
-TEST_P(XMLHttpRequestLoadIgnoreLimitsTest, DomWindowContext) {
+TEST_F(XMLHttpRequestTest, DOMWindowLoadIgnoreLimits) {
   // Async XHR in a DOMWindow context should not set LOAD_IGNORE_LIMITS on the
   // TCP request and bypass socket pool size limitations.
   const KURL async_url("data:text/plain,async");
@@ -79,8 +56,7 @@ TEST_P(XMLHttpRequestLoadIgnoreLimitsTest, DomWindowContext) {
   ASSERT_TRUE(async_resource);
   EXPECT_FALSE(async_resource->GetResourceRequest().RequiresLoadIgnoreLimits());
 
-  // Sync XHR in a DOMWindow context should always set LOAD_IGNORE_LIMITS,
-  // regardless of kRequiresLoadIgnoreLimitsForDomWindowsOnly.
+  // Sync XHR in a DOMWindow context should always set LOAD_IGNORE_LIMITS.
   const KURL sync_url("data:text/plain,sync");
   auto* sync_xhr =
       XMLHttpRequest::Create(ToScriptStateForMainWorld(&GetFrame()));

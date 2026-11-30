@@ -1064,10 +1064,8 @@ void XMLHttpRequest::CreateRequest(scoped_refptr<EncodedFormData> http_body,
     request.SetTrustTokenParams(*trust_token_params_);
   // Sync requests from workers are not allowed to bypass limits as this enables
   // probing of the socket pool capacity. See https://crbug.com/563817431.
-  request.SetRequiresLoadIgnoreLimits(
-      !async_ && (!base::FeatureList::IsEnabled(
-                      features::kRequiresLoadIgnoreLimitsForDomWindowsOnly) ||
-                  GetExecutionContext()->IsWindow()));
+  request.SetRequiresLoadIgnoreLimits(!async_ &&
+                                      GetExecutionContext()->IsWindow());
 
   probe::WillLoadXHR(&execution_context, method_, url_, async_,
                      request_headers_, with_credentials_);
