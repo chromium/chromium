@@ -20,6 +20,7 @@
 #include "components/autofill/core/browser/test_utils/field_prediction_test_matchers.h"
 #include "components/autofill/core/common/autofill_clock.h"
 #include "components/autofill/core/common/autofill_features.h"
+#include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -971,6 +972,35 @@ INSTANTIATE_TEST_SUITE_P(
             .password_manager_predicted_type = PASSWORD,
             .expected_result = PHONE_HOME_NUMBER,
             .expected_source = AutofillPredictionSource::kHeuristics}));
+
+// Tests that password manager OTP classifications do not override autofill
+// merchant promo code heuristics if Wallet direct offers are enabled.
+TEST_F(AutofillFieldTest, PasswordManagerOtpDoesNotOverridePromoCode) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillEnableWalletDirectOffers);
+  AutofillField field;
+  field.set_heuristic_type(GetActiveHeuristicSource(), MERCHANT_PROMO_CODE);
+  field.set_heuristic_type(HeuristicSource::kPasswordManagerMachineLearning,
+                           ONE_TIME_CODE);
+  EXPECT_THAT(field.ComputedType().GetTypes(),
+              ElementsAre(MERCHANT_PROMO_CODE));
+  EXPECT_EQ(field.PredictionSource(), AutofillPredictionSource::kHeuristics);
+}
+
+// Tests that password manager OTP classifications override autofill merchant
+// promo code heuristics if Wallet direct offers are disabled.
+TEST_F(AutofillFieldTest,
+       PasswordManagerOtpOverridesPromoCode_WalletDirectOffersDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillEnableWalletDirectOffers);
+  AutofillField field;
+  field.set_heuristic_type(GetActiveHeuristicSource(), MERCHANT_PROMO_CODE);
+  field.set_heuristic_type(HeuristicSource::kPasswordManagerMachineLearning,
+                           ONE_TIME_CODE);
+  EXPECT_THAT(field.ComputedType().GetTypes(), ElementsAre(ONE_TIME_CODE));
+  EXPECT_EQ(field.PredictionSource(), AutofillPredictionSource::kHeuristics);
+}
 
 // Tests the behavior of `AutofillField::last_modifier()` when the purpose is to
 // figure out whether a field was last modified by autofill.

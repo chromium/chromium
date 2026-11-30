@@ -42,6 +42,7 @@
 #include "components/autofill/core/browser/suggestions/suggestion_util.h"
 #include "components/autofill/core/common/autofill_constants.h"
 #include "components/autofill/core/common/autofill_features.h"
+#include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/autofill/core/common/dense_set.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/html_field_types.h"
@@ -730,11 +731,16 @@ AutofillField::PredictionResult AutofillField::GetComputedPredictionResult()
 
   // If the field was classified as an OTP field by PasswordManager and
   // `server_type_local` and `html_type_local` did not contradict it,
-  // return PasswordManager prediction.
+  // return PasswordManager prediction. Merchant promo code fields are
+  // sometimes misclassified as OTP fields, so with Wallet direct offers, a
+  // heuristic promo code classification takes precedence.
   if (password_ml_classification_type_local == ONE_TIME_CODE &&
       (server_type_local == NO_SERVER_DATA ||
        GroupTypeOfFieldType(server_type_local) ==
-           FieldTypeGroup::kPasswordField)) {
+           FieldTypeGroup::kPasswordField) &&
+      (heuristic_type_local != MERCHANT_PROMO_CODE ||
+       !base::FeatureList::IsEnabled(
+           features::kAutofillEnableWalletDirectOffers))) {
     return {AutofillType(password_ml_classification_type_local),
             AutofillPredictionSource::kHeuristics};
   }
