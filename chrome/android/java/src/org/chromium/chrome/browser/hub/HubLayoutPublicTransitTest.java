@@ -74,7 +74,6 @@ public class HubLayoutPublicTransitTest {
 
     @Test
     @LargeTest
-    @DisabledTest(message = "crbug.com/567353272")
     public void testEnterHubAndLeaveViaAppMenuNewTab() {
         WebPageStation firstPage = mCtaTestRule.startOnBlankPage();
         RegularTabSwitcherStation tabSwitcher = firstPage.openRegularTabSwitcher();
