@@ -15,7 +15,6 @@ include_rules = [
   # directory basis. See //tools/chromeos/gen_deps.sh for details.
   "+chrome/browser/ash/camera",
   "+chrome/browser/ash/hats",
-  "+chrome/browser/profiles/profile.h",
 ]
 
 specific_include_rules = {

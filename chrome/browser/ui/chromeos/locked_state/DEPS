@@ -2,7 +2,6 @@ include_rules = [
   "+ash/wm/window_pin_util.h",
   "+chrome/app/chrome_command_ids.h",
   "+chrome/browser/ash/browser_delegate",
-  "+chrome/browser/extensions/context_menu_matcher.h",
   "+chrome/browser/ui/browser_command_controller.h",
   "+chrome/browser/ui/browser_window/public/browser_window_interface.h",
   "+chrome/browser/ui/views/frame/toolbar_button_provider.h",
