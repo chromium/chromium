@@ -42,7 +42,6 @@ import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
-import org.chromium.base.test.BaseActivityTestRule;
 import org.chromium.base.test.params.ParameterAnnotations.ClassParameter;
 import org.chromium.base.test.params.ParameterAnnotations.UseRunnerDelegate;
 import org.chromium.base.test.params.ParameterSet;
@@ -106,8 +105,7 @@ import org.chromium.ui.modelutil.MVCListAdapter;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
-import org.chromium.ui.test.util.BlankUiTestActivity;
-import org.chromium.ui.test.util.NightModeTestUtils;
+import org.chromium.ui.test.util.AutoResetBlankUiTestActivityRule;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -141,8 +139,8 @@ public class VerticalTabListRenderTest {
                     new ParameterSet().value(true, true).name("NightModeEnabled_IncognitoEnabled"));
 
     @Rule
-    public BaseActivityTestRule<BlankUiTestActivity> mActivityTestRule =
-            new BaseActivityTestRule<>(BlankUiTestActivity.class);
+    public AutoResetBlankUiTestActivityRule mActivityTestRule =
+            new AutoResetBlankUiTestActivityRule();
 
     @Rule
     public ChromeRenderTestRule mRenderTestRule =
@@ -160,7 +158,7 @@ public class VerticalTabListRenderTest {
 
     public VerticalTabListRenderTest(boolean isNightModeEnabled, boolean isIncognito) {
         mIsIncognito = isIncognito;
-        NightModeTestUtils.setUpNightModeForBlankUiTestActivity(isNightModeEnabled);
+        mActivityTestRule.setNightModeEnabled(isNightModeEnabled);
         mRenderTestRule.setNightModeEnabled(isNightModeEnabled);
     }
 

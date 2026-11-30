@@ -18,14 +18,12 @@ import androidx.appcompat.content.res.AppCompatResources;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.MediumTest;
 
-import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.MethodRule;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.BaseActivityTestRule;
 import org.chromium.base.test.params.BaseJUnit4RunnerDelegate;
 import org.chromium.base.test.params.MethodParamAnnotationRule;
 import org.chromium.base.test.params.ParameterAnnotations.UseMethodParameter;
@@ -43,8 +41,7 @@ import org.chromium.ui.listmenu.ListMenu;
 import org.chromium.ui.listmenu.ListMenuUtils;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
-import org.chromium.ui.test.util.BlankUiTestActivity;
-import org.chromium.ui.test.util.NightModeTestUtils;
+import org.chromium.ui.test.util.AutoResetBlankUiTestActivityRule;
 import org.chromium.ui.test.util.NightModeTestUtils.NightModeParams;
 import org.chromium.ui.test.util.RenderTestRule;
 
@@ -74,8 +71,8 @@ public class BrowserUiListMenuRenderTest {
     }
 
     @Rule
-    public final BaseActivityTestRule<BlankUiTestActivity> mActivityTestRule =
-            new BaseActivityTestRule<>(BlankUiTestActivity.class);
+    public final AutoResetBlankUiTestActivityRule mActivityTestRule =
+            new AutoResetBlankUiTestActivityRule();
 
     @Rule
     public RenderTestRule mRenderTestRule =
@@ -89,7 +86,7 @@ public class BrowserUiListMenuRenderTest {
     private View mView;
 
     private void setup(ModelList data, boolean nightMode, boolean incognito) {
-        NightModeTestUtils.setUpNightModeForBlankUiTestActivity(nightMode);
+        mActivityTestRule.setNightModeEnabled(nightMode);
         mRenderTestRule.setNightModeEnabled(nightMode);
         Activity activity = mActivityTestRule.launchActivity(null);
         ThreadUtils.runOnUiThreadBlocking(
@@ -109,11 +106,6 @@ public class BrowserUiListMenuRenderTest {
                     activity.setContentView(mView, new LayoutParams(width, WRAP_CONTENT));
                 });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        NightModeTestUtils.tearDownNightModeForBlankUiTestActivity();
     }
 
     @Test
