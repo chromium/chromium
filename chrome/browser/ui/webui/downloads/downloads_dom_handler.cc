@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <functional>
-#include <memory>
 #include <string>
 #include <utility>
 
@@ -38,7 +37,6 @@
 #include "chrome/browser/safe_browsing/safe_browsing_service.h"
 #include "chrome/browser/ui/webui/downloads/downloads.mojom.h"
 #include "chrome/browser/ui/webui/downloads/downloads_ui_platform_handlers.h"
-#include "chrome/browser/ui/webui/fileicon_source.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/url_constants.h"
 #include "components/download/public/common/download_danger_type.h"
@@ -53,7 +51,6 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/render_widget_host_view.h"
-#include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -159,10 +156,9 @@ DownloadsDOMHandler::DownloadsDOMHandler(
     : list_tracker_(download_manager, std::move(page)),
       web_ui_(web_ui),
       receiver_(this, std::move(receiver)) {
-  // Create our fileicon data source.
-  content::URLDataSource::Add(
-      Profile::FromBrowserContext(download_manager->GetBrowserContext()),
-      std::make_unique<FileIconSource>());
+  // Register the chrome://fileicon data source, if the platform has one.
+  downloads::RegisterFileIconSource(
+      Profile::FromBrowserContext(download_manager->GetBrowserContext()));
   CheckForRemovedFiles();
 }
 

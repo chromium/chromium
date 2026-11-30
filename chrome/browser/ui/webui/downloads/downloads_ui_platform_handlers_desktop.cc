@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+
 #include "base/check.h"
 #include "base/task/current_thread.h"
 #include "build/build_config.h"
@@ -22,11 +24,13 @@
 #include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/webui/downloads/downloads_ui_platform_handlers.h"
+#include "chrome/browser/ui/webui/fileicon_source.h"
 #include "components/download/public/common/download_item.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/safe_browsing/core/common/safebrowsing_referral_methods.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/download_item_utils.h"
+#include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/image/image.h"
@@ -175,6 +179,11 @@ void MaybeTriggerTrustSafetySurvey(
                                                                       action);
     }
   }
+}
+
+void RegisterFileIconSource(Profile* profile) {
+  CHECK(profile);
+  content::URLDataSource::Add(profile, std::make_unique<FileIconSource>());
 }
 
 }  // namespace downloads

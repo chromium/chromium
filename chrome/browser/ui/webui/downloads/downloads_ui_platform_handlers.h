@@ -84,6 +84,11 @@ void MaybeTriggerTrustSafetySurvey(
     DownloadItemWarningData::WarningSurface surface,
     DownloadItemWarningData::WarningAction action);
 
+// Registers the chrome://fileicon data source on `profile`. `profile` must be
+// non-null. Expected to do nothing on platforms that do not serve
+// chrome://fileicon.
+void RegisterFileIconSource(Profile* profile);
+
 }  // namespace downloads
 
 #endif  // CHROME_BROWSER_UI_WEBUI_DOWNLOADS_DOWNLOADS_UI_PLATFORM_HANDLERS_H_
