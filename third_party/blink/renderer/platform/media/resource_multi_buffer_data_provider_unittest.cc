@@ -101,9 +101,8 @@ class ResourceMultiBufferDataProviderTest : public testing::Test {
                   media::DataSource::EncodingMode encoding_mode =
                       media::DataSource::EncodingMode::kIdentity) {
     url_ = KURL(url);
-    url_data_ =
-        url_index_->GetByUrl(url_, UrlData::CORS_UNSPECIFIED, UrlData::kNormal,
-                             security_origin_, encoding_mode);
+    url_data_ = url_index_->GetByUrl(url_, cors_mode_, UrlData::kNormal,
+                                     security_origin_, encoding_mode);
     url_data_->set_etag(kEtag);
     DCHECK(url_data_);
     url_data_->OnRedirect(
@@ -249,6 +248,7 @@ class ResourceMultiBufferDataProviderTest : public testing::Test {
   NiceMock<MockResourceFetchContext> fetch_context_;
   scoped_refptr<const SecurityOrigin> security_origin_ =
       SecurityOrigin::CreateUniqueOpaque();
+  UrlData::CorsMode cors_mode_ = UrlData::CORS_UNSPECIFIED;
   std::unique_ptr<UrlIndex> url_index_;
   scoped_refptr<UrlData> url_data_;
   scoped_refptr<UrlData> redirected_to_;
@@ -334,13 +334,57 @@ TEST_F(ResourceMultiBufferDataProviderTest, DidFailBlockedByResponse) {
   EXPECT_TRUE(url_data->is_cors_cross_origin());
 }
 
-TEST_F(ResourceMultiBufferDataProviderTest, DidFailOtherErrorNotCrossOrigin) {
+TEST_F(ResourceMultiBufferDataProviderTest,
+       DidFailSameOriginOtherErrorNotCrossOrigin) {
+  security_origin_ = SecurityOrigin::Create(KURL(kHttpUrl));
   Initialize(kHttpUrl, 0);
   Start();
   scoped_refptr<UrlData> url_data = url_data_;
   EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
   loader_->DidFail(WebURLError(net::ERR_FAILED, url_));
   EXPECT_FALSE(url_data->is_cors_cross_origin());
+}
+
+TEST_F(ResourceMultiBufferDataProviderTest,
+       DidFailCrossOriginNetworkErrorIsCrossOrigin) {
+  security_origin_ = SecurityOrigin::Create(KURL("http://embedder.test"));
+  for (int err : {net::ERR_FAILED, net::ERR_NAME_NOT_RESOLVED,
+                  net::ERR_CONNECTION_REFUSED, net::ERR_INVALID_HTTP_RESPONSE,
+                  net::ERR_PROXY_AUTH_REQUESTED}) {
+    Initialize(kHttpUrl, 0);
+    Start();
+    scoped_refptr<UrlData> url_data = url_data_;
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    loader_.ExtractAsDangling()->DidFail(WebURLError(err, url_));
+    EXPECT_TRUE(url_data->is_cors_cross_origin());
+  }
+}
+
+TEST_F(ResourceMultiBufferDataProviderTest,
+       DidFailAfterCrossOriginRedirectIsCrossOrigin) {
+  security_origin_ = SecurityOrigin::Create(KURL(kHttpUrl));
+  Initialize(kHttpUrl, 0);
+  Start();
+  const KURL cross_origin_url("http://cross-origin.test/video.mp4");
+  WebURLResponse redirect_response(url_);
+  redirect_response.SetHttpStatusCode(302);
+  ASSERT_TRUE(loader_->WillFollowRedirect(cross_origin_url, redirect_response));
+  scoped_refptr<UrlData> url_data = url_data_;
+  EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+  loader_->DidFail(WebURLError(net::ERR_CONNECTION_REFUSED, cross_origin_url));
+  EXPECT_TRUE(url_data->is_cors_cross_origin());
+}
+
+TEST_F(ResourceMultiBufferDataProviderTest,
+       DidFailWithCrossOriginErrorUrlIsCrossOrigin) {
+  security_origin_ = SecurityOrigin::Create(KURL(kHttpUrl));
+  Initialize(kHttpUrl, 0);
+  Start();
+  const KURL blocked_url("http://blocked.test/video.mp4");
+  scoped_refptr<UrlData> url_data = url_data_;
+  EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+  loader_->DidFail(WebURLError(net::ERR_BLOCKED_BY_CSP, blocked_url));
+  EXPECT_TRUE(url_data->is_cors_cross_origin());
 }
 
 // Deterministic security, policy, and certificate errors must fail immediately
@@ -419,6 +463,7 @@ TEST_F(ResourceMultiBufferDataProviderTest,
 
 TEST_F(ResourceMultiBufferDataProviderTest,
        DidFailDeterministicNetErrorDoesNotRetry) {
+  security_origin_ = SecurityOrigin::Create(KURL(kHttpUrl));
   for (int err :
        {net::ERR_BLOCKED_BY_CLIENT, net::ERR_BLOCKED_BY_CSP,
         net::ERR_CERT_COMMON_NAME_INVALID, net::ERR_BAD_SSL_CLIENT_AUTH_CERT}) {
@@ -431,6 +476,82 @@ TEST_F(ResourceMultiBufferDataProviderTest,
     EXPECT_FALSE(url_data->is_cors_cross_origin());
     task_environment_.FastForwardUntilNoTasksRemain();
   }
+}
+
+TEST_F(ResourceMultiBufferDataProviderTest,
+       DidFailCrossOriginDeterministicNetErrorDoesNotRetryAndIsCrossOrigin) {
+  security_origin_ = SecurityOrigin::Create(KURL("http://embedder.test"));
+  for (int err :
+       {net::ERR_BLOCKED_BY_CLIENT, net::ERR_BLOCKED_BY_CSP,
+        net::ERR_CERT_COMMON_NAME_INVALID, net::ERR_BAD_SSL_CLIENT_AUTH_CERT}) {
+    Initialize(kHttpUrl, 100);
+    EXPECT_CALL(fetch_context_, CreateUrlLoader(_)).Times(1);
+    Start();
+    scoped_refptr<UrlData> url_data = url_data_;
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    loader_.ExtractAsDangling()->DidFail(WebURLError(err, url_));
+    EXPECT_TRUE(url_data->is_cors_cross_origin());
+    task_environment_.FastForwardUntilNoTasksRemain();
+  }
+}
+
+TEST_F(ResourceMultiBufferDataProviderTest,
+       DidFailAfterCorsCrossOriginResponseRetriesAndPreservesOriginState) {
+  url_index_ = std::make_unique<UrlIndex>(
+      &fetch_context_, task_environment_.GetMainThreadTaskRunner());
+  constexpr int kBlockSize = 1 << 15;
+
+  security_origin_ = SecurityOrigin::Create(KURL("http://embedder.test"));
+  cors_mode_ = UrlData::CORS_ANONYMOUS;
+  Initialize(kHttpUrl, 0);
+  auto reader = CreateReader(kBlockSize * 2);
+  task_environment_.FastForwardUntilNoTasksRemain();
+  ASSERT_TRUE(loader_);
+  Start();
+
+  // Receive a valid CORS-ok cross-origin 206 response and one full block of
+  // data, establishing a non-opaque `data_origin_` and advancing `pos_` past 0.
+  WebURLResponse response(url_);
+  response.SetHttpStatusCode(kHttpPartialContent);
+  response.SetHttpHeaderField(WebString::FromUtf8("Content-Range"),
+                              WebString::FromUtf8("bytes 0-65535/65536"));
+  response.SetHttpHeaderField(
+      WebString::FromUtf8("Access-Control-Allow-Origin"),
+      WebString::FromUtf8("*"));
+  response.SetExpectedContentLength(kBlockSize * 2);
+  response.SetType(network::mojom::FetchResponseType::kCors);
+  loader_->DidReceiveResponse(response);
+  EXPECT_FALSE(url_data_->is_cors_cross_origin());
+  EXPECT_TRUE(url_data_->has_access_control());
+
+  loader_->DidReceiveData(std::string(kBlockSize, 'A'));
+  EXPECT_EQ(loader_->Tell(), 1);
+
+  scoped_refptr<UrlData> url_data = url_data_;
+
+  // Transient mid-stream failures should retry up to `kMaxRetries` times
+  // without failing or tainting the already-CORS-verified `UrlData`.
+  EXPECT_CALL(*this, RedirectCallback(_)).Times(0);
+  EXPECT_CALL(fetch_context_, CreateUrlLoader(_))
+      .Times(ResourceMultiBufferDataProvider::kMaxRetries);
+  for (int i = 0; i < ResourceMultiBufferDataProvider::kMaxRetries; ++i) {
+    loader_->DidFail(WebURLError(net::ERR_FAILED, url_));
+    task_environment_.FastForwardUntilNoTasksRemain();
+    EXPECT_FALSE(url_data->HasFailed());
+    EXPECT_FALSE(url_data->is_cors_cross_origin());
+  }
+  testing::Mock::VerifyAndClearExpectations(this);
+
+  // Once retries are exhausted, `DidFail()` calls `CrossOriginFail()`, which
+  // must fail `url_data` without retroactively marking it as opaque
+  // cross-origin because `data_origin_` was already set by the CORS response.
+  EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+  loader_.ExtractAsDangling()->DidFail(WebURLError(net::ERR_FAILED, url_));
+  EXPECT_TRUE(url_data->HasFailed());
+  EXPECT_FALSE(url_data->is_cors_cross_origin());
+
+  reader.reset();
+  StopWhenLoad();
 }
 
 // Transient errors at a non-zero position are still retried.

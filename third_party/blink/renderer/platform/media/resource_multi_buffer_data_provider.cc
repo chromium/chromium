@@ -710,18 +710,15 @@ void ResourceMultiBufferDataProvider::DidFail(const WebURLError& error) {
     return;  // "this" may be deleted now.
   }
 
-  // Service worker responses are not retried on failure, as they are
-  // synthesized or proxied by script and retrying exposes internal buffer
-  // positions via follow-up Range headers.
-  if (was_fetched_via_service_worker_ ||
-      net::IsRequestBlockedError(error.reason()) ||
-      net::IsCertificateError(error.reason()) ||
-      net::IsClientCertificateError(error.reason())) {
-    url_data_->Fail();
-    return;  // "this" may be deleted now.
-  }
-
-  if (!url_data_->HasFailed() && retries_ < kMaxRetries && pos_ != 0) {
+  // Service worker responses (synthesized or proxied by script, where retrying
+  // exposes internal buffer positions via follow-up Range headers) and
+  // deterministic request-blocked / certificate errors are not retried.
+  const bool can_retry = !was_fetched_via_service_worker_ &&
+                         !net::IsRequestBlockedError(error.reason()) &&
+                         !net::IsCertificateError(error.reason()) &&
+                         !net::IsClientCertificateError(error.reason());
+  if (can_retry && !url_data_->HasFailed() && retries_ < kMaxRetries &&
+      pos_ != 0) {
     retries_++;
     task_runner_->PostDelayedTask(
         FROM_HERE,
@@ -729,9 +726,27 @@ void ResourceMultiBufferDataProvider::DidFail(const WebURLError& error) {
                         weak_factory_.GetWeakPtr()),
         base::Milliseconds(kLoaderFailedRetryDelayMs +
                            kAdditionalDelayPerRetryMs * retries_));
+    return;
+  }
+
+  // Any pre-response failure for a cross-origin request or redirect (e.g.
+  // DNS/connection failures, HTTP 1xx/407, or CSP-blocked redirects) must also
+  // mark `url_data_` as cross-origin so HTMLMediaElement exposes the same empty
+  // MediaError.message as other opaque cross-origin failures.
+  const KURL error_url(error.url());
+  const bool is_cross_origin_failure =
+      redirect_state_.has_cross_origin_redirect ||
+      url_data_->has_cross_origin_redirect() ||
+      !url_data_->security_origin()->CanReadContent(url_data_->request_url()) ||
+      (!error_url.IsEmpty() &&
+       !url_data_->security_origin()->CanReadContent(error_url));
+
+  // We don't need to continue loading after failure.
+  // Note that calling Fail()/CrossOriginFail() will most likely delete this
+  // object.
+  if (is_cross_origin_failure) {
+    url_data_->CrossOriginFail();
   } else {
-    // We don't need to continue loading after failure.
-    // Note that calling Fail() will most likely delete this object.
     url_data_->Fail();
   }
 }
