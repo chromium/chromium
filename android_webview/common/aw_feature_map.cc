@@ -72,6 +72,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kWebViewOptInToGmsBindServiceOptimization,
     &features::kWebViewPersistHttpServerProperties,
     &features::kWebViewPrefetchOffTheMainThread,
+    &features::kWebViewPreserveBackForwardCacheOnDetach,
     &features::kWebViewPreserveGoogleAccountMirroring,
     &features::kWebViewProfileStoreNotTriggerStartup,
     &features::kWebViewRecordAppCacheHistograms,

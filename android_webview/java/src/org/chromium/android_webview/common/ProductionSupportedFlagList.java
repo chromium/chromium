@@ -1536,6 +1536,10 @@ public final class ProductionSupportedFlagList {
                         + " the main thread. Only takes effect if PREFETCH_OFF_THE_MAIN_THREAD is"
                         + " enabled as well."),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_PRESERVE_BACK_FORWARD_CACHE_ON_DETACH,
+                "When enabled, detaching and re-attaching a WebView does not flush"
+                        + " BackForwardCache."),
+        Flag.baseFeature(
                 AwFeatures.WEBVIEW_PRESERVE_GOOGLE_ACCOUNT_MIRRORING,
                 "When enabled, preserves Google Account mirroring configuration when WebView"
                         + " adopts a new native WebContents (e.g., for popup windows)."),

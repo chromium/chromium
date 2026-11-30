@@ -373,6 +373,12 @@ BASE_FEATURE(kWebViewPrefetchPruneStaleWrappers,
 // Kill switch for reporting `PreloadServingMetrics` for WebView.
 BASE_FEATURE(kWebViewPreloadServingMetrics, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch for not flushing BackForwardCache when the supported hardware
+// accelerated features are toggled, which happens on every window detach and
+// attach.
+BASE_FEATURE(kWebViewPreserveBackForwardCacheOnDetach,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Kill switch for preserving Google Account mirroring configuration when
 // AwContents adopts a new native instance (e.g., for popup windows).
 BASE_FEATURE(kWebViewPreserveGoogleAccountMirroring,

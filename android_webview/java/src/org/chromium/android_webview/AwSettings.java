@@ -807,7 +807,9 @@ public class AwSettings {
             if (mEnableSupportedHardwareAcceleratedFeatures != enable) {
                 mEnableSupportedHardwareAcceleratedFeatures = enable;
                 mEventHandler.updateWebkitPreferencesLocked(
-                        /* flushBackForwardCache= */ mClearBfCacheOnHardwareAcceleration);
+                        /* flushBackForwardCache= */ mClearBfCacheOnHardwareAcceleration
+                                && !AwFeatureMap.isEnabled(
+                                        AwFeatures.WEBVIEW_PRESERVE_BACK_FORWARD_CACHE_ON_DETACH));
             }
         }
     }
