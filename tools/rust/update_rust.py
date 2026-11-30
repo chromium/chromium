@@ -44,11 +44,11 @@ sys.path.append(
 # Do NOT CHANGE these fields if you don't know what you're doing -- see
 # https://chromium.googlesource.com/chromium/src/+/main/docs/updating_clang.md
 # Reverting problematic toolchain rolls is safe, though.
-RUST_REVISION = '277240238554297f93fa9ee3c7643dfa03ccbbb4'
-CRUBIT_REVISION = 'ad961193986c58584dacc6c46158e677ed46deb1'
+RUST_REVISION = 'b8794ab3b96cbe1cd0698ecec35b7ffcedc9e995'
+CRUBIT_REVISION = 'eb002c31665fa41c640479d29dc5655919900c72'
 BINDGEN_REVISION = '73c69d681eec90b84ffba4f993b5fb2f19580781'
 # If you change the above without changing RUST_REVISION, increment this.
-RUST_SUB_REVISION = 3
+RUST_SUB_REVISION = 1
 
 # Hash of src/stage0.json, which itself contains the stage0 toolchain hashes.
 # We trust the Rust build system checks, but to ensure it is not tampered with
