@@ -8,8 +8,7 @@
 
 #include <comdef.h>
 
-#include <set>
-
+#include "base/containers/fixed_flat_set.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/scoped_native_library.h"
 #include "base/strings/string_util.h"
@@ -59,13 +58,13 @@ std::optional<TpmIdentifier> GetTpmIdentifier() {
   // These id's map to approved vendors as reported by the trusted computing
   // group. If the TPM id is not listed here, it will be marked as such and
   // no other data on the TPM will be gathered.
-  const std::set<unsigned int> approved_tpm_ids = {
-      1095582720, 1095652352, 1096043852, 1129530191, 1380926275, 1179408723,
-      1196379975, 1213221120, 1112687437, 1213220096, 1212765001, 1229081856,
-      1229346816, 1229870147, 1279610368, 1297303124, 1314082080, 1314150912,
-      1314145024, 1363365709, 1397576526, 1397641984, 1397576515, 1398033696,
-      1415073280, 1464156928};
-  const bool approved_tpm_id = approved_tpm_ids.contains(id);
+  static constexpr auto kApprovedTpmIds = base::MakeFixedFlatSet<unsigned int>(
+      {1095582720, 1095652352, 1096043852, 1129530191, 1380926275, 1179408723,
+       1196379975, 1213221120, 1112687437, 1213220096, 1212765001, 1229081856,
+       1229346816, 1229870147, 1279610368, 1297303124, 1314082080, 1314150912,
+       1314145024, 1363365709, 1397576526, 1397641984, 1397576515, 1398033696,
+       1415073280, 1464156928});
+  const bool approved_tpm_id = kApprovedTpmIds.contains(id);
   base::UmaHistogramBoolean("UMA.TPMMetricsProvider.UnknownID",
                             !approved_tpm_id);
   // If the TPM ID is not in the list of approved ID detailed
@@ -111,14 +110,16 @@ std::optional<TpmIdentifier> GetTpmIdentifier() {
 
   tpm_identifier_value.set_manufacturer_id(id);
   if (!manufacturer_version_string.empty()) {
-    tpm_identifier_value.set_manufacturer_version(manufacturer_version_string);
+    tpm_identifier_value.set_manufacturer_version(
+        std::move(manufacturer_version_string));
   }
   if (!manufacturer_version_info_string.empty()) {
     tpm_identifier_value.set_manufacturer_version_info(
-        manufacturer_version_info_string);
+        std::move(manufacturer_version_info_string));
   }
   if (!tpm_spec_version_string.empty()) {
-    tpm_identifier_value.set_tpm_specific_version(tpm_spec_version_string);
+    tpm_identifier_value.set_tpm_specific_version(
+        std::move(tpm_spec_version_string));
   }
 
   tpm_identifier = tpm_identifier_value;
