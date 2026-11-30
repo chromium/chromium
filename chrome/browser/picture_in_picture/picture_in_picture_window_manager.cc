@@ -723,7 +723,7 @@ void PictureInPictureWindowManager::DocumentWebContentsDestroyed() {
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-void PictureInPictureWindowManager::EnterStandaloneDocumentPictureInPicture(
+bool PictureInPictureWindowManager::EnterStandaloneDocumentPictureInPicture(
     content::WebContents* parent_web_contents,
     std::unique_ptr<content::WebContents> child_web_contents,
     blink::mojom::PictureInPictureWindowOptions pip_options,
@@ -744,7 +744,7 @@ void PictureInPictureWindowManager::EnterStandaloneDocumentPictureInPicture(
   // established ordering.
   EnterDocumentPictureInPicture(parent_web_contents, child_web_contents.get());
   if (GetChildWebContents() != child_web_contents.get()) {
-    return;
+    return false;
   }
 
   // Compute the initial outer window bounds on the opener's display so the
@@ -777,10 +777,11 @@ void PictureInPictureWindowManager::EnterStandaloneDocumentPictureInPicture(
   // Create the standalone host on the opener and hand it the child WebContents.
   DocumentPipHost::CreateForWebContents(parent_web_contents);
   auto* host = DocumentPipHost::FromWebContents(parent_web_contents);
-  host->CreateAndShowPipWindow(std::move(child_web_contents),
-                               std::move(pip_options), initial_bounds,
-                               show_mode);
+  const bool accepted = host->CreateAndShowPipWindow(
+      std::move(child_web_contents), std::move(pip_options), initial_bounds,
+      show_mode);
   document_pip_host_ = host->GetWeakPtr();
+  return accepted;
 }
 
 std::unique_ptr<AutoPipSettingOverlayView>

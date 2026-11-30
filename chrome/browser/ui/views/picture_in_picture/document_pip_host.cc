@@ -305,14 +305,14 @@ DocumentPipHost::~DocumentPipHost() {
   ClosePipWindow();
 }
 
-void DocumentPipHost::CreateAndShowPipWindow(
+bool DocumentPipHost::CreateAndShowPipWindow(
     std::unique_ptr<content::WebContents> child_web_contents,
     blink::mojom::PictureInPictureWindowOptions pip_options,
     const gfx::Rect& initial_bounds,
     DocumentPipShowMode show_mode) {
   // Avoid creating a second widget if one already exists.
   if (widget_) {
-    return;
+    return false;
   }
 
   CHECK(child_web_contents);
@@ -457,6 +457,7 @@ void DocumentPipHost::CreateAndShowPipWindow(
       widget_->Activate();
       break;
   }
+  return true;
 }
 
 void DocumentPipHost::Close() {

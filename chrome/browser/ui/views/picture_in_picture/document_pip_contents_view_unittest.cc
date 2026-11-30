@@ -7,14 +7,25 @@
 #include <memory>
 #include <utility>
 
+#include "base/test/metrics/histogram_tester.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager_uma_helper.h"
 #include "chrome/browser/ui/views/frame/scrim_view.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/viz/common/frame_timing_details.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/views/widget/widget.h"
+
+namespace {
+
+constexpr char kCreateResultHistogram[] =
+    "Media.DocumentPictureInPicture.CreateResult";
+
+}  // namespace
 
 class DocumentPipContentsViewTest : public ChromeViewsTestBase {
  protected:
@@ -68,4 +79,37 @@ TEST_F(DocumentPipContentsViewTest, DialogScrimFollowsVisibilityAndBounds) {
 
   view.SetDialogScrimVisible(false);
   EXPECT_FALSE(scrim->GetVisible());
+}
+
+// Presentation feedback records one success, even if feedback repeats.
+TEST_F(DocumentPipContentsViewTest, FirstPresentationRecordsSuccessOnce) {
+  base::HistogramTester histogram_tester;
+  auto widget = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  auto* view =
+      widget->SetContentsView(std::make_unique<DocumentPipContentsView>(
+          &profile_, CreateChildWebContents()));
+  widget->Show();
+
+  view->OnFirstPresentationForTesting(viz::FrameTimingDetails());
+  view->OnFirstPresentationForTesting(viz::FrameTimingDetails());
+
+  histogram_tester.ExpectUniqueSample(
+      kCreateResultHistogram,
+      PictureInPictureWindowManagerUmaHelper::DocumentPipCreateResult::kSuccess,
+      1);
+}
+
+// Closing before presentation is not a creation failure, so nothing records.
+TEST_F(DocumentPipContentsViewTest, CloseBeforePresentationRecordsNothing) {
+  base::HistogramTester histogram_tester;
+  auto widget = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  auto* view =
+      widget->SetContentsView(std::make_unique<DocumentPipContentsView>(
+          &profile_, CreateChildWebContents()));
+  widget->Show();
+
+  widget->Close();
+  view->OnFirstPresentationForTesting(viz::FrameTimingDetails());
+
+  histogram_tester.ExpectTotalCount(kCreateResultHistogram, 0);
 }

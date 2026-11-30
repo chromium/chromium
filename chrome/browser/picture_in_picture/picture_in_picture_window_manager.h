@@ -230,7 +230,9 @@ class PictureInPictureWindowManager {
   // Browser-backed path, the window is shown inactive when opened by the
   // `AutoPictureInPictureTabHelper`, and the contents are explicitly focused
   // for a user-gesture open (`user_gesture`, from `NavigateParams`).
-  void EnterStandaloneDocumentPictureInPicture(
+  // Returns whether the opening was accepted. Successful presentation is
+  // observed asynchronously by the contents view.
+  bool EnterStandaloneDocumentPictureInPicture(
       content::WebContents* parent_web_contents,
       std::unique_ptr<content::WebContents> child_web_contents,
       blink::mojom::PictureInPictureWindowOptions pip_options,

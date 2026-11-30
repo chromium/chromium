@@ -438,6 +438,16 @@ class DocumentPictureInPictureWindowControllerLifecycleTest
     ASSERT_TRUE(widget_activation_waiter.WaitForActivationState(true));
     EXPECT_TRUE(GetRenderWidgetHostView()->HasFocus());
   }
+
+  bool WaitForSuccessfulCreates(const base::HistogramTester& histograms,
+                                int count) {
+    return base::test::RunUntil([&] {
+      return histograms.GetBucketCount(
+                 "Media.DocumentPictureInPicture.CreateResult",
+                 PictureInPictureWindowManagerUmaHelper::
+                     DocumentPipCreateResult::kSuccess) == count;
+    });
+  }
 };
 
 class DocumentPictureInPictureWindowControllerRequestedSizeTest
@@ -623,7 +633,9 @@ IN_PROC_BROWSER_TEST_P(DocumentPictureInPictureWindowControllerLifecycleTest,
 // window before opening the new one.
 IN_PROC_BROWSER_TEST_P(DocumentPictureInPictureWindowControllerLifecycleTest,
                        CreateTwice) {
+  base::HistogramTester histogram_tester;
   LoadTabAndEnterPictureInPicture(browser());
+  ASSERT_TRUE(WaitForSuccessfulCreates(histogram_tester, 1));
 
   ASSERT_TRUE(window_controller()->GetWebContents());
   ASSERT_TRUE(window_controller()->GetChildWebContents());
@@ -648,30 +660,40 @@ IN_PROC_BROWSER_TEST_P(DocumentPictureInPictureWindowControllerLifecycleTest,
   EXPECT_TRUE(GetRenderWidgetHostView()->IsShowing());
   ExpectPipWindowVisibleAndFocused();
   ExpectPipWindowOwner();
+  ASSERT_TRUE(WaitForSuccessfulCreates(histogram_tester, 2));
+  histogram_tester.ExpectBucketCount(
+      "Media.DocumentPictureInPicture.CreateResult",
+      PictureInPictureWindowManagerUmaHelper::DocumentPipCreateResult::kAttempt,
+      2);
+  histogram_tester.ExpectBucketCount(
+      "Media.DocumentPictureInPicture.CreateResult",
+      PictureInPictureWindowManagerUmaHelper::DocumentPipCreateResult::kSuccess,
+      2);
+  histogram_tester.ExpectTotalCount(
+      "Media.DocumentPictureInPicture.CreateResult", 4);
 }
 
-// Opening a window records exactly one successful create result.
-IN_PROC_BROWSER_TEST_F(DocumentPictureInPictureWindowControllerBrowserTest,
+// Opening a window records one attempt and one successful create result.
+IN_PROC_BROWSER_TEST_P(DocumentPictureInPictureWindowControllerLifecycleTest,
                        RecordsCreateResult) {
   base::HistogramTester histogram_tester;
   LoadTabAndEnterPictureInPicture(browser());
 
-  ASSERT_TRUE(base::test::RunUntil([&] {
-    return histogram_tester.GetBucketCount(
-               "Media.DocumentPictureInPicture.CreateResult",
-               PictureInPictureWindowManagerUmaHelper::DocumentPipCreateResult::
-                   kSuccess) == 1;
-  }));
+  ASSERT_TRUE(WaitForSuccessfulCreates(histogram_tester, 1));
   content::WebContentsDestroyedWatcher destroyed_watcher(
       window_controller()->GetChildWebContents());
   window_controller()->Close(/*should_pause_video=*/true);
   destroyed_watcher.Wait();
   histogram_tester.ExpectBucketCount(
       "Media.DocumentPictureInPicture.CreateResult",
+      PictureInPictureWindowManagerUmaHelper::DocumentPipCreateResult::kAttempt,
+      1);
+  histogram_tester.ExpectBucketCount(
+      "Media.DocumentPictureInPicture.CreateResult",
       PictureInPictureWindowManagerUmaHelper::DocumentPipCreateResult::kSuccess,
       1);
   histogram_tester.ExpectTotalCount(
-      "Media.DocumentPictureInPicture.CreateResult", 1);
+      "Media.DocumentPictureInPicture.CreateResult", 2);
 }
 
 // Tests closing the document picture-in-picture window.

@@ -6,10 +6,14 @@
 
 #include <utility>
 
+#include "base/functional/bind.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager_uma_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/views/frame/scrim_view.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/compositor/compositor.h"
+#include "ui/views/widget/widget.h"
 
 DocumentPipContentsView::DocumentPipContentsView(
     Profile* profile,
@@ -29,6 +33,40 @@ void DocumentPipContentsView::OnBoundsChanged(
     const gfx::Rect& previous_bounds) {
   views::WebView::OnBoundsChanged(previous_bounds);
   dialog_scrim_->SetBoundsRect(GetLocalBounds());
+}
+
+void DocumentPipContentsView::PaintChildren(
+    const views::PaintInfo& paint_info) {
+  // Like BrowserView, request feedback again if the compositor dropped an
+  // earlier request without running it. The pending callback holds the only
+  // weak pointer.
+  views::Widget* widget = GetWidget();
+  ui::Compositor* compositor = widget ? widget->GetCompositor() : nullptr;
+  if (!create_result_recorded_ && !weak_factory_.HasWeakPtrs() &&
+      web_contents() && compositor) {
+    compositor->RequestSuccessfulPresentationTimeForNextFrame(
+        base::BindOnce(&DocumentPipContentsView::OnFirstPresentation,
+                       weak_factory_.GetWeakPtr()));
+  }
+  views::WebView::PaintChildren(paint_info);
+}
+
+void DocumentPipContentsView::OnFirstPresentationForTesting(
+    const viz::FrameTimingDetails& details) {
+  OnFirstPresentation(details);
+}
+
+void DocumentPipContentsView::OnFirstPresentation(
+    const viz::FrameTimingDetails& details) {
+  if (create_result_recorded_ || !web_contents() ||
+      web_contents()->IsBeingDestroyed() || !GetWidget() ||
+      GetWidget()->IsClosed()) {
+    return;
+  }
+  create_result_recorded_ = true;
+  PictureInPictureWindowManagerUmaHelper::RecordDocumentPipCreateResult(
+      PictureInPictureWindowManagerUmaHelper::DocumentPipCreateResult::
+          kSuccess);
 }
 
 BEGIN_METADATA(DocumentPipContentsView)

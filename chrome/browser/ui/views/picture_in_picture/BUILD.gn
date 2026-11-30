@@ -185,6 +185,7 @@ source_set("unit_tests") {
     "//components/permissions",
     "//components/prefs",
     "//components/strings:components_strings",
+    "//components/viz/common",
     "//components/web_modal",
     "//content/public/browser",
     "//content/test:test_support",

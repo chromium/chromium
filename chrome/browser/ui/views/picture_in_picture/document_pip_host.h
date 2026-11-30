@@ -89,7 +89,10 @@ class DocumentPipHost : public content::WebContentsUserData<DocumentPipHost>,
   //   monitor as the opener.
   // - `show_mode` controls window activation and content focus, and is applied
   //   entirely within this call. See DocumentPipShowMode.
-  void CreateAndShowPipWindow(
+  // Returns false if an existing widget prevents accepting this opening.
+  // Once accepted, the contents view records the creation result once the
+  // window is first presented.
+  bool CreateAndShowPipWindow(
       std::unique_ptr<content::WebContents> child_web_contents,
       blink::mojom::PictureInPictureWindowOptions pip_options,
       const gfx::Rect& initial_bounds,

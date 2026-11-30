@@ -809,6 +809,11 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
   // details on what's allowed.
   if (params->disposition ==
       ui::mojom::WindowOpenDisposition::kNewPictureInPicture) {
+    // Common navigation checks above are outside the measured population.
+    // An outcome is recorded on rejection or first successful presentation.
+    PictureInPictureWindowManagerUmaHelper::RecordDocumentPipCreateResult(
+        DocumentPipCreateResult::kAttempt);
+
     const GURL& url = params->source_contents
                           ? params->source_contents->GetLastCommittedURL()
                           : GURL();
@@ -883,10 +888,16 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
       // Showing the window can synchronously destroy the child.
       base::WeakPtr<WebContents> weak_contents =
           contents_to_navigate_or_insert->GetWeakPtr();
-      PictureInPictureWindowManager::GetInstance()
-          ->EnterStandaloneDocumentPictureInPicture(
-              params->source_contents, std::move(params->contents_to_insert),
-              std::move(*pip_options), params->user_gesture);
+      const bool accepted =
+          PictureInPictureWindowManager::GetInstance()
+              ->EnterStandaloneDocumentPictureInPicture(
+                  params->source_contents,
+                  std::move(params->contents_to_insert),
+                  std::move(*pip_options), params->user_gesture);
+      if (!accepted) {
+        PictureInPictureWindowManagerUmaHelper::RecordDocumentPipCreateResult(
+            DocumentPipCreateResult::kEnterRejected);
+      }
       params->navigated_or_inserted_contents = weak_contents.get();
       // Don't create a browser window.
       params->browser = nullptr;

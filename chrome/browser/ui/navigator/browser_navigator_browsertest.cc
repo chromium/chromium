@@ -2079,7 +2079,12 @@ using DocumentPipCreateResult =
 void ExpectCreateResult(const base::HistogramTester& histogram_tester,
                         DocumentPipCreateResult result) {
   histogram_tester.ExpectBucketCount(
+      "Media.DocumentPictureInPicture.CreateResult",
+      DocumentPipCreateResult::kAttempt, 1);
+  histogram_tester.ExpectBucketCount(
       "Media.DocumentPictureInPicture.CreateResult", result, 1);
+  histogram_tester.ExpectTotalCount(
+      "Media.DocumentPictureInPicture.CreateResult", 2);
 }
 
 // Dual-mode fixture for the Document Picture-in-Picture creation tests. The

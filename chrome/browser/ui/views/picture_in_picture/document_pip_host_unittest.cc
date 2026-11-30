@@ -286,8 +286,9 @@ class DocumentPipHostTest : public ChromeViewsTestBase {
         ->CalculateInitialPictureInPictureWindowBounds(
             MakeDefaultPipOptions(),
             display::Screen::Get()->GetPrimaryDisplay());
-    host->CreateAndShowPipWindow(std::move(child), MakeDefaultPipOptions(),
-                                 MakeDefaultInitialBounds(), show_mode);
+    EXPECT_TRUE(
+        host->CreateAndShowPipWindow(std::move(child), MakeDefaultPipOptions(),
+                                     MakeDefaultInitialBounds(), show_mode));
     return host;
   }
 
@@ -1979,9 +1980,9 @@ TEST_F(DocumentPipHostTest, CreateAndShowPipWindow_NoOpWhileAlreadyOpen) {
   auto second_child =
       content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
   content::WebContentsDestroyedWatcher second_child_watcher(second_child.get());
-  host->CreateAndShowPipWindow(std::move(second_child), MakeDefaultPipOptions(),
-                               MakeDefaultInitialBounds(),
-                               DocumentPipShowMode::kActivate);
+  EXPECT_FALSE(host->CreateAndShowPipWindow(
+      std::move(second_child), MakeDefaultPipOptions(),
+      MakeDefaultInitialBounds(), DocumentPipShowMode::kActivate));
 
   // The existing widget/child are unchanged, and the second child was
   // dropped.
