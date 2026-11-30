@@ -15,6 +15,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/path_service.h"
+#include "base/strings/stringprintf.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/favicon/core/favicon_types.h"
@@ -1555,6 +1556,120 @@ TEST_F(FaviconDatabaseTest, GetFaviconIDForFaviconURLOriginFilter) {
       db.GetFaviconIDForFaviconURL(kIconUrl1, favicon_base::IconType::kFavicon,
                                    url::Origin::Create(kPageUrl3));
   EXPECT_EQ(0, icon_id_found);
+}
+
+TEST_F(FaviconDatabaseTest, GetFaviconIDForFaviconURLOriginEdgeCases) {
+  FaviconDatabase db;
+  ASSERT_EQ(sql::INIT_OK, db.Init(file_name_));
+  db.BeginTransaction();
+  auto favicon = base::MakeRefCounted<base::RefCountedStaticMemory>(kBlob1);
+  const GURL kSharedIconUrl("https://www.gstatic.com/favicon.ico");
+  const favicon_base::FaviconID icon_id = db.AddFavicon(
+      kSharedIconUrl, favicon_base::IconType::kFavicon, favicon,
+      FaviconBitmapType::ON_VISIT, base::Time::Now(), gfx::Size());
+  ASSERT_NE(0, icon_id);
+
+  // Populate many mappings on `https://www.google.com` plus one on
+  // `https://about.google.com` sharing the same `icon_id`.
+  for (int i = 0; i < 50; ++i) {
+    ASSERT_NE(0,
+              db.AddIconMapping(GURL(base::StringPrintf(
+                                    "https://www.google.com/search?q=%d", i)),
+                                icon_id, PageUrlType::kRegular));
+  }
+  ASSERT_NE(0, db.AddIconMapping(GURL("https://about.google.com/products"),
+                                 icon_id, PageUrlType::kRegular));
+
+  EXPECT_EQ(icon_id, db.GetFaviconIDForFaviconURL(
+                         kSharedIconUrl, favicon_base::IconType::kFavicon,
+                         url::Origin::Create(GURL("https://www.google.com/"))));
+  EXPECT_EQ(icon_id,
+            db.GetFaviconIDForFaviconURL(
+                kSharedIconUrl, favicon_base::IconType::kFavicon,
+                url::Origin::Create(GURL("https://about.google.com/"))));
+  EXPECT_EQ(0, db.GetFaviconIDForFaviconURL(
+                   kSharedIconUrl, favicon_base::IconType::kFavicon,
+                   url::Origin::Create(GURL("https://mail.google.com/"))));
+
+  // Different scheme on the same host should not match.
+  EXPECT_EQ(0, db.GetFaviconIDForFaviconURL(
+                   kSharedIconUrl, favicon_base::IconType::kFavicon,
+                   url::Origin::Create(GURL("http://about.google.com/"))));
+
+  // Non-default ports and host-prefix lookalikes should not match each other
+  // or the default-port origin.
+  ASSERT_NE(0, db.AddIconMapping(GURL("https://example.com:8443/app"), icon_id,
+                                 PageUrlType::kRegular));
+  ASSERT_NE(0, db.AddIconMapping(GURL("https://example.com.evil.com/"), icon_id,
+                                 PageUrlType::kRegular));
+  ASSERT_NE(0, db.AddIconMapping(GURL("https://example.com-evil.com/"), icon_id,
+                                 PageUrlType::kRegular));
+
+  EXPECT_EQ(0, db.GetFaviconIDForFaviconURL(
+                   kSharedIconUrl, favicon_base::IconType::kFavicon,
+                   url::Origin::Create(GURL("https://example.com/"))));
+  EXPECT_EQ(icon_id,
+            db.GetFaviconIDForFaviconURL(
+                kSharedIconUrl, favicon_base::IconType::kFavicon,
+                url::Origin::Create(GURL("https://example.com:8443/"))));
+  EXPECT_EQ(0, db.GetFaviconIDForFaviconURL(
+                   kSharedIconUrl, favicon_base::IconType::kFavicon,
+                   url::Origin::Create(GURL("https://example.com:8444/"))));
+
+  // Explicit default port and embedded credentials canonicalize to the
+  // standard origin representation in the database.
+  ASSERT_NE(0,
+            db.AddIconMapping(GURL("https://user:pass@example.com:443/login"),
+                              icon_id, PageUrlType::kRegular));
+  EXPECT_EQ(icon_id, db.GetFaviconIDForFaviconURL(
+                         kSharedIconUrl, favicon_base::IconType::kFavicon,
+                         url::Origin::Create(GURL("https://example.com/"))));
+
+  // IPv6 hosts with non-default ports are preserved accurately.
+  ASSERT_NE(0, db.AddIconMapping(GURL("https://[::1]:8443/page"), icon_id,
+                                 PageUrlType::kRegular));
+  EXPECT_EQ(icon_id, db.GetFaviconIDForFaviconURL(
+                         kSharedIconUrl, favicon_base::IconType::kFavicon,
+                         url::Origin::Create(GURL("https://[::1]:8443/"))));
+  EXPECT_EQ(0, db.GetFaviconIDForFaviconURL(
+                   kSharedIconUrl, favicon_base::IconType::kFavicon,
+                   url::Origin::Create(GURL("https://[::1]/"))));
+
+  // Opaque origins and schemes other than `http`, `https`, and `file` return 0,
+  // even if a mapping is inserted directly.
+  const GURL kDataUrl("data:text/html,hello");
+  ASSERT_NE(0, db.AddIconMapping(kDataUrl, icon_id, PageUrlType::kRegular));
+  EXPECT_EQ(
+      0, db.GetFaviconIDForFaviconURL(
+             kSharedIconUrl, favicon_base::IconType::kFavicon, url::Origin()));
+  EXPECT_EQ(0, db.GetFaviconIDForFaviconURL(kSharedIconUrl,
+                                            favicon_base::IconType::kFavicon,
+                                            url::Origin::Create(kDataUrl)));
+
+  const GURL kWssUrl("wss://wss-only.example.com/socket");
+  ASSERT_FALSE(url::Origin::Create(kWssUrl).opaque());
+  ASSERT_NE(0, db.AddIconMapping(kWssUrl, icon_id, PageUrlType::kRegular));
+  EXPECT_EQ(0, db.GetFaviconIDForFaviconURL(kSharedIconUrl,
+                                            favicon_base::IconType::kFavicon,
+                                            url::Origin::Create(kWssUrl)));
+
+  // `url::Origin` partitions `file:` URLs by host (e.g. local `file:///...` vs
+  // UNC `file://server/...`).
+  ASSERT_NE(0, db.AddIconMapping(GURL("file://server/share/index.html"),
+                                 icon_id, PageUrlType::kRegular));
+  EXPECT_EQ(0, db.GetFaviconIDForFaviconURL(
+                   kSharedIconUrl, favicon_base::IconType::kFavicon,
+                   url::Origin::Create(GURL("file:///tmp/other.html"))));
+  EXPECT_EQ(icon_id,
+            db.GetFaviconIDForFaviconURL(
+                kSharedIconUrl, favicon_base::IconType::kFavicon,
+                url::Origin::Create(GURL("file://server/other.html"))));
+
+  ASSERT_NE(0, db.AddIconMapping(GURL("file:///tmp/local.html"), icon_id,
+                                 PageUrlType::kRegular));
+  EXPECT_EQ(icon_id, db.GetFaviconIDForFaviconURL(
+                         kSharedIconUrl, favicon_base::IconType::kFavicon,
+                         url::Origin::Create(GURL("file:///tmp/other.html"))));
 }
 
 }  // namespace favicon

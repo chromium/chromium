@@ -150,8 +150,9 @@ class FaviconDatabase {
 
   // Returns the id of the entry in the favicon database with the specified
   // `icon_url` and `icon_type` that has an existing regular (non-redirect)
-  // mapping to `page_origin` (and 0 if no entry exists). See crbug.com/1300214
-  // and crbug.com/575086107 for more context.
+  // mapping to `page_origin` (and 0 if no entry exists). Only `http`, `https`,
+  // and `file` origins are supported; other origins return 0. See
+  // crbug.com/1300214 and crbug.com/575086107 for more context.
   favicon_base::FaviconID GetFaviconIDForFaviconURL(
       const GURL& icon_url,
       favicon_base::IconType icon_type,

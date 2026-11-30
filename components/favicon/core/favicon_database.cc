@@ -9,16 +9,19 @@
 
 #include <algorithm>
 #include <bit>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/debug/alias.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/rand_util.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/time/time.h"
@@ -30,7 +33,9 @@
 #include "sql/recovery.h"
 #include "sql/statement.h"
 #include "sql/transaction.h"
+#include "url/gurl.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(IS_APPLE)
 #include "base/apple/backup_util.h"
@@ -220,6 +225,36 @@ void DatabaseErrorCallback(sql::Database* db,
   if (!sql::Database::IsExpectedSqliteError(extended_error)) {
     DLOG(ERROR) << db->GetErrorMessage();
   }
+}
+
+// Returns a canonical URL prefix (ending with `/`) for `http`, `https`, and
+// `file` origins such that any database URL (produced by
+// `database_utils::GurlToDatabaseUrl()`) belonging to `origin` starts with
+// this prefix, or `std::nullopt` for other/opaque origins.
+std::optional<std::string> GetOriginPrefix(const url::Origin& origin) {
+  if (origin.opaque() || (origin.scheme() != url::kHttpScheme &&
+                          origin.scheme() != url::kHttpsScheme &&
+                          origin.scheme() != url::kFileScheme)) {
+    return std::nullopt;
+  }
+
+  std::string port_str;
+  GURL::Replacements replacements;
+  replacements.SetSchemeStr(origin.scheme());
+  replacements.SetHostStr(origin.host());
+  if (origin.port() != 0) {
+    port_str = base::NumberToString(origin.port());
+    replacements.SetPortStr(port_str);
+  }
+  replacements.SetPathStr("/");
+
+  // `GURL::ReplaceComponents()` requires a valid base URL.
+  GURL prefix_url = GURL("http://placeholder/").ReplaceComponents(replacements);
+  if (!prefix_url.is_valid()) {
+    return std::nullopt;
+  }
+  DCHECK_EQ('/', prefix_url.spec().back());
+  return prefix_url.spec();
 }
 
 }  // namespace
@@ -581,6 +616,11 @@ favicon_base::FaviconID FaviconDatabase::GetFaviconIDForFaviconURL(
     const GURL& icon_url,
     favicon_base::IconType icon_type,
     const url::Origin& page_origin) {
+  const std::optional<std::string> origin_prefix = GetOriginPrefix(page_origin);
+  if (!origin_prefix) {
+    return 0;
+  }
+
   // Look to see if there even is any relevant cached entry.
   auto const icon_id = GetFaviconIDForFaviconURL(icon_url, icon_type);
   if (!icon_id) {
@@ -588,14 +628,18 @@ favicon_base::FaviconID FaviconDatabase::GetFaviconIDForFaviconURL(
   }
 
   // Check existing non-redirect mappings to see if any are for the same origin.
-  // TODO(crbug.com/566103586): Avoid scanning all mappings for `icon_id` in C++
-  // (e.g. via SQL range bounds on `page_url` similar to
-  // FindBestPageURLForHost()).
-  sql::Statement statement(db_.GetCachedStatement(
-      SQL_FROM_HERE,
-      "SELECT page_url FROM icon_mapping WHERE icon_id=? AND page_url_type=?"));
+  // Use `+icon_id` to disqualify `icon_mapping_icon_id_idx` so SQLite uses
+  // `icon_mapping_page_url_idx` for the `[origin_prefix, upper_bound)` range
+  // scan instead of scanning all mappings for `icon_id` across other origins.
+  sql::Statement statement(
+      db_.GetCachedStatement(SQL_FROM_HERE,
+                             "SELECT page_url FROM icon_mapping "
+                             "WHERE +icon_id=? AND page_url_type=? "
+                             "AND page_url>=? AND page_url<?"));
   statement.BindInt64(0, icon_id);
   statement.BindInt(1, ToPersistedPageUrlType(PageUrlType::kRegular));
+  statement.BindString(2, *origin_prefix);
+  statement.BindString(3, database_utils::UpperBoundString(*origin_prefix));
   while (statement.Step()) {
     const auto candidate_origin =
         url::Origin::Create(GURL(statement.ColumnStringView(0)));
