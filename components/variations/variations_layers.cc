@@ -134,6 +134,22 @@ NormalizedMurmurHashEntropyProvider ComputeRemainderEntropy(
   return NormalizedMurmurHashEntropyProvider(remainder);
 }
 
+// Folds the client's slot onto the pinned member's slots. The fold may skew
+// slightly, which is acceptable since only opted-in QA devices pin members.
+NormalizedMurmurHashEntropyProvider ComputePinnedRemainderEntropy(
+    const Layer::LayerMember& pinned_member,
+    SlotSelection selection) {
+  const uint32_t slots_in_member =
+      SlotOfMember(pinned_member, /*chosen_slot=*/0).range;
+  DCHECK_GT(slots_in_member, 0u);
+  ValueInRange slot_of_member = {
+      .value = selection.slot.value % slots_in_member,
+      .range = slots_in_member,
+  };
+  return NormalizedMurmurHashEntropyProvider(
+      CombineRanges(slot_of_member, selection.pseudorandom_remainder));
+}
+
 // Selects the entropy provider for slot randomization based on the entropy
 // mode of the layer. This must be called after checking whether a limited
 // entropy provider exists (`entropy_providers.has_limited_entropy()`). The
@@ -162,10 +178,56 @@ bool AreLayerMemberIDsUnique(const Layer& layer_proto) {
   return true;
 }
 
+// Returns the member matching `member_id` if it owns at least one slot.
+const Layer::LayerMember* FindValidMemberById(uint32_t member_id,
+                                              const Layer& layer_proto) {
+  if (member_id == 0) {
+    return nullptr;
+  }
+  for (const Layer::LayerMember& member : layer_proto.members()) {
+    if (member.id() == member_id) {
+      return member.slots().empty() ? nullptr : &member;
+    }
+  }
+  return nullptr;
+}
+
+// Selects the client's slot within a validated layer.
+SlotSelection SelectSlotForLayer(const EntropyProviders& entropy_providers,
+                                 const Layer& layer_proto,
+                                 size_t range) {
+  const auto& entropy_provider = SelectEntropyProviderForSlot(
+      entropy_providers, layer_proto.entropy_mode());
+  uint32_t salt = layer_proto.salt() ? layer_proto.salt() : layer_proto.id();
+  ValueInRange pseudorandom = {
+      .value = entropy_provider.GetPseudorandomValue(salt, range),
+      .range = static_cast<uint32_t>(range),
+  };
+  return SelectSlot(pseudorandom, layer_proto.num_slots());
+}
+
 }  // namespace
 
 VariationsLayers::VariationsLayers(const VariationsSeed& seed,
                                    const EntropyProviders& entropy_providers)
+    : VariationsLayers(seed,
+                       entropy_providers,
+                       /*pinned_member=*/std::nullopt) {}
+
+// static
+VariationsLayers VariationsLayers::CreateWithPinnedLayerMember(
+    const VariationsSeed& seed,
+    const EntropyProviders& entropy_providers,
+    uint32_t layer_id,
+    uint32_t member_id) {
+  return VariationsLayers(
+      seed, entropy_providers,
+      LayerMemberKey{.layer_id = layer_id, .member_id = member_id});
+}
+
+VariationsLayers::VariationsLayers(const VariationsSeed& seed,
+                                   const EntropyProviders& entropy_providers,
+                                   std::optional<LayerMemberKey> pinned_member)
     : nil_entropy_({0, 1}) {
   // Don't activate any layer-constrained studies in benchmarking mode to
   // maintain deterministic behavior.
@@ -189,7 +251,7 @@ VariationsLayers::VariationsLayers(const VariationsSeed& seed,
     // ConstructLayer()).
     const bool is_layer_id_unique = counts_by_id[layer_proto.id()] == 1;
     if (is_layer_id_unique) {
-      ConstructLayer(entropy_providers, layer_proto);
+      ConstructLayer(entropy_providers, layer_proto, pinned_member);
     }
   }
 }
@@ -361,8 +423,19 @@ VariationsLayers::SelectEntropyProviderForStudy(
   return entropy_providers.low_entropy();
 }
 
-void VariationsLayers::ConstructLayer(const EntropyProviders& entropy_providers,
-                                      const Layer& layer_proto) {
+bool VariationsLayers::IsReferencingDisplacedLayerMember(
+    const LayerMemberReference& layer_member_reference) const {
+  return displaced_layer_member_.has_value() &&
+         layer_member_reference.layer_id() ==
+             displaced_layer_member_->layer_id &&
+         IsReferencingLayerMemberId(layer_member_reference,
+                                    displaced_layer_member_->member_id);
+}
+
+void VariationsLayers::ConstructLayer(
+    const EntropyProviders& entropy_providers,
+    const Layer& layer_proto,
+    std::optional<LayerMemberKey> pinned_member) {
   if (!layer_proto.unknown_fields().empty()) {
     LogInvalidLayerReason(InvalidLayerReason::kUnknownFields);
     return;
@@ -417,29 +490,39 @@ void VariationsLayers::ConstructLayer(const EntropyProviders& entropy_providers,
     return;
   }
 
-  const auto& entropy_provider = SelectEntropyProviderForSlot(
-      entropy_providers, layer_proto.entropy_mode());
-  uint32_t salt = layer_proto.salt() ? layer_proto.salt() : layer_proto.id();
-  ValueInRange pseudorandom = {
-      .value = entropy_provider.GetPseudorandomValue(salt, range),
-      .range = static_cast<uint32_t>(range),
-  };
-  SlotSelection selection = SelectSlot(pseudorandom, layer_proto.num_slots());
+  SlotSelection selection =
+      SelectSlotForLayer(entropy_providers, layer_proto, range);
   const auto* chosen_member =
       FindActiveMemberBySlot(selection.slot.value, layer_proto);
-  if (!chosen_member) {
+  const Layer::LayerMember* pinned =
+      pinned_member.has_value() && pinned_member->layer_id == layer_proto.id()
+          ? FindValidMemberById(pinned_member->member_id, layer_proto)
+          : nullptr;
+  const bool overrides_chosen_member = pinned && pinned != chosen_member;
+  const Layer::LayerMember* active_member =
+      overrides_chosen_member ? pinned : chosen_member;
+  if (overrides_chosen_member && chosen_member) {
+    displaced_layer_member_ = LayerMemberKey{
+        .layer_id = layer_proto.id(),
+        .member_id = chosen_member->id(),
+    };
+  }
+  if (!active_member) {
     // No member is active for the chosen slot.
     return;
   }
 
   // Store the active member info, along with the remainder entropy.
   active_member_for_layer_.emplace(
-      layer_proto.id(), LayerInfo{
-                            .active_member_id = chosen_member->id(),
-                            .entropy_mode = layer_proto.entropy_mode(),
-                            .remainder_entropy = ComputeRemainderEntropy(
-                                *chosen_member, selection),
-                        });
+      layer_proto.id(),
+      LayerInfo{
+          .active_member_id = active_member->id(),
+          .entropy_mode = layer_proto.entropy_mode(),
+          .remainder_entropy =
+              overrides_chosen_member
+                  ? ComputePinnedRemainderEntropy(*active_member, selection)
+                  : ComputeRemainderEntropy(*active_member, selection),
+      });
 }
 
 const VariationsLayers::LayerInfo* VariationsLayers::FindActiveLayer(
