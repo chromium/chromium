@@ -5149,6 +5149,7 @@ source_set("core_unit_tests") {
       "//chrome/chrome_elf:nt_registry",
       "//chrome/install_static:install_static_util",
       "//chrome/installer/util:with_no_strings",
+      "//components/app_launch_prefetch",
       "//components/webui/flags",
       "//components/webui/flags:switches",
     ]

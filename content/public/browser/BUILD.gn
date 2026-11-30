@@ -726,6 +726,7 @@ source_set("browser_sources") {
 
   if (is_win) {
     sources += [ "ax_inspect_factory_win.cc" ]
+    deps += [ "//components/app_launch_prefetch" ]
   }
 
   if (use_atk) {

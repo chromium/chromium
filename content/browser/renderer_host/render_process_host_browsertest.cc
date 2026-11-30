@@ -89,6 +89,7 @@
 #include "services/network/public/cpp/cross_origin_embedder_policy.h"
 #include "services/network/public/cpp/document_isolation_policy.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/chrome_debug_urls.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/renderer_process_security_state.h"
@@ -104,19 +105,63 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "components/app_launch_prefetch/app_launch_prefetch.h"
 #include "mojo/public/cpp/platform/platform_handle_security_util_win.h"
 #include "sandbox/policy/switches.h"
 #endif
 
 using testing::_;
+using testing::Contains;
 using testing::InSequence;
 using testing::Mock;
+using testing::Not;
 using testing::StrictMock;
 using testing::Test;
 
 namespace content {
 
 namespace {
+
+#if BUILDFLAG(IS_WIN)
+constexpr char kTestPrefetchMarkerSwitch[] = "test-renderer-prefetch-marker";
+
+class PrefetchTypeRecordingContentBrowserClient
+    : public ContentBrowserTestContentBrowserClient {
+ public:
+  void AppendExtraCommandLineSwitches(base::CommandLine* command_line,
+                                      int child_process_id) override {
+    ContentBrowserTestContentBrowserClient::AppendExtraCommandLineSwitches(
+        command_line, child_process_id);
+    if (command_line->GetSwitchValueASCII(switches::kProcessType) ==
+        switches::kRendererProcess) {
+      command_line->AppendSwitch(kTestPrefetchMarkerSwitch);
+    }
+  }
+
+  app_launch_prefetch::SubprocessType GetRendererSubprocessType(
+      const base::CommandLine& command_line) override {
+    saw_extra_switch_ = command_line.HasSwitch(kTestPrefetchMarkerSwitch);
+    base_default_type_ =
+        ContentBrowserTestContentBrowserClient::GetRendererSubprocessType(
+            command_line);
+    return override_type_.value_or(base_default_type_.value());
+  }
+
+  void set_override_type(app_launch_prefetch::SubprocessType type) {
+    override_type_ = type;
+  }
+
+  std::optional<bool> saw_extra_switch() const { return saw_extra_switch_; }
+  std::optional<app_launch_prefetch::SubprocessType> base_default_type() const {
+    return base_default_type_;
+  }
+
+ private:
+  std::optional<app_launch_prefetch::SubprocessType> override_type_;
+  std::optional<bool> saw_extra_switch_;
+  std::optional<app_launch_prefetch::SubprocessType> base_default_type_;
+};
+#endif  // BUILDFLAG(IS_WIN)
 
 // Similar to net::test_server::DelayedHttpResponse, but the delay is resolved
 // through Resolver.
@@ -241,6 +286,11 @@ class RenderProcessHostTestBase : public ContentBrowserTest,
   }
 
  protected:
+  void AppendRendererCommandLine(RenderProcessHost& process,
+                                 base::CommandLine& command_line) {
+    static_cast<RenderProcessHostImpl&>(process).AppendRendererCommandLine(
+        &command_line);
+  }
   bool RendererHasCapability(RenderFrameHost* frame,
                              blink::RendererProcessCapability capability) {
     mojo::Remote<mojom::RenderFrameTestHelper> remote;
@@ -3394,5 +3444,65 @@ IN_PROC_BROWSER_TEST_F(RenderProcessHostTestBase,
   cache_storage.FlushForTesting();
   EXPECT_FALSE(cache_storage.is_connected());
 }
+
+#if BUILDFLAG(IS_WIN)
+class RenderProcessHostPrefetchTypeBrowserTest
+    : public RenderProcessHostTestBase {
+ public:
+  void SetUpOnMainThread() override {
+    RenderProcessHostTestBase::SetUpOnMainThread();
+    browser_client_.emplace();
+  }
+
+ protected:
+  PrefetchTypeRecordingContentBrowserClient& browser_client() {
+    return *browser_client_;
+  }
+
+ private:
+  std::optional<PrefetchTypeRecordingContentBrowserClient> browser_client_;
+};
+
+// Verifies that `GetRendererSubprocessType()` is called after
+// `AppendExtraCommandLineSwitches()` and defaults to `kRenderer`.
+IN_PROC_BROWSER_TEST_F(RenderProcessHostPrefetchTypeBrowserTest,
+                       DefaultTypeAndOrdering) {
+  RenderProcessHost* rph =
+      shell()->web_contents()->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_TRUE(rph);
+
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  AppendRendererCommandLine(*rph, cmd_line);
+
+  EXPECT_EQ(browser_client().saw_extra_switch(), true);
+  EXPECT_EQ(browser_client().base_default_type(),
+            app_launch_prefetch::SubprocessType::kRenderer);
+  EXPECT_THAT(cmd_line.GetArgs(),
+              Contains(app_launch_prefetch::GetPrefetchSwitch(
+                  app_launch_prefetch::SubprocessType::kRenderer)));
+}
+
+// Verifies that an embedder override of `GetRendererSubprocessType()` controls
+// the `/prefetch` argument appended to the renderer command line.
+IN_PROC_BROWSER_TEST_F(RenderProcessHostPrefetchTypeBrowserTest,
+                       CustomOverrideAppendsPrefetchSwitch) {
+  RenderProcessHost* rph =
+      shell()->web_contents()->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_TRUE(rph);
+
+  browser_client().set_override_type(
+      app_launch_prefetch::SubprocessType::kRendererChildModule);
+
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  AppendRendererCommandLine(*rph, cmd_line);
+
+  EXPECT_THAT(cmd_line.GetArgs(),
+              Contains(app_launch_prefetch::GetPrefetchSwitch(
+                  app_launch_prefetch::SubprocessType::kRendererChildModule)));
+  EXPECT_THAT(cmd_line.GetArgs(),
+              Not(Contains(app_launch_prefetch::GetPrefetchSwitch(
+                  app_launch_prefetch::SubprocessType::kRenderer))));
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace content

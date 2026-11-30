@@ -23,10 +23,16 @@ enum class SubprocessType {
   kCrashpad,
   kCrashpadFallback,
   kExtension,
+  // Extension renderer process loading a child renderer module instead of the
+  // main browser module.
+  kExtensionChildModule,
   kGPU,
   kGPUInfo,
   kPpapi,
   kRenderer,
+  // Normal renderer process loading a child renderer module instead of the
+  // main browser module.
+  kRendererChildModule,
   kUtilityAudio,
   kUtilityNetworkService,
   kUtilityStorage,

@@ -2218,6 +2218,7 @@ test("content_browsertests") {
     ]
 
     deps += [
+      "//components/app_launch_prefetch",
       "//components/stylus_handwriting/win",
       "//components/system_media_controls",
       "//net:net_resources",

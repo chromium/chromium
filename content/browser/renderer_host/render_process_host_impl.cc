@@ -149,6 +149,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/child_process_host.h"
+#include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/gpu_client.h"
@@ -337,13 +338,6 @@ const void* const kSubframeProcessReuseOverLimitUmaLoggedKey =
 // about how this was picked, see https://crbug.com/40259123 and
 // https://crbug.com/4348963. Can be overridden in tests.
 uint64_t g_subframe_process_reuse_memory_threshold = 512 * 1024 * 1024u;
-
-#if BUILDFLAG(IS_WIN)
-// This is from extensions/common/switches.cc
-// Marks a renderer as extension process.
-// TODO(joel@microsoft.com): Replace this with a layer-respecting alternative.
-const char kExtensionProcess[] = "extension-process";
-#endif
 
 // the global list of all renderer processes
 base::IDMap<RenderProcessHost*, ChildProcessId>& GetAllHosts() {
@@ -3852,13 +3846,8 @@ void RenderProcessHostImpl::AppendRendererCommandLine(
   }
 
 #if BUILDFLAG(IS_WIN)
-  if (command_line->HasSwitch(kExtensionProcess)) {
-    command_line->AppendArgNative(app_launch_prefetch::GetPrefetchSwitch(
-        app_launch_prefetch::SubprocessType::kExtension));
-  } else {
-    command_line->AppendArgNative(app_launch_prefetch::GetPrefetchSwitch(
-        app_launch_prefetch::SubprocessType::kRenderer));
-  }
+  command_line->AppendArgNative(app_launch_prefetch::GetPrefetchSwitch(
+      GetContentClient()->browser()->GetRendererSubprocessType(*command_line)));
 #endif  // BUILDFLAG(IS_WIN)
 
   // Now send any options from our own command line we want to propagate.

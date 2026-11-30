@@ -35,15 +35,10 @@ constexpr std::tuple<base::CommandLine::StringViewType, int>
     kPrefetchArgument3 = {L"/prefetch:3", 3};
 constexpr std::tuple<base::CommandLine::StringViewType, int>
     kPrefetchArgument4 = {L"/prefetch:4", 4};
-
-// /prefetch:5, /prefetch:6 and /prefetch:7 are reserved for content embedders
-// and are not to be used by content itself, with caveats: we violate this
-// rule with kBrowserBackground using bucket 5, while the 7th bucket is used by
-// the crashpad fallback handler.
 constexpr std::tuple<base::CommandLine::StringViewType, int>
     kPrefetchArgument5 = {L"/prefetch:5", 5};
-// constexpr base::CommandLine::StringViewType kPrefetchArgument6 =
-// "/prefetch:6";
+constexpr std::tuple<base::CommandLine::StringViewType, int>
+    kPrefetchArgument6 = {L"/prefetch:6", 6};
 constexpr std::tuple<base::CommandLine::StringViewType, int>
     kPrefetchArgument7 = {L"/prefetch:7", 7};
 
@@ -65,8 +60,8 @@ constexpr std::tuple<base::CommandLine::StringViewType, int>
     kPrefetchArgument13 = {L"/prefetch:13", 13};
 constexpr std::tuple<base::CommandLine::StringViewType, int>
     kPrefetchArgument14 = {L"/prefetch:14", 14};
-// constexpr base::CommandLine::StringViewType kPrefetchArgument15 =
-// "/prefetch:15";
+constexpr std::tuple<base::CommandLine::StringViewType, int>
+    kPrefetchArgument15 = {L"/prefetch:15", 15};
 
 // Catch all for Windows versions  Win 11 21H2 and later.
 constexpr std::tuple<base::CommandLine::StringViewType, int>
@@ -81,7 +76,7 @@ const std::tuple<base::CommandLine::StringViewType, int>& GetPrefetchInfo(
     // values and this should lead to better App Launch PreFetch (ALPF)
     // behavior.
 
-    // kPrefetchArgument8 and kPrefetchArgument15 are currently unused.
+    // kPrefetchArgument8 is currently unused.
     switch (type) {
       case kBrowser:
         NOTREACHED();
@@ -95,6 +90,8 @@ const std::tuple<base::CommandLine::StringViewType, int>& GetPrefetchInfo(
         return kPrefetchArgument4;
       case kBrowserBackground:
         return kPrefetchArgument5;
+      case kRendererChildModule:
+        return kPrefetchArgument6;
       case kCrashpadFallback:
         return kPrefetchArgument7;
       case kExtension:
@@ -109,6 +106,8 @@ const std::tuple<base::CommandLine::StringViewType, int>& GetPrefetchInfo(
         return kPrefetchArgument13;
       case kUtilityOther:
         return kPrefetchArgument14;
+      case kExtensionChildModule:
+        return kPrefetchArgument15;
       case kCatchAll:
         return kPrefetchArgument16;
     }
@@ -116,11 +115,6 @@ const std::tuple<base::CommandLine::StringViewType, int>& GetPrefetchInfo(
     // These are the prefetch arguments used on Windows versions
     // before Win11 21H2. There are multiple processes using the same values
     // and this leads to less than optimal App Launch PreFetch (ALPF) behavior.
-
-    // /prefetch:5, /prefetch:6 and /prefetch:7 are reserved for content
-    // embedders and are not to be used by content itself, with caveats: we
-    // violate this rule with kBrowserBackground using bucket 5, while the 7th
-    // bucket is used by the crashpad fallback handler.
     switch (type) {
       case kBrowser:
         NOTREACHED();
@@ -138,6 +132,9 @@ const std::tuple<base::CommandLine::StringViewType, int>& GetPrefetchInfo(
         return kPrefetchArgument4;
       case kBrowserBackground:
         return kPrefetchArgument5;
+      case kRendererChildModule:
+      case kExtensionChildModule:
+        return kPrefetchArgument6;
       case kCrashpadFallback:
         return kPrefetchArgument7;
       case kGPUInfo:

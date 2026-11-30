@@ -491,6 +491,7 @@
 #include "chrome/install_static/install_util.h"
 #include "chrome/installer/util/isolation_support.h"
 #include "chrome/services/util_win/public/mojom/util_win.mojom.h"
+#include "components/app_launch_prefetch/app_launch_prefetch.h"
 #include "content/public/browser/tracing_service.h"
 #include "sandbox/win/src/sandbox_policy.h"
 #elif BUILDFLAG(IS_MAC)
@@ -862,6 +863,16 @@ using plugins::ChromeContentBrowserClientPluginsPart;
 
 #if !BUILDFLAG(IS_ANDROID)
 using web_app::ChromeContentBrowserClientIsolatedWebAppsPart;
+#endif
+
+#if BUILDFLAG(IS_WIN)
+namespace features {
+// When enabled, renderer processes loading a separate renderer DLL (either via
+// `SeparateRendererBinary` or Dynamic Patching) use dedicated Windows App
+// Launch PreFetch (ALPF) `/prefetch` buckets instead of sharing buckets with
+// `chrome.dll` renderers.
+BASE_FEATURE(kSeparateRendererAlpfBucket, base::FEATURE_ENABLED_BY_DEFAULT);
+}  // namespace features
 #endif
 
 namespace {
@@ -1438,6 +1449,14 @@ void SelectAndAppendRendererModuleSwitches(
     command_line.AppendSwitch(switches::kSeparateRendererBinary);
   }
 #endif
+}
+
+bool HasSeparateRendererModuleSwitches(const base::CommandLine& command_line) {
+  return command_line.HasSwitch(switches::kChildModuleVersion)
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
+         || command_line.HasSwitch(switches::kSeparateRendererBinary)
+#endif
+      ;
 }
 
 #if !defined(COMPONENT_BUILD) && !defined(ADDRESS_SANITIZER)
@@ -5689,6 +5708,24 @@ ChromeContentBrowserClient::GetRendererSandboxPolicyExtension(
       .extra_dll = GetModulePath(chrome::kBrowserResourcesDll),
   };
 #endif  // defined(COMPONENT_BUILD) || defined(ADDRESS_SANITIZER)
+}
+
+app_launch_prefetch::SubprocessType
+ChromeContentBrowserClient::GetRendererSubprocessType(
+    const base::CommandLine& command_line) {
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  const bool is_extension =
+      command_line.HasSwitch(extensions::switches::kExtensionProcess);
+#else
+  constexpr bool is_extension = false;
+#endif
+  using app_launch_prefetch::SubprocessType;
+  if (HasSeparateRendererModuleSwitches(command_line) &&
+      base::FeatureList::IsEnabled(features::kSeparateRendererAlpfBucket)) {
+    return is_extension ? SubprocessType::kExtensionChildModule
+                        : SubprocessType::kRendererChildModule;
+  }
+  return is_extension ? SubprocessType::kExtension : SubprocessType::kRenderer;
 }
 
 // Note: Only use sparingly to add Chrome specific sandbox functionality here.

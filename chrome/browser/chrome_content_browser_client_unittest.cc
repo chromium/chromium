@@ -172,7 +172,11 @@
 #if BUILDFLAG(IS_WIN)
 #include "chrome/browser/permissions/system/mock_platform_handle.h"
 #include "chrome/browser/permissions/system/system_permission_settings.h"
-#endif
+#include "components/app_launch_prefetch/app_launch_prefetch.h"
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "extensions/common/switches.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#endif  // BUILDFLAG(IS_WIN)
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.h"
@@ -3767,6 +3771,22 @@ class ChromeContentBrowserClientDynamicPatchTest : public testing::Test {
     client.AppendExtraCommandLineSwitches(&cmd, host.GetDeprecatedID());
     return cmd;
   }
+
+  void ExpectRendererAndExtensionPrefetchTypes(
+      ChromeContentBrowserClient& client,
+      const base::CommandLine& renderer_cmd,
+      app_launch_prefetch::SubprocessType expected_renderer_type,
+      [[maybe_unused]] app_launch_prefetch::SubprocessType
+          expected_extension_type) {
+    EXPECT_EQ(client.GetRendererSubprocessType(renderer_cmd),
+              expected_renderer_type);
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+    base::CommandLine extension_cmd = renderer_cmd;
+    extension_cmd.AppendSwitch(extensions::switches::kExtensionProcess);
+    EXPECT_EQ(client.GetRendererSubprocessType(extension_cmd),
+              expected_extension_type);
+#endif
+  }
 #endif  // BUILDFLAG(IS_WIN)
 
  protected:
@@ -3934,6 +3954,85 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
   EXPECT_EQ(client.GetRendererSandboxPolicyExtension(process_host.GetID()),
             std::nullopt);
 }
+
+TEST_F(ChromeContentBrowserClientDynamicPatchTest,
+       GetRendererSubprocessTypeStagedDynamicPatch) {
+  StagePatch(base::Version("9999.0.0.1"));
+  ChromeContentBrowserClient client;
+
+  content::MockRenderProcessHost host(&profile_);
+  base::CommandLine renderer_cmd = BuildChildCommandLineWithExtraSwitches(
+      client, host, switches::kRendererProcess);
+  ASSERT_TRUE(renderer_cmd.HasSwitch(switches::kChildModuleVersion));
+  ExpectRendererAndExtensionPrefetchTypes(
+      client, renderer_cmd,
+      app_launch_prefetch::SubprocessType::kRendererChildModule,
+      app_launch_prefetch::SubprocessType::kExtensionChildModule);
+}
+
+TEST_F(ChromeContentBrowserClientDynamicPatchTest,
+       GetRendererSubprocessTypeDynamicPatchAlpfBucketDisabled) {
+  base::test::ScopedFeatureList disable_alpf_bucket;
+  disable_alpf_bucket.InitAndDisableFeature(
+      features::kSeparateRendererAlpfBucket);
+  StagePatch(base::Version("9999.0.0.1"));
+  ChromeContentBrowserClient client;
+
+  content::MockRenderProcessHost patched_host(&profile_);
+  base::CommandLine patched_cmd = BuildChildCommandLineWithExtraSwitches(
+      client, patched_host, switches::kRendererProcess);
+  ASSERT_TRUE(patched_cmd.HasSwitch(switches::kChildModuleVersion));
+  ExpectRendererAndExtensionPrefetchTypes(
+      client, patched_cmd, app_launch_prefetch::SubprocessType::kRenderer,
+      app_launch_prefetch::SubprocessType::kExtension);
+}
+
+TEST_F(ChromeContentBrowserClientDynamicPatchTest,
+       GetRendererSubprocessTypeUnpatchedDoesNotActivateTrial) {
+  OverrideChromeExePath();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kSeparateRendererAlpfBucket, {}}},
+      {
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
+          features::kSeparateRendererBinary,
+#endif
+      });
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(features::kSeparateRendererAlpfBucket);
+  ASSERT_NE(trial, nullptr);
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  ChromeContentBrowserClient client;
+  content::MockRenderProcessHost unpatched_host(&profile_);
+  base::CommandLine unpatched_cmd = BuildChildCommandLineWithExtraSwitches(
+      client, unpatched_host, switches::kRendererProcess);
+  ASSERT_FALSE(unpatched_cmd.HasSwitch(switches::kChildModuleVersion));
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
+  ASSERT_FALSE(unpatched_cmd.HasSwitch(switches::kSeparateRendererBinary));
+#endif
+  ExpectRendererAndExtensionPrefetchTypes(
+      client, unpatched_cmd, app_launch_prefetch::SubprocessType::kRenderer,
+      app_launch_prefetch::SubprocessType::kExtension);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+}
+
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
+TEST_F(ChromeContentBrowserClientDynamicPatchTest,
+       GetRendererSubprocessTypeSeparateBinaryEnabled) {
+  OverrideChromeExePath();
+  ChromeContentBrowserClient client;
+
+  content::MockRenderProcessHost host(&profile_);
+  base::CommandLine renderer_cmd = BuildChildCommandLineWithExtraSwitches(
+      client, host, switches::kRendererProcess);
+  ASSERT_TRUE(renderer_cmd.HasSwitch(switches::kSeparateRendererBinary));
+  ExpectRendererAndExtensionPrefetchTypes(
+      client, renderer_cmd,
+      app_launch_prefetch::SubprocessType::kRendererChildModule,
+      app_launch_prefetch::SubprocessType::kExtensionChildModule);
+}
+#endif  // BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
 #endif  // BUILDFLAG(IS_WIN)
 
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
