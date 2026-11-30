@@ -12,6 +12,7 @@
 #include "base/auto_reset.h"
 #include "base/base64.h"
 #include "base/callback_list.h"
+#include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -2727,6 +2728,191 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                   PressWebUIAcceleratorKey(ui::VKEY_Z),
                   InAnyContext(WaitForWebUIInputValue("")));
 }
+
+// Verifies that, like with the Views omnibox, inline autocompletion doesn't
+// replace the text of an IME composition while the user composes it. Unlike the
+// Views omnibox, which shows the inline autocompletion in a separate label
+// after the composition (see `LocationBarView::SetImeInlineAutocompletion()`),
+// the WebUI input doesn't show it until the composition is committed (see
+// `ImeCompositionCommitIsHandledLikeTyping`).
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       ImeCompositionIsNotInlineAutocompleted) {
+  AddTypedUrlToHistory(GURL("http://example.com/"));
+  RunTestSequence(
+      OpenNtpAndWaitForPopupReady(kTab1), SetWebUICompositionText(u"exa"),
+      // Wait for the results for the composed text, which have the URL that
+      // the text would be inline autocompleted to if it were typed.
+      WaitForJsConditionAt(
+          kPopupWebView, kPopupSearchbox,
+          "(el) => el && el.dropdownIsVisible && el.result?.input === 'exa' && "
+          "el.result.matches.some("
+          "m => m.destinationUrl === 'http://example.com/')"),
+      // The input still has just the composed text, with the caret after it
+      // and nothing selected.
+      InAnyContext(
+          CheckJsResultAt(kPopupWebView, kWebUIInput, "el => el.value", "exa")),
+      InAnyContext(CheckWebUIInputSelection(3, 3)));
+}
+
+// Verifies that CJK text composed with an IME is shown in the WebUI input and
+// queried for suggestions while it's composed and once it's committed, and that
+// it's searched for unchanged.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       ImeCjkTextIsShownAndSearched) {
+  // Like a Japanese IME, compose "nihon" in kana, then convert it to kanji.
+  const std::u16string kKana = u"にほん";
+  const std::u16string kKanji = u"日本";
+  RunTestSequence(
+      OpenNtpAndWaitForPopupReady(kTab1), SetWebUICompositionText(kKana),
+      InAnyContext(WaitForWebUIInputValue(base::UTF16ToUTF8(kKana))),
+      WaitForVerbatimMatch(kPopupWebView, kDefaultMatchSuggestion,
+                           base::UTF16ToUTF8(kKana)),
+      WaitForOmniboxText(kKana), SetWebUICompositionText(kKanji),
+      InAnyContext(WaitForWebUIInputValue(base::UTF16ToUTF8(kKanji))),
+      WaitForVerbatimMatch(kPopupWebView, kDefaultMatchSuggestion,
+                           base::UTF16ToUTF8(kKanji)),
+      WaitForOmniboxText(kKanji), CommitWebUIComposition(kKanji),
+      InAnyContext(CheckWebUIInputSelection(2, 2)),
+      InAnyContext(WaitForWebUIInputValue(base::UTF16ToUTF8(kKanji))),
+      WaitForVerbatimMatch(kPopupWebView, kDefaultMatchSuggestion,
+                           base::UTF16ToUTF8(kKanji)),
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_RETURN, ui::EF_NONE)
+                       .SetMustRemainVisible(false)),
+      WaitForGoogleSearch(kTab1, {{"q", base::UTF16ToUTF8(kKanji)}}));
+}
+
+// Verifies that accented Latin and Devanagari (Hindi) text, which keyboard
+// layouts enter without composing, is shown in the WebUI input and its
+// suggestions, and is searched for unchanged.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       NonAsciiTextIsShownAndSearched) {
+  const std::u16string kGerman = u"Grüße";
+  // "Namaste", with a virama and a dependent vowel sign, which combine with
+  // the letters before them.
+  const std::u16string kHindi = u"नमस्ते";
+  const std::u16string kText = kGerman + u" " + kHindi;
+  RunTestSequence(
+      OpenNtpAndWaitForPopupReady(kTab1), CommitWebUIComposition(kGerman),
+      InAnyContext(WaitForWebUIInputValue(base::UTF16ToUTF8(kGerman))),
+      WaitForVerbatimMatch(kPopupWebView, kDefaultMatchSuggestion,
+                           base::UTF16ToUTF8(kGerman)),
+      WaitForOmniboxText(kGerman), CommitWebUIComposition(u" " + kHindi),
+      InAnyContext(WaitForWebUIInputValue(base::UTF16ToUTF8(kText))),
+      WaitForVerbatimMatch(kPopupWebView, kDefaultMatchSuggestion,
+                           base::UTF16ToUTF8(kText)),
+      WaitForOmniboxText(kText), InAnyContext(CheckWebUIInputSelection(12, 12)),
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_RETURN, ui::EF_NONE)
+                       .SetMustRemainVisible(false)),
+      WaitForGoogleSearch(kTab1, {{"q", base::UTF16ToUTF8(kText)}}));
+}
+
+// Verifies that, like the Views omnibox, the WebUI input lays out a query in
+// the direction of its text, but a URL left-to-right whatever its text, and
+// aligns both to the UI's leading edge. The arrow keys move the caret in the
+// direction of the text's layout.
+//
+// TODO(crbug.com/499819853): Also move the caret within the right-to-left host
+// of the URL once Blink moves the caret visually there, like the Views omnibox
+// does. Until then, Blink moves it logically, in the line's direction.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       BidiTextLayoutAndCaretMovement) {
+  // "Marhaba" ("hello") in Arabic.
+  const std::u16string kArabic = u"\u0645\u0631\u062D\u0628\u0627";
+  const std::u16string kUrl = kArabic + u".com";
+  auto press_arrow_key = [this](ui::KeyboardCode key, int expected_caret) {
+    return Steps(
+        InAnyContext(SendKeyPress(kPopupWebView, key, ui::EF_NONE)),
+        InAnyContext(CheckWebUIInputSelection(expected_caret, expected_caret)));
+  };
+  RunTestSequence(
+      OpenNtpAndWaitForPopupReady(kTab1), CommitWebUIComposition(kArabic),
+      InAnyContext(WaitForWebUIInputValue(base::UTF16ToUTF8(kArabic))),
+      WaitForVerbatimMatch(kPopupWebView, kDefaultMatchSuggestion,
+                           base::UTF16ToUTF8(kArabic)),
+      // The query is laid out right-to-left, but aligned to the left.
+      WaitForJsConditionAt(kPopupWebView, kWebUIInput,
+                           "(el) => el && el.dir === 'auto' && "
+                           "el.matches(':dir(rtl)') && "
+                           "getComputedStyle(el).textAlign === 'left'"),
+      // The caret is at the end of the text, on its left. Right moves it back
+      // through the text and Left moves it forward.
+      InAnyContext(CheckWebUIInputSelection(5, 5)),
+      press_arrow_key(ui::VKEY_RIGHT, 4), press_arrow_key(ui::VKEY_RIGHT, 3),
+      press_arrow_key(ui::VKEY_LEFT, 4),
+      // Replace the query with a URL whose host is right-to-left.
+      SelectAllWebUIInput(), CommitWebUIComposition(kUrl),
+      InAnyContext(WaitForWebUIInputValue(base::UTF16ToUTF8(kUrl))),
+      // The URL is laid out left-to-right, though its first character would
+      // lay out a query right-to-left.
+      WaitForJsConditionAt(kPopupWebView, kWebUIInput,
+                           "(el) => el && el.dir === 'ltr' && "
+                           "el.matches(':dir(ltr)') && "
+                           "getComputedStyle(el).textAlign === 'left'"),
+      // The end of the URL is the end of its TLD, on the right. Left moves the
+      // caret back through the TLD.
+      PressWebUIHomeOrEndKey(/*to_start=*/false),
+      InAnyContext(CheckWebUIInputSelection(9, 9)),
+      press_arrow_key(ui::VKEY_LEFT, 8), press_arrow_key(ui::VKEY_LEFT, 7));
+}
+
+// Runs the Full WebUI omnibox tests with a right-to-left UI.
+class FullWebUIOmniboxRtlInteractiveTest
+    : public FullWebUIOmniboxInteractiveTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    FullWebUIOmniboxInteractiveTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitchASCII(switches::kForceUIDirection,
+                                    switches::kForceDirectionRTL);
+  }
+};
+
+// Verifies that, like the Views omnibox, the WebUI input aligns text to the
+// right in a right-to-left UI, whatever the text's direction, and that the
+// arrow keys move the caret through left-to-right text in its direction.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxRtlInteractiveTest,
+                       TextAlignsToUiLeadingEdge) {
+  const DeepQuery kWebUIInputMirror = {"omnibox-full-app",
+                                       "omnibox-popup-searchbox",
+                                       "cr-searchbox-input", "#mirror"};
+  // "Marhaba" ("hello") in Arabic.
+  const std::u16string kArabic = u"\u0645\u0631\u062D\u0628\u0627";
+  RunTestSequence(
+      OpenNtpAndWaitForPopupReady(kTab1),
+      WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
+                           "(el) => el && el.matches(':dir(rtl)')"),
+      CommitWebUIComposition(u"example.com"),
+      InAnyContext(WaitForWebUIInputValue("example.com")),
+      // The URL is laid out left-to-right, but aligned to the right, both by
+      // the input, which draws the caret and the selection, and by its
+      // mirror, which draws the text.
+      WaitForJsConditionAt(kPopupWebView, kWebUIInput,
+                           "(el) => el && el.matches(':dir(ltr)') && "
+                           "getComputedStyle(el).textAlign === 'right'"),
+      WaitForJsConditionAt(kPopupWebView, kWebUIInputMirror,
+                           "(el) => el && el.matches(':dir(ltr)') && "
+                           "getComputedStyle(el).textAlign === 'right'"),
+      // Left moves the caret back through the text.
+      InAnyContext(CheckWebUIInputSelection(11, 11)),
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_LEFT, ui::EF_NONE)),
+      InAnyContext(CheckWebUIInputSelection(10, 10)),
+      // A right-to-left query is aligned to the right too.
+      SelectAllWebUIInput(), CommitWebUIComposition(kArabic),
+      InAnyContext(WaitForWebUIInputValue(base::UTF16ToUTF8(kArabic))),
+      WaitForJsConditionAt(kPopupWebView, kWebUIInput,
+                           "(el) => el && el.matches(':dir(rtl)') && "
+                           "getComputedStyle(el).textAlign === 'right'"),
+      WaitForJsConditionAt(kPopupWebView, kWebUIInputMirror,
+                           "(el) => el && el.matches(':dir(rtl)') && "
+                           "getComputedStyle(el).textAlign === 'right'"));
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         FullWebUIOmniboxRtlInteractiveTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbarEnabled"
+                                             : "WebUIToolbarDisabled";
+                         });
 
 // Verifies that the WebUI input expects URLs, like the Views omnibox.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest, WebUIInputExpectsUrls) {
