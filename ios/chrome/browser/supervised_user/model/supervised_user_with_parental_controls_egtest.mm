@@ -178,6 +178,14 @@ static const char* kInterstitialWaitingContent = "Waiting for permission";
   // modify them.
   [ChromeEarlGreyUI tapClearBrowsingDataMenuButton:
                         chrome_test_util::ClearBrowsingDataButton()];
+  // Wait for the deletion to finish, as the Quick Delete sheet covers the
+  // settings "Done" button until it is dismissed.
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:chrome_test_util::
+                                                 ClearBrowsingDataView()
+                                     timeout:
+                                         base::test::ios::
+                                             kWaitForClearBrowsingDataTimeout];
   [[EarlGrey selectElementWithMatcher:chrome_test_util::SettingsDoneButton()]
       performAction:grey_tap()];
 }
@@ -701,9 +709,10 @@ static const char* kInterstitialWaitingContent = "Waiting for permission";
       waitForSufficientlyVisibleElementWithMatcher:
           grey_accessibilityID(kParentAccessViewAccessibilityIdentifier)];
 
-  // Tap outside to dimiss the bottom sheet.
-  [[EarlGrey selectElementWithMatcher:grey_keyWindow()]
-      performAction:grey_tap()];
+  // Tap outside to dismiss the bottom sheet.
+  [ChromeEarlGreyUI
+      tapOutsideElementWithMatcher:
+          grey_accessibilityID(kParentAccessViewAccessibilityIdentifier)];
   [ChromeEarlGrey
       waitForUIElementToDisappearWithMatcher:
           grey_accessibilityID(kParentAccessViewAccessibilityIdentifier)];
