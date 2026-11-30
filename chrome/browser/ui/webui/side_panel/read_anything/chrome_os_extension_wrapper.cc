@@ -8,6 +8,7 @@
 #include "ash/constants/ash_extension_constants.h"
 #include "ash/public/cpp/session/session_controller.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/service_worker_external_request_timeout_type.h"
 #include "extensions/browser/lazy_context_id.h"
 #include "extensions/browser/lazy_context_task_queue.h"
 #include "extensions/browser/process_manager.h"

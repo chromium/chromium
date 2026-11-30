@@ -9,6 +9,7 @@
 
 #include "base/no_destructor.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "content/public/browser/service_worker_external_request_timeout_type.h"
 #include "content/public/common/child_process_id.h"
 #include "extensions/browser/process_manager.h"
 #include "extensions/browser/process_manager_factory.h"

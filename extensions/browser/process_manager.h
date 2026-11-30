@@ -13,9 +13,8 @@
 #include <utility>
 #include <vector>
 
-#include "base/functional/callback.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/scoped_multi_source_observation.h"
@@ -24,8 +23,6 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "content/public/browser/devtools_agent_host_observer.h"
 #include "content/public/browser/render_process_host_observer.h"
-#include "content/public/browser/service_worker_external_request_result.h"
-#include "content/public/browser/service_worker_external_request_timeout_type.h"
 #include "content/public/common/child_process_id.h"
 #include "extensions/browser/activity.h"
 #include "extensions/browser/extension_host_observer.h"
@@ -41,6 +38,7 @@ class BrowserContext;
 class DevToolsAgentHost;
 class RenderFrameHost;
 class WebContents;
+enum class ServiceWorkerExternalRequestTimeoutType;
 }  // namespace content
 
 namespace extensions {
