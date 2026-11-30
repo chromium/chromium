@@ -144,7 +144,7 @@ message GetHintsResponse {
 // OptimizationType enum at http://shortn/_t8G1sv8yAS (Google-internal link).
 // Additionally, these values must be synchronized with the OptimizationType
 // enum in enums.xml and optimization/histograms.xml for metric recording.
-// Next ID: 137
+// Next ID: 138
 enum OptimizationType {
   // Values for obsolete optimizations.
   reserved 11, 12, 16, 29, 32, 66, 68, 72, 73, 89, 94, 95, 96, 101;
@@ -439,6 +439,9 @@ enum OptimizationType {
   // for Dictation page context extraction. The verdict is carried in
   // DictationMetadata.
   DICTATION_ELIGIBLE = 136;
+  // This optimization provides information about merchant hosts on which Web
+  // Payments checkout telemetry should run.
+  WEB_PAYMENTS_TELEMETRY_ALLOWLIST = 137;
 }
 
 // Presents semantics for how page load URLs should be matched.

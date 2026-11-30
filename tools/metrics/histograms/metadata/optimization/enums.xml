@@ -914,6 +914,7 @@ chromium-metrics-reviews@google.com.
   <int value="134" label="PAYMENT_QR_CODE_MERCHANT_URL_REGEX_ALLOWLIST"/>
   <int value="135" label="QUICK_ANSWERS"/>
   <int value="136" label="DICTATION_ELIGIBLE"/>
+  <int value="137" label="WEB_PAYMENTS_TELEMETRY_ALLOWLIST"/>
 </enum>
 
 <enum name="PageContentAnnotationsStorageStatus">

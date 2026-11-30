@@ -261,6 +261,8 @@ std::string_view GetStringNameForOptimizationType(
       return "QuickAnswers";
     case proto::OptimizationType::DICTATION_ELIGIBLE:
       return "DictationEligible";
+    case proto::OptimizationType::WEB_PAYMENTS_TELEMETRY_ALLOWLIST:
+      return "WebPaymentsTelemetryAllowlist";
   }
 
   // The returned string is used to record histograms for the optimization type.

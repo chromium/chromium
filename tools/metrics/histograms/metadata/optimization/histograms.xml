@@ -664,6 +664,9 @@ chromium-metrics-reviews@google.com.
   <variant name="WalletablePassDetectionTransitTicketAllowlist"
       summary="This optimization provides information about whether a URL is
                eligible for walletable transit ticket pass detection."/>
+  <variant name="WebPaymentsTelemetryAllowlist"
+      summary="This optimization provides information about merchant hosts on
+               which Web Payments checkout telemetry should run."/>
 </variants>
 
 <variants name="PageContentAnnotationsStorageType">
