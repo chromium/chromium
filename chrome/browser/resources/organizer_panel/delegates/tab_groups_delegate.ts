@@ -17,7 +17,7 @@ import {Action, SectionId} from '../organizer_panel.mojom-webui.js';
 import type {BrowserProxy, TabGroup} from '../tab_groups.mojom-webui.js';
 import {browserProxyFactory} from '../tab_groups.mojom-webui.js';
 
-import {getCompactZeroState, removeListeners} from './tab_delegate_utils.js';
+import {compareTimeDescending, getCompactZeroState, removeListeners} from './tab_delegate_utils.js';
 
 export class TabGroupsDelegate implements
     OrganizerListSectionDelegate<TabGroup> {
@@ -126,6 +126,7 @@ export class TabGroupsDelegate implements
       tabGroup,
       ...this.tabGroups_.filter(g => g.id !== tabGroup.id),
     ];
+    this.sortTabGroups_();
     this.notifyClient_();
   }
 
@@ -138,8 +139,15 @@ export class TabGroupsDelegate implements
     const index = this.tabGroups_.findIndex(g => g.id === tabGroup.id);
     if (index !== -1) {
       this.tabGroups_[index] = tabGroup;
+      this.sortTabGroups_();
       this.notifyClient_();
     }
+  }
+
+  // Matches the order returned by getTabGroups().
+  private sortTabGroups_() {
+    this.tabGroups_.sort(
+        (a, b) => compareTimeDescending(a.lastActiveTime, b.lastActiveTime));
   }
 
   private tabGroupToSectionItem_(group: TabGroup):

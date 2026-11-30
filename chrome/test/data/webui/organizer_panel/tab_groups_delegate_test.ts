@@ -36,6 +36,7 @@ suite('TabGroupsDelegateTest', () => {
       title: 'Sample Group 1',
       isOpen: true,
       lastActiveElapsedText: '10m ago',
+      lastActiveTime: {internalValue: 30n},
     },
     {
       id: '2',
@@ -43,6 +44,7 @@ suite('TabGroupsDelegateTest', () => {
       title: 'Sample Group 2',
       isOpen: false,
       lastActiveElapsedText: '1h ago',
+      lastActiveTime: {internalValue: 20n},
     },
     {
       id: '3',
@@ -50,6 +52,7 @@ suite('TabGroupsDelegateTest', () => {
       title: 'Sample Group 3',
       isOpen: true,
       lastActiveElapsedText: '',
+      lastActiveTime: {internalValue: 10n},
     },
   ];
 
@@ -143,7 +146,7 @@ suite('TabGroupsDelegateTest', () => {
     assertEquals(sampleGroups[1]!.id, mockHandler.getArgs('openTabGroup')[0]);
   });
 
-  test('adds tab group to the top of the list', async () => {
+  test('adds most recently active tab group to the top', async () => {
     const client = new TestClient();
     delegate.init(client);
 
@@ -155,6 +158,7 @@ suite('TabGroupsDelegateTest', () => {
       title: 'Sample Group 4',
       isOpen: true,
       lastActiveElapsedText: 'just now',
+      lastActiveTime: {internalValue: 40n},
     };
 
     remotePage.tabGroupAdded(newGroup);
@@ -167,6 +171,52 @@ suite('TabGroupsDelegateTest', () => {
     assertEquals('Sample Group 1', client.items[1]!.title[0]);
     assertEquals('Sample Group 2', client.items[2]!.title[0]);
     assertEquals('Sample Group 3', client.items[3]!.title[0]);
+  });
+
+  test('adds tab group in last active time order', async () => {
+    const client = new TestClient();
+    delegate.init(client);
+
+    await delegate.getItems();
+
+    remotePage.tabGroupAdded({
+      id: '4',
+      color: Color.kYellow,
+      title: 'Sample Group 4',
+      isOpen: false,
+      lastActiveElapsedText: '2h ago',
+      lastActiveTime: {internalValue: 15n},
+    });
+    await microtasksFinished();
+
+    assertDeepEquals(
+        [
+          'Sample Group 1',
+          'Sample Group 2',
+          'Sample Group 4',
+          'Sample Group 3',
+        ],
+        client.items.map(item => item.title[0]));
+
+    remotePage.tabGroupAdded({
+      id: '5',
+      color: Color.kPink,
+      title: 'Sample Group 5',
+      isOpen: true,
+      lastActiveElapsedText: '5m ago',
+      lastActiveTime: {internalValue: 35n},
+    });
+    await microtasksFinished();
+
+    assertDeepEquals(
+        [
+          'Sample Group 5',
+          'Sample Group 1',
+          'Sample Group 2',
+          'Sample Group 4',
+          'Sample Group 3',
+        ],
+        client.items.map(item => item.title[0]));
   });
 
   test('removes tab group from list', async () => {
@@ -183,7 +233,7 @@ suite('TabGroupsDelegateTest', () => {
     assertEquals('Sample Group 3', client.items[1]!.title[0]);
   });
 
-  test('updates tab group without changing order', async () => {
+  test('updates tab group in place when order is unchanged', async () => {
     const client = new TestClient();
     delegate.init(client);
 
@@ -195,6 +245,7 @@ suite('TabGroupsDelegateTest', () => {
       title: 'Updated Group 2',
       isOpen: true,
       lastActiveElapsedText: '5m ago',
+      lastActiveTime: {internalValue: 20n},
     };
 
     remotePage.tabGroupUpdated(updatedGroup);
@@ -216,6 +267,36 @@ suite('TabGroupsDelegateTest', () => {
     assertTrue(!!dot);
     assertEquals(Color.kCyan, dot.color);
     assertTrue(dot.filled);
+  });
+
+  test('reorders tab groups when last active time changes', async () => {
+    const client = new TestClient();
+    delegate.init(client);
+
+    await delegate.getItems();
+
+    remotePage.tabGroupUpdated({
+      ...sampleGroups[2]!,
+      lastActiveElapsedText: 'just now',
+      lastActiveTime: {internalValue: 40n},
+    });
+    await microtasksFinished();
+
+    assertDeepEquals(
+        ['Sample Group 3', 'Sample Group 1', 'Sample Group 2'],
+        client.items.map(item => item.title[0]));
+    assertDeepEquals(
+        [{text: 'just now', matchable: false}], client.items[0]!.description);
+
+    remotePage.tabGroupUpdated({
+      ...sampleGroups[0]!,
+      lastActiveTime: {internalValue: 5n},
+    });
+    await microtasksFinished();
+
+    assertDeepEquals(
+        ['Sample Group 3', 'Sample Group 2', 'Sample Group 1'],
+        client.items.map(item => item.title[0]));
   });
 
   test('calls showContextMenu on action button click', async () => {
@@ -291,6 +372,7 @@ suite('TabGroupsDelegateTest', () => {
               title: '',
               isOpen: true,
               lastActiveElapsedText: '5m ago',
+              lastActiveTime: {internalValue: 2n},
             },
             {
               id: 'saved-untitled',
@@ -298,6 +380,7 @@ suite('TabGroupsDelegateTest', () => {
               title: '   ',
               isOpen: false,
               lastActiveElapsedText: '',
+              lastActiveTime: {internalValue: 1n},
             },
           ],
         }));
