@@ -96,9 +96,8 @@ class ProfileTypeChoiceUIPixelTest
     observer.StartWatchingNewWebContents();
 
     profile_picker_view_ = new ProfileManagementStepTestView(
-        ProfilePicker::Params::ForTesting(
-            ProfilePicker::EntryPoint::kProfileMenuAddNewProfile,
-            browser()->GetProfile()->GetPath()),
+        ProfilePicker::Params::FromEntryPoint(
+            ProfilePicker::EntryPoint::kProfileMenuAddNewProfile),
         ProfileManagementFlowController::Step::kProfilePicker,
         /*step_controller_factory=*/
         base::BindLambdaForTesting(

@@ -481,9 +481,8 @@ class ProfilePickerUIPixelTest
     ProfilePicker::Params params =
         is_glic_version
             ? ProfilePicker::Params::ForGlicManager(base::DoNothing())
-            : ProfilePicker::Params::ForTesting(
-                  ProfilePicker::EntryPoint::kOnStartup,
-                  browser()->GetProfile()->GetPath());
+            : ProfilePicker::Params::FromEntryPoint(
+                  ProfilePicker::EntryPoint::kOnStartup);
 
     if (!GetParam().is_profile_picker_first_run) {
       ProfilePicker::Show(ProfilePicker::Params::FromEntryPoint(

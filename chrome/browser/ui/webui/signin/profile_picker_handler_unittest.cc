@@ -770,8 +770,8 @@ TEST_F(ProfilePickerHandlerTest,
   web_ui()->HandleReceivedMessage("confirmProfileSwitch", omitted_args);
   EXPECT_TRUE(web_ui()->call_data().empty());
 
-  // When `ProfilePicker` is not open (e.g. `chrome://profile-picker` loaded in
-  // a regular tab), confirming a switch to a locked profile is a safe no-op.
+  // When `ProfilePicker` is not open, confirming a switch to a locked profile
+  // is a safe no-op.
   ASSERT_FALSE(ProfilePicker::IsOpen());
   base::ListValue args;
   args.Append(base::FilePathToValue(entry->GetPath()));

@@ -165,8 +165,10 @@
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "components/web_modal/web_contents_modal_dialog_manager_delegate.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
+#include "content/public/common/page_type.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/network_connection_change_simulator.h"
@@ -768,6 +770,62 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerViewBrowserTest,
   WaitForLoadStop(bad_target_url, web_contents());
   EXPECT_TRUE(navigation_finished_future.IsReady());
 }
+
+enum class NonSystemBrowserType {
+  kRegular,
+  kIncognito,
+  kGuest,
+};
+
+// Verifies that chrome://profile-picker cannot be loaded in non-System browser
+// tabs (regular, Incognito, or Guest).
+class ProfilePickerBlockedInBrowserTabTest
+    : public ProfilePickerViewBrowserTest,
+      public testing::WithParamInterface<NonSystemBrowserType> {
+ protected:
+  BrowserWindowInterface* GetTargetBrowser() {
+    switch (GetParam()) {
+      case NonSystemBrowserType::kRegular:
+        return browser();
+      case NonSystemBrowserType::kIncognito:
+        return CreateIncognitoBrowser();
+      case NonSystemBrowserType::kGuest:
+        return CreateGuestBrowser();
+    }
+  }
+};
+
+IN_PROC_BROWSER_TEST_P(ProfilePickerBlockedInBrowserTabTest, Blocked) {
+  BrowserWindowInterface* target_browser = GetTargetBrowser();
+  ProfilePickerUIConfig config;
+  EXPECT_FALSE(config.IsWebUIEnabled(target_browser->GetProfile()));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      target_browser, GURL(chrome::kChromeUIProfilePickerUrl)));
+  content::WebContents* contents =
+      target_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(contents);
+  EXPECT_EQ(contents->GetController().GetLastCommittedEntry()->GetPageType(),
+            content::PAGE_TYPE_ERROR);
+  EXPECT_EQ(contents->GetWebUI(), nullptr);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    ProfilePickerBlockedInBrowserTabTest,
+    testing::Values(NonSystemBrowserType::kRegular,
+                    NonSystemBrowserType::kIncognito,
+                    NonSystemBrowserType::kGuest),
+    [](const testing::TestParamInfo<NonSystemBrowserType>& info) {
+      switch (info.param) {
+        case NonSystemBrowserType::kRegular:
+          return "Regular";
+        case NonSystemBrowserType::kIncognito:
+          return "Incognito";
+        case NonSystemBrowserType::kGuest:
+          return "Guest";
+      }
+    });
 
 class ProfilePickerCreationFlowBrowserTest
     : public InteractiveFeaturePromoTestMixin<ProfilePickerTestBase> {
@@ -3214,30 +3272,6 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   EXPECT_EQ(nullptr, g_browser_process->profile_manager()
                          ->GetProfileAttributesStorage()
                          .GetProfileAttributesWithPath(other_path));
-}
-
-// Regression test for https://crbug.com/40934491
-IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
-                       DeleteProfileFromOwnTab) {
-  // Open the picker in a tab.
-  Profile* profile = browser()->GetProfile();
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIProfilePickerUrl)));
-
-  content::WebContents* contents =
-      browser()->GetTabStripModel()->GetActiveWebContents();
-  ProfilePickerHandler* handler = contents->GetWebUI()
-                                      ->GetController()
-                                      ->GetAs<ProfilePickerUI>()
-                                      ->GetProfilePickerHandlerForTesting();
-
-  // Simulate profile deletion from the picker.
-  ProfileDestructionWaiter waiter(profile);
-  base::ListValue args;
-  args.Append(base::FilePathToValue(profile->GetPath()));
-  handler->HandleGetProfileStatistics(args);
-  handler->HandleRemoveProfile(args);
-  waiter.Wait();
 }
 
 class SupervisedProfilePickerHideGuestModeTest

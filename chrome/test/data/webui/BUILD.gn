@@ -328,6 +328,15 @@ source_set("browser_tests") {
       "signin/profile_picker_browsertest.cc",
       "signin/signin_browsertest.cc",
     ]
+    deps += [
+      "//chrome/browser:browser_process",
+      "//chrome/browser/profiles:profile_manager",
+      "//chrome/browser/profiles:profile_test_util",
+      "//chrome/browser/ui/profiles",
+      "//chrome/browser/ui/profiles:test_support",
+      "//chrome/browser/ui/webui/signin:profile",
+      "//ui/views/controls/webview",
+    ]
 
     if (enable_dice_support) {
       sources += [

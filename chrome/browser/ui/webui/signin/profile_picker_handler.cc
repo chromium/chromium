@@ -798,15 +798,12 @@ void ProfilePickerHandler::HandleRemoveProfile(const base::ListValue& args) {
   // loading from disk (or if loading failed).
   gather_profile_statistics_weak_factory_.InvalidateWeakPtrs();
 
-  // Deleting the profile may delete `this` (see See
-  // https://crbug.com/40934491), if the profile picker was shown in a tab. Keep
-  // the `ScopedProfileKeepAlive` until the end of the function, to avoid the
-  // profile being unloaded and reloaded.
+  // Keep the `ScopedProfileKeepAlive` until the end of the function so the
+  // profile is not unloaded and reloaded while deletion starts.
   std::unique_ptr<ScopedProfileKeepAlive> profile_statistics_keep_alive =
       std::move(profile_statistics_keep_alive_);
   webui::DeleteProfileAtPath(*profile_path,
                              ProfileMetrics::DELETE_PROFILE_USER_MANAGER);
-  // Do not use `this` after this point, it may be deleted.
 }
 
 namespace {

@@ -4,7 +4,7 @@
 
 #include "chrome/browser/ui/webui/signin/profile_picker_ui.h"
 
-#include "base/check_deref.h"
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/strings/stringprintf.h"
@@ -39,10 +39,10 @@
 #include "components/policy/core/common/policy_service.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
-#include "components/regional_capabilities/regional_capabilities_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/strings/grit/components_strings.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui_data_source.h"
@@ -280,21 +280,18 @@ void AddResourcePaths(content::WebUIDataSource* html_source,
   html_source->AddResourcePath("picker_logo.svg", logo_resource_id);
 }
 
-bool IsInSearchEngineChoiceScreenRegion(Profile& profile) {
-  if (profile.IsSystemProfile()) {
-    return regional_capabilities::RegionalCapabilitiesServiceFactory::
-        IsInSearchEngineChoiceScreenRegionForSystemProfile(&profile);
-  }
-  return CHECK_DEREF(regional_capabilities::RegionalCapabilitiesServiceFactory::
-                         GetForProfile(&profile))
-      .IsInSearchEngineChoiceScreenRegion();
-}
-
 }  // namespace
+
+bool ProfilePickerUIConfig::IsWebUIEnabled(
+    content::BrowserContext* browser_context) {
+  Profile* profile = Profile::FromBrowserContext(browser_context);
+  return profile && profile->IsSystemProfile();
+}
 
 ProfilePickerUI::ProfilePickerUI(content::WebUI* web_ui)
     : TopChromeWebUIController(web_ui, /*enable_chrome_send=*/true) {
   Profile* profile = Profile::FromWebUI(web_ui);
+  CHECK(profile->IsSystemProfile());
   content::WebUIDataSource* html_source =
       content::WebUIDataSource::CreateAndAdd(
           profile, chrome::kChromeUIProfilePickerHost);
@@ -324,7 +321,8 @@ ProfilePickerUI::ProfilePickerUI(content::WebUI* web_ui)
 
   const bool is_first_run_desktop_refresh_enabled =
       switches::IsFirstRunDesktopRefreshEnabled(
-          IsInSearchEngineChoiceScreenRegion(CHECK_DEREF(profile)));
+          regional_capabilities::RegionalCapabilitiesServiceFactory::
+              IsInSearchEngineChoiceScreenRegionForSystemProfile(profile));
   // Add all resources.
   AddStrings(html_source, is_glic_version,
              is_first_run_desktop_refresh_enabled);

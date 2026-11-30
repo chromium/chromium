@@ -245,9 +245,8 @@ class DeviceSignalsDisclaimerProfilePickerPixelTest
     SignInWithAccount(AccountManagementStatus::kManaged);
 
     auto* view = new TestStepTestView(
-        ProfilePicker::Params::ForTesting(
-            ProfilePicker::EntryPoint::kOnStartupNoProfile,
-            browser()->GetProfile()->GetPath()),
+        ProfilePicker::Params::FromEntryPoint(
+            ProfilePicker::EntryPoint::kOnStartupNoProfile),
         ProfileManagementFlowController::Step::kDeviceSignalsDisclaimer,
         /*step_controller_factory=*/
         base::BindRepeating(

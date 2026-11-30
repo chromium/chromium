@@ -30,6 +30,10 @@ class ProfilePickerUIConfig
   ProfilePickerUIConfig()
       : DefaultWebUIConfig(content::kChromeUIScheme,
                            chrome::kChromeUIProfilePickerHost) {}
+
+  // content::WebUIConfig:
+  // Only enabled for the System profile hosted by the native Profile Picker.
+  bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
 };
 
 // The WebUI controller for chrome://profile-picker/.

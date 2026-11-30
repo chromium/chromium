@@ -260,7 +260,6 @@ base::span<const std::string_view> GetChromeUrlsForTest() {
       "chrome://apps",
       "chrome://browser-switch",
       "chrome://browser-switch/internals",
-      "chrome://profile-picker",
       "chrome://intro",
       "chrome://profile-customization/?debug",
       "chrome://signin-email-confirmation",
@@ -337,6 +336,11 @@ base::span<const std::string_view> GetUntestedChromeUrlsForTest() {
       "chrome://omnibox-everywhere.top-chrome",
       "chrome://omnibox-popup.top-chrome",
       "chrome://profile-customization",
+#if !BUILDFLAG(IS_CHROMEOS)
+      // Only enabled for the System profile, so it cannot be loaded in a
+      // regular browser tab.
+      "chrome://profile-picker",
+#endif
       "chrome://signin-dice-web-intercept.top-chrome",
       "chrome://signin-error",
       "chrome://skills",
