@@ -1080,6 +1080,47 @@ public class Fido2CredentialRequestRobolectricTest {
     }
 
     @Test
+    public void testImmediateGetCredential_passwordOnly_webauthnModeApp_fails() {
+        Mockito.when(mModeProviderMock.getWebauthnMode(any())).thenReturn(WebauthnMode.APP);
+        Mockito.when(mModeProviderMock.getGlobalWebauthnMode()).thenReturn(WebauthnMode.NONE);
+        CredManSupportProvider.setupForTesting(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, TriState.TRUE);
+        // Main frame, so the request is not rejected by the subframe check.
+        doReturn(mFrameHost).when(mFrameHost).getMainFrame();
+        GetCredentialOptions options = new GetCredentialOptions();
+        options.publicKey = null;
+        options.password = true;
+        options.mediation = Mediation.IMMEDIATE;
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(options, mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.NOT_ALLOWED_ERROR));
+        verifyNoInteractions(mCredManHelperMock);
+    }
+
+    @Test
+    public void testImmediateGetCredential_withPassword_webauthnModeApp_passwordDisabled() {
+        setGetCredentialRequestOptions(/* hasAllowList= */ false);
+        mRequestOptions.mediation = Mediation.IMMEDIATE;
+        mRequestOptions.password = true;
+        Mockito.when(mModeProviderMock.getWebauthnMode(any())).thenReturn(WebauthnMode.APP);
+        Mockito.when(mModeProviderMock.getGlobalWebauthnMode()).thenReturn(WebauthnMode.NONE);
+        CredManSupportProvider.setupForTesting(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, TriState.TRUE);
+        // Main frame, so passwords are not dropped by the subframe check.
+        doReturn(mFrameHost).when(mFrameHost).getMainFrame();
+
+        handleGetCredentialRequest();
+
+        // The request proceeds for passkeys only.
+        ArgumentCaptor<GetCredentialOptions> optionsCaptor =
+                ArgumentCaptor.forClass(GetCredentialOptions.class);
+        verify(mCredManHelperMock)
+                .startGetRequest(optionsCaptor.capture(), any(), any(), any(), anyBoolean());
+        assertThat(optionsCaptor.getValue().password).isFalse();
+    }
+
+    @Test
     public void testGetAssertionOutcomeCodeFromFidoError() {
         final String prefix = "[12345] ";
         // Pass null for cases where the error message is not used by the mapping logic,

@@ -507,6 +507,17 @@ public class Fido2CredentialRequest implements WebauthnBrowserBridge.Provider {
             return;
         }
 
+        if (is(mAuthenticationContextProvider.getWebContents(), WebauthnMode.APP)) {
+            // In app mode, Credential Manager returns passwords saved for the embedding app rather
+            // than for the calling origin, so they must not be exposed to arbitrary web content.
+            logError(TAG, "Password-only immediate mediation requests are not allowed in app mode");
+            returnErrorAndResetCallback(
+                    AuthenticatorStatus.NOT_ALLOWED_ERROR,
+                    /* response= */ null,
+                    /* credentialRequestResult= */ null);
+            return;
+        }
+
         final String originString = convertOriginToString(origin);
         if (!isChrome(mAuthenticationContextProvider.getWebContents())) {
             if (CredManSupportProvider.getCredManSupportForWebView() == CredManSupport.DISABLED) {
@@ -616,6 +627,15 @@ public class Fido2CredentialRequest implements WebauthnBrowserBridge.Provider {
                 log(
                         TAG,
                         "Immediate Get request in an iframe cannot access passwords. Only passkeys"
+                                + " will be available.");
+                options.password = false;
+            }
+            if (options.password && is(webContents, WebauthnMode.APP)) {
+                // In app mode, Credential Manager returns passwords saved for the embedding app
+                // rather than for the calling origin, so only passkeys are made available.
+                log(
+                        TAG,
+                        "Immediate Get request in app mode cannot access passwords. Only passkeys"
                                 + " will be available.");
                 options.password = false;
             }
