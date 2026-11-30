@@ -38,6 +38,7 @@
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/proto/features/example_for_testing.pb.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
+#include "mojo/public/cpp/base/proto_wrapper.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "services/on_device_model/public/cpp/features.h"
 #include "services/on_device_model/public/cpp/test_support/fake_service.h"
@@ -87,7 +88,7 @@ TEST_F(ManifestBrokerStateTest, CreateSessionFailedOnDeviceIncapable) {
       "OptimizationGuide.OnDeviceModel.ManifestBrokerInstantiated", true, 1);
   EXPECT_TRUE(fake_.launcher().did_launch_service());
   // Service should idle-out again after the performance class check.
-  EXPECT_TRUE(base::test::RunUntil(
+  ASSERT_TRUE(base::test::RunUntil(
       [&]() { return !fake_.launcher().is_service_running(); }));
 }
 
@@ -141,7 +142,7 @@ TEST_F(ManifestBrokerStateTest, TestAvailabilityObserver) {
   fake_.state().AddOnDeviceModelAvailabilityChangeObserver(
       mojom::OnDeviceFeature::kTest, &obs);
   fake_.client().RequestAssetsFor("test");
-  EXPECT_TRUE(base::test::RunUntil([&]() {
+  ASSERT_TRUE(base::test::RunUntil([&]() {
     return obs.reason_ == OnDeviceModelEligibilityReason::kSuccess;
   }));
 }
@@ -245,7 +246,7 @@ TEST_F(ManifestBrokerStateTest, UninstallModels) {
   fake_.state().UninstallModels();
 
   EXPECT_TRUE(fake_.component_state().WaitForUninstall("model_A_key"));
-  EXPECT_TRUE(base::test::RunUntil([&]() {
+  ASSERT_TRUE(base::test::RunUntil([&]() {
     return fake_.client().GetSubscriber("test").unavailable_reason() ==
            mojom::ModelUnavailableReason::kPendingUsage;
   }));
@@ -274,7 +275,7 @@ TEST_F(ManifestBrokerStateTest, SetUseCaseRequested) {
   fake_.state().SetUseCaseRequested("test", false);
 
   EXPECT_TRUE(fake_.component_state().WaitForUninstall("model_A_key"));
-  EXPECT_TRUE(base::test::RunUntil([&]() {
+  ASSERT_TRUE(base::test::RunUntil([&]() {
     return fake_.client().GetSubscriber("test").unavailable_reason() ==
            mojom::ModelUnavailableReason::kPendingUsage;
   }));
@@ -301,7 +302,7 @@ TEST_F(ManifestBrokerStateTest, SetUseCaseRequestedFalseBeforeManifestLoaded) {
   // manager initializes.
   fake_.client().GetSubscriber("test");
   EXPECT_TRUE(fake_.component_state().WaitForUninstall("model_A_key"));
-  EXPECT_TRUE(base::test::RunUntil([&]() {
+  ASSERT_TRUE(base::test::RunUntil([&]() {
     return fake_.client().GetSubscriber("test").unavailable_reason() ==
            mojom::ModelUnavailableReason::kPendingUsage;
   }));
@@ -320,7 +321,7 @@ TEST_F(ManifestBrokerStateTest, UninstallCapabilityBeforeManifestLoaded) {
 
   EXPECT_TRUE(
       fake_.component_state().WaitForUninstall("gemma4_component_key"));
-  EXPECT_TRUE(base::test::RunUntil([&]() {
+  ASSERT_TRUE(base::test::RunUntil([&]() {
     return fake_.client().GetSubscriber("test").unavailable_reason() ==
            mojom::ModelUnavailableReason::kPendingUsage;
   }));
@@ -416,7 +417,7 @@ TEST_F(ManifestBrokerStateTest,
       "speech_recognition_small_expert_model_component_key"));
   EXPECT_FALSE(fake_.component_state().WasUninstallRequested("polisher_key"));
 
-  EXPECT_TRUE(base::test::RunUntil([&]() {
+  ASSERT_TRUE(base::test::RunUntil([&]() {
     return fake_.client().GetSubscriber("test").unavailable_reason() ==
            mojom::ModelUnavailableReason::kPendingUsage;
   }));
@@ -439,7 +440,7 @@ TEST_F(ManifestBrokerStateTest,
   EXPECT_TRUE(fake_.component_state().WaitForUninstall("polisher_key"));
   EXPECT_FALSE(fake_.component_state().WasUninstallRequested(
       "summarizer_small_expert_model_component_key"));
-  EXPECT_TRUE(base::test::RunUntil([&]() {
+  ASSERT_TRUE(base::test::RunUntil([&]() {
     return fake_.client()
                .GetSubscriber("speech_recognition_small_expert_model")
                .unavailable_reason() ==
@@ -467,7 +468,7 @@ TEST_F(ManifestBrokerStateTest,
   fake_.state().AddOnDeviceModelAvailabilityChangeObserver(
       mojom::OnDeviceFeature::kTest, &obs);
   fake_.client().RequestAssetsFor("test");
-  EXPECT_TRUE(base::test::RunUntil([&]() {
+  ASSERT_TRUE(base::test::RunUntil([&]() {
     return obs.reason_ == OnDeviceModelEligibilityReason::kSuccess;
   }));
 
@@ -476,7 +477,7 @@ TEST_F(ManifestBrokerStateTest,
   task_environment_.FastForwardBy(base::Seconds(11));
   // Request a different use case to trigger a fresh disk space evaluation.
   fake_.client().RequestAssetsFor("compose");
-  EXPECT_TRUE(base::test::RunUntil([&]() {
+  ASSERT_TRUE(base::test::RunUntil([&]() {
     return obs.reason_ ==
            OnDeviceModelEligibilityReason::kInsufficientDiskSpaceForCaches;
   }));
@@ -496,7 +497,7 @@ TEST_F(ManifestBrokerStateTest,
   fake_.state().AddOnDeviceModelAvailabilityChangeObserver(
       mojom::OnDeviceFeature::kTest, &obs);
   fake_.client().RequestAssetsFor("test");
-  EXPECT_TRUE(base::test::RunUntil([&]() {
+  ASSERT_TRUE(base::test::RunUntil([&]() {
     return obs.reason_ == OnDeviceModelEligibilityReason::kSuccess;
   }));
 

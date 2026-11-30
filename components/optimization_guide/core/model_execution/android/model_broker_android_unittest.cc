@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 #include "base/callback_list.h"
@@ -21,6 +22,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "components/optimization_guide/core/model_execution/android/android_manifest.h"
 #include "components/optimization_guide/core/model_execution/configs/summarize_solution_config.h"
@@ -43,7 +45,9 @@
 #include "components/optimization_guide/proto/model_execution.pb.h"
 #include "components/optimization_guide/proto/on_device_model_execution_config.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom-shared.h"
+#include "mojo/public/cpp/base/proto_wrapper.h"
 #include "services/on_device_model/android/model_downloader_android.h"
+#include "services/on_device_model/on_device_model_mojom_impl.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace optimization_guide {
@@ -148,6 +152,8 @@ class ModelBrokerAndroidTest : public testing::Test {
         MakeFeatureManifestAsset(mojom::OnDeviceFeature::kScamDetection));
   }
 
+  // Requests a session for `feature` and completes the pending model download.
+  // Returns the session, or null after adding a test failure if any step fails.
   std::unique_ptr<OnDeviceSession> DownloadModelAndCreateSession(
       ModelBrokerClient& client,
       mojom::OnDeviceFeature feature) {
@@ -157,12 +163,20 @@ class ModelBrokerAndroidTest : public testing::Test {
           return client.GetSubscriber(feature).unavailable_reason() ==
                  mojom::ModelUnavailableReason::kPendingAssets;
         })) {
-      // Callers assert the returned session validity.
+      ADD_FAILURE() << "Timed out waiting for kPendingAssets for " << feature;
       return nullptr;
     }
     fake_broker_.java_helper().TriggerDownloaderOnAvailable(spec_.name,
                                                             spec_.version);
-    return future.Take();
+    if (!future.Wait()) {
+      ADD_FAILURE() << "Timed out waiting for the session for " << feature;
+      return nullptr;
+    }
+    std::unique_ptr<OnDeviceSession> session = future.Take();
+    if (!session) {
+      ADD_FAILURE() << "Failed to create the session for " << feature;
+    }
+    return session;
   }
 
  protected:
@@ -714,7 +728,7 @@ TEST_F(ModelBrokerAndroidStatusCheckTest,
                                                           spec_.version);
 
   // The returned AICoreModelSpec makes the summarize solution available.
-  EXPECT_TRUE(base::test::RunUntil(
+  ASSERT_TRUE(base::test::RunUntil(
       [&]() { return !subscriber.unavailable_reason().has_value(); }));
 }
 

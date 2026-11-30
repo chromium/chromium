@@ -4,13 +4,21 @@
 
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
 
-#include "base/task/current_thread.h"
+#include <memory>
+#include <optional>
+
+#include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/fake_manifest_broker.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/scenario_builder.h"
+#include "components/optimization_guide/core/optimization_guide_logger.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom-shared.h"
+#include "mojo/public/cpp/base/proto_wrapper.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace optimization_guide {
@@ -174,7 +182,7 @@ TEST(ModelBrokerClientTest, PendingClient) {
   client.CreateSession(mojom::OnDeviceFeature::kTest, SessionConfigParams{},
                        future.GetCallback());
 
-  EXPECT_TRUE(base::test::RunUntil([&]() {
+  ASSERT_TRUE(base::test::RunUntil([&]() {
     return client.GetSubscriber(mojom::OnDeviceFeature::kTest)
                .unavailable_reason() ==
            mojom::ModelUnavailableReason::kPendingAssets;

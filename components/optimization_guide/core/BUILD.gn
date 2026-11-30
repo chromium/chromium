@@ -892,6 +892,7 @@ if (build_with_model_execution && !is_chrome_for_testing) {
       "//components/sync_preferences:test_support",
       "//components/update_client",
       "//components/version_info",
+      "//mojo/public/cpp/base:protobuf_support",
       "//mojo/public/cpp/test_support:test_utils",
       "//services/on_device_model/public/cpp",
       "//services/on_device_model/public/cpp/test_support",
@@ -908,6 +909,7 @@ if (build_with_model_execution && !is_chrome_for_testing) {
       ]
       deps += [
         ":manifest_provider",
+        "//services/on_device_model:on_device_model_service",
         "//services/on_device_model/android",
         "//services/on_device_model/android:test_support",
       ]
