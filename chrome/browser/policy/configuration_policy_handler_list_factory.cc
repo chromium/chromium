@@ -2590,6 +2590,11 @@ const SchemaValidatingPolicyToPreferenceMapEntry kSchemaValidatingPolicyMap[] =
     SCHEMA_ALLOW_UNKNOWN,
     SimpleSchemaValidatingPolicyHandler::RECOMMENDED_PROHIBITED,
     SimpleSchemaValidatingPolicyHandler::MANDATORY_ALLOWED },
+  { key::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls,
+    ash::prefs::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls,
+    SCHEMA_ALLOW_UNKNOWN_AND_INVALID_LIST_ENTRY,
+    SimpleSchemaValidatingPolicyHandler::RECOMMENDED_PROHIBITED,
+    SimpleSchemaValidatingPolicyHandler::MANDATORY_ALLOWED },
 #endif  // BUILDFLAG(IS_CHROMEOS)
   // Policies for ChromeOS - End.
 };

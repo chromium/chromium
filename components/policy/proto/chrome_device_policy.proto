@@ -2130,4 +2130,6 @@ message ChromeDeviceSettingsProto {
   optional IntegerPolicyProto DeviceOnlinePasswordMismatchBehavior = 1470;
   optional IntegerPolicyProto DeviceOsMigrationTargetDate = 1481;
   optional IntegerPolicyProto DeviceMaxUserProfiles = 1487;
+  optional StringPolicyProto
+      DeviceSystemNetworkRequestsAutoSelectCertificateForUrls = 1501;
 }

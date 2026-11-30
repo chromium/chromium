@@ -116,7 +116,17 @@ TEST_F(ContentSettingsPolicyProviderTest,
   base::ListValue pref_list;
   pref_list.Append(
       R"({"pattern":"https://[*.]example.com","filter":{"ISSUER":{"CN":"Test CA"}}})");
+  // Dict entries, non-dict `filter` values, invalid JSON, and non-strings are
+  // ignored by the JSON-string parser.
+  pref_list.Append(base::DictValue()
+                       .Set("pattern", "https://dict.other.test")
+                       .Set("filter", base::DictValue().Set(
+                                          "ISSUER", base::DictValue().Set(
+                                                        "CN", "Dict CA"))));
+  pref_list.Append(
+      R"({"pattern":"https://string-filter.other.test","filter":"{\"ISSUER\":{\"CN\":\"Bad\"}}"})");
   pref_list.Append("invalid-json");
+  pref_list.Append(123);
 
   OriginValueMap value_map;
   base::AutoLock auto_lock(value_map.GetLock());
@@ -133,8 +143,63 @@ TEST_F(ContentSettingsPolicyProviderTest,
   EXPECT_EQ("Test CA",
             *(*filters)[0].GetDict().FindStringByDottedPath("ISSUER.CN"));
 
+  EXPECT_FALSE(value_map.GetValue(
+      GURL("https://dict.other.test"), GURL("https://dict.other.test"),
+      ContentSettingsType::AUTO_SELECT_CERTIFICATE));
+  EXPECT_FALSE(
+      value_map.GetValue(GURL("https://string-filter.other.test"),
+                         GURL("https://string-filter.other.test"),
+                         ContentSettingsType::AUTO_SELECT_CERTIFICATE));
   EXPECT_FALSE(
       value_map.GetValue(GURL("https://other.com"), GURL("https://other.com"),
+                         ContentSettingsType::AUTO_SELECT_CERTIFICATE));
+}
+
+TEST_F(ContentSettingsPolicyProviderTest,
+       PopulateAutoSelectCertificateSettingsFromDicts) {
+  base::ListValue rule_list;
+  rule_list.Append(base::DictValue()
+                       .Set("pattern", "https://dict.example.com")
+                       .Set("filter", base::DictValue().Set(
+                                          "ISSUER", base::DictValue().Set(
+                                                        "CN", "Dict CA"))));
+  // JSON-encoded strings, entries missing `filter`, entries with a non-dict
+  // `filter`, and non-dicts are ignored.
+  rule_list.Append(
+      R"({"pattern":"https://legacy.other.test","filter":{"ISSUER":{"CN":"Legacy CA"}}})");
+  rule_list.Append(
+      base::DictValue().Set("pattern", "https://missing-filter.other.test"));
+  rule_list.Append(base::DictValue()
+                       .Set("pattern", "https://string-filter.other.test")
+                       .Set("filter", R"({"ISSUER":{"CN":"Bad"}})"));
+  rule_list.Append(123);
+
+  OriginValueMap value_map;
+  base::AutoLock auto_lock(value_map.GetLock());
+  PolicyProvider::PopulateAutoSelectCertificateSettingsFromDicts(rule_list,
+                                                                 value_map);
+
+  const base::Value* dict_setting = value_map.GetValue(
+      GURL("https://dict.example.com"), GURL("https://dict.example.com"),
+      ContentSettingsType::AUTO_SELECT_CERTIFICATE);
+  ASSERT_TRUE(dict_setting);
+  const base::ListValue* dict_filters =
+      dict_setting->GetDict().FindList("filters");
+  ASSERT_TRUE(dict_filters);
+  ASSERT_EQ(1u, dict_filters->size());
+  EXPECT_EQ("Dict CA",
+            (*dict_filters)[0].GetDict().FindStrByDottedPath("ISSUER.CN"));
+
+  EXPECT_FALSE(value_map.GetValue(
+      GURL("https://legacy.other.test"), GURL("https://legacy.other.test"),
+      ContentSettingsType::AUTO_SELECT_CERTIFICATE));
+  EXPECT_FALSE(
+      value_map.GetValue(GURL("https://missing-filter.other.test"),
+                         GURL("https://missing-filter.other.test"),
+                         ContentSettingsType::AUTO_SELECT_CERTIFICATE));
+  EXPECT_FALSE(
+      value_map.GetValue(GURL("https://string-filter.other.test"),
+                         GURL("https://string-filter.other.test"),
                          ContentSettingsType::AUTO_SELECT_CERTIFICATE));
 }
 

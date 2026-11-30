@@ -3245,6 +3245,14 @@ inline constexpr char kCertificateProvisioningStateForUser[] =
 inline constexpr char kCertificateProvisioningStateForDevice[] =
     "cert_provisioning_device_state";
 
+// A list of `{pattern, filter}` dictionaries specifying URL patterns and
+// certificate filters for which ChromeOS automatically selects a device-wide
+// client certificate during system network requests. Mapped from the
+// `DeviceSystemNetworkRequestsAutoSelectCertificateForUrls` device policy.
+inline constexpr char
+    kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls[] =
+        "ash.device_system_network_requests_auto_select_certificate_for_urls";
+
 // A boolean preference that will be registered in local_state prefs to track
 // migration of permissions on device-wide key pairs and will be registered in
 // Profile prefs to track migration of permissions on user-owned key pairs.

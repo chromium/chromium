@@ -1,0 +1,126 @@
+[
+  {
+    "os": [
+      "chromeos"
+    ],
+    "policy_pref_mapping_tests": [
+      {
+        "note": "Default value (no policies set).",
+        "prefs": {
+          "ash.device_system_network_requests_auto_select_certificate_for_urls": {
+            "default_value": [],
+            "location": "local_state"
+          }
+        }
+      },
+      {
+        "note": "Empty policy.",
+        "policies": {
+          "DeviceSystemNetworkRequestsAutoSelectCertificateForUrls": []
+        },
+        "prefs": {
+          "ash.device_system_network_requests_auto_select_certificate_for_urls": {
+            "location": "local_state",
+            "value": []
+          }
+        }
+      },
+      {
+        "note": "Policy set with valid pattern and certificate filter.",
+        "policies": {
+          "DeviceSystemNetworkRequestsAutoSelectCertificateForUrls": [
+            {
+              "filter": {
+                "ISSUER": {
+                  "CN": "certificate issuer name",
+                  "L": "certificate issuer location",
+                  "O": "certificate issuer org",
+                  "OU": "certificate issuer org unit"
+                },
+                "SUBJECT": {
+                  "CN": "certificate subject name",
+                  "L": "certificate subject location",
+                  "O": "certificate subject org",
+                  "OU": "certificate subject org unit"
+                }
+              },
+              "pattern": "https://proxy.example.com"
+            }
+          ]
+        },
+        "prefs": {
+          "ash.device_system_network_requests_auto_select_certificate_for_urls": {
+            "location": "local_state",
+            "value": [
+              {
+                "filter": {
+                  "ISSUER": {
+                    "CN": "certificate issuer name",
+                    "L": "certificate issuer location",
+                    "O": "certificate issuer org",
+                    "OU": "certificate issuer org unit"
+                  },
+                  "SUBJECT": {
+                    "CN": "certificate subject name",
+                    "L": "certificate subject location",
+                    "O": "certificate subject org",
+                    "OU": "certificate subject org unit"
+                  }
+                },
+                "pattern": "https://proxy.example.com"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "note": "List containing an invalid entry alongside a valid entry is still applied.",
+        "policies": {
+          "DeviceSystemNetworkRequestsAutoSelectCertificateForUrls": [
+            {
+              "filter": {
+                "ISSUER": {
+                  "CN": "certificate issuer name"
+                }
+              },
+              "pattern": "https://proxy.example.com"
+            },
+            {
+              "pattern": "https://missing-filter.example.com"
+            }
+          ]
+        },
+        "prefs": {
+          "ash.device_system_network_requests_auto_select_certificate_for_urls": {
+            "location": "local_state",
+            "value": [
+              {
+                "filter": {
+                  "ISSUER": {
+                    "CN": "certificate issuer name"
+                  }
+                },
+                "pattern": "https://proxy.example.com"
+              },
+              {
+                "pattern": "https://missing-filter.example.com"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "note": "Non-list root policy value is rejected.",
+        "policies": {
+          "DeviceSystemNetworkRequestsAutoSelectCertificateForUrls": {}
+        },
+        "prefs": {
+          "ash.device_system_network_requests_auto_select_certificate_for_urls": {
+            "default_value": [],
+            "location": "local_state"
+          }
+        }
+      }
+    ]
+  }
+]

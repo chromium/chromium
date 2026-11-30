@@ -78,8 +78,10 @@ void SetJsonDevicePolicy(
     const std::string& policy_name,
     const std::string& json_string,
     std::unique_ptr<ExternalDataFetcher> external_data_fetcher,
+    SchemaOnErrorStrategy strategy,
     PolicyMap* policies) {
-  if (auto result = DecodeJsonStringAndNormalize(json_string, policy_name);
+  if (auto result =
+          DecodeJsonStringAndNormalize(json_string, policy_name, strategy);
       result.has_value()) {
     policies->Set(policy_name, POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE,
                   POLICY_SOURCE_CLOUD, std::move(result->decoded_json),
@@ -135,9 +137,16 @@ std::optional<PolicyLevel> GetPolicyLevel(
 
 void SetJsonDevicePolicy(const std::string& policy_name,
                          const std::string& json_string,
+                         SchemaOnErrorStrategy strategy,
                          PolicyMap* policies) {
   SetJsonDevicePolicy(policy_name, json_string,
-                      /* external_data_fetcher */ nullptr, policies);
+                      /*external_data_fetcher=*/nullptr, strategy, policies);
+}
+
+void SetJsonDevicePolicy(const std::string& policy_name,
+                         const std::string& json_string,
+                         PolicyMap* policies) {
+  SetJsonDevicePolicy(policy_name, json_string, SCHEMA_ALLOW_UNKNOWN, policies);
 }
 
 // Function that sets the policy value and validates it with a regex, adding
@@ -162,7 +171,7 @@ void SetExternalDataDevicePolicy(
   SetJsonDevicePolicy(
       policy_name, json_string,
       std::make_unique<ExternalDataFetcher>(external_data_manager, policy_name),
-      policies);
+      SCHEMA_ALLOW_UNKNOWN, policies);
 }
 
 // Decodes a protobuf integer to an IntegerValue. Returns nullopt in case the
@@ -954,6 +963,16 @@ void DecodeNetworkPolicies(const em::ChromeDeviceSettingsProto& policy,
                     POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE,
                     POLICY_SOURCE_CLOUD, base::Value(container.value()),
                     /*external_data_fetcher=*/nullptr);
+    }
+  }
+  if (policy.has_devicesystemnetworkrequestsautoselectcertificateforurls()) {
+    const em::StringPolicyProto& container(
+        policy.devicesystemnetworkrequestsautoselectcertificateforurls());
+    if (container.has_value()) {
+      SetJsonDevicePolicy(
+          key::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls,
+          container.value(), SCHEMA_ALLOW_UNKNOWN_AND_INVALID_LIST_ENTRY,
+          policies);
     }
   }
 }
@@ -2468,7 +2487,8 @@ DecodeJsonResult::~DecodeJsonResult() = default;
 
 base::expected<DecodeJsonResult, DecodeJsonError> DecodeJsonStringAndNormalize(
     const std::string& json_string,
-    const std::string& policy_name) {
+    const std::string& policy_name,
+    SchemaOnErrorStrategy strategy) {
   ASSIGN_OR_RETURN(auto parsed_json,
                    base::JSONReader::ReadAndReturnValueWithError(
                        json_string, base::JSON_ALLOW_TRAILING_COMMAS),
@@ -2482,8 +2502,8 @@ base::expected<DecodeJsonResult, DecodeJsonError> DecodeJsonStringAndNormalize(
   std::string schema_error;
   PolicyErrorPath error_path;
   bool changed = false;
-  if (!schema.Normalize(&parsed_json, SCHEMA_ALLOW_UNKNOWN, &error_path,
-                        &schema_error, &changed)) {
+  if (!schema.Normalize(&parsed_json, strategy, &error_path, &schema_error,
+                        &changed)) {
     std::ostringstream msg;
     msg << "Invalid policy value: " << schema_error << " (at "
         << (error_path.empty()
@@ -2494,8 +2514,20 @@ base::expected<DecodeJsonResult, DecodeJsonError> DecodeJsonStringAndNormalize(
   }
 
   if (changed) {
+    const char* prefix = nullptr;
+    switch (strategy) {
+      case SCHEMA_ALLOW_UNKNOWN:
+        prefix = "Dropped unknown properties: ";
+        break;
+      case SCHEMA_ALLOW_UNKNOWN_AND_INVALID_LIST_ENTRY:
+        prefix = "Dropped unknown properties or invalid list entries: ";
+        break;
+      case SCHEMA_STRICT:
+      case SCHEMA_ALLOW_UNKNOWN_WITHOUT_WARNING:
+        NOTREACHED();
+    }
     std::ostringstream msg;
-    msg << "Dropped unknown properties: " << schema_error << " (at "
+    msg << prefix << schema_error << " (at "
         << (error_path.empty()
                 ? policy_name
                 : policy::ErrorPathToString(policy_name, error_path))

@@ -276,6 +276,11 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry, bool for_test) {
   InputDeviceSettingsMetadataManager::RegisterLocalStatePrefs(registry);
   BluetoothDeviceStatusUiHandler::RegisterLocalStatePrefs(registry);
   management_disclosure_field_trial::RegisterLocalStatePrefs(registry);
+  // TODO(crbug.com/578893048): Move this registration into
+  // `SystemClientCertNetworkObserver::RegisterLocalStatePrefs()` once
+  // `SystemClientCertNetworkObserver` moves out from //chrome.
+  registry->RegisterListPref(
+      prefs::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls);
 
   if (for_test) {
     registry->RegisterBooleanPref(prefs::kOwnerPrimaryMouseButtonRight, false);
