@@ -69,6 +69,15 @@ public final class HistoryUrlOpenerImpl implements HistoryUrlOpener {
         IntentHandler.startActivityForTrustedIntent(intent);
     }
 
+    @Override
+    public void openFullChromeHistory() {
+        Intent fullHistoryIntent = new Intent(Intent.ACTION_MAIN);
+        fullHistoryIntent.setClass(mActivity, ChromeLauncherActivity.class);
+        fullHistoryIntent.putExtra(IntentHandler.EXTRA_OPEN_HISTORY, true);
+        IntentUtils.addTrustedIntentExtras(fullHistoryIntent);
+        mActivity.startActivity(fullHistoryIntent);
+    }
+
     Intent getOpenUrlIntent(GURL url, @Nullable Boolean isIncognito, boolean createNewTab) {
         // Construct basic intent.
         Intent viewIntent = createOpenUrlIntent(url, mActivity);

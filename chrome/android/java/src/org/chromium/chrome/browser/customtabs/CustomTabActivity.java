@@ -57,7 +57,7 @@ import org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbar;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.history.HistoryManager;
+import org.chromium.chrome.browser.history.HistoryFeatures;
 import org.chromium.chrome.browser.history.HistoryManagerUtils;
 import org.chromium.chrome.browser.history.HistoryTabHelper;
 import org.chromium.chrome.browser.merchant_viewer.PageInfoStoreInfoController.StoreInfoActionHandler;
@@ -126,7 +126,7 @@ public class CustomTabActivity extends BaseCustomTabActivity {
 
     private void maybeCreateHistoryTabHelper(Tab tab) {
         var intentDataProvider = assumeNonNull(getIntentDataProvider());
-        if (!HistoryManager.isAppSpecificHistoryEnabled() || intentDataProvider.isAuthTab()) {
+        if (!HistoryFeatures.isAppSpecificHistoryEnabled() || intentDataProvider.isAuthTab()) {
             return;
         }
         String appId = intentDataProvider.getClientPackageNameIdentitySharing();
@@ -561,7 +561,7 @@ public class CustomTabActivity extends BaseCustomTabActivity {
             // Let the flow proceed to superclass for processing the action.
         } else if (id == R.id.open_history_menu_id) {
             // The menu is visible only when the app-specific history is enabled. Assert that.
-            assert HistoryManager.isAppSpecificHistoryEnabled();
+            assert HistoryFeatures.isAppSpecificHistoryEnabled();
             var profile = assertNonNull(getTabModelSelector().getCurrentModel().getProfile());
             var clientPackageName =
                     assertNonNull(
@@ -686,7 +686,7 @@ public class CustomTabActivity extends BaseCustomTabActivity {
 
         if (resultCode != Activity.RESULT_OK) return;
 
-        if (HistoryManager.isAppSpecificHistoryEnabled()
+        if (HistoryFeatures.isAppSpecificHistoryEnabled()
                 && requestCode == HistoryManagerUtils.HISTORY_REQUEST_CODE) {
             assert data != null;
             LoadUrlParams params =

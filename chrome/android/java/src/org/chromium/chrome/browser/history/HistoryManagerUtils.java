@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.history;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.build.annotations.NullMarked;
@@ -20,11 +19,8 @@ import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.document.ChromeAsyncTabLauncher;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
 import org.chromium.components.embedder_support.util.UrlConstants;
-import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.content_public.browser.LoadUrlParams;
-import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.DeviceFormFactor;
-import org.chromium.ui.base.PageTransition;
 import org.chromium.ui.base.WindowAndroid;
 
 /** Utility methods for the browsing history manager. */
@@ -90,35 +86,5 @@ public class HistoryManagerUtils {
         intent.putExtra(IntentHandler.EXTRA_APP_SPECIFIC_HISTORY, true);
         intent.putExtra(Intent.EXTRA_PACKAGE_NAME, clientPackageName);
         activity.startActivityForResult(intent, HISTORY_REQUEST_CODE);
-    }
-
-    /**
-     * Intercepts a load url request for history if it is a history URL and history is disabled in
-     * this context (e.g. Incognito desktop Android), showing a popup instead.
-     *
-     * @param tab The tab loading the url.
-     * @param url The url being loaded.
-     * @return true if the load url request was intercepted.
-     */
-    public static boolean maybeInterceptLoadUrl(Tab tab, String url) {
-        if (!tab.isIncognitoBranded()
-                || !HistoryFeatures.isAndroidDesktopWebUiHistoryEnabled()
-                || !isHistoryUrl(url)) {
-            return false;
-        }
-
-        WebContents webContents = tab.getWebContents();
-        if (webContents != null && webContents.getNavigationController().isInitialNavigation()) {
-            String ntpUrl = UrlConstantResolverFactory.getForProfile(tab.getProfile()).getNtpUrl();
-            tab.loadUrl(new LoadUrlParams(ntpUrl, PageTransition.AUTO_TOPLEVEL));
-        }
-        IncognitoHistoryDisclaimerCoordinator.showForWindow(tab.getWindowAndroid());
-        return true;
-    }
-
-    private static boolean isHistoryUrl(String url) {
-        Uri uri = Uri.parse(url);
-        return UrlUtilities.isChromeScheme(uri.getScheme())
-                && UrlConstants.HISTORY_HOST.equalsIgnoreCase(uri.getHost());
     }
 }

@@ -20,9 +20,12 @@ import org.chromium.chrome.browser.hub.PaneHubController;
 import org.chromium.chrome.browser.hub.PaneId;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.AsyncTabLauncher;
 import org.chromium.chrome.browser.ui.actions.button.ResourceButtonData;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -41,6 +44,11 @@ public class HistoryPane extends PaneBase {
     private final Supplier<ModalDialogManager> mModalDialogManagerSupplier;
     private final Supplier<BottomSheetController> mBottomSheetController;
     private final Supplier<@Nullable Tab> mTabSupplier;
+    private final AsyncTabLauncher mRegularAsyncTabLauncher;
+    private final AsyncTabLauncher mIncognitoAsyncTabLauncher;
+    private final HistoryUrlOpener mUrlOpener;
+    private final SigninAndHistorySyncActivityLauncher mSigninAndHistorySyncActivityLauncher;
+    private final DeviceLockActivityLauncher mDeviceLockActivityLauncher;
 
     private @Nullable HistoryManager mHistoryManager;
     private @Nullable PaneHubController mPaneHubController;
@@ -55,6 +63,11 @@ public class HistoryPane extends PaneBase {
      * @param modalDialogManagerSupplier Used as a dependency to HistoryManager.
      * @param activityResultTracker Used as a dependency to HistoryManager.
      * @param tabSupplier Used as a dependency to HistoryManager.
+     * @param regularAsyncTabLauncher Launcher for opening regular tabs asynchronously.
+     * @param incognitoAsyncTabLauncher Launcher for opening incognito tabs asynchronously.
+     * @param urlOpener Opens history URLs and full Chrome history from a separate activity.
+     * @param signinAndHistorySyncActivityLauncher Launcher for sign-in and history sync.
+     * @param deviceLockActivityLauncher Launcher for the device lock activity.
      */
     public HistoryPane(
             OneshotSupplier<ProfileProvider> profileProviderSupplier,
@@ -65,7 +78,12 @@ public class HistoryPane extends PaneBase {
             Supplier<BottomSheetController> bottomSheetController,
             Supplier<ModalDialogManager> modalDialogManagerSupplier,
             ActivityResultTracker activityResultTracker,
-            Supplier<@Nullable Tab> tabSupplier) {
+            Supplier<@Nullable Tab> tabSupplier,
+            AsyncTabLauncher regularAsyncTabLauncher,
+            AsyncTabLauncher incognitoAsyncTabLauncher,
+            HistoryUrlOpener urlOpener,
+            SigninAndHistorySyncActivityLauncher signinAndHistorySyncActivityLauncher,
+            DeviceLockActivityLauncher deviceLockActivityLauncher) {
         super(PaneId.HISTORY, activity, onToolbarAlphaChange);
         mReferenceButtonDataSupplier.set(
                 new ResourceButtonData(
@@ -79,6 +97,11 @@ public class HistoryPane extends PaneBase {
         mActivityResultTracker = activityResultTracker;
         mProfileProviderSupplier = profileProviderSupplier;
         mTabSupplier = tabSupplier;
+        mRegularAsyncTabLauncher = regularAsyncTabLauncher;
+        mIncognitoAsyncTabLauncher = incognitoAsyncTabLauncher;
+        mUrlOpener = urlOpener;
+        mSigninAndHistorySyncActivityLauncher = signinAndHistorySyncActivityLauncher;
+        mDeviceLockActivityLauncher = deviceLockActivityLauncher;
     }
 
     @Override
@@ -116,7 +139,12 @@ public class HistoryPane extends PaneBase {
                                     ChromeFeatureList.ANDROID_HISTORY_CLUSTERING),
                             this::onHistoryItemOpened,
                             // TODO(crbug.com/427776544): make history pane support edge to edge.
-                            /* edgeToEdgePadAdjusterGenerator= */ null);
+                            /* edgeToEdgePadAdjusterGenerator= */ null,
+                            mRegularAsyncTabLauncher,
+                            mIncognitoAsyncTabLauncher,
+                            mUrlOpener,
+                            mSigninAndHistorySyncActivityLauncher,
+                            mDeviceLockActivityLauncher);
             mRootView.addView(mHistoryManager.getView());
         } else if (loadHint == LoadHint.COLD) {
             destroyManagerAndRemoveView();

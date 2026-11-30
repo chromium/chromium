@@ -32,4 +32,7 @@ public interface HistoryUrlOpener {
      * @param isIncognito Whether to open the URLs in incognito tabs.
      */
     void openUrlsInNewTabs(List<GURL> urls, boolean isIncognito);
+
+    /** Opens the full Chrome history UI. */
+    void openFullChromeHistory();
 }

@@ -201,7 +201,7 @@ public class HistoryManagerUtilsUnitTest {
             "CHROME://HISTORY/",
         };
         for (String url : urls) {
-            assertTrue(url, HistoryManagerUtils.maybeInterceptLoadUrl(mTab, url));
+            assertTrue(url, IncognitoHistoryDisclaimerCoordinator.maybeInterceptLoadUrl(mTab, url));
         }
 
         assertTrue(mDisclaimerCoordinator.isShowing());
@@ -219,7 +219,8 @@ public class HistoryManagerUtilsUnitTest {
             "",
         };
         for (String url : urls) {
-            assertFalse(url, HistoryManagerUtils.maybeInterceptLoadUrl(mTab, url));
+            assertFalse(
+                    url, IncognitoHistoryDisclaimerCoordinator.maybeInterceptLoadUrl(mTab, url));
         }
 
         assertFalse(mDisclaimerCoordinator.isShowing());
@@ -228,18 +229,24 @@ public class HistoryManagerUtilsUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_HISTORY)
     public void testMaybeInterceptLoadUrl_flagOff_returnsFalse() {
-        assertFalse(HistoryManagerUtils.maybeInterceptLoadUrl(mTab, "chrome://history/"));
+        assertFalse(
+                IncognitoHistoryDisclaimerCoordinator.maybeInterceptLoadUrl(
+                        mTab, "chrome://history/"));
         assertFalse(mDisclaimerCoordinator.isShowing());
     }
 
     @Test
     public void testMaybeInterceptLoadUrl_notIncognitoOrNotDesktop_returnsFalse() {
         when(mTab.isIncognitoBranded()).thenReturn(false);
-        assertFalse(HistoryManagerUtils.maybeInterceptLoadUrl(mTab, "chrome://history/"));
+        assertFalse(
+                IncognitoHistoryDisclaimerCoordinator.maybeInterceptLoadUrl(
+                        mTab, "chrome://history/"));
 
         when(mTab.isIncognitoBranded()).thenReturn(true);
         DeviceInfo.setIsDesktopForTesting(false);
-        assertFalse(HistoryManagerUtils.maybeInterceptLoadUrl(mTab, "chrome://history/"));
+        assertFalse(
+                IncognitoHistoryDisclaimerCoordinator.maybeInterceptLoadUrl(
+                        mTab, "chrome://history/"));
 
         assertFalse(mDisclaimerCoordinator.isShowing());
     }
@@ -248,7 +255,9 @@ public class HistoryManagerUtilsUnitTest {
     public void testMaybeInterceptLoadUrl_initialTabWithoutCommittedEntry_loadsIncognitoNtp() {
         when(mNavigationController.isInitialNavigation()).thenReturn(true);
 
-        assertTrue(HistoryManagerUtils.maybeInterceptLoadUrl(mTab, "chrome://history/"));
+        assertTrue(
+                IncognitoHistoryDisclaimerCoordinator.maybeInterceptLoadUrl(
+                        mTab, "chrome://history/"));
 
         verify(mTab)
                 .loadUrl(
@@ -264,7 +273,9 @@ public class HistoryManagerUtilsUnitTest {
     public void testMaybeInterceptLoadUrl_nullWebContents_doesNotCrashOrLoadNtp() {
         when(mTab.getWebContents()).thenReturn(null);
 
-        assertTrue(HistoryManagerUtils.maybeInterceptLoadUrl(mTab, "chrome://history/"));
+        assertTrue(
+                IncognitoHistoryDisclaimerCoordinator.maybeInterceptLoadUrl(
+                        mTab, "chrome://history/"));
 
         verify(mTab, never()).loadUrl(any());
         assertTrue(mDisclaimerCoordinator.isShowing());

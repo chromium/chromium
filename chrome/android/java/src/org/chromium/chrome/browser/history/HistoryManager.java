@@ -7,9 +7,7 @@ package org.chromium.chrome.browser.history;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.content.res.Resources;
-import android.os.Build;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
@@ -18,11 +16,9 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.TextView;
 
-import androidx.annotation.ChecksSdkIntAtLeast;
 import androidx.appcompat.widget.Toolbar.OnMenuItemClickListener;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import org.chromium.base.IntentUtils;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -30,9 +26,6 @@ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.IntentHandler;
-import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
-import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.history.FilterSheetCoordinator.FilterItem;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
@@ -40,13 +33,14 @@ import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
-import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tabmodel.document.ChromeAsyncTabLauncher;
+import org.chromium.chrome.browser.tabmodel.AsyncTabLauncher;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarController;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.widget.DateDividedAdapter.ItemViewType;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
@@ -109,13 +103,9 @@ public class HistoryManager
     private final PrefService mPrefService;
     private final Profile mProfile;
     private final boolean mIsLargeFormFactorDevice;
+    private final HistoryUrlOpener mUrlOpener;
 
     private boolean mIsSearching;
-
-    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    public static boolean isAppSpecificHistoryEnabled() {
-        return HistoryFeatures.isAppSpecificHistoryEnabled();
-    }
 
     /**
      * Creates a new HistoryManager.
@@ -138,10 +128,16 @@ public class HistoryManager
      * @param shouldShowClearData Whether the 'Clear browsing data' button should be shown.
      * @param launchedForApp Whether history UI is launched for app-specific history.
      * @param showAppFilter Whether history page will show app filter UI.
+     * @param shouldClusterByDomain Whether history items should be clustered by domain.
      * @param openHistoryItemCallback Optional callback which is run when a history item is opened
      *     (not called when history manager is in a separate activity).
      * @param edgeToEdgePadAdjusterGenerator Generator of {@link EdgeToEdgePadAdjuster} to update
      *     the edge-to-edge pad.
+     * @param regularAsyncTabLauncher Launcher for opening regular tabs asynchronously.
+     * @param incognitoAsyncTabLauncher Launcher for opening incognito tabs asynchronously.
+     * @param urlOpener Opens history URLs and full Chrome history from a separate activity.
+     * @param signinAndHistorySyncActivityLauncher Launcher for sign-in and history sync.
+     * @param deviceLockActivityLauncher Launcher for the device lock activity.
      */
     @SuppressWarnings("unchecked") // mSelectableListLayout
     public HistoryManager(
@@ -162,7 +158,12 @@ public class HistoryManager
             boolean showAppFilter,
             boolean shouldClusterByDomain,
             @Nullable Runnable openHistoryItemCallback,
-            @Nullable Function<View, EdgeToEdgePadAdjuster> edgeToEdgePadAdjusterGenerator) {
+            @Nullable Function<View, EdgeToEdgePadAdjuster> edgeToEdgePadAdjusterGenerator,
+            AsyncTabLauncher regularAsyncTabLauncher,
+            AsyncTabLauncher incognitoAsyncTabLauncher,
+            HistoryUrlOpener urlOpener,
+            SigninAndHistorySyncActivityLauncher signinAndHistorySyncActivityLauncher,
+            DeviceLockActivityLauncher deviceLockActivityLauncher) {
         mProfile = profile;
         mActivity = activity;
         mIsSeparateActivity = isSeparateActivity;
@@ -171,6 +172,7 @@ public class HistoryManager
         mUmaRecorder = umaRecorder;
         mLaunchedForApp = launchedForApp;
         mAppId = clientPackageName;
+        mUrlOpener = urlOpener;
 
         mPrefService = UserPrefs.get(mProfile);
         mBackPressStateSupplier.set(false);
@@ -238,11 +240,11 @@ public class HistoryManager
                         showAppFilter,
                         shouldClusterByDomain,
                         openHistoryItemCallback,
-                        new ChromeAsyncTabLauncher(/* incognito= */ false, mActivity),
-                        new ChromeAsyncTabLauncher(/* incognito= */ true, mActivity),
-                        new HistoryUrlOpenerImpl(mActivity, launchedForApp),
-                        SigninAndHistorySyncActivityLauncherImpl.get(),
-                        DeviceLockActivityLauncherImpl.get());
+                        regularAsyncTabLauncher,
+                        incognitoAsyncTabLauncher,
+                        mUrlOpener,
+                        signinAndHistorySyncActivityLauncher,
+                        deviceLockActivityLauncher);
         mSelectableListLayout.initializeRecyclerView(
                 mContentManager.getAdapter(),
                 mContentManager.getRecyclerView(),
@@ -761,11 +763,7 @@ public class HistoryManager
 
     @Override
     public void onOpenFullChromeHistoryClicked() {
-        Intent fullHistoryIntent = new Intent(Intent.ACTION_MAIN);
-        fullHistoryIntent.setClass(mActivity, ChromeLauncherActivity.class);
-        fullHistoryIntent.putExtra(IntentHandler.EXTRA_OPEN_HISTORY, true);
-        IntentUtils.addTrustedIntentExtras(fullHistoryIntent);
-        mActivity.startActivity(fullHistoryIntent);
+        mUrlOpener.openFullChromeHistory();
         mUmaRecorder.recordOpenFullHistory();
     }
 

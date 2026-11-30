@@ -15,10 +15,13 @@ import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.AsyncTabLauncher;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.native_page.BasicNativePage;
 import org.chromium.chrome.browser.ui.native_page.NativePageHost;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
@@ -49,6 +52,12 @@ public class HistoryPage extends BasicNativePage {
      * @param tabSupplier Supplies the current tab, null if the history UI will be shown in a
      *     separate activity.
      * @param url The URL used to address the HistoryPage.
+     * @param backPressManager Manages back press handling.
+     * @param regularAsyncTabLauncher Launcher for opening regular tabs asynchronously.
+     * @param incognitoAsyncTabLauncher Launcher for opening incognito tabs asynchronously.
+     * @param urlOpener Opens history URLs and full Chrome history from a separate activity.
+     * @param signinAndHistorySyncActivityLauncher Launcher for sign-in and history sync.
+     * @param deviceLockActivityLauncher Launcher for the device lock activity.
      */
     public HistoryPage(
             Profile profile,
@@ -61,7 +70,12 @@ public class HistoryPage extends BasicNativePage {
             ActivityResultTracker activityResultTracker,
             Supplier<@Nullable Tab> tabSupplier,
             String url,
-            BackPressManager backPressManager) {
+            BackPressManager backPressManager,
+            AsyncTabLauncher regularAsyncTabLauncher,
+            AsyncTabLauncher incognitoAsyncTabLauncher,
+            HistoryUrlOpener urlOpener,
+            SigninAndHistorySyncActivityLauncher signinAndHistorySyncActivityLauncher,
+            DeviceLockActivityLauncher deviceLockActivityLauncher) {
         super(host);
 
         Uri uri = Uri.parse(url);
@@ -86,7 +100,12 @@ public class HistoryPage extends BasicNativePage {
                         /* showAppFilter= */ true,
                         ChromeFeatureList.isEnabled(ChromeFeatureList.ANDROID_HISTORY_CLUSTERING),
                         /* openHistoryItemCallback= */ null,
-                        host::createEdgeToEdgePadAdjuster);
+                        host::createEdgeToEdgePadAdjuster,
+                        regularAsyncTabLauncher,
+                        incognitoAsyncTabLauncher,
+                        urlOpener,
+                        signinAndHistorySyncActivityLauncher,
+                        deviceLockActivityLauncher);
         mTitle = host.getContext().getString(R.string.menu_history);
 
         String query = uri.getQueryParameter(QUERY_PARAM_QUERY);

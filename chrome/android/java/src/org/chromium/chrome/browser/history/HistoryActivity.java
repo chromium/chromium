@@ -19,8 +19,11 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.SnackbarActivity;
 import org.chromium.chrome.browser.back_press.BackPressHelper;
+import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
+import org.chromium.chrome.browser.tabmodel.document.ChromeAsyncTabLauncher;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
@@ -76,7 +79,12 @@ public class HistoryActivity extends SnackbarActivity {
                         showAppFilter,
                         ChromeFeatureList.isEnabled(ChromeFeatureList.ANDROID_HISTORY_CLUSTERING),
                         /* openHistoryItemCallback= */ null,
-                        edgeToEdgePadAdjusterGenerator);
+                        edgeToEdgePadAdjusterGenerator,
+                        new ChromeAsyncTabLauncher(/* incognito= */ false, this),
+                        new ChromeAsyncTabLauncher(/* incognito= */ true, this),
+                        new HistoryUrlOpenerImpl(this, appSpecificHistory),
+                        SigninAndHistorySyncActivityLauncherImpl.get(),
+                        DeviceLockActivityLauncherImpl.get());
         ViewGroup contentView = mHistoryManager.getView();
         setContentView(contentView);
         createBottomSheetController(contentView);

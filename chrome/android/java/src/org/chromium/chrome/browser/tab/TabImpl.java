@@ -68,7 +68,7 @@ import org.chromium.chrome.browser.content.ContentUtils;
 import org.chromium.chrome.browser.content.WebContentsFactory;
 import org.chromium.chrome.browser.desktop_site.DesktopSiteUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.history.HistoryManagerUtils;
+import org.chromium.chrome.browser.history.IncognitoHistoryDisclaimerCoordinator;
 import org.chromium.chrome.browser.native_page.NativePageAssassin;
 import org.chromium.chrome.browser.native_page.NativePageFactory;
 import org.chromium.chrome.browser.night_mode.NightModeUtils;
@@ -949,7 +949,8 @@ class TabImpl implements Tab {
         try (TraceEvent e = TraceEvent.scoped("Tab.loadUrl")) {
             boolean shouldIntercept = isTabInBrowser() && !isDormant();
             if (shouldIntercept
-                    && HistoryManagerUtils.maybeInterceptLoadUrl(this, params.getUrl())) {
+                    && IncognitoHistoryDisclaimerCoordinator.maybeInterceptLoadUrl(
+                            this, params.getUrl())) {
                 params.destroyAdditionalNavigationParams();
                 return new LoadUrlResult(
                         TabLoadStatus.PAGE_LOAD_FAILED, /* navigationHandle= */ null);

@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.history;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doReturn;
 
 import org.junit.Before;
@@ -35,8 +36,12 @@ import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.AsyncTabLauncher;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.favicon.LargeIconBridge;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.prefs.PrefChangeRegistrar;
@@ -102,6 +107,12 @@ public class HistoryPaneUnitTest {
     @Mock private SyncService mSyncService;
     @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarNatives;
     @Mock private IncognitoUtils.Natives mIncognitoUtilsNatives;
+    @Mock private AsyncTabLauncher mRegularAsyncTabLauncher;
+    @Mock private AsyncTabLauncher mIncognitoAsyncTabLauncher;
+    @Mock private HistoryUrlOpener mUrlOpener;
+    @Mock private SigninAndHistorySyncActivityLauncher mSigninAndHistorySyncActivityLauncher;
+    @Mock private BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
+    @Mock private DeviceLockActivityLauncher mDeviceLockActivityLauncher;
     private final boolean mIsIdentityManagerSourceOfAccounts;
 
     private HistoryPane mHistoryPane;
@@ -127,6 +138,10 @@ public class HistoryPaneUnitTest {
         SyncServiceFactory.setInstanceForTesting(mSyncService);
         PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarNatives);
         IncognitoUtilsJni.setInstanceForTesting(mIncognitoUtilsNatives);
+        doReturn(mSigninCoordinator)
+                .when(mSigninAndHistorySyncActivityLauncher)
+                .createBottomSheetSigninCoordinatorAndObserveAddAccountResult(
+                        any(), any(), any(), any(), any(), any(), any(), any(), any(), anyInt());
         mHistoryPane =
                 new HistoryPane(
                         mProfileProviderSupplier,
@@ -137,7 +152,12 @@ public class HistoryPaneUnitTest {
                         () -> mBottomSheetController,
                         mModalDialogManagerSupplier,
                         mActivityResultTracker,
-                        () -> mCurrentTab);
+                        () -> mCurrentTab,
+                        mRegularAsyncTabLauncher,
+                        mIncognitoAsyncTabLauncher,
+                        mUrlOpener,
+                        mSigninAndHistorySyncActivityLauncher,
+                        mDeviceLockActivityLauncher);
     }
 
     @Test
