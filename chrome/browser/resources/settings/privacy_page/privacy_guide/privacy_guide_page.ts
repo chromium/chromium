@@ -149,7 +149,7 @@ export class SettingsPrivacyGuidePageElement extends PrivacyGuideBase {
     const changedPrivateProperties =
         changedProperties as Map<PropertyKey, unknown>;
     if (changedPrivateProperties.has('privacyGuideStep_')) {
-      this.stepIndicatorModel_ = this.computeStepIndicatorModel();
+      this.stepIndicatorModel_ = this.computeStepIndicatorModel_();
     }
     if (changedPrivateProperties.has('isPrivacyGuideAvailable')) {
       this.exitIfNecessary();
@@ -185,7 +185,7 @@ export class SettingsPrivacyGuidePageElement extends PrivacyGuideBase {
             this.metricsBrowserProxy_.recordAction(
                 'Settings.PrivacyGuide.NextClickWelcome');
             this.metricsBrowserProxy_.recordPrivacyGuideFlowLengthHistogram(
-                this.computeStepIndicatorModel().total);
+                this.computeStepIndicatorModel_().total);
             this.recordEligibleSteps_();
           },
         },
@@ -292,13 +292,13 @@ export class SettingsPrivacyGuidePageElement extends PrivacyGuideBase {
   /** Handler for when the sync state is pushed from the browser. */
   private onSyncStatusChanged_(syncStatus: SyncStatus) {
     this.syncStatus_ = syncStatus;
-    this.stepIndicatorModel_ = this.computeStepIndicatorModel();
+    this.stepIndicatorModel_ = this.computeStepIndicatorModel_();
     this.navigateForwardIfCurrentCardNoLongerAvailable();
   }
 
   /** Update the privacy guide state based on changed prefs. */
   private onPrefsChanged_() {
-    this.stepIndicatorModel_ = this.computeStepIndicatorModel();
+    this.stepIndicatorModel_ = this.computeStepIndicatorModel_();
     // If this change resulted in the user no longer being in one of the
     // available states for the given card, we need to skip it.
     this.navigateForwardIfCurrentCardNoLongerAvailable();
@@ -456,9 +456,7 @@ export class SettingsPrivacyGuidePageElement extends PrivacyGuideBase {
     return (components.previousStep === undefined ? 'visibility-hidden' : '');
   }
 
-  // TODO(rainhard): This is made public only because it is accessed by tests.
-  // Should change tests so that this method can be made private again.
-  computeStepIndicatorModel(): StepIndicatorModel {
+  private computeStepIndicatorModel_(): StepIndicatorModel {
     let stepCount = 0;
     let activeIndex = 0;
     for (const step of Object.values(PrivacyGuideStep)) {

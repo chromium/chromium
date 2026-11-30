@@ -111,9 +111,13 @@ function assertStepIndicatorModel(
     page: SettingsPrivacyGuidePageElement,
     syncBrowserProxy: TestSyncBrowserProxy,
     activeIndex: number) {
-  const model = page.computeStepIndicatorModel();
-  assertEquals(activeIndex, model.active);
-  assertEquals(getExpectedNumberOfActiveCards(syncBrowserProxy), model.total);
+  const stepIndicator = page.shadowRoot.querySelector('step-indicator');
+  assertTrue(!!stepIndicator);
+  assertTrue(!!stepIndicator.model);
+  assertEquals(activeIndex, stepIndicator.model.active);
+  assertEquals(
+      getExpectedNumberOfActiveCards(syncBrowserProxy),
+      stepIndicator.model.total);
 }
 
 function assertWelcomeCardVisible(page: SettingsPrivacyGuidePageElement) {
@@ -259,6 +263,7 @@ suite('PrivacyGuidePage', function() {
       syncAllDataTypes: true,
       typedUrlsSynced: true,
     });
+    await microtasksFinished();
     assertMsbbCardVisible(page, syncBrowserProxy);
   });
 
@@ -285,9 +290,11 @@ suite('PrivacyGuidePage', function() {
     await navigateToStep(PrivacyGuideStep.MSBB);
     await microtasksFinished();
 
+    assertStepIndicatorModel(page, syncBrowserProxy, 0);
     const stepIndicator = page.shadowRoot.querySelector('step-indicator');
     assertTrue(!!stepIndicator);
-    const model = page.computeStepIndicatorModel();
+    assertTrue(!!stepIndicator.model);
+    const model = stepIndicator.model;
     assertTrue(model.total > 1);
     const dots = stepIndicator.shadowRoot.querySelectorAll('span');
     assertEquals(model.total, dots.length);
@@ -623,6 +630,7 @@ suite('MsbbCardNavigations', function() {
         page.shadowRoot.querySelector<HTMLElement>('#nextButton');
     assertTrue(!!nextButton);
     nextButton.click();
+    await microtasksFinished();
     assertHistorySyncCardVisible(page, syncBrowserProxy);
 
     const result = await testMetricsBrowserProxy.whenCalled(
@@ -648,6 +656,7 @@ suite('MsbbCardNavigations', function() {
         page.shadowRoot.querySelector<HTMLElement>('#nextButton');
     assertTrue(!!nextButton);
     nextButton.click();
+    await microtasksFinished();
     assertSafeBrowsingCardVisible(page, syncBrowserProxy);
     // Verify user actions are only emitted for available cards on navigation.
     assertEquals(1, testMetricsBrowserProxy.getCallCount('recordAction'));
@@ -691,6 +700,7 @@ suite('HistorySyncCardNavigations', function() {
         page.shadowRoot.querySelector<HTMLElement>('#backButton');
     assertTrue(!!backButton);
     backButton.click();
+    await microtasksFinished();
     assertMsbbCardVisible(page, syncBrowserProxy);
 
     const actionResult =
@@ -709,6 +719,7 @@ suite('HistorySyncCardNavigations', function() {
       syncAllDataTypes: false,
       typedUrlsSynced: false,
     });
+    await microtasksFinished();
     assertSafeBrowsingCardVisible(page, syncBrowserProxy);
     // Verify user actions are only emitted for available cards on navigation.
     assertEquals(0, testMetricsBrowserProxy.getCallCount('recordAction'));
@@ -722,6 +733,7 @@ suite('HistorySyncCardNavigations', function() {
       syncAllDataTypes: false,
       typedUrlsSynced: false,
     });
+    await microtasksFinished();
     assertSafeBrowsingCardVisible(page, syncBrowserProxy);
     // Verify user actions are only emitted for available cards on navigation.
     assertEquals(0, testMetricsBrowserProxy.getCallCount('recordAction'));
@@ -795,6 +807,7 @@ suite('SafeBrowsingCardNavigations', function() {
         page.shadowRoot.querySelector<HTMLElement>('#backButton');
     assertTrue(!!backButton);
     backButton.click();
+    await microtasksFinished();
     assertHistorySyncCardVisible(page, syncBrowserProxy);
 
     const actionResult =
@@ -816,6 +829,7 @@ suite('SafeBrowsingCardNavigations', function() {
         page.shadowRoot.querySelector<HTMLElement>('#backButton');
     assertTrue(!!backButton);
     backButton.click();
+    await microtasksFinished();
     assertMsbbCardVisible(page, syncBrowserProxy);
     // Verify user actions are only emitted for available cards on navigation.
     assertEquals(1, testMetricsBrowserProxy.getCallCount('recordAction'));
@@ -989,6 +1003,7 @@ suite('CookiesCardNavigations', function() {
         page.shadowRoot.querySelector<HTMLElement>('#nextButton');
     assertTrue(!!nextButton);
     nextButton.click();
+    await microtasksFinished();
     assertCookiesCardVisible(page, syncBrowserProxy);
 
     const result = await testMetricsBrowserProxy.whenCalled(
@@ -1011,6 +1026,7 @@ suite('CookiesCardNavigations', function() {
             page.shadowRoot.querySelector<HTMLElement>('#nextButton');
         assertTrue(!!nextButton);
         nextButton.click();
+        await microtasksFinished();
         assertCookiesCardVisible(page, syncBrowserProxy);
 
         const result = await testMetricsBrowserProxy.whenCalled(
@@ -1032,6 +1048,7 @@ suite('CookiesCardNavigations', function() {
         page.shadowRoot.querySelector<HTMLElement>('#backButton');
     assertTrue(!!backButton);
     backButton.click();
+    await microtasksFinished();
     assertSafeBrowsingCardVisible(page, syncBrowserProxy);
 
     const actionResult =
