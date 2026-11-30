@@ -1784,7 +1784,9 @@ class AXPosition {
     int new_offset = 0;
     for (int i = 0; i <= child_index_; ++i) {
       AXPositionInstance child = copy->CreateChildPositionAt(i);
-      CHECK(!child->IsNullPosition(), base::NotFatalUntil::M163);
+      // TODO(crbug.com/587546125): CHECK-exclusion: Convert to a CHECK once we
+      // are confident it won't be triggered.
+      DCHECK(!child->IsNullPosition());
       // If the current text offset is valid, we don't touch it to
       // potentially allow converting from a text position to a tree
       // position and back without losing information. Otherwise, if the
@@ -1811,14 +1813,14 @@ class AXPosition {
       new_offset += child_length;
     }
 
-      // Affinity should always be left as downstream. The only case when the
-      // resulting text position is at the end of the line is when we get an
-      // "after text" leaf position, but even in this case downstream is
-      // appropriate because there is no ambiguity whether the position is at
-      // the end of the current line vs. the start of the next line. It would
-      // always be the former.
-      copy->kind_ = AXPositionKind::TEXT_POSITION;
-      return copy;
+    // Affinity should always be left as downstream. The only case when the
+    // resulting text position is at the end of the line is when we get an
+    // "after text" leaf position, but even in this case downstream is
+    // appropriate because there is no ambiguity whether the position is at
+    // the end of the current line vs. the start of the next line. It would
+    // always be the former.
+    copy->kind_ = AXPositionKind::TEXT_POSITION;
+    return copy;
   }
 
   AXPositionInstance AsLeafTextPosition() const {
