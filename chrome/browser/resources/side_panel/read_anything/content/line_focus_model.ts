@@ -49,6 +49,11 @@ export class LineFocusModel {
   // Whether line focus caused the latest scroll action.
   private initiatedScroll_: boolean = false;
 
+  // Document-space Y of the line that an in-flight line-focus-initiated scroll
+  // is bringing into focus. Cleared when initiatedScroll_ is set or text
+  // positions change.
+  private scrollingLineY_: number|null = null;
+
   getMinY(): number {
     return this.minY_;
   }
@@ -153,6 +158,15 @@ export class LineFocusModel {
 
   setInitiatedScroll(initiated: boolean) {
     this.initiatedScroll_ = initiated;
+    this.scrollingLineY_ = null;
+  }
+
+  getScrollingLineY(): number|null {
+    return this.scrollingLineY_;
+  }
+
+  setScrollingLineY(y: number|null): void {
+    this.scrollingLineY_ = y;
   }
 
   // Resets the model to its initial state.
@@ -166,6 +180,7 @@ export class LineFocusModel {
     this.currentLineIndex_ = null;
     this.lastScrollTop_ = 0;
     this.initiatedScroll_ = false;
+    this.scrollingLineY_ = null;
     this.isSessionActive_ = false;
     this.adaptMultiLineWindow_ = false;
   }

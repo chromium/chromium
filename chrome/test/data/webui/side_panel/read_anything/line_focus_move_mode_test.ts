@@ -6,7 +6,7 @@ import {LineFocusCursorMoveMode, LineFocusLineStyleMode, LineFocusModel, LineFoc
 import type {LineFocusMoveMode, MoveModeDelegate, NodeStore, SpeechController} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertGT, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
-import {applyContainerStyles, createShortContainer, setupTestEnvironment} from './common.js';
+import {applyContainerStyles, createShortContainer, createWordSegment, setupTestEnvironment} from './common.js';
 import type {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
 import type {TestVisualBrowserProxy} from './test_visual_browser_proxy.js';
 
@@ -17,6 +17,7 @@ suite('LineFocusMoveMode', () => {
   let delegate: MoveModeDelegate;
   let notifiedContentPositionChange: boolean;
   let notifiedVisualPositionChange: boolean;
+  let scrollCallCount: number;
   let scrollDiffReceived: number;
   let instantScrollReceived: boolean|undefined;
   let bufferValReceived: boolean|undefined;
@@ -85,6 +86,22 @@ suite('LineFocusMoveMode', () => {
     return {scroller, container};
   }
 
+  function createScrollableContainer(
+      heightPx: number = 400, paddingTopPx: number = 500,
+      paddingBottomPx: number = 500,
+      container: HTMLElement = createShortContainer()):
+      {scroller: HTMLElement, container: HTMLElement} {
+    const scroller = document.createElement('div');
+    scroller.className = 'sp-scroller';
+    scroller.style.overflowY = 'auto';
+    scroller.style.height = `${heightPx}px`;
+    container.style.paddingTop = `${paddingTopPx}px`;
+    container.style.paddingBottom = `${paddingBottomPx}px`;
+    scroller.appendChild(container);
+    document.body.appendChild(scroller);
+    return {scroller, container};
+  }
+
   function getTextBoundsTops(): number[] {
     return model.getTextBounds().map(rect => rect.top);
   }
@@ -105,6 +122,7 @@ suite('LineFocusMoveMode', () => {
     instantScrollReceived = undefined;
     notifiedContentPositionChange = false;
     notifiedVisualPositionChange = false;
+    scrollCallCount = 0;
     scrollDiffReceived = 0;
     bufferValReceived = undefined;
     delegate = {
@@ -115,6 +133,7 @@ suite('LineFocusMoveMode', () => {
         notifiedVisualPositionChange = true;
       },
       notifyScroll(diff, instant) {
+        scrollCallCount++;
         scrollDiffReceived = diff;
         instantScrollReceived = instant;
       },
@@ -349,6 +368,167 @@ suite('LineFocusMoveMode', () => {
       assertEquals(
           1, metricsBrowserProxy.getCallCount('incrementLineFocusSpeechLines'));
     });
+
+    function setupScrollableStaticMode(
+        textContainer: HTMLElement = createShortContainer()):
+        {scroller: HTMLElement, container: HTMLElement} {
+      const {scroller, container} =
+          createScrollableContainer(400, 500, 500, textContainer);
+      nodeStore.setDomNode(container, 1);
+      mode.onActivated(container, 400);
+      mode.onScrollEnd(0);
+      scrollCallCount = 0;
+      mockLinesCounters();
+      return {scroller, container};
+    }
+
+    test(
+        'onWordBoundary deduplicates in-flight smooth scroll on same line',
+        () => {
+          const {scroller, container} = setupScrollableStaticMode();
+          const node = ReadAloudNode.create(container);
+          const word1 = createWordSegment(node, 'I\'ve heard it said', 'I\'ve');
+          const word2 = createWordSegment(node, 'I\'ve heard it said', 'heard');
+
+          mode.onWordBoundary(word1);
+          assertEquals(1, scrollCallCount);
+          assertEquals(1, getSpeechLines());
+          assertTrue(model.getInitiatedScroll());
+
+          // Simulate an in-progress smooth scroll before scrollend fires.
+          scroller.scrollTop = 100;
+          mode.onScroll();
+          mode.onWordBoundary(word2);
+
+          assertEquals(1, scrollCallCount);
+          assertEquals(1, getSpeechLines());
+        });
+
+    test(
+        'onWordBoundary scrolls when speech moves to a new line mid-scroll',
+        () => {
+          const {scroller, container} = setupScrollableStaticMode();
+          const node = ReadAloudNode.create(container);
+          const line1Word =
+              createWordSegment(node, 'I\'ve heard it said', 'I\'ve');
+          const line2Word1 = createWordSegment(
+              node, 'That people come into our lives', 'people');
+          const line2Word2 = createWordSegment(
+              node, 'That people come into our lives', 'come');
+
+          mode.onWordBoundary(line1Word);
+          assertEquals(1, scrollCallCount);
+          assertEquals(1, getSpeechLines());
+
+          scroller.scrollTop = 100;
+          mode.onScroll();
+          mode.onWordBoundary(line2Word1);
+
+          assertEquals(2, scrollCallCount);
+          assertEquals(2, getSpeechLines());
+          assertTrue(model.getInitiatedScroll());
+
+          // Subsequent words on the new line deduplicate against its target.
+          mode.onWordBoundary(line2Word2);
+          assertEquals(2, scrollCallCount);
+          assertEquals(2, getSpeechLines());
+        });
+
+    test('onWordBoundary deduplicates superscript on the same line', () => {
+      const container = document.createElement('p');
+      applyContainerStyles(container);
+      const before = document.createTextNode('I\'ve heard');
+      const sup = document.createElement('sup');
+      sup.textContent = '12';
+      const after = document.createTextNode(
+          ' it said\nThat people come into our lives\nfor a reason.\n');
+      container.append(before, sup, after);
+      document.body.appendChild(container);
+      const {scroller} = setupScrollableStaticMode(container);
+      // The superscript sits more than the 2px tolerance above the line, but
+      // snaps to the same line, so it doesn't restart the scroll.
+      const beforeRange = document.createRange();
+      beforeRange.selectNodeContents(before);
+      assertGT(
+          beforeRange.getBoundingClientRect().top -
+              sup.getBoundingClientRect().top,
+          2);
+
+      mode.onWordBoundary(
+          [{node: ReadAloudNode.create(before), start: 0, length: 4}]);
+      assertEquals(1, scrollCallCount);
+      assertEquals(1, getSpeechLines());
+
+      scroller.scrollTop = 100;
+      mode.onScroll();
+      mode.onWordBoundary(
+          [{node: ReadAloudNode.create(sup.firstChild!), start: 0, length: 2}]);
+      mode.onWordBoundary(
+          [{node: ReadAloudNode.create(after), start: 4, length: 4}]);
+      assertEquals(1, scrollCallCount);
+      assertEquals(1, getSpeechLines());
+    });
+
+    test('onWordBoundary resets deduplication target on scrollend', () => {
+      const {scroller, container} = setupScrollableStaticMode();
+      const node = ReadAloudNode.create(container);
+      const word1 = createWordSegment(node, 'I\'ve heard it said', 'I\'ve');
+      const word2 = createWordSegment(node, 'I\'ve heard it said', 'heard');
+
+      mode.onWordBoundary(word1);
+      assertEquals(1, scrollCallCount);
+      assertEquals(1, getSpeechLines());
+
+      // Finish scrolling short of the target so the line remains off-center.
+      scroller.scrollTop = 100;
+      mode.onScroll();
+      mode.onScrollEnd(100);
+
+      mode.onWordBoundary(word2);
+      assertEquals(2, scrollCallCount);
+      assertEquals(2, getSpeechLines());
+    });
+
+    test(
+        'onWordBoundary resets deduplication target on text locations change',
+        () => {
+          const {container} = setupScrollableStaticMode();
+          const node = ReadAloudNode.create(container);
+          const word1 = createWordSegment(node, 'I\'ve heard it said', 'I\'ve');
+          const word2 = createWordSegment(node, 'I\'ve heard it said', 'heard');
+
+          mode.onWordBoundary(word1);
+          assertEquals(1, scrollCallCount);
+          assertEquals(1, getSpeechLines());
+          assertTrue(model.getInitiatedScroll());
+
+          mode.onTextLocationsChange(container, 400);
+
+          mode.onWordBoundary(word2);
+          assertEquals(2, scrollCallCount);
+          assertEquals(2, getSpeechLines());
+        });
+
+    test(
+        'onWordBoundary does not deduplicate after snapToNextLine scroll',
+        () => {
+          const {container} = setupScrollableStaticMode();
+          const node = ReadAloudNode.create(container);
+          const word1 = createWordSegment(node, 'I\'ve heard it said', 'I\'ve');
+          const word2 = createWordSegment(node, 'I\'ve heard it said', 'heard');
+
+          mode.onWordBoundary(word1);
+          assertEquals(1, scrollCallCount);
+          assertEquals(1, getSpeechLines());
+
+          assertTrue(mode.snapToNextLine(/*isForward=*/ true));
+          assertEquals(2, scrollCallCount);
+          assertTrue(model.getInitiatedScroll());
+
+          mode.onWordBoundary(word2);
+          assertEquals(3, scrollCallCount);
+          assertEquals(2, getSpeechLines());
+        });
 
     test('onMouseMove does nothing', () => {
       mode.onMouseMove(101);
@@ -1049,6 +1229,53 @@ suite('LineFocusMoveMode', () => {
           assertGT(scrollDiffReceived, 0);
           assertEquals(
               preScrollLineBottom - scrollDiffReceived, model.getFocalPoint());
+        });
+
+    test(
+        'onWordBoundary deduplicates same-line word before scrollend after ' +
+            'instant scroll',
+        () => {
+          const lines =
+              Array.from({length: 10}, (_, i) => `Line ${i} first second`);
+          const container = document.createElement('p');
+          applyContainerStyles(container);
+          container.textContent = lines.join('\n');
+          const {scroller} = createScrollableContainer(100, 0, 200, container);
+          nodeStore.setDomNode(container, 1);
+          // Simulate a partial instant scroll so line 5 stays off-screen until
+          // scrollend, checking the line's position is saved before the
+          // instant scroll moves scrollTop.
+          delegate.notifyScroll = (diff, instant) => {
+            scrollCallCount++;
+            if (instant) {
+              scroller.scrollTop += Math.trunc(diff / 2);
+            }
+          };
+
+          mode.onActivated(container, 100);
+          mode.onMouseMove(10);
+          speechController.isSpeechActive = () => true;
+          scrollCallCount = 0;
+          mockLinesCounters();
+
+          const node = ReadAloudNode.create(container);
+          const line5Word1 = createWordSegment(node, lines[5]!, 'first');
+          const line5Word2 = createWordSegment(node, lines[5]!, 'second');
+
+          mode.onWordBoundary(line5Word1);
+          assertEquals(1, scrollCallCount);
+          assertGT(scroller.scrollTop, 0);
+          assertGT(model.getTextBounds()[5]!.bottom, model.getMaxY());
+          assertEquals(1, getSpeechLines());
+
+          // Advance scrollTop without scrollend so line 5 moves on screen but
+          // stays off-screen.
+          scroller.scrollTop += 10;
+          notifiedContentPositionChange = false;
+          mode.onWordBoundary(line5Word2);
+          assertEquals(1, scrollCallCount);
+          assertEquals(1, getSpeechLines());
+          assertFalse(notifiedContentPositionChange);
         });
 
     test('onMouseMove adds mouse distance', () => {

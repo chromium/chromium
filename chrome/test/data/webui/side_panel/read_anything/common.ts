@@ -6,7 +6,7 @@ import type {CrLazyRenderLitElement} from '//resources/cr_elements/cr_lazy_rende
 import type {AppElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {AudioBrowserProxyImpl, BlockSelectionHighlighter, BrowserProxy, ContentBrowserProxyImpl, ContentController, LineFocusController, MetricsBrowserProxyImpl, NodeStore, playFromSelectionTimeout, ReadAloudHighlighter, ReadAloudNode, ReadAloudNodeStore, ReadAnythingLogger, SelectionController, setInstance, SpeechBrowserProxyImpl, SpeechController, TextSegmenter, ToolbarEvent, VisualBrowserProxyImpl, VoiceLanguageController, VoiceNotificationManager, WordBoundaries} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {Segment} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {assertEquals, assertStringContains, assertStringExcludes, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {assertEquals, assertNotEquals, assertStringContains, assertStringExcludes, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome-untrusted://webui-test/mock_timer.js';
 import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
@@ -363,6 +363,17 @@ export function createShortContainer(): HTMLElement {
   applyContainerStyles(container);
   document.body.appendChild(container);
   return container;
+}
+
+// Builds a single-word Segment[] at the word's location in `line`.
+export function createWordSegment(
+    node: ReadAloudNode, line: string, word: string): Segment[] {
+  const text = node.getText();
+  const lineOffset = text.indexOf(line);
+  assertNotEquals(-1, lineOffset);
+  const wordOffset = line.indexOf(word);
+  assertNotEquals(-1, wordOffset);
+  return [{node, start: lineOffset + wordOffset, length: word.length}];
 }
 
 export function setWindowSize(height: number, width: number) {

@@ -21,6 +21,10 @@ import {LineFocusMovement, LineFocusNotificationType} from './read_anything_type
 // Determined by experimentation and should be tweaked as needed.
 const BASE_MOVEMENT_THRESHOLD = 8;
 
+// Tolerance in pixels for subpixel layout or rounding differences when
+// checking if two word boundaries target the same vertical line position.
+const LINE_POSITION_TOLERANCE_PX = 2;
+
 // Interface for communicating notifications back to the main
 // LineFocusController.
 export interface MoveModeDelegate {
@@ -124,25 +128,44 @@ export abstract class LineFocusMoveMode {
     const rect = rects[0]!;
     const targetRect =
         getLineForRect(rect, this.model_.getTextBounds()) ?? rect;
+    // Compute the line's document-space Y before moveToRect() so synchronous
+    // instant scrolls (e.g. in cursor mode) do not shift scroller_.scrollTop
+    // first.
+    const lineDocumentY = (this.scroller_?.scrollTop ?? 0) +
+        this.styleMode_.getFocalPointForRect(targetRect);
+    const scrollingLineY = this.model_.getScrollingLineY();
+    const isScrollingToTargetLine = scrollingLineY !== null &&
+        Math.abs(lineDocumentY - scrollingLineY) <= LINE_POSITION_TOLERANCE_PX;
+    if (isScrollingToTargetLine) {
+      return;
+    }
     if (Math.abs(
             this.model_.getFocalPoint() -
-            this.styleMode_.getFocalPointForRect(targetRect)) > 2) {
+            this.styleMode_.getFocalPointForRect(targetRect)) >
+        LINE_POSITION_TOLERANCE_PX) {
       this.metricsBrowserProxy_.incrementLineFocusSpeechLines();
     }
-    this.moveToRect(targetRect);
+    // Set this after moveToRect(), since starting a scroll clears it. While the
+    // scroll is in flight, later words on this line are skipped above, so they
+    // don't restart the smooth scroll or count the line again.
+    if (this.moveToRect(targetRect)) {
+      this.model_.setScrollingLineY(lineDocumentY);
+    }
   }
 
   // Returns whether this move mode needs padding to reach all text.
   protected abstract needsScrollBuffer(): boolean;
 
   // Updates the focal point Y position or scrolls the view to the given
-  // rect, depending on the movement strategy.
-  protected abstract moveToRect(rect: DOMRect): void;
+  // rect, depending on the movement strategy. Returns whether a scroll was
+  // started.
+  protected abstract moveToRect(rect: DOMRect): boolean;
 
   // Returns the scroll difference required to bring the line at the given
   // index into the appropriate focus area for the current movement mode.
   protected abstract getScrollDiffForRecentering(currentIndex: number): number;
 
+  // Returns whether a scroll was started.
   protected recenterCurrentTextLineIfNeeded(instant: boolean): boolean {
     const bounds = this.model_.getTextBounds();
     if (bounds.length === 0) {
@@ -183,12 +206,14 @@ export abstract class LineFocusMoveMode {
     return this.styleMode_.clampLineIndex(rawIndex);
   }
 
-  protected scroll(scrollDiff: number, instant?: boolean): void {
+  // Returns whether a scroll was started.
+  protected scroll(scrollDiff: number, instant?: boolean): boolean {
     if (Math.abs(scrollDiff) < this.movementThreshold) {
-      return;
+      return false;
     }
     this.model_.setInitiatedScroll(true);
     this.delegate_.notifyScroll(scrollDiff, instant);
+    return true;
   }
 
   // Returns whether the scroll position changed since the last scroll end.
@@ -233,6 +258,7 @@ export abstract class LineFocusMoveMode {
     this.model_.setMinY(minY);
     this.model_.setMaxY(maxY);
     this.model_.setTextBounds(bounds);
+    this.model_.setScrollingLineY(null);
     this.movementThreshold =
         BASE_MOVEMENT_THRESHOLD * this.visualBrowserProxy_.getFontSize();
   }
@@ -409,10 +435,12 @@ export class LineFocusStaticMoveMode extends LineFocusMoveMode {
     }
   }
 
-  protected moveToRect(rect: DOMRect): void {
+  // Keeps the focal point fixed and scrolls the rect to it. Returns whether a
+  // scroll was started, which is false when the rect is already close enough.
+  protected moveToRect(rect: DOMRect): boolean {
     const focalPoint = this.styleMode_.getFocalPointForRect(rect);
     const scrollDiff = focalPoint - this.model_.getFocalPoint();
-    this.scroll(scrollDiff);
+    return this.scroll(scrollDiff);
   }
 
   protected needsScrollBuffer(): boolean {
@@ -567,7 +595,9 @@ export class LineFocusCursorMoveMode extends LineFocusMoveMode {
     }
   }
 
-  protected moveToRect(rect: DOMRect): void {
+  // Moves the focal point to the rect, scrolling only if the rect is off
+  // screen. Returns whether a scroll was started.
+  protected moveToRect(rect: DOMRect): boolean {
     const oldHeight = this.model_.getWindowHeight();
     const oldTop = this.model_.getTop();
     const oldFocalPoint = this.model_.getFocalPoint();
@@ -597,6 +627,7 @@ export class LineFocusCursorMoveMode extends LineFocusMoveMode {
         topDiff > this.movementThreshold) {
       this.delegate_.notifyMoveWithContentPositionChange();
     }
+    return scrolledAfterRecentering;
   }
 
   protected needsScrollBuffer(): boolean {
@@ -657,7 +688,9 @@ export class LineFocusNoneMoveMode extends LineFocusMoveMode {
   override snapToNextLine(_isForward: boolean): boolean {
     return false;
   }
-  protected moveToRect(_rect: DOMRect): void {}
+  protected moveToRect(_rect: DOMRect): boolean {
+    return false;
+  }
   protected needsScrollBuffer(): boolean {
     return false;
   }
