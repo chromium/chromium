@@ -733,6 +733,40 @@ suite('HistoryFilterChipsTest', function() {
     });
   });
 
+  test('FiltersWrapWhenTooNarrow', async () => {
+    element.devices = [
+      {name: 'Device 1', isLocalDevice: true, ids: ['id1']},
+      {name: 'Device 2', isLocalDevice: false, ids: ['id2']},
+    ];
+    element.showDeviceFilter = true;
+    element.domain = 'example.com';
+    element.showDomainFilter = true;
+    await microtasksFinished();
+
+    const container =
+        element.shadowRoot.querySelector<HTMLElement>('.filter-chip-container');
+    const deviceFilterChip =
+        element.shadowRoot.querySelector<HTMLElement>('#deviceFilterChip');
+    const clearAllButton =
+        element.shadowRoot.querySelector<HTMLElement>('#clearAllButton');
+    assertTrue(!!container);
+    assertTrue(!!deviceFilterChip);
+    assertTrue(!!clearAllButton);
+
+    // With enough space, all filters are on one line.
+    element.style.width = '1000px';
+    assertTrue(
+        clearAllButton.getBoundingClientRect().top <
+        deviceFilterChip.getBoundingClientRect().bottom);
+
+    // Without enough space, the filters wrap instead of overflowing.
+    element.style.width = '200px';
+    assertTrue(
+        clearAllButton.getBoundingClientRect().top >=
+        deviceFilterChip.getBoundingClientRect().bottom);
+    assertTrue(container.scrollWidth <= container.clientWidth);
+  });
+
   test('ClearAllButton', async () => {
     loadTimeData.overrideValues({
       isBrowsingHistoryFilterByActorEnabled: true,
