@@ -123,13 +123,15 @@ class DataControlsTabHelper
     kIdle,
     // Waiting for users to make a decision from Warning Dialog.
     kDisplayingWarningDialog,
-    // Waiting for scan result from WebProtect.
+    // Reading the pasteboard content or waiting for the scan result from
+    // WebProtect.
     kWaitingScanDecision,
     // Displaying the spinner, this means that we are still waiting for scan
     // decision.
     kDisplayingSpinner,
-    // User initiated a new copy action while waiting for the scan result for
-    // the paste, making the paste event stale.
+    // The paste was invalidated (pasteboard changed, tab hidden, navigation, or
+    // spinner interrupted) before the scan finished. The current paste will be
+    // blocked when the in-flight pasteboard read or scan completes.
     kPasteEventStale,
   };
 

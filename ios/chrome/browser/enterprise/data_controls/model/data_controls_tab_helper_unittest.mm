@@ -115,6 +115,7 @@ class DataControlsTabHelperTest : public PlatformTest {
   }
 
   void TearDown() override {
+    enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
     web_state_.reset();
     DataControlsPasteboardManager::GetInstance()->ResetForTesting();
     PlatformTest::TearDown();
@@ -1383,6 +1384,43 @@ TEST_F(DataControlsTabHelperTest, ShouldAllowPaste_Warn_NewCopyAction) {
   run_loop.Run();
 }
 
+// Tests that a consecutive paste is blocked while a Data Controls warning
+// dialog is showing, that the original paste still resolves from the dialog,
+// and that the scan-triggered histogram is not recorded since no scan is
+// active.
+TEST_F(DataControlsTabHelperTest, ShouldAllowPaste_Warn_BlockConsecutivePaste) {
+  SetPasteWarnRule();
+  web_state_->SetCurrentURL(GURL(kWarnUrl));
+  FakeEnterpriseCommandsHandler* handler =
+      [[FakeEnterpriseCommandsHandler alloc] init];
+  tab_helper()->SetEnterpriseCommandsHandler(handler);
+
+  // Only the original paste reaches the dialog and gets reported.
+  EXPECT_CALL(*reporting_router_, ReportPasteWarningBypassed(_, _)).Times(1);
+
+  base::test::TestFuture<bool> original_paste;
+  tab_helper()->ShouldAllowPaste(original_paste.GetCallback());
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return !handler->_callback.is_null(); }));
+  EXPECT_EQ(handler.dialogType, DialogType::kClipboardPasteWarn);
+
+  // The consecutive paste is blocked synchronously without being evaluated.
+  base::test::TestFuture<bool> consecutive_paste;
+  tab_helper()->ShouldAllowPaste(consecutive_paste.GetCallback());
+  ASSERT_TRUE(consecutive_paste.IsReady());
+  EXPECT_FALSE(consecutive_paste.Get());
+  histogram_tester_.ExpectTotalCount(
+      kIOSPasteProtectionScanTriggeredConsecutivePasteBlockedHistogram, 0);
+
+  // The original warning dialog is still pending and resolves on bypass.
+  ASSERT_FALSE(handler->_callback.is_null());
+  std::move(handler->_callback).Run(true);
+  EXPECT_TRUE(original_paste.Get());
+  histogram_tester_.ExpectUniqueSample(
+      kIOSWebStateDataControlsClipboardPasteVerdictHistogram,
+      Rule::Level::kWarn, 1);
+}
+
 // Tests that paste is allowed when Bulk Data Entry connector is enabled, and
 // the verdict is not set.
 TEST_F(DataControlsTabHelperTest, ShouldAllowPaste_BulkDataEntry_Success) {
@@ -1512,6 +1550,90 @@ TEST_F(DataControlsTabHelperTest,
   EXPECT_TRUE(original_paste.Get());
 
   enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
+}
+
+// Tests that a consecutive paste is blocked while the previous paste is still
+// reading the pasteboard content, before its scan request handler is created,
+// and that the previous paste still receives its result.
+TEST_F(
+    DataControlsTabHelperTest,
+    ShouldAllowPaste_BulkDataEntry_BlockConsecutivePasteWhileReadingPasteboard) {
+  feature_list_.InitAndEnableFeature(
+      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
+  SetBulkDataEntryRule();
+
+  // Finish the scan before `kSpinnerOverlayDelay` so the spinner never shows.
+  SetUpMockClipboardRequestHandlerWithDelay(
+      DataControlsTabHelper::kSpinnerOverlayDelay * 0.5);
+
+  // Ensure pasteboard has some content to trigger analysis.
+  ASSERT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
+    UIPasteboard.generalPasteboard.string = @"test string";
+  })));
+
+  // Issue both pastes without running any task so that the second one lands
+  // while the first one's `GetGeneralPasteboard()` is still pending on the
+  // thread pool.
+  base::test::TestFuture<bool> original_paste;
+  tab_helper()->ShouldAllowPaste(original_paste.GetCallback());
+  base::test::TestFuture<bool> consecutive_paste;
+  tab_helper()->ShouldAllowPaste(consecutive_paste.GetCallback());
+
+  // The consecutive paste is blocked synchronously.
+  ASSERT_TRUE(consecutive_paste.IsReady());
+  EXPECT_FALSE(consecutive_paste.Get());
+  histogram_tester_.ExpectUniqueSample(
+      kIOSPasteProtectionScanTriggeredConsecutivePasteBlockedHistogram, true,
+      1);
+
+  // Let the pasteboard read and the scan finish.
+  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+
+  // The original paste must not have been dropped by the consecutive paste.
+  ASSERT_TRUE(original_paste.IsReady());
+  EXPECT_TRUE(original_paste.Get());
+}
+
+// Tests that no scan request is sent when the paste becomes stale while the
+// pasteboard content is being read, and that the paste is blocked.
+TEST_F(DataControlsTabHelperTest,
+       ShouldAllowPaste_BulkDataEntry_NoScanIfStaleWhileReadingPasteboard) {
+  feature_list_.InitAndEnableFeature(
+      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
+  SetBulkDataEntryRule();
+
+  // Record whether a scan request is sent. The mock never returns a result, so
+  // with a regression the paste stays unresolved and only `scan_requested`
+  // flips.
+  bool scan_requested = false;
+  enterprise_connectors::
+      SetMockClipboardRequestHandlerWithClosureAndNoResultForTesting(
+          enterprise_connectors::TriggeredRule::BLOCK,
+          base::BindLambdaForTesting([&] { scan_requested = true; }));
+
+  // Ensure pasteboard has some content to trigger analysis.
+  ASSERT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
+    UIPasteboard.generalPasteboard.string = @"test string";
+  })));
+
+  base::test::TestFuture<bool> future;
+  tab_helper()->ShouldAllowPaste(future.GetCallback());
+
+  // Invalidate the paste while `GetGeneralPasteboard()` is still pending on the
+  // thread pool.
+  tab_helper()->OnPasteboardContentChanged();
+
+  // Wait for the pasteboard read to finish, which either resolves the paste or
+  // sends a scan request.
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return future.IsReady() || scan_requested; }));
+
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_FALSE(future.Get());
+  EXPECT_FALSE(scan_requested);
+  histogram_tester_.ExpectUniqueSample(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+      EnterprisePasteProtectionInvalidatedType::kPasteboardChanged, 1);
 }
 
 // Tests that paste is blocked when a content analysis bulk data entry rule
