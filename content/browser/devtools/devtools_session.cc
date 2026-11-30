@@ -4,6 +4,8 @@
 
 #include "content/browser/devtools/devtools_session.h"
 
+#include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -11,6 +13,7 @@
 #include "base/containers/fixed_flat_set.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/trace_event/trace_event.h"
@@ -756,7 +759,7 @@ void DevToolsSession::DispatchProtocolResponseOrNotification(
     DevToolsAgentHostImpl* agent_host,
     blink::mojom::DevToolsMessagePtr message,
     const std::string& session_id,
-    const bool& is_notification) {
+    std::optional<int> call_id) {
   // If BigBuffer is backed by shared memory, make a copy so that a compromised
   // renderer wouldn't be able to mess with the message as we validate it.
   std::vector<uint8_t> message_bytes;
@@ -777,8 +780,7 @@ void DevToolsSession::DispatchProtocolResponseOrNotification(
 
   const bool message_is_valid =
       !message_span.empty() &&
-      ValidateMessage(session_id,
-                      /*expected_has_id=*/!is_notification, message_span,
+      ValidateMessage(session_id, /*expected_call_id=*/call_id, message_span,
                       /*expect_cbor */ client->UsesBinaryProtocol());
   if (!message_is_valid) {
     if (RenderProcessHost* process_host = agent_host->GetProcessHost()) {
@@ -806,9 +808,11 @@ void DevToolsSession::DispatchProtocolResponse(
   }
   pending_messages_.erase(it->second);
   waiting_for_response_.erase(it);
+  // The client reads the call id from the message and not from |call_id|, so
+  // the validation makes sure that the two are equal.
   DispatchProtocolResponseOrNotification(client_, agent_host_,
                                          std::move(message), session_id_,
-                                         /*is_notification=*/false);
+                                         /*call_id=*/call_id);
   // |this| may be deleted at this point.
 }
 
@@ -818,7 +822,7 @@ void DevToolsSession::DispatchProtocolNotification(
   ApplySessionStateUpdates(std::move(updates));
   DispatchProtocolResponseOrNotification(client_, agent_host_,
                                          std::move(message), session_id_,
-                                         /*is_notification=*/true);
+                                         /*call_id=*/std::nullopt);
   // |this| may be deleted at this point.
 }
 
@@ -959,7 +963,7 @@ DevToolsSession* DevToolsSession::GetSessionById(
 
 // static
 bool DevToolsSession::ValidateMessage(const std::string& expected_session_id,
-                                      const bool expected_has_id,
+                                      std::optional<int> expected_call_id,
                                       base::span<const uint8_t> message,
                                       bool expect_cbor) {
   std::vector<uint8_t> cbor_message;
@@ -996,10 +1000,26 @@ bool DevToolsSession::ValidateMessage(const std::string& expected_session_id,
     }
   }
 
-  if (expected_has_id) {
+  if (expected_call_id.has_value()) {
     if (crdtp::cbor::HasKeyInMap(span_message, crdtp::SpanFrom(kMethod)) ||
         crdtp::cbor::HasKeyInMap(span_message, crdtp::SpanFrom("params"))) {
       DLOG(ERROR) << "Expected no method or params in response message";
+      return false;
+    }
+    // The renderer sends the call id two times: as a Mojo argument and as the
+    // top-level `id` of the message. The browser uses the Mojo argument to find
+    // the pending command, and the client uses the `id` of the message to find
+    // the command that the response belongs to. The two must be equal.
+    // GetInt32ValueFromMap returns no value if `id` is absent, is not an
+    // integer, or occurs more than once.
+    const std::optional<int32_t> message_call_id =
+        crdtp::cbor::GetInt32ValueFromMap(span_message, crdtp::SpanFrom("id"));
+    if (!message_call_id.has_value() || *message_call_id != *expected_call_id) {
+      DLOG(ERROR) << "Expected response id: " << *expected_call_id
+                  << ", but got: "
+                  << (message_call_id.has_value()
+                          ? base::NumberToString(*message_call_id)
+                          : "no valid id");
       return false;
     }
   } else {

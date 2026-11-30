@@ -7,6 +7,7 @@
 
 #include <list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <type_traits>
 
@@ -63,9 +64,14 @@ class DevToolsSession : public protocol::FrontendChannel,
                         public content::DevToolsAgentHostClientChannel {
  public:
   static int GetRootSessionCount();
+  // Validates |message| that the renderer sent for the session
+  // |expected_session_id|. |expected_call_id| is the Mojo call id of a
+  // response, or std::nullopt for a notification. A response must have a
+  // top-level `id` that is equal to |expected_call_id|. A notification must
+  // not have a top-level `id`.
   static CONTENT_EXPORT bool ValidateMessage(
       const std::string& expected_session_id,
-      const bool expected_has_id,
+      std::optional<int> expected_call_id,
       base::span<const uint8_t> message,
       bool expect_cbor);
 
@@ -237,12 +243,14 @@ class DevToolsSession : public protocol::FrontendChannel,
                    crdtp::span<uint8_t> message,
                    std::string_view fallthrough_data);
 
+  // |call_id| is the Mojo call id of a response, or std::nullopt for a
+  // notification.
   static void DispatchProtocolResponseOrNotification(
       DevToolsAgentHostClient* client,
       DevToolsAgentHostImpl* agent_host,
       blink::mojom::DevToolsMessagePtr message,
       const std::string& session_id,
-      const bool& is_notification);
+      std::optional<int> call_id);
 
   // Merges the |updates| received from the renderer into session_state_cookie_.
   void ApplySessionStateUpdates(
