@@ -254,7 +254,6 @@ template("chrome_extra_paks") {
         "$root_gen_dir/chrome/craft_resources.pak",
         "$root_gen_dir/chrome/data_sharing_resources.pak",
         "$root_gen_dir/chrome/dev_ui_resources.pak",
-        "$root_gen_dir/chrome/downloads_resources.pak",
         "$root_gen_dir/chrome/drive_picker_host_resources.pak",
         "$root_gen_dir/chrome/drive_picker_host_untrusted_resources.pak",
         "$root_gen_dir/chrome/feedback_resources.pak",
@@ -594,6 +593,11 @@ template("chrome_extra_paks") {
     if (enable_webui_bookmarks) {
       sources += [ "$root_gen_dir/chrome/bookmarks_resources.pak" ]
       deps += [ "//chrome/browser/resources/bookmarks:resources" ]
+    }
+
+    if (enable_webui_downloads) {
+      sources += [ "$root_gen_dir/chrome/downloads_resources.pak" ]
+      deps += [ "//chrome/browser/resources/downloads:resources" ]
     }
 
     if (enable_webui_history) {

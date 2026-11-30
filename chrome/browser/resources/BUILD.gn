@@ -73,7 +73,6 @@ group("resources") {
       "contextual_cueing/internals:resources",
       "craft:resources",
       "data_sharing:resources",
-      "downloads:resources",
       "drive_picker_host:resources",
       "drive_picker_host/untrusted:resources",
       "feedback:resources",
@@ -220,6 +219,10 @@ group("resources") {
 
   if (enable_webui_bookmarks) {
     public_deps += [ "bookmarks:resources" ]
+  }
+
+  if (enable_webui_downloads) {
+    public_deps += [ "downloads:resources" ]
   }
 
   if (enable_webui_history) {
