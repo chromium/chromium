@@ -1512,18 +1512,20 @@ public class UrlBar extends AutocompleteEditText {
         int textLength = text.length();
         if (textLength == 0 || getLayout() == null) return;
 
-        if (mOriginEndIndex >= textLength || getTextWidth() <= measuredWidth) {
+        int originEndIndex =
+                getOriginEndIndexWithoutPort(text, Math.min(mOriginEndIndex, textLength));
+        if (originEndIndex >= textLength || getTextWidth() <= measuredWidth) {
             clearBoundsEllipsisSpans(text);
             return;
         }
 
         String measuredText = assumeNonNull(mLastMeasuredText);
         int offset;
-        if (mOriginEndIndex >= measuredText.length()) {
+        if (originEndIndex >= measuredText.length()) {
             // The sampled prefix lies within the origin, so the viewport ellipsis cannot start
-            // before mOriginEndIndex. Skip ellipsizing the sample so a narrow prefix fitting a
+            // before originEndIndex. Skip ellipsizing the sample so a narrow prefix fitting a
             // wide viewport cannot clear the bounds span on an overflowing URL.
-            offset = mOriginEndIndex;
+            offset = originEndIndex;
         } else {
             CharSequence ellipsizedText =
                     TextUtils.ellipsize(
@@ -1533,7 +1535,7 @@ public class UrlBar extends AutocompleteEditText {
                 return;
             }
             // Never hide any part of the origin.
-            offset = Math.max(ellipsizedText.length() - 1, mOriginEndIndex);
+            offset = Math.max(ellipsizedText.length() - 1, originEndIndex);
         }
 
         if (text.getSpanStart(BoundsEllipsisSpan.INSTANCE) != offset
@@ -1680,7 +1682,6 @@ public class UrlBar extends AutocompleteEditText {
 
         if (mFocused) return;
 
-        final int originEndIndex = Math.min(mOriginEndIndex, urlTextLength);
         if (mOriginEndIndex > urlTextLength) {
             // If discovered locally, please update crbug.com/41398885 with the steps to reproduce.
             assert false
@@ -1689,6 +1690,8 @@ public class UrlBar extends AutocompleteEditText {
                             + ", end index: "
                             + mOriginEndIndex;
         }
+        final int originEndIndex =
+                getOriginEndIndexWithoutPort(url, Math.min(mOriginEndIndex, urlTextLength));
 
         float endPointX = textLayout.getPrimaryHorizontal(originEndIndex);
         // Unfocused URL text is always laid out as an LTR paragraph (see fixupTextDirection()).
@@ -1778,6 +1781,33 @@ public class UrlBar extends AutocompleteEditText {
             }
         }
         scrollTo((int) scrollPos, 0);
+    }
+
+    /**
+     * Returns {@code originEndIndex} trimmed to exclude any trailing {@code :port} suffix so that
+     * scrolling and elision prioritize the hostname over the port number.
+     */
+    private static int getOriginEndIndexWithoutPort(CharSequence text, int originEndIndex) {
+        if (originEndIndex <= 0) return 0;
+
+        int index = originEndIndex;
+        while (index > 0 && isAsciiDigit(text.charAt(index - 1))) {
+            index--;
+        }
+        // Require at least one port digit, a preceding ':', and a non-empty host character before
+        // ':' (not '/' or ':', so "http://:8080" or "scheme:"-like prefixes are not stripped).
+        if (index < originEndIndex
+                && index > 1
+                && text.charAt(index - 1) == ':'
+                && text.charAt(index - 2) != '/'
+                && text.charAt(index - 2) != ':') {
+            return index - 1;
+        }
+        return originEndIndex;
+    }
+
+    private static boolean isAsciiDigit(char c) {
+        return c >= '0' && c <= '9';
     }
 
     @Override
@@ -1901,13 +1931,15 @@ public class UrlBar extends AutocompleteEditText {
 
         int targetStart;
         int targetEnd;
+        int originEndIndex =
+                getOriginEndIndexWithoutPort(text, Math.min(mOriginEndIndex, textLength));
         // A trailing ellipsis must never hide the end of the origin. When a bounds span already
         // covers the path or the origin exceeds the limit, collapse the middle of the visible
         // prefix so the end of the origin stays visible and layout stays capped at maxLength.
         if (shouldApplyBoundsEllipsis()
                 && !mFocused
                 && boundsStart < 0
-                && mOriginEndIndex <= maxLength) {
+                && originEndIndex <= maxLength) {
             targetStart = maxLength;
             targetEnd = textLength;
         } else {

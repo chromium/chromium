@@ -1188,6 +1188,62 @@ public class UrlBarUnitTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void scrollToTLD_rtlOriginWithPort_keepsHostEndVisible() {
+        String host =
+                "\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629.\u0645\u0635\u0631\u0641"
+                    + "\u0627\u0644\u0631\u0627\u062c\u062d\u064a.\u0627\u0644\u0633\u0639\u0648\u062f\u064a\u0629."
+                        + TextUtils.join("", Collections.nCopies(10, "\u0627"))
+                        + ".\u0634\u0628\u0643\u0629";
+        String originWithPort = host + ":8080";
+        showUnfocusedUrlScrolledToTld(originWithPort + "/path", originWithPort.length());
+
+        float tldRightEdgeX = viewportXOf(host.lastIndexOf(".") + 1);
+        float lastHostCharX = viewportXOf(host.length() - 1);
+        assertTrue("TLD right edge out of view: " + tldRightEdgeX, tldRightEdgeX >= 0);
+        assertTrue("TLD right edge out of view: " + tldRightEdgeX, tldRightEdgeX <= VIEWPORT_WIDTH);
+        assertTrue("Host end out of view: " + lastHostCharX, lastHostCharX >= 0);
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
+    public void scrollToTLD_hostWithPort_prioritizesHostOverPort() {
+        String host = "https://attacker-facebook.com";
+        String originWithPort = host + ":55555";
+        showUnfocusedUrlScrolledToTld(originWithPort + "/spoofing", originWithPort.length());
+
+        Editable text = mUrlBar.getText();
+        assertEquals(host.length(), text.getSpanStart(BoundsEllipsisSpan.INSTANCE));
+        assertEquals(VIEWPORT_WIDTH, viewportXOf(host.length()), SCROLL_ROUNDING_TOLERANCE_PX);
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
+    public void scrollToTLD_ipv6HostWithPort_prioritizesHostOverPort() {
+        String host = "https://[2001:db8:85a3::8a2e:370:7334]";
+        String originWithPort = host + ":8080";
+        showUnfocusedUrlScrolledToTld(originWithPort + "/spoofing", originWithPort.length());
+
+        Editable text = mUrlBar.getText();
+        assertEquals(host.length(), text.getSpanStart(BoundsEllipsisSpan.INSTANCE));
+        assertEquals(VIEWPORT_WIDTH, viewportXOf(host.length()), SCROLL_ROUNDING_TOLERANCE_PX);
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
+    public void scrollToTLD_ipv6HostWithoutPort_keepsFullHostVisible() {
+        String host = "https://[2001:db8:85a3::8a2e:370:1]";
+        showUnfocusedUrlScrolledToTld(host + "/spoofing", host.length());
+
+        Editable text = mUrlBar.getText();
+        assertEquals(host.length(), text.getSpanStart(BoundsEllipsisSpan.INSTANCE));
+        assertEquals(VIEWPORT_WIDTH, viewportXOf(host.length()), SCROLL_ROUNDING_TOLERANCE_PX);
+    }
+
+    @Test
     public void scrollToBeginning_rtlText_accountsForPadding() {
         String rtlText = "ابحث في Google أو اكتب عنوان URL";
         mUrlBar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
