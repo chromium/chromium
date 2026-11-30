@@ -4,7 +4,8 @@
 
 #import "ios/chrome/browser/bring_android_tabs/ui_bundled/tab_list_from_android_mediator.h"
 
-#import "base/memory/raw_ptr.h"
+#import <memory>
+
 #import "base/test/metrics/histogram_tester.h"
 #import "components/segmentation_platform/embedder/default_model/device_switcher_result_dispatcher.h"
 #import "components/sync/test/test_sync_service.h"
@@ -74,14 +75,15 @@ class TabListFromAndroidMediatorTest : public PlatformTest {
     sync_sessions::SessionSyncService* session_sync_service =
         SessionSyncServiceFactory::GetForProfile(profile_.get());
     PrefService* prefs = profile_->GetPrefs();
-    fake_bring_android_tabs_service_ = new FakeBringAndroidTabsToIOSService(
-        SetOfTabs(), dispatcher, sync_service, session_sync_service, prefs);
+    fake_bring_android_tabs_service_ =
+        std::make_unique<FakeBringAndroidTabsToIOSService>(
+            SetOfTabs(), dispatcher, sync_service, session_sync_service, prefs);
   }
 
   // Creates the mediator.
   void CreateMediator() {
     mediator_ = [[TabListFromAndroidMediator alloc]
-        initWithBringAndroidTabsService:fake_bring_android_tabs_service_
+        initWithBringAndroidTabsService:fake_bring_android_tabs_service_.get()
                               URLLoader:nullptr
                           faviconLoader:IOSChromeFaviconLoaderFactory::
                                             GetForProfile(profile_.get())];
@@ -90,9 +92,12 @@ class TabListFromAndroidMediatorTest : public PlatformTest {
  protected:
   // Environment mocks.
   web::WebTaskEnvironment task_environment_;
-  raw_ptr<FakeBringAndroidTabsToIOSService> fake_bring_android_tabs_service_;
   // Mediator dependencies.
   std::unique_ptr<TestProfileIOS> profile_;
+  // Declared after `profile_` so that it is destroyed before the services of
+  // `profile_` it points to.
+  std::unique_ptr<FakeBringAndroidTabsToIOSService>
+      fake_bring_android_tabs_service_;
   TabListFromAndroidMediator* mediator_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
 };

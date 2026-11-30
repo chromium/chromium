@@ -4,7 +4,8 @@
 
 #import "ios/chrome/browser/bring_android_tabs/ui_bundled/bring_android_tabs_prompt_mediator.h"
 
-#import "base/memory/raw_ptr.h"
+#import <memory>
+
 #import "base/test/metrics/histogram_tester.h"
 #import "components/segmentation_platform/embedder/default_model/device_switcher_result_dispatcher.h"
 #import "components/sync/test/test_sync_service.h"
@@ -51,28 +52,33 @@ class BringAndroidTabsPromptMediatorTest : public PlatformTest {
     sync_sessions::SessionSyncService* session_sync_service =
         SessionSyncServiceFactory::GetForProfile(profile_.get());
     PrefService* prefs = profile_->GetPrefs();
-    fake_bring_android_tabs_service_ = new FakeBringAndroidTabsToIOSService(
-        std::move(tabs), dispatcher, sync_service, session_sync_service, prefs);
+    fake_bring_android_tabs_service_ =
+        std::make_unique<FakeBringAndroidTabsToIOSService>(
+            std::move(tabs), dispatcher, sync_service, session_sync_service,
+            prefs);
 
     // Create the mediator.
     mediator_ = [[BringAndroidTabsPromptMediator alloc]
-        initWithBringAndroidTabsService:fake_bring_android_tabs_service_
+        initWithBringAndroidTabsService:fake_bring_android_tabs_service_.get()
                               URLLoader:nullptr];
   }
   // Property accessors.
-  id<BringAndroidTabsPromptViewControllerDelegate> delegate() {
-    return mediator_;
-  }
   FakeBringAndroidTabsToIOSService* bring_android_tabs_service() {
-    return fake_bring_android_tabs_service_;
+    return fake_bring_android_tabs_service_.get();
   }
 
- private:
+ protected:
   // Environment mocks.
   web::WebTaskEnvironment task_environment_;
   // Mediator dependencies.
   std::unique_ptr<TestProfileIOS> profile_;
-  raw_ptr<FakeBringAndroidTabsToIOSService> fake_bring_android_tabs_service_;
+  // Declared after `profile_` so that it is destroyed before the services of
+  // `profile_` it points to.
+  std::unique_ptr<FakeBringAndroidTabsToIOSService>
+      fake_bring_android_tabs_service_;
+  // Accessed directly by the tests, as returning it from an accessor can
+  // autorelease it, and keep it alive after `fake_bring_android_tabs_service_`
+  // until the autorelease pool of `PlatformTest` is drained.
   BringAndroidTabsPromptMediator* mediator_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
 };
@@ -81,11 +87,11 @@ class BringAndroidTabsPromptMediatorTest : public PlatformTest {
 // updates the profile pref accordingly.
 TEST_F(BringAndroidTabsPromptMediatorTest, ShowPrompt) {
   base::HistogramTester histogram_tester;
-  [delegate() bringAndroidTabsPromptViewControllerDidShow];
+  [mediator_ bringAndroidTabsPromptViewControllerDidShow];
   EXPECT_TRUE(bring_android_tabs_service()->displayed());
   EXPECT_FALSE(bring_android_tabs_service()->interacted());
   // Verify that no duplicate metric is logged in histogram.
-  [delegate() bringAndroidTabsPromptViewControllerDidShow];
+  [mediator_ bringAndroidTabsPromptViewControllerDidShow];
   histogram_tester.ExpectUniqueSample(
       bring_android_tabs::kTabCountHistogramName, 1, 1);
 }
@@ -95,8 +101,8 @@ TEST_F(BringAndroidTabsPromptMediatorTest, ShowPrompt) {
 // is recorded.
 TEST_F(BringAndroidTabsPromptMediatorTest, OpenTabs) {
   base::HistogramTester histogram_tester;
-  [delegate() bringAndroidTabsPromptViewControllerDidShow];
-  [delegate() bringAndroidTabsPromptViewControllerDidTapOpenAllButton];
+  [mediator_ bringAndroidTabsPromptViewControllerDidShow];
+  [mediator_ bringAndroidTabsPromptViewControllerDidTapOpenAllButton];
   histogram_tester.ExpectUniqueSample(
       bring_android_tabs::kPromptActionHistogramName,
       bring_android_tabs::PromptActionType::kOpenTabs, 1);
@@ -111,8 +117,8 @@ TEST_F(BringAndroidTabsPromptMediatorTest, OpenTabs) {
 // interaction is recorded so that it would not be displayed again.
 TEST_F(BringAndroidTabsPromptMediatorTest, ReviewTabs) {
   base::HistogramTester histogram_tester;
-  [delegate() bringAndroidTabsPromptViewControllerDidShow];
-  [delegate() bringAndroidTabsPromptViewControllerDidTapReviewButton];
+  [mediator_ bringAndroidTabsPromptViewControllerDidShow];
+  [mediator_ bringAndroidTabsPromptViewControllerDidTapReviewButton];
   histogram_tester.ExpectUniqueSample(
       bring_android_tabs::kPromptActionHistogramName,
       bring_android_tabs::PromptActionType::kReviewTabs, 1);
@@ -124,8 +130,8 @@ TEST_F(BringAndroidTabsPromptMediatorTest, ReviewTabs) {
 // interaction is recorded so that it would not be displayed again.
 TEST_F(BringAndroidTabsPromptMediatorTest, TapCloseButton) {
   base::HistogramTester histogram_tester;
-  [delegate() bringAndroidTabsPromptViewControllerDidShow];
-  [delegate() bringAndroidTabsPromptViewControllerDidDismissWithSwipe:NO];
+  [mediator_ bringAndroidTabsPromptViewControllerDidShow];
+  [mediator_ bringAndroidTabsPromptViewControllerDidDismissWithSwipe:NO];
   histogram_tester.ExpectUniqueSample(
       bring_android_tabs::kPromptActionHistogramName,
       bring_android_tabs::PromptActionType::kCancel, 1);
@@ -137,8 +143,8 @@ TEST_F(BringAndroidTabsPromptMediatorTest, TapCloseButton) {
 // the interaction is recorded so that it would not be displayed again.
 TEST_F(BringAndroidTabsPromptMediatorTest, SwipeToDismiss) {
   base::HistogramTester histogram_tester;
-  [delegate() bringAndroidTabsPromptViewControllerDidShow];
-  [delegate() bringAndroidTabsPromptViewControllerDidDismissWithSwipe:YES];
+  [mediator_ bringAndroidTabsPromptViewControllerDidShow];
+  [mediator_ bringAndroidTabsPromptViewControllerDidDismissWithSwipe:YES];
   histogram_tester.ExpectUniqueSample(
       bring_android_tabs::kPromptActionHistogramName,
       bring_android_tabs::PromptActionType::kSwipeToDismiss, 1);
