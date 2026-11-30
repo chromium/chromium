@@ -6,12 +6,12 @@
 
 #include <algorithm>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/barrier_closure.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/hash/sha1.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
@@ -23,6 +23,7 @@
 #include "components/image_fetcher/core/image_fetcher_metrics_reporter.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
+#include "crypto/obsolete/sha1.h"
 
 namespace {
 
@@ -49,9 +50,13 @@ void OnStartupEvictionQueued() {}
 
 namespace image_fetcher {
 
+std::string HashUrlToKeyForImageCache(std::string_view input) {
+  return base32::Base32Encode(crypto::obsolete::Sha1::Hash(input));
+}
+
 // static
 std::string ImageCache::HashUrlToKey(const std::string& input) {
-  return base32::Base32Encode(base::SHA1Hash(base::as_byte_span(input)));
+  return HashUrlToKeyForImageCache(input);
 }
 
 // static

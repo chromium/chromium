@@ -3,3 +3,9 @@ include_rules = [
   "+components/leveldb_proto",
   "+components/prefs",
 ]
+
+specific_include_rules = {
+  "image_cache\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
+}

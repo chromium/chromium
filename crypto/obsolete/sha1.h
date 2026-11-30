@@ -58,6 +58,10 @@ COMPONENT_EXPORT(CONTENT)
 std::string GetHashedUrlPath(std::string_view url_path_value);
 }  // namespace content
 
+namespace image_fetcher {
+std::string HashUrlToKeyForImageCache(std::string_view input);
+}  // namespace image_fetcher
+
 namespace kcer::internal {
 std::vector<uint8_t> Sha1ForPkcs11Id(base::span<const uint8_t> data);
 }  // namespace kcer::internal
@@ -136,6 +140,8 @@ class CRYPTO_EXPORT Sha1 {
       std::string_view authentication_token);
   friend uint64_t autofill::StrToHash64Bit(std::string_view str);
   friend std::string component_updater::HashUsername(std::string_view username);
+  friend std::string image_fetcher::HashUrlToKeyForImageCache(
+      std::string_view input);
   friend std::string net::ComputeSecWebSocketAccept(std::string_view key);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size> net::Sha1ForNSSTrust(
       base::span<const uint8_t> data);
