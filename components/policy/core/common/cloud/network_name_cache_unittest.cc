@@ -11,6 +11,7 @@
 #include "base/run_loop.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/threading/platform_thread.h"
@@ -212,6 +213,51 @@ TEST_F(NetworkNameCacheTest, DestroyingCacheDropsInFlightReply) {
   // use-after-free caught by ASan). Wait for all tasks, since this verifies
   // that something does *not* happen.
   task_environment_.RunUntilIdle();
+}
+
+TEST_F(NetworkNameCacheTest, RecordsHistograms) {
+  base::HistogramTester histogram_tester;
+  std::atomic<int> call_count{0};
+  auto cache = NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([&call_count] {
+        return std::string(++call_count == 1 ? "CorpWiFi" : "");
+      }));
+
+  // Initial read misses while starting the first background query.
+  EXPECT_EQ("", cache->GetNetworkName());
+  histogram_tester.ExpectUniqueSample(
+      "Enterprise.NetworkNameCache.HasValueOnRead", false, 1);
+
+  // The provider never hangs, so wait for all tasks instead of polling
+  // `GetNetworkName()`, which would record extra `HasValueOnRead` samples.
+  task_environment_.RunUntilIdle();
+  histogram_tester.ExpectUniqueSample("Enterprise.NetworkNameCache.QueryResult",
+                                      true, 1);
+  histogram_tester.ExpectTotalCount("Enterprise.NetworkNameCache.QueryDuration",
+                                    1);
+
+  // Subsequent read hits the populated cache.
+  EXPECT_EQ("CorpWiFi", cache->GetNetworkName());
+  histogram_tester.ExpectBucketCount(
+      "Enterprise.NetworkNameCache.HasValueOnRead", false, 1);
+  histogram_tester.ExpectBucketCount(
+      "Enterprise.NetworkNameCache.HasValueOnRead", true, 1);
+
+  // Refresh returning an empty name records false for QueryResult.
+  NotifyNetworkChange(ConnectionType::CONNECTION_ETHERNET);
+  task_environment_.RunUntilIdle();
+  histogram_tester.ExpectBucketCount("Enterprise.NetworkNameCache.QueryResult",
+                                     true, 1);
+  histogram_tester.ExpectBucketCount("Enterprise.NetworkNameCache.QueryResult",
+                                     false, 1);
+  histogram_tester.ExpectTotalCount("Enterprise.NetworkNameCache.QueryDuration",
+                                    2);
+
+  EXPECT_EQ("", cache->GetNetworkName());
+  histogram_tester.ExpectBucketCount(
+      "Enterprise.NetworkNameCache.HasValueOnRead", false, 2);
+  histogram_tester.ExpectBucketCount(
+      "Enterprise.NetworkNameCache.HasValueOnRead", true, 1);
 }
 
 }  // namespace

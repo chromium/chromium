@@ -11,13 +11,30 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
+#include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
 #include "base/types/pass_key.h"
 #include "net/base/network_interfaces.h"
 
 namespace policy {
+
+namespace {
+
+std::string QueryNetworkName(NetworkNameCache::Provider provider) {
+  base::ElapsedTimer timer;
+  std::string network_name = std::move(provider).Run();
+  base::UmaHistogramMediumTimes("Enterprise.NetworkNameCache.QueryDuration",
+                                timer.Elapsed());
+  base::UmaHistogramBoolean("Enterprise.NetworkNameCache.QueryResult",
+                            !network_name.empty());
+  return network_name;
+}
+
+}  // namespace
 
 // static
 std::unique_ptr<NetworkNameCache> NetworkNameCache::CreateForTesting(
@@ -48,6 +65,8 @@ std::string NetworkNameCache::GetNetworkName() {
     requested_ = true;
     Refresh();
   }
+  base::UmaHistogramBoolean("Enterprise.NetworkNameCache.HasValueOnRead",
+                            !network_name_.empty());
   return network_name_;
 }
 
@@ -86,7 +105,7 @@ void NetworkNameCache::Refresh() {
   tracker_.TryCancelAll();
   tracker_.PostTaskAndReplyWithResult(
       task_runner_.get(), FROM_HERE,
-      base::OnceCallback<std::string()>(provider_),
+      base::BindOnce(&QueryNetworkName, provider_),
       // Unretained is safe: `tracker_` is owned by `this` and drops pending
       // replies when destroyed.
       base::BindOnce(&NetworkNameCache::OnRefreshed, base::Unretained(this)));

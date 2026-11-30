@@ -4259,6 +4259,43 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="Enterprise.NetworkNameCache.HasValueOnRead" enum="Boolean"
+    expires_after="2027-06-01">
+  <owner>ismaill@google.com</owner>
+  <owner>cbe-cep-eng@google.com</owner>
+  <summary>
+    Records whether NetworkNameCache::GetNetworkName() returned a non-empty
+    network name. Recorded on every read, including the initial read that starts
+    the first asynchronous refresh and reads while disconnected or refreshing.
+  </summary>
+</histogram>
+
+<histogram name="Enterprise.NetworkNameCache.QueryDuration" units="ms"
+    expires_after="2027-06-01">
+  <owner>ismaill@google.com</owner>
+  <owner>cbe-cep-eng@google.com</owner>
+  <summary>
+    Records how long the asynchronous network name query (net::GetWifiSSID())
+    took on the background thread. Recorded each time a background query
+    completes, including queries whose reply is later dropped due to a network
+    change. Uses a 3-minute upper bound to capture Windows 11 24H2+ WLAN API
+    timeouts.
+  </summary>
+</histogram>
+
+<histogram name="Enterprise.NetworkNameCache.QueryResult" enum="Boolean"
+    expires_after="2027-06-01">
+  <owner>ismaill@google.com</owner>
+  <owner>cbe-cep-eng@google.com</owner>
+  <summary>
+    Records whether the asynchronous network name query (net::GetWifiSSID())
+    returned a non-empty network name. Recorded each time a background query
+    completes, including queries whose reply is later dropped due to a network
+    change. Devices without an active Wi-Fi connection legitimately record
+    false.
+  </summary>
+</histogram>
+
 <histogram name="Enterprise.OidcEnrollment.Interception.Funnel"
     enum="OidcInterceptionFunnelStep" expires_after="2027-05-01">
   <owner>xzonghan@chromium.org</owner>
