@@ -535,5 +535,68 @@ TEST(GlicProviderSpecImplTest, TextSelectionContextMenuFeatureParams) {
   EXPECT_FALSE(geic_params.auto_submit);
 }
 
+TEST(GlicProviderSpecImplTest, CanonicalizeGuestNavigationUrl) {
+  auto gemini_spec = CreateGlicProviderSpec(GlicProvider::kGemini, {});
+  EXPECT_EQ(gemini_spec->CanonicalizeGuestNavigationUrl(GURL("not a url")),
+            GURL());
+  EXPECT_EQ(gemini_spec->CanonicalizeGuestNavigationUrl(
+                GURL("https://business.gemini.google/home/cid/abc123")),
+            GURL("https://business.gemini.google/home/cid/abc123"));
+
+  auto geic_spec = CreateGlicProviderSpec(
+      GlicProvider::kGeminiEnterprise,
+      {.guest_url =
+           geic::GeicGuestUrl::FromPolicy("https://business.gemini.google/")
+               .value()});
+  EXPECT_EQ(geic_spec->CanonicalizeGuestNavigationUrl(GURL("not a url")),
+            GURL());
+  EXPECT_EQ(geic_spec->CanonicalizeGuestNavigationUrl(GURL(
+                "https://business.gemini.google/home/cid/abc123?csesidx=1")),
+            GURL("https://business.gemini.google/side-panel?"
+                 "csesidx=1&configId=abc123"));
+  EXPECT_EQ(geic_spec->CanonicalizeGuestNavigationUrl(
+                GURL("https://business.gemini.google/work/cid/abc123")),
+            GURL("https://business.gemini.google/work/cid/abc123/side-panel"));
+  // Non-GE login/SSO hosts are never rewritten even if their path resembles a
+  // GE landing route.
+  EXPECT_EQ(geic_spec->CanonicalizeGuestNavigationUrl(
+                GURL("https://login.corp.google.com/home/cid/abc123")),
+            GURL("https://login.corp.google.com/home/cid/abc123"));
+
+  // Custom local dev origin (`--geic-allow-any-guest-url`) matches its own
+  // configured guest origin.
+  auto custom_dev_spec = CreateGlicProviderSpec(
+      GlicProvider::kGeminiEnterprise,
+      {.guest_url = geic::GeicGuestUrl::FromSwitch("http://localhost:8001/",
+                                                   /*allow_any_http_url=*/true)
+                        .value()});
+  EXPECT_EQ(custom_dev_spec->CanonicalizeGuestNavigationUrl(
+                GURL("http://localhost:8001/home/cid/dev123")),
+            GURL("http://localhost:8001/side-panel?configId=dev123"));
+
+  // BYOID Auth Portal URL wrapping a bare root URL preserves `idp` across
+  // server redirects that strip `idp`.
+  auto byoid_spec = CreateGlicProviderSpec(
+      GlicProvider::kGeminiEnterprise,
+      {.guest_url =
+           geic::GeicGuestUrl::FromPolicy(
+               "https://auth.business.gemini.google/signin/locations/global/"
+               "workforcePools/biz-pool/providers/biz-idp?"
+               "continueUrl=https%3A%2F%2Fbusiness.gemini.google%2F")
+               .value()});
+  EXPECT_EQ(byoid_spec->CanonicalizeGuestNavigationUrl(
+                GURL("https://business.gemini.google/home/cid/abc123?"
+                     "csesidx=1&mods=")),
+            GURL("https://business.gemini.google/side-panel?csesidx=1&mods=&"
+                 "configId=abc123&idp=locations%2Fglobal%2FworkforcePools%2F"
+                 "biz-pool%2Fproviders%2Fbiz-idp"));
+  EXPECT_EQ(byoid_spec->CanonicalizeGuestNavigationUrl(
+                GURL("https://business.gemini.google/home/cid/abc123?"
+                     "csesidx=1&idp=")),
+            GURL("https://business.gemini.google/side-panel?csesidx=1&"
+                 "idp=locations%2Fglobal%2FworkforcePools%2F"
+                 "biz-pool%2Fproviders%2Fbiz-idp&configId=abc123"));
+}
+
 }  // namespace
 }  // namespace glic

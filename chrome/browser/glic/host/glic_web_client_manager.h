@@ -140,6 +140,10 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
                                 mojom::GuestPageType page_type,
                                 const GURL& blocked_url = GURL());
 
+  // Bounds consecutive canonicalization rewrites until a client connects to
+  // prevent redirect loops.
+  bool TryConsumeGuestCanonicalizationBudget();
+
   content::RenderFrameHost* GetGuestMainFrame() const;
   content::WebContents* web_client_contents() const;
   std::optional<mojom::GuestPageType> last_committed_page_type() const {
@@ -148,6 +152,10 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
   bool guest_main_page_loaded() const { return guest_main_page_loaded_; }
 
   GlicWebClientAccess* web_client_access() const { return web_client_; }
+  bool HasActiveOrPendingWebClient() const {
+    return web_client_owned_ != nullptr ||
+           pending_web_client_receiver_.is_valid();
+  }
   bool has_pending_web_client_receiver_for_testing() const {
     return pending_web_client_receiver_.is_valid();
   }
@@ -211,6 +219,7 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
   // avoiding duplicate notifications when multiple throttles or observers
   // detect the same blocked navigation.
   base::flat_set<int64_t> blocked_navigation_ids_;
+  int consecutive_guest_canonicalizations_ = 0;
   GuestLoadStage guest_load_stage_ = GuestLoadStage::kNotStarted;
   std::optional<mojom::GuestPageType> last_committed_page_type_;
   bool guest_main_page_loaded_ = false;

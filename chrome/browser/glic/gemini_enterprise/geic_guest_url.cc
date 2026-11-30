@@ -13,6 +13,7 @@
 
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/map_util.h"
+#include "base/no_destructor.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -49,51 +50,6 @@ bool IsValidFinchGuestUrl(const GURL& url) {
   return IsSecureGuestUrl(url) &&
          (IsAllowedGeminiEnterpriseHost(url) ||
           IsAllowedGeminiEnterprisePreProductionHost(url));
-}
-
-// Rewrites standalone Gemini Enterprise web app URLs (`/home/cid/<configId>` or
-// `/<location>/home/cid/<configId>`) to the side-panel endpoint
-// (`/side-panel?configId=<configId>` or
-// `/side-panel?configId=<configId>&location=<location>`) at consumption time
-// rather than in the policy handler so the stored policy pref retains the raw
-// web application URL and CLI/Finch overrides are canonicalized as well.
-GURL CanonicalizeGuestUrl(const GURL& input_url) {
-  if (!input_url.is_valid()) {
-    return GURL();
-  }
-
-  static constexpr std::string_view kHomeCidMarker = "/home/cid/";
-  std::string_view path = input_url.path();
-  std::string_view location;
-  std::string_view config_id;
-
-  size_t marker_pos = path.find(kHomeCidMarker);
-  if (marker_pos == 0) {
-    config_id = path.substr(kHomeCidMarker.size());
-  } else if (marker_pos != std::string_view::npos && marker_pos > 1) {
-    // Expected path: `/<location>/home/cid/...`.
-    std::string_view prefix = path.substr(1, marker_pos - 1);
-    if (prefix.find('/') == std::string_view::npos) {
-      location = prefix;
-      config_id = path.substr(marker_pos + kHomeCidMarker.size());
-    }
-  }
-
-  if (config_id.ends_with("/")) {
-    config_id.remove_suffix(1);
-  }
-  if (config_id.empty()) {
-    return input_url;
-  }
-
-  GURL::Replacements replacements;
-  replacements.SetPathStr("/side-panel");
-  GURL result = net::AppendOrReplaceQueryParameter(
-      input_url.ReplaceComponents(replacements), "configId", config_id);
-  if (!location.empty()) {
-    result = net::AppendOrReplaceQueryParameter(result, "location", location);
-  }
-  return result;
 }
 
 std::optional<UnwrappedGuestUrl> ToUnwrappedGuestUrl(
@@ -187,6 +143,63 @@ std::string GetGeicSkillsPath(const GURL& url,
 }
 
 }  // namespace
+
+GURL CanonicalizeGuestUrl(const GURL& input_url) {
+  if (!input_url.is_valid()) {
+    return GURL();
+  }
+  if (!input_url.SchemeIsHTTPOrHTTPS()) {
+    return input_url;
+  }
+
+  static constexpr std::string_view kHomeCidMarker = "/home/cid/";
+  const std::string_view path = input_url.path();
+  size_t marker_pos = path.find(kHomeCidMarker);
+  if (marker_pos != std::string_view::npos) {
+    std::string_view location;
+    std::string_view config_id;
+
+    if (marker_pos == 0) {
+      config_id = path.substr(kHomeCidMarker.size());
+    } else if (marker_pos > 1) {
+      // Expected path: `/<location>/home/cid/<configId>[/]`.
+      std::string_view prefix = path.substr(1, marker_pos - 1);
+      if (prefix.find('/') == std::string_view::npos) {
+        location = prefix;
+        config_id = path.substr(marker_pos + kHomeCidMarker.size());
+      }
+    }
+
+    if (config_id.ends_with('/')) {
+      config_id.remove_suffix(1);
+    }
+    if (config_id.empty() || config_id.find('/') != std::string_view::npos) {
+      return input_url;
+    }
+
+    GURL::Replacements replacements;
+    replacements.SetPathStr("/side-panel");
+    GURL result = net::AppendOrReplaceQueryParameter(
+        input_url.ReplaceComponents(replacements), "configId", config_id);
+    if (!location.empty()) {
+      result = net::AppendOrReplaceQueryParameter(result, "location", location);
+    }
+    return result;
+  }
+
+  // Rewrite Sobi standalone landing paths to `<base>/side-panel`.
+  static const base::NoDestructor<re2::RE2> kSobiCidPathPattern(
+      R"(^((?:/work|/gemini-enterprise)?(?:/u/\d+)?(?:/[^/]+)?/cid/[^/]+)/?$)");
+  std::string_view cid_base;
+  if (re2::RE2::FullMatch(path, *kSobiCidPathPattern, &cid_base)) {
+    const std::string side_panel_path = base::StrCat({cid_base, "/side-panel"});
+    GURL::Replacements replacements;
+    replacements.SetPathStr(side_panel_path);
+    return input_url.ReplaceComponents(replacements);
+  }
+
+  return input_url;
+}
 
 // static
 base::expected<GeicGuestUrl, GuestUrlError> GeicGuestUrl::FromSwitch(

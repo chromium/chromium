@@ -177,6 +177,9 @@ class GlicProviderSpec {
   // Returns the localized guest URL to load for `profile`, or an empty GURL
   // if none is configured.
   virtual GURL GetGuestUrl(Profile* profile) const = 0;
+  // Rewrites a guest navigation URL to its side-panel equivalent if needed,
+  // or returns `url` unchanged (or an empty `GURL` if `url` is invalid).
+  virtual GURL CanonicalizeGuestNavigationUrl(const GURL& url) const = 0;
   // Returns the Gemini Enterprise-specific spec, or `nullptr` for non-Gemini
   // Enterprise providers. The pointee is owned by this `GlicProviderSpec` and
   // lives as long as it does.

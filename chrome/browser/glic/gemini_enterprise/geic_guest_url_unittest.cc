@@ -429,5 +429,70 @@ TEST(GeicGuestUrlTest, Equality) {
   EXPECT_NE(*policy, *finch);
 }
 
+TEST(GeicGuestUrlTest, CanonicalizeGuestUrlRewritesStandaloneLandingPaths) {
+  struct Case {
+    const char* input;
+    const char* expected;
+  };
+  const Case kCases[] = {
+      // Classic UCS paths.
+      {"https://business.gemini.google/home/cid/abc123?csesidx=7&mods=",
+       "https://business.gemini.google/side-panel?"
+       "csesidx=7&mods=&configId=abc123"},
+      {"https://business.gemini.google/eu/home/cid/abc123/?csesidx=7",
+       "https://business.gemini.google/side-panel?"
+       "csesidx=7&configId=abc123&location=eu"},
+      // Sobi / Gemini Enterprise UI paths.
+      {"https://business.gemini.google/work/cid/abc123?"
+       "csesidx=7&mods=&apiEnv=prod",
+       "https://business.gemini.google/work/cid/abc123/side-panel?"
+       "csesidx=7&mods=&apiEnv=prod"},
+      {"https://business.gemini.google/work/eu/cid/abc123/?csesidx=1",
+       "https://business.gemini.google/work/eu/cid/abc123/"
+       "side-panel?csesidx=1"},
+      {"https://business.gemini.google/work/u/1/cid/abc123",
+       "https://business.gemini.google/work/u/1/cid/abc123/side-panel"},
+      {"https://business.gemini.google/work/u/1/us/cid/abc123/#frag",
+       "https://business.gemini.google/work/u/1/us/cid/abc123/side-panel#frag"},
+      {"https://business.gemini.google/gemini-enterprise/cid/abc123",
+       "https://business.gemini.google/gemini-enterprise/cid/abc123/"
+       "side-panel"},
+      {"https://gemini.cloud.google/cid/abc123",
+       "https://gemini.cloud.google/cid/abc123/side-panel"},
+      {"https://gemini.cloud.google/u/1/cid/abc123/",
+       "https://gemini.cloud.google/u/1/cid/abc123/side-panel"},
+      {"https://gemini.cloud.google/us/cid/abc123",
+       "https://gemini.cloud.google/us/cid/abc123/side-panel"},
+  };
+  for (const Case& test_case : kCases) {
+    EXPECT_EQ(CanonicalizeGuestUrl(GURL(test_case.input)),
+              GURL(test_case.expected))
+        << test_case.input;
+  }
+}
+
+TEST(GeicGuestUrlTest,
+     CanonicalizeGuestUrlLeavesSubpathsAndCanonicalUrlsAlone) {
+  EXPECT_EQ(CanonicalizeGuestUrl(GURL("not a url")), GURL());
+
+  const char* const kUnchanged[] = {
+      "https://business.gemini.google/",
+      "https://business.gemini.google/admin/",
+      "https://business.gemini.google/side-panel?configId=abc123&hl=en",
+      "https://business.gemini.google/home/cid/abc123/r/skills",
+      "https://business.gemini.google/eu/home/cid/abc123/r/agent/ag1/session/-",
+      "https://business.gemini.google/home/cid/abc123//",
+      "https://business.gemini.google/work/cid/abc123/side-panel",
+      "https://business.gemini.google/work/cid/abc123/customize/skills",
+      "https://business.gemini.google/work/cid/abc123/sessions/s1",
+      "https://business.gemini.google/work/cid/",
+      "https://business.gemini.google/a/b/cid/abc123",
+      "https://business.gemini.google/a/b/home/cid/abc123",
+  };
+  for (const char* spec : kUnchanged) {
+    EXPECT_EQ(CanonicalizeGuestUrl(GURL(spec)), GURL(spec)) << spec;
+  }
+}
+
 }  // namespace
 }  // namespace geic

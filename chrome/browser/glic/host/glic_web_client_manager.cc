@@ -445,6 +445,7 @@ void GlicWebClientManager::AttachGuestContents(
   DVLOG(1) << "Glic [WebClientManager] AttachGuestContents " << guest_contents;
   has_navigation_committed_ = false;
   blocked_navigation_ids_.clear();
+  consecutive_guest_canonicalizations_ = 0;
   guest_load_stage_ = GuestLoadStage::kNotStarted;
   last_committed_page_type_.reset();
   guest_main_page_loaded_ = false;
@@ -497,6 +498,7 @@ void GlicWebClientManager::OnGuestNavigationBlocked(
   if (!blocked_navigation_ids_.insert(navigation_id).second) {
     return;
   }
+  consecutive_guest_canonicalizations_ = 0;
   DVLOG(1) << "Glic [WebClientManager] OnGuestNavigationBlocked " << page_type;
   // If a web client is already connected (or warmed) on the currently committed
   // page, a cancelled navigation (e.g. a subframe attempting to navigate the
@@ -555,6 +557,16 @@ void GlicWebClientManager::OnGuestNavigationBlocked(
   }
 }
 
+bool GlicWebClientManager::TryConsumeGuestCanonicalizationBudget() {
+  static constexpr int kMaxConsecutiveGuestCanonicalizations = 3;
+  if (consecutive_guest_canonicalizations_ >=
+      kMaxConsecutiveGuestCanonicalizations) {
+    return false;
+  }
+  ++consecutive_guest_canonicalizations_;
+  return true;
+}
+
 content::RenderFrameHost* GlicWebClientManager::GetGuestMainFrame() const {
   return web_contents() ? web_contents()->GetPrimaryMainFrame() : nullptr;
 }
@@ -565,6 +577,7 @@ content::WebContents* GlicWebClientManager::web_client_contents() const {
 
 void GlicWebClientManager::SetPendingWebClientReceiver(
     mojo::PendingReceiver<glic::mojom::WebClientHandler> web_client_receiver) {
+  consecutive_guest_canonicalizations_ = 0;
   if (host_) {
     CreateWebClient(std::move(web_client_receiver));
   } else {
@@ -579,6 +592,7 @@ void GlicWebClientManager::SetPendingWebClientReceiver(
 void GlicWebClientManager::CreateWebClient(
     mojo::PendingReceiver<glic::mojom::WebClientHandler> web_client_receiver) {
   CHECK(host_);
+  consecutive_guest_canonicalizations_ = 0;
   metrics_->OnWebClientCreated();
   if (delegate_) {
     delegate_->OnWebClientCreated();
@@ -788,6 +802,7 @@ void GlicWebClientManager::MaybeMarkGuestMainPageLoaded() {
 void GlicWebClientManager::OnPrimaryRenderProcessGone(
     base::TerminationStatus status) {
   blocked_navigation_ids_.clear();
+  consecutive_guest_canonicalizations_ = 0;
   guest_load_stage_ = GuestLoadStage::kNotStarted;
   last_committed_page_type_.reset();
   guest_main_page_loaded_ = false;

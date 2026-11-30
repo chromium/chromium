@@ -45,6 +45,7 @@
 #include "net/base/url_util.h"
 #include "pdf/buildflags.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "components/guest_view/common/guest_view_features.h"  // nogncheck
@@ -182,6 +183,9 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
   GURL GetGuestUrl(Profile* profile) const override {
     GURL url = GetUnlocalizedGuestUrl(profile);
     return url.is_empty() ? url : GetLocalizedGuestURL(url);
+  }
+  GURL CanonicalizeGuestNavigationUrl(const GURL& url) const override {
+    return url.is_valid() ? url : GURL();
   }
   const GeicSpec* GetGeicSpec() const override { return nullptr; }
   bool SupportsAnchoredEntryPoint() const override { return true; }
@@ -389,6 +393,40 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
   GURL GetGuestUrl(Profile* profile) const override {
     GURL url = GetUnlocalizedGuestUrl(profile);
     return url.is_empty() ? url : GetLocalizedGuestURL(url);
+  }
+  GURL CanonicalizeGuestNavigationUrl(const GURL& url) const override {
+    if (!url.is_valid()) {
+      return GURL();
+    }
+    const url::Origin url_origin = url::Origin::Create(url);
+    const bool is_same_origin_as_guest =
+        guest_url_ &&
+        url_origin.IsSameOriginWith(url::Origin::Create(guest_url_->url()));
+    if (!geic::IsAllowedGeminiEnterpriseHost(url) &&
+        !geic::IsAllowedGeminiEnterprisePreProductionHost(url) &&
+        !is_same_origin_as_guest) {
+      return url;
+    }
+    GURL canonical = geic::CanonicalizeGuestUrl(url);
+    if (!canonical.is_valid() || canonical == url) {
+      return canonical;
+    }
+    // Restore `idp` from `guest_url_` if the server redirect stripped it.
+    if (is_same_origin_as_guest) {
+      std::string guest_idp;
+      std::string existing_idp;
+      if (net::GetValueForKeyInQuery(guest_url_->url(),
+                                     geic::kWorkforceProviderQueryParam,
+                                     &guest_idp) &&
+          !guest_idp.empty() &&
+          (!net::GetValueForKeyInQuery(
+               canonical, geic::kWorkforceProviderQueryParam, &existing_idp) ||
+           existing_idp.empty())) {
+        canonical = net::AppendOrReplaceQueryParameter(
+            canonical, geic::kWorkforceProviderQueryParam, guest_idp);
+      }
+    }
+    return canonical;
   }
   const GeicSpec* GetGeicSpec() const override { return this; }
   // Without `features::kGeicFre`, every GEiC profile reads as consented (see

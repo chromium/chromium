@@ -4,29 +4,36 @@
 
 #include "chrome/browser/glic/host/glic_guest_navigation_throttle.h"
 
+#include <atomic>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
 #include "base/test/scoped_feature_list.h"
-#include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
+#include "chrome/browser/glic/test_support/glic_test_tab_added_waiter.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "net/base/url_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/http_request.h"
@@ -38,6 +45,14 @@
 
 namespace glic {
 namespace {
+
+struct AtomicCounter : public base::RefCountedThreadSafe<AtomicCounter> {
+  std::atomic<int> count{0};
+
+ private:
+  friend class base::RefCountedThreadSafe<AtomicCounter>;
+  ~AtomicCounter() = default;
+};
 
 std::unique_ptr<net::test_server::HttpResponse> MakeRedirectResponse(
     const GURL& target_url) {
@@ -182,26 +197,26 @@ INSTANTIATE_TEST_SUITE_P(
       return info.param ? "NoWebview" : "Webview";
     });
 
-class GlicGeicGuestNavigationThrottleBrowserTest : public GlicBrowserTest {
+class GlicGeicRequestHandlerBrowserTestBase : public GlicBrowserTest {
  public:
   using RequestHandler =
       base::RepeatingCallback<std::unique_ptr<net::test_server::HttpResponse>(
           const GURL& url)>;
 
-  GlicGeicGuestNavigationThrottleBrowserTest() {
+  GlicGeicRequestHandlerBrowserTestBase(
+      std::string guest_url,
+      std::vector<std::string> mapped_hostnames)
+      : mapped_hostnames_(std::move(mapped_hostnames)) {
     scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{features::kGeic,
-          {{features::kGeicGuestURL.name,
-            "https://vertexaisearch.cloud.google/side-panel?configId=test"}}},
+        {{features::kGeic, {{features::kGeicGuestURL.name, guest_url}}},
          {features::kGlicDisconnectedWebview, {}},
          {features::kGlicNoWebview, {}}},
         {});
-    embedded_https_test_server().SetCertHostnames(
-        {"vertexaisearch.cloud.google", "auth.cloud.google",
-         "accounts.google.com", "idp.example.com", "evil.example.com",
-         "127.0.0.1"});
+    std::vector<std::string> cert_hostnames = mapped_hostnames_;
+    cert_hostnames.emplace_back("127.0.0.1");
+    embedded_https_test_server().SetCertHostnames(cert_hostnames);
     embedded_https_test_server().RegisterRequestHandler(base::BindRepeating(
-        &GlicGeicGuestNavigationThrottleBrowserTest::HandleRequest,
+        &GlicGeicRequestHandlerBrowserTestBase::HandleRequest,
         // Safe because BrowserTestBase::TearDown() shuts down
         // embedded_https_test_server() before this fixture is destroyed.
         base::Unretained(this)));
@@ -211,14 +226,14 @@ class GlicGeicGuestNavigationThrottleBrowserTest : public GlicBrowserTest {
     GlicBrowserTest::SetUpCommandLine(command_line);
     command_line->AppendSwitch(::switches::kGlicSkipReloadAfterNavigation);
     const int port = embedded_https_test_server().port();
-    command_line->AppendSwitchASCII(
-        network::switches::kHostResolverRules,
-        base::StringPrintf("MAP vertexaisearch.cloud.google 127.0.0.1:%d, "
-                           "MAP auth.cloud.google 127.0.0.1:%d, "
-                           "MAP accounts.google.com 127.0.0.1:%d, "
-                           "MAP idp.example.com 127.0.0.1:%d, "
-                           "MAP evil.example.com 127.0.0.1:%d",
-                           port, port, port, port, port));
+    std::vector<std::string> rules;
+    rules.reserve(mapped_hostnames_.size());
+    for (const std::string& host : mapped_hostnames_) {
+      rules.push_back(
+          base::StringPrintf("MAP %s 127.0.0.1:%d", host.c_str(), port));
+    }
+    command_line->AppendSwitchASCII(network::switches::kHostResolverRules,
+                                    base::JoinString(rules, ", "));
   }
 
   void TearDownOnMainThread() override {
@@ -251,9 +266,20 @@ class GlicGeicGuestNavigationThrottleBrowserTest : public GlicBrowserTest {
     return handler.Run(url);
   }
 
+  std::vector<std::string> mapped_hostnames_;
   base::Lock lock_;
   RequestHandler request_handler_ GUARDED_BY(lock_);
   base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+class GlicGeicGuestNavigationThrottleBrowserTest
+    : public GlicGeicRequestHandlerBrowserTestBase {
+ public:
+  GlicGeicGuestNavigationThrottleBrowserTest()
+      : GlicGeicRequestHandlerBrowserTestBase(
+            "https://vertexaisearch.cloud.google/side-panel?configId=test",
+            {"vertexaisearch.cloud.google", "auth.cloud.google",
+             "accounts.google.com", "idp.example.com", "evil.example.com"}) {}
 };
 
 // Verifies Case 2a: `/side-panel` -> `302 auth.cloud.google/select-session` ->
@@ -487,6 +513,349 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn, instance));
   ASSERT_OK(WaitForDisplayState(
       GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+}
+
+class GlicGeicBareUrlRedirectBrowserTest
+    : public GlicGeicRequestHandlerBrowserTestBase {
+ public:
+  GlicGeicBareUrlRedirectBrowserTest()
+      : GlicGeicRequestHandlerBrowserTestBase(
+            "https://business.gemini.google",
+            {"business.gemini.google", "auth.business.gemini.google"}) {}
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicGeicBareUrlRedirectBrowserTest,
+    CanonicalizesBareRootRedirectToSidePanelAndRestoresLocale) {
+  SetRequestHandler(base::BindRepeating(
+      [](const GURL& url) -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (url.host() != "business.gemini.google") {
+          return nullptr;
+        }
+        if (url.path() == "/") {
+          return MakeRedirectResponse(
+              GURL("https://business.gemini.google/admin/?csesidx=7"));
+        }
+        if (url.path() == "/admin/") {
+          return MakeRedirectResponse(
+              GURL("https://business.gemini.google/home/cid/abc123?"
+                   "csesidx=7&mods="));
+        }
+        if (url.path() == "/side-panel") {
+          return MakeMinimalGlicClientResponse();
+        }
+        return nullptr;
+      }));
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+
+  auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+      instance->host().contents_manager());
+  ASSERT_TRUE(manager);
+  EXPECT_EQ(manager->error_type(), std::nullopt);
+  EXPECT_TRUE(instance->host().IsWebClientConnected());
+
+  content::WebContents* guest_contents = instance->host().web_client_contents();
+  ASSERT_TRUE(guest_contents);
+  const GURL committed = guest_contents->GetLastCommittedURL();
+  EXPECT_EQ(committed.host(), "business.gemini.google");
+  EXPECT_EQ(committed.path(), "/side-panel");
+
+  std::string value;
+  EXPECT_TRUE(net::GetValueForKeyInQuery(committed, "configId", &value));
+  EXPECT_EQ(value, "abc123");
+  EXPECT_TRUE(net::GetValueForKeyInQuery(committed, "csesidx", &value));
+  EXPECT_EQ(value, "7");
+  EXPECT_TRUE(net::GetValueForKeyInQuery(committed, "mods", &value));
+  EXPECT_EQ(value, "");
+  EXPECT_TRUE(net::GetValueForKeyInQuery(committed, "hl", &value));
+  EXPECT_FALSE(value.empty());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicGeicBareUrlRedirectBrowserTest,
+    CanonicalizesSobiRedirectToSidePanelAndAllowsSameDocumentReplaceState) {
+  SetRequestHandler(base::BindRepeating(
+      [](const GURL& url) -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (url.host() != "business.gemini.google") {
+          return nullptr;
+        }
+        if (url.path() == "/") {
+          return MakeRedirectResponse(
+              GURL("https://business.gemini.google/admin/"));
+        }
+        if (url.path() == "/admin/") {
+          return MakeRedirectResponse(
+              GURL("https://business.gemini.google/work/cid/abc123?"
+                   "csesidx=5&mods=&apiEnv=prod"));
+        }
+        if (url.path() == "/work/cid/abc123/side-panel") {
+          return MakeMinimalGlicClientResponse();
+        }
+        return nullptr;
+      }));
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+
+  content::WebContents* guest_contents = instance->host().web_client_contents();
+  ASSERT_TRUE(guest_contents);
+  const GURL committed = guest_contents->GetLastCommittedURL();
+  EXPECT_EQ(committed.path(), "/work/cid/abc123/side-panel");
+
+  std::string value;
+  EXPECT_TRUE(net::GetValueForKeyInQuery(committed, "apiEnv", &value));
+  EXPECT_EQ(value, "prod");
+  EXPECT_TRUE(net::GetValueForKeyInQuery(committed, "hl", &value));
+  EXPECT_FALSE(value.empty());
+
+  // Simulate Sobi Angular's router normalizing the URL via same-document
+  // replaceState (`WillCommitWithoutUrlLoader`). Must not re-trigger rewrite.
+  ASSERT_TRUE(content::ExecJs(guest_contents,
+                              "history.replaceState({}, '', "
+                              "'/work/cid/abc123?csesidx=5&apiEnv=prod');"));
+  EXPECT_EQ(guest_contents->GetLastCommittedURL().path(), "/work/cid/abc123");
+  EXPECT_TRUE(instance->host().IsWebClientConnected());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicGeicBareUrlRedirectBrowserTest,
+                       ColdStartSignInThenPostSignInBareRootRedirect) {
+  SetRequestHandler(base::BindRepeating(
+      [](const GURL& url) -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (url.host() == "business.gemini.google" && url.path() == "/") {
+          std::string csesidx;
+          if (net::GetValueForKeyInQuery(url, "csesidx", &csesidx) &&
+              !csesidx.empty()) {
+            return MakeRedirectResponse(GURL(base::StrCat(
+                {"https://business.gemini.google/admin/?csesidx=", csesidx})));
+          }
+          return MakeRedirectResponse(
+              GURL("https://auth.business.gemini.google/signin/locations/"
+                   "global/workforcePools/pool-1/providers/idp-1?"
+                   "continueUrl=https%3A%2F%2Fbusiness.gemini.google%2F"));
+        }
+        if (url.host() == "auth.business.gemini.google" &&
+            url.path().starts_with("/signin")) {
+          return MakeHtmlResponse("<html><body>BYOID Sign-In</body></html>");
+        }
+        if (url.host() == "business.gemini.google" && url.path() == "/admin/") {
+          std::string csesidx;
+          net::GetValueForKeyInQuery(url, "csesidx", &csesidx);
+          return MakeRedirectResponse(GURL(
+              base::StrCat({"https://business.gemini.google/home/cid/abc123?"
+                            "csesidx=",
+                            csesidx, "&mods="})));
+        }
+        if (url.host() == "business.gemini.google" &&
+            url.path() == "/home/cid/abc123") {
+          return MakeHtmlResponse("<html><body>Standalone App</body></html>");
+        }
+        if (url.host() == "business.gemini.google" &&
+            url.path() == "/side-panel") {
+          return MakeMinimalGlicClientResponse();
+        }
+        return nullptr;
+      }));
+
+  TabListInterface* tab_list = GetTabListInterface();
+  ASSERT_EQ(tab_list->GetTabCount(), 1);
+  tabs::TabInterface* initial_tab = tab_list->GetActiveTab();
+  ASSERT_TRUE(initial_tab);
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+      instance->host().contents_manager());
+  ASSERT_TRUE(manager);
+  ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn, instance));
+  ASSERT_OK(WaitForDisplayState(
+      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+
+  tabs::TabInterface* signin_tab = nullptr;
+  {
+    GlicTestTabAddedWaiter waiter(GetProfile());
+    manager->GetOverlayPageHandlerForTesting()->OnSignInClicked();
+    signin_tab = waiter.Wait();
+  }
+  ASSERT_TRUE(signin_tab);
+  ASSERT_TRUE(content::WaitForLoadStop(signin_tab->GetContents()));
+
+  // Simulate IdP login finishing back on `business.gemini.google` through the
+  // bare root -> `/admin/` -> `/home/cid/abc123?csesidx=1&mods=` hop.
+  signin_tab->GetContents()->GetController().LoadURLWithParams(
+      content::NavigationController::LoadURLParams(
+          GURL("https://business.gemini.google/?csesidx=1&auth_popout=1")));
+
+  // SignInObserver closes the sign-in tab and reloads the guest at
+  // `https://business.gemini.google/?csesidx=1&hl=...`, which redirects via
+  // `/admin/` -> `/home/cid/abc123?csesidx=1&mods=` and canonicalizes to
+  // `/side-panel`.
+  ASSERT_OK(WaitForGlicClient(instance));
+  EXPECT_EQ(tab_list->GetTabCount(), 1);
+  EXPECT_EQ(tab_list->GetActiveTab(), initial_tab);
+  EXPECT_EQ(manager->error_type(), std::nullopt);
+  EXPECT_TRUE(instance->host().IsWebClientConnected());
+
+  content::WebContents* guest_contents = instance->host().web_client_contents();
+  ASSERT_TRUE(guest_contents);
+  const GURL committed = guest_contents->GetLastCommittedURL();
+  EXPECT_EQ(committed.path(), "/side-panel");
+
+  std::string value;
+  EXPECT_TRUE(net::GetValueForKeyInQuery(committed, "configId", &value));
+  EXPECT_EQ(value, "abc123");
+  EXPECT_TRUE(net::GetValueForKeyInQuery(committed, "csesidx", &value));
+  EXPECT_EQ(value, "1");
+  EXPECT_TRUE(net::GetValueForKeyInQuery(committed, "hl", &value));
+  EXPECT_FALSE(value.empty());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicGeicBareUrlRedirectBrowserTest,
+    CanonicalizesClientSideStartRequestBeforeClientConnects) {
+  SetRequestHandler(base::BindRepeating(
+      [](const GURL& url) -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (url.host() != "business.gemini.google") {
+          return nullptr;
+        }
+        if (url.path() == "/") {
+          return MakeHtmlResponse(
+              "<!DOCTYPE html><html><body><script>"
+              "window.location.replace('/home/cid/abc123?csesidx=3');"
+              "</script></body></html>");
+        }
+        if (url.path() == "/side-panel") {
+          return MakeMinimalGlicClientResponse();
+        }
+        return nullptr;
+      }));
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+
+  content::WebContents* guest_contents = instance->host().web_client_contents();
+  ASSERT_TRUE(guest_contents);
+  EXPECT_EQ(guest_contents->GetLastCommittedURL().path(), "/side-panel");
+  EXPECT_EQ(guest_contents->GetController().GetEntryCount(), 1);
+  std::string config_id;
+  EXPECT_TRUE(net::GetValueForKeyInQuery(guest_contents->GetLastCommittedURL(),
+                                         "configId", &config_id));
+  EXPECT_EQ(config_id, "abc123");
+}
+
+IN_PROC_BROWSER_TEST_F(GlicGeicBareUrlRedirectBrowserTest,
+                       BreaksExactCanonicalizationRedirectLoop) {
+  auto side_panel_requests = base::MakeRefCounted<AtomicCounter>();
+  SetRequestHandler(base::BindRepeating(
+      [](scoped_refptr<AtomicCounter> counter,
+         const GURL& url) -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (url.host() != "business.gemini.google") {
+          return nullptr;
+        }
+        if (url.path() == "/") {
+          return MakeRedirectResponse(
+              GURL("https://business.gemini.google/home/cid/abc123"));
+        }
+        if (url.path() == "/side-panel") {
+          counter->count.fetch_add(1);
+          return MakeRedirectResponse(
+              GURL("https://business.gemini.google/home/cid/abc123"));
+        }
+        if (url.path() == "/home/cid/abc123") {
+          return MakeHtmlResponse("<html><body>Fallback</body></html>");
+        }
+        return nullptr;
+      },
+      side_panel_requests));
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  content::WebContents* guest_contents = instance->host().web_client_contents();
+  ASSERT_TRUE(guest_contents);
+  ASSERT_OK(RunUntilEqual<std::string>(
+      [&]() {
+        return std::string(guest_contents->GetLastCommittedURL().path());
+      },
+      "/home/cid/abc123"));
+  EXPECT_EQ(side_panel_requests->count.load(), 1);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicGeicBareUrlRedirectBrowserTest,
+                       BoundsMutatingCanonicalizationRedirectLoop) {
+  auto side_panel_requests = base::MakeRefCounted<AtomicCounter>();
+  SetRequestHandler(base::BindRepeating(
+      [](scoped_refptr<AtomicCounter> counter,
+         const GURL& url) -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (url.host() != "business.gemini.google") {
+          return nullptr;
+        }
+        if (url.path() == "/") {
+          return MakeRedirectResponse(
+              GURL("https://business.gemini.google/home/cid/abc123?nonce=0"));
+        }
+        if (url.path() == "/side-panel") {
+          const int n = counter->count.fetch_add(1) + 1;
+          return MakeRedirectResponse(GURL(base::StringPrintf(
+              "https://business.gemini.google/home/cid/abc123?nonce=%d", n)));
+        }
+        if (url.path() == "/home/cid/abc123") {
+          return MakeHtmlResponse("<html><body>Fallback</body></html>");
+        }
+        return nullptr;
+      },
+      side_panel_requests));
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  content::WebContents* guest_contents = instance->host().web_client_contents();
+  ASSERT_TRUE(guest_contents);
+  ASSERT_OK(RunUntilEqual<std::string>(
+      [&]() {
+        return std::string(guest_contents->GetLastCommittedURL().path());
+      },
+      "/home/cid/abc123"));
+  // Initial rewrite (nonce=0) + 2 more rewrites (nonce=1, nonce=2) exhaust the
+  // budget of 3, so the 3rd `/side-panel` bounce (nonce=3) commits directly.
+  EXPECT_EQ(side_panel_requests->count.load(), 3);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicGeicBareUrlRedirectBrowserTest,
+                       BoundsClientSideStartCanonicalizationLoop) {
+  auto side_panel_requests = base::MakeRefCounted<AtomicCounter>();
+  SetRequestHandler(base::BindRepeating(
+      [](scoped_refptr<AtomicCounter> counter,
+         const GURL& url) -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (url.host() != "business.gemini.google") {
+          return nullptr;
+        }
+        if (url.path() == "/") {
+          return MakeRedirectResponse(
+              GURL("https://business.gemini.google/home/cid/abc123"));
+        }
+        if (url.path() == "/side-panel") {
+          const int n = counter->count.fetch_add(1) + 1;
+          return MakeHtmlResponse(base::StringPrintf(
+              "<!DOCTYPE html><html><body><script>"
+              "window.location.replace('/home/cid/abc123?nonce=%d');"
+              "</script></body></html>",
+              n));
+        }
+        if (url.path() == "/home/cid/abc123") {
+          return MakeHtmlResponse("<html><body>Fallback</body></html>");
+        }
+        return nullptr;
+      },
+      side_panel_requests));
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  content::WebContents* guest_contents = instance->host().web_client_contents();
+  ASSERT_TRUE(guest_contents);
+  ASSERT_OK(RunUntilEqual<std::string>(
+      [&]() {
+        return std::string(guest_contents->GetLastCommittedURL().path());
+      },
+      "/home/cid/abc123"));
+  // Initial server rewrite + 2 client-side kStart rewrites exhaust the budget
+  // of 3 without committing resetting the counter.
+  EXPECT_EQ(side_panel_requests->count.load(), 3);
 }
 
 }  // namespace

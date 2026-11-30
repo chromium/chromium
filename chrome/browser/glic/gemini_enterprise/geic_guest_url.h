@@ -27,6 +27,11 @@ enum class GuestUrlError {
   kInvalid,
 };
 
+// Rewrites standalone Gemini Enterprise landing URLs (e.g.
+// `/[<location>/]home/cid/<id>` or `/[work/][.../]cid/<id>`) to their
+// side-panel equivalents; returns empty if invalid.
+GURL CanonicalizeGuestUrl(const GURL& input_url);
+
 // A validated and canonicalized GEiC guest URL. Instances are created by the
 // per-source factories below, so holders know `url()` passed its source's
 // checks.
