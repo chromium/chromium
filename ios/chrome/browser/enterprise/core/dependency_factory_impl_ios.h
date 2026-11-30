@@ -7,13 +7,13 @@
 
 #import "base/memory/raw_ptr.h"
 #import "components/enterprise/core/dependency_factory.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 
 namespace enterprise_core {
 
 class DependencyFactoryImplIOS : public DependencyFactory {
  public:
-  explicit DependencyFactoryImplIOS(ProfileIOS* profile);
+  explicit DependencyFactoryImplIOS(
+      policy::CloudPolicyManager* user_cloud_policy_manager);
 
   ~DependencyFactoryImplIOS() override;
 
@@ -21,7 +21,7 @@ class DependencyFactoryImplIOS : public DependencyFactory {
   policy::CloudPolicyManager* GetUserCloudPolicyManager() const override;
 
  private:
-  const raw_ptr<ProfileIOS> profile_;
+  const raw_ptr<policy::CloudPolicyManager> user_cloud_policy_manager_;
 };
 
 }  // namespace enterprise_core

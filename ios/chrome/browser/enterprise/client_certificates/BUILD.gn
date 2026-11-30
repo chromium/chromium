@@ -34,6 +34,7 @@ source_set("client_certificates") {
     "//components/enterprise",
     "//components/enterprise/browser/identifiers",
     "//components/enterprise/client_certificates/core:management_delegate",
+    "//components/policy/core/common",
     "//crypto",
     "//ios/chrome/browser/content_settings/model",
     "//ios/chrome/browser/enterprise/core",

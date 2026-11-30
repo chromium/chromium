@@ -4,22 +4,17 @@
 
 #import "ios/chrome/browser/enterprise/core/dependency_factory_impl_ios.h"
 
-#import "components/policy/core/common/cloud/cloud_policy_manager.h"
-#import "components/policy/core/common/cloud/user_cloud_policy_manager.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-
 namespace enterprise_core {
 
-DependencyFactoryImplIOS::DependencyFactoryImplIOS(ProfileIOS* profile)
-    : profile_(profile) {
-  CHECK(profile_);
-}
+DependencyFactoryImplIOS::DependencyFactoryImplIOS(
+    policy::CloudPolicyManager* user_cloud_policy_manager)
+    : user_cloud_policy_manager_(user_cloud_policy_manager) {}
 
 DependencyFactoryImplIOS::~DependencyFactoryImplIOS() = default;
 
 policy::CloudPolicyManager*
 DependencyFactoryImplIOS::GetUserCloudPolicyManager() const {
-  return profile_->GetUserCloudPolicyManager();
+  return user_cloud_policy_manager_.get();
 }
 
 }  // namespace enterprise_core

@@ -10,6 +10,7 @@
 #import "components/enterprise/client_certificates/core/key_upload_client.h"
 #import "components/enterprise/client_certificates/core/profile_cloud_management_delegate.h"
 #import "components/enterprise/client_certificates/ios/certificate_provisioning_service_ios.h"
+#import "components/policy/core/common/cloud/user_cloud_policy_manager.h"
 #import "ios/chrome/browser/enterprise/client_certificates/certificate_store_factory.h"
 #import "ios/chrome/browser/enterprise/client_certificates/profile_context_delegate_ios.h"
 #import "ios/chrome/browser/enterprise/core/dependency_factory_impl_ios.h"
@@ -63,7 +64,7 @@ CertificateProvisioningServiceFactoryIOS::BuildServiceInstanceFor(
           std::make_unique<
               enterprise_attestation::ProfileCloudManagementDelegate>(
               std::make_unique<enterprise_core::DependencyFactoryImplIOS>(
-                  &profile),
+                  profile.GetUserCloudPolicyManager()),
               profile_id_service,
               enterprise_attestation::DMServerClient::Create(
                   device_management_service, std::move(url_loader_factory)))));

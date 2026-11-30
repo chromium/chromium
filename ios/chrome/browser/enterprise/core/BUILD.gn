@@ -9,6 +9,5 @@ source_set("core") {
   public_deps = [
     "//base",
     "//components/enterprise/core",
-    "//ios/chrome/browser/shared/model/profile",
   ]
 }
