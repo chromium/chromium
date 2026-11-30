@@ -15,12 +15,28 @@
 namespace {
 
 // Load the model file at the provided file path.
+//
+// The returned file is duplicated and handed out to renderer processes, so it
+// must never refer to anything other than the model itself. The model lives in
+// a directory that may be writable by other (sandboxed) processes, so refuse
+// to follow a symbolic link in the final path component and only accept
+// regular files. See https://issues.chromium.org/581320811.
 base::File LoadModelFile(const base::FilePath& model_file_path) {
-  base::File file(model_file_path,
-                  base::File::FLAG_OPEN | base::File::FLAG_READ);
+  // Note: FLAG_NO_FOLLOW is only honored on POSIX.
+  base::File file(model_file_path, base::File::FLAG_OPEN |
+                                       base::File::FLAG_READ |
+                                       base::File::FLAG_NO_FOLLOW);
   if (!file.IsValid()) {
     LOG(ERROR) << "While opening " << model_file_path << ": "
                << file.error_details();
+    return file;
+  }
+
+  base::File::Info info;
+  if (!file.GetInfo(&info) || info.is_directory || info.is_symbolic_link) {
+    LOG(ERROR) << "Language detection model is not a regular file: "
+               << model_file_path;
+    return base::File();
   }
   return file;
 }
