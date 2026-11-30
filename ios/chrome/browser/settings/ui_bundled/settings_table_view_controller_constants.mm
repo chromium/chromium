@@ -79,3 +79,9 @@ NSString* const kSettingsDetectUnitsCellId = @"kSettingsDetectUnitsCellId";
 NSString* const kSettingsSafetyCheckCellId = @"SettingsSafetyCheckCellId";
 NSString* const kSettingsDefaultBrowserPassiveCellId =
     @"kSettingsDefaultBrowserPassiveCellId";
+NSString* const kWebInspectorSettingsTableViewId =
+    @"WebInspectorSettingsTableViewId";
+NSString* const kSettingsWebInspectorSwitchCellId =
+    @"SettingsWebInspectorSwitchCellId";
+NSString* const kSettingsWebInspectorManagedCellId =
+    @"SettingsWebInspectorManagedCellId";

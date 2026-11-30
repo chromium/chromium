@@ -5,6 +5,8 @@
 #import "ios/chrome/browser/settings/ui_bundled/content_settings/web_inspector_state_table_view_controller.h"
 
 #import "base/apple/foundation_util.h"
+#import "ios/chrome/browser/shared/ui/table_view/cells/table_view_info_button_item.h"
+#import "ios/chrome/browser/shared/ui/table_view/cells/table_view_switch_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller_test.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "testing/gtest_mac.h"
@@ -40,7 +42,7 @@ TEST_F(WebInspectorStateTableViewControllerTest, TestSwitchItemAtLoad) {
       [[WebInspectorStateTableViewController alloc]
           initWithStyle:UITableViewStyleGrouped];
 
-  [controller setWebInspectorEnabled:YES];
+  [controller setWebInspectorEnabled:YES managedByPolicy:NO];
 
   [controller loadModel];
   // Force the tableView to be built.
@@ -59,9 +61,40 @@ TEST_F(WebInspectorStateTableViewControllerTest, TestCheckmark) {
       base::apple::ObjCCastStrict<WebInspectorStateTableViewController>(
           chrome_controller);
 
-  [controller setWebInspectorEnabled:YES];
+  [controller setWebInspectorEnabled:YES managedByPolicy:NO];
   CheckSwitchCellStateAndTextWithId(YES, IDS_IOS_WEB_INSPECTOR_LABEL, 0, 0);
 
-  [controller setWebInspectorEnabled:NO];
+  [controller setWebInspectorEnabled:NO managedByPolicy:NO];
   CheckSwitchCellStateAndTextWithId(NO, IDS_IOS_WEB_INSPECTOR_LABEL, 0, 0);
+}
+
+// Tests that the managed info button item is shown when the setting is managed
+// by policy, and that transitioning between managed and unmanaged states
+// replaces the item cleanly.
+TEST_F(WebInspectorStateTableViewControllerTest,
+       TestManagedItemAndDynamicTransition) {
+  WebInspectorStateTableViewController* controller =
+      [[WebInspectorStateTableViewController alloc]
+          initWithStyle:UITableViewStyleGrouped];
+  [controller setWebInspectorEnabled:NO managedByPolicy:YES];
+  [controller loadModel];
+  ASSERT_TRUE(controller.view);
+
+  NSIndexPath* index_path = [NSIndexPath indexPathForRow:0 inSection:0];
+  TableViewInfoButtonItem* info_button_item =
+      base::apple::ObjCCastStrict<TableViewInfoButtonItem>(
+          [controller.tableViewModel itemAtIndexPath:index_path]);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_WEB_INSPECTOR_LABEL),
+              info_button_item.text);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_SETTING_OFF),
+              info_button_item.statusText);
+  UITableViewCell* managed_cell = [controller tableView:controller.tableView
+                                  cellForRowAtIndexPath:index_path];
+  EXPECT_TRUE(managed_cell);
+
+  [controller setWebInspectorEnabled:YES managedByPolicy:NO];
+  TableViewSwitchItem* switch_item =
+      base::apple::ObjCCastStrict<TableViewSwitchItem>(
+          [controller.tableViewModel itemAtIndexPath:index_path]);
+  EXPECT_TRUE(switch_item.on);
 }

@@ -11,8 +11,10 @@
 // enable Web Inspector support.
 @protocol WebInspectorStateConsumer
 
-// Sets whether Web Inspector is enabled.
-- (void)setWebInspectorEnabled:(BOOL)enabled;
+// Sets whether Web Inspector is enabled and whether the setting is managed by
+// enterprise policy.
+- (void)setWebInspectorEnabled:(BOOL)enabled
+               managedByPolicy:(BOOL)managedByPolicy;
 
 @end
 

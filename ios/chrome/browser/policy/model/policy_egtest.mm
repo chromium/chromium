@@ -1320,17 +1320,35 @@ constexpr base::TimeDelta kInitialPageLoadTimeout = base::Seconds(20);
 }
 
 // Tests that DeveloperToolsAvailability = 1 (Allowed) keeps the user's Web
-// Inspector setting, shown as On in Content Settings.
+// Inspector setting, shown as On in Content Settings, and lets the user toggle
+// it in Web Inspector settings.
 - (void)testDeveloperToolsAvailabilityAllowed {
   [self setDeveloperToolsAvailability:1
          andWaitForWebInspectorStatus:IDS_IOS_SETTING_ON];
+
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          kSettingsWebInspectorCellId)]
+      performAction:grey_tap()];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::TableViewSwitchCell(
+                                          kSettingsWebInspectorSwitchCellId,
+                                          /*is_toggled_on=*/YES)]
+      performAction:chrome_test_util::TurnTableViewSwitchOn(NO)];
+  GREYAssertFalse([ChromeEarlGrey userBooleanPref:prefs::kWebInspectorEnabled],
+                  @"kWebInspectorEnabled should be NO after toggling switch.");
 }
 
 // Tests that DeveloperToolsAvailability = 2 (Disallowed) forces Web Inspector
-// off, shown as Off in Content Settings, even when the user turned it on.
+// off, shown as Off in Content Settings, even when the user turned it on, and
+// shows the managed setting UI in Web Inspector settings.
 - (void)testDeveloperToolsAvailabilityDisallowed {
   [self setDeveloperToolsAvailability:2
          andWaitForWebInspectorStatus:IDS_IOS_SETTING_OFF];
+
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          kSettingsWebInspectorCellId)]
+      performAction:grey_tap()];
+  VerifyManagedSettingItem(kSettingsWebInspectorManagedCellId,
+                           kWebInspectorSettingsTableViewId);
 }
 
 @end

@@ -8,6 +8,8 @@
 #import "ios/chrome/browser/settings/ui_bundled/content_settings/web_inspector_state_table_view_controller.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
+#import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_utils.h"
 
 @interface WebInspectorStateCoordinator ()
@@ -40,6 +42,8 @@
   self.viewController = [[WebInspectorStateTableViewController alloc]
       initWithStyle:ChromeTableViewStyle()];
   self.viewController.delegate = self.mediator;
+  self.viewController.sceneHandler =
+      HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);
 
   self.mediator.consumer = self.viewController;
 
