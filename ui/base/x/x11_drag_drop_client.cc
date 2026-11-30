@@ -77,6 +77,10 @@ const char kXdndActionCopy[] = "XdndActionCopy";
 const char kXdndActionMove[] = "XdndActionMove";
 const char kXdndActionLink[] = "XdndActionLink";
 
+// The target will do something that the source would not understand. The
+// source only needs to provide a copy of the data.
+const char kXdndActionPrivate[] = "XdndActionPrivate";
+
 // Triggers the XDS protocol.
 const char kXdndActionDirectSave[] = "XdndActionDirectSave";
 
@@ -151,6 +155,10 @@ DragOperation AtomToDragOperation(x11::Atom atom) {
   }
   if (atom == connection->GetAtom(kXdndActionLink)) {
     return DragOperation::kLink;
+  }
+  // Sent by targets such as Emacs. Treat it as a copy.
+  if (atom == connection->GetAtom(kXdndActionPrivate)) {
+    return DragOperation::kCopy;
   }
   return DragOperation::kNone;
 }
