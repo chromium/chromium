@@ -598,6 +598,7 @@ test("gl_unittests") {
     "egl_api_unittest.cc",
     "gl_api_unittest.cc",
     "gl_display_manager_unittest.cc",
+    "gl_enums_unittest.cc",
     "gl_surface_presentation_helper_unittest.cc",
     "gl_version_info_unittest.cc",
     "gpu_timing_unittest.cc",

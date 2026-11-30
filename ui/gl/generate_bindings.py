@@ -4972,6 +4972,7 @@ def GenerateEnumUtils(out_file, input_filenames):
               % (dict[value], name, value)
             )
 
+  sorted_items = sorted(dict.items())
   out_file.write(
     LICENSE_AND_HEADER
     + """
@@ -4979,19 +4980,45 @@ def GenerateEnumUtils(out_file, input_filenames):
 #ifndef UI_GL_GL_ENUMS_IMPLEMENTATION_AUTOGEN_H_
 #define UI_GL_GL_ENUMS_IMPLEMENTATION_AUTOGEN_H_
 
+#include <stdint.h>
+
+#include <array>
+
 namespace {
 
-struct EnumToString {
-  uint32_t value;
-  std::string_view name;
-};
-
-static constexpr EnumToString kEnumToStringTable[] = {
+constexpr char kEnumStringPool[] =
 """
   )
-  for value in sorted(dict):
-    out_file.write('  { %s, "%s", },\n' % (value, dict[value]))
+  for _, name in sorted_items:
+    out_file.write('    "%s"\n' % name)
+  out_file.write(
+    """;
+
+constexpr std::array<uint32_t, %d> kEnumValues = {
+"""
+    % len(sorted_items)
+  )
+  for value, _ in sorted_items:
+    out_file.write('    %s,\n' % value)
+  out_file.write(
+    """};
+
+constexpr std::array<uint16_t, %d> kEnumNameOffsets = {
+"""
+    % (len(sorted_items) + 1)
+  )
+  offset = 0
+  for _, name in sorted_items:
+    out_file.write('    %d,\n' % offset)
+    offset += len(name)
+  if offset > 0xFFFF:
+    raise RuntimeError(
+      'kEnumStringPool exceeds uint16_t offset limit: %d' % offset
+    )
+  out_file.write('    %d,\n' % offset)
   out_file.write("""};
+static_assert(kEnumNameOffsets.size() == kEnumValues.size() + 1);
+static_assert(kEnumNameOffsets.back() == sizeof(kEnumStringPool) - 1);
 
 }  // namespace
 
