@@ -39,12 +39,12 @@ namespace {
 const net::NetworkTrafficAnnotationTag traffic_annotation =
     net::DefineNetworkTrafficAnnotation("update_client", R"(
         semantics {
-          sender: "Component Updater and Extension Updater"
+          sender: "Component Updater, Extension Updater, and Activity Reporter"
           description:
-            "This network module is used by both the component and the "
-            "extension updaters in Chrome. "
+            "This network module is used by the component updater, extension "
+            "updater, and activity reporter in Chrome. "
             "The component updater is responsible for updating code and data "
-            "modules such as Flash, CrlSet, Origin Trials, etc. These modules "
+            "modules such as CrlSet, Origin Trials, etc. These modules "
             "are updated on cycles independent of the Chrome release tracks. "
             "It runs in the browser process and communicates with a set of "
             "servers using the Omaha protocol to find the latest versions of "
@@ -52,6 +52,8 @@ const net::NetworkTrafficAnnotationTag traffic_annotation =
             "Chrome. "
             "The extension updater works similarly, but it updates user "
             "extensions instead of Chrome components. "
+            "The activity reporter uses this module to report active browser "
+            "usage to the update server. "
           trigger: "Manual or automatic software updates."
           data:
             "Various OS and Chrome parameters such as version, bitness, "
@@ -60,6 +62,7 @@ const net::NetworkTrafficAnnotationTag traffic_annotation =
             "The URL that refers to a component CRX payload is obfuscated for "
             "most components."
           destination: GOOGLE_OWNED_SERVICE
+          api_service_name: "update.googleapis.com"
         }
         policy {
           cookies_allowed: YES
