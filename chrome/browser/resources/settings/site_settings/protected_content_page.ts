@@ -7,20 +7,19 @@ import '../controls/collapse_radio_button.js';
 import '../controls/settings_radio_group.js';
 import '../privacy_icons.html.js';
 import '../settings_page/settings_subpage.js';
-import '../settings_shared.css.js';
 import './category_setting_exceptions.js';
 import './settings_category_default_radio_group.js';
-import './site_settings_shared.css.js';
 
-import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {loadTimeData} from '../i18n_setup.js';
-import {SettingsViewMixin} from '../settings_page/settings_view_mixin.js';
+import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
+import {getCss as getSettingsSharedCss} from '../settings_shared_lit.css.js';
 
-import {ContentSettingsTypes} from './constants.js';
-import {getTemplate} from './protected_content_page.html.js';
+import {getHtml} from './protected_content_page.html.js';
+import {getCss as getSiteSettingsSharedCss} from './site_settings_shared_lit.css.js';
 
-const ProtectedContentPageElementBase = SettingsViewMixin(PolymerElement);
+const ProtectedContentPageElementBase = SettingsViewMixinLit(CrLitElement);
 
 export class ProtectedContentPageElement extends
     ProtectedContentPageElementBase {
@@ -28,39 +27,38 @@ export class ProtectedContentPageElement extends
     return 'settings-protected-content-page';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return [
+      getSettingsSharedCss(),
+      getSiteSettingsSharedCss(),
+    ];
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  // <if expr="is_chromeos or is_win">
+  static override get properties() {
     return {
-      searchTerm: {
-        type: String,
-        notify: true,
-        value: '',
-      },
-
-      isGuest_: {
-        type: Boolean,
-        value() {
-          return loadTimeData.getBoolean('isGuest');
-        },
-      },
-
-      /** Expose ContentSettingsTypes enum to HTML bindings. */
-      contentSettingsTypesEnum_: {
-        type: Object,
-        value: ContentSettingsTypes,
-      },
+      searchTerm_: {type: String},
     };
   }
 
-  declare searchTerm: string;
-  declare private isGuest_: boolean;
+  protected accessor searchTerm_: string = '';
+  // </if>
 
-  // SettingsViewMixin implementation.
+  protected readonly isGuest_: boolean = loadTimeData.getBoolean('isGuest');
+
+  // <if expr="is_chromeos or is_win">
+  protected onSearchTermChanged_(e: CustomEvent<{value: string}>) {
+    this.searchTerm_ = e.detail.value;
+  }
+  // </if>
+
+  // SettingsViewMixinLit implementation.
   override focusBackButton() {
-    this.shadowRoot!.querySelector('settings-subpage')!.focusBackButton();
+    this.shadowRoot.querySelector('settings-subpage')!.focusBackButton();
   }
 }
 

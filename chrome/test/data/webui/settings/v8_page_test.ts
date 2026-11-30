@@ -2,20 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
 import 'chrome://settings/lazy_load.js';
 
 import type {SettingsCollapseRadioButtonElement, V8PageElement} from 'chrome://settings/lazy_load.js';
 import {ContentSetting, SafeBrowsingSetting, SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
-import {loadTimeData, PrefService, PrefsBrowserProxy} from 'chrome://settings/settings.js';
+import {loadTimeData, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
+import {assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 import {TestSiteSettingsBrowserProxy} from './test_site_settings_browser_proxy.js';
-
-import {assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
-import {isVisible} from 'chrome://webui-test/test_util.js';
-// clang-format on
 
 function getInitialPrefs() {
   return [
@@ -50,7 +46,6 @@ suite('V8Page', function() {
 
     page = document.createElement('settings-v8-page');
     document.body.appendChild(page);
-    await flushTasks();
   });
 
   teardown(function() {
@@ -60,8 +55,7 @@ suite('V8Page', function() {
   test('CheckRadioButtons', function() {
     for (const id of ['#enableForAllSites', '#blockForAllSites']) {
       const radioButton =
-          page.shadowRoot!.querySelector<SettingsCollapseRadioButtonElement>(
-              id);
+          page.shadowRoot.querySelector<SettingsCollapseRadioButtonElement>(id);
       assertTrue(!!radioButton);
       assertTrue(isVisible(radioButton));
       assertFalse(radioButton.disabled);
@@ -69,7 +63,7 @@ suite('V8Page', function() {
 
     // TODO(crbug.com/570186404): Remove once
     // kBlockV8OptimizerOnUnfamiliarSites is removed.
-    assertFalse(!!queryBlockOnUnfamiliarSitesRadioButton(page));
+    assertNull(queryBlockOnUnfamiliarSitesRadioButton(page));
   });
 });
 
@@ -118,7 +112,7 @@ suite('V8Page_BlockOnUnfamiliarSitesFeatureEnabled', function() {
     }
     const page = document.createElement('settings-v8-page');
     document.body.appendChild(page);
-    await flushTasks();
+    await microtasksFinished();
     return page;
   }
 

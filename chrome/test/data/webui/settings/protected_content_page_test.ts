@@ -2,20 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
 import 'chrome://settings/lazy_load.js';
 
-import type {SettingsCollapseRadioButtonElement, ProtectedContentPageElement} from 'chrome://settings/lazy_load.js';
-import {SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
-import {loadTimeData, PrefService, PrefsBrowserProxy} from 'chrome://settings/settings.js';
 import {isMac, isWindows} from 'chrome://resources/js/platform.js';
+import type {ProtectedContentPageElement, SettingsCollapseRadioButtonElement} from 'chrome://settings/lazy_load.js';
+import {SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
+import {loadTimeData, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 import {TestSiteSettingsBrowserProxy} from './test_site_settings_browser_proxy.js';
-
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
-// clang-format on
 
 const ENCRYPTED_MEDIA_PREF = 'webkit.webprefs.encrypted_media_enabled';
 
@@ -53,25 +50,24 @@ suite('ProtectedContentPage', function() {
     return page;
   }
 
-  test('ProtectedContentStrings', async function() {
+  test('ProtectedContentStrings', function() {
     page = createPage();
-    await flushTasks();
 
     const isWinOrMac = isWindows || isMac;
 
-    const description = page.shadowRoot!.querySelector('#description');
+    const description = page.shadowRoot.querySelector('#description');
     assertTrue(!!description);
     assertEquals(
         loadTimeData.getString('siteSettingsProtectedContentDescription'),
         description.textContent.trim());
 
     const allowedButton =
-        page.shadowRoot!.querySelector<SettingsCollapseRadioButtonElement>(
+        page.shadowRoot.querySelector<SettingsCollapseRadioButtonElement>(
             '#allowedButton');
     assertTrue(!!allowedButton);
 
     const blockedButton =
-        page.shadowRoot!.querySelector<SettingsCollapseRadioButtonElement>(
+        page.shadowRoot.querySelector<SettingsCollapseRadioButtonElement>(
             '#blockedButton');
     assertTrue(!!blockedButton);
 
@@ -98,25 +94,24 @@ suite('ProtectedContentPage', function() {
 
   test('EncryptedMediaRadioGroup', async function() {
     page = createPage();
-    await flushTasks();
 
     const allowedButton =
-        page.shadowRoot!.querySelector<SettingsCollapseRadioButtonElement>(
+        page.shadowRoot.querySelector<SettingsCollapseRadioButtonElement>(
             '#allowedButton');
     assertTrue(!!allowedButton);
     const blockedButton =
-        page.shadowRoot!.querySelector<SettingsCollapseRadioButtonElement>(
+        page.shadowRoot.querySelector<SettingsCollapseRadioButtonElement>(
             '#blockedButton');
     assertTrue(!!blockedButton);
 
     assertTrue(prefService.getPref<boolean>(ENCRYPTED_MEDIA_PREF).value);
 
     blockedButton.click();
-    await flushTasks();
+    await microtasksFinished();
     assertFalse(prefService.getPref<boolean>(ENCRYPTED_MEDIA_PREF).value);
 
     allowedButton.click();
-    await flushTasks();
+    await microtasksFinished();
     assertTrue(prefService.getPref<boolean>(ENCRYPTED_MEDIA_PREF).value);
   });
 });

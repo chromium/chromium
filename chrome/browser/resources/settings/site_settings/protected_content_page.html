@@ -1,13 +1,18 @@
-<style include="settings-shared site-settings-shared"></style>
+<!-- #html_wrapper_imports_start
+<if expr="is_chromeos or is_win">
+import {ContentSettingsTypes} from './constants.js';
+</if>
+#html_wrapper_imports_end -->
 <if expr="not is_chromeos and not is_win">
 <settings-subpage page-title="$i18n{siteSettingsProtectedContent}"
-    route-path$="[[routePath]]">
+    route-path="${this.routePath}">
 </if>
 <if expr="is_chromeos or is_win">
 <settings-subpage page-title="$i18n{siteSettingsProtectedContent}"
     search-label="$i18n{siteSettingsAllSitesSearch}"
     search-icon="settings20:filter-list"
-    search-term="{{searchTerm}}" route-path$="[[routePath]]">
+    @search-term-changed="${this.onSearchTermChanged_}"
+    route-path="${this.routePath}">
 </if>
   <div class="radio-group">
     <div id="description" class="secondary">
@@ -28,7 +33,7 @@
           sub-label="$i18n{siteSettingsProtectedContentAllowedSubLabel}"
 </if>
           name="true"
-          disabled$="[[isGuest_]]"
+          ?disabled="${this.isGuest_}"
           icon="privacy:sync-saved-locally">
       </settings-collapse-radio-button>
       <settings-collapse-radio-button no-collapse
@@ -37,7 +42,7 @@
           label="$i18n{siteSettingsProtectedContentBlocked}"
           sub-label="$i18n{siteSettingsProtectedContentBlockedSubLabel}"
           name="false"
-          disabled$="[[isGuest_]]"
+          ?disabled="${this.isGuest_}"
           icon="privacy:sync-saved-locally-off">
       </settings-collapse-radio-button>
     </settings-radio-group>
@@ -46,7 +51,7 @@
   <settings-category-default-radio-group
       header="$i18n{siteSettingsProtectedContentIdentifiers}"
       description="$i18n{siteSettingsProtectedContentIdentifiersExplanation}"
-      category="[[contentSettingsTypesEnum_.PROTECTED_CONTENT]]"
+      .category="${ContentSettingsTypes.PROTECTED_CONTENT}"
       block-option-label=
         "$i18n{siteSettingsProtectedContentIdentifiersBlocked}"
       block-option-sub-label=
@@ -59,16 +64,16 @@
         "$i18n{siteSettingsProtectedContentIdentifiersAllowedSubLabel}"
 </if>
       allow-option-icon="privacy:sync-saved-locally"
-      disabled$="[[isGuest_]]">
+      ?disabled="${this.isGuest_}">
   </settings-category-default-radio-group>
   <category-setting-exceptions
       description="$i18n{siteSettingsCustomizedBehaviorsDescriptionShort}"
-      category="[[contentSettingsTypesEnum_.PROTECTED_CONTENT]]"
+      .category="${ContentSettingsTypes.PROTECTED_CONTENT}"
       allow-header=
         "$i18n{siteSettingsProtectedContentIdentifiersAllowedExceptions}"
       block-header=
         "$i18n{siteSettingsProtectedContentIdentifiersBlockedExceptions}"
-      search-filter="[[searchTerm]]">
+      .searchFilter="${this.searchTerm_}">
   </category-setting-exceptions>
 </if>
 </settings-subpage>

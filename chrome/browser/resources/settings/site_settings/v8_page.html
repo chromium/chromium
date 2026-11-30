@@ -1,8 +1,11 @@
-<style include="settings-shared site-settings-shared"></style>
+<!-- #html_wrapper_imports_start
+import {ContentSettingsTypes, JavascriptOptimizerSetting} from './constants.js';
+#html_wrapper_imports_end -->
 <settings-subpage
     page-title="$i18n{siteSettingsCategoryJavascriptOptimizer}"
     search-label="$i18n{siteSettingsAllSitesSearch}"
-    search-term="{{searchTerm}}" route-path$="[[routePath]]">
+    @search-term-changed="${this.onSearchTermChanged_}"
+    route-path="${this.routePath}">
   <div class="content-settings-header secondary">
     $i18n{siteSettingsJavascriptOptimizerDescription}
   </div>
@@ -19,29 +22,27 @@
       <settings-collapse-radio-button
           id="enableForAllSites"
           class="two-line"
-          name="[[javascriptOptimizerSettingEnum_.ALLOWED]]"
+          name="${JavascriptOptimizerSetting.ALLOWED}"
           pref-key="generated.javascript_optimizer"
           label="$i18n{siteSettingsJavascriptOptimizerAllowed}"
           sub-label="$i18n{siteSettingsJavascriptOptimizerAllowedSubLabel}"
           no-collapse>
       </settings-collapse-radio-button>
-      <template is="dom-if"
-          if="[[enableBlockV8OptimizerOnUnfamiliarSites_]]">
+      ${this.enableBlockV8OptimizerOnUnfamiliarSites_ ? html`
         <settings-collapse-radio-button
             id="blockForUnfamiliarSites"
             class="two-line"
-            name="[[
-                javascriptOptimizerSettingEnum_.BLOCKED_FOR_UNFAMILIAR_SITES]]"
+            name="${JavascriptOptimizerSetting.BLOCKED_FOR_UNFAMILIAR_SITES}"
             pref-key="generated.javascript_optimizer"
             label="$i18n{siteSettingsJavascriptOptimizerBlockedUnfamiliarSites}"
-            sub-label="[[blockForUnfamiliarSitesSubLabel_]]"
+            .subLabel="${this.blockForUnfamiliarSitesSubLabel_}"
             no-collapse>
         </settings-collapse-radio-button>
-      </template>
+      ` : ''}
       <settings-collapse-radio-button
           id="blockForAllSites"
           class="two-line"
-          name="[[javascriptOptimizerSettingEnum_.BLOCKED]]"
+          name="${JavascriptOptimizerSetting.BLOCKED}"
           pref-key="generated.javascript_optimizer"
           label="$i18n{siteSettingsJavascriptOptimizerBlocked}"
           sub-label="$i18n{siteSettingsJavascriptOptimizerBlockedSubLabel}"
@@ -50,9 +51,9 @@
     </settings-radio-group>
   </div>
   <category-setting-exceptions
-      category="[[contentSettingsTypesEnum_.JAVASCRIPT_OPTIMIZER]]"
+      .category="${ContentSettingsTypes.JAVASCRIPT_OPTIMIZER}"
       allow-header="$i18n{siteSettingsJavascriptOptimizerAllowedExceptions}"
       block-header="$i18n{siteSettingsJavascriptOptimizerBlockedExceptions}"
-      search-filter="[[searchTerm]]">
+      .searchFilter="${this.searchTerm_}">
   </category-setting-exceptions>
 </settings-subpage>

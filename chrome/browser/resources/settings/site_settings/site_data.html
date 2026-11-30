@@ -1,7 +1,10 @@
-<style include="settings-shared site-settings-shared"></style>
+<!-- #html_wrapper_imports_start
+import {ContentSetting, ContentSettingsTypes} from './constants.js';
+#html_wrapper_imports_end -->
 <settings-subpage page-title="$i18n{siteDataPageTitle}"
     search-label="$i18n{siteSettingsAllSitesSearch}"
-    search-term="{{searchTerm}}" route-path$="[[routePath]]">
+    @search-term-changed="${this.onSearchTermChanged_}"
+    route-path="${this.routePath}">
 <div class="content-settings-header secondary">
   $i18n{siteDataPageDescription}
 </div>
@@ -13,9 +16,9 @@
   <settings-radio-group id="defaultGroup" no-set-pref
       pref-key="generated.cookie_default_content_setting"
       selectable-elements="cr-radio-button, settings-collapse-radio-button"
-      on-change="onDefaultRadioChange_">
+      @change="${this.onDefaultRadioChange_}">
     <settings-collapse-radio-button id="defaultAllow" no-collapse
-        name="[[contentSettingEnum_.ALLOW]]"
+        name="${ContentSetting.ALLOW}"
         pref-key="generated.cookie_default_content_setting"
         label="$i18n{siteDataPageAllowRadioLabel}"
         sub-label="$i18n{siteDataPageAllowRadioSubLabel}"
@@ -23,7 +26,7 @@
     </settings-collapse-radio-button>
     <settings-collapse-radio-button id="defaultSessionOnly" no-collapse
         class="two-line"
-        name="[[contentSettingEnum_.SESSION_ONLY]]"
+        name="${ContentSetting.SESSION_ONLY}"
         pref-key="generated.cookie_default_content_setting"
         label="$i18n{siteDataPageClearOnExitRadioLabel}"
         sub-label="$i18n{siteDataPageClearOnExitRadioSubLabel}"
@@ -31,7 +34,7 @@
     </settings-collapse-radio-button>
     <settings-collapse-radio-button id="defaultBlock" no-collapse
         class="two-line"
-        name="[[contentSettingEnum_.BLOCK]]"
+        name="${ContentSetting.BLOCK}"
         pref-key="generated.cookie_default_content_setting"
         label="$i18n{siteDataPageBlockRadioLabel}"
         sub-label="$i18n{siteDataPageBlockRadioSublabel}"
@@ -46,45 +49,45 @@
   </div>
 </div>
 <site-list id="allowExceptionsList"
-    category="[[cookiesContentSettingType_]]"
-    category-subtype="[[contentSettingEnum_.ALLOW]]"
+    .category="${ContentSettingsTypes.COOKIES}"
+    .categorySubtype="${ContentSetting.ALLOW}"
     category-header="$i18n{siteDataPageAllowExceptionsSubHeading}"
-    read-only-list="[[exceptionListsReadOnly_]]"
-    search-filter="[[searchTerm]]"
+    .readOnlyList="${this.exceptionListsReadOnly_}"
+    .searchFilter="${this.searchTerm_}"
     cookies-exception-type="site-data">
 </site-list>
 <site-list id="sessionOnlyExceptionsList"
-    category="[[cookiesContentSettingType_]]"
-    category-subtype="[[contentSettingEnum_.SESSION_ONLY]]"
+    .category="${ContentSettingsTypes.COOKIES}"
+    .categorySubtype="${ContentSetting.SESSION_ONLY}"
     category-header="$i18n{siteDataPageDeleteOnExitExceptionsSubHeading}"
-    read-only-list="[[exceptionListsReadOnly_]]"
-    search-filter="[[searchTerm]]"
+    .readOnlyList="${this.exceptionListsReadOnly_}"
+    .searchFilter="${this.searchTerm_}"
     cookies-exception-type="site-data">
 </site-list>
 <!-- Shows all block-exceptions (in contrast to allow and session above). -->
 <site-list id="blockExceptionsList"
-    category="[[cookiesContentSettingType_]]"
-    category-subtype="[[contentSettingEnum_.BLOCK]]"
+    .category="${ContentSettingsTypes.COOKIES}"
+    .categorySubtype="${ContentSetting.BLOCK}"
     category-header="$i18n{siteDataPageBlockExceptionsSubHeading}"
-    read-only-list="[[exceptionListsReadOnly_]]"
-    search-filter="[[searchTerm]]"
+    .readOnlyList="${this.exceptionListsReadOnly_}"
+    .searchFilter="${this.searchTerm_}"
     cookies-exception-type="combined">
 </site-list>
-<template is="dom-if" if="[[showDefaultBlockDialog_]]" restamp>
+${this.showDefaultBlockDialog_ ? html`
   <cr-dialog id="defaultBlockDialog" show-on-attach
-      on-cancel="onDefaultBlockDialogCancel_">
+      @cancel="${this.onDefaultBlockDialogCancel_}">
     <div slot="title">$i18n{siteDataPageBlockConfirmDialogTitle}</div>
     <div slot="body">$i18n{siteDataPageBlockConfirmDialogDescription}</div>
     <div slot="button-container">
-    <cr-button id="defaultBlockDialogCancel" class="cancel-button"
-        on-click="onDefaultBlockDialogCancel_">
+      <cr-button id="defaultBlockDialogCancel" class="cancel-button"
+          @click="${this.onDefaultBlockDialogCancelClick_}">
         $i18n{siteDataPageBlockConfirmDialogCancelButton}
-    </cr-button>
-    <cr-button id="defaultBlockDialogConfirm" class="action-button"
-        on-click="onDefaultBlockDialogConfirm_">
+      </cr-button>
+      <cr-button id="defaultBlockDialogConfirm" class="action-button"
+          @click="${this.onDefaultBlockDialogConfirmClick_}">
         $i18n{siteDataPageBlockConfirmDialogConfirmButton}
-    </cr-button>
+      </cr-button>
     </div>
   </cr-dialog>
-</template>
+` : ''}
 </settings-subpage>

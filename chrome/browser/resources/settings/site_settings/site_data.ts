@@ -4,7 +4,7 @@
 
 /**
  * @fileoverview
- * 'settings-site-data' is the polymer element for showing the
+ * 'settings-site-data' is the element for showing the
  * settings for site data under Site Settings.
  */
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
@@ -13,18 +13,19 @@ import '../controls/collapse_radio_button.js';
 import '../controls/settings_radio_group.js';
 import '../settings_page/settings_subpage.js';
 import './site_list.js';
-import './site_settings_shared.css.js';
 
+import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
-import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {SettingsCollapseRadioButtonElement} from '../controls/collapse_radio_button.js';
 import type {SettingsRadioGroupElement} from '../controls/settings_radio_group.js';
-import {PrefServiceObserverMixin} from '../pref_service_observer_mixin.js';
-import {SettingsViewMixin} from '../settings_page/settings_view_mixin.js';
+import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
+import {getCss as getSettingsSharedCss} from '../settings_shared_lit.css.js';
 
-import {ContentSetting, ContentSettingsTypes} from './constants.js';
-import {getTemplate} from './site_data.html.js';
+import {ContentSetting} from './constants.js';
+import {getHtml} from './site_data.html.js';
+import {getCss as getSiteSettingsSharedCss} from './site_settings_shared_lit.css.js';
 
 export interface SettingsSiteDataElement {
   $: {
@@ -35,51 +36,40 @@ export interface SettingsSiteDataElement {
   };
 }
 
+export type SiteDataElement = SettingsSiteDataElement;
+
 const SettingsSiteDataElementBase =
-    SettingsViewMixin(PrefServiceObserverMixin(PolymerElement));
+    SettingsViewMixinLit(PrefServiceObserverMixinLit(CrLitElement));
 
 export class SettingsSiteDataElement extends SettingsSiteDataElementBase {
   static get is() {
     return 'settings-site-data';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return [
+      getSettingsSharedCss(),
+      getSiteSettingsSharedCss(),
+    ];
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
     return {
       /** Current search term. */
-      searchTerm: {
-        type: String,
-        notify: true,
-        value: '',
-      },
+      searchTerm_: {type: String},
 
-      cookiesContentSettingType_: {
-        type: String,
-        value: ContentSettingsTypes.COOKIES,
-      },
-
-      /** Expose ContentSetting enum to HTML bindings. */
-      contentSettingEnum_: {
-        type: Object,
-        value: ContentSetting,
-      },
-
-      exceptionListsReadOnly_: {
-        type: Boolean,
-        value: false,
-      },
-
-      showDefaultBlockDialog_: Boolean,
+      exceptionListsReadOnly_: {type: Boolean},
+      showDefaultBlockDialog_: {type: Boolean},
     };
   }
 
-  declare searchTerm: string;
-  declare private cookiesContentSettingType_: ContentSettingsTypes;
-  declare private exceptionListsReadOnly_: boolean;
-  declare private showDefaultBlockDialog_: boolean;
+  protected accessor searchTerm_: string = '';
+  protected accessor exceptionListsReadOnly_: boolean = false;
+  protected accessor showDefaultBlockDialog_: boolean = false;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -90,6 +80,10 @@ export class SettingsSiteDataElement extends SettingsSiteDataElementBase {
         });
   }
 
+  protected onSearchTermChanged_(e: CustomEvent<{value: string}>) {
+    this.searchTerm_ = e.detail.value;
+  }
+
   private onGeneratedPrefsUpdated_(
       pref: chrome.settingsPrivate.PrefObject<ContentSetting>) {
     // If the pref is managed this implies a content setting policy is present
@@ -98,7 +92,7 @@ export class SettingsSiteDataElement extends SettingsSiteDataElementBase {
         pref.enforcement === chrome.settingsPrivate.Enforcement.ENFORCED;
   }
 
-  private onDefaultRadioChange_() {
+  protected onDefaultRadioChange_() {
     const selected = this.$.defaultGroup.selected;
     if (selected === ContentSetting.BLOCK) {
       this.showDefaultBlockDialog_ = true;
@@ -107,7 +101,7 @@ export class SettingsSiteDataElement extends SettingsSiteDataElementBase {
     }
   }
 
-  private onDefaultBlockDialogCancel_() {
+  protected onDefaultBlockDialogCancel_() {
     this.$.defaultGroup.resetToPrefValue();
 
     this.showDefaultBlockDialog_ = false;
@@ -117,7 +111,11 @@ export class SettingsSiteDataElement extends SettingsSiteDataElementBase {
     focusWithoutInk(this.$.defaultBlock);
   }
 
-  private onDefaultBlockDialogConfirm_() {
+  protected onDefaultBlockDialogCancelClick_() {
+    this.onDefaultBlockDialogCancel_();
+  }
+
+  protected onDefaultBlockDialogConfirmClick_() {
     this.$.defaultGroup.sendPrefChange();
 
     this.showDefaultBlockDialog_ = false;
@@ -127,9 +125,9 @@ export class SettingsSiteDataElement extends SettingsSiteDataElementBase {
     focusWithoutInk(this.$.defaultBlock);
   }
 
-  // SettingsViewMixin implementation.
+  // SettingsViewMixinLit implementation.
   override focusBackButton() {
-    this.shadowRoot!.querySelector('settings-subpage')!.focusBackButton();
+    this.shadowRoot.querySelector('settings-subpage')!.focusBackButton();
   }
 }
 
