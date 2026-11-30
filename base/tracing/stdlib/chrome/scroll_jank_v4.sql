@@ -15,8 +15,11 @@
 -- 'ScrollJankV4' slice ID in `scroll_jank_v4_slice`.
 CREATE PERFETTO MACRO _chrome_scroll_jank_v4_sub_slice(
     -- Table which contains slice `id`s and `result_id`s (NULL if not available)
-    -- of 'SliceJankV4' slices.
+    -- of 'ScrollJankV4' slices.
     scroll_jank_v4_slice TableOrSubquery,
+    -- Table of candidate sub-slices with pre-extracted `result_id`s. Empty if
+    -- `scroll_jank_v4.result_id` arguments are not available in the trace.
+    sub_slices_with_result_id TableOrSubquery,
     -- Table which indicates whether `scroll_jank_v4.result_id` arguments are
     -- available in the trace. Non-empty if they're available. Empty if they're
     -- not available.
@@ -31,27 +34,14 @@ RETURNS TableOrSubquery AS
       -- Main logic (newer Chrome versions): Associate sub-slices with the main
       -- slice based on the `scroll_jank_v4.result_id` argument.
       SELECT
-        *
-      FROM (
-        SELECT
-          main_slice.id,
-          sub_slice.ts,
-          sub_slice.dur
-        FROM $scroll_jank_v4_slice AS main_slice
-        JOIN args AS result_id_arg
-          ON result_id_arg.int_value = main_slice.result_id
-          AND result_id_arg.key = 'scroll_jank_v4.result_id'
-        JOIN slice AS sub_slice
-          ON sub_slice.arg_set_id = result_id_arg.arg_set_id
-          AND sub_slice.id != main_slice.id
-          AND sub_slice.name IN $sub_slice_names
-      )
-      WHERE
-        EXISTS(
-          SELECT
-            1
-          FROM $has_result_id
-        )
+        main_slice.id,
+        sub_slice.ts,
+        sub_slice.dur
+      FROM $scroll_jank_v4_slice AS main_slice
+      JOIN $sub_slices_with_result_id AS sub_slice
+        ON sub_slice.result_id = main_slice.result_id
+        AND sub_slice.id != main_slice.id
+        AND sub_slice.name IN $sub_slice_names
       UNION ALL
       -- Fallback logic (older Chrome versions): Associate sub-slices with the
       -- main slice based on the `descendant_slice` operator. This usually
@@ -304,7 +294,7 @@ CREATE PERFETTO TABLE chrome_scroll_jank_v4_results (
   presentation_ts TIMESTAMP
 ) AS
 WITH
-  scroll_jank_v4_slice AS (
+  scroll_jank_v4_slice AS MATERIALIZED (
     SELECT
       id,
       name,
@@ -328,13 +318,38 @@ WITH
     WHERE
       name = 'ScrollJankV4'
   ),
-  has_result_id AS (
+  has_result_id AS MATERIALIZED (
     SELECT
       1
     FROM scroll_jank_v4_slice
     WHERE
       result_id IS NOT NULL
     LIMIT 1
+  ),
+  -- Scan `slice` once for all relevant sub-slice names and pre-extract
+  -- `scroll_jank_v4.result_id` instead of joining `args` and `slice` in
+  -- each `_chrome_scroll_jank_v4_sub_slice` invocation below.
+  sub_slices_with_result_id AS MATERIALIZED (
+    SELECT
+      sub_slice.id,
+      extract_arg(sub_slice.arg_set_id, 'scroll_jank_v4.result_id') AS result_id,
+      sub_slice.name,
+      sub_slice.ts,
+      sub_slice.dur
+    FROM has_result_id
+    CROSS JOIN slice AS sub_slice
+    WHERE
+      /* LINT.IfChange(sub_slice_names) */
+      sub_slice.name IN (
+        'Real scroll update input generation',
+        'Extrapolated first synthetic scroll update input generation',
+        'First synthetic scroll update original begin frame',
+        'Begin frame',
+        'Presentation',
+        'Extrapolated presentation'
+      )
+      /* LINT.ThenChange(:sub_slice_joins) */
+      AND result_id IS NOT NULL
   )
 SELECT
   scroll_jank_v4_slice.id,
@@ -371,16 +386,18 @@ SELECT
   begin_frame_slice.ts AS begin_frame_ts,
   presentation_slice.ts AS presentation_ts
 FROM scroll_jank_v4_slice
-LEFT JOIN _chrome_scroll_jank_v4_sub_slice!(scroll_jank_v4_slice, has_result_id, ('Real scroll update input generation')) AS real_input_generation_slice
+/* LINT.IfChange(sub_slice_joins) */
+LEFT JOIN _chrome_scroll_jank_v4_sub_slice!(scroll_jank_v4_slice, sub_slices_with_result_id, has_result_id, ('Real scroll update input generation')) AS real_input_generation_slice
   USING (id)
-LEFT JOIN _chrome_scroll_jank_v4_sub_slice!(scroll_jank_v4_slice, has_result_id, ('Extrapolated first synthetic scroll update input generation')) AS synthetic_first_extrapolated_input_generation_slice
+LEFT JOIN _chrome_scroll_jank_v4_sub_slice!(scroll_jank_v4_slice, sub_slices_with_result_id, has_result_id, ('Extrapolated first synthetic scroll update input generation')) AS synthetic_first_extrapolated_input_generation_slice
   USING (id)
-LEFT JOIN _chrome_scroll_jank_v4_sub_slice!(scroll_jank_v4_slice, has_result_id, ('First synthetic scroll update original begin frame')) AS synthetic_first_original_begin_frame_slice
+LEFT JOIN _chrome_scroll_jank_v4_sub_slice!(scroll_jank_v4_slice, sub_slices_with_result_id, has_result_id, ('First synthetic scroll update original begin frame')) AS synthetic_first_original_begin_frame_slice
   USING (id)
-LEFT JOIN _chrome_scroll_jank_v4_sub_slice!(scroll_jank_v4_slice, has_result_id, ('Begin frame')) AS begin_frame_slice
+LEFT JOIN _chrome_scroll_jank_v4_sub_slice!(scroll_jank_v4_slice, sub_slices_with_result_id, has_result_id, ('Begin frame')) AS begin_frame_slice
   USING (id)
-LEFT JOIN _chrome_scroll_jank_v4_sub_slice!(scroll_jank_v4_slice, has_result_id, ('Presentation', 'Extrapolated presentation')) AS presentation_slice
+LEFT JOIN _chrome_scroll_jank_v4_sub_slice!(scroll_jank_v4_slice, sub_slices_with_result_id, has_result_id, ('Presentation', 'Extrapolated presentation')) AS presentation_slice
   USING (id)
+/* LINT.ThenChange(:sub_slice_names) */
 ORDER BY
   scroll_jank_v4_slice.ts ASC;
 
