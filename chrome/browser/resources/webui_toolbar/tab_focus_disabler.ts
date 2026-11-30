@@ -4,7 +4,11 @@
 
 // A helper class that can block tab focus of its children when its
 // tabindex is set to -1.
-class TabFocusDisabler extends HTMLElement {
+export class TabFocusDisablerElement extends HTMLElement {
+  static get is() {
+    return 'tab-focus-disabler';
+  }
+
   constructor() {
     super();
     // Set delegatesFocus so that setting tabindex to -1 will hide
@@ -13,4 +17,11 @@ class TabFocusDisabler extends HTMLElement {
     shadow.appendChild(document.createElement('slot'));
   }
 }
-customElements.define('tab-focus-disabler', TabFocusDisabler);
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'tab-focus-disabler': TabFocusDisablerElement;
+  }
+}
+
+customElements.define(TabFocusDisablerElement.is, TabFocusDisablerElement);
