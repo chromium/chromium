@@ -447,10 +447,6 @@ void SetFeatureFlags() {
     SetV8FlagsFormatted("--memory-reducer-gc-count=%i",
                         features::kV8MemoryReducerGCCount.Get());
   }
-  if (base::FeatureList::IsEnabled(features::kV8PreconfigureOldGen)) {
-    SetV8FlagsFormatted("--preconfigured-old-space-size=%i",
-                        features::kV8PreconfigureOldGenSize.Get());
-  }
   if (base::FeatureList::IsEnabled(features::kV8MemoryReducerDelay)) {
     SetV8FlagsFormatted("--memory-reducer-delay-ms=%i",
                         features::kV8MemoryReducerDelayInSeconds.Get() * 1000);

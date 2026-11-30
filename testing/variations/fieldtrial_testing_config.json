@@ -20883,31 +20883,6 @@
             ]
         }
     ],
-    "V8PreconfigureOldGen": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "android_webview",
-                "chromeos",
-                "fuchsia",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "params": {
-                        "V8PreconfigureOldGenSize": "16"
-                    },
-                    "enable_features": [
-                        "V8PreconfigureOldGen"
-                    ]
-                }
-            ]
-        }
-    ],
     "V8ScavengerDirectOldPromotionsOnHighSurvival": [
         {
             "platforms": [
