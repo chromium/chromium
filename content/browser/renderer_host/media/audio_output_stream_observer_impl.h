@@ -8,6 +8,7 @@
 #include "base/sequence_checker.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/global_routing_id.h"
+#include "content/public/common/child_process_id.h"
 #include "media/mojo/mojom/audio_output_stream.mojom.h"
 
 namespace content {
@@ -15,7 +16,7 @@ namespace content {
 class CONTENT_EXPORT AudioOutputStreamObserverImpl
     : public media::mojom::AudioOutputStreamObserver {
  public:
-  AudioOutputStreamObserverImpl(int render_process_id,
+  AudioOutputStreamObserverImpl(ChildProcessId render_process_id,
                                 int render_frame_id,
                                 int stream_id);
 

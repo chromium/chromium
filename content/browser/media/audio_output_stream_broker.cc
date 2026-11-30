@@ -71,7 +71,7 @@ perfetto::NamedTrack GetTracingTrack(const AudioOutputStreamBroker* broker) {
 }  // namespace
 
 AudioOutputStreamBroker::AudioOutputStreamBroker(
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id,
     const GlobalRenderFrameHostToken& main_frame_token,
     int stream_id,
@@ -101,8 +101,7 @@ AudioOutputStreamBroker::AudioOutputStreamBroker(
 
   // May be null in unit tests.
   if (media_observer) {
-    media_observer->OnCreatingAudioStream(
-        ChildProcessId::FromUnsafeValue(render_process_id), render_frame_id);
+    media_observer->OnCreatingAudioStream(render_process_id, render_frame_id);
   }
 
   // Unretained is safe because |this| owns |client_|
@@ -207,9 +206,7 @@ void AudioOutputStreamBroker::CreateStream(
         std::move(observer),
         MediaInternals::GetInstance()->CreateMojoAudioLog(
             media::AudioLogFactory::AudioComponent::kAudioOuputController,
-            log_component_id,
-            ChildProcessId::FromUnsafeValue(render_process_id()),
-            render_frame_id()),
+            log_component_id, render_process_id(), render_frame_id()),
         output_device_id_, params_, group_id_,
         base::BindOnce(&AudioOutputStreamBroker::StreamCreated,
                        weak_ptr_factory_.GetWeakPtr(), std::move(stream)));
@@ -218,9 +215,7 @@ void AudioOutputStreamBroker::CreateStream(
         std::move(stream_receiver), std::move(observer),
         MediaInternals::GetInstance()->CreateMojoAudioLog(
             media::AudioLogFactory::AudioComponent::kAudioOuputController,
-            log_component_id,
-            ChildProcessId::FromUnsafeValue(render_process_id()),
-            render_frame_id()),
+            log_component_id, render_process_id(), render_frame_id()),
         output_device_id_, params_, group_id_,
         base::BindOnce(&AudioOutputStreamBroker::StreamCreated,
                        weak_ptr_factory_.GetWeakPtr(), std::move(stream)));

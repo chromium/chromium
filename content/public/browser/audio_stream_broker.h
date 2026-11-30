@@ -12,6 +12,7 @@
 #include "base/functional/callback.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/global_routing_id.h"
+#include "content/public/common/child_process_id.h"
 #include "media/mojo/mojom/audio_output_stream.mojom.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "third_party/blink/public/mojom/media/renderer_audio_input_stream_factory.mojom.h"
@@ -61,7 +62,7 @@ class CONTENT_EXPORT AudioStreamBroker {
 
   using DeleterCallback = base::OnceCallback<void(AudioStreamBroker*)>;
 
-  AudioStreamBroker(int render_process_id, int render_frame_id);
+  AudioStreamBroker(ChildProcessId render_process_id, int render_frame_id);
 
   AudioStreamBroker(const AudioStreamBroker&) = delete;
   AudioStreamBroker& operator=(const AudioStreamBroker&) = delete;
@@ -70,11 +71,11 @@ class CONTENT_EXPORT AudioStreamBroker {
 
   virtual void CreateStream(media::mojom::AudioStreamFactory* factory) = 0;
 
-  int render_process_id() const { return render_process_id_; }
+  ChildProcessId render_process_id() const { return render_process_id_; }
   int render_frame_id() const { return render_frame_id_; }
 
  protected:
-  const int render_process_id_;
+  const ChildProcessId render_process_id_;
 
   // Mutable so shared audio output stream brokers can be reparented to a
   // surviving frame in the same process when their original frame is deleted.
@@ -95,7 +96,7 @@ class CONTENT_EXPORT AudioStreamBrokerFactory {
   virtual ~AudioStreamBrokerFactory();
 
   virtual std::unique_ptr<AudioStreamBroker> CreateAudioInputStreamBroker(
-      int render_process_id,
+      ChildProcessId render_process_id,
       int render_frame_id,
       const std::string& device_id,
       const media::AudioParameters& params,
@@ -108,7 +109,7 @@ class CONTENT_EXPORT AudioStreamBrokerFactory {
           renderer_factory_client) = 0;
 
   virtual std::unique_ptr<AudioStreamBroker> CreateAudioLoopbackStreamBroker(
-      int render_process_id,
+      ChildProcessId render_process_id,
       int render_frame_id,
       AudioStreamBroker::LoopbackSource* source,
       const media::AudioParameters& params,
@@ -119,7 +120,7 @@ class CONTENT_EXPORT AudioStreamBrokerFactory {
           renderer_factory_client) = 0;
 
   virtual std::unique_ptr<AudioStreamBroker> CreateAudioOutputStreamBroker(
-      int render_process_id,
+      ChildProcessId render_process_id,
       int render_frame_id,
       const GlobalRenderFrameHostToken& main_frame_token,
       int stream_id,

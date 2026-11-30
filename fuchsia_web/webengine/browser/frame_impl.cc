@@ -56,6 +56,7 @@
 #include "content/public/browser/renderer_preferences_util.h"
 #include "content/public/browser/scoped_accessibility_mode.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/child_process_id.h"
 #include "fuchsia_web/webengine/browser/context_impl.h"
 #include "fuchsia_web/webengine/browser/event_filter.h"
 #include "fuchsia_web/webengine/browser/frame_layout_manager.h"
@@ -331,7 +332,7 @@ class AudioStreamBrokerFactory final
 
   // contents::AudioStreamBrokerFactory implementation.
   std::unique_ptr<content::AudioStreamBroker> CreateAudioInputStreamBroker(
-      int render_process_id,
+      content::ChildProcessId render_process_id,
       int render_frame_id,
       const std::string& device_id,
       const media::AudioParameters& params,
@@ -349,7 +350,7 @@ class AudioStreamBrokerFactory final
   }
 
   std::unique_ptr<content::AudioStreamBroker> CreateAudioLoopbackStreamBroker(
-      int render_process_id,
+      content::ChildProcessId render_process_id,
       int render_frame_id,
       content::AudioStreamBroker::LoopbackSource* source,
       const media::AudioParameters& params,
@@ -364,7 +365,7 @@ class AudioStreamBrokerFactory final
   }
 
   std::unique_ptr<content::AudioStreamBroker> CreateAudioOutputStreamBroker(
-      int render_process_id,
+      content::ChildProcessId render_process_id,
       int render_frame_id,
       const content::GlobalRenderFrameHostToken& main_frame_token,
       int stream_id,

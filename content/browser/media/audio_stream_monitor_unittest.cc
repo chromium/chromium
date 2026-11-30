@@ -510,9 +510,8 @@ TEST_F(AudioStreamMonitorTest, ObserverReparentTransfersFrameAudibleState) {
     testing::Mock::VerifyAndClearExpectations(&mock_web_contents_delegate_);
   };
 
-  AudioOutputStreamObserverImpl observer(
-      child_1->GetProcess()->GetDeprecatedID(), child_1->GetRoutingID(),
-      kStreamId);
+  AudioOutputStreamObserverImpl observer(child_1->GetProcess()->GetID(),
+                                         child_1->GetRoutingID(), kStreamId);
 
   ExpectRecentlyAudibleChangeNotification(true);
   ExpectCurrentlyAudibleChangeNotification(true);

@@ -21,6 +21,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/child_process_id.h"
 #include "media/base/audio_parameters.h"
 #include "media/mojo/mojom/audio_processing.mojom.h"
 #include "ui/gfx/geometry/size.h"
@@ -92,7 +93,8 @@ void ForwardingAudioStreamFactory::Core::CreateInputStream(
   inputs_
       .emplace(
           broker_factory_->CreateAudioInputStreamBroker(
-              render_process_id, render_frame_id, device_id, params, group_id_,
+              ChildProcessId::FromUnsafeValue(render_process_id),
+              render_frame_id, device_id, params, group_id_,
               shared_memory_count, enable_agc, std::move(processing_config),
               base::BindOnce(&ForwardingAudioStreamFactory::Core::RemoveInput,
                              base::Unretained(this)),
@@ -125,8 +127,8 @@ void ForwardingAudioStreamFactory::Core::CreateOutputStream(
   // |this| owns |outputs_|, so Unretained is safe.
   outputs_
       .insert(broker_factory_->CreateAudioOutputStreamBroker(
-          render_process_id, render_frame_id, main_frame_token,
-          ++stream_id_counter_, device_id, params, group_id_,
+          ChildProcessId::FromUnsafeValue(render_process_id), render_frame_id,
+          main_frame_token, ++stream_id_counter_, device_id, params, group_id_,
           base::BindOnce(&ForwardingAudioStreamFactory::Core::RemoveOutput,
                          base::Unretained(this)),
           std::move(client)))
@@ -155,8 +157,9 @@ void ForwardingAudioStreamFactory::Core::CreateLoopbackStream(
   inputs_
       .emplace(
           broker_factory_->CreateAudioLoopbackStreamBroker(
-              render_process_id, render_frame_id, loopback_source, params,
-              shared_memory_count, mute_source,
+              ChildProcessId::FromUnsafeValue(render_process_id),
+              render_frame_id, loopback_source, params, shared_memory_count,
+              mute_source,
               base::BindOnce(&ForwardingAudioStreamFactory::Core::RemoveInput,
                              base::Unretained(this)),
               std::move(renderer_factory_client)),
@@ -368,14 +371,16 @@ void ForwardingAudioStreamFactory::Core::CleanupOrReparentStreamsBelongingTo(
 
   auto match_rfh = [render_process_id,
                     render_frame_id](const auto& pair) -> bool {
-    return pair.first->render_process_id() == render_process_id &&
+    return pair.first->render_process_id() ==
+               ChildProcessId::FromUnsafeValue(render_process_id) &&
            pair.first->render_frame_id() == render_frame_id;
   };
 
   auto match_or_reparent_output =
       [render_process_id, render_frame_id, fallback_render_frame_id](
           const std::unique_ptr<AudioStreamBroker>& broker) -> bool {
-    if (broker->render_process_id() != render_process_id ||
+    if (broker->render_process_id() !=
+            ChildProcessId::FromUnsafeValue(render_process_id) ||
         broker->render_frame_id() != render_frame_id) {
       return false;
     }

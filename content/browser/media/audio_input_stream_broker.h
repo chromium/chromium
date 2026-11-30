@@ -31,7 +31,7 @@ class CONTENT_EXPORT AudioInputStreamBroker final
       public media::mojom::AudioInputStreamObserver {
  public:
   AudioInputStreamBroker(
-      int render_process_id,
+      ChildProcessId render_process_id,
       int render_frame_id,
       const std::string& device_id,
       const media::AudioParameters& params,

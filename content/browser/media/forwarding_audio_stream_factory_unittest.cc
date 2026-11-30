@@ -20,6 +20,7 @@
 #include "content/browser/media/audio_output_stream_broker.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
@@ -92,7 +93,7 @@ class MockBroker : public AudioOutputStreamBroker {
  public:
   explicit MockBroker(RenderFrameHost* rfh,
                       const std::string& output_device_id = "test output id")
-      : AudioOutputStreamBroker(rfh->GetProcess()->GetDeprecatedID(),
+      : AudioOutputStreamBroker(rfh->GetProcess()->GetID(),
                                 rfh->GetRoutingID(),
                                 rfh->GetMainFrame()->GetGlobalFrameToken(),
                                 /*stream_id=*/0,
@@ -152,7 +153,7 @@ class MockBrokerFactory final : public AudioStreamBrokerFactory {
   }
 
   std::unique_ptr<AudioStreamBroker> CreateAudioInputStreamBroker(
-      int render_process_id,
+      ChildProcessId render_process_id,
       int render_frame_id,
       const std::string& device_id,
       const media::AudioParameters& params,
@@ -175,7 +176,7 @@ class MockBrokerFactory final : public AudioStreamBrokerFactory {
   }
 
   std::unique_ptr<AudioStreamBroker> CreateAudioOutputStreamBroker(
-      int render_process_id,
+      ChildProcessId render_process_id,
       int render_frame_id,
       const GlobalRenderFrameHostToken& main_frame_token,
       int stream_id,
@@ -197,7 +198,7 @@ class MockBrokerFactory final : public AudioStreamBrokerFactory {
   }
 
   std::unique_ptr<AudioStreamBroker> CreateAudioLoopbackStreamBroker(
-      int render_process_id,
+      ChildProcessId render_process_id,
       int render_frame_id,
       AudioStreamBroker::LoopbackSource* source,
       const media::AudioParameters& params,

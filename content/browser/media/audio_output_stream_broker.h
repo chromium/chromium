@@ -33,7 +33,7 @@ class CONTENT_EXPORT AudioOutputStreamBroker
       public AudioOutputDeviceSwitcher {
  public:
   AudioOutputStreamBroker(
-      int render_process_id,
+      ChildProcessId render_process_id,
       int render_frame_id,
       const GlobalRenderFrameHostToken& main_frame_token,
       int stream_id,

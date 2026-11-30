@@ -19,7 +19,7 @@ AudioStreamBrokerFactoryImpl::~AudioStreamBrokerFactoryImpl() = default;
 
 std::unique_ptr<AudioStreamBroker>
 AudioStreamBrokerFactoryImpl::CreateAudioInputStreamBroker(
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id,
     const std::string& device_id,
     const media::AudioParameters& params,
@@ -38,7 +38,7 @@ AudioStreamBrokerFactoryImpl::CreateAudioInputStreamBroker(
 
 std::unique_ptr<AudioStreamBroker>
 AudioStreamBrokerFactoryImpl::CreateAudioLoopbackStreamBroker(
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id,
     AudioStreamBroker::LoopbackSource* source,
     const media::AudioParameters& params,
@@ -54,7 +54,7 @@ AudioStreamBrokerFactoryImpl::CreateAudioLoopbackStreamBroker(
 
 std::unique_ptr<AudioStreamBroker>
 AudioStreamBrokerFactoryImpl::CreateAudioOutputStreamBroker(
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id,
     const GlobalRenderFrameHostToken& main_frame_token,
     int stream_id,

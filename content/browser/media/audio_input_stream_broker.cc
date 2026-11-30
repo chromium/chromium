@@ -39,7 +39,7 @@ perfetto::NamedTrack GetTracingTrack(const AudioInputStreamBroker* broker) {
 }  // namespace
 
 AudioInputStreamBroker::AudioInputStreamBroker(
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id,
     const std::string& device_id,
     const media::AudioParameters& params,
@@ -126,9 +126,7 @@ void AudioInputStreamBroker::CreateStream(
       std::move(stream_receiver), std::move(client), std::move(observer),
       MediaInternals::GetInstance()->CreateMojoAudioLog(
           media::AudioLogFactory::AudioComponent::kAudioInputController,
-          log_component_id,
-          ChildProcessId::FromUnsafeValue(render_process_id()),
-          render_frame_id()),
+          log_component_id, render_process_id(), render_frame_id()),
       device_id_, params_, group_id_, shared_memory_count_, enable_agc_,
       std::move(processing_config_),
       base::BindOnce(&AudioInputStreamBroker::StreamCreated,

@@ -10,7 +10,7 @@
 namespace content {
 
 AudioOutputStreamObserverImpl::AudioOutputStreamObserverImpl(
-    int render_process_id,
+    ChildProcessId render_process_id,
     int render_frame_id,
     int stream_id)
     : render_frame_host_id_(render_process_id, render_frame_id),

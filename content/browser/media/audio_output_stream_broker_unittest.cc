@@ -18,6 +18,7 @@
 #include "content/browser/renderer_host/media/mock_preferred_audio_output_device_manager.h"
 #include "content/browser/renderer_host/media/preferred_audio_output_device_manager.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/test/browser_task_environment.h"
 #include "media/audio/audio_system_impl.h"
 #include "media/audio/fake_audio_log_factory.h"
@@ -47,7 +48,7 @@ namespace content {
 
 namespace {
 
-const int kRenderProcessId = 123;
+constexpr ChildProcessId kRenderProcessId(123);
 const int kRenderFrameId = 234;
 const GlobalRenderFrameHostToken kMainFrameHostToken{1,
                                                      blink::LocalFrameToken()};

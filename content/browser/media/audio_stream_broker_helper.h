@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_MEDIA_AUDIO_STREAM_BROKER_HELPER_H_
 #define CONTENT_BROWSER_MEDIA_AUDIO_STREAM_BROKER_HELPER_H_
 
+#include "content/public/common/child_process_id.h"
+
 namespace content {
 
 // Thread-safe utility that notifies the RenderFrameHost identified by
@@ -13,10 +15,10 @@ namespace content {
 // NotifyHostOfStoppedStream().
 // `is_capturing` indicates if the audio stream is capturing a user input. For
 // example, a stream capturing the microphone input.
-void NotifyFrameHostOfAudioStreamStarted(int render_process_id,
+void NotifyFrameHostOfAudioStreamStarted(ChildProcessId render_process_id,
                                          int render_frame_id,
                                          bool is_capturing);
-void NotifyFrameHostOfAudioStreamStopped(int render_process_id,
+void NotifyFrameHostOfAudioStreamStopped(ChildProcessId render_process_id,
                                          int render_frame_id,
                                          bool is_capturing);
 

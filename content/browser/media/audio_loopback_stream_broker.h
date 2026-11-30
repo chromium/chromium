@@ -37,7 +37,7 @@ class CONTENT_EXPORT AudioLoopbackStreamBroker final
       public AudioStreamBroker::LoopbackSink {
  public:
   AudioLoopbackStreamBroker(
-      int render_process_id,
+      ChildProcessId render_process_id,
       int render_frame_id,
       AudioStreamBroker::LoopbackSource* source,
       const media::AudioParameters& params,
