@@ -77,6 +77,7 @@
 <translation id="1820835682567584003">Chromium <ph name="AUTHENTICATION_PURPOSE" />નો પ્રયાસ કરી રહ્યું છે</translation>
 <translation id="1828328511398219809"><ph name="EXISTING_USER" /> દ્વારા પહેલેથી જ સાઇન ઇન કરવામાં આવ્યું છે. તમારું બ્રાઉઝિંગ અલગ રાખવા માટે, તમારી પોતાની પ્રોફાઇલમાં Chromiumમાં <ph name="USER_EMAIL_ADDRESS" /> તરીકે સાઇન ઇન કરો. તમને <ph name="DEVICE" />માંથી તમારા એક્સ્ટેન્શન અને બીજું પણ ઘણું મળશે.</translation>
 <translation id="183031085822326697">આગલી વખતે જ્યારે તમે તમારા <ph name="DEVICE_TYPE" /> પર Chromium ખોલો, ત્યારે તમને Google Password Managerનો ઉપયોગ કરવા માટેનો પ્રૉમ્પ્ટ દેખાશે.</translation>
+<translation id="1833464938462854539">તમે બુકમાર્ક કરેલી સાઇટ પર હંમેશાં પાછા જવા માટે, Chromiumમાં સાઇન ઇન કરવા માટે તમારા ફોનના કૅમેરા વડે QR કોડ સ્કૅન કરો.</translation>
 <translation id="1838374766361614909">શોધ સાફ કરો</translation>
 <translation id="18552579716432081">તમારા Google એકાઉન્ટમાં બ્રાઉઝિંગ ડેટા રાખીને તેને માત્ર આ ડિવાઇસમાંથી ડિલીટ કરવા માટે, <ph name="BEGIN_LINK" />Chromiumમાંથી સાઇન આઉટ કરો<ph name="END_LINK" />.</translation>
 <translation id="1857749206890802997">મુસાફરીમાં હો ત્યારે ટૅબના નવા ગ્રૂપ ખોલવા અથવા બનાવવા માટે તમારા ફોન પર Chromium ડાઉનલોડ કરો.</translation>
@@ -144,6 +145,7 @@
 <translation id="2425157128016763890">ઝડપી ઓવરવ્યૂ મેળવવા અને ફૉલોઅપ પ્રશ્નો પૂછવા માટે, આ દસ્તાવેજને Gemini in Chrome સાથે શેર કરવા માટે સારાંશ આપો બટન પર ક્લિક કરો</translation>
 <translation id="2440750600860946460"><ph name="BEGIN_LINK" />Chromiumના ટૂલ<ph name="END_LINK" /> વડે, તમે સલામત રીતે બ્રાઉઝ કરી શકો છો તેમજ નિયંત્રણ જાળવી શકો છો</translation>
 <translation id="2449487342837813167"><ph name="EXISTING_USER" /> દ્વારા પહેલેથી જ સાઇન ઇન કરવામાં આવ્યું છે. તમારું બ્રાઉઝિંગ અલગ રાખવા માટે, તમારી પોતાની પ્રોફાઇલમાં Chromiumમાં <ph name="USER_EMAIL_ADDRESS" /> તરીકે સાઇન ઇન કરો. તમને તમારા બધા ડિવાઇસ પર તમારા પાસવર્ડ તેમજ બીજું ઘણું મળશે.</translation>
+<translation id="2450352156071813659">તમામ ડિવાઇસ પર તમારા સાચવેલા પાસવર્ડનો ઉપયોગ કરવા માટે, Chromiumમાં સાઇન ઇન કરવા માટે તમારા ફોનના કૅમેરા વડે QR કોડ સ્કૅન કરો.</translation>
 <translation id="2451727308784734061">Password Manager પર ઝડપથી જવા માટે તમારા શૉર્ટકટનો ઉપયોગ કરો. તમે તમારા શૉર્ટકટને તમારા કમ્પ્યુટરની હોમ સ્ક્રીન અથવા ઍપ લૉન્ચર પર ખસેડી શકો છો.</translation>
 <translation id="2478295928299953161">Chromium ટૂંક સમયમાં જ બંધ થશે</translation>
 <translation id="2483889755041906834">Chromium માં</translation>

@@ -1453,6 +1453,15 @@ Hal ini memengaruhi setelan dari <ph name="MAX_CONNECTIONS_PER_PROXY_POLICY_NAME
 Alih-alih menjadi penentu batas atas, batas atas yang sebenarnya adalah 2x dari nilai tersebut (meskipun nilai yang diharapkan pada praktiknya berkisar di angka 1,2x).
 
 Fitur ini diaktifkan secara default untuk semua pool, tetapi kebijakan ini memungkinkan fitur tersebut dinonaktifkan khusus untuk pool proxy.</translation>
+<translation id="1862891578460546154">Kebijakan ini mengonfigurasi sertifikat klien terkelola yang disediakan saat <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> diaktifkan.
+
+Kolom <ph name="COMMON_NAME_SOURCE_FIELD" /> menentukan sumber Subject Common Name (CN) sertifikat:
+
+- Jika kebijakan tidak disetel atau disetel ke <ph name="PROFILE_ID_VALUE" />, Subject Common Name sertifikat akan disetel ke ID profil browser.
+
+- Jika disetel ke <ph name="COMPUTER_NAME_VALUE" />, Subject Common Name sertifikat akan disetel ke nama host mesin jika pengguna telah memberikan izin untuk membagikan sinyal perangkat atau berafiliasi dengan browser terkelola; jika tidak, Subject Common Name akan dialihkan kembali ke ID profil browser (<ph name="PROFILE_ID_VALUE" />). Catatan: Menyetel properti ini ke <ph name="COMPUTER_NAME_VALUE" /> akan menggunakan properti tingkat perangkat dalam sertifikat dengan cakupan profil. Hal ini berdampak pada privasi di perangkat bersama atau yang tidak dikelola karena nama host mesin akan dicantumkan dalam sertifikat tersebut.
+
+Kebijakan ini tidak akan berpengaruh jika <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> dinonaktifkan atau tidak disetel.</translation>
 <translation id="1865417998205858223">Izin Kunci</translation>
 <translation id="1865867000796030567">Jika kebijakan disetel ke Aktif, nilai kunci manifes <ph name="REQUIRED_PLATFORM_VERSION" /> pada aplikasi kios yang diluncurkan otomatis tanpa penundaan akan digunakan sebagai prefiks versi target update otomatis.
 
@@ -11081,6 +11090,13 @@ Jika kebijakan ini dikosongkan, tidak akan ada pengecualian untuk <ph name="FLOA
 
       Jika kebijakan ini disetel ke aktif atau tidak disetel, konversi unit Jawaban Instan akan diaktifkan.
       Jika kebijakan ini disetel ke nonaktif, konversi unit Jawaban Instan akan dinonaktifkan.</translation>
+<translation id="7584167491998111123">Mengontrol apakah penampil PDF di <ph name="PRODUCT_NAME" /> menggunakan iframe di luar proses (OOPIF). Perilaku ini akan menjadi arsitektur penampil PDF baru pada masa mendatang, karena lebih sederhana dan mempermudah penambahan fitur baru. Penampil PDF GuestView yang ada adalah arsitektur kompleks dan usang yang tidak akan digunakan lagi.
+
+Jika kebijakan ini disetel ke Aktif atau tidak disetel, <ph name="PRODUCT_NAME" /> akan dapat menggunakan arsitektur penampil PDF OOPIF. Ketika disetel ke Aktif atau tidak disetel, perilaku default akan ditentukan oleh <ph name="PRODUCT_NAME" />.
+
+Jika kebijakan ini disetel ke Nonaktif, <ph name="PRODUCT_NAME" /> hanya akan menggunakan penampil PDF GuestView yang ada. Fitur ini menyematkan halaman web dengan hierarki frame yang terpisah ke halaman web lain.
+
+Kebijakan ini tidak digunakan lagi di M152 dan dihapus di M160. Penampil PDF GuestView telah dihapus, dan arsitektur penampil PDF iframe di luar proses (OOPIF) selalu digunakan.</translation>
 <translation id="7584363090329234690">Mengizinkan Latar Belakang VC AI Generatif tanpa meningkatkan kualitas model AI</translation>
 <translation id="7585312329612243723">Mengaktifkan alur pengesahan <ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" /> untuk daftar URL di Browser Terkelola</translation>
 <translation id="7586199729147257934">Mengaktifkan penyediaan sertifikat klien untuk browser terkelola</translation>

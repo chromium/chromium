@@ -2582,6 +2582,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="3771721161825963003">Mostra les pestanyes verticalment</translation>
 <translation id="3771851622616482156">Se't tancarà la sessió d'aquest lloc web, també de les pestanyes obertes.</translation>
 <translation id="3772951945682043324">No hi ha cap pestanya tancada recentment</translation>
+<translation id="3775389358290351377">Canvia de proveïdor (Tab)</translation>
 <translation id="3775432569830822555">Certificat de servidor SSL</translation>
 <translation id="3776508619697147021">Els llocs web poden demanar permís per baixar automàticament diversos fitxers</translation>
 <translation id="3776796446459804932">Aquesta extensió incompleix la política de Chrome Web Store.</translation>
@@ -3046,6 +3047,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="429530814437327574">Mostra apilat</translation>
 <translation id="4296632172536745000">La contrasenya original per a aquest lloc web es va fer pública a causa d'una violació de les dades. El dia <ph name="DATE" />, vas demanar a <ph name="BRAND" /> que canviés automàticament la contrasenya.</translation>
 <translation id="42981349822642051">Desplega</translation>
+<translation id="4298381759837744019">Cerca "<ph name="QUERY" />" a la configuració</translation>
 <translation id="4298660926525614540">Noms d'emmagatzematge extraïble</translation>
 <translation id="4299022904780065004">Finestra d'&amp;incògnit nova</translation>
 <translation id="4301231341924904092">Canvia-me-la</translation>
@@ -4282,6 +4284,7 @@ Assegureu-vos que no es pugui accedir a informació sensible.</translation>
 <translation id="5689516760719285838">Ubicació</translation>
 <translation id="568984110402742489">No es poden enviar comentaris</translation>
 <translation id="5691772641933328258">L'empremta digital no s'ha reconegut</translation>
+<translation id="5693100627879528952">Més informació sobre la configuració del motor de cerca i de la cerca al lloc web</translation>
 <translation id="5693255400847650006">Micròfon en ús</translation>
 <translation id="5693806089748511108">Les teves habilitats</translation>
 <translation id="5694689722959820210">Crea un grup de pestanyes</translation>

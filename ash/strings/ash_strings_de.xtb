@@ -448,6 +448,7 @@ Wenn du die Family Link App auf deinem Gerät installierst, kannst du die Einste
 <translation id="2053312383184521053">Daten für inaktiven Zustand</translation>
 <translation id="2058456167109518507">Gerät erkannt</translation>
 <translation id="2064048859448024834">Kameravorschau wird angezeigt</translation>
+<translation id="2065569506469674977">{NUM_LINKS,plural, =1{1 Link}other{# Links}}</translation>
 <translation id="2067220651560163985">Temperatur in Celsius anzeigen</translation>
 <translation id="206960706005837784">„<ph name="APP_NAME" />“ hat etwas über „<ph name="PRINTER_NAME" />“ gedruckt</translation>
 <translation id="2075520525463668108"><ph name="CAPTURE_MEDIUM" /> ein-/ausschalten. <ph name="CAPTURE_MEDIUM" /> ist <ph name="CAPTURE_STATE" />.</translation>

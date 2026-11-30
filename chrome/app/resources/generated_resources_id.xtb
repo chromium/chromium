@@ -2596,6 +2596,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="3771721161825963003">Tampilkan Tab Secara Vertikal</translation>
 <translation id="3771851622616482156">Anda akan logout dari situs ini, termasuk di tab yang terbuka</translation>
 <translation id="3772951945682043324">Tidak ada tab yang baru ditutup</translation>
+<translation id="3775389358290351377">Ganti penyedia (Tab)</translation>
 <translation id="3775432569830822555">Sertifikat Server SSL</translation>
 <translation id="3776508619697147021">Situs dapat meminta untuk otomatis mendownload beberapa file</translation>
 <translation id="3776796446459804932">Ekstensi ini melanggar kebijakan Chrome Webstore.</translation>
@@ -3061,6 +3062,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="429530814437327574">Tampilkan bertumpuk</translation>
 <translation id="4296632172536745000">Sandi awal Anda untuk situs ini ditemukan dalam pelanggaran data publik. Pada <ph name="DATE" />, Anda meminta <ph name="BRAND" /> untuk otomatis mengubah sandi Anda.</translation>
 <translation id="42981349822642051">Luaskan</translation>
+<translation id="4298381759837744019">Telusuri “<ph name="QUERY" />” di setelan</translation>
 <translation id="4298660926525614540">Nama Penyimpanan Eksternal</translation>
 <translation id="4299022904780065004">&amp;Jendela Samaran baru</translation>
 <translation id="4301231341924904092">Ubah untuk Saya</translation>
@@ -4299,6 +4301,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="5689516760719285838">Lokasi</translation>
 <translation id="568984110402742489">Tidak dapat mengirim masukan</translation>
 <translation id="5691772641933328258">Sidik jari tidak dikenali</translation>
+<translation id="5693100627879528952">Pelajari lebih lanjut setelan mesin telusur dan penelusuran situs</translation>
 <translation id="5693255400847650006">Mikrofon sedang digunakan</translation>
 <translation id="5693806089748511108">Keahlian Anda</translation>
 <translation id="5694689722959820210">Buat grup tab</translation>

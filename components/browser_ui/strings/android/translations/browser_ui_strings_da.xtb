@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Tilladt • Omtrentlig</translation>
 <translation id="1323433172918577554">Vis flere</translation>
 <translation id="1333965224356556482">Tillad ikke, at websites ser din lokation</translation>
+<translation id="1352358548984352201">Tilføj faner, billeder m.m. som kontekst for at forbedre din søgning</translation>
 <translation id="1369915414381695676">Websitet <ph name="SITE_NAME" /> blev tilføjet</translation>
 <translation id="1371239764779356792">Tillad, at et website gemmer data på din enhed</translation>
 <translation id="1383876407941801731">Søg</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Sans Serif-skrifttype</translation>
 <translation id="1861244985839668297">Når denne indstilling er aktiveret, kan websites anmode om tilladelse til at bruge HID-enheder. Når denne indstilling er deaktiveret, kan websites ikke bruge HID-enheder.</translation>
 <translation id="1861262398884155592">Denne mappe er tom</translation>
+<translation id="1871213582159462941">Stil spørgsmål om en side eller et billede</translation>
 <translation id="1881806992065048905">Feltet i bunden, der viser udseendet af siden Ny fane</translation>
 <translation id="1887786770086287077">Lokationsadgang er deaktiveret for denne enhed. Aktivér det under <ph name="BEGIN_LINK" />indstillinger for Android<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Websites får normalt adgang til filer og mapper på din enhed for at kunne gemme dit arbejde automatisk</translation>

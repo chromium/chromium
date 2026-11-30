@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Palieskite „Privatumas ir sauga“.</translation>
 <translation id="1411386976162024013">„Lens“ vaizdinė paieška</translation>
 <translation id="1414315029670184034">Neleisti svetainėms naudoti fotoaparato</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> nori atsisiųsti failą ir atidaryti jį programoje „Wallet“.</translation>
 <translation id="1426410128494586442">Taip</translation>
 <translation id="1430915738399379752">Spausdinti</translation>
 <translation id="1433478348197382180">Skaitymo režimas</translation>
@@ -2596,6 +2597,7 @@ Galite bet kada paleisti iš naujo.</translation>
 <translation id="8909459547399237818">Pasirinkite Slaptažodžių tvarkyklė, tada palieskite „Pridėti valdiklį“</translation>
 <translation id="891282356902782456">Šis slaptažodis saugomas tik šiame įrenginyje. Jei norite jį naudoti kituose įrenginiuose, išsaugokite „Google“ paskyroje (<ph name="EMAIL" />).</translation>
 <translation id="8915916167043355778">Uždaryti viską</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> nori atsisiųsti failą ir pridėti jį prie kalendoriaus.</translation>
 <translation id="892185197271200809">Visi iš karto neteks prieigos prie skirtukų grupės „<ph name="GROUP_NAME" />“, o ji bus ištrinta iš visų įrenginių</translation>
 <translation id="8923178205567790913">Slaptažodžiai</translation>
 <translation id="8926498511977337209">Naršykite inkognito režimu</translation>

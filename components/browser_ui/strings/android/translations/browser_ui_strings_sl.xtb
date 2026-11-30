@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Dovoljeno • Približna</translation>
 <translation id="1323433172918577554">Pokaži več</translation>
 <translation id="1333965224356556482">Spletnim mestom ni dovoljen ogled vaše lokacije.</translation>
+<translation id="1352358548984352201">Dodajte zavihke, slike in drugo kot kontekst, da izboljšate iskanje</translation>
 <translation id="1369915414381695676">Spletno mesto <ph name="SITE_NAME" /> je bilo dodano</translation>
 <translation id="1371239764779356792">Omogočanje spletnemu mestu shranjevanje podatkov v napravi.</translation>
 <translation id="1383876407941801731">Išči</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Pisava Sans Serif</translation>
 <translation id="1861244985839668297">Če je ta možnost vklopljena, spletna mesta lahko zahtevajo uporabo vnosnih naprav. Če je ta možnost izklopljena, spletna mesta ne smejo uporabljati vnosnih naprav.</translation>
 <translation id="1861262398884155592">Ta mapa je prazna</translation>
+<translation id="1871213582159462941">Vprašajte o strani ali fotografiji</translation>
 <translation id="1881806992065048905">Razdelek na dnu zaslona za videz strani »Nov zavihek«</translation>
 <translation id="1887786770086287077">Dostop do lokacije je izklopljen za to napravo. Vklopite ga lahko v <ph name="BEGIN_LINK" />nastavitvah za Android<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Spletna mesta običajno dostopajo do datotek in map v vaši napravi zaradi funkcij, kot je samodejno shranjevanje vašega dela.</translation>

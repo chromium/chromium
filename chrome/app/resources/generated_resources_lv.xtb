@@ -2582,6 +2582,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="3771721161825963003">Rādīt cilnes vertikāli</translation>
 <translation id="3771851622616482156">Jūs tiksiet izrakstīts no šīs vietnes, tostarp atvērtajās cilnēs</translation>
 <translation id="3772951945682043324">Nav nesen aizvērtu ciļņu</translation>
+<translation id="3775389358290351377">Pārslēgt pakalpojumu sniedzēju (tabulēšanas taustiņš)</translation>
 <translation id="3775432569830822555">SSL servera sertifikāts</translation>
 <translation id="3776508619697147021">Atļaut vietnēm pieprasīt atļauju automātiski lejupielādēt vairākus failus</translation>
 <translation id="3776796446459804932">Šis paplašinājums pārkāpj Chrome interneta veikala politiku.</translation>
@@ -3047,6 +3048,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="429530814437327574">Rādīt vertikālā izkārtojumā</translation>
 <translation id="4296632172536745000">Jūsu sākotnējā šīs vietnes parole tika atklāta publiska datu aizsardzības pārkāpuma dēļ. Tālāk norādītajā datumā jūs lūdzāt pakalpojumam <ph name="BRAND" /> automātiski nomainīt jūsu paroli: <ph name="DATE" />.</translation>
 <translation id="42981349822642051">Izvērst</translation>
+<translation id="4298381759837744019">Meklēt vaicājumu “<ph name="QUERY" />” iestatījumos</translation>
 <translation id="4298660926525614540">Noņemamo krātuves ierīču nosaukumi</translation>
 <translation id="4299022904780065004">Jauns &amp;inkognito režīma logs</translation>
 <translation id="4301231341924904092">Nomainīt manā vietā</translation>
@@ -4282,6 +4284,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5689516760719285838">Atrašanās vieta</translation>
 <translation id="568984110402742489">Nevar nosūtīt atsauksmes</translation>
 <translation id="5691772641933328258">Pirksta nospiedums netika atpazīts</translation>
+<translation id="5693100627879528952">Uzzināt vairāk par meklētājprogrammas un meklēšanas vietnē iestatījumiem</translation>
 <translation id="5693255400847650006">Tiek izmantots mikrofons</translation>
 <translation id="5693806089748511108">Jūsu prasmes</translation>
 <translation id="5694689722959820210">Izveidot ciļņu grupu</translation>

@@ -2594,6 +2594,7 @@
 <translation id="3771721161825963003">直向顯示分頁</translation>
 <translation id="3771851622616482156">您將會從此網站 (包括已開啟的分頁) 登出。</translation>
 <translation id="3772951945682043324">沒有最近關閉的分頁</translation>
+<translation id="3775389358290351377">切換供應商 (Tab 鍵)</translation>
 <translation id="3775432569830822555">SSL 伺服器憑證</translation>
 <translation id="3776508619697147021">網站可要求自動下載多個檔案</translation>
 <translation id="3776796446459804932">這個擴充功能違反了 Chrome 網上應用程式商店政策。</translation>
@@ -3059,6 +3060,7 @@
 <translation id="429530814437327574">堆疊顯示</translation>
 <translation id="4296632172536745000">你在這個網站的原密碼在公開資料外洩事件中外洩。你於 <ph name="DATE" />要求「<ph name="BRAND" />」自動為你更改密碼。</translation>
 <translation id="42981349822642051">展開</translation>
+<translation id="4298381759837744019">在設定中搜尋「<ph name="QUERY" />」</translation>
 <translation id="4298660926525614540">卸除式儲存裝置名稱</translation>
 <translation id="4299022904780065004">新增無痕式視窗(&amp;I)</translation>
 <translation id="4301231341924904092">為我更改</translation>
@@ -4293,6 +4295,7 @@
 <translation id="5689516760719285838">位置</translation>
 <translation id="568984110402742489">無法傳送意見</translation>
 <translation id="5691772641933328258">識別唔到指紋</translation>
+<translation id="5693100627879528952">進一步瞭解搜尋引擎和站內搜尋設定</translation>
 <translation id="5693255400847650006">麥克風正在使用中</translation>
 <translation id="5693806089748511108">你的技能</translation>
 <translation id="5694689722959820210">建立分頁群組</translation>

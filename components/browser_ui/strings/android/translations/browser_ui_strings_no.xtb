@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Tillatt • Omtrentlig</translation>
 <translation id="1323433172918577554">Vis mer</translation>
 <translation id="1333965224356556482">Ikke la nettsteder se posisjonen din</translation>
+<translation id="1352358548984352201">Legg til faner, bilder med mer som kontekst for å søke nøyere</translation>
 <translation id="1369915414381695676">Nettstedet <ph name="SITE_NAME" /> er lagt til</translation>
 <translation id="1371239764779356792">La et nettsted lagre data på enheten din</translation>
 <translation id="1383876407941801731">Søk</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Skrifttype: Sans Serif</translation>
 <translation id="1861244985839668297">Når dette er på, kan nettsteder be om å få bruke HID-enheter. Når dette er av, kan ikke nettsteder bruke HID-enheter.</translation>
 <translation id="1861262398884155592">Denne mappen er tom</translation>
+<translation id="1871213582159462941">Spør om en side eller et bilde</translation>
 <translation id="1881806992065048905">Feltet nederst for utseende på Ny fane-side</translation>
 <translation id="1887786770086287077">Posisjonstilgang er slått av for denne enheten. Slå den på i <ph name="BEGIN_LINK" />Android-innstillingene<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Nettsteder bruker vanligvis filer og mapper på enheten din for å kunne tilby funksjoner som å lagre arbeidet ditt automatisk</translation>
