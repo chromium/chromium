@@ -6,12 +6,17 @@
 
 #import "base/files/file.h"
 #import "base/memory/raw_ptr.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/values.h"
+#import "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
+#import "components/policy/core/common/policy_pref_names.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/first_run/model/first_run.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
+#import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -76,18 +81,39 @@ class RemoteActorPreconditionCheckerTest : public PlatformTest {
 TEST_F(RemoteActorPreconditionCheckerTest,
        SuccessWhenSignedInAndGaiaIDMatches) {
   FakeSystemIdentity* identity = AddAndSignInFakeIdentity();
+  base::HistogramTester histogram_tester;
 
   auto result =
       CheckRemoteActorPreconditions(profile_, identity.gaiaId.ToString());
   EXPECT_TRUE(result.has_value());
+  histogram_tester.ExpectTotalCount(kRemoteActorPreconditionFailureHistogram,
+                                    0);
+  histogram_tester.ExpectTotalCount(
+      kRemoteActorCredentialSharingResultHistogram, 0);
+  histogram_tester.ExpectTotalCount(
+      kRemoteActorCredentialSharingGeminiResultHistogram, 0);
 }
 
 // Tests that signed-out state fails with kNotSignedIn and maps to
 // CANCELLED / NOT_SIGNED_IN.
 TEST_F(RemoteActorPreconditionCheckerTest, FailsWithNotSignedInWhenSignedOut) {
+  base::HistogramTester histogram_tester;
   auto result = CheckRemoteActorPreconditions(profile_, "some_gaia_id");
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(result.error(), RemoteActorPreconditionError::kNotSignedIn);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorPreconditionFailureHistogram,
+      IOSRemoteActorPreconditionFailure::kNotSignedIn, 1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
 
   auto params = GetPreconditionFailureCallbackParams(result.error());
   EXPECT_EQ(params.status, RemoteActorCallbackStatus::kCancelled);
@@ -97,9 +123,23 @@ TEST_F(RemoteActorPreconditionCheckerTest, FailsWithNotSignedInWhenSignedOut) {
 // Tests that a null profile fails with kNotSignedIn.
 TEST_F(RemoteActorPreconditionCheckerTest,
        FailsWithNotSignedInWhenProfileIsNull) {
+  base::HistogramTester histogram_tester;
   auto result = CheckRemoteActorPreconditions(/*profile=*/nullptr, "some_gaia");
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(result.error(), RemoteActorPreconditionError::kNotSignedIn);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorPreconditionFailureHistogram,
+      IOSRemoteActorPreconditionFailure::kNotSignedIn, 1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
 }
 
 // Tests that incomplete FRE fails with kFirstRunIncomplete even when signed in
@@ -109,11 +149,25 @@ TEST_F(RemoteActorPreconditionCheckerTest,
   FakeSystemIdentity* identity = AddAndSignInFakeIdentity();
   FirstRun::RemoveSentinel();
   FirstRun::ClearStateForTesting();
+  base::HistogramTester histogram_tester;
 
   auto result =
       CheckRemoteActorPreconditions(profile_, identity.gaiaId.ToString());
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(result.error(), RemoteActorPreconditionError::kFirstRunIncomplete);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorPreconditionFailureHistogram,
+      IOSRemoteActorPreconditionFailure::kFirstRunIncomplete, 1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
 
   auto params = GetPreconditionFailureCallbackParams(result.error());
   EXPECT_EQ(params.status, RemoteActorCallbackStatus::kCancelled);
@@ -125,10 +179,24 @@ TEST_F(RemoteActorPreconditionCheckerTest,
 TEST_F(RemoteActorPreconditionCheckerTest,
        FailsWithProfileMismatchWhenGaiaIDDiffers) {
   AddAndSignInFakeIdentity();
+  base::HistogramTester histogram_tester;
 
   auto result = CheckRemoteActorPreconditions(profile_, "different_gaia_id");
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(result.error(), RemoteActorPreconditionError::kProfileMismatch);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorPreconditionFailureHistogram,
+      IOSRemoteActorPreconditionFailure::kProfileMismatch, 1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
 
   auto params = GetPreconditionFailureCallbackParams(result.error());
   EXPECT_EQ(params.status, RemoteActorCallbackStatus::kFailed);
@@ -139,10 +207,24 @@ TEST_F(RemoteActorPreconditionCheckerTest,
 TEST_F(RemoteActorPreconditionCheckerTest,
        FailsWithProfileMismatchWhenRequestedGaiaIDIsEmpty) {
   AddAndSignInFakeIdentity();
+  base::HistogramTester histogram_tester;
 
   auto result = CheckRemoteActorPreconditions(profile_, "");
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(result.error(), RemoteActorPreconditionError::kProfileMismatch);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorPreconditionFailureHistogram,
+      IOSRemoteActorPreconditionFailure::kProfileMismatch, 1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
 }
 
 // Tests that enterprise policy disallowing Remote Actor credential sharing
@@ -153,11 +235,22 @@ TEST_F(RemoteActorPreconditionCheckerTest,
   profile_->GetTestingPrefService()->SetManagedPref(
       prefs::kGeminiSparkSettings,
       base::Value(static_cast<int>(gemini::SparkSettingsPolicy::kNotAllowed)));
+  base::HistogramTester histogram_tester;
 
   auto result =
       CheckRemoteActorPreconditions(profile_, identity.gaiaId.ToString());
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(result.error(), RemoteActorPreconditionError::kBlockedByPolicy);
+  histogram_tester.ExpectTotalCount(kRemoteActorPreconditionFailureHistogram,
+                                    0);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::kBlockedByPolicy,
+      1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::kBlockedByPolicy,
+      1);
 
   auto params = GetPreconditionFailureCallbackParams(result.error());
   EXPECT_EQ(params.status, RemoteActorCallbackStatus::kFailed);
@@ -175,4 +268,60 @@ TEST_F(RemoteActorPreconditionCheckerTest,
   auto result = CheckRemoteActorPreconditions(profile_, "different_gaia_id");
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(result.error(), RemoteActorPreconditionError::kProfileMismatch);
+}
+
+// Tests that forced-Incognito policy (`IncognitoModePrefs::kForced`) on an
+// Off-The-Record profile fails with `kBlockedByPolicy` (logging
+// `kBlockedByPolicy` without `kRemoteActorPreconditionFailureHistogram`) and
+// maps to FAILED / UPLOAD_FAILED instead of `kNotSignedIn`.
+TEST_F(RemoteActorPreconditionCheckerTest,
+       FailsWithBlockedByPolicyWhenIncognitoForced) {
+  profile_->GetTestingPrefService()->SetManagedPref(
+      policy::policy_prefs::kIncognitoModeAvailability,
+      base::Value(static_cast<int>(IncognitoModePrefs::kForced)));
+  base::HistogramTester histogram_tester;
+
+  auto result = CheckRemoteActorPreconditions(
+      profile_->GetOffTheRecordProfile(), "some_gaia_id");
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), RemoteActorPreconditionError::kBlockedByPolicy);
+  histogram_tester.ExpectTotalCount(kRemoteActorPreconditionFailureHistogram,
+                                    0);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::kBlockedByPolicy,
+      1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::kBlockedByPolicy,
+      1);
+
+  auto params = GetPreconditionFailureCallbackParams(result.error());
+  EXPECT_EQ(params.status, RemoteActorCallbackStatus::kFailed);
+  EXPECT_EQ(params.reason, RemoteActorCallbackReason::kUploadFailed);
+}
+
+// Tests that an Off-The-Record profile without forced-Incognito policy fails
+// with `kNotSignedIn` and logs `kUserIdentityOrSyncStateInvalid`.
+TEST_F(RemoteActorPreconditionCheckerTest,
+       FailsWithNotSignedInWhenOffTheRecordWithoutForcedPolicy) {
+  base::HistogramTester histogram_tester;
+
+  auto result = CheckRemoteActorPreconditions(
+      profile_->GetOffTheRecordProfile(), "some_gaia_id");
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), RemoteActorPreconditionError::kNotSignedIn);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorPreconditionFailureHistogram,
+      IOSRemoteActorPreconditionFailure::kNotSignedIn, 1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
 }

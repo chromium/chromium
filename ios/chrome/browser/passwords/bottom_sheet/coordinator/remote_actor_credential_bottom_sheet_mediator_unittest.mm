@@ -15,6 +15,7 @@
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "base/test/test_future.h"
@@ -23,6 +24,7 @@
 #import "components/password_manager/core/browser/password_form.h"
 #import "components/password_manager/core/browser/password_store/password_form_converters.h"
 #import "components/password_manager/core/browser/password_store/test_password_store.h"
+#import "components/password_manager/core/browser/remote_actor/remote_actor_config.h"
 #import "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_controller.h"
 #import "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
 #import "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_service.h"
@@ -35,6 +37,7 @@
 #import "ios/chrome/browser/passwords/bottom_sheet/ui/remote_actor_credential_bottom_sheet_consumer.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/proto/remote_actor_password_upload_request.pb.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_credential_sharing_delegate_bridge.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
@@ -86,9 +89,13 @@ class FakeRemoteActorCredentialSharingService
  public:
   void SharePassword(const ShareParameters& params,
                      SharePasswordCallback callback) override {
+    last_actor_oauth_client_id = params.actor_oauth_client_id;
+    last_task_namespace_id = params.task_namespace_id;
     share_callback = std::move(callback);
   }
 
+  std::string last_actor_oauth_client_id;
+  std::optional<int> last_task_namespace_id;
   SharePasswordCallback share_callback;
 };
 
@@ -157,20 +164,16 @@ class RemoteActorCredentialBottomSheetMediatorTest : public PlatformTest {
                       .sharing_service = sharing_service});
   }
 
-  // Starts a mediator with a saved credential, selects it and completes the
-  // share successfully, expecting the loading state and then the checkmark.
-  // `fallback_delay`, if set, overrides the confirmation fallback delay.
-  void ShareCredentialAndWaitForConfirmation(
-      std::optional<base::TimeDelta> fallback_delay = std::nullopt) {
+  // Starts a mediator with a saved credential and selects it, leaving
+  // `sharing_service_.share_callback` pending.
+  void StartShareAndSelectCredential() {
     base::test::TestFuture<void> added_future;
     account_store_->AddLogin(password_manager::FromPasswordForm(
                                  *CreateTestForm(kUsername1, kPassword1)),
                              added_future.GetCallback());
     ASSERT_TRUE(added_future.Wait());
+    [mediator_ disconnect];
     mediator_ = CreateMediatorWithSignedInSyncingUser(&sharing_service_);
-    if (fallback_delay) {
-      [mediator_ setConfirmationFallbackDelayForTesting:*fallback_delay];
-    }
 
     OCMExpect([consumer_ setDomain:[OCMArg any]]);
     mediator_.consumer = consumer_;
@@ -189,6 +192,17 @@ class RemoteActorCredentialBottomSheetMediatorTest : public PlatformTest {
     [mediator_ didSelectCredentialAtIndex:0];
     ASSERT_TRUE(sharing_service_.share_callback);
     EXPECT_OCMOCK_VERIFY(consumer_);
+  }
+
+  // Starts a mediator with a saved credential, selects it and completes the
+  // share successfully, expecting the loading state and then the checkmark.
+  // `fallback_delay`, if set, overrides the confirmation fallback delay.
+  void ShareCredentialAndWaitForConfirmation(
+      std::optional<base::TimeDelta> fallback_delay = std::nullopt) {
+    ASSERT_NO_FATAL_FAILURE(StartShareAndSelectCredential());
+    if (fallback_delay) {
+      [mediator_ setConfirmationFallbackDelayForTesting:*fallback_delay];
+    }
 
     OCMExpect([consumer_ showConfirmationState]);
     std::move(sharing_service_.share_callback).Run(/*success=*/true);
@@ -244,9 +258,11 @@ class RemoteActorCredentialBottomSheetMediatorTest : public PlatformTest {
 };
 
 // Tests that starting the mediator without a `PasswordManagerClient` notifies
-// the delegate that the flow finished with `kOtherError`.
+// the delegate that the flow finished with `kOtherError` and records both
+// aggregate and Gemini per-actor controller histograms.
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestStartWithoutPasswordManagerClientFails) {
+  base::HistogramTester histogram_tester;
   base::test::TestFuture<void> finished_future;
   base::RepeatingClosure finished_callback =
       finished_future.GetRepeatingCallback();
@@ -259,6 +275,13 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 
   [mediator_ start];
   EXPECT_TRUE(finished_future.Wait());
+
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      RemoteActorCredentialSharingResult::kOtherError, 1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      RemoteActorCredentialSharingResult::kOtherError, 1);
 }
 
 // Tests that a successful share shows the checkmark in place of the spinner and
@@ -266,6 +289,13 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestSharingSuccessShowsConfirmationBeforeFinishing) {
   ASSERT_NO_FATAL_FAILURE(ShareCredentialAndWaitForConfirmation());
+  password_manager::RemoteActorConfig expected_config =
+      password_manager::GetRemoteActorConfig(
+          password_manager::RemoteActorType::kGemini);
+  EXPECT_EQ(sharing_service_.last_actor_oauth_client_id,
+            expected_config.oauth_client_id);
+  EXPECT_EQ(sharing_service_.last_task_namespace_id,
+            expected_config.task_namespace_id);
   EXPECT_OCMOCK_VERIFY(delegate_);
 
   OCMExpect([delegate_ mediator:mediator_
@@ -277,6 +307,7 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 // cancellation, and that the pending success is not reported afterwards.
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestDidCancelDuringConfirmationReportsCancellation) {
+  base::HistogramTester histogram_tester;
   ASSERT_NO_FATAL_FAILURE(ShareCredentialAndWaitForConfirmation());
 
   OCMExpect([delegate_ mediator:mediator_
@@ -287,6 +318,54 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 
   // The delegate is not notified a second time.
   task_environment_.FastForwardUntilNoTasksRemain();
+
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      RemoteActorCredentialSharingResult::kSuccess, 1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      RemoteActorCredentialSharingResult::kSuccess, 1);
+}
+
+// Tests that cancelling while a share request is in flight records
+// `kUserCancelledDialog` once in the controller histograms and ignores any late
+// completion.
+TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
+       TestDidCancelDuringShareInFlightLogsCancelledOnce) {
+  ASSERT_NO_FATAL_FAILURE(StartShareAndSelectCredential());
+
+  base::HistogramTester histogram_tester;
+  OCMExpect([delegate_ mediator:mediator_
+            didFinishWithResult:RemoteActorCredentialSharingResult::
+                                    kUserCancelledDialog]);
+  [mediator_ didCancel];
+  [mediator_ disconnect];
+  std::move(sharing_service_.share_callback).Run(/*success=*/true);
+  task_environment_.FastForwardUntilNoTasksRemain();
+
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      RemoteActorCredentialSharingResult::kUserCancelledDialog, 1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      RemoteActorCredentialSharingResult::kUserCancelledDialog, 1);
+}
+
+// Tests that disconnecting while a share request is in flight records
+// `kUserCancelledDialog` once in the controller histograms.
+TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
+       TestDisconnectDuringShareInFlightLogsCancelledOnce) {
+  ASSERT_NO_FATAL_FAILURE(StartShareAndSelectCredential());
+
+  base::HistogramTester histogram_tester;
+  [mediator_ disconnect];
+
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      RemoteActorCredentialSharingResult::kUserCancelledDialog, 1);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      RemoteActorCredentialSharingResult::kUserCancelledDialog, 1);
 }
 
 // Tests that disconnecting while the checkmark is shown reports the success

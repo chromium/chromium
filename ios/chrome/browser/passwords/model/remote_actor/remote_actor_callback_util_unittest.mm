@@ -10,8 +10,10 @@
 #import <optional>
 
 #import "base/functional/callback_helpers.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/test_future.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_constants.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
@@ -50,6 +52,7 @@ class RemoteActorCallbackUtilTest : public PlatformTest {
 // with `task_id` and `status=SUCCESS` (omitting `reason`) and forwards a `YES`
 // completion outcome.
 TEST_F(RemoteActorCallbackUtilTest, OpenGeminiCallbackURLSuccess) {
+  base::HistogramTester histogram_tester;
   ExpectOpenURL(
       [NSURL
           URLWithString:[NSString
@@ -64,12 +67,15 @@ TEST_F(RemoteActorCallbackUtilTest, OpenGeminiCallbackURLSuccess) {
                         /*reason=*/std::nullopt,
                         completion_future.GetCallback());
   EXPECT_TRUE(completion_future.Get());
+  histogram_tester.ExpectUniqueSample(kRemoteActorCallbackURLOpenedHistogram,
+                                      true, 1);
 }
 
 // Tests that `OpenGeminiCallbackURL()` omits `reason` when `status` is
 // `kCancelled` and no `reason` is provided.
 TEST_F(RemoteActorCallbackUtilTest,
        OpenGeminiCallbackURLCancelledWithoutReason) {
+  base::HistogramTester histogram_tester;
   ExpectOpenURL(
       [NSURL
           URLWithString:[NSString
@@ -84,12 +90,15 @@ TEST_F(RemoteActorCallbackUtilTest,
                         /*reason=*/std::nullopt,
                         completion_future.GetCallback());
   EXPECT_TRUE(completion_future.Get());
+  histogram_tester.ExpectUniqueSample(kRemoteActorCallbackURLOpenedHistogram,
+                                      true, 1);
 }
 
 // Tests that `OpenGeminiCallbackURL()` opens `googlegemini://agent-auth-result`
 // with `status=CANCELLED` and `reason=NOT_SIGNED_IN` and forwards a `YES`
 // completion outcome.
 TEST_F(RemoteActorCallbackUtilTest, OpenGeminiCallbackURLCancelledNotSignedIn) {
+  base::HistogramTester histogram_tester;
   ExpectOpenURL(
       [NSURL
           URLWithString:[NSString
@@ -106,6 +115,8 @@ TEST_F(RemoteActorCallbackUtilTest, OpenGeminiCallbackURLCancelledNotSignedIn) {
                         RemoteActorCallbackReason::kNotSignedIn,
                         completion_future.GetCallback());
   EXPECT_TRUE(completion_future.Get());
+  histogram_tester.ExpectUniqueSample(kRemoteActorCallbackURLOpenedHistogram,
+                                      true, 1);
 }
 
 // Tests that `OpenGeminiCallbackURL()` opens `googlegemini://agent-auth-result`
@@ -113,6 +124,7 @@ TEST_F(RemoteActorCallbackUtilTest, OpenGeminiCallbackURLCancelledNotSignedIn) {
 // completion outcome.
 TEST_F(RemoteActorCallbackUtilTest,
        OpenGeminiCallbackURLFailedProfileMismatch) {
+  base::HistogramTester histogram_tester;
   ExpectOpenURL(
       [NSURL
           URLWithString:[NSString
@@ -129,6 +141,8 @@ TEST_F(RemoteActorCallbackUtilTest,
                         RemoteActorCallbackReason::kProfileMismatch,
                         completion_future.GetCallback());
   EXPECT_TRUE(completion_future.Get());
+  histogram_tester.ExpectUniqueSample(kRemoteActorCallbackURLOpenedHistogram,
+                                      true, 1);
 }
 
 // Tests that `OpenGeminiCallbackURL()` includes `status=FAILED` and
@@ -136,6 +150,7 @@ TEST_F(RemoteActorCallbackUtilTest,
 // outcome when Gemini cannot be opened.
 TEST_F(RemoteActorCallbackUtilTest,
        OpenGeminiCallbackURLFailedUploadFailedOpenFails) {
+  base::HistogramTester histogram_tester;
   ExpectOpenURL(
       [NSURL URLWithString:[NSString
                                stringWithFormat:
@@ -151,6 +166,8 @@ TEST_F(RemoteActorCallbackUtilTest,
                         RemoteActorCallbackReason::kUploadFailed,
                         completion_future.GetCallback());
   EXPECT_FALSE(completion_future.Get());
+  histogram_tester.ExpectUniqueSample(kRemoteActorCallbackURLOpenedHistogram,
+                                      false, 1);
 }
 
 // Tests that `OpenGeminiCallbackURL()` percent-encodes special characters in
@@ -176,6 +193,7 @@ TEST_F(RemoteActorCallbackUtilTest, OpenGeminiCallbackURLEscapesTaskId) {
 // Tests that `OpenGeminiCallbackURL()` does not call `UIApplication` `openURL:`
 // and invokes `completion` with `false` when `task_id` is empty.
 TEST_F(RemoteActorCallbackUtilTest, OpenGeminiCallbackURLEmptyTaskId) {
+  base::HistogramTester histogram_tester;
   OCMReject([mock_application_ openURL:[OCMArg any]
                                options:[OCMArg any]
                      completionHandler:[OCMArg any]]);
@@ -185,6 +203,7 @@ TEST_F(RemoteActorCallbackUtilTest, OpenGeminiCallbackURLEmptyTaskId) {
                         RemoteActorCallbackReason::kUploadFailed,
                         completion_future.GetCallback());
   EXPECT_FALSE(completion_future.Get());
+  histogram_tester.ExpectTotalCount(kRemoteActorCallbackURLOpenedHistogram, 0);
 }
 
 // Tests that `OpenGeminiCallbackURL()` works when invoked with

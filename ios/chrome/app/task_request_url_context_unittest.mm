@@ -41,6 +41,7 @@
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_availability.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_constants.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_controller.h"
@@ -1964,10 +1965,14 @@ TEST_F(TaskRequestRemoteActorTest, TestRemoteActorRequestIncomplete) {
                                     kRemoteActorPayloadQueryParam],
        ]) {
     SCOPED_TRACE(base::SysNSStringToUTF8(query));
+    base::HistogramTester histogram_tester;
     TaskRequestURLContextTestTabOpener* tab_opener =
         ExecuteURL(RemoteActorURL(query));
 
     EXPECT_FALSE(tab_opener.tabOpeningRequested);
+    histogram_tester.ExpectUniqueSample(
+        kRemoteActorRequestParsingResultHistogram,
+        IOSRemoteActorRequestParsingResult::kMissingQueryParameters, 1);
   }
 }
 

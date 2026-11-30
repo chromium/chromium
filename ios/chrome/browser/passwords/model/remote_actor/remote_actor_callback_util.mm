@@ -12,10 +12,12 @@
 #import <utility>
 
 #import "base/check.h"
+#import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/notreached.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_constants.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
 #import "net/base/apple/url_conversions.h"
 #import "net/base/url_util.h"
 #import "url/gurl.h"
@@ -76,8 +78,15 @@ void OpenGeminiCallbackURL(std::string_view task_id,
     return;
   }
 
+  base::OnceCallback<void(bool)> recorded_completion = base::BindOnce(
+      [](base::OnceCallback<void(bool)> callback, bool opened) {
+        RecordRemoteActorCallbackURLOpened(opened);
+        std::move(callback).Run(opened);
+      },
+      std::move(completion));
+
   [[UIApplication sharedApplication]
                 openURL:callback_url
                 options:@{}
-      completionHandler:base::CallbackToBlock(std::move(completion))];
+      completionHandler:base::CallbackToBlock(std::move(recorded_completion))];
 }

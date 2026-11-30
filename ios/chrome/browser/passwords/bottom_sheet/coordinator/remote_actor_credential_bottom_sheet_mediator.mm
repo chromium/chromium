@@ -22,9 +22,11 @@
 #import "components/autofill/ios/browser/form_suggestion.h"
 #import "components/password_manager/core/browser/password_form.h"
 #import "components/password_manager/core/browser/password_ui_utils.h"
+#import "components/password_manager/core/browser/remote_actor/remote_actor_config.h"
 #import "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_controller.h"
 #import "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
 #import "components/password_manager/core/browser/remote_actor/remote_actor_utils.h"
+#import "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #import "components/password_manager/ios/features.h"
 #import "ios/chrome/browser/favicon/model/favicon_loader.h"
 #import "ios/chrome/browser/passwords/bottom_sheet/ui/remote_actor_credential_bottom_sheet_consumer.h"
@@ -132,6 +134,12 @@ using password_manager::RemoteActorCredentialSharingResult;
       _identityManager, _syncService, _profilePasswordStore,
       _accountPasswordStore, _sharingService, _passwordManagerClient,
       _delegateBridge.get());
+  password_manager::RemoteActorConfig actorConfig =
+      password_manager::GetRemoteActorConfig(
+          password_manager::RemoteActorType::kGemini);
+  _controller->SetActorParameters(actorConfig.actor_type,
+                                  actorConfig.oauth_client_id,
+                                  actorConfig.task_namespace_id);
 
   __weak __typeof(self) weakSelf = self;
   _controller->Start(
@@ -152,7 +160,10 @@ using password_manager::RemoteActorCredentialSharingResult;
             RemoteActorCredentialSharingResult::kUserCancelledDialog));
   }
 
-  _controller.reset();
+  if (_controller) {
+    _controller->Cancel();
+    _controller.reset();
+  }
   _delegateBridge.reset();
   _identityManager = nullptr;
   _syncService = nullptr;
@@ -216,6 +227,9 @@ using password_manager::RemoteActorCredentialSharingResult;
         .Run(base::unexpected(
             RemoteActorCredentialSharingResult::kUserCancelledDialog));
     return;
+  }
+  if (_controller) {
+    _controller->Cancel();
   }
   // Dismissing the sheet while the confirmation is shown is reported as a
   // cancellation.

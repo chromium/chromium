@@ -12,6 +12,7 @@
 #import "ios/chrome/app/application_delegate/tab_opening.h"
 #import "ios/chrome/app/startup/remote_actor_url_parser.h"
 #import "ios/chrome/app/task_request_url_context_private.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_request_handler.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
@@ -31,6 +32,7 @@
   std::optional<RemoteActorRequest> request =
       ExtractRemoteActorRequestFromURL(net::GURLWithNSURL(self.URLContext.URL));
   if (!request) {
+    RecordRemoteActorMissingQueryParameters();
     return;
   }
   // `sceneState` is captured weakly to avoid retaining a scene that

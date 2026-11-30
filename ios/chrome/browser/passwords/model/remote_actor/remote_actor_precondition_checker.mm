@@ -9,15 +9,27 @@
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/first_run/public/first_run_util.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_policy_util.h"
+#import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 
+namespace {
+
 base::expected<void, RemoteActorPreconditionError>
-CheckRemoteActorPreconditions(ProfileIOS* profile,
-                              std::string_view requested_gaia_id) {
+EvaluateRemoteActorPreconditions(ProfileIOS* profile,
+                                 std::string_view requested_gaia_id) {
   if (ShouldPresentFirstRunExperience()) {
     return base::unexpected(RemoteActorPreconditionError::kFirstRunIncomplete);
+  }
+
+  // Check forced-Incognito policy before `IdentityManager` because when
+  // `IncognitoModePrefs::kForced` is active, the active profile is
+  // Off-The-Record (`IdentityManager` is null) and `GetPrefs()` delegates
+  // managed/custodian prefs from the original profile.
+  if (profile && IsIncognitoModeForced(profile->GetPrefs())) {
+    return base::unexpected(RemoteActorPreconditionError::kBlockedByPolicy);
   }
 
   signin::IdentityManager* identity_manager =
@@ -40,6 +52,19 @@ CheckRemoteActorPreconditions(ProfileIOS* profile,
   }
 
   return base::ok();
+}
+
+}  // namespace
+
+base::expected<void, RemoteActorPreconditionError>
+CheckRemoteActorPreconditions(ProfileIOS* profile,
+                              std::string_view requested_gaia_id) {
+  base::expected<void, RemoteActorPreconditionError> result =
+      EvaluateRemoteActorPreconditions(profile, requested_gaia_id);
+  if (!result.has_value()) {
+    RecordRemoteActorPreconditionError(result.error());
+  }
+  return result;
 }
 
 RemoteActorPreconditionCallbackParams GetPreconditionFailureCallbackParams(

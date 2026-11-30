@@ -10,9 +10,8 @@ struct RemoteActorRequest;
 
 // Handles the Remote Actor credential sharing `request` in `browser`: decrypts
 // its payload on a background thread if needed, checks the preconditions, then
-// shows the credential bottom sheet, or opens the Gemini callback URL on
-// failure. Does nothing if `browser` is null or destroyed during the
-// decryption.
+// shows the credential bottom sheet, or records failure metrics and opens the
+// Gemini callback URL if preconditions fail or `browser` is unavailable.
 void HandleRemoteActorCredentialSharingRequest(Browser* browser,
                                                RemoteActorRequest request);
 

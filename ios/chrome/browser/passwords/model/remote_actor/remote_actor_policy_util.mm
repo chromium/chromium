@@ -11,6 +11,7 @@
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/policy/model/browser_management_service.h"
 #import "ios/chrome/browser/policy/model/browser_management_service_factory.h"
+#import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -54,7 +55,7 @@ bool IsRemoteActorCredentialSharingAllowedByPolicy(ProfileIOS* profile) {
   }
 
   PrefService* prefs = profile->GetPrefs();
-  if (!prefs) {
+  if (!prefs || IsIncognitoModeForced(prefs)) {
     return false;
   }
 

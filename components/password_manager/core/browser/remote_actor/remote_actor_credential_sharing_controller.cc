@@ -80,6 +80,7 @@ void RemoteActorCredentialSharingController::Start(
     std::string_view task_id,
     ResultCallback callback) {
   CHECK(callback_.is_null());
+  CHECK(!result_logged_);
   gaia_id_ = gaia_id;
   task_id_ = task_id;
   callback_ = std::move(callback);
@@ -116,6 +117,19 @@ void RemoteActorCredentialSharingController::SetActorParameters(
 
 bool RemoteActorCredentialSharingController::IsActive() const {
   return !callback_.is_null();
+}
+
+void RemoteActorCredentialSharingController::Cancel() {
+  if (!IsActive()) {
+    return;
+  }
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  if (device_authenticator_) {
+    device_authenticator_->Cancel();
+    device_authenticator_.reset();
+  }
+  callback_.Reset();
+  LogResult(RemoteActorCredentialSharingResult::kUserCancelledDialog);
 }
 
 void RemoteActorCredentialSharingController::
@@ -391,7 +405,11 @@ void RemoteActorCredentialSharingController::RunResultCallback(
 }
 
 void RemoteActorCredentialSharingController::LogResult(
-    RemoteActorCredentialSharingResult result) const {
+    RemoteActorCredentialSharingResult result) {
+  if (result_logged_) {
+    return;
+  }
+  result_logged_ = true;
   LogRemoteActorCredentialSharingResult(result, actor_type_);
 }
 

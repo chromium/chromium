@@ -77,6 +77,7 @@
 #import "ios/chrome/browser/passwords/bottom_sheet/coordinator/remote_actor_credential_bottom_sheet_coordinator.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/proto/remote_actor_password_upload_request.pb.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_callback_util.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/safari_data_import/coordinator/safari_data_import_main_coordinator.h"
 #import "ios/chrome/browser/safari_data_import/model/features.h"
@@ -1749,6 +1750,7 @@ inline LayoutStateScenePassKey PassKey() {
   if (!_regularBrowser ||
       self.sceneState.activationLevel == SceneActivationLevelDisconnected ||
       self.currentBrowser != _regularBrowser.get()) {
+    RecordRemoteActorPresentationFailed();
     OpenGeminiCallbackURL(request.task_id(), RemoteActorCallbackStatus::kFailed,
                           RemoteActorCallbackReason::kUploadFailed,
                           base::DoNothing());
@@ -2380,6 +2382,7 @@ inline LayoutStateScenePassKey PassKey() {
       !baseViewController.view.window ||
       baseViewController.presentedViewController ||
       baseViewController.beingDismissed) {
+    RecordRemoteActorPresentationFailed();
     OpenGeminiCallbackURL(request.task_id(), RemoteActorCallbackStatus::kFailed,
                           RemoteActorCallbackReason::kUploadFailed,
                           base::DoNothing());
