@@ -10,6 +10,7 @@
 
 #include <psapi.h>
 
+#include "base/check.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/process/process.h"
 #include "base/strings/stringprintf.h"
@@ -53,19 +54,29 @@ bool OSMetrics::FillOSMemoryDump(base::ProcessHandle handle,
 // static
 std::vector<mojom::VmRegionPtr> OSMetrics::GetProcessMemoryMaps(
     base::ProcessHandle handle) {
+  const base::ProcessHandle current_process = ::GetCurrentProcess();
+  // TODO(crbug.com/590505182): This function currently supports only the
+  // current process. Add support for other processes if needed.
+  CHECK(handle == base::kNullProcessHandle || handle == current_process ||
+        ::GetProcessId(handle) == ::GetCurrentProcessId());
+
   std::vector<mojom::VmRegionPtr> maps;
   std::vector<HMODULE> modules;
-  if (!base::win::GetLoadedModulesSnapshot(::GetCurrentProcess(), &modules))
+  if (!base::win::GetLoadedModulesSnapshot(current_process, &modules)) {
     return maps;
+  }
+
+  maps.reserve(modules.size());
 
   // Query the base address for each module, and attach it to the dump.
-  for (size_t i = 0; i < modules.size(); ++i) {
+  for (HMODULE module : modules) {
     wchar_t module_name[MAX_PATH];
-    if (!::GetModuleFileName(modules[i], module_name, MAX_PATH))
+    if (!::GetModuleFileName(module, module_name, MAX_PATH)) {
       continue;
+    }
 
     MODULEINFO module_info;
-    if (!::GetModuleInformation(::GetCurrentProcess(), modules[i], &module_info,
+    if (!::GetModuleInformation(current_process, module, &module_info,
                                 sizeof(MODULEINFO))) {
       continue;
     }
