@@ -20,6 +20,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/trusted_vault/trusted_vault_service_factory.h"
+#include "components/password_manager/core/browser/ode/caching_security_domain_checker.h"
 #include "components/password_manager/core/browser/ode/passkey_trusted_vault_on_device_encryption_state_tracker.h"
 #include "components/trusted_vault/trusted_vault_service.h"
 #else
@@ -71,17 +72,21 @@ OnDeviceEncryptionMetricsReporterFactory::BuildServiceInstanceForBrowserContext(
       SyncServiceFactory::GetForProfile(profile);
 
 #if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/540854648): Handle cases when `GetForProfile()` returns
-  // null here and use `CHECK` in the state tracker constructors instead.
   trusted_vault::TrustedVaultService* trusted_vault_service =
       TrustedVaultServiceFactory::GetForProfile(profile);
   trusted_vault::TrustedVaultClient* passkey_trusted_vault_client =
       trusted_vault_service ? trusted_vault_service->GetTrustedVaultClient(
                                   trusted_vault::SecurityDomainId::kPasskeys)
                             : nullptr;
-  auto passkey_tracker =
-      std::make_unique<PasskeyTrustedVaultOnDeviceEncryptionStateTracker>(
-          sync_service, passkey_trusted_vault_client);
+  std::unique_ptr<OnDeviceEncryptionStateTracker> passkey_tracker;
+  if (sync_service && passkey_trusted_vault_client) {
+    passkey_tracker =
+        std::make_unique<PasskeyTrustedVaultOnDeviceEncryptionStateTracker>(
+            sync_service, passkey_trusted_vault_client, profile->GetPrefs());
+  } else {
+    // Use a no-op tracker when underlying services are unavailable.
+    passkey_tracker = std::make_unique<OnDeviceEncryptionStateTracker>();
+  }
 #else
   // TODO(crbug.com/540854648): Handle cases when `GetForProfile()` returns
   // null here and use `CHECK` in the state tracker constructors instead.
@@ -107,6 +112,9 @@ OnDeviceEncryptionMetricsReporterFactory::BuildServiceInstanceForBrowserContext(
 void OnDeviceEncryptionMetricsReporterFactory::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
   OnDeviceEncryptionMetricsReporter::RegisterProfilePrefs(registry);
+#if BUILDFLAG(IS_ANDROID)
+  CachingSecurityDomainChecker::RegisterProfilePrefs(registry);
+#endif
 }
 
 bool OnDeviceEncryptionMetricsReporterFactory::

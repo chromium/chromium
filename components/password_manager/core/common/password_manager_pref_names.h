@@ -223,6 +223,23 @@ inline constexpr char
         "password_manager.on_device_encryption_password_time_to_unlock_last_"
         "reporting_time";
 
+// Timestamp of the last completed check of passkey trusted vault keys and
+// security domain emptiness in `CachingSecurityDomainChecker`.
+inline constexpr char kOnDeviceEncryptionPasskeyLastKeyCheckTime[] =
+    "password_manager.on_device_encryption_passkey_last_key_check_time";
+
+// Cached passkey security domain state from the last completed passkey trusted
+// vault key and security domain check.
+inline constexpr char kOnDeviceEncryptionPasskeyCachedSecurityDomainState[] =
+    "password_manager.on_device_encryption_passkey_cached_security_domain_"
+    "state";
+
+// Base64-encoded SHA-256 hash of the Gaia ID for the account whose passkey
+// trusted vault state is cached.
+inline constexpr char kOnDeviceEncryptionPasskeyCachedAccountGaiaIdHash[] =
+    "password_manager.on_device_encryption_passkey_cached_account_gaia_id_"
+    "hash";
+
 // Indicates the time (in seconds) when last cleaning of obsolete HTTP
 // credentials was performed.
 inline constexpr char kLastTimeObsoleteHttpCredentialsRemoved[] =

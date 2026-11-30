@@ -9,6 +9,7 @@
 
 #import "base/feature_list.h"
 #import "components/password_manager/core/browser/features/password_features.h"
+#import "components/password_manager/core/browser/ode/caching_security_domain_checker.h"
 #import "components/password_manager/core/browser/ode/on_device_encryption_metrics_reporter.h"
 #import "components/password_manager/core/browser/ode/on_device_encryption_state_tracker.h"
 #import "components/password_manager/core/browser/ode/passkey_trusted_vault_on_device_encryption_state_tracker.h"
@@ -40,6 +41,8 @@ void IOSChromeOnDeviceEncryptionMetricsReporterFactory::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
   password_manager::OnDeviceEncryptionMetricsReporter::RegisterProfilePrefs(
       registry);
+  password_manager::CachingSecurityDomainChecker::RegisterProfilePrefs(
+      registry);
 }
 
 std::unique_ptr<KeyedService>
@@ -62,11 +65,15 @@ IOSChromeOnDeviceEncryptionMetricsReporterFactory::BuildServiceInstanceFor(
         trusted_vault_service ? trusted_vault_service->GetTrustedVaultClient(
                                     trusted_vault::SecurityDomainId::kPasskeys)
                               : nullptr;
-    passkey_tracker = std::make_unique<
-        password_manager::PasskeyTrustedVaultOnDeviceEncryptionStateTracker>(
-        sync_service, passkey_trusted_vault_client);
-  } else {
-    // Use a no-op tracker when the kill switch is disabled.
+    if (sync_service && passkey_trusted_vault_client) {
+      passkey_tracker = std::make_unique<
+          password_manager::PasskeyTrustedVaultOnDeviceEncryptionStateTracker>(
+          sync_service, passkey_trusted_vault_client, profile.GetPrefs());
+    }
+  }
+  if (!passkey_tracker) {
+    // Use a no-op tracker when the kill switch is disabled or underlying
+    // services are unavailable.
     passkey_tracker =
         std::make_unique<password_manager::OnDeviceEncryptionStateTracker>();
   }

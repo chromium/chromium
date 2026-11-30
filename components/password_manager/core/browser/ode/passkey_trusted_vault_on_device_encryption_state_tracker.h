@@ -5,20 +5,17 @@
 #ifndef COMPONENTS_PASSWORD_MANAGER_CORE_BROWSER_ODE_PASSKEY_TRUSTED_VAULT_ON_DEVICE_ENCRYPTION_STATE_TRACKER_H_
 #define COMPONENTS_PASSWORD_MANAGER_CORE_BROWSER_ODE_PASSKEY_TRUSTED_VAULT_ON_DEVICE_ENCRYPTION_STATE_TRACKER_H_
 
+#include <memory>
 #include <optional>
-#include <vector>
 
-#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "components/password_manager/core/browser/ode/caching_security_domain_checker.h"
 #include "components/password_manager/core/browser/ode/on_device_encryption_state_tracker.h"
-#include "components/signin/public/identity_manager/account_info.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_observer.h"
 #include "components/trusted_vault/trusted_vault_client.h"
 
-namespace trusted_vault {
-struct TrustedVaultKeyAndVersion;
-}  // namespace trusted_vault
+class PrefService;
 
 namespace password_manager {
 
@@ -33,9 +30,22 @@ class PasskeyTrustedVaultOnDeviceEncryptionStateTracker
       public syncer::SyncServiceObserver,
       public trusted_vault::TrustedVaultClient::Observer {
  public:
+  // `sync_service`, `passkey_trusted_vault_client`, and `pref_service` must be
+  // non-null and outlive this instance.
   PasskeyTrustedVaultOnDeviceEncryptionStateTracker(
       syncer::SyncService* sync_service,
-      trusted_vault::TrustedVaultClient* passkey_trusted_vault_client);
+      trusted_vault::TrustedVaultClient* passkey_trusted_vault_client,
+      PrefService* pref_service);
+
+  // Creates a tracker using a custom `check_is_security_domain_empty` callback
+  // instead of the platform security domain check.
+  static std::unique_ptr<PasskeyTrustedVaultOnDeviceEncryptionStateTracker>
+  CreateForTesting(
+      syncer::SyncService* sync_service,
+      trusted_vault::TrustedVaultClient* passkey_trusted_vault_client,
+      PrefService* pref_service,
+      CachingSecurityDomainChecker::CheckIsSecurityDomainEmptyCallback
+          check_is_security_domain_empty);
 
   PasskeyTrustedVaultOnDeviceEncryptionStateTracker(
       const PasskeyTrustedVaultOnDeviceEncryptionStateTracker&) = delete;
@@ -54,47 +64,34 @@ class PasskeyTrustedVaultOnDeviceEncryptionStateTracker
       override;
   void OnTrustedVaultRecoverabilityChanged() override;
 
- protected:
-  // `protected` and `virtual` because the default implementation uses JNI on
-  // Android, and unit tests override it with a fake implementation.
-  virtual void CheckIsSecurityDomainEmpty();
-  void UpdateInformationAboutSecurityDomainAndComputeState(
-      std::optional<bool> is_security_domain_empty);
-
  private:
+  // Used by `CreateForTesting()` to construct the tracker with a custom
+  // security domain check callback instead of the platform security domain
+  // check.
+  PasskeyTrustedVaultOnDeviceEncryptionStateTracker(
+      syncer::SyncService* sync_service,
+      trusted_vault::TrustedVaultClient* passkey_trusted_vault_client,
+      PrefService* pref_service,
+      CachingSecurityDomainChecker::CheckIsSecurityDomainEmptyCallback
+          check_is_security_domain_empty);
+
+  // Starts observing services and computes the initial state; shared by both
+  // constructors to avoid duplicating setup logic.
+  void Initialize(
+      syncer::SyncService* sync_service,
+      trusted_vault::TrustedVaultClient* passkey_trusted_vault_client);
   void ComputeState();
-  bool IsSignedInAccountChanged();
-  void FetchKeysAndComputeStateIfAccountIsNotEmpty();
-  void UpdateInformationAboutKeysAndComputeState(
-      const std::vector<trusted_vault::TrustedVaultKeyAndVersion>& keys);
 
   syncer::SyncService* sync_service();
   trusted_vault::TrustedVaultClient* passkey_trusted_vault_client();
 
-  // Keeps account for which state is currently being checked or cached.
-  CoreAccountInfo current_account_info_;
-
-  // Cached result of `TrustedVaultClient::FetchKeys()`: `true` if non-empty
-  // keys were returned, `false` if empty keys were returned, or `std::nullopt`
-  // if not fetched yet.
-  std::optional<bool> has_keys_;
-
-  // Cached result of checking whether the `hw_protected` security domain is
-  // empty for the account (used when `has_keys_` is `false` as an
-  // approximation of passkey adoption to distinguish
-  // `kOnDeviceEncryptionNotEnabled` from `kDeviceNotReady`).
-  std::optional<bool> is_security_domain_empty_;
+  CachingSecurityDomainChecker security_domain_checker_;
 
   base::ScopedObservation<syncer::SyncService, syncer::SyncServiceObserver>
       sync_service_observation_{this};
   base::ScopedObservation<trusted_vault::TrustedVaultClient,
                           trusted_vault::TrustedVaultClient::Observer>
       trusted_vault_client_observation_{this};
-
-  // Used to cancel in-flight `FetchKeys()` and `CheckIsSecurityDomainEmpty()`
-  // callbacks when the account or keys change.
-  base::WeakPtrFactory<PasskeyTrustedVaultOnDeviceEncryptionStateTracker>
-      weak_ptr_factory_{this};
 };
 
 }  // namespace password_manager

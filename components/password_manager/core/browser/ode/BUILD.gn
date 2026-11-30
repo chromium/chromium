@@ -10,6 +10,8 @@ if (is_android) {
 
 source_set("ode") {
   sources = [
+    "caching_security_domain_checker.cc",
+    "caching_security_domain_checker.h",
     "on_device_encryption_data_type_specific_metrics_reporter.cc",
     "on_device_encryption_data_type_specific_metrics_reporter.h",
     "on_device_encryption_metrics_reporter.cc",
