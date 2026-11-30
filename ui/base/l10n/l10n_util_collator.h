@@ -14,6 +14,8 @@
 #include <vector>
 
 #include "base/component_export.h"
+#include "base/i18n/icu4c_tag_converter.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/string_compare.h"
 #include "base/memory/raw_ptr.h"
 #include "third_party/icu/source/i18n/unicode/coll.h"
@@ -63,11 +65,12 @@ class StringMethodComparator {
 // a string. Sorting is done using a collator, unless a collator can not be
 // found in which case the strings are sorted using the operator <.
 template <class T, class Method>
-void SortStringsUsingMethod(const std::string& locale,
+void SortStringsUsingMethod(const base::i18n::LanguageTag& locale,
                             std::vector<std::unique_ptr<T>>* elements,
                             Method method) {
   UErrorCode error = U_ZERO_ERROR;
-  icu::Locale loc(locale.c_str());
+  icu::Locale loc =
+      base::i18n::IcuLocaleConverter::GetInstance().FromLanguageTag(locale);
   std::unique_ptr<icu::Collator> collator(
       icu::Collator::createInstance(loc, error));
   if (U_FAILURE(error)) {

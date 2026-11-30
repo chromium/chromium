@@ -59,8 +59,8 @@ void CountryComboboxModel::SetCountries(
     }
   }
 
-  l10n_util::SortStringsUsingMethod(std::string(app_locale.tag_string()),
-                                    &sorted_countries, &AutofillCountry::name);
+  l10n_util::SortStringsUsingMethod(app_locale, &sorted_countries,
+                                    &AutofillCountry::name);
   std::move(sorted_countries.begin(), sorted_countries.end(),
             std::back_inserter(countries_));
 }

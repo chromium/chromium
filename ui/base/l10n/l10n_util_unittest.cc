@@ -556,9 +556,8 @@ TEST_F(L10nUtilTest, SortStringsUsingFunction) {
   strings.push_back(std::make_unique<StringWrapper>(u"d"));
   strings.push_back(std::make_unique<StringWrapper>(u"b"));
   strings.push_back(std::make_unique<StringWrapper>(u"a"));
-  l10n_util::SortStringsUsingMethod("en-US",
-                                    &strings,
-                                    &StringWrapper::string);
+  l10n_util::SortStringsUsingMethod(base::i18n::GetKnownLanguageTag("en-US"),
+                                    &strings, &StringWrapper::string);
   ASSERT_TRUE(u"a" == strings[0]->string());
   ASSERT_TRUE(u"b" == strings[1]->string());
   ASSERT_TRUE(u"C" == strings[2]->string());
