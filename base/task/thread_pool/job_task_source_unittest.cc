@@ -4,6 +4,8 @@
 
 #include "base/task/thread_pool/job_task_source.h"
 
+#include <optional>
+#include <type_traits>
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
@@ -13,7 +15,7 @@
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/test_timeouts.h"
-#include "build/build_config.h"
+#include "base/threading/thread.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -21,6 +23,22 @@ using ::testing::_;
 using ::testing::Return;
 
 namespace base::internal {
+
+namespace {
+
+// Runs `fn` synchronously on `thread`. Used so concurrent WillRunTask() /
+// DidProcessTask() calls run on distinct threads (satisfying
+// JobTaskSource::workers_priority_ and ScopedBoostablePriority invariants).
+template <typename Fn>
+auto RunOnThread(Thread& thread, Fn fn) {
+  std::optional<std::invoke_result_t<Fn>> result;
+  thread.task_runner()->PostTask(
+      FROM_HERE, BindLambdaForTesting([&] { result.emplace(fn()); }));
+  thread.FlushForTesting();
+  return std::move(*result);
+}
+
+}  // namespace
 
 class MockPooledTaskRunnerDelegate : public PooledTaskRunnerDelegate {
  public:
@@ -102,13 +120,7 @@ TEST_F(ThreadPoolJobTaskSourceTest, RunTasks) {
 
 // Verifies that a job task source doesn't allow any new RunStatus after Clear()
 // is called.
-// TODO(crbug.com/587243538): Flaky on iOS.
-#if BUILDFLAG(IS_IOS)
-#define MAYBE_Clear DISABLED_Clear
-#else
-#define MAYBE_Clear Clear
-#endif
-TEST_F(ThreadPoolJobTaskSourceTest, MAYBE_Clear) {
+TEST_F(ThreadPoolJobTaskSourceTest, Clear) {
   auto job_task = base::MakeRefCounted<test::MockJobTask>(
       DoNothing(), /* num_tasks_to_run */ 5);
   scoped_refptr<JobTaskSource> task_source =
@@ -121,19 +133,28 @@ TEST_F(ThreadPoolJobTaskSourceTest, MAYBE_Clear) {
             TaskSource::RunStatus::kAllowedNotSaturated);
   auto task_a = registered_task_source_a.TakeTask();
 
+  Thread worker_b("WorkerB");
+  ASSERT_TRUE(worker_b.Start());
   auto registered_task_source_b =
       RegisteredTaskSource::CreateForTesting(task_source);
-  EXPECT_EQ(registered_task_source_b.WillRunTask(),
+  EXPECT_EQ(RunOnThread(worker_b,
+                        [&] { return registered_task_source_b.WillRunTask(); }),
             TaskSource::RunStatus::kAllowedNotSaturated);
 
+  Thread worker_c("WorkerC");
+  ASSERT_TRUE(worker_c.Start());
   auto registered_task_source_c =
       RegisteredTaskSource::CreateForTesting(task_source);
-  EXPECT_EQ(registered_task_source_c.WillRunTask(),
+  EXPECT_EQ(RunOnThread(worker_c,
+                        [&] { return registered_task_source_c.WillRunTask(); }),
             TaskSource::RunStatus::kAllowedNotSaturated);
 
+  Thread worker_d("WorkerD");
+  ASSERT_TRUE(worker_d.Start());
   auto registered_task_source_d =
       RegisteredTaskSource::CreateForTesting(task_source);
-  EXPECT_EQ(registered_task_source_d.WillRunTask(),
+  EXPECT_EQ(RunOnThread(worker_d,
+                        [&] { return registered_task_source_d.WillRunTask(); }),
             TaskSource::RunStatus::kAllowedNotSaturated);
 
   EXPECT_FALSE(task_source->ShouldYield());
@@ -142,7 +163,8 @@ TEST_F(ThreadPoolJobTaskSourceTest, MAYBE_Clear) {
     EXPECT_EQ(1U, task_source->GetRemainingConcurrency());
     auto task = registered_task_source_c.Clear();
     EXPECT_FALSE(task);
-    registered_task_source_c.DidProcessTask();
+    RunOnThread(worker_c,
+                [&] { return registered_task_source_c.DidProcessTask(); });
     EXPECT_EQ(0U, task_source->GetRemainingConcurrency());
   }
   // The task source shouldn't allow any further tasks after Clear.
@@ -154,7 +176,8 @@ TEST_F(ThreadPoolJobTaskSourceTest, MAYBE_Clear) {
   {
     auto task = registered_task_source_d.Clear();
     EXPECT_FALSE(task);
-    registered_task_source_d.DidProcessTask();
+    RunOnThread(worker_d,
+                [&] { return registered_task_source_d.DidProcessTask(); });
     EXPECT_EQ(0U, task_source->GetRemainingConcurrency());
   }
 
@@ -166,7 +189,8 @@ TEST_F(ThreadPoolJobTaskSourceTest, MAYBE_Clear) {
   {
     auto task = registered_task_source_b.TakeTask();
     std::move(task.task).Run();
-    registered_task_source_b.DidProcessTask();
+    RunOnThread(worker_b,
+                [&] { return registered_task_source_b.DidProcessTask(); });
   }
 }
 
@@ -184,9 +208,12 @@ TEST_F(ThreadPoolJobTaskSourceTest, Cancel) {
             TaskSource::RunStatus::kAllowedNotSaturated);
   auto task_a = registered_task_source_a.TakeTask();
 
+  Thread worker_b("WorkerB");
+  ASSERT_TRUE(worker_b.Start());
   auto registered_task_source_b =
       RegisteredTaskSource::CreateForTesting(task_source);
-  EXPECT_EQ(registered_task_source_b.WillRunTask(),
+  EXPECT_EQ(RunOnThread(worker_b,
+                        [&] { return registered_task_source_b.WillRunTask(); }),
             TaskSource::RunStatus::kAllowedNotSaturated);
 
   EXPECT_FALSE(task_source->ShouldYield());
@@ -206,7 +233,8 @@ TEST_F(ThreadPoolJobTaskSourceTest, Cancel) {
   {
     auto task = registered_task_source_b.TakeTask();
     std::move(task.task).Run();
-    registered_task_source_b.DidProcessTask();
+    RunOnThread(worker_b,
+                [&] { return registered_task_source_b.DidProcessTask(); });
   }
 }
 
@@ -225,9 +253,12 @@ TEST_F(ThreadPoolJobTaskSourceTest, RunTasksInParallel) {
   EXPECT_EQ(1U, task_source->GetSortKey().worker_count());
   auto task_a = registered_task_source_a.TakeTask();
 
+  Thread worker_b("WorkerB");
+  ASSERT_TRUE(worker_b.Start());
   auto registered_task_source_b =
       RegisteredTaskSource::CreateForTesting(task_source);
-  EXPECT_EQ(registered_task_source_b.WillRunTask(),
+  EXPECT_EQ(RunOnThread(worker_b,
+                        [&] { return registered_task_source_b.WillRunTask(); }),
             TaskSource::RunStatus::kAllowedSaturated);
   EXPECT_EQ(2U, task_source->GetWorkerCount());
   EXPECT_EQ(2U, task_source->GetSortKey().worker_count());
@@ -246,7 +277,8 @@ TEST_F(ThreadPoolJobTaskSourceTest, RunTasksInParallel) {
   EXPECT_EQ(1U, task_source->GetSortKey().worker_count());
 
   std::move(task_b.task).Run();
-  EXPECT_TRUE(registered_task_source_b.DidProcessTask());
+  EXPECT_TRUE(RunOnThread(
+      worker_b, [&] { return registered_task_source_b.DidProcessTask(); }));
   EXPECT_EQ(0U, task_source->GetSortKey().worker_count());
 
   EXPECT_EQ(0U, task_source->GetWorkerCount());
@@ -393,11 +425,14 @@ TEST_F(ThreadPoolJobTaskSourceTest, NotifyConcurrencyIncrease) {
   EXPECT_CALL(pooled_task_runner_delegate_, EnqueueJobTaskSource(_)).Times(1);
   task_source->NotifyConcurrencyIncrease();
 
+  Thread worker_b("WorkerB");
+  ASSERT_TRUE(worker_b.Start());
   auto registered_task_source_b =
       RegisteredTaskSource::CreateForTesting(task_source);
   // WillRunTask() should return a valid RunStatus because max concurrency was
   // increased to 2.
-  EXPECT_EQ(registered_task_source_b.WillRunTask(),
+  EXPECT_EQ(RunOnThread(worker_b,
+                        [&] { return registered_task_source_b.WillRunTask(); }),
             TaskSource::RunStatus::kAllowedSaturated);
   auto task_b = registered_task_source_b.TakeTask();
   EXPECT_EQ(RegisteredTaskSource::CreateForTesting(task_source).WillRunTask(),
@@ -407,7 +442,8 @@ TEST_F(ThreadPoolJobTaskSourceTest, NotifyConcurrencyIncrease) {
   EXPECT_FALSE(registered_task_source_a.DidProcessTask());
 
   std::move(task_b.task).Run();
-  EXPECT_FALSE(registered_task_source_b.DidProcessTask());
+  EXPECT_FALSE(RunOnThread(
+      worker_b, [&] { return registered_task_source_b.DidProcessTask(); }));
 }
 
 // Verifies that ShouldYield() calls the delegate.

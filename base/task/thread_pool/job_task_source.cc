@@ -26,10 +26,7 @@ namespace base::internal {
 
 namespace {
 
-bool g_job_priority_boosting = false;
 bool g_inherit_task_importance_by_default = false;
-
-BASE_FEATURE(kJobPriorityBoosting, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Capped to allow assigning task_ids from a bitfield.
 constexpr size_t kMaxWorkersPerJob = 32;
@@ -93,7 +90,6 @@ bool JobTaskSource::JoinFlag::ShouldWorkerSignal() {
 
 // static
 void JobTaskSource::InitializeFeatures() {
-  g_job_priority_boosting = FeatureList::IsEnabled(kJobPriorityBoosting);
   g_inherit_task_importance_by_default =
       FeatureList::IsEnabled(kInheritTaskImportanceByDefault);
 }
@@ -265,13 +261,11 @@ TaskSource::RunStatus JobTaskSource::WillRunTask() {
     return RunStatus::kDisallowed;
   }
 
-  if (g_job_priority_boosting) {
-    auto [_, inserted] = workers_priority_.emplace(
-        std::piecewise_construct,
-        std::forward_as_tuple(PlatformThread::CurrentId()),
-        std::forward_as_tuple());
-    CHECK(inserted);
-  }
+  auto [_, inserted] = workers_priority_.emplace(
+      std::piecewise_construct,
+      std::forward_as_tuple(PlatformThread::CurrentId()),
+      std::forward_as_tuple());
+  CHECK(inserted);
 
   DCHECK_LT(worker_count_before_add, max_concurrency);
   TaskSource::RunStatus status =
@@ -397,9 +391,7 @@ bool JobTaskSource::DidProcessTask(TaskSource::Transaction* /*transaction*/) {
   CheckedAutoLock auto_lock(worker_lock_);
   const auto state_before_sub = state_.DecrementWorkerCount();
 
-  if (g_job_priority_boosting) {
-    workers_priority_.erase(PlatformThread::CurrentId());
-  }
+  CHECK_EQ(workers_priority_.erase(PlatformThread::CurrentId()), 1u);
 
   if (join_flag_.ShouldWorkerSignal()) {
     worker_released_condition_->Signal();
