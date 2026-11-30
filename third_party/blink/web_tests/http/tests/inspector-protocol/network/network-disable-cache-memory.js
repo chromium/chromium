@@ -26,6 +26,8 @@
   async function loadScriptAndGetStatusAndContent() {
     let targetRequestId = null;
     const responseStatuses = new Map();
+    const extraInfoStatuses = new Map();
+    const hasExtraInfoMap = new Map();
     const finishedRequests = new Set();
     let resolveDone;
     const donePromise = new Promise(resolve => {
@@ -33,10 +35,15 @@
     });
 
     function maybeResolve() {
-      if (targetRequestId && responseStatuses.has(targetRequestId) &&
-          finishedRequests.has(targetRequestId)) {
-        resolveDone();
+      if (!targetRequestId || !responseStatuses.has(targetRequestId) ||
+          !finishedRequests.has(targetRequestId)) {
+        return;
       }
+      if (hasExtraInfoMap.get(targetRequestId) &&
+          !extraInfoStatuses.has(targetRequestId)) {
+        return;
+      }
+      resolveDone();
     }
 
     function onRequestWillBeSent(event) {
@@ -48,6 +55,12 @@
     function onResponseReceived(event) {
       responseStatuses.set(event.params.requestId,
                            event.params.response.status);
+      hasExtraInfoMap.set(event.params.requestId,
+                          Boolean(event.params.hasExtraInfo));
+      maybeResolve();
+    }
+    function onResponseReceivedExtraInfo(event) {
+      extraInfoStatuses.set(event.params.requestId, event.params.statusCode);
       maybeResolve();
     }
     function onLoadingFinished(event) {
@@ -57,6 +70,7 @@
 
     dp.Network.onRequestWillBeSent(onRequestWillBeSent);
     dp.Network.onResponseReceived(onResponseReceived);
+    dp.Network.onResponseReceivedExtraInfo(onResponseReceivedExtraInfo);
     dp.Network.onLoadingFinished(onLoadingFinished);
     const consolePromise = dp.Runtime.onceConsoleAPICalled(
         event => event.params.args[0]?.value === 'Done.');
@@ -67,13 +81,20 @@
     } finally {
       dp.Network.offRequestWillBeSent(onRequestWillBeSent);
       dp.Network.offResponseReceived(onResponseReceived);
+      dp.Network.offResponseReceivedExtraInfo(onResponseReceivedExtraInfo);
       dp.Network.offLoadingFinished(onLoadingFinished);
     }
 
     const bodyResponse =
         await dp.Network.getResponseBody({requestId: targetRequestId});
+    // Prefer the wire status code from `responseReceivedExtraInfo` (matching
+    // DevTools frontend's `NetworkRequest.addExtraResponseInfo()`): when
+    // revalidation happens in the HTTP cache rather than Blink's `MemoryCache`,
+    // `responseReceived` sees the merged `200` status while
+    // `responseReceivedExtraInfo` reports the wire `304` status.
     return {
-      status: responseStatuses.get(targetRequestId),
+      status: extraInfoStatuses.get(targetRequestId) ||
+          responseStatuses.get(targetRequestId),
       content: bodyResponse.result?.body,
     };
   }
