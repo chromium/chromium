@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.tab;
 
 import android.content.Context;
+import android.util.LongSparseArray;
 import android.view.View;
 
 import androidx.annotation.Nullable;
@@ -18,8 +19,12 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.common.ResourceRequestBody;
 import org.chromium.url.GURL;
 
+import java.util.concurrent.atomic.AtomicLong;
+
 /** Exposes helper functions to be used in tests to instrument tab interaction. */
 public class TabTestUtils {
+    private static final AtomicLong sNextNativePtr = new AtomicLong(1L);
+
     /** Returns the observers registered for the given tab. */
     public static Iterable<TabObserver> getTabObservers(Tab tab) {
         return ((TabImpl) tab).getTabObservers();
@@ -219,14 +224,29 @@ public class TabTestUtils {
     /** Mock Tab interface impl JNI for testing. */
     public static void mockTabJni() {
         TabImpl.Natives tabImplJni = Mockito.mock(TabImpl.Natives.class);
+        LongSparseArray<TabImpl> tabsByNativePtr = new LongSparseArray<>();
         Mockito.doAnswer(
                         invocation -> {
                             TabImpl tab = invocation.getArgument(/* index= */ 0);
-                            tab.setNativePtrForTesting(/* nativePtr= */ 1L);
+                            long nativePtr = sNextNativePtr.getAndIncrement();
+                            tabsByNativePtr.put(nativePtr, tab);
+                            tab.setNativePtrForTesting(nativePtr);
                             return null;
                         })
                 .when(tabImplJni)
                 .init(Mockito.any(), Mockito.any(), Mockito.anyInt());
+        Mockito.doAnswer(
+                        invocation -> {
+                            long nativePtr = invocation.getArgument(/* index= */ 0);
+                            TabImpl tab = tabsByNativePtr.get(nativePtr);
+                            if (tab != null) {
+                                tabsByNativePtr.remove(nativePtr);
+                                tab.clearNativePtr();
+                            }
+                            return null;
+                        })
+                .when(tabImplJni)
+                .destroy(Mockito.anyLong());
         TabImplJni.setInstanceForTesting(tabImplJni);
     }
 

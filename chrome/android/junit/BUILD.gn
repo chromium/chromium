@@ -501,6 +501,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/app/tabmodel/ArchivedTabModelOrchestratorUnitTest.java",
       "src/org/chromium/chrome/browser/app/tabmodel/CombinedTabRestorerUnitTest.java",
       "src/org/chromium/chrome/browser/app/tabmodel/CustomTabAppTabModelOrchestratorUnitTest.java",
+      "src/org/chromium/chrome/browser/app/tabmodel/CustomTabAppTabModelUnitTest.java",
       "src/org/chromium/chrome/browser/app/tabmodel/HeadlessTabCreatorUnitTest.java",
       "src/org/chromium/chrome/browser/app/tabmodel/ModelTrackingOrchestratorUnitTest.java",
       "src/org/chromium/chrome/browser/app/tabmodel/PersistentStoreCleanerUnitTest.java",
@@ -524,6 +525,7 @@ if (is_android) {
       "//chrome/browser/tabpersistence:java",
       "//chrome/browser/ui/android/edge_to_edge:factory_java",
       "//components/browser_ui/accessibility/android:page_zoom_utils_java",
+      "//components/split_tabs:split_tabs_java",
     ]
   }
 

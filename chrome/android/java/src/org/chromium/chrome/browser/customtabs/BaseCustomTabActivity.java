@@ -1207,12 +1207,21 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
         return getCustomTabActivityTabFactory().createTabModelOrchestrator();
     }
 
-    @Override
-    protected @TabDestroyStatus int destroyTabModels() {
+    /**
+     * Releases this activity from its {@link CustomTabAppTabModelOrchestrator}, if attached. Safe
+     * to call multiple times (e.g. when retiring tabs on finish in {@code onStopWithNative()} and
+     * later during {@link #destroyTabModels()}).
+     */
+    private void releaseAppTabModelOrchestrator() {
         if (mAppTabModelOrchestrator != null) {
             mAppTabModelOrchestrator.releaseActivity(this);
             mAppTabModelOrchestrator = null;
         }
+    }
+
+    @Override
+    protected @TabDestroyStatus int destroyTabModels() {
+        releaseAppTabModelOrchestrator();
         @TabDestroyStatus int status = TabDestroyStatus.NO_SHUTDOWN;
         if (mTabFactory != null) {
             status = mTabFactory.destroyTabModelOrchestrator();
@@ -1900,6 +1909,8 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
                         CustomTabAppTabModelOrchestrator.getOrCreate(
                                 this, clientPackageName, persistencePolicy.getAccountId());
                 persistencePolicy.setTaskRunner(mAppTabModelOrchestrator.getTaskRunner());
+                mTabFactory.setReleaseAppTabModelOrchestratorCallback(
+                        this::releaseAppTabModelOrchestrator);
             }
         }
         return mTabFactory;

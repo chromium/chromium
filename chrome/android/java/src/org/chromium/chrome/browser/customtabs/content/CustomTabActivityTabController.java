@@ -238,6 +238,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
     public void retainTabsOnFinish() {
         saveState();
         mTabPersistencePolicy.retireMetadataStateFileAsync();
+        mTabFactory.releaseAppTabModelOrchestrator();
     }
 
     public void saveState() {

@@ -9,32 +9,34 @@ import android.text.TextUtils;
 import androidx.annotation.WorkerThread;
 
 import org.chromium.base.Callback;
+import org.chromium.base.CallbackController;
 import org.chromium.base.Log;
+import org.chromium.base.Promise;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.StreamUtil;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.TriState;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.SequencedTaskRunner;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.app.tabmodel.CustomTabAppTabModel.PersistedAppTabState;
+import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.customtabs.BaseCustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabTabPersistencePolicy;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityNavigationController.FinishReason;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
 import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager;
 import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager.TabModelMetadata;
 import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager.TabModelSelectorMetadata;
 import org.chromium.chrome.browser.tabpersistence.TabStateDirectory;
 
-import java.io.BufferedInputStream;
-import java.io.DataInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -42,6 +44,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 /**
  * Per-app, per-account singleton orchestrator for app-scoped Custom Tabs (Tabbed CCT).
@@ -73,20 +76,24 @@ public class CustomTabAppTabModelOrchestrator {
             new HashMap<>();
 
     /**
-     * Shared sequenced task runner for retiring and merging per-app metadata files across all
-     * {@link CustomTabAppTabModelOrchestrator} instances. Lazily initialized so {@link
+     * Shared sequenced task runner for retiring, merging, and reading per-app metadata files across
+     * all {@link CustomTabAppTabModelOrchestrator} instances. Lazily initialized so {@link
      * ResettersForTesting} can reset it between tests without leaking undrained tasks.
      */
     private static @Nullable SequencedTaskRunner sTaskRunner;
 
     private final String mClientPackageName;
     private final @Nullable String mAccountId;
+    private final CipherFactory mCipherFactory = new CipherFactory();
     private final List<BaseCustomTabActivity> mActivities = new ArrayList<>();
     private final List<TabModelSelector> mActivityTabModelSelectors = new ArrayList<>();
     private final Map<BaseCustomTabActivity, Callback<TabModelSelector>> mSelectorObservers =
             new HashMap<>();
+    private final Map<TabModelSelector, TabModelSelectorObserver> mTabStateInitObservers =
+            new HashMap<>();
 
     private boolean mTornDown;
+    private int mPersistedStateGeneration;
 
     private static SequencedTaskRunner getOrCreateTaskRunner() {
         if (sTaskRunner == null) {
@@ -164,11 +171,141 @@ public class CustomTabAppTabModelOrchestrator {
 
     /**
      * Returns the cached {@link TabModelSelector}s of all live Custom Tab activities currently
-     * registered with this orchestrator whose tab models have been initialized.
+     * registered with this orchestrator whose tab state has been initialized ({@link
+     * TabModelSelector#isTabStateInitialized()}).
      */
     public List<TabModelSelector> getActivityTabModelSelectors() {
         ThreadUtils.assertOnUiThread();
         return Collections.unmodifiableList(mActivityTabModelSelectors);
+    }
+
+    /**
+     * Asynchronously constructs a new immutable {@link CustomTabAppTabModel} aggregating regular
+     * live {@link Tab}s across {@link #getActivityTabModelSelectors()} and closed {@link Tab}s
+     * listed in {@link CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in descending
+     * order of last accessed time (most recent first).
+     *
+     * <p>Equivalent to {@link #createTabModel(BooleanSupplier)} with a never-canceled supplier.
+     *
+     * @throws IllegalStateException if no initialized regular {@link TabModelSelector} is
+     *     registered or if the registered regular {@link TabModel}s do not share a valid regular
+     *     {@link Profile}.
+     */
+    public Promise<CustomTabAppTabModel> createTabModel() {
+        return createTabModel(/* isCanceled= */ () -> false);
+    }
+
+    /**
+     * Asynchronously constructs a new immutable {@link CustomTabAppTabModel} aggregating regular
+     * live {@link Tab}s across {@link #getActivityTabModelSelectors()} and closed {@link Tab}s
+     * listed in {@link CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in descending
+     * order of last accessed time (most recent first).
+     *
+     * <p>Persisted metadata and {@code TabState} files are read on the shared sequenced task runner
+     * so reads serialize behind any pending retire or merge tasks without blocking the UI thread.
+     * If another activity releases and schedules a metadata merge while the background read is in
+     * flight, the read is automatically retried behind that merge so retired tabs are not missed.
+     *
+     * <p>The returned model is not cached or owned by this orchestrator; the caller (e.g. Tab
+     * Switcher UI MVC) must always call {@link CustomTabAppTabModel#destroy()} on the fulfilled
+     * model (even if the caller has since moved on) so dormant frozen {@link Tab}s instantiated
+     * from {@code tab_state_app} are destroyed. In particular, callers must not silently drop the
+     * {@link Promise} result via {@link CallbackController}, because frozen {@link Tab}s are
+     * allocated before {@link Promise#fulfill} posts callbacks to the UI looper and would otherwise
+     * leak. Pass {@code isCanceled} to skip frozen {@link Tab} allocation when the caller moves on
+     * before the background read completes.
+     *
+     * @param isCanceled UI-thread supplier queried before starting and before instantiating frozen
+     *     {@link Tab}s on the UI post-back. When {@code true}, skips allocating frozen {@link Tab}s
+     *     and fulfills the {@link Promise} with a destroyed empty model.
+     * @throws IllegalStateException if no initialized regular {@link TabModelSelector} is
+     *     registered or if the registered regular {@link TabModel}s do not share a valid regular
+     *     {@link Profile}.
+     */
+    public Promise<CustomTabAppTabModel> createTabModel(BooleanSupplier isCanceled) {
+        ThreadUtils.assertOnUiThread();
+        if (mTornDown || isCanceled.getAsBoolean()) {
+            return Promise.fulfilled(CustomTabAppTabModel.createDestroyedEmpty());
+        }
+        Profile regularProfile = resolveRegularProfile();
+        Promise<CustomTabAppTabModel> promise = new Promise<>();
+        loadTabModelAsync(regularProfile, promise, isCanceled);
+        return promise;
+    }
+
+    private void loadTabModelAsync(
+            Profile regularProfile,
+            Promise<CustomTabAppTabModel> promise,
+            BooleanSupplier isCanceled) {
+        ThreadUtils.assertOnUiThread();
+        int expectedGeneration = mPersistedStateGeneration;
+        getOrCreateTaskRunner()
+                .execute(
+                        () -> {
+                            File stateDir =
+                                    TabStateDirectory.getCustomTabAppStateDirectory(
+                                            mClientPackageName, mAccountId);
+                            List<PersistedAppTabState> persistedTabs =
+                                    CustomTabAppTabModel.loadPersistedTabsOnBackgroundThread(
+                                            stateDir, mCipherFactory);
+                            PostTask.postTask(
+                                    TaskTraits.UI_DEFAULT,
+                                    () -> {
+                                        if (mTornDown
+                                                || isCanceled.getAsBoolean()
+                                                || regularProfile.shutdownStarted()) {
+                                            promise.fulfill(
+                                                    CustomTabAppTabModel.createDestroyedEmpty());
+                                            return;
+                                        }
+                                        if (mPersistedStateGeneration != expectedGeneration) {
+                                            loadTabModelAsync(regularProfile, promise, isCanceled);
+                                            return;
+                                        }
+                                        promise.fulfill(
+                                                CustomTabAppTabModel.create(
+                                                        regularProfile,
+                                                        mActivityTabModelSelectors,
+                                                        persistedTabs));
+                                    });
+                        });
+    }
+
+    private Profile resolveRegularProfile() {
+        if (mActivityTabModelSelectors.isEmpty()) {
+            throw new IllegalStateException(
+                    "Cannot resolve regular Profile when mActivityTabModelSelectors is empty.");
+        }
+        Profile resolvedProfile = null;
+        for (TabModelSelector selector : mActivityTabModelSelectors) {
+            if (!selector.isTabStateInitialized()) {
+                throw new IllegalStateException(
+                        "Uninitialized TabModelSelector in mActivityTabModelSelectors.");
+            }
+            Profile profile = selector.getModel(/* incognito= */ false).getProfile();
+            if (profile == null) {
+                throw new IllegalStateException(
+                        "Regular TabModel in mActivityTabModelSelectors has a null Profile.");
+            }
+            if (profile.isOffTheRecord()) {
+                throw new IllegalStateException(
+                        "Regular TabModel in mActivityTabModelSelectors has an OTR Profile.");
+            }
+            if (profile.shutdownStarted()) {
+                throw new IllegalStateException(
+                        "Regular TabModel in mActivityTabModelSelectors has a shutting-down"
+                                + " Profile.");
+            }
+            if (resolvedProfile == null) {
+                resolvedProfile = profile;
+            } else if (!resolvedProfile.equals(profile)) {
+                throw new IllegalStateException(
+                        "All regular TabModels in mActivityTabModelSelectors must share the same"
+                                + " Profile.");
+            }
+        }
+        assert resolvedProfile != null;
+        return resolvedProfile;
     }
 
     private boolean isSameAccount(@Nullable String otherAccountId) {
@@ -183,13 +320,48 @@ public class CustomTabAppTabModelOrchestrator {
         }
         mActivities.add(activity);
         Callback<TabModelSelector> observer =
-                selector -> {
-                    if (!mActivityTabModelSelectors.contains(selector)) {
-                        mActivityTabModelSelectors.add(selector);
-                    }
-                };
+                selector -> onActivitySelectorAvailable(activity, selector);
         mSelectorObservers.put(activity, observer);
         activity.getTabModelSelectorSupplier().addSyncObserverAndCallIfNonNull(observer);
+    }
+
+    private void onActivitySelectorAvailable(
+            BaseCustomTabActivity activity, TabModelSelector selector) {
+        if (mTornDown || !mActivities.contains(activity)) {
+            return;
+        }
+        if (selector.isTabStateInitialized()) {
+            unobserveSelectorTabStateInit(selector);
+            if (!mActivityTabModelSelectors.contains(selector)) {
+                mActivityTabModelSelectors.add(selector);
+            }
+            return;
+        }
+        if (mTabStateInitObservers.containsKey(selector)) {
+            return;
+        }
+        TabModelSelectorObserver initObserver =
+                new TabModelSelectorObserver() {
+                    @Override
+                    public void onTabStateInitialized() {
+                        selector.removeObserver(this);
+                        mTabStateInitObservers.remove(selector);
+                        if (!mTornDown
+                                && mActivities.contains(activity)
+                                && !mActivityTabModelSelectors.contains(selector)) {
+                            mActivityTabModelSelectors.add(selector);
+                        }
+                    }
+                };
+        mTabStateInitObservers.put(selector, initObserver);
+        selector.addObserver(initObserver);
+    }
+
+    private void unobserveSelectorTabStateInit(TabModelSelector selector) {
+        TabModelSelectorObserver initObserver = mTabStateInitObservers.remove(selector);
+        if (initObserver != null) {
+            selector.removeObserver(initObserver);
+        }
     }
 
     private void unregisterActivitySelectorObserver(BaseCustomTabActivity activity) {
@@ -199,6 +371,7 @@ public class CustomTabAppTabModelOrchestrator {
         }
         TabModelSelector selector = activity.getTabModelSelectorSupplier().get();
         if (selector != null) {
+            unobserveSelectorTabStateInit(selector);
             mActivityTabModelSelectors.remove(selector);
         }
     }
@@ -217,6 +390,8 @@ public class CustomTabAppTabModelOrchestrator {
         }
         if (mActivities.isEmpty()) {
             destroy();
+        } else {
+            scheduleMergeRetiredMetadataFiles();
         }
     }
 
@@ -237,6 +412,11 @@ public class CustomTabAppTabModelOrchestrator {
         for (BaseCustomTabActivity activity : mActivities) {
             unregisterActivitySelectorObserver(activity);
         }
+        for (Map.Entry<TabModelSelector, TabModelSelectorObserver> entry :
+                mTabStateInitObservers.entrySet()) {
+            entry.getKey().removeObserver(entry.getValue());
+        }
+        mTabStateInitObservers.clear();
         mActivities.clear();
         mActivityTabModelSelectors.clear();
         mSelectorObservers.clear();
@@ -296,6 +476,8 @@ public class CustomTabAppTabModelOrchestrator {
      * CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}.
      */
     private void scheduleMergeRetiredMetadataFiles() {
+        ThreadUtils.assertOnUiThread();
+        mPersistedStateGeneration++;
         getOrCreateTaskRunner().execute(this::mergeRetiredMetadataFilesOnBackgroundThread);
     }
 
@@ -326,16 +508,18 @@ public class CustomTabAppTabModelOrchestrator {
 
         File appMetadataFile =
                 new File(stateDir, CustomTabTabPersistencePolicy.APP_METADATA_FILE_NAME);
-        LinkedHashMap<Integer, String> mergedRegularTabs = new LinkedHashMap<>();
+        LinkedHashMap<@TabId Integer, String> mergedRegularTabs = new LinkedHashMap<>();
 
         if (appMetadataFile.exists()
-                && !readTabsFromMetadataFile(appMetadataFile, mergedRegularTabs)) {
+                && !TabMetadataFileManager.readRegularTabsFromMetadataFile(
+                        appMetadataFile, mergedRegularTabs)) {
             return;
         }
 
         List<File> filesToDelete = new ArrayList<>();
         for (File retiredFile : retiredFiles) {
-            if (readTabsFromMetadataFile(retiredFile, mergedRegularTabs)) {
+            if (TabMetadataFileManager.readRegularTabsFromMetadataFile(
+                    retiredFile, mergedRegularTabs)) {
                 filesToDelete.add(retiredFile);
             }
         }
@@ -346,7 +530,7 @@ public class CustomTabAppTabModelOrchestrator {
                         mergedRegularTabs.isEmpty()
                                 ? TabModel.INVALID_TAB_INDEX
                                 : mergedRegularTabs.size() - 1);
-        for (Map.Entry<Integer, String> entry : mergedRegularTabs.entrySet()) {
+        for (Map.Entry<@TabId Integer, String> entry : mergedRegularTabs.entrySet()) {
             normalMetadata.ids.add(entry.getKey());
             normalMetadata.urls.add(entry.getValue());
         }
@@ -362,31 +546,6 @@ public class CustomTabAppTabModelOrchestrator {
             if (!retiredFile.delete()) {
                 Log.e(TAG, "Failed to delete merged retired metadata file: %s", retiredFile);
             }
-        }
-    }
-
-    @WorkerThread
-    private static boolean readTabsFromMetadataFile(
-            File metadataFile, LinkedHashMap<Integer, String> regularTabs) {
-        DataInputStream stream = null;
-        try {
-            stream =
-                    new DataInputStream(new BufferedInputStream(new FileInputStream(metadataFile)));
-            TabMetadataFileManager.readSavedMetadataFile(
-                    stream,
-                    (_, id, url, isIncognito, _, _) -> {
-                        if (isIncognito != TriState.TRUE) {
-                            regularTabs.remove(id);
-                            regularTabs.put(id, url);
-                        }
-                    },
-                    /* tabIds= */ null);
-            return true;
-        } catch (Exception e) {
-            Log.e(TAG, "Unable to read metadata file %s", metadataFile.getName(), e);
-            return false;
-        } finally {
-            StreamUtil.closeQuietly(stream);
         }
     }
 

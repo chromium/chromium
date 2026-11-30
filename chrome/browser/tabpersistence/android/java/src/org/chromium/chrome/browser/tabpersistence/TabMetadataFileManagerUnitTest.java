@@ -26,7 +26,9 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 /** Unit tests for {@link TabMetadataFileManager}. */
@@ -158,5 +160,78 @@ public class TabMetadataFileManagerUnitTest {
         assertEquals(101, tab0.id);
         assertEquals(TriState.NOT_SET, tab0.isIncognito);
         assertTrue(tab0.isStandardActiveIndex);
+    }
+
+    @Test
+    public void testReadRegularTabsFromMetadataFile() throws Exception {
+        File file1 = mTemporaryFolder.newFile("tab_state_app_1");
+        TabModelMetadata normalModel1 = new TabModelMetadata(0);
+        normalModel1.ids.add(101);
+        normalModel1.urls.add("https://google.com");
+        normalModel1.ids.add(102);
+        normalModel1.urls.add("https://chromium.org");
+        TabModelMetadata incognitoModel1 = new TabModelMetadata(0);
+        incognitoModel1.ids.add(201);
+        incognitoModel1.urls.add("https://secret.com");
+        assertTrue(
+                TabMetadataFileManager.saveListToFile(
+                        file1, new TabModelSelectorMetadata(normalModel1, incognitoModel1)));
+
+        LinkedHashMap<Integer, String> regularTabs = new LinkedHashMap<>();
+        assertTrue(TabMetadataFileManager.readRegularTabsFromMetadataFile(file1, regularTabs));
+        assertEquals(List.of(101, 102), new ArrayList<>(regularTabs.keySet()));
+        assertEquals("https://google.com", regularTabs.get(101));
+        assertEquals("https://chromium.org", regularTabs.get(102));
+        assertFalse(regularTabs.containsKey(201));
+
+        // Reading a second file with a duplicate tab ID updates the URL and moves it to the end.
+        File file2 = mTemporaryFolder.newFile("tab_state_app_2");
+        TabModelMetadata normalModel2 = new TabModelMetadata(0);
+        normalModel2.ids.add(101);
+        normalModel2.urls.add("https://updated.example.com");
+        normalModel2.ids.add(103);
+        normalModel2.urls.add("https://new.example.com");
+        assertTrue(
+                TabMetadataFileManager.saveListToFile(
+                        file2,
+                        new TabModelSelectorMetadata(normalModel2, new TabModelMetadata(-1))));
+
+        assertTrue(TabMetadataFileManager.readRegularTabsFromMetadataFile(file2, regularTabs));
+        assertEquals(List.of(102, 101, 103), new ArrayList<>(regularTabs.keySet()));
+        assertEquals("https://updated.example.com", regularTabs.get(101));
+        assertEquals("https://new.example.com", regularTabs.get(103));
+
+        // Truncated file failing mid-read returns false and leaves existing regularTabs unmodified.
+        File truncatedFile = mTemporaryFolder.newFile("tab_state_truncated");
+        try (DataOutputStream out = new DataOutputStream(new FileOutputStream(truncatedFile))) {
+            out.writeInt(5); // Version 5
+            out.writeInt(2); // Total count (2 entries promised)
+            out.writeInt(0); // incognitoCount
+            out.writeInt(-1); // incognitoActiveIndex
+            out.writeInt(0); // standardActiveIndex
+            // Complete first entry modifying existing ID 101 and adding new ID if unbuffered.
+            out.writeInt(101);
+            out.writeUTF("https://partial.example.com");
+            // Truncate second entry mid-stream.
+            out.writeInt(104);
+        }
+        assertFalse(
+                TabMetadataFileManager.readRegularTabsFromMetadataFile(truncatedFile, regularTabs));
+        assertEquals(List.of(102, 101, 103), new ArrayList<>(regularTabs.keySet()));
+        assertEquals("https://updated.example.com", regularTabs.get(101));
+        assertFalse(regularTabs.containsKey(104));
+
+        // Corrupt and missing files return false.
+        File corruptFile = mTemporaryFolder.newFile("tab_state_corrupt");
+        try (FileOutputStream out = new FileOutputStream(corruptFile)) {
+            out.write(new byte[] {1, 2});
+        }
+        assertFalse(
+                TabMetadataFileManager.readRegularTabsFromMetadataFile(
+                        corruptFile, new LinkedHashMap<>()));
+        assertFalse(
+                TabMetadataFileManager.readRegularTabsFromMetadataFile(
+                        new File(mTemporaryFolder.getRoot(), "does_not_exist"),
+                        new LinkedHashMap<>()));
     }
 }

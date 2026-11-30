@@ -95,6 +95,20 @@ public class TabStateDirectory {
     }
 
     /**
+     * Returns the folder path where per-app, per-account Custom Tab state files are saved without
+     * creating the directory on disk.
+     *
+     * @param packageName The verified package name of the client app.
+     * @param accountId The raw account ID string from the launch intent, or null if not set.
+     * @return A file representing the per-account state directory path.
+     */
+    public static File getCustomTabAppStateDirectory(
+            String packageName, @Nullable String accountId) {
+        return getCustomTabAppStateDirectoryForHashedAccount(
+                packageName, getAccountDirectorySuffix(accountId));
+    }
+
+    /**
      * Returns the folder where per-app, per-account Custom Tab state files are saved: {@code
      * <base>/custom_tabs_app/app_<packageName>/acct_<sha256_16(accountId)>} (or {@code
      * acct_default} if {@code accountId} is null or empty).
@@ -105,11 +119,8 @@ public class TabStateDirectory {
      */
     public static File getOrCreateCustomTabAppStateDirectory(
             String packageName, @Nullable String accountId) {
-        String accountSuffix =
-                TextUtils.isEmpty(accountId)
-                        ? DEFAULT_ACCOUNT_DIRECTORY_SUFFIX
-                        : hashAccountId(accountId);
-        return getOrCreateCustomTabAppStateDirectoryForHashedAccount(packageName, accountSuffix);
+        return getOrCreateCustomTabAppStateDirectoryForHashedAccount(
+                packageName, getAccountDirectorySuffix(accountId));
     }
 
     /**
@@ -123,14 +134,26 @@ public class TabStateDirectory {
     public static File getOrCreateCustomTabAppStateDirectoryForHashedAccount(
             String packageName, String hashedAccountId) {
         synchronized (CUSTOM_TABS_DIR_CREATION_LOCK) {
-            File appRootDir = new File(getOrCreateBaseStateDirectory(), CUSTOM_TABS_APP_DIRECTORY);
-            File appDir = new File(appRootDir, APP_DIRECTORY_PREFIX + packageName);
-            File accountDir = new File(appDir, ACCOUNT_DIRECTORY_PREFIX + hashedAccountId);
+            File accountDir =
+                    getCustomTabAppStateDirectoryForHashedAccount(packageName, hashedAccountId);
             if (!accountDir.exists() && !accountDir.mkdirs()) {
                 Log.e(TAG, "Failed to create state folder: %s", accountDir);
             }
             return accountDir;
         }
+    }
+
+    private static String getAccountDirectorySuffix(@Nullable String accountId) {
+        return TextUtils.isEmpty(accountId)
+                ? DEFAULT_ACCOUNT_DIRECTORY_SUFFIX
+                : hashAccountId(accountId);
+    }
+
+    private static File getCustomTabAppStateDirectoryForHashedAccount(
+            String packageName, String hashedAccountId) {
+        File appRootDir = new File(getOrCreateBaseStateDirectory(), CUSTOM_TABS_APP_DIRECTORY);
+        File appDir = new File(appRootDir, APP_DIRECTORY_PREFIX + packageName);
+        return new File(appDir, ACCOUNT_DIRECTORY_PREFIX + hashedAccountId);
     }
 
     /**

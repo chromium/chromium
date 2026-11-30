@@ -792,4 +792,15 @@ public class CustomTabActivityTabControllerUnitTest {
         verify(mTabController).updateIntentInTab(eq(openerTab), eq(true));
         verify(mTabController, never()).updateIntentInTab(eq(childTab), anyBoolean());
     }
+
+    @Test
+    public void retainTabsOnFinish_savesRetiresAndReleasesAppTabModelOrchestrator() {
+        mTabController.retainTabsOnFinish();
+
+        InOrder inOrder =
+                inOrder(env.tabModelOrchestrator, env.tabPersistencePolicy, env.tabFactory);
+        inOrder.verify(env.tabModelOrchestrator).saveState();
+        inOrder.verify(env.tabPersistencePolicy).retireMetadataStateFileAsync();
+        inOrder.verify(env.tabFactory).releaseAppTabModelOrchestrator();
+    }
 }
