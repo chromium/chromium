@@ -20,6 +20,7 @@
 # and frames that share a local root share one view, so the clamping under test
 # never runs without out-of-process iframes.
 -RendererDataValidationNestedFramesBrowserTest.TransformToRootCoordinatesClampsDisjointBounds
+-RendererDataValidationNestedFramesBrowserTest.TransformToRootCoordinatesClampsNonFiniteBounds
 -RendererDataValidationNestedFramesBrowserTest.TransformToRootCoordinatesClampsOverlappingBounds
 
 # TODO(crbug.com/436306678): These tests kill a renderer process, but
