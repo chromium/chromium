@@ -8,6 +8,7 @@
 #include "content/public/browser/url_data_source.h"
 #include "content/public/test/browser_test.h"
 #include "extensions/browser/extension_registrar.h"
+#include "extensions/browser/unloaded_extension_reason.h"
 #include "extensions/test/extension_test_message_listener.h"
 
 namespace extensions {

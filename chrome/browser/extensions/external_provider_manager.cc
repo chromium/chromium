@@ -41,6 +41,7 @@
 #include "extensions/browser/forced_extensions/install_stage_tracker.h"
 #include "extensions/browser/management_policy.h"
 #include "extensions/browser/pending_extension_manager.h"
+#include "extensions/browser/unloaded_extension_reason.h"
 #include "extensions/browser/updater/extension_cache.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/constants.h"

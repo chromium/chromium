@@ -8,6 +8,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "extensions/browser/extension_registrar.h"
+#include "extensions/browser/unloaded_extension_reason.h"
 #include "extensions/buildflags/buildflags.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"

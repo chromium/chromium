@@ -12,6 +12,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/browser/extension_registrar.h"
+#include "extensions/browser/unloaded_extension_reason.h"
 #include "extensions/test/test_extension_dir.h"
 #include "url/origin.h"
 

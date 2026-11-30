@@ -5,7 +5,6 @@
 #ifndef EXTENSIONS_BROWSER_EXTENSION_REGISTRAR_H_
 #define EXTENSIONS_BROWSER_EXTENSION_REGISTRAR_H_
 
-#include <memory>
 #include <set>
 
 #include "base/auto_reset.h"
@@ -17,34 +16,39 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/sync/model/string_ordinal.h"
-#include "extensions/browser/blocklist_state.h"
 #include "extensions/browser/delayed_install_manager.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_prefs.h"
-#include "extensions/browser/process_manager.h"
 #include "extensions/browser/process_manager_observer.h"
-#include "extensions/browser/unloaded_extension_reason.h"
-#include "extensions/common/extension.h"
+#include "extensions/browser/uninstall_reason.h"
 #include "extensions/common/extension_id.h"
-#include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
 
 namespace base {
 class CommandLine;
 }  // namespace base
+
+namespace blink {
+enum class ServiceWorkerStatusCode;
+}  // namespace blink
 
 namespace content {
 class BrowserContext;
 class DevToolsAgentHost;
 }  // namespace content
 
+namespace syncer {
+class StringOrdinal;
+}  // namespace syncer
+
 namespace extensions {
 class Extension;
 class ExtensionHost;
-class ExtensionPrefs;
 class ExtensionRegistry;
 class ExtensionSystem;
+class ProcessManager;
 class RendererStartupHelper;
+enum class BitMapBlocklistState;
+enum class UnloadedExtensionReason;
 
 // ExtensionRegistrar drives the stages of registering and unregistering
 // extensions for a BrowserContext. It uses the ExtensionRegistry to track

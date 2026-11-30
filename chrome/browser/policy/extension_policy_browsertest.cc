@@ -78,6 +78,7 @@
 #include "extensions/browser/forced_extensions/install_stage_tracker.h"
 #include "extensions/browser/install_verifier.h"
 #include "extensions/browser/pending_extension_manager.h"
+#include "extensions/browser/process_manager.h"
 #include "extensions/browser/scoped_ignore_content_verifier_for_test.h"
 #include "extensions/browser/shared_module_service.h"
 #include "extensions/browser/test_extension_registry_observer.h"
