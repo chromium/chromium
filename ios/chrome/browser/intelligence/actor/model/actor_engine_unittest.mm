@@ -920,6 +920,80 @@ TEST_F(ActorEngineFailCurrentToolTest,
   EXPECT_TRUE(results[0].tool_result.IsOk());
 }
 
+// Tests that if the task re-enters `kWaitingOnUser` before
+// `FlushDeferredFinishToolInvoke` runs, the next action remains deferred until
+// the second confirmation resolves.
+TEST_F(ActorEngineFailCurrentToolTest,
+       ToolCompletionDeferredAcrossReenteredWaitingOnUser) {
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  task_->Act(std::move(actions), "Acting", act_future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [this]() { return !hooks_.validate_callback.is_null(); }));
+  CompleteValidation(ToolExecutionResult::Ok());
+  ASSERT_TRUE(base::test::RunUntil(
+      [this]() { return !hooks_.execute_callback.is_null(); }));
+
+  // Enter `kWaitingOnUser` via the first navigation confirmation request.
+  base::test::TestFuture<bool> first_confirm_future;
+  task_->RequestUserConfirmationForNavigation(
+      url::Origin::Create(GURL("https://example.com")),
+      first_confirm_future.GetCallback());
+  ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+
+  // Complete the first tool while the task is waiting on the user.
+  CompleteExecution(ToolExecutionResult::Ok());
+  ASSERT_TRUE(base::test::RunUntil(
+      [this]() { return HasTaskDeferredFinishToolInvoke(); }));
+  EXPECT_FALSE(act_future.IsReady());
+
+  // Resolve the first confirmation, which transitions back to `kActing` and
+  // posts `FlushDeferredFinishToolInvoke()`.
+  [intervention_delegate runNavigationConfirmationCompletion:YES];
+  EXPECT_TRUE(first_confirm_future.Get());
+  ASSERT_EQ(ActorTaskState::kActing, task_->GetState());
+  ASSERT_TRUE(HasTaskDeferredFinishToolInvoke());
+
+  // Re-enter `kWaitingOnUser` before `FlushDeferredFinishToolInvoke()` runs.
+  base::test::TestFuture<bool> second_confirm_future;
+  task_->RequestUserConfirmationForNavigation(
+      url::Origin::Create(GURL("https://other.example")),
+      second_confirm_future.GetCallback());
+  ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+
+  // Allow the queued `FlushDeferredFinishToolInvoke()` task to run; it must
+  // keep the completion (and therefore the next action) deferred.
+  RunAlreadyPostedTasks();
+  EXPECT_TRUE(HasTaskDeferredFinishToolInvoke());
+  EXPECT_TRUE(hooks_.validate_callback.is_null());
+  EXPECT_FALSE(act_future.IsReady());
+
+  // Once the second confirmation resolves, the deferred completion runs and
+  // starts the next action.
+  [intervention_delegate runNavigationConfirmationCompletion:YES];
+  EXPECT_TRUE(second_confirm_future.Get());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [this]() { return !hooks_.validate_callback.is_null(); }));
+  EXPECT_FALSE(HasTaskDeferredFinishToolInvoke());
+  CompleteValidation(ToolExecutionResult::Ok());
+  ASSERT_TRUE(base::test::RunUntil(
+      [this]() { return !hooks_.execute_callback.is_null(); }));
+  CompleteExecution(ToolExecutionResult::Ok());
+
+  const std::vector<ActionResult>& results = act_future.Get();
+  ASSERT_EQ(2u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
+  EXPECT_TRUE(results[1].tool_result.IsOk());
+}
+
 class ActorEngineOriginGatingTest : public ActorEngineTest {
  public:
   void SetUp() override {

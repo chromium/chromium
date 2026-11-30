@@ -139,6 +139,9 @@ class ToolController {
 
   State state_ = State::kInit;
 
+  // True while the active tool invocation is paused waiting on the user.
+  bool is_paused_ = false;
+
   std::optional<ActiveState> active_state_;
 
   // Set while a tool invocation is in progress, delays invocation of the

@@ -452,12 +452,10 @@ void ActorTask::ExitWaitingOnUser(ActorTaskState resumed_state) {
   if (state_ != ActorTaskState::kWaitingOnUser) {
     return;
   }
-  // Snapshot before `DidUninterruptTask()`, which may synchronously complete an
-  // in-flight tool and start a new page-load wait via `OnActCompleted()`.
-  const bool has_deferred_act = pending_act_ && pending_act_->deferred_results;
   SetState(resumed_state);
   engine_->DidUninterruptTask();
-  if (resumed_state == ActorTaskState::kActing && has_deferred_act) {
+  if (resumed_state == ActorTaskState::kActing && pending_act_ &&
+      pending_act_->deferred_results) {
     if (scoped_web_state_observations_.IsObservingAnySource()) {
       StartPageLoadTimeout();
     } else {
@@ -944,11 +942,13 @@ void ActorTask::OnNavigationUserConfirmationResolved(
     OnNavigationBlocked(mojom::ActionResultCode::kTriggeredNavigationBlocked);
   }
 
-  // Resume `kActing` and unpause tool timers before running `callback` so the
-  // resumed navigation sees the task in `kActing`.
-  ExitWaitingOnUser(ActorTaskState::kActing);
-
+  // Queue the policy decision before `ExitWaitingOnUser()` posts any deferred
+  // tool completion so FIFO sequence order delivers the decision to WebKit
+  // first. `ExitWaitingOnUser()` transitions synchronously to `kActing` before
+  // the posted decision runs.
   std::move(callback).Run(permission_granted);
+
+  ExitWaitingOnUser(ActorTaskState::kActing);
 }
 
 #pragma mark - ActorTaskBackgroundWorker::TaskStateDelegate

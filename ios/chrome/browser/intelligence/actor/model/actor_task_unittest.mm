@@ -7,10 +7,13 @@
 #import <optional>
 #import <string>
 #import <string_view>
+#import <vector>
 
 #import "base/functional/callback_helpers.h"
+#import "base/location.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/string_number_conversions.h"
+#import "base/task/sequenced_task_runner.h"
 #import "base/test/bind.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
@@ -2495,6 +2498,71 @@ TEST_F(ActorTaskToolInterruptTest, InterruptForToolIgnoredWhenNotExecuting) {
   FlushCurrentSequence();
 
   EXPECT_EQ(task_->GetState(), ActorTaskState::kPausedByUser);
+}
+
+// Tests that when a tool completes while waiting on navigation user
+// confirmation in a multi-action batch, the posted navigation policy decision
+// runs before the next action starts validating.
+TEST_F(ActorTaskToolInterruptTest,
+       NavigationConfirmationDeliversDecisionBeforeStartingNextAction) {
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  task_->Act(std::move(actions), "Multi-action batch",
+             act_future.GetCallback());
+
+  // Drive action #1 into `Execute()`.
+  ASSERT_TRUE(base::test::RunUntil(
+      [this]() { return !hooks_.validate_callback.is_null(); }));
+  std::move(hooks_.validate_callback).Run(ToolExecutionResult::Ok());
+  ASSERT_TRUE(base::test::RunUntil(
+      [this]() { return !hooks_.execute_callback.is_null(); }));
+
+  // Enter `kWaitingOnUser` via navigation confirmation, mirroring
+  // `OriginGatingChecker::OnNoVerdictAnswer()` posting the policy decision.
+  std::vector<std::string> events;
+  task_->RequestUserConfirmationForNavigation(
+      url::Origin::Create(GURL("https://new-origin.com")),
+      base::BindLambdaForTesting([&](bool permission_granted) {
+        EXPECT_TRUE(permission_granted);
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindLambdaForTesting([&]() {
+              EXPECT_TRUE(hooks_.validate_callback.is_null());
+              EXPECT_EQ(ActorTaskState::kActing, task_->GetState());
+              events.push_back("policy_decision_delivered");
+            }));
+      }));
+  ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+
+  // Complete action #1 while waiting on the user; completion is deferred.
+  std::move(hooks_.execute_callback).Run(ToolExecutionResult::Ok());
+  FlushCurrentSequence();
+  EXPECT_TRUE(hooks_.validate_callback.is_null());
+
+  // User approves: the posted policy decision runs before action #2 starts.
+  [intervention_delegate runNavigationConfirmationCompletion:YES];
+  ASSERT_TRUE(base::test::RunUntil(
+      [this]() { return !hooks_.validate_callback.is_null(); }));
+  events.push_back("action_2_started");
+
+  EXPECT_EQ(events, (std::vector<std::string>{"policy_decision_delivered",
+                                              "action_2_started"}));
+
+  // Finish action #2 and verify both actions succeed.
+  std::move(hooks_.validate_callback).Run(ToolExecutionResult::Ok());
+  ASSERT_TRUE(base::test::RunUntil(
+      [this]() { return !hooks_.execute_callback.is_null(); }));
+  std::move(hooks_.execute_callback).Run(ToolExecutionResult::Ok());
+
+  const std::vector<ActionResult>& results = act_future.Get();
+  ASSERT_EQ(2u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
+  EXPECT_TRUE(results[1].tool_result.IsOk());
 }
 
 // Tests that pausing while a tool waits on the user cancels the tool, ignores a

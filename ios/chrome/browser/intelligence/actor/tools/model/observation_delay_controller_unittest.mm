@@ -570,4 +570,70 @@ TEST_F(ObservationDelayControllerTest, RecordsMetricsOnNavigation) {
       0);
 }
 
+// Tests that `Pause()` stops the observation delay timeout and `Resume()`
+// continues with the remaining timeout budget.
+TEST_F(ObservationDelayControllerTest,
+       PauseStopsTimeoutAndResumePreservesRemainingBudget) {
+  base::test::TestFuture<ObservationDelayController::Result> future;
+  web::FakeWebState fake_web_state;
+  fake_web_state.SetLoading(true);
+
+  controller_->Wait(/*web_state=*/fake_web_state.GetWeakPtr(),
+                    /*web_frame=*/nullptr, future.GetCallback());
+  WaitForState(ObservationDelayController::State::kWaitForLoadCompletion);
+
+  // Consume 3s of the default 10s budget, then pause.
+  task_environment_.FastForwardBy(base::Seconds(3));
+  controller_->Pause();
+
+  // Advancing well past the full 10s timeout while paused must not time out.
+  task_environment_.FastForwardBy(base::Seconds(20));
+  EXPECT_FALSE(future.IsReady());
+
+  // Resuming restores the remaining 7s budget.
+  controller_->Resume();
+  task_environment_.FastForwardBy(base::Seconds(6));
+  EXPECT_FALSE(future.IsReady());
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  EXPECT_EQ(future.Get(), ObservationDelayController::Result::kOk);
+  EXPECT_THAT(controller_->StateHistoryForTesting(),
+              testing::ElementsAre(
+                  ObservationDelayController::State::kInitial,
+                  ObservationDelayController::State::kWaitForPageStability,
+                  ObservationDelayController::State::kWaitForLoadCompletion,
+                  ObservationDelayController::State::kDidTimeout,
+                  ObservationDelayController::State::kDone));
+}
+
+// Tests that after a pause longer than the timeout, resuming still runs the
+// post-load settling states (`kDelayForLcp`, `kWaitForAutofillPredictions`)
+// once loading finishes instead of having timed out.
+TEST_F(ObservationDelayControllerTest, ResumeAllowsNormalCompletionAfterPause) {
+  base::test::TestFuture<ObservationDelayController::Result> future;
+  web::FakeWebState fake_web_state;
+  fake_web_state.SetLoading(true);
+
+  controller_->Wait(/*web_state=*/fake_web_state.GetWeakPtr(),
+                    /*web_frame=*/nullptr, future.GetCallback());
+  WaitForState(ObservationDelayController::State::kWaitForLoadCompletion);
+
+  controller_->Pause();
+  task_environment_.FastForwardBy(base::Seconds(20));
+  EXPECT_FALSE(future.IsReady());
+
+  controller_->Resume();
+  TriggerDidStopLoading(&fake_web_state);
+  EXPECT_EQ(future.Get(), ObservationDelayController::Result::kOk);
+  EXPECT_THAT(
+      controller_->StateHistoryForTesting(),
+      testing::ElementsAre(
+          ObservationDelayController::State::kInitial,
+          ObservationDelayController::State::kWaitForPageStability,
+          ObservationDelayController::State::kWaitForLoadCompletion,
+          ObservationDelayController::State::kDelayForLcp,
+          ObservationDelayController::State::kWaitForAutofillPredictions,
+          ObservationDelayController::State::kDone));
+}
+
 }  // namespace actor

@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/actor/tools/model/observation_delay_controller.h"
 
+#import <algorithm>
 #import <ostream>
 #import <string>
 #import <utility>
@@ -79,8 +80,10 @@ void ObservationDelayController::Wait(base::WeakPtr<web::WebState> web_state,
   metrics_ = std::make_unique<ObservationDelayMetrics>();
   metrics_->Start();
   // Schedule a kDidTimeout state transition to happen later.
-  PostMoveToStateClosure(State::kDidTimeout, GetActorObservationDelayTimeout())
-      .Run();
+  timeout_timer_.Start(
+      FROM_HERE, GetActorObservationDelayTimeout(),
+      base::BindOnce(&ObservationDelayController::MoveToState,
+                     weak_ptr_factory_.GetWeakPtr(), State::kDidTimeout));
   // Immediately transition to start waiting for page stability.
   PostMoveToStateClosure(State::kWaitForPageStability).Run();
 }
@@ -199,6 +202,8 @@ void ObservationDelayController::MoveToState(State state) {
       // The state machine is never entered until Wait is called so a callback
       // must be provided.
       CHECK(ready_callback_);
+      timeout_timer_.Stop();
+      paused_timeout_remaining_.reset();
       web_state_observation_.Reset();
       web_state_ = nullptr;
       // Post a task to run the callback so that it's not tied to the lifetime
@@ -400,6 +405,28 @@ void ObservationDelayController::SetNavigationCount(size_t count) {
 bool ObservationDelayController::ShouldDelayForLcp() const {
   return web_frame_ && IsPageStabilityEnabled() &&
          GetActorPageStabilityLcpDelay().is_positive();
+}
+
+void ObservationDelayController::Pause() {
+  if (!timeout_timer_.IsRunning()) {
+    return;
+  }
+  base::TimeDelta remaining =
+      timeout_timer_.desired_run_time() - base::TimeTicks::Now();
+  paused_timeout_remaining_ = std::max(base::TimeDelta(), remaining);
+  timeout_timer_.Stop();
+}
+
+void ObservationDelayController::Resume() {
+  if (!paused_timeout_remaining_.has_value() || state_ == State::kDone) {
+    return;
+  }
+  base::TimeDelta remaining = *paused_timeout_remaining_;
+  paused_timeout_remaining_.reset();
+  timeout_timer_.Start(
+      FROM_HERE, remaining,
+      base::BindOnce(&ObservationDelayController::MoveToState,
+                     weak_ptr_factory_.GetWeakPtr(), State::kDidTimeout));
 }
 
 }  // namespace actor

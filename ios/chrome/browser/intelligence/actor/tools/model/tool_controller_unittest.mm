@@ -835,5 +835,84 @@ TEST_F(ToolControllerTest, PauseAndResumeForwardsToInvokingTool) {
   controller_->Cancel();
 }
 
+// Tests that `Pause()` and `Resume()` suspend and restore the
+// `ObservationDelayController` timeout while waiting for page stability.
+TEST_F(ToolControllerTest, PauseAndResumeSuspendsObservationDelayTimeout) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kActorTools, {{"PageStabilityEnabled", "true"}});
+  auto fake_web_state = std::make_unique<web::FakeWebState>();
+  fake_web_state->SetLoading(true);
+  tool_factory_ = std::make_unique<StabilizingActorToolFactory>(
+      profile_.get(), fake_web_state->GetWeakPtr());
+
+  base::test::TestFuture<ToolExecutionResult> validation_future;
+  controller_->CreateToolAndValidate(*MakeSuccessfulActorToolRequest(),
+                                     validation_future.GetCallback());
+  ASSERT_TRUE(validation_future.Get().IsOk());
+
+  base::test::TestFuture<ToolExecutionResult> invoke_future;
+  controller_->Invoke(invoke_future.GetCallback());
+
+  // Enter observation delay and consume half the timeout budget.
+  task_environment_.FastForwardBy(GetActorObservationDelayTimeout() / 2);
+  ASSERT_FALSE(invoke_future.IsReady());
+
+  // Pausing prevents the timeout from firing while waiting on the user.
+  controller_->Pause();
+  task_environment_.FastForwardBy(GetActorObservationDelayTimeout() * 2);
+  EXPECT_FALSE(invoke_future.IsReady());
+
+  // Resuming restores the remaining half of the timeout budget.
+  controller_->Resume();
+  task_environment_.FastForwardBy(GetActorObservationDelayTimeout() / 2 -
+                                  base::Milliseconds(1));
+  EXPECT_FALSE(invoke_future.IsReady());
+
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  EXPECT_TRUE(invoke_future.Get().IsOk());
+  EXPECT_EQ(ToolController::State::kReady, controller_->state());
+}
+
+// Tests that if a navigation restarts `ObservationDelayController` while
+// `ToolController` is paused, the new observation delay also stays paused until
+// `Resume()`.
+TEST_F(ToolControllerTest, ObservationDelayRestartedWhilePausedStaysPaused) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kActorTools, {{"PageStabilityEnabled", "true"}});
+  auto fake_web_state = std::make_unique<web::FakeWebState>();
+  fake_web_state->SetLoading(true);
+  tool_factory_ = std::make_unique<StabilizingActorToolFactory>(
+      profile_.get(), fake_web_state->GetWeakPtr());
+
+  base::test::TestFuture<ToolExecutionResult> validation_future;
+  controller_->CreateToolAndValidate(*MakeSuccessfulActorToolRequest(),
+                                     validation_future.GetCallback());
+  ASSERT_TRUE(validation_future.Get().IsOk());
+
+  base::test::TestFuture<ToolExecutionResult> invoke_future;
+  controller_->Invoke(invoke_future.GetCallback());
+  FlushCurrentSequence();
+  ASSERT_FALSE(invoke_future.IsReady());
+
+  controller_->Pause();
+
+  // Trigger a main-frame navigation so `ToolController` recreates
+  // `observation_delayer_` while still paused.
+  web::FakeNavigationContext context;
+  context.SetIsSameDocument(false);
+  fake_web_state->OnNavigationStarted(&context);
+  FlushCurrentSequence();
+
+  task_environment_.FastForwardBy(GetActorObservationDelayTimeout() * 2);
+  EXPECT_FALSE(invoke_future.IsReady());
+
+  controller_->Resume();
+  task_environment_.FastForwardBy(GetActorObservationDelayTimeout());
+  EXPECT_TRUE(invoke_future.Get().IsOk());
+  EXPECT_EQ(ToolController::State::kReady, controller_->state());
+}
+
 }  // namespace
 }  // namespace actor

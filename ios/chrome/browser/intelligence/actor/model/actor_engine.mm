@@ -12,7 +12,9 @@
 #import "base/check_deref.h"
 #import "base/check_op.h"
 #import "base/functional/bind.h"
+#import "base/location.h"
 #import "base/strings/stringprintf.h"
+#import "base/task/sequenced_task_runner.h"
 #import "base/types/pass_key.h"
 #import "components/actor/core/safety_list_manager.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
@@ -282,6 +284,20 @@ void ActorEngine::PauseOngoingActions() {
 void ActorEngine::DidUninterruptTask() {
   tool_controller_->Resume();
   if (deferred_finish_tool_invoke_) {
+    // Post asynchronously rather than running inline so earlier queued tasks on
+    // this sequence (such as delivering a navigation policy decision to WebKit)
+    // execute before advancing to the next action.
+    // `FlushDeferredFinishToolInvoke` re-checks that `owner_task_` is in
+    // `kActing` in case another confirmation begins first.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&ActorEngine::FlushDeferredFinishToolInvoke,
+                                  weak_ptr_factory_.GetWeakPtr()));
+  }
+}
+
+void ActorEngine::FlushDeferredFinishToolInvoke() {
+  if (deferred_finish_tool_invoke_ &&
+      owner_task_->GetState() == ActorTaskState::kActing) {
     std::move(deferred_finish_tool_invoke_).Run();
   }
 }

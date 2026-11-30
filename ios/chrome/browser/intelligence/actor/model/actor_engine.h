@@ -230,6 +230,10 @@ class ActorEngine : public ToolDelegate {
   // `UninterruptFromTool()`.
   void DoUninterruptFromTool();
 
+  // Runs `deferred_finish_tool_invoke_` if it is still pending and
+  // `owner_task_` is in `kActing`.
+  void FlushDeferredFinishToolInvoke();
+
   // The current state of the execution engine.
   State state_;
 
