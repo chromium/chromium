@@ -36,6 +36,9 @@ class WebContents;
 //   `//content` from the `NavigationHandle` right before the request starts if
 //   no upfront instance was supplied. In the latter case, fields set by the
 //   caller keep their default values.
+// - Navigation start: Bound to the `NavigationHandle` (in `StartNavigation()`
+//   for upfront instances, which may happen again if the navigation restarts,
+//   or at creation when created by `//content`).
 // - Same-navigation copy: A copy is made for use within the same navigation
 //   (e.g. for the `NavigationURLLoader`), taking the field values at that
 //   point.
@@ -47,8 +50,9 @@ class WebContents;
 //
 // Each field documents its behavior on these events. Events that a field does
 // not mention leave it unchanged. Fields snapshotted from the `WebContents` /
-// `NavigationHandle` at creation are grouped in `EnvironmentData` (`env_`),
-// whose presence indicates that this instance has been bound to a navigation.
+// `NavigationHandle` at navigation start are grouped in `EnvironmentData`
+// (`env_`), whose presence indicates that this instance has been bound to a
+// navigation.
 class ChromeNavigationUIData : public content::NavigationUIData {
  public:
   ChromeNavigationUIData();
@@ -77,8 +81,16 @@ class ChromeNavigationUIData : public content::NavigationUIData {
 
   // `content::NavigationUIData`:
   std::unique_ptr<content::NavigationUIData> Clone() override;
+  std::unique_ptr<content::NavigationUIData>
+  MaybeCreateForRedispatchedNavigation() override;
+  // Snapshots `EnvironmentData` from `navigation_handle` and enforces that
+  // `is_using_https_as_default_scheme` is only true when
+  // `navigation_handle.GetURL()` has an `https:` scheme.
+  void PopulateFromNavigationHandle(
+      content::NavigationHandle& navigation_handle) override;
 
-  // Returns true once handle-dependent `EnvironmentData` has been populated.
+  // Returns true once `PopulateFromNavigationHandle()` has populated
+  // handle-dependent `EnvironmentData`.
   bool is_bound_for_testing() const { return env_.has_value(); }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -145,7 +157,7 @@ class ChromeNavigationUIData : public content::NavigationUIData {
 
  private:
   // Execution context snapshotted from the `WebContents` / `NavigationHandle`
-  // at creation.
+  // at navigation start.
   struct EnvironmentData {
     EnvironmentData();
     ~EnvironmentData();
@@ -159,9 +171,10 @@ class ChromeNavigationUIData : public content::NavigationUIData {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     // Lifecycle:
     //
-    // - Creation: Snapshotted from the `WebContents` (via
-    //   `CreateForMainFrameNavigation()`) or the `NavigationHandle` (created by
-    //   `//content`); left unset for direct `ChromeNavigationUIData()` callers.
+    // - Creation: Snapshotted from the `WebContents` via
+    //   `CreateForMainFrameNavigation()`; left unset otherwise.
+    // - Navigation start: Snapshotted from the `NavigationHandle` /
+    //   `WebContents`.
     // - Same-navigation copy: Copied.
     // - Re-dispatch: Dropped.
     extensions::ExtensionNavigationUIData extension_data;
@@ -169,8 +182,7 @@ class ChromeNavigationUIData : public content::NavigationUIData {
 
     // Lifecycle:
     //
-    // - Creation: Snapshotted from the `WebContents` when created by
-    //   `//content`; left false for upfront instances.
+    // - Navigation start: Snapshotted from the `WebContents`.
     // - Same-navigation copy: Copied.
     // - Re-dispatch: Dropped.
     bool is_no_state_prefetching = false;
@@ -180,9 +192,9 @@ class ChromeNavigationUIData : public content::NavigationUIData {
     //
     // Lifecycle:
     //
-    // - Creation: Snapshotted from the `WebContents` (via
-    //   `CreateForMainFrameNavigation()` or when created by `//content`); left
-    //   unset for direct `ChromeNavigationUIData()` callers.
+    // - Creation: Snapshotted from the `WebContents` via
+    //   `CreateForMainFrameNavigation()`; left unset otherwise.
+    // - Navigation start: Snapshotted from the `WebContents`.
     // - Same-navigation copy: Copied.
     // - Re-dispatch: Dropped.
     actor::TaskId actor_task_id;
@@ -192,17 +204,15 @@ class ChromeNavigationUIData : public content::NavigationUIData {
     //
     // Lifecycle:
     //
-    // - Creation: Snapshotted from the `WebContents` (via
-    //   `CreateForMainFrameNavigation()` or when created by `//content`); left
-    //   false for direct `ChromeNavigationUIData()` callers.
+    // - Creation: Snapshotted from the `WebContents` via
+    //   `CreateForMainFrameNavigation()`; left false otherwise.
+    // - Navigation start: Snapshotted from the `WebContents`.
     // - Same-navigation copy: Copied.
     // - Re-dispatch: Dropped.
     bool skip_actor_history_recording = false;
   };
 
   ChromeNavigationUIData(const ChromeNavigationUIData&);
-  void PopulateEnvironmentFromNavigationHandle(
-      content::NavigationHandle& navigation_handle);
 
 #if BUILDFLAG(ENABLE_OFFLINE_PAGES)
   // Lifecycle:
@@ -223,6 +233,7 @@ class ChromeNavigationUIData : public content::NavigationUIData {
   // Lifecycle:
   //
   // - Creation: Set by the caller.
+  // - Navigation start: Cleared if the navigation URL is not `https:`.
   // - Same-navigation copy: Copied.
   // - Re-dispatch: Dropped.
   bool is_using_https_as_default_scheme_ = false;
@@ -280,7 +291,7 @@ class ChromeNavigationUIData : public content::NavigationUIData {
   //
   // - Creation: Set by the caller.
   // - Same-navigation copy: Copied.
-  // - Re-dispatch: Dropped.
+  // - Re-dispatch: Kept.
   bool navigation_initiated_from_sync_ = false;
 
   std::optional<EnvironmentData> env_;

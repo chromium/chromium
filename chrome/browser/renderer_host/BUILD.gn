@@ -22,6 +22,7 @@ source_set("renderer_host") {
     "//chrome/browser/actor",
     "//chrome/browser/preloading/prefetch/no_state_prefetch",
     "//components/no_state_prefetch/browser",
+    "//url",
   ]
 
   if (enable_extensions_core) {

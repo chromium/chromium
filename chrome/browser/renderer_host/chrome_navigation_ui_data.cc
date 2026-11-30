@@ -17,6 +17,8 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/buildflags/buildflags.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/browser/extensions_browser_client.h"
@@ -55,15 +57,25 @@ ChromeNavigationUIData::ChromeNavigationUIData(
     content::NavigationHandle* navigation_handle) {
   CHECK(navigation_handle);
 
-  PopulateEnvironmentFromNavigationHandle(*navigation_handle);
+  PopulateFromNavigationHandle(*navigation_handle);
 }
 
 ChromeNavigationUIData::~ChromeNavigationUIData() = default;
 
-void ChromeNavigationUIData::PopulateEnvironmentFromNavigationHandle(
+void ChromeNavigationUIData::PopulateFromNavigationHandle(
     content::NavigationHandle& navigation_handle) {
+  // `PopulateFromNavigationHandle()` is only invoked for real
+  // `NavigationRequest`s (or test handles backed by a `WebContents`), where the
+  // handle's `FrameTreeNode` is always owned by a `WebContents`.
   content::WebContents* web_contents = navigation_handle.GetWebContents();
   CHECK(web_contents);
+
+  // Enforce in a single place that `is_using_https_as_default_scheme` only
+  // stays set when the navigation actually targets an `https:` URL (e.g. if a
+  // caller set the flag upfront before a URL rewrite or non-HTTPS fallback).
+  if (!navigation_handle.GetURL().SchemeIs(url::kHttpsScheme)) {
+    is_using_https_as_default_scheme_ = false;
+  }
 
   EnvironmentData env;
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -144,4 +156,17 @@ ChromeNavigationUIData::CloneUnboundOrNew(
 
 std::unique_ptr<content::NavigationUIData> ChromeNavigationUIData::Clone() {
   return base::WrapUnique(new ChromeNavigationUIData(*this));
+}
+
+std::unique_ptr<content::NavigationUIData>
+ChromeNavigationUIData::MaybeCreateForRedispatchedNavigation() {
+  if (!navigation_initiated_from_sync_) {
+    return nullptr;
+  }
+  // Carry `navigation_initiated_from_sync_` so throttles that re-dispatch a
+  // sync-initiated navigation via `OpenURLParams::FromNavigationHandle()` do
+  // not echo the re-issued navigation back to sync (preventing ping-pong).
+  auto copy = std::make_unique<ChromeNavigationUIData>();
+  copy->navigation_initiated_from_sync_ = true;
+  return copy;
 }
