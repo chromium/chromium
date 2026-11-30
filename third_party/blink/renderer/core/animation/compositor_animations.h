@@ -54,6 +54,7 @@ class Element;
 class KeyframeEffectModelBase;
 class Node;
 class PaintArtifactCompositor;
+enum class SpecificCompositingDecision : uint32_t;
 class SVGElement;
 
 // Enum indicating why we're calling StartAnimationOnCompositor.
@@ -147,6 +148,9 @@ class CORE_EXPORT CompositorAnimations {
     // the case where the state is not checked.
     kUnchecked = 1 << kFailureReasonCount,
   };
+
+  static FailureReasons FromSpecificCompositingDecision(
+      SpecificCompositingDecision);
 
   static FailureReasons CheckCanStartAnimationOnCompositor(
       const Timing&,

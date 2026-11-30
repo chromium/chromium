@@ -56,6 +56,8 @@ blink_core_sources("animation") {
     "css/compositor_keyframe_color.h",
     "css/compositor_keyframe_double.h",
     "css/compositor_keyframe_filter_operations.h",
+    "css/compositor_keyframe_invalid.cc",
+    "css/compositor_keyframe_invalid.h",
     "css/compositor_keyframe_transform.h",
     "css/compositor_keyframe_value.h",
     "css/compositor_keyframe_value_factory.cc",

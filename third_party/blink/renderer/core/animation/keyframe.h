@@ -25,6 +25,7 @@ using PropertyHandleSet = HashSet<PropertyHandle>;
 
 class Element;
 class ComputedStyle;
+class CompositorKeyframeInvalid;
 class CompositorKeyframeValue;
 class TimelineRange;
 class V8ObjectBuilder;
@@ -240,6 +241,9 @@ class CORE_EXPORT Keyframe : public GarbageCollected<Keyframe> {
         const ComputedStyle* parent_style) const {
       return false;
     }
+
+    virtual void SetInvalidCompositorKeyframe(
+        CompositorKeyframeInvalid& invalid) const {}
 
     virtual const CompositorKeyframeValue* GetCompositorKeyframeValue()
         const = 0;

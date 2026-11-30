@@ -127,6 +127,10 @@ class CORE_EXPORT Animation : public EventTarget,
   // https://w3.org/TR/web-animations-1/#precision-of-time-values.
   static constexpr double kTimeToleranceMs = 0.001;
 
+  static constexpr const char* AnimationTraceCategories() {
+    return "blink.animations,devtools.timeline,benchmark,rail";
+  }
+
   static Animation* Create(AnimationEffect*,
                            AnimationTimeline*,
                            ExceptionState& = ASSERT_NO_EXCEPTION);

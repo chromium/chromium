@@ -6,6 +6,7 @@
 
 #include "third_party/blink/renderer/bindings/core/v8/v8_object_builder.h"
 #include "third_party/blink/renderer/core/animation/animation_input_helpers.h"
+#include "third_party/blink/renderer/core/animation/css/compositor_keyframe_invalid.h"
 #include "third_party/blink/renderer/core/animation/css/css_animations.h"
 #include "third_party/blink/renderer/core/animation/keyframe.h"
 #include "third_party/blink/renderer/core/animation/property_handle.h"
@@ -278,6 +279,11 @@ bool StringKeyframe::CSSPropertySpecificKeyframe::
       StyleResolver::CreateCompositorKeyframeValueSnapshot(
           element, base_style, parent_style, property, value_.Get(), offset_);
   return true;
+}
+
+void StringKeyframe::CSSPropertySpecificKeyframe::SetInvalidCompositorKeyframe(
+    CompositorKeyframeInvalid& invalid) const {
+  compositor_keyframe_value_cache_ = &invalid;
 }
 
 bool StringKeyframe::CSSPropertySpecificKeyframe::IsRevert() const {

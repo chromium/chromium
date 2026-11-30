@@ -4,10 +4,12 @@
 
 #include "third_party/blink/renderer/core/animation/css/compositor_keyframe_value_factory.h"
 
+#include "third_party/blink/renderer/core/animation/compositing/specific_compositing_decision.h"
 #include "third_party/blink/renderer/core/animation/compositor_animations.h"
 #include "third_party/blink/renderer/core/animation/css/compositor_keyframe_color.h"
 #include "third_party/blink/renderer/core/animation/css/compositor_keyframe_double.h"
 #include "third_party/blink/renderer/core/animation/css/compositor_keyframe_filter_operations.h"
+#include "third_party/blink/renderer/core/animation/css/compositor_keyframe_invalid.h"
 #include "third_party/blink/renderer/core/animation/css/compositor_keyframe_transform.h"
 #include "third_party/blink/renderer/core/animation/property_handle.h"
 #include "third_party/blink/renderer/core/css/css_color.h"
@@ -87,7 +89,9 @@ CompositorKeyframeValue* CompositorKeyframeValueFactory::Create(
             color_value->Value().toSkColor4f().toSkColor());
       }
 
-      return nullptr;
+      return CompositorKeyframeInvalid::From(
+          SpecificCompositingDecision::kUnsupportedCustomPropertyType, property,
+          value);
     }
     default:
       NOTREACHED();

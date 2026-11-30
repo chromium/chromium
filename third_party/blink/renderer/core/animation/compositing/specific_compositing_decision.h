@@ -16,6 +16,17 @@
 
 namespace blink {
 
+// List of additional reasons. Each is associated with a "root" disposition, so
+// dev tools know how to associate the extra data.
+// TODO(crbug.com/521921832): Support V2 enum values here
+#define FOR_EACH_ADDITIONAL_COMPOSITING_REASON_WITH_DISPOSITION(V)          \
+  V(UnsupportedPropertyName, UnsupportedCSSProperty)                        \
+  /* When a custom property cannot animate due to its specified type.    */ \
+  V(UnsupportedCustomPropertyType, UnsupportedCSSProperty)                  \
+  /* When a custom property cannot be animated because it has a          */ \
+  /* reference elsewhere in the document.                                */ \
+  V(AnimatedVariableHasOtherReference, UnsupportedCSSProperty)
+
 // Specific decisions made when checking whether/how an animation should be
 // optimized. These are not reported as histograms, or tracked outside of
 // tracing, and therefore can be added/removed without concern for
@@ -23,12 +34,15 @@ namespace blink {
 // histogram bucket is used by multiple code paths, and you want to clear only
 // the tracing bucket associated with an individual code path.
 enum class SpecificCompositingDecision : uint32_t {
-  kUnsupportedPropertyName = 0,
+#define V(decision, disposition) k##decision,
+  FOR_EACH_ADDITIONAL_COMPOSITING_REASON_WITH_DISPOSITION(V)
+#undef V
 };
 
 struct CORE_EXPORT SpecificCompositingDecisionDetail {
   SpecificCompositingDecision type;
   std::optional<PropertyHandle> property = std::nullopt;
+  std::optional<String> value_str = std::nullopt;
 };
 
 class CORE_EXPORT CompositingDecisionDetailsMap
@@ -37,6 +51,7 @@ class CORE_EXPORT CompositingDecisionDetailsMap
   using Bucket = Vector<SpecificCompositingDecisionDetail>;
 
   void AddUnsupportedProperty(const PropertyHandle& property);
+  void AddDecision(const SpecificCompositingDecisionDetail&);
   void ResetDetails(std::initializer_list<SpecificCompositingDecision> reasons);
 
   const HashMap<SpecificCompositingDecision, Bucket>& Map() const {

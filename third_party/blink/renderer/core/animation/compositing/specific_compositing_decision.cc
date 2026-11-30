@@ -13,6 +13,11 @@ void CompositingDecisionDetailsMap::AddUnsupportedProperty(
                     property);
 }
 
+void CompositingDecisionDetailsMap::AddDecision(
+    const SpecificCompositingDecisionDetail& decision) {
+  EnsureBucket(decision.type).push_back(decision);
+}
+
 void CompositingDecisionDetailsMap::ResetDetails(
     std::initializer_list<SpecificCompositingDecision> reasons) {
   for (SpecificCompositingDecision reason : reasons) {

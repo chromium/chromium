@@ -391,6 +391,10 @@ class CORE_EXPORT KeyframeEffectModelBase : public EffectModel {
       ShouldSnapshotPropertyFunction should_process_property,
       ShouldSnapshotKeyframeFunction should_process_keyframe) const;
 
+  void SetCompositorKeyframeValuesAreInvalid(
+      const PropertyHandle& property,
+      CompositorKeyframeInvalid& invalid) const;
+
   // Keyframes require tracking of the original position in the list and
   // resolution of computed offsets for sorting. As timeline offsets are layout
   // dependent, keyframes require shuffling whenever a timeline offset resolves

@@ -841,7 +841,9 @@ TEST_F(AnimationKeyframeEffectModel, CompositorUpdateColorProperty) {
   EXPECT_EQ(To<CompositorKeyframeColor>(value_hex)->ToColor(), SK_ColorGREEN);
 
   // currentcolor is a CSSIdentifierValue not a color
-  EXPECT_FALSE(value_curr);
+  EXPECT_TRUE(value_curr);
+  EXPECT_FALSE(value_curr->IsColor());
+  EXPECT_FALSE(value_curr->IsValid());
 
   // Ensure both frames are consistent when values are mixed
   const CompositorKeyframeValue* value_mixed0 =

@@ -16,6 +16,12 @@ class CORE_EXPORT CompositorKeyframeValue
  public:
   virtual ~CompositorKeyframeValue() = default;
 
+  bool IsValid() const {
+    return GetType() != Type::kInvalid && GetType() != Type::kInvalidWithDetail;
+  }
+  bool HasDecisionDetail() const {
+    return GetType() == Type::kInvalidWithDetail;
+  }
   bool IsDouble() const { return GetType() == Type::kDouble; }
   bool IsFilterOperations() const {
     return GetType() == Type::kFilterOperations;
@@ -26,6 +32,8 @@ class CORE_EXPORT CompositorKeyframeValue
   virtual void Trace(Visitor*) const {}
 
   enum class Type {
+    kInvalid,
+    kInvalidWithDetail,
     kDouble,
     kFilterOperations,
     kTransform,

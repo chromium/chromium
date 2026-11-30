@@ -35,6 +35,7 @@
 
 #include "third_party/blink/renderer/core/animation/animation_effect.h"
 #include "third_party/blink/renderer/core/animation/compositor_animations.h"
+#include "third_party/blink/renderer/core/animation/css/compositor_keyframe_invalid.h"
 #include "third_party/blink/renderer/core/animation/keyframe.h"
 #include "third_party/blink/renderer/core/animation/property_handle.h"
 #include "third_party/blink/renderer/core/core_export.h"
@@ -349,6 +350,11 @@ bool KeyframeEffectModelBase::SnapshotCompositableProperties(
       // TODO(kevers): For non-inherited properites, check if referenced in
       // computed style. References elsewhere in the document should not prevent
       // compositing.
+      SetCompositorKeyframeValuesAreInvalid(
+          PropertyHandle(name),
+          *CompositorKeyframeInvalid::From(
+              SpecificCompositingDecision::kAnimatedVariableHasOtherReference,
+              PropertyHandle(name)));
       continue;
     }
     updated |= SnapshotCompositorKeyFrames(
@@ -383,6 +389,20 @@ bool KeyframeEffectModelBase::SnapshotCompositorKeyFrames(
         property, element, computed_style, parent_style);
   }
   return updated;
+}
+
+void KeyframeEffectModelBase::SetCompositorKeyframeValuesAreInvalid(
+    const PropertyHandle& property,
+    CompositorKeyframeInvalid& invalid) const {
+  auto it = keyframe_groups_->find(property);
+  if (it == keyframe_groups_->end()) {
+    return;
+  }
+
+  PropertySpecificKeyframeGroup* keyframe_group = it->value;
+  for (auto& keyframe : keyframe_group->keyframes_) {
+    keyframe->SetInvalidCompositorKeyframe(invalid);
+  }
 }
 
 template <class K>

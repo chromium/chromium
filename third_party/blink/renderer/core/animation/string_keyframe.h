@@ -141,6 +141,9 @@ class CORE_EXPORT StringKeyframe : public Keyframe {
         Element&,
         const ComputedStyle& base_style,
         const ComputedStyle* parent_style) const final;
+    void SetInvalidCompositorKeyframe(
+        CompositorKeyframeInvalid& invalid) const final;
+
     const CompositorKeyframeValue* GetCompositorKeyframeValue() const final {
       return compositor_keyframe_value_cache_.Get();
     }
