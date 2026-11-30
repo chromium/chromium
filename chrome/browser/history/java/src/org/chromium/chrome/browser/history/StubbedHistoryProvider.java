@@ -4,10 +4,13 @@
 
 package org.chromium.chrome.browser.history;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import android.text.TextUtils;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.util.CallbackHelper;
+import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.critical_actions.OpenConversationResult;
@@ -20,12 +23,13 @@ import java.util.List;
 import java.util.Locale;
 
 /** Stubs out the backends used by the native Android browsing history manager. */
+@NullMarked
 public class StubbedHistoryProvider implements HistoryProvider {
     public final CallbackHelper markItemForRemovalCallback = new CallbackHelper();
     public final CallbackHelper removeItemsCallback = new CallbackHelper();
     public final CallbackHelper openCriticalActionConversationCallback = new CallbackHelper();
 
-    private BrowsingHistoryObserver mObserver;
+    private @Nullable BrowsingHistoryObserver mObserver;
     private final List<HistoryItem> mItems = new ArrayList<>();
     private final List<HistoryItem> mSearchItems = new ArrayList<>();
     private final List<HistoryItem> mRemovedItems = new ArrayList<>();
@@ -33,11 +37,11 @@ public class StubbedHistoryProvider implements HistoryProvider {
     /** The exclusive end position for the last query. */
     private int mLastQueryEndPosition;
 
-    private String mLastQuery;
+    private @Nullable String mLastQuery;
     private int mPaging = 5;
 
     private boolean mQueryAppsTriggered;
-    private QueryOptions mLastQueryOptions;
+    private @Nullable QueryOptions mLastQueryOptions;
     private @OpenConversationResult int mOpenConversationResult = OpenConversationResult.SUCCESS;
     private @Nullable String mLastOpenedCriticalActionId;
     private @Nullable Tab mLastOpenedCriticalActionTab;
@@ -56,7 +60,7 @@ public class StubbedHistoryProvider implements HistoryProvider {
     }
 
     /** Returns the options passed to the last {@link #queryHistory} call. */
-    public QueryOptions getLastQueryOptions() {
+    public @Nullable QueryOptions getLastQueryOptions() {
         return mLastQueryOptions;
     }
 
@@ -70,20 +74,21 @@ public class StubbedHistoryProvider implements HistoryProvider {
         } else if (mLastQueryEndPosition == 0) {
             mSearchItems.clear();
             // Start a new search; simulate basic search.
-            mLastQuery = mLastQuery.toLowerCase(Locale.getDefault());
+            String lastQuery = assumeNonNull(mLastQuery).toLowerCase(Locale.getDefault());
+            mLastQuery = lastQuery;
             for (HistoryItem item : mItems) {
-                if (mLastQueryOptions.hostName != null) {
+                if (mLastQueryOptions != null && mLastQueryOptions.hostName != null) {
                     if (item.getUrl()
                             .getHost()
                             .toLowerCase(Locale.getDefault())
-                            .equals(mLastQuery)) {
+                            .equals(lastQuery)) {
                         mSearchItems.add(item);
                     }
                 } else if (item.getUrl()
                                 .getSpec()
                                 .toLowerCase(Locale.getDefault())
-                                .contains(mLastQuery)
-                        || item.getTitle().toLowerCase(Locale.getDefault()).contains(mLastQuery)) {
+                                .contains(lastQuery)
+                        || item.getTitle().toLowerCase(Locale.getDefault()).contains(lastQuery)) {
                     mSearchItems.add(item);
                 }
             }
@@ -99,7 +104,7 @@ public class StubbedHistoryProvider implements HistoryProvider {
         mLastQueryEndPosition = queryEndPosition;
 
         List<HistoryItem> items = targetItems.subList(queryStartPosition, queryEndPosition);
-        mObserver.onQueryHistoryComplete(items, hasMoreItems);
+        assumeNonNull(mObserver).onQueryHistoryComplete(items, hasMoreItems);
     }
 
     @Override
@@ -155,7 +160,7 @@ public class StubbedHistoryProvider implements HistoryProvider {
         }
         mRemovedItems.clear();
         removeItemsCallback.notifyCalled();
-        mObserver.onHistoryDeleted();
+        assumeNonNull(mObserver).onHistoryDeleted();
     }
 
     @Override
@@ -276,7 +281,7 @@ public class StubbedHistoryProvider implements HistoryProvider {
                             nativeTimestamps,
                             blockedVisit,
                             isActorVisit);
-            default -> null;
+            default -> throw new IllegalArgumentException("Unknown history item: " + which);
         };
     }
 }

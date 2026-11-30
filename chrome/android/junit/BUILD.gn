@@ -942,9 +942,6 @@ if (is_android) {
   robolectric_library(
       "chrome_junit_tests_org.chromium.chrome.browser.history") {
     sources = [
-      "src/org/chromium/chrome/browser/history/HistoryAdapterAccessibilityTest.java",
-      "src/org/chromium/chrome/browser/history/HistoryAdapterTest.java",
-      "src/org/chromium/chrome/browser/history/HistoryContentManagerUnitTest.java",
       "src/org/chromium/chrome/browser/history/HistoryItemViewUnitTest.java",
       "src/org/chromium/chrome/browser/history/HistoryManagerUtilsUnitTest.java",
       "src/org/chromium/chrome/browser/history/HistoryPaneUnitTest.java",
