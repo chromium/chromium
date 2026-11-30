@@ -597,4 +597,80 @@ public class ListMenuItemViewBinderUnitTest {
 
         ListMenuItemViewBinder.binder(propertyModel, view, ListMenuItemProperties.CHECKABLE);
     }
+
+    @Test
+    public void testStartIconIdDoesNotOverrideDrawable() {
+        Drawable drawable =
+                AppCompatResources.getDrawable(mContext, R.drawable.ic_delete_fill_24dp);
+        PropertyModel propertyModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(ListMenuItemProperties.START_ICON_DRAWABLE, drawable)
+                        .with(ListMenuItemProperties.START_ICON_ID, Resources.ID_NULL)
+                        .build();
+
+        ListMenuItemViewBinder.binder(
+                propertyModel, mListItemView, ListMenuItemProperties.START_ICON_DRAWABLE);
+        Assert.assertEquals(drawable, mStartIcon.getDrawable());
+        Assert.assertEquals(View.VISIBLE, mStartIcon.getVisibility());
+
+        ListMenuItemViewBinder.binder(
+                propertyModel, mListItemView, ListMenuItemProperties.START_ICON_ID);
+        Assert.assertEquals(drawable, mStartIcon.getDrawable());
+        Assert.assertEquals(View.VISIBLE, mStartIcon.getVisibility());
+    }
+
+    @Test
+    public void testStartIconDrawableDoesNotOverrideId() {
+        PropertyModel propertyModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(ListMenuItemProperties.START_ICON_ID, R.drawable.ic_delete_fill_24dp)
+                        .with(ListMenuItemProperties.START_ICON_DRAWABLE, null)
+                        .build();
+
+        ListMenuItemViewBinder.binder(
+                propertyModel, mListItemView, ListMenuItemProperties.START_ICON_ID);
+        Assert.assertNotNull(mStartIcon.getDrawable());
+        Assert.assertEquals(View.VISIBLE, mStartIcon.getVisibility());
+
+        ListMenuItemViewBinder.binder(
+                propertyModel, mListItemView, ListMenuItemProperties.START_ICON_DRAWABLE);
+        Assert.assertNotNull(mStartIcon.getDrawable());
+        Assert.assertEquals(View.VISIBLE, mStartIcon.getVisibility());
+    }
+
+    @Test
+    public void testClearStartIconId_updatesVisibilityBasedOnKeepSpacing() {
+        PropertyModel propertyModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(ListMenuItemProperties.START_ICON_ID, R.drawable.ic_delete_fill_24dp)
+                        .build();
+
+        ListMenuItemViewBinder.binder(
+                propertyModel, mListItemView, ListMenuItemProperties.START_ICON_ID);
+        Assert.assertNotNull(mStartIcon.getDrawable());
+        Assert.assertEquals(View.VISIBLE, mStartIcon.getVisibility());
+
+        propertyModel.set(ListMenuItemProperties.START_ICON_ID, Resources.ID_NULL);
+        ListMenuItemViewBinder.binder(
+                propertyModel, mListItemView, ListMenuItemProperties.START_ICON_ID);
+        Assert.assertNull(mStartIcon.getDrawable());
+        Assert.assertEquals(View.GONE, mStartIcon.getVisibility());
+
+        PropertyModel keepSpacingModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(ListMenuItemProperties.START_ICON_ID, R.drawable.ic_delete_fill_24dp)
+                        .with(ListMenuItemProperties.KEEP_START_ICON_SPACING_WHEN_HIDDEN, true)
+                        .build();
+
+        ListMenuItemViewBinder.binder(
+                keepSpacingModel, mListItemView, ListMenuItemProperties.START_ICON_ID);
+        Assert.assertNotNull(mStartIcon.getDrawable());
+        Assert.assertEquals(View.VISIBLE, mStartIcon.getVisibility());
+
+        keepSpacingModel.set(ListMenuItemProperties.START_ICON_ID, Resources.ID_NULL);
+        ListMenuItemViewBinder.binder(
+                keepSpacingModel, mListItemView, ListMenuItemProperties.START_ICON_ID);
+        Assert.assertNull(mStartIcon.getDrawable());
+        Assert.assertEquals(View.INVISIBLE, mStartIcon.getVisibility());
+    }
 }
