@@ -6,6 +6,7 @@
 
 #include <wrl/client.h>
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -163,7 +164,12 @@ IN_PROC_BROWSER_TEST_F(UiaAccessibilityEventWaiterBrowserTest,
   UiaAccessibilityEventWaiter waiter(info);
   base::test::ScopedRunLoopTimeout short_timeout(FROM_HERE,
                                                  base::Milliseconds(25));
+  // Avoid symbolizing browser_tests.pdb in-process for the expected non-fatal
+  // timeout failure, which can exceed the 45-second test timeout on Windows.
+  const int32_t previous_depth = GTEST_FLAG_GET(stack_trace_depth);
+  GTEST_FLAG_SET(stack_trace_depth, 0);
   EXPECT_NONFATAL_FAILURE(waiter.Wait(), "timed out");
+  GTEST_FLAG_SET(stack_trace_depth, previous_depth);
 }
 
 IN_PROC_BROWSER_TEST_F(UiaAccessibilityEventWaiterBrowserTest,
