@@ -14,7 +14,10 @@
 #include "net/base/net_export.h"
 
 #if !defined(NET_DISABLE_ZSTD)
-#include "third_party/zstd/src/lib/zstd.h"
+// Forward-declare the zstd decompression context to avoid pulling zstd.h into
+// this header. The full definition is only needed in the .cc file.
+struct ZSTD_DCtx_s;
+using ZSTD_DCtx = ZSTD_DCtx_s;
 #endif
 
 namespace net {
@@ -181,7 +184,7 @@ class NET_EXPORT_PRIVATE CacheBodyDecompressor {
 
 #if !defined(NET_DISABLE_ZSTD)
   struct ZstdDCtxDeleter {
-    void operator()(ZSTD_DCtx* ctx) const { ZSTD_freeDCtx(ctx); }
+    void operator()(ZSTD_DCtx* ctx) const;
   };
   std::unique_ptr<ZSTD_DCtx, ZstdDCtxDeleter> dctx_;
 #endif

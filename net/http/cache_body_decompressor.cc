@@ -4,6 +4,8 @@
 
 #include "net/http/cache_body_decompressor.h"
 
+#include <stdlib.h>
+
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/logging.h"
@@ -12,10 +14,29 @@
 #include "net/base/net_errors.h"
 
 #if !defined(NET_DISABLE_ZSTD)
+#define ZSTD_STATIC_LINKING_ONLY
 #include "third_party/zstd/src/lib/zstd.h"
 #endif
 
 namespace net {
+
+#if !defined(NET_DISABLE_ZSTD)
+namespace {
+
+void* CustomCalloc(void* /*opaque*/, size_t size) {
+  return calloc(1, size);
+}
+
+void CustomFree(void* /*opaque*/, void* address) {
+  free(address);
+}
+
+}  // namespace
+
+void CacheBodyDecompressor::ZstdDCtxDeleter::operator()(ZSTD_DCtx* ctx) const {
+  ZSTD_freeDCtx(ctx);
+}
+#endif
 
 CacheBodyDecompressor::CacheBodyDecompressor() = default;
 
@@ -26,7 +47,8 @@ CacheBodyDecompressor::~CacheBodyDecompressor() {
 bool CacheBodyDecompressor::Init() {
 #if !defined(NET_DISABLE_ZSTD)
   CHECK(!dctx_);
-  dctx_.reset(ZSTD_createDCtx());
+  const ZSTD_customMem custom_mem = {&CustomCalloc, &CustomFree, nullptr};
+  dctx_.reset(ZSTD_createDCtx_advanced(custom_mem));
   if (!dctx_) {
     DVLOG(1) << "Failed to create zstd decompression context";
     return false;
