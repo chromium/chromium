@@ -274,6 +274,8 @@ export class OrganizerListSectionElement extends CrLitElement implements
     this.expanded = state.expanded;
     this.showAll_ = state.showAll;
     await this.updateComplete;
+    await this.$.header.updateComplete;
+    await this.$.header.$.expandButton.updateComplete;
     this.noAnimation_ = false;
   }
 

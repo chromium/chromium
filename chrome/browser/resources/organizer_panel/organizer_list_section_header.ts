@@ -80,6 +80,9 @@ export class OrganizerListSectionHeaderElement extends
         type: Boolean,
         reflect: true,
       },
+      noAnimation: {
+        type: Boolean,
+      },
       showAll: {
         type: Boolean,
         reflect: true,
@@ -93,6 +96,7 @@ export class OrganizerListSectionHeaderElement extends
   accessor disabled: boolean = false;
   accessor expanded: boolean = false;
   protected accessor menuOpen_: boolean = false;
+  accessor noAnimation: boolean = false;
   accessor showAll: boolean = false;
   override accessor title: string = '';
 

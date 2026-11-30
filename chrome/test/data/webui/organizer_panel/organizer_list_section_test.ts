@@ -1470,4 +1470,45 @@ suite('OrganizerListSectionTest', () => {
 
     assertEquals(0, listSection.items.length);
   });
+
+  test('does not rotate chevron on initial state load', async () => {
+    let resolveState!:
+        (result: {state: {expanded: boolean, showAll: boolean}}) => void;
+    const statePromise =
+        new Promise<{state: {expanded: boolean, showAll: boolean}}>(resolve => {
+          resolveState = resolve;
+        });
+    mockHandler.setResultFor('getSectionState', statePromise);
+
+    const section = document.createElement('organizer-list-section');
+    document.body.appendChild(section);
+    section.delegate = new TestSectionDelegate(
+        'Open Tabs', [{title: ['Tab 1']}], undefined, SectionId.kOpenTabs);
+    await section.updateComplete;
+    await section.$.header.updateComplete;
+
+    const expandButton = section.$.header.$.expandButton;
+    await expandButton.updateComplete;
+    const crIcon = expandButton.$.icon.shadowRoot.querySelector('cr-icon')!;
+    // Establish initial computed transform style (expanded=true) before
+    // getSectionState resolves with expanded=false.
+    getComputedStyle(crIcon).getPropertyValue('transform');
+
+    resolveState({state: {expanded: false, showAll: false}});
+    await section.waitForLoadComplete();
+
+    getComputedStyle(crIcon).getPropertyValue('transform');
+    assertFalse(section.$.header.noAnimation);
+    assertTrue(expandButton.animateRotation);
+    assertEquals(0, crIcon.getAnimations().length);
+
+    expandButton.click();
+    await section.updateComplete;
+    await section.$.header.updateComplete;
+    await expandButton.updateComplete;
+    getComputedStyle(crIcon).getPropertyValue('transform');
+    const transformTransition = crIcon.getAnimations().find(
+        anim => (anim as CSSTransition).transitionProperty === 'transform');
+    assertTrue(!!transformTransition);
+  });
 });

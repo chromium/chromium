@@ -10,8 +10,8 @@ export function getHtml(this: OrganizerListSectionElement) {
   // clang-format off
   return html`<!--_html_template_start_-->
 <organizer-list-section-header id="header" ?expanded="${this.isExpanded_()}"
-    ?disabled="${this.isSearching_()}" ?show-all="${this.showAll_}"
-    .title="${this.delegate?.getHeader() || ''}"
+    ?disabled="${this.isSearching_()}" ?no-animation="${this.noAnimation_}"
+    ?show-all="${this.showAll_}" .title="${this.delegate?.getHeader() || ''}"
     @expanded-changed="${this.onExpandedChanged_}"
     @menu-action="${this.onMenuAction_}"
     @toggle-action="${this.onToggleAction_}">
