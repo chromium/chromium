@@ -163,7 +163,14 @@
              feature_engagement::kIPHiOSPromoGenericDefaultBrowserFeature);
 }
 
+// Defers the propensity model evaluation until the Feature Engagement Tracker
+// is initialized, since the eligibility checks query it.
 - (void)checkSegmentationBeforeUpdatingGenericPromoRegistration {
+  if (IsChromeLikelyDefaultBrowser()) {
+    self.promosManager->DeregisterPromo(promos_manager::Promo::DefaultBrowser);
+    return;
+  }
+
   // If off-cycle promo is enabled, `updateOffCyclePromoRegistration` is
   // scheduled immediately after and handles deregistration of the generic
   // promo.
@@ -171,6 +178,37 @@
     return;
   }
 
+  // The tracker is null when the scene has no profile.
+  feature_engagement::Tracker* tracker = self.featureEngagementTracker;
+  if (!tracker) {
+    self.promosManager->DeregisterPromo(promos_manager::Promo::DefaultBrowser);
+    return;
+  }
+
+  // On cold start, the tracker initializes asynchronously and
+  // `WouldTriggerHelpUI` returns false until it is initialized.
+  __weak DefaultBrowserPromoSceneAgent* weakSelf = self;
+  tracker->AddOnInitializedCallback(base::BindOnce(^(bool initialized) {
+    [weakSelf didInitializeFeatureEngagementTracker:initialized];
+  }));
+}
+
+// Continues the propensity model evaluation once the Feature Engagement
+// Tracker has finished initializing.
+- (void)didInitializeFeatureEngagementTracker:(BOOL)initialized {
+  // `promosManager` is cleared if the scene UI was torn down while waiting.
+  if (!self.promosManager) {
+    return;
+  }
+  if (!initialized) {
+    self.promosManager->DeregisterPromo(promos_manager::Promo::DefaultBrowser);
+    return;
+  }
+  [self evaluateSegmentationForGenericPromo];
+}
+
+// Queries the propensity model and updates the generic promo registration.
+- (void)evaluateSegmentationForGenericPromo {
   // Only evaluate the propensity model for clients who pass non-model promo
   // eligibility and read-only FET cooldown checks.
   if (![self isUserEligibleForPromo]) {
@@ -192,21 +230,25 @@
   inputContext->metadata_args.emplace(
       segmentation_platform::kIsPhone,
       segmentation_platform::processing::ProcessedValue::FromFloat(
-          ui::GetDeviceFormFactor() != ui::DEVICE_FORM_FACTOR_PHONE));
+          ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_PHONE));
   BOOL isBRIIM = [@[ @"BR", @"RU", @"IN", @"ID", @"MX" ]
       containsObject:NSLocale.currentLocale.countryCode];
   inputContext->metadata_args.emplace(
       segmentation_platform::kCountryBRIIM,
       segmentation_platform::processing::ProcessedValue::FromFloat(isBRIIM));
-  segmentation_platform::ClassificationResult deviceSwitcherResult =
+  segmentation_platform::DeviceSwitcherResultDispatcher* dispatcher =
       segmentation_platform::SegmentationPlatformServiceFactory::
-          GetDispatcherForProfile(self.sceneState.profileState.profile)
-              ->GetCachedClassificationResult();
+          GetDispatcherForProfile(self.sceneState.profileState.profile);
+  segmentation_platform::ClassificationResult deviceSwitcherResult =
+      dispatcher ? dispatcher->GetCachedClassificationResult()
+                 : segmentation_platform::ClassificationResult(
+                       segmentation_platform::PredictionStatus::kNotReady);
   BOOL isAndroidPhone = NO;
   BOOL isIOSPhoneChrome = NO;
   BOOL isSyncedAndFirstDevice = NO;
   if (deviceSwitcherResult.status ==
-      segmentation_platform::PredictionStatus::kSucceeded) {
+          segmentation_platform::PredictionStatus::kSucceeded &&
+      !deviceSwitcherResult.ordered_labels.empty()) {
     isAndroidPhone =
         deviceSwitcherResult.ordered_labels[0] ==
         segmentation_platform::DeviceSwitcherModel::kAndroidPhoneLabel;
@@ -250,6 +292,10 @@
 // counterfactual opportunity telemetry and determine promo registration.
 - (void)didReceiveSegmentationNumericResult:
     (const segmentation_platform::AnnotatedNumericResult&)result {
+  // Scene UI may have been torn down while waiting for async prediction.
+  if (!self.promosManager) {
+    return;
+  }
   // Verify eligibility in case conditions changed while waiting for async ML.
   if (![self isUserEligibleForPromo]) {
     self.promosManager->DeregisterPromo(promos_manager::Promo::DefaultBrowser);
@@ -307,6 +353,7 @@
 - (void)sceneStateDidDisableUI:(SceneState*)sceneState {
   [self.sceneState.profileState removeObserver:self];
   [self.sceneState removeObserver:self];
+  self.promosManager = nullptr;
 }
 
 #pragma mark - Private properties
@@ -374,6 +421,9 @@
 
   DCHECK(self.promosManager);
 
+  // The generic promo's FET eligibility depends on the signed-in event, so it
+  // must be recorded before the propensity model checks eligibility.
+  [self notifyFETSigninStatus];
   [self updatePostRestorePromoRegistration];
   [self updatePostDefaultAbandonmentPromoRegistration];
   [self updateAllTabsPromoRegistration];
@@ -387,8 +437,6 @@
   // The off-cycle promo registration must be checked after the generic promo
   // because the off-cycle promo can deregister the generic one.
   [self updateOffCyclePromoRegistration];
-
-  [self notifyFETSigninStatus];
 }
 
 @end
