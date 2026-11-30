@@ -1988,7 +1988,7 @@
   {
     "name": "cct-reset-timeout-skip-configuration-changes",
     "owners": ["mawieczorek@google.com", "tivi@google.com"],
-    "expiry_milestone": 160
+    "expiry_milestone": 165
   },
   {
     "name": "cct-resizable-for-third-parties",
