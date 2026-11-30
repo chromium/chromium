@@ -53,6 +53,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowActivity;
 
 import org.chromium.base.Callback;
+import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -63,6 +64,8 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
+import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.content.WebContentsFactory;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
@@ -157,7 +160,11 @@ public class SearchActivityUnitTest {
     @Mock private IntentCallback mIntentCallback;
     @Mock private EdgeToEdgeManager mEdgeToEdgeManager;
     @Mock private EdgeToEdgeSystemBarColorHelper mEdgeToEdgeSystemBarColorHelper;
+    @Mock private ArchivedTabModelOrchestrator mArchivedTabModelOrchestrator;
+    @Mock private Destroyable mArchivedTabsLease;
+    @Mock private Destroyable mInitObserver;
     @Captor private ArgumentCaptor<AutocompleteInput> mAutocompleteInputCaptor;
+    @Captor private ArgumentCaptor<Runnable> mInitRunnableCaptor;
 
     private MonotonicObservableSupplier<Profile> mProfileSupplier;
     private OneshotSupplier<ProfileProvider> mProfileProviderSupplier;
@@ -1168,5 +1175,76 @@ public class SearchActivityUnitTest {
         assertFalse(mActivity.dispatchKeyEvent(event));
         assertFalse(mActivity.isFinishing());
         verify(mBackPressManager, never()).processEscapeKeyEvent();
+    }
+
+    @Test
+    public void hubSearch_acquiresAndReleasesArchivedTabsLeaseAndRefreshesAutocomplete() {
+        setUpArchivedTabsOrchestrator(/* setProfile= */ true);
+        mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
+        verify(mArchivedTabModelOrchestrator).acquireLease(LeaseReason.SEARCH_OVERLAY);
+        verify(mArchivedTabModelOrchestrator).runOnTabStateInitialized(any());
+
+        mInitRunnableCaptor.getValue().run();
+        verify(mLocationBarCoordinator).refreshAutocomplete();
+
+        mActivity.finish(TerminationReason.CUSTOM_BACK_ARROW, null);
+        verify(mInitObserver).destroy();
+        verify(mArchivedTabsLease).destroy();
+    }
+
+    @Test
+    public void hubSearch_acquiresArchivedTabsLeaseWhenProfileAvailableAtNativeInit() {
+        setUpArchivedTabsOrchestrator(/* setProfile= */ false);
+        doReturn(true).when(mArchivedTabModelOrchestrator).isTabStateInitialized();
+
+        mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
+        verify(mArchivedTabModelOrchestrator, never()).acquireLease(anyInt());
+
+        setProfile(mProfile);
+        mActivity.finishNativeInitialization();
+        verify(mArchivedTabModelOrchestrator).acquireLease(LeaseReason.SEARCH_OVERLAY);
+        verify(mArchivedTabModelOrchestrator, never()).runOnTabStateInitialized(any());
+
+        mActivity.finish(TerminationReason.CUSTOM_BACK_ARROW, null);
+        verify(mArchivedTabsLease).destroy();
+    }
+
+    @Test
+    public void hubSearch_skipsNonHubOrIncognitoAndReleasesOnEndSessionOrFinish() {
+        setUpArchivedTabsOrchestrator(/* setProfile= */ true);
+        mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.SEARCH_WIDGET), false);
+        doReturn(true).when(mProfile).isOffTheRecord();
+        mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
+        verify(mArchivedTabModelOrchestrator, never()).acquireLease(anyInt());
+
+        doReturn(false).when(mProfile).isOffTheRecord();
+        mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
+        mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.SEARCH_WIDGET), true);
+        verify(mInitObserver).destroy();
+        verify(mArchivedTabsLease).destroy();
+
+        mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), true);
+        mActivity.finish(TerminationReason.CUSTOM_BACK_ARROW, null);
+        verify(mInitObserver, times(2)).destroy();
+        verify(mArchivedTabsLease, times(2)).destroy();
+        mInitRunnableCaptor.getValue().run();
+        verify(mLocationBarCoordinator, never()).refreshAutocomplete();
+    }
+
+    private void setUpArchivedTabsOrchestrator(boolean setProfile) {
+        lenient().doReturn(false).when(mProfile).isOffTheRecord();
+        lenient()
+                .doReturn(mArchivedTabsLease)
+                .when(mArchivedTabModelOrchestrator)
+                .acquireLease(LeaseReason.SEARCH_OVERLAY);
+        lenient().doReturn(false).when(mArchivedTabModelOrchestrator).isTabStateInitialized();
+        lenient()
+                .doReturn(mInitObserver)
+                .when(mArchivedTabModelOrchestrator)
+                .runOnTabStateInitialized(mInitRunnableCaptor.capture());
+        ArchivedTabModelOrchestrator.setInstanceForTesting(mArchivedTabModelOrchestrator);
+        if (setProfile) {
+            setProfile(mProfile);
+        }
     }
 }

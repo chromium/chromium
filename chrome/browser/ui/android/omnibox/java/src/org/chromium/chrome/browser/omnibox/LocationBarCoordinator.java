@@ -878,6 +878,13 @@ public class LocationBarCoordinator
         }
     }
 
+    /**
+     * Re-evaluates autocomplete suggestions for the current input state, including zero-suggest.
+     */
+    public void refreshAutocomplete() {
+        mAutocompleteCoordinator.onInputChanged();
+    }
+
     @Override
     public void setKeyboardVisibility(boolean shouldShow) {
         mUrlCoordinator.setKeyboardVisibility(shouldShow);
