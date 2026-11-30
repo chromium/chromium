@@ -7,7 +7,7 @@
 
 #include <memory>
 
-#include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/supports_user_data.h"
 #include "base/uuid.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -38,9 +38,6 @@ class ProtoDatabaseProvider;
 namespace web {
 class CertificatePolicyCache;
 class NetworkContextOwner;
-class URLDataManagerIOS;
-class URLDataManagerIOSBackend;
-class URLRequestChromeJob;
 
 // This class holds the context needed for a browsing session.
 // It lives on the UI thread. All these methods must only be called on the UI
@@ -106,15 +103,6 @@ class BrowserState : public base::SupportsUserData {
   BrowserState();
 
  private:
-  friend class URLDataManagerIOS;
-  friend class URLRequestChromeJob;
-
-  // Returns the URLDataManagerIOSBackend instance associated with this
-  // BrowserState, creating it if necessary. Should only be called on the IO
-  // thread.
-  // Not intended for usage outside of //web.
-  URLDataManagerIOSBackend* GetURLDataManagerIOSBackendOnIOThread();
-
   void CreateNetworkContextIfNecessary();
 
   mojo::Remote<network::mojom::URLLoaderFactory> url_loader_factory_;
@@ -128,11 +116,6 @@ class BrowserState : public base::SupportsUserData {
   // Owns the network::NetworkContext that backs `url_loader_factory_`. Created
   // on the UI thread, destroyed on the IO thread.
   std::unique_ptr<NetworkContextOwner> network_context_owner_;
-
-  // The URLDataManagerIOSBackend instance associated with this BrowserState.
-  // Created and destroyed on the IO thread, and should be accessed only from
-  // the IO thread.
-  raw_ptr<URLDataManagerIOSBackend> url_data_manager_ios_backend_;
 };
 
 }  // namespace web

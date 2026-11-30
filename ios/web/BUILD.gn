@@ -521,17 +521,20 @@ source_set("ios_web_webui_unittests") {
     "//ios/web/test/fakes",
     "//ios/web/web_state:web_state_impl_header",
     "//ios/web/webui",
+    "//net",
     "//net:test_support",
     "//services/network:test_support",
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
     "//ui/base:test_support",
+    "//url",
   ]
 
   sources = [
     "webui/crw_web_ui_scheme_handler_unittest.mm",
     "webui/mojo_facade_unittest.mm",
+    "webui/url_data_manager_ios_backend_unittest.mm",
     "webui/url_fetcher_block_adapter_unittest.mm",
   ]
 }

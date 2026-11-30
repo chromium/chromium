@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
 #include "ios/web/public/webui/url_data_source_ios.h"
 #include "ios/web/webui/url_data_manager_ios.h"
@@ -28,7 +29,9 @@ class URLRequestChromeJob;
 
 // URLDataManagerIOSBackend is used internally by URLDataManagerIOS on
 // the IO thread. In most cases you can use the API in URLDataManagerIOS
-// and ignore this class. URLDataManagerIOSBackend is owned by BrowserState.
+// and ignore this class. URLDataManagerIOSBackend is owned by the
+// URLDataManagerIOS of a BrowserState, which creates and destroys it on the IO
+// thread.
 class URLDataManagerIOSBackend : public base::SupportsUserData::Data {
  public:
   typedef int RequestID;
@@ -41,7 +44,8 @@ class URLDataManagerIOSBackend : public base::SupportsUserData::Data {
   ~URLDataManagerIOSBackend() override;
 
   // Invoked to create the protocol handler for WebUI requests.
-  // `browser_state` must be non-null. Called on the UI thread.
+  // `browser_state` must be non-null. Called on the UI thread. The returned
+  // handler does not retain `browser_state` and can outlive it.
   static std::unique_ptr<net::URLRequestJobFactory::ProtocolHandler>
   CreateProtocolHandler(BrowserState* browser_state);
 
@@ -94,6 +98,8 @@ class URLDataManagerIOSBackend : public base::SupportsUserData::Data {
 
   // The ID we'll use for the next request we receive.
   RequestID next_request_id_;
+
+  base::WeakPtrFactory<URLDataManagerIOSBackend> weak_ptr_factory_{this};
 };
 
 }  // namespace web

@@ -95,8 +95,8 @@ class WebUIIOS {
 };
 
 // Creates a WebUI protocol handler for the embedder's app-specific URL scheme.
-// The returned `ProtocolHandler` retains `browser_state`, which must be
-// non-null and outlive the handler.
+// `browser_state` must be non-null. The returned `ProtocolHandler` does not
+// retain `browser_state` and can outlive it.
 std::unique_ptr<net::URLRequestJobFactory::ProtocolHandler>
 CreateWebUIProtocolHandler(BrowserState* browser_state);
 

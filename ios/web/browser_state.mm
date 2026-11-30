@@ -23,7 +23,6 @@
 #import "ios/web/security/certificate_policy_cache_impl.h"
 #import "ios/web/web_state/ui/wk_content_rule_list_provider.h"
 #import "ios/web/web_state/ui/wk_web_view_configuration_provider.h"
-#import "ios/web/webui/url_data_manager_ios_backend.h"
 #import "mojo/public/cpp/bindings/remote.h"
 #import "net/url_request/url_request_context_getter.h"
 #import "net/url_request/url_request_context_getter_observer.h"
@@ -69,7 +68,7 @@ scoped_refptr<CertificatePolicyCache> BrowserState::GetCertificatePolicyCache(
   return handle->policy_cache;
 }
 
-BrowserState::BrowserState() : url_data_manager_ios_backend_(nullptr) {
+BrowserState::BrowserState() {
   // (Refcounted)?BrowserStateKeyedServiceFactories needs to be able to convert
   // a base::SupportsUserData to a BrowserState. Moreover, since the factories
   // may be passed a content::BrowserContext instead of a BrowserState, attach
@@ -90,19 +89,6 @@ BrowserState::~BrowserState() {
   if (network_context_) {
     web::GetIOThreadTaskRunner({})->DeleteSoon(
         FROM_HERE, network_context_owner_.release());
-  }
-
-  // Delete the URLDataManagerIOSBackend instance on the IO thread if it has
-  // been created. Note that while this check can theoretically race with a
-  // call to `GetURLDataManagerIOSBackendOnIOThread()`, if any clients of this
-  // BrowserState are still accessing it on the IO thread at this point,
-  // they're going to have a bad time anyway.
-  if (url_data_manager_ios_backend_) {
-    bool posted = web::GetIOThreadTaskRunner({})->DeleteSoon(
-        FROM_HERE, url_data_manager_ios_backend_.get());
-    if (!posted) {
-      delete url_data_manager_ios_backend_;
-    }
   }
 }
 
@@ -161,15 +147,6 @@ BrowserState::GetSharedURLLoaderFactory() {
 const base::Uuid& BrowserState::GetWebKitStorageID() const {
   static const base::NoDestructor<base::Uuid> kInvalidUuid;
   return *kInvalidUuid;
-}
-
-URLDataManagerIOSBackend*
-BrowserState::GetURLDataManagerIOSBackendOnIOThread() {
-  DCHECK_CURRENTLY_ON(web::WebThread::IO);
-  if (!url_data_manager_ios_backend_) {
-    url_data_manager_ios_backend_ = new URLDataManagerIOSBackend();
-  }
-  return url_data_manager_ios_backend_;
 }
 
 void BrowserState::CreateNetworkContextIfNecessary() {

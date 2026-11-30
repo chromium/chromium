@@ -5,16 +5,19 @@
 #import "ios/web/webui/url_data_manager_ios_backend.h"
 
 #import <algorithm>
+#import <memory>
 #import <set>
+#import <utility>
 
 #import "base/command_line.h"
 #import "base/debug/alias.h"
 #import "base/functional/bind.h"
-#import "base/memory/raw_ptr.h"
+#import "base/functional/callback.h"
 #import "base/memory/ref_counted.h"
 #import "base/memory/ref_counted_memory.h"
 #import "base/memory/weak_ptr.h"
 #import "base/strings/string_util.h"
+#import "base/task/bind_post_task.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/task/single_thread_task_runner.h"
 #import "base/trace_event/trace_event.h"
@@ -23,6 +26,7 @@
 #import "ios/web/public/thread/web_thread.h"
 #import "ios/web/public/web_client.h"
 #import "ios/web/webui/shared_resources_data_source_ios.h"
+#import "ios/web/webui/url_data_manager_ios.h"
 #import "ios/web/webui/url_data_source_ios_impl.h"
 #import "ios/web/webui/web_ui_constants.h"
 #import "net/base/io_buffer.h"
@@ -172,9 +176,14 @@ class DataWithOffset {
 // calls back once the data is available.
 class URLRequestChromeJob : public net::URLRequestJob {
  public:
+  // Asynchronously gets the URLDataManagerIOSBackend. Can be run on any thread.
+  using BackendGetter =
+      base::OnceCallback<void(URLDataManagerIOS::BackendCallback)>;
+
+  // `backend_getter` is used to get the backend when the job starts.
   // `is_incognito` set when job is generated from an incognito profile.
   URLRequestChromeJob(net::URLRequest* request,
-                      BrowserState* browser_state,
+                      BackendGetter backend_getter,
                       bool is_incognito);
 
   URLRequestChromeJob(const URLRequestChromeJob&) = delete;
@@ -238,6 +247,10 @@ class URLRequestChromeJob : public net::URLRequestJob {
  private:
   friend class URLDataManagerIOSBackend;
 
+  // Called on the IO thread with the backend requested by Start(). `backend` is
+  // null if the BrowserState with which this job is associated was destroyed.
+  void GotBackend(URLDataManagerIOSBackend* backend);
+
   // Called asynchronously to notify of an error occuring while trying to start
   // the job.
   void NotifyStartErrorAsync();
@@ -279,18 +292,20 @@ class URLRequestChromeJob : public net::URLRequestJob {
   // True when job is generated from an incognito profile.
   const bool is_incognito_;
 
-  // The BrowserState with which this job is associated.
-  raw_ptr<BrowserState> browser_state_;
+  // Used to get the backend of the BrowserState with which this job is
+  // associated. The BrowserState itself lives on the UI thread and may be
+  // destroyed before this job, so it must not be accessed from here.
+  BackendGetter backend_getter_;
 
-  // The backend is owned by the BrowserState and always outlives us. It is
-  // obtained from the BrowserState on the IO thread.
-  raw_ptr<URLDataManagerIOSBackend> backend_;
+  // The backend lives on the IO thread, like this job, but it is destroyed
+  // along with the BrowserState, so this job may outlive it.
+  base::WeakPtr<URLDataManagerIOSBackend> backend_;
 
   base::WeakPtrFactory<URLRequestChromeJob> weak_factory_;
 };
 
 URLRequestChromeJob::URLRequestChromeJob(net::URLRequest* request,
-                                         BrowserState* browser_state,
+                                         BackendGetter backend_getter,
                                          bool is_incognito)
     : net::URLRequestJob(request),
       allow_caching_(true),
@@ -301,10 +316,9 @@ URLRequestChromeJob::URLRequestChromeJob(net::URLRequest* request,
       deny_xframe_options_(true),
       send_content_type_header_(false),
       is_incognito_(is_incognito),
-      browser_state_(browser_state),
-      backend_(nullptr),
+      backend_getter_(std::move(backend_getter)),
       weak_factory_(this) {
-  DCHECK(browser_state_);
+  CHECK(backend_getter_);
 }
 
 URLRequestChromeJob::~URLRequestChromeJob() {
@@ -321,13 +335,23 @@ void URLRequestChromeJob::Start() {
   if (!request_) {
     return;
   }
-  DCHECK(browser_state_);
 
-  // Obtain the URLDataManagerIOSBackend instance that is associated with
-  // `browser_state_`. Note that this *must* be done on the IO thread.
-  backend_ = browser_state_->GetURLDataManagerIOSBackendOnIOThread();
-  DCHECK(backend_);
+  // Obtain the URLDataManagerIOSBackend instance that is associated with the
+  // BrowserState. The backend is owned by an object living on the UI thread, so
+  // this is asynchronous: GotBackend() is called back on the IO thread.
+  std::move(backend_getter_)
+      .Run(base::BindOnce(&URLRequestChromeJob::GotBackend,
+                          weak_factory_.GetWeakPtr()));
+}
 
+void URLRequestChromeJob::GotBackend(URLDataManagerIOSBackend* backend) {
+  DCHECK_CURRENTLY_ON(WebThread::IO);
+  if (!backend) {
+    NotifyStartError(net::ERR_CONTEXT_SHUT_DOWN);
+    return;
+  }
+
+  backend_ = backend->weak_ptr_factory_.GetWeakPtr();
   if (!backend_->StartRequest(request_, this)) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&URLRequestChromeJob::NotifyStartErrorAsync,
@@ -478,11 +502,27 @@ void GetMimeTypeOnUI(URLDataSourceIOSImpl* source,
 
 namespace {
 
+// Gets the backend owned by `manager` and passes it to `callback` on the IO
+// thread. `manager` is null if its BrowserState was destroyed, in which case
+// `callback` is invoked with null. This should be called on the UI thread.
+void GetBackendOnUI(base::WeakPtr<URLDataManagerIOS> manager,
+                    URLDataManagerIOS::BackendCallback callback) {
+  DCHECK_CURRENTLY_ON(WebThread::UI);
+  if (manager) {
+    manager->GetBackend(std::move(callback));
+    return;
+  }
+  GetIOThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(std::move(callback), nullptr));
+}
+
 class WebUIProtocolHandler : public net::URLRequestJobFactory::ProtocolHandler {
  public:
+  // `manager` is the URLDataManagerIOS of the BrowserState.
   // `is_incognito` should be set for incognito profiles.
-  WebUIProtocolHandler(BrowserState* browser_state, bool is_incognito)
-      : browser_state_(browser_state), is_incognito_(is_incognito) {}
+  WebUIProtocolHandler(base::WeakPtr<URLDataManagerIOS> manager,
+                       bool is_incognito)
+      : manager_(std::move(manager)), is_incognito_(is_incognito) {}
 
   WebUIProtocolHandler(const WebUIProtocolHandler&) = delete;
   WebUIProtocolHandler& operator=(const WebUIProtocolHandler&) = delete;
@@ -492,9 +532,15 @@ class WebUIProtocolHandler : public net::URLRequestJobFactory::ProtocolHandler {
   std::unique_ptr<net::URLRequestJob> CreateJob(
       net::URLRequest* request) const override {
     DCHECK(request);
+    DCHECK_CURRENTLY_ON(WebThread::IO);
 
-    return std::make_unique<URLRequestChromeJob>(request, browser_state_,
-                                                 is_incognito_);
+    // `manager_` must be used on the UI thread, so the job gets the backend by
+    // posting a task to the UI thread.
+    return std::make_unique<URLRequestChromeJob>(
+        request,
+        base::BindPostTask(GetUIThreadTaskRunner({}),
+                           base::BindOnce(&GetBackendOnUI, manager_)),
+        is_incognito_);
   }
 
   bool IsSafeRedirectTarget(const GURL& location) const override {
@@ -502,7 +548,13 @@ class WebUIProtocolHandler : public net::URLRequestJobFactory::ProtocolHandler {
   }
 
  private:
-  raw_ptr<BrowserState, DanglingUntriaged> browser_state_;
+  // This handler is owned by the URLRequestContext of a BrowserState. It
+  // lives on the IO thread and is destroyed after the BrowserState, which
+  // lives on the UI thread. Thus it must not keep a pointer to the
+  // BrowserState, and instead keeps a weak pointer to the object owning the
+  // BrowserState's URLDataManagerIOSBackend. This object lives on the UI
+  // thread too, so the weak pointer must only be dereferenced there.
+  const base::WeakPtr<URLDataManagerIOS> manager_;
 
   // True when generated from an incognito profile.
   const bool is_incognito_;
@@ -530,7 +582,8 @@ std::unique_ptr<net::URLRequestJobFactory::ProtocolHandler>
 URLDataManagerIOSBackend::CreateProtocolHandler(BrowserState* browser_state) {
   DCHECK(browser_state);
   return std::make_unique<WebUIProtocolHandler>(
-      browser_state, browser_state->IsOffTheRecord());
+      URLDataManagerIOS::FromBrowserState(browser_state)->AsWeakPtr(),
+      browser_state->IsOffTheRecord());
 }
 
 void URLDataManagerIOSBackend::AddDataSource(URLDataSourceIOSImpl* source) {

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
@@ -33,16 +34,6 @@ base::Lock& GetDeleteLock() {
   return *delete_lock;
 }
 
-URLDataManagerIOS* GetFromBrowserState(BrowserState* browser_state) {
-  if (!browser_state->GetUserData(kURLDataManagerIOSKeyName)) {
-    browser_state->SetUserData(
-        kURLDataManagerIOSKeyName,
-        std::make_unique<URLDataManagerIOS>(browser_state));
-  }
-  return static_cast<URLDataManagerIOS*>(
-      browser_state->GetUserData(kURLDataManagerIOSKeyName));
-}
-
 }  // namespace
 
 // static
@@ -50,24 +41,46 @@ URLDataManagerIOS::URLDataSources* URLDataManagerIOS::data_sources_ = NULL;
 
 // static
 void URLDataManagerIOS::AddDataSourceOnIOThread(
-    BrowserState* browser_state,
-    scoped_refptr<URLDataSourceIOSImpl> data_source) {
+    scoped_refptr<URLDataSourceIOSImpl> data_source,
+    URLDataManagerIOSBackend* backend) {
   DCHECK_CURRENTLY_ON(web::WebThread::IO);
-  browser_state->GetURLDataManagerIOSBackendOnIOThread()->AddDataSource(
-      data_source.get());
+  backend->AddDataSource(data_source.get());
 }
 
-URLDataManagerIOS::URLDataManagerIOS(BrowserState* browser_state)
-    : browser_state_(browser_state) {}
+URLDataManagerIOS::URLDataManagerIOS() = default;
 
-URLDataManagerIOS::~URLDataManagerIOS() {}
+URLDataManagerIOS::~URLDataManagerIOS() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+}
+
+// static
+URLDataManagerIOS* URLDataManagerIOS::FromBrowserState(
+    BrowserState* browser_state) {
+  if (!browser_state->GetUserData(kURLDataManagerIOSKeyName)) {
+    browser_state->SetUserData(kURLDataManagerIOSKeyName,
+                               std::make_unique<URLDataManagerIOS>());
+  }
+  return static_cast<URLDataManagerIOS*>(
+      browser_state->GetUserData(kURLDataManagerIOSKeyName));
+}
+
+base::WeakPtr<URLDataManagerIOS> URLDataManagerIOS::AsWeakPtr() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return weak_ptr_factory_.GetWeakPtr();
+}
+
+void URLDataManagerIOS::GetBackend(BackendCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!backend_) {
+    backend_.emplace(web::GetIOThreadTaskRunner({}));
+  }
+  backend_.PostTaskWithThisObject(std::move(callback));
+}
 
 void URLDataManagerIOS::AddDataSource(URLDataSourceIOSImpl* source) {
-  DCHECK_CURRENTLY_ON(web::WebThread::UI);
-  web::GetIOThreadTaskRunner({})->PostTask(
-      FROM_HERE,
-      base::BindOnce(&AddDataSourceOnIOThread, base::Unretained(browser_state_),
-                     base::WrapRefCounted(source)));
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  GetBackend(base::BindOnce(&URLDataManagerIOS::AddDataSourceOnIOThread,
+                            base::WrapRefCounted(source)));
 }
 
 // static
@@ -117,7 +130,7 @@ void URLDataManagerIOS::DeleteDataSource(
 // static
 void URLDataManagerIOS::AddDataSource(BrowserState* browser_state,
                                       URLDataSourceIOS* source) {
-  GetFromBrowserState(browser_state)
+  FromBrowserState(browser_state)
       ->AddDataSource(new URLDataSourceIOSImpl(source->GetSource(), source));
 }
 
@@ -125,7 +138,7 @@ void URLDataManagerIOS::AddDataSource(BrowserState* browser_state,
 void URLDataManagerIOS::AddWebUIIOSDataSource(BrowserState* browser_state,
                                               WebUIIOSDataSource* source) {
   WebUIIOSDataSourceImpl* impl = static_cast<WebUIIOSDataSourceImpl*>(source);
-  GetFromBrowserState(browser_state)->AddDataSource(impl);
+  FromBrowserState(browser_state)->AddDataSource(impl);
 }
 
 // static
