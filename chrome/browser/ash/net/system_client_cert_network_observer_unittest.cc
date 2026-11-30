@@ -15,9 +15,12 @@
 #include <utility>
 #include <vector>
 
+#include "ash/constants/ash_pref_names.h"
 #include "base/byte_size.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/json/json_reader.h"
 #include "base/notreached.h"
 #include "base/observer_list.h"
 #include "base/test/bind.h"
@@ -26,11 +29,6 @@
 #include "chromeos/ash/components/network/policy_certificate_provider.h"
 #include "chromeos/components/onc/certificate_scope.h"
 #include "components/account_id/account_id.h"
-#include "components/policy/core/common/mock_configuration_policy_provider.h"
-#include "components/policy/core/common/policy_map.h"
-#include "components/policy/core/common/policy_service_impl.h"
-#include "components/policy/core/common/policy_types.h"
-#include "components/policy/policy_constants.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/session_manager/test/user_session_test_environment.h"
@@ -54,7 +52,6 @@
 #include "net/test/cert_test_util.h"
 #include "net/test/test_data_directory.h"
 #include "services/network/public/mojom/url_loader_network_service_observer.mojom.h"
-#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/boringssl/src/include/openssl/ssl.h"
 #include "url/gurl.h"
@@ -274,15 +271,10 @@ class SystemClientCertNetworkObserverTest : public testing::Test {
   void SetUp() override {
     ash::test::UserSessionTestEnvironment::RegisterLocalStatePrefs(
         local_state_.registry());
+    SystemClientCertNetworkObserver::RegisterLocalStatePrefs(
+        local_state_.registry());
     session_env_ =
         std::make_unique<ash::test::UserSessionTestEnvironment>(&local_state_);
-
-    policy_provider_.SetDefaultReturns(
-        /*is_initialization_complete_return=*/true,
-        /*is_first_policy_load_complete_return=*/true);
-    policy_provider_.Init();
-    policy_service_ = std::make_unique<policy::PolicyServiceImpl>(
-        policy::PolicyServiceImpl::Providers{&policy_provider_});
     policy_cert_provider_ = std::make_unique<FakePolicyCertificateProvider>();
 
     client_cert_ = net::FakeClientCertIdentity::CreateFromCertAndKeyFiles(
@@ -295,7 +287,7 @@ class SystemClientCertNetworkObserverTest : public testing::Test {
   std::unique_ptr<SystemClientCertNetworkObserver> CreateObserver() {
     return std::make_unique<SystemClientCertNetworkObserver>(
         session_manager::SessionManager::Get(),
-        user_manager::UserManager::Get(), policy_service_.get(),
+        user_manager::UserManager::Get(), &local_state_,
         policy_cert_provider_.get(),
         base::BindRepeating(&SystemClientCertNetworkObserverTest::OnCacheFlush,
                             base::Unretained(this)),
@@ -312,22 +304,20 @@ class SystemClientCertNetworkObserverTest : public testing::Test {
     observer_.reset();
     custom_store_factory_.Reset();
     policy_cert_provider_.reset();
-    policy_service_.reset();
-    policy_provider_.Shutdown();
     session_env_.reset();
   }
 
   void SetPolicyRules(std::vector<std::string> rules) {
     base::ListValue list;
-    for (auto& rule : rules) {
-      list.Append(std::move(rule));
+    for (const auto& rule : rules) {
+      std::optional<base::DictValue> dict =
+          base::JSONReader::ReadDict(rule, base::JSON_ALLOW_TRAILING_COMMAS);
+      CHECK(dict.has_value());
+      list.Append(std::move(*dict));
     }
-    policy::PolicyMap policies;
-    policies.Set(policy::key::kDeviceLoginScreenAutoSelectCertificateForUrls,
-                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
-                 policy::POLICY_SOURCE_CLOUD, base::Value(std::move(list)),
-                 nullptr);
-    policy_provider_.UpdateChromePolicy(policies);
+    local_state_.SetList(
+        prefs::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls,
+        std::move(list));
   }
 
   scoped_refptr<net::SSLCertRequestInfo> CreateCertRequest(
@@ -369,8 +359,6 @@ class SystemClientCertNetworkObserverTest : public testing::Test {
   content::BrowserTaskEnvironment task_environment_;
   TestingPrefServiceSimple local_state_;
   std::unique_ptr<ash::test::UserSessionTestEnvironment> session_env_;
-  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
-  std::unique_ptr<policy::PolicyServiceImpl> policy_service_;
   std::unique_ptr<FakePolicyCertificateProvider> policy_cert_provider_;
   std::unique_ptr<net::FakeClientCertIdentity> client_cert_;
   net::CertificateList last_device_onc_certs_;
@@ -387,11 +375,12 @@ TEST_F(SystemClientCertNetworkObserverTest, CancelsWhenPolicyUnsetOrEmpty) {
   EXPECT_EQ(TestClientCertificateResponder::Outcome::kCancelRequest,
             RequestCert());
 
-  // Setting a matching rule and then clearing the policy map cancels again.
+  // Setting a matching rule and then clearing the pref cancels again.
   SetPolicyRules({kMatchingRule});
   EXPECT_EQ(TestClientCertificateResponder::Outcome::kContinueWithCertificate,
             RequestCert());
-  policy_provider_.UpdateChromePolicy(policy::PolicyMap());
+  local_state_.ClearPref(
+      prefs::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls);
   EXPECT_EQ(TestClientCertificateResponder::Outcome::kCancelRequest,
             RequestCert());
 }
@@ -795,8 +784,7 @@ TEST_F(SystemClientCertNetworkObserverTest,
   net::CertificateList captured_certs;
   SystemClientCertNetworkObserver local_observer(
       session_manager::SessionManager::Get(), user_manager::UserManager::Get(),
-      policy_service_.get(), local_provider.get(), base::DoNothing(),
-      base::DoNothing(),
+      &local_state_, local_provider.get(), base::DoNothing(), base::DoNothing(),
       base::BindLambdaForTesting([&](net::CertificateList certs_from_provider)
                                      -> std::unique_ptr<net::ClientCertStore> {
         captured_certs = std::move(certs_from_provider);
@@ -863,7 +851,7 @@ TEST_F(SystemClientCertNetworkObserverTest,
       data_use_future;
   SystemClientCertNetworkObserver observer_with_data_use_cb(
       session_manager::SessionManager::Get(), user_manager::UserManager::Get(),
-      policy_service_.get(), policy_cert_provider_.get(), base::DoNothing(),
+      &local_state_, policy_cert_provider_.get(), base::DoNothing(),
       data_use_future.GetRepeatingCallback(), FakeStoreFactory());
   observer_with_data_use_cb.OnDataUseUpdate(
       /*network_traffic_annotation_id_hash=*/123, base::ByteSize(456),

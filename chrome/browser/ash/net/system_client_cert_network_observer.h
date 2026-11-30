@@ -23,6 +23,7 @@
 #include "base/values.h"
 #include "chromeos/ash/components/network/policy_certificate_provider.h"
 #include "components/content_settings/core/browser/content_settings_origin_value_map.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/user_manager/user_manager.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -45,19 +46,17 @@ class SSLPrivateKey;
 class X509Certificate;
 }  // namespace net
 
-namespace policy {
-class PolicyChangeRegistrar;
-class PolicyService;
-}  // namespace policy
+class PrefRegistrySimple;
+class PrefService;
 
 namespace ash {
 
 // Network service observer for the System NetworkContext on ChromeOS.
 // Handles client certificate requests using device-wide Kcer certificates and
-// the `DeviceLoginScreenAutoSelectCertificateForUrls` policy when allowed by
-// session state (login screen/OOBE and affiliated user sessions), and provides
-// default responses matching `content::NetworkServiceClient` for all other
-// observer calls.
+// the `DeviceSystemNetworkRequestsAutoSelectCertificateForUrls` policy when
+// allowed by session state (login screen/OOBE and affiliated user sessions),
+// and provides default responses matching `content::NetworkServiceClient` for
+// all other observer calls.
 //
 // This class must be created, used, and destroyed on the UI thread.
 //
@@ -82,12 +81,14 @@ class SystemClientCertNetworkObserver
       base::RepeatingCallback<std::unique_ptr<net::ClientCertStore>(
           net::CertificateList device_onc_certs)>;
 
+  static void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
+
   static ClientCertStoreFactory CreateDefaultClientCertStoreFactory();
 
   SystemClientCertNetworkObserver(
       session_manager::SessionManager* session_manager,
       user_manager::UserManager* user_manager,
-      policy::PolicyService* device_policy_service,
+      PrefService* local_state,
       PolicyCertificateProvider* device_policy_cert_provider,
       base::RepeatingClosure flush_client_cert_cache_callback,
       DataUseCallback data_use_callback,
@@ -171,8 +172,7 @@ class SystemClientCertNetworkObserver
   bool IsAllowedBySessionState() const;
   void UpdateSessionAllowedState();
   void InvalidateAndFlushClientCertCache();
-  void OnAutoSelectCertificatePatternsChanged(const base::Value* previous,
-                                              const base::Value* current);
+  void OnAutoSelectCertificatePatternsChanged();
 
   base::ListValue GetAutoSelectionFilters(const GURL& requesting_url) const;
 
@@ -194,15 +194,16 @@ class SystemClientCertNetworkObserver
 
   const raw_ref<session_manager::SessionManager> session_manager_;
   const raw_ref<user_manager::UserManager> user_manager_;
+  const raw_ref<PrefService> local_state_;
   base::RepeatingClosure flush_client_cert_cache_callback_;
   DataUseCallback data_use_callback_;
   ClientCertStoreFactory client_cert_store_factory_
       GUARDED_BY_CONTEXT(sequence_checker_);
-  std::unique_ptr<policy::PolicyChangeRegistrar> policy_change_registrar_
+  PrefChangeRegistrar pref_change_registrar_
       GUARDED_BY_CONTEXT(sequence_checker_);
   // Accessed exclusively on `sequence_checker_`. Callers still acquire
   // `policy_value_map_.GetLock()` (uncontended) to satisfy `OriginValueMap` and
-  // `PolicyProvider::PopulateAutoSelectCertificateSettings`
+  // `PolicyProvider::PopulateAutoSelectCertificateSettingsFromDicts()`
   // `EXCLUSIVE_LOCKS_REQUIRED` annotations.
   content_settings::OriginValueMap policy_value_map_
       GUARDED_BY_CONTEXT(sequence_checker_);

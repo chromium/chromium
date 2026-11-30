@@ -13,6 +13,7 @@
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_login_pref_names.h"
+#include "ash/constants/ash_pref_names.h"
 #include "ash/constants/ash_switches.h"
 #include "ash/public/cpp/login_screen_test_api.h"
 #include "ash/shell.h"
@@ -1638,6 +1639,30 @@ class WebviewClientCertsLoginTestBase : public WebviewLoginTest {
               pref_changed_future.Take());
   }
 
+  // Sets up the DeviceSystemNetworkRequestsAutoSelectCertificateForUrls policy.
+  void SetSystemAutoSelectCertificatePatterns(
+      const std::vector<std::string>& autoselect_patterns) {
+    em::ChromeDeviceSettingsProto& proto(device_policy_builder_.payload());
+    proto.mutable_devicesystemnetworkrequestsautoselectcertificateforurls()
+        ->set_value("[" + base::JoinString(autoselect_patterns, ",") + "]");
+
+    device_policy_builder_.Build();
+
+    FakeSessionManagerClient::Get()->set_device_policy(
+        device_policy_builder_.GetBlob());
+    PrefChangeRegistrar registrar;
+    base::test::TestFuture<const char*> pref_changed_future;
+    registrar.Init(g_browser_process->local_state());
+    registrar.Add(
+        prefs::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls,
+        base::BindRepeating(
+            pref_changed_future.GetRepeatingCallback(),
+            prefs::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls));
+    FakeSessionManagerClient::Get()->OnPropertyChangeComplete(true);
+    EXPECT_EQ(prefs::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls,
+              pref_changed_future.Take());
+  }
+
   // Adds the certificate from `authority_file_path` (PEM) as untrusted
   // authority in device OpenNetworkConfiguration policy.
   void SetIntermediateAuthorityInDeviceOncPolicy(
@@ -1921,7 +1946,8 @@ class WebviewSystemClientCertsDisabledLoginTest
 
 // Tests that SystemNetworkContext does not present device client certificates
 // when `kLoginScreenProxyClientCertAuth` is disabled, even if a matching
-// certificate and `DeviceLoginScreenAutoSelectCertificateForUrls` rule exist.
+// certificate and `DeviceSystemNetworkRequestsAutoSelectCertificateForUrls`
+// rule exist.
 IN_PROC_BROWSER_TEST_F(WebviewSystemClientCertsDisabledLoginTest,
                        SystemNetworkContextClientCertNotSentWhenDisabled) {
   ASSERT_NO_FATAL_FAILURE(SetUpClientCertsInSystemSlot({kClientCert1Name}));
@@ -1929,7 +1955,7 @@ IN_PROC_BROWSER_TEST_F(WebviewSystemClientCertsDisabledLoginTest,
   server_config.client_cert_type = net::SSLServerConfig::OPTIONAL_CLIENT_CERT;
   ASSERT_NO_FATAL_FAILURE(StartHttpsServer(server_config));
 
-  SetAutoSelectCertificatePatterns(
+  SetSystemAutoSelectCertificatePatterns(
       {R"({"pattern": "*", "filter": {"ISSUER": {"CN": "B CA"}}})"});
 
   EXPECT_FALSE(RequestClientCertTestPageViaSystemNetworkContext().has_value());
@@ -1946,22 +1972,26 @@ IN_PROC_BROWSER_TEST_F(
   server_config.client_cert_type = net::SSLServerConfig::OPTIONAL_CLIENT_CERT;
   ASSERT_NO_FATAL_FAILURE(StartHttpsServer(server_config));
 
-  // Without `DeviceLoginScreenAutoSelectCertificateForUrls`, client certificate
-  // requests on SystemNetworkContext are cancelled.
+  // Without `DeviceSystemNetworkRequestsAutoSelectCertificateForUrls`
+  // (including when only `DeviceLoginScreenAutoSelectCertificateForUrls` is
+  // set), client certificate requests on SystemNetworkContext are cancelled.
+  EXPECT_FALSE(RequestClientCertTestPageViaSystemNetworkContext().has_value());
+  SetAutoSelectCertificatePatterns(
+      {R"({"pattern": "*", "filter": {"ISSUER": {"CN": "B CA"}}})"});
   EXPECT_FALSE(RequestClientCertTestPageViaSystemNetworkContext().has_value());
 
   // With a non-matching URL pattern or non-matching certificate filter, client
   // certificate requests are cancelled.
-  SetAutoSelectCertificatePatterns(
+  SetSystemAutoSelectCertificatePatterns(
       {R"({"pattern": "https://other.example.com", "filter": {"ISSUER": {"CN": "B CA"}}})"});
   EXPECT_FALSE(RequestClientCertTestPageViaSystemNetworkContext().has_value());
-  SetAutoSelectCertificatePatterns(
+  SetSystemAutoSelectCertificatePatterns(
       {R"({"pattern": "*", "filter": {"ISSUER": {"CN": "Other CA"}}})"});
   EXPECT_FALSE(RequestClientCertTestPageViaSystemNetworkContext().has_value());
 
   const std::vector<std::string> autoselect_patterns = {
       R"({"pattern": "*", "filter": {"ISSUER": {"CN": "B CA"}}})"};
-  SetAutoSelectCertificatePatterns(autoselect_patterns);
+  SetSystemAutoSelectCertificatePatterns(autoselect_patterns);
 
   // On the login screen, SystemNetworkContext presents the auto-selected
   // device certificate.
@@ -1992,7 +2022,7 @@ IN_PROC_BROWSER_TEST_F(WebviewSystemClientCertsLoginTest,
 
   const std::vector<std::string> autoselect_patterns = {
       R"({"pattern": "*", "filter": {"ISSUER": {"CN": "B CA"}}})"};
-  SetAutoSelectCertificatePatterns(autoselect_patterns);
+  SetSystemAutoSelectCertificatePatterns(autoselect_patterns);
 
   login_manager_mixin_.LoginWithDefaultContext(test_user_);
   EXPECT_FALSE(RequestClientCertTestPageViaSystemNetworkContext().has_value());
@@ -2010,7 +2040,7 @@ IN_PROC_BROWSER_TEST_F(WebviewSystemClientCertsLoginTest,
   // Dynamically clearing the auto-select policy flushes cached client certs
   // and pooled sockets, blocking subsequent requests even in an affiliated
   // session.
-  SetAutoSelectCertificatePatterns({});
+  SetSystemAutoSelectCertificatePatterns({});
   EXPECT_FALSE(RequestClientCertTestPageViaSystemNetworkContext().has_value());
 }
 
@@ -2057,7 +2087,7 @@ IN_PROC_BROWSER_TEST_F(WebviewSystemClientCertsLoginTest,
   // the HTTPS proxy handshake fails and never reaches the origin.
   EXPECT_FALSE(RequestClientCertTestPageViaSystemNetworkContext(kOriginHostname)
                    .has_value());
-  SetAutoSelectCertificatePatterns(
+  SetSystemAutoSelectCertificatePatterns(
       {R"({"pattern": "https://other.example.com", "filter": {"ISSUER": {"CN": "B CA"}}})"});
   EXPECT_FALSE(RequestClientCertTestPageViaSystemNetworkContext(kOriginHostname)
                    .has_value());
@@ -2065,7 +2095,7 @@ IN_PROC_BROWSER_TEST_F(WebviewSystemClientCertsLoginTest,
   // With a rule matching the HTTPS proxy host, the request tunnels through the
   // mTLS proxy and reaches the origin without leaking the client certificate to
   // the inner origin TLS handshake.
-  SetAutoSelectCertificatePatterns(
+  SetSystemAutoSelectCertificatePatterns(
       {R"({"pattern": "https://127.0.0.1", "filter": {"ISSUER": {"CN": "B CA"}}})"});
   std::optional<net::SSLInfo> origin_ssl_info =
       RequestClientCertTestPageViaSystemNetworkContext(kOriginHostname);
@@ -2095,7 +2125,7 @@ IN_PROC_BROWSER_TEST_F(
       DistinguishedNameToString(kClientRootCaDistinguishedName)};
   ASSERT_NO_FATAL_FAILURE(StartHttpsServer(server_config));
 
-  SetAutoSelectCertificatePatterns(
+  SetSystemAutoSelectCertificatePatterns(
       {R"({"pattern": "*", "filter": {"ISSUER": {"CN": "B CA"}}})"});
 
   // Without `client_1_ca` configured via device ONC policy, `client_1` cannot

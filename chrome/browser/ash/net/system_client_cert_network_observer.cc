@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "ash/constants/ash_pref_names.h"
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
@@ -20,10 +21,8 @@
 #include "components/certificate_matching/auto_select_certificates.h"
 #include "components/content_settings/core/browser/content_settings_policy_provider.h"
 #include "components/content_settings/core/common/content_settings_types.h"
-#include "components/policy/core/common/policy_map.h"
-#include "components/policy/core/common/policy_namespace.h"
-#include "components/policy/core/common/policy_service.h"
-#include "components/policy/policy_constants.h"
+#include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/pref_service.h"
 #include "components/session_manager/core/session.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_type.h"
@@ -41,17 +40,6 @@
 namespace ash {
 
 namespace {
-
-const base::ListValue* GetAutoSelectCertificateRules(
-    const policy::PolicyService& device_policy_service) {
-  const base::Value* value =
-      device_policy_service
-          .GetPolicies(policy::PolicyNamespace(policy::POLICY_DOMAIN_CHROME,
-                                               std::string()))
-          .GetValue(policy::key::kDeviceLoginScreenAutoSelectCertificateForUrls,
-                    base::Value::Type::LIST);
-  return value ? &value->GetList() : nullptr;
-}
 
 // Counterpart to
 // `ProfileNetworkContextService::CreateClientCertIssuerSourcesWithDBCerts` in
@@ -136,6 +124,13 @@ class SSLPrivateKeyWrapper : public network::mojom::SSLPrivateKey {
 }  // namespace
 
 // static
+void SystemClientCertNetworkObserver::RegisterLocalStatePrefs(
+    PrefRegistrySimple* registry) {
+  registry->RegisterListPref(
+      prefs::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls);
+}
+
+// static
 SystemClientCertNetworkObserver::ClientCertStoreFactory
 SystemClientCertNetworkObserver::CreateDefaultClientCertStoreFactory() {
   return base::BindRepeating(&CreateDefaultClientCertStore);
@@ -144,37 +139,38 @@ SystemClientCertNetworkObserver::CreateDefaultClientCertStoreFactory() {
 SystemClientCertNetworkObserver::SystemClientCertNetworkObserver(
     session_manager::SessionManager* session_manager,
     user_manager::UserManager* user_manager,
-    policy::PolicyService* device_policy_service,
+    PrefService* local_state,
     PolicyCertificateProvider* device_policy_cert_provider,
     base::RepeatingClosure flush_client_cert_cache_callback,
     DataUseCallback data_use_callback,
     ClientCertStoreFactory client_cert_store_factory)
     : session_manager_(CHECK_DEREF(session_manager)),
       user_manager_(CHECK_DEREF(user_manager)),
+      local_state_(CHECK_DEREF(local_state)),
       flush_client_cert_cache_callback_(
           std::move(flush_client_cert_cache_callback)),
       data_use_callback_(std::move(data_use_callback)),
       client_cert_store_factory_(std::move(client_cert_store_factory)),
       was_allowed_by_session_state_(IsAllowedBySessionState()) {
-  CHECK(device_policy_service);
   CHECK(device_policy_cert_provider);
   CHECK(flush_client_cert_cache_callback_);
   CHECK(data_use_callback_);
   CHECK(client_cert_store_factory_);
 
-  policy_change_registrar_ = std::make_unique<policy::PolicyChangeRegistrar>(
-      device_policy_service,
-      policy::PolicyNamespace(policy::POLICY_DOMAIN_CHROME, std::string()));
-  policy_change_registrar_->Observe(
-      policy::key::kDeviceLoginScreenAutoSelectCertificateForUrls,
+  pref_change_registrar_.Init(&local_state_.get());
+  pref_change_registrar_.Add(
+      prefs::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls,
       base::BindRepeating(&SystemClientCertNetworkObserver::
                               OnAutoSelectCertificatePatternsChanged,
                           base::Unretained(this)));
-  if (const base::ListValue* rules =
-          GetAutoSelectCertificateRules(*device_policy_service)) {
+  {
     base::AutoLock auto_lock(policy_value_map_.GetLock());
-    content_settings::PolicyProvider::PopulateAutoSelectCertificateSettings(
-        *rules, policy_value_map_);
+    content_settings::PolicyProvider::
+        PopulateAutoSelectCertificateSettingsFromDicts(
+            local_state_->GetList(
+                prefs::
+                    kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls),
+            policy_value_map_);
   }
 
   user_manager_observation_.Observe(&user_manager_.get());
@@ -403,18 +399,18 @@ void SystemClientCertNetworkObserver::InvalidateAndFlushClientCertCache() {
   flush_client_cert_cache_callback_.Run();
 }
 
-void SystemClientCertNetworkObserver::OnAutoSelectCertificatePatternsChanged(
-    const base::Value* previous,
-    const base::Value* current) {
+void SystemClientCertNetworkObserver::OnAutoSelectCertificatePatternsChanged() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   {
     base::AutoLock auto_lock(policy_value_map_.GetLock());
     policy_value_map_.DeleteValues(
         ContentSettingsType::AUTO_SELECT_CERTIFICATE);
-    if (current && current->is_list()) {
-      content_settings::PolicyProvider::PopulateAutoSelectCertificateSettings(
-          current->GetList(), policy_value_map_);
-    }
+    content_settings::PolicyProvider::
+        PopulateAutoSelectCertificateSettingsFromDicts(
+            local_state_->GetList(
+                prefs::
+                    kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls),
+            policy_value_map_);
   }
   InvalidateAndFlushClientCertCache();
 }

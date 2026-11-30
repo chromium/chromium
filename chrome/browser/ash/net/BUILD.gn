@@ -41,6 +41,7 @@ static_library("net") {
   ]
 
   deps = [
+    "//ash/constants",
     "//ash/public/cpp",
     "//base",
     "//chrome/browser/ash/app_list/arc",

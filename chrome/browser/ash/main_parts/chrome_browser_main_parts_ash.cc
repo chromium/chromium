@@ -1014,7 +1014,7 @@ void ChromeBrowserMainPartsAsh::PreProfileInit() {
     system_client_cert_observer_ = std::make_unique<
         SystemClientCertNetworkObserver>(
         session_manager::SessionManager::Get(),
-        user_manager::UserManager::Get(), g_browser_process->policy_service(),
+        user_manager::UserManager::Get(), g_browser_process->local_state(),
         g_browser_process->platform_part()
             ->browser_policy_connector_ash()
             ->GetDevicePolicyCertificateProvider(),
