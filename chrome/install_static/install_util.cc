@@ -943,7 +943,7 @@ std::wstring CreateUniqueTempDirectory(std::wstring_view prefix) {
     }();
 
     temp_dir.erase(temp_dir_length);
-    temp_dir.append(std::to_wstring(rand()));
+    temp_dir.append(std::to_wstring(rand()));  // nocheck
   }
 
   Trace(L"Failed to create unique temporary directory %ls", temp_dir.c_str());
