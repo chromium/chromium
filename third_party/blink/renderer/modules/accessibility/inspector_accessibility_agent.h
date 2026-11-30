@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_ACCESSIBILITY_INSPECTOR_ACCESSIBILITY_AGENT_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_ACCESSIBILITY_INSPECTOR_ACCESSIBILITY_AGENT_H_
 
+#include "base/time/time.h"
 #include "third_party/blink/renderer/core/accessibility/ax_context.h"
 #include "third_party/blink/renderer/core/inspector/inspector_base_agent.h"
 #include "third_party/blink/renderer/core/inspector/protocol/accessibility.h"
@@ -169,7 +170,7 @@ class MODULES_EXPORT InspectorAccessibilityAgent
               Member<GCedHeapHashSet<WeakMember<AXObject>>>>
       dirty_nodes_;
   // Time when every document was synced.
-  HeapHashMap<WeakMember<Document>, base::Time> last_sync_times_;
+  HeapHashMap<WeakMember<Document>, base::TimeTicks> last_sync_times_;
   // The agent needs to keep AXContext because it enables caching of a11y nodes.
   HeapHashMap<WeakMember<Document>, std::unique_ptr<AXContext>>
       document_to_context_map_;

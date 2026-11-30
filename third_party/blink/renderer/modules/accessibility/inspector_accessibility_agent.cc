@@ -534,17 +534,21 @@ void InspectorAccessibilityAgent::AXReadyCallback(Document& document) {
 }
 
 void InspectorAccessibilityAgent::ProcessPendingDirtyNodes(Document& document) {
-  auto now = base::Time::Now();
-
-  if (!last_sync_times_.Contains(&document))
-    last_sync_times_.insert(&document, now);
-  else if (now - last_sync_times_.at(&document) < kNodeSyncThrottlePeriod)
+  if (!dirty_nodes_.Contains(&document)) {
     return;
-  else
-    last_sync_times_.at(&document) = now;
+  }
 
-  if (!dirty_nodes_.Contains(&document))
+  auto now = base::TimeTicks::Now();
+  auto it = last_sync_times_.find(&document);
+  if (it != last_sync_times_.end() &&
+      now - it->value < kNodeSyncThrottlePeriod) {
+    // Re-arm the visual update timer so pending dirty nodes still flush after
+    // the throttle window if the previous one-shot timer just expired.
+    ScheduleAXChangeNotification(&document);
     return;
+  }
+  last_sync_times_.Set(&document, now);
+
   // Sometimes, computing properties for an object while serializing will
   // mark other objects dirty. This makes us re-enter this function.
   // To make this benign, we use a copy of dirty_nodes_ when iterating.
