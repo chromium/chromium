@@ -3,7 +3,10 @@
 // found in the LICENSE file.
 
 #include "third_party/blink/renderer/core/display_lock/display_lock_context.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/html/html_slot_element.h"
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
+#include "third_party/blink/renderer/core/html/media/html_video_element.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -140,6 +143,35 @@ TEST_F(HTMLMediaElementContentVisibilityTest,
   UpdateAllLifecyclePhasesForTest();
   EXPECT_FALSE(target->GetDisplayLockContext()->IsLocked());
   EXPECT_EQ(1, media->ComputeVolumeMultiplier());
+}
+
+// Regression test for crbug.com/591294372. InsertedInto notifications run
+// under SlotAssignmentRecalcForbiddenScope, so computing the
+// content-visibility state there must not traverse the flat tree: the newly
+// inserted slottable has a dirty slot assignment, and recalc is fatal while
+// forbidden.
+TEST_F(HTMLMediaElementContentVisibilityTest,
+       InsertIntoShadowHostDoesNotRecalcSlotAssignment) {
+  SetBodyInnerHTML(R"HTML(
+    <div style="content-visibility: hidden"></div>
+    <div id="host"></div>
+  )HTML");
+  Element* host = GetDocument().getElementById(AtomicString("host"));
+  ASSERT_TRUE(host);
+  ShadowRoot& shadow_root =
+      host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow_root.AppendChild(MakeGarbageCollected<HTMLSlotElement>(GetDocument()));
+  UpdateAllLifecyclePhasesForTest();
+
+  // Dirty the host's slot assignment without recalcing it, so the flat tree
+  // is not usable while the next insertion is being notified.
+  host->AppendChild(GetDocument().CreateRawElement(html_names::kSpanTag));
+
+  auto* video = MakeGarbageCollected<HTMLVideoElement>(GetDocument());
+  host->AppendChild(video);
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(1, video->ComputeVolumeMultiplier());
 }
 
 }  // namespace blink

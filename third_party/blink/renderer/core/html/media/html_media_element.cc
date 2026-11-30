@@ -3549,15 +3549,25 @@ void HTMLMediaElement::UpdateContentVisibilityState() {
     return;
   }
 
-  // A Picture-in-Picture video is presented in its own window, so a skipped
-  // in-page subtree does not hide it from the user. Only subtrees skipped by
-  // `content-visibility: hidden` count; `auto` contents may remain relevant to
-  // the user (e.g. playing audio scrolled out of view).
-  const bool should_mute =
-      GetDisplayType() != WebMediaPlayer::DisplayType::kVideoPictureInPicture &&
-      DisplayLockUtilities::
-          IsKnownInContentVisibilityHiddenSubtreeCrossingFrames(*this,
-                                                                kIncludeSelf);
+  bool should_mute = false;
+  if (isConnected()) {
+    // DOM mutation notifications (InsertedInto, RemovedFrom) run under
+    // SlotAssignmentRecalcForbiddenScope, where the flat-tree traversal below
+    // is not allowed. DidFinishPostLifecycleSteps recomputes the state once
+    // the tree is stable again.
+    if (GetDocument().IsSlotAssignmentRecalcForbidden()) {
+      return;
+    }
+    // A Picture-in-Picture video is presented in its own window, so a skipped
+    // in-page subtree does not hide it from the user. Only subtrees skipped
+    // by `content-visibility: hidden` count; `auto` contents may remain
+    // relevant to the user (e.g. playing audio scrolled out of view).
+    should_mute = GetDisplayType() !=
+                      WebMediaPlayer::DisplayType::kVideoPictureInPicture &&
+                  DisplayLockUtilities::
+                      IsKnownInContentVisibilityHiddenSubtreeCrossingFrames(
+                          *this, kIncludeSelf);
+  }
   if (muted_by_content_visibility_ == should_mute) {
     return;
   }
