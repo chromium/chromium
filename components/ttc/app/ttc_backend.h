@@ -81,8 +81,8 @@ class TtcBackend {
   // Submits a user text query to the backend server.
   virtual void SendTextInput(const std::string& text) = 0;
 
-  // Sends active tab context update (either shared tab metadata + optional
-  // content, or a restricted-page marker) to the backend server.
+  // Sends a page context update (shared tab context, restricted-page marker, or
+  // cleared context) to the backend server.
   virtual void SendContextUpdate(PageContextUpdate update) = 0;
 
   // Reports the current playback status of model audio for `generation_id`.

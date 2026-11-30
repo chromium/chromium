@@ -237,6 +237,11 @@ void TtcPageContextMonitor::OnPageContentExtracted(
 
 void TtcPageContextMonitor::PrimaryMainFrameRenderProcessGone(
     base::TerminationStatus status) {
+  // Normal termination (e.g. fast shutdown while closing a tab or browser
+  // window) is not a renderer crash. Tab teardown clears page context instead.
+  if (!web_contents()->IsCrashed()) {
+    return;
+  }
   // The page's content is gone, and PCES won't report anything for the page
   // until it's reloaded. Report it as restricted rather than checking whether
   // its URL is supported: the crashed main document no longer has one.

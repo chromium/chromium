@@ -16,8 +16,14 @@
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/states.h"
 #include "chrome/browser/ttc/core/ttc_page_context_monitor.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/optimization_guide/proto/features/streaming/ttc.pb.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/common/referrer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -25,6 +31,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/protobuf/src/google/protobuf/message_lite.h"
+#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
 namespace ttc {
@@ -48,6 +55,15 @@ std::vector<std::string> CollectText(const proto::ContentNode& node) {
   return text;
 }
 
+void ExpectClearedContextUpdate(const proto::ContextUpdate& update) {
+  EXPECT_FALSE(update.has_active_tab());
+  EXPECT_FALSE(update.has_annotated_page_content());
+  EXPECT_FALSE(update.has_restriction_reason());
+  EXPECT_EQ(update.restriction_reason(),
+            proto::ContextUpdate::PAGE_RESTRICTION_REASON_UNSPECIFIED);
+  EXPECT_EQ(update.ByteSizeLong(), 0u);
+}
+
 class TtcPageContextProtocolBrowserTest : public AppBrowserTestBase {
  public:
   TtcPageContextProtocolBrowserTest() = default;
@@ -69,6 +85,9 @@ class TtcPageContextProtocolBrowserTest : public AppBrowserTestBase {
                          "session_1");
     ASSERT_EQ(session_controller()->GetSessionLifecycle(),
               SessionLifecycle::kLive);
+    // Session startup invalidates page context when binding to the initial
+    // active tab before the first page fetch finishes.
+    ExpectClearedContextUpdate(TakeNextContextUpdate());
   }
 
   void RespondUserTurnState(proto::UserTurnStateUpdate::State state) {
@@ -90,6 +109,8 @@ class TtcPageContextProtocolBrowserTest : public AppBrowserTestBase {
   proto::ContextUpdate TakeNextContextUpdate() {
     return context_updates_.Take();
   }
+
+  bool HasPendingContextUpdates() const { return context_updates_.IsReady(); }
 
   TtcPageContextMonitor* page_context_monitor() {
     return session_controller()
@@ -119,6 +140,8 @@ IN_PROC_BROWSER_TEST_F(TtcPageContextProtocolBrowserTest,
 
   const GURL second_url = embedded_test_server()->GetURL("/title2.html");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), second_url));
+
+  ExpectClearedContextUpdate(TakeNextContextUpdate());
 
   proto::ContextUpdate navigation_update = TakeNextContextUpdate();
   EXPECT_EQ(navigation_update.active_tab().url(), second_url.spec());
@@ -209,6 +232,8 @@ IN_PROC_BROWSER_TEST_F(TtcPageContextProtocolBrowserTest,
   const GURL pdf_url = embedded_test_server()->GetURL("/pdf/test.pdf");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), pdf_url));
 
+  ExpectClearedContextUpdate(TakeNextContextUpdate());
+
   proto::ContextUpdate pdf_update = TakeNextContextUpdate();
   EXPECT_EQ(pdf_update.active_tab().url(), pdf_url.spec());
   EXPECT_EQ(pdf_update.active_tab().mime_type(), "application/pdf");
@@ -231,11 +256,108 @@ IN_PROC_BROWSER_TEST_F(TtcPageContextProtocolBrowserTest,
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), GURL("chrome://version")));
 
+  ExpectClearedContextUpdate(TakeNextContextUpdate());
+
   proto::ContextUpdate restricted_update = TakeNextContextUpdate();
   EXPECT_EQ(restricted_update.restriction_reason(),
             proto::ContextUpdate::PAGE_RESTRICTION_REASON_UNSUPPORTED_SCHEME);
   EXPECT_FALSE(restricted_update.has_active_tab());
   EXPECT_FALSE(restricted_update.has_annotated_page_content());
+}
+
+IN_PROC_BROWSER_TEST_F(TtcPageContextProtocolBrowserTest,
+                       SwitchingTabsClearsThenSendsNewTabContext) {
+  const GURL first_url = embedded_test_server()->GetURL("/title2.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), first_url));
+
+  const GURL second_url = embedded_test_server()->GetURL("/simple.html");
+  ASSERT_TRUE(AddTabAtIndex(1, second_url, ui::PAGE_TRANSITION_TYPED));
+
+  StartSession();
+
+  proto::ContextUpdate initial_update = TakeNextContextUpdate();
+  EXPECT_EQ(initial_update.active_tab().url(), second_url.spec());
+  EXPECT_EQ(initial_update.active_tab().title(), "OK");
+  EXPECT_TRUE(initial_update.has_annotated_page_content());
+
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+
+  ExpectClearedContextUpdate(TakeNextContextUpdate());
+
+  proto::ContextUpdate switched_update = TakeNextContextUpdate();
+  EXPECT_EQ(switched_update.active_tab().url(), first_url.spec());
+  EXPECT_EQ(switched_update.active_tab().title(), "Title Of Awesomeness");
+  ASSERT_TRUE(switched_update.has_annotated_page_content());
+  EXPECT_THAT(CollectText(switched_update.annotated_page_content().root_node()),
+              testing::Contains(testing::HasSubstr("This page has a title.")));
+}
+
+IN_PROC_BROWSER_TEST_F(TtcPageContextProtocolBrowserTest,
+                       ClosingActiveTabClearsThenSendsRemainingTabContext) {
+  // Use distinct hosts so site isolation places the two tabs in separate
+  // renderer processes, exercising fast shutdown when the active tab closes.
+  const GURL first_url =
+      embedded_test_server()->GetURL("a.test", "/title2.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), first_url));
+
+  const GURL second_url =
+      embedded_test_server()->GetURL("b.test", "/simple.html");
+  ASSERT_TRUE(AddTabAtIndex(1, second_url, ui::PAGE_TRANSITION_TYPED));
+
+  StartSession();
+
+  proto::ContextUpdate initial_update = TakeNextContextUpdate();
+  EXPECT_EQ(initial_update.active_tab().url(), second_url.spec());
+  EXPECT_EQ(initial_update.active_tab().title(), "OK");
+  EXPECT_TRUE(initial_update.has_annotated_page_content());
+
+  browser()->GetTabStripModel()->CloseWebContentsAt(1,
+                                                    TabCloseTypes::CLOSE_NONE);
+
+  ExpectClearedContextUpdate(TakeNextContextUpdate());
+
+  proto::ContextUpdate remaining_update = TakeNextContextUpdate();
+  EXPECT_EQ(remaining_update.active_tab().url(), first_url.spec());
+  EXPECT_EQ(remaining_update.active_tab().title(), "Title Of Awesomeness");
+  ASSERT_TRUE(remaining_update.has_annotated_page_content());
+  EXPECT_THAT(
+      CollectText(remaining_update.annotated_page_content().root_node()),
+      testing::Contains(testing::HasSubstr("This page has a title.")));
+}
+
+IN_PROC_BROWSER_TEST_F(TtcPageContextProtocolBrowserTest,
+                       SlowNavigationClearsPageContextBeforeLoadCompletes) {
+  const GURL initial_url = embedded_test_server()->GetURL("/simple.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), initial_url));
+
+  StartSession();
+
+  proto::ContextUpdate initial_update = TakeNextContextUpdate();
+  EXPECT_EQ(initial_update.active_tab().url(), initial_url.spec());
+  EXPECT_TRUE(initial_update.has_annotated_page_content());
+
+  // Hold back the embedded iframe so the new page commits without firing its
+  // load event yet.
+  const GURL main_url = embedded_test_server()->GetURL("/iframe.html");
+  const GURL subframe_url = embedded_test_server()->GetURL("/title1.html");
+  content::TestNavigationManager main_manager(web_contents(), main_url);
+  content::TestNavigationManager subframe_manager(web_contents(), subframe_url);
+
+  web_contents()->GetController().LoadURL(
+      main_url, content::Referrer(), ui::PAGE_TRANSITION_TYPED, std::string());
+  ASSERT_TRUE(main_manager.WaitForNavigationFinished());
+  ASSERT_TRUE(subframe_manager.WaitForResponse());
+
+  ExpectClearedContextUpdate(TakeNextContextUpdate());
+  ASSERT_FALSE(web_contents()->IsDocumentOnLoadCompletedInPrimaryMainFrame());
+  EXPECT_FALSE(HasPendingContextUpdates());
+
+  ASSERT_TRUE(subframe_manager.WaitForNavigationFinished());
+
+  proto::ContextUpdate loaded_update = TakeNextContextUpdate();
+  EXPECT_EQ(loaded_update.active_tab().url(), main_url.spec());
+  EXPECT_EQ(loaded_update.active_tab().title(), "iframe test");
+  EXPECT_TRUE(loaded_update.has_annotated_page_content());
 }
 
 }  // namespace

@@ -11,7 +11,6 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
-#include "base/notimplemented.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/states.h"
@@ -62,11 +61,15 @@ void ConversationImpl::SendTextInput(const std::string& text) {
 }
 
 void ConversationImpl::SendContextUpdate(PageContextUpdate update) {
+  if (session_controller_->GetSessionLifecycle() ==
+      SessionLifecycle::kFinished) {
+    return;
+  }
   backend_->SendContextUpdate(std::move(update));
 }
 
 void ConversationImpl::OnPageContextInvalidated() {
-  NOTIMPLEMENTED();
+  SendContextUpdate(ClearedPageContext{});
 }
 
 void ConversationImpl::SetMicMuted(bool muted) {

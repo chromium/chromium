@@ -597,6 +597,10 @@ void TtcMesClient::SendContextUpdate(PageContextUpdate update) {
                    ctx->set_restriction_reason(
                        ToProtoRestrictionReason(restricted.reason));
                  },
+                 [](ClearedPageContext) {
+                   // Leave all fields unset so the backend clears stale page
+                   // context.
+                 },
              },
              std::move(update));
   SendFrame(frame);
@@ -843,12 +847,14 @@ void TtcMesClient::LogClientFrame(
                     EnumToString(ctx.restriction_reason(),
                                  &optimization_guide::proto::
                                      ContextUpdate_PageRestrictionReason_Name));
-      } else {
+      } else if (ctx.has_active_tab()) {
         details.Add("url", ctx.active_tab().url())
             .Add("title", ctx.active_tab().title())
             .Add("mime_type", ctx.active_tab().mime_type())
             .Add("annotated_page_content_bytes",
                  ctx.annotated_page_content().ByteSizeLong());
+      } else {
+        details.Add("cleared", true);
       }
       break;
     }

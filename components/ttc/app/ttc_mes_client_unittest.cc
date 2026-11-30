@@ -1016,6 +1016,20 @@ TEST_F(TtcMesClientTest, SendContextUpdatePopulatesActiveTab) {
   EXPECT_FALSE(update.has_annotated_page_content());
 }
 
+TEST_F(TtcMesClientTest, SendContextUpdateClearsFieldsForClearedPageContext) {
+  client().SendContextUpdate(ClearedPageContext{});
+
+  const auto& sent = last_sent_frame();
+  ASSERT_TRUE(sent.has_context_update());
+  const auto& ctx = sent.context_update();
+  EXPECT_FALSE(ctx.has_active_tab());
+  EXPECT_FALSE(ctx.has_annotated_page_content());
+  EXPECT_FALSE(ctx.has_restriction_reason());
+  EXPECT_EQ(ctx.restriction_reason(), optimization_guide::proto::ContextUpdate::
+                                          PAGE_RESTRICTION_REASON_UNSPECIFIED);
+  EXPECT_EQ(ctx.ByteSizeLong(), 0u);
+}
+
 TEST_F(TtcMesClientTest, SendToolSetUpdatePopulatesToolDeclaration) {
   std::vector<ToolDefinition> tools(2);
   tools[0].name = "open_url";

@@ -69,14 +69,19 @@ struct RestrictedPageContext {
   PageRestrictionReason reason = PageRestrictionReason::kOther;
 };
 
+// Clears any previously sent page context (e.g. when navigating, switching
+// tabs, or closing the last active tab).
+struct ClearedPageContext {};
+
 using PageContextUpdate =
-    std::variant<SharedPageContext, RestrictedPageContext>;
+    std::variant<SharedPageContext, RestrictedPageContext, ClearedPageContext>;
 
 std::ostream& operator<<(std::ostream& os, PageRestrictionReason reason);
 std::ostream& operator<<(std::ostream& os, const TabContextInfo& info);
 std::ostream& operator<<(std::ostream& os, const SharedPageContext& context);
 std::ostream& operator<<(std::ostream& os,
                          const RestrictedPageContext& context);
+std::ostream& operator<<(std::ostream& os, const ClearedPageContext& context);
 
 }  // namespace ttc
 

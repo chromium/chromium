@@ -66,4 +66,8 @@ std::ostream& operator<<(std::ostream& os,
   return os << "{restriction_reason: " << context.reason << "}";
 }
 
+std::ostream& operator<<(std::ostream& os, const ClearedPageContext&) {
+  return os << "{cleared}";
+}
+
 }  // namespace ttc

@@ -24,6 +24,7 @@
 #include "chrome/browser/ttc/core/states.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/ttc/app/public/error_codes.h"
+#include "components/ttc/app/public/page_context_types.h"
 #include "components/ttc/app/public/session_journal.h"
 #include "components/ttc/app/public/test_utils.h"
 #include "components/ttc/app/test_utils.h"
@@ -505,6 +506,27 @@ TEST_F(ConversationImplTest, SendContextUpdateForwardsToBackend) {
       .Times(1);
   conversation.SendContextUpdate(
       RestrictedPageContext{PageRestrictionReason::kEnterprisePolicy});
+}
+
+TEST_F(ConversationImplTest,
+       OnPageContextInvalidatedSendsClearedContextToBackend) {
+  ConversationImpl& conversation = CreateConversation();
+
+  EXPECT_CALL(backend(), SendContextUpdate(ClearedContextIs())).Times(1);
+  conversation.OnPageContextInvalidated();
+}
+
+TEST_F(ConversationImplTest, ContextUpdatesIgnoredAfterSessionFinished) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+  conversation.OnBackendInitialized();
+  conversation.OnBackendClosed();
+  ASSERT_EQ(session_controller_.GetSessionLifecycle(),
+            SessionLifecycle::kFinished);
+
+  EXPECT_CALL(backend(), SendContextUpdate(testing::_)).Times(0);
+  conversation.OnPageContextInvalidated();
+  conversation.SendContextUpdate(SharedPageContext{});
 }
 
 TEST_F(ConversationImplTest, BackendInitializedSendsToolSetUpdate) {

@@ -52,6 +52,11 @@ auto RestrictedContextIs(ReasonMatcher reason_matcher) {
       testing::Field("reason", &RestrictedPageContext::reason, reason_matcher));
 }
 
+// Matches a `PageContextUpdate` holding a `ClearedPageContext`.
+inline auto ClearedContextIs() {
+  return testing::VariantWith<ClearedPageContext>(testing::_);
+}
+
 }  // namespace ttc
 
 #endif  // COMPONENTS_TTC_APP_PUBLIC_TEST_UTILS_H_

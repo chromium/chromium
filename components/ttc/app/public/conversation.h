@@ -39,12 +39,12 @@ class Conversation {
   // Sends user text, context, or tool messages to the model.
   virtual void SendTextInput(const std::string& text) = 0;
 
-  // Sends an active-tab page context update (either shared tab metadata +
-  // optional content, or a restricted-page marker) to the model.
+  // Sends a page context update (shared tab context, restricted-page marker, or
+  // cleared context) to the model.
   virtual void SendContextUpdate(PageContextUpdate update) = 0;
 
-  // Invoked when the page the session is operating on has changed, and so the
-  // conversation's page context may be stale.
+  // Invoked when the page the session is operating on has changed, so any
+  // previously sent page context is stale and must be cleared.
   virtual void OnPageContextInvalidated() = 0;
 
   // Mutes or unmutes the user's microphone in TTC (as opposed to the OS or
