@@ -66,6 +66,7 @@
 #import "components/variations/pref_names.h"
 #import "components/variations/service/variations_service.h"
 #import "ios/chrome/browser/policy/model/browser_signin_policy_handler.h"
+#import "ios/chrome/browser/policy/model/developer_tools_policy_handler.h"
 #import "ios/chrome/browser/policy/model/gemini_spark_settings_policy_handler.h"
 #import "ios/chrome/browser/policy/model/network_prediction_policy_handler.h"
 #import "ios/chrome/browser/policy/model/new_tab_page_location_policy_handler.h"
@@ -270,6 +271,7 @@ std::unique_ptr<policy::ConfigurationPolicyHandlerList> BuildPolicyHandlerList(
       autofill::prefs::kAutofillCreditCardEnabled));
   handlers->AddHandler(
       std::make_unique<policy::BrowserSigninPolicyHandler>(chrome_schema));
+  handlers->AddHandler(std::make_unique<DeveloperToolsPolicyHandler>());
   handlers->AddHandler(
       std::make_unique<policy::RestrictAccountsPolicyHandler>(chrome_schema));
   handlers->AddHandler(std::make_unique<policy::DefaultSearchPolicyHandler>());

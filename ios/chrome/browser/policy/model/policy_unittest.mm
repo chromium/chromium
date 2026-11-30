@@ -11,6 +11,7 @@
 #import "base/path_service.h"
 #import "base/run_loop.h"
 #import "base/test/scoped_command_line.h"
+#import "build/branding_buildflags.h"
 #import "components/enterprise/browser/enterprise_switches.h"
 #import "components/policy/core/browser/policy_pref_mapping_test.h"
 #import "components/policy/core/common/mock_configuration_policy_provider.h"
@@ -73,9 +74,21 @@ TEST_F(PolicyTest, AllPoliciesHaveATestCase) {
 }
 
 TEST_F(PolicyTest, PolicyToPrefMappings) {
+#if BUILDFLAG(CHROMIUM_BRANDING) && !defined(NDEBUG)
+  static constexpr bool kWebInspectorDefaultEnabled = true;
+#else
+  static constexpr bool kWebInspectorDefaultEnabled = false;
+#endif
+  static constexpr policy::PolicyPrefMappingBuildFlag
+      kPolicyPrefMappingBuildFlags[] = {
+          {"WEB_INSPECTOR_DEFAULT_ENABLED", kWebInspectorDefaultEnabled},
+          {"WEB_INSPECTOR_DEFAULT_DISABLED", !kWebInspectorDefaultEnabled},
+      };
+
   policy::VerifyPolicyToPrefMappings(
       test_case_dir_, enterprise_policy_helper_->GetLocalState(),
       enterprise_policy_helper_->GetProfile()->GetPrefs(),
       /* signin_profile_prefs= */ nullptr,
-      enterprise_policy_helper_->GetPolicyProvider());
+      enterprise_policy_helper_->GetPolicyProvider(),
+      /*chunk_info=*/nullptr, kPolicyPrefMappingBuildFlags);
 }

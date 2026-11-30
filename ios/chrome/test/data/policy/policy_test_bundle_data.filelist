@@ -47,6 +47,7 @@
 //ios/chrome/test/data/policy/pref_mapping/DefaultSearchProviderSuggestURL.json
 //ios/chrome/test/data/policy/pref_mapping/DefaultSearchProviderSuggestURLPostParams.json
 //ios/chrome/test/data/policy/pref_mapping/DeletingUndecryptablePasswordsEnabled.json
+//ios/chrome/test/data/policy/pref_mapping/DeveloperToolsAvailability.json
 //ios/chrome/test/data/policy/pref_mapping/DisableSafeBrowsingProceedAnyway.json
 //ios/chrome/test/data/policy/pref_mapping/DisableScreenshots.json
 //ios/chrome/test/data/policy/pref_mapping/DownloadManagerSaveToDriveSettings.json

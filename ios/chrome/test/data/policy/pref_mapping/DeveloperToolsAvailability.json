@@ -1,0 +1,93 @@
+[
+  {
+    "os": [
+      "ios"
+    ],
+    "policy_pref_mapping_tests": [
+      {
+        "required_buildflags": [
+          "WEB_INSPECTOR_DEFAULT_DISABLED"
+        ],
+        "policies": {},
+        "prefs": {
+          "ios.web_inspector_enabled": {
+            "default_value": false
+          }
+        }
+      },
+      {
+        "required_buildflags": [
+          "WEB_INSPECTOR_DEFAULT_ENABLED"
+        ],
+        "policies": {},
+        "prefs": {
+          "ios.web_inspector_enabled": {
+            "default_value": true
+          }
+        }
+      },
+      {
+        "required_buildflags": [
+          "WEB_INSPECTOR_DEFAULT_DISABLED"
+        ],
+        "policies": {
+          "DeveloperToolsAvailability": 0
+        },
+        "prefs": {
+          "ios.web_inspector_enabled": {
+            "default_value": false
+          }
+        }
+      },
+      {
+        "required_buildflags": [
+          "WEB_INSPECTOR_DEFAULT_ENABLED"
+        ],
+        "policies": {
+          "DeveloperToolsAvailability": 0
+        },
+        "prefs": {
+          "ios.web_inspector_enabled": {
+            "default_value": true
+          }
+        }
+      },
+      {
+        "required_buildflags": [
+          "WEB_INSPECTOR_DEFAULT_DISABLED"
+        ],
+        "policies": {
+          "DeveloperToolsAvailability": 1
+        },
+        "prefs": {
+          "ios.web_inspector_enabled": {
+            "default_value": false
+          }
+        }
+      },
+      {
+        "required_buildflags": [
+          "WEB_INSPECTOR_DEFAULT_ENABLED"
+        ],
+        "policies": {
+          "DeveloperToolsAvailability": 1
+        },
+        "prefs": {
+          "ios.web_inspector_enabled": {
+            "default_value": true
+          }
+        }
+      },
+      {
+        "policies": {
+          "DeveloperToolsAvailability": 2
+        },
+        "prefs": {
+          "ios.web_inspector_enabled": {
+            "value": false
+          }
+        }
+      }
+    ]
+  }
+]

@@ -251,6 +251,7 @@ constexpr base::TimeDelta kInitialPageLoadTimeout = base::Seconds(20);
 }
 
 - (void)tearDownHelper {
+  [ChromeEarlGrey clearUserPrefWithName:prefs::kWebInspectorEnabled];
   if (_settingsOpened) {
     [ChromeEarlGrey dismissSettings];
     [ChromeEarlGreyUI waitForAppToIdle];
@@ -284,6 +285,32 @@ constexpr base::TimeDelta kInitialPageLoadTimeout = base::Seconds(20);
                             l10n_util::GetNSString(expectedStatusID))];
   VerifyManagedSettingItem(kSettingsManagedPreloadCellId,
                            kBandwidthSettingsTableViewId);
+}
+
+// Turns the user's Web Inspector setting on, sets DeveloperToolsAvailability to
+// `developerToolsAvailability` and loads chrome://policy filtered to that
+// policy. Then opens Settings > Content Settings and waits for the Web
+// Inspector row to show `webInspectorStatus` (`IDS_IOS_SETTING_ON` or
+// `IDS_IOS_SETTING_OFF`).
+- (void)setDeveloperToolsAvailability:(int)developerToolsAvailability
+         andWaitForWebInspectorStatus:(int)webInspectorStatus {
+  [ChromeEarlGrey setBoolValue:YES forUserPref:prefs::kWebInspectorEnabled];
+  SetPolicy(developerToolsAvailability,
+            policy::key::kDeveloperToolsAvailability);
+  [ChromeEarlGrey loadURL:GURL(kChromeUIPolicyURL)
+                              .Resolve("?filter=DeveloperToolsAvailability")];
+  [ChromeEarlGrey waitForWebStateContainingText:l10n_util::GetStringUTF8(
+                                                    IDS_POLICY_HEADER_NAME)];
+
+  [self openSettingsMenu];
+  [ChromeEarlGreyUI
+      tapSettingsMenuButton:chrome_test_util::ContentSettingsButton()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:
+          grey_allOf(grey_accessibilityID(kSettingsWebInspectorCellId),
+                     grey_accessibilityValue(
+                         l10n_util::GetNSString(webInspectorStatus)),
+                     nil)];
 }
 
 - (AppLaunchConfiguration)appConfigurationForTestCase {
@@ -1290,6 +1317,20 @@ constexpr base::TimeDelta kInitialPageLoadTimeout = base::Seconds(20);
   SetPolicy(2, policy::key::kNetworkPredictionOptions);
   [self verifyNetworkPredictionManagedSettingsUIWithStatusID:
             IDS_IOS_OPTIONS_DATA_USAGE_NEVER];
+}
+
+// Tests that DeveloperToolsAvailability = 1 (Allowed) keeps the user's Web
+// Inspector setting, shown as On in Content Settings.
+- (void)testDeveloperToolsAvailabilityAllowed {
+  [self setDeveloperToolsAvailability:1
+         andWaitForWebInspectorStatus:IDS_IOS_SETTING_ON];
+}
+
+// Tests that DeveloperToolsAvailability = 2 (Disallowed) forces Web Inspector
+// off, shown as Off in Content Settings, even when the user turned it on.
+- (void)testDeveloperToolsAvailabilityDisallowed {
+  [self setDeveloperToolsAvailability:2
+         andWaitForWebInspectorStatus:IDS_IOS_SETTING_OFF];
 }
 
 @end
