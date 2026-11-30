@@ -15,7 +15,8 @@
 #include <string>
 #include <unordered_set>
 
-#include "base/bits.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/containers/flat_map.h"
@@ -250,7 +251,7 @@ int DefaultBitsPerComponent() {
   // Next, try getting the number of colormap entries per subfield.  If it's a
   // power of 2, log2 is a possible guess for the number of bits per component.
   if (std::has_single_bit(visual.colormap_entries)) {
-    return base::bits::Log2Ceiling(visual.colormap_entries);
+    return std::countr_zero(visual.colormap_entries);
   }
 
   // |bits_per_rgb| can sometimes be unreliable (may be 11 for 30bpp visuals),
