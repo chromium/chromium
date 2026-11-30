@@ -17,11 +17,17 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/mock_log.h"
 #include "base/test/scoped_command_line.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/predictors/predictors_features.h"
 #include "chrome/browser/predictors/resource_prefetch_predictor.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/prefs/pref_service.h"
+#include "components/universal_optout/features.h"
+#include "components/universal_optout/prefs.h"
 #include "components/variations/scoped_variations_ids_provider.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_host_resolver.h"
 #include "net/base/schemeful_site.h"
@@ -37,6 +43,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/loader/loader_constants.h"
 #include "third_party/blink/public/common/navigation/preloading_headers.h"
 #include "url/gurl.h"
 
@@ -155,6 +162,8 @@ class PerformNetworkContextPrefetchRecorderTest : public testing::Test {
   EmbeddedTestServer::MonitorRequestCallback GetFutureCallback() {
     return request_future_.GetSequenceBoundRepeatingCallback();
   }
+
+  PrefService* prefs() { return profile_->GetPrefs(); }
 
  private:
   base::test::ScopedCommandLine command_line_;
@@ -296,6 +305,54 @@ TEST_F(PerformNetworkContextPrefetchRecorderTest, ReferrerCrossOrigin) {
 
   EXPECT_THAT(request.headers, HasHeader("Referer", expected_referrer));
   EXPECT_THAT(request.headers, HasHeader("Sec-Fetch-Site", "cross-site"));
+}
+
+TEST_F(PerformNetworkContextPrefetchRecorderTest,
+       PrivacyHeadersOmittedByDefault) {
+  DoPrefetch(RequestDestination::kScript);
+  const auto request = GetRequest();
+
+  EXPECT_THAT(request.headers,
+              Not(HasHeader(blink::kGlobalPrivacyControlHeader, _)));
+  EXPECT_THAT(request.headers, Not(HasHeader(blink::kDoNotTrackHeader, _)));
+}
+
+TEST_F(PerformNetworkContextPrefetchRecorderTest,
+       PrefetchSendsSecGpcAndDntHeadersWhenEnabled) {
+  base::test::ScopedFeatureList gpc_features;
+  gpc_features.InitWithFeatures(
+      /*enabled_features=*/
+      {universal_optout::features::kUniversalOptOutSettings,
+       blink::features::kGlobalPrivacyControlApi},
+      /*disabled_features=*/{});
+  prefs()->SetBoolean(universal_optout::prefs::kUniversalOptOutEnabled, true);
+  prefs()->SetBoolean(prefs::kEnableDoNotTrack, true);
+
+  DoPrefetch(RequestDestination::kScript);
+  const auto request = GetRequest();
+
+  EXPECT_THAT(request.headers,
+              HasHeader(blink::kGlobalPrivacyControlHeader, "1"));
+  EXPECT_THAT(request.headers, HasHeader(blink::kDoNotTrackHeader, "1"));
+}
+
+TEST_F(PerformNetworkContextPrefetchRecorderTest,
+       PrefetchOmitsPrivacyHeadersWhenKillswitchDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {universal_optout::features::kUniversalOptOutSettings,
+       blink::features::kGlobalPrivacyControlApi},
+      /*disabled_features=*/{features::kPrefetchPrivacyHeaders});
+  prefs()->SetBoolean(universal_optout::prefs::kUniversalOptOutEnabled, true);
+  prefs()->SetBoolean(prefs::kEnableDoNotTrack, true);
+
+  DoPrefetch(RequestDestination::kScript);
+  const auto request = GetRequest();
+
+  EXPECT_THAT(request.headers,
+              Not(HasHeader(blink::kGlobalPrivacyControlHeader, _)));
+  EXPECT_THAT(request.headers, Not(HasHeader(blink::kDoNotTrackHeader, _)));
 }
 
 }  // namespace

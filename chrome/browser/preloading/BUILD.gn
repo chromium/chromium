@@ -36,9 +36,15 @@ source_set("impl") {
     "//chrome/browser/preloading/prefetch/search_prefetch:field_trial_settings",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/search_engines",
+    "//chrome/common:constants",
     "//components/google/core/common",
     "//components/omnibox/browser",
+    "//components/prefs",
     "//components/search_engines",
+    "//components/universal_optout",
+    "//content/public/common",
+    "//net",
+    "//third_party/blink/public/common:headers",
   ]
 }
 
@@ -98,9 +104,13 @@ if (!is_android) {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "preloading_prefs_unittest.cc" ]
+  sources = [
+    "preloading_prefs_unittest.cc",
+    "preloading_utils_unittest.cc",
+  ]
   deps = [
     ":prefs",
+    ":preloading",
     "//base/test:test_support",
     "//chrome/browser/battery",
     "//chrome/browser/data_saver",
@@ -108,8 +118,11 @@ source_set("unit_tests") {
     "//chrome/common:constants",
     "//components/prefs",
     "//components/prefs:test_support",
+    "//components/universal_optout",
     "//content/public/common",
     "//content/test:test_support",
+    "//net",
     "//testing/gtest",
+    "//third_party/blink/public/common:headers",
   ]
 }

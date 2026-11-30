@@ -4,11 +4,21 @@
 
 #include "chrome/browser/preloading/preloading_utils.h"
 
+#include "base/feature_list.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/common/pref_names.h"
 #include "components/google/core/common/google_util.h"
+#include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/universal_optout/features.h"
+#include "components/universal_optout/prefs.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/common/content_features.h"
+#include "net/http/http_request_headers.h"
+#include "third_party/blink/public/common/global_privacy_control/global_privacy_control_util.h"
+#include "third_party/blink/public/common/loader/loader_constants.h"
+#include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
 #include "url/gurl.h"
 
 namespace preloading_utils {
@@ -16,10 +26,10 @@ namespace preloading_utils {
 // If you add a new type of preloading trigger, please refer to the internal
 // document go/update-prerender-new-trigger-metrics to make sure that metrics
 // include the newly added trigger type.
-// LINT.IfChange
+// LINT.IfChange(PreloadingEmbedderTriggerType)
 const char kBookmarkBarMetricSuffix[] = "BookmarkBar";
 const char kNewTabPageMetricSuffix[] = "NewTabPage";
-// LINT.ThenChange()
+// LINT.ThenChange(//chrome/browser/preloading/preloading_utils.h:PreloadingEmbedderTriggerType)
 
 bool ShouldAllowPrefetchRedirection(
     content::BrowserContext& browser_context,
@@ -40,6 +50,33 @@ bool ShouldAllowPrefetchRedirection(
             template_url_service->IsSearchResultsPageFromDefaultSearchProvider(
                 url)) ||
            google_util::IsGoogleSearchUrl(url));
+}
+
+void AddPrefetchPrivacyHeaders(const PrefService* prefs,
+                               net::HttpRequestHeaders& headers) {
+  if (!base::FeatureList::IsEnabled(features::kPrefetchPrivacyHeaders)) {
+    return;
+  }
+
+  blink::RendererPreferences renderer_prefs;
+  if (prefs) {
+    if (prefs->GetBoolean(prefs::kEnableDoNotTrack)) {
+      headers.SetHeaderIfMissing(blink::kDoNotTrackHeader, "1");
+    }
+    if (base::FeatureList::IsEnabled(
+            universal_optout::features::kUniversalOptOut) &&
+        base::FeatureList::IsEnabled(
+            universal_optout::features::kUniversalOptOutSettings)) {
+      renderer_prefs.is_global_privacy_control_setting_enabled =
+          prefs->GetBoolean(universal_optout::prefs::kUniversalOptOutEnabled);
+    }
+  }
+
+  if (blink::IsGlobalPrivacyControlFeatureAndSettingEnabled(renderer_prefs)) {
+    headers.SetHeaderIfMissing(blink::kGlobalPrivacyControlHeader, "1");
+    blink::MaybeRecordGlobalPrivacyControlSourceMetric(
+        blink::GPCSignalSourceType::kPrefetch);
+  }
 }
 
 }  // namespace preloading_utils
