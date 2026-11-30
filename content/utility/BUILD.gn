@@ -145,7 +145,7 @@ source_set("utility") {
     deps += [ "//services/screen_ai:screen_ai_sandbox_hook" ]
   }
 
-  if (enable_on_device_translation) {
+  if (enable_on_device_translation && (is_linux || is_chromeos)) {
     deps += [ "//components/on_device_translation/service:on_device_translation_service" ]
   }
 
