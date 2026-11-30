@@ -8,7 +8,7 @@ import './icons.html.js';
 
 import type {CrMenuSelectorElement} from 'chrome://resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -98,8 +98,14 @@ export class ExtensionsSidebarElement extends ExtensionsSidebarElementBase {
       case Page.SHORTCUTS:
         this.selectedPath_ = Page.SHORTCUTS;
         break;
-      default:
+      case Page.LIST:
+      case Page.DETAILS:
+      case Page.ACTIVITY_LOG:
+      case Page.ERRORS:
         this.selectedPath_ = Page.LIST;
+        break;
+      default:
+        assertNotReachedCase(page);
     }
   }
 

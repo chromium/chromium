@@ -1016,8 +1016,10 @@ export class ComposeAppElement extends ComposeAppElementBase {
             loadTimeData.getBoolean('webuiRoundedIconsEnabled') ?
                 'compose:work' :
                 'compose:formalize-old');
-      default:
+      case InputMode.kUnset:
         return '';
+      default:
+        assertNotReachedCase(mode);
     }
   }
 }

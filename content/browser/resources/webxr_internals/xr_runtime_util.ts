@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
+
 import {XRDeviceId} from './xr_device.mojom-webui.js';
 
 export function deviceIdToString(deviceId: XRDeviceId): string {
@@ -25,6 +27,6 @@ export function deviceIdToString(deviceId: XRDeviceId): string {
       return 'Cardboard Device';
     // </if>
     default:
-      return '';
+      assertNotReachedCase(deviceId);
   }
 }

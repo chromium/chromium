@@ -5,7 +5,7 @@
 import 'chrome://resources/js/action_link.js';
 import '/strings.m.js';
 
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {getFaviconForPageURL} from 'chrome://resources/js/icon.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -218,7 +218,7 @@ export class DiscardsTabElement extends DiscardsTabElementBase {
       case LifecycleUnitVisibility.VISIBLE:
         return 'visible';
       default:
-        assertNotReached();
+        assertNotReachedCase(visibility);
     }
   }
 
@@ -238,7 +238,7 @@ export class DiscardsTabElement extends DiscardsTabElementBase {
       case LifecycleUnitLoadingState.LOADED:
         return 'loaded';
       default:
-        assertNotReached();
+        assertNotReachedCase(loadingState);
     }
   }
 
@@ -260,7 +260,7 @@ export class DiscardsTabElement extends DiscardsTabElementBase {
       case LifecycleUnitDiscardReason.FROZEN_WITH_GROWING_MEMORY:
         return 'frozen with growing memory';
       default:
-        assertNotReached();
+        assertNotReachedCase(reason);
     }
   }
 
@@ -289,7 +289,7 @@ export class DiscardsTabElement extends DiscardsTabElementBase {
         case LifecycleUnitVisibility.VISIBLE:
           return hasFocus ? 'active' : 'passive';
         default:
-          assertNotReached();
+          assertNotReachedCase(visibility);
       }
     }
 
@@ -304,7 +304,7 @@ export class DiscardsTabElement extends DiscardsTabElementBase {
                  ' at ' + stateChangeTime.toLocaleString() :
                  '');
       default:
-        assertNotReached();
+        assertNotReachedCase(state);
     }
   }
 
@@ -387,7 +387,7 @@ export class DiscardsTabElement extends DiscardsTabElementBase {
       case CanFreeze.VARIES:
         return '~';
       default:
-        assertNotReached();
+        assertNotReachedCase(canFreeze);
     }
   }
 

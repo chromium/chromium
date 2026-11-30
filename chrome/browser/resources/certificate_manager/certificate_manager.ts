@@ -32,7 +32,7 @@ import '//resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
 import {ColorChangeUpdater, COLORS_CSS_SELECTOR} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
 import type {CrPageSelectorElement} from '//resources/cr_elements/cr_page_selector/cr_page_selector.js';
 import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
-import {assert, assertNotReached} from '//resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import {focusWithoutInk} from '//resources/js/focus_without_ink.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {PluralStringProxyImpl} from '//resources/js/plural_string_proxy.js';
@@ -361,8 +361,12 @@ export class CertificateManagerElement extends CertificateManagerElementBase {
         case Page.USER_CERTS:
           this.$.userCertsSection.setInitialFocus();
           break;
-        default:
+        case Page.LOCAL_CERTS:
+        case Page.CLIENT_CERTS:
+        case Page.CRS_CERTS:
           assertNotReached();
+        default:
+          assertNotReachedCase(route.page);
       }
     } else if (oldRoute.isSubpage()) {
       // If we're navigating back from a subpage, we may need to fiddle
@@ -390,8 +394,12 @@ export class CertificateManagerElement extends CertificateManagerElementBase {
             this.$.localCertSection.setFocusToLinkRow(oldRoute.page);
           }
           break;
-        default:
+        case Page.LOCAL_CERTS:
+        case Page.CLIENT_CERTS:
+        case Page.CRS_CERTS:
           assertNotReached();
+        default:
+          assertNotReachedCase(oldRoute.page);
       }
     }
   }
@@ -412,8 +420,12 @@ export class CertificateManagerElement extends CertificateManagerElementBase {
         return this.generateHrefForPage_(Page.LOCAL_CERTS);
       case Page.PLATFORM_CLIENT_CERTS:
         return this.generateHrefForPage_(Page.CLIENT_CERTS);
-      default:
+      case Page.LOCAL_CERTS:
+      case Page.CLIENT_CERTS:
+      case Page.CRS_CERTS:
         return this.generateHrefForPage_(this.selectedPage_);
+      default:
+        assertNotReachedCase(this.selectedPage_);
     }
   }
 

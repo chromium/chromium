@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {CustomElement} from 'chrome://resources/js/custom_element.js';
 
 import {IdbTransactionMode, IdbTransactionState} from './indexed_db_internals_types.mojom-webui.js';
@@ -23,7 +24,7 @@ function transactionState(mojoState: IdbTransactionState): string {
     case IdbTransactionState.kFinished:
       return 'Finished';
     default:
-      return 'Unknown';
+      assertNotReachedCase(mojoState);
   }
 }
 
@@ -37,7 +38,7 @@ function transactionMode(mojoMode: IdbTransactionMode): string {
     case IdbTransactionMode.kVersionChange:
       return 'VersionChange';
     default:
-      return 'Unknown';
+      assertNotReachedCase(mojoMode);
   }
 }
 

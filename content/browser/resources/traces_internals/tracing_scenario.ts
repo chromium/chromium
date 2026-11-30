@@ -4,6 +4,7 @@
 
 import '//resources/cr_elements/cr_toggle/cr_toggle.js';
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {Scenario} from './traces_internals.mojom-webui.js';
@@ -67,7 +68,7 @@ export class TracingScenarioElement extends CrLitElement {
       case TracingScenarioState.kCloning:
         return 'state-recording';
       default:
-        return '';
+        assertNotReachedCase(this.scenario.currentState);
     }
   }
 
@@ -93,7 +94,7 @@ export class TracingScenarioElement extends CrLitElement {
       case TracingScenarioState.kCloning:
         return 'Cloning';
       default:
-        return '';
+        assertNotReachedCase(this.scenario.currentState);
     }
   }
 }

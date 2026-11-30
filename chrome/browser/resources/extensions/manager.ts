@@ -374,7 +374,7 @@ export class ExtensionsManagerElement extends ExtensionsManagerElementBase {
             }));
         break;
       default:
-        assertNotReached();
+        assertNotReachedCase(eventData.event_type);
     }
   }
 

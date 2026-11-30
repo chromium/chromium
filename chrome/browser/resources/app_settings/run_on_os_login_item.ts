@@ -5,7 +5,7 @@
 import './app_management_shared_style.css.js';
 import './toggle_row.js';
 
-import {assert, assertNotReached} from '//resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import type {App} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import {browserProxyFactory, RunOnOsLoginMode} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import {AppManagementUserAction} from 'chrome://resources/cr_components/app_management/constants.js';
@@ -23,8 +23,10 @@ function convertModeToBoolean(runOnOsLoginMode: RunOnOsLoginMode): boolean {
       return false;
     case RunOnOsLoginMode.kWindowed:
       return true;
-    default:
+    case RunOnOsLoginMode.kUnknown:
       assertNotReached();
+    default:
+      assertNotReachedCase(runOnOsLoginMode);
   }
 }
 

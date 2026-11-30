@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
+
 import type {ServiceEntry, ServiceRequest} from './download_internals_browser_proxy.js';
 import {DriverEntryState, ServiceEntryResult, ServiceEntryState, ServiceRequestResult} from './download_internals_browser_proxy.js';
 
@@ -23,7 +25,7 @@ export function getOngoingServiceEntryClass(entry: ServiceEntry) {
     case ServiceEntryState.COMPLETE:
       return 'service-entry-success';
     default:
-      return '';
+      assertNotReachedCase(entry.state);
   }
 }
 
@@ -31,8 +33,17 @@ export function getFinishedServiceEntryClass(entry: ServiceEntry) {
   switch (entry.result) {
     case ServiceEntryResult.SUCCEED:
       return 'service-entry-success';
-    default:
+    case ServiceEntryResult.FAIL:
+    case ServiceEntryResult.ABORT:
+    case ServiceEntryResult.TIMEOUT:
+    case ServiceEntryResult.UNKNOWN:
+    case ServiceEntryResult.CANCEL:
+    case ServiceEntryResult.OUT_OF_RETRIES:
+    case ServiceEntryResult.OUT_OF_RESUMPTIONS:
+    case undefined:
       return 'service-entry-fail';
+    default:
+      assertNotReachedCase(entry.result);
   }
 }
 
@@ -43,7 +54,11 @@ export function getServiceRequestClass(request: ServiceRequest) {
     case ServiceRequestResult.BACKOFF:
     case ServiceRequestResult.CLIENT_CANCELLED:
       return 'service-entry-blocked';
-    default:
+    case ServiceRequestResult.UNEXPECTED_CLIENT:
+    case ServiceRequestResult.UNEXPECTED_GUID:
+    case ServiceRequestResult.INTERNAL_ERROR:
       return 'service-entry-fail';
+    default:
+      assertNotReachedCase(request.result);
   }
 }

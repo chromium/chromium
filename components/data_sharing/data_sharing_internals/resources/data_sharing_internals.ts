@@ -83,7 +83,7 @@ function logSourceToString(logSource: LogSource): string {
     case LogSource.UI:
       return 'UI';
     default:
-      return 'N/A';
+      assertNotReachedCase(logSource);
   }
 }
 

@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
-import {assert} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -244,9 +244,11 @@ export abstract class SelectionOverlayBaseLitElement extends
             case CursorType.TEXT:
               this.setCursorToText();
               break;
-            default:
+            case CursorType.DEFAULT:
               this.resetCursor();
               break;
+            default:
+              assertNotReachedCase(e.detail.cursor);
           }
         });
     this.eventTracker_.add(document, 'darken-extra-scrim-opacity', () => {

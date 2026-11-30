@@ -16,7 +16,7 @@ import '//resources/cr_elements/cr_toast/cr_toast.js';
 import '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import {assert} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 
 import {BrowserProxyImpl} from './browser_proxy.js';
@@ -519,8 +519,12 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
         }
         this.$.regionSelectionLayer.handleGestureEnd(this.currentGesture);
         break;
-      default:  // Other states are invalid and ignored.
+      case GestureState.NOT_STARTED:
+      case GestureState.FINISHED:
+        // Other states are invalid and ignored.
         break;
+      default:
+        assertNotReachedCase(this.currentGesture.state);
     }
 
     this.resetCursor();

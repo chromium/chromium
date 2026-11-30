@@ -12,7 +12,7 @@ import '//resources/cr_elements/cr_slider/cr_slider.js';
 
 import type {CrSliderElement} from '//resources/cr_elements/cr_slider/cr_slider.js';
 import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
-import {assert} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {CrRouter} from '//resources/js/cr_router.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {BigBuffer} from '//resources/mojo/mojo/public/mojom/base/big_buffer.mojom-webui.js';
@@ -263,7 +263,7 @@ export class TraceRecorderElement extends CrLitElement {
       case TracingState.STOPPING:
         return 'status-stopping';
       default:
-        return '';
+        assertNotReachedCase(this.tracingState);
     }
   }
 

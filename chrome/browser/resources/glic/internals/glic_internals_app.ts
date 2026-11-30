@@ -7,6 +7,7 @@ import '//resources/cr_elements/cr_checkbox/cr_checkbox.js';
 import '//resources/cr_elements/cr_tabs/cr_tabs.js';
 
 import type {CrCheckboxElement} from '//resources/cr_elements/cr_checkbox/cr_checkbox.js';
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -645,7 +646,7 @@ export class GlicInternalsAppElement extends CrLitElement {
       case ActuationEligibility.kProviderUnsupported:
         return 'Provider unsupported';
       default:
-        return 'unknown';
+        assertNotReachedCase(eligibility);
     }
   }
 
@@ -1253,8 +1254,10 @@ export class GlicInternalsAppElement extends CrLitElement {
         return 'ChromeOS';
       case Platform.kAndroid:
         return 'Android';
-      default:
+      case Platform.kUnknown:
         return 'Unknown';
+      default:
+        assertNotReachedCase(platform);
     }
   }
 
@@ -1266,8 +1269,10 @@ export class GlicInternalsAppElement extends CrLitElement {
         return 'Phone';
       case FormFactor.kTablet:
         return 'Tablet';
-      default:
+      case FormFactor.kUnknown:
         return 'Unknown';
+      default:
+        assertNotReachedCase(formFactor);
     }
   }
 

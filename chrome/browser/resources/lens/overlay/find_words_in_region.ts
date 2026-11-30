@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assertNotReached} from '//resources/js/assert.js';
+import {assertNotReachedCase} from '//resources/js/assert.js';
 
 import type {CenterRotatedBox} from './geometry.mojom-webui.js';
 import type {Word} from './text.mojom-webui.js';
@@ -183,7 +183,7 @@ export function isInsideEdge(
     case ClippingEdge.BOTTOM:
       return vertex.y <= selectionBounds.bottom;
     default:
-      assertNotReached();
+      assertNotReachedCase(edge);
   }
 }
 
@@ -216,6 +216,6 @@ export function intersectionWithEdge(
         y: selectionBounds.bottom,
       };
     default:
-      assertNotReached();
+      assertNotReachedCase(edge);
   }
 }

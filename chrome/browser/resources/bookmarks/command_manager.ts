@@ -235,9 +235,28 @@ export class BookmarksCommandManagerElement extends
       case Command.PASTE:
         return state.search.term === '' &&
             canReorderChildren(state, state.selectedFolder);
-      default:
+      case Command.ADD_BOOKMARK:
+      case Command.ADD_FOLDER:
+      case Command.DELETE:
+      case Command.EDIT:
+      case Command.EXPORT:
+      case Command.HELP_CENTER:
+      case Command.IMPORT:
+      case Command.OPEN_BOOKMARK:
+      case Command.OPEN_FOLDER:
+      case Command.OPEN_INCOGNITO:
+      case Command.OPEN_ISOLATED:
+      case Command.OPEN_NEW_GROUP:
+      case Command.OPEN_NEW_TAB:
+      case Command.OPEN_NEW_WINDOW:
+      case Command.OPEN_SPLIT_VIEW:
+      case Command.SHOW_IN_FOLDER:
+      case Command.SORT:
+      case Command.MAX_VALUE:
         return this.isCommandVisible_(command, itemIds) &&
             this.isCommandEnabled_(command, itemIds);
+      default:
+        assertNotReachedCase(command);
     }
   }
 
@@ -331,8 +350,20 @@ export class BookmarksCommandManagerElement extends
         // Recheck the list since menus opened from the sidebar tree don't
         // refresh `canPaste_`.
         return this.canPaste_ && this.canChangeList_();
-      default:
+      case Command.DESELECT_ALL:
+      case Command.EXPORT:
+      case Command.HELP_CENTER:
+      case Command.OPEN:
+      case Command.OPEN_BOOKMARK:
+      case Command.OPEN_FOLDER:
+      case Command.REDO:
+      case Command.SELECT_ALL:
+      case Command.SHOW_IN_FOLDER:
+      case Command.UNDO:
+      case Command.MAX_VALUE:
         return true;
+      default:
+        assertNotReachedCase(command);
     }
   }
 
@@ -679,63 +710,41 @@ export class BookmarksCommandManagerElement extends
   }
 
   protected getCommandLabel_(command: Command): string {
-    // Handle non-pluralized strings first.
-    let label = null;
     switch (command) {
-      case Command.EDIT:
+      case Command.EDIT: {
         if (this.menuIds_.size !== 1) {
           return '';
         }
 
         const id = Array.from(this.menuIds_)[0]!;
         const itemUrl = this.getState().nodes[id]!.url;
-        label = itemUrl ? 'menuEdit' : 'menuRename';
-        break;
+        return loadTimeData.getString(itemUrl ? 'menuEdit' : 'menuRename');
+      }
       case Command.CUT:
-        label = 'menuCut';
-        break;
+        return loadTimeData.getString('menuCut');
       case Command.COPY:
-        label = 'menuCopy';
-        break;
+        return loadTimeData.getString('menuCopy');
       case Command.PASTE:
-        label = 'menuPaste';
-        break;
+        return loadTimeData.getString('menuPaste');
       case Command.DELETE:
-        label = 'menuDelete';
-        break;
+        return loadTimeData.getString('menuDelete');
       case Command.SHOW_IN_FOLDER:
-        label = 'menuShowInFolder';
-        break;
+        return loadTimeData.getString('menuShowInFolder');
       case Command.SORT:
-        label = 'menuSort';
-        break;
+        return loadTimeData.getString('menuSort');
       case Command.ADD_BOOKMARK:
-        label = 'menuAddBookmark';
-        break;
+        return loadTimeData.getString('menuAddBookmark');
       case Command.ADD_FOLDER:
-        label = 'menuAddFolder';
-        break;
+        return loadTimeData.getString('menuAddFolder');
       case Command.IMPORT:
-        label = 'menuImport';
-        break;
+        return loadTimeData.getString('menuImport');
       case Command.EXPORT:
-        label = 'menuExport';
-        break;
+        return loadTimeData.getString('menuExport');
       case Command.HELP_CENTER:
-        label = 'menuHelpCenter';
-        break;
+        return loadTimeData.getString('menuHelpCenter');
       case Command.OPEN_SPLIT_VIEW:
-        label = 'menuOpenSplitView';
-        break;
-      default:
-        break;
-    }
-    if (label !== null) {
-      return loadTimeData.getString(label);
-    }
-
-    // Handle pluralized strings.
-    switch (command) {
+        return loadTimeData.getString('menuOpenSplitView');
+      // Handle pluralized strings.
       case Command.OPEN_NEW_TAB:
         return this.getPluralizedOpenAllString_(
             'menuOpenAllNewTab', 'menuOpenNewTab',
@@ -756,11 +765,18 @@ export class BookmarksCommandManagerElement extends
         return this.getPluralizedOpenAllString_(
             'menuOpenAllNewTabGroup', 'menuOpenNewTabGroup',
             'menuOpenAllNewTabGroupWithCount');
+      case Command.DESELECT_ALL:
+      case Command.OPEN:
+      case Command.OPEN_BOOKMARK:
+      case Command.OPEN_FOLDER:
+      case Command.REDO:
+      case Command.SELECT_ALL:
+      case Command.UNDO:
+      case Command.MAX_VALUE:
+        assertNotReached();
       default:
-        break;
+        assertNotReachedCase(command);
     }
-
-    assertNotReached();
   }
 
   private getPluralizedOpenAllString_(
@@ -842,36 +858,52 @@ export class BookmarksCommandManagerElement extends
   }
 
   protected showDividerAfter_(command: Command): boolean {
-    if ((this.menuSource_ === MenuSource.ITEM ||
-         this.menuSource_ === MenuSource.TREE) &&
-        loadTimeData.getBoolean('menuSimplification')) {
-      switch (command) {
-        case Command.EDIT:
-          return !this.isCommandVisible_(
-                     Command.SHOW_IN_FOLDER, this.menuIds_) &&
-              this.isCommandVisible_(Command.EDIT, this.menuIds_);
-        case Command.SHOW_IN_FOLDER:
-          return this.isCommandVisible_(Command.SHOW_IN_FOLDER, this.menuIds_);
-        case Command.PASTE:
-          return this.isCommandVisible_(Command.PASTE, this.menuIds_);
-        case Command.DELETE:
-          return this.isCommandVisible_(Command.DELETE, this.menuIds_);
-        default:
-          return false;
-      }
-    }
-
+    const isSimplifiedItemOrTree = (this.menuSource_ === MenuSource.ITEM ||
+                                    this.menuSource_ === MenuSource.TREE) &&
+        loadTimeData.getBoolean('menuSimplification');
     switch (command) {
+      case Command.EDIT:
+        return isSimplifiedItemOrTree &&
+            !this.isCommandVisible_(Command.SHOW_IN_FOLDER, this.menuIds_) &&
+            this.isCommandVisible_(Command.EDIT, this.menuIds_);
+      case Command.SHOW_IN_FOLDER:
+        return isSimplifiedItemOrTree &&
+            this.isCommandVisible_(Command.SHOW_IN_FOLDER, this.menuIds_);
       case Command.SORT:
       case Command.ADD_FOLDER:
       case Command.EXPORT:
-        return this.menuSource_ === MenuSource.TOOLBAR;
+        return !isSimplifiedItemOrTree &&
+            this.menuSource_ === MenuSource.TOOLBAR;
       case Command.DELETE:
-        return this.globalCanEdit_;
+        return isSimplifiedItemOrTree ?
+            this.isCommandVisible_(Command.DELETE, this.menuIds_) :
+            this.globalCanEdit_;
       case Command.PASTE:
-        return this.globalCanEdit_ || this.isSingleBookmark_(this.menuIds_);
-      default:
+        return isSimplifiedItemOrTree ?
+            this.isCommandVisible_(Command.PASTE, this.menuIds_) :
+            (this.globalCanEdit_ || this.isSingleBookmark_(this.menuIds_));
+      case Command.ADD_BOOKMARK:
+      case Command.COPY:
+      case Command.CUT:
+      case Command.DESELECT_ALL:
+      case Command.HELP_CENTER:
+      case Command.IMPORT:
+      case Command.OPEN:
+      case Command.OPEN_BOOKMARK:
+      case Command.OPEN_FOLDER:
+      case Command.OPEN_INCOGNITO:
+      case Command.OPEN_ISOLATED:
+      case Command.OPEN_NEW_GROUP:
+      case Command.OPEN_NEW_TAB:
+      case Command.OPEN_NEW_WINDOW:
+      case Command.OPEN_SPLIT_VIEW:
+      case Command.REDO:
+      case Command.SELECT_ALL:
+      case Command.UNDO:
+      case Command.MAX_VALUE:
         return false;
+      default:
+        assertNotReachedCase(command);
     }
   }
 

@@ -4,7 +4,7 @@
 
 import './toggle_row.js';
 
-import {assert, assertNotReached} from '//resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import type {App} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import {browserProxyFactory, WindowMode} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import {AppManagementUserAction} from 'chrome://resources/cr_components/app_management/constants.js';
@@ -23,8 +23,11 @@ function convertWindowModeToBool(windowMode: WindowMode): boolean {
       return false;
     case WindowMode.kWindow:
       return true;
-    default:
+    case WindowMode.kUnknown:
+    case WindowMode.kTabbedWindow:
       assertNotReached();
+    default:
+      assertNotReachedCase(windowMode);
   }
 }
 

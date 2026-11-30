@@ -14,6 +14,7 @@ import 'chrome://resources/cr_elements/cr_progress/cr_progress.js';
 // <if expr="not is_android">
 import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
 // </if>
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {getRequiredElement} from 'chrome://resources/js/util.js';
 
@@ -228,12 +229,8 @@ export class GlicOverlayElement extends HTMLElement {
       case ErrorPanelType.kProviderSwitchNoticeGeicToOtherGeic:
         this.showProviderChangePanel(errorType);
         break;
-      default: {
-        const _exhaustiveCheck: never = errorType;
-        console.error(`Unhandled error panel type: ${_exhaustiveCheck}`);
-        this.showPanel($.errorPanel);
-        break;
-      }
+      default:
+        assertNotReachedCase(errorType);
     }
   }
 

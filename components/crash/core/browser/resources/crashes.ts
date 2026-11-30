@@ -9,7 +9,7 @@ import 'chrome://resources/js/ios/web_ui.js';
 import 'chrome://resources/js/action_link.js';
 import '/strings.m.js';
 
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {addWebUiListener} from 'chrome://resources/js/cr.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {appendParam, getRequiredElement} from 'chrome://resources/js/util.js';
@@ -138,7 +138,7 @@ function updateCrashList({
         stateText = loadTimeData.getString('crashStatusUploaded');
         break;
       default:
-        continue;  // Unknown state.
+        assertNotReachedCase(crash.state);
     }
     const statusCell = clone.querySelector('.status .value');
     assert(statusCell);

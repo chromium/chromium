@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assert, assertNotReached} from '//resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -638,8 +638,10 @@ export class OverlayShimmerCanvasElement extends PolymerElement {
         this.regionHeight = height;
         this.setTransitionState(ShimmerState.TRANSITION_FADE_IN_TO_SEARCHBOX);
         break;
-      default:
+      case ShimmerControlRequester.NONE:
         assertNotReached();
+      default:
+        assertNotReachedCase(requester);
     }
 
     // We should only stop wiggling in the post selection state.

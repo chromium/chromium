@@ -5,7 +5,7 @@
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
 import {I18nMixin} from '//resources/cr_elements/i18n_mixin.js';
-import {assert, assertInstanceof, assertNotReached} from '//resources/js/assert.js';
+import {assert, assertInstanceof, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {RectF} from '//resources/mojo/ui/gfx/geometry/mojom/geometry.mojom-webui.js';
@@ -625,8 +625,10 @@ export class PostSelectionRendererElement extends
         newRight = currentRight;
         newBottom = Math.max(normalizedY, currentTop + normalizedMinBoxHeight);
         break;
-      default:
+      case DragTarget.NONE:
         assertNotReached();
+      default:
+        assertNotReachedCase(this.currentDragTarget);
     }
     assert(newLeft !== undefined);
     assert(newTop !== undefined);

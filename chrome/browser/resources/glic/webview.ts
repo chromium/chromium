@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {getInstance as getAnnouncerInstance} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
@@ -150,8 +151,11 @@ export class WebviewController {
                 case WebClientState.kError:
                   this.resetWebClientState(WebClientState.kError);
                   break;
-                default:
+                case WebClientState.kUninitialized:
+                case WebClientState.kUnresponsive:
                   break;
+                default:
+                  assertNotReachedCase(state);
               }
             });
 

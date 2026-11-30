@@ -12,7 +12,7 @@ import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '//resources/cr_elements/cr_toast/cr_toast.js';
 
-import {assert} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import type {OverlayBorderGlowElement} from '/lens/overlay_border_glow.js';
@@ -914,8 +914,12 @@ export class GlicSelectionOverlayElement extends
               this.currentGesture);
         }
         break;
-      default:  // Other states are invalid and ignored.
+      case GestureState.NOT_STARTED:
+      case GestureState.FINISHED:
+        // Other states are invalid and ignored.
         break;
+      default:
+        assertNotReachedCase(this.currentGesture.state);
     }
 
     this.resetCursor();
@@ -1450,8 +1454,9 @@ export class GlicSelectionOverlayElement extends
       case SuggestedActionIcon.kExplain:
         return 'explain';
       case SuggestedActionIcon.kNone:
-      default:
         return '';
+      default:
+        assertNotReachedCase(icon);
     }
   }
 

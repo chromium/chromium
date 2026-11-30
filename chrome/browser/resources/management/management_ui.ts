@@ -21,6 +21,7 @@ import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_liste
 // <if expr="not is_android">
 import {assert} from 'chrome://resources/js/assert.js';
 // </if>
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {sanitizeInnerHtml} from 'chrome://resources/js/parse_html_subset.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -437,7 +438,7 @@ export class ManagementUiElement extends ManagementUiElementBase {
             'management:policy-filled' :
             'management:policy-old';
       default:
-        return 'cr:computer';
+        assertNotReachedCase(reportingType);
     }
   }
 
@@ -493,7 +494,7 @@ export class ManagementUiElement extends ManagementUiElementBase {
             'management:link' :
             'management:link-old';
       default:
-        return 'cr:security';
+        assertNotReachedCase(reportingType);
     }
   }
   // </if>

@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {OptimizationTarget} from './autofill_ml_internals.mojom-webui.js';
@@ -45,8 +46,10 @@ export class LogDetailsElement extends CrLitElement {
         return 'Autofill';
       case OptimizationTarget.kPassword:
         return 'Password Manager';
-      default:
+      case OptimizationTarget.kUnknown:
         return 'Unknown';
+      default:
+        assertNotReachedCase(target);
     }
   }
 

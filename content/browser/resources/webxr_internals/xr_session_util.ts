@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
+
 import {RequestSessionError, XRDepthDataFormat, XRDepthUsage, XRSessionFeature, XRSessionMode} from './xr_session.mojom-webui.js';
 
 export function depthFormatToString(format: XRDepthDataFormat): string {
@@ -10,8 +12,10 @@ export function depthFormatToString(format: XRDepthDataFormat): string {
       return 'luminance-alpha';
     case XRDepthDataFormat.kFloat32:
       return 'float32';
-    default:
+    case XRDepthDataFormat.kUnsignedShort:
       return '';
+    default:
+      assertNotReachedCase(format);
   }
 }
 
@@ -22,7 +26,7 @@ export function depthUsageToString(usage: XRDepthUsage): string {
     case XRDepthUsage.kGPUOptimized:
       return 'GPU';
     default:
-      return '';
+      assertNotReachedCase(usage);
   }
 }
 
@@ -48,7 +52,7 @@ export function requestSessionErrorToString(
     case RequestSessionError.UNKNOWN_FAILURE:
       return 'UNKNOWN_FAILURE';
     default:
-      return '';
+      assertNotReachedCase(requestSessionError);
   }
 }
 
@@ -90,8 +94,10 @@ export function sessionFeatureToString(feature: XRSessionFeature): string {
       return 'layers';
     case XRSessionFeature.FRONT_FACING:
       return 'front-facing';
-    default:
+    case XRSessionFeature.WEBGPU:
       return '';
+    default:
+      assertNotReachedCase(feature);
   }
 }
 
@@ -104,6 +110,6 @@ export function sessionModeToString(mode: XRSessionMode): string {
     case XRSessionMode.kImmersiveAr:
       return 'immersive-ar';
     default:
-      return '';
+      assertNotReachedCase(mode);
   }
 }

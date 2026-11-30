@@ -4,6 +4,7 @@
 
 import '//resources/cr_elements/cr_button/cr_button.js';
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './broker_state.css.js';
@@ -151,7 +152,7 @@ export class OnDeviceInternalsBrokerStateElement extends CrLitElement {
       case BrokerAssetState.kUninstalling:
         return 'Uninstalling';
       default:
-        return 'Unknown';
+        assertNotReachedCase(state);
     }
   }
 
@@ -172,7 +173,7 @@ export class OnDeviceInternalsBrokerStateElement extends CrLitElement {
       case ModelUnavailableReason.kTransientError:
         return 'Transient Error';
       default:
-        return 'Unknown';
+        assertNotReachedCase(reason);
     }
   }
 

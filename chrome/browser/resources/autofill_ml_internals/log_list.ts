@@ -4,6 +4,7 @@
 
 import '//resources/cr_elements/cr_button/cr_button.js';
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import {type Time} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
 
@@ -50,8 +51,7 @@ export class LogListElement extends CrLitElement {
         case OptimizationTarget.kUnknown:
           return true;
         default:
-          const exhaustiveCheck: never = log.optimizationTarget;
-          throw new Error(`Unhandled Enum case: ${exhaustiveCheck}`);
+          assertNotReachedCase(log.optimizationTarget);
       }
     });
   }
@@ -84,8 +84,7 @@ export class LogListElement extends CrLitElement {
       case OptimizationTarget.kUnknown:
         break;
       default:
-        const exhaustiveCheck: never = target;
-        throw new Error(`Unhandled Enum case: ${exhaustiveCheck}`);
+        assertNotReachedCase(target);
     }
   }
 
@@ -111,8 +110,7 @@ export class LogListElement extends CrLitElement {
       case OptimizationTarget.kUnknown:
         return '';
       default:
-        const exhaustiveCheck: never = target;
-        throw new Error(`Unhandled Enum case: ${exhaustiveCheck}`);
+        assertNotReachedCase(target);
     }
   }
 
@@ -125,8 +123,7 @@ export class LogListElement extends CrLitElement {
       case OptimizationTarget.kUnknown:
         return 'Unknown';
       default:
-        const exhaustiveCheck: never = target;
-        throw new Error(`Unhandled Enum case: ${exhaustiveCheck}`);
+        assertNotReachedCase(target);
     }
   }
 

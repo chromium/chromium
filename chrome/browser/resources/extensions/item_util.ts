@@ -237,13 +237,24 @@ export function getEnableToggleAriaLabel(
 export function sortViews(views: chrome.developerPrivate.ExtensionView[]):
     chrome.developerPrivate.ExtensionView[] {
   function getSortValue(view: chrome.developerPrivate.ExtensionView): number {
+    const ViewType = chrome.developerPrivate.ViewType;
     switch (view.type) {
-      case chrome.developerPrivate.ViewType.EXTENSION_SERVICE_WORKER_BACKGROUND:
+      case ViewType.EXTENSION_SERVICE_WORKER_BACKGROUND:
         return 2;
-      case chrome.developerPrivate.ViewType.EXTENSION_BACKGROUND_PAGE:
+      case ViewType.EXTENSION_BACKGROUND_PAGE:
         return 1;
-      default:
+      case ViewType.APP_WINDOW:
+      case ViewType.BACKGROUND_CONTENTS:
+      case ViewType.COMPONENT:
+      case ViewType.DEVELOPER_TOOLS:
+      case ViewType.EXTENSION_DIALOG:
+      case ViewType.EXTENSION_GUEST:
+      case ViewType.EXTENSION_POPUP:
+      case ViewType.EXTENSION_SIDE_PANEL:
+      case ViewType.TAB_CONTENTS:
         return 0;
+      default:
+        assertNotReachedCase(view.type);
     }
   }
 

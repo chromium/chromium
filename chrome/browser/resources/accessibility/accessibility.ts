@@ -581,8 +581,11 @@ function getNameForAccessibilityMode(mode: AxMode): string {
       return 'Annotate main node';
     case AxMode.SCREEN_READER:
       return 'Screen reader';
-    default:
+    case AxMode.FROM_PLATFORM:
+    case AxMode.NATIVE_ADAPTED_WEB_CONTENTS:
       assertNotReached();
+    default:
+      assertNotReachedCase(mode);
   }
 }
 
