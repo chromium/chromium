@@ -752,9 +752,15 @@ class OmniboxPopupShareFullPopupAcrossWindowsBrowserTest
 
   // Destroys the popup of `browser`, if it has one. A window that skipped
   // loading its full popup creates one if its omnibox is focused as it opens
-  // while the other window's popup is busy.
+  // while the other window's popup is busy, and may already have shown it by
+  // the time window activation settles.
   static void DropPopup(BrowserWindowInterface* browser) {
     if (GetPresenter(browser)->GetWebUIContent()) {
+      GetLocationBar(browser)
+          ->GetOmniboxController()
+          ->popup_state_manager()
+          ->SetPopupState(OmniboxPopupState::kNone);
+      GetPresenter(browser)->Hide();
       // Destroys the released WebContents.
       GetPresenter(browser)->ReleaseWebUIContents();
     }
@@ -936,17 +942,20 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupShareFullPopupAcrossWindowsBrowserTest,
   // `ActivateBrowser()`, so the active window is the newest one.
   BrowserWindowInterface* active_browser = CreateActiveBrowser();
   ActivateBrowser(active_browser);
-  // Gives the active window a loaded popup of its own, which a blocker keeps
-  // there, so that it has no request of its own for the next popup.
-  OmniboxPopupWebUIBaseContent* active_content =
-      GetPresenter(active_browser)
-          ->GetOrCreateWebUIContent(
-              OmniboxPopupPresenterBase::CreationReason::kShow);
-  ASSERT_TRUE(active_content);
-  ASSERT_TRUE(content::WaitForLoadStop(active_content->GetWebContents()));
+  // Gives the active window an idle loaded popup of its own, which a blocker
+  // keeps there, so that it has no request of its own for the next popup and
+  // cannot later hide and drop `browser()`'s popup.
+  ASSERT_TRUE(GetPresenter(active_browser)
+                  ->GetOrCreateWebUIContent(
+                      OmniboxPopupPresenterBase::CreationReason::kShow));
+  GetIdleFullPopup(active_browser);
   std::unique_ptr<OmniboxPopupDeactivationBlocker> blocker =
       GetPresenter(active_browser)->CreateDeactivationBlocker();
   ASSERT_TRUE(blocker);
+  // Ensures `browser()` creates a fresh loading popup rather than reusing an
+  // already-loaded popup still held by `browser()` or `waiting_browser`.
+  DropPopup(waiting_browser);
+  DropPopup(browser());
   ASSERT_TRUE(GetPresenter(browser())->GetOrCreateWebUIContent(
       OmniboxPopupPresenterBase::CreationReason::kShow));
   content::WebContents* contents = GetPopupContents(browser());
