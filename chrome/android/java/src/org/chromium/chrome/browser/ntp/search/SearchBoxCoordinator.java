@@ -191,4 +191,9 @@ public class SearchBoxCoordinator implements NtpSearchBox {
             marginLayoutParams.rightMargin = 0;
         }
     }
+
+    @Override
+    public void maybeStartHintAnimation() {
+        mMediator.maybeStartHintAnimation();
+    }
 }

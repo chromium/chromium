@@ -11,11 +11,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
-import android.animation.AnimatorSet;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -45,6 +45,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.shadows.ShadowLooper;
 
+import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -52,6 +53,7 @@ import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.composeplate.ComposeplateUtils;
 import org.chromium.chrome.browser.composeplate.ComposeplateUtilsJni;
+import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.feed.FeedSurfaceScrollDelegate;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lens.LensController;
@@ -66,6 +68,10 @@ import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconRes
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.util.BrowserUiUtils;
+import org.chromium.components.feature_engagement.FeatureConstants;
+import org.chromium.components.feature_engagement.FeatureProperties;
+import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.feature_engagement.UiFormat;
 import org.chromium.components.omnibox.AutocompleteRequestType;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.OmniboxFeatureList;
@@ -75,6 +81,7 @@ import org.chromium.components.search_engines.TemplateUrlService.TemplateUrlServ
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.ui.test.util.MockitoHelper;
 import org.chromium.url.GURL;
 
 import java.util.function.Supplier;
@@ -83,6 +90,11 @@ import java.util.function.Supplier;
 @RunWith(BaseRobolectricTestRunner.class)
 public class SearchBoxMediatorUnitTest {
     private static final String DEFAULT_HINT = "Default Hint";
+    private static final FeatureProperties INLINE_PROMO_PROPERTIES =
+            new FeatureProperties(UiFormat.INLINE_PROMO);
+    private static final String NEW_HINT = "Search with New Engine";
+    private static final String ENABLE_NTP_PLUS_BUTTON =
+            OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT + ":show_ntp_plus_button/true";
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -102,9 +114,10 @@ public class SearchBoxMediatorUnitTest {
     @Mock private ComposeplateUtils.Natives mComposeplateUtilsJni;
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private ComposeboxQueryControllerBridge.Natives mComposeboxBridgeJni;
-    @Mock private AnimatorSet mAnimatorSet;
+    @Mock private Tracker mTracker;
     @Captor private ArgumentCaptor<TemplateUrlServiceObserver> mTemplateUrlServiceObserverCaptor;
     @Captor private ArgumentCaptor<LoadUrlParams> mLoadUrlParamsCaptor;
+    @Captor private ArgumentCaptor<Callback<Boolean>> mTrackerInitCallbackCaptor;
 
     private Context mContext;
     private SearchBoxContainerView mView;
@@ -114,6 +127,7 @@ public class SearchBoxMediatorUnitTest {
 
     @Before
     public void setup() {
+        TrackerFactory.setTrackerForTests(mTracker);
         mContext =
                 new ContextThemeWrapper(
                         ApplicationProvider.getApplicationContext(),
@@ -133,27 +147,40 @@ public class SearchBoxMediatorUnitTest {
         ComposeboxQueryControllerBridgeJni.setInstanceForTesting(mComposeboxBridgeJni);
         when(mComposeboxBridgeJni.isFuseboxEligibleForProfile(any())).thenReturn(true);
 
-        mMediator =
-                new SearchBoxMediator(
-                        mContext,
-                        mPropertyModel,
-                        mView,
-                        /* isLff= */ false,
-                        mActivityLifecycleDispatcher,
-                        mNewTabPageManager,
-                        /* isIncognito= */ false,
-                        mWindowAndroid,
-                        mProfile);
+        mMediator = createMediator(mPropertyModel, /* isLff= */ false);
+        mMediator.setSearchBoxHintText(DEFAULT_HINT);
     }
 
-    private void assertRestingUIState(String expectedHint) {
+    private SearchBoxMediator createMediator(PropertyModel model, boolean isLff) {
+        return new SearchBoxMediator(
+                mContext,
+                model,
+                mView,
+                isLff,
+                mActivityLifecycleDispatcher,
+                mNewTabPageManager,
+                /* isIncognito= */ false,
+                mWindowAndroid,
+                mProfile);
+    }
+
+    private void assertRestingUIState() {
         assertFalse(mMediator.isHintAnimatorActiveForTesting());
         assertEquals(1f, mPropertyModel.get(SearchBoxProperties.PLUS_BUTTON_ALPHA), 0.001f);
         assertEquals(0f, mPropertyModel.get(SearchBoxProperties.PLUS_BUTTON_ROTATION), 0.001f);
         assertEquals(1f, mPropertyModel.get(SearchBoxProperties.PLUS_BUTTON_SCALE), 0.001f);
         assertEquals(1f, mPropertyModel.get(SearchBoxProperties.HINT_TEXT_ALPHA), 0.001f);
-        assertEquals(expectedHint, mPropertyModel.get(SearchBoxProperties.SEARCH_BOX_HINT_TEXT));
+        assertEquals(DEFAULT_HINT, mPropertyModel.get(SearchBoxProperties.SEARCH_BOX_HINT_TEXT));
         assertNotNull(mPropertyModel.get(SearchBoxProperties.PLUS_BUTTON_TINT));
+    }
+
+    private void stubInitializedTracker(boolean shouldTrigger) {
+        MockitoHelper.doCallback((Callback<Boolean> callback) -> callback.onResult(true))
+                .when(mTracker)
+                .addOnInitializedCallback(any());
+        when(mTracker.shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE, INLINE_PROMO_PROPERTIES))
+                .thenReturn(shouldTrigger);
     }
 
     @Test
@@ -247,7 +274,7 @@ public class SearchBoxMediatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT + ":show_ntp_plus_button/true")
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
     public void testUpdateStartIcon_AllConditionsMet() {
         verify(mTemplateUrlService).addObserver(mTemplateUrlServiceObserverCaptor.capture());
         mTemplateUrlServiceObserverCaptor.getValue().onTemplateURLServiceChanged();
@@ -256,7 +283,7 @@ public class SearchBoxMediatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT + ":show_ntp_plus_button/true")
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
     public void testUpdateStartIcon_PolicyDisabled() {
         when(mComposeboxBridgeJni.isFuseboxEligibleForProfile(any())).thenReturn(false);
         verify(mTemplateUrlService).addObserver(mTemplateUrlServiceObserverCaptor.capture());
@@ -494,17 +521,7 @@ public class SearchBoxMediatorUnitTest {
 
     @Test
     public void testGetToolbarTransitionPercentage_Tablet() {
-        SearchBoxMediator tabletMediator =
-                new SearchBoxMediator(
-                        mContext,
-                        mPropertyModel,
-                        mView,
-                        /* isLff= */ true,
-                        mActivityLifecycleDispatcher,
-                        mNewTabPageManager,
-                        /* isIncognito= */ false,
-                        mWindowAndroid,
-                        mProfile);
+        SearchBoxMediator tabletMediator = createMediator(mPropertyModel, /* isLff= */ true);
         int searchBoxTop = 100;
         int searchBoxPaddingTop = 10;
         int transitionStartOffset = 50;
@@ -774,71 +791,218 @@ public class SearchBoxMediatorUnitTest {
     }
 
     @Test
-    public void testStartHintAnimation_completesAndRestoresRestingState() {
-        mMediator.setSearchBoxHintText(DEFAULT_HINT);
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
+    public void testHintAnimation_triggersWhenTrackerAllows() {
+        stubInitializedTracker(true);
 
-        mMediator.startHintAnimation();
+        mMediator.maybeStartHintAnimation();
+
+        assertTrue(mMediator.isHintAnimatorActiveForTesting());
+        verify(mTracker)
+                .shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE, INLINE_PROMO_PROPERTIES);
+        verify(mTracker, never()).dismissed(FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE);
+
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
-        assertRestingUIState(DEFAULT_HINT);
+        verify(mTracker).dismissed(FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE);
+        assertRestingUIState();
     }
 
     @Test
-    public void testCancelHintAnimation_restoresRestingState() {
-        mMediator.setSearchBoxHintText(DEFAULT_HINT);
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
+    public void testHintAnimation_notRestartedWhenAlreadyActive() {
+        stubInitializedTracker(true);
 
-        mMediator.startHintAnimation();
-        mMediator.cancelHintAnimation();
+        mMediator.maybeStartHintAnimation();
+        mMediator.maybeStartHintAnimation();
 
-        assertRestingUIState(DEFAULT_HINT);
+        assertTrue(mMediator.isHintAnimatorActiveForTesting());
+        verify(mTracker)
+                .shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE, INLINE_PROMO_PROPERTIES);
     }
 
     @Test
-    public void testOnDestroy_cancelsInFlightAnimation() {
-        mMediator.setSearchBoxHintText(DEFAULT_HINT);
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
+    public void testHintAnimation_notStartedWhenTrackerDenies() {
+        stubInitializedTracker(false);
 
-        mMediator.startHintAnimation();
+        mMediator.maybeStartHintAnimation();
+
+        assertFalse(mMediator.isHintAnimatorActiveForTesting());
+        verify(mTracker)
+                .shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE, INLINE_PROMO_PROPERTIES);
+        verify(mTracker, never()).dismissed(FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE);
+    }
+
+    @Test
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
+    public void testHintAnimation_noFetWhenPlusButtonHidden() {
+        mMediator.maybeStartHintAnimation();
+
+        assertFalse(mMediator.isHintAnimatorActiveForTesting());
+        verify(mTracker, never()).addOnInitializedCallback(any());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE, INLINE_PROMO_PROPERTIES);
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
+    public void testHintAnimation_noFetOnDesktop() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+
+        mMediator.maybeStartHintAnimation();
+
+        assertFalse(mMediator.isHintAnimatorActiveForTesting());
+        verify(mTracker, never()).addOnInitializedCallback(any());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE, INLINE_PROMO_PROPERTIES);
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
+    public void testHintAnimation_noFetWhenAnimatorsDisabled() {
+        SearchBoxMediator.setAreAnimatorsEnabledForTesting(() -> false);
+
+        mMediator.maybeStartHintAnimation();
+
+        assertFalse(mMediator.isHintAnimatorActiveForTesting());
+        verify(mTracker, never()).addOnInitializedCallback(any());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE, INLINE_PROMO_PROPERTIES);
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
+    public void testHintAnimation_noFetAfterDestroyed() {
         mMediator.onDestroy();
 
-        assertRestingUIState(DEFAULT_HINT);
+        mMediator.maybeStartHintAnimation();
+
+        assertFalse(mMediator.isHintAnimatorActiveForTesting());
+        verify(mTracker, never()).addOnInitializedCallback(any());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE, INLINE_PROMO_PROPERTIES);
     }
 
     @Test
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
+    public void testHintAnimation_noFetWhenTrackerInitFails() {
+        mMediator.maybeStartHintAnimation();
+
+        verify(mTracker).addOnInitializedCallback(mTrackerInitCallbackCaptor.capture());
+
+        mTrackerInitCallbackCaptor.getValue().onResult(false);
+
+        assertFalse(mMediator.isHintAnimatorActiveForTesting());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE, INLINE_PROMO_PROPERTIES);
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
+    public void testHintAnimation_noFetWhenDestroyedDuringInit() {
+        mMediator.maybeStartHintAnimation();
+
+        verify(mTracker).addOnInitializedCallback(mTrackerInitCallbackCaptor.capture());
+
+        mMediator.onDestroy();
+        mTrackerInitCallbackCaptor.getValue().onResult(true);
+
+        assertFalse(mMediator.isHintAnimatorActiveForTesting());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE, INLINE_PROMO_PROPERTIES);
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
+    public void testHintAnimation_noFetWhenPlusButtonHiddenDuringInit() {
+        mMediator.maybeStartHintAnimation();
+
+        verify(mTracker).addOnInitializedCallback(mTrackerInitCallbackCaptor.capture());
+
+        mPropertyModel.set(SearchBoxProperties.PLUS_BUTTON_VISIBILITY, false);
+        mTrackerInitCallbackCaptor.getValue().onResult(true);
+
+        assertFalse(mMediator.isHintAnimatorActiveForTesting());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE, INLINE_PROMO_PROPERTIES);
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
     public void testHintAnimation_cancelledOnDestroy() {
-        mMediator.setHintAnimatorForTesting(mAnimatorSet);
+        stubInitializedTracker(true);
+
+        mMediator.maybeStartHintAnimation();
+
+        assertTrue(mMediator.isHintAnimatorActiveForTesting());
 
         mMediator.onDestroy();
 
-        verify(mAnimatorSet).cancel();
+        assertFalse(mMediator.isHintAnimatorActiveForTesting());
+        verify(mTracker)
+                .shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE, INLINE_PROMO_PROPERTIES);
+        verify(mTracker).dismissed(FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE);
+        assertRestingUIState();
     }
 
     @Test
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
     public void testHintAnimation_cancelledOnDseChange() {
-        mMediator.setHintAnimatorForTesting(mAnimatorSet);
+        stubInitializedTracker(true);
 
+        mMediator.maybeStartHintAnimation();
+
+        assertTrue(mMediator.isHintAnimatorActiveForTesting());
         verify(mTemplateUrlService).addObserver(mTemplateUrlServiceObserverCaptor.capture());
+
         mTemplateUrlServiceObserverCaptor.getValue().onTemplateURLServiceChanged();
 
-        verify(mAnimatorSet).cancel();
+        assertFalse(mMediator.isHintAnimatorActiveForTesting());
     }
 
     @Test
-    public void testHintAnimation_cancelledOnSetSearchBoxHintText() {
-        mMediator.setHintAnimatorForTesting(mAnimatorSet);
-
-        String newHint = "Search with New Engine";
-        mMediator.setSearchBoxHintText(newHint);
-
-        verify(mAnimatorSet).cancel();
-        assertEquals(newHint, mPropertyModel.get(SearchBoxProperties.SEARCH_BOX_HINT_TEXT));
-    }
-
-    @Test
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
     public void testHintAnimation_cancelledOnApplyWhiteBackground() {
-        mMediator.setHintAnimatorForTesting(mAnimatorSet);
+        stubInitializedTracker(true);
+        mMediator.applyWhiteBackground(false);
+
+        mMediator.maybeStartHintAnimation();
+
+        assertTrue(mMediator.isHintAnimatorActiveForTesting());
 
         mMediator.applyWhiteBackground(true);
 
-        verify(mAnimatorSet).cancel();
+        assertFalse(mMediator.isHintAnimatorActiveForTesting());
+        assertEquals(
+                ComposeplateUtils.getSearchBoxIconColorTint(
+                        mContext, /* shouldApplyWhiteBackgroundOnSearchBox= */ true),
+                mPropertyModel.get(SearchBoxProperties.PLUS_BUTTON_TINT));
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
+    public void testHintAnimation_cancelledOnSetSearchBoxHintText() {
+        stubInitializedTracker(true);
+
+        mMediator.maybeStartHintAnimation();
+
+        assertTrue(mMediator.isHintAnimatorActiveForTesting());
+
+        mMediator.setSearchBoxHintText(NEW_HINT);
+
+        assertFalse(mMediator.isHintAnimatorActiveForTesting());
+        assertEquals(NEW_HINT, mPropertyModel.get(SearchBoxProperties.SEARCH_BOX_HINT_TEXT));
     }
 }

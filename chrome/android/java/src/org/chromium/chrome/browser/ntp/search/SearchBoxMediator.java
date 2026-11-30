@@ -24,11 +24,14 @@ import androidx.annotation.StyleRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.animation.PathInterpolatorCompat;
 
+import org.chromium.base.CallbackController;
 import org.chromium.base.MathUtils;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.composeplate.ComposeplateUtils;
+import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.feed.FeedSurfaceScrollDelegate;
 import org.chromium.chrome.browser.lens.LensController;
 import org.chromium.chrome.browser.lens.LensEntryPoint;
@@ -44,6 +47,10 @@ import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconRes
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.util.BrowserUiUtils;
+import org.chromium.components.feature_engagement.FeatureConstants;
+import org.chromium.components.feature_engagement.FeatureProperties;
+import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.feature_engagement.UiFormat;
 import org.chromium.components.omnibox.AutocompleteRequestType;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.OmniboxFocusReason;
@@ -59,6 +66,7 @@ import org.chromium.url.GURL;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 @NullMarked
@@ -73,8 +81,11 @@ class SearchBoxMediator implements DestroyObserver {
     private static final long ALPHA_RECOVER_DURATION_MS = 440;
     private static final long SCALE_UP_DURATION_MS = 160;
     private static final long SCALE_DOWN_DURATION_MS = 520;
+    private static final long HINT_ANIMATION_START_DELAY_MS = 500;
     private static final float PLUS_MIN_ALPHA = 0.5f;
     private static final float PLUS_PEAK_SCALE = 1.2f;
+
+    private static BooleanSupplier sAreAnimatorsEnabled = ValueAnimator::areAnimatorsEnabled;
 
     private final Context mContext;
     private final PropertyModel mModel;
@@ -91,6 +102,7 @@ class SearchBoxMediator implements DestroyObserver {
             this::onTemplateURLServiceChanged;
     private @Nullable StatusIconResource mSearchEngineIcon;
     private @Nullable AnimatorSet mHintAnimator;
+    private @Nullable CallbackController mCallbackController = new CallbackController();
 
     SearchBoxMediator(
             Context context,
@@ -143,6 +155,10 @@ class SearchBoxMediator implements DestroyObserver {
 
     @Override
     public void onDestroy() {
+        if (mCallbackController != null) {
+            mCallbackController.destroy();
+            mCallbackController = null;
+        }
         mActivityLifecycleDispatcher.unregister(this);
 
         cancelHintAnimation();
@@ -462,19 +478,52 @@ class SearchBoxMediator implements DestroyObserver {
         }
     }
 
-    void startHintAnimation() {
-        cancelHintAnimation();
-        mHintAnimator = createHintAnimation();
+    /**
+     * Starts the NTP search box hint animation if eligible.
+     *
+     * <p>Waits for the Feature Engagement Tracker (FET) to finish initializing before requesting an
+     * impression. If the mediator is destroyed or preconditions become false before FET
+     * initialization completes, the animation is skipped without consuming an impression. Once the
+     * animation starts, the impression has already been consumed; later cancellations only notify
+     * {@link Tracker#dismissed}.
+     */
+    void maybeStartHintAnimation() {
+        if (mCallbackController == null || !shouldAnimateHint()) {
+            return;
+        }
+
+        Tracker tracker = TrackerFactory.getTrackerForProfile(mProfile);
+        tracker.addOnInitializedCallback(
+                mCallbackController.makeCancelable(
+                        success -> onTrackerInitialized(tracker, success)));
+    }
+
+    private void onTrackerInitialized(Tracker tracker, boolean success) {
+        if (!success
+                || !shouldAnimateHint()
+                || !tracker.shouldTriggerHelpUi(
+                        FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE,
+                        new FeatureProperties(UiFormat.INLINE_PROMO))) {
+            return;
+        }
+        mHintAnimator = createHintAnimation(tracker);
         mHintAnimator.start();
     }
 
-    void cancelHintAnimation() {
+    private boolean shouldAnimateHint() {
+        return !OmniboxCapabilities.isDesktopPlatform()
+                && mHintAnimator == null
+                && mModel.get(SearchBoxProperties.PLUS_BUTTON_VISIBILITY)
+                && sAreAnimatorsEnabled.getAsBoolean();
+    }
+
+    private void cancelHintAnimation() {
         if (mHintAnimator != null) {
             mHintAnimator.cancel();
         }
     }
 
-    private AnimatorSet createHintAnimation() {
+    private AnimatorSet createHintAnimation(Tracker tracker) {
         String initialHint = mModel.get(SearchBoxProperties.SEARCH_BOX_HINT_TEXT);
         ColorStateList initialTint =
                 assumeNonNull(mModel.get(SearchBoxProperties.PLUS_BUTTON_TINT));
@@ -518,6 +567,7 @@ class SearchBoxMediator implements DestroyObserver {
         addHintCrossfade(sequence, initialHint, HINT_HOLD_DURATION_MS);
 
         AnimatorSet animator = new AnimatorSet();
+        animator.setStartDelay(HINT_ANIMATION_START_DELAY_MS);
         animator.playSequentially(sequence);
         animator.play(spin).with(alphaPulse);
         animator.play(spin).with(tintIn);
@@ -533,6 +583,7 @@ class SearchBoxMediator implements DestroyObserver {
                         mModel.set(SearchBoxProperties.PLUS_BUTTON_TINT, initialTint);
                         mModel.set(SearchBoxProperties.HINT_TEXT_ALPHA, 1f);
                         mModel.set(SearchBoxProperties.SEARCH_BOX_HINT_TEXT, initialHint);
+                        tracker.dismissed(FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE);
                     }
                 });
         return animator;
@@ -614,11 +665,13 @@ class SearchBoxMediator implements DestroyObserver {
         sequence.add(fadeIn);
     }
 
-    boolean isHintAnimatorActiveForTesting() {
-        return mHintAnimator != null;
+    static void setAreAnimatorsEnabledForTesting(BooleanSupplier areAnimatorsEnabled) {
+        sAreAnimatorsEnabled = areAnimatorsEnabled;
+        ResettersForTesting.register(
+                () -> sAreAnimatorsEnabled = ValueAnimator::areAnimatorsEnabled);
     }
 
-    void setHintAnimatorForTesting(@Nullable AnimatorSet animator) {
-        mHintAnimator = animator;
+    boolean isHintAnimatorActiveForTesting() {
+        return mHintAnimator != null;
     }
 }

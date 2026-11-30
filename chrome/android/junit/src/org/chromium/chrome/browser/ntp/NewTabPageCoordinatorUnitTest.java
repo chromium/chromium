@@ -2167,6 +2167,19 @@ public class NewTabPageCoordinatorUnitTest {
     }
 
     @Test
+    public void testSearchBoxHintAnimation_startedOnTilesLoaded() {
+        setupMockSubCoordinators();
+
+        mCoordinator.onAttachedToWindow();
+
+        verify(mMockSearchBox, never()).maybeStartHintAnimation();
+
+        mCoordinator.onTilesLoaded();
+
+        verify(mMockSearchBox).maybeStartHintAnimation();
+    }
+
+    @Test
     @Features.DisableFeatures(ChromeFeatureList.NTP_AURORA)
     public void
             testOnCustomizedBackgroundChanged_searchBox_uninitializedAndShouldNotApply_doesNotApplyBackground() {

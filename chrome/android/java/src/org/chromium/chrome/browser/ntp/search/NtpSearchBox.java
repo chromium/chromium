@@ -95,4 +95,7 @@ public interface NtpSearchBox {
      * @param widthPx The width of the search box in pixels.
      */
     void setLayoutWidth(@Px int widthPx);
+
+    /** Starts the search box hint animation if eligible. */
+    void maybeStartHintAnimation();
 }

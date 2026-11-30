@@ -933,6 +933,9 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
 
         // Load the logo after everything else is finished, since it's lower priority.
         if (mLogoCoordinator != null) mLogoCoordinator.loadSearchProviderLogoWithAnimation();
+        if (mNtpSearchBox != null) {
+            mNtpSearchBox.maybeStartHintAnimation();
+        }
     }
 
     /**

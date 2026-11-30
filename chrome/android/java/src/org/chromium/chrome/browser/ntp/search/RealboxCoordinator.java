@@ -153,6 +153,11 @@ public class RealboxCoordinator implements NtpSearchBox, LocationBarEmbedder {
     }
 
     @Override
+    public void maybeStartHintAnimation() {
+        // The realbox does not use the fake search box hint animation.
+    }
+
+    @Override
     public @Nullable AsyncViewStub getSuggestionsContainerStub() {
         return mView.getRootView().findViewById(R.id.ntp_realbox_results_container_stub);
     }

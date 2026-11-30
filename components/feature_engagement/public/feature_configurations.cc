@@ -1551,9 +1551,8 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
   if (kIPHNtpFuseboxAnimationFeature.name == feature->name) {
     // A config for the NTP Fusebox animation that animates the (+) button and
     // cycles the search box hint text.
-    // Triggers up to 5 times lifetime without blocking, being blocked by, or
-    // impacting other IPH features. Once-per-session gating is enforced
-    // client-side in SearchBoxMediator so other IPHs do not suppress it.
+    // Triggers at most once per day and up to 5 times lifetime without
+    // blocking, being blocked by, or impacting other IPH features.
     FeatureConfig config;
     config.valid = true;
     config.availability = kAlwaysAvailable;
@@ -1564,6 +1563,9 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
     config.trigger =
         EventConfig("ntp_fusebox_animation_triggered", Comparator(LESS_THAN, 5),
                     /*window=*/k10YearsInDays, /*storage=*/k10YearsInDays);
+    config.event_configs.insert(
+        EventConfig("ntp_fusebox_animation_triggered", Comparator(EQUAL, 0),
+                    /*window=*/1, /*storage=*/k10YearsInDays));
     config.used = EventConfig("ntp_fusebox_animation_used", kAlwaysTrue,
                               /*window=*/0, /*storage=*/0);
     return config;
