@@ -137,4 +137,15 @@ public class MediaCaptureDevicesDispatcherAndroidTest {
 
         verify(mNativeMock).notifyDisplayMediaStopped(mWebContents);
     }
+
+    @Test
+    public void testNotifyStopped_ClearsSwitchingStateAndEmitsStop() {
+        MediaCaptureDevicesDispatcherAndroid.setSourceSwitchingInProgress(mWebContents, true);
+
+        MediaCaptureDevicesDispatcherAndroid.notifyStopped(mWebContents);
+
+        assertFalse(MediaCaptureDevicesDispatcherAndroid.isSourceSwitchingInProgress(mWebContents));
+        verify(mObserver).onIsCapturingTabChanged(mWebContents, false);
+        verify(mNativeMock).notifyStopped(mWebContents);
+    }
 }

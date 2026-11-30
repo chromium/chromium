@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/android/media/media_capture_devices_dispatcher_android.h"
 
 #include <functional>
 
@@ -10,6 +10,7 @@
 #include "base/android/jni_string.h"
 #include "base/no_destructor.h"
 #include "chrome/browser/media/webrtc/capture_policy_utils.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
@@ -139,5 +140,26 @@ static bool JNI_MediaCaptureDevicesDispatcherAndroid_ShouldFilterWebContents(
   }
   return !filter.Run(target_web_contents);
 }
+
+namespace media_capture_devices_dispatcher_android {
+
+void NotifyStopped(content::WebContents* web_contents) {
+  if (!web_contents) {
+    return;
+  }
+  const auto& indicator = MediaCaptureDevicesDispatcher::GetInstance()
+                              ->GetMediaStreamCaptureIndicator();
+  if (!indicator->IsCapturingUserMedia(web_contents) &&
+      !indicator->IsBeingMirrored(web_contents) &&
+      !indicator->IsCapturingTab(web_contents) &&
+      !indicator->IsCapturingWindow(web_contents) &&
+      !indicator->IsCapturingDisplay(web_contents)) {
+    return;
+  }
+  Java_MediaCaptureDevicesDispatcherAndroid_notifyStopped(
+      base::android::AttachCurrentThread(), web_contents);
+}
+
+}  // namespace media_capture_devices_dispatcher_android
 
 DEFINE_JNI(MediaCaptureDevicesDispatcherAndroid)

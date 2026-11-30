@@ -14,6 +14,9 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.permissions.AndroidPermissionDelegate;
+import org.chromium.ui.permissions.PermissionCallback;
 
 /** Used by tab_android_unittest.cc to initialize a tab. */
 @NullMarked
@@ -56,5 +59,54 @@ public class TabAndroidTestHelper {
     @CalledByNative
     public static void openFile(@JniType("content::WebContents*") WebContents webContents) {
         TabWebContentsDelegateAndroidImplJni.get().openFile(webContents);
+    }
+
+    @CalledByNative
+    public static void setClosingForTesting(TabImpl tab, boolean closing) {
+        tab.setClosing(closing);
+    }
+
+    @CalledByNative
+    public static void destroyTabWithCallbackOnDestroyedForTesting(
+            TabImpl tab, Runnable onDestroyedCallback) {
+        tab.addObserver(
+                new TabObserver() {
+                    @Override
+                    public void onDestroyed(Tab destroyedTab) {
+                        onDestroyedCallback.run();
+                    }
+                });
+        tab.destroy();
+    }
+
+    @CalledByNative
+    public static void grantAndroidPermissionsForTesting(WindowAndroid window) {
+        window.setAndroidPermissionDelegate(
+                new AndroidPermissionDelegate() {
+                    @Override
+                    public boolean hasPermission(String permission) {
+                        return true;
+                    }
+
+                    @Override
+                    public boolean canRequestPermission(String permission) {
+                        return true;
+                    }
+
+                    @Override
+                    public boolean isPermissionRevokedByPolicy(String permission) {
+                        return false;
+                    }
+
+                    @Override
+                    public void requestPermissions(
+                            String[] permissions, PermissionCallback callback) {}
+
+                    @Override
+                    public boolean handlePermissionResult(
+                            int requestCode, String[] permissions, int[] grantResults) {
+                        return false;
+                    }
+                });
     }
 }

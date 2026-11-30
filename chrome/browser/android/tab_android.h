@@ -84,6 +84,10 @@ class TabAndroid : public tabs::TabInterface,
   static const TabAndroid* FromWebContents(
       const content::WebContents* web_contents);
 
+  // Returns true if `web_contents` or its outermost tab is closing or being
+  // destroyed.
+  static bool IsWebContentsClosing(content::WebContents* web_contents);
+
   // Returns the native TabAndroid associated with the given `tab_interface`.
   // Can return nullptr.
   static TabAndroid* FromTabInterface(tabs::TabInterface* tab_interface);
@@ -185,6 +189,7 @@ class TabAndroid : public tabs::TabInterface,
   void SetWindowSessionID(SessionID window_id);
 
   bool IsClosing() const;
+  bool IsDestroyed() const;
   bool IsCustomTab() const;
   bool IsHidden() const;
 

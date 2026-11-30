@@ -22,6 +22,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -117,6 +118,7 @@ public class TabCollectionTabModelImplUnitTest {
     @Mock private TabModelJniBridge.Natives mTabModelJniBridgeJni;
     @Mock private TabCollectionTabModelImpl.Natives mTabCollectionTabModelImplJni;
     @Mock private TabGroupSyncFeatures.Natives mTabGroupSyncFeaturesJni;
+    @Mock private MediaCaptureDevicesDispatcherAndroid.Natives mMediaCaptureJni;
     @Mock private Profile mProfile;
     @Mock private Profile mOtrProfile;
     @Mock private TabCreator mRegularTabCreator;
@@ -147,8 +149,7 @@ public class TabCollectionTabModelImplUnitTest {
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(false);
         TabGroupSyncFeaturesJni.setInstanceForTesting(mTabGroupSyncFeaturesJni);
         // Pending closures pause media, which queries media capture state.
-        MediaCaptureDevicesDispatcherAndroidJni.setInstanceForTesting(
-                mock(MediaCaptureDevicesDispatcherAndroid.Natives.class));
+        MediaCaptureDevicesDispatcherAndroidJni.setInstanceForTesting(mMediaCaptureJni);
 
         when(mProfile.isOffTheRecord()).thenReturn(false);
         when(mProfile.isIncognitoBranded()).thenReturn(false);
@@ -875,6 +876,40 @@ public class TabCollectionTabModelImplUnitTest {
 
         assertEquals(tab, undoModel.getTabById(tab.getId()));
         verify(webContents, never()).setAudioMuted(false);
+        undoModel.destroy();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCloseTabs_undoable_stopsMediaCapture() {
+        TabCollectionTabModelImpl undoModel =
+                createStandardModel(mProfile, /* supportUndo= */ true);
+        when(mTabModelDelegate.getModel(false)).thenReturn(undoModel);
+        when(mTabModelDelegate.getCurrentModel()).thenReturn(undoModel);
+
+        MockTab nonCapturingTab = spy(createMockTab(1, mProfile));
+        WebContents nonCapturingWebContents = nonCapturingTab.getWebContents();
+
+        MockTab capturingTab = spy(createMockTab(2, mProfile));
+        WebContents capturingWebContents = capturingTab.getWebContents();
+        when(mMediaCaptureJni.isCapturingAudio(capturingWebContents)).thenReturn(true);
+
+        undoModel.addTab(
+                nonCapturingTab,
+                0,
+                TabLaunchType.FROM_CHROME_UI,
+                TabCreationState.LIVE_IN_BACKGROUND);
+        undoModel.addTab(
+                capturingTab, 1, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_BACKGROUND);
+        undoModel.closeTabs(
+                TabClosureParams.closeTabs(List.of(nonCapturingTab, capturingTab))
+                        .allowUndo(true)
+                        .build());
+
+        verify(mMediaCaptureJni, never()).notifyStopped(nonCapturingWebContents);
+        verify(nonCapturingTab, never()).discard();
+        verify(mMediaCaptureJni).notifyStopped(capturingWebContents);
+        verify(capturingTab).discard();
         undoModel.destroy();
     }
 

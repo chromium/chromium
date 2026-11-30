@@ -47,6 +47,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
+import org.chromium.chrome.browser.media.MediaCaptureDevicesDispatcherAndroid;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBridge;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBulkEvent;
@@ -2449,7 +2450,8 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         if (pauseMedia) {
             for (Tab tab : tabsToRemove) {
                 if (!TabUtils.isCapturingForMedia(tab)) continue;
-                // If media is being captured discard the tab to disconnect it.
+                // Stop active media capture and discard the tab to disconnect it.
+                MediaCaptureDevicesDispatcherAndroid.notifyStopped(tab.getWebContents());
                 tab.discard();
             }
         }

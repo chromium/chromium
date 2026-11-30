@@ -1365,6 +1365,7 @@ class TabImpl implements Tab {
         return mNativeTabAndroid != 0;
     }
 
+    @CalledByNative
     @Override
     public boolean isDestroyed() {
         return mIsDestroyed;

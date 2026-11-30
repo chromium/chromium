@@ -10,7 +10,9 @@
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "chrome/browser/android/media/media_capture_devices_dispatcher_android.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/javascript_dialogs/tab_modal_dialog_manager.h"
 #include "components/tabs/public/async_web_contents_destroyer_data.h"
@@ -61,6 +63,9 @@ TabWebContentsDestroyer::TabWebContentsDestroyer(
   }
   AsyncWebContentsDestroyerData::CreateForWebContents(web_contents_.get());
   web_contents_->SetDelegate(this);
+  // Stop any active media capture immediately so closing tabs do not continue
+  // capturing during the graceful-shutdown window.
+  media_capture_devices_dispatcher_android::NotifyStopped(web_contents_.get());
   // The tab is closed: stop delivering input to it, and cancel any in-flight
   // touch sequence now, while all of its views are still alive and attached,
   // instead of leaving it to be flushed during final teardown.
@@ -104,6 +109,25 @@ void TabWebContentsDestroyer::CloseContents(content::WebContents* source) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(&TabWebContentsDestroyer::Destroy,
                                 weak_ptr_factory_.GetWeakPtr()));
+}
+
+void TabWebContentsDestroyer::NavigationStateChanged(
+    content::WebContents* source,
+    content::InvalidateTypes changed_flags) {
+  if (source && (changed_flags & content::INVALIDATE_TYPE_TAB)) {
+    // Post asynchronously so stopping capture does not re-enter
+    // MediaStreamCaptureIndicator while it is notifying navigation state.
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            [](base::WeakPtr<content::WebContents> weak_source) {
+              if (weak_source) {
+                media_capture_devices_dispatcher_android::NotifyStopped(
+                    weak_source.get());
+              }
+            },
+            source->GetWeakPtr()));
+  }
 }
 
 content::JavaScriptDialogManager*

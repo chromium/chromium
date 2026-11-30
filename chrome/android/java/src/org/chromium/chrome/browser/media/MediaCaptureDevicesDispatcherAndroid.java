@@ -149,7 +149,9 @@ public class MediaCaptureDevicesDispatcherAndroid {
         return MediaCaptureDevicesDispatcherAndroidJni.get().isCapturingScreen(webContents);
     }
 
-    public static void notifyStopped(@Nullable WebContents webContents) {
+    @CalledByNative
+    public static void notifyStopped(
+            @JniType("content::WebContents*") @Nullable WebContents webContents) {
         if (webContents == null) return;
         setSourceSwitchingInProgress(webContents, false);
         MediaCaptureDevicesDispatcherAndroidJni.get().notifyStopped(webContents);

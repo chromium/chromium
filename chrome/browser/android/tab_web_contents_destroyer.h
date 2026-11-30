@@ -58,6 +58,8 @@ class TabWebContentsDestroyer : public content::WebContentsDelegate,
 
   // content::WebContentsDelegate:
   void CloseContents(content::WebContents* source) override;
+  void NavigationStateChanged(content::WebContents* source,
+                              content::InvalidateTypes changed_flags) override;
   content::JavaScriptDialogManager* GetJavaScriptDialogManager(
       content::WebContents* source) override;
   content::WebContents* OpenURLFromTab(

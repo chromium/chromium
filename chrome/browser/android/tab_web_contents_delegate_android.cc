@@ -20,6 +20,7 @@
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/rand_util.h"
@@ -33,6 +34,7 @@
 #include "chrome/browser/android/customtabs/client_data_header_web_contents_observer.h"
 #include "chrome/browser/android/devtools_manager_delegate_android.h"
 #include "chrome/browser/android/framebust_intervention/framebust_blocked_delegate_android.h"
+#include "chrome/browser/android/media/media_capture_devices_dispatcher_android.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -108,6 +110,7 @@
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 #include "third_party/blink/public/mojom/frame/blocked_navigation_types.mojom.h"
 #include "third_party/blink/public/mojom/input/pointer_lock_result.mojom.h"
+#include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
 #include "third_party/blink/public/mojom/picture_in_picture/picture_in_picture.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
@@ -335,6 +338,27 @@ bool IsBeforeUnloadAutoCloseSuppressed(
          SuppressBeforeUnloadAutoCloseUserData::FromWebContents(web_contents);
 }
 
+void OnMediaAccessPermissionResponse(
+    base::WeakPtr<content::WebContents> web_contents,
+    content::MediaResponseCallback callback,
+    const blink::mojom::StreamDevicesSet& stream_devices_set,
+    blink::mojom::MediaStreamRequestResult result,
+    std::unique_ptr<content::MediaStreamUI> ui) {
+  if (result == blink::mojom::MediaStreamRequestResult::OK &&
+      (!web_contents || TabAndroid::IsWebContentsClosing(web_contents.get()))) {
+    if (web_contents) {
+      media_capture_devices_dispatcher_android::NotifyStopped(
+          web_contents.get());
+    }
+    std::move(callback).Run(
+        blink::mojom::StreamDevicesSet(),
+        blink::mojom::MediaStreamRequestResult::FAILED_DUE_TO_SHUTDOWN_OTHER,
+        nullptr);
+    return;
+  }
+  std::move(callback).Run(stream_devices_set, result, std::move(ui));
+}
+
 }  // anonymous namespace
 
 namespace android {
@@ -455,6 +479,22 @@ bool TabWebContentsDelegateAndroid::ShouldFocusLocationBarByDefault(
 void TabWebContentsDelegateAndroid::NavigationStateChanged(
     WebContents* source,
     content::InvalidateTypes changed_flags) {
+  if ((changed_flags & content::INVALIDATE_TYPE_TAB) &&
+      TabAndroid::IsWebContentsClosing(source)) {
+    // Post asynchronously so stopping capture does not re-enter
+    // MediaStreamCaptureIndicator while it is notifying navigation state.
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            [](base::WeakPtr<content::WebContents> weak_source) {
+              if (weak_source &&
+                  TabAndroid::IsWebContentsClosing(weak_source.get())) {
+                media_capture_devices_dispatcher_android::NotifyStopped(
+                    weak_source.get());
+              }
+            },
+            source->GetWeakPtr()));
+  }
   if (base::FeatureList::IsEnabled(
           chrome::android::kDeferNavigationStateChanged)) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
@@ -573,14 +613,28 @@ void TabWebContentsDelegateAndroid::RequestMediaAccessPermission(
     content::WebContents* web_contents,
     const content::MediaStreamRequest& request,
     content::MediaResponseCallback callback) {
+  if (!web_contents || TabAndroid::IsWebContentsClosing(web_contents)) {
+    std::move(callback).Run(
+        blink::mojom::StreamDevicesSet(),
+        blink::mojom::MediaStreamRequestResult::FAILED_DUE_TO_SHUTDOWN_OTHER,
+        nullptr);
+    return;
+  }
   MediaCaptureDevicesDispatcher::GetInstance()->ProcessMediaAccessRequest(
-      web_contents, request, std::move(callback), nullptr);
+      web_contents, request,
+      base::BindOnce(&OnMediaAccessPermissionResponse,
+                     web_contents->GetWeakPtr(), std::move(callback)),
+      nullptr);
 }
 
 bool TabWebContentsDelegateAndroid::CheckMediaAccessPermission(
     content::RenderFrameHost* render_frame_host,
     const url::Origin& security_origin,
     blink::mojom::MediaStreamType type) {
+  if (TabAndroid::IsWebContentsClosing(
+          content::WebContents::FromRenderFrameHost(render_frame_host))) {
+    return false;
+  }
   return MediaCaptureDevicesDispatcher::GetInstance()
       ->CheckMediaAccessPermission(render_frame_host, security_origin, type);
 }

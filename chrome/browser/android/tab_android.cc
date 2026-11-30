@@ -27,6 +27,7 @@
 #include "chrome/browser/android/background_tab_manager.h"
 #include "chrome/browser/android/chrome_window_color_provider_delegate.h"
 #include "chrome/browser/android/compositor/tab_content_manager.h"
+#include "chrome/browser/android/media/media_capture_devices_dispatcher_android.h"
 #include "chrome/browser/android/selection/chrome_selection_dropdown_menu_delegate.h"
 #include "chrome/browser/android/tab_features.h"
 #include "chrome/browser/android/tab_web_contents_delegate_android.h"
@@ -69,6 +70,7 @@
 #include "components/sessions/core/session_id.h"
 #include "components/split_tabs/android/split_tab_id_jni_conversion.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "components/tabs/public/async_web_contents_destroyer_data.h"
 #include "components/tabs/public/split_tab_collection.h"
 #include "components/tabs/public/supports_handles.h"
 #include "components/tabs/public/tab_alert.h"
@@ -136,6 +138,20 @@ TabAndroid* TabAndroid::FromWebContents(content::WebContents* web_contents) {
   tabs::TabLookupFromWebContents* helper =
       tabs::TabLookupFromWebContents::FromWebContents(web_contents);
   return helper ? static_cast<TabAndroid*>(helper->model()) : nullptr;
+}
+
+// static
+bool TabAndroid::IsWebContentsClosing(content::WebContents* web_contents) {
+  if (!web_contents) {
+    return false;
+  }
+  content::WebContents* outermost = web_contents->GetOutermostWebContents();
+  if (web_contents->IsBeingDestroyed() || outermost->IsBeingDestroyed() ||
+      tabs::AsyncWebContentsDestroyerData::WillBeDestroyed(outermost)) {
+    return true;
+  }
+  TabAndroid* tab = TabAndroid::FromWebContents(outermost);
+  return tab && (tab->IsClosing() || tab->IsDestroyed());
 }
 
 // static
@@ -390,7 +406,22 @@ void TabAndroid::SetWindowSessionID(SessionID window_id) {
 
 bool TabAndroid::IsClosing() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_isClosing(env, GetJavaObject(env));
+  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  if (!j_obj) {
+    CHECK_IS_TEST();
+    return false;
+  }
+  return Java_TabImpl_isClosing(env, j_obj);
+}
+
+bool TabAndroid::IsDestroyed() const {
+  JNIEnv* env = AttachCurrentThread();
+  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  if (!j_obj) {
+    CHECK_IS_TEST();
+    return false;
+  }
+  return Java_TabImpl_isDestroyed(env, j_obj);
 }
 
 bool TabAndroid::IsCustomTab() const {
@@ -686,6 +717,7 @@ tabs::TabDestroyStatus TabAndroid::DestroyWebContents() {
     return DestroyWebContentsSlowShutdown();
   }
 
+  media_capture_devices_dispatcher_android::NotifyStopped(web_contents());
   ResetTabAlertController();
   if (synced_tab_delegate_) {
     synced_tab_delegate_->ResetWebContents();
@@ -698,6 +730,8 @@ tabs::TabDestroyStatus TabAndroid::DestroyWebContents() {
 }
 
 tabs::TabDestroyStatus TabAndroid::DestroyWebContentsSlowShutdown() {
+  tabs::AsyncWebContentsDestroyerData::CreateForWebContents(
+      web_contents_.get());
   std::unique_ptr<content::WebContents> contents =
       ReleaseWebContentsInternal(/*keep_session_id=*/true,
                                  /*clear_delegate=*/true);
