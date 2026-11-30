@@ -6,10 +6,12 @@
 #define CHROME_BROWSER_ACTOR_COMPOSITE_TOOL_DISPATCHER_H_
 
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/functional/callback.h"
@@ -30,17 +32,17 @@ namespace actor {
 // StepGenerators GetToolSequence() override {
 //   return DefineToolSequence(
 //       // First `GetNext()` call: Create tab
-//       base::BindOnce([](ToolDelegate&) -> NextAction {
+//       base::BindOnce([](ToolDelegate&) -> StepResult {
 //         return std::make_unique<TabManagementToolRequest>(...);
 //       }),
 //
 //       // Second `GetNext()` call: Navigate the created tab
 //       base::BindOnce(
 //           [](MyTool* self, ToolDelegate&,
-//              const ToolResultWithLatencyInfo& r) -> NextAction {
-//             if (!r.tool_result.Ok()) {
+//              const ToolResultWithLatencyInfo* r) -> StepResult {
+//             if (r && !r->tool_result.Ok()) {
 //               // If the first step failed, stop now.
-//               return self->AdoptedResult(r);
+//               return self->AdoptedResult(*r);
 //             }
 //             return std::make_unique<NavigateToolRequest>(...);
 //           },
@@ -50,10 +52,10 @@ namespace actor {
 //       // above two tools.
 //       base::BindOnce(
 //           [](MyTool* self, ToolDelegate&,
-//              const ToolResultWithLatencyInfo& r) -> NextAction {
-//             if (!r.tool_result.Ok()) {
+//              const ToolResultWithLatencyInfo* r) -> StepResult {
+//             if (r && !r->tool_result.Ok()) {
 //               // If the navigation failed, stash the error and close the tab.
-//               self->navigation_failure_.emplace(r);
+//               self->navigation_failure_.emplace(*r);
 //               return std::make_unique<TabManagementToolRequest>(...);
 //             }
 //             // Return the (successful) merged result.
@@ -64,7 +66,7 @@ namespace actor {
 //       // Fourth `GetNext()` call: return the navigation failure.
 //       base::BindOnce(
 //           [](MyTool* self, ToolDelegate&,
-//              const ToolResultWithLatencyInfo&) -> NextAction {
+//              const ToolResultWithLatencyInfo*) -> StepResult {
 //             return self->AdoptedResult(*self->navigation_failure_);
 //           },
 //           base::Unretained(this)));
@@ -72,13 +74,21 @@ namespace actor {
 //
 // Completed sub-tool results are recorded and can be merged via
 // `GetMergedResult()`, which subclasses can return from a given step. The final
-// step must return a `ToolResultWithLatencyInfo`.
+// step must return a `ToolResultWithLatencyInfo`. A step may return
+// `SkipStep()` to skip executing a tool for that step and advance immediately
+// to the next step, which will receive the most recent completed tool's result
+// (or `nullptr` if no prior step has executed a tool).
 class CompositeToolDispatcher : public ExecutionEngineDispatcher {
  public:
-  using FirstStepGenerator = base::OnceCallback<NextAction(ToolDelegate&)>;
+  // Either a `NextAction` value to return from `GetNext()`, or `std::monostate`
+  // (returned via `SkipStep()`) to advance directly to the next step.
+  using StepResult = std::variant<std::unique_ptr<ToolRequest>,
+                                  ToolResultWithLatencyInfo,
+                                  std::monostate>;
+  using FirstStepGenerator = base::OnceCallback<StepResult(ToolDelegate&)>;
   using FollowupStepGenerator =
-      base::OnceCallback<NextAction(ToolDelegate&,
-                                    const ToolResultWithLatencyInfo&)>;
+      base::OnceCallback<StepResult(ToolDelegate&,
+                                    const ToolResultWithLatencyInfo*)>;
 
   struct StepGenerators {
     StepGenerators(FirstStepGenerator first,
@@ -129,10 +139,15 @@ class CompositeToolDispatcher : public ExecutionEngineDispatcher {
   ToolResultWithLatencyInfo AdoptedResult(
       const ToolResultWithLatencyInfo& result) const;
 
+  // Returned from a step generator to skip executing a tool for the current
+  // step and immediately invoke the next step generator instead.
+  static StepResult SkipStep();
+
  private:
   const std::string tool_name_;
   std::optional<StepGenerators> step_generators_;
   size_t next_step_index_ = 0;
+  size_t dispatched_tool_count_ = 0;
   std::vector<ToolResultWithLatencyInfo> results_;
 };
 

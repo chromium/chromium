@@ -779,6 +779,14 @@ void ToolController::OpenUrl(const base::DictValue& arguments,
     return;
   }
 
+  GURL parsed_url(*url);
+  if (!parsed_url.is_valid()) {
+    std::move(callback).Run(
+        ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
+                            "Invalid url argument"));
+    return;
+  }
+
   std::optional<bool> new_tab =
       arguments.FindBool(actor::OpenUrlToolRequest::kNewTabParam);
   if (!new_tab) {
@@ -789,10 +797,10 @@ void ToolController::OpenUrl(const base::DictValue& arguments,
   }
 
   PerformActionOnTrackedContents(
-      [&url, &new_tab](actor::ActorSurfaceHandle actor_surface_handle)
+      [&parsed_url, &new_tab](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::OpenUrlToolRequest>(
-            actor_surface_handle, GURL(*url), *new_tab);
+            actor_surface_handle, parsed_url, *new_tab);
       },
       std::move(callback));
 }

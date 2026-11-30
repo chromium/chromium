@@ -21,6 +21,7 @@
 #include "chrome/browser/actor/tools/tab_management_tool.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "chrome/browser/actor/tools/tool_delegate.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/validate_url_util.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -230,7 +231,10 @@ void OpenKnownPageTool::Invoke(DeprecatedToolCallback callback) {
     activate_tool_ = std::make_unique<TabManagementTool>(
         task_id(), tool_delegate(), TabManagementTool::kActivate,
         matched_tab_->handle);
-    activate_tool_->Invoke(std::move(callback));
+    activate_tool_->Invoke(base::BindOnce([](ToolResult result) {
+                             return std::move(
+                                 result.deprecated_action_result());
+                           }).Then(std::move(callback)));
     return;
   }
 

@@ -69,8 +69,7 @@ class NavigateTool : public Tool, content::WebContentsObserver {
   // Called when `create_tab_tool_` finishes. On success, enqueues the new
   // tab's navigation to `url_`. The tab is added to the task in
   // `UpdateTaskAfterInvoke()`, before the navigation starts.
-  void OnTabCreated(DeprecatedToolCallback callback,
-                    mojom::ActionResultPtr result);
+  void OnTabCreated(DeprecatedToolCallback callback, ToolResult result);
   void NavigationHandleCallback(content::NavigationHandle& handle);
 
   GURL url_;

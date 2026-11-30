@@ -5,16 +5,36 @@
 #ifndef CHROME_BROWSER_ACTOR_TOOLS_TAB_MANAGEMENT_TOOL_REQUEST_H_
 #define CHROME_BROWSER_ACTOR_TOOLS_TAB_MANAGEMENT_TOOL_REQUEST_H_
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include "chrome/browser/actor/actor_surface_handle.h"
+#include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/tool_request.h"
+#include "components/tabs/public/tab_interface.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
+
+namespace base {
+class DictValue;
+}  // namespace base
 
 namespace actor {
 class ToolRequestVisitorFunctor;
+
+struct CreateTabToolResult : public ToolResultData {
+  explicit CreateTabToolResult(tabs::TabHandle tab_handle);
+  CreateTabToolResult(const CreateTabToolResult&);
+  CreateTabToolResult& operator=(const CreateTabToolResult&);
+  ~CreateTabToolResult() override;
+
+  // ToolResultData:
+  base::DictValue ToDict() const override;
+  std::unique_ptr<ToolResultData> Clone() const override;
+
+  tabs::TabHandle tab_handle;
+};
 
 // Creates a new blank tab in the specified window.
 class CreateTabToolRequest : public ToolRequest {

@@ -43,7 +43,7 @@ class TabManagementTool : public Tool, public TabListInterfaceObserver {
 
   // actor::Tool:
   void Validate(DeprecatedToolCallback callback) override;
-  void Invoke(DeprecatedToolCallback callback) override;
+  void Invoke(ToolResultCallback callback) override;
   std::string DebugString() const override;
   std::string JournalEvent() const override;
   std::unique_ptr<ObservationDelayController> GetObservationDelayer(
@@ -77,7 +77,7 @@ class TabManagementTool : public Tool, public TabListInterfaceObserver {
 
   Action action_;
 
-  DeprecatedToolCallback callback_;
+  ToolResultCallback callback_;
 
   // Used for activate or close action. For the create action, this will be
   // updated to the newly created tab after `Invoke()` is called.

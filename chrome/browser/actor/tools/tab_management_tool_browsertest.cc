@@ -3,12 +3,14 @@
 // found in the LICENSE file.
 
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/tools/tab_management_tool_request.h"
 #include "chrome/browser/actor/tools/tool_request.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/page_content_annotations/multi_source_page_context_fetcher.h"
 #include "chrome/browser/profiles/profile.h"
@@ -102,6 +104,32 @@ IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBrowserTest,
 
   EXPECT_EQ(initial_tab_count + 1, tab_list()->GetTabCount());
   EXPECT_EQ(start_tab_url, tab_list()->GetActiveTab()->GetContents()->GetURL());
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBrowserTest,
+                       TabManagementTool_CreateTabReturnsResultData) {
+  const tabs::TabHandle initial_tab_handle =
+      tab_list()->GetActiveTab()->GetHandle();
+
+  std::unique_ptr<ToolRequest> action = MakeCreateTabRequest(
+      browser_window()->GetSessionID(), /*foreground=*/true);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  ASSERT_EQ(result.Get().size(), 1u);
+  const ToolResult& tool_result = result.Get()[0].tool_result;
+  ASSERT_NE(tool_result.data(), nullptr);
+
+  const CreateTabToolResult* create_tab_result =
+      tool_result.data()->As<CreateTabToolResult>();
+  ASSERT_NE(create_tab_result, nullptr);
+  const tabs::TabHandle expected_handle =
+      tab_list()->GetActiveTab()->GetHandle();
+  ASSERT_NE(expected_handle, initial_tab_handle);
+  EXPECT_EQ(create_tab_result->tab_handle, expected_handle);
+  EXPECT_EQ(create_tab_result->ToDict().FindInt("tab_id"),
+            expected_handle.raw_value());
 }
 
 #if !BUILDFLAG(IS_ANDROID)

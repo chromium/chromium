@@ -8,6 +8,7 @@
 #include "base/notimplemented.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
+#include "chrome/browser/actor/tools/tab_management_tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -56,7 +57,7 @@ void TabManagementTool::Validate(DeprecatedToolCallback callback) {
   PostResponseTask(std::move(callback), MakeOkResult());
 }
 
-void TabManagementTool::Invoke(DeprecatedToolCallback callback) {
+void TabManagementTool::Invoke(ToolResultCallback callback) {
   callback_ = std::move(callback);
   CHECK(window_id_.has_value() || target_tab_.has_value());
 
@@ -69,14 +70,17 @@ void TabManagementTool::Invoke(DeprecatedToolCallback callback) {
   mojom::ActionResultPtr window_result =
       ValidateBrowserWindow(browser_window_interface);
   if (!IsOk(*window_result)) {
-    PostResponseTask(std::move(callback_), std::move(window_result));
+    PostResponseTask(
+        std::move(callback_),
+        ToolResult::FromDeprecatedActionResult(std::move(window_result)));
     return;
   }
 
   TabListInterface* tab_list = TabListInterface::From(browser_window_interface);
   if (!tab_list) {
-    PostResponseTask(std::move(callback_),
-                     MakeResult(mojom::ActionResultCode::kWindowWentAway));
+    PostResponseTask(
+        std::move(callback_),
+        ToolResult::Error(ToolError(mojom::ActionResultCode::kWindowWentAway)));
     return;
   }
 
@@ -117,7 +121,7 @@ void TabManagementTool::ActivateTab(TabListInterface* tab_list) {
   // The tab might already be activated. In which case, treat that as a
   // successful tool invocation.
   if (target_tab_->Get()->IsActivated()) {
-    PostResponseTask(std::move(callback_), MakeOkResult());
+    PostResponseTask(std::move(callback_), ToolResult::Success());
     return;
   }
 
@@ -169,8 +173,21 @@ void TabManagementTool::UpdateTaskAfterInvoke(
     ToolResult result,
     ToolResultCallback callback) const {
   if (action_ == kCreate && target_tab_) {
+    // TODO(crbug.com/591518862): This is brittle. ToolController shouldn't
+    // require clients to propagate the ToolResult back.
+    // Preserve `result` on success so callers (e.g. composite dispatchers) keep
+    // the `CreateTabToolResult` payload attached during `Invoke`.
     task.AddTab(*target_tab_, /*stop_task_on_detach=*/true,
-                base::BindOnce(&ToolResult::FromDeprecatedActionResult)
+                base::BindOnce(
+                    [](ToolResult invoke_result,
+                       mojom::ActionResultPtr add_tab_result) {
+                      if (!IsOk(*add_tab_result)) {
+                        return ToolResult::FromDeprecatedActionResult(
+                            std::move(add_tab_result));
+                      }
+                      return invoke_result;
+                    },
+                    std::move(result))
                     .Then(std::move(callback)));
   } else {
     std::move(callback).Run(std::move(result));
@@ -190,7 +207,8 @@ void TabManagementTool::OnTabAdded(TabListInterface& tab_list,
   }
 
   target_tab_ = tab->GetHandle();
-  PostResponseTask(std::move(callback_), MakeOkResult());
+  PostResponseTask(std::move(callback_),
+                   ToolResult::Success(CreateTabToolResult(*target_tab_)));
 }
 
 void TabManagementTool::OnActiveTabChanged(TabListInterface& tab_list,
@@ -200,7 +218,7 @@ void TabManagementTool::OnActiveTabChanged(TabListInterface& tab_list,
   }
 
   if (*target_tab_ == tab->GetHandle()) {
-    PostResponseTask(std::move(callback_), MakeOkResult());
+    PostResponseTask(std::move(callback_), ToolResult::Success());
   }
 }
 
@@ -219,8 +237,9 @@ void TabManagementTool::OnTabRemoved(TabListInterface& tab_list,
 
   // The tab we are waiting to activate closed unexpectedly.
   if (action_ == kActivate) {
-    PostResponseTask(std::move(callback_),
-                     MakeResult(mojom::ActionResultCode::kTabWentAway));
+    PostResponseTask(
+        std::move(callback_),
+        ToolResult::Error(ToolError(mojom::ActionResultCode::kTabWentAway)));
     return;
   }
 
@@ -228,12 +247,13 @@ void TabManagementTool::OnTabRemoved(TabListInterface& tab_list,
   if (action_ == kClose) {
     // Our single tab should have been deleted, rather than moved elsewhere.
     if (!TabRemoveReasonUtils::WillDeleteTab(removed_reason)) {
-      PostResponseTask(std::move(callback_),
-                       MakeResult(mojom::ActionResultCode::kTabWentAway));
+      PostResponseTask(
+          std::move(callback_),
+          ToolResult::Error(ToolError(mojom::ActionResultCode::kTabWentAway)));
       return;
     }
 
-    PostResponseTask(std::move(callback_), MakeOkResult());
+    PostResponseTask(std::move(callback_), ToolResult::Success());
     return;
   }
 }
@@ -247,8 +267,9 @@ void TabManagementTool::OnBrowserDidClose(BrowserWindowInterface* browser) {
   // invoked but before the action is completed, this ensures we don't hang
   // waiting for the action.
   if (callback_) {
-    PostResponseTask(std::move(callback_),
-                     MakeResult(mojom::ActionResultCode::kWindowWentAway));
+    PostResponseTask(
+        std::move(callback_),
+        ToolResult::Error(ToolError(mojom::ActionResultCode::kWindowWentAway)));
   }
 }
 

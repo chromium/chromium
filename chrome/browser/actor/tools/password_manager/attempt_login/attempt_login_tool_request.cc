@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "chrome/browser/actor/actor_surface.h"
@@ -101,7 +102,7 @@ class AttemptLoginDispatcher : public CompositeToolDispatcher {
     return DefineToolSequence(
         // First `GetNext()` call: Return `AttemptLoginToolRequestInternal`.
         base::BindOnce(
-            [](AttemptLoginDispatcher* self, ToolDelegate&) -> NextAction {
+            [](AttemptLoginDispatcher* self, ToolDelegate&) -> StepResult {
               return std::make_unique<AttemptLoginToolRequestInternal>(
                   self->actor_surface_handle_,
                   std::move(self->password_button_),
@@ -113,8 +114,9 @@ class AttemptLoginDispatcher : public CompositeToolDispatcher {
         // result. Otherwise return `ClickToolRequest` to submit.
         base::BindOnce(
             [](AttemptLoginDispatcher* self, ToolDelegate&,
-               const ToolResultWithLatencyInfo& prev_result) -> NextAction {
-              const ToolResult& login_result = prev_result.tool_result;
+               const ToolResultWithLatencyInfo* prev_result) -> StepResult {
+              CHECK(prev_result);
+              const ToolResult& login_result = prev_result->tool_result;
               if (!login_result.Ok() || !login_result.data()) {
                 return self->GetMergedResult();
               }
@@ -133,8 +135,8 @@ class AttemptLoginDispatcher : public CompositeToolDispatcher {
         // Third `GetNext()` call: return the merged `ToolResult` from the above
         // two tools.
         base::BindOnce([](AttemptLoginDispatcher* self, ToolDelegate&,
-                          const ToolResultWithLatencyInfo&)
-                           -> NextAction { return self->GetMergedResult(); },
+                          const ToolResultWithLatencyInfo*)
+                           -> StepResult { return self->GetMergedResult(); },
                        base::Unretained(this)));
   }
 

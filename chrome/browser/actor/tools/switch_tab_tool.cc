@@ -10,9 +10,11 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
 #include "chrome/browser/actor/tools/page_search_utils.h"
 #include "chrome/browser/actor/tools/tab_management_tool.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/validate_url_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/actor/action_result.h"
@@ -87,7 +89,9 @@ void SwitchTabTool::Invoke(DeprecatedToolCallback callback) {
   // supported (b/555808355).
   activate_tool_ = std::make_unique<TabManagementTool>(
       task_id(), tool_delegate(), TabManagementTool::kActivate, match_->handle);
-  activate_tool_->Invoke(std::move(callback));
+  activate_tool_->Invoke(base::BindOnce([](ToolResult result) {
+                           return std::move(result.deprecated_action_result());
+                         }).Then(std::move(callback)));
 }
 
 std::string SwitchTabTool::DebugString() const {

@@ -8,6 +8,7 @@
 #include <optional>
 #include <string_view>
 
+#include "base/values.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/registry/tool_schema_builder.h"
@@ -39,6 +40,21 @@ constexpr std::string_view kTabIdParamDescription =
 
 }  // namespace
 using tabs::TabInterface;
+
+CreateTabToolResult::CreateTabToolResult(tabs::TabHandle tab_handle)
+    : tab_handle(tab_handle) {}
+CreateTabToolResult::CreateTabToolResult(const CreateTabToolResult&) = default;
+CreateTabToolResult& CreateTabToolResult::operator=(
+    const CreateTabToolResult&) = default;
+CreateTabToolResult::~CreateTabToolResult() = default;
+
+base::DictValue CreateTabToolResult::ToDict() const {
+  return base::DictValue().Set("tab_id", tab_handle.raw_value());
+}
+
+std::unique_ptr<ToolResultData> CreateTabToolResult::Clone() const {
+  return std::make_unique<CreateTabToolResult>(*this);
+}
 
 CreateTabToolRequest::CreateTabToolRequest(
     int32_t window_id,

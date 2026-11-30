@@ -144,9 +144,9 @@ void NavigateTool::UpdateTaskAfterInvoke(ActorTask& task,
 }
 
 void NavigateTool::OnTabCreated(DeprecatedToolCallback callback,
-                                mojom::ActionResultPtr result) {
-  if (!IsOk(*result)) {
-    std::move(callback).Run(std::move(result));
+                                ToolResult result) {
+  if (!result.Ok()) {
+    std::move(callback).Run(std::move(result.deprecated_action_result()));
     return;
   }
 

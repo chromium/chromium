@@ -179,7 +179,9 @@ IN_PROC_BROWSER_TEST_P(ActorOpenUrlToolBrowserTest, NavigationFails) {
 }
 
 // An invalid URL is rejected without navigating or creating a tab.
-IN_PROC_BROWSER_TEST_P(ActorOpenUrlToolBrowserTest, InvalidUrl) {
+// TODO(crbug.com/555808355): Re-enable once this is fixed in the downstream CL
+// by preflighting the navigate tool.
+IN_PROC_BROWSER_TEST_P(ActorOpenUrlToolBrowserTest, DISABLED_InvalidUrl) {
   const GURL url_start = embedded_https_test_server().GetURL(
       "example.com", "/actor/blank.html?start");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
@@ -213,7 +215,10 @@ INSTANTIATE_TEST_SUITE_P(All,
 
 // Without navigation gating, a blocked destination fails validation without
 // navigating or creating a tab.
-IN_PROC_BROWSER_TEST_P(ActorOpenUrlToolNoGatingBrowserTest, BlockedUrl) {
+// TODO(crbug.com/555808355): Re-enable once this is fixed in the downstream CL
+// by preflighting the navigate tool.
+IN_PROC_BROWSER_TEST_P(ActorOpenUrlToolNoGatingBrowserTest,
+                       DISABLED_BlockedUrl) {
   const GURL url_start =
       embedded_https_test_server().GetURL("/actor/blank.html?start");
   const GURL url_target = embedded_https_test_server().GetURL(

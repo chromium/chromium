@@ -5,12 +5,14 @@
 #include "chrome/browser/actor/composite_tool_dispatcher.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/time/time.h"
@@ -40,6 +42,7 @@ class TestCompositeDispatcher : public CompositeToolDispatcher {
 
   using CompositeToolDispatcher::AdoptedResult;
   using CompositeToolDispatcher::GetMergedResult;
+  using CompositeToolDispatcher::SkipStep;
 
   int get_tool_sequence_calls() const { return get_tool_sequence_calls_; }
 
@@ -84,14 +87,14 @@ TEST(CompositeToolDispatcherTest, InitializeToolSequenceInFirstGetNext) {
       base::BindOnce([](TestCompositeDispatcher* self) {
         return CompositeToolDispatcher::DefineToolSequence(
             base::BindOnce(
-                [](ToolDelegate&) -> ExecutionEngineDispatcher::NextAction {
+                [](ToolDelegate&) -> CompositeToolDispatcher::StepResult {
                   return std::make_unique<FakeToolRequest>(
                       ToolResult::Success());
                 }),
             base::BindOnce(
                 [](TestCompositeDispatcher* self, ToolDelegate&,
-                   const ToolResultWithLatencyInfo&)
-                    -> ExecutionEngineDispatcher::NextAction {
+                   const ToolResultWithLatencyInfo*)
+                    -> CompositeToolDispatcher::StepResult {
                   return self->GetMergedResult();
                 },
                 base::Unretained(self)));
@@ -134,15 +137,16 @@ TEST(CompositeToolDispatcherTest, MultiStepSequenceAndMergedResult) {
          size_t* step3_seen_dialog_count, TestCompositeDispatcher* self) {
         return CompositeToolDispatcher::DefineToolSequence(
             base::BindOnce(
-                [](ToolDelegate&) -> ExecutionEngineDispatcher::NextAction {
+                [](ToolDelegate&) -> CompositeToolDispatcher::StepResult {
                   return std::make_unique<FakeToolRequest>(
                       ToolResult::Success());
                 }),
             base::BindOnce(
                 [](std::string* seen_name, ToolDelegate&,
-                   const ToolResultWithLatencyInfo& prev_result)
-                    -> ExecutionEngineDispatcher::NextAction {
-                  *seen_name = prev_result.tool_name;
+                   const ToolResultWithLatencyInfo* prev_result)
+                    -> CompositeToolDispatcher::StepResult {
+                  CHECK(prev_result);
+                  *seen_name = prev_result->tool_name;
                   return std::make_unique<FakeToolRequest>(
                       ToolResult::Success());
                 },
@@ -150,10 +154,11 @@ TEST(CompositeToolDispatcherTest, MultiStepSequenceAndMergedResult) {
             base::BindOnce(
                 [](TestCompositeDispatcher* self, std::string* seen_name,
                    size_t* seen_dialogs, ToolDelegate&,
-                   const ToolResultWithLatencyInfo& prev_result)
-                    -> ExecutionEngineDispatcher::NextAction {
-                  *seen_name = prev_result.tool_name;
-                  *seen_dialogs = prev_result.javascript_dialogs.size();
+                   const ToolResultWithLatencyInfo* prev_result)
+                    -> CompositeToolDispatcher::StepResult {
+                  CHECK(prev_result);
+                  *seen_name = prev_result->tool_name;
+                  *seen_dialogs = prev_result->javascript_dialogs.size();
                   return self->GetMergedResult();
                 },
                 base::Unretained(self), step3_seen_tool_name,
@@ -202,7 +207,7 @@ TEST(CompositeToolDispatcherTest, EarlyTerminationAndAdoptedResult) {
       [](bool* step3_called, TestCompositeDispatcher* self) {
         return CompositeToolDispatcher::DefineToolSequence(
             base::BindOnce(
-                [](ToolDelegate&) -> ExecutionEngineDispatcher::NextAction {
+                [](ToolDelegate&) -> CompositeToolDispatcher::StepResult {
                   // Because this is a unit test the tool is never run; the
                   // result comes from the manual OnToolCompleted() call below.
                   return std::make_unique<FakeToolRequest>(ToolResult::Error(
@@ -210,10 +215,11 @@ TEST(CompositeToolDispatcherTest, EarlyTerminationAndAdoptedResult) {
                 }),
             base::BindOnce(
                 [](TestCompositeDispatcher* self, ToolDelegate&,
-                   const ToolResultWithLatencyInfo& prev_result)
-                    -> ExecutionEngineDispatcher::NextAction {
-                  if (!prev_result.tool_result.Ok()) {
-                    return self->AdoptedResult(prev_result);
+                   const ToolResultWithLatencyInfo* prev_result)
+                    -> CompositeToolDispatcher::StepResult {
+                  CHECK(prev_result);
+                  if (!prev_result->tool_result.Ok()) {
+                    return self->AdoptedResult(*prev_result);
                   }
                   return std::make_unique<FakeToolRequest>(
                       ToolResult::Success());
@@ -221,8 +227,8 @@ TEST(CompositeToolDispatcherTest, EarlyTerminationAndAdoptedResult) {
                 base::Unretained(self)),
             base::BindOnce(
                 [](TestCompositeDispatcher* self, bool* step3_called,
-                   ToolDelegate&, const ToolResultWithLatencyInfo&)
-                    -> ExecutionEngineDispatcher::NextAction {
+                   ToolDelegate&, const ToolResultWithLatencyInfo*)
+                    -> CompositeToolDispatcher::StepResult {
                   *step3_called = true;
                   return self->GetMergedResult();
                 },
@@ -257,12 +263,129 @@ TEST(CompositeToolDispatcherTest, FinalStepReturningToolRequestCrashes) {
   TestCompositeDispatcher dispatcher(
       base::BindOnce([](TestCompositeDispatcher*) {
         return CompositeToolDispatcher::DefineToolSequence(base::BindOnce(
-            [](ToolDelegate&) -> ExecutionEngineDispatcher::NextAction {
+            [](ToolDelegate&) -> CompositeToolDispatcher::StepResult {
               return std::make_unique<FakeToolRequest>(ToolResult::Success());
             }));
       }));
 
   EXPECT_CHECK_DEATH((void)dispatcher.GetNext(delegate));
+}
+
+// Verifies that returning SkipStep() from the first step immediately invokes
+// the second step with nullptr as its previous result and returns its action.
+TEST(CompositeToolDispatcherTest, SkipFirstStep) {
+  MockToolDelegate delegate;
+  bool step2_called = false;
+  bool step2_saw_null_prev_result = false;
+
+  TestCompositeDispatcher dispatcher(base::BindOnce(
+      [](bool* step2_called, bool* step2_saw_null_prev_result,
+         TestCompositeDispatcher* self) {
+        return CompositeToolDispatcher::DefineToolSequence(
+            base::BindOnce(
+                [](ToolDelegate&) -> CompositeToolDispatcher::StepResult {
+                  return TestCompositeDispatcher::SkipStep();
+                }),
+            base::BindOnce(
+                [](bool* step2_called, bool* step2_saw_null_prev_result,
+                   ToolDelegate&, const ToolResultWithLatencyInfo* prev_result)
+                    -> CompositeToolDispatcher::StepResult {
+                  *step2_called = true;
+                  *step2_saw_null_prev_result = (prev_result == nullptr);
+                  return std::make_unique<FakeToolRequest>(
+                      ToolResult::Success());
+                },
+                step2_called, step2_saw_null_prev_result),
+            base::BindOnce(
+                [](TestCompositeDispatcher* self, ToolDelegate&,
+                   const ToolResultWithLatencyInfo*)
+                    -> CompositeToolDispatcher::StepResult {
+                  return self->GetMergedResult();
+                },
+                base::Unretained(self)));
+      },
+      &step2_called, &step2_saw_null_prev_result));
+
+  auto step = dispatcher.GetNext(delegate);
+  EXPECT_TRUE(step2_called);
+  EXPECT_TRUE(step2_saw_null_prev_result);
+  ASSERT_TRUE(std::holds_alternative<std::unique_ptr<ToolRequest>>(step));
+
+  dispatcher.OnToolCompleted(MakeToolResult(MakeOkResult(), "SubTool2"));
+
+  auto final_step = dispatcher.GetNext(delegate);
+  ASSERT_TRUE(std::holds_alternative<ToolResultWithLatencyInfo>(final_step));
+  const auto& result = std::get<ToolResultWithLatencyInfo>(final_step);
+  EXPECT_EQ(result.tool_name, kCompositeToolName);
+  EXPECT_TRUE(result.tool_result.Ok());
+}
+
+// Verifies that returning SkipStep() from an intermediate step preserves the
+// preceding completed tool's result for the next step.
+TEST(CompositeToolDispatcherTest, SkipIntermediateStepPreservesPrevResult) {
+  MockToolDelegate delegate;
+  std::string step3_seen_tool_name;
+
+  TestCompositeDispatcher dispatcher(base::BindOnce(
+      [](std::string* step3_seen_tool_name, TestCompositeDispatcher* self) {
+        return CompositeToolDispatcher::DefineToolSequence(
+            base::BindOnce(
+                [](ToolDelegate&) -> CompositeToolDispatcher::StepResult {
+                  return std::make_unique<FakeToolRequest>(
+                      ToolResult::Success());
+                }),
+            base::BindOnce(
+                [](ToolDelegate&, const ToolResultWithLatencyInfo* prev_result)
+                    -> CompositeToolDispatcher::StepResult {
+                  CHECK(prev_result);
+                  return TestCompositeDispatcher::SkipStep();
+                }),
+            base::BindOnce(
+                [](TestCompositeDispatcher* self, std::string* seen_name,
+                   ToolDelegate&, const ToolResultWithLatencyInfo* prev_result)
+                    -> CompositeToolDispatcher::StepResult {
+                  CHECK(prev_result);
+                  *seen_name = prev_result->tool_name;
+                  return self->GetMergedResult();
+                },
+                base::Unretained(self), step3_seen_tool_name));
+      },
+      &step3_seen_tool_name));
+
+  auto step1 = dispatcher.GetNext(delegate);
+  ASSERT_TRUE(std::holds_alternative<std::unique_ptr<ToolRequest>>(step1));
+  dispatcher.OnToolCompleted(MakeToolResult(MakeOkResult(), "SubTool1"));
+
+  auto final_step = dispatcher.GetNext(delegate);
+  ASSERT_TRUE(std::holds_alternative<ToolResultWithLatencyInfo>(final_step));
+  EXPECT_EQ(step3_seen_tool_name, "SubTool1");
+  const auto& result = std::get<ToolResultWithLatencyInfo>(final_step);
+  EXPECT_EQ(result.tool_name, kCompositeToolName);
+  EXPECT_TRUE(result.tool_result.Ok());
+}
+
+// Verifies that returning SkipStep() from the final step fails a CHECK.
+TEST(CompositeToolDispatcherTest, SkipFinalStepCrashes) {
+  MockToolDelegate delegate;
+  TestCompositeDispatcher dispatcher(
+      base::BindOnce([](TestCompositeDispatcher*) {
+        return CompositeToolDispatcher::DefineToolSequence(
+            base::BindOnce(
+                [](ToolDelegate&) -> CompositeToolDispatcher::StepResult {
+                  return std::make_unique<FakeToolRequest>(
+                      ToolResult::Success());
+                }),
+            base::BindOnce([](ToolDelegate&, const ToolResultWithLatencyInfo*)
+                               -> CompositeToolDispatcher::StepResult {
+              return TestCompositeDispatcher::SkipStep();
+            }));
+      }));
+
+  auto step1 = dispatcher.GetNext(delegate);
+  ASSERT_TRUE(std::holds_alternative<std::unique_ptr<ToolRequest>>(step1));
+  dispatcher.OnToolCompleted(MakeToolResult(MakeOkResult(), "SubTool1"));
+
+  EXPECT_CHECK_DEATH(dispatcher.GetNext(delegate));
 }
 
 }  // namespace
