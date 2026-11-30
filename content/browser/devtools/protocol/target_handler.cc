@@ -665,6 +665,10 @@ class TargetHandler::Session : public DevToolsAgentHostClient {
     return GetRootClient()->MayAttachToRenderFrameHost(rfh);
   }
 
+  bool MayAttachToWorker(DevToolsAgentHost* agent_host) override {
+    return GetRootClient()->MayAttachToWorker(agent_host);
+  }
+
   bool MayAttachToURL(const GURL& url, bool is_webui) override {
     return GetRootClient()->MayAttachToURL(url, is_webui);
   }

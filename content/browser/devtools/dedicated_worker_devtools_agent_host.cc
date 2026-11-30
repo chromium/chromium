@@ -4,6 +4,7 @@
 
 #include "content/browser/devtools/dedicated_worker_devtools_agent_host.h"
 
+#include "content/browser/devtools/devtools_session.h"
 #include "content/browser/devtools/protocol/io_handler.h"
 #include "content/browser/devtools/protocol/network_handler.h"
 #include "content/browser/devtools/protocol/storage_handler.h"
@@ -12,6 +13,7 @@
 #include "content/browser/devtools/worker_devtools_manager.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/browser/worker_host/dedicated_worker_host.h"
+#include "content/public/browser/devtools_agent_host_client.h"
 
 namespace content {
 
@@ -74,6 +76,9 @@ DedicatedWorkerDevToolsAgentHost::GetDedicatedWorkerHost() {
 }
 
 bool DedicatedWorkerDevToolsAgentHost::AttachSession(DevToolsSession* session) {
+  if (!session->GetClient()->MayAttachToWorker(this)) {
+    return false;
+  }
   // A new session of the same client replaces its preserved network conditions
   // (e.g. after the page of the worker is restored from the back/forward
   // cache), without clearing conditions preserved for other clients.

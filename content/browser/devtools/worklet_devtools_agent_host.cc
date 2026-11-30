@@ -4,6 +4,9 @@
 
 #include "content/browser/devtools/worklet_devtools_agent_host.h"
 
+#include "content/browser/devtools/devtools_session.h"
+#include "content/public/browser/devtools_agent_host_client.h"
+
 namespace content {
 
 WorkletDevToolsAgentHost::WorkletDevToolsAgentHost(
@@ -31,7 +34,7 @@ std::string WorkletDevToolsAgentHost::GetType() {
 bool WorkletDevToolsAgentHost::AttachSession(DevToolsSession* session) {
   // Default implementation returns false, blocking the session -- hence
   // the override.
-  return true;
+  return session->GetClient()->MayAttachToWorker(this);
 }
 
 }  // namespace content

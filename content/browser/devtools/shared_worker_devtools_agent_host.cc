@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "base/json/json_writer.h"
 #include "content/browser/devtools/devtools_renderer_channel.h"
@@ -25,6 +26,7 @@
 #include "content/common/features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/render_process_host.h"
 #include "net/cookies/site_for_cookies.h"
 #include "third_party/blink/public/mojom/devtools/devtools_agent.mojom.h"
@@ -121,6 +123,9 @@ bool SharedWorkerDevToolsAgentHost::Close() {
 }
 
 bool SharedWorkerDevToolsAgentHost::AttachSession(DevToolsSession* session) {
+  if (!session->GetClient()->MayAttachToWorker(this)) {
+    return false;
+  }
   session->CreateAndAddHandler<protocol::IOHandler>(GetIOContext());
   session->CreateAndAddHandler<protocol::InspectorHandler>();
   session->CreateAndAddHandler<protocol::NetworkHandler>(
@@ -148,6 +153,8 @@ bool SharedWorkerDevToolsAgentHost::Matches(SharedWorkerHost* worker_host) {
   return browser_context_token_ == worker_host->GetProcessHost()
                                        ->GetBrowserContext()
                                        ->UniqueToken() &&
+         GetStoragePartition() ==
+             worker_host->GetProcessHost()->GetStoragePartition() &&
          instance_.Matches(worker_host->instance().url(),
                            worker_host->instance().name(),
                            worker_host->instance().creator_storage_key(),
@@ -178,6 +185,17 @@ void SharedWorkerDevToolsAgentHost::WorkerRestarted(
   state_ = WORKER_NOT_READY;
   worker_host_ = worker_host;
   storage_partition_ = GetStoragePartitionWeakPtr(worker_host);
+  scoped_refptr<SharedWorkerDevToolsAgentHost> retain_this(this);
+  std::vector<DevToolsSession*> restricted_sessions;
+  for (DevToolsSession* session : sessions()) {
+    if (!session->GetClient()->MayAttachToWorker(this)) {
+      restricted_sessions.push_back(session);
+    }
+  }
+  if (!restricted_sessions.empty()) {
+    ForceDetachRestrictedSessions(restricted_sessions);
+  }
+
   // The restarted worker may live in another process (and storage partition).
   GetRendererChannel()->SetRenderer(
       mojo::NullRemote(), mojo::NullReceiver(),

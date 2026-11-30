@@ -22,12 +22,17 @@ using ScopeAgentsMap =
 
 void GetMatchingHostsByScopeMap(
     const ServiceWorkerDevToolsAgentHost::List& agent_hosts,
+    StoragePartition* storage_partition,
     const base::flat_set<GURL>& urls,
     ScopeAgentsMap* scope_agents_map) {
   base::flat_set<GURL> host_name_set;
-  for (const GURL& url : urls)
+  for (const GURL& url : urls) {
     host_name_set.insert(url.DeprecatedGetOriginAsURL());
+  }
   for (const auto& host : agent_hosts) {
+    if (host->GetStoragePartition() != storage_partition) {
+      continue;
+    }
     if (!host_name_set.contains(host->scope().DeprecatedGetOriginAsURL())) {
       continue;
     }
@@ -66,20 +71,24 @@ void AddEligibleHosts(const ServiceWorkerDevToolsAgentHost::List& list,
 
 ServiceWorkerDevToolsAgentHost::Map GetMatchingServiceWorkers(
     BrowserContext* browser_context,
+    StoragePartition* storage_partition,
     const base::flat_set<GURL>& urls) {
   ServiceWorkerDevToolsAgentHost::Map result;
-  if (!browser_context)
+  if (!browser_context || !storage_partition) {
     return result;
+  }
 
   ServiceWorkerDevToolsAgentHost::List agent_hosts;
   ServiceWorkerDevToolsManager::GetInstance()
       ->AddAllAgentHostsForBrowserContext(browser_context, &agent_hosts);
 
   ScopeAgentsMap scope_agents_map;
-  GetMatchingHostsByScopeMap(agent_hosts, urls, &scope_agents_map);
+  GetMatchingHostsByScopeMap(agent_hosts, storage_partition, urls,
+                             &scope_agents_map);
 
-  for (const auto& it : scope_agents_map)
+  for (const auto& it : scope_agents_map) {
     AddEligibleHosts(*it.second.get(), &result);
+  }
 
   return result;
 }
@@ -195,11 +204,14 @@ void FrameAutoAttacher::UpdateAutoAttach(base::OnceClosure callback) {
 
 void FrameAutoAttacher::WorkerCreated(ServiceWorkerDevToolsAgentHost* host,
                                       bool* should_pause_on_start) {
-  if (!render_frame_host_)
+  if (!render_frame_host_) {
     return;
+  }
   BrowserContext* browser_context =
       render_frame_host_->GetProcess()->GetBrowserContext();
-  auto hosts = GetMatchingServiceWorkers(browser_context,
+  StoragePartition* storage_partition =
+      render_frame_host_->GetStoragePartition();
+  auto hosts = GetMatchingServiceWorkers(browser_context, storage_partition,
                                          GetFrameUrls(render_frame_host_));
   if (!hosts.contains(host->GetId())) {
     return;
@@ -220,11 +232,14 @@ void FrameAutoAttacher::ReattachServiceWorkers() {
   }
   BrowserContext* browser_context =
       render_frame_host_->GetProcess()->GetBrowserContext();
-  auto matching = GetMatchingServiceWorkers(browser_context,
+  StoragePartition* storage_partition =
+      render_frame_host_->GetStoragePartition();
+  auto matching = GetMatchingServiceWorkers(browser_context, storage_partition,
                                             GetFrameUrls(render_frame_host_));
   Hosts new_hosts;
-  for (const auto& pair : matching)
+  for (const auto& pair : matching) {
     new_hosts.insert(pair.second);
+  }
   DispatchSetAttachedTargetsOfType(new_hosts,
                                    DevToolsAgentHost::kTypeServiceWorker);
 }

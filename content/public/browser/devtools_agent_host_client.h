@@ -50,6 +50,13 @@ class CONTENT_EXPORT DevToolsAgentHostClient {
   // RenderFrameHost.
   virtual bool MayAttachToRenderFrameHost(RenderFrameHost* render_frame_host);
 
+  // Returns true if the client is allowed to attach to the given worker or
+  // worklet `DevToolsAgentHost` (dedicated, shared, and service workers, as
+  // well as worklets). Checked on initial attachment and re-checked when a
+  // service worker starts or restarts or a shared worker restarts; if it
+  // returns false then, the session is force-detached.
+  virtual bool MayAttachToWorker(DevToolsAgentHost* agent_host);
+
   // Returns true if the client is considered to be in the same trust domain
   // from security perspective. It implies that the client is allowed to attach
   // to the browser agent host and perform other privileged operations. Browser

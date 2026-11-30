@@ -11,6 +11,10 @@ bool DevToolsAgentHostClient::MayAttachToRenderFrameHost(
   return true;
 }
 
+bool DevToolsAgentHostClient::MayAttachToWorker(DevToolsAgentHost* agent_host) {
+  return true;
+}
+
 bool DevToolsAgentHostClient::MayAttachToURL(const GURL& url, bool is_webui) {
   return true;
 }

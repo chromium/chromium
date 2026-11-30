@@ -66,6 +66,7 @@
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/features.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/javascript_dialog_manager.h"
 #include "content/public/browser/navigation_controller.h"
@@ -75,7 +76,9 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/browser/ssl_status.h"
+#include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/tracing_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_switches.h"
@@ -104,6 +107,7 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/dns/public/secure_dns_mode.h"
 #include "net/dns/public/util.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/install_default_websocket_handlers.h"
 #include "net/test/ssl_test_util.h"
@@ -8347,6 +8351,249 @@ IN_PROC_BROWSER_TEST_F(WebTransportDevToolsProtocolTest,
 
   SetWebTransportOfflineRule(/*offline=*/false);
   EXPECT_EQ("connected", EvalJs(shell(), worker_connect_script));
+}
+
+// C++ browsertests are used for the `StoragePartition` and
+// `MayAttachToWorker` cases below because JavaScript `inspector-protocol` tests
+// cannot construct isolated `StoragePartition`s or custom
+// `DevToolsAgentHostClient` subclasses.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       ServiceWorkerAutoAttachScopedToStoragePartition) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL page_url = embedded_test_server()->GetURL("/devtools/navigation.html");
+  ASSERT_TRUE(NavigateToURL(shell(), page_url));
+  Attach();
+
+  base::DictValue auto_attach_params;
+  auto_attach_params.Set("autoAttach", true);
+  auto_attach_params.Set("waitForDebuggerOnStart", false);
+  auto_attach_params.Set("flatten", true);
+  SendCommandSync("Target.setAutoAttach", std::move(auto_attach_params));
+
+  BrowserContext* browser_context =
+      shell()->web_contents()->GetBrowserContext();
+  StoragePartitionConfig isolated_config = StoragePartitionConfig::Create(
+      browser_context, "isolated_domain", "isolated_partition",
+      /*in_memory=*/true);
+  WebContents::CreateParams isolated_params(
+      browser_context, SiteInstance::CreateForFixedStoragePartition(
+                           browser_context, page_url, isolated_config));
+  std::unique_ptr<WebContents> isolated_contents =
+      WebContents::Create(isolated_params);
+  ASSERT_TRUE(NavigateToURL(isolated_contents.get(), page_url));
+
+  // Register a service worker for the same origin inside the isolated
+  // `StoragePartition`. It must not auto-attach to `shell()`'s frame session.
+  ASSERT_EQ("ok", EvalJs(isolated_contents.get(), R"(
+    navigator.serviceWorker.register('/devtools/service_worker.js')
+        .then(() => navigator.serviceWorker.ready)
+        .then(() => 'ok')
+  )"));
+
+  scoped_refptr<DevToolsAgentHost> isolated_sw_host;
+  for (const auto& host : DevToolsAgentHost::GetOrCreateAll()) {
+    if (host->GetType() == DevToolsAgentHost::kTypeServiceWorker &&
+        host->GetStoragePartition() != shell()
+                                           ->web_contents()
+                                           ->GetPrimaryMainFrame()
+                                           ->GetStoragePartition()) {
+      isolated_sw_host = host;
+      break;
+    }
+  }
+  ASSERT_TRUE(isolated_sw_host);
+  EXPECT_FALSE(isolated_sw_host->IsAttached());
+
+  // Now register the same service worker in `shell()`'s default
+  // `StoragePartition` and verify that it is the first and only target
+  // auto-attached to `shell()`'s session.
+  ASSERT_TRUE(ExecJs(
+      shell()->web_contents(),
+      "navigator.serviceWorker.register('/devtools/service_worker.js');"));
+  base::DictValue attached =
+      WaitForNotification("Target.attachedToTarget", true);
+  const std::string* attached_target_id =
+      attached.FindStringByDottedPath("targetInfo.targetId");
+  ASSERT_TRUE(attached_target_id);
+  EXPECT_NE(isolated_sw_host->GetId(), *attached_target_id);
+  EXPECT_FALSE(isolated_sw_host->IsAttached());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    DevToolsProtocolTest,
+    SharedWorkerTerminatedHostReuseScopedToStoragePartition) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL page_url = embedded_test_server()->GetURL("/devtools/navigation.html");
+  ASSERT_TRUE(NavigateToURL(shell(), page_url));
+
+  BrowserContext* browser_context =
+      shell()->web_contents()->GetBrowserContext();
+  StoragePartition* default_partition =
+      shell()->web_contents()->GetPrimaryMainFrame()->GetStoragePartition();
+  StoragePartitionConfig isolated_config = StoragePartitionConfig::Create(
+      browser_context, "isolated_domain", "isolated_partition",
+      /*in_memory=*/true);
+  WebContents::CreateParams isolated_params(
+      browser_context, SiteInstance::CreateForFixedStoragePartition(
+                           browser_context, page_url, isolated_config));
+  std::unique_ptr<WebContents> isolated_contents =
+      WebContents::Create(isolated_params);
+  ASSERT_TRUE(NavigateToURL(isolated_contents.get(), page_url));
+
+  constexpr std::string_view kStartSharedWorkerJs = R"(
+    new Promise(resolve => {
+      const w = new SharedWorker('/workers/worker_common.js', 'shared');
+      w.port.onmessage = e => resolve(e.data);
+      w.port.postMessage('ping');
+    })
+  )";
+
+  ASSERT_EQ("pong", EvalJs(shell()->web_contents(), kStartSharedWorkerJs));
+
+  scoped_refptr<DevToolsAgentHost> default_sw_host;
+  for (const auto& host : DevToolsAgentHost::GetOrCreateAll()) {
+    if (host->GetType() == DevToolsAgentHost::kTypeSharedWorker &&
+        host->GetStoragePartition() == default_partition) {
+      default_sw_host = host;
+      break;
+    }
+  }
+  ASSERT_TRUE(default_sw_host);
+
+  agent_host_ = default_sw_host;
+  ASSERT_TRUE(agent_host_->AttachClient(this));
+  ASSERT_TRUE(default_sw_host->IsAttached());
+  // Wait for worker-thread `AttachDevToolsSessionImpl` to complete before
+  // terminating the worker so `Close()` does not dispose the worker task runner
+  // mid-attach.
+  ASSERT_TRUE(SendCommandSync("Runtime.enable"));
+
+  // Terminate the shared worker in the default `StoragePartition` while keeping
+  // `this` attached so `default_sw_host` stays in `terminated_hosts_`.
+  ASSERT_TRUE(default_sw_host->Close());
+  EXPECT_EQ(nullptr, default_sw_host->GetProcessHost());
+
+  // Starting an identical `SharedWorker` in `isolated_contents` must not reuse
+  // `default_sw_host` across `StoragePartition` boundaries.
+  ASSERT_EQ("pong", EvalJs(isolated_contents.get(), kStartSharedWorkerJs));
+
+  scoped_refptr<DevToolsAgentHost> isolated_sw_host;
+  for (const auto& host : DevToolsAgentHost::GetOrCreateAll()) {
+    if (host->GetType() == DevToolsAgentHost::kTypeSharedWorker &&
+        host->GetStoragePartition() != default_partition) {
+      isolated_sw_host = host;
+      break;
+    }
+  }
+  ASSERT_TRUE(isolated_sw_host);
+  EXPECT_NE(default_sw_host->GetId(), isolated_sw_host->GetId());
+  EXPECT_FALSE(isolated_sw_host->IsAttached());
+  EXPECT_EQ(nullptr, default_sw_host->GetProcessHost());
+
+  DetachProtocolClient();
+}
+
+namespace {
+
+class WorkerAccessControllingClient : public DevToolsAgentHostClient {
+ public:
+  void set_allow_attach(bool allow_attach) { allow_attach_ = allow_attach; }
+  bool agent_host_closed() const { return agent_host_closed_; }
+
+  void WaitUntilClosed() {
+    if (!agent_host_closed_) {
+      closed_loop_.Run();
+    }
+  }
+
+  void DispatchProtocolMessage(DevToolsAgentHost* agent_host,
+                               base::span<const uint8_t> message) override {}
+  void AgentHostClosed(DevToolsAgentHost* agent_host) override {
+    agent_host_closed_ = true;
+    closed_loop_.Quit();
+  }
+  bool MayAttachToWorker(DevToolsAgentHost* agent_host) override {
+    return allow_attach_;
+  }
+
+ private:
+  bool allow_attach_ = false;
+  bool agent_host_closed_ = false;
+  base::RunLoop closed_loop_;
+};
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       MayAttachToWorkerBlocksAttachAndEvictsSessionOnStart) {
+  net::test_server::ControllableHttpResponse slow_sw_response(
+      embedded_test_server(), "/slow_worker_start.js");
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL page_url = embedded_test_server()->GetURL("/devtools/navigation.html");
+  ASSERT_TRUE(NavigateToURL(shell(), page_url));
+
+  // Verify `MayAttachToWorker` blocks `SharedWorker` attachment when false.
+  ASSERT_EQ("pong", EvalJs(shell()->web_contents(), R"(
+    new Promise(resolve => {
+      const w = new SharedWorker('/workers/worker_common.js', 'shared');
+      w.port.onmessage = e => resolve(e.data);
+      w.port.postMessage('ping');
+    })
+  )"));
+  scoped_refptr<DevToolsAgentHost> shared_worker_host;
+  for (const auto& host : DevToolsAgentHost::GetOrCreateAll()) {
+    if (host->GetType() == DevToolsAgentHost::kTypeSharedWorker) {
+      shared_worker_host = host;
+      break;
+    }
+  }
+  ASSERT_TRUE(shared_worker_host);
+
+  WorkerAccessControllingClient denied_client;
+  denied_client.set_allow_attach(false);
+  EXPECT_FALSE(shared_worker_host->AttachClient(&denied_client));
+  EXPECT_FALSE(shared_worker_host->IsAttached());
+
+  // Pause a service worker during main-script fetch (`GetProcessHost() ==
+  // nullptr`), reject when `MayAttachToWorker` is false, attach while true, and
+  // verify `WorkerStarted` force-detaches the session once `MayAttachToWorker`
+  // becomes false.
+  ASSERT_TRUE(ExecJs(shell()->web_contents(),
+                     "window.swDone = navigator.serviceWorker"
+                     ".register('/slow_worker_start.js')"
+                     ".then(() => navigator.serviceWorker.ready)"
+                     ".then(() => 'ok');",
+                     EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
+  slow_sw_response.WaitForRequest();
+
+  scoped_refptr<DevToolsAgentHost> sw_host;
+  for (const auto& host : DevToolsAgentHost::GetOrCreateAll()) {
+    if (host->GetType() == DevToolsAgentHost::kTypeServiceWorker &&
+        host->GetURL().spec().contains("slow_worker_start.js")) {
+      sw_host = host;
+      break;
+    }
+  }
+  ASSERT_TRUE(sw_host);
+  EXPECT_EQ(nullptr, sw_host->GetProcessHost());
+
+  EXPECT_FALSE(sw_host->AttachClient(&denied_client));
+  EXPECT_FALSE(sw_host->IsAttached());
+
+  WorkerAccessControllingClient revocable_client;
+  revocable_client.set_allow_attach(true);
+  ASSERT_TRUE(sw_host->AttachClient(&revocable_client));
+  EXPECT_TRUE(sw_host->IsAttached());
+
+  revocable_client.set_allow_attach(false);
+  slow_sw_response.Send(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/javascript\r\n\r\n// sw\n");
+  slow_sw_response.Done();
+  EXPECT_EQ("ok", EvalJs(shell()->web_contents(), "window.swDone"));
+
+  revocable_client.WaitUntilClosed();
+  EXPECT_TRUE(revocable_client.agent_host_closed());
+  EXPECT_FALSE(sw_host->IsAttached());
 }
 
 }  // namespace content
