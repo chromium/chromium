@@ -801,6 +801,13 @@ IN_PROC_BROWSER_TEST_P(IndexedDBBrowserTest, NestedBlob) {
   SimpleTest(GetTestUrl("indexeddb", "nested_blob.html"));
 }
 
+// Regression test for crbug.com/589433703.
+IN_PROC_BROWSER_TEST_P(IndexedDBBrowserTest,
+                       ExternalObjectsWithEquivalentKeys) {
+  SimpleTest(
+      GetTestUrl("indexeddb", "external_objects_with_equivalent_keys.html"));
+}
+
 IN_PROC_BROWSER_TEST_P(IndexedDBBrowserTest, DbRestoresFromZygoticState) {
   SimpleTest(GetTestUrl("indexeddb", "db_restores_from_zygotic_state.html"));
 }

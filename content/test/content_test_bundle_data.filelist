@@ -8576,6 +8576,8 @@ data/indexeddb/dexie_leak_repro.html
 data/indexeddb/dexie_leak_repro.js
 data/indexeddb/disk_full_on_commit.html
 data/indexeddb/empty_blob.html
+data/indexeddb/external_objects_with_equivalent_keys.html
+data/indexeddb/external_objects_with_equivalent_keys.js
 data/indexeddb/fill_quota.html
 data/indexeddb/fill_up_5k.html
 data/indexeddb/force_close_event.html
