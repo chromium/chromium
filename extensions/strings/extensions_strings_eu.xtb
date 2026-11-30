@@ -34,6 +34,7 @@
 <translation id="2150661552845026580">"<ph name="EXTENSION_NAME" />" gehitu nahi duzu?</translation>
 <translation id="2159915644201199628">Ezin izan da deskodetu irudia: "<ph name="IMAGE_NAME" />"</translation>
 <translation id="2193567467390483943">Gurasoak ez du onartu luzapena</translation>
+<translation id="2207866393056347613">Webgune guztietako zure datuetarako sarbide iraunkorra ematen du</translation>
 <translation id="23030561267973084">"<ph name="EXTENSION_NAME" />" luzapenak baimen gehigarriak eskatu ditu.</translation>
 <translation id="2327492829706409234">Gaitu aplikazioa</translation>
 <translation id="2350172092385603347">Kokapena erabili da baina ez da "default_locale" elementua zehaztua manifestuan.</translation>
@@ -42,6 +43,7 @@
 <translation id="2678063897982469759">Gaitu berriro</translation>
 <translation id="2743583586211388067">Luzapen honetarako sarbidea blokeatuta dago, erakundearen luzapenen arriskuari buruzko gidalerroak direla eta.</translation>
 <translation id="2766161002040448006">Eskatu guraso bati</translation>
+<translation id="2775557057525247505">Erakutsi webgune guztiak</translation>
 <translation id="2785530881066938471">Ezin izan da kargatu "<ph name="RELATIVE_PATH" />" fitxategia edukiaren scripta dela-eta. Ez du erabiltzen UTF-8 kodeketa.</translation>
 <translation id="2850541429955027218">Gehitu gaia</translation>
 <translation id="2883143988769190738">Luzapen honek baimen hauek eskatzen ditu:</translation>
@@ -60,6 +62,7 @@
 <translation id="3393440416772303020"><ph name="PRODUCT_NAME" /> (<ph name="SERIAL_NUMBER" /> serie-zenbakia)</translation>
 <translation id="3466070586188012397"><ph name="VENDOR_ID" /> saltzailearen <ph name="PRODUCT_NAME" /> (<ph name="SERIAL_NUMBER" /> serie-zenbakia)</translation>
 <translation id="3561217442734750519">Gako pribatuak balio duen bide-izen bat izan behar du.</translation>
+<translation id="3769470010314114481">Webguneko datuetarako aldi baterako sarbidea ematen du</translation>
 <translation id="3788401245189148511">Hau egin dezake:</translation>
 <translation id="3834775135533257713">Ezin izan da gehitu "<ph name="TO_INSTALL_APP_NAME" />" aplikazioa, "<ph name="INSTALLED_APP_NAME" />" aplikazioarekin gatazkan dagoelako.</translation>
 <translation id="388442998277590542">Ezin izan da "<ph name="OPTIONS_PAGE" />" aukera-orria kargatu.</translation>
@@ -67,6 +70,7 @@
 <translation id="3908501907586732282">Gaitu luzapena</translation>
 <translation id="3927932062596804919">Ukatu</translation>
 <translation id="3984413272403535372">Errore bat gertatu da luzapena sinatzean.</translation>
+<translation id="3990894032742690314">Beti zerrendatutako webguneetan</translation>
 <translation id="4014432863917027322">"<ph name="EXTENSION_NAME" />" konpondu nahi duzu?</translation>
 <translation id="4061696872429826774">Ordenagailuko beste programa batek Chromium-en funtzionamenduari agian eragingo dion luzapen bat gehitu du.
 
@@ -75,6 +79,7 @@
 <translation id="4233778200880751280">Ezin izan da "<ph name="ABOUT_PAGE" />" orria kargatu.</translation>
 <translation id="424963718355121712">Haien eragina jasaten duten ostalarietatik hornitu behar dira aplikazioak</translation>
 <translation id="4306119971288449206">"<ph name="CONTENT_TYPE" />" eduki motarekin hornitu behar dira aplikazioak</translation>
+<translation id="4307774243840254737">Behean zerrendatutako webguneetan dauzkazun datuetarako sarbide iraunkorra ematen du</translation>
 <translation id="4349181963619779233">Ezin da gehitu luzapenik edo aplikaziorik webgune honetatik</translation>
 <translation id="4625078469366263107">Gaitu aplikazioa</translation>
 <translation id="4633003931260532286">Luzapenak "<ph name="IMPORT_NAME" />" eskatzen du, gutxienez "<ph name="IMPORT_VERSION" />" bertsiokoa, baina "<ph name="INSTALLED_VERSION" />" bertsioa baino ez dago instalatuta</translation>
@@ -92,6 +97,7 @@
 <translation id="5185386675596372454">"<ph name="EXTENSION_NAME" />" luzapenaren bertsiorik berriena desgaitu egin da baimen gehigarriak behar dituelako.</translation>
 <translation id="5242724311594467048">"<ph name="EXTENSION_NAME" />" gaitu nahi duzu?</translation>
 <translation id="5356315618422219272">Aplikazio-ikuspegia: <ph name="APPVIEW_TAG_NAME" /></translation>
+<translation id="5397410123303080884">Luzapena sakatzen duzunean soilik</translation>
 <translation id="5405650547142096840">Kendu Chromium-etik</translation>
 <translation id="5456409301717116725">Luzapen honek "<ph name="KEY_PATH" />" karaktere-fitxategia du. Ziur aski ez duzu hori egin nahi.</translation>
 <translation id="5485102783864353244">Gehitu aplikazioa</translation>
@@ -120,6 +126,7 @@
 <translation id="677806580227005219">MIME kudeatzailea: <ph name="MIMEHANDLERVIEW_TAG_NAME" /></translation>
 <translation id="6840444547062817500">Luzapenak gehiegitan kargatu du berriro bere burua.</translation>
 <translation id="7003844668372540529"><ph name="VENDOR_NAME" /> saltzailearen <ph name="PRODUCT_ID" /> produktu ezezaguna</translation>
+<translation id="7017635639223148413">Zerrendatutako webguneak</translation>
 <translation id="7068383018033524534">Manifestu-fitxategiak ez du balio</translation>
 <translation id="7217838517480956708">Gailu honen administratzaileak <ph name="EXTENSION_NAME" /> instalatzea eskatzen du. Ezin izango da kendu edo aldatu.</translation>
 <translation id="7287143125007575591">Sarbidea ukatuta dago.</translation>
@@ -137,6 +144,7 @@
 <translation id="8035920974645200807">Aurreko kamera</translation>
 <translation id="8047248493720652249">Luzapenak ezin izan dio izena jarri "<ph name="ATTEMPTED_FILENAME" />" deskargari, beste luzapen batek (<ph name="EXTENSION_NAME" />) "<ph name="ACTUAL_FILENAME" />" fitxategi-izena jarri diolako.</translation>
 <translation id="8049705080247101012">Google-k "<ph name="EXTENSION_NAME" />" asmo txarreko programa dela salatu du, eta hura instalatzea ekidin da</translation>
+<translation id="823691536304079791">Datuak irakurri eta aldatu.</translation>
 <translation id="8284835137979141223"><ph name="PRODUCT_NAME" /> (<ph name="VENDOR_NAME" />)</translation>
 <translation id="8353683614194668312">Hau egin dezake:</translation>
 <translation id="8517576857589387417">Manifestu-fitxategia falta da edo ezin da irakurri</translation>

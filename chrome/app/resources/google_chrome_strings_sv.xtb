@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="sv">
 <translation id="1001534784610492198">Arkivet för installationsfilen är skadat eller ogiltigt. Ladda ned Google Chrome igen.</translation>
+<translation id="1003032879891166432">Om du vill använda dina sparade lösenord på flera enheter skannar du QR-koden med telefonens kamera för att logga in i Chrome.</translation>
 <translation id="1006034097353797313">Fortsätt där du slutade: Chrome återställer dina flikar varje gång du startar om. Inaktivera detta genom att öppna</translation>
 <translation id="1018937009655463387">För att dela fönstret tillåter du skärminspelning för Chrome i systeminställningarna.</translation>
 <translation id="1026101648481255140">Återuppta installationen</translation>
@@ -493,6 +494,7 @@ Google Chrome kan inte återställa dina inställningar.</translation>
 <translation id="5947104538377036631">Chrome-genväg</translation>
 <translation id="5960071705175224773">Dina inställningar har ändrats av en okänd app</translation>
 <translation id="5980111191913430208">Tillägg, appar och teman från okända källor kan skada enheten. Vi rekommenderar att du bara installerar dem från <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /></translation>
+<translation id="5985355560468572884">Om du alltid vill kunna återvända till webbplatser som du har bokmärkt kan du skanna QR-koden med telefonens kamera för att logga in i Chrome.</translation>
 <translation id="6004427865367382148">{COUNT,plural, =1{Administratören meddelar att du måste starta om Chrome så att en uppdatering tillämpas. Det finns ett öppet inkognitofönster eller isolerat fönster. Det öppnas inte på nytt när programmet startas om.}other{Administratören meddelar att du måste starta om Chrome så att en uppdatering tillämpas. Det finns # inkognitofönster och isolerade fönster öppna i olika profiler. De öppnas inte på nytt när programmet startas om.}}</translation>
 <translation id="6009821354356307391">Ställ en följdfråga</translation>
 <translation id="6014316319780893079">Med <ph name="BEGIN_LINK" />verktyg från Chrome<ph name="END_LINK" /> kan du surfa säkert och behålla kontrollen</translation>

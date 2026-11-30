@@ -540,6 +540,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="1594703455918849716">Ves a la pàgina Comprova</translation>
 <translation id="1596286373007273895">Disponible</translation>
 <translation id="1596780725094407793">(inclou els subdominis)</translation>
+<translation id="1597359766734075461">Accedeix a les adreces d'interès al telèfon</translation>
 <translation id="1598163867407640634">Utilitza <ph name="SITE_ETLD_PLUS_ONE" /> amb <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1598233202702788831">El vostre administrador ha desactivat les actualitzacions.</translation>
 <translation id="1598293830962835699">Crea ràpidament una vista dividida quan la necessitis</translation>
@@ -3223,6 +3224,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4490798467014431984">Les extensions no es permeten en aquest lloc web</translation>
 <translation id="4492265221907525667">Per tal d'utilitzar aquesta nova funció experimental, inicia la sessió.</translation>
 <translation id="449232563137139956">Els llocs web solen mostrar imatges per il·lustrar el contingut, com ara fotos a les botigues en línia o als articles de notícies</translation>
+<translation id="4492544090316143330">Obtén les contrasenyes al telèfon</translation>
 <translation id="4493167769966437077">Suprimeix <ph name="LANGUAGE_NAME" /> dels idiomes per als quals no s'ofereix mai una traducció</translation>
 <translation id="4495002167047709180">Vols permetre aquesta extensió a <ph name="SITE" />?</translation>
 <translation id="4500055235123625757">Gemini pot respondre a preguntes sobre el vídeo o l'àudio que has reproduït en <ph name="LINK_BEGIN" />alguns llocs web<ph name="LINK_END" />.</translation>

@@ -541,6 +541,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1594703455918849716">Öppna sidan Kontroll</translation>
 <translation id="1596286373007273895">Tillgänglig</translation>
 <translation id="1596780725094407793">– inklusive underdomäner</translation>
+<translation id="1597359766734075461">Få bokmärken på telefonen</translation>
 <translation id="1598163867407640634">Använd <ph name="SITE_ETLD_PLUS_ONE" /> med <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1598233202702788831">Uppdateringar har inaktiverats av administratören.</translation>
 <translation id="1598293830962835699">Skapa snabbt en delad vy när du behöver det</translation>
@@ -3239,6 +3240,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4490798467014431984">Tillägg tillåts inte på den här webbplatsen</translation>
 <translation id="4492265221907525667">Logga in om du vill använda den här nya experimentella funktionen.</translation>
 <translation id="449232563137139956">Webbplatser med bilder brukar kunna ha dem som illustrationer, t.ex. foton i en onlinebutik eller nyhetsartikel</translation>
+<translation id="4492544090316143330">Få lösenord på telefonen</translation>
 <translation id="4493167769966437077">Ta bort <ph name="LANGUAGE_NAME" /> från språk som aldrig ska översättas</translation>
 <translation id="4495002167047709180">Vill du tillåta tillägget på <ph name="SITE" />?</translation>
 <translation id="4500055235123625757">Gemini kan svara på frågor om videon eller ljudet du har spelat upp på <ph name="LINK_BEGIN" />vissa webbplatser<ph name="LINK_END" />.</translation>

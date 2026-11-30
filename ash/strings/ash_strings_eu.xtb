@@ -448,6 +448,7 @@ Kontu honen ezarpenak kudeatzeko, instalatu Family Link aplikazioa zure gailuan.
 <translation id="2053312383184521053">Jarduerarik gabeko egoeraren datuak</translation>
 <translation id="2058456167109518507">Hautemandako gailua</translation>
 <translation id="2064048859448024834">Kameraren aurrebista aktibatuta dago</translation>
+<translation id="2065569506469674977">{NUM_LINKS,plural, =1{1 esteka}other{# esteka}}</translation>
 <translation id="2067220651560163985">Erakutsi tenperatura Celsius graduetan</translation>
 <translation id="206960706005837784"><ph name="APP_NAME" /> aplikazioak <ph name="PRINTER_NAME" /> inprimagailuan inprimatzen amaitu du</translation>
 <translation id="2075520525463668108">Aldatu <ph name="CAPTURE_MEDIUM" /> eginbidearen egoera. <ph name="CAPTURE_MEDIUM" /> <ph name="CAPTURE_STATE" />.</translation>

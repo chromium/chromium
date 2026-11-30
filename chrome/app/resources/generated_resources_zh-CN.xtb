@@ -2582,6 +2582,7 @@
 <translation id="3771721161825963003">垂直显示标签页</translation>
 <translation id="3771851622616482156">您将会自动退出这个网站（包括已打开的标签页中的网站）</translation>
 <translation id="3772951945682043324">近期没有关闭的标签页</translation>
+<translation id="3775389358290351377">切换提供商（Tab 键）</translation>
 <translation id="3775432569830822555">SSL 服务器证书</translation>
 <translation id="3776508619697147021">网站可以请求自动下载多个文件</translation>
 <translation id="3776796446459804932">此扩展程序违反了 Chrome 应用商店政策。</translation>
@@ -3046,6 +3047,7 @@
 <translation id="429530814437327574">堆叠显示</translation>
 <translation id="4296632172536745000">我们发现，您在此网站上使用的原密码在某次公开数据泄露事件中外泄。您曾在 <ph name="DATE" />要求 <ph name="BRAND" />自动为您更改密码。</translation>
 <translation id="42981349822642051">展开</translation>
+<translation id="4298381759837744019">在设置中搜索“<ph name="QUERY" />”</translation>
 <translation id="4298660926525614540">可移动存储设备名称</translation>
 <translation id="4299022904780065004">打开新的无痕式窗口(&amp;I)</translation>
 <translation id="4301231341924904092">帮我更改</translation>
@@ -4280,6 +4282,7 @@
 <translation id="5689516760719285838">位置信息</translation>
 <translation id="568984110402742489">无法发送反馈</translation>
 <translation id="5691772641933328258">无法识别指纹</translation>
+<translation id="5693100627879528952">详细了解搜索引擎和网站搜索设置</translation>
 <translation id="5693255400847650006">麦克风正在使用中</translation>
 <translation id="5693806089748511108">您的技能</translation>
 <translation id="5694689722959820210">创建标签页分组</translation>

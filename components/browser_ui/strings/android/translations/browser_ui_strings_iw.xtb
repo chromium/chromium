@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">יש הרשאה • מיקום משוער</translation>
 <translation id="1323433172918577554">הצגת פריטים נוספים</translation>
 <translation id="1333965224356556482">לא לאפשר לאתרים לראות את המיקום שלך</translation>
+<translation id="1352358548984352201">כדי לשפר את החיפוש, אפשר להוסיף הקשר בצורת כרטיסיות, תמונות ועוד</translation>
 <translation id="1369915414381695676">האתר <ph name="SITE_NAME" /> נוסף</translation>
 <translation id="1371239764779356792">הרשאה לאתר מסוים לשמור נתונים במכשיר שלך</translation>
 <translation id="1383876407941801731">חיפוש</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">‏גופן Sans Serif</translation>
 <translation id="1861244985839668297">‏כשהאפשרות מופעלת, אתרים יכולים לבקש הרשאה להשתמש במכשירי ממשק אנושי (HID). כשהיא מושבתת, הם לא יכולים להשתמש במכשירים האלה.</translation>
 <translation id="1861262398884155592">התיקייה הזו ריקה</translation>
+<translation id="1871213582159462941">אפשר לשאול על דף או על תמונה</translation>
 <translation id="1881806992065048905">הגיליון התחתון של המראה של דף הכרטיסייה החדשה</translation>
 <translation id="1887786770086287077">‏הגישה למיקום כבויה בשביל המכשיר הזה. יש להפעיל אותה ב<ph name="BEGIN_LINK" />הגדרות Android<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">אתרים ניגשים בדרך כלל לקבצים ולתיקיות כדי לתמוך בתכונות כמו שמירה אוטומטית של עבודה</translation>

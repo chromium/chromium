@@ -2582,6 +2582,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="3771721161825963003">Afficher les onglets verticalement</translation>
 <translation id="3771851622616482156">Vous allez être déconnecté de ce site, y compris dans les onglets ouverts</translation>
 <translation id="3772951945682043324">Aucun onglet récemment fermé</translation>
+<translation id="3775389358290351377">Changer de fournisseur (Tabulation)</translation>
 <translation id="3775432569830822555">Certificat du serveur SSL</translation>
 <translation id="3776508619697147021">Les sites peuvent demander à télécharger automatiquement plusieurs fichiers</translation>
 <translation id="3776796446459804932">Cette extension ne respecte pas les règles du Chrome Web Store.</translation>
@@ -3047,6 +3048,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="429530814437327574">Affichage empilé</translation>
 <translation id="4296632172536745000">Votre mot de passe d'origine pour ce site a été exposé lors d'une violation de données publique. Le <ph name="DATE" />, vous avez demandé au <ph name="BRAND" /> de modifier automatiquement votre mot de passe.</translation>
 <translation id="42981349822642051">Développer</translation>
+<translation id="4298381759837744019">Rechercher "<ph name="QUERY" />" dans les paramètres</translation>
 <translation id="4298660926525614540">Noms de mémoires de stockage amovibles</translation>
 <translation id="4299022904780065004">Nouvelle fenêtre de navigation &amp;privée</translation>
 <translation id="4301231341924904092">Le modifier pour moi</translation>
@@ -4284,6 +4286,7 @@ Assurez-vous de ne pas dévoiler d'informations sensibles.</translation>
 <translation id="5689516760719285838">Position</translation>
 <translation id="568984110402742489">Impossible d'envoyer des commentaires</translation>
 <translation id="5691772641933328258">Empreinte digitale non reconnue</translation>
+<translation id="5693100627879528952">En savoir plus sur les paramètres du moteur de recherche et de la recherche sur les sites</translation>
 <translation id="5693255400847650006">Micro utilisé</translation>
 <translation id="5693806089748511108">Vos compétences</translation>
 <translation id="5694689722959820210">Créer un groupe d'onglets</translation>

@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Dozwolona • Przybliżona</translation>
 <translation id="1323433172918577554">Pokaż więcej</translation>
 <translation id="1333965224356556482">Nie zezwalaj witrynom na wyświetlanie lokalizacji</translation>
+<translation id="1352358548984352201">Dodaj karty, obrazy i inne elementy jako kontekst, aby ulepszyć wyszukiwanie</translation>
 <translation id="1369915414381695676">Strona <ph name="SITE_NAME" /> została dodana</translation>
 <translation id="1371239764779356792">Zezwól witrynie na zapisywanie danych na Twoim urządzeniu</translation>
 <translation id="1383876407941801731">Szukaj</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Czcionka Sans Serif</translation>
 <translation id="1861244985839668297">Gdy ta opcja jest włączona, strony internetowe mogą prosić o zgodę na korzystanie z urządzeń HID. Gdy jest wyłączona, strony nie mogą korzystać z urządzeń HID.</translation>
 <translation id="1861262398884155592">Ten folder jest pusty</translation>
+<translation id="1871213582159462941">Zapytaj o stronę lub zdjęcie</translation>
 <translation id="1881806992065048905">Plansza dolna wyglądu strony nowej karty</translation>
 <translation id="1887786770086287077">Dostęp do lokalizacji jest wyłączony na tym urządzeniu. Włącz go w <ph name="BEGIN_LINK" />Ustawieniach Androida<ph name="END_LINK" />.</translation>
 <translation id="1906181697255754968">Strony zwykle korzystają z dostępu do plików i folderów na Twoim urządzeniu, by na przykład automatycznie zapisywać efekty Twojej pracy</translation>

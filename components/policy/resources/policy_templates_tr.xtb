@@ -1422,6 +1422,15 @@ Bu durum, <ph name="MAX_CONNECTIONS_PER_PROXY_POLICY_NAME" /> ve <ph name="MAX_C
 Üst sınırı kendileri belirlemek yerine, üst sınır onların değerinin 2 katı olur (ancak pratikte beklenen değer yine onların 1,2 katı civarındadır).
 
 Bu, tüm havuzlar için varsayılan olarak etkindir ancak bu politika, özelliğin özellikle proxy havuzları için devre dışı bırakılmasına olanak tanır.</translation>
+<translation id="1862891578460546154">Bu politikayla, <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> etkinleştirildiğinde temel hazırlığı yapılan yönetilen istemci sertifikası yapılandırılır.
+
+<ph name="COMMON_NAME_SOURCE_FIELD" /> alanında, sertifikanın konu ortak adının (CN) kaynağı belirtilir:
+
+- Ayarlanmazsa veya <ph name="PROFILE_ID_VALUE" /> olarak ayarlanırsa sertifikanın konu ortak adı, tarayıcı profil kimliği olarak ayarlanır.
+
+- <ph name="COMPUTER_NAME_VALUE" /> değerine ayarlanırsa kullanıcının cihaz sinyallerini paylaşmaya onay vermesi veya yönetilen tarayıcıya bağlı olması durumunda sertifikanın konu ortak adı, makinenin ana makine adı olarak belirlenir. Aksi takdirde tarayıcı profil kimliğine (<ph name="PROFILE_ID_VALUE" />) dönülür. Not: Bu özellik <ph name="COMPUTER_NAME_VALUE" /> olarak ayarlanırsa profil kapsamlı bir sertifikada cihaz düzeyinde bir özellik kullanılır. Makine ana makine adı sertifikaya dahil edileceğinden, bu durum yönetilmeyen veya paylaşılan cihazlarda gizlilikle ilgili riskler doğurabilir.
+
+<ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> devre dışı bırakılırsa veya ayarlanmazsa bu politikanın etkisi olmaz.</translation>
 <translation id="1865417998205858223">Temel İzinler</translation>
 <translation id="1865867000796030567">Politika, Etkin değerine ayarlanırsa sıfır gecikmeyle otomatik başlatılan kiosk uygulamasının <ph name="REQUIRED_PLATFORM_VERSION" /> manifest anahtarının değeri, otomatik güncelleme hedef sürümü öneki olarak kullanılır.
 
@@ -10777,6 +10786,13 @@ Politika ayarlanmadan bırakılırsa <ph name="FLOATING_SSO_DOMAIN_BLOCKLIST_POL
 
       Politika etkinleştirilirse veya ayarlanmadan bırakılırsa Bil bakalım birim dönüşümü etkinleştirilir.
       Politika devre dışı bırakılırsa Bil bakalım birim dönüşümü devre dışı bırakılır.</translation>
+<translation id="7584167491998111123"><ph name="PRODUCT_NAME" /> ürünündeki PDF görüntüleyicinin işlem dışı iFrame (OOPIF) kullanıp kullanmayacağını kontrol eder. Bu mimari, daha basit olduğu ve yeni özelliklerin eklenmesini kolaylaştırdığı için gelecekte yeni PDF görüntüleyici mimarisi olarak kullanılacaktır. Mevcut GuestView PDF görüntüleyici, desteği sonlandırılmakta olan eski ve karmaşık bir mimaridir.
+
+Bu politika, Etkin değerine ayarlanır veya ayarlanmadan bırakılırsa <ph name="PRODUCT_NAME" />, OOPIF PDF görüntüleyici mimarisini kullanabilir. Politika, Etkin değerine ayarlandıktan veya ayarlanmadan bırakıldıktan sonra varsayılan davranış, <ph name="PRODUCT_NAME" /> tarafından belirlenir.
+
+Bu politika, Devre Dışı değerine ayarlanırsa <ph name="PRODUCT_NAME" /> yalnızca mevcut GuestView PDF görüntüleyiciyi kullanır. Ayrı bir çerçeve ağacına sahip bir web sayfasını başka web sayfasına yerleştirir.
+
+Bu politikanın kullanımı M152 sürümünde sonlandırıldı ve politika M160 sürümünde kaldırıldı. GuestView PDF görüntüleyici kaldırıldı. Artık her zaman işlem dışı iFrame (OOPIF) PDF görüntüleyici mimarisi kullanılıyor.</translation>
 <translation id="7584363090329234690">Yapay zeka modellerini daha iyi hale getirmeden Generative AI VC Background özelliğine izin ver</translation>
 <translation id="7585312329612243723">Yönetilen Tarayıcılarda URL listesi için <ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" /> onay akışını etkinleştir</translation>
 <translation id="7586199729147257934">Yönetilen tarayıcılar için istemci sertifikalarının temel hazırlığını etkinleştirir</translation>

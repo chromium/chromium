@@ -2596,6 +2596,7 @@
 <translation id="3771721161825963003">نمایش عمودی زبانه‌ها</translation>
 <translation id="3771851622616482156">از سیستم این سایت (ازجمله در برگه‌های باز) خارج خواهید شد</translation>
 <translation id="3772951945682043324">هیچ زبانه اخیراً بسته‌شده‌ای وجود ندارد</translation>
+<translation id="3775389358290351377">‏عوض کردن ارائه‌دهنده (کلید Tab)</translation>
 <translation id="3775432569830822555">‏گواهی سرور SSL</translation>
 <translation id="3776508619697147021">سایت‌ها می‌توانند بارگیری خودکار چند فایل را درخواست کنند</translation>
 <translation id="3776796446459804932">‏این افزونه حریم خصوصی «نت‌بازار Chrome» را نقض می‌کند.</translation>
@@ -3061,6 +3062,7 @@
 <translation id="429530814437327574">نمایش به‌صورت پشته‌ای شد</translation>
 <translation id="4296632172536745000">گذرواژه اصلی شما برای این سایت در یک سرقت عمومی اطلاعات شبکه پیدا شد. در <ph name="DATE" /> از <ph name="BRAND" /> خواستید گذرواژه‌تان را به‌طور خودکار برای شما تغییر دهد.</translation>
 <translation id="42981349822642051">بزرگ کردن</translation>
+<translation id="4298381759837744019">جستجوی «<ph name="QUERY" />» در تنظیمات</translation>
 <translation id="4298660926525614540">نام‌های فضای ذخیره‌سازی جداشدنی</translation>
 <translation id="4299022904780065004">پنجره ناشناس جدید</translation>
 <translation id="4301231341924904092">برایم تغییر داده شود</translation>
@@ -4299,6 +4301,7 @@
 <translation id="5689516760719285838">مکان</translation>
 <translation id="568984110402742489">عدم امکان ارسال کردن بازخورد</translation>
 <translation id="5691772641933328258">اثر انگشت تشخیص داده نشد</translation>
+<translation id="5693100627879528952">درباره تنظیمات موتور جستجو و جستجوی سایت بیشتر بدانید</translation>
 <translation id="5693255400847650006">میکروفون درحال استفاده است</translation>
 <translation id="5693806089748511108">مهارت‌های شما</translation>
 <translation id="5694689722959820210">ایجاد گروه زبانه</translation>

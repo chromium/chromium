@@ -2583,6 +2583,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3771721161825963003">Mostra schede verticalmente</translation>
 <translation id="3771851622616482156">Uscirai da questo sito, schede aperte incluse</translation>
 <translation id="3772951945682043324">Nessuna scheda chiusa di recente</translation>
+<translation id="3775389358290351377">Cambia provider (Tab)</translation>
 <translation id="3775432569830822555">Certificato server SSL</translation>
 <translation id="3776508619697147021">I siti possono chiedere di scaricare automaticamente più file</translation>
 <translation id="3776796446459804932">Questa estensione vìola le norme del Chrome Web Store.</translation>
@@ -3048,6 +3049,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="429530814437327574">Mostra in pila</translation>
 <translation id="4296632172536745000">La tua password originale per questo sito è stata compromessa nell'ambito di una violazione dei dati pubblici. Il giorno <ph name="DATE" /> hai chiesto a <ph name="BRAND" /> di modificare automaticamente la tua password.</translation>
 <translation id="42981349822642051">Espandi</translation>
+<translation id="4298381759837744019">Cerca "<ph name="QUERY" />" nelle impostazioni</translation>
 <translation id="4298660926525614540">Nomi dispositivi di archiviazione rimovibili</translation>
 <translation id="4299022904780065004">Nuova finestra di navigazione in &amp;incognito</translation>
 <translation id="4301231341924904092">Modifica per me</translation>
@@ -4283,6 +4285,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5689516760719285838">Posizione</translation>
 <translation id="568984110402742489">Impossibile inviare il feedback</translation>
 <translation id="5691772641933328258">Impronta digitale non riconosciuta</translation>
+<translation id="5693100627879528952">Scopri di più sulle impostazioni del motore di ricerca e della ricerca nei siti</translation>
 <translation id="5693255400847650006">Microfono in uso</translation>
 <translation id="5693806089748511108">Le tue skill</translation>
 <translation id="5694689722959820210">Crea gruppo di schede</translation>

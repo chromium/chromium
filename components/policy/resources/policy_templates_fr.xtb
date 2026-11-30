@@ -1372,6 +1372,15 @@ Cela a une incidence sur les paramètres <ph name="MAX_CONNECTIONS_PER_PROXY_POL
 Au lieu que ces paramètres ne définissent la limite supérieure, celle-ci correspond à deux fois leurs valeurs (bien que, dans la pratique, la valeur attendue soit plutôt égale à 1,2 fois leurs valeurs).
 
 Cette fonctionnalité est activée par défaut pour tous les pools, mais cette règle permet de la désactiver spécifiquement pour les pools de proxy.</translation>
+<translation id="1862891578460546154">Cette règle configure le certificat client géré provisionné lorsque <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> est activée.
+
+Le champ <ph name="COMMON_NAME_SOURCE_FIELD" /> spécifie la source du nom commun (CN) de l'objet du certificat :
+
+- S'il n'est pas configuré ou s'il est défini sur <ph name="PROFILE_ID_VALUE" />, le nom commun de l'objet du certificat correspond à l'ID du profil du navigateur.
+
+- S'il est défini sur <ph name="COMPUTER_NAME_VALUE" />, le nom commun de l'objet du certificat est défini sur le nom d'hôte de la machine lorsque l'utilisateur a accepté de partager les signaux de l'appareil ou est affilié au navigateur géré. Sinon, il est défini sur l'ID du profil du navigateur (<ph name="PROFILE_ID_VALUE" />). Remarque : si vous définissez cette propriété sur <ph name="COMPUTER_NAME_VALUE" />, une propriété au niveau de l'appareil est utilisée dans un certificat propre au profil, ce qui a des implications sur la confidentialité des appareils non gérés ou partagés, car le nom d'hôte de la machine sera inclus dans le certificat.
+
+Cette règle n'a aucun effet si <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> est désactivée ou n'est pas configurée.</translation>
 <translation id="1865417998205858223">Autorisations de clés</translation>
 <translation id="1865867000796030567">Si cette règle est activée, la valeur de la clé du fichier manifeste <ph name="REQUIRED_PLATFORM_VERSION" /> de l'application kiosque lancée automatiquement sans délai est utilisée comme préfixe de la version cible pour la mise à jour automatique.
 
@@ -10571,6 +10580,13 @@ Si cette règle est vide, aucune exception à <ph name="FLOATING_SSO_DOMAIN_BLOC
 
       Si elle est activée ou si elle n'est pas configurée, la conversion d'unités pour Réponses rapides est activée.
       Si elle est désactivée, la conversion d'unités pour Réponses rapides est désactivée.</translation>
+<translation id="7584167491998111123">Détermine si la visionneuse de PDF de <ph name="PRODUCT_NAME" /> utilise un iFrame hors processus (OOPIF). Cette architecture sera utilisée à l'avenir pour la visionneuse de PDF, car elle est plus simple et permet d'ajouter plus facilement de nouvelles fonctionnalités. L'architecture GuestView complexe et obsolète de la visionneuse de PDF est en cours d'abandon.
+
+Si cette règle est activée ou n'est pas configurée, <ph name="PRODUCT_NAME" /> peut utiliser l'architecture OOPIF de la visionneuse de PDF. Si cette règle est activée ou n'est pas configurée, le comportement par défaut est défini par <ph name="PRODUCT_NAME" />.
+
+Si cette règle est désactivée, <ph name="PRODUCT_NAME" /> utilise uniquement la visionneuse de PDF GuestView existante. Elle intègre une page Web avec une arborescence de frames distincte dans une autre page Web.
+
+Cette règle a été abandonnée dans M152 et supprimée dans M160. La visionneuse de PDF GuestView a été supprimée. L'architecture OOPIF de la visionneuse de PDF est toujours utilisée.</translation>
 <translation id="7584363090329234690">Autoriser l'arrière-plan de visioconférence par IA générative sans améliorer les modèles d'IA</translation>
 <translation id="7585312329612243723">Activer le flux d'attestation <ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" /> pour une liste d'URL dans les navigateurs gérés</translation>
 <translation id="7586199729147257934">Activer le provisionnement des certificats client pour les navigateurs gérés</translation>

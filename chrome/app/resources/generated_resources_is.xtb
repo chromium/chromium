@@ -2597,6 +2597,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3771721161825963003">Sýna flipa lóðrétt</translation>
 <translation id="3771851622616482156">Þú verður skráð(ur) út af þessu vefsvæði, þar á meðal opnum flipum</translation>
 <translation id="3772951945682043324">Engir nýlega lokaðir flipar</translation>
+<translation id="3775389358290351377">Skipta um þjónustuaðila (flipi)</translation>
 <translation id="3775432569830822555">SSL-þjónsvottorð</translation>
 <translation id="3776508619697147021">Vefsvæði geta beðið um að fá að hlaða sjálfkrafa niður mörgum skrám</translation>
 <translation id="3776796446459804932">Þessi viðbót brýtur gegn stefnu vefverslunar Chrome.</translation>
@@ -3062,6 +3063,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="429530814437327574">Sýna staflað</translation>
 <translation id="4296632172536745000">Upprunalegt aðgangsorð þitt fyrir þetta vefsvæði fannst í almennu öryggisbroti. Þann <ph name="DATE" /> baðstu <ph name="BRAND" /> um að breyta aðgangsorðinu þínu sjálfkrafa.</translation>
 <translation id="42981349822642051">Stækka</translation>
+<translation id="4298381759837744019">Leita að „<ph name="QUERY" />“ í stillingum</translation>
 <translation id="4298660926525614540">Heiti lausra geymslutækja</translation>
 <translation id="4299022904780065004">Nýr &amp;huliðsgluggi</translation>
 <translation id="4301231341924904092">Breyta því fyrir mig</translation>
@@ -4300,6 +4302,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5689516760719285838">Staðsetning</translation>
 <translation id="568984110402742489">Ekki er hægt að senda ábendingu</translation>
 <translation id="5691772641933328258">Fingrafar þekkist ekki</translation>
+<translation id="5693100627879528952">Nánar um stillingar leitarvélar og vefsvæðisleitar</translation>
 <translation id="5693255400847650006">Hljóðnemi í notkun</translation>
 <translation id="5693806089748511108">Þín færni</translation>
 <translation id="5694689722959820210">Búa til flipahóp</translation>

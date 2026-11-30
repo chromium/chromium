@@ -2582,6 +2582,7 @@
 <translation id="3771721161825963003">Sekmeleri Dikey Olarak Göster</translation>
 <translation id="3771851622616482156">Açık sekmeler de dahil olmak üzere bu sitede oturumunuz kapatılır</translation>
 <translation id="3772951945682043324">Yakın zamanda kapatılan sekme yok</translation>
+<translation id="3775389358290351377">Sağlayıcıyı değiştir (Sekme)</translation>
 <translation id="3775432569830822555">SSL Sunucu Sertifikası</translation>
 <translation id="3776508619697147021">Siteler birden fazla dosyayı otomatik olarak indirmek isteyebilir</translation>
 <translation id="3776796446459804932">Bu uzantı Chrome Web Mağazası politikasını ihlal ediyor.</translation>
@@ -3047,6 +3048,7 @@
 <translation id="429530814437327574">Yığın olarak göster</translation>
 <translation id="4296632172536745000">Bu site için kullandığınız orijinal şifrenin herkese açık bir veri ihlaline karıştığı belirlendi. <ph name="DATE" /> tarihinde <ph name="BRAND" /> uygulamasından şifrenizi sizin için otomatik olarak değiştirmesini istediniz.</translation>
 <translation id="42981349822642051">Genişlet</translation>
+<translation id="4298381759837744019">Ayarlarda "<ph name="QUERY" />" ifadesini ara</translation>
 <translation id="4298660926525614540">Çıkarılabilir Depolama Alanı Adları</translation>
 <translation id="4299022904780065004">Yeni &amp;Gizli pencere</translation>
 <translation id="4301231341924904092">Benim için değiştir</translation>
@@ -4285,6 +4287,7 @@ Hassas bilgileri vermediğinizden emin olun.</translation>
 <translation id="5689516760719285838">Konum</translation>
 <translation id="568984110402742489">Geri bildirim gönderilemiyor</translation>
 <translation id="5691772641933328258">Parmak izi tanınmadı</translation>
+<translation id="5693100627879528952">Arama motoru ve site arama ayarları hakkında daha fazla bilgi edinin</translation>
 <translation id="5693255400847650006">Mikrofon kullanılıyor</translation>
 <translation id="5693806089748511108">Becerileriniz</translation>
 <translation id="5694689722959820210">Sekme grubu oluştur</translation>

@@ -2594,6 +2594,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="3771721161825963003">Vis faner vertikalt</translation>
 <translation id="3771851622616482156">Du blir logget av dette nettstedet, også på faner som er åpne</translation>
 <translation id="3772951945682043324">Ingen nylig lukkede faner</translation>
+<translation id="3775389358290351377">Bytt leverandør (Tab)</translation>
 <translation id="3775432569830822555">SSL-tjenersertifikat</translation>
 <translation id="3776508619697147021">Nettsteder kan be om å få laste ned flere filer automatisk</translation>
 <translation id="3776796446459804932">Denne utvidelsen strider med retningslinjene for Chrome Nettmarked.</translation>
@@ -3057,6 +3058,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="429530814437327574">Vis stablet</translation>
 <translation id="4296632172536745000">Det opprinnelige passordet ditt for dette nettstedet ble funnet i et offentlig databrudd. Den <ph name="DATE" /> ba du <ph name="BRAND" /> om å endre passordet ditt automatisk.</translation>
 <translation id="42981349822642051">Vis</translation>
+<translation id="4298381759837744019">Søk etter «<ph name="QUERY" />» i innstillingene</translation>
 <translation id="4298660926525614540">Navn på flyttbare lagringsmedier</translation>
 <translation id="4299022904780065004">Nytt &amp;inkognitovindu</translation>
 <translation id="4301231341924904092">Endre det for meg</translation>
@@ -4293,6 +4295,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="5689516760719285838">Sted</translation>
 <translation id="568984110402742489">Kan ikke sende tilbakemelding</translation>
 <translation id="5691772641933328258">Gjenkjenner ikke fingeravtrykket</translation>
+<translation id="5693100627879528952">Finn ut mer om innstillingene for søkemotorer og nettstedsøk</translation>
 <translation id="5693255400847650006">Mikrofonen er i bruk</translation>
 <translation id="5693806089748511108">Ferdighetene dine</translation>
 <translation id="5694689722959820210">Opprett fanegruppe</translation>

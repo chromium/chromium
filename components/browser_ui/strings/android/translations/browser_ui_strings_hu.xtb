@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">Engedélyezve • Hozzávetőleges</translation>
 <translation id="1323433172918577554">Több</translation>
 <translation id="1333965224356556482">A webhelyek nem tekinthetik meg az Ön tartózkodási helyét</translation>
+<translation id="1352358548984352201">Lapokat, képeket és egyebeket is hozzáadhat kontextusként a keresés javításához.</translation>
 <translation id="1369915414381695676">A(z) <ph name="SITE_NAME" /> webhely hozzáadva</translation>
 <translation id="1371239764779356792">Annak engedélyezése egy webhely számára, hogy adatokat mentsen az eszközére</translation>
 <translation id="1383876407941801731">Keresés</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">Sans Serif betűtípus</translation>
 <translation id="1861244985839668297">Ha be van kapcsolva, a webhelyek kérhetik HID-eszközök használatát. Ha ki van kapcsolva, a webhelyek nem használhatnak HID-eszközöket.</translation>
 <translation id="1861262398884155592">Ez a mappa üres</translation>
+<translation id="1871213582159462941">Kérdezhet egy oldalról vagy fotóról</translation>
 <translation id="1881806992065048905">Az Új lap oldal megjelenésének alsó lapja</translation>
 <translation id="1887786770086287077">A helyhozzáférés ki van kapcsolva ennél az eszköznél. A funkciót az <ph name="BEGIN_LINK" />Android-beállításokban<ph name="END_LINK" /> tudja bekapcsolni.</translation>
 <translation id="1906181697255754968">A webhelyek általában bizonyos funkciók (például a munkák automatikus mentése) érdekében férnek hozzá az Ön eszközén lévő fájlokhoz és mappákhoz</translation>
