@@ -117,8 +117,10 @@ void LocalPasskeysMatchChecker::OnPasskeyModelShuttingDown() {
 
 void LocalPasskeysMatchChecker::OnPasskeyModelIsReady(bool is_ready) {}
 
-ServerPasskeysMatchChecker::ServerPasskeysMatchChecker(Matcher matcher)
-    : matcher_(matcher) {}
+ServerPasskeysMatchChecker::ServerPasskeysMatchChecker(
+    fake_server::FakeServer* fake_server,
+    Matcher matcher)
+    : FakeServerMatchStatusChecker(fake_server), matcher_(matcher) {}
 
 ServerPasskeysMatchChecker::~ServerPasskeysMatchChecker() = default;
 

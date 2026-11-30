@@ -17,6 +17,10 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+namespace fake_server {
+class FakeServer;
+}  // namespace fake_server
+
 namespace sync_pb {
 class SyncEntity;
 class WebauthnCredentialSpecifics;
@@ -90,7 +94,9 @@ class ServerPasskeysMatchChecker
  public:
   using Matcher = testing::Matcher<std::vector<sync_pb::SyncEntity>>;
 
-  explicit ServerPasskeysMatchChecker(Matcher matcher);
+  // `fake_server` must not be null and must outlive `this`.
+  ServerPasskeysMatchChecker(fake_server::FakeServer* fake_server,
+                             Matcher matcher);
   ~ServerPasskeysMatchChecker() override;
 
   // FakeServerMatchStatusChecker:
