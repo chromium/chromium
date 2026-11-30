@@ -397,12 +397,7 @@ class BuildTest(unittest.TestCase):
                     script,
                 )
 
-            for name, cmd, script in (
-                ("post", ["dash", "-s", "1"], relocate(sections["post"])),
-                ("cron-initial", ["dash"], relocate(cron_text)),
-                ("cron-update", ["dash"], relocate(cron_text)),
-                ("preun", ["dash", "-s", "0"], relocate(sections["preun"])),
-            ):
+            def run_dash(name: str, cmd: list[str], script: str) -> None:
                 proc = subprocess.run(
                     cmd,
                     input=script,
@@ -411,9 +406,50 @@ class BuildTest(unittest.TestCase):
                     capture_output=True,
                 )
                 self.assertEqual(proc.returncode, 0, f"{name}: {proc.stderr}")
-            self.assertTrue(
-                (root / "etc/yum.repos.d/google-chrome.repo").is_file()
+
+            defaults_file = root / "etc/default/google-chrome"
+            repo_file = root / "etc/yum.repos.d/google-chrome.repo"
+            custom_baseurl = (
+                "baseurl=https://mirror.example.com/chrome/rpm/stable/x86_64"
             )
+
+            run_dash("post", ["dash", "-s", "1"], relocate(sections["post"]))
+            run_dash("cron-initial", ["dash"], relocate(cron_text))
+            self.assertTrue(repo_file.is_file())
+            self.assertIn('repo_add_once="false"', defaults_file.read_text())
+
+            # A custom baseurl edited after initial setup must not be
+            # overwritten by subsequent daily cron runs.
+            repo_file.write_text(
+                re.sub(
+                    r"^baseurl=.*$",
+                    custom_baseurl,
+                    repo_file.read_text(encoding="utf-8"),
+                    flags=re.MULTILINE,
+                ),
+                encoding="utf-8",
+            )
+            run_dash("cron-update", ["dash"], relocate(cron_text))
+            self.assertIn(custom_baseurl, repo_file.read_text(encoding="utf-8"))
+            run_dash("preun", ["dash", "-s", "0"], relocate(sections["preun"]))
+
+            # Pre-seeding repo_add_once="false" and a custom repo file before
+            # installation must preserve the custom baseurl across both %post
+            # and daily cron runs.
+            defaults_file.write_text(
+                'repo_add_once="false"\n', encoding="utf-8"
+            )
+            repo_file.write_text(
+                f"[google-chrome]\n{custom_baseurl}\nenabled=1\n",
+                encoding="utf-8",
+            )
+            run_dash(
+                "post-preseeded",
+                ["dash", "-s", "1"],
+                relocate(sections["post"]),
+            )
+            run_dash("cron-preseeded", ["dash"], relocate(cron_text))
+            self.assertIn(custom_baseurl, repo_file.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

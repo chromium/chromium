@@ -54,6 +54,4 @@ if [ "$repo_add_once" = "true" ]; then
       fi
     done
   fi
-else
-  update_bad_repo
 fi
