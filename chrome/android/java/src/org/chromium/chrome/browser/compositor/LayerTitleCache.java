@@ -21,6 +21,7 @@ import org.jni_zero.JniTypeToken;
 import org.jni_zero.JniUniquePtr;
 import org.jni_zero.NativeMethods;
 
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -48,6 +49,7 @@ import org.chromium.url.GURL;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * A version of the {@link LayerTitleCache} that builds native cc::Layer objects that represent the
@@ -87,6 +89,8 @@ public class LayerTitleCache {
 
     /** Responsible for building incognito or dark theme titles. */
     protected final TitleBitmapFactory mDarkTitleBitmapFactory;
+
+    private static @Nullable Boolean sIsRtlForTesting;
 
     /**
      * @param context The Android {@link Context}.
@@ -190,23 +194,98 @@ public class LayerTitleCache {
         // will initially show default favicon. But favicons are stored in the history database, so
         // we will fetch favicons asynchronously from database.
         String titleString = getTitleForTab(tab, defaultTitle);
-        Bitmap tabFavicon = TabFavicon.getBitmap(tab);
-        getUpdatedTitleInternal(tab, titleString, tabFavicon);
-        if (tabFavicon == null) fetchFaviconForTab(tab);
+        boolean isDefaultFavicon = getUpdatedTitleInternal(tab, titleString);
+        if (isDefaultFavicon) fetchFaviconForTab(tab);
         return titleString;
     }
 
-    private String getUpdatedTitleInternal(
-            Tab tab, String titleString, @Nullable Bitmap tabFavicon) {
+    /**
+     * Updates only the title texture for a cached tab without dirtying or re-uploading its favicon,
+     * falling back to a full update if the tab is not cached yet, its URL changed, or a live
+     * favicon is now available to replace a cached default favicon.
+     */
+    public String getUpdatedTitleOnly(Tab tab, String defaultTitle) {
         final int tabId = tab.getId();
-        boolean isDarkTheme = tab.isIncognito();
-        boolean fetchFaviconFromHistory = tabFavicon == null;
+        FaviconTitle title = mTabTitles.get(tabId);
+        if (title == null) {
+            return getUpdatedTitle(tab, defaultTitle);
+        }
 
-        if (fetchFaviconFromHistory) {
+        if (!Objects.equals(title.getFaviconUrl(), tab.getUrl())
+                || (title.isUsingDefaultFavicon() && TabFavicon.getBitmap(tab) != null)) {
+            return getUpdatedTitle(tab, defaultTitle);
+        }
+
+        String titleString = getTitleForTab(tab, defaultTitle);
+        boolean isDarkTheme = tab.isIncognito();
+        TitleBitmapFactory titleBitmapFactory =
+                isDarkTheme ? mDarkTitleBitmapFactory : mStandardTitleBitmapFactory;
+        title.set(titleBitmapFactory.getTabTitleBitmap(titleString));
+
+        if (mNativeLayerTitleCache != null) {
+            LayerTitleCacheJni.get()
+                    .updateTitle(
+                            mNativeLayerTitleCache,
+                            tabId,
+                            title.getTitleResId(),
+                            isDarkTheme,
+                            isRtl(tab.getTitle()));
+        }
+        return titleString;
+    }
+
+    /**
+     * Updates only the favicon texture for a cached tab via {@code updateIcon} without rebuilding
+     * or dirtying its title texture, falling back to a full update if the tab is not cached yet.
+     */
+    public void updateFavicon(Tab tab, String defaultTitle) {
+        final int tabId = tab.getId();
+        FaviconTitle title = mTabTitles.get(tabId);
+        if (title == null) {
+            getUpdatedTitle(tab, defaultTitle);
+            return;
+        }
+
+        TitleBitmapFactory titleBitmapFactory =
+                tab.isIncognito() ? mDarkTitleBitmapFactory : mStandardTitleBitmapFactory;
+        boolean isDefaultFavicon = resolveAndSetFavicon(tab, title, titleBitmapFactory);
+
+        if (mNativeLayerTitleCache != null) {
+            LayerTitleCacheJni.get()
+                    .updateIcon(mNativeLayerTitleCache, tabId, title.getFaviconResId());
+        }
+        if (isDefaultFavicon) fetchFaviconForTab(tab);
+    }
+
+    private boolean resolveAndSetFavicon(
+            Tab tab, FaviconTitle title, TitleBitmapFactory titleBitmapFactory) {
+        Bitmap tabFavicon = TabFavicon.getBitmap(tab);
+        boolean isDefaultFavicon = tabFavicon == null;
+        if (isDefaultFavicon) {
             tabFavicon = getDefaultFavicon(tab);
         }
         assert tabFavicon != null;
 
+        title.setFavicon(
+                titleBitmapFactory.getFaviconBitmap(tabFavicon), isDefaultFavicon, tab.getUrl());
+        return isDefaultFavicon;
+    }
+
+    static void setIsRtlForTesting(boolean isRtl) {
+        sIsRtlForTesting = isRtl;
+        ResettersForTesting.register(() -> sIsRtlForTesting = null);
+    }
+
+    private static boolean isRtl(@Nullable String text) {
+        if (TextUtils.isEmpty(text)) return false;
+        if (sIsRtlForTesting != null) return sIsRtlForTesting;
+        return LocalizationUtils.getFirstStrongCharacterDirection(text)
+                == LocalizationUtils.RIGHT_TO_LEFT;
+    }
+
+    private boolean getUpdatedTitleInternal(Tab tab, String titleString) {
+        final int tabId = tab.getId();
+        boolean isDarkTheme = tab.isIncognito();
         TitleBitmapFactory titleBitmapFactory =
                 isDarkTheme ? mDarkTitleBitmapFactory : mStandardTitleBitmapFactory;
 
@@ -217,18 +296,11 @@ public class LayerTitleCache {
             title.register();
         }
 
-        title.set(
-                titleBitmapFactory.getTabTitleBitmap(titleString),
-                titleBitmapFactory.getFaviconBitmap(tabFavicon),
-                fetchFaviconFromHistory);
+        title.set(titleBitmapFactory.getTabTitleBitmap(titleString));
+        boolean isDefaultFavicon = resolveAndSetFavicon(tab, title, titleBitmapFactory);
 
-        boolean showBubble = mTabBubbles.contains(tab.getId());
+        boolean showBubble = mTabBubbles.contains(tabId);
         if (mNativeLayerTitleCache != null) {
-            String tabTitle = tab.getTitle();
-            boolean isRtl =
-                    tabTitle != null
-                            && LocalizationUtils.getFirstStrongCharacterDirection(tabTitle)
-                                    == LocalizationUtils.RIGHT_TO_LEFT;
             LayerTitleCacheJni.get()
                     .updateLayer(
                             mNativeLayerTitleCache,
@@ -236,10 +308,10 @@ public class LayerTitleCache {
                             title.getTitleResId(),
                             title.getFaviconResId(),
                             isDarkTheme,
-                            isRtl,
+                            isRtl(tab.getTitle()),
                             showBubble);
         }
-        return titleString;
+        return isDefaultFavicon;
     }
 
     @CalledByNative
@@ -266,17 +338,17 @@ public class LayerTitleCache {
         TitleBitmapFactory titleBitmapFactory =
                 incognito ? mDarkTitleBitmapFactory : mStandardTitleBitmapFactory;
 
+        TabModel tabModel = mTabModelSelector.getModel(incognito);
+        Bitmap titleBitmap =
+                titleBitmapFactory.getGroupTitleBitmap(tabModel, mContext, groupId, titleString);
+        if (titleBitmap == null) return;
+
         Title title = mGroupTitles.get(groupId);
         if (title == null) {
             title = new Title();
             mGroupTitles.put(groupId, title);
             title.register();
         }
-
-        TabModel tabModel = mTabModelSelector.getCurrentModel();
-        Bitmap titleBitmap =
-                titleBitmapFactory.getGroupTitleBitmap(tabModel, mContext, groupId, titleString);
-        if (titleBitmap == null) return;
         title.set(titleBitmap);
 
         Integer avatarResId = mSharedAvatarResIds.get(groupId);
@@ -291,10 +363,6 @@ public class LayerTitleCache {
         }
 
         if (mNativeLayerTitleCache != null) {
-            boolean isRtl =
-                    titleString != null
-                            && LocalizationUtils.getFirstStrongCharacterDirection(titleString)
-                                    == LocalizationUtils.RIGHT_TO_LEFT;
             LayerTitleCacheJni.get()
                     .updateGroupLayer(
                             mNativeLayerTitleCache,
@@ -303,7 +371,7 @@ public class LayerTitleCache {
                             nativeAvatarResId,
                             avatarResource == null ? 0 : mSharedGroupAvatarPaddingPx,
                             incognito,
-                            isRtl);
+                            isRtl(titleString));
         }
     }
 
@@ -446,7 +514,7 @@ public class LayerTitleCache {
         return title;
     }
 
-    private void updateFaviconFromHistory(Tab tab, Bitmap faviconBitmap) {
+    private void updateFaviconFromHistory(Tab tab, @Nullable Bitmap faviconBitmap) {
         if (!tab.isInitialized()) return;
 
         int tabId = tab.getId();
@@ -533,22 +601,35 @@ public class LayerTitleCache {
         // We don't want to override updated favicon (e.g. from Tab#onFaviconAvailable) with one
         // fetched from history. You can set this to true / false to control that.
         private boolean mExpectUpdateFromHistory;
+        private boolean mIsDefaultFavicon;
+        private @Nullable GURL mFaviconUrl;
 
         public FaviconTitle() {}
 
-        public void set(
-                @Nullable Bitmap titleBitmap,
+        public void setFavicon(
                 @Nullable Bitmap faviconBitmap,
-                boolean expectUpdateFromHistory) {
-            set(titleBitmap);
+                boolean isDefaultFavicon,
+                @Nullable GURL faviconUrl) {
             mFavicon.setBitmap(faviconBitmap);
-            mExpectUpdateFromHistory = expectUpdateFromHistory;
+            mIsDefaultFavicon = isDefaultFavicon;
+            mFaviconUrl = faviconUrl;
+            mExpectUpdateFromHistory = isDefaultFavicon;
         }
 
-        public boolean updateFaviconFromHistory(Bitmap faviconBitmap) {
+        public boolean isUsingDefaultFavicon() {
+            return mIsDefaultFavicon;
+        }
+
+        public @Nullable GURL getFaviconUrl() {
+            return mFaviconUrl;
+        }
+
+        public boolean updateFaviconFromHistory(@Nullable Bitmap faviconBitmap) {
             if (!mExpectUpdateFromHistory) return false;
-            mFavicon.setBitmap(faviconBitmap);
             mExpectUpdateFromHistory = false;
+            if (faviconBitmap == null) return false;
+            mFavicon.setBitmap(faviconBitmap);
+            mIsDefaultFavicon = false;
             return true;
         }
 
@@ -602,6 +683,13 @@ public class LayerTitleCache {
                 int titleResId,
                 int avatarResId,
                 int avatarPadding,
+                boolean isIncognito,
+                boolean isRtl);
+
+        void updateTitle(
+                JniPtr<NativeLayerTitleCache> self,
+                int tabId,
+                int titleResId,
                 boolean isIncognito,
                 boolean isRtl);
 

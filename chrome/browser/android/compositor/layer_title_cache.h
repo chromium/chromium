@@ -73,6 +73,12 @@ class LayerTitleCache {
                         bool is_incognito,
                         bool is_rtl);
 
+  // Called from Java, updates title without dirtying the icon.
+  void UpdateTitle(int32_t tab_id,
+                   int32_t title_resource_id,
+                   bool is_incognito,
+                   bool is_rtl);
+
   // Called from Java, updates icon.
   void UpdateIcon(int32_t tab_id, int32_t icon_resource_id);
 

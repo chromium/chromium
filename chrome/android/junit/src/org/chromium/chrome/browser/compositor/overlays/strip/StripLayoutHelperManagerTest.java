@@ -1781,4 +1781,23 @@ public class StripLayoutHelperManagerTest {
                     /* markedForSelection= */ true);
         }
     }
+
+    @Test
+    public void testOnTitleAndFaviconUpdated_DispatchesSplitCacheUpdates() {
+        Tab tab = mock(Tab.class);
+        when(tab.getId()).thenReturn(1);
+        when(tab.isIncognito()).thenReturn(false);
+        when(mLayerTitleCache.getUpdatedTitleOnly(eq(tab), any())).thenReturn("Updated Title");
+
+        TabModelSelectorTabObserver observer =
+                mStripLayoutHelperManager.getTabModelSelectorTabObserverForTesting();
+        observer.onTitleUpdated(tab);
+        verify(mLayerTitleCache).getUpdatedTitleOnly(eq(tab), any());
+        verify(mLayerTitleCache, never()).getUpdatedTitle(any(), any());
+        verify(mLayerTitleCache, never()).updateFavicon(any(), any());
+
+        observer.onFaviconUpdated(tab, null, null);
+        verify(mLayerTitleCache).updateFavicon(eq(tab), any());
+        verify(mLayerTitleCache, never()).getUpdatedTitle(any(), any());
+    }
 }

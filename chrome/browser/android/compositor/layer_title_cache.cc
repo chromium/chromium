@@ -121,6 +121,17 @@ void LayerTitleCache::UpdateGroupLayer(
   }
 }
 
+void LayerTitleCache::UpdateTitle(int32_t tab_id,
+                                  int32_t title_resource_id,
+                                  bool is_incognito,
+                                  bool is_rtl) {
+  DecorationTabTitle* title_layer = layer_cache_.Lookup(tab_id);
+  if (title_layer && title_resource_id != ui::Resource::kInvalidResourceId) {
+    title_layer->DecorationTitle::Update(title_resource_id, fade_width_,
+                                         is_incognito, is_rtl);
+  }
+}
+
 void LayerTitleCache::UpdateIcon(int32_t tab_id, int32_t icon_resource_id) {
   DecorationTabTitle* title_layer = layer_cache_.Lookup(tab_id);
   if (title_layer && icon_resource_id != ui::Resource::kInvalidResourceId) {
