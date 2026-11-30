@@ -16,12 +16,14 @@ declare global {
   interface Window {
     setGmailOtpConfirmationResponseMode?:
         (mode: ConfirmationResponseMode) => void;
+    getLastGmailOtpConfirmationSenderAddress?: () => string | null;
   }
 }
 
 class GlicActorTaskLifecycleFunctionalBrowserTest extends ApiTestFixtureBase {
   private confirmationResponseMode: ConfirmationResponseMode = 'accept';
   private confirmationSubscription?: {unsubscribe: () => void};
+  private lastConfirmationSenderAddress: string|null = null;
 
   setGmailOtpConfirmationResponseMode(mode: ConfirmationResponseMode) {
     this.confirmationResponseMode = mode;
@@ -38,6 +40,8 @@ class GlicActorTaskLifecycleFunctionalBrowserTest extends ApiTestFixtureBase {
       if (subscriber) {
         this.confirmationSubscription =
             subscriber.subscribe((request: GmailOtpConfirmationRequest) => {
+              this.lastConfirmationSenderAddress =
+                  request.senderAddress ?? null;
               switch (this.confirmationResponseMode) {
                 case 'accept':
                   request.onDialogClosed({permissionGranted: true});
@@ -60,10 +64,13 @@ class GlicActorTaskLifecycleFunctionalBrowserTest extends ApiTestFixtureBase {
       this.confirmationSubscription = undefined;
     }
     this.confirmationResponseMode = 'accept';
+    this.lastConfirmationSenderAddress = null;
     window.setGmailOtpConfirmationResponseMode =
         (mode: ConfirmationResponseMode) => {
           this.setGmailOtpConfirmationResponseMode(mode);
         };
+    window.getLastGmailOtpConfirmationSenderAddress = () =>
+        this.lastConfirmationSenderAddress;
     this.host.selectNavigationConfirmationRequestHandler?.()?.subscribe(
         (request: NavigationConfirmationRequest) => {
           request.onConfirmationDecision({
@@ -483,6 +490,7 @@ class GlicActorTaskLifecycleFunctionalBrowserTest extends ApiTestFixtureBase {
     await this.advanceToNextStep();
     const request = await dialogRequestPromise;
     assertEquals('123456', request.verificationCode);
+    assertEquals('sender@example.com', request.senderAddress);
     request.onDialogClosed({permissionGranted: true});
   }
 
@@ -497,6 +505,11 @@ class GlicActorTaskLifecycleFunctionalBrowserTest extends ApiTestFixtureBase {
   }
 
   async testGmailOtpConfirmationAcceptFillsOtpSuccessfully() {
+    assertDefined(this.host.selectGmailOtpConfirmationRequestHandler);
+    await this.advanceToNextStep();
+  }
+
+  async testGmailOtpConfirmationPslMatchingSendsSenderAddress() {
     assertDefined(this.host.selectGmailOtpConfirmationRequestHandler);
     await this.advanceToNextStep();
   }

@@ -272,6 +272,7 @@ class ExecutionEngine : public ToolDelegate,
       GmailOtpOptInCallback callback) override;
   void RequestToShowGmailOtpConfirmationDialog(
       const std::string& verification_code,
+      const std::string& sender_address,
       GmailOtpConfirmationCallback callback) override;
   void InterruptFromTool() override;
   void InterruptFromTool(bool retain_user_control) override;

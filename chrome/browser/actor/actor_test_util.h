@@ -469,6 +469,7 @@ class MockActorTaskDelegate : public ActorTaskDelegate {
               RequestToShowGmailOtpConfirmationDialog,
               (TaskId task_id,
                const std::string& verification_code,
+               const std::string& sender_address,
                GmailOtpConfirmationCallback callback),
               (override));
 

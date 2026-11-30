@@ -2294,6 +2294,7 @@ void ExecutionEngine::RequestToShowGmailOtpOptInDialog(
 
 void ExecutionEngine::RequestToShowGmailOtpConfirmationDialog(
     const std::string& verification_code,
+    const std::string& sender_address,
     GmailOtpConfirmationCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   TRACE_EVENT0("actor",
@@ -2305,7 +2306,7 @@ void ExecutionEngine::RequestToShowGmailOtpConfirmationDialog(
     return;
   }
   task_->delegate()->RequestToShowGmailOtpConfirmationDialog(
-      task_->id(), verification_code, std::move(callback));
+      task_->id(), verification_code, sender_address, std::move(callback));
 }
 
 void ExecutionEngine::InterruptFromTool() {

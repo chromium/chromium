@@ -308,8 +308,7 @@ void ActorOneTimeTokenFillingServiceImpl::RetrieveOtp(
     const std::vector<FieldGlobalId>& trigger_field_ids,
     bool allow_psl_matching,
     PredictedOtpType predicted_otp_type,
-    base::OnceCallback<void(
-        base::expected<std::string, OneTimeTokenRetrievalError>)> callback) {
+    RetrieveOtpCallback callback) {
   if (!web_contents) {
     RecordActorOneTimeTokenFillingServiceRetrieveOtpOutcome(kNullTab,
                                                             predicted_otp_type);
@@ -345,7 +344,8 @@ void ActorOneTimeTokenFillingServiceImpl::RetrieveOtp(
                       .Add("status", "Using mock OTP")
                       .Build());
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(callback), std::move(mock_otp)));
+        FROM_HERE, base::BindOnce(std::move(callback),
+                                  RetrievedOtp{.value = std::move(mock_otp)}));
     return;
   }
 
@@ -455,7 +455,13 @@ void ActorOneTimeTokenFillingServiceImpl::OnOtpRetrieved(
             : ActorOtpRetrieveOtpDurationOutcome::kReceivedMatch);
     retrieve_otp_start_time_.reset();
   }
-  std::move(retrieve_otp_callback_).Run(std::move(result->token.value()));
+  // `GmailOtpRetriever` only returns tokens whose sender domain matched the
+  // OTP frame origin, so `sender_address()` is always present for real Gmail
+  // OTPs.
+  std::move(retrieve_otp_callback_)
+      .Run(RetrievedOtp{
+          .value = result->token.value(),
+          .sender_address = result->token.sender_address().value_or("")});
 }
 
 void ActorOneTimeTokenFillingServiceImpl::FillOtp(

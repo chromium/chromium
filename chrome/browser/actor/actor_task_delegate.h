@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_ACTOR_ACTOR_TASK_DELEGATE_H_
 #define CHROME_BROWSER_ACTOR_ACTOR_TASK_DELEGATE_H_
 
+#include <string>
+
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
@@ -78,6 +80,7 @@ class ActorTaskDelegate {
   virtual void RequestToShowGmailOtpConfirmationDialog(
       TaskId task_id,
       const std::string& verification_code,
+      const std::string& sender_address,
       GmailOtpConfirmationCallback callback) = 0;
 
   // Called after `request` passes browser-side validation and before pre-tool

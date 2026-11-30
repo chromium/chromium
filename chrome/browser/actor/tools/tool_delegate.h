@@ -148,6 +148,7 @@ class ToolDelegate {
       base::OnceCallback<void(webui::mojom::GmailOtpConfirmationResultPtr)>;
   virtual void RequestToShowGmailOtpConfirmationDialog(
       const std::string& verification_code,
+      const std::string& sender_address,
       GmailOtpConfirmationCallback callback) = 0;
 
   // During tool execution, the tool becomes blocked on the user's attention.

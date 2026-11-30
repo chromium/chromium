@@ -78,12 +78,14 @@ constexpr base::TimeDelta kSubscriptionTimeout = base::Minutes(1);
 
 using ::one_time_tokens::OneTimeTokenRetrievalError;
 using PredictedOtpType = ActorOneTimeTokenFillingService::PredictedOtpType;
+using RetrievedOtp = ActorOneTimeTokenFillingService::RetrievedOtp;
 
 using ::affiliations::AffiliatedFacets;
 using ::affiliations::Facet;
 using ::affiliations::FacetURI;
 using ::testing::_;
 using ::testing::ElementsAre;
+using ::testing::FieldsAre;
 using ::testing::NiceMock;
 using ::testing::Pair;
 using ::testing::Return;
@@ -301,13 +303,13 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest, RetrieveOtp_MockOtpSwitchSet) {
       one_time_tokens::switches::kMockOtpValue, kMockOtp);
 
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
                         /*trigger_field_ids=*/{},
                         /*allow_psl_matching=*/false,
                         PredictedOtpType::kUnknown, future.GetCallback());
-  EXPECT_EQ(future.Get().value(), kMockOtp);
+  EXPECT_THAT(future.Get().value(), FieldsAre(kMockOtp, ""));
   EXPECT_EQ(gmail_otp_service().num_callbacks(), 0u);
   histogram_tester_.ExpectUniqueSample(
       kActorOneTimeTokenFillingServiceRetrieveOtpHistogram,
@@ -328,13 +330,13 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest, RetrieveOtp_SuccessFromCache) {
       "sender@example.com"));
 
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
                         /*trigger_field_ids=*/{},
                         /*allow_psl_matching=*/false, PredictedOtpType::kEmail,
                         future.GetCallback());
-  EXPECT_EQ(future.Get().value(), kOtp);
+  EXPECT_THAT(future.Get().value(), FieldsAre(kOtp, "sender@example.com"));
   // The sender domain check is recorded to UKM against the tab's page.
   auto entries = test_ukm_recorder.GetEntriesByName(
       ukm::builders::OneTimeTokens::kEntryName);
@@ -378,7 +380,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
   gmail_otp_service().SetHasPendingRequests(true);
 
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
                         /*trigger_field_ids=*/{},
@@ -394,7 +396,8 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
   gmail_otp_service().ProcessCallbacks(base::unexpected(
       one_time_tokens::OneTimeTokenRetrievalError::kGmailOtpUnknown));
 
-  EXPECT_EQ(future.Get().value(), kCachedOtp);
+  EXPECT_THAT(future.Get().value(),
+              FieldsAre(kCachedOtp, "sender@example.com"));
   histogram_tester_.ExpectUniqueSample(
       kActorOneTimeTokenFillingServiceRetrieveOtpHistogram,
       ActorOneTimeTokenFillingServiceRetrieveOtp::kSuccessCacheMatchFound, 1);
@@ -409,7 +412,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
   const std::string kOtp = "654321";
 
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
                         /*trigger_field_ids=*/{},
@@ -424,7 +427,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
       one_time_tokens::OneTimeTokenType::kGmail, kOtp, base::TimeTicks::Now(),
       "sender@example.com"));
 
-  EXPECT_EQ(future.Get().value(), kOtp);
+  EXPECT_THAT(future.Get().value(), FieldsAre(kOtp, "sender@example.com"));
   histogram_tester_.ExpectUniqueSample(
       kActorOneTimeTokenFillingServiceRetrieveOtpHistogram,
       ActorOneTimeTokenFillingServiceRetrieveOtp::kSuccessReceivedMatchFound,
@@ -447,7 +450,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
   const std::string kOtp = "654321";
 
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
                         /*trigger_field_ids=*/{}, /*allow_psl_matching=*/true,
@@ -457,7 +460,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
       one_time_tokens::OneTimeTokenType::kGmail, kOtp, base::TimeTicks::Now(),
       "sender@example.com"));
 
-  EXPECT_EQ(future.Get().value(), kOtp);
+  EXPECT_THAT(future.Get().value(), FieldsAre(kOtp, "sender@example.com"));
 }
 
 // Tests that `RetrieveOtp` rejects an OTP whose sender domain is only a PSL
@@ -467,7 +470,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
   NavigateAndCommit(GURL("https://login.example.com"));
 
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
                         /*trigger_field_ids=*/{}, /*allow_psl_matching=*/false,
@@ -486,7 +489,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
        RetrieveOtp_GmailErrorRecordsMetric) {
   NavigateAndCommit(GURL("https://example.com"));
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
                         /*trigger_field_ids=*/{}, /*allow_psl_matching=*/false,
@@ -517,7 +520,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
        RetrieveOtp_UnknownErrorRecordsMetric) {
   NavigateAndCommit(GURL("https://example.com"));
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
                         /*trigger_field_ids=*/{}, /*allow_psl_matching=*/false,
@@ -547,7 +550,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest, RetrieveOtp_Timeout) {
   NavigateAndCommit(GURL("https://example.com"));
 
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
                         /*trigger_field_ids=*/{}, /*allow_psl_matching=*/false,
@@ -583,7 +586,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
        RetrieveOtp_GmailOtpSenderDomainMismatchRecordsMetric) {
   NavigateAndCommit(GURL("https://example.com"));
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
                         /*trigger_field_ids=*/{}, /*allow_psl_matching=*/false,
@@ -673,7 +676,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
 // Tests that `RetrieveOtp` fails gracefully when the WebContents is null.
 TEST_F(ActorOneTimeTokenFillingServiceImplTest, RetrieveOtp_WebContentsNull) {
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(/*web_contents=*/nullptr, main_rfh_origin(),
                         /*trigger_field_ids=*/{},
@@ -696,7 +699,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest, RetrieveOtp_ServiceNull) {
       profile(), BrowserContextKeyedServiceFactory::TestingFactory());
 
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
                         /*trigger_field_ids=*/{},
@@ -716,10 +719,10 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest, RetrieveOtp_Superseded) {
   NavigateAndCommit(GURL("https://example.com"));
 
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future1;
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future2;
 
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
@@ -762,10 +765,10 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
   const std::string kOtp = "123456";
 
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future1;
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future2;
 
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
@@ -782,7 +785,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
 
   EXPECT_EQ(future1.Get().error(),
             OneTimeTokenRetrievalError::kGmailOtpUnknown);
-  EXPECT_EQ(future2.Get().value(), kOtp);
+  EXPECT_THAT(future2.Get().value(), FieldsAre(kOtp, "sender@example.com"));
 
   histogram_tester_.ExpectUniqueSample(
       kActorOneTimeTokenFillingServiceRetrieveOtpHistogram,
@@ -804,10 +807,10 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
       base::TimeTicks::Now(), "sender@first.com"));
 
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future1;
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future2;
 
   // Start the first retrieve call. This will post a task to check the matching
@@ -833,7 +836,8 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
       one_time_tokens::OneTimeTokenType::kGmail, kSecondOtp,
       base::TimeTicks::Now(), "sender@second.com"));
 
-  EXPECT_EQ(future2.Get().value(), kSecondOtp);
+  EXPECT_THAT(future2.Get().value(),
+              FieldsAre(kSecondOtp, "sender@second.com"));
 }
 
 // Tests that `FillOtp` fails gracefully when the WebContents is null.
@@ -1492,7 +1496,7 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest,
   EXPECT_EQ(gmail_otp_service().num_callbacks(), 0u);
 
   base::test::TestFuture<
-      base::expected<std::string, OneTimeTokenRetrievalError>>
+      base::expected<RetrievedOtp, OneTimeTokenRetrievalError>>
       future;
   service().RetrieveOtp(web_contents(), main_rfh_origin(),
                         /*trigger_field_ids=*/{},

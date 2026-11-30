@@ -538,6 +538,7 @@ void ActorKeyedServiceAdapter::RequestToShowGmailOtpOptInDialog(
 void ActorKeyedServiceAdapter::RequestToShowGmailOtpConfirmationDialog(
     TaskId task_id,
     const std::string& verification_code,
+    const std::string& sender_address,
     GmailOtpConfirmationCallback callback) {
   // TODO(crbug.com/565389892): Forward Gmail OTP confirmation request over
   // transport.

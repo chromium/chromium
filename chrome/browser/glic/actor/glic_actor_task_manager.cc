@@ -1072,9 +1072,10 @@ void GlicActorClientSession::RequestToShowGmailOtpOptInDialog(
 void GlicActorClientSession::RequestToShowGmailOtpConfirmationDialog(
     actor::TaskId task_id,
     const std::string& verification_code,
+    const std::string& sender_address,
     actor::ActorTaskDelegate::GmailOtpConfirmationCallback callback) {
   auto dialog_request = actor::webui::mojom::GmailOtpConfirmationRequest::New(
-      task_id.value(), verification_code, /*sender_address=*/"");
+      task_id.value(), verification_code, sender_address);
   actor_client_->RequestToShowGmailOtpConfirmationDialog(
       std::move(dialog_request), std::move(callback));
 }

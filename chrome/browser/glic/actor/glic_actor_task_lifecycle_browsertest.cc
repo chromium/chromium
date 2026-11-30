@@ -250,6 +250,7 @@ class GlicActorTaskLifecycleGmailOtpEnabledBrowserTest
   GlicActorTaskLifecycleGmailOtpEnabledBrowserTest() {
     scoped_feature_list_.InitWithFeatures(
         {features::kGlicActorAutofillOneTimePassword,
+         features::kGlicActorAutofillOneTimePasswordPslMatching,
          autofill::features::kGlicActorAutofill,
          ::actor::kGlicActorSkipScreenshot},
         /*disabled_features=*/{});
@@ -309,11 +310,13 @@ class GlicActorTaskLifecycleGmailOtpEnabledBrowserTest
     return *fake_backend;
   }
 
-  void SetMockOtpResponse(const std::string& otp) {
+  void SetMockOtpResponse(
+      const std::string& otp,
+      const std::string& sender_address = "sender@example.com") {
     GetFakeGmailOtpBackend().ClearCache();
     GetFakeGmailOtpBackend().ProcessCallbacks(one_time_tokens::OneTimeToken(
         one_time_tokens::OneTimeTokenType::kGmail, otp, base::TimeTicks::Now(),
-        "sender@example.com"));
+        sender_address));
   }
 
   void SetGmailOtpConfirmationResponseMode(std::string_view mode) {
@@ -326,6 +329,16 @@ class GlicActorTaskLifecycleGmailOtpEnabledBrowserTest
         guest_contents,
         base::StrCat(
             {"window.setGmailOtpConfirmationResponseMode('", mode, "');"})));
+  }
+
+  content::EvalJsResult GetLastGmailOtpConfirmationSenderAddress() {
+    GlicInstanceImpl* instance = GetInstanceImpl();
+    CHECK(instance);
+    content::WebContents* guest_contents =
+        instance->host().web_client_contents();
+    CHECK(guest_contents);
+    return content::EvalJs(guest_contents,
+                           "window.getLastGmailOtpConfirmationSenderAddress()");
   }
 
   void WaitForTabObservation(TaskId task_id) {
@@ -796,7 +809,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorTaskLifecycleGmailOtpEnabledBrowserTest,
   base::test::TestFuture<::actor::webui::mojom::GmailOtpConfirmationResultPtr>
       response_future;
   delegate->RequestToShowGmailOtpConfirmationDialog(
-      task_id, "123456", response_future.GetCallback());
+      task_id, "123456", "sender@example.com", response_future.GetCallback());
 
   // Continue JS test, which awaits the dialog request promise and completes
   // it.
@@ -833,7 +846,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorTaskLifecycleGmailOtpEnabledBrowserTest,
   base::test::TestFuture<::actor::webui::mojom::GmailOtpConfirmationResultPtr>
       response_future;
   delegate->RequestToShowGmailOtpConfirmationDialog(
-      task_id, "123456", response_future.GetCallback());
+      task_id, "123456", "sender@example.com", response_future.GetCallback());
 
   // Verify that the callback resolves with the correct error reason (no
   // subscriber)
@@ -873,7 +886,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorTaskLifecycleGmailOtpDisabledBrowserTest,
   base::test::TestFuture<::actor::webui::mojom::GmailOtpConfirmationResultPtr>
       response_future;
   delegate->RequestToShowGmailOtpConfirmationDialog(
-      task_id, "123456", response_future.GetCallback());
+      task_id, "123456", "sender@example.com", response_future.GetCallback());
 
   // Verify that the callback resolves with the correct error reason (no
   // subscriber)
@@ -934,6 +947,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorTaskLifecycleGmailOtpEnabledBrowserTest,
   EXPECT_EQ(
       content::EvalJs(web_contents(), "document.querySelector('#otp').value"),
       kExpectedOtp);
+  EXPECT_EQ(GetLastGmailOtpConfirmationSenderAddress(), "sender@example.com");
 
   EXPECT_THAT(observer.Entries(),
               testing::Contains(testing::ContainsRegex(
@@ -948,6 +962,54 @@ IN_PROC_BROWSER_TEST_F(GlicActorTaskLifecycleGmailOtpEnabledBrowserTest,
           "AttemptOtpFillingTool::OnOtpRetrieved;.*otp_received=true")));
 
   pref_scope.VerifyInvariance();
+
+  ContinueJsTest();
+
+  instance->GetActorTaskManager()->GetClientSessionForTesting()->StopActorTask(
+      task_id.value(), glic::mojom::ActorTaskStopReason::kTaskComplete);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicActorTaskLifecycleGmailOtpEnabledBrowserTest,
+                       testGmailOtpConfirmationPslMatchingSendsSenderAddress) {
+  GlicInstanceImpl* instance = GetInstanceImpl();
+  ASSERT_TRUE(instance);
+  ASSERT_OK_AND_ASSIGN(TaskId task_id, CreateActorTask(instance));
+  EXPECT_NE(task_id, TaskId());
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  ExecuteJsTest();
+
+  const GURL url = embedded_https_test_server().GetURL("example.com",
+                                                       "/actor/otp_page.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  ASSERT_NO_FATAL_FAILURE(WaitForTabObservation(task_id));
+
+  ASSERT_OK_AND_ASSIGN(
+      ::actor::DomNode otp_field,
+      GetDomNodeOnPage(*web_contents()->GetPrimaryMainFrame(), "#otp"));
+
+  SetGmailOtpConfirmationResponseMode("accept");
+
+  const std::string kExpectedOtp = "482910";
+  const std::string kPslSender = "no-reply@mail.example.com";
+  SetMockOtpResponse(kExpectedOtp, kPslSender);
+
+  std::unique_ptr<::actor::ToolRequest> request =
+      std::make_unique<::actor::AttemptOtpFillingToolRequest>(
+          ::actor::ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          std::vector<::actor::PageTarget>{otp_field},
+          /*for_signin=*/false);
+
+  ::actor::ActResultFuture result;
+  task->Act(::actor::ToRequestList(std::move(request)), result.GetCallback());
+
+  ::actor::ExpectOkResult(result);
+
+  EXPECT_EQ(
+      content::EvalJs(web_contents(), "document.querySelector('#otp').value"),
+      kExpectedOtp);
+  EXPECT_EQ(GetLastGmailOtpConfirmationSenderAddress(), kPslSender);
 
   ContinueJsTest();
 

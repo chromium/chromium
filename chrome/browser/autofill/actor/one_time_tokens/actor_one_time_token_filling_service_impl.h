@@ -71,16 +71,12 @@ class ActorOneTimeTokenFillingServiceImpl
   std::optional<ActorLoginContext> ConsumeLoginContext() override;
   std::optional<url::Origin> GetLoginContextOrigin() const override;
   bool GetLoginContextShouldUseStrongMatching() const override;
-  void RetrieveOtp(
-      content::WebContents* web_contents,
-      const url::Origin& otp_frame_origin,
-      const std::vector<FieldGlobalId>& trigger_field_ids,
-      bool allow_psl_matching,
-      PredictedOtpType predicted_otp_type,
-      base::OnceCallback<
-          void(base::expected<std::string,
-                              one_time_tokens::OneTimeTokenRetrievalError>)>
-          callback) override;
+  void RetrieveOtp(content::WebContents* web_contents,
+                   const url::Origin& otp_frame_origin,
+                   const std::vector<FieldGlobalId>& trigger_field_ids,
+                   bool allow_psl_matching,
+                   PredictedOtpType predicted_otp_type,
+                   RetrieveOtpCallback callback) override;
 
   void FillOtp(content::WebContents* web_contents,
                const std::vector<FieldGlobalId>& trigger_field_ids,
@@ -111,9 +107,7 @@ class ActorOneTimeTokenFillingServiceImpl
   base::CallbackListSubscription log_subscription_;
   std::optional<ActorLoginContext> active_login_context_;
   std::unique_ptr<one_time_tokens::GmailOtpRetriever> gmail_otp_retriever_;
-  base::OnceCallback<void(
-      base::expected<std::string, one_time_tokens::OneTimeTokenRetrievalError>)>
-      retrieve_otp_callback_;
+  RetrieveOtpCallback retrieve_otp_callback_;
   // The predicted OTP type of the request that owns `retrieve_otp_callback_`.
   PredictedOtpType retrieve_otp_predicted_type_ = PredictedOtpType::kUnknown;
   std::optional<base::TimeTicks> retrieve_otp_start_time_;

@@ -97,7 +97,9 @@ class MockToolDelegate : public ToolDelegate {
               (override));
   MOCK_METHOD(void,
               RequestToShowGmailOtpConfirmationDialog,
-              (const std::string&, GmailOtpConfirmationCallback),
+              (const std::string&,
+               const std::string&,
+               GmailOtpConfirmationCallback),
               (override));
   MOCK_METHOD(void, InterruptFromTool, (), (override));
   MOCK_METHOD(void, InterruptFromTool, (bool), (override));

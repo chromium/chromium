@@ -89,6 +89,7 @@ class ActorKeyedServiceAdapter : public ActuationDelegate,
   void RequestToShowGmailOtpConfirmationDialog(
       TaskId task_id,
       const std::string& verification_code,
+      const std::string& sender_address,
       GmailOtpConfirmationCallback callback) override;
   void DidToolValidation(TaskId task_id,
                          const ToolRequest& request,

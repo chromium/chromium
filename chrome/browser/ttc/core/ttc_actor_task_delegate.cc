@@ -86,6 +86,7 @@ void TtcActorTaskDelegate::RequestToShowGmailOtpOptInDialog(
 void TtcActorTaskDelegate::RequestToShowGmailOtpConfirmationDialog(
     actor::TaskId task_id,
     const std::string& verification_code,
+    const std::string& sender_address,
     GmailOtpConfirmationCallback callback) {
   // Only requested by the attempt_otp_filling tool, which TTC doesn't expose.
   NOTREACHED();

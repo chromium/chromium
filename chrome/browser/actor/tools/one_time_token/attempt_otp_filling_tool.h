@@ -19,6 +19,7 @@
 #include "chrome/browser/actor/tools/one_time_token/attempt_otp_filling_tool_request.h"
 #include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_delegate.h"
+#include "chrome/browser/autofill/actor/one_time_tokens/actor_one_time_token_filling_service.h"
 #include "chrome/common/actor.mojom-forward.h"
 #include "chrome/common/actor_webui.mojom-forward.h"
 #include "components/actor/core/shared_types.h"
@@ -81,8 +82,8 @@ class AttemptOtpFillingTool : public Tool {
       webui::mojom::GmailOtpConfirmationResultPtr response);
   void OnOtpRetrieved(
       DeprecatedToolCallback callback,
-      base::expected<std::string, one_time_tokens::OneTimeTokenRetrievalError>
-          result);
+      base::expected<autofill::ActorOneTimeTokenFillingService::RetrievedOtp,
+                     one_time_tokens::OneTimeTokenRetrievalError> result);
   void OnOtpFilled(DeprecatedToolCallback callback, bool success);
   void OnActorLoginFlowChecked(DeprecatedToolCallback callback,
                                ActorLoginFlowVerifier::Result result);

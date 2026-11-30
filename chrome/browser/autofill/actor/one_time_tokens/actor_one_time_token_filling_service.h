@@ -119,24 +119,32 @@ class ActorOneTimeTokenFillingService {
   // context, or false if no active login context exists.
   virtual bool GetLoginContextShouldUseStrongMatching() const = 0;
 
+  // Holds a retrieved OTP value and the sender address of the email it came
+  // from (or empty if unavailable, e.g. for mock OTPs).
+  struct RetrievedOtp {
+    std::string value;
+    std::string sender_address;
+  };
+
+  using RetrieveOtpCallback = base::OnceCallback<void(
+      base::expected<RetrievedOtp,
+                     one_time_tokens::OneTimeTokenRetrievalError>)>;
+
   // Asynchronously retrieves an OTP for the profile associated with
   // `web_contents`. `predicted_otp_type` is the OTP type the model predicted
   // for the request. When `allow_psl_matching` is true, OTPs whose sender
   // domain matches `otp_frame_origin` via the Public Suffix List are accepted
   // in addition to exact, `www.` subdomain, and affiliated matches.
   //
-  // The `callback` will be invoked with the retrieved OTP string, or an empty
-  // string if retrieval fails or no OTP is available.
-  virtual void RetrieveOtp(
-      content::WebContents* web_contents,
-      const url::Origin& otp_frame_origin,
-      const std::vector<FieldGlobalId>& trigger_field_ids,
-      bool allow_psl_matching,
-      PredictedOtpType predicted_otp_type,
-      base::OnceCallback<
-          void(base::expected<std::string,
-                              one_time_tokens::OneTimeTokenRetrievalError>)>
-          callback) = 0;
+  // The `callback` will be invoked with the retrieved OTP and its sender
+  // address (when available), or an error if retrieval fails or no OTP is
+  // available.
+  virtual void RetrieveOtp(content::WebContents* web_contents,
+                           const url::Origin& otp_frame_origin,
+                           const std::vector<FieldGlobalId>& trigger_field_ids,
+                           bool allow_psl_matching,
+                           PredictedOtpType predicted_otp_type,
+                           RetrieveOtpCallback callback) = 0;
 
   // Asynchronously fills the `otp` into the field(s) identified by
   // `trigger_field_ids` in the given `web_contents`.

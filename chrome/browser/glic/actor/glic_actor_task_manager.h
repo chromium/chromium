@@ -227,6 +227,7 @@ class GlicActorClientSession : public GlicActorClientSessionInterface {
   void RequestToShowGmailOtpConfirmationDialog(
       actor::TaskId task_id,
       const std::string& verification_code,
+      const std::string& sender_address,
       actor::ActorTaskDelegate::GmailOtpConfirmationCallback callback) override;
   void DidToolValidation(
       actor::TaskId task_id,
