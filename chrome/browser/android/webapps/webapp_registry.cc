@@ -57,16 +57,4 @@ std::vector<std::string> WebappRegistry::GetOriginsWithInstalledApp() {
   return origins;
 }
 
-// static
-void WebappRegistry::SetNeedsPwaRestore(bool needs) {
-  Java_WebappRegistry_setNeedsPwaRestore(base::android::AttachCurrentThread(),
-                                         needs);
-}
-
-// static
-bool WebappRegistry::GetNeedsPwaRestore() {
-  return Java_WebappRegistry_getNeedsPwaRestore(
-      base::android::AttachCurrentThread());
-}
-
 DEFINE_JNI(WebappRegistry)

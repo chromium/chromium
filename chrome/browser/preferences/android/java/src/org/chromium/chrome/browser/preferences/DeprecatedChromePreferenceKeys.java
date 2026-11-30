@@ -90,6 +90,7 @@ public class DeprecatedChromePreferenceKeys {
                 "Chrome.PriceTracking.PriceAlerts",
                 "Chrome.PriceTracking.PriceAlertsShowCount",
                 "Chrome.PriceTracking.PriceDropAlerts",
+                "Chrome.PwaRestore.AppsAvailable",
                 "Chrome.PwaRestore.PromoStage",
                 "Chrome.Querytiles.RecentMvClicks",
                 "Chrome.Querytiles.RecentQueryTileClicks",

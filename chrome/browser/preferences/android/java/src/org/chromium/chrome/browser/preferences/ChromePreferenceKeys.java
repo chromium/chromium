@@ -784,12 +784,6 @@ public final class ChromePreferenceKeys {
     public static final String PROMOS_SKIPPED_ON_FIRST_START = "promos_skipped_on_first_start";
 
     /**
-     * Key for the PWA Restore feature. Used to indicate to the promo code that the PWA Restore
-     * backend has determined that apps are available for restoring (boolean flag).
-     */
-    public static final String PWA_RESTORE_APPS_AVAILABLE = "Chrome.PwaRestore.AppsAvailable";
-
-    /**
      * The number of times the reader mode contextual page action has been shown in the current
      * tracking window.
      */
@@ -1231,7 +1225,6 @@ public final class ChromePreferenceKeys {
                 PRIVACY_METRICS_REPORTING_PERMITTED_BY_POLICY,
                 PRIVACY_SHOULD_USE_METRICS_CHOICE_RESTRUCTURE,
                 PROFILES_LAST_USED_PROFILE_BASE_NAME,
-                PWA_RESTORE_APPS_AVAILABLE,
                 READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP,
                 READER_MODE_ACTION_SHOW_COUNT,
                 READER_MODE_ACTION_SUPPRESSION_COUNT,

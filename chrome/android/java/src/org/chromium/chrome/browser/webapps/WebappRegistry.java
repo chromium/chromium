@@ -567,26 +567,6 @@ public class WebappRegistry {
     }
 
     /**
-     * Sets an Android Shared Preference bit to indicate that there are WebAPKs that need to be
-     * restored from Sync on Chrome's 2nd run.
-     */
-    @CalledByNative
-    public static void setNeedsPwaRestore(boolean needs) {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.PWA_RESTORE_APPS_AVAILABLE, needs);
-    }
-
-    /**
-     * Gets the value of an Android Shared Preference bit which indicates whether or not there are
-     * WebAPKs that need to be restored from Sync on Chrome's 2nd run.
-     */
-    @CalledByNative
-    public static boolean getNeedsPwaRestore() {
-        return ChromeSharedPreferences.getInstance()
-                .readBoolean(ChromePreferenceKeys.PWA_RESTORE_APPS_AVAILABLE, false);
-    }
-
-    /**
      * Returns the list of WebAPK IDs with pending updates. Filters out WebAPKs which have been
      * uninstalled.
      */
