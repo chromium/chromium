@@ -86,7 +86,6 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #else
-#include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
@@ -412,30 +411,10 @@ class SearchPreloadUnifiedBrowserTest : public PlatformBrowserTest,
           content::TestNavigationObserver::WaitEvent::kLoadStopped) {
     content::TestNavigationObserver observer(GetActiveWebContents());
     observer.set_wait_event(wait_event);
-#if BUILDFLAG(IS_ANDROID)
-    // TODO(crbug.com/590448781): Remove this workaround once
-    // `TabWebContentsDelegateAndroid::OpenURLFromTab()` applies
-    // `TabAndroid::CalculateUserAgentOverrideOption()` for browser-initiated
-    // in-tab navigations.
-    content::NavigationController::LoadURLParams params(expected_prerender_url);
-    params.transition_type = ui::PageTransitionFromInt(
-        ui::PAGE_TRANSITION_GENERATED | ui::PAGE_TRANSITION_FROM_ADDRESS_BAR);
-    if (base::FeatureList::IsEnabled(
-            features::kPreloadingRespectUserAgentOverride)) {
-      if (TabAndroid* tab =
-              TabAndroid::FromWebContents(GetActiveWebContents())) {
-        params.override_user_agent =
-            tab->CalculateUserAgentOverrideOption(expected_prerender_url);
-      }
-    }
-
-    GetActiveWebContents()->GetController().LoadURLWithParams(params);
-#else
     prerender_helper().NavigatePrimaryPageAsync(
         expected_prerender_url,
         ui::PageTransitionFromInt(ui::PAGE_TRANSITION_GENERATED |
                                   ui::PAGE_TRANSITION_FROM_ADDRESS_BAR));
-#endif
     observer.Wait();
   }
 
