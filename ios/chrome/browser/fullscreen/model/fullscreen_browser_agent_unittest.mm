@@ -791,6 +791,49 @@ TEST_F(FullscreenBrowserAgentTest, ForceFullscreenWithDisabledCounter) {
   agent->DecrementDisabledCounter(PassKey());
   EXPECT_TRUE(agent->IsEnabled());
   EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+
+  // Adding a disabler while forced fullscreen is active must expand toolbars,
+  // and releasing it must re-enter forced fullscreen.
+  agent->IncrementDisabledCounter(PassKey(), /*animated=*/false);
+  EXPECT_FALSE(agent->IsEnabled());
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+
+  agent->DecrementDisabledCounter(PassKey());
+  EXPECT_TRUE(agent->IsEnabled());
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+}
+
+// Tests that `ClearForceFullscreen()` clears the specified feature without
+// clearing other forced features so subsequent `ExitFullscreen()` exits only
+// when no other forced features remain active.
+TEST_F(FullscreenBrowserAgentTest, ClearForceFullscreen) {
+  FullscreenBrowserAgent::CreateForBrowser(browser_.get());
+  FullscreenBrowserAgent* agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kHideToolbars);
+  EXPECT_TRUE(agent->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+
+  agent->ClearForceFullscreen(PassKey(), ForceFullscreenFeature::kHideToolbars);
+  EXPECT_FALSE(agent->IsForceFullscreen());
+  agent->ExitFullscreen(PassKey(),
+                        FullscreenModeTransitionTrigger::kForcedByCode,
+                        /*animated=*/false);
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+
+  // Non-manual forced features (e.g. Find in Page) remain active.
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kFindInPage);
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kHideToolbars);
+  agent->ClearForceFullscreen(PassKey(), ForceFullscreenFeature::kHideToolbars);
+  EXPECT_TRUE(agent->IsForceFullscreen());
+  agent->ExitFullscreen(PassKey(),
+                        FullscreenModeTransitionTrigger::kForcedByCode,
+                        /*animated=*/false);
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
 }
 
 // Test that TimeInFullscreen and TimeNotInFullscreen histograms are recorded

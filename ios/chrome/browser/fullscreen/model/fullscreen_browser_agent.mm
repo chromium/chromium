@@ -217,8 +217,20 @@ void FullscreenBrowserAgent::ExitFullscreen(
     PassKey pass_key,
     FullscreenModeTransitionTrigger trigger,
     bool animated) {
+  // While forced fullscreen is active, non-disabler callers cannot exit
+  // fullscreen; callers must clear forcing features (`ExitForceFullscreen()`,
+  // `ForceFullscreen()`, or `ClearForceFullscreen()`).
+  if (IsForceFullscreen()) {
+    return;
+  }
+  ExitFullscreenInternal(trigger, animated);
+}
+
+void FullscreenBrowserAgent::ExitFullscreenInternal(
+    FullscreenModeTransitionTrigger trigger,
+    bool animated) {
   // Only record the transition trigger if toolbars were at least partially
-  // collapsed; `ExitFullscreen` is also called on routine lifecycle events
+  // collapsed; `ExitFullscreen()` is also called on routine lifecycle events
   // (e.g. navigation, tab switch, or app backgrounding) when toolbars are
   // already expanded.
   const bool was_collapsed = top_progress_ < 1.0 || bottom_progress_ < 1.0;
@@ -504,8 +516,10 @@ void FullscreenBrowserAgent::IncrementDisabledCounter(PassKey pass_key,
                                                       bool animated) {
   disabled_count_++;
   if (disabled_count_ == 1) {
-    ExitFullscreen(pass_key, FullscreenModeTransitionTrigger::kForcedByCode,
-                   animated);
+    // Disablers take precedence over forced fullscreen, matching
+    // `ForceFullscreen()` and `DecrementDisabledCounter()`.
+    ExitFullscreenInternal(FullscreenModeTransitionTrigger::kForcedByCode,
+                           animated);
   }
 }
 
@@ -553,6 +567,12 @@ void FullscreenBrowserAgent::ExitForceFullscreen(PassKey pass_key) {
     ExitFullscreen(pass_key, FullscreenModeTransitionTrigger::kForcedByCode,
                    /*animated=*/true);
   }
+}
+
+void FullscreenBrowserAgent::ClearForceFullscreen(
+    PassKey pass_key,
+    ForceFullscreenFeature feature) {
+  forced_features_.Remove(feature);
 }
 
 void FullscreenBrowserAgent::InvalidateInsetRange() {

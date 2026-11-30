@@ -208,6 +208,8 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
         WebViewProxyTabHelper::FromWebState(_webState);
     tabHelper->AddObserver(_webViewProxyObserver.get());
     self.scrollViewProxy = tabHelper->GetWebViewProxy().scrollViewProxy;
+    _browserAgent->ClearForceFullscreen(PassKey(),
+                                        ForceFullscreenFeature::kHideToolbars);
     _browserAgent->ExitFullscreen(
         PassKey(), FullscreenModeTransitionTrigger::kForcedByCode,
         /*animated=*/false);
@@ -273,6 +275,8 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
     didFinishNavigation:(web::NavigationContext*)navigationContext {
   if (!navigationContext->IsSameDocument()) {
     [self resetScrollTrackingState];
+    _browserAgent->ClearForceFullscreen(PassKey(),
+                                        ForceFullscreenFeature::kHideToolbars);
     _browserAgent->ExitFullscreen(
         PassKey(), FullscreenModeTransitionTrigger::kForcedByCode,
         /*animated=*/true);
@@ -528,6 +532,8 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
 }
 
 - (void)applicationDidEnterBackground {
+  _browserAgent->ClearForceFullscreen(PassKey(),
+                                      ForceFullscreenFeature::kHideToolbars);
   [self exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
                          animated:NO];
 }
