@@ -38,6 +38,7 @@
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/mathml_names.h"
 #include "third_party/blink/renderer/core/svg_names.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -521,6 +522,11 @@ ContainerNode* HTMLElementStack::RootNode() const {
 void HTMLElementStack::PushCommon(HTMLStackItem* item) {
   DCHECK(root_node_);
 
+  if (RuntimeEnabledFeatures::HTMLParserTrackOpenElementsEnabled()) {
+    if (auto* element = DynamicTo<Element>(item->GetNode())) {
+      element->BeginParsingChildren();
+    }
+  }
   stack_depth_++;
   item->has_p_element_in_button_scope_ =
       IsHTMLPElement(item) || (!IsButtonScopeMarker(item) && top_ &&
@@ -617,6 +623,12 @@ void HTMLElementStack::Replace(HTMLStackItem* old_item,
       new_item->SetNextItemInStack(old_item->ReleaseNextItemInStack());
       items_above.push_back(new_item);
       UpdatePElementInButtonScope(items_above);
+      if (RuntimeEnabledFeatures::HTMLParserTrackOpenElementsEnabled()) {
+        // The new element takes the place of the old one on the stack, so the
+        // old one is no longer being parsed.
+        new_item->GetElement()->BeginParsingChildren();
+        old_item->GetElement()->FinishParsingChildren();
+      }
       return;
     }
     items_above.push_back(item);

@@ -3985,6 +3985,13 @@
       status: "stable",
     },
     {
+      // Kill switch for marking parser-open elements as parsing children before
+      // DOM insertion and updating that state across open-element stack pushes
+      // and replacements. https://crbug.com/403162503
+      name: "HTMLParserTrackOpenElements",
+      status: "stable",
+    },
+    {
       // Killswitch for crbug.com/40727112: emit a bogus comment for an
       // incomplete markup declaration at end of input instead of dropping the
       // rest of the document.

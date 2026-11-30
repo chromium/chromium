@@ -376,13 +376,26 @@ void HTMLConstructionSite::Attach(
   }
 
   FlushPendingText();
-  Insert(adjusted_location, child, active_template_status,
-         active_template_invocation);
-
-  if (auto* element_child = DynamicTo<Element>(child)) {
-    element_child->BeginParsingChildren();
-    if (self_closing) {
-      element_child->FinishParsingChildren();
+  if (RuntimeEnabledFeatures::HTMLParserTrackOpenElementsEnabled()) {
+    // Mark the element as being parsed before inserting it so InsertedInto()
+    // (and IdTargetObserver callbacks) can distinguish open parser elements
+    // from complete ones.
+    if (element) {
+      element->BeginParsingChildren();
+    }
+    Insert(adjusted_location, child, active_template_status,
+           active_template_invocation);
+    if (element && self_closing) {
+      element->FinishParsingChildren();
+    }
+  } else {
+    Insert(adjusted_location, child, active_template_status,
+           active_template_invocation);
+    if (element) {
+      element->BeginParsingChildren();
+      if (self_closing) {
+        element->FinishParsingChildren();
+      }
     }
   }
 }
@@ -1688,9 +1701,18 @@ void HTMLConstructionSite::FosterParent(Node* node) {
     return;
   }
   FlushPendingText();
-  Insert(adjusted_location, node);
-  if (auto* element_child = DynamicTo<Element>(node)) {
-    element_child->BeginParsingChildren();
+  auto* element_child = DynamicTo<Element>(node);
+  if (RuntimeEnabledFeatures::HTMLParserTrackOpenElementsEnabled()) {
+    // See the comment in Attach() for why this precedes Insert().
+    if (element_child) {
+      element_child->BeginParsingChildren();
+    }
+    Insert(adjusted_location, node);
+  } else {
+    Insert(adjusted_location, node);
+    if (element_child) {
+      element_child->BeginParsingChildren();
+    }
   }
 }
 

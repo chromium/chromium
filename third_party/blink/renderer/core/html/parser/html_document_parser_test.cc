@@ -15,6 +15,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/dom/document_init.h"
 #include "third_party/blink/renderer/core/dom/dom_implementation.h"
+#include "third_party/blink/renderer/core/dom/id_target_observer.h"
 #include "third_party/blink/renderer/core/dom/processing_instruction.h"
 #include "third_party/blink/renderer/core/dom/qualified_name.h"
 #include "third_party/blink/renderer/core/html/html_div_element.h"
@@ -952,6 +953,123 @@ TEST_P(HTMLDocumentParserTest, TraceExportDocumentWriteAndDetachedDocWrite) {
   EXPECT_FALSE(insert_events[1]->GetKnownArgAsString("frame").empty());
   EXPECT_EQ(kDetachedHtml,
             insert_events[1]->GetKnownArgAsString("html_content"));
+}
+
+namespace {
+
+class ParsingStateIdObserver final : public IdTargetObserver {
+ public:
+  ParsingStateIdObserver(Document& document, const AtomicString& id)
+      : IdTargetObserver(document.EnsureIdTargetObserverRegistry(), id),
+        document_(document),
+        id_(id) {}
+
+  void IdTargetChanged() override {
+    if (Element* target = document_->getElementById(id_)) {
+      observed_finished_on_insert_ = target->IsFinishedParsingChildren();
+    }
+  }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(document_);
+    IdTargetObserver::Trace(visitor);
+  }
+
+  std::optional<bool> observed_finished_on_insert() const {
+    return observed_finished_on_insert_;
+  }
+
+ private:
+  Member<Document> document_;
+  AtomicString id_;
+  std::optional<bool> observed_finished_on_insert_;
+};
+
+}  // namespace
+
+TEST_P(HTMLDocumentParserTest, ElementMarkedParsingChildrenBeforeInsertion) {
+  auto& document = To<HTMLDocument>(GetDocument());
+  if (document.documentElement()) {
+    document.removeChild(document.documentElement());
+  }
+  auto* parser = CreateParser(document);
+  ScopedParserDetacher detacher(parser);
+
+  auto* target_observer = MakeGarbageCollected<ParsingStateIdObserver>(
+      document, AtomicString("target"));
+  auto* fostered_observer = MakeGarbageCollected<ParsingStateIdObserver>(
+      document, AtomicString("fostered"));
+
+  parser->AppendBytes(base::byte_span_from_cstring(
+      "<!doctype html><body><br id='void-el'><div id='target'><span>text"));
+  parser->Flush();
+  task_environment().FastForwardBy(base::TimeDelta());
+
+  Element* void_el = document.getElementById(AtomicString("void-el"));
+  ASSERT_TRUE(void_el);
+  EXPECT_TRUE(void_el->IsFinishedParsingChildren());
+
+  Element* target = document.getElementById(AtomicString("target"));
+  ASSERT_TRUE(target);
+  EXPECT_EQ(false, target_observer->observed_finished_on_insert());
+  EXPECT_FALSE(target->IsFinishedParsingChildren());
+
+  parser->AppendBytes(base::byte_span_from_cstring(
+      "</span></div><table><div id='fostered'>inside"));
+  parser->Flush();
+  task_environment().FastForwardBy(base::TimeDelta());
+
+  EXPECT_TRUE(target->IsFinishedParsingChildren());
+  Element* fostered = document.getElementById(AtomicString("fostered"));
+  ASSERT_TRUE(fostered);
+  EXPECT_EQ(false, fostered_observer->observed_finished_on_insert());
+  EXPECT_FALSE(fostered->IsFinishedParsingChildren());
+
+  parser->AppendBytes(base::byte_span_from_cstring("</div></table>"));
+  parser->Flush();
+  task_environment().FastForwardBy(base::TimeDelta());
+  EXPECT_TRUE(fostered->IsFinishedParsingChildren());
+
+  target_observer->Unregister();
+  fostered_observer->Unregister();
+  static_cast<DocumentParser*>(parser)->StopParsing();
+}
+
+TEST_P(HTMLDocumentParserTest, AdoptionAgencyUpdatesParsingChildrenState) {
+  auto& document = To<HTMLDocument>(GetDocument());
+  if (document.documentElement()) {
+    document.removeChild(document.documentElement());
+  }
+  auto* parser = CreateParser(document);
+  ScopedParserDetacher detacher(parser);
+
+  parser->AppendBytes(base::byte_span_from_cstring(
+      "<!doctype html><body><b><i id='orig'><p>text"));
+  parser->Flush();
+  task_environment().FastForwardBy(base::TimeDelta());
+
+  Element* orig = document.getElementById(AtomicString("orig"));
+  ASSERT_TRUE(orig);
+  EXPECT_FALSE(orig->IsFinishedParsingChildren());
+
+  // The misnested </b> end tag runs the adoption agency algorithm, replacing
+  // the original <i> on the stack of open elements with a clone wrapping <p>.
+  parser->AppendBytes(base::byte_span_from_cstring("</b>after"));
+  parser->Flush();
+  task_environment().FastForwardBy(base::TimeDelta());
+
+  EXPECT_TRUE(orig->IsFinishedParsingChildren());
+  Element* clone = document.QuerySelector(AtomicString("body > i"));
+  ASSERT_TRUE(clone);
+  EXPECT_NE(orig, clone);
+  EXPECT_FALSE(clone->IsFinishedParsingChildren());
+
+  parser->AppendBytes(base::byte_span_from_cstring("</p></i>"));
+  parser->Flush();
+  task_environment().FastForwardBy(base::TimeDelta());
+  EXPECT_TRUE(clone->IsFinishedParsingChildren());
+
+  static_cast<DocumentParser*>(parser)->StopParsing();
 }
 
 }  // namespace blink
