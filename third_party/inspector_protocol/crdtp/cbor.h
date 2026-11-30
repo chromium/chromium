@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -333,8 +334,26 @@ CRDTP_EXPORT Status AppendString8EntryToCBORMap(span<uint8_t> string8_key,
 // - a STRING16 key with the same characters as |string8_key|;
 // - a top-level STRING8 key that is not well-formed UTF8;
 // - a value for |string8_key| that is not well-formed UTF8.
+// The full parser (ParseCBOR) rejects the messages below, so each of them also
+// makes the result an empty span:
+// - a top-level key that is not a STRING8 or a STRING16;
+// - a map in which the last key has no value;
+// - a map that does not end at the end of its envelope;
+// - bytes after the envelope.
+// This function does not examine the contents of nested envelopes.
 CRDTP_EXPORT span<uint8_t> GetString8ValueFromMap(span<uint8_t> message,
                                                   span<uint8_t> string8_key);
+// Safely extracts the INT32 value for |string8_key| from a CBOR encoded map
+// wrapped in an envelope. This is a shallow parser that applies the same rules
+// as GetString8ValueFromMap to the message, to the map, and to its keys.
+// Returns std::nullopt if GetString8ValueFromMap rejects the message for one
+// of these rules, or if the key is not found, or if the value is not an INT32.
+// The result does not show which of these cases occurred.
+// An INT32 is a CBOR integer in the int32_t range, for all encoded widths. A
+// DOUBLE with an integral value is not an INT32.
+CRDTP_EXPORT std::optional<int32_t> GetInt32ValueFromMap(
+    span<uint8_t> message,
+    span<uint8_t> string8_key);
 // Safely checks if |key| exists in the top-level of a CBOR encoded map wrapped
 // in an envelope. Shallow parser that skips nested structures.
 // |key| should be ASCII. Supports STRING8 and STRING16 keys.
