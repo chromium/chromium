@@ -1,31 +1,11 @@
 <!doctype html>
-<html dir="$i18n{textdirection}" lang="$i18n{language}" $i18n{webuiRoundedIconsAttribute}>
+<html dir="$i18n{textdirection}" lang="$i18n{language}"
+    $i18n{webuiRoundedIconsAttribute}>
 <head>
   <meta charset="utf-8">
   <link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
   <link rel="stylesheet" href="chrome://resources/css/text_defaults.css">
-  <style>
-    html,
-    body {
-      /* Ensure the WebUI viewport matches the full height of the parent WebView
-       * container, allowing inner flex elements to center vertically. */
-      height: 100%;
-      margin: 0;
-      overflow: hidden;
-    }
-
-    /* The whole toolbar is draggable by default; interactive controls opt out
-     * with `app-region: no-drag`. The browser uses the resulting region to
-     * treat the empty space between controls as window caption, matching the
-     * native toolbar. */
-    html {
-      app-region: drag;
-    }
-
-    toolbar-app {
-      display: flex;
-    }
-  </style>
+  <link rel="stylesheet" href="webui_toolbar.css">
   <title></title>
 </head>
 <body>

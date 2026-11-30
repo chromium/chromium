@@ -10,7 +10,10 @@ assert(!is_android)
 build_webui("build") {
   grd_prefix = "webui_toolbar"
 
-  static_files = [ "webui_toolbar.html" ]
+  static_files = [
+    "webui_toolbar.css",
+    "webui_toolbar.html",
+  ]
 
   ts_files = [
     "app.html.ts",
