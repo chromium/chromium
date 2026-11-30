@@ -52,6 +52,7 @@
 #include "chrome/browser/actor/tools/window_management_tool_request.h"
 #include "chrome/browser/glic/public/glic_passkeys.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ttc/core/buildflags.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/get_pointer_tool.h"
@@ -63,6 +64,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/actor/core/shared_types.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -168,6 +170,16 @@ ToolController::ToolController(SessionControllerImpl& session_controller)
     : session_controller_(session_controller) {
   if (base::FeatureList::IsEnabled(kTtcGetPointer)) {
     get_pointer_tool_ = std::make_unique<GetPointerTool>(session_controller);
+  }
+
+  // `site_based_search` only uses a site's search engine once the
+  // TemplateURLService has loaded, and fails otherwise (see
+  // `actor::SiteBasedSearchToolRequest::CreateTool()`). Start loading it now so
+  // it's ready by the time the model asks for a search. No-op if it's already
+  // loaded or loading.
+  if (TemplateURLService* template_url_service =
+          TemplateURLServiceFactory::GetForProfile(GetProfile())) {
+    template_url_service->Load();
   }
 }
 
