@@ -161,12 +161,14 @@ TEST(StartupCustomizationDocumentTest, Basic) {
   EXPECT_EQ("Europe/Moscow", customization.initial_timezone());
   EXPECT_EQ("xkb:ru::rus", customization.keyboard_layout());
 
-  EXPECT_EQ("file:///opt/oem/eula/en-US/eula.html",
-            customization.GetEULAPage("en-US"));
-  EXPECT_EQ("file:///opt/oem/eula/ru-RU/eula.html",
-            customization.GetEULAPage("ru-RU"));
+  EXPECT_EQ(
+      "file:///opt/oem/eula/en-US/eula.html",
+      customization.GetEULAPage(base::i18n::GetKnownLanguageTag("en-US")));
+  EXPECT_EQ(
+      "file:///opt/oem/eula/ru-RU/eula.html",
+      customization.GetEULAPage(base::i18n::GetKnownLanguageTag("ru-RU")));
   EXPECT_EQ("file:///opt/oem/eula/en/eula.html",
-            customization.GetEULAPage("ja"));
+            customization.GetEULAPage(base::i18n::GetKnownLanguageTag("ja")));
 }
 
 TEST(StartupCustomizationDocumentTest, VPD) {
@@ -381,9 +383,12 @@ TEST_F(ServicesCustomizationDocumentTest, Basic) {
           extensions::ExternalProviderImpl::kDoNotInstallForEnterprise) !=
       nullptr);
 
-  EXPECT_EQ("EN-US OEM Name", doc.GetOemAppsFolderName("en-US"));
-  EXPECT_EQ("EN OEM Name", doc.GetOemAppsFolderName("en"));
-  EXPECT_EQ("Default OEM Name", doc.GetOemAppsFolderName("ru"));
+  EXPECT_EQ("EN-US OEM Name",
+            doc.GetOemAppsFolderName(base::i18n::GetKnownLanguageTag("en-US")));
+  EXPECT_EQ("EN OEM Name",
+            doc.GetOemAppsFolderName(base::i18n::GetKnownLanguageTag("en")));
+  EXPECT_EQ("Default OEM Name",
+            doc.GetOemAppsFolderName(base::i18n::GetKnownLanguageTag("ru")));
 }
 
 TEST_F(ServicesCustomizationDocumentTest, NoCustomizationIdInVpd) {

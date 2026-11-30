@@ -26,8 +26,10 @@ source_set("impl") {
     "//chrome/browser:browser_process",
     "//chrome/browser:browser_process_platform_part",
     "//chrome/browser:flags",
+    "//chrome/browser:global_features",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/webui/chrome_urls",
+    "//components/application_locale_storage",
     "//components/language/core/common",
     "//components/resources:components_resources",
     "//components/webui/about",
@@ -40,6 +42,7 @@ source_set("impl") {
   if (is_chromeos) {
     deps += [
       "//ash/strings:strings_grit",
+      "//base/i18n:language_tag",
       "//chrome/browser/ash/borealis",
       "//chrome/browser/ash/crostini",
       "//chrome/browser/ash/customization",

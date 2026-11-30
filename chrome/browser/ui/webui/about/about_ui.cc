@@ -69,6 +69,7 @@
 #include "ash/constants/webui_url_constants.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "base/base64.h"
+#include "base/i18n/language_tag.h"
 #include "base/strings/strcat.h"
 #include "chrome/browser/ash/crostini/crostini_features.h"
 #include "chrome/browser/ash/crostini/crostini_manager.h"
@@ -76,8 +77,10 @@
 #include "chrome/browser/ash/login/demo_mode/demo_setup_controller.h"
 #include "chrome/browser/ash/login/wizard_controller.h"
 #include "chrome/browser/browser_process_platform_part_ash.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chromeos/ash/components/system/statistics_provider.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/component_updater/ash/component_manager_ash.h"
 #include "components/language/core/common/locale_util.h"
 #include "third_party/cros_system_api/dbus/service_constants.h"
@@ -129,7 +132,9 @@ class ChromeOSTermsHandler
       : path_(path),
         callback_(std::move(callback)),
         // Previously we were using "initial locale" http://crbug.com/40915798
-        locale_(g_browser_process->GetApplicationLocale()) {}
+        locale_(g_browser_process->GetFeatures()
+                    ->application_locale_storage()
+                    ->GetTag()) {}
 
   virtual ~ChromeOSTermsHandler() = default;
 
@@ -189,7 +194,7 @@ class ChromeOSTermsHandler
   content::URLDataSource::GotDataCallback callback_;
 
   // Locale of the EULA.
-  const std::string locale_;
+  const base::i18n::LanguageTag locale_;
 
   // EULA contents that was loaded from file.
   std::string contents_;

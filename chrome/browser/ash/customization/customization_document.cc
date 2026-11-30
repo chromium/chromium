@@ -133,19 +133,21 @@ constexpr net::NetworkTrafficAnnotationTag kCustomizationDocumentNetworkTag =
 ServicesCustomizationDocument* g_services_customization_document = nullptr;
 
 std::string GetLocaleSpecificStringImpl(const base::DictValue& root,
-                                        const std::string& locale,
+                                        const base::i18n::LanguageTag& locale,
                                         const std::string& dictionary_name,
                                         const std::string& entry_name) {
   const base::DictValue* dictionary_content = root.FindDict(dictionary_name);
-  if (!dictionary_content)
+  if (!dictionary_content) {
     return std::string();
+  }
 
   const base::DictValue* locale_dictionary =
-      dictionary_content->FindDict(locale);
+      dictionary_content->FindDict(locale.tag_string());
   if (locale_dictionary) {
     const std::string* result = locale_dictionary->FindString(entry_name);
-    if (result)
+    if (result) {
       return *result;
+    }
   }
 
   const base::DictValue* default_dictionary =
@@ -288,7 +290,7 @@ bool CustomizationDocument::LoadManifestFromString(
 }
 
 std::string CustomizationDocument::GetLocaleSpecificString(
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     const std::string& dictionary_name,
     const std::string& entry_name) const {
   return GetLocaleSpecificStringImpl(*root_, locale, dictionary_name,
@@ -435,7 +437,7 @@ StartupCustomizationDocument::initial_locale_default() const {
 }
 
 std::string StartupCustomizationDocument::GetEULAPage(
-    const std::string& locale) const {
+    const base::i18n::LanguageTag& locale) const {
   return GetLocaleSpecificString(locale, kSetupContentAttr, kEulaPageAttr);
 }
 
@@ -712,9 +714,10 @@ std::optional<base::DictValue> ServicesCustomizationDocument::GetDefaultApps()
 }
 
 std::string ServicesCustomizationDocument::GetOemAppsFolderName(
-    const std::string& locale) const {
-  if (!IsReady())
+    const base::i18n::LanguageTag& locale) const {
+  if (!IsReady()) {
     return std::string();
+  }
 
   return GetOemAppsFolderNameImpl(locale, *root_);
 }
@@ -808,10 +811,11 @@ void ServicesCustomizationDocument::OnCustomizationNotFound() {
 void ServicesCustomizationDocument::SetOemFolderName(
     Profile* profile,
     const base::DictValue& root) {
-  std::string name = GetOemAppsFolderNameImpl(
-      std::string(application_locale_storage_->GetTag().tag_string()), root);
-  if (name.empty())
+  std::string name =
+      GetOemAppsFolderNameImpl(application_locale_storage_->GetTag(), root);
+  if (name.empty()) {
     name = chromeos::default_app_order::GetOemAppsFolderName();
+  }
   if (!name.empty()) {
     app_list::AppListSyncableService* service =
         app_list::AppListSyncableServiceFactory::GetForProfile(profile);
@@ -825,7 +829,7 @@ void ServicesCustomizationDocument::SetOemFolderName(
 }
 
 std::string ServicesCustomizationDocument::GetOemAppsFolderNameImpl(
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     const base::DictValue& root) const {
   return GetLocaleSpecificStringImpl(root, locale, kLocalizedContent,
                                      kDefaultAppsFolderName);

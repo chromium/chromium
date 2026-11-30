@@ -76,7 +76,7 @@ class CustomizationDocument {
   virtual bool LoadManifestFromFile(const base::FilePath& manifest_path);
   virtual bool LoadManifestFromString(const std::string& manifest);
 
-  std::string GetLocaleSpecificString(const std::string& locale,
+  std::string GetLocaleSpecificString(const base::i18n::LanguageTag& locale,
                                       const std::string& dictionary_name,
                                       const std::string& entry_name) const;
 
@@ -99,7 +99,7 @@ class StartupCustomizationDocument : public CustomizationDocument {
   StartupCustomizationDocument& operator=(const StartupCustomizationDocument&) =
       delete;
 
-  std::string GetEULAPage(const std::string& locale) const;
+  std::string GetEULAPage(const base::i18n::LanguageTag& locale) const;
 
   // These methods can be called even if !IsReady(), in this case VPD values
   // will be returned.
@@ -205,7 +205,7 @@ class ServicesCustomizationDocument : public CustomizationDocument {
   ::extensions::ExternalLoader* CreateExternalLoader(Profile* profile);
 
   // Returns the name of the folder for OEM apps for given |locale|.
-  std::string GetOemAppsFolderName(const std::string& locale) const;
+  std::string GetOemAppsFolderName(const base::i18n::LanguageTag& locale) const;
 
   // These methods are also called by WallpaperManager to get "global default"
   // customized wallpaper path (and to init default wallpaper path from it)
@@ -260,7 +260,7 @@ class ServicesCustomizationDocument : public CustomizationDocument {
   void SetOemFolderName(Profile* profile, const base::DictValue& root);
 
   // Returns the name of the folder for OEM apps for given |locale|.
-  std::string GetOemAppsFolderNameImpl(const std::string& locale,
+  std::string GetOemAppsFolderNameImpl(const base::i18n::LanguageTag& locale,
                                        const base::DictValue& root) const;
 
   // Start download of wallpaper image if needed.
