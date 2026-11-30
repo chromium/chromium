@@ -462,4 +462,25 @@ suite('OverflowableToolbarActionContainerMixinTest', () => {
     await microtasksFinished();
     assertEquals(1, layoutFiredCount);
   });
+
+  test('layout methods see actions added before updated() runs', () => {
+    // Append a new action directly without triggering a Lit update cycle on
+    // the container (simulating a child firing 'layout-now' before the
+    // container's updated() has run).
+    const emptyControl =
+        document.createElement(
+            'test-dynamic-overflowable-toolbar-action-container') as
+        TestDynamicOverflowableToolbarActionContainerElement;
+    emptyControl.items = [];
+    document.body.appendChild(emptyControl);
+    assertFalse(emptyControl.shouldBeShown());
+
+    const icon = document.createElement('dummy-icon') as DummyIconElement;
+    emptyControl.shadowRoot.appendChild(icon);
+
+    assertTrue(emptyControl.shouldBeShown());
+    emptyControl.setToMinWidth();
+    assertTrue(icon.classList.contains('overflow-display-none'));
+    assertEquals(1, emptyControl.controlsToAddToOverflowMenu().length);
+  });
 });

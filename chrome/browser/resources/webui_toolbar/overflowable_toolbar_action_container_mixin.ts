@@ -69,10 +69,11 @@ export const OverflowableToolbarActionContainerMixin =
     Constructor<OverflowableToolbarActionContainer> => {
       class OverflowableToolbarActionContainer extends superClass implements
           OverflowableToolbarActionContainer {
-        // Cached return value of getActions(). Cached primarily so we can
-        // detect changes in updated() to trigger layout requests, though it's
-        // also used to reduce calls to getActions().
-        private cachedActions_: OverflowableToolbarActionElement[] = [];
+        // Return value of getActions() from the last updated() call, used to
+        // detect changes in updated() to trigger layout requests. Layout
+        // methods call getActions() directly because 'layout-now' may fire from
+        // a newly added child before this container's updated() has run.
+        private lastUpdatedActions_: OverflowableToolbarActionElement[] = [];
 
         // See documentation in OverflowableToolbarActionContainer, above.
         // Subclasses need to override this.
@@ -82,7 +83,7 @@ export const OverflowableToolbarActionContainerMixin =
 
         shouldBeShown(): boolean {
           // Only need to show this if there is at least one action.
-          return this.cachedActions_.length > 0;
+          return this.getActions().length > 0;
         }
 
         setToMinWidth() {
@@ -103,7 +104,7 @@ export const OverflowableToolbarActionContainerMixin =
 
         setToPreferredWidth() {
           // Sets all actions as not overflowed.
-          this.setOverflowed_(this.cachedActions_, false);
+          this.setOverflowed_(this.getActions(), false);
         }
 
         expandUpToPreferredWidth() {
@@ -157,11 +158,11 @@ export const OverflowableToolbarActionContainerMixin =
           // layout be done.
           const currentActions = this.getActions();
           let layoutNeeded = false;
-          if (this.cachedActions_.length !== currentActions.length) {
+          if (this.lastUpdatedActions_.length !== currentActions.length) {
             layoutNeeded = true;
           } else {
             for (let i = 0; i < currentActions.length; i++) {
-              if (this.cachedActions_[i] !== currentActions[i]) {
+              if (this.lastUpdatedActions_[i] !== currentActions[i]) {
                 layoutNeeded = true;
                 break;
               }
@@ -174,12 +175,12 @@ export const OverflowableToolbarActionContainerMixin =
 
           // Safe to do this after the layout request, as layout happens
           // asynchronously.
-          this.cachedActions_ = currentActions;
+          this.lastUpdatedActions_ = currentActions;
         }
 
         controlsToAddToOverflowMenu(): OverflowMenuItem[] {
           const overflowItems: OverflowMenuItem[] = [];
-          for (const action of this.cachedActions_) {
+          for (const action of this.getActions()) {
             if (action.isDivider || !this.isOverflowed_(action)) {
               continue;
             }
@@ -196,14 +197,14 @@ export const OverflowableToolbarActionContainerMixin =
           return action.classList.contains('overflow-display-none');
         }
 
-        // Splits `cachedActions_` into groups, each ending with a divider,
+        // Splits `getActions()` into groups, each ending with a divider,
         // except possibly the rightmost group. Returns the groups in priority
         // order, from right to left, with the actions within each group also
         // ordered from right to left.
         private getActionGroupsInPriorityOrder_(): ActionGroup[] {
           const groups: ActionGroup[] = [];
           let actions: OverflowableToolbarActionElement[] = [];
-          for (const action of this.cachedActions_) {
+          for (const action of this.getActions()) {
             if (action.isDivider) {
               // This follows from the restrictions documented with
               // getActions(): No two dividers may be adjacent, and the first
