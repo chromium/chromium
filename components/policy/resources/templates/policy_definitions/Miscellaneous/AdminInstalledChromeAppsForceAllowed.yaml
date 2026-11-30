@@ -10,8 +10,8 @@ desc: |-
   Attempting to launch a disabled Chrome App will show the user a message explaining why the app was not launched and suggesting to contact their IT department.
 
   ChromeOS M184 will be the last ChromeOS milestone that will support Chrome Apps.
-future_on:
-- chrome_os
+supported_on:
+- chrome_os:160-
 features:
   dynamic_refresh: true
   per_profile: false
