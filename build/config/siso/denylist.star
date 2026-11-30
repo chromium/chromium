@@ -23,7 +23,8 @@ def __step_config(ctx, step_config):
     #    - Fix this in the corresponding `BUILD.gn` (not in Siso star files) by adding the
     #      missing files to the `inputs` list of the action target.
     #      If the missing inputs are imported Python scripts, consider using
-    #      `action_with_pydeps` instead of manually listing them in `inputs`.
+    #      `python_binary` + `python_action` (or `action_with_pydeps` for one-off
+    #      actions) instead of manually listing them in `inputs`.
     # 4. Re-build and verify the action succeeds remotely.
     python_scripts = [
         "build/modules/unified/generate_system_modulemap.py",

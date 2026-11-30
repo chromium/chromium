@@ -11,10 +11,14 @@ List all files read (or executed) by an action as `inputs`.
  * It is not enough to have inputs listed by dependent targets. They must be
    listed directly by targets that use them, or added by a depfile.
  * Non-system Python imports are inputs! For scripts that import such modules,
-   use [`action_with_pydeps`] to ensure all dependent Python files are captured
-   as inputs.
+   use [`python_binary()`] + [`python_action()`] (for scripts invoked multiple
+   times, e.g. from a template, to share a precompiled `.pyz`) or
+   [`action_with_pydeps()`] (for one-off actions) to capture dependent Python
+   files.
 
-[`action_with_pydeps`]: https://cs.chromium.org/chromium/src/build/config/python.gni?rcl=320ee4295eb7fabaa112f08d1aacc88efd1444e5&l=75
+[`python_binary()`]: https://source.chromium.org/chromium/chromium/src/+/main:build/config/python.gni?q=template%5C(%22python_binary%22%5C)
+[`python_action()`]: https://source.chromium.org/chromium/chromium/src/+/main:build/config/python.gni?q=template%5C(%22python_action%22%5C)
+[`action_with_pydeps()`]: https://source.chromium.org/chromium/chromium/src/+/main:build/config/python.gni?q=template%5C(%22action_with_pydeps%22%5C)
 
 To understand *why* actions must list all inputs directly, you need to
 understand ninja's "restat" directive, which is used for all GN `action()`s.
@@ -72,7 +76,7 @@ gn analyze //out/Debug <(echo '{
     * Rather than putting the inputs in a depfile, compute them beforehand and
       save them to a text file. Have your template Use `read_file()` to read
       them in.
-      * `action_with_pydeps()` does this.
+      * `python_binary()` and `action_with_pydeps()` do this.
     * Continue using a depfile, but use an `exec_script()` to compute them when
       [`compute_inputs_for_analyze`](https://cs.chromium.org/chromium/src/build/config/compute_inputs_for_analyze.gni)
       is set.
