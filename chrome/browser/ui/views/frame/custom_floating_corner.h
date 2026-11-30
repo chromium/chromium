@@ -52,9 +52,10 @@ class CustomFloatingCorner : public views::View, public CustomCorners {
   int GetCornerRadius() const;
 
   // Sets a stroke, or no stroke (std::nullopt). If `is_vertical_window_edge` is
-  // true, the stroke ends outside the vertical bounds of the corner.
+  // true, the stroke ends outside the vertical bounds of the corner (if it's
+  // not set, the existing value is not changed).
   void SetStroke(std::optional<ColorWithAlpha> stroke_color,
-                 bool is_vertical_window_edge);
+                 std::optional<bool> is_vertical_window_edge = std::nullopt);
 
   // Convenience method to update alpha for both stroke and background.
   void SetAlpha(float alpha);

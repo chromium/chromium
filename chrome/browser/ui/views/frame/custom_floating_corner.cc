@@ -83,8 +83,11 @@ void CustomFloatingCorner::SetCornerRadius(
   PreferredSizeChanged();
 }
 
-void CustomFloatingCorner::SetStroke(std::optional<ColorWithAlpha> stroke_color,
-                                     bool is_vertical_window_edge) {
+void CustomFloatingCorner::SetStroke(
+    std::optional<ColorWithAlpha> stroke_color,
+    std::optional<bool> is_vertical_window_edge_opt) {
+  const bool is_vertical_window_edge =
+      is_vertical_window_edge_opt.value_or(is_vertical_window_edge_);
   if (stroke_ == stroke_color &&
       is_vertical_window_edge_ == is_vertical_window_edge) {
     return;
@@ -108,7 +111,7 @@ void CustomFloatingCorner::SetAlpha(float alpha) {
   if (stroke_) {
     auto new_stroke = *stroke_;
     new_stroke.opacity = alpha;
-    SetStroke(new_stroke, is_vertical_window_edge_);
+    SetStroke(new_stroke);
   }
   auto background = background_;
   background.opacity = alpha;

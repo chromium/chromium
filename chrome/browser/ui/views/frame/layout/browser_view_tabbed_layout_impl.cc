@@ -1633,6 +1633,7 @@ void BrowserViewTabbedLayoutImpl::DoPostLayoutVisualAdjustments(
     CHECK(vertical_tabs_background)
         << "Expected vertical tab strip to have a CustomCornersBackground.";
 
+    auto vertical_tabs_background_color = frame_color;
     if (in_glass_mode()) {
       if (!is_fullscreen(layout_data_->window_state)) {
         frame_color.opacity = 0.0f;
@@ -1640,16 +1641,13 @@ void BrowserViewTabbedLayoutImpl::DoPostLayoutVisualAdjustments(
       // Use a curve that goes very close to 1 very quickly, but still has a
       // visible fade. This isn't perfect, but hopefully with glass
       // expand-on-hover it will improve.
-      auto vertical_tabs_background_color = frame_color;
       const double flyover_background_base_opacity =
           layout_data_->vertical_tabs_background_base_opacity();
       vertical_tabs_background_color.opacity = static_cast<float>(
           (1.0 - flyover_background_base_opacity) * frame_color.opacity +
           flyover_background_base_opacity * flyover_panel_opacity);
-      vertical_tabs_background->SetPrimaryColor(vertical_tabs_background_color);
-    } else {
-      vertical_tabs_background->SetPrimaryColor(frame_color);
     }
+    vertical_tabs_background->SetPrimaryColor(vertical_tabs_background_color);
 
     // Ensure that corners of the window remain rounded.
     CustomCornersBackground::Corners vertical_tabs_corners;
@@ -1707,13 +1705,9 @@ void BrowserViewTabbedLayoutImpl::DoPostLayoutVisualAdjustments(
     CustomCornersBackground::Outline vertical_tabs_outline;
     vertical_tabs_outline.color = {
         .color = kColorVerticalTabStripShadow,
-        // Vertical tabs outline fades partially during expand-on-hover to be
-        // replaced with shadow. Note that the glass alpha will affect the
-        // entire paint operation, so no need to re-multiply it in here.
         .opacity =
             static_cast<float>(1.0f - kVerticalTabStripOutlineFadeOnHover *
-                                          vertical_tabs_bottom_corner_amount) *
-            frame_color.opacity,
+                                          vertical_tabs_bottom_corner_amount),
     };
     // Vertical tab strip always draws trailing edge.
     vertical_tabs_outline.trailing = true;
@@ -1749,8 +1743,14 @@ void BrowserViewTabbedLayoutImpl::DoPostLayoutVisualAdjustments(
     // Do corner cutouts and transparency. These updates are needed in glass-
     // enabled mode even if glass is off for the current window.
     if (features::IsGlassFrameEnabled()) {
-      views().vertical_tab_strip_top_corner->SetAlpha(frame_color.opacity);
-      views().vertical_tab_strip_bottom_corner->SetAlpha(frame_color.opacity);
+      views().vertical_tab_strip_top_corner->SetBackground(
+          vertical_tabs_background_color);
+      views().vertical_tab_strip_top_corner->SetStroke(
+          vertical_tabs_outline.color);
+      views().vertical_tab_strip_bottom_corner->SetBackground(
+          vertical_tabs_background_color);
+      views().vertical_tab_strip_bottom_corner->SetStroke(
+          vertical_tabs_outline.color);
       vertical_tabs_background->SetCutoutFrom(tab_strip_cutout_views);
 
       // Has to be done after most other adjustments to ensure the correct
