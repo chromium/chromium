@@ -1621,7 +1621,7 @@
           "dimensions": {
             "cpu": "x86-64",
             "gce": "0",
-            "gpu": "10de|1002",
+            "gpu": "10de|1002|8086:4680|8086:a780|8086:a7a0",
             "os": "Ubuntu",
             "pool": "chrome.tests.intelligence"
           },
@@ -1669,7 +1669,7 @@
           "dimensions": {
             "cpu": "x86-64",
             "gce": "0",
-            "gpu": "10de|1002",
+            "gpu": "10de|1002|8086:4680|8086:a780|8086:a7a0",
             "os": "Ubuntu",
             "pool": "chrome.tests.intelligence"
           },
@@ -1809,7 +1809,6 @@
           "dimensions": {
             "cpu": "x86-64",
             "gce": "0",
-            "gpu": "10de|1002",
             "os": "Ubuntu",
             "pool": "chrome.tests.intelligence"
           },
@@ -1857,7 +1856,6 @@
           "dimensions": {
             "cpu": "x86-64",
             "gce": "0",
-            "gpu": "10de|1002",
             "os": "Ubuntu",
             "pool": "chrome.tests.intelligence"
           },
@@ -1966,7 +1964,6 @@
           "--benchmark_binary_dir=./",
           "--backends=gpu"
         ],
-        "experiment_percentage": 100,
         "merge": {
           "script": "//testing/merge_scripts/standard_isolated_script_merge.py"
         },

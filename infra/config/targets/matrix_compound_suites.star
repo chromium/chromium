@@ -1010,7 +1010,7 @@ targets.legacy_matrix_compound_suite(
                 "chrome-intelligence-swarming-pool",
                 "non-gce",
                 "x64_ai_wpt_shards",
-                "linux_gpu_high_tier_gemma4_ai_wpt_dimensions",
+                "linux_gpu_high_tier_ai_wpt_dimensions",
             ],
         ),
         "chrome_ai_wpt_tests_manifest_gpu_high_tier_gemma4_conversation_suite": targets.legacy_matrix_config(
@@ -1018,7 +1018,7 @@ targets.legacy_matrix_compound_suite(
                 "chrome-intelligence-swarming-pool",
                 "non-gce",
                 "x64_ai_wpt_shards",
-                "linux_gpu_high_tier_gemma4_ai_wpt_dimensions",
+                "linux_gpu_high_tier_ai_wpt_dimensions",
                 "ci_only",
             ],
         ),
@@ -1042,7 +1042,6 @@ targets.legacy_matrix_compound_suite(
                 "chrome-intelligence-swarming-pool",
                 "non-gce",
                 "x64_ai_wpt_shards",
-                "linux_gpu_high_tier_gemma4_ai_wpt_dimensions",
             ],
         ),
         "chrome_ai_wpt_tests_manifest_gpu_low_tier_gemma4_conversation_suite": targets.legacy_matrix_config(
@@ -1050,7 +1049,6 @@ targets.legacy_matrix_compound_suite(
                 "chrome-intelligence-swarming-pool",
                 "non-gce",
                 "x64_ai_wpt_shards",
-                "linux_gpu_high_tier_gemma4_ai_wpt_dimensions",
                 "ci_only",
             ],
         ),
