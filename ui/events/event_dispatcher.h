@@ -6,6 +6,7 @@
 #define UI_EVENTS_EVENT_DISPATCHER_H_
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/event_handler.h"
@@ -63,17 +64,21 @@ class EVENTS_EXPORT EventDispatcherDelegate {
       const Event& event);
 
  private:
+  friend class EventDispatcher;
+
   // Dispatches the event to the target.
   [[nodiscard]] EventDispatchDetails DispatchEventToTarget(EventTarget* target,
                                                            Event* event);
 
-  raw_ptr<EventDispatcher> dispatcher_;
+  raw_ptr<Event> current_event_ = nullptr;
+
+  base::WeakPtrFactory<EventDispatcherDelegate> weak_ptr_factory_{this};
 };
 
 // Dispatches events to appropriate targets.
 class EVENTS_EXPORT EventDispatcher {
  public:
-  explicit EventDispatcher(EventDispatcherDelegate* delegate);
+  explicit EventDispatcher(base::WeakPtr<EventDispatcherDelegate> delegate);
 
   EventDispatcher(const EventDispatcher&) = delete;
   EventDispatcher& operator=(const EventDispatcher&) = delete;
@@ -82,13 +87,16 @@ class EVENTS_EXPORT EventDispatcher {
 
   void ProcessEvent(EventTarget* target, Event* event);
 
-  const Event* current_event() const { return current_event_; }
-  Event* current_event() { return current_event_; }
+  const Event* current_event() const {
+    return delegate_ ? delegate_->current_event() : nullptr;
+  }
+  Event* current_event() {
+    return delegate_ ? delegate_->current_event() : nullptr;
+  }
 
   bool delegate_destroyed() const { return !delegate_; }
 
   void OnHandlerDestroyed(EventHandler* handler);
-  void OnDispatcherDelegateDestroyed();
 
  private:
   void DispatchEventToEventHandlers(EventHandlerList* list, Event* event);
@@ -98,9 +106,7 @@ class EVENTS_EXPORT EventDispatcher {
   // dispatching the event to the event handler.
   void DispatchEvent(EventHandler* handler, Event* event);
 
-  raw_ptr<EventDispatcherDelegate> delegate_;
-
-  raw_ptr<Event> current_event_ = nullptr;
+  base::WeakPtr<EventDispatcherDelegate> delegate_;
 
   EventHandlerList handler_list_;
 };

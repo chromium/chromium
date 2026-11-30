@@ -5,8 +5,8 @@
 #include "ui/events/event_dispatcher.h"
 
 #include <algorithm>
+#include <utility>
 
-#include "base/auto_reset.h"
 #include "ui/events/event_target.h"
 #include "ui/events/event_targeter.h"
 
@@ -31,15 +31,12 @@ class ScopedDispatchHelper : public Event::DispatcherApi {
 
 }  // namespace
 
-EventDispatcherDelegate::EventDispatcherDelegate() : dispatcher_(nullptr) {}
+EventDispatcherDelegate::EventDispatcherDelegate() = default;
 
-EventDispatcherDelegate::~EventDispatcherDelegate() {
-  if (dispatcher_)
-    dispatcher_->OnDispatcherDelegateDestroyed();
-}
+EventDispatcherDelegate::~EventDispatcherDelegate() = default;
 
 Event* EventDispatcherDelegate::current_event() {
-  return dispatcher_ ? dispatcher_->current_event() : NULL;
+  return current_event_;
 }
 
 EventDispatchDetails EventDispatcherDelegate::DispatchEvent(EventTarget* target,
@@ -78,14 +75,13 @@ EventDispatchDetails EventDispatcherDelegate::PostDispatchEvent(
 EventDispatchDetails EventDispatcherDelegate::DispatchEventToTarget(
     EventTarget* target,
     Event* event) {
-  EventDispatcher* old_dispatcher = dispatcher_;
-  EventDispatcher dispatcher(this);
-  dispatcher_ = &dispatcher;
+  Event* old_event = current_event_;
+  current_event_ = nullptr;
+  EventDispatcher dispatcher(weak_ptr_factory_.GetWeakPtr());
   dispatcher.ProcessEvent(target, event);
-  if (!dispatcher.delegate_destroyed())
-    dispatcher_ = old_dispatcher;
-  else if (old_dispatcher)
-    old_dispatcher->OnDispatcherDelegateDestroyed();
+  if (!dispatcher.delegate_destroyed()) {
+    current_event_ = old_event;
+  }
 
   EventDispatchDetails details;
   details.dispatcher_destroyed = dispatcher.delegate_destroyed();
@@ -97,8 +93,9 @@ EventDispatchDetails EventDispatcherDelegate::DispatchEventToTarget(
 ////////////////////////////////////////////////////////////////////////////////
 // EventDispatcher:
 
-EventDispatcher::EventDispatcher(EventDispatcherDelegate* delegate)
-    : delegate_(delegate) {}
+EventDispatcher::EventDispatcher(
+    base::WeakPtr<EventDispatcherDelegate> delegate)
+    : delegate_(std::move(delegate)) {}
 
 EventDispatcher::~EventDispatcher() {
   // |handler_list_| must be empty, otherwise this has been added to an
@@ -148,10 +145,6 @@ void EventDispatcher::ProcessEvent(EventTarget* target, Event* event) {
   DispatchEventToEventHandlers(&handler_list_, event);
 }
 
-void EventDispatcher::OnDispatcherDelegateDestroyed() {
-  delegate_ = nullptr;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 // EventDispatcher, private:
 
@@ -180,15 +173,20 @@ void EventDispatcher::DispatchEventToEventHandlers(EventHandlerList* list,
 void EventDispatcher::DispatchEvent(EventHandler* handler, Event* event) {
   // If the target has been invalidated or deleted, don't dispatch the event.
   if (!delegate_->CanDispatchToTarget(event->target())) {
-    if (event->cancelable())
+    if (event->cancelable()) {
       event->StopPropagation();
+    }
     return;
   }
 
-  base::AutoReset<raw_ptr<Event>> event_reset(&current_event_, event);
+  Event* old_event = delegate_->current_event_;
+  delegate_->current_event_ = event;
   handler->OnEvent(event);
-  if (!delegate_ && event->cancelable())
+  if (delegate_) {
+    delegate_->current_event_ = old_event;
+  } else if (event->cancelable()) {
     event->StopPropagation();
+  }
 }
 
 }  // namespace ui
