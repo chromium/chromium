@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 package org.jni_zero.benchmark;
 
-import android.os.Environment;
+import android.content.Context;
 
 import org.jni_zero.AccessedByNative;
 import org.jni_zero.CalledByNative;
@@ -15,6 +15,7 @@ import org.jni_zero.JniTypeToken;
 import org.jni_zero.JniUniquePtr;
 import org.jni_zero.NativeMethods;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 
 import java.io.File;
@@ -67,14 +68,15 @@ public class Benchmark {
             Log.i(TAG, line);
         }
 
-        File basedir =
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-        File outputFile = new File(basedir, "benchmark_log.txt");
-        try (FileOutputStream fos = new FileOutputStream(outputFile)) {
-            fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
-            Log.i(TAG, "Benchmark results written to " + outputFile.getCanonicalPath());
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to write benchmark log to disk:", e);
+        Context context = ContextUtils.getApplicationContextUnsafe();
+        if (context != null) {
+            File outputFile = new File(context.getCacheDir(), "jni_zero_benchmark_log.txt");
+            try (FileOutputStream fos = new FileOutputStream(outputFile)) {
+                fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+                Log.i(TAG, "Benchmark results written to " + outputFile.getCanonicalPath());
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to write benchmark log to disk:", e);
+            }
         }
         Log.i(TAG, "===============End of Benchmarks===============");
     }

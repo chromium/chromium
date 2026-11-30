@@ -8,20 +8,19 @@
 3. Sending strings is pretty cheap (equivalent to primitive arrays).
 4. AttachCurrentThread is about as expensive as a JNI call.
    - Might not need to keep passing an env reference everywhere.
+5. Sending safe pointers is about 2x-4x slower than sending raw long pointers.
 
 # How to run the benchmarks
 
-1. Build and install `jni_zero_benchmark_apk`:
-   ```sh
-   autoninja -C out/Release jni_zero_benchmark_apk
-   out/Release/bin/jni_zero_benchmark_apk install
-   ```
-2. Launch the app and inspect the results in `logcat` (or
-   `/sdcard/Download/benchmark_log.txt`):
-   ```sh
-   out/Release/bin/jni_zero_benchmark_apk launch
-   adb logcat -d -s cr_JNI_PERF:I
-   ```
+```sh
+autoninja -C out/AndroidRelease jni_zero_benchmark_apk
+out/AndroidRelease/bin/jni_zero_benchmark_apk run
+adb root
+adb pull /data/data/org.jni_zero.benchmark/cache/jni_zero_benchmark_log.txt
+```
+
+Results are printed to `logcat` (`cr_JNI_PERF`) and written to
+`jni_zero_benchmark_log.txt`.
 
 ## How to run the generated classes benchmark
 
