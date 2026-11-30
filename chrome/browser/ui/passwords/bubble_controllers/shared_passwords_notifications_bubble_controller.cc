@@ -81,9 +81,7 @@ std::u16string SharedPasswordsNotificationBubbleController::GetTitle() const {
       GetSharedCredentialsRequiringNotification().size());
 }
 
-void SharedPasswordsNotificationBubbleController::ReportInteractions() {
-  // TODO(crbug.com/40275527): Report necessary interactions.
-}
+void SharedPasswordsNotificationBubbleController::ReportInteractions() {}
 
 std::vector<PasswordForm*> SharedPasswordsNotificationBubbleController::
     GetSharedCredentialsRequiringNotification() const {
