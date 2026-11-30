@@ -19,6 +19,18 @@ import {browserProxyFactory} from '../tab_groups.mojom-webui.js';
 
 import {compareTimeDescending, getCompactZeroState, removeListeners} from './tab_delegate_utils.js';
 
+// Rounds bounds by edge rather than size so fractional edge-aligned rects do
+// not grow by 1px, and clamps partially visible rects to [0, limit].
+function roundAndClampRange(
+    rawStart: number, rawEnd: number, limit: number): [number, number] {
+  const start = Math.round(rawStart);
+  const end = Math.round(rawEnd);
+  const clampedStart = Math.max(0, start);
+  const clampedEnd = Math.min(limit, end);
+  return clampedStart < clampedEnd ? [clampedStart, clampedEnd - clampedStart] :
+                                     [start, Math.max(0, end - start)];
+}
+
 export class TabGroupsDelegate implements
     OrganizerListSectionDelegate<TabGroup> {
   private browserProxy_: BrowserProxy = browserProxyFactory.getInstance();
@@ -90,12 +102,11 @@ export class TabGroupsDelegate implements
       item: OrganizerListSectionItem<TabGroup>, buttonElement: HTMLElement) {
     assert(item.data);
     const rect = buttonElement.getBoundingClientRect();
-    await this.showContextMenu_(item.data.id, {
-      x: Math.round(rect.x),
-      y: Math.round(rect.y),
-      width: Math.round(rect.width),
-      height: Math.round(rect.height),
-    });
+    const [x, width] =
+        roundAndClampRange(rect.left, rect.right, window.innerWidth);
+    const [y, height] =
+        roundAndClampRange(rect.top, rect.bottom, window.innerHeight);
+    await this.showContextMenu_(item.data.id, {x, y, width, height});
   }
 
   async onItemContextMenuClicked(

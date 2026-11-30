@@ -322,6 +322,47 @@ suite('TabGroupsDelegateTest', () => {
     assertEquals(1, metrics.count('OrganizerPanel.OpenTabGroupMenu'));
   });
 
+  test('rounds edge-aligned anchor rect without 1px overflow', async () => {
+    const items = await delegate.getItems();
+    const button = document.createElement('button');
+    const right = window.innerWidth;
+    const bottom = window.innerHeight;
+    button.getBoundingClientRect = () =>
+        new DOMRect(right - 32.5, bottom - 32.5, 32.5, 32.5);
+
+    delegate.onItemActionButtonClicked(items[0]!, button);
+
+    const args = await mockHandler.whenCalled('showContextMenu');
+    assertDeepEquals(
+        {x: right - 32, y: bottom - 32, width: 32, height: 32}, args[1]);
+  });
+
+  test('clamps partially visible but not offscreen anchor rects', async () => {
+    const items = await delegate.getItems();
+    const button = document.createElement('button');
+    const bottom = window.innerHeight;
+    const cases: Array<
+        [DOMRect, {x: number, y: number, width: number, height: number}]> =
+        [
+          [
+            new DOMRect(-10, bottom - 20, 32, 32),
+            {x: 0, y: bottom - 20, width: 22, height: 20},
+          ],
+          [
+            new DOMRect(10, bottom + 10, 32, 32),
+            {x: 10, y: bottom + 10, width: 32, height: 32},
+          ],
+        ];
+
+    for (const [rect, expected] of cases) {
+      mockHandler.resetResolver('showContextMenu');
+      button.getBoundingClientRect = () => rect;
+      delegate.onItemActionButtonClicked(items[0]!, button);
+      const args = await mockHandler.whenCalled('showContextMenu');
+      assertDeepEquals(expected, args[1]);
+    }
+  });
+
   test('calls showContextMenu on context menu click', async () => {
     const items = await delegate.getItems();
 
