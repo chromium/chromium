@@ -18504,6 +18504,7 @@
                         "off_main_thread": "network_service"
                     },
                     "enable_features": [
+                        "AllowPreloadingWithCSPMetaTag",
                         "ServiceWorkerSyntheticResponse",
                         "URLLoaderUseProvidedResponseBodyStream"
                     ]
