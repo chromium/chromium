@@ -34,7 +34,7 @@ dictionary StreamInfo {
   boolean canEmbed;
 };
 
-// Use the <code>chrome.mimeHandler</code> API to handle MIME type streams
+// Use the <code>browser.mimeHandler</code> API to handle MIME type streams
 // in third-party extensions.
 interface MimeHandler {
   // Retrieves stream information for the current MIME handler context.

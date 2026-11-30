@@ -5,7 +5,7 @@
 [
   {
     "namespace":"management",
-    "description": "The <code>chrome.management</code> API provides ways to manage installed apps and extensions.",
+    "description": "The <code>browser.management</code> API provides ways to manage installed apps and extensions.",
     "types": [
       {
         "id": "IconInfo",

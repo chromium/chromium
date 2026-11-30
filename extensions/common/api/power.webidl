@@ -11,7 +11,7 @@ enum Level {
   "display"
 };
 
-// Use the <code>chrome.power</code> API to override the system's power
+// Use the <code>browser.power</code> API to override the system's power
 // management features.
 interface Power {
   // Requests that power management be temporarily disabled. |level|

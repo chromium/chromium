@@ -131,7 +131,7 @@ interface OnPrintRequestedEvent : ExtensionEvent {
   static boolean hasListener(OnPrintRequestedListener listener);
 };
 
-// The <code>chrome.printerProvider</code> API exposes events used by print
+// The <code>browser.printerProvider</code> API exposes events used by print
 // manager to query printers controlled by extensions, to query their
 // capabilities and to submit print jobs to these printers.
 interface PrinterProvider {

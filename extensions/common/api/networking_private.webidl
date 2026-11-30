@@ -900,7 +900,7 @@ interface OnCertificateListsChangedEvent : ExtensionEvent {
   static boolean hasListener(OnCertificateListsChangedListener listener);
 };
 
-// The <code>chrome.networkingPrivate</code> API is used for configuring
+// The <code>browser.networkingPrivate</code> API is used for configuring
 // network connections (Cellular, Ethernet, VPN or WiFi). This private
 // API is only valid if called from a browser or app associated with the
 // primary user. See the Open Network Configuration (ONC) documentation for
