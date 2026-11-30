@@ -8260,7 +8260,9 @@ class WebTransportDevToolsProtocolTest : public DevToolsProtocolTest {
  protected:
   int port() const { return server_.server_address().port(); }
 
-  void SetWebTransportOfflineRule(bool offline) {
+  void SetWebTransportOfflineRule(
+      bool offline,
+      const std::string& session_id = std::string()) {
     base::ListValue rules;
     if (offline) {
       base::DictValue rule;
@@ -8273,8 +8275,13 @@ class WebTransportDevToolsProtocolTest : public DevToolsProtocolTest {
     }
     base::DictValue params;
     params.Set("matchedNetworkConditions", std::move(rules));
-    SendCommandSync("Network.emulateNetworkConditionsByRule",
-                    std::move(params));
+    if (session_id.empty()) {
+      SendCommandSync("Network.emulateNetworkConditionsByRule",
+                      std::move(params));
+    } else {
+      SendSessionCommand("Network.emulateNetworkConditionsByRule",
+                         std::move(params), session_id, true);
+    }
   }
 
  private:
@@ -8317,39 +8324,57 @@ IN_PROC_BROWSER_TEST_F(WebTransportDevToolsProtocolTest,
   EXPECT_TRUE(NavigateToURL(shell(), url));
   Attach();
 
-  SetWebTransportOfflineRule(/*offline=*/true);
+  base::DictValue auto_attach_params;
+  auto_attach_params.Set("autoAttach", true);
+  auto_attach_params.Set("waitForDebuggerOnStart", true);
+  auto_attach_params.Set("flatten", true);
+  SendCommandSync("Target.setAutoAttach", std::move(auto_attach_params));
 
-  const std::string worker_connect_script = JsReplace(
-      R"(
-        new Promise((resolve) => {
-          const code = `
-            self.onmessage = async (e) => {
-              try {
-                const wt = new WebTransport(
-                    'https://localhost:' + e.data + '/echo');
-                await wt.ready;
-                wt.close();
-                self.postMessage('connected');
-              } catch (err) {
-                self.postMessage(err.name);
-              }
-            };
-          `;
-          const blobUrl = URL.createObjectURL(
-              new Blob([code], {type: 'application/javascript'}));
-          const worker = new Worker(blobUrl);
-          worker.onmessage = (e) => {
-            worker.terminate();
-            URL.revokeObjectURL(blobUrl);
-            resolve(e.data);
-          };
-          worker.postMessage($1);
-        })
-      )",
-      port());
+  ASSERT_TRUE(ExecJs(shell(), R"(
+    const code = `
+      self.onmessage = async (e) => {
+        try {
+          const wt = new WebTransport('https://localhost:' + e.data + '/echo');
+          await wt.ready;
+          wt.close();
+          self.postMessage('connected');
+        } catch (err) {
+          self.postMessage(err.name);
+        }
+      };
+    `;
+    const blobUrl = URL.createObjectURL(
+        new Blob([code], {type: 'application/javascript'}));
+    window.worker = new Worker(blobUrl);
+    window.connectInWorker = (port) => new Promise((resolve) => {
+      window.worker.onmessage = (e) => resolve(e.data);
+      window.worker.postMessage(port);
+    });
+  )"));
+
+  std::string worker_session_id;
+  while (true) {
+    base::DictValue notification =
+        WaitForNotification("Target.attachedToTarget", true);
+    if (*notification.FindStringByDottedPath("targetInfo.type") == "worker") {
+      worker_session_id = *notification.FindString("sessionId");
+      break;
+    }
+  }
+
+  SetWebTransportOfflineRule(/*offline=*/true, worker_session_id);
+  SendSessionCommand("Runtime.runIfWaitingForDebugger", base::DictValue(),
+                     worker_session_id, true);
+
+  const std::string worker_connect_script =
+      JsReplace("connectInWorker($1)", port());
   EXPECT_EQ("WebTransportError", EvalJs(shell(), worker_connect_script));
 
-  SetWebTransportOfflineRule(/*offline=*/false);
+  SetWebTransportOfflineRule(/*offline=*/false, worker_session_id);
+  EXPECT_EQ("connected", EvalJs(shell(), worker_connect_script));
+
+  // A page-session rule must not affect the dedicated worker.
+  SetWebTransportOfflineRule(/*offline=*/true);
   EXPECT_EQ("connected", EvalJs(shell(), worker_connect_script));
 }
 

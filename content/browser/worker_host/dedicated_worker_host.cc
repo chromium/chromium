@@ -1033,14 +1033,9 @@ void DedicatedWorkerHost::CreateWebTransportConnector(
     receiver.ResetWithReason(0, "The worker script has not loaded yet.");
     return;
   }
-  base::UnguessableToken devtools_token;
-  if (const auto* parent_worker_token =
-          std::get_if<blink::DedicatedWorkerToken>(&creator_)) {
-    devtools_token = parent_worker_token->value();
-  } else {
-    devtools_token =
-        ancestor_render_frame_host->GetLocalRoot()->GetDevToolsFrameToken();
-  }
+  // The DevTools target of this worker owns the network conditions of
+  // its requests, as for the subresource factory of the worker.
+  const base::UnguessableToken devtools_token = GetToken().value();
   mojo::MakeSelfOwnedReceiver(
       std::make_unique<WebTransportConnectorImpl>(
           worker_process_host_->GetDeprecatedID(),

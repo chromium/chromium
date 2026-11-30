@@ -37,8 +37,8 @@ class WebTransportConnectorImpl final
   // |devtools_token| is used as the `throttling_profile_id` for DevTools
   // network emulation/throttling and must be supplied from a trusted
   // browser-side source (never the renderer): for frames, the local root
-  // RenderFrameHost's DevTools token; for workers, the worker's or parent's
-  // DevTools token.
+  // RenderFrameHost's DevTools token; for workers, the worker's own DevTools
+  // token.
   WebTransportConnectorImpl(
       int process_id,
       base::WeakPtr<RenderFrameHostImpl> frame,
