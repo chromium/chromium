@@ -383,6 +383,16 @@ TEST(EventTest, NormalizeKeyEventFlags) {
     keyev.NormalizeFlags();
     EXPECT_EQ(EF_NONE, keyev.flags());
   }
+  {
+    KeyEvent keyev(EventType::kKeyPressed, VKEY_LWIN, EF_NONE);
+    keyev.NormalizeFlags();
+    EXPECT_EQ(EF_COMMAND_DOWN, keyev.flags());
+  }
+  {
+    KeyEvent keyev(EventType::kKeyReleased, VKEY_RWIN, EF_COMMAND_DOWN);
+    keyev.NormalizeFlags();
+    EXPECT_EQ(EF_NONE, keyev.flags());
+  }
 }
 
 TEST(EventTest, KeyEventCopy) {

@@ -1146,6 +1146,10 @@ void KeyEvent::NormalizeFlags() {
     case VKEY_MENU:
       mask = EF_ALT_DOWN;
       break;
+    case VKEY_LWIN:
+    case VKEY_RWIN:
+      mask = EF_COMMAND_DOWN;
+      break;
     default:
       return;
   }
