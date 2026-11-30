@@ -558,7 +558,19 @@ switch is specified on the command line.
 If the installation fails, the updater shows an error message with a "Help"
 button. Clicking the help button opens a web page in the user's default browser.
 The page is opened with a query string:
-`?product={AppId}&errorcode={ErrorCode}`.
+`?product={AppId}&error={ErrorCode}`.
+
+#### Exit Code
+On Windows, the installer exits with 0 if the installation succeeds. If the
+installation fails, the installer exits with the error code that the help page's
+query string reports (`{ErrorCode}`), even if `--silent` hides the UI. The
+metainstaller reports its own failures with codes in the 73000 range. The
+updater reports the following codes for specific failures:
+
+*   `kErrorNoErrorCode` (`75087`): the installation failed without an error
+    code.
+
+If the update server has no update for the app, the installer exits with 0.
 
 ### Periodic detection of over-installed apps
 

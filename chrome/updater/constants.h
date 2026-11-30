@@ -583,6 +583,9 @@ inline constexpr int kErrorFailedToDropPrivileges = kUpdaterErrorBase + 85;
 // Failed to create local prefs.
 inline constexpr int kErrorFailedToCreateLocalPrefs = kUpdaterErrorBase + 86;
 
+// An install failed without an error code.
+inline constexpr int kErrorNoErrorCode = kUpdaterErrorBase + 87;
+
 // Policy Management constants.
 // The maximum value allowed for policy AutoUpdateCheckPeriodMinutes.
 inline constexpr int kMaxAutoUpdateCheckPeriodMinutes = 43200;

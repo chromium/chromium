@@ -271,15 +271,32 @@ INSTANTIATE_TEST_SUITE_P(
          .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
          .expected_completion_text =
              base::WideToUTF16(GetLocalizedString(IDS_NO_UPDATE_RESPONSE_BASE)),
-         .expected_app_info = {},
+         .expected_app_info = {.is_noupdate = true},
          .expected_exit_code = kErrorOk},
         {.name = "UpdateError",
          .state = UpdateService::UpdateState::State::kUpdateError,
          .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
          .expected_completion_text = base::WideToUTF16(
              GetLocalizedString(IDS_INSTALL_UPDATER_FAILED_BASE)),
-         .expected_app_info = {.app_id = "test1"},
-         .expected_exit_code = kErrorOk},
+         .expected_app_info = {.app_id = "test1",
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR,
+                               .error_code = kErrorNoErrorCode},
+         .expected_exit_code = kErrorNoErrorCode},
+        // A failed install with no error code gets `COMPLETION_CODE_ERROR`, so
+        // its launch command doesn't run.
+        {.name = "UpdateErrorWithLaunchCommand",
+         .state = UpdateService::UpdateState::State::kUpdateError,
+         .installer_cmd_line = "launch.exe",
+         .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+         .expected_completion_text = base::WideToUTF16(
+             GetLocalizedString(IDS_INSTALL_UPDATER_FAILED_BASE)),
+         .expected_app_info =
+             {.app_id = "test1",
+              .completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+              .error_code = kErrorNoErrorCode,
+              .post_install_launch_command_line = "launch.exe"},
+         .expected_exit_code = kErrorNoErrorCode},
         {.name = "InstallerError",
          .state = UpdateService::UpdateState::State::kUpdateError,
          .error_category = UpdateService::ErrorCategory::kInstaller,
@@ -336,6 +353,8 @@ INSTANTIATE_TEST_SUITE_P(
                                    CompletionCodes::COMPLETION_CODE_ERROR,
                                .error_code = 1603},
          .expected_exit_code = kErrorOk},
+        // An install that didn't start reports its error on the updater's
+        // entry.
         {.name = "WrongUser",
          .state = UpdateService::UpdateState::State::kNotStarted,
          .error_code = kErrorWrongUser,
@@ -345,8 +364,11 @@ INSTANTIATE_TEST_SUITE_P(
              ::IsUserAnAdmin() ? IDS_WRONG_USER_DEELEVATION_REQUIRED_ERROR_BASE
                                : IDS_WRONG_USER_ELEVATION_REQUIRED_ERROR_BASE,
              L"de")),
-         .expected_app_info = {.app_id = kUpdaterAppId},
-         .expected_exit_code = kErrorOk},
+         .expected_app_info = {.app_id = kUpdaterAppId,
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR,
+                               .error_code = kErrorWrongUser},
+         .expected_exit_code = kErrorWrongUser},
         {.name = "SetupLockFailed",
          .state = UpdateService::UpdateState::State::kNotStarted,
          .error_code = kErrorFailedToLockSetupMutex,
@@ -354,8 +376,11 @@ INSTANTIATE_TEST_SUITE_P(
          .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
          .expected_completion_text = base::WideToUTF16(
              GetLocalizedString(IDS_UNABLE_TO_GET_SETUP_LOCK_BASE, L"hi")),
-         .expected_app_info = {.app_id = kUpdaterAppId},
-         .expected_exit_code = kErrorOk},
+         .expected_app_info = {.app_id = kUpdaterAppId,
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR,
+                               .error_code = kErrorFailedToLockSetupMutex},
+         .expected_exit_code = kErrorFailedToLockSetupMutex},
         // An install that didn't start reports nothing from the installer.
         {.name = "SetupLockFailedWithInstallerResult",
          .state = UpdateService::UpdateState::State::kNotStarted,
@@ -366,8 +391,11 @@ INSTANTIATE_TEST_SUITE_P(
          .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
          .expected_completion_text = base::WideToUTF16(
              GetLocalizedString(IDS_UNABLE_TO_GET_SETUP_LOCK_BASE)),
-         .expected_app_info = {.app_id = kUpdaterAppId},
-         .expected_exit_code = kErrorOk},
+         .expected_app_info = {.app_id = kUpdaterAppId,
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR,
+                               .error_code = kErrorFailedToLockSetupMutex},
+         .expected_exit_code = kErrorFailedToLockSetupMutex},
         {.name = "StartupError",
          .state = UpdateService::UpdateState::State::kNotStarted,
          .error_code = kErrorFailedToLockPrefsMutex,
@@ -377,8 +405,22 @@ INSTANTIATE_TEST_SUITE_P(
              IDS_GENERIC_STARTUP_ERROR_BASE,
              GetTextForSystemError(kErrorFailedToLockPrefsMutex),
              L"ar")),
-         .expected_app_info = {.app_id = kUpdaterAppId},
-         .expected_exit_code = kErrorOk},
+         .expected_app_info = {.app_id = kUpdaterAppId,
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR,
+                               .error_code = kErrorFailedToLockPrefsMutex},
+         .expected_exit_code = kErrorFailedToLockPrefsMutex},
+        {.name = "NotStartedWithoutErrorCode",
+         .state = UpdateService::UpdateState::State::kNotStarted,
+         .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+         .expected_completion_text = base::WideToUTF16(
+             GetLocalizedStringF(IDS_GENERIC_STARTUP_ERROR_BASE,
+                                 GetTextForSystemError(kErrorNoErrorCode))),
+         .expected_app_info = {.app_id = kUpdaterAppId,
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR,
+                               .error_code = kErrorNoErrorCode},
+         .expected_exit_code = kErrorNoErrorCode},
     }),
     &TestCaseName);
 
@@ -417,9 +459,10 @@ TEST_P(AppInstallWinHandleInstallResultTest, TestCases) {
             expected_app_info.post_install_launch_command_line);
   EXPECT_EQ(app_info.post_install_url, expected_app_info.post_install_url);
 
+  // The help URL reports the error code of the app.
   EXPECT_EQ(info.help_url.query(),
             base::StrCat({"product=test1&error=",
-                          base::NumberToString(GetParam().error_code)}));
+                          base::NumberToString(expected_app_info.error_code)}));
   EXPECT_EQ(GetInstallExitCode(info), GetParam().expected_exit_code);
 }
 
@@ -461,6 +504,16 @@ TEST(AppInstallWinGetInstallExitCodeTest, FirstHighestPriorityApp) {
                       .completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
                       .error_code = 1618}}}),
             1603);
+}
+
+// A failed install whose app has no error code exits with `kErrorNoErrorCode`.
+TEST(AppInstallWinGetInstallExitCodeTest, ErrorWithoutErrorCode) {
+  EXPECT_EQ(GetInstallExitCode(ObserverCompletionInfo{
+                .completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+                .apps_info = {{.app_id = "test1",
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR}}}),
+            kErrorNoErrorCode);
 }
 
 }  // namespace updater

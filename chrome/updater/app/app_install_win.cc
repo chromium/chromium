@@ -819,6 +819,7 @@ void AppInstallControllerImpl::Exit(int exit_code) {
 
   if (exit_code == kErrorOk) {
     install_progress_observer_ipc_->OnComplete({});
+    return;
   }
 
   UpdateService::UpdateState update_state;
@@ -1263,26 +1264,29 @@ CompletionCodes GetAppCompletionCode(int error_code, bool has_launch_command) {
   }
 }
 
-// Returns the `ObserverCompletionInfo::apps_info` entry for `update_state`.
-// The entry is for the updater if the install didn't start, and empty if there
-// was no update. `update_state.state` must be `kUpdated`, `kNoUpdate`,
+// Returns the `ObserverCompletionInfo::apps_info` entry for `update_state`,
+// with `error_code` as its error code. The entry names the updater if the
+// install didn't start. If there was no update, the entry sets only
+// `is_noupdate`. `update_state.state` must be `kUpdated`, `kNoUpdate`,
 // `kUpdateError`, or `kNotStarted`.
 AppCompletionInfo MakeAppCompletionInfo(
-    const UpdateService::UpdateState& update_state) {
+    const UpdateService::UpdateState& update_state,
+    int error_code) {
   switch (update_state.state) {
     case UpdateService::UpdateState::State::kNotStarted:
-      return {.app_id = kUpdaterAppId};
+      return {.app_id = kUpdaterAppId,
+              .completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+              .error_code = error_code};
     case UpdateService::UpdateState::State::kNoUpdate:
-      return {};
+      return {.is_noupdate = true};
     case UpdateService::UpdateState::State::kUpdated:
     case UpdateService::UpdateState::State::kUpdateError: {
       AppCompletionInfo app_info = {
           .app_id = update_state.app_id,
           .completion_message = base::UTF8ToUTF16(update_state.installer_text),
-          .completion_code =
-              GetAppCompletionCode(update_state.error_code,
-                                   !update_state.installer_cmd_line.empty()),
-          .error_code = update_state.error_code,
+          .completion_code = GetAppCompletionCode(
+              error_code, !update_state.installer_cmd_line.empty()),
+          .error_code = error_code,
           .extra_code1 = update_state.extra_code1,
           .post_install_launch_command_line = update_state.installer_cmd_line,
       };
@@ -1422,6 +1426,7 @@ ObserverCompletionInfo HandleInstallResult(
     const std::wstring& lang) {
   CompletionCodes completion_code = CompletionCodes::COMPLETION_CODE_ERROR;
   std::wstring completion_text;
+  int error_code = update_state.error_code;
   switch (update_state.state) {
     case UpdateService::UpdateState::State::kUpdated:
       VLOG(1) << "Update success.";
@@ -1435,27 +1440,33 @@ ObserverCompletionInfo HandleInstallResult(
       completion_text = GetLocalizedString(IDS_NO_UPDATE_RESPONSE_BASE, lang);
       break;
     case UpdateService::UpdateState::State::kUpdateError:
-      VLOG(1) << "Updater error: " << update_state.error_code << ".";
       completion_code = CompletionCodes::COMPLETION_CODE_ERROR;
       completion_text =
           GetLocalizedString(IDS_INSTALL_UPDATER_FAILED_BASE, lang);
+      if (error_code == kErrorOk) {
+        error_code = kErrorNoErrorCode;
+      }
+      VLOG(1) << "Updater error: " << error_code << ".";
       break;
     case UpdateService::UpdateState::State::kNotStarted:
-      VLOG(1) << "Updater error: " << update_state.error_code << ".";
       completion_code = CompletionCodes::COMPLETION_CODE_ERROR;
-      completion_text = GetTextForStartupError(update_state.error_code, lang);
+      if (error_code == kErrorOk) {
+        error_code = kErrorNoErrorCode;
+      }
+      completion_text = GetTextForStartupError(error_code, lang);
+      VLOG(1) << "Updater error: " << error_code << ".";
       break;
     default:
       NOTREACHED();
   }
 
-  return {.completion_code = completion_code,
-          .completion_text = base::WideToUTF16(completion_text),
-          .help_url = GURL(absl::StrFormat(
-              "%s?product=%s&error=%d", HELP_CENTER_URL,
-              base::EscapeUrlEncodedData(update_state.app_id, false),
-              update_state.error_code)),
-          .apps_info = {MakeAppCompletionInfo(update_state)}};
+  return {
+      .completion_code = completion_code,
+      .completion_text = base::WideToUTF16(completion_text),
+      .help_url = GURL(absl::StrFormat(
+          "%s?product=%s&error=%d", HELP_CENTER_URL,
+          base::EscapeUrlEncodedData(update_state.app_id, false), error_code)),
+      .apps_info = {MakeAppCompletionInfo(update_state, error_code)}};
 }
 
 int GetInstallExitCode(base::optional_ref<const ObserverCompletionInfo> info) {
@@ -1471,11 +1482,20 @@ int GetInstallExitCode(base::optional_ref<const ObserverCompletionInfo> info) {
     return kErrorNoApps;
   }
 
-  return std::ranges::max_element(info->apps_info, {},
-                                  [](const AppCompletionInfo& app) {
-                                    return GetPriority(app.completion_code);
-                                  })
-      ->error_code;
+  const AppCompletionInfo& app_info = *std::ranges::max_element(
+      info->apps_info, {}, [](const AppCompletionInfo& app) {
+        return GetPriority(app.completion_code);
+      });
+  if (app_info.error_code != kErrorOk) {
+    return app_info.error_code;
+  }
+
+  // A no-update result exits with `kErrorOk`, even though the UI shows it as
+  // an error. Other failed installs must not exit with `kErrorOk`, which
+  // reports success.
+  // TODO(crbug.com/587435433): Fail a no-update result for an app that isn't
+  // installed.
+  return app_info.is_noupdate ? kErrorOk : kErrorNoErrorCode;
 }
 
 scoped_refptr<App> MakeAppInstall(bool is_silent_install) {
