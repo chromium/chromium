@@ -65,7 +65,6 @@ source_set("signin_impl") {
     "//ios/chrome/browser/authentication/history_sync/model:history_sync_utils",
     "//ios/chrome/browser/authentication/two_screens_signin/coordinator",
     "//ios/chrome/browser/authentication/ui_bundled/change_profile",
-    "//ios/chrome/browser/authentication/ui_bundled/signin:features",
     "//ios/chrome/browser/authentication/ui_bundled/signin/deeplink_signin",
     "//ios/chrome/browser/authentication/ui_bundled/signin/history_sync",
     "//ios/chrome/browser/authentication/ui_bundled/signin/instant_signin",
@@ -131,7 +130,6 @@ source_set("unit_tests") {
   deps = [
     ":account_preview_preference_string_utils",
     ":constants",
-    ":features",
     ":signin_impl",
     "//base",
     "//base/test:test_support",
@@ -150,6 +148,7 @@ source_set("unit_tests") {
     "//ios/chrome/app/profile",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/authentication/add_account_signin/coordinator",
+    "//ios/chrome/browser/authentication/signin/fullscreen_promo/public:features",
     "//ios/chrome/browser/authentication/ui_bundled:continuation",
     "//ios/chrome/browser/authentication/ui_bundled/fullscreen_signin/coordinator",
     "//ios/chrome/browser/authentication/ui_bundled/signin:signin_headers",
@@ -243,12 +242,4 @@ source_set("eg2_tests") {
     "//url",
   ]
   frameworks = [ "UIKit.framework" ]
-}
-
-source_set("features") {
-  sources = [
-    "features.h",
-    "features.mm",
-  ]
-  public_deps = [ "//base" ]
 }

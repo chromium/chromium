@@ -34,7 +34,6 @@ source_set("unit_tests") {
     "//components/sync/service",
     "//ios/chrome/app/profile",
     "//ios/chrome/app/profile:test_utils",
-    "//ios/chrome/browser/authentication/ui_bundled/signin:features",
     "//ios/chrome/browser/authentication/ui_bundled/signin:signin_headers",
     "//ios/chrome/browser/promos_manager/model:constants",
     "//ios/chrome/browser/promos_manager/model:test_support",

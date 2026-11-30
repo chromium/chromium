@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/authentication/ui_bundled/signin/features.h"
+#import "ios/chrome/browser/authentication/signin/fullscreen_promo/public/features.h"
 
 BASE_FEATURE(kFullscreenSigninPromoManagerMigration,
              base::FEATURE_ENABLED_BY_DEFAULT);

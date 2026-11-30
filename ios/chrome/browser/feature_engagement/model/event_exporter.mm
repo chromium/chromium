@@ -9,7 +9,7 @@
 #import "base/apple/foundation_util.h"
 #import "base/time/time.h"
 #import "components/feature_engagement/public/event_constants.h"
-#import "ios/chrome/browser/authentication/ui_bundled/signin/features.h"
+#import "ios/chrome/browser/authentication/signin/fullscreen_promo/public/features.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_utils.h"
 #import "ios/chrome/browser/default_browser/model/features.h"
