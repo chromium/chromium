@@ -100,6 +100,13 @@ SearchController::GetToggleableCategories() const {
   return toggleable_categories_;
 }
 
+void SearchController::EnsureProvidersInitialized() {
+  if (!providers_initialized_) {
+    providers_initialized_ = true;
+    search_engine_->InitializeProviders();
+  }
+}
+
 void SearchController::OnBurnInPeriodElapsed() {
   ranker_manager_->OnBurnInPeriodElapsed();
   Publish();
@@ -125,6 +132,10 @@ void SearchController::AddProvider(std::unique_ptr<SearchProvider> provider) {
 
 void SearchController::StartSearch(const std::u16string& query) {
   CHECK(!query.empty(), base::NotFatalUntil::M160);
+
+  // Ensure providers are initialized even if AppListViewChanging(true) did not
+  // fire (e.g. after a tablet-mode profile switch or session restart).
+  EnsureProvidersInitialized();
 
   burn_in_controller_->Start();
 
@@ -234,10 +245,8 @@ void SearchController::AppListViewChanging(bool is_visible) {
     app_discovery_metrics_manager_->OnLauncherOpen();
   }
 
-  // Lazily initialize search providers the first time the launcher is opened.
-  if (is_visible && !providers_initialized_) {
-    providers_initialized_ = true;
-    search_engine_->InitializeProviders();
+  if (is_visible) {
+    EnsureProvidersInitialized();
   }
 
   // On close.

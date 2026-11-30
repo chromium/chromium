@@ -163,6 +163,8 @@ class SearchController {
   const CategoriesList& categories_for_test() { return categories_; }
 
  private:
+  void EnsureProvidersInitialized();
+
   // Rank the results of |provider_type|.
   void Rank(ResultType provider_type);
 

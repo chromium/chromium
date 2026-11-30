@@ -1077,8 +1077,31 @@ TEST_F(SearchControllerTest, InitializeProvidersOnLauncherOpen) {
   search_controller_->AppListViewChanging(/*is_visible=*/true);
   EXPECT_EQ(provider_ptr->initialize_count(), 1);
 
+  // Subsequent queries should not re-initialize providers.
+  search_controller_->StartSearch(u"test");
+  EXPECT_EQ(provider_ptr->initialize_count(), 1);
+
   // Closing and reopening the launcher should not re-initialize providers.
   search_controller_->AppListViewChanging(/*is_visible=*/false);
+  search_controller_->AppListViewChanging(/*is_visible=*/true);
+  EXPECT_EQ(provider_ptr->initialize_count(), 1);
+}
+
+// Verifies that starting a search initializes providers even if
+// AppListViewChanging(true) did not fire (e.g. in tablet mode after a profile
+// switch or session restart).
+TEST_F(SearchControllerTest, InitializeProvidersOnStartSearch) {
+  auto provider = std::make_unique<TestSearchProvider>(Result::kHelpApp,
+                                                       base::Milliseconds(0));
+  auto* provider_ptr = provider.get();
+  search_controller_->AddProvider(std::move(provider));
+
+  EXPECT_EQ(provider_ptr->initialize_count(), 0);
+
+  search_controller_->StartSearch(u"test");
+  EXPECT_EQ(provider_ptr->initialize_count(), 1);
+
+  search_controller_->StartSearch(u"again");
   search_controller_->AppListViewChanging(/*is_visible=*/true);
   EXPECT_EQ(provider_ptr->initialize_count(), 1);
 }
