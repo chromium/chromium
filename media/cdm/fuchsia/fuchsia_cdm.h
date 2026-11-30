@@ -16,16 +16,17 @@
 #include "media/base/cdm_factory.h"
 #include "media/base/cdm_promise_adapter.h"
 #include "media/base/content_decryption_module.h"
+#include "media/base/media_export.h"
 #include "media/cdm/fuchsia/fuchsia_cdm_context.h"
 #include "media/cdm/fuchsia/fuchsia_decryptor.h"
 
 namespace media {
 
-class FuchsiaCdm : public ContentDecryptionModule,
-                   public CdmContext,
-                   public FuchsiaCdmContext {
+class MEDIA_EXPORT FuchsiaCdm : public ContentDecryptionModule,
+                                public CdmContext,
+                                public FuchsiaCdmContext {
  public:
-  struct SessionCallbacks {
+  struct MEDIA_EXPORT SessionCallbacks {
     SessionCallbacks();
     SessionCallbacks(SessionCallbacks&&);
 
@@ -110,6 +111,7 @@ class FuchsiaCdm : public ContentDecryptionModule,
       std::optional<CdmPromise::Exception> exception);
 
   void OnNewKey();
+  void EraseSession(const std::string& session_id);
 
   fuchsia::media::drm::ContentDecryptionModulePtr cdm_;
   ReadyCB ready_cb_;

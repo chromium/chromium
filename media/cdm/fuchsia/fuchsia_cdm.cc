@@ -11,6 +11,7 @@
 #include "base/fuchsia/mem_buffer_util.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "media/base/callback_registry.h"
 #include "media/base/cdm_factory.h"
 #include "media/base/cdm_promise.h"
@@ -291,6 +292,10 @@ FuchsiaCdm::FuchsiaCdm(fuchsia::media::drm::ContentDecryptionModulePtr cdm,
     ZX_LOG(ERROR, status) << "The fuchsia.media.drm.ContentDecryptionModule"
                           << " channel was terminated.";
 
+    // Keep `this` alive in case rejecting a promise drops the last reference
+    // to `this` while clearing promises or invoking `ready_cb_`.
+    scoped_refptr<FuchsiaCdm> self(this);
+
     // Reject all the pending promises.
     promises_.Clear(CdmPromiseAdapter::ClearReason::kConnectionError);
 
@@ -423,9 +428,10 @@ void FuchsiaCdm::OnGenerateLicenseRequestStatus(
   std::string session_id = session->session_id();
 
   if (exception.has_value()) {
+    scoped_refptr<FuchsiaCdm> self(this);
     promises_.RejectPromise(promise_id, exception.value(), 0,
                             "fail to generate license.");
-    session_map_.erase(session_id);
+    EraseSession(session_id);
     return;
   }
 
@@ -513,6 +519,9 @@ void FuchsiaCdm::OnProcessLicenseServerMessageStatus(
     return;
   }
 
+  // Keep `this` alive in case resolving the promise drops the last reference
+  // before we inspect or erase the session below.
+  scoped_refptr<FuchsiaCdm> self(this);
   promises_.ResolvePromise(promise_id);
 
   auto it = session_map_.find(session_id);
@@ -528,14 +537,14 @@ void FuchsiaCdm::OnProcessLicenseServerMessageStatus(
     return;
   }
 
-  session_map_.erase(it);
+  EraseSession(session_id);
 }
 
 void FuchsiaCdm::CloseSession(const std::string& session_id,
                               std::unique_ptr<SimpleCdmPromise> promise) {
   // CdmSession will call SessionClosedCB in its destruct. This should be done
   // before the promise is resolved.
-  session_map_.erase(session_id);
+  EraseSession(session_id);
 
   promise->resolve();
 }
@@ -569,9 +578,10 @@ void FuchsiaCdm::OnGenerateLicenseReleaseStatus(
     uint32_t promise_id,
     std::optional<CdmPromise::Exception> exception) {
   if (exception.has_value()) {
+    scoped_refptr<FuchsiaCdm> self(this);
     promises_.RejectPromise(promise_id, exception.value(), 0,
                             "Failed to release license.");
-    session_map_.erase(session_id);
+    EraseSession(session_id);
     return;
   }
 
@@ -612,6 +622,21 @@ void FuchsiaCdm::OnNewKey() {
       cb.Run();
     }
   }
+}
+
+void FuchsiaCdm::EraseSession(const std::string& session_id) {
+  auto it = session_map_.find(session_id);
+  if (it == session_map_.end()) {
+    return;
+  }
+
+  // Keep `this` alive and remove the session from `session_map_` before
+  // destroying it, since `~CdmSession()` runs `closed_cb` which may drop the
+  // last reference to `this` or re-enter `FuchsiaCdm`.
+  scoped_refptr<FuchsiaCdm> self(this);
+  std::unique_ptr<CdmSession> session = std::move(it->second);
+  session_map_.erase(it);
+  session.reset();
 }
 
 }  // namespace media
