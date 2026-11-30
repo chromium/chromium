@@ -1374,6 +1374,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/tabmodel/ChromeTabCreatorJUnitTest.java",
       "src/org/chromium/chrome/browser/tabmodel/TabModelSelectorImplTest.java",
       "src/org/chromium/chrome/browser/tabmodel/TabPersistentStoreUnitTest.java",
+      "src/org/chromium/chrome/browser/tabmodel/TabbedModeTabPersistencePolicyUnitTest.java",
       "src/org/chromium/chrome/browser/tabmodel/document/ChromeAsyncTabLauncherUnitTest.java",
     ]
 

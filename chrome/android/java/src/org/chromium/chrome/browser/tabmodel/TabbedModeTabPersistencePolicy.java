@@ -545,17 +545,13 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
 
         @Override
         protected void onPostExecute(Void unused) {
-            synchronized (CLEAN_UP_TASK_LOCK) {
-                sCleanupTask = null;
-            }
+            clearCleanupTask(this);
         }
 
         @Override
         protected void onCancelled(@Nullable Void result) {
             super.onCancelled(null);
-            synchronized (CLEAN_UP_TASK_LOCK) {
-                sCleanupTask = null;
-            }
+            clearCleanupTask(this);
         }
     }
 
@@ -596,7 +592,11 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
 
         @Override
         protected void onPostExecute(Void unused) {
-            if (mDestroyed) return;
+            if (mDestroyed) {
+                // Still release the task, which would otherwise retain the destroyed policy.
+                clearCleanupTask(this);
+                return;
+            }
 
             // Populated in doInBackground().
             assumeNonNull(mTabFileNames);
@@ -644,9 +644,7 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
                 }
             }
 
-            synchronized (CLEAN_UP_TASK_LOCK) {
-                sCleanupTask = null;
-            }
+            clearCleanupTask(this);
         }
 
         private boolean shouldDeleteTabFile(int tabId, TabWindowManager tabWindowManager) {
@@ -657,9 +655,7 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
         @Override
         protected void onCancelled(@Nullable Void result) {
             super.onCancelled(null);
-            synchronized (CLEAN_UP_TASK_LOCK) {
-                sCleanupTask = null;
-            }
+            clearCleanupTask(this);
         }
     }
 
@@ -688,6 +684,22 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
             metadataFileNames.add(getMetadataFileNameForIndex(i));
         }
         return metadataFileNames;
+    }
+
+    /**
+     * Clears {@link #sCleanupTask} if it is still {@code task}. A cancelled task finishes after
+     * {@link #sCleanupTask} has been replaced, and must not clear the task that replaced it.
+     */
+    private static void clearCleanupTask(AsyncTask<Void> task) {
+        synchronized (CLEAN_UP_TASK_LOCK) {
+            if (sCleanupTask == task) sCleanupTask = null;
+        }
+    }
+
+    static @Nullable AsyncTask<Void> getCleanupTaskForTesting() {
+        synchronized (CLEAN_UP_TASK_LOCK) {
+            return sCleanupTask;
+        }
     }
 
     protected static void resetMigrationTaskForTesting() {
