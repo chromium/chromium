@@ -155,6 +155,7 @@ if (is_android) {
       "java/src/org/chromium/chrome/browser/history/HistoryProvider.java",
       "java/src/org/chromium/chrome/browser/history/HistoryTabHelper.java",
       "java/src/org/chromium/chrome/browser/history/HistoryUmaRecorder.java",
+      "java/src/org/chromium/chrome/browser/history/HistoryUrlOpener.java",
       "java/src/org/chromium/chrome/browser/history/IncognitoHistoryDisclaimerCoordinator.java",
       "java/src/org/chromium/chrome/browser/history/InfoHeaderPref.java",
       "java/src/org/chromium/chrome/browser/history/QueryOptions.java",

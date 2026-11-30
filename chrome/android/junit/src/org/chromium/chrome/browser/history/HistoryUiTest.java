@@ -770,10 +770,11 @@ public class HistoryUiTest {
 
     @Test
     public void testOpenItemIntent() {
+        HistoryUrlOpenerImpl urlOpener =
+                new HistoryUrlOpenerImpl(mActivity, /* launchedForApp= */ false);
         Intent intent =
-                mHistoryManager
-                        .getContentManagerForTests()
-                        .getOpenUrlIntent(mItem1.getUrl(), null, false);
+                urlOpener.getOpenUrlIntent(
+                        mItem1.getUrl(), /* isIncognito= */ null, /* createNewTab= */ false);
         assertEquals(mItem1.getUrl().getSpec(), intent.getDataString());
         assertFalse(intent.hasExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB));
         assertFalse(intent.hasExtra(Browser.EXTRA_CREATE_NEW_TAB));
@@ -785,9 +786,8 @@ public class HistoryUiTest {
                 intent.getIntExtra(IntentHandler.EXTRA_PAGE_TRANSITION_TYPE, -1));
 
         intent =
-                mHistoryManager
-                        .getContentManagerForTests()
-                        .getOpenUrlIntent(mItem2.getUrl(), true, true);
+                urlOpener.getOpenUrlIntent(
+                        mItem2.getUrl(), /* isIncognito= */ true, /* createNewTab= */ true);
         assertEquals(mItem2.getUrl().getSpec(), intent.getDataString());
         assertTrue(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
         assertFalse(intent.hasExtra(Browser.EXTRA_CREATE_NEW_TAB));

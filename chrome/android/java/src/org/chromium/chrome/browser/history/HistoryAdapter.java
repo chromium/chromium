@@ -731,7 +731,7 @@ public class HistoryAdapter extends DateDividedAdapter implements BrowsingHistor
     private void updatePrivacyDisclaimerText() {
         Context context = mPrivacyDisclaimerTextView.getContext();
         CharSequence text = null;
-        if (!HistoryManager.isAppSpecificHistoryEnabled()) {
+        if (!HistoryFeatures.isAppSpecificHistoryEnabled()) {
             text =
                     getPrivacyDisclaimerClickableSpanString(
                             context, R.string.android_history_other_forms_of_history);
@@ -839,7 +839,7 @@ public class HistoryAdapter extends DateDividedAdapter implements BrowsingHistor
     /** Set text of privacy disclaimer and visibility of its container. */
     void setPrivacyDisclaimer() {
         boolean shouldShowPrivacyDisclaimers;
-        if (HistoryManager.isAppSpecificHistoryEnabled()) {
+        if (HistoryFeatures.isAppSpecificHistoryEnabled()) {
             shouldShowPrivacyDisclaimers =
                     !mManager.isIncognito()
                             && (mManager.launchedForApp() || mManager.showAppFilter())

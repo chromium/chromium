@@ -4,21 +4,15 @@
 
 package org.chromium.chrome.browser.history;
 
-import static android.content.Intent.ACTION_VIEW;
-
 import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.app.Activity;
 import android.app.ActivityManager;
-import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
-import android.net.Uri;
 import android.os.SystemClock;
-import android.provider.Browser;
 import android.text.TextUtils;
 import android.view.ContextThemeWrapper;
 import android.view.View;
@@ -32,15 +26,10 @@ import androidx.recyclerview.widget.RecyclerView.OnScrollListener;
 import androidx.recyclerview.widget.RecyclerView.ViewHolder;
 
 import org.chromium.base.ContextUtils;
-import org.chromium.base.IntentUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ActivityUtils;
-import org.chromium.chrome.browser.IntentHandler;
-import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
-import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
@@ -50,17 +39,18 @@ import org.chromium.chrome.browser.history.HistoryProvider.TimePeriodOption;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preferences.PrefServiceUtil;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager.SignInStateObserver;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.AsyncTabLauncher;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.chrome.browser.ui.signin.signin_promo.HistoryPageSigninPromoDelegate;
 import org.chromium.chrome.browser.ui.signin.signin_promo.SigninPromoCoordinator;
 import org.chromium.chrome.browser.util.ChromeAccessibilityUtil;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.browser_ui.util.ConversionUtils;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableItemViewHolder;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
@@ -130,7 +120,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
     private static final int FAVICON_MAX_CACHE_SIZE_BYTES =
             10 * ConversionUtils.BYTES_PER_MEGABYTE; // 10MB
     // PageTransition value to use for all URL requests triggered by the history page.
-    static final int PAGE_TRANSITION_TYPE = PageTransition.AUTO_BOOKMARK;
+    public static final int PAGE_TRANSITION_TYPE = PageTransition.AUTO_BOOKMARK;
 
     /** Various options for filtering history by actor. */
     @StringDef({ActorFilter.USER, ActorFilter.ACTOR, ActorFilter.ANY})
@@ -193,6 +183,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
     private long mAppQueryStartMs;
     private final AsyncTabLauncher mRegularAsyncTabLauncher;
     private final AsyncTabLauncher mIncognitoAsyncTabLauncher;
+    private final @Nullable HistoryUrlOpener mUrlOpener;
 
     /**
      * Creates a new HistoryContentManager for the Page Info UI. See {@link
@@ -209,13 +200,13 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
      * @param profile The Profile associated with this history.
      * @param hostName The hostName to retrieve history entries for, or null for all hosts.
      * @param tabSupplier Supplies the current tab, null if the history UI will be shown in a
-     *     separate activity. separate activity.
+     *     separate activity.
      * @param umaRecorder Records UMA user action/histograms.
      * @param historyProvider Provider of methods for querying and managing browsing history.
      * @param regularAsyncTabLauncher Class to launch tabs asynchronously when a history item is
      *     opened in a new tab.
      * @param incognitoAsyncTabLauncher Class to launch incognito tabs asynchronously when a history
-     *     item is opened in a .new tab.
+     *     item is opened in a new tab.
      */
     public static HistoryContentManager createForPageInfo(
             Activity activity,
@@ -257,7 +248,10 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
                 /* shouldClusterByDomain= */ false,
                 /* openHistoryItemCallback= */ null,
                 regularAsyncTabLauncher,
-                incognitoAsyncTabLauncher);
+                incognitoAsyncTabLauncher,
+                /* urlOpener= */ null,
+                /* signinAndHistorySyncActivityLauncher= */ null,
+                /* deviceLockActivityLauncher= */ null);
     }
 
     /**
@@ -277,8 +271,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
      * @param profile The Profile associated with this history.
      * @param shouldShowPrivacyDisclaimers Whether the privacy disclaimers should be shown, if
      *     available.
-     * @param shouldShowClearDataIfAvailable Whether the the clear history data button should be
-     *     shown, if available.
+     * @param shouldShowClearDataIfAvailable Whether to show the clear history button if available.
      * @param selectionDelegate A class responsible for handling list item selection, null for
      *     unselectable items.
      * @param bottomSheetController Supplier of the {@link BottomSheetController}.
@@ -286,7 +279,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
      * @param snackbarManager The {@link SnackbarManager} used to display snackbars.
      * @param activityResultTracker Tracker of activity results.
      * @param tabSupplier Supplies the current tab, null if the history UI will be shown in a
-     *     separate activity. separate activity.
+     *     separate activity.
      * @param umaRecorder Records UMA user action/histograms.
      * @param historyProvider Provider of methods for querying and managing browsing history.
      * @param appId The ID of the application from which the history activity is launched, passed as
@@ -297,7 +290,11 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
      * @param regularAsyncTabLauncher Class to launch tabs asynchronously when a history item is
      *     opened in a new tab.
      * @param incognitoAsyncTabLauncher Class to launch incognito tabs asynchronously when a history
-     *     item is opened in a .new tab.
+     *     item is opened in a new tab.
+     * @param urlOpener Opens history URLs for separate-activity opens and multi-item incognito
+     *     opens from HistoryPage/HistoryPane.
+     * @param signinAndHistorySyncActivityLauncher Launches the sign-in and history sync activity.
+     * @param deviceLockActivityLauncher Launches the device lock activity.
      */
     public static HistoryContentManager create(
             WindowAndroid windowAndroid,
@@ -322,7 +319,10 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
             boolean shouldClusterByDomain,
             @Nullable Runnable openHistoryItemCallback,
             AsyncTabLauncher regularAsyncTabLauncher,
-            AsyncTabLauncher incognitoAsyncTabLauncher) {
+            AsyncTabLauncher incognitoAsyncTabLauncher,
+            HistoryUrlOpener urlOpener,
+            SigninAndHistorySyncActivityLauncher signinAndHistorySyncActivityLauncher,
+            DeviceLockActivityLauncher deviceLockActivityLauncher) {
 
         return new HistoryContentManager(
                 windowAndroid,
@@ -353,7 +353,10 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
                 shouldClusterByDomain,
                 openHistoryItemCallback,
                 regularAsyncTabLauncher,
-                incognitoAsyncTabLauncher);
+                incognitoAsyncTabLauncher,
+                urlOpener,
+                signinAndHistorySyncActivityLauncher,
+                deviceLockActivityLauncher);
     }
 
     private HistoryContentManager(
@@ -385,7 +388,10 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
             boolean shouldClusterByDomain,
             @Nullable Runnable openHistoryItemCallback,
             AsyncTabLauncher regularAsyncTabLauncher,
-            AsyncTabLauncher incognitoAsyncTabLauncher) {
+            AsyncTabLauncher incognitoAsyncTabLauncher,
+            @Nullable HistoryUrlOpener urlOpener,
+            @Nullable SigninAndHistorySyncActivityLauncher signinAndHistorySyncActivityLauncher,
+            @Nullable DeviceLockActivityLauncher deviceLockActivityLauncher) {
         mActivity = activity;
         mObserver = observer;
         mIsSeparateActivity = isSeparateActivity;
@@ -410,6 +416,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
         mOpenHistoryItemCallback = openHistoryItemCallback;
         mRegularAsyncTabLauncher = regularAsyncTabLauncher;
         mIncognitoAsyncTabLauncher = incognitoAsyncTabLauncher;
+        mUrlOpener = urlOpener;
         mSelectionDelegate =
                 selectionDelegate != null
                         ? selectionDelegate
@@ -432,21 +439,23 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
         mTabSupplier = tabSupplier;
 
         if (canShowSigninPromo) {
+            assert signinAndHistorySyncActivityLauncher != null;
+            assert deviceLockActivityLauncher != null;
             mHistorySyncPromoCoordinator =
                     new SigninPromoCoordinator(
                             assumeNonNull(windowAndroid),
                             mActivity,
                             profile,
                             assumeNonNull(activityResultTracker),
-                            SigninAndHistorySyncActivityLauncherImpl.get(),
+                            signinAndHistorySyncActivityLauncher,
                             assertNonNull(bottomSheetControllerSupplier),
                             assumeNonNull(modalDialogManagerSupplier).get(),
                             assumeNonNull(snackbarManager),
-                            DeviceLockActivityLauncherImpl.get(),
+                            deviceLockActivityLauncher,
                             new HistoryPageSigninPromoDelegate(
                                     mActivity,
                                     profile,
-                                    SigninAndHistorySyncActivityLauncherImpl.get(),
+                                    signinAndHistorySyncActivityLauncher,
                                     this::updateHistorySyncPromoVisibility,
                                     /* isCreatedInCct= */ launchedForApp));
         } else {
@@ -916,14 +925,12 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
     /** Opens the url of each of the visits in the provided list in a new tab. */
     public void openItemsInNewTab(List<HistoryItem> items, boolean isIncognito) {
         if ((mIsSeparateActivity || isIncognito) && items.size() > 1) {
-            ArrayList<String> additionalUrls = new ArrayList<>(items.size() - 1);
-            for (int i = 1; i < items.size(); i++) {
-                additionalUrls.add(items.get(i).getUrl().getSpec());
+            List<GURL> urls = new ArrayList<>(items.size());
+            for (HistoryItem item : items) {
+                urls.add(item.getUrl());
             }
-
-            Intent intent = getOpenUrlIntent(items.get(0).getUrl(), isIncognito, true);
-            intent.putExtra(IntentHandler.EXTRA_ADDITIONAL_URLS, additionalUrls);
-            IntentHandler.startActivityForTrustedIntent(intent);
+            assert mUrlOpener != null;
+            mUrlOpener.openUrlsInNewTabs(urls, isIncognito);
         } else {
             for (HistoryItem item : items) {
                 openUrl(item.getUrl(), isIncognito, true, false);
@@ -947,17 +954,8 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
     public void openUrl(
             GURL url, @Nullable Boolean isIncognito, boolean createNewTab, boolean runCallback) {
         if (mIsSeparateActivity) {
-            // Only history entries are loaded into the existing tab.
-            if (launchedForApp() && !createNewTab) {
-                Intent intent = new Intent(ACTION_VIEW, Uri.parse(url.getSpec()));
-                intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_TYPE, PAGE_TRANSITION_TYPE);
-                mActivity.setResult(Activity.RESULT_OK, intent);
-                mActivity.finish();
-            } else {
-                IntentHandler.startActivityForTrustedIntent(
-                        getOpenUrlIntent(url, isIncognito, createNewTab));
-            }
-
+            assert mUrlOpener != null;
+            mUrlOpener.openUrl(url, isIncognito, createNewTab);
             return;
         }
 
@@ -981,25 +979,9 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
         }
     }
 
-    Intent getOpenUrlIntent(GURL url, @Nullable Boolean isIncognito, boolean createNewTab) {
-        // Construct basic intent.
-        Intent viewIntent = createOpenUrlIntent(url, mActivity);
-
-        // Set other intent extras.
-        if (isIncognito != null) {
-            viewIntent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, isIncognito);
-        } else if (createNewTab) {
-            viewIntent.putExtra(Browser.EXTRA_CREATE_NEW_TAB, true);
-        } else {
-            viewIntent.putExtra(
-                    IntentHandler.EXTRA_TAB_OPEN_TYPE,
-                    IntentHandler.TabOpenType.CLOBBER_CURRENT_TAB);
-        }
-
-        return viewIntent;
-    }
-
-    /** @return Whether this class is displaying history for the incognito profile. */
+    /**
+     * @return Whether this class is displaying history for the incognito profile.
+     */
     public boolean isIncognito() {
         return mIsIncognito;
     }
@@ -1191,34 +1173,6 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
 
     private void updateHistorySyncPromoVisibility() {
         mHistoryAdapter.updateHistorySyncPromoVisibility();
-    }
-
-    /**
-     * Creates a view intent for opening the given url that is trusted and targets the correct main
-     * browsing activity.
-     */
-    static Intent createOpenUrlIntent(GURL url, Activity activity) {
-        Intent viewIntent = new Intent(ACTION_VIEW, Uri.parse(url.getSpec()));
-        viewIntent.putExtra(
-                Browser.EXTRA_APPLICATION_ID, activity.getApplicationContext().getPackageName());
-        viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        viewIntent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_TYPE, PAGE_TRANSITION_TYPE);
-        // Determine component or class name.
-        ComponentName component;
-        if (activity instanceof HistoryActivity) { // phone
-            component =
-                    IntentUtils.safeGetParcelableExtra(
-                            activity.getIntent(), IntentHandler.EXTRA_PARENT_COMPONENT);
-        } else { // tablet
-            component = activity.getComponentName();
-        }
-        if (component != null) {
-            ActivityUtils.setNonAliasedComponentForMainBrowsingActivity(viewIntent, component);
-        } else {
-            viewIntent.setClass(activity, ChromeLauncherActivity.class);
-        }
-        IntentUtils.addTrustedIntentExtras(viewIntent);
-        return viewIntent;
     }
 
     AppInfoCache getAppInfoCache() {

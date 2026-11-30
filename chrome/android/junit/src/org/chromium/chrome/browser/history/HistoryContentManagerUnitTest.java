@@ -44,7 +44,9 @@ import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.AsyncTabLauncher;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.prefs.PrefChangeRegistrarJni;
@@ -61,6 +63,7 @@ import org.chromium.url.GURL;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.function.Supplier;
 
 /**
@@ -98,6 +101,9 @@ public class HistoryContentManagerUnitTest {
     @Mock private HistoryProvider mHistoryProvider;
     @Mock private AsyncTabLauncher mRegularAsyncTabLauncher;
     @Mock private AsyncTabLauncher mIncognitoAsyncTabLauncher;
+    @Mock private HistoryUrlOpener mUrlOpener;
+    @Mock private SigninAndHistorySyncActivityLauncher mSigninAndHistorySyncActivityLauncher;
+    @Mock private DeviceLockActivityLauncher mDeviceLockActivityLauncher;
     @Mock private LargeIconBridgeJni mLargeIconBridgeJni;
     @Mock private IdentityServicesProviderJni mIdentityServicesProviderJni;
     @Mock private SigninManager mSigninManager;
@@ -154,7 +160,10 @@ public class HistoryContentManagerUnitTest {
                         /* shouldClusterByDomain= */ false,
                         null,
                         mRegularAsyncTabLauncher,
-                        mIncognitoAsyncTabLauncher);
+                        mIncognitoAsyncTabLauncher,
+                        mUrlOpener,
+                        mSigninAndHistorySyncActivityLauncher,
+                        mDeviceLockActivityLauncher);
     }
 
     @Test
@@ -197,6 +206,71 @@ public class HistoryContentManagerUnitTest {
                 /* createNewTab= */ true,
                 /* runCallback= */ false);
         verify(mIncognitoAsyncTabLauncher).launchNewTab(any(), anyInt(), any());
+    }
+
+    @Test
+    public void testOpenUrl_SeparateActivityDelegatesToUrlOpener() {
+        HistoryContentManager separateActivityManager =
+                HistoryContentManager.create(
+                        mWindowAndroid,
+                        mActivity,
+                        mObserver,
+                        /* isSeparateActivity= */ true,
+                        mProfile,
+                        /* shouldShowPrivacyDisclaimers= */ false,
+                        /* shouldShowClearDataIfAvailable= */ false,
+                        mSelectionDelegate,
+                        SupplierUtils.of(mBottomSheetController),
+                        mModalDialogManagerSupplier,
+                        mSnackbarManager,
+                        mActivityResultTracker,
+                        /* tabSupplier= */ null,
+                        () -> {},
+                        mUmaRecorder,
+                        mHistoryProvider,
+                        /* appId= */ null,
+                        /* launchedForApp= */ false,
+                        /* showAppFilter= */ false,
+                        /* shouldClusterByDomain= */ false,
+                        /* openHistoryItemCallback= */ null,
+                        mRegularAsyncTabLauncher,
+                        mIncognitoAsyncTabLauncher,
+                        mUrlOpener,
+                        mSigninAndHistorySyncActivityLauncher,
+                        mDeviceLockActivityLauncher);
+        GURL url = new GURL("https://test.com");
+        separateActivityManager.openUrl(
+                url, /* isIncognito= */ false, /* createNewTab= */ true, /* runCallback= */ false);
+        verify(mUrlOpener).openUrl(url, /* isIncognito= */ false, /* createNewTab= */ true);
+    }
+
+    @Test
+    public void testOpenItemsInNewTab_MultipleIncognitoDelegatesToUrlOpener() {
+        GURL url1 = new GURL("https://test1.com");
+        GURL url2 = new GURL("https://test2.com");
+        HistoryItem item1 =
+                new HistoryItem(
+                        url1,
+                        "test1.com",
+                        "Test 1",
+                        /* appId= */ null,
+                        /* mostRecentJavaTimestamp= */ 0L,
+                        Collections.emptyMap(),
+                        /* blockedVisit= */ false,
+                        /* isActorVisit= */ false);
+        HistoryItem item2 =
+                new HistoryItem(
+                        url2,
+                        "test2.com",
+                        "Test 2",
+                        /* appId= */ null,
+                        /* mostRecentJavaTimestamp= */ 0L,
+                        Collections.emptyMap(),
+                        /* blockedVisit= */ false,
+                        /* isActorVisit= */ false);
+        mHistoryContentManager.openItemsInNewTab(
+                Arrays.asList(item1, item2), /* isIncognito= */ true);
+        verify(mUrlOpener).openUrlsInNewTabs(Arrays.asList(url1, url2), /* isIncognito= */ true);
     }
 
     @Test
