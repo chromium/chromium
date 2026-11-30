@@ -253,6 +253,11 @@ CastStreamingSession::ReceiverSessionClient::InitializeAudioConsumer(
         media::kNoTimestamp);
   }
 
+  // Destroy any earlier consumer first. It clears itself from its receiver
+  // when it is destroyed, which must not happen after a new consumer has
+  // registered with the same receiver.
+  audio_consumer_.reset();
+
   // We can use unretained pointers here because StreamConsumer is owned by
   // this object and |client_| is guaranteed to outlive this object.
   audio_consumer_ = std::make_unique<StreamConsumer>(
@@ -293,6 +298,9 @@ CastStreamingSession::ReceiverSessionClient::InitializeVideoConsumer(
         initialization_info.video_stream_info->receiver->config().rtp_timebase,
         base::Minutes(10));
   }
+
+  // Destroy any earlier consumer first, for the same reason as for audio.
+  video_consumer_.reset();
 
   // We can use unretained pointers here because StreamConsumer is owned by
   // this object and |client_| is guaranteed to outlive this object.

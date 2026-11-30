@@ -66,9 +66,11 @@ StreamConsumer::StreamConsumer(
   }
 }
 
-// NOTE: Do NOT call into `receiver_` methods here, as the object may no longer
-// be valid at time of this object's destruction.
-StreamConsumer::~StreamConsumer() = default;
+// `receiver_` outlives this object, so clear this object from it. Otherwise
+// `receiver_` keeps a dangling pointer to this object until it is destroyed.
+StreamConsumer::~StreamConsumer() {
+  receiver_->SetConsumer(nullptr);
+}
 
 void StreamConsumer::ReadFrame(base::OnceClosure no_frames_available_cb) {
   CHECK(!is_read_pending_, base::NotFatalUntil::M163);

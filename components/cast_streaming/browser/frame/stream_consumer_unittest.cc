@@ -21,6 +21,7 @@
 #include "components/cast_streaming/common/frame/frame_trace_flow.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/openscreen/src/cast/streaming/impl/receiver_impl.h"  // nogncheck
 #include "third_party/openscreen/src/cast/streaming/impl/receiver_packet_router.h"  // nogncheck
 #include "third_party/openscreen/src/cast/streaming/public/constants.h"
 #include "third_party/openscreen/src/cast/streaming/public/environment.h"
@@ -132,7 +133,9 @@ class StreamConsumerTest : public testing::Test {
   }
 
   void SetUp() override {
-    EXPECT_CALL(receiver_, SetConsumer(_));
+    EXPECT_CALL(receiver_, SetConsumer(testing::NotNull()));
+    // The consumer clears itself from the receiver when it is destroyed.
+    EXPECT_CALL(receiver_, SetConsumer(testing::IsNull()));
 
     auto decoder_buffer_factory = std::make_unique<MockDecoderBufferFactory>();
     decoder_buffer_factory_ = decoder_buffer_factory.get();
@@ -471,6 +474,26 @@ TEST_F(StreamConsumerTracingTest, SkipsSentEventWhenPipeWriteFails) {
   consumer_->ReadFrame(base::DoNothing());
 
   EXPECT_THAT(StopAndQuery("SELECT name FROM slice"), ElementsAre(Row{"name"}));
+}
+
+// Uses a real Open Screen receiver, which keeps a raw_ptr to its consumer.
+// During session teardown the receiver outlives its consumer, so destroying the
+// consumer must clear that pointer. Otherwise the receiver is destroyed with a
+// dangling pointer, which the dangling pointer checks report.
+TEST_F(StreamConsumerTest, ReceiverOutlivesConsumer) {
+  auto receiver = std::make_unique<openscreen::cast::ReceiverImpl>(
+      environment_, packet_router_, receiver_.config());
+  mojo::ScopedDataPipeProducerHandle producer_handle;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  ASSERT_EQ(mojo::CreateDataPipe(1024, producer_handle, consumer_handle),
+            MOJO_RESULT_OK);
+  auto consumer = std::make_unique<StreamConsumer>(
+      receiver.get(), media::DemuxerStream::Type::VIDEO,
+      std::move(producer_handle), base::DoNothing(), base::DoNothing(),
+      std::make_unique<MockDecoderBufferFactory>());
+
+  consumer.reset();
+  receiver.reset();
 }
 
 }  // namespace

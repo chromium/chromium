@@ -34,7 +34,8 @@ class StreamConsumer final : public openscreen::cast::Receiver::Consumer {
   using FrameReceivedCB =
       base::RepeatingCallback<void(media::mojom::DecoderBufferPtr)>;
 
-  // `receiver` sends frames to this object. It must outlive this object.
+  // `receiver` sends frames to this object. It must outlive this object, which
+  // clears itself from `receiver` when it is destroyed.
   // `stream_type` is the type of the frames that `receiver` sends, and is only
   // used to label trace events.
   // `frame_received_cb` is called on every new frame, after a new frame has
