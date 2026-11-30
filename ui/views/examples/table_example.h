@@ -53,7 +53,6 @@ class VIEWS_EXAMPLES_EXPORT TableExample : public ExampleBase,
   // TableViewObserver:
   void OnSelectionChanged() override;
   void OnDoubleClick() override;
-  void OnMiddleClick() override;
   void OnKeyDown(ui::KeyboardCode virtual_keycode) override;
 
   // ViewObserver:

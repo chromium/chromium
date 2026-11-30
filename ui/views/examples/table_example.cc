@@ -170,8 +170,6 @@ void TableExample::OnDoubleClick() {
   PrintStatus("Double Click: " + SelectedColumnName());
 }
 
-void TableExample::OnMiddleClick() {}
-
 void TableExample::OnKeyDown(ui::KeyboardCode virtual_keycode) {}
 
 void TableExample::OnViewThemeChanged(View* observed_view) {

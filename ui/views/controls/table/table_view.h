@@ -391,7 +391,6 @@ class VIEWS_EXPORT TableView : public View, public ui::TableModelObserver {
 
  private:
   friend class TableViewTestHelper;
-  friend class TaskManagerView;
 
   class HighlightPathGenerator;
   struct GroupSortHelper;
@@ -413,8 +412,6 @@ class VIEWS_EXPORT TableView : public View, public ui::TableModelObserver {
 
   // Sets the model for the table view. `model` must not be null
   void SetModel(ui::TableModel* model);
-
-  void OnPaintImpl(gfx::Canvas* canvas);
 
   // Draws a string with the desired parameters in an efficient way by reusing
   // RenderTexts for each cell.
@@ -463,12 +460,6 @@ class VIEWS_EXPORT TableView : public View, public ui::TableModelObserver {
   // Returns the bounds of the active cell.
   gfx::Rect GetActiveCellBounds() const;
 
-  // Adjusts |bounds| based on where the text should be painted. |bounds| comes
-  // from GetCellBounds() and |visible_column_index| is the corresponding column
-  // (in terms of |visible_columns_|).
-  void AdjustCellBoundsForText(size_t visible_column_index,
-                               gfx::Rect* bounds) const;
-
   // Creates |header_| if necessary.
   void CreateHeaderIfNecessary(ScrollView* scroll_view);
 
@@ -494,10 +485,6 @@ class VIEWS_EXPORT TableView : public View, public ui::TableModelObserver {
 
   // Invokes SchedulePaint() for the selected rows.
   void SchedulePaintForSelection();
-
-  // Invokes SchedulePaintForRect() on the old and new hovered rows.
-  // If either parameter is nullopt, paint is not scheduled for that parameter.
-  void OnHoverChanged(std::optional<size_t> new_hovered_row);
 
   // Returns the TableColumn matching the specified id.
   ui::TableColumn FindColumnByID(int id) const;
@@ -560,14 +547,9 @@ class VIEWS_EXPORT TableView : public View, public ui::TableModelObserver {
       size_t visible_column_index) const;
 
   // Helper functions used in UpdateVirtualAccessibilityChildrenBounds() for
-  // calculating the accessibility bounds for the header and table rows and
-  // cell's.
+  // calculating the accessibility bounds for the header row and cells.
   gfx::Rect CalculateHeaderRowAccessibilityBounds() const;
   gfx::Rect CalculateHeaderCellAccessibilityBounds(
-      const size_t visible_column_index) const;
-  gfx::Rect CalculateTableRowAccessibilityBounds(const size_t row_index) const;
-  gfx::Rect CalculateTableCellAccessibilityBounds(
-      const size_t row_index,
       const size_t visible_column_index) const;
 
   // Schedule a future call UpdateAccessibilityFocus if not already pending.
@@ -624,12 +606,6 @@ class VIEWS_EXPORT TableView : public View, public ui::TableModelObserver {
   // Creates a virtual accessibility view that is used to expose information
   // about this header to assistive software.
   std::unique_ptr<AXVirtualView> CreateHeaderAccessibilityView();
-
-  // Updates the accessibility data for |ax_row| to match the data in the view
-  // at |view_index| in the table. Returns false if row data not changed.
-  bool UpdateVirtualAccessibilityRowData(AXVirtualView* ax_row,
-                                         int view_index,
-                                         int model_index);
 
   // Installs a focus ring on the TableView.
   void InstallFocusRing();

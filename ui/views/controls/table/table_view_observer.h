@@ -21,9 +21,6 @@ class VIEWS_EXPORT TableViewObserver {
   // Optional method invoked when the user double clicks on the table.
   virtual void OnDoubleClick() {}
 
-  // Optional method invoked when the user middle clicks on the table.
-  virtual void OnMiddleClick() {}
-
   // Optional method invoked when the user hits a key with the table in focus.
   virtual void OnKeyDown(ui::KeyboardCode virtual_keycode) {}
 };

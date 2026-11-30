@@ -161,15 +161,13 @@ class TableViewTestHelper {
     // Generate the bounds for the table rows and cells.
     for (size_t row_index = 0; row_index < table_->GetRowCount(); row_index++) {
       auto table_row = std::vector<gfx::Rect>();
-      gfx::Rect table_row_bounds =
-          table_->CalculateTableRowAccessibilityBounds(row_index);
+      gfx::Rect table_row_bounds = table_->GetRowBounds(row_index);
       View::ConvertRectToScreen(table_, &table_row_bounds);
       table_row.push_back(table_row_bounds);
       for (size_t column_index = 0; column_index < visible_col_count();
            column_index++) {
         gfx::Rect table_cell_bounds =
-            table_->CalculateTableCellAccessibilityBounds(row_index,
-                                                          column_index);
+            table_->GetCellBounds(row_index, column_index);
         View::ConvertRectToScreen(table_, &table_cell_bounds);
         table_row.push_back(table_cell_bounds);
       }

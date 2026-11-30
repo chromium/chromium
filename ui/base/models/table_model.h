@@ -130,10 +130,6 @@ struct COMPONENT_EXPORT(UI_BASE) TableColumn {
   int width;
   float percent;
 
-  // The minimum width required for all items in this column
-  // (including the header) to be visible.
-  int min_visible_width;
-
   // Alignment for the content.
   Alignment alignment;
 
