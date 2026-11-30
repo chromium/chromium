@@ -4,7 +4,7 @@ Copyright 2019 The Chromium Authors
 Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- 2021 color palette. -->
     <color name="baseline_error_80">#F2B8B5</color>
     <color name="baseline_error_40">#B3261E</color>
@@ -12,7 +12,7 @@ found in the LICENSE file.
     <color name="baseline_primary_95">#ECF3FE</color>
     <color name="baseline_primary_90">#D3E3FD</color>
     <color name="baseline_primary_80">#A8C7FA</color>
-    <color name="baseline_primary_80_alpha_10" tools:ignore="UnusedResources">#19A8C7FA</color>
+    <color name="baseline_primary_80_alpha_10">#19A8C7FA</color>
     <color name="baseline_primary_80_alpha_20">#33A8C7FA</color>
     <color name="baseline_primary_70">#7CACF8</color>
     <color name="baseline_primary_60">#4C8DF6</color>
@@ -21,7 +21,7 @@ found in the LICENSE file.
     <color name="baseline_primary_40_alpha_6">#0F0B57D0</color>
     <color name="baseline_primary_40_alpha_12">#1F0B57D0</color>
     <color name="baseline_primary_40_alpha_24">#3D0B57D0</color>
-    <color name="baseline_primary_40_alpha_65" tools:ignore="UnusedResources">#6A0B57D0</color>
+    <color name="baseline_primary_40_alpha_65">#6A0B57D0</color>
     <color name="baseline_primary_30">#0842A0</color>
     <color name="baseline_primary_20">#062E6F</color>
     <color name="baseline_primary_20_alpha_38">#61062E6F</color>
@@ -29,12 +29,9 @@ found in the LICENSE file.
     <color name="baseline_neutral_100">@android:color/white</color>
     <color name="baseline_neutral_100_alpha_10">#19FFFFFF</color>
     <color name="baseline_neutral_100_alpha_16">#29FFFFFF</color>
-    <color name="baseline_neutral_100_with_surface_tint_light_alpha_5" tools:ignore="UnusedResources">#F7F9FC</color>
-    <color name="baseline_neutral_100_with_surface_tint_light_alpha_8" tools:ignore="UnusedResources">#F2F5FB</color>
-    <color name="baseline_neutral_100_with_surface_tint_light_alpha_11" tools:ignore="UnusedResources">#EFF3FA</color>
-    <color name="baseline_neutral_100_with_surface_tint_light_alpha_12" tools:ignore="UnusedResources">#EDF2FA</color>
-    <color name="baseline_neutral_100_with_surface_tint_light_alpha_14" tools:ignore="UnusedResources">#EAEFF9</color>
-    <color name="baseline_neutral_100_with_surface_tint_light_alpha_20" tools:ignore="UnusedResources">#E1E9F6</color>
+    <color name="baseline_neutral_100_with_surface_tint_light_alpha_5">#F7F9FC</color>
+    <color name="baseline_neutral_100_with_surface_tint_light_alpha_8">#F2F5FB</color>
+    <color name="baseline_neutral_100_with_surface_tint_light_alpha_12">#EDF2FA</color>
     <color name="baseline_neutral_99">#FDFCFB</color>
     <color name="baseline_neutral_95">#F2F2F2</color>
     <color name="baseline_neutral_90">#E3E3E3</color>
@@ -44,9 +41,8 @@ found in the LICENSE file.
     <color name="baseline_neutral_90_alpha_38">#61E3E3E3</color>
     <color name="baseline_neutral_80">#C7C7C7</color>
     <color name="baseline_neutral_70">#ABABAB</color>
-    <color name="baseline_neutral_70_alpha_38">#61ABABAB</color>
-    <color name="baseline_neutral_60" tools:ignore="UnusedResources">#8F8F8F</color>
-    <color name="baseline_neutral_50" tools:ignore="UnusedResources">#757575</color>
+    <color name="baseline_neutral_60">#8F8F8F</color>
+    <color name="baseline_neutral_50">#757575</color>
     <color name="baseline_neutral_40">#5E5E5E</color>
     <color name="baseline_neutral_30">#474747</color>
     <color name="baseline_neutral_20">#303030</color>
@@ -56,15 +52,10 @@ found in the LICENSE file.
     <color name="baseline_neutral_10_alpha_12">#1E1F1F1F</color>
     <color name="baseline_neutral_10_alpha_38">#611F1F1F</color>
     <color name="baseline_neutral_10_alpha_60">#991F1F1F</color>
-    <color name="baseline_neutral_10_with_neutral_90_alpha_38">#696969</color>
-    <color name="baseline_neutral_10_with_surface_tint_dark_alpha_5" tools:ignore="UnusedResources">#28282A</color>
-    <color name="baseline_neutral_10_with_surface_tint_dark_alpha_8" tools:ignore="UnusedResources">#2D2E31</color>
-    <color name="baseline_neutral_10_with_surface_tint_dark_alpha_11" tools:ignore="UnusedResources">#313336</color>
-    <color name="baseline_neutral_10_with_surface_tint_dark_alpha_12" tools:ignore="UnusedResources">#333539</color>
-    <color name="baseline_neutral_10_with_surface_tint_dark_alpha_14" tools:ignore="UnusedResources">#37393D</color>
-    <color name="baseline_neutral_10_with_surface_tint_dark_alpha_20" tools:ignore="UnusedResources">#42454B</color>
-    <color name="baseline_neutral_10_with_neutral_0_alpha_30">#161616</color>
-    <color name="baseline_neutral_10_with_neutral_0_alpha_30_with_neutral_variant_60_alpha_15">#282828</color>
+    <color name="baseline_neutral_10_with_surface_tint_dark_alpha_5">#28282A</color>
+    <color name="baseline_neutral_10_with_surface_tint_dark_alpha_8">#2D2E31</color>
+    <color name="baseline_neutral_10_with_surface_tint_dark_alpha_11">#313336</color>
+    <color name="baseline_neutral_10_with_surface_tint_dark_alpha_14">#37393D</color>
     <color name="baseline_neutral_0">@android:color/black</color>
     <color name="baseline_neutral_0_alpha_10">#19000000</color>
     <color name="baseline_neutral_variant_90">#E1E3E1</color>
@@ -77,12 +68,8 @@ found in the LICENSE file.
     <color name="baseline_neutral_variant_30_alpha_20">#33444746</color>
     <color name="baseline_secondary_95">#DFF3FF</color>
     <color name="baseline_secondary_90">#C2E7FF</color>
-    <color name="baseline_secondary_90_with_neutral_10_alpha_8">#B3D7EF</color>
-    <color name="baseline_secondary_90_with_neutral_10_alpha_24">#94B7CF</color>
     <color name="baseline_secondary_80">#7FCFFF</color>
     <color name="baseline_secondary_70">#5AB3F0</color>
-    <color name="baseline_secondary_70_with_neutral_90_alpha_8">#53A7E1</color>
-    <color name="baseline_secondary_70_with_neutral_90_alpha_24">#448FC4</color>
     <color name="baseline_secondary_60">#3998D3</color>
     <color name="baseline_secondary_50">#047DB7</color>
     <color name="baseline_secondary_40">#00639B</color>
@@ -90,7 +77,6 @@ found in the LICENSE file.
     <color name="baseline_secondary_30">#004A77</color>
     <color name="baseline_secondary_25">#003F66</color>
     <color name="baseline_secondary_20">#003355</color>
-    <color name="baseline_secondary_10">#001D35</color>
     <color name="baseline_tertiary_90">#C4EED0</color>
     <color name="baseline_tertiary_80">#6DD58C</color>
     <color name="baseline_tertiary_40">#146C2E</color>
@@ -132,30 +118,30 @@ found in the LICENSE file.
     <color name="black_alpha_5">#0D000000</color>
     <color name="black_alpha_10">@color/baseline_neutral_0_alpha_10</color>
     <color name="black_alpha_11">#1D000000</color>
-    <color name="black_alpha_38" tools:ignore="UnusedResources">#61000000</color>
-    <color name="black_alpha_65" tools:ignore="UnusedResources">#A6000000</color>
+    <color name="black_alpha_38">#61000000</color>
+    <color name="black_alpha_65">#A6000000</color>
     <color name="white_alpha_5">#0DFFFFFF</color>
     <color name="white_alpha_6">#0FFFFFFF</color>
-    <color name="white_alpha_8" tools:ignore="UnusedResources">#14FFFFFF</color>
-    <color name="white_alpha_12" tools:ignore="UnusedResources">#1FFFFFFF</color>
-    <color name="white_alpha_20" tools:ignore="UnusedResources">#33FFFFFF</color>
-    <color name="white_alpha_24" tools:ignore="UnusedResources">#3DFFFFFF</color>
-    <color name="white_alpha_32" tools:ignore="UnusedResources">#51FFFFFF</color>
-    <color name="white_alpha_38" tools:ignore="UnusedResources">#61FFFFFF</color>
+    <color name="white_alpha_8">#14FFFFFF</color>
+    <color name="white_alpha_12">#1FFFFFFF</color>
+    <color name="white_alpha_20">#33FFFFFF</color>
+    <color name="white_alpha_24">#3DFFFFFF</color>
+    <color name="white_alpha_32">#51FFFFFF</color>
+    <color name="white_alpha_38">#61FFFFFF</color>
     <color name="white_alpha_50">#80FFFFFF</color>
     <color name="white_alpha_60">#99FFFFFF</color>
     <color name="white_alpha_70">#B3FFFFFF</color>
     <color name="modern_yellow_300">#FDD663</color>
     <color name="modern_yellow_500">#FBBC04</color>
-    <color name="google_blue_grey_500" tools:ignore="UnusedResources">#607D8B</color>
+    <color name="google_blue_grey_500">#607D8B</color>
     <color name="google_logo_blue">#4285F4</color>
     <color name="google_logo_red">#EA4335</color>
     <color name="google_logo_yellow">#FBBC05</color>
     <color name="google_logo_green">#34A853</color>
 
     <!-- Only use for older versions of Android mimics UI. -->
-    <color name="google_blue_grey_900" tools:ignore="UnusedResources">#263238</color>
-    <color name="google_blue_50" tools:ignore="UnusedResources">#E3F2FD</color>
+    <color name="google_blue_grey_900">#263238</color>
+    <color name="google_blue_50">#E3F2FD</color>
 
     <!-- GM3 dynamic colors that point to the baseline palette for below Android S.-->
     <color name="material_primary_95">@color/baseline_primary_95</color>
@@ -168,13 +154,13 @@ found in the LICENSE file.
     <color name="material_primary_30">@color/baseline_primary_30</color>
     <color name="material_primary_20">@color/baseline_primary_20</color>
     <color name="material_primary_10">@color/baseline_primary_10</color>
-    <color name="material_secondary_90" tools:ignore="UnusedResources">@color/baseline_secondary_90</color>
+    <color name="material_secondary_90">@color/baseline_secondary_90</color>
     <color name="material_secondary_80">@color/baseline_secondary_80</color>
     <color name="material_secondary_70">@color/baseline_secondary_70</color>
     <color name="material_secondary_60">@color/baseline_secondary_60</color>
     <color name="material_secondary_50">@color/baseline_secondary_50</color>
     <color name="material_secondary_40">@color/baseline_secondary_40</color>
-    <color name="material_secondary_30" tools:ignore="UnusedResources">@color/baseline_secondary_30</color>
+    <color name="material_secondary_30">@color/baseline_secondary_30</color>
     <color name="material_secondary_20">@color/baseline_secondary_20</color>
     <color name="material_tertiary_90">@color/baseline_tertiary_90</color>
     <color name="material_tertiary_80">@color/baseline_tertiary_80</color>

@@ -4,7 +4,7 @@ Copyright 2019 The Chromium Authors
 Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- Semantic color references that don't change on night mode. -->
     <!-- Common icon colors for drawables. -->
     <!-- Same as ?attr/colorOnSurface. -->
@@ -18,16 +18,10 @@ found in the LICENSE file.
     <color name="default_icon_color_blue_light">@color/baseline_primary_80</color>
     <!-- Same as ?attr/colorOnSurface. -->
     <color name="default_icon_color_disabled_dark">@color/baseline_neutral_10_alpha_38</color>
-    <color name="default_icon_color_disabled_light">@color/baseline_neutral_90_alpha_38</color>
     <!-- Same as ?attr/colorOnSurfaceInverse -->
-    <color name="default_icon_color_inverse_light">@color/baseline_neutral_95</color>
     <color name="default_icon_color_inverse_dark">@color/baseline_neutral_20</color>
     <!-- Same as ?attr/colorOnPrimary. -->
-    <color name="default_icon_color_on_accent1_light">@color/baseline_primary_100</color>
     <color name="default_icon_color_on_accent1_dark">@color/baseline_primary_20</color>
-    <!-- Same as ?attr/colorOnPrimaryContainer. -->
-    <color name="default_icon_color_on_accent1_container_light">@color/baseline_primary_30</color>
-    <color name="default_icon_color_on_accent1_container_dark">@color/baseline_primary_90</color>
 
     <!-- Common text colors -->
     <!-- Same as ?attr/colorOnSurface. -->
@@ -66,22 +60,14 @@ found in the LICENSE file.
     <color name="default_bg_color_dark">@color/gm3_baseline_surface_dark</color>
     <color name="default_bg_color_secondary_light">@color/baseline_neutral_100_with_surface_tint_light_alpha_5</color>
     <color name="default_bg_color_secondary_dark">@color/baseline_neutral_10_with_surface_tint_dark_alpha_5</color>
-    <color name="default_bg_color_light_elev_1_baseline" tools:ignore="UnusedResources">@color/baseline_neutral_100_with_surface_tint_light_alpha_5</color>
-    <color name="default_bg_color_light_elev_2_baseline" tools:ignore="UnusedResources">@color/baseline_neutral_100_with_surface_tint_light_alpha_8</color>
-    <color name="default_bg_color_light_elev_3_baseline" tools:ignore="UnusedResources">@color/baseline_neutral_100_with_surface_tint_light_alpha_11</color>
-    <color name="default_bg_color_light_elev_4_baseline" tools:ignore="UnusedResources">@color/baseline_neutral_100_with_surface_tint_light_alpha_12</color>
-    <color name="default_bg_color_light_elev_5_baseline" tools:ignore="UnusedResources">@color/baseline_neutral_100_with_surface_tint_light_alpha_14</color>
-    <color name="default_bg_color_light_elev_6_baseline" tools:ignore="UnusedResources">@color/baseline_neutral_100_with_surface_tint_light_alpha_20</color>
+    <color name="default_bg_color_light_elev_2_baseline">@color/baseline_neutral_100_with_surface_tint_light_alpha_8</color>
+    <color name="default_bg_color_light_elev_4_baseline">@color/baseline_neutral_100_with_surface_tint_light_alpha_12</color>
     <color name="legacy_bg_color_light_elev_1">@color/modern_white</color>
-    <color name="legacy_bg_color_light_elev_4">@color/modern_white</color>
-    <color name="default_bg_color_dark_elev_1_baseline" tools:ignore="UnusedResources">@color/baseline_neutral_10_with_surface_tint_dark_alpha_5</color>
-    <color name="default_bg_color_dark_elev_2_baseline" tools:ignore="UnusedResources">@color/baseline_neutral_10_with_surface_tint_dark_alpha_8</color>
-    <color name="default_bg_color_dark_elev_3_baseline" tools:ignore="UnusedResources">@color/baseline_neutral_10_with_surface_tint_dark_alpha_11</color>
-    <color name="default_bg_color_dark_elev_4_baseline" tools:ignore="UnusedResources">@color/baseline_neutral_10_with_surface_tint_dark_alpha_12</color>
-    <color name="default_bg_color_dark_elev_5_baseline" tools:ignore="UnusedResources">@color/baseline_neutral_10_with_surface_tint_dark_alpha_14</color>
-    <color name="default_bg_color_dark_elev_6_baseline" tools:ignore="UnusedResources">@color/baseline_neutral_10_with_surface_tint_dark_alpha_20</color>
+    <color name="default_bg_color_dark_elev_1_baseline">@color/baseline_neutral_10_with_surface_tint_dark_alpha_5</color>
+    <color name="default_bg_color_dark_elev_2_baseline">@color/baseline_neutral_10_with_surface_tint_dark_alpha_8</color>
+    <color name="default_bg_color_dark_elev_3_baseline">@color/baseline_neutral_10_with_surface_tint_dark_alpha_11</color>
+    <color name="default_bg_color_dark_elev_5_baseline">@color/baseline_neutral_10_with_surface_tint_dark_alpha_14</color>
     <color name="legacy_bg_color_dark_elev_1">@color/baseline_neutral_10_with_surface_tint_dark_alpha_5</color>
-    <color name="legacy_bg_color_dark_elev_4">@color/baseline_neutral_10_with_surface_tint_dark_alpha_12</color>
 
     <!-- Same as ?attr/colorOutline. -->
     <color name="hairline_stroke_color_light">@color/baseline_neutral_variant_60</color>
@@ -97,15 +83,14 @@ found in the LICENSE file.
 
     <!-- Colors used for Widgets (checkboxes, switches, buttons, etc)-->
     <!-- Same as ?attr/colorPrimary. -->
-    <color name="default_control_color_active_light" tools:ignore="UnusedResources">@color/baseline_primary_40</color>
-    <color name="default_control_color_active_dark" tools:ignore="UnusedResources">@color/baseline_primary_80</color>
+    <color name="default_control_color_active_light">@color/baseline_primary_40</color>
+    <color name="default_control_color_active_dark">@color/baseline_primary_80</color>
     <!-- Same as ?attr/colorOnSurfaceVariant. -->
-    <color name="default_control_color_normal_light" tools:ignore="UnusedResources">@color/baseline_neutral_variant_30</color>
-    <color name="default_control_color_normal_dark" tools:ignore="UnusedResources">@color/baseline_neutral_variant_80</color>
+    <color name="default_control_color_normal_light">@color/baseline_neutral_variant_30</color>
     <!-- TODO(https://crbug/1216642): Rework to route through
          ?attr/colorOnSurface with alpha. -->
-    <color name="default_control_color_highlight_light" tools:ignore="UnusedResources">@color/baseline_neutral_10_alpha_10</color>
-    <color name="default_control_color_highlight_dark" tools:ignore="UnusedResources">@color/baseline_neutral_90_alpha_10</color>
+    <color name="default_control_color_highlight_light">@color/baseline_neutral_10_alpha_10</color>
+    <color name="default_control_color_highlight_dark">@color/baseline_neutral_90_alpha_10</color>
 
     <!--  Filled Button  -->
     <color name="filled_button_bg_color_dark">@color/baseline_primary_40</color>
@@ -125,18 +110,12 @@ found in the LICENSE file.
     <color name="image_loading_color_light">@color/white_alpha_12</color>
 
     <!-- Incognito icon colors -->
-    <color name="incognito_icon_filled_bg_color_dark">@color/baseline_neutral_20</color>
-    <color name="incognito_icon_filled_bg_color_light">@color/baseline_neutral_70</color>
-    <color name="ntp_incognito_icon_color" tools:ignore="UnusedResources">@color/baseline_neutral_95</color>
+    <color name="ntp_incognito_icon_color">@color/baseline_neutral_95</color>
     <color name="tab_strip_favicon_bg_incognito">@color/gm3_baseline_surface_container_highest_dark</color>
     <color name="tab_strip_bg_incognito">@color/gm3_baseline_surface_container_high_dark</color>
     <color name="tab_strip_tablet_bg_incognito">@color/gm3_baseline_surface_container_highest_dark</color>
     <color name="tab_strip_tablet_divider_bg_incognito">@color/baseline_neutral_variant_30</color>
     <color name="tab_strip_tablet_bg_unfocused_incognito">@color/gm3_baseline_surface_container_low_dark</color>
-
-    <!-- Illustration -->
-    <color name="promo_illustration_bg_color_light">@color/baseline_neutral_90_alpha_38</color>
-    <color name="promo_illustration_bg_color_dark">@color/baseline_neutral_20_alpha_38</color>
 
     <!-- Toolbar -->
     <color name="toolbar_background_incognito">@color/gm3_baseline_surface_dark</color>
@@ -173,7 +152,4 @@ found in the LICENSE file.
     <color name="address_bar_preference_header_background_dark">@color/material_primary_20</color>
     <color name="address_bar_preference_header_primary_light">@color/material_primary_40</color>
     <color name="address_bar_preference_header_primary_dark">@color/material_primary_80</color>
-
-    <!-- GM3 Baseline colors -->
-    <color name="gm3_baseline_outline_variant_dark">@color/baseline_neutral_30</color>
 </resources>

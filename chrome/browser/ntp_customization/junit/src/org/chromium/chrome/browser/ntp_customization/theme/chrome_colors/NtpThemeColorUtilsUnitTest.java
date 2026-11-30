@@ -96,7 +96,7 @@ public class NtpThemeColorUtilsUnitTest {
     @Test
     public void testInitColorsListAndFindPrimaryColorIndex_customPrimaryColorWithBackgroundColor() {
         @ColorInt int primaryColor = ContextCompat.getColor(mContext, R.color.default_red);
-        @ColorInt int backgroundColor = ContextCompat.getColor(mContext, R.color.green_50);
+        @ColorInt int backgroundColor = Color.GREEN;
         NtpCustomizationUtils.setBackgroundColorToSharedPreference(backgroundColor);
 
         verifyInitColorsListAndFindPrimaryColorIndexReturnCorrectIndex(
@@ -240,7 +240,7 @@ public class NtpThemeColorUtilsUnitTest {
 
         @ColorInt
         int primaryColor = ContextCompat.getColor(mContext, R.color.ntp_color_aqua_primary);
-        @ColorInt int backgroundColor = ContextCompat.getColor(mContext, R.color.green_50);
+        @ColorInt int backgroundColor = Color.GREEN;
         NtpThemeColorFromHexInfo anotherHexColorInfo =
                 new NtpThemeColorFromHexInfo(mContext, backgroundColor, primaryColor);
         assertEquals(
@@ -278,7 +278,7 @@ public class NtpThemeColorUtilsUnitTest {
                 expectedColor,
                 NtpThemeColorUtils.getBackgroundColorFromNtpBackgroundData(mContext, dataColor));
 
-        @ColorInt int backgroundColor = ContextCompat.getColor(mContext, R.color.green_50);
+        @ColorInt int backgroundColor = Color.GREEN;
         NtpThemeColorFromHexInfo customInfo =
                 new NtpThemeColorFromHexInfo(mContext, backgroundColor, Color.TRANSPARENT);
         NtpBackgroundDataCustomizedColor dataCustomizedColor =

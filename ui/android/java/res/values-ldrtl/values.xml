@@ -5,10 +5,9 @@ Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
 
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!--  Expand more  -->
-    <integer name="expand_more_horizontal_rotation_degree"
-        tools:ignore="UnusedResources">90</integer>
+    <integer name="expand_more_horizontal_rotation_degree">90</integer>
 
     <!-- Menu Animation Constants -->
     <item type="fraction" format="fraction" name="menu_animation_pivot_x">5%</item>

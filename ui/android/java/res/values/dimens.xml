@@ -16,16 +16,15 @@ found in the LICENSE file.
 
     <dimen name="text_size_large_desktop">14sp</dimen>
 
-    <dimen name="headline_size_leading" tools:ignore="UnusedResources">28sp</dimen>
-    <dimen name="headline_size_large_leading"
-        tools:ignore="UnusedResources">40sp</dimen>
-    <dimen name="headline2_size_leading" tools:ignore="UnusedResources">24sp</dimen>
-    <dimen name="text_size_large_leading" tools:ignore="UnusedResources">24sp</dimen>
-    <dimen name="text_size_medium_leading" tools:ignore="UnusedResources">20sp</dimen>
-    <dimen name="text_size_small_leading" tools:ignore="UnusedResources">16sp</dimen>
-    <dimen name="text_size_xsmall_leading" tools:ignore="UnusedResources">13sp</dimen>
+    <dimen name="headline_size_leading">28sp</dimen>
+    <dimen name="headline_size_large_leading">40sp</dimen>
+    <dimen name="headline2_size_leading">24sp</dimen>
+    <dimen name="text_size_large_leading">24sp</dimen>
+    <dimen name="text_size_medium_leading">20sp</dimen>
+    <dimen name="text_size_small_leading">16sp</dimen>
+    <dimen name="text_size_xsmall_leading">13sp</dimen>
 
-    <dimen name="text_size_large_leading_desktop" tools:ignore="UnusedResources">20sp</dimen>
+    <dimen name="text_size_large_leading_desktop">20sp</dimen>
 
     <!-- Common alpha values -->
     <item name="default_enabled_alpha" format="float" type="dimen">1.0</item>
@@ -34,9 +33,6 @@ found in the LICENSE file.
     <item name="default_focused_hovered_alpha" format="float" type="dimen">0.06</item>
     <item name="default_focused_alpha" format="float" type="dimen">0.06</item>
     <item name="default_hovered_alpha" format="float" type="dimen">0.04</item>
-    <item name="default_icon_pressed_alpha" format="float" type="dimen" tools:ignore="UnusedResources">
-        0.50
-    </item>
 
     <!-- Border styles -->
     <dimen name="dashed_border_dash_width">6dp</dimen>
@@ -51,10 +47,6 @@ found in the LICENSE file.
     <dimen name="button_min_width">88dp</dimen>
     <dimen name="button_bg_vertical_inset">4dp</dimen>
     <dimen name="button_outlined_border_width">1dp</dimen>
-
-    <!-- Menu footer chip measures -->
-    <!-- ( listPreferredItemHeightSmall(40dp) - text size(12sp) - top and bottom padding(12dp) ) / 2 -->
-    <dimen name="menu_footer_chip_end_padding">8dp</dimen>
 
     <!-- Custom menu -->
     <dimen name="menu_negative_software_vertical_offset">0dp</dimen>
@@ -114,7 +106,6 @@ found in the LICENSE file.
     <dimen name="list_menu_item_shortcut_padding_start">40dp</dimen>
     <dimen name="list_menu_item_horizontal_padding">16dp</dimen>
     <dimen name="list_menu_elevation">3dp</dimen>
-    <dimen name="list_menu_item_min_height">48dp</dimen>
     <dimen name="list_menu_item_min_height_large">56dp</dimen>
 
     <dimen name="list_menu_item_icon_size_desktop">20dp</dimen>

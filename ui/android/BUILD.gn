@@ -286,7 +286,6 @@ android_resources("ui_java_resources") {
     "java/res/drawable/dialog_bg_baseline.xml",
     "java/res/drawable/drag_shadow_background.xml",
     "java/res/drawable/focused_outline_overlay_corners_16dp.xml",
-    "java/res/drawable/ic_apps_blue_24dp.xml",
     "java/res/drawable/ic_arrow_back_24dp.xml",
     "java/res/drawable/ic_delete_fill_24dp.xml",
     "java/res/drawable/ic_expand_less_black_24dp.xml",

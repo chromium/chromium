@@ -164,7 +164,7 @@ public class BrowserUiListMenuUnitTest {
                 () -> {}, ListMenuUtils.createHierarchicalMenuController(mActivity));
         mView = mBasicListMenu.getContentView();
         int itemHeight =
-                mActivity.getResources().getDimensionPixelSize(R.dimen.list_menu_item_min_height);
+                mActivity.getResources().getDimensionPixelSize(R.dimen.min_touch_target_size);
         View contentView = mBasicListMenu.getContentView();
         int verticalPadding = contentView.getPaddingTop() + contentView.getPaddingBottom();
         // Make the activity size be large arbitrary values.

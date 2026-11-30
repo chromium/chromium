@@ -5,7 +5,7 @@ Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
 
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+<resources>
    <!--
      The 'ui_' resource name prefix is to avoid clashing with a downstream duplicate
      resource with the same name. See crbug.com/1129255
