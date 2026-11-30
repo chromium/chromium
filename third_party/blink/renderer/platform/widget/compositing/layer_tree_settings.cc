@@ -44,19 +44,6 @@ namespace blink {
 
 namespace {
 
-// When enabled, scrollbar fade animations' delay and duration are scaled
-// according to `kFadeDelayScalingFactor` and `kFadeDurationScalingFactor`
-// below, respectively. For more context, please see https://crbug.com/1245964.
-BASE_FEATURE(kScaleScrollbarAnimationTiming, base::FEATURE_DISABLED_BY_DEFAULT);
-
-constexpr base::FeatureParam<double> kFadeDelayScalingFactor{
-    &kScaleScrollbarAnimationTiming, "fade_delay_scaling_factor",
-    /*default_value=*/1.0};
-
-constexpr base::FeatureParam<double> kFadeDurationScalingFactor{
-    &kScaleScrollbarAnimationTiming, "fade_duration_scaling_factor",
-    /*default_value=*/1.0};
-
 bool ShouldUseDesktopOverlayScrollbars() {
 #if BUILDFLAG(IS_ANDROID)
   return base::CommandLine::ForCurrentProcess()->HasSwitch(
@@ -78,11 +65,6 @@ void InitializeScrollbarFadeAndDelay(cc::LayerTreeSettings& settings) {
     settings.idle_thickness_scale = ui::kOverlayScrollbarIdleThicknessScale;
     settings.scrollbar_fade_delay = ui::GetOverlayScrollbarFadeDelay();
     settings.scrollbar_fade_duration = ui::GetOverlayScrollbarFadeDuration();
-  }
-
-  if (base::FeatureList::IsEnabled(kScaleScrollbarAnimationTiming)) {
-    settings.scrollbar_fade_delay *= kFadeDelayScalingFactor.Get();
-    settings.scrollbar_fade_duration *= kFadeDurationScalingFactor.Get();
   }
 }
 
