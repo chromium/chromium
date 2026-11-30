@@ -17,7 +17,7 @@ The following code will create a repeating cross-fading animation shown below.
 
 ![animation_step1](images/animation_builder1.png)  ![animation_step2](images/animation_builder1.png)  ![animation_step3](images/animation_builder1.png)
 
-You can see this animation by running `views_examples` on Windows or Linux:
+You can see this animation by running `views_examples`:
 
 ``` shell
 $ autoninja -C out\Default views_examples

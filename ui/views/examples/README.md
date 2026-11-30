@@ -9,7 +9,11 @@ styles. The latter has extra support for `web_view` as well.
 ```
 $ autoninja -C out/Default views_examples
 
+# Linux / Windows
 $ out/Default/views_examples
+
+# macOS
+$ out/Default/Views\ Examples.app/Contents/MacOS/Views\ Examples
 ```
 
 `views_examples_with_content`
@@ -20,7 +24,7 @@ $ out/Default/views_examples_with_content
 ```
 
 **Note: Both programs are available on all desktop platforms which support Views
-toolkit, except `views_examples` is unavailable on Mac.**
+toolkit.**
 
 ### Optional args
 *To run programs but only with specific examples enabled:*
