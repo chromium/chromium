@@ -6,6 +6,7 @@
 
 #import <UIKit/UIKit.h>
 
+#import "ios/chrome/browser/autofill/payments/ui/credit_card_suggestion_bottom_sheet_constants.h"
 #import "ios/chrome/browser/autofill/payments/ui/credit_card_suggestion_bottom_sheet_handler.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "testing/gtest_mac.h"
@@ -65,6 +66,18 @@ TEST_F(CreditCardSuggestionBottomSheetViewControllerTest,
       l10n_util::GetNSStringF(IDS_IOS_PAYMENT_BOTTOM_SHEET_SUBTITLE,
                               kExpectedLtrWrappedHostWithoutTrivialSubdomain);
   EXPECT_NSEQ(expected_subtitle, view_controller_.subtitleString);
+}
+
+// Test that the view has the expected accessibility identifier.
+TEST_F(CreditCardSuggestionBottomSheetViewControllerTest,
+       ViewHasAccessibilityIdentifier) {
+  view_controller_ = [[CreditCardSuggestionBottomSheetViewController alloc]
+      initWithHandler:handler_
+                  URL:GURL(kUrlWithTrivialSubdomain)];
+  [view_controller_ loadViewIfNeeded];
+
+  EXPECT_NSEQ(kCreditCardSuggestionBottomSheetAccessibilityIdentifier,
+              view_controller_.view.accessibilityIdentifier);
 }
 
 }  // namespace

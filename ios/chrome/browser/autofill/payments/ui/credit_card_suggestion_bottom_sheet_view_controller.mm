@@ -13,6 +13,7 @@
 #import "components/autofill/core/common/autofill_payments_features.h"
 #import "components/grit/components_scaled_resources.h"
 #import "ios/chrome/browser/autofill/model/credit_card/credit_card_data.h"
+#import "ios/chrome/browser/autofill/payments/ui/credit_card_suggestion_bottom_sheet_constants.h"
 #import "ios/chrome/browser/autofill/payments/ui/credit_card_suggestion_bottom_sheet_delegate.h"
 #import "ios/chrome/browser/autofill/payments/ui/credit_card_suggestion_bottom_sheet_handler.h"
 #import "ios/chrome/browser/shared/ui/bottom_sheet/bottom_sheet_util.h"
@@ -119,6 +120,9 @@ CGFloat const kTitleLogoHeight = 32;
       SymbolWithPointSize(SymbolKeyboard, kSymbolActionPointSize);
 
   [super viewDidLoad];
+
+  self.view.accessibilityIdentifier =
+      kCreditCardSuggestionBottomSheetAccessibilityIdentifier;
 
   [self adjustTransactionsButtonHorizontalConstraints];
 

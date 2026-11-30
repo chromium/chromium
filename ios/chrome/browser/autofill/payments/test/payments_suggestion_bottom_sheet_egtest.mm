@@ -20,6 +20,7 @@
 #import "ios/chrome/browser/autofill/manual_fill/test/manual_fill_matchers.h"
 #import "ios/chrome/browser/autofill/model/features.h"
 #import "ios/chrome/browser/autofill/payments/coordinator/payments_suggestion_bottom_sheet_exit_reason.h"
+#import "ios/chrome/browser/autofill/payments/ui/credit_card_suggestion_bottom_sheet_constants.h"
 #import "ios/chrome/browser/autofill/test/autofill_app_interface.h"
 #import "ios/chrome/browser/autofill/ui_bundled/autofill_ui_constants.h"
 #import "ios/chrome/browser/device_reauth/test/reauthentication_app_interface.h"
@@ -156,6 +157,19 @@ id<GREYMatcher> ContinueButton() {
 id<GREYMatcher> UseKeyboardButton() {
   return chrome_test_util::ButtonWithAccessibilityLabelId(
       IDS_IOS_PAYMENT_BOTTOM_SHEET_USE_KEYBOARD);
+}
+
+// Matcher for the payments bottom sheet.
+id<GREYMatcher> PaymentsBottomSheet() {
+  return grey_accessibilityID(
+      kCreditCardSuggestionBottomSheetAccessibilityIdentifier);
+}
+
+// Dismisses the payments bottom sheet by tapping outside of it.
+void DismissPaymentsBottomSheetByTappingOutside() {
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:PaymentsBottomSheet()];
+  [ChromeEarlGreyUI tapOutsideElementWithMatcher:PaymentsBottomSheet()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:PaymentsBottomSheet()];
 }
 
 // Matcher for the toolbar's done button.
@@ -633,8 +647,7 @@ void CheckAutofillSuggestionAcceptedIndexMetricsCount(
       performAction:chrome_test_util::TapWebElementWithId(kFormCardName)];
 
   // Dismiss the bottom sheet by tapping outside.
-  [[EarlGrey selectElementWithMatcher:grey_keyWindow()]
-      performAction:grey_tap()];
+  DismissPaymentsBottomSheetByTappingOutside();
 
   [ChromeEarlGrey waitForKeyboardToAppear];
 }
@@ -668,8 +681,7 @@ void CheckAutofillSuggestionAcceptedIndexMetricsCount(
       assertWithMatcher:grey_sufficientlyVisible()];
 
   // Dismiss the bottom sheet by tapping outside.
-  [[EarlGrey selectElementWithMatcher:grey_keyWindow()]
-      performAction:grey_tap()];
+  DismissPaymentsBottomSheetByTappingOutside();
 }
 
 // Tests that the payment sheet doesn't spam after filling from the KA on an
