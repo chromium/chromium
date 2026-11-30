@@ -371,6 +371,8 @@ if (build_with_model_execution) {
   source_set("manifest_broker") {
     public_deps = [ ":manifest_provider" ]
     sources = [
+      "model_execution/manifest_broker/asset_ledger.cc",
+      "model_execution/manifest_broker/asset_ledger.h",
       "model_execution/manifest_broker/asset_priorities.cc",
       "model_execution/manifest_broker/asset_priorities.h",
       "model_execution/manifest_broker/disk_space_status.cc",
