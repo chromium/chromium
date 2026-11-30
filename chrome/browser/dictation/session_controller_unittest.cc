@@ -6,7 +6,9 @@
 
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
@@ -17,13 +19,16 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/app/chrome_command_ids.h"
+#include "chrome/browser/dictation/callback_target.h"
 #include "chrome/browser/dictation/dom_target.h"
 #include "chrome/browser/dictation/features.h"
 #include "chrome/browser/dictation/metrics.h"
+#include "chrome/browser/dictation/noop_session_ui.h"
 #include "chrome/browser/dictation/test_util.h"
 #include "chrome/browser/ui/accelerator_table.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/input/native_web_keyboard_event.h"
+#include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/editable_level.h"
 #include "content/public/browser/focused_node_details.h"
 #include "content/public/browser/global_dom_node_id.h"
@@ -1593,6 +1598,140 @@ TEST_F(DictationSessionControllerTest,
   // not call `DetachTarget()` a second time on already-detached providers.
   controller_.reset();
   EXPECT_TRUE(target_destroyed);
+}
+
+TEST_F(DictationSessionControllerTest,
+       CallbackTargetDoesNotObserveWebContentsInputOrEnterKey) {
+  SimulateElementInFrameFocused(main_rfh());
+
+  controller_->StartDictationStream(
+      std::make_unique<CallbackTarget>(/*host_tab=*/nullptr, std::nullopt,
+                                       base::DoNothing(), base::NullCallback()),
+      DictationStreamStartTrigger::kSessionStart, base::TimeTicks::Now());
+  ASSERT_EQ(controller_->GetState(), SessionState::kStreamInitializing);
+
+  // Enter must not end the stream or be suppressed for non-DOM targets.
+  {
+    content::RenderWidgetHost* rwh = main_rfh()->GetRenderWidgetHost();
+    ScopedMockInputEventObserver input_observer(rwh);
+    EXPECT_CALL(input_observer, OnInputEvent(_, _, _)).Times(3);
+    ForwardEnterKeyPress(rwh, blink::WebInputEvent::kNoModifiers);
+  }
+  EXPECT_EQ(controller_->GetState(), SessionState::kStreamInitializing);
+  EXPECT_NE(controller_->attached_stream_provider(), nullptr);
+
+  // Destroying the page WebContents does not invalidate a CallbackTarget.
+  EXPECT_CALL(mock_delegate_, EndSession()).Times(0);
+  DeleteContents();
+  WaitForPostedTasks();
+  EXPECT_EQ(controller_->GetState(), SessionState::kStreamInitializing);
+}
+
+TEST_F(DictationSessionControllerTest, CustomTargetClearsLastUsedTargetId) {
+  controller_->StartDictationStream(
+      MakeDomTarget(TargetDetails(MockTargetInMainFrame(1))),
+      DictationStreamStartTrigger::kSessionStart, base::TimeTicks::Now());
+  ASSERT_TRUE(controller_->last_used_target_id().has_value());
+  controller_->EndDictationStream(DictationStreamEndTrigger::kTest);
+
+  auto mock_stream_provider =
+      std::make_unique<testing::NiceMock<MockStreamProvider>>();
+  MockStreamProvider* stream_provider_ptr = mock_stream_provider.get();
+  EXPECT_CALL(mock_delegate_, CreateStreamProvider(_))
+      .WillOnce(Return(std::move(mock_stream_provider)));
+  EXPECT_CALL(*stream_provider_ptr, BindToTargetAndConnect(_)).Times(1);
+
+  controller_->StartDictationStream(
+      std::make_unique<CallbackTarget>(/*host_tab=*/nullptr, std::nullopt,
+                                       base::DoNothing(), base::NullCallback()),
+      DictationStreamStartTrigger::kSessionStart, base::TimeTicks::Now());
+  EXPECT_EQ(controller_->GetState(), SessionState::kStreamInitializing);
+  EXPECT_EQ(controller_->last_used_target_id(), std::nullopt);
+}
+
+TEST_F(DictationSessionControllerTest,
+       ZeroAutoSessionEndDelayEndsImmediatelyOnComplete) {
+  class ZeroDelaySessionUi final : public SessionUi {
+   public:
+    void OnError(StreamType stream_type, StreamErrorReason reason) override {}
+    void OnStopped() override {}
+    void UpdateAudioLevel(float audio_level) override {}
+    void OnStartedStream(content::GlobalDOMNodeId target_id) override {}
+    bool ShouldShowTabIndicator() const override { return false; }
+    bool ShouldRegisterGlobalHotkey() const override { return false; }
+    base::TimeDelta GetAutoSessionEndDelay() const override {
+      return base::TimeDelta();
+    }
+  };
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{kDictation, {{"auto_session_end_delay", "750ms"}}}}, {});
+
+  EXPECT_CALL(mock_delegate_, CreateUi(_)).WillOnce([]() {
+    return std::make_unique<ZeroDelaySessionUi>();
+  });
+  controller_->ResetUi();
+
+  controller_->StartDictationStream(MakeDomTarget(EmptyTarget()),
+                                    DictationStreamStartTrigger::kSessionStart,
+                                    base::TimeTicks::Now());
+  auto* stream_provider = controller_->attached_stream_provider();
+  ASSERT_NE(stream_provider, nullptr);
+
+  EXPECT_CALL(static_cast<MockStreamProvider&>(*stream_provider), GetState())
+      .WillRepeatedly(Return(StreamProvider::StreamState::kFailed));
+  EXPECT_CALL(mock_delegate_, EndSession()).WillOnce([this]() {
+    controller_.reset();
+  });
+
+  controller_->DidUpdateStreamProviderState(
+      *stream_provider, StreamProvider::StreamState::kInitializing);
+  // Without FastForwardBy, the 0ms timer completes on the next posted task.
+  WaitForPostedTasks();
+  EXPECT_EQ(controller_, nullptr);
+}
+
+TEST_F(DictationSessionControllerTest,
+       NoopSessionUiPolicyHooksAndTabDetachLifecycle) {
+  tabs::MockTabInterface tab;
+  base::RepeatingCallbackList<void(tabs::TabInterface*,
+                                   tabs::TabInterface::DetachReason)>
+      tab_detach_callbacks;
+  ON_CALL(tab, RegisterWillDetach(_))
+      .WillByDefault([&](tabs::TabInterface::WillDetach cb) {
+        return tab_detach_callbacks.Add(std::move(cb));
+      });
+
+  EXPECT_CALL(mock_delegate_, CreateUi(_))
+      .WillOnce([&](SessionController& controller) {
+        return std::make_unique<NoopSessionUi>(tab, controller);
+      });
+  controller_->ResetUi();
+
+  ASSERT_NE(controller_->ui(), nullptr);
+  EXPECT_FALSE(controller_->ui()->ShouldShowTabIndicator());
+  EXPECT_FALSE(controller_->ui()->ShouldRegisterGlobalHotkey());
+  EXPECT_EQ(controller_->ui()->GetAutoSessionEndDelay(), base::TimeDelta());
+
+  controller_->StartDictationStream(MakeDomTarget(EmptyTarget()),
+                                    DictationStreamStartTrigger::kSessionStart,
+                                    base::TimeTicks::Now());
+  ASSERT_EQ(controller_->GetState(), SessionState::kStreamInitializing);
+
+  // Moving the tab to another window must not end the session.
+  EXPECT_CALL(mock_delegate_, EndSession()).Times(0);
+  tab_detach_callbacks.Notify(
+      &tab, tabs::TabInterface::DetachReason::kInsertIntoOtherWindow);
+  ASSERT_NE(controller_, nullptr);
+  EXPECT_EQ(controller_->GetState(), SessionState::kStreamInitializing);
+
+  // Deleting the host tab ends the session synchronously.
+  EXPECT_CALL(mock_delegate_, EndSession()).WillOnce([this]() {
+    controller_.reset();
+  });
+  tab_detach_callbacks.Notify(&tab, tabs::TabInterface::DetachReason::kDelete);
+  EXPECT_EQ(controller_, nullptr);
 }
 
 }  // namespace

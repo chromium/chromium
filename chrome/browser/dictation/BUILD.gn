@@ -16,6 +16,7 @@ source_set("metrics") {
 
 source_set("dictation") {
   public = [
+    "callback_target.h",
     "connector_component_extension.h",
     "dictation_keyed_service.h",
     "dictation_keyed_service_factory.h",
@@ -24,6 +25,7 @@ source_set("dictation") {
     "format_transcription.h",
     "hotkey_manager.h",
     "logging.h",
+    "noop_session_ui.h",
     "onboarding_manager.h",
     "reviewing_page_status_ui_controller.h",
     "scoped_global_hotkey.h",
@@ -38,6 +40,7 @@ source_set("dictation") {
   ]
   public_deps = [
     ":features",
+    ":metrics",
     "//base",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/voice/hotkeys",
@@ -49,7 +52,6 @@ source_set("dictation") {
     "//ui/base/accelerators/global_accelerator_listener",
   ]
   deps = [
-    ":metrics",
     "//chrome/browser/ui/views/dictation",
     "//components/prefs",
     "//ui/views",
@@ -58,6 +60,7 @@ source_set("dictation") {
 
 source_set("impl") {
   sources = [
+    "callback_target.cc",
     "connector_component_extension.cc",
     "dictation_context.cc",
     "dictation_context.h",
@@ -72,6 +75,7 @@ source_set("impl") {
     "listener_stream_provider.cc",
     "listener_stream_provider.h",
     "logging.cc",
+    "noop_session_ui.cc",
     "onboarding_manager.cc",
     "reviewing_page_status_ui_controller.cc",
     "scoped_global_hotkey.cc",

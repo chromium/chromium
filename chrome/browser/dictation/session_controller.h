@@ -96,6 +96,7 @@ class SessionController : public SessionUiDelegate,
     return last_used_target_id_;
   }
 
+  const SessionUi* ui() const { return ui_.get(); }
   SessionUi* ui_for_testing() { return ui_.get(); }
   Target* current_target_for_testing() { return current_target_.get(); }
 

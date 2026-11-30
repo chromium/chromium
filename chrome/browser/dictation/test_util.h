@@ -14,6 +14,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/browser/dictation/dictation_context.h"
 #include "chrome/browser/dictation/dictation_keyed_service.h"
 #include "chrome/browser/dictation/dictation_multiplexer.h"
@@ -163,6 +164,17 @@ class MockSessionUi : public SessionUi {
     show_reviewing_page_status_ = show;
   }
 
+  void set_should_show_tab_indicator(bool show) {
+    should_show_tab_indicator_ = show;
+  }
+  void set_should_register_global_hotkey(bool register_hotkey) {
+    should_register_global_hotkey_ = register_hotkey;
+  }
+
+  bool ShouldShowTabIndicator() const override;
+  bool ShouldRegisterGlobalHotkey() const override;
+  base::TimeDelta GetAutoSessionEndDelay() const override;
+
   MOCK_METHOD(void,
               OnError,
               (StreamType stream_type, StreamErrorReason reason),
@@ -176,6 +188,8 @@ class MockSessionUi : public SessionUi {
 
  private:
   bool show_reviewing_page_status_ = false;
+  bool should_show_tab_indicator_ = true;
+  bool should_register_global_hotkey_ = true;
 };
 
 class MockSessionControllerDelegate : public SessionControllerDelegate {
@@ -282,6 +296,11 @@ class MockDictationKeyedService : public DictationKeyedService {
   MOCK_METHOD(void, ToggleHotkeyHandler, (), (override));
   MOCK_METHOD(bool, PressAndHoldHotkeyHandler, (), (override));
 
+  void set_ui_policy(bool show_tab_indicator, bool register_global_hotkey) {
+    ui_show_tab_indicator_ = show_tab_indicator;
+    ui_register_global_hotkey_ = register_global_hotkey;
+  }
+
   FakeGlobalAcceleratorListener& fake_global_listener() {
     return fake_global_listener_.listener();
   }
@@ -290,6 +309,8 @@ class MockDictationKeyedService : public DictationKeyedService {
   }
 
  private:
+  bool ui_show_tab_indicator_ = true;
+  bool ui_register_global_hotkey_ = true;
   ScopedFakeGlobalAcceleratorListener fake_global_listener_{*this};
   device::TestWakeLockProvider wake_lock_provider_;
 };

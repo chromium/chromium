@@ -325,8 +325,10 @@ void SessionController::MoveToState(SessionState new_state) {
   session_state_changed_callback_list_.Notify(new_state);
 
   if (state_ == SessionState::kInactive && is_shutting_down_) {
+    const base::TimeDelta delay =
+        ui_ ? ui_->GetAutoSessionEndDelay() : kAutoSessionEndDelay.Get();
     auto_session_end_timer_.Start(
-        FROM_HERE, kAutoSessionEndDelay.Get(),
+        FROM_HERE, delay,
         base::BindOnce(&SessionController::EndSessionSynchronously,
                        weak_ptr_factory_.GetWeakPtr()));
   }

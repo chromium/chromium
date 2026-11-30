@@ -20,6 +20,7 @@
 #include "chrome/browser/dictation/onboarding_manager.h"
 #include "chrome/browser/dictation/session_controller.h"
 #include "chrome/browser/dictation/session_state.h"
+#include "chrome/browser/dictation/session_ui.h"
 #include "chrome/browser/dictation/session_ui_impl.h"
 #include "chrome/browser/dictation/target.h"
 #include "chrome/browser/glic/host/guest_util.h"
@@ -190,7 +191,7 @@ void DictationKeyedService::BindWakeLockProvider(
 
 bool DictationKeyedService::ConsumeShowReviewingPageStatus() const {
   return reviewing_page_status_ui_controller_.ConsumeShowReviewingPageStatus(
-      GetActiveDictationTab());
+      session_ ? session_->tab_.get() : nullptr);
 }
 
 void DictationKeyedService::SetReviewingPageStatusEnabledForTesting(
@@ -207,7 +208,7 @@ DictationKeyedService::AddDictationTabChangedCallback(
 }
 
 tabs::TabInterface* DictationKeyedService::GetActiveDictationTab() const {
-  return session_ ? session_->tab_.get() : nullptr;
+  return HasTabIndicator() ? session_->tab_.get() : nullptr;
 }
 
 base::CallbackListSubscription DictationKeyedService::AddSessionEndedCallback(
@@ -244,9 +245,10 @@ void DictationKeyedService::StartSession(tabs::TabInterface& tab,
       session_->controller_.AddSessionStateChangedCallback(
           base::BindRepeating(&DictationKeyedService::OnSessionStateChanged,
                               base::Unretained(this)));
-  dictation_tab_changed_callbacks_.Notify(&tab);
-
   session_->controller_.ResetUi();
+  if (HasTabIndicator()) {
+    dictation_tab_changed_callbacks_.Notify(&tab);
+  }
 
   session_->controller_.StartDictationStream(
       std::move(target), DictationStreamStartTrigger::kSessionStart,
@@ -278,8 +280,11 @@ void DictationKeyedService::StartSessionForTesting(  // IN-TEST
 void DictationKeyedService::EndSession() {
   CHECK(session_);
   CHECK_EQ(session_->controller_.GetState(), dictation::SessionState::kEnded);
+  const bool had_tab_indicator = HasTabIndicator();
   session_.reset();
-  dictation_tab_changed_callbacks_.Notify(nullptr);
+  if (had_tab_indicator) {
+    dictation_tab_changed_callbacks_.Notify(nullptr);
+  }
 }
 
 void DictationKeyedService::EndActiveSession() {
@@ -347,9 +352,14 @@ void DictationKeyedService::TriggerSession(
 
     if (tab_changed) {
       VT_LOG(profile_) << "Moving session to new tab: " << tab;
+      const bool had_tab_indicator = HasTabIndicator();
       session_->tab_ = tab->GetWeakPtr();
       session_->controller_.ResetUi();
-      dictation_tab_changed_callbacks_.Notify(tab);
+      if (HasTabIndicator()) {
+        dictation_tab_changed_callbacks_.Notify(tab);
+      } else if (had_tab_indicator) {
+        dictation_tab_changed_callbacks_.Notify(nullptr);
+      }
     }
 
     VT_LOG(profile_) << "Starting in existing session";
@@ -484,11 +494,14 @@ void DictationKeyedService::UpdateHotkeyManager() {
   if (!IsEnabledAndReady() || !HasCompletedOnboarding()) {
     hotkey_manager_.reset();
   } else if (!hotkey_manager_) {
+    const bool should_register_hotkey =
+        session_ && session_->controller_.ui() &&
+        session_->controller_.ui()->ShouldRegisterGlobalHotkey();
     hotkey_manager_ = std::make_unique<HotkeyManager>(
         profile_,
         std::make_unique<voice::ApplicationHotkeyRegistrationDelegate>(
             *profile_),
-        /*is_listening=*/session_ &&
+        /*is_listening=*/should_register_hotkey &&
             IsListeningState(session_->controller_.GetState()));
   }
 }
@@ -496,6 +509,11 @@ void DictationKeyedService::UpdateHotkeyManager() {
 bool DictationKeyedService::HasCompletedOnboarding() const {
   return profile_->GetPrefs()->GetBoolean(
       prefs::kPrefDictationOnboardingCompleted);
+}
+
+bool DictationKeyedService::HasTabIndicator() const {
+  return session_ && session_->controller_.ui() &&
+         session_->controller_.ui()->ShouldShowTabIndicator();
 }
 
 bool DictationKeyedService::IsDisabledByPolicy() const {
@@ -519,7 +537,11 @@ void DictationKeyedService::OnSessionStateChanged(
     dictation::SessionState state) {
   CHECK(session_);
   if (hotkey_manager_) {
-    hotkey_manager_->OnSessionStateChanged(state);
+    const bool should_register_hotkey =
+        session_->controller_.ui() &&
+        session_->controller_.ui()->ShouldRegisterGlobalHotkey();
+    hotkey_manager_->OnSessionStateChanged(
+        should_register_hotkey ? state : dictation::SessionState::kInactive);
   }
   if (state == dictation::SessionState::kEnded) {
     // The session is still alive, so its target ID is available.

@@ -38,6 +38,9 @@ class SessionUiImpl : public SessionUi {
   void OnStopped() override;
   void UpdateAudioLevel(float audio_level) override;
   void OnStartedStream(content::GlobalDOMNodeId target_id) override;
+  bool ShouldShowTabIndicator() const override;
+  bool ShouldRegisterGlobalHotkey() const override;
+  base::TimeDelta GetAutoSessionEndDelay() const override;
 
   void CreateBubbleUi(bool show_reviewing_page_status);
   void OnDictationBubbleCloseClicked();

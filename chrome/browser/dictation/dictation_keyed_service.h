@@ -159,12 +159,14 @@ class DictationKeyedService : public KeyedService,
   const DictationLogBuffer& log_buffer() const { return log_buffer_; }
 
   // Registers a callback invoked whenever the tab displaying the Dictation
-  // session UI changes. The callback is invoked immediately upon registration
-  // with the current session tab (or nullptr).
+  // session indicator changes. The callback is invoked immediately upon
+  // registration with the current session tab (or nullptr).
   base::CallbackListSubscription AddDictationTabChangedCallback(
       base::RepeatingCallback<void(tabs::TabInterface*)> callback);
 
-  // Returns the tab currently displaying the Dictation session UI
+  // Returns the tab currently displaying the Dictation tab indicator, or
+  // nullptr if no session is active or the active session's UI does not show a
+  // tab indicator.
   tabs::TabInterface* GetActiveDictationTab() const;
 
   // Registers a callback invoked whenever a session ends, right before it and
@@ -191,6 +193,7 @@ class DictationKeyedService : public KeyedService,
   void EndActiveSession();
 
   bool HasCompletedOnboarding() const;
+  bool HasTabIndicator() const;
   bool IsDisabledByPolicy() const;
   void MaybeRegisterOptimizationTypes();
 

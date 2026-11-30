@@ -341,6 +341,18 @@ MockStreamProvider::~MockStreamProvider() = default;
 MockSessionUi::MockSessionUi() = default;
 MockSessionUi::~MockSessionUi() = default;
 
+bool MockSessionUi::ShouldShowTabIndicator() const {
+  return should_show_tab_indicator_;
+}
+
+bool MockSessionUi::ShouldRegisterGlobalHotkey() const {
+  return should_register_global_hotkey_;
+}
+
+base::TimeDelta MockSessionUi::GetAutoSessionEndDelay() const {
+  return kAutoSessionEndDelay.Get();
+}
+
 MockSessionControllerDelegate::MockSessionControllerDelegate() {
   ON_CALL(*this, CreateUi(_)).WillByDefault([]() {
     return std::make_unique<testing::NiceMock<MockSessionUi>>();
@@ -369,6 +381,8 @@ std::unique_ptr<SessionUi> MockDictationKeyedService::CreateUi(
     SessionController& controller) const {
   auto mock_ui = std::make_unique<testing::NiceMock<MockSessionUi>>();
   mock_ui->set_show_reviewing_page_status(ConsumeShowReviewingPageStatus());
+  mock_ui->set_should_show_tab_indicator(ui_show_tab_indicator_);
+  mock_ui->set_should_register_global_hotkey(ui_register_global_hotkey_);
   return mock_ui;
 }
 void MockDictationKeyedService::BindWakeLockProvider(
