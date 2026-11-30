@@ -363,6 +363,7 @@ public class CompositorView extends FrameLayout
             mScreenStateReceiver.shutDown();
         }
         if (mNativeCompositorView != null) {
+            mWindowAndroid.removeSelectionHandlesObserver(this);
             var nativeCompositorView = mNativeCompositorView;
             mNativeCompositorView = null;
             nativeCompositorView.destroy();

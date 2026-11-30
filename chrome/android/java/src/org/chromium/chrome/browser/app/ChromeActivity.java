@@ -424,6 +424,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
     private SettableMonotonicObservableSupplier<TabContentManager> mTabContentManagerSupplier =
             ObservableSuppliers.createMonotonic();
     private @Nullable TabContentManager mTabContentManager;
+    private @Nullable TabContentManagerHandler mTabContentManagerHandler;
 
     private UmaActivityObserver mUmaActivityObserver;
 
@@ -2112,6 +2113,11 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
             mDidAddPolicyChangeListener = false;
         }
 
+        if (mTabContentManagerHandler != null) {
+            mTabContentManagerHandler.destroy();
+            mTabContentManagerHandler = null;
+        }
+
         if (mTabContentManager != null) {
             mTabContentManager.destroy();
             mTabContentManager = null;
@@ -2710,12 +2716,15 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
 
     /**
      * Sets the {@link TabContentManager} owned by this {@link ChromeActivity}.
+     *
      * @param tabContentManager A {@link TabContentManager} instance.
      */
     private void setTabContentManager(TabContentManager tabContentManager) {
+        assert mTabContentManagerHandler == null;
         mTabContentManager = tabContentManager;
-        TabContentManagerHandler.create(
-                tabContentManager, getFullscreenManager(), getTabModelSelector());
+        mTabContentManagerHandler =
+                TabContentManagerHandler.create(
+                        tabContentManager, getFullscreenManager(), getTabModelSelector());
         mTabContentManagerSupplier.set(tabContentManager);
     }
 

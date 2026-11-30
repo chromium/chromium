@@ -299,4 +299,15 @@ public class CompositorViewUnitTest {
                 ChromeColors.getPrimaryBackgroundColor(mCompositorView.getContext(), false);
         verify(mCompositorViewJni).setBackgroundColor(mNativeCompositorView, expectedColor);
     }
+
+    @Test
+    public void testShutDown_removesSelectionHandlesObserverOnce() {
+        verify(mWindowAndroid).addSelectionHandlesObserver(mCompositorView);
+
+        mCompositorView.shutDown();
+        verify(mWindowAndroid).removeSelectionHandlesObserver(mCompositorView);
+
+        mCompositorView.shutDown();
+        verify(mWindowAndroid, times(1)).removeSelectionHandlesObserver(mCompositorView);
+    }
 }

@@ -687,6 +687,8 @@ if (is_android) {
       "src/org/chromium/chrome/browser/compositor/CompositorViewUnitTest.java",
       "src/org/chromium/chrome/browser/compositor/layouts/SceneOverlayTest.java",
       "src/org/chromium/chrome/browser/compositor/layouts/StaticLayoutUnitTest.java",
+      "src/org/chromium/chrome/browser/compositor/layouts/ToolbarSwipeLayoutUnitTest.java",
+      "src/org/chromium/chrome/browser/compositor/layouts/content/TabContentManagerHandlerUnitTest.java",
       "src/org/chromium/chrome/browser/compositor/layouts/content/TitleBitmapFactoryUnitTest.java",
       "src/org/chromium/chrome/browser/compositor/layouts/eventfilter/AreaMotionEventFilterUnitTest.java",
       "src/org/chromium/chrome/browser/compositor/overlays/strip/GlicButtonContextMenuCoordinatorUnitTest.java",

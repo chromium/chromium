@@ -30,11 +30,11 @@ public final class TabContentManagerHandler extends TabModelSelectorTabObserver 
     // A tab whose thumbnail needs to be removed.
     private @Nullable Tab mThumbnailTab;
 
-    public static void create(
+    public static TabContentManagerHandler create(
             TabContentManager manager,
             FullscreenManager fullscreenManager,
             TabModelSelector selector) {
-        new TabContentManagerHandler(manager, fullscreenManager, selector);
+        return new TabContentManagerHandler(manager, fullscreenManager, selector);
     }
 
     private TabContentManagerHandler(

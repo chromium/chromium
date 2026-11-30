@@ -602,6 +602,18 @@ public class ToolbarSwipeLayout extends Layout {
                 && mControlView != null) {
             mControlView.setTranslationX(0f);
         }
+        if (mLeftToolbarOverlay != null) {
+            mLeftToolbarOverlay.destroy();
+            mLeftToolbarOverlay = null;
+        }
+        if (mRightToolbarOverlay != null) {
+            mRightToolbarOverlay.destroy();
+            mRightToolbarOverlay = null;
+        }
+        if (mSceneLayer != null) {
+            mSceneLayer.destroy();
+            mSceneLayer = null;
+        }
         super.destroy();
     }
 
