@@ -606,7 +606,7 @@ BASE_FEATURE(kForceDriveDisclaimerAccepted,
 BASE_FEATURE(kComposeboxVerbatimMatchZeroSuggest, ENABLED);
 
 // Whether to disable warmup requests for the composebox.
-BASE_FEATURE(kDisableComposeboxWarmupRequests, DISABLED);
+BASE_FEATURE(kDisableComposeboxWarmupRequests, ENABLED);
 
 // Enables passthrough params to be sent to the AIM eligibility service.
 BASE_FEATURE(kAimUrlInterceptPassthrough, DISABLED);
