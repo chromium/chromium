@@ -1,0 +1,114 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: David Baron <dbaron@chromium.org>
+Date: Mon, 9 Nov 2026 09:58:37 -0500
+Subject: [PATCH] Traverse xslt data structures better when normalizing indexes
+ and clearing caches.
+
+This attempts to fix the underlying bugs that were mitigated by the
+crash fix in commit 61cab3f77203671e09402e68738aa217632aed8d.
+
+Bug: 582442907, 573931285, 575912174, 572578603, 573533410
+Change-Id: Ibbec1bdf82818fd0fd775738931ed5bf8adad917
+---
+ libxslt/imports.c | 24 ++++++++++++++++++++++++
+ libxslt/pattern.c | 42 +++++++++++++++++++++++++++---------------
+ 2 files changed, 51 insertions(+), 15 deletions(-)
+
+diff --git a/libxslt/imports.c b/libxslt/imports.c
+index 132c5bcce29a4..fbc7b7fe8b48b 100644
+--- a/libxslt/imports.c
++++ b/libxslt/imports.c
+@@ -46,7 +46,31 @@
+ static void xsltFixImportedCompSteps(xsltStylesheetPtr master,
+ 			xsltStylesheetPtr style) {
+     xsltStylesheetPtr res;
++    xsltElemPreCompPtr comp;
++
+     xmlHashScan(style->templatesHash, xsltNormalizeCompSteps, master);
++
++    xsltNormalizeCompSteps(style->rootMatch, master, NULL);
++    xsltNormalizeCompSteps(style->keyMatch, master, NULL);
++    xsltNormalizeCompSteps(style->elemMatch, master, NULL);
++    xsltNormalizeCompSteps(style->attrMatch, master, NULL);
++    xsltNormalizeCompSteps(style->parentMatch, master, NULL);
++    xsltNormalizeCompSteps(style->textMatch, master, NULL);
++    xsltNormalizeCompSteps(style->piMatch, master, NULL);
++    xsltNormalizeCompSteps(style->commentMatch, master, NULL);
++
++    for (comp = style->preComps; comp != NULL; comp = comp->next) {
++        if (comp->type == XSLT_FUNC_NUMBER) {
++#ifdef XSLT_REFACTORED
++            xsltStyleItemNumberPtr item = (xsltStyleItemNumberPtr) comp;
++#else
++            xsltStylePreCompPtr item = (xsltStylePreCompPtr) comp;
++#endif
++            xsltNormalizeCompSteps(item->numdata.countPat, master, NULL);
++            xsltNormalizeCompSteps(item->numdata.fromPat, master, NULL);
++        }
++    }
++
+     master->extrasNr += style->extrasNr;
+     for (res = style->imports; res != NULL; res = res->next) {
+         xsltFixImportedCompSteps(master, res);
+diff --git a/libxslt/pattern.c b/libxslt/pattern.c
+index 019a5cebbb31e..ad63162ec9006 100644
+--- a/libxslt/pattern.c
++++ b/libxslt/pattern.c
+@@ -239,10 +239,13 @@ void xsltNormalizeCompSteps(void *payload,
+     xsltStylesheetPtr style = data;
+     int ix;
+ 
+-    for (ix = 0; ix < comp->nbStep; ix++) {
+-        comp->steps[ix].previousExtra += style->extrasNr;
+-        comp->steps[ix].indexExtra += style->extrasNr;
+-        comp->steps[ix].lenExtra += style->extrasNr;
++    while (comp != NULL) {
++        for (ix = 0; ix < comp->nbStep; ix++) {
++            comp->steps[ix].previousExtra += style->extrasNr;
++            comp->steps[ix].indexExtra += style->extrasNr;
++            comp->steps[ix].lenExtra += style->extrasNr;
++        }
++        comp = comp->next;
+     }
+ }
+ 
+@@ -1165,19 +1168,28 @@ xsltCompMatchClearCache(xsltTransformContextPtr ctxt, xsltCompMatchPtr comp) {
+     xsltStepOpPtr sel;
+     xmlXPathObjectPtr list;
+ 
+-    if ((ctxt == NULL) || (comp == NULL))
++    if (ctxt == NULL)
+         return;
+ 
+-    sel = &comp->steps[0];
+-    list = (xmlXPathObjectPtr) XSLT_RUNTIME_EXTRA_LST(ctxt, sel->lenExtra);
+-
+-    if (list != NULL) {
+-        xmlXPathFreeObject(list);
+-
+-        XSLT_RUNTIME_EXTRA_LST(ctxt, sel->lenExtra) = NULL;
+-        XSLT_RUNTIME_EXTRA(ctxt, sel->previousExtra, ptr) = NULL;
+-        XSLT_RUNTIME_EXTRA(ctxt, sel->indexExtra, ival) = 0;
+-        XSLT_RUNTIME_EXTRA_FREE(ctxt, sel->lenExtra) = NULL;
++    while (comp != NULL) {
++        /*
++         * xsltTestCompMatchDirect caches only in comp->steps[0] so we don't
++         * need to look at other steps.
++         */
++        if (comp->nbStep > 0) {
++            sel = &comp->steps[0];
++            list = (xmlXPathObjectPtr) XSLT_RUNTIME_EXTRA_LST(ctxt, sel->lenExtra);
++
++            if (list != NULL) {
++                xmlXPathFreeObject(list);
++
++                XSLT_RUNTIME_EXTRA_LST(ctxt, sel->lenExtra) = NULL;
++                XSLT_RUNTIME_EXTRA(ctxt, sel->previousExtra, ptr) = NULL;
++                XSLT_RUNTIME_EXTRA(ctxt, sel->indexExtra, ival) = 0;
++                XSLT_RUNTIME_EXTRA_FREE(ctxt, sel->lenExtra) = NULL;
++            }
++        }
++        comp = comp->next;
+     }
+ }
+ 
