@@ -1413,6 +1413,58 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/chrome/browser/ui/toolbar/app_menu_model.h:AppMenuAction) -->
 
+<enum name="WrenchMenuSearchClearMethod">
+  <summary>
+    How a non-empty query was cleared to empty in the app menu search bar.
+  </summary>
+  <int value="0" label="ClearButton"/>
+  <int value="1" label="EscapeKey"/>
+  <int value="2" label="BackspaceOrEdit"/>
+</enum>
+
+<enum name="WrenchMenuSearchFocusSource">
+  <summary>How focus entered the app menu search bar.</summary>
+  <int value="0" label="MouseOrTouch"/>
+  <int value="1" label="Keyboard"/>
+</enum>
+
+<enum name="WrenchMenuSearchResultCategory">
+  <summary>Category of a selected result in app menu search.</summary>
+  <int value="0" label="Action"/>
+  <int value="1" label="Bookmark"/>
+  <int value="2" label="TabGroup"/>
+  <int value="3" label="RecentTab"/>
+  <int value="4" label="SettingsFallback"/>
+</enum>
+
+<enum name="WrenchMenuSearchResultMatchSource">
+  <summary>
+    Matching strategy that produced a selected app menu search result.
+  </summary>
+  <int value="0" label="ExactTitle"/>
+  <int value="1" label="FuzzyTitle"/>
+  <int value="2" label="SecondaryText"/>
+  <int value="3" label="Synonym"/>
+  <int value="4" label="MultiToken"/>
+</enum>
+
+<enum name="WrenchMenuSearchSessionOutcome">
+  <summary>
+    Final outcome of an app menu session in which the user focused or typed in
+    the search bar.
+  </summary>
+  <int value="0" label="ClickedAction"/>
+  <int value="1" label="ClickedBookmark"/>
+  <int value="2" label="ClickedTabGroup"/>
+  <int value="3" label="ClickedRecentTab"/>
+  <int value="4" label="ClickedSettingsFallback"/>
+  <int value="5" label="ClearedAndSelectedMenuItem"/>
+  <int value="6" label="DismissedWithResults"/>
+  <int value="7" label="DismissedWithNoResults"/>
+  <int value="8" label="FocusedNoQuery"/>
+  <int value="9" label="QueryBelowMinLength"/>
+</enum>
+
 </enums>
 
 </histogram-configuration>

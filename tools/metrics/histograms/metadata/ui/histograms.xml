@@ -1669,6 +1669,231 @@ features through Chrome Labs. -->
   </summary>
 </histogram>
 
+<histogram name="WrenchMenu.Search.ClearMethod"
+    enum="WrenchMenuSearchClearMethod" expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Records how the user cleared a non-empty query in the app menu search bar
+    (clear button, Escape key, or editing/backspace to empty). Emitted each time
+    a non-empty search query is cleared to empty while the app menu is open.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.CorpusSize" units="items"
+    expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Total number of searchable items indexed from the app menu hierarchy.
+    Emitted once when the app menu search index is built for a menu session.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.FocusSource"
+    enum="WrenchMenuSearchFocusSource" expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Records whether focus entered the app menu search bar via mouse/touch input
+    or keyboard navigation. Emitted each time the search bar gains focus.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.HasResults" enum="Boolean"
+    expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Records true if an app menu search query returned at least one result, or
+    false if no results matched. Emitted once per search query that meets the
+    minimum query length threshold.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.IndexInitializationTime"
+    units="microseconds" expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <improvement direction="LOWER_IS_BETTER"/>
+  <summary>
+    Time spent traversing the app menu hierarchy and constructing the search
+    index. Emitted once when the search index is initialized for a menu session.
+    Only reported for clients with high-resolution clocks.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.QueryLatency" units="microseconds"
+    expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <improvement direction="LOWER_IS_BETTER"/>
+  <summary>
+    Time spent running fuzzy search (FuzzyFinder::FuzzyFind()) for a query; does
+    not include processing results or building the search results tree. Emitted
+    once per search query that meets the minimum query length threshold. Only
+    reported for clients with high-resolution clocks.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.QueryLength.Chars.{Outcome}"
+    units="characters" expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Length in UTF-16 characters of the trimmed app menu search query when
+    {Outcome}. Only the character count is recorded; no query text is stored.
+  </summary>
+  <token key="Outcome">
+    <variant name="NoResults" summary="the query produced no results"/>
+    <variant name="Selected" summary="the user selected a search result"/>
+  </token>
+</histogram>
+
+<histogram name="WrenchMenu.Search.QueryLength.Words.{Outcome}" units="words"
+    expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Number of whitespace-delimited words in the trimmed app menu search query
+    when {Outcome}. Only the word count is recorded; no query text is stored.
+  </summary>
+  <token key="Outcome">
+    <variant name="NoResults" summary="the query produced no results"/>
+    <variant name="Selected" summary="the user selected a search result"/>
+  </token>
+</histogram>
+
+<histogram name="WrenchMenu.Search.QueryRefinementCount" units="refinements"
+    expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Number of query changes evaluated during an app menu session where the user
+    interacted with the search bar. Emitted once when the search session ends.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.ResultCount" units="results"
+    expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Total number of search results shown across all sections after applying
+    per-section caps. Emitted once per search query that meets the minimum query
+    length threshold.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.SectionCapHit.{Section}" enum="Boolean"
+    expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Records true if the {Section} section reached its maximum display cap for a
+    search query, or false otherwise. Emitted once per search query that meets
+    the minimum query length threshold.
+  </summary>
+  <token key="Section">
+    <variant name="Actions" summary="Actions (cap 6)"/>
+    <variant name="Bookmarks" summary="Bookmarks (cap 3)"/>
+    <variant name="RecentTabs" summary="Recent Tabs (cap 3)"/>
+    <variant name="TabGroups" summary="Tab Groups (cap 3)"/>
+  </token>
+</histogram>
+
+<histogram name="WrenchMenu.Search.SelectedAction" enum="WrenchMenuAction"
+    expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Identifies which built-in browser action was clicked from app menu search
+    results. Emitted when a user selects a search result that maps to a
+    WrenchMenuAction.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.SelectedResultCategory"
+    enum="WrenchMenuSearchResultCategory" expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Category of the selected app menu search result (action, bookmark, tab
+    group, recent tab, or settings fallback). Emitted when a user clicks a
+    result in the app menu search view.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.SelectedResultMatchSource"
+    enum="WrenchMenuSearchResultMatchSource" expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Matching strategy that produced the selected app menu search result (exact
+    title, fuzzy title, secondary text, synonym, or multi-token). Emitted when a
+    user selects a matched search result.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.SelectedResultPosition" units="position"
+    expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Zero-based display position (0 to 15) of the selected result across all
+    visible app menu search result rows. Emitted when a user clicks a search
+    result.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.SessionOutcome"
+    enum="WrenchMenuSearchSessionOutcome" expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Final outcome of an app menu session in which the user focused or typed in
+    the search bar. Emitted once when the app menu closes or executes a result.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.TimeFromFirstKeystrokeToAction" units="ms"
+    expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Elapsed time from the user's first keystroke in the app menu search bar to
+    selecting a search result. Emitted when a user selects a search result.
+  </summary>
+</histogram>
+
+<histogram name="WrenchMenu.Search.TimeToAction" units="ms"
+    expires_after="2027-11-24">
+  <owner>dljames@chromium.org</owner>
+  <owner>emshack@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Elapsed time from opening the app menu to selecting a search result. Emitted
+    when a user selects a search result.
+  </summary>
+</histogram>
+
 <histogram name="WrenchMenu.TimeToAction{Action}" units="ms"
     expires_after="2027-05-16">
   <owner>ainslie@chromium.org</owner>
