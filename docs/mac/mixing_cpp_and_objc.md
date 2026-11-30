@@ -68,13 +68,12 @@ typedefs to declare a platform-neutral name for a core platform UI type (e.g.
 to pass those types around. For those cases, where the previous two approaches
 can’t be used, the wrappers in `/base/apple/owned_objc.h` can be used.
 
-## Historical methods (dangerous and banned; do not use)
+## Banned methods
 
 ### Banned: Double-declaration
 
-There is a technique, historically used, called double-declaration. An example
-can be seen in
-[native_ui_types.h](https://source.chromium.org/chromium/chromium/src/+/main:ui/gfx/native_ui_types.h):
+There was a technique, called double-declaration, that was historically used.
+For example:
 
 ```objectivec
 #ifdef __OBJC__
@@ -82,6 +81,8 @@ can be seen in
 #else
 class NSImage;
 #endif  // __OBJC__
+
+// ... with the NSImage type used in functions, struct members, etc.
 ```
 
 With this double-declaration, these types can be used from both C++ and
@@ -93,11 +94,7 @@ pointer to a type declared this way will be treated by C++ as a raw pointer
 while simultaneously being treated by Objective-C as a smart pointer with
 retain/release semantics.
 
-Because of Chromium’s history as a non-ARC app, the approach of using
-double-declarations was found to be more acceptable of a tradeoff than it is
-nowadays, so there is some double-declaration. There is a
-[bug](https://crbug.com/40264240) tracking this effort of removal; if you find
-an opportunity to remove an instance of double-declaration, please take it.
+This is a banned practice. Do not introduce any usage of this technique.
 
 ### Banned: Inclusion of `<objc/objc.h>`
 
