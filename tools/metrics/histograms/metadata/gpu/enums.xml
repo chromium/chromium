@@ -1465,7 +1465,10 @@ Called by update_gpu_driver_bug_workaround_entries.py.-->
 <enum name="WebGPUReachTier">
   <int value="0" label="Core Hardware Supported"/>
   <int value="1" label="Core Disabled By Policy"/>
-  <int value="2" label="Linux Vulkan Interop Available"/>
+  <int value="2" label="Linux Vulkan Interop Available">
+    Linux only. A usable Vulkan adapter exists with Vulkan interop off, and no
+    OpenGLES Compat adapter on ANGLE is available.
+  </int>
   <int value="3" label="Compat Hardware Supported"/>
   <int value="4" label="Compat Disabled By Policy"/>
   <int value="5" label="OpenGLES Compat Available"/>
@@ -1477,6 +1480,10 @@ Called by update_gpu_driver_bug_workaround_entries.py.-->
   <int value="11" label="Active Adapter Unknown">
     Windows only. The active adapter LUID couldn't be read (ANGLE isn't on
     D3D11). WebGPU needs the same LUID to pick an adapter, so it has none.
+  </int>
+  <int value="12" label="Linux Vulkan Interop and OpenGLES Compat Available">
+    Linux only. A usable Vulkan adapter exists with Vulkan interop off, and an
+    OpenGLES Compat adapter on ANGLE is also available.
   </int>
 </enum>
 

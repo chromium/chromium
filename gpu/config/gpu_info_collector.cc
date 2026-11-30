@@ -331,8 +331,9 @@ enum class WebGPUReachTier {
   // Blocked by policy/settings (e.g. AAPM https://crbug.com/467747648 or
   // --disable-gpu), not hardware.
   kCoreDisabledByPolicy = 1,
-  // Needs Linux Vulkan or Vulkan-GL interop rollout
-  // (https://crbug.com/40218893, https://crbug.com/442791440).
+  // Linux only: usable Vulkan adapter with Vulkan interop off
+  // (https://crbug.com/40218893, https://crbug.com/442791440), and no OpenGLES
+  // Compat adapter on ANGLE (see kLinuxVulkanInteropAndCompatAvailable).
   kLinuxVulkanInteropAvailable = 2,
 
   // Compatibility Mode (OpenGLES) works today.
@@ -361,8 +362,11 @@ enum class WebGPUReachTier {
   // ANGLE's D3D11 device, so this happens when ANGLE isn't on D3D11. WebGPU
   // needs the same LUID to pick an adapter, so it has none on these devices.
   kActiveAdapterUnknown = 11,
+  // Linux only: usable Vulkan adapter with Vulkan interop off, and an
+  // OpenGLES Compat adapter on ANGLE is also available.
+  kLinuxVulkanInteropAndCompatAvailable = 12,
 
-  kMaxValue = kActiveAdapterUnknown,
+  kMaxValue = kLinuxVulkanInteropAndCompatAvailable,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/gpu/enums.xml:WebGPUReachTier)
 
@@ -529,6 +533,15 @@ void ReportWebGPUSupportMetrics(dawn::native::Instance* instance,
     }
   }
 
+#if BUILDFLAG(IS_LINUX)
+  const bool core_enabled =
+      gpu_preferences.gr_context_type == gpu::GrContextType::kVulkan ||
+      gpu_preferences.gr_context_type == gpu::GrContextType::kGraphiteDawn ||
+      gpu_preferences.enable_webgpu_on_vk_via_gl_interop;
+#else
+  const bool core_enabled = true;
+#endif
+
 #if BUILDFLAG(IS_WIN)
   if (!has_core_adapter) {
     adapter_options.backendType = wgpu::BackendType::D3D11;
@@ -552,8 +565,10 @@ void ReportWebGPUSupportMetrics(dawn::native::Instance* instance,
   }
 #elif BUILDFLAG(DAWN_ENABLE_BACKEND_OPENGLES)
   // Core backends always take precedence in WebGPUSupport, so only probe
-  // OpenGLES compatibility mode when no usable Core adapter was found.
-  if (!has_core_usable_adapter && CanProbeDawnOpenGLES()) {
+  // OpenGLES compatibility mode when no usable Core adapter was found, or
+  // when Core is turned off (Linux without Vulkan interop) to measure whether
+  // Compat could be used instead.
+  if ((!has_core_usable_adapter || !core_enabled) && CanProbeDawnOpenGLES()) {
     adapter_options.backendType = wgpu::BackendType::OpenGLES;
     adapter_options.featureLevel = wgpu::FeatureLevel::Compatibility;
 
@@ -622,14 +637,6 @@ void ReportWebGPUSupportMetrics(dawn::native::Instance* instance,
   const bool webgpu_allowed =
       hardware_gl_enabled && gpu_preferences.enable_webgpu &&
       base::FeatureList::IsEnabled(features::kWebGPUService);
-#if BUILDFLAG(IS_LINUX)
-  const bool core_enabled =
-      gpu_preferences.gr_context_type == gpu::GrContextType::kVulkan ||
-      gpu_preferences.gr_context_type == gpu::GrContextType::kGraphiteDawn ||
-      gpu_preferences.enable_webgpu_on_vk_via_gl_interop;
-#else
-  const bool core_enabled = true;
-#endif
 #if BUILDFLAG(IS_ANDROID)
   const bool compat_enabled =
       gl::GetGLImplementation() == gl::kGLImplementationEGLANGLE &&
@@ -641,7 +648,12 @@ void ReportWebGPUSupportMetrics(dawn::native::Instance* instance,
 
   if (has_core_usable_adapter) {
     if (!core_enabled) {
-      RecordWebGPUReachTier(WebGPUReachTier::kLinuxVulkanInteropAvailable);
+      if (has_compat_adapter) {
+        RecordWebGPUReachTier(
+            WebGPUReachTier::kLinuxVulkanInteropAndCompatAvailable);
+      } else {
+        RecordWebGPUReachTier(WebGPUReachTier::kLinuxVulkanInteropAvailable);
+      }
     } else if (!webgpu_allowed) {
       RecordWebGPUReachTier(WebGPUReachTier::kCoreDisabledByPolicy);
     } else {

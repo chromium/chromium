@@ -2189,7 +2189,9 @@ chromium-metrics-reviews@google.com.
 
     In M160 builds before crrev.com/c/8852854, Windows devices whose active
     adapter LUID couldn't be read were counted as None instead of Active Adapter
-    Unknown.
+    Unknown. Before crrev.com/c/8848638, Linux devices with Vulkan interop off
+    and an OpenGLES Compat adapter were counted in Linux Vulkan Interop
+    Available.
   </summary>
   <token key="WebGLState">
     <variant name="" summary="all devices"/>
