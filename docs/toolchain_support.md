@@ -32,9 +32,10 @@ M138, however, even gcc builds will only work with libc++.
 Toolchain updates
 -----------------
 
-We update our toolchain (the C/C++/Objective-C compiler `clang`, the linker
-`lld`, the STL implementation `libc++`, and a small assortment of helper
-binaries) every 2-4 weeks.
+We update our toolchain every 2-4 weeks.  (This includes the C/C++/Objective-C
+compiler `clang`, the linker `lld`, the STL implementation `libc++`, the Rust
+compiler `rustc`, the Crubit tools and support libraries for C++/Rust FFI, and a
+small assortment of other helper binaries) .
 
 This toolchain is used to build Chromium for **7+ platforms** (Android,
 Chromecast, Chrome OS, Fuchsia, iOS, Linux, macOS, Windows) targeting
