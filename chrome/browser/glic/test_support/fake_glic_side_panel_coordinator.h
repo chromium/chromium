@@ -15,7 +15,8 @@ namespace glic {
 class FakeGlicSidePanelCoordinator : public GlicSidePanelCoordinator {
  public:
   explicit FakeGlicSidePanelCoordinator(tabs::TabInterface* tab,
-                                        bool showing = false);
+                                        bool showing = false,
+                                        bool supports_peek = false);
   ~FakeGlicSidePanelCoordinator() override;
 
   // GlicSidePanelCoordinator:
@@ -34,7 +35,9 @@ class FakeGlicSidePanelCoordinator : public GlicSidePanelCoordinator {
 
  private:
   State state_;
+  const bool supports_peek_;
   base::RepeatingCallbackList<void(State)> state_callbacks_;
+  std::unique_ptr<views::View> contents_view_;
 };
 
 }  // namespace glic

@@ -12,14 +12,19 @@ namespace glic {
 
 FakeGlicSidePanelCoordinator::FakeGlicSidePanelCoordinator(
     tabs::TabInterface* tab,
-    bool showing)
+    bool showing,
+    bool supports_peek)
     : GlicSidePanelCoordinator(tab),
-      state_(showing ? State::kShown : State::kClosed) {}
+      state_(showing ? State::kShown : State::kClosed),
+      supports_peek_(supports_peek) {}
 
 FakeGlicSidePanelCoordinator::~FakeGlicSidePanelCoordinator() = default;
 
 void FakeGlicSidePanelCoordinator::Show(const ShowOptions& options) {
-  SetState(State::kShown);
+  SetState(supports_peek_ &&
+                   options.initial_state == ShowOptions::InitialState::kPeeked
+               ? State::kPeek
+               : State::kShown);
 }
 
 void FakeGlicSidePanelCoordinator::Close(const CloseOptions& options) {
@@ -35,7 +40,7 @@ GlicSidePanelCoordinator::State FakeGlicSidePanelCoordinator::state() {
 }
 
 bool FakeGlicSidePanelCoordinator::SupportsPeek() const {
-  return false;
+  return supports_peek_;
 }
 
 base::CallbackListSubscription FakeGlicSidePanelCoordinator::AddStateCallback(
@@ -44,7 +49,9 @@ base::CallbackListSubscription FakeGlicSidePanelCoordinator::AddStateCallback(
 }
 
 void FakeGlicSidePanelCoordinator::SetContentsView(
-    std::unique_ptr<views::View> contents_view) {}
+    std::unique_ptr<views::View> contents_view) {
+  contents_view_ = std::move(contents_view);
+}
 
 int FakeGlicSidePanelCoordinator::GetPreferredWidth() {
   return 0;

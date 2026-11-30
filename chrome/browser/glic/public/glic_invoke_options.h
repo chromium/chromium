@@ -450,6 +450,10 @@ struct GlicInvokeOptions {
   // Whether to focus the side panel when shown.
   bool focus_on_show = true;
 
+  // Whether to open the side panel in its peeked state when the tab's side
+  // panel coordinator supports peek.
+  bool prefer_peek = false;
+
   // Specifies how to wait for the First Run Experience (FRE) to complete
   // before proceeding with the invocation.
   FreCompletionWaitMode fre_completion_wait_mode =

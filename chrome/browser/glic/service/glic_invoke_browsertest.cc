@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/functional/bind.h"
 #include "base/json/json_reader.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
@@ -18,6 +19,7 @@
 #include "base/test/values_test_util.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/values.h"
+#include "build/android_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_surface_handle.h"
@@ -70,14 +72,23 @@
 #include "components/metrics/structured/test/test_structured_metrics_recorder.h"
 #endif
 
+#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
+#include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
+#endif
+
 #if BUILDFLAG(IS_ANDROID)
 #include "base/feature_list.h"
 #include "base/metrics/field_trial.h"
 #else
+#include <memory>
+
 #include "chrome/browser/enterprise/data_controls/desktop_data_controls_dialog.h"
 #include "chrome/browser/enterprise/data_controls/desktop_data_controls_dialog_test_helper.h"
+#include "chrome/browser/glic/test_support/fake_glic_side_panel_coordinator.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "ui/base/unowned_user_data/user_data_factory.h"
 #endif
 
 namespace glic {
@@ -4737,5 +4748,121 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(host.client_load_state(), ClientLoadState::kLoading);
   EXPECT_EQ(host.client_load_error_reason(), std::nullopt);
 }
+
+#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
+IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
+                       InvokeWithPreferPeekOpensExpandedWhenPeekUnsupported) {
+  GlicHistogramTester histogram_tester;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  GlicSidePanelCoordinator* side_panel_coordinator =
+      GlicSidePanelCoordinator::GetForTab(tab);
+  ASSERT_TRUE(side_panel_coordinator);
+  ASSERT_FALSE(side_panel_coordinator->SupportsPeek());
+
+  base::test::TestFuture<void> panel_opened_future;
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvokeOptions options(
+      glic::Target(*tab, glic::ConversationId("desktop-conv")),
+      mojom::InvocationSource::kTopChromeButton);
+  options.prefer_peek = true;
+  options.on_panel_opened = panel_opened_future.GetCallback();
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+
+  coordinator().Invoke(std::move(options));
+
+  ASSERT_TRUE(success_future.Wait());
+  EXPECT_FALSE(error_future.IsReady());
+  EXPECT_TRUE(panel_opened_future.Wait());
+  EXPECT_EQ(side_panel_coordinator->state(),
+            GlicSidePanelCoordinator::State::kShown);
+  EXPECT_TRUE(GlicSidePanelCoordinator::IsGlicSidePanelActive(tab));
+
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_TRUE(instance);
+  EXPECT_EQ(instance->conversation_id(), "desktop-conv");
+  EXPECT_TRUE(instance->IsShowing());
+  EXPECT_TRUE(instance->HasActiveEmbedder());
+  histogram_tester.ExpectUniqueSample("Glic.InvokeResult2.TopChromeButton",
+                                      GlicInvokeResult::kSuccess, 1);
+}
+#endif  // !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
+
+#if !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
+                       InvokeWithPreferPeekOpensPeekedWhenPeekSupported) {
+  GlicHistogramTester histogram_tester;
+  ui::UserDataFactory::ScopedOverride coordinator_override =
+      tabs::TabFeatures::GetUserDataFactoryForTesting().AddOverrideForTesting(
+          base::BindRepeating([](tabs::TabInterface& tab) {
+            return std::make_unique<FakeGlicSidePanelCoordinator>(
+                &tab, /*showing=*/false, /*supports_peek=*/true);
+          }));
+
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  GlicSidePanelCoordinator* side_panel_coordinator =
+      GlicSidePanelCoordinator::GetForTab(tab);
+  ASSERT_TRUE(side_panel_coordinator);
+  ASSERT_TRUE(side_panel_coordinator->SupportsPeek());
+
+  base::test::TestFuture<void> panel_opened_future;
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvokeOptions options(
+      glic::Target(*tab, glic::ConversationId("peek-conv")),
+      mojom::InvocationSource::kTopChromeButton);
+  options.prefer_peek = true;
+  options.on_panel_opened = panel_opened_future.GetCallback();
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+
+  coordinator().Invoke(std::move(options));
+
+  ASSERT_TRUE(success_future.Wait());
+  EXPECT_FALSE(error_future.IsReady());
+  EXPECT_TRUE(panel_opened_future.Wait());
+  EXPECT_EQ(side_panel_coordinator->state(),
+            GlicSidePanelCoordinator::State::kPeek);
+  EXPECT_TRUE(GlicSidePanelCoordinator::IsGlicSidePanelActive(tab));
+
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_TRUE(instance);
+  EXPECT_EQ(instance->conversation_id(), "peek-conv");
+  EXPECT_EQ(coordinator().GetInstanceForConversationId("peek-conv"), instance);
+  EXPECT_TRUE(instance->IsShowing());
+  EXPECT_FALSE(instance->HasActiveEmbedder());
+  histogram_tester.ExpectUniqueSample("Glic.InvokeResult2.TopChromeButton",
+                                      GlicInvokeResult::kSuccess, 1);
+
+  base::test::TestFuture<void> expand_success_future;
+  GlicInvokeOptions expand_options(
+      glic::Target(*tab, glic::ConversationId("peek-conv")),
+      mojom::InvocationSource::kTopChromeButton);
+  expand_options.prefer_peek = false;
+  expand_options.on_success = expand_success_future.GetCallback();
+
+  coordinator().Invoke(std::move(expand_options));
+
+  ASSERT_TRUE(expand_success_future.Wait());
+  EXPECT_EQ(side_panel_coordinator->state(),
+            GlicSidePanelCoordinator::State::kShown);
+  EXPECT_TRUE(instance->HasActiveEmbedder());
+
+  base::test::TestFuture<void> repeat_peek_success_future;
+  GlicInvokeOptions repeat_peek_options(
+      glic::Target(*tab, glic::ConversationId("peek-conv")),
+      mojom::InvocationSource::kTopChromeButton);
+  repeat_peek_options.prefer_peek = true;
+  repeat_peek_options.on_success = repeat_peek_success_future.GetCallback();
+
+  coordinator().Invoke(std::move(repeat_peek_options));
+
+  ASSERT_TRUE(repeat_peek_success_future.Wait());
+  EXPECT_EQ(side_panel_coordinator->state(),
+            GlicSidePanelCoordinator::State::kShown);
+  EXPECT_TRUE(instance->HasActiveEmbedder());
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace glic

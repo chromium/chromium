@@ -65,6 +65,7 @@ ShowOptions CreateShowOptions(
             // from the invocation source.
             side_panel_options.pin_trigger = GlicPinTrigger::kInstanceCreation;
             side_panel_options.pin_on_bind = options.pin_on_bind;
+            side_panel_options.prefer_peek = options.prefer_peek;
             return ShowOptions(side_panel_options);
           },
           [&](Floating) {
