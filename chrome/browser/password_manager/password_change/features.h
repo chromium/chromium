@@ -11,6 +11,11 @@ namespace password_change::features {
 
 // All features in alphabetical order.
 
+// Kill switch controlling whether subframe content is redacted from
+// `AnnotatedPageContent` before sending model requests for steps that click
+// elements by raw `DOMNodeId`.
+BASE_DECLARE_FEATURE(kPasswordChangeRedactSubframes);
+
 // Controls whether PasswordChangeDelegateImpl uses Glic for password change.
 BASE_DECLARE_FEATURE(kPasswordChangeWithGlic);
 

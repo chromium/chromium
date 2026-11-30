@@ -223,11 +223,11 @@ class ChangePasswordFormFillingSubmissionHelperTest
 
     AnnotatedPageContentCapturer::SetFactoryForTesting(base::BindRepeating(
         [](content::WebContents* web_contents,
-           blink::mojom::AIPageContentOptionsPtr options,
+           AnnotatedPageContentCapturer::Options options,
            optimization_guide::OnAIPageContentDone callback)
             -> std::unique_ptr<AnnotatedPageContentCapturer> {
           return std::make_unique<FakeAnnotatedPageContentCapturer>(
-              std::move(callback));
+              std::move(options), std::move(callback));
         }));
   }
 
@@ -301,8 +301,10 @@ class ChangePasswordFormFillingSubmissionHelperTest
             }));
     CompleteFormFilling(manager, verifier, CreateFilledTestPasswordFormData());
     ASSERT_TRUE(verifier->capturer());
-    static_cast<FakeAnnotatedPageContentCapturer*>(verifier->capturer())
-        ->SimulateResponse(optimization_guide::AIPageContentResult());
+    auto* capturer =
+        static_cast<FakeAnnotatedPageContentCapturer*>(verifier->capturer());
+    EXPECT_TRUE(capturer->options().redact_subframes.value());
+    capturer->SimulateResponse(optimization_guide::AIPageContentResult());
     run_loop.Run();
   }
 

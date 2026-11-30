@@ -45,18 +45,22 @@ constexpr optimization_guide::proto::PasswordChangeRequest::FlowStep
     kSubmitFormFlowStep = optimization_guide::proto::PasswordChangeRequest::
         FlowStep::PasswordChangeRequest_FlowStep_SUBMIT_FORM_STEP;
 
-blink::mojom::AIPageContentOptionsPtr GetAIPageContentOptions() {
+AnnotatedPageContentCapturer::Options GetCaptureOptions() {
   // WebContents where password change is happening is hidden, and renderer
   // won't capture a snapshot unless it becomes visible again or
   // on_critical_path is set to true.
   blink::mojom::AIPageContentOptionsPtr options =
       optimization_guide::ActionableAIPageContentOptions(
-          /*on_critical_path =*/true);
+          /*on_critical_path=*/true);
   options->include_same_site_only = true;
-  return options;
+  // Redact all subframes on this click step so a process-isolated same-site
+  // subframe's DOMNodeId cannot collide with a main-frame element when
+  // `ButtonClickHelper` routes the click to the primary main frame. This also
+  // strips same-origin subframes and is gated by
+  // `kPasswordChangeRedactSubframes`.
+  return AnnotatedPageContentCapturer::Options(
+      std::move(options), AnnotatedPageContentCapturer::RedactSubframes(true));
 }
-
-
 
 ChangePasswordFormFillingSubmissionHelper::SubmissionResult LogError(
     ChangePasswordFormFillingSubmissionHelper::SubmissionResult result) {
@@ -138,7 +142,7 @@ void ChangePasswordFormFillingSubmissionHelper::OnFormFilled(
   form_manager_ = std::move(result.value());
 
   capturer_ = AnnotatedPageContentCapturer::Create(
-      web_contents_, GetAIPageContentOptions(),
+      web_contents_, GetCaptureOptions(),
       base::BindOnce(
           &ChangePasswordFormFillingSubmissionHelper::OnPageContentReceived,
           weak_ptr_factory_.GetWeakPtr()));

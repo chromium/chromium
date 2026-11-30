@@ -180,11 +180,11 @@ class ChangePasswordFormFinderTest : public ChromeRenderViewHostTestHarness {
 
     AnnotatedPageContentCapturer::SetFactoryForTesting(base::BindRepeating(
         [](content::WebContents* web_contents,
-           blink::mojom::AIPageContentOptionsPtr options,
+           AnnotatedPageContentCapturer::Options options,
            optimization_guide::OnAIPageContentDone callback)
             -> std::unique_ptr<AnnotatedPageContentCapturer> {
           return std::make_unique<FakeAnnotatedPageContentCapturer>(
-              std::move(callback));
+              std::move(options), std::move(callback));
         }));
   }
 
@@ -431,8 +431,10 @@ TEST_F(ChangePasswordFormFinderTest, ExecuteModelOpenFormRequestHasArgs) {
   task_environment()->FastForwardBy(
       ChangePasswordFormWaiter::kChangePasswordFormWaitingTimeout);
   ASSERT_TRUE(form_finder->capturer());
-  static_cast<FakeAnnotatedPageContentCapturer*>(form_finder->capturer())
-      ->SimulateResponse(optimization_guide::AIPageContentResult());
+  auto* capturer =
+      static_cast<FakeAnnotatedPageContentCapturer*>(form_finder->capturer());
+  EXPECT_TRUE(capturer->options().redact_subframes.value());
+  capturer->SimulateResponse(optimization_guide::AIPageContentResult());
 
   CheckOpenFormStatus(
       logs_uploader.GetFinalLog(),

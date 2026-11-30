@@ -18,7 +18,7 @@ class AnnotatedPageContentCapturerImpl : public AnnotatedPageContentCapturer,
  public:
   AnnotatedPageContentCapturerImpl(
       content::WebContents* web_contents,
-      blink::mojom::AIPageContentOptionsPtr options,
+      Options options,
       optimization_guide::OnAIPageContentDone callback,
       AnnotatedPageContentCapturer::GetAIPageContentFunction get_page_content);
 
@@ -32,7 +32,7 @@ class AnnotatedPageContentCapturerImpl : public AnnotatedPageContentCapturer,
       optimization_guide::AIPageContentResultOrError result);
   void RetryCapture();
 
-  blink::mojom::AIPageContentOptionsPtr options_;
+  Options options_;
   optimization_guide::OnAIPageContentDone callback_;
   AnnotatedPageContentCapturer::GetAIPageContentFunction get_page_content_;
 

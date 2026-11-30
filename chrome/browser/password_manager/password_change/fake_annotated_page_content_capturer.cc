@@ -7,7 +7,8 @@
 #include <utility>
 
 FakeAnnotatedPageContentCapturer::FakeAnnotatedPageContentCapturer(
+    Options options,
     optimization_guide::OnAIPageContentDone callback)
-    : callback_(std::move(callback)) {}
+    : options_(std::move(options)), callback_(std::move(callback)) {}
 
 FakeAnnotatedPageContentCapturer::~FakeAnnotatedPageContentCapturer() = default;

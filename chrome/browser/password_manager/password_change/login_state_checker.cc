@@ -43,11 +43,13 @@ constexpr optimization_guide::proto::IsLoggedInResponseData::ErrorCase
     kNoError = optimization_guide::proto::IsLoggedInResponseData::ErrorCase::
         IsLoggedInResponseData_ErrorCase_NO_ERROR;
 
-blink::mojom::AIPageContentOptionsPtr GetAIPageContentOptions() {
-  auto options = optimization_guide::DefaultAIPageContentOptions(
-      /* on_critical_path =*/false);
+AnnotatedPageContentCapturer::Options GetCaptureOptions() {
+  blink::mojom::AIPageContentOptionsPtr options =
+      optimization_guide::DefaultAIPageContentOptions(
+          /*on_critical_path=*/false);
   options->include_same_site_only = true;
-  return options;
+  return AnnotatedPageContentCapturer::Options(
+      std::move(options), AnnotatedPageContentCapturer::RedactSubframes(false));
 }
 
 void RecordLoginCheckAttempts(int count) {
@@ -209,7 +211,7 @@ void LoginStateChecker::CheckLoginState(bool ignore_attempts_limit) {
   cached_page_content_ = std::nullopt;
 
   capturer_ = AnnotatedPageContentCapturer::Create(
-      web_contents(), GetAIPageContentOptions(),
+      web_contents(), GetCaptureOptions(),
       base::BindRepeating(&LoginStateChecker::OnPageContentReceived,
                           weak_ptr_factory_.GetWeakPtr()));
 }

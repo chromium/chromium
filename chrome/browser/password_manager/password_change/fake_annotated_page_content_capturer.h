@@ -10,10 +10,13 @@
 
 class FakeAnnotatedPageContentCapturer : public AnnotatedPageContentCapturer {
  public:
-  explicit FakeAnnotatedPageContentCapturer(
+  FakeAnnotatedPageContentCapturer(
+      Options options,
       optimization_guide::OnAIPageContentDone callback);
 
   ~FakeAnnotatedPageContentCapturer() override;
+
+  const Options& options() const { return options_; }
 
   void SimulateResponse(optimization_guide::AIPageContentResultOrError result) {
     if (callback_) {
@@ -22,6 +25,7 @@ class FakeAnnotatedPageContentCapturer : public AnnotatedPageContentCapturer {
   }
 
  private:
+  Options options_;
   optimization_guide::OnAIPageContentDone callback_;
 };
 

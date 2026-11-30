@@ -106,14 +106,16 @@ void RecordOutcomeMetrics(
   }
 }
 
-blink::mojom::AIPageContentOptionsPtr GetAIPageContentOptions() {
+AnnotatedPageContentCapturer::Options GetCaptureOptions() {
   // WebContents where password change is happening is hidden, and renderer
   // won't capture a snapshot unless it becomes visible again or
   // on_critical_path is set to true.
-  auto options = optimization_guide::ActionableAIPageContentOptions(
-      /*on_critical_path =*/true);
+  blink::mojom::AIPageContentOptionsPtr options =
+      optimization_guide::ActionableAIPageContentOptions(
+          /*on_critical_path=*/true);
   options->include_same_site_only = true;
-  return options;
+  return AnnotatedPageContentCapturer::Options(
+      std::move(options), AnnotatedPageContentCapturer::RedactSubframes(false));
 }
 
 OptimizationGuideKeyedService* GetOptimizationService(
@@ -140,7 +142,7 @@ PasswordChangeSubmissionVerifier::PasswordChangeSubmissionVerifier(
       logs_uploader_(logs_uploader),
       callback_(std::move(callback)) {
   capturer_ = AnnotatedPageContentCapturer::Create(
-      web_contents_, GetAIPageContentOptions(),
+      web_contents_, GetCaptureOptions(),
       base::BindOnce(
           &PasswordChangeSubmissionVerifier::CheckSubmissionSuccessful,
           weak_ptr_factory_.GetWeakPtr()));

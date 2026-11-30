@@ -111,11 +111,11 @@ class LoginStateCheckerTest : public ChromeRenderViewHostTestHarness {
             profile(), base::BindRepeating(&CreateOptimizationService));
     AnnotatedPageContentCapturer::SetFactoryForTesting(base::BindRepeating(
         [](content::WebContents* web_contents,
-           blink::mojom::AIPageContentOptionsPtr options,
+           AnnotatedPageContentCapturer::Options options,
            optimization_guide::OnAIPageContentDone callback)
             -> std::unique_ptr<AnnotatedPageContentCapturer> {
           return std::make_unique<FakeAnnotatedPageContentCapturer>(
-              std::move(callback));
+              std::move(options), std::move(callback));
         }));
   }
 
@@ -145,8 +145,10 @@ TEST_F(LoginStateCheckerTest, UserIsLoggedInOnFirstAttempt) {
   std::unique_ptr<LoginStateChecker> checker =
       CreateChecker(future.GetRepeatingCallback());
   ASSERT_TRUE(checker->capturer());
-  static_cast<FakeAnnotatedPageContentCapturer*>(checker->capturer())
-      ->SimulateResponse(optimization_guide::AIPageContentResult());
+  auto* capturer =
+      static_cast<FakeAnnotatedPageContentCapturer*>(checker->capturer());
+  EXPECT_FALSE(capturer->options().redact_subframes.value());
+  capturer->SimulateResponse(optimization_guide::AIPageContentResult());
   EXPECT_THAT(future.Take(),
               HasLoginCheckStatus(LoginCheckResult::Status::kLoggedIn));
 

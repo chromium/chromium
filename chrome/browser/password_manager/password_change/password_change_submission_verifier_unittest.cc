@@ -88,11 +88,11 @@ class PasswordChangeSubmissionVerifierTest
         std::make_unique<ModelQualityLogsUploader>(web_contents(), GURL());
     AnnotatedPageContentCapturer::SetFactoryForTesting(base::BindRepeating(
         [](content::WebContents* web_contents,
-           blink::mojom::AIPageContentOptionsPtr options,
+           AnnotatedPageContentCapturer::Options options,
            optimization_guide::OnAIPageContentDone callback)
             -> std::unique_ptr<AnnotatedPageContentCapturer> {
           return std::make_unique<FakeAnnotatedPageContentCapturer>(
-              std::move(callback));
+              std::move(options), std::move(callback));
         }));
   }
 
@@ -129,9 +129,11 @@ TEST_F(PasswordChangeSubmissionVerifierTest, Succeeded) {
       web_contents(), &stub_client_, logs_uploader(),
       completion_future.GetCallback());
 
-  EXPECT_TRUE(verifier->capturer());
-  static_cast<FakeAnnotatedPageContentCapturer*>(verifier->capturer())
-      ->SimulateResponse(optimization_guide::AIPageContentResult());
+  ASSERT_TRUE(verifier->capturer());
+  auto* capturer =
+      static_cast<FakeAnnotatedPageContentCapturer*>(verifier->capturer());
+  EXPECT_FALSE(capturer->options().redact_subframes.value());
+  capturer->SimulateResponse(optimization_guide::AIPageContentResult());
 
   EXPECT_EQ(completion_future.Get(), SubmissionResult::kSuccess);
   histogram_tester.ExpectTotalCount(

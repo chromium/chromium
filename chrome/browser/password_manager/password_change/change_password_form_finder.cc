@@ -43,15 +43,21 @@ constexpr optimization_guide::proto::OpenFormResponseData::PageType
     kInterventionNeededPage = optimization_guide::proto::OpenFormResponseData::
         PageType::OpenFormResponseData_PageType_USER_INTERVENTION_NEEDED_PAGE;
 
-blink::mojom::AIPageContentOptionsPtr GetAIPageContentOptions() {
+AnnotatedPageContentCapturer::Options GetCaptureOptions() {
   // WebContents where password change is happening is hidden, and renderer
   // won't capture a snapshot unless it becomes visible again or
   // on_critical_path is set to true.
   blink::mojom::AIPageContentOptionsPtr options =
       optimization_guide::ActionableAIPageContentOptions(
-          /*on_critical_path =*/true);
+          /*on_critical_path=*/true);
   options->include_same_site_only = true;
-  return options;
+  // Redact all subframes on this click step so a process-isolated same-site
+  // subframe's DOMNodeId cannot collide with a main-frame element when
+  // `ButtonClickHelper` routes the click to the primary main frame. This also
+  // strips same-origin subframes and is gated by
+  // `kPasswordChangeRedactSubframes`.
+  return AnnotatedPageContentCapturer::Options(
+      std::move(options), AnnotatedPageContentCapturer::RedactSubframes(true));
 }
 
 password_manager::PasswordFormManager* LogPasswordFormDetectedMetric(
@@ -132,7 +138,7 @@ void ChangePasswordFormFinder::OnFormNotFoundInitially() {
   LogBoolean(client_,
              Logger::STRING_PASSWORD_CHANGE_INITIAL_FORM_WAITING_RESULT, false);
   capturer_ = AnnotatedPageContentCapturer::Create(
-      web_contents_, GetAIPageContentOptions(),
+      web_contents_, GetCaptureOptions(),
       base::BindOnce(&ChangePasswordFormFinder::OnPageContentReceived,
                      weak_ptr_factory_.GetWeakPtr()));
 }

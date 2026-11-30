@@ -10,6 +10,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
+#include "base/types/strong_alias.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
@@ -20,6 +21,22 @@ class WebContents;
 
 class AnnotatedPageContentCapturer {
  public:
+  using RedactSubframes = base::StrongAlias<class RedactSubframesTag, bool>;
+
+  struct Options {
+    Options(blink::mojom::AIPageContentOptionsPtr page_content_options,
+            RedactSubframes redact_subframes);
+    Options(Options&&);
+    Options& operator=(Options&&);
+    ~Options();
+
+    blink::mojom::AIPageContentOptionsPtr page_content_options;
+    // When true (and `kPasswordChangeRedactSubframes` is enabled), all iframe
+    // subtrees are redacted and `popup_window` is cleared unless its opener
+    // matches the primary main frame.
+    RedactSubframes redact_subframes;
+  };
+
   virtual ~AnnotatedPageContentCapturer() = default;
 
   using GetAIPageContentFunction =
@@ -29,12 +46,12 @@ class AnnotatedPageContentCapturer {
   using FactoryCallback =
       base::RepeatingCallback<std::unique_ptr<AnnotatedPageContentCapturer>(
           content::WebContents*,
-          blink::mojom::AIPageContentOptionsPtr,
+          Options,
           optimization_guide::OnAIPageContentDone)>;
 
   static std::unique_ptr<AnnotatedPageContentCapturer> Create(
       content::WebContents* web_contents,
-      blink::mojom::AIPageContentOptionsPtr options,
+      Options options,
       optimization_guide::OnAIPageContentDone callback);
 
 #if defined(UNIT_TEST)
