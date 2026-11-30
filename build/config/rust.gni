@@ -444,9 +444,28 @@ if (toolchain_for_rust_host_build_tools) {
 rust_prebuilt_stdlib =
     !use_chromium_rust_toolchain || toolchain_for_rust_host_build_tools
 
+# Whether Rust crates that set
+# `override_crate_type_as_dylib_in_component_builds` (e.g. `std`) are built as
+# `dylib`s.  This avoids a separate copy of their global state (e.g. the panic
+# hook of `std`) in each component.
+#
+# TODO(https://crbug.com/498216362): Enable on all platforms and in projects
+# other than Chromium.  (`rust_prebuilt_stdlib` will still need to be excluded,
+# because `//build/rust/std` uses only `rlib`s of a prebuilt stdlib.)
+rust_dylibs_in_component_build = false
+
 # `rust_sysroot` is the toolchain root (and the default sysroot of rustc),
 # but the locally built stdlib uses a different sysroot.
-local_rustc_sysroot = "$root_out_dir/local_rustc_sysroot"
+#
+# `rustc` finds stdlib crates by scanning the sysroot directory.  A change of
+# `rust_dylibs_in_component_build` must not leave stale `.rlib` / `.rmeta` /
+# `.so` files in that directory (see https://crbug.com/498216362#comment2), so
+# each value uses a separate directory.
+if (rust_dylibs_in_component_build) {
+  local_rustc_sysroot = "$root_out_dir/local_rustc_sysroot_for_dylib_std"
+} else {
+  local_rustc_sysroot = "$root_out_dir/local_rustc_sysroot"
+}
 
 # Crubit is not yet supported in projects other than Chromium - see
 # "2nd-party project limitations" in `//docs/rust/crubit/README.md`.

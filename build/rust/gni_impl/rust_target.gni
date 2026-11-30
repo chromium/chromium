@@ -103,7 +103,7 @@ template("rust_target") {
 
   _override_crate_type_as_dylib = false
   if (defined(invoker.override_crate_type_as_dylib_in_component_builds)) {
-    if (is_component_build) {
+    if (rust_dylibs_in_component_build) {
       _override_crate_type_as_dylib =
           invoker.override_crate_type_as_dylib_in_component_builds
     } else {

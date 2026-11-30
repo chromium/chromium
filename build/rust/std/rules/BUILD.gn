@@ -160,8 +160,7 @@ cargo_crate("alloc") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("cfg_if") {
@@ -210,8 +209,7 @@ cargo_crate("cfg_if") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("compiler_builtins") {
@@ -482,8 +480,7 @@ cargo_crate("compiler_builtins") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("core") {
@@ -1053,8 +1050,7 @@ cargo_crate("core") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("getopts") {
@@ -1109,8 +1105,7 @@ cargo_crate("getopts") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("hashbrown") {
@@ -1192,8 +1187,7 @@ cargo_crate("hashbrown") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("libc") {
@@ -1685,8 +1679,7 @@ cargo_crate("libc") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("memchr") {
@@ -1784,8 +1777,7 @@ cargo_crate("memchr") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("object") {
@@ -1937,8 +1929,7 @@ cargo_crate("object") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("panic_abort") {
@@ -1990,8 +1981,7 @@ cargo_crate("panic_abort") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("proc_macro") {
@@ -2054,8 +2044,7 @@ cargo_crate("proc_macro") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("profiler_builtins") {
@@ -2095,8 +2084,7 @@ cargo_crate("profiler_builtins") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("rustc_demangle") {
@@ -2149,8 +2137,7 @@ cargo_crate("rustc_demangle") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("rustc_literal_escaper") {
@@ -2195,8 +2182,7 @@ cargo_crate("rustc_literal_escaper") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("rustc_std_workspace_alloc") {
@@ -2236,8 +2222,7 @@ cargo_crate("rustc_std_workspace_alloc") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("rustc_std_workspace_core") {
@@ -2278,8 +2263,7 @@ cargo_crate("rustc_std_workspace_core") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("rustc_std_workspace_std") {
@@ -2319,12 +2303,12 @@ cargo_crate("rustc_std_workspace_std") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("std") {
   crate_type = "rlib"
+  override_crate_type_as_dylib_in_component_builds = true
   crate_root =
       "//third_party/rust-toolchain/lib/rustlib/src/rust/library/std/src/lib.rs"
   sources = [
@@ -3125,8 +3109,7 @@ cargo_crate("std") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("std_detect") {
@@ -3218,8 +3201,7 @@ cargo_crate("std_detect") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("sysroot") {
@@ -3262,8 +3244,7 @@ cargo_crate("sysroot") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("test") {
@@ -3343,8 +3324,7 @@ cargo_crate("test") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("unwind") {
@@ -3396,8 +3376,7 @@ cargo_crate("unwind") {
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
     "-Zlink-directives=false",
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 
 cargo_crate("windows_link") {
@@ -3437,6 +3416,5 @@ cargo_crate("windows_link") {
     "-Zforce-unstable-if-unmarked",
     "--cap-lints=allow",  # Suppress all warnings in stdlib crates
   ]
-  output_dir =
-      "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }

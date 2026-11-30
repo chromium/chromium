@@ -97,7 +97,8 @@
 #     extra_deps: A list of dependencies to be added to the crate.
 #
 #     override_crate_type_as_dylib_in_component_builds: If true, then the
-#       crate will be built as `--crate-type=dylib` if `is_component_build`.
+#       crate will be built as `--crate-type=dylib` if
+#       `rust_dylibs_in_component_build` (see `//build/config/rust.gni`).
 #
 #     visibility: A list of targets that the crate should be visible to.
 #       For crates listed in Cargo.toml, this replaces the default public

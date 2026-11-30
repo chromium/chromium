@@ -123,6 +123,9 @@ exclude_deps_in_gn = ['profiler_builtins']
 [crate.std.extra_kv]
 immediate_abort = true
 cpp_api_from_rust = { bindings_deps = [ "alloc", "core" ] }
+# A single copy of the global state of `std` (e.g. the panic hook) is needed
+# in component builds (https://crbug.com/498216362).
+override_crate_type_as_dylib_in_component_builds = true
 
 [crate.test]
 # test only depends on proc_macro as an internal detail of the Rust build, so

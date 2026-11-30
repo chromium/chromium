@@ -205,7 +205,7 @@ cargo_crate("{{../name}}") {
     "-Zlink-directives=false",
     {{/if}}
   ]
-  output_dir = "$root_out_dir/local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
+  output_dir = "$local_rustc_sysroot/lib/rustlib/$rust_abi_target/lib/"
 }
 {{/with}}
 {{/each}}

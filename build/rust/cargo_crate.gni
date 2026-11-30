@@ -90,7 +90,8 @@ import("//build/rust/rust_static_library.gni")
 #    At present others are not supported.
 #
 #  override_crate_type_as_dylib_in_component_builds (optional)
-#    Whether to change `crate_type` to `dylib` if `is_component_build`.
+#    Whether to change `crate_type` to `dylib` if
+#    `rust_dylibs_in_component_build` (see `//build/config/rust.gni`).
 #    Can be used as needed (e.g. to avoid bifurcating a global variable which
 #    would happen when linking the crate statically into multiple components).
 #    TODO(https://crbug.com/505430456): Automatically opt-in all `cargo_crate`
