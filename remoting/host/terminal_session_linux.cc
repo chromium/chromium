@@ -213,10 +213,11 @@ base::expected<base::Process, TerminalError> LaunchShellProcess(
           // buffer.
           {"terminal-overrides", "xterm*:smcup@:rmcup@"},
           // Tell tmux the outer terminal (xterm.js) supports OSC 8 hyperlinks
-          // so that they are forwarded to the client instead of being stripped.
-          // Use an explicit array index so that repeated launches against the
-          // same tmux server don't keep appending duplicate entries.
-          {"terminal-features[1000]", "xterm*:hyperlinks"},
+          // and 24-bit true color (RGB) so that they are forwarded to the
+          // client instead of being stripped or downgraded to 256 colors. Use
+          // an explicit array index so that repeated launches against the same
+          // tmux server don't keep appending duplicate entries.
+          {"terminal-features[1000]", "xterm*:hyperlinks:RGB"},
           // Forward pane title changes to the outer terminal via OSC escape
           // sequences so the CRD client can update the tab title.
           {"set-titles", "on"},
@@ -239,6 +240,11 @@ base::expected<base::Process, TerminalError> LaunchShellProcess(
   // clang-format off
   std::vector<std::string> tmux_cmd = {
       tmx2_path.value(),
+      // Force UTF-8 output to the outer terminal (xterm.js). The CRD host
+      // process may run without a UTF-8 locale in its environment (e.g. under
+      // systemd), which otherwise causes tmux to disable UTF-8 output and
+      // replace non-ASCII characters (such as Unicode block elements) with '_'.
+      "-u",
       // Ignore the user's ~/.tmux.conf so custom keybindings, status bars, or
       // plugins do not affect the outer CRD persistence wrapper.
       "-f", "/dev/null",
@@ -257,6 +263,7 @@ base::expected<base::Process, TerminalError> LaunchShellProcess(
           "new-session", "-A", "-s", GetTmuxSessionName(id),
           "-e", base::StrCat({"CRD_TERMINAL_ID=", base::NumberToString(id)}),
           "-e", "CLI_GRAPHICS=iterm2",
+          "-e", "COLORTERM=truecolor",
           // Unset TMUX and TMUX_PANE before exec'ing the user's login shell so
           // that users can create or attach to nested tmux/tmx2 sessions
           // without hitting "sessions should be nested with care, unset $TMUX
