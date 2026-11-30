@@ -13,6 +13,7 @@
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -217,17 +218,20 @@ class GlicTestEnvironmentServiceFactory : public ProfileKeyedServiceFactory {
 }  // namespace internal
 
 std::vector<base::test::FeatureRef> GetDefaultEnabledGlicTestFeatures() {
-  return {features::kGlic, features::kGlicRollout,
-          // Live mode is disabled by default on Linux, but we still want to
-          // test it.
-          features::kGlicLiveMode,
-          // The anchor entry point is disabled by default globally, but we want
-          // all glic tests to run with the intended future behavior. Explicit
-          // enabling is required here because some tests instantiate their own
-          // ScopedFeatureList which can clobber the field trial testing config.
-          features::kGlicAnchorEntryPointForOnboardedUsers,
+  return {
+      features::kGlic, features::kGlicRollout,
+      // Live mode is disabled by default on Linux, but we still want to
+      // test it.
+      features::kGlicLiveMode,
+      // Share image is disabled by default, but Glic tests expect it enabled.
+      features::kGlicShareImage,
+      // The anchor entry point is disabled by default globally, but we want
+      // all glic tests to run with the intended future behavior. Explicit
+      // enabling is required here because some tests instantiate their own
+      // ScopedFeatureList which can clobber the field trial testing config.
+      features::kGlicAnchorEntryPointForOnboardedUsers,
 #if BUILDFLAG(IS_CHROMEOS)
-          chromeos::features::kFeatureManagementGlic
+      chromeos::features::kFeatureManagementGlic
 #endif  // BUILDFLAG(IS_CHROMEOS)
   };
 }

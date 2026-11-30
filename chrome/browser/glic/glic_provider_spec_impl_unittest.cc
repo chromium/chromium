@@ -243,12 +243,15 @@ void ExpectGeminiFeatureFollowsFlag(GlicFeature feature,
   }
 }
 
-TEST(GlicProviderSpecImplTest, GeminiSupportsLiveAndShareImageWithoutFlags) {
+TEST(GlicProviderSpecImplTest, GeminiSupportsLiveWithoutFlag) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {}, {features::kGlicLiveMode, features::kGlicShareImage});
+  feature_list.InitAndDisableFeature(features::kGlicLiveMode);
   EXPECT_TRUE(GeminiSupportsFeature(GlicFeature::kLive));
-  EXPECT_TRUE(GeminiSupportsFeature(GlicFeature::kShareImage));
+}
+
+TEST(GlicProviderSpecImplTest, GeminiShareImageFollowsGlicShareImage) {
+  ExpectGeminiFeatureFollowsFlag(GlicFeature::kShareImage,
+                                 features::kGlicShareImage);
 }
 
 TEST(GlicProviderSpecImplTest,

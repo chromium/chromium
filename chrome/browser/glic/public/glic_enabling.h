@@ -454,8 +454,9 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
   // Whether the inline cue is enabled.
   static bool IsInlineCueEnabledForProfile(Profile* profile);
 
-  // Returns true if Glic is enabled for the profile, the feature is enabled,
-  // and the account is non-enterprise (or for Glic dev).
+  // Returns true if Glic is enabled for the profile, the account is
+  // non-enterprise (or for Glic dev), and the profile's provider supports
+  // `GlicFeature::kShareImage` (e.g. disabled for Gemini Enterprise).
   static bool IsShareImageEnabledForProfile(Profile* profile);
 
   // Returns true if the profile can be launched from OS-level entry points
@@ -513,7 +514,8 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
     // Whether live (audio) functionality is allowed for this account type.
     bool live_allowed : 1 = true;
 
-    // Whether share image functionality is allowed for this account type.
+    // Whether share image functionality is allowed for this provider, flag,
+    // and account type.
     bool share_image_allowed : 1 = true;
 
     // LINT.IfChange(FeatureDisabledReason)

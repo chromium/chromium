@@ -19,6 +19,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 public class GlicEnabling {
 
     private static @Nullable Boolean sIsEnabledForTesting;
+    private static @Nullable Boolean sShareImageEnabledForTesting;
 
     /**
      * Returns whether the global Glic feature is enabled for Chrome. This status will not change at
@@ -91,6 +92,20 @@ public class GlicEnabling {
         if (profile == null) return false;
         if (sIsEnabledForTesting != null) return sIsEnabledForTesting;
         return GlicEnablingJni.get().isReadyForProfile(profile);
+    }
+
+    /** Returns true if Glic image sharing is enabled for the given profile. */
+    public static boolean isShareImageEnabledForProfile(@Nullable Profile profile) {
+        if (profile == null) return false;
+        if (sShareImageEnabledForTesting != null) return sShareImageEnabledForTesting;
+        if (sIsEnabledForTesting != null) return sIsEnabledForTesting;
+        return GlicEnablingJni.get().isShareImageEnabledForProfile(profile);
+    }
+
+    /** Overrides {@link #isShareImageEnabledForProfile} for testing. */
+    public static void setShareImageEnabledForTesting(boolean isEnabled) {
+        sShareImageEnabledForTesting = isEnabled;
+        ResettersForTesting.register(() -> sShareImageEnabledForTesting = null);
     }
 
     /**
@@ -176,6 +191,8 @@ public class GlicEnabling {
         boolean shouldShowExperimentalTriggeringToggle(@JniType("Profile*") Profile profile);
 
         boolean isReadyForProfile(@JniType("Profile*") Profile profile);
+
+        boolean isShareImageEnabledForProfile(@JniType("Profile*") Profile profile);
 
         boolean isDisabledByPolicy(@JniType("Profile*") Profile profile);
 

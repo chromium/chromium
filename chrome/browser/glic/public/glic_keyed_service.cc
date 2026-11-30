@@ -235,7 +235,7 @@ GlicKeyedService::GlicKeyedService(
 
   metrics_->RecordGlicProfilePreferences();
 
-  if (base::FeatureList::IsEnabled(features::kGlicShareImage)) {
+  if (provider_spec().SupportsFeature(GlicFeature::kShareImage)) {
     share_image_handler_ = std::make_unique<GlicShareImageHandler>(*this);
   }
 
@@ -534,7 +534,7 @@ base::CallbackListSubscription GlicKeyedService::AddUserInputSubmittedCallback(
 void GlicKeyedService::ShareContextImage(tabs::TabInterface* tab,
                                          content::RenderFrameHost* frame,
                                          const ::GURL& src_url) {
-  CHECK(base::FeatureList::IsEnabled(features::kGlicShareImage));
+  CHECK(provider_spec().SupportsFeature(GlicFeature::kShareImage));
   CHECK(share_image_handler_);
   share_image_handler_->ShareContextImage(tab, frame, src_url);
 }

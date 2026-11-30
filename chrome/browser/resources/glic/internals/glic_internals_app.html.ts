@@ -169,7 +169,7 @@ export function getHtml(this: GlicInternalsAppElement) {
                 </span>
               </td>
               <td class="property-name">
-                Account is eligible for 'Create Image with Gemini'
+                'Create Image with Gemini' Eligibility
               </td>
             </tr>
             <tr>

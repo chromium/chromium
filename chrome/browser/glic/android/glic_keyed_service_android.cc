@@ -14,6 +14,7 @@
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/public/glic_instance_id.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
@@ -167,6 +168,10 @@ void GlicKeyedServiceAndroid::ShareContextImage(JNIEnv* env,
                                                 content::RenderFrameHost* frame,
                                                 const GURL& src_url) {
   if (!tab || !frame || !src_url.is_valid()) {
+    return;
+  }
+  if (!GlicEnabling::IsShareImageEnabledForProfile(service_->profile())) {
+    // If this has changed since the context menu was summoned, bail early.
     return;
   }
 

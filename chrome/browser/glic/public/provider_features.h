@@ -125,6 +125,9 @@ BASE_DECLARE_FEATURE(kGeicPinOnBind);
 // GlicFeature::kDrivePicker.
 BASE_DECLARE_FEATURE(kGlicDrivePicker);
 
+// Sharing images with Glic from the context menu. See
+// GlicFeature::kShareImage.
+BASE_DECLARE_FEATURE(kGlicShareImage);
 }  // namespace features
 
 #endif  // CHROME_BROWSER_GLIC_PUBLIC_PROVIDER_FEATURES_H_

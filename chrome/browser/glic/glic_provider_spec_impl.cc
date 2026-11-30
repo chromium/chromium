@@ -215,9 +215,7 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
         // callers that skip the flag are updated.
         return true;
       case GlicFeature::kShareImage:
-        // TODO(crbug.com/578498098): Return features::kGlicShareImage once
-        // share_image_allowed checks the flag.
-        return true;
+        return base::FeatureList::IsEnabled(features::kGlicShareImage);
       case GlicFeature::kOsEntryPoints:
         // No flag: OS entry points are controlled by prefs.
         return true;

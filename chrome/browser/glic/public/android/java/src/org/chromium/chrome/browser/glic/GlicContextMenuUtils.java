@@ -116,13 +116,14 @@ public final class GlicContextMenuUtils {
 
     /**
      * Whether the "Ask Gemini" item should be shown for an image context menu on mobile, where Glic
-     * is presented in the bottom sheet. Requires the native GlicShareImage feature because the
-     * native share-image handler is only constructed when that feature is enabled.
+     * is presented in the bottom sheet. Requires image sharing to be enabled for the profile
+     * (provider + feature flag), because the native share-image handler is only constructed when
+     * supported.
      */
     public static boolean shouldShowAskGeminiForImage(@Nullable Profile profile) {
         return isGlicContextMenuEligible(profile)
-                && ChromeFeatureList.isEnabled(ChromeFeatureList.GLIC_SHARE_IMAGE)
                 && TabBottomSheetUtils.isTabBottomSheetEnabled()
+                && GlicEnabling.isShareImageEnabledForProfile(profile)
                 && isEntryPointEnabled(PARAM_SHOW_ASK_GEMINI_ON_IMAGE_MOBILE, false);
     }
 

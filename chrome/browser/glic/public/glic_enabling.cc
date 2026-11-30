@@ -1512,7 +1512,7 @@ bool GlicEnabling::IsLiveAndFloatyEnabledByFlags() {
 bool GlicEnabling::IsShareImageEnabledForProfile(Profile* profile) {
   auto enablement = EnablementForProfile(profile);
   return enablement.IsEnabled() && enablement.EligibleForShareImage() &&
-         base::FeatureList::IsEnabled(features::kGlicShareImage);
+         GetGlicProviderSpec(profile).SupportsFeature(GlicFeature::kShareImage);
 }
 
 // static

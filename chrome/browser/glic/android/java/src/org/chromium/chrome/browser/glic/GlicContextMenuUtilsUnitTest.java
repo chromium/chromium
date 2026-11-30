@@ -6,6 +6,9 @@ package org.chromium.chrome.browser.glic;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
@@ -33,7 +36,6 @@ import org.chromium.chrome.browser.profiles.Profile;
     ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU,
     ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL,
     ChromeFeatureList.TAB_BOTTOM_SHEET,
-    ChromeFeatureList.GLIC_SHARE_IMAGE,
 })
 public class GlicContextMenuUtilsUnitTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
@@ -54,6 +56,9 @@ public class GlicContextMenuUtilsUnitTest {
         when(mIncognitoProfileMock.isOffTheRecord()).thenReturn(true);
         when(mGlicEnablingJniMock.isReadyForProfile(mProfileMock)).thenReturn(true);
         when(mGlicEnablingJniMock.isReadyForProfile(mIncognitoProfileMock)).thenReturn(false);
+        when(mGlicEnablingJniMock.isShareImageEnabledForProfile(mProfileMock)).thenReturn(true);
+        when(mGlicEnablingJniMock.isShareImageEnabledForProfile(mIncognitoProfileMock))
+                .thenReturn(false);
     }
 
     @Test
@@ -159,7 +164,7 @@ public class GlicContextMenuUtilsUnitTest {
 
     @Test
     public void testIneligibleProfile_doesNotQueryContextMenuFlag() {
-        setOnlyPrerequisiteFlags(/* tabBottomSheet= */ true, /* shareImage= */ true);
+        setOnlyPrerequisiteFlags(/* tabBottomSheet= */ true);
         GlicUtils.setIsSidePanelFormFactorForTesting(true);
         when(mGlicEnablingJniMock.isReadyForProfile(mProfileMock)).thenReturn(false);
 
@@ -168,32 +173,34 @@ public class GlicContextMenuUtilsUnitTest {
         assertFalse(GlicContextMenuUtils.shouldShowAskGeminiForPage(mProfileMock, mContext));
         assertFalse(GlicContextMenuUtils.shouldShowAskGeminiForImage(mProfileMock));
         assertFalse(GlicContextMenuUtils.shouldShowGeminiOnTabStrip(mProfileMock));
+        verify(mGlicEnablingJniMock, never()).isShareImageEnabledForProfile(any());
     }
 
     @Test
     public void testContainerUnavailable_doesNotQueryContextMenuFlag() {
-        setOnlyPrerequisiteFlags(/* tabBottomSheet= */ false, /* shareImage= */ true);
+        setOnlyPrerequisiteFlags(/* tabBottomSheet= */ false);
         GlicUtils.setIsSidePanelFormFactorForTesting(false);
 
         assertFalse(GlicContextMenuUtils.shouldShowAskGeminiForSelection(mProfileMock, mContext));
         assertFalse(GlicContextMenuUtils.shouldShowAskGeminiForLink(mProfileMock, mContext));
         assertFalse(GlicContextMenuUtils.shouldShowAskGeminiForPage(mProfileMock, mContext));
         assertFalse(GlicContextMenuUtils.shouldShowAskGeminiForImage(mProfileMock));
+        verify(mGlicEnablingJniMock, never()).isShareImageEnabledForProfile(any());
     }
 
     @Test
     public void testShareImageDisabled_doesNotQueryContextMenuFlag() {
-        setOnlyPrerequisiteFlags(/* tabBottomSheet= */ true, /* shareImage= */ false);
+        setOnlyPrerequisiteFlags(/* tabBottomSheet= */ true);
+        when(mGlicEnablingJniMock.isShareImageEnabledForProfile(mProfileMock)).thenReturn(false);
 
         assertFalse(GlicContextMenuUtils.shouldShowAskGeminiForImage(mProfileMock));
     }
 
     /** Clears all other flag values, so that querying ClankGlicContextMenu throws. */
-    private static void setOnlyPrerequisiteFlags(boolean tabBottomSheet, boolean shareImage) {
+    private static void setOnlyPrerequisiteFlags(boolean tabBottomSheet) {
         FeatureOverrides.removeAllIncludingAnnotations();
         FeatureOverrides.newBuilder()
                 .flag(ChromeFeatureList.TAB_BOTTOM_SHEET, tabBottomSheet)
-                .flag(ChromeFeatureList.GLIC_SHARE_IMAGE, shareImage)
                 .apply();
     }
 }
