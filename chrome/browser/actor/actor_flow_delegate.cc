@@ -4,6 +4,8 @@
 
 #include "chrome/browser/actor/actor_flow_delegate.h"
 
+#include "base/memory/weak_ptr.h"
+
 namespace actor {
 
 ActorFlowDelegate::ActorFlowDelegate() = default;
@@ -14,16 +16,16 @@ bool ActorFlowDelegate::ShouldShowBrowserUi() const {
   return false;
 }
 
-base::WeakPtr<ActorFlowDelegate> ActorFlowDelegate::GetWeakPtr() {
-  return weak_ptr_factory_.GetWeakPtr();
-}
-
 BrowserUiActorFlowDelegate::BrowserUiActorFlowDelegate() = default;
 
 BrowserUiActorFlowDelegate::~BrowserUiActorFlowDelegate() = default;
 
 bool BrowserUiActorFlowDelegate::ShouldShowBrowserUi() const {
   return true;
+}
+
+base::WeakPtr<ActorFlowDelegate> BrowserUiActorFlowDelegate::GetWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
 }
 
 }  // namespace actor

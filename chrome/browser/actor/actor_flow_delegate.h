@@ -21,21 +21,23 @@ class ActorFlowDelegate {
   // for the lifetime of a task.
   virtual bool ShouldShowBrowserUi() const;
 
-  // Returns a weak pointer to this delegate.
-  base::WeakPtr<ActorFlowDelegate> GetWeakPtr();
-
- private:
-  base::WeakPtrFactory<ActorFlowDelegate> weak_ptr_factory_{this};
+  // Returns a weak pointer to this delegate. Implementations vend it from a
+  // WeakPtrFactory declared as their last member.
+  virtual base::WeakPtr<ActorFlowDelegate> GetWeakPtr() = 0;
 };
 
 // Shows all browser UI for a task.
-class BrowserUiActorFlowDelegate : public ActorFlowDelegate {
+class BrowserUiActorFlowDelegate final : public ActorFlowDelegate {
  public:
   BrowserUiActorFlowDelegate();
   ~BrowserUiActorFlowDelegate() override;
 
   // ActorFlowDelegate:
   bool ShouldShowBrowserUi() const override;
+  base::WeakPtr<ActorFlowDelegate> GetWeakPtr() override;
+
+ private:
+  base::WeakPtrFactory<BrowserUiActorFlowDelegate> weak_ptr_factory_{this};
 };
 
 }  // namespace actor
