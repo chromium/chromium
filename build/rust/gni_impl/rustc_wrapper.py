@@ -14,6 +14,7 @@ import os
 import signal
 import sys
 import re
+import time
 
 # Set up path to be able to import action_helpers.
 sys.path.append(
@@ -278,6 +279,183 @@ def LoadRustEnvAndFlags(path):
     return rustenv, rustflags
 
 
+# TODO(https://crbug.com/590642761): Remove this temporary Windows timeout and
+# diagnostic logging once the Windows rustc hang root cause is fixed.
+_WINDOWS_RUSTC_TIMEOUT_SECONDS = 30 * 60
+_HELPER_TIMEOUT_SECONDS = 30
+_TERMINATE_WAIT_SECONDS = 10
+_WIN_PROCTREE_PS_CMD = (
+    '[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; '
+    'Get-CimInstance Win32_Process | '
+    'Select-Object ProcessId,ParentProcessId,Name,ThreadCount,'
+    'UserModeTime,KernelModeTime,CommandLine | '
+    'ConvertTo-Json -Compress'
+)
+
+
+def _DefaultRustcTimeoutSeconds():
+    # Guard against infrequent local rustc hangs on Windows bots where a single
+    # stuck action otherwise blocks until the 2h recipe step timeout. Gate on
+    # the host OS rather than `--target-windows` so Linux cross-compiles and
+    # Linux RBE workers are unaffected.
+    return _WINDOWS_RUSTC_TIMEOUT_SECONDS if sys.platform == 'win32' else None
+
+
+def _FormatFileStatus(path, now):
+    try:
+        st = os.stat(path)
+    except OSError as e:
+        return 'missing' if isinstance(e, FileNotFoundError) else f'error ({e})'
+    age = max(0.0, now - st.st_mtime)
+    return f'exists ({st.st_size} bytes, mtime {age:.1f}s ago)'
+
+
+def _FormatWindowsProcessTree(root_pid, procs):
+    by_pid = {
+        p['ProcessId']: p for p in procs if p.get('ProcessId') is not None
+    }
+    if root_pid not in by_pid:
+        return ['  (process not found in snapshot)']
+    children = {}
+    for pid, p in by_pid.items():
+        ppid = p.get('ParentProcessId')
+        if ppid is not None and ppid != pid:
+            children.setdefault(ppid, []).append(pid)
+
+    lines = []
+    visited = {root_pid}
+    stack = [(0, root_pid)]
+    while stack:
+        depth, pid = stack.pop()
+        p = by_pid[pid]
+        line = (
+            f"{'  ' * (depth + 1)}pid={pid} ppid={p.get('ParentProcessId')} "
+            f"exe={p.get('Name') or '<unknown>'} threads={p.get('ThreadCount')}"
+        )
+        user, kernel = p.get('UserModeTime'), p.get('KernelModeTime')
+        if user is not None and kernel is not None:
+            line += (
+                f' user={int(user) / 1e7:.2f}s kernel={int(kernel) / 1e7:.2f}s'
+            )
+        cmdline = ' '.join(str(p.get('CommandLine') or '').split())
+        if cmdline:
+            if len(cmdline) > 256:
+                cmdline = cmdline[:253] + '...'
+            line += f' cmd={cmdline}'
+        lines.append(line)
+        for child_pid in sorted(children.get(pid, ()), reverse=True):
+            if child_pid not in visited:
+                visited.add(child_pid)
+                stack.append((depth + 1, child_pid))
+    return lines
+
+
+def _DumpWindowsProcessTree(root_pid):
+    r = subprocess.run(
+        [
+            'powershell.exe',
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            _WIN_PROCTREE_PS_CMD,
+        ],
+        capture_output=True,
+        text=True,
+        encoding='utf-8-sig',
+        errors='replace',
+        timeout=_HELPER_TIMEOUT_SECONDS,
+        check=False,
+    )
+    if r.returncode != 0:
+        raise RuntimeError(
+            f'powershell exited {r.returncode}: {(r.stderr or "").strip()}'
+        )
+    stdout = (r.stdout or '').strip()
+    data = json.loads(stdout) if stdout else []
+    return _FormatWindowsProcessTree(
+        root_pid, [data] if isinstance(data, dict) else data
+    )
+
+
+def _TerminateProcessTree(proc):
+    killed = False
+    if sys.platform == 'win32':
+        try:
+            r = subprocess.run(
+                ['taskkill.exe', '/F', '/T', '/PID', str(proc.pid)],
+                capture_output=True,
+                text=True,
+                errors='replace',
+                timeout=_HELPER_TIMEOUT_SECONDS,
+                check=False,
+            )
+            for line in ((r.stdout or '') + (r.stderr or '')).splitlines():
+                if line.strip():
+                    print(f'NOTE: taskkill: {line.strip()}', file=sys.stderr)
+            killed = r.returncode == 0
+        except Exception as e:
+            print(f'NOTE: taskkill failed: {e}', file=sys.stderr)
+    if not killed:
+        try:
+            proc.kill()
+        except OSError as e:
+            print(f'NOTE: kill failed for pid={proc.pid}: {e}', file=sys.stderr)
+    try:
+        proc.wait(timeout=_TERMINATE_WAIT_SECONDS)
+    except subprocess.TimeoutExpired:
+        print(
+            f'WARNING: pid={proc.pid} did not exit within '
+            f'{_TERMINATE_WAIT_SECONDS}s after termination',
+            file=sys.stderr,
+        )
+    sys.stderr.flush()
+
+
+def RunRustc(cmd, env, output_path, depfile_path, timeout_seconds=None):
+    """Runs `rustc` and dumps diagnostics if it exceeds `timeout_seconds`."""
+    proc = subprocess.Popen(cmd, env=env)
+    try:
+        return subprocess.CompletedProcess(
+            cmd, proc.wait(timeout=timeout_seconds)
+        )
+    except subprocess.TimeoutExpired:
+        try:
+            now = time.time()
+            print(
+                f'ERROR: `{os.path.basename(cmd[0])}` (pid={proc.pid}) timed '
+                f'out after {timeout_seconds:g}s while building {output_path}\n'
+                f'NOTE: rustc binary: {cmd[0]}\n'
+                f'NOTE: output {output_path}: '
+                f'{_FormatFileStatus(output_path, now)}\n'
+                f'NOTE: depfile {depfile_path}: '
+                f'{_FormatFileStatus(depfile_path, now)}',
+                file=sys.stderr,
+                flush=True,
+            )
+            if sys.platform == 'win32':
+                lines = _DumpWindowsProcessTree(proc.pid)
+                print('NOTE: active process tree at timeout:', file=sys.stderr)
+                for line in lines:
+                    print(line, file=sys.stderr)
+                sys.stderr.flush()
+        except Exception as e:
+            print(
+                f'NOTE: timeout diagnostics failed: {e}',
+                file=sys.stderr,
+                flush=True,
+            )
+        finally:
+            _TerminateProcessTree(proc)
+        sys.exit(124)
+    except BaseException:
+        try:
+            proc.kill()
+            proc.wait(timeout=_TERMINATE_WAIT_SECONDS)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        raise
+
+
 def HandleReturnCode(completed_process, rustc_env_and_flags=None):
     """Takes `completed_process` returned by `subprocess.run(..., check=False)`
     and if `returncode` is non-zero, then prints some diagnostic info and
@@ -453,7 +631,15 @@ def main():
             args.rustc,
             shlex.join(rustc_args),
         )
-    r = subprocess.run([args.rustc, *rustc_args], env=rustenv, check=False)
+    # TODO(https://crbug.com/590642761): Revert to subprocess.run once the
+    # temporary Windows rustc hang diagnostics are no longer needed.
+    r = RunRustc(
+        [args.rustc, *rustc_args],
+        env=rustenv,
+        output_path=args.o,
+        depfile_path=args.depfile,
+        timeout_seconds=_DefaultRustcTimeoutSeconds(),
+    )
     HandleReturnCode(r, args.dump_rustc_env_and_flags)
 
     final_depfile_lines = []
