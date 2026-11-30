@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/auto_reset.h"
 #include "base/base64.h"
@@ -127,6 +128,23 @@ class TestSearchProvider : public SearchProvider {
   bool is_success_ = false;
 };
 
+class TestAutocompleteProviderClient : public ChromeAutocompleteProviderClient {
+ public:
+  explicit TestAutocompleteProviderClient(Profile* profile)
+      : ChromeAutocompleteProviderClient(profile) {}
+  ~TestAutocompleteProviderClient() override = default;
+
+  void PrefetchImage(const GURL& url) override {
+    prefetched_image_urls_.push_back(url);
+  }
+
+  const std::vector<GURL>& prefetched_image_urls() const {
+    return prefetched_image_urls_;
+  }
+
+ private:
+  std::vector<GURL> prefetched_image_urls_;
+};
 std::unique_ptr<KeyedService> BuildRemoteSuggestionsServiceWithURLLoader(
     network::TestURLLoaderFactory* test_url_loader_factory,
     content::BrowserContext* context) {
@@ -349,7 +367,7 @@ class BaseSearchProviderTest : public testing::Test,
 
   network::TestURLLoaderFactory test_url_loader_factory_;
   std::unique_ptr<TestingProfile> profile_;
-  std::unique_ptr<ChromeAutocompleteProviderClient> client_;
+  std::unique_ptr<TestAutocompleteProviderClient> client_;
   scoped_refptr<TestSearchProvider> provider_;
 
   // See description above class for details of these fields.
@@ -407,7 +425,7 @@ void BaseSearchProviderTest::CustomizableSetUp(
 
   profile_->GetPrefs()->SetBoolean(
       unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled, true);
-  client_ = std::make_unique<ChromeAutocompleteProviderClient>(profile_.get());
+  client_ = std::make_unique<TestAutocompleteProviderClient>(profile_.get());
   provider_ = new TestSearchProvider(client_.get(), this);
   OmniboxFieldTrial::kDefaultMinimumTimeBetweenSuggestQueriesMs = 0;
 }
@@ -3503,6 +3521,96 @@ TEST_F(SearchProviderTest, ParseEntitySuggestion) {
   }
 }
 
+// Verifies that only entity suggestion images hosted by the search engine
+// itself are prefetched when the engine is not Google.
+TEST_F(SearchProviderTest, EntityImagePrefetchMustBeHostedBySearchEngine) {
+  omnibox::EntityInfo same_domain_entity_info;
+  same_domain_entity_info.set_image_url("https://defaultturl/thumb.png");
+  omnibox::EntityInfo cross_domain_entity_info;
+  cross_domain_entity_info.set_image_url(
+      "https://images.example.com/thumb.png");
+
+  const std::string response_json =
+      R"(
+      [
+        "a",
+        [
+            "ab", "ac"
+        ],
+        [
+            "", ""
+        ],
+        [],
+        {
+        "google:suggestdetail":[
+            {
+              "google:entityinfo": ")" +
+      SerializeAndEncodeEntityInfo(same_domain_entity_info) +
+      R"("
+            },
+            {
+              "google:entityinfo": ")" +
+      SerializeAndEncodeEntityInfo(cross_domain_entity_info) +
+      R"("
+            }
+        ],
+        "google:suggesttype":["ENTITY","ENTITY"]
+      }]
+      )";
+
+  QueryForInputAndWaitForFetcherResponses(u"a", false, response_json,
+                                          std::string());
+
+  // Only the image hosted by the search engine itself gets prefetched.
+  EXPECT_THAT(client_->prefetched_image_urls(),
+              testing::ElementsAre(GURL("https://defaultturl/thumb.png")));
+}
+
+// Verifies that entity suggestion images returned by the keyword provider are
+// prefetched only if the keyword engine itself hosts them.
+TEST_F(SearchProviderTest, EntityImagePrefetchMustBeHostedByKeywordEngine) {
+  omnibox::EntityInfo keyword_domain_entity_info;
+  keyword_domain_entity_info.set_image_url("https://keyword/thumb.png");
+  omnibox::EntityInfo default_domain_entity_info;
+  default_domain_entity_info.set_image_url("https://defaultturl/thumb.png");
+
+  const std::string keyword_response_json =
+      R"(
+      [
+        "a",
+        [
+            "ab", "ac"
+        ],
+        [
+            "", ""
+        ],
+        [],
+        {
+        "google:suggestdetail":[
+            {
+              "google:entityinfo": ")" +
+      SerializeAndEncodeEntityInfo(keyword_domain_entity_info) +
+      R"("
+            },
+            {
+              "google:entityinfo": ")" +
+      SerializeAndEncodeEntityInfo(default_domain_entity_info) +
+      R"("
+            }
+        ],
+        "google:suggesttype":["ENTITY","ENTITY"]
+      }]
+      )";
+
+  QueryForInputAndWaitForFetcherResponses(
+      u"k a", true, R"(["k a",[],[],[],{}])", keyword_response_json);
+
+  // Only the image hosted by the keyword engine itself gets prefetched; the
+  // default engine's domain does not vouch for the keyword engine's images.
+  EXPECT_THAT(client_->prefetched_image_urls(),
+              testing::ElementsAre(GURL("https://keyword/thumb.png")));
+}
+
 // A basic test that verifies the prefetch metadata parsing logic.
 TEST_F(SearchProviderTest, PrefetchMetadataParsing) {
   struct Match {
@@ -4389,6 +4497,48 @@ TEST_F(SearchProviderRequestTest, SendRequestWithLensInteractionResponse) {
   EXPECT_FALSE(provider_->done());
   EXPECT_TRUE(test_url_loader_factory_.IsPending(
       "https://www.google.com/suggest?q=foo&client=chrome-multimodal&iil=xyz"));
+}
+
+// Verifies that entity suggestion images from Google are prefetched no matter
+// which host serves them.
+TEST_F(SearchProviderRequestTest, EntityImagePrefetchAllowedForGoogle) {
+  omnibox::EntityInfo entity_info;
+  entity_info.set_image_url("https://images.example.com/thumb.png");
+
+  const std::string response_json = R"(
+      [
+        "foo",
+        [
+            "foo bar"
+        ],
+        [
+            ""
+        ],
+        [],
+        {
+        "google:suggestdetail":[
+            {
+              "google:entityinfo": ")" +
+                                    SerializeAndEncodeEntityInfo(entity_info) +
+                                    R"("
+            }
+        ],
+        "google:suggesttype":["ENTITY"]
+      }]
+      )";
+
+  QueryForInput(u"foo", false, false);
+  ASSERT_TRUE(test_url_loader_factory_.IsPending(
+      "https://www.google.com/suggest?q=foo&"));
+  test_url_loader_factory_.AddResponse("https://www.google.com/suggest?q=foo&",
+                                       response_json);
+  RunTillProviderDone();
+
+  // Google may serve suggestion images from any host, so the image gets
+  // prefetched even though it is not hosted on the engine's own domain.
+  EXPECT_THAT(
+      client_->prefetched_image_urls(),
+      testing::ElementsAre(GURL("https://images.example.com/thumb.png")));
 }
 
 // SearchProviderInvalidSuggestEndpointTest ------------------------------------

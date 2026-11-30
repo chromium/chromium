@@ -56,25 +56,6 @@ bool MatchTypeAndContentsAreEqual(const AutocompleteMatch& lhs,
   return lhs.contents == rhs.contents && lhs.type == rhs.type;
 }
 
-// Ensure an image returned by the the search suggestion API (`image_url`) is
-// valid for a given search engine (`template_url`).
-//
-// Images for an entity in the search suggestion are expected to be coming from
-// the same domain as the search engine. The hosting for those images could be
-// on a dedicated subdomain (img.domain.com), so this compares registrable
-// domains rather than origins. Private registries are included so that engines
-// sharing a hosting suffix are still treated as separate sites.
-bool CanFetchSuggestionImage(const GURL& image_url,
-                             const TemplateURL& template_url,
-                             const SearchTermsData& search_terms_data) {
-  if (!image_url.is_valid() || !image_url.SchemeIs(url::kHttpsScheme)) {
-    return false;
-  }
-  return net::registry_controlled_domains::SameDomainOrHost(
-      image_url, template_url.GenerateSearchURL(search_terms_data),
-      net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
-}
-
 std::u16string GetMatchContentsForOnDeviceTailSuggestion(
     const std::u16string& input_text,
     const std::u16string& sanitized_suggestion) {
@@ -129,6 +110,23 @@ bool BaseSearchProvider::ShouldPrerender(const AutocompleteMatch& match) {
   // TODO (manukh): `GetAdditionalInfoForDebugging()` shouldn't be used for
   //   non-debugging purposes.
   return match.GetAdditionalInfoForDebugging(kShouldPrerenderKey) == kTrue;
+}
+
+// static
+bool BaseSearchProvider::CanFetchSuggestionImage(
+    const GURL& image_url,
+    const TemplateURL& template_url,
+    const SearchTermsData& search_terms_data) {
+  if (!image_url.is_valid()) {
+    return false;
+  }
+  if (search::TemplateURLIsGoogle(&template_url, search_terms_data)) {
+    return true;
+  }
+  return image_url.SchemeIs(url::kHttpsScheme) &&
+         net::registry_controlled_domains::SameDomainOrHost(
+             image_url, template_url.GenerateSearchURL(search_terms_data),
+             net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
 }
 
 // static

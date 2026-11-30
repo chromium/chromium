@@ -197,6 +197,19 @@ class BaseSearchProvider : public AutocompleteProvider {
       const SearchSuggestionParser::SuggestResult& suggest_result,
       const TemplateURL* template_url);
 
+  // Returns whether |image_url|, an image returned by the search suggestion
+  // API, may be fetched on behalf of the search engine |template_url|.
+  //
+  // Google engines may supply images hosted anywhere. Images for an entity in
+  // any other engine's suggestions are expected to be coming from the same
+  // domain as the search engine. The hosting for those images could be on a
+  // dedicated subdomain (img.domain.com), so this compares registrable
+  // domains rather than origins. Private registries are included so that
+  // engines sharing a hosting suffix are still treated as separate sites.
+  static bool CanFetchSuggestionImage(const GURL& image_url,
+                                      const TemplateURL& template_url,
+                                      const SearchTermsData& search_terms_data);
+
   // If the |deletion_url| is valid, then set |match.deletable| to true and
   // save the |deletion_url| into the |match|'s additional info under
   // the key |kDeletionUrlKey|.

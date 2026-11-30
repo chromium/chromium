@@ -364,8 +364,11 @@ class SearchProvider : public BaseSearchProvider,
   // the current top-scoring history result. If there is a previous answer,
   // returns the query data associated with it. Otherwise, returns an empty
 
-  // Finds image URLs in most relevant results and uses client to prefetch them.
-  void PrefetchImages(SearchSuggestionParser::Results* results);
+  // Finds image URLs in the most relevant results and uses the client to
+  // prefetch them. |is_keyword| indicates whether |results| came from the
+  // keyword provider or the default provider.
+  void PrefetchImages(bool is_keyword,
+                      SearchSuggestionParser::Results* results);
 
 #if !BUILDFLAG(IS_IOS)
   // Create a location-sending duplicate of `match` with subtype
