@@ -237,6 +237,7 @@ ActionAppMenu::~ActionAppMenu() {
         /*should_restore=*/!action_to_execute_on_close_.has_value());
     focus_controller_.reset();
   }
+  search_query_changed_subscription_ = {};
   search_bar_ = nullptr;
   command_to_action_map_.clear();
   search_controller_.reset();
@@ -450,11 +451,16 @@ void ActionAppMenu::ExecuteCommand(int id, int mouse_event_flags) {
   actions::ActionItem* action_ptr = base_action->GetActionItem();
   CHECK(action_ptr);
 
-  metrics_.LogMenuAction(base_action);
-
-  if (showing_search_results_ &&
+  const bool is_search_result =
+      showing_search_results_ &&
       base_action->GetProperty(AppMenuActionItem::kDisplayTypeKey) !=
-          AppMenuActionItem::DisplayType::kNotification) {
+          AppMenuActionItem::DisplayType::kNotification;
+  metrics_.LogMenuAction(base_action,
+                         is_search_result
+                             ? ActionAppMenuMetrics::ActionSource::kSearchResult
+                             : ActionAppMenuMetrics::ActionSource::kMenu);
+
+  if (is_search_result) {
     NotifySearchResultClicked();
   }
 
@@ -497,6 +503,7 @@ void ActionAppMenu::OnMenuClosed(views::MenuItemView* menu) {
     focus_controller_.reset();
   }
 
+  search_query_changed_subscription_ = {};
   search_bar_ = nullptr;
   owner_widget_.reset();
   menu_width_lock_.RunAndReset();
@@ -1136,9 +1143,19 @@ void ActionAppMenu::PopulateSearchBar(views::MenuItemView* view_parent,
   search_bar->SetProperty(views::kMarginsKey, margins);
   search_bar_ = search_item->AddChildView(std::move(search_bar));
 
+  search_query_changed_subscription_ =
+      search_bar_->AddQueryChangedCallback(base::BindRepeating(
+          &ActionAppMenu::OnSearchQueryChanged, base::Unretained(this)));
+
   search_controller_ = std::make_unique<AppMenuSearchController>(
       menu_manager_->GetAppMenuRoot(), search_bar_, /*delegate=*/this);
   search_controller_->InitializeSearchIndex();
+}
+
+void ActionAppMenu::OnSearchQueryChanged() {
+  if (search_bar_ && !search_bar_->GetText().empty()) {
+    metrics_.OnSearchInput();
+  }
 }
 
 void ActionAppMenu::PopulateFooter(views::MenuItemView* view_parent,

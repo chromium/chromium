@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/app_menu/action_app_menu.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,6 +23,7 @@
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "base/uuid.h"
 #include "base/values.h"
 #include "build/branding_buildflags.h"
@@ -2532,7 +2534,7 @@ class ActionAppMenuWithSearchTest : public ActionAppMenuTest {
 
   void SetUp() override {
     ActionAppMenuTest::SetUp();
-    widget_->Show();
+    ShowWidgetForPointerEvents();
   }
 
  protected:
@@ -2588,6 +2590,55 @@ class ActionAppMenuWithSearchTest : public ActionAppMenuTest {
         action->SetProperty(chrome::kActionSecondaryTextKey, secondary_text);
       }
     }
+  }
+
+  void RunMenuSession(base::FunctionRef<void(ActionAppMenu&)> body) {
+    base::MockCallback<base::RepeatingClosure> on_menu_closed;
+    ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+    menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+    ASSERT_TRUE(menu.IsShowing());
+    body(menu);
+    EXPECT_CALL(on_menu_closed, Run()).Times(1);
+    menu.CloseMenu();
+  }
+
+  void SetSearchQuery(ActionAppMenu& menu, const std::u16string& query) {
+    AppMenuSearchBarView* search_bar = menu.search_bar_for_testing();
+    ASSERT_NE(search_bar, nullptr);
+    search_bar->SetText(query);
+  }
+
+  void ExecuteMenuItem(ActionAppMenu& menu, actions::ActionId action_id) {
+    views::MenuItemView* root = menu.root_menu_item_for_testing();
+    ASSERT_NE(root, nullptr);
+    views::MenuItemView* item = root->GetMenuItemByID(action_id);
+    ASSERT_NE(item, nullptr);
+    EXPECT_CALL(mock_action_invoked_, Call(action_id, _, _)).Times(1);
+    menu.ExecuteCommand(item->GetCommand(), /*mouse_event_flags=*/0);
+  }
+
+  void ExpectSearchMetrics(const base::HistogramTester& histogram_tester,
+                           std::optional<AppMenuAction> expected_action,
+                           base::TimeDelta expected_time_to_action,
+                           base::TimeDelta expected_time_from_keystroke) {
+    if (expected_action) {
+      histogram_tester.ExpectUniqueSample("WrenchMenu.Search.SelectedAction",
+                                          *expected_action, 1);
+    } else {
+      histogram_tester.ExpectTotalCount("WrenchMenu.Search.SelectedAction", 0);
+    }
+    histogram_tester.ExpectUniqueTimeSample("WrenchMenu.Search.TimeToAction",
+                                            expected_time_to_action, 1);
+    histogram_tester.ExpectUniqueTimeSample(
+        "WrenchMenu.Search.TimeFromFirstKeystrokeToAction",
+        expected_time_from_keystroke, 1);
+  }
+
+  void ExpectNoSearchMetrics(const base::HistogramTester& histogram_tester) {
+    histogram_tester.ExpectTotalCount("WrenchMenu.Search.SelectedAction", 0);
+    histogram_tester.ExpectTotalCount("WrenchMenu.Search.TimeToAction", 0);
+    histogram_tester.ExpectTotalCount(
+        "WrenchMenu.Search.TimeFromFirstKeystrokeToAction", 0);
   }
 
  private:
@@ -4072,12 +4123,13 @@ TEST_F(ActionAppMenuWithSearchTest, DynamicSearchResultClickLogsMetrics) {
         ASSERT_NE(submenu, nullptr);
         populate_submenu(submenu);
 
+        base::HistogramTester search_histogram_tester;
         menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
         ASSERT_TRUE(menu.IsShowing());
 
-        AppMenuSearchBarView* search_bar = menu.search_bar_for_testing();
-        ASSERT_NE(search_bar, nullptr);
-        search_bar->SetText(query);
+        task_environment()->FastForwardBy(base::Milliseconds(400));
+        SetSearchQuery(menu, query);
+        task_environment()->FastForwardBy(base::Milliseconds(250));
 
         views::MenuItemView* root = menu.root_menu_item_for_testing();
         ASSERT_NE(root, nullptr);
@@ -4091,6 +4143,8 @@ TEST_F(ActionAppMenuWithSearchTest, DynamicSearchResultClickLogsMetrics) {
         ASSERT_NE(match, nullptr) << "Missing search result for: " << query;
 
         menu.ExecuteCommand(match->GetCommand(), /*mouse_event_flags=*/0);
+        ExpectSearchMetrics(search_histogram_tester, std::nullopt,
+                            base::Milliseconds(650), base::Milliseconds(250));
 
         EXPECT_CALL(on_menu_closed, Run()).Times(1);
         menu.CloseMenu();
@@ -4239,6 +4293,122 @@ TEST_F(ActionAppMenuWithSearchTest,
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);
   menu.CloseMenu();
+}
+
+TEST_F(ActionAppMenuWithSearchTest,
+       SearchResultStaticActionClickLogsSearchMetrics) {
+  base::HistogramTester histogram_tester;
+  RunMenuSession([&](ActionAppMenu& menu) {
+    // First keystroke starts the timer even below the minimum query length,
+    // and subsequent edits do not reset it.
+    task_environment()->FastForwardBy(base::Milliseconds(500));
+    SetSearchQuery(menu, u"P");
+    task_environment()->FastForwardBy(base::Milliseconds(200));
+    SetSearchQuery(menu, u"Print");
+    task_environment()->FastForwardBy(base::Milliseconds(300));
+    ExecuteMenuItem(menu, kActionPrint);
+  });
+
+  histogram_tester.ExpectBucketCount("WrenchMenu.MenuAction", MENU_ACTION_PRINT,
+                                     1);
+  ExpectSearchMetrics(histogram_tester, MENU_ACTION_PRINT,
+                      base::Milliseconds(1000), base::Milliseconds(500));
+}
+
+TEST_F(ActionAppMenuWithSearchTest,
+       SearchResultRepeatableZoomDoesNotDoubleLogMetrics) {
+  base::HistogramTester histogram_tester;
+  RunMenuSession([&](ActionAppMenu& menu) {
+    task_environment()->FastForwardBy(base::Milliseconds(400));
+    SetSearchQuery(menu, u"Zoom");
+    task_environment()->FastForwardBy(base::Milliseconds(250));
+
+    views::MenuItemView* root = menu.root_menu_item_for_testing();
+    ASSERT_NE(root, nullptr);
+    views::MenuItemView* zoom_in = root->GetMenuItemByID(kActionZoomPlus);
+    views::MenuItemView* zoom_out = root->GetMenuItemByID(kActionZoomMinus);
+    ASSERT_NE(zoom_in, nullptr);
+    ASSERT_NE(zoom_out, nullptr);
+
+    EXPECT_CALL(mock_action_invoked_, Call(kActionZoomPlus, _, _)).Times(2);
+    EXPECT_CALL(mock_action_invoked_, Call(kActionZoomMinus, _, _)).Times(1);
+
+    menu.ExecuteCommand(zoom_in->GetCommand(), /*mouse_event_flags=*/0);
+    task_environment()->FastForwardBy(base::Milliseconds(100));
+    menu.ExecuteCommand(zoom_in->GetCommand(), /*mouse_event_flags=*/0);
+    menu.ExecuteCommand(zoom_out->GetCommand(), /*mouse_event_flags=*/0);
+  });
+
+  ExpectSearchMetrics(histogram_tester, MENU_ACTION_ZOOM_PLUS,
+                      base::Milliseconds(650), base::Milliseconds(250));
+}
+
+TEST_F(ActionAppMenuWithSearchTest,
+       NormalZoomThenSearchResultLogsSearchTimingOnce) {
+  base::HistogramTester histogram_tester;
+  RunMenuSession([&](ActionAppMenu& menu) {
+    views::MenuItemView* root = menu.root_menu_item_for_testing();
+    ASSERT_NE(root, nullptr);
+    views::MenuItemView* zoom_item = root->GetMenuItemByID(kActionZoomSubmenu);
+    ASSERT_NE(zoom_item, nullptr);
+    auto* zoom_view =
+        views::AsViewClass<AppMenuZoomView>(zoom_item->children()[0]);
+    ASSERT_NE(zoom_view, nullptr);
+
+    task_environment()->FastForwardBy(base::Milliseconds(200));
+    EXPECT_CALL(mock_action_invoked_, Call(kActionZoomPlus, _, _)).Times(1);
+    views::test::ButtonTestApi(zoom_view->zoom_plus_button_for_testing())
+        .NotifyDefaultMouseClick();
+
+    histogram_tester.ExpectTotalCount("WrenchMenu.TimeToAction", 1);
+    ExpectNoSearchMetrics(histogram_tester);
+
+    task_environment()->FastForwardBy(base::Milliseconds(300));
+    SetSearchQuery(menu, u"Print");
+    task_environment()->FastForwardBy(base::Milliseconds(100));
+    ExecuteMenuItem(menu, kActionPrint);
+  });
+
+  histogram_tester.ExpectTotalCount("WrenchMenu.TimeToAction", 1);
+  ExpectSearchMetrics(histogram_tester, MENU_ACTION_PRINT,
+                      base::Milliseconds(600), base::Milliseconds(100));
+}
+
+TEST_F(ActionAppMenuWithSearchTest, NonSearchClicksDoNotLogSearchMetrics) {
+  auto expect_no_search_metrics_after =
+      [&](base::FunctionRef<void(ActionAppMenu&)> click_action) {
+        base::HistogramTester histogram_tester;
+        RunMenuSession(click_action);
+        ExpectNoSearchMetrics(histogram_tester);
+      };
+
+  // Normal menu click without searching.
+  expect_no_search_metrics_after([&](ActionAppMenu& menu) {
+    EXPECT_CALL(mock_action_invoked_, Call(kActionPrint, _, _)).Times(1);
+    menu.ExecuteCommand(kActionPrint, /*mouse_event_flags=*/0);
+  });
+
+  // Click after clearing a search query back to the normal menu.
+  expect_no_search_metrics_after([&](ActionAppMenu& menu) {
+    SetSearchQuery(menu, u"Print");
+    SetSearchQuery(menu, u"");
+    EXPECT_CALL(mock_action_invoked_, Call(kActionPrint, _, _)).Times(1);
+    menu.ExecuteCommand(kActionPrint, /*mouse_event_flags=*/0);
+  });
+
+  // Pinned notification above the search bar while search results are visible.
+  if (browser_defaults::kShowUpgradeMenuItem) {
+    actions::ActionItem* upgrade_action =
+        actions::ActionManager::Get().FindAction(
+            kActionUpgradeDialog, browser_actions_->root_action_item());
+    ASSERT_NE(upgrade_action, nullptr);
+    upgrade_action->SetVisible(true);
+
+    expect_no_search_metrics_after([&](ActionAppMenu& menu) {
+      SetSearchQuery(menu, u"Downloads");
+      ExecuteMenuItem(menu, kActionUpgradeDialog);
+    });
+  }
 }
 
 TEST_F(ActionAppMenuTest, PopupAndComponentLayoutInsets) {

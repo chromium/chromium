@@ -11,6 +11,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/callback_list.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
@@ -184,6 +185,7 @@ class ActionAppMenu : public views::MenuDelegate,
 
   void PopulateSearchBar(views::MenuItemView* view_parent,
                          actions::ActionItem* search_action_item);
+  void OnSearchQueryChanged();
   void PopulateHeader(views::MenuItemView* view_parent,
                       actions::BaseAction* header_base_action);
   void PopulateFooter(views::MenuItemView* view_parent,
@@ -227,6 +229,9 @@ class ActionAppMenu : public views::MenuDelegate,
 
   // Runs the searches for search_bar_. Created along with the search bar.
   std::unique_ptr<AppMenuSearchController> search_controller_;
+
+  // Subscription to notify `metrics_` on the first search query input.
+  base::CallbackListSubscription search_query_changed_subscription_;
 
   // Manages owner browser focus/IME state and search bar focus retention while
   // the menu is open.

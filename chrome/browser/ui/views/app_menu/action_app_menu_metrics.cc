@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/app_menu/action_app_menu_metrics.h"
 
+#include "base/auto_reset.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/user_metrics.h"
@@ -21,6 +22,12 @@ namespace {
 constexpr char kMenuActionHistogram[] = "WrenchMenu.MenuAction";
 constexpr char kMenuHeightPercentageHistogram[] =
     "WrenchMenu.MenuHeightPercentage";
+constexpr char kSearchSelectedActionHistogram[] =
+    "WrenchMenu.Search.SelectedAction";
+constexpr char kSearchTimeToActionHistogram[] =
+    "WrenchMenu.Search.TimeToAction";
+constexpr char kSearchTimeFromFirstKeystrokeToActionHistogram[] =
+    "WrenchMenu.Search.TimeFromFirstKeystrokeToAction";
 constexpr char kTimeToActionHistogram[] = "WrenchMenu.TimeToAction";
 constexpr char kTimeToActionPrefix[] = "WrenchMenu.TimeToAction.";
 
@@ -36,9 +43,17 @@ ActionAppMenuMetrics::~ActionAppMenuMetrics() = default;
 
 void ActionAppMenuMetrics::OnMenuOpened() {
   menu_opened_timer_ = base::ElapsedTimer();
+  first_search_input_timer_.reset();
   uma_action_recorded_ = false;
+  logged_search_time_to_action_ = false;
   base::RecordAction(base::UserMetricsAction("ShowAppMenu"));
   LogMenuActionHistogram(MENU_ACTION_MENU_OPENED);
+}
+
+void ActionAppMenuMetrics::OnSearchInput() {
+  if (!first_search_input_timer_.has_value()) {
+    first_search_input_timer_.emplace();
+  }
 }
 
 void ActionAppMenuMetrics::OnWillShowSubMenu(actions::BaseAction* base_action) {
@@ -67,11 +82,18 @@ void ActionAppMenuMetrics::OnWillShowSubMenu(actions::BaseAction* base_action) {
   }
 }
 
-void ActionAppMenuMetrics::LogMenuAction(actions::BaseAction* base_action) {
+void ActionAppMenuMetrics::LogMenuAction(actions::BaseAction* base_action,
+                                         ActionSource source) {
   actions::ActionItem* action_ptr = base_action->GetActionItem();
   CHECK(action_ptr);
 
+  if (source == ActionSource::kSearchResult) {
+    RecordSearchTimeToAction();
+  }
+
   if (action_ptr->GetActionId().has_value()) {
+    base::AutoReset<bool> record_selected(
+        &record_search_selected_action_, source == ActionSource::kSearchResult);
     LogMenuActionWithId(action_ptr->GetActionId().value());
     return;
   }
@@ -132,6 +154,15 @@ void ActionAppMenuMetrics::SetTimerForTesting(base::ElapsedTimer timer) {
   menu_opened_timer_ = std::move(timer);
 }
 
+void ActionAppMenuMetrics::RecordMenuActionHistogram(int action_id) {
+  const auto menu_action = static_cast<AppMenuAction>(action_id);
+  LogMenuActionHistogram(menu_action);
+  if (record_search_selected_action_) {
+    UMA_HISTOGRAM_ENUMERATION(kSearchSelectedActionHistogram, menu_action,
+                              LIMIT_MENU_ACTION);
+  }
+}
+
 void ActionAppMenuMetrics::RecordAction(
     int action_id,
     std::string_view time_to_action_suffix) {
@@ -142,7 +173,7 @@ void ActionAppMenuMetrics::RecordAction(
         menu_opened_timer_.Elapsed());
     RecordTimeToAction();
   }
-  LogMenuActionHistogram(static_cast<AppMenuAction>(action_id));
+  RecordMenuActionHistogram(action_id);
 }
 
 void ActionAppMenuMetrics::RecordTimeToAction() {
@@ -151,6 +182,20 @@ void ActionAppMenuMetrics::RecordTimeToAction() {
                                   menu_opened_timer_.Elapsed());
     uma_action_recorded_ = true;
   }
+}
+
+void ActionAppMenuMetrics::RecordSearchTimeToAction() {
+  if (logged_search_time_to_action_) {
+    return;
+  }
+  base::UmaHistogramMediumTimes(kSearchTimeToActionHistogram,
+                                menu_opened_timer_.Elapsed());
+  if (first_search_input_timer_.has_value()) {
+    base::UmaHistogramMediumTimes(
+        kSearchTimeFromFirstKeystrokeToActionHistogram,
+        first_search_input_timer_->Elapsed());
+  }
+  logged_search_time_to_action_ = true;
 }
 
 void ActionAppMenuMetrics::LogMenuActionWithId(actions::ActionId action_id) {
@@ -382,7 +427,7 @@ void ActionAppMenuMetrics::LogMenuActionWithId(actions::ActionId action_id) {
       RecordAction(MENU_ACTION_APP_INFO, "AppInfo");
       break;
     case kActionUninstallWebApp:
-      LogMenuActionHistogram(MENU_ACTION_UNINSTALL_APP);
+      RecordMenuActionHistogram(MENU_ACTION_UNINSTALL_APP);
       break;
     case kActionWebAppUpgradeDialog:
       RecordAction(MENU_ACTION_TRIGGER_APP_UPDATE_DIALOG,
