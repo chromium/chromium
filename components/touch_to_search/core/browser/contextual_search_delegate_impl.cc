@@ -235,6 +235,7 @@ void ContextualSearchDelegateImpl::ResolveSearchTermFromContext(
             data:
               "The URL and some page content from the current tab."
             destination: GOOGLE_OWNED_SERVICE
+            legacy_api_url: "https://www.google.com/_/contextualsearch"
             user_data {
               type: SENSITIVE_URL
               type: WEB_CONTENT
@@ -277,6 +278,7 @@ void ContextualSearchDelegateImpl::ResolveSearchTermFromContext(
             data:
               "The URL and some page content from the current tab."
             destination: GOOGLE_OWNED_SERVICE
+            legacy_api_url: "https://www.google.com/_/contextualsearch"
             user_data {
               type: SENSITIVE_URL
               type: WEB_CONTENT
