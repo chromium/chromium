@@ -32,6 +32,10 @@ class CORE_EXPORT FragmentItemsBuilder {
                        WritingDirectionMode writing_direction,
                        bool is_block_fragmented);
   ~FragmentItemsBuilder();
+  // A builder gives its scratch line container back when it is destroyed, so
+  // there must be one builder for it.
+  FragmentItemsBuilder(const FragmentItemsBuilder&) = delete;
+  FragmentItemsBuilder& operator=(const FragmentItemsBuilder&) = delete;
 
   WritingDirectionMode GetWritingDirection() const {
     return writing_direction_;
@@ -170,7 +174,7 @@ class CORE_EXPORT FragmentItemsBuilder {
   HeapHashMap<Member<const PhysicalFragment>, Member<LogicalLineContainer>>
       line_container_map_;
   LogicalLineContainer* const line_container_pool_ =
-      MakeGarbageCollected<LogicalLineContainer>();
+      LogicalLineContainer::AcquireScratch();
 
   InlineNode node_;
 

@@ -140,4 +140,39 @@ TEST_F(FragmentItemsBuilderTest, MultipleLogicalLineItems) {
   }
 }
 
+// The line container a builder starts with is scratch space. A builder gives
+// it back when it is done, and a later builder uses it again instead of
+// allocating one.
+TEST_F(FragmentItemsBuilderTest, ScratchLineContainerIsReusedAcrossBuilders) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="container">1</div>
+  )HTML");
+  InlineNode inline_node(
+      To<LayoutBlockFlow>(GetLayoutObjectByElementId("container")));
+  const WritingDirectionMode writing_direction = {WritingMode::kHorizontalTb,
+                                                  TextDirection::kLtr};
+
+  LogicalLineContainer* outer_container = nullptr;
+  LogicalLineContainer* inner_container = nullptr;
+  {
+    FragmentItemsBuilder outer_builder(inline_node, writing_direction, false);
+    outer_container = outer_builder.AcquireLogicalLineContainer();
+    {
+      // Builders nest, where an inline formatting context has an atomic inline
+      // with an inline formatting context of its own. The inner builder must
+      // not get the container that the outer one is using.
+      FragmentItemsBuilder inner_builder(inline_node, writing_direction, false);
+      inner_container = inner_builder.AcquireLogicalLineContainer();
+      EXPECT_NE(outer_container, inner_container);
+    }
+  }
+
+  FragmentItemsBuilder builder(inline_node, writing_direction, false);
+  LogicalLineContainer* container = builder.AcquireLogicalLineContainer();
+  // The container given back last is handed out first.
+  EXPECT_EQ(container, outer_container);
+  EXPECT_TRUE(container->BaseLine().IsEmpty());
+  EXPECT_TRUE(container->AnnotationLineList().empty());
+}
+
 }  // namespace blink

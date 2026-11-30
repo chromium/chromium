@@ -21,6 +21,17 @@ class LogicalLineContainer : public GarbageCollected<LogicalLineContainer> {
   LogicalLineContainer();
   void Trace(Visitor* visitor) const;
 
+  // A container is scratch space for one layout pass: nothing refers to it
+  // once the pass is over. Its base line has a large inline buffer, so making
+  // one per pass leaves a hole of that size on the heap for every pass until
+  // the next garbage collection, between the fragments the passes produce.
+  // `AcquireScratch()` returns an empty container, reusing one that was given
+  // back with `ReleaseScratch()` if there is one.
+  static LogicalLineContainer* AcquireScratch();
+  // Clears `container` and keeps it for a later `AcquireScratch()`. The caller
+  // must not use `container` afterwards.
+  static void ReleaseScratch(LogicalLineContainer* container);
+
   LogicalLineItems& BaseLine() const { return *base_line_; }
   struct AnnotationLine {
     DISALLOW_NEW();

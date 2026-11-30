@@ -4,12 +4,63 @@
 
 #include "third_party/blink/renderer/core/layout/inline/logical_line_container.h"
 
+#include "base/no_destructor.h"
 #include "third_party/blink/renderer/core/layout/inline/logical_line_item.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/wtf/leak_annotations.h"
+#include "third_party/blink/renderer/platform/wtf/thread_specific.h"
 
 namespace blink {
 
+namespace {
+
+// Layout passes nest (an inline formatting context can contain atomic inlines
+// with inline formatting contexts of their own), so more than one scratch
+// container can be in use at a time. This is how many idle ones are kept.
+constexpr wtf_size_t kMaxIdleScratchContainers = 8;
+
+using ScratchContainers = GCedHeapVector<Member<LogicalLineContainer>>;
+
+ScratchContainers& IdleScratchContainers() {
+  static base::NoDestructor<ThreadSpecific<Persistent<ScratchContainers>>>
+      thread_specific_containers;
+  Persistent<ScratchContainers>& handle = **thread_specific_containers;
+  if (!handle) {
+    handle = MakeGarbageCollected<ScratchContainers>();
+    LEAK_SANITIZER_IGNORE_OBJECT(&handle);
+  }
+  return *handle;
+}
+
+}  // namespace
+
 LogicalLineContainer::LogicalLineContainer()
     : base_line_(MakeGarbageCollected<LogicalLineItems>()) {}
+
+// static
+LogicalLineContainer* LogicalLineContainer::AcquireScratch() {
+  ScratchContainers& idle = IdleScratchContainers();
+  if (idle.empty()) {
+    return MakeGarbageCollected<LogicalLineContainer>();
+  }
+  LogicalLineContainer* container = idle.back();
+  idle.pop_back();
+  return container;
+}
+
+// static
+void LogicalLineContainer::ReleaseScratch(LogicalLineContainer* container) {
+  DCHECK(container);
+  container->Clear();
+  // `Clear()` does not reset this. Only annotation lines are propagated, and
+  // `Clear()` drops those.
+  DCHECK(!container->BaseLine().WasPropagated());
+  ScratchContainers& idle = IdleScratchContainers();
+  DCHECK(!idle.Contains(container));
+  if (idle.size() < kMaxIdleScratchContainers) {
+    idle.push_back(container);
+  }
+}
 
 void LogicalLineContainer::Trace(Visitor* visitor) const {
   visitor->Trace(base_line_);

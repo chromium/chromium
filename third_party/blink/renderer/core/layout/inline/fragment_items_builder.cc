@@ -53,12 +53,12 @@ FragmentItemsBuilder::~FragmentItemsBuilder() {
   // Delete leftovers that were associated, but were not added. Clear() is
   // explicitly called here for memory performance.
   DCHECK(line_container_pool_);
-  line_container_pool_->Clear();
   for (const auto& i : line_container_map_) {
     if (i.value != line_container_pool_) {
       i.value->Clear();
     }
   }
+  LogicalLineContainer::ReleaseScratch(line_container_pool_);
 }
 
 void FragmentItemsBuilder::ReleaseCurrentLogicalLineContainer() {
