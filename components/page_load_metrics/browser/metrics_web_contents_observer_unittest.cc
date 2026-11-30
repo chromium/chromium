@@ -23,7 +23,6 @@
 #include "components/page_load_metrics/common/page_load_metrics.mojom.h"
 #include "components/page_load_metrics/common/page_load_timing.h"
 #include "content/public/browser/back_forward_cache.h"
-#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
@@ -175,13 +174,9 @@ class MetricsWebContentsObserverTest
                                           custom_timing.Clone());
   }
 
-  virtual std::unique_ptr<TestMetricsWebContentsObserverEmbedder>
-  CreateEmbedder() {
-    return std::make_unique<TestMetricsWebContentsObserverEmbedder>();
-  }
-
   void AttachObserver() {
-    auto embedder_interface = CreateEmbedder();
+    auto embedder_interface =
+        std::make_unique<TestMetricsWebContentsObserverEmbedder>();
     embedder_interface_ = embedder_interface.get();
     MetricsWebContentsObserver* observer =
         MetricsWebContentsObserver::CreateForWebContents(
@@ -1441,72 +1436,5 @@ TEST_F(MetricsWebContentsObserverBackForwardCacheDisabledTest,
 
   ASSERT_EQ(2, CountCompleteTimingReported());
 }
-
-class MetricsWebContentsObserverNonPrimaryPageTest
-    : public MetricsWebContentsObserverBackForwardCacheTest {
- public:
-  class MetricsObserver : public PageLoadMetricsObserver {
-   public:
-    explicit MetricsObserver(
-        MetricsWebContentsObserverNonPrimaryPageTest* owner)
-        : owner_(owner) {}
-
-    const char* GetObserverName() const override {
-      static const char kName[] =
-          "MetricsWebContentsObserverNonPrimaryPageTest::MetricsObserver";
-      return kName;
-    }
-
-    ObservePolicy OnFencedFramesStart(
-        content::NavigationHandle* navigation_handle,
-        const GURL& currently_committed_url) override {
-      // Takes the default option to test general cases.
-      return FORWARD_OBSERVING;
-    }
-
-    ObservePolicy OnPrerenderStart(
-        content::NavigationHandle* navigation_handle,
-        const GURL& currently_committed_url) override {
-      // This class's users don't need to support Prerendering yet.
-      return STOP_OBSERVING;
-    }
-
-    ObservePolicy OnCommit(content::NavigationHandle* handle) override {
-      committed_url_ = handle->GetURL();
-      return CONTINUE_OBSERVING;
-    }
-
-    ObservePolicy OnEnterBackForwardCache(
-        const mojom::PageLoadTiming& timing) override {
-      return CONTINUE_OBSERVING;
-    }
-
-   private:
-    raw_ptr<MetricsWebContentsObserverNonPrimaryPageTest> owner_;
-    GURL committed_url_;
-  };
-
-  class Embedder : public TestMetricsWebContentsObserverEmbedder {
-   public:
-    explicit Embedder(MetricsWebContentsObserverNonPrimaryPageTest* owner)
-        : owner_(owner) {}
-
-    void RegisterObservers(
-        PageLoadTracker* tracker,
-        content::NavigationHandle* navigation_handle) override {
-      TestMetricsWebContentsObserverEmbedder::RegisterObservers(
-          tracker, navigation_handle);
-      tracker->AddObserver(std::make_unique<MetricsObserver>(owner_));
-    }
-
-   private:
-    raw_ptr<MetricsWebContentsObserverNonPrimaryPageTest> owner_;
-  };
-
-  std::unique_ptr<TestMetricsWebContentsObserverEmbedder> CreateEmbedder()
-      override {
-    return std::make_unique<Embedder>(this);
-  }
-};
 
 }  // namespace page_load_metrics
