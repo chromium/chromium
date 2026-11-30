@@ -15,32 +15,27 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
-#include "base/time/time.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/sync/model/string_ordinal.h"
-#include "extensions/browser/blocklist_state.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/install_flag.h"
-#include "extensions/browser/pref_types.h"
-#include "extensions/common/api/declarative_net_request/constants.h"
-#include "extensions/common/api/types.h"
-#include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
-#include "extensions/common/mojom/manifest.mojom-shared.h"
-#include "extensions/common/url_pattern_set.h"
+#include "extensions/common/mojom/manifest.mojom-forward.h"
 #include "services/preferences/public/cpp/dictionary_value_update.h"
 #include "services/preferences/public/cpp/scoped_pref_update.h"
 
 class ExtensionPrefValueMap;
 class ExtensionSyncService;
+class PrefRegistrySimple;
 class PrefService;
 
 namespace base {
 class Clock;
+class Time;
 }
 
 namespace content {
@@ -65,6 +60,10 @@ FORWARD_DECLARE_TEST(ExtensionSyncServiceTest, ProcessSyncDataEnableDisable);
 
 namespace extensions {
 
+namespace api::types {
+enum class ChromeSettingScope;
+}
+
 class AppSorting;
 class EarlyExtensionPrefsObserver;
 class ExtensionPrefsObserver;
@@ -72,6 +71,7 @@ class ExtensionRegistrar;
 class ExtensionService;
 class PermissionSet;
 class URLPatternSet;
+struct PrefMap;
 
 // Class for managing global and per-extension preferences.
 //

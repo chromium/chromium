@@ -55,6 +55,7 @@
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/install_prefs_helper.h"
 #include "extensions/browser/uninstall_reason.h"
+#include "extensions/common/constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 using extensions::mojom::ManifestLocation;

@@ -7,6 +7,7 @@
 #include "base/time/time.h"
 #include "extensions/browser/extension_pref_names.h"
 #include "extensions/browser/extension_prefs.h"
+#include "extensions/browser/pref_types.h"
 
 namespace extensions {
 

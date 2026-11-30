@@ -10,6 +10,7 @@
 #include "extensions/browser/extension_prefs_factory.h"
 #include "extensions/browser/extension_registry_factory.h"
 #include "extensions/browser/extensions_browser_client.h"
+#include "extensions/browser/pref_types.h"
 #include "extensions/browser/renderer_startup_helper.h"
 
 namespace extensions {
