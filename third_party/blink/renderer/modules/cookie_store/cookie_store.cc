@@ -181,7 +181,8 @@ network::mojom::blink::RestrictedCanonicalCookieParamsPtr ToCookieParams(
       exception_state.ThrowTypeError("Cookie path must start with \"/\"");
       return nullptr;
     }
-    if (!path.ends_with('/')) {
+    if (!path.ends_with('/') &&
+        !RuntimeEnabledFeatures::CookieStoreAPINoTrailingSlashInPathEnabled()) {
       path = StrCat({path, "/"});
     }
   }
