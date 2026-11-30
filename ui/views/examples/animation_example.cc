@@ -78,11 +78,13 @@ AnimatingSquare::AnimatingSquare(size_t index) : index_(index) {
 
 void AnimatingSquare::OnPaint(gfx::Canvas* canvas) {
   View::OnPaint(canvas);
-  const SkColor color = SkColorSetRGB((5 - index_) * 51, 0, index_ * 51);
-  // TODO(crbug.com/40219248): Remove this FromColor and make all SkColor4f.
+  const float r = (5 - index_) * 0.2f;
+  const float b = index_ * 0.2f;
+  constexpr float kLightnessTint = 0.5f;
   const SkColor4f colors[2] = {
-      SkColor4f::FromColor(color),
-      SkColor4f::FromColor(color_utils::HSLShift(color, {-1.0, -1.0, 0.75}))};
+      {r, 0.0f, b, 1.0f},
+      {kLightnessTint + kLightnessTint * r, kLightnessTint,
+       kLightnessTint + kLightnessTint * b, 1.0f}};
   cc::PaintFlags flags;
   gfx::Rect local_bounds = gfx::Rect(layer()->size());
   const float dsf = canvas->UndoDeviceScaleFactor();
