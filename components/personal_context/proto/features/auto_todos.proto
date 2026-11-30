@@ -13,6 +13,26 @@ option optimize_for = LITE_RUNTIME;
 message AutoTodosRequest {
   // Existing todos stored for the user to deduplicate against.
   repeated AutoTodoItem existing_todos = 1;
+
+  // Controls how the server retrieves or generates todos for this request.
+  enum FetchMode {
+    // Defaults to FETCH_MODE_CACHE_OR_GENERATE.
+    FETCH_MODE_UNSPECIFIED = 0;
+
+    // Reads cached todos first and generates fresh todos if the cache is empty.
+    FETCH_MODE_CACHE_OR_GENERATE = 1;
+
+    // Reads cached todos only; returns an empty response if no cached todos are
+    // available without triggering generation.
+    FETCH_MODE_CACHE_ONLY = 2;
+
+    // Bypasses cached todos and generates fresh todos on demand.
+    FETCH_MODE_FORCE_REGENERATE = 3;
+  }
+
+  // How the server should retrieve or generate todos for this request. Defaults
+  // to FETCH_MODE_CACHE_OR_GENERATE when unset.
+  FetchMode fetch_mode = 2;
 }
 
 message AutoTodosResponse {
@@ -51,3 +71,17 @@ message AutoTodoItem {
   // Unique identifier for the todo.
   string id = 7;
 }
+
+message TaskStatusMutation {
+  // ID of the todo to update (matches AutoTodoItem.id).
+  string task_id = 1;
+
+  // The updated status of the todo.
+  AutoTodoItem.Status status = 2;
+}
+
+message MutateAutoTodosRequest {
+  repeated TaskStatusMutation status_mutations = 1;
+}
+
+message MutateAutoTodosResponse {}

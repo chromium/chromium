@@ -11,15 +11,41 @@ import "components/personal_context/proto/features/common_data.proto";
 option optimize_for = LITE_RUNTIME;
 
 message SmartSearchRequest {
+  oneof request {
+    // Deprecated: Use `natural_language_query` instead.
+    string input_query = 1 [deprecated = true];
+
+    // Requests natural language search results for a user query.
+    NaturalLanguageQueryParams natural_language_query = 2;
+  }
+}
+
+// Parameters for a natural language query request.
+message NaturalLanguageQueryParams {
   // The natural language search string entered by the user.
   string input_query = 1;
 }
 
 message SmartSearchResponse {
+  // Deprecated: Use `natural_language_query.items` instead.
   // The list of items to be given to the user.
+  repeated SmartSearchItem items = 1 [deprecated = true];
+
+  // The response matching the request type.
+  oneof response {
+    // Response for a natural language search request. Set only when
+    // SmartSearchRequest.natural_language_query is requested.
+    NaturalLanguageQueryResponse natural_language_query = 2;
+  }
+}
+
+// Response payload for a natural language query request.
+message NaturalLanguageQueryResponse {
+  // The list of items returned for the query, sorted by relevance descending.
   repeated SmartSearchItem items = 1;
 }
 
+// A single result item returned for a natural language search query
 message SmartSearchItem {
   // The description of the Item
   string description = 1;
