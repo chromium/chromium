@@ -926,4 +926,9 @@ BASE_FEATURE(kWrappedSkiaBackingExclusiveAccess,
 // Kill switch for enforcing WebGPU Buffer usage.
 BASE_FEATURE(kEnforceProduceDawnBufferUsage, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// With kVulkanImaginationMSAA: use discardable (lazily allocated, resolved
+// in-pass) MSAA attachments on Imagination (PowerVR) GPUs.
+BASE_FEATURE(kVulkanImaginationDiscardableMSAA,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace features

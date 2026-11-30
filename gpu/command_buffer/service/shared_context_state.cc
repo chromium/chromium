@@ -529,6 +529,8 @@ bool SharedContextState::InitializeGanesh(
   options.fReduceOpsTaskSplitting = GrContextOptions::Enable::kNo;
   options.fAllowMSAAOnImagination =
       base::FeatureList::IsEnabled(features::kVulkanImaginationMSAA);
+  options.fAllowDiscardableMSAAOnImagination =
+      base::FeatureList::IsEnabled(features::kVulkanImaginationDiscardableMSAA);
   if (persistent_cache_) {
     options.fPersistentCache = persistent_cache_.get();
   } else {

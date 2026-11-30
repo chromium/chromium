@@ -301,6 +301,7 @@ GPU_CONFIG_EXPORT extern const base::FeatureParam<bool>
     kSendGPUChannelEarlyTopChromeOnly;
 
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kVulkanImaginationMSAA);
+GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kVulkanImaginationDiscardableMSAA);
 
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kWrappedSkiaBackingExclusiveAccess);
 
