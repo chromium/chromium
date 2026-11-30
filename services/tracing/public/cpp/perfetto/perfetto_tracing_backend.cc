@@ -4,7 +4,11 @@
 
 #include "services/tracing/public/cpp/perfetto/perfetto_tracing_backend.h"
 
+#include <limits>
+#include <string_view>
+
 #include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
@@ -72,6 +76,9 @@ class ProducerEndpoint : public perfetto::ProducerEndpoint,
 
   ~ProducerEndpoint() override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    // Destroying the endpoint while trace writers are still alive would unmap
+    // `shared_memory_` and free `shared_memory_arbiter_` from under them.
+    CHECK(!shared_memory_arbiter_ || shared_memory_arbiter_->TryShutdown());
   }
 
   base::WeakPtr<ProducerEndpoint> GetWeakPtr() {
@@ -233,8 +240,19 @@ class ProducerEndpoint : public perfetto::ProducerEndpoint,
   }
 
   // mojom::ProducerClient implementation.
+  //
+  // The ProducerClient messages come from the tracing service, which may run in
+  // a less privileged (and possibly compromised) utility process. Validate the
+  // message order and arguments before forwarding them to `producer_`, since
+  // the Perfetto client library assumes a well-behaved service.
+  // See crbug.com/575094506.
   void OnTracingStart() override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    if (tracing_started_) {
+      ReportBadMessage("Unexpected OnTracingStart");
+      return;
+    }
+    tracing_started_ = true;
     producer_->OnTracingSetup();
   }
 
@@ -242,26 +260,56 @@ class ProducerEndpoint : public perfetto::ProducerEndpoint,
       uint64_t id,
       const perfetto::DataSourceConfig& data_source_config) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    ds_configs_[id] = data_source_config;
+    if (!tracing_started_) {
+      ReportBadMessage("Unexpected SetupDataSource");
+      return;
+    }
+    if (id == 0 || ds_configs_.contains(id) ||
+        ds_stop_callbacks_.contains(id)) {
+      ReportBadMessage("Invalid SetupDataSource id");
+      return;
+    }
+    // `target_buffer` is truncated to a perfetto::BufferID (uint16_t) when
+    // creating trace writers, which CHECK that it's non-zero.
+    if (data_source_config.target_buffer() == 0 ||
+        data_source_config.target_buffer() >
+            std::numeric_limits<perfetto::BufferID>::max()) {
+      ReportBadMessage("Invalid SetupDataSource target_buffer");
+      return;
+    }
+    ds_configs_.emplace(id, data_source_config);
     producer_->SetupDataSource(id, data_source_config);
   }
 
   void StartDataSource(uint64_t id,
                        StartDataSourceCallback callback) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    DCHECK(ds_start_callbacks_.find(id) == ds_start_callbacks_.end());
-    ds_start_callbacks_[id] = std::move(callback);
-    auto it_and_inserted = ds_instances_.insert(id);
-    DCHECK(it_and_inserted.second);
+    if (!tracing_started_) {
+      ReportBadMessage("Unexpected StartDataSource");
+      return;
+    }
     auto it = ds_configs_.find(id);
-    DCHECK(it != ds_configs_.end());
+    if (it == ds_configs_.end() || ds_instances_.contains(id) ||
+        ds_start_callbacks_.contains(id)) {
+      ReportBadMessage("Invalid StartDataSource id");
+      return;
+    }
+    ds_start_callbacks_.emplace(id, std::move(callback));
+    ds_instances_.insert(id);
     producer_->StartDataSource(id, it->second);
   }
 
   void StopDataSource(uint64_t id, StopDataSourceCallback callback) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    DCHECK(ds_stop_callbacks_.find(id) == ds_stop_callbacks_.end());
-    ds_stop_callbacks_[id] = std::move(callback);
+    if (!tracing_started_) {
+      ReportBadMessage("Unexpected StopDataSource");
+      return;
+    }
+    if (!ds_configs_.contains(id) || ds_stop_callbacks_.contains(id)) {
+      ReportBadMessage("Invalid StopDataSource id");
+      return;
+    }
+    ds_stop_callbacks_.emplace(id, std::move(callback));
     ds_instances_.erase(id);
     ds_configs_.erase(id);
     producer_->StopDataSource(id);
@@ -270,12 +318,20 @@ class ProducerEndpoint : public perfetto::ProducerEndpoint,
   void Flush(uint64_t flush_request_id,
              const std::vector<uint64_t>& data_source_ids) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    if (!tracing_started_) {
+      ReportBadMessage("Unexpected Flush");
+      return;
+    }
     producer_->Flush(flush_request_id, data_source_ids.data(),
                      data_source_ids.size(), perfetto::FlushFlags(0));
   }
 
   void ClearIncrementalState() override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    if (!tracing_started_) {
+      ReportBadMessage("Unexpected ClearIncrementalState");
+      return;
+    }
     std::vector<perfetto::DataSourceInstanceID> ds_instances;
     for (auto id : ds_instances_)
       ds_instances.push_back(id);
@@ -330,10 +386,25 @@ class ProducerEndpoint : public perfetto::ProducerEndpoint,
   }
 
  private:
+  // Reports the currently dispatched mojom::ProducerClient message as bad and
+  // disconnects. Callers must return immediately afterwards, since this may
+  // synchronously destroy `this`.
+  void ReportBadMessage(std::string_view error) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    receiver_->ReportBadMessage(error);
+    // `OnMojoDisconnect()` may synchronously destroy `this`.
+    OnMojoDisconnect();
+  }
+
   void OnMojoDisconnect() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     receiver_.reset();
     producer_host_.reset();
+    ds_start_callbacks_.clear();
+    ds_stop_callbacks_.clear();
+    ds_configs_.clear();
+    ds_instances_.clear();
+    weak_factory_.InvalidateWeakPtrs();
     if (producer_) {
       producer_.ExtractAsDangling()->OnDisconnect();
     }
@@ -350,6 +421,7 @@ class ProducerEndpoint : public perfetto::ProducerEndpoint,
   base::flat_map<perfetto::DataSourceInstanceID, perfetto::DataSourceConfig>
       ds_configs_;
   base::flat_set<perfetto::DataSourceInstanceID> ds_instances_;
+  bool tracing_started_ = false;
 
   std::unique_ptr<mojo::Receiver<mojom::ProducerClient>> receiver_;
   mojo::Remote<mojom::ProducerHost> producer_host_;

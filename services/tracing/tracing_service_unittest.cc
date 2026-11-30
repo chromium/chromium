@@ -4,6 +4,7 @@
 
 #include "services/tracing/tracing_service.h"
 
+#include <cstdint>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -12,7 +13,10 @@
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/functional/function_ref.h"
 #include "base/json/json_reader.h"
+#include "base/memory/unsafe_shared_memory_region.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
@@ -23,8 +27,11 @@
 #include "base/threading/thread_restrictions.h"
 #include "base/trace_event/trace_config.h"
 #include "build/build_config.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "services/tracing/perfetto/test_utils.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_config.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_traced_process.h"
@@ -35,6 +42,7 @@
 #include "services/tracing/public/mojom/tracing_service.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/perfetto/include/perfetto/ext/tracing/core/trace_packet.h"
+#include "third_party/perfetto/include/perfetto/tracing/core/data_source_config.h"
 #include "third_party/perfetto/include/perfetto/tracing/data_source.h"
 #include "third_party/perfetto/include/perfetto/tracing/tracing.h"
 #include "third_party/perfetto/protos/perfetto/common/trace_stats.pb.h"
@@ -595,6 +603,156 @@ TEST_F(TracingServiceTest, DeferredConsumerConnection) {
   wait_for_stop_loop.Run();
 
   EXPECT_EQ(kNumPackets, ReadAndCountTestPackets(*session));
+}
+
+// Fake tracing service that exposes the raw mojom::ProducerClient of the client
+// API producer, to simulate a compromised tracing service. See
+// crbug.com/575094506.
+class FakePerfettoService : public mojom::PerfettoService {
+ public:
+  void ConnectProducerAndWait() {
+    base::RunLoop wait_for_connection;
+    on_connected_ = wait_for_connection.QuitClosure();
+    PerfettoTracedProcess::Get().ConnectProducer(
+        receiver_.BindNewPipeAndPassRemote());
+    wait_for_connection.Run();
+  }
+
+  mojom::ProducerClient& producer_client() { return *producer_client_; }
+  bool is_producer_connected() const { return producer_client_.is_connected(); }
+
+  // mojom::PerfettoService implementation:
+  void ConnectToProducerHost(
+      mojo::PendingRemote<mojom::ProducerClient> producer_client,
+      mojo::PendingReceiver<mojom::ProducerHost> producer_host_receiver,
+      base::UnsafeSharedMemoryRegion shared_memory,
+      uint64_t shared_memory_buffer_page_size_bytes) override {
+    producer_client_.Bind(std::move(producer_client));
+    // Keep the ProducerHost pipe open so the producer stays connected.
+    producer_host_receiver_ = std::move(producer_host_receiver);
+    std::move(on_connected_).Run();
+  }
+
+ private:
+  mojo::Receiver<mojom::PerfettoService> receiver_{this};
+  mojo::Remote<mojom::ProducerClient> producer_client_;
+  mojo::PendingReceiver<mojom::ProducerHost> producer_host_receiver_;
+  base::OnceClosure on_connected_;
+};
+
+constexpr char kValidationDataSourceName[] =
+    "com.example.validation_data_source";
+
+class ValidationTestDataSource
+    : public perfetto::DataSource<ValidationTestDataSource> {
+ public:
+  static inline int setup_count = 0;
+  static inline int start_count = 0;
+
+  static void RegisterAndReset() {
+    perfetto::DataSourceDescriptor dsd;
+    dsd.set_name(kValidationDataSourceName);
+    Register(dsd);
+    setup_count = 0;
+    start_count = 0;
+  }
+
+  void OnSetup(const SetupArgs&) override { setup_count++; }
+  void OnStart(const StartArgs&) override { start_count++; }
+  void OnStop(const StopArgs&) override {}
+};
+
+perfetto::DataSourceConfig MakeValidationConfig(uint32_t target_buffer = 1) {
+  perfetto::DataSourceConfig config;
+  config.set_name(kValidationDataSourceName);
+  config.set_target_buffer(target_buffer);
+  return config;
+}
+
+// Sends messages to a newly connected producer with `send` and expects them
+// to be rejected with `expected_error`, disconnecting the producer without
+// setting up or starting the data source.
+void ExpectBadMessage(base::FunctionRef<void(mojom::ProducerClient&)> send,
+                      std::string_view expected_error) {
+  FakePerfettoService fake_service;
+  fake_service.ConnectProducerAndWait();
+  mojo::test::BadMessageObserver bad_message_observer;
+  send(fake_service.producer_client());
+  EXPECT_EQ(expected_error, bad_message_observer.WaitForBadMessage());
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(fake_service.is_producer_connected());
+  EXPECT_EQ(0, ValidationTestDataSource::setup_count);
+  EXPECT_EQ(0, ValidationTestDataSource::start_count);
+}
+
+TEST_F(TracingServiceTest, ProducerClientRejectsInvalidMessages) {
+  ValidationTestDataSource::RegisterAndReset();
+
+  ExpectBadMessage(
+      [](mojom::ProducerClient& client) {
+        client.SetupDataSource(1u, MakeValidationConfig());
+      },
+      "Unexpected SetupDataSource");
+  ExpectBadMessage(
+      [](mojom::ProducerClient& client) {
+        client.StartDataSource(1u, base::DoNothing());
+      },
+      "Unexpected StartDataSource");
+  ExpectBadMessage(
+      [](mojom::ProducerClient& client) {
+        client.OnTracingStart();
+        client.OnTracingStart();
+      },
+      "Unexpected OnTracingStart");
+  ExpectBadMessage(
+      [](mojom::ProducerClient& client) {
+        client.OnTracingStart();
+        client.SetupDataSource(1u, MakeValidationConfig(/*target_buffer=*/0));
+      },
+      "Invalid SetupDataSource target_buffer");
+  ExpectBadMessage(
+      [](mojom::ProducerClient& client) {
+        client.OnTracingStart();
+        // Would be truncated to 0 as a perfetto::BufferID.
+        client.SetupDataSource(1u,
+                               MakeValidationConfig(/*target_buffer=*/0x10000));
+      },
+      "Invalid SetupDataSource target_buffer");
+  ExpectBadMessage(
+      [](mojom::ProducerClient& client) {
+        client.OnTracingStart();
+        client.StartDataSource(1u, base::DoNothing());
+      },
+      "Invalid StartDataSource id");
+}
+
+TEST_F(TracingServiceTest, ProducerClientAcceptsValidMessages) {
+  ValidationTestDataSource::RegisterAndReset();
+  FakePerfettoService fake_service;
+  fake_service.ConnectProducerAndWait();
+  mojo::test::BadMessageObserver bad_message_observer;
+  mojom::ProducerClient& client = fake_service.producer_client();
+
+  client.OnTracingStart();
+  client.SetupDataSource(1u, MakeValidationConfig());
+  base::RunLoop wait_for_start;
+  client.StartDataSource(1u, wait_for_start.QuitClosure());
+  wait_for_start.Run();
+  client.Flush(1u, {1u});
+  client.ClearIncrementalState();
+  base::RunLoop wait_for_stop;
+  client.StopDataSource(1u, wait_for_stop.QuitClosure());
+  wait_for_stop.Run();
+
+  // Stopping a data source that was set up but never started is valid.
+  client.SetupDataSource(2u, MakeValidationConfig());
+  client.StopDataSource(2u, base::DoNothing());
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(2, ValidationTestDataSource::setup_count);
+  EXPECT_EQ(1, ValidationTestDataSource::start_count);
+  EXPECT_FALSE(bad_message_observer.got_bad_message());
+  EXPECT_TRUE(fake_service.is_producer_connected());
 }
 
 }  // namespace tracing
