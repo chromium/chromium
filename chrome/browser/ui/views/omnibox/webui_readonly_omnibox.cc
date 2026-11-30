@@ -860,7 +860,9 @@ WebUIReadOnlyOmnibox::OnTextInput(
     // Let the edit model unelide as well to match what we did on the
     // WebUI side.
     bool unelide_ok = controller()->edit_model()->Unelide();
-    CHECK(unelide_ok, base::NotFatalUntil::M162);
+    // TODO(crbug.com/591365443): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK(unelide_ok);
     // It should produce the same text (the 'formatted full URL').
     // TODO(crbug.com/574837774): CHECK-exclusion: Convert to a CHECK once we
     // are confident it won't be triggered.
