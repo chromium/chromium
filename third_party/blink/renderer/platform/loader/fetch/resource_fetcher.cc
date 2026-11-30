@@ -37,6 +37,7 @@
 #include "base/auto_reset.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
@@ -286,6 +287,92 @@ bool ShouldResourceBeKeptStrongReference(
                                                    settings_object_origin) &&
          !resource->GetResponse().CacheControlContainsNoCache() &&
          !resource->GetResponse().CacheControlContainsNoStore();
+}
+
+// Disables Blink `MemoryCache` revalidation
+// (`RevalidationPolicy::kRevalidate`), falling back to
+// `RevalidationPolicy::kReload` for all `ResourceType`s by default. Individual
+// types can be kept enabled via the per-`ResourceType` `FeatureParam`s below.
+BASE_FEATURE(kDisableMemoryCacheRevalidation,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(bool,
+                   kDisableMemoryCacheRevalidationImage,
+                   &kDisableMemoryCacheRevalidation,
+                   true);
+BASE_FEATURE_PARAM(bool,
+                   kDisableMemoryCacheRevalidationCSSStyleSheet,
+                   &kDisableMemoryCacheRevalidation,
+                   true);
+BASE_FEATURE_PARAM(bool,
+                   kDisableMemoryCacheRevalidationScript,
+                   &kDisableMemoryCacheRevalidation,
+                   true);
+BASE_FEATURE_PARAM(bool,
+                   kDisableMemoryCacheRevalidationFont,
+                   &kDisableMemoryCacheRevalidation,
+                   true);
+BASE_FEATURE_PARAM(bool,
+                   kDisableMemoryCacheRevalidationSVGDocument,
+                   &kDisableMemoryCacheRevalidation,
+                   true);
+BASE_FEATURE_PARAM(bool,
+                   kDisableMemoryCacheRevalidationXSLStyleSheet,
+                   &kDisableMemoryCacheRevalidation,
+                   true);
+BASE_FEATURE_PARAM(bool,
+                   kDisableMemoryCacheRevalidationLinkPrefetch,
+                   &kDisableMemoryCacheRevalidation,
+                   true);
+BASE_FEATURE_PARAM(bool,
+                   kDisableMemoryCacheRevalidationSpeculationRules,
+                   &kDisableMemoryCacheRevalidation,
+                   true);
+BASE_FEATURE_PARAM(bool,
+                   kDisableMemoryCacheRevalidationMock,
+                   &kDisableMemoryCacheRevalidation,
+                   true);
+BASE_FEATURE_PARAM(bool,
+                   kDisableMemoryCacheRevalidationDictionary,
+                   &kDisableMemoryCacheRevalidation,
+                   true);
+
+bool ShouldDisableMemoryCacheRevalidation(ResourceType type) {
+  if (!base::FeatureList::IsEnabled(kDisableMemoryCacheRevalidation)) {
+    return false;
+  }
+  switch (type) {
+    case ResourceType::kImage:
+      return kDisableMemoryCacheRevalidationImage.Get();
+    case ResourceType::kCSSStyleSheet:
+      return kDisableMemoryCacheRevalidationCSSStyleSheet.Get();
+    case ResourceType::kScript:
+      return kDisableMemoryCacheRevalidationScript.Get();
+    case ResourceType::kFont:
+      return kDisableMemoryCacheRevalidationFont.Get();
+    case ResourceType::kSVGDocument:
+      return kDisableMemoryCacheRevalidationSVGDocument.Get();
+    case ResourceType::kXSLStyleSheet:
+      return kDisableMemoryCacheRevalidationXSLStyleSheet.Get();
+    case ResourceType::kLinkPrefetch:
+      return kDisableMemoryCacheRevalidationLinkPrefetch.Get();
+    case ResourceType::kSpeculationRules:
+      return kDisableMemoryCacheRevalidationSpeculationRules.Get();
+    case ResourceType::kMock:
+      return kDisableMemoryCacheRevalidationMock.Get();
+    case ResourceType::kDictionary:
+      return kDisableMemoryCacheRevalidationDictionary.Get();
+    case ResourceType::kRaw:
+    case ResourceType::kTextTrack:
+    case ResourceType::kAudio:
+    case ResourceType::kVideo:
+    case ResourceType::kManifest:
+      // `RawResource` is never added to `MemoryCache` and does not support
+      // revalidation (see `ShouldResourceBeAddedToMemoryCache()` and
+      // `InitializeRevalidation()`).
+      // Returning `true` for consistency with the default `true` value of the
+      // other types.
+      return true;
+  }
 }
 
 static ResourceFetcher::ResourceFetcherSet& MainThreadFetchersSet() {
@@ -2292,6 +2379,10 @@ ResourceFetcher::DetermineRevalidationPolicyInternal(
         DCHECK(existing_resource.StillNeedsLoad());
         return {RevalidationPolicy::kUse,
                 "Merged to the revalidate request which has not yet started."};
+      }
+      if (ShouldDisableMemoryCacheRevalidation(type)) {
+        return {RevalidationPolicy::kReload,
+                "Reload due to disabled MemoryCache revalidation."};
       }
       return {RevalidationPolicy::kRevalidate, ""};
     }

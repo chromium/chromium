@@ -20,7 +20,6 @@ v8.compile Properties:
     data : {
         columnNumber : 1
         lineNumber : 1
-        notStreamedReason : Backgound streaming will be used
         streamed : <boolean>
         url : http://127.0.0.1:8000/devtools/resources/v8-cache-revalidated-script.cgi
     }
@@ -49,7 +48,7 @@ v8.compile Properties:
         columnNumber : 1
         consumedCacheSize : <number>
         lineNumber : 1
-        notStreamedReason : Backgound streaming will be used
+        notStreamedReason : script has code-cache available (background)
         streamed : <boolean>
         url : http://127.0.0.1:8000/devtools/resources/v8-cache-revalidated-script.cgi
     }
