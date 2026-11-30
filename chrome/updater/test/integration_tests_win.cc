@@ -2236,8 +2236,7 @@ void RunMockOfflineMetaInstall(UpdaterScope scope,
                                const std::string& platform,
                                const std::string& installer_text,
                                const bool always_launch_cmd,
-                               const int expected_exit_code,
-                               bool expect_success) {
+                               const int expected_exit_code) {
   if (installer_path.MatchesExtension(L".msi")) {
     ASSERT_EQ(scope, UpdaterScope::kSystem);
   }
@@ -2279,7 +2278,7 @@ void RunMockOfflineMetaInstall(UpdaterScope scope,
   ASSERT_NO_FATAL_FAILURE(
       InstallUpdaterAndApp(scope, app_id, is_silent_install,
                            /*tag=*/tag, installer_text, always_launch_cmd,
-                           /*verify_app_logo_loaded=*/false, expect_success,
+                           /*verify_app_logo_loaded=*/false,
                            /*wait_for_the_installer=*/true, expected_exit_code,
                            /*additional_switches=*/{}, output_metainstaller));
   ASSERT_TRUE(WaitForUpdaterExit());

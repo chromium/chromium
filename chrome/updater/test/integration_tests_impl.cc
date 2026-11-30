@@ -644,7 +644,6 @@ void InstallUpdaterAndApp(UpdaterScope scope,
                           const std::string& child_window_text_to_find,
                           const bool always_launch_cmd,
                           const bool verify_app_logo_loaded,
-                          const bool expect_success,
                           const bool wait_for_the_installer,
                           const int expected_exit_code,
                           const base::ListValue& additional_switches,
@@ -1966,8 +1965,7 @@ void RunMockOfflineMetaInstall(UpdaterScope scope,
                                const std::string& platform,
                                const std::string& installer_text,
                                const bool always_launch_cmd,
-                               const int expected_exit_code,
-                               bool expect_success) {
+                               const int expected_exit_code) {
   ADD_FAILURE();
 }
 #endif  // !BUILDFLAG(IS_WIN)

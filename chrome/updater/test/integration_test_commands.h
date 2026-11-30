@@ -58,7 +58,6 @@ class IntegrationTestCommands
       const std::string& child_window_text_to_find,
       bool always_launch_cmd,
       bool verify_app_logo_loaded,
-      bool expect_success,
       bool wait_for_the_installer,
       int expected_exit_code,
       const base::ListValue& additional_switches,
@@ -261,9 +260,8 @@ class IntegrationTestCommands
                                          bool is_silent_install,
                                          const std::string& platform,
                                          const std::string& installer_text,
-                                         const bool always_launch_cmd,
-                                         const int expected_exit_code,
-                                         bool expect_success) = 0;
+                                         bool always_launch_cmd,
+                                         int expected_exit_code) = 0;
   virtual void DMPushEnrollmentToken(const std::string& enrollment_token) = 0;
   virtual void DMDeregisterDevice() = 0;
   virtual void DMCleanup() = 0;

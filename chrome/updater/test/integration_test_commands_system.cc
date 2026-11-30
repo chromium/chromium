@@ -121,7 +121,6 @@ class IntegrationTestCommandsSystem : public IntegrationTestCommands {
                             const std::string& child_window_text_to_find,
                             const bool always_launch_cmd,
                             const bool verify_app_logo_loaded,
-                            const bool expect_success,
                             const bool wait_for_the_installer,
                             const int expected_exit_code,
                             const base::ListValue& additional_switches,
@@ -134,7 +133,6 @@ class IntegrationTestCommandsSystem : public IntegrationTestCommands {
          Param("child_window_text_to_find", child_window_text_to_find),
          Param("always_launch_cmd", BoolToString(always_launch_cmd)),
          Param("verify_app_logo_loaded", BoolToString(verify_app_logo_loaded)),
-         Param("expect_success", BoolToString(expect_success)),
          Param("wait_for_the_installer", BoolToString(wait_for_the_installer)),
          Param("expected_exit_code", base::NumberToString(expected_exit_code)),
          Param("additional_switches",
@@ -708,8 +706,7 @@ class IntegrationTestCommandsSystem : public IntegrationTestCommands {
                                  const std::string& platform,
                                  const std::string& installer_text,
                                  const bool always_launch_cmd,
-                                 const int expected_exit_code,
-                                 bool expect_success) override {
+                                 const int expected_exit_code) override {
     RunCommand(
         "run_mock_offline_meta_install",
         {
@@ -723,7 +720,6 @@ class IntegrationTestCommandsSystem : public IntegrationTestCommands {
             Param("installer_text", installer_text),
             Param("always_launch_cmd", BoolToString(always_launch_cmd)),
             Param("expected_exit_code", base::ToString(expected_exit_code)),
-            Param("expect_success", BoolToString(expect_success)),
         });
   }
 
