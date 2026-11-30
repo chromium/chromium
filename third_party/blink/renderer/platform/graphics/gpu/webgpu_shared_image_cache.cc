@@ -26,10 +26,9 @@ bool IsGpuContextLost(
   if (!context_provider_wrapper) {
     return true;
   }
-  auto* raster_interface =
-      context_provider_wrapper->ContextProvider().RasterInterface();
-  return !raster_interface ||
-         raster_interface->GetGraphicsResetStatusKHR() != GL_NO_ERROR;
+  return context_provider_wrapper->ContextProvider()
+             .RasterInterface()
+             ->GetGraphicsResetStatusKHR() != GL_NO_ERROR;
 }
 
 WebGpuSharedImageLease::WebGpuSharedImageLease(
@@ -135,7 +134,6 @@ WebGpuSharedImageCache::LeaseSharedImage(viz::SharedImageFormat format,
     // If the context is lost we don't want to re-create it here, the resulting
     // resource provider would be invalid anyway
     if (!context_provider_wrapper ||
-        !context_provider_wrapper->ContextProvider().RasterInterface() ||
         context_provider_wrapper->ContextProvider().IsContextLost()) {
       return nullptr;
     }
