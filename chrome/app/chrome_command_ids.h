@@ -190,6 +190,7 @@
 #define IDC_MANAGE_CHROME_PROFILES      35358
 #define IDC_SHOW_SIGNIN                 35359
 #define IDC_SHOW_SYNC_PASSPHRASE_DIALOG 35360
+#define IDC_SHOW_PASSKEY_UNLOCK         35361
 
 // Zoom
 #define IDC_ZOOM_PLUS                   38001

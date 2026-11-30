@@ -830,6 +830,7 @@ void BrowserCommandController::InitCommandState() {
                                          !guest_session);
   command_updater_->UpdateCommandEnabled(IDC_SHOW_SYNC_SETTINGS, true);
   command_updater_->UpdateCommandEnabled(IDC_SHOW_SYNC_PASSPHRASE_DIALOG, true);
+  command_updater_->UpdateCommandEnabled(IDC_SHOW_PASSKEY_UNLOCK, true);
   command_updater_->UpdateCommandEnabled(IDC_TURN_ON_SYNC, true);
   command_updater_->UpdateCommandEnabled(IDC_SHOW_SIGNIN_WHEN_PAUSED, true);
   command_updater_->UpdateCommandEnabled(IDC_SHOW_SIGNIN, true);

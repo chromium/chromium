@@ -149,6 +149,7 @@ enum AppMenuAction {
   MENU_ACTION_OTHER_DEVICE_TAB = 127,
   MENU_ACTION_SHOW_OFFERS_AND_LOYALTY_CARDS = 128,
   MENU_ACTION_SEARCH_IN_SETTINGS = 129,
+  MENU_ACTION_SHOW_PASSKEY_UNLOCK = 130,
   LIMIT_MENU_ACTION
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/ui/enums.xml:WrenchMenuAction)

@@ -273,6 +273,8 @@
 
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.h"
+#include "chrome/browser/webauthn/passkey_unlock_manager.h"
+#include "components/trusted_vault/trusted_vault_client.h"
 #endif
 
 #if BUILDFLAG(IS_LINUX)
@@ -4122,6 +4124,21 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               },
               bwi))
           .SetActionId(kActionShowSyncPassphraseDialog)
+          .Build());
+
+  root_action_item_->AddChild(
+      actions::ActionItem::Builder(
+          base::BindRepeating(
+              [](BrowserWindowInterface* browser, actions::ActionItem* item,
+                 actions::ActionInvocationContext context) {
+                webauthn::PasskeyUnlockManager::
+                    OpenTabWithPasskeyUnlockChallenge(
+                        browser,
+                        trusted_vault::TrustedVaultUserActionTriggerForUMA::
+                            kPasskeyUnlockAppMenu);
+              },
+              bwi))
+          .SetActionId(kActionShowPasskeyUnlock)
           .Build());
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 

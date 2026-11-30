@@ -67,6 +67,7 @@
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ui/webui/signin/signin_ui_error.h"
 #include "chrome/browser/ui/webui/signin/signin_utils_desktop.h"
+#include "chrome/browser/webauthn/passkey_unlock_error_strings.h"
 #include "google_apis/gaia/gaia_id.h"
 #endif
 
@@ -238,6 +239,7 @@ bool ProfileDynamicMenu::BuildSyncSectionImpl(actions::BaseAction* parent_item,
       const gfx::VectorIcon* icon = nullptr;
       int button_string_id =
           GetSyncErrorButtonStringId(error, /*support_title_case=*/true);
+      std::u16string button_text;
       switch (error) {
         case syncer::SyncService::UserActionableError::kNone:
           NOTREACHED();
@@ -297,18 +299,24 @@ bool ProfileDynamicMenu::BuildSyncSectionImpl(actions::BaseAction* parent_item,
         case syncer::SyncService::UserActionableError::kBookmarksLimitExceeded:
           return true;
         case syncer::SyncService::UserActionableError::kPasskeysLocked:
-          // TODO(crbug.com/470338958): Show passkey unlock error UI in the app
-          // menu.
-          return true;
+          action_id = kActionShowPasskeyUnlock;
+          button_text = webauthn::GetPasskeyErrorProfileMenuButtonLabel();
+          icon = &(features::IsRoundedIconsEnabled()
+                       ? vector_icons::kAccountCircleOffIcon
+                       : vector_icons::kAccountCircleOffChromeRefreshOldIcon);
+          break;
       }
       CHECK_NE(action_id, 0);
       CHECK(icon);
+      if (button_text.empty()) {
+        button_text = l10n_util::GetStringUTF16(button_string_id);
+      }
       parent_item->AddChild(AppMenuActionItem::CreateIndirect(
           action_id,
           BrowserActions::From(browser_window_interface_)->root_action_item(),
           {
               .container_color = ui::kColorMenuBackground,
-              .text_override = l10n_util::GetStringUTF16(button_string_id),
+              .text_override = std::move(button_text),
               .icon_override = ui::ImageModel::FromVectorIcon(
                   *icon, ui::kColorMenuIcon,
                   ui::SimpleMenuModel::kDefaultIconSize),

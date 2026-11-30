@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/app_menu/profile_dynamic_menu.h"
 
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "build/build_config.h"
@@ -13,6 +14,7 @@
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/views/app_menu/action_app_menu_test_base.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_action_item.h"
+#include "chrome/browser/webauthn/passkey_unlock_error_strings.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_browser_process.h"
@@ -24,6 +26,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/test/mock_base_window.h"
 #include "ui/color/color_id.h"
 #include "ui/gfx/native_ui_types.h"
@@ -137,6 +140,39 @@ TEST_F(ProfileDynamicMenuTest, BuildSyncSection_SyncError) {
   // be populated.
   EXPECT_NE(FindBaseAction(parent_item.get(), kActionShowSyncPassphraseDialog),
             nullptr);
+}
+
+TEST_F(ProfileDynamicMenuTest, BuildSyncSection_PasskeysLockedError) {
+  SyncServiceFactory::GetInstance()->SetTestingFactory(
+      profile_.get(),
+      base::BindRepeating(
+          [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            auto service = std::make_unique<syncer::TestSyncService>();
+            service->SetPasskeysLocked(true);
+            return service;
+          }));
+
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile_.get());
+  signin::MakePrimaryAccountAvailable(identity_manager, "test@example.com",
+                                      signin::ConsentLevel::kSignin);
+
+  ProfileDynamicMenu menu(&mock_window_interface_);
+  auto parent_item = actions::ActionItem::Builder().Build();
+
+  menu.BuildSyncSection(parent_item.get());
+
+  actions::BaseAction* passkey_action =
+      FindBaseAction(parent_item.get(), kActionShowPasskeyUnlock);
+  ASSERT_NE(passkey_action, nullptr);
+  const std::u16string* text_override =
+      passkey_action->GetProperty(AppMenuActionItem::kTextOverrideKey);
+  ASSERT_NE(text_override, nullptr);
+  EXPECT_EQ(*text_override, webauthn::GetPasskeyErrorProfileMenuButtonLabel());
+  const ui::ImageModel* icon_override =
+      passkey_action->GetProperty(AppMenuActionItem::kIconOverrideKey);
+  ASSERT_NE(icon_override, nullptr);
+  EXPECT_FALSE(icon_override->IsEmpty());
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 

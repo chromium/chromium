@@ -418,6 +418,9 @@ void ActionAppMenuMetrics::LogMenuActionWithId(actions::ActionId action_id) {
     case kActionShowSigninWhenPaused:
       RecordAction(MENU_SHOW_SIGNIN_WHEN_PAUSED, "ShowSigninWhenPaused");
       break;
+    case kActionShowPasskeyUnlock:
+      RecordAction(MENU_ACTION_SHOW_PASSKEY_UNLOCK, "ShowPasskeyUnlock");
+      break;
     case kActionOpenGuestProfile:
       RecordAction(MENU_ACTION_OPEN_GUEST_PROFILE, "OpenGuestProfile");
       break;

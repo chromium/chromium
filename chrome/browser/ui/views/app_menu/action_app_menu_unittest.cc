@@ -6819,6 +6819,33 @@ TEST_F(ActionAppMenuTest, ActionAppMenuMetricsRecordMenuHeightPercentage) {
   histogram_tester.ExpectTotalCount("WrenchMenu.MenuHeightPercentage", 2);
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(ActionAppMenuTest, ActionAppMenuMetricsShowPasskeyUnlock) {
+  auto profile_submenu =
+      actions::ActionItem::Builder().SetActionId(kActionProfileSubmenu).Build();
+  std::unique_ptr<actions::IndirectActionItem> passkey_item =
+      AppMenuActionItem::CreateIndirect(
+          kActionShowPasskeyUnlock, browser_actions_->root_action_item(), {});
+  ASSERT_NE(passkey_item, nullptr);
+  actions::BaseAction* passkey_action = passkey_item.get();
+  profile_submenu->AddChild(std::move(passkey_item));
+
+  base::HistogramTester histogram_tester;
+  ActionAppMenuMetrics metrics;
+  metrics.OnMenuOpened();
+  metrics.LogMenuAction(passkey_action);
+
+  histogram_tester.ExpectBucketCount("WrenchMenu.MenuAction",
+                                     MENU_ACTION_SHOW_PASSKEY_UNLOCK, 1);
+  histogram_tester.ExpectBucketCount("WrenchMenu.MenuAction",
+                                     MENU_ACTION_SWITCH_TO_ANOTHER_PROFILE, 0);
+  histogram_tester.ExpectTotalCount("WrenchMenu.TimeToAction.ShowPasskeyUnlock",
+                                    1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.TimeToAction.SwitchToAnotherProfile", 0);
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
 TEST_F(ActionAppMenuTest, TabGroupSubmenuAccessedMetrics) {
   FaviconServiceFactory::GetInstance()->SetTestingFactory(
       profile_.get(), base::BindRepeating([](content::BrowserContext* context)

@@ -145,6 +145,7 @@ source_set("impl") {
     "//chrome/browser/ui/webui/side_panel/customize_chrome:customize_chrome_ui",
     "//chrome/browser/ui/webui/whats_new",
     "//chrome/browser/user_education",
+    "//chrome/browser/webauthn",
     "//chrome/common:chrome_features",
     "//components/bookmarks/browser",
     "//components/bookmarks/common",
