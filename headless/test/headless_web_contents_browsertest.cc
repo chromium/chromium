@@ -16,6 +16,7 @@
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
 #include "base/memory/raw_ptr.h"
+#include "base/rand_util.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -704,7 +705,7 @@ class BlockDevToolsEmbedding : public HeadlessDevTooledBrowserTest {
   }
 
  private:
-  int port_ = 10000 + (rand() % 60000);
+  int port_ = 10000 + base::RandIntInclusive(0, 59999);
 };
 
 HEADLESS_DEVTOOLED_TEST_F(BlockDevToolsEmbedding);
