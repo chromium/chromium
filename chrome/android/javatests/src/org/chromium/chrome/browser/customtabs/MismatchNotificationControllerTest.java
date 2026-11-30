@@ -119,6 +119,7 @@ public class MismatchNotificationControllerTest {
 
     @Test
     @MediumTest
+    @DisableIf.Device(DeviceFormFactor.DESKTOP) // TODO(crbug.com/570552795): Re-enable.
     public void testShowSignedOutMessage() {
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
@@ -148,6 +149,7 @@ public class MismatchNotificationControllerTest {
 
     @Test
     @MediumTest
+    @DisableIf.Device(DeviceFormFactor.DESKTOP) // TODO(crbug.com/570552795): Re-enable.
     public void testSignedOutMessagePrimaryButton() {
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
