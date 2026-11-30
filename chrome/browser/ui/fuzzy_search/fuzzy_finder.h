@@ -17,6 +17,23 @@ class FuzzySearchItem;
 // Represents a search match returned by FuzzyFinder, containing the matching
 // item and associated metadata for UI rendering.
 struct FuzzySearchResult {
+  // Identifies which field or strategy produced the winning match score.
+  enum class MatchSource {
+    // Title produced the winning single-query score (or matched via Find()) and
+    // contains the query as a contiguous case- and accent-insensitive
+    // substring.
+    kExactTitle,
+    // Title produced the winning single-query score via fuzzy alignment without
+    // a contiguous substring match.
+    kFuzzyTitle,
+    // Secondary text produced the winning single-query score.
+    kSecondaryText,
+    // A synonym produced the winning single-query score.
+    kSynonym,
+    // Per-token multi-word scoring outscored whole-query matching.
+    kMultiToken,
+  };
+
   raw_ptr<FuzzySearchItem> item = nullptr;
   // For FuzzyFind(), the item's match score in [0.0, 1.0] (before
   // FuzzySearchItem::GetBonusWeight()).
@@ -31,6 +48,7 @@ struct FuzzySearchResult {
   // regardless of order. Single-character words only match at word starts.
   // Empty if the title has no such match (e.g. a fuzzy or synonym match).
   std::vector<gfx::Range> highlight_ranges;
+  MatchSource match_source = MatchSource::kExactTitle;
 };
 
 // Performs fuzzy search over a collection of FuzzySearchItems (matching against
@@ -124,14 +142,21 @@ class FuzzyFinder {
     MatchStep step = MatchStep::kNone;
   };
 
+  // Result of scoring an item against a single query or token.
+  struct ItemScore {
+    double score = 0.0;
+    FuzzySearchResult::MatchSource source =
+        FuzzySearchResult::MatchSource::kFuzzyTitle;
+  };
+
   // Scores an item across its title, secondary text, and synonyms using the
-  // fuzzy sequence alignment algorithm. If the item's title is the best
-  // match, populates `match_ranges` with the character spans of the match.
-  // Leaves `match_ranges` empty if secondary text or synonyms produced the
-  // best match.
-  double ScoreItem(const FuzzySearchItem* item,
-                   std::u16string_view norm_query,
-                   std::vector<gfx::Range>& match_ranges);
+  // fuzzy sequence alignment algorithm. Ties prefer title, then secondary text,
+  // then synonyms. Always tags title wins as kFuzzyTitle (FuzzyFind() promotes
+  // exact substring matches to kExactTitle afterward) and populates
+  // `match_ranges` only when the title wins.
+  ItemScore ScoreItem(const FuzzySearchItem* item,
+                      std::u16string_view norm_query,
+                      std::vector<gfx::Range>& match_ranges);
 
   // Evaluates a candidate string against a query with typo, transposition, and
   // boundary tolerance. Returns a normalized confidence score in [0.0, 1.0].

@@ -125,22 +125,16 @@ gfx::Range FindWordStartMatchRange(ExactSearch& search,
   return gfx::Range::InvalidRange();
 }
 
-// Computes the ranges of `title` to highlight: the first contiguous case- and
-// accent-insensitive match of the whole query or, failing that, the first such
-// match of each of `token_searches` (the words of a multi-word query)
-// regardless of order.
+// Computes the ranges of `title` to highlight from `token_searches` (the words
+// of a multi-word query) regardless of order, when the whole query had no
+// contiguous match.
 //
-// E.g. for query "history open" and title "Open history page", the whole query
-// has no match while "history" matches [5, 12) and "open" matches [0, 4),
-// highlighting "Open" and "history".
-std::vector<gfx::Range> ComputeHighlightRanges(
+// E.g. for query "history open" and title "Open history page", "history"
+// matches [5, 12) and "open" matches [0, 4), highlighting "Open" and
+// "history".
+std::vector<gfx::Range> ComputeTokenHighlightRanges(
     std::u16string_view title,
-    ExactSearch& full_search,
     const std::vector<TokenSearch>& token_searches) {
-  if (const gfx::Range full_range = FindExactMatchRange(full_search, title);
-      full_range.IsValid()) {
-    return {full_range};
-  }
   std::vector<gfx::Range> ranges;
   for (const TokenSearch& token_search : token_searches) {
     const gfx::Range range =
@@ -203,11 +197,12 @@ std::vector<FuzzySearchResult> FuzzyFinder::Find(std::u16string_view query,
     const gfx::Range match_range =
         FindExactMatchRange(search, item->GetTitle());
     if (match_range.IsValid()) {
-      FuzzySearchResult result;
-      result.item = item;
-      result.match_ranges.push_back(match_range);
-      result.highlight_ranges.push_back(match_range);
-      results.emplace_back(std::move(result));
+      results.push_back(FuzzySearchResult{
+          .item = item,
+          .match_ranges = {match_range},
+          .highlight_ranges = {match_range},
+          .match_source = FuzzySearchResult::MatchSource::kExactTitle,
+      });
       if (results.size() >= max_results) {
         break;
       }
@@ -249,7 +244,7 @@ std::vector<FuzzySearchResult> FuzzyFinder::FuzzyFind(std::u16string_view query,
   for (FuzzySearchItem* item : searchable_items_) {
     CHECK(item);
     std::vector<gfx::Range> match_ranges;
-    double score = ScoreItem(item, normalized_query, match_ranges);
+    ItemScore best = ScoreItem(item, normalized_query, match_ranges);
 
     if (is_multi_word) {
       double token_sum = 0.0;
@@ -257,7 +252,7 @@ std::vector<FuzzySearchResult> FuzzyFinder::FuzzyFind(std::u16string_view query,
       bool all_matched = true;
       for (std::u16string_view token : tokens) {
         std::vector<gfx::Range> ranges;
-        const double token_score = ScoreItem(item, token, ranges);
+        const double token_score = ScoreItem(item, token, ranges).score;
         if (token_score <= 0.0 || token_score < params_.min_score) {
           all_matched = false;
           break;
@@ -269,16 +264,21 @@ std::vector<FuzzySearchResult> FuzzyFinder::FuzzyFind(std::u16string_view query,
         continue;
       }
       const double split_score = (token_sum / tokens.size()) * kMultiTokenScale;
-      if (split_score > score) {
-        score = split_score;
+      if (split_score > best.score) {
+        best = {.score = split_score,
+                .source = FuzzySearchResult::MatchSource::kMultiToken};
         match_ranges = MergeRanges(std::move(token_ranges));
       }
     }
 
     // Non-matches (score 0) are always dropped, even if `min_score` is 0.
-    if (score > 0.0 && score >= params_.min_score) {
-      results.push_back(
-          FuzzySearchResult{item, score, std::move(match_ranges)});
+    if (best.score > 0.0 && best.score >= params_.min_score) {
+      results.push_back(FuzzySearchResult{
+          .item = item,
+          .score = best.score,
+          .match_ranges = std::move(match_ranges),
+          .match_source = best.source,
+      });
     }
   }
 
@@ -314,17 +314,29 @@ std::vector<FuzzySearchResult> FuzzyFinder::FuzzyFind(std::u16string_view query,
       }
     }
     for (FuzzySearchResult& result : results) {
-      result.highlight_ranges = ComputeHighlightRanges(
-          result.item->GetTitle(), full_search, token_searches);
+      const std::u16string_view title = result.item->GetTitle();
+      if (const gfx::Range exact_match_range =
+              FindExactMatchRange(full_search, title);
+          exact_match_range.IsValid()) {
+        result.highlight_ranges = {exact_match_range};
+        if (result.match_source ==
+            FuzzySearchResult::MatchSource::kFuzzyTitle) {
+          result.match_source = FuzzySearchResult::MatchSource::kExactTitle;
+        }
+      } else {
+        result.highlight_ranges =
+            ComputeTokenHighlightRanges(title, token_searches);
+      }
     }
   }
 
   return results;
 }
 
-double FuzzyFinder::ScoreItem(const FuzzySearchItem* item,
-                              std::u16string_view norm_query,
-                              std::vector<gfx::Range>& match_ranges) {
+FuzzyFinder::ItemScore FuzzyFinder::ScoreItem(
+    const FuzzySearchItem* item,
+    std::u16string_view norm_query,
+    std::vector<gfx::Range>& match_ranges) {
   CHECK(item);
 
   // TODO(crbug.com/549169077): Support full diacritic/accent folding or
@@ -333,27 +345,32 @@ double FuzzyFinder::ScoreItem(const FuzzySearchItem* item,
 
   // 1. Title match. MatchCandidate() leaves `match_ranges` empty if the title
   // does not match.
-  double best_score =
-      MatchCandidate(norm_query, base::i18n::ToLower(item->GetTitle()),
-                     &match_ranges) *
-      params_.title;
+  ItemScore best{
+      .score = MatchCandidate(norm_query, base::i18n::ToLower(item->GetTitle()),
+                              &match_ranges) *
+               params_.title,
+      .source = FuzzySearchResult::MatchSource::kFuzzyTitle,
+  };
 
-  // 2. Secondary text and synonym matches. Match ranges are only reported for
-  // the title, so they are cleared if any other field scores higher.
-  auto score_field = [&](const std::u16string& text, double weight) {
+  // 2. Secondary text and synonym matches. Strict greater-than preserves
+  // title > secondary text > synonym precedence on equal weighted scores.
+  auto score_field = [&](const std::u16string& text, double weight,
+                         FuzzySearchResult::MatchSource source) {
     const double score =
         MatchCandidate(norm_query, base::i18n::ToLower(text)) * weight;
-    if (score > best_score) {
-      best_score = score;
+    if (score > best.score) {
+      best = {.score = score, .source = source};
       match_ranges.clear();
     }
   };
-  score_field(item->GetSecondaryText(), params_.secondary_text);
+  score_field(item->GetSecondaryText(), params_.secondary_text,
+              FuzzySearchResult::MatchSource::kSecondaryText);
   for (const std::u16string& synonym : item->GetSynonyms()) {
-    score_field(synonym, params_.synonym);
+    score_field(synonym, params_.synonym,
+                FuzzySearchResult::MatchSource::kSynonym);
   }
 
-  return best_score;
+  return best;
 }
 
 // Matrix Representation Example:
