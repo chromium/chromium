@@ -207,7 +207,6 @@ public class ManualFillingIntegrationTest {
 
     @Test
     @SmallTest
-    @DisabledTest(message = "https://crbug.com/40276407")
     public void testAccessoryHiddenAfterTappingAutoGenerationButton() throws TimeoutException {
         mHelper.startAtTestPage(/* isRtl= */ false);
 
@@ -216,16 +215,10 @@ public class ManualFillingIntegrationTest {
         mHelper.signalAutoGenerationStatus(true);
         mHelper.waitForKeyboardAccessoryToBeShown();
 
-        // Click the tab to show the sheet and hide the keyboard.
-        waitForView(isAssignableFrom(KeyboardAccessoryButtonGroupView.class))
-                .performViewAction(
-                        selectTabWithDescription(R.string.password_accessory_sheet_toggle));
-        mHelper.waitForKeyboardToDisappear();
-        waitForView(withChild(withId(R.id.keyboard_accessory_sheet_frame)));
-
-        // Click the generation button. This should hide the accessory sheet and bar.
-        onView(withText(R.string.password_generation_accessory_button)).perform(click());
-        waitToBeHidden(withChild(withId(R.id.keyboard_accessory_sheet_frame)));
+        // Click the generation button. This should hide the accessory bar.
+        waitForView(withText(R.string.password_generation_accessory_button))
+                .performViewAction(click());
+        mHelper.waitForKeyboardAccessoryToDisappear();
         waitToBeHidden(withId(R.id.keyboard_accessory));
     }
 
