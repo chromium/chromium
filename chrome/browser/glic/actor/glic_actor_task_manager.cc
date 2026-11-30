@@ -1074,7 +1074,7 @@ void GlicActorClientSession::RequestToShowGmailOtpConfirmationDialog(
     const std::string& verification_code,
     actor::ActorTaskDelegate::GmailOtpConfirmationCallback callback) {
   auto dialog_request = actor::webui::mojom::GmailOtpConfirmationRequest::New(
-      task_id.value(), verification_code);
+      task_id.value(), verification_code, /*sender_address=*/"");
   actor_client_->RequestToShowGmailOtpConfirmationDialog(
       std::move(dialog_request), std::move(callback));
 }

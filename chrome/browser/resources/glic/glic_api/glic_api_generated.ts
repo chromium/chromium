@@ -1880,6 +1880,9 @@ export declare interface GmailOtpConfirmationRequest {
   taskId: number;
   // The verification code that the user needs to confirm.
   verificationCode: string;
+  // The sender address of the OTP email. The sender's domain has already been
+  // verified to match the target frame origin.
+  senderAddress?: string;
 }
 
 // Response for the Gmail OTP confirmation dialog.

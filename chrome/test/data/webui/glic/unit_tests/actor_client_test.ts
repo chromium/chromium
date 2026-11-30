@@ -6,6 +6,7 @@ import {assert} from '//resources/js/assert.js';
 import {PromiseResolver} from '//resources/js/promise_resolver.js';
 import {ActorHandlerCallbackRouter} from '//webui-test/glic/glic.mojom-webui.js';
 import type {ActorHandlerPendingReceiver, PerformActionsOptions as PerformActionsOptionsMojo, WebClientHandlerRemote, WebClientInitialState} from '//webui-test/glic/glic.mojom-webui.js';
+import type {GmailOtpConfirmationRequest} from '//webui-test/glic/glic_api/glic_api.js';
 import {GlicBrowserHostActor} from '//webui-test/glic/glic_api_impl/actor/actor_client.js';
 import {assertDeepEquals, assertEquals} from 'chrome://webui-test/chai_assert.js';
 
@@ -64,5 +65,62 @@ suite('GlicBrowserHostActorPerformActions', () => {
 
   test('sends null options for the one-argument form', async () => {
     assertEquals(null, await performActionsAndGetMojoOptions());
+  });
+});
+
+suite('GlicBrowserHostActorGmailOtpConfirmation', () => {
+  let router: ActorHandlerCallbackRouter;
+  let actor: GlicBrowserHostActor;
+
+  setup(() => {
+    router = new ActorHandlerCallbackRouter();
+    actor = new GlicBrowserHostActor();
+    const handler = {
+      createActorHandler(receiver: ActorHandlerPendingReceiver) {
+        router.$.bindHandle(receiver.handle);
+      },
+    };
+    actor.initialize(
+        {
+          enableActInFocusedTab: true,
+          enableGmailOtpConfirmation: true,
+        } as unknown as WebClientInitialState,
+        handler as unknown as WebClientHandlerRemote);
+  });
+
+  teardown(() => {
+    router.$.close();
+  });
+
+  async function requestConfirmationAndGetClientRequest(
+      verificationCode: string,
+      senderAddress: string): Promise<GmailOtpConfirmationRequest> {
+    const handler = actor.selectGmailOtpConfirmationRequestHandler;
+    assert(handler);
+    const received = new PromiseResolver<GmailOtpConfirmationRequest>();
+    const subscription = handler.call(actor).subscribe(request => {
+      subscription.unsubscribe();
+      received.resolve(request);
+      request.onDialogClosed({permissionGranted: true});
+    });
+    await actor.requestToShowGmailOtpConfirmationDialog({
+      taskId: 1,
+      verificationCode,
+      senderAddress,
+    });
+    return received.promise;
+  }
+
+  test('forwards senderAddress', async () => {
+    const request = await requestConfirmationAndGetClientRequest(
+        '123456', 'no-reply@mail.example.com');
+    assertEquals('123456', request.verificationCode);
+    assertEquals('no-reply@mail.example.com', request.senderAddress);
+  });
+
+  test('forwards an empty senderAddress', async () => {
+    const request = await requestConfirmationAndGetClientRequest('123456', '');
+    assertEquals('123456', request.verificationCode);
+    assertEquals('', request.senderAddress);
   });
 });

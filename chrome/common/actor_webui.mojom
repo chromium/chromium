@@ -324,6 +324,7 @@ enum GmailOtpErrorReason {
   // subscribed to the request yet. We couldn't show the dialog in this case.
   [Default] kRequestPromiseNoSubscriber = 0,
 };
+
 // LINT.ThenChange(//chrome/browser/resources/glic/glic_api_impl/actor/actor_types.ts:GmailOtpErrorReason)
 
 // @generate glic_api
@@ -353,6 +354,10 @@ struct GmailOtpConfirmationRequest {
   int32 task_id;
   // The verification code that the user needs to confirm.
   string verification_code;
+  // The sender address of the OTP email. The sender's domain has already been
+  // verified to match the target frame origin.
+  // @glic_optional
+  string sender_address;
 };
 
 // @generate glic_api
@@ -367,5 +372,3 @@ union GmailOtpConfirmationResult {
   GmailOtpConfirmationResponse response;
   GmailOtpErrorReason error_reason;
 };
-
-

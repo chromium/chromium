@@ -635,6 +635,7 @@ export class GlicBrowserHostActor implements ActorClientInterface,
       const requestWithCallback: GmailOtpConfirmationRequest = {
         taskId: request.taskId,
         verificationCode: request.verificationCode,
+        senderAddress: request.senderAddress,
         onDialogClosed: (response) => {
           resolve({
             result: {
