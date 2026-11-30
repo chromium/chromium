@@ -2436,8 +2436,10 @@ component("base") {
       "process/set_process_title_linux.h",
       "system/sys_info_linux.cc",
     ]
-    if (!is_cronet_build) {
-      # These dependencies are not required on Android.
+    if (!is_cronet_for_aosp_build) {
+      # Excluded for AOSP Cronet exports so host tools built in Soong do not
+      # pull in symbolize/xdg_user_dirs, while kept for Chromium-built Cronet
+      # host tools (e.g. tld_cleanup) that link base_paths_posix.cc.
       sources += [
         "nix/mime_util_xdg.cc",
         "nix/mime_util_xdg.h",
