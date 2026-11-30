@@ -48,7 +48,7 @@
 #include "services/network/public/mojom/parsed_headers.mojom.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "services/network/test/client_security_state_builder.h"
-#include "testing/gmock/include/gmock/gmock-matchers.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/messaging/message_port_channel.h"
@@ -1017,6 +1017,85 @@ TEST_F(SharedWorkerHostTest, PermissionsPolicy) {
       host->IsFeatureEnabled(network::mojom::PermissionsPolicyFeature::kUsb));
   EXPECT_FALSE(
       host->IsFeatureEnabled(network::mojom::PermissionsPolicyFeature::kHid));
+}
+
+TEST_F(SharedWorkerHostTest,
+       BrowserInterfaceBrokerBoundWhenPermissionsPolicyHeaderSet) {
+  base::test::ScopedFeatureList feature_list(
+      blink::features::kPermissionsPolicyForSharedWorkers);
+
+  const url::Origin kWorkerOrigin = url::Origin::Create(kWorkerUrl);
+  blink::StorageKey storage_key =
+      blink::StorageKey::CreateFirstParty(kWorkerOrigin);
+  network::PermissionsPolicyFeaturesBitset allow_parameter;
+  allow_parameter.Add(network::mojom::PermissionsPolicyFeature::kUsb);
+
+  SharedWorkerInstance instance(
+      kWorkerUrl, blink::mojom::ScriptType::kClassic,
+      network::mojom::CredentialsMode::kSameOrigin, "name", storage_key,
+      storage_key, kWorkerOrigin,
+      blink::mojom::SharedWorkerCreationContextType::kSecure,
+      blink::mojom::SharedWorkerSameSiteCookies::kAll,
+      /*extended_lifetime=*/false, allow_parameter);
+  auto host = std::make_unique<SharedWorkerHost>(
+      &service_, instance, site_instance_,
+      std::vector<network::mojom::ContentSecurityPolicyPtr>(),
+      base::MakeRefCounted<PolicyContainerHost>(),
+      net::StorageAccessApiStatus::kNone);
+
+  mojo::PendingRemote<blink::mojom::SharedWorkerFactory> factory;
+  MockSharedWorkerFactory factory_impl(
+      factory.InitWithNewPipeAndPassReceiver());
+  base::RunLoop start_run_loop;
+  factory_impl.SetCreateWorkerCallback(start_run_loop.QuitClosure());
+  StartWorker(host.get(), std::move(factory));
+  start_run_loop.Run();
+
+  mojo::Remote<blink::mojom::SharedWorkerHost> worker_host;
+  mojo::PendingReceiver<blink::mojom::SharedWorker> worker_receiver;
+  ASSERT_TRUE(factory_impl.CheckReceivedCreateSharedWorker(
+      host->instance().url(), host->instance().name(),
+      host->content_security_policies(), &worker_host, &worker_receiver));
+  MockSharedWorker worker(std::move(worker_receiver));
+
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> broker(
+      factory_impl.TakeBrowserInterfaceBroker());
+  ASSERT_TRUE(broker.is_bound());
+
+  class MockBrowserInterfaceBroker
+      : public blink::mojom::BrowserInterfaceBroker {
+   public:
+    MOCK_METHOD(void, GetInterface, (mojo::GenericPendingReceiver), (override));
+  };
+
+  testing::StrictMock<MockBrowserInterfaceBroker> mock_broker;
+  mojo::test::ScopedSwapImplForTesting<blink::mojom::BrowserInterfaceBroker>
+      swapped_broker(host->browser_interface_broker_receiver_for_testing(),
+                     &mock_broker);
+
+  // Send a GetInterface() call before SetPermissionsPolicyHeader(). Because
+  // `broker_receiver_` is not bound yet, it must not be dispatched yet.
+  EXPECT_FALSE(
+      host->browser_interface_broker_receiver_for_testing().is_bound());
+  EXPECT_CALL(mock_broker, GetInterface(testing::_)).Times(0);
+  mojo::MessagePipe pipe;
+  broker->GetInterface(
+      mojo::GenericPendingReceiver("test.Interface", std::move(pipe.handle0)));
+  worker_host.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_broker);
+
+  // Now send SetPermissionsPolicyHeader(). This initializes
+  // `permissions_policy_` and binds `broker_receiver_`, dispatching the
+  // queued GetInterface() call with the policy already in place.
+  EXPECT_CALL(mock_broker, GetInterface(testing::_)).WillOnce([&] {
+    EXPECT_NE(nullptr, host->GetPermissionsPolicy());
+    EXPECT_TRUE(
+        host->IsFeatureEnabled(network::mojom::PermissionsPolicyFeature::kUsb));
+  });
+  worker_host->SetPermissionsPolicyHeader({});
+  worker_host.FlushForTesting();
+  EXPECT_TRUE(host->browser_interface_broker_receiver_for_testing().is_bound());
+  broker.FlushForTesting();
 }
 
 }  // namespace content

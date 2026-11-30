@@ -433,6 +433,10 @@ class CONTENT_EXPORT SharedWorkerHost
       this};
   mojo::Receiver<blink::mojom::BrowserInterfaceBroker> broker_receiver_{
       &broker_};
+  // Held until `SetPermissionsPolicyHeader()` initializes `permissions_policy_`
+  // when `kPermissionsPolicyForSharedWorkers` is enabled.
+  mojo::PendingReceiver<blink::mojom::BrowserInterfaceBroker>
+      pending_broker_receiver_;
 
   std::unique_ptr<ServiceWorkerMainResourceHandle> service_worker_handle_;
 

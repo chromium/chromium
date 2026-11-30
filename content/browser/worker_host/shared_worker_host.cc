@@ -400,8 +400,17 @@ void SharedWorkerHost::Start(
   // Set up BrowserInterfaceBroker interface
   mojo::PendingRemote<blink::mojom::BrowserInterfaceBroker>
       browser_interface_broker;
-  broker_receiver_.Bind(
-      browser_interface_broker.InitWithNewPipeAndPassReceiver());
+  mojo::PendingReceiver<blink::mojom::BrowserInterfaceBroker> broker_receiver =
+      browser_interface_broker.InitWithNewPipeAndPassReceiver();
+  if (base::FeatureList::IsEnabled(
+          blink::features::kPermissionsPolicyForSharedWorkers)) {
+    // Defer binding until `SetPermissionsPolicyHeader()` has initialized
+    // `permissions_policy_`, so binders checking `IsFeatureEnabled()` cannot
+    // race with header delivery.
+    pending_broker_receiver_ = std::move(broker_receiver);
+  } else {
+    broker_receiver_.Bind(std::move(broker_receiver));
+  }
 
   // Set the default factory to the bundle for subresource loading to pass to
   // the renderer.
@@ -1002,6 +1011,8 @@ void SharedWorkerHost::SetPermissionsPolicyHeader(
   permissions_policy_ = network::PermissionsPolicy::CreateFromInheritedPolicy(
       instance_.allow_parameter(), permissions_policy_header,
       instance_.renderer_origin());
+  CHECK(pending_broker_receiver_.is_valid());
+  broker_receiver_.Bind(std::move(pending_broker_receiver_));
 }
 
 void SharedWorkerHost::RenderProcessHostDestroyed(RenderProcessHost* host) {
