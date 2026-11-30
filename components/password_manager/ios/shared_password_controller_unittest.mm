@@ -124,6 +124,7 @@ namespace {
 using autofill::AutofillDriverIOS;
 using autofill::AutofillDriverIOSFactory;
 using autofill::FieldRendererId;
+using autofill::FormActivityParams;
 using autofill::FormData;
 using autofill::FormFieldData;
 using autofill::FormRendererId;
@@ -2460,6 +2461,182 @@ TEST_F(SharedPasswordControllerTest,
   extracted_handler({CreateSignupForm()});
 
   EXPECT_TRUE(future.Wait());
+}
+
+// Tests that `checkIfSuggestionsAvailableForForm:...` synchronously returns
+// `NO` for `FieldType::kContentEditable` without querying
+// `suggestion_helper_` or updating user input state.
+TEST_F(SharedPasswordControllerTest,
+       CheckSuggestionsUnavailableForContentEditable) {
+  AddWebFrame(web::FakeWebFrame::Create(SysNSStringToUTF8(kTestFrameID),
+                                        /*is_main_frame=*/true,
+                                        GURL(kTestURL)));
+
+  for (ActivityType activity_type :
+       {ActivityType::kFocus, ActivityType::kInput}) {
+    FormSuggestionProviderQuery* form_query = CreateFormSuggestionQuery(
+        FieldType::kContentEditable, activity_type, kTestFrameID);
+
+    base::test::TestFuture<BOOL> future;
+    [controller_ checkIfSuggestionsAvailableForForm:form_query
+                                     hasUserGesture:YES
+                                           webState:&web_state_
+                                  completionHandler:base::CallbackToBlock(
+                                                        future.GetCallback())];
+    ASSERT_TRUE(future.IsReady());
+    EXPECT_FALSE(future.Get());
+  }
+}
+
+// Tests that `checkIfSuggestionsAvailableForForm:...` synchronously returns
+// `NO` for `FieldType::kContentEditable` without triggering password form
+// extraction through the real `PasswordSuggestionHelper`.
+TEST_F(SharedPasswordControllerTestWithRealSuggestionHelper,
+       CheckSuggestionsUnavailableForContentEditableSkipsExtraction) {
+  web_state_.SetContentIsHTML(true);
+  auto web_frame =
+      web::FakeWebFrame::Create(SysNSStringToUTF8(kTestFrameID),
+                                /*is_main_frame=*/true, GURL(kTestURL));
+  [[form_helper_ expect] findPasswordFormsInFrame:web_frame.get()
+                                completionHandler:[OCMArg any]];
+  AddWebFrame(std::move(web_frame));
+
+  FormSuggestionProviderQuery* form_query = CreateFormSuggestionQuery(
+      FieldType::kContentEditable, ActivityType::kFocus, kTestFrameID);
+
+  base::test::TestFuture<BOOL> future;
+  [controller_ checkIfSuggestionsAvailableForForm:form_query
+                                   hasUserGesture:YES
+                                         webState:&web_state_
+                                completionHandler:base::CallbackToBlock(
+                                                      future.GetCallback())];
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_FALSE(future.Get());
+}
+
+// Tests that `retrieveSuggestionsForForm:webState:completionHandler:`
+// synchronously returns no suggestions for `FieldType::kContentEditable`, even
+// when passkeys are available.
+TEST_F(SharedPasswordControllerTest,
+       RetrieveSuggestionsReturnsEmptyForContentEditable) {
+  SetupWebAuthnCredentialsDelegate();
+  AddWebFrame(web::FakeWebFrame::Create(SysNSStringToUTF8(kTestFrameID),
+                                        /*is_main_frame=*/true,
+                                        GURL(kTestURL)));
+
+  FormSuggestionProviderQuery* form_query = CreateFormSuggestionQuery(
+      FieldType::kContentEditable, ActivityType::kFocus, kTestFrameID);
+
+  base::test::TestFuture<NSArray<FormSuggestion*>*, id<FormSuggestionProvider>>
+      future;
+  [controller_
+      retrieveSuggestionsForForm:form_query
+                        webState:&web_state_
+               completionHandler:base::CallbackToBlock(future.GetCallback())];
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(0UL, future.Get<0>().count);
+  EXPECT_EQ(controller_, future.Get<1>());
+}
+
+// Tests that `webState:didRegisterFormActivity:inFrame:` ignores
+// `FieldType::kContentEditable` without recording a focused field or submitted
+// driver.
+TEST_F(SharedPasswordControllerTest,
+       DidRegisterFormActivityIgnoresContentEditable) {
+  auto web_frame =
+      web::FakeWebFrame::Create(SysNSStringToUTF8(kTestFrameID),
+                                /*is_main_frame=*/true, GURL(kTestURL));
+  web::FakeWebFrame* frame = web_frame.get();
+  AddWebFrame(std::move(web_frame));
+
+  FormActivityParams params;
+  params.form_renderer_id = FormRendererId(0);
+  params.field_renderer_id = FieldRendererId(1);
+  params.field_type = FieldType::kContentEditable;
+  for (ActivityType activity_type :
+       {ActivityType::kFocus, ActivityType::kInput, ActivityType::kKeyUp,
+        ActivityType::kChange, ActivityType::kBlur}) {
+    params.type = activity_type;
+    [controller_ webState:&web_state_
+        didRegisterFormActivity:params
+                        inFrame:frame];
+  }
+
+  // Verify `_lastFocused*` was not populated (`form_helper_` and
+  // `password_manager_` are strict mocks, so `extractPasswordFormData:` or
+  // `SetGenerationElementAndTypeForForm` would fail if generation proceeded).
+  EXPECT_CALL(password_manager_, SetGenerationElementAndTypeForForm).Times(0);
+  [controller_ triggerPasswordGeneration];
+
+  // Verify `_lastSubmittedPasswordManagerDriver` was not populated.
+  web::FakeNavigationContext navigation_context;
+  navigation_context.SetHasCommitted(true);
+  navigation_context.SetIsSameDocument(false);
+  navigation_context.SetIsRendererInitiated(true);
+  EXPECT_CALL(password_manager_, DidNavigateMainFrame(true));
+  OCMExpect([suggestion_helper_ resetForNewPage]);
+  web_state_.OnNavigationFinished(&navigation_context);
+}
+
+// Tests that `webState:didRegisterFormActivity:inFrame:` on a
+// `FieldType::kContentEditable` element clears the previously focused form and
+// field identifiers so password generation is no longer triggered on them.
+TEST_F(SharedPasswordControllerTest,
+       DidRegisterFormActivityResetsFocusedFieldOnContentEditable) {
+  auto web_frame =
+      web::FakeWebFrame::Create(SysNSStringToUTF8(kTestFrameID),
+                                /*is_main_frame=*/true, GURL(kTestURL));
+  web::FakeWebFrame* frame = web_frame.get();
+  AddWebFrame(std::move(web_frame));
+
+  struct FocusCase {
+    FieldType focused_field_type;
+    ActivityType editable_activity;
+  };
+  const FocusCase cases[] = {
+      {FieldType::kObfuscated, ActivityType::kFocus},
+      {FieldType::kText, ActivityType::kFocus},
+      {FieldType::kText, ActivityType::kBlur},
+  };
+
+  FormActivityParams field_focus;
+  field_focus.form_renderer_id = FormRendererId(10);
+  field_focus.field_renderer_id = FieldRendererId(20);
+  field_focus.type = ActivityType::kFocus;
+
+  FormActivityParams editable_params;
+  editable_params.form_renderer_id = FormRendererId(30);
+  editable_params.field_renderer_id = FieldRendererId(40);
+  editable_params.field_type = FieldType::kContentEditable;
+
+  for (const FocusCase& test_case : cases) {
+    field_focus.field_type = test_case.focused_field_type;
+    [controller_ webState:&web_state_
+        didRegisterFormActivity:field_focus
+                        inFrame:frame];
+
+    // Confirm `_lastFocused*` is populated before the contenteditable event.
+    OCMExpect([form_helper_ extractPasswordFormData:FormRendererId(10)
+                                            inFrame:frame
+                                  completionHandler:[OCMArg any]]);
+    EXPECT_CALL(password_manager_,
+                SetGenerationElementAndTypeForForm(
+                    dummy_driver_.get(), FormRendererId(10),
+                    FieldRendererId(20), PasswordGenerationType::kManual));
+    [controller_ triggerPasswordGeneration];
+    EXPECT_OCMOCK_VERIFY(form_helper_);
+
+    // Register activity on a `FieldType::kContentEditable` element and verify
+    // the previously focused field is cleared (`form_helper_` and
+    // `password_manager_` are strict mocks, so a second extraction or
+    // generation call would fail).
+    editable_params.type = test_case.editable_activity;
+    [controller_ webState:&web_state_
+        didRegisterFormActivity:editable_params
+                        inFrame:frame];
+
+    [controller_ triggerPasswordGeneration];
+  }
 }
 
 // TODO(crbug.com/40701292): Finish unit testing the rest of the public API.

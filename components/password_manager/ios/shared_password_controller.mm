@@ -620,7 +620,10 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
                           self.passwordGeneratedIdentifier.renderer_id.value());
 
   DCHECK_EQ(_webState, webState);
-  if (!webState->GetLastCommittedURLIfTrusted()) {
+  // Rich-text `kContentEditable` hosts never use password autofill or input
+  // state tracking; return early to avoid password form JS scans.
+  if (!webState->GetLastCommittedURLIfTrusted() ||
+      formQuery.fieldType == FieldType::kContentEditable) {
     completion(NO);
     return;
   }
@@ -702,7 +705,8 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
                           webState:(web::WebState*)webState
                  completionHandler:(SuggestionsReadyCompletion)completion {
   DCHECK_EQ(_webState, webState);
-  if (!webState->GetLastCommittedURLIfTrusted()) {
+  if (!webState->GetLastCommittedURLIfTrusted() ||
+      formQuery.fieldType == FieldType::kContentEditable) {
     completion({}, self);
     return;
   }
@@ -1454,7 +1458,11 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
   DCHECK_EQ(_webState, webState);
 
   std::optional<GURL> pageURL = webState->GetLastCommittedURLIfTrusted();
-  if (!pageURL || !frame || params.input_missing) {
+  // Reset `_lastFocused*` and return early on `kContentEditable` activity so
+  // prior password fields do not remain targeted and submission tracking is
+  // not updated.
+  if (!pageURL || !frame || params.input_missing ||
+      params.field_type == FieldType::kContentEditable) {
     _lastFocusedFormIdentifier = FormRendererId();
     _lastFocusedFieldIdentifier = FieldRendererId();
     _lastFocusedFrame = nullptr;
