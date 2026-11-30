@@ -171,6 +171,10 @@ TEST_F(LocationBarSteadyViewTest,
   UIWindow* window = [[UIWindow alloc] initWithWindowScene:GetWindowScene()];
   view_.translatesAutoresizingMaskIntoConstraints = YES;
   view_.frame = CGRectMake(20, 40, 300, 44);
+  // Force LTR to test the LTR branch of
+  // `-[LocationBarSteadyButton accessibilityFrame]` regardless of device
+  // locale.
+  view_.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
   [window addSubview:view_];
   [view_ setTrailingButtonHidden:NO];
   [view_ enableTrailingButton:YES];
