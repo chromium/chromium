@@ -4,6 +4,7 @@
 
 #include "components/policy/core/common/features.h"
 
+#include "base/feature.h"
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/time/time.h"
@@ -82,7 +83,7 @@ BASE_FEATURE(kDowngradeURLAllowlistWildcardToNeutral,
 BASE_FEATURE(kPolicyPageMojoMigration, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kDeviceSignalsBackfillDisclaimer,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 const base::FeatureParam<bool> kClearDeviceSignalsPermissionOnStartup{
     &kDeviceSignalsBackfillDisclaimer,
     "clear_device_signals_permission_on_startup", false};
