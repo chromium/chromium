@@ -652,6 +652,7 @@ static bool ChildRulesHaveFailedOrCanceledSubresources(
       case StyleRuleBase::kContainer:
       case StyleRuleBase::kMedia:
       case StyleRuleBase::kLayerBlock:
+      case StyleRuleBase::kMixin:
       case StyleRuleBase::kNavigation:
       case StyleRuleBase::kScope:
       case StyleRuleBase::kStartingStyle:
@@ -663,7 +664,6 @@ static bool ChildRulesHaveFailedOrCanceledSubresources(
       case StyleRuleBase::kCharset:
       case StyleRuleBase::kImport:
       case StyleRuleBase::kNamespace:
-      case StyleRuleBase::kMixin:
         NOTREACHED();
       case StyleRuleBase::kNestedDeclarations:
       case StyleRuleBase::kFunctionDeclarations:

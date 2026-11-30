@@ -133,6 +133,24 @@ TEST(StyleSheetContentsTest, ImportedMixinPresencePropagatesToAncestors) {
   EXPECT_TRUE(grandchild->HasMixinRules());
 }
 
+TEST(StyleSheetContentsTest, HasFailedOrCanceledSubresources_Mixin) {
+  ScopedCSSMixinsForTest scoped_css_mixins(true);
+  auto* context = MakeGarbageCollected<CSSParserContext>(
+      kHTMLStandardMode, SecureContextMode::kInsecureContext);
+
+  for (const char* text :
+       {"@mixin --test() {}",
+        "@mixin --test() { color: blue; } :root { @apply --test(); }",
+        "@media all { @mixin --test() { color: blue; } }"}) {
+    SCOPED_TRACE(text);
+    auto* style_sheet = MakeGarbageCollected<StyleSheetContents>(context);
+    style_sheet->ParseString(text);
+    ASSERT_TRUE(style_sheet->HasMixinRules());
+    EXPECT_FALSE(style_sheet->HasFailedOrCanceledSubresources(
+        /*fetcher=*/nullptr));
+  }
+}
+
 TEST(StyleSheetContentsTest,
      HasFailedOrCanceledSubresources_StartingStyleCrash) {
   auto* context = MakeGarbageCollected<CSSParserContext>(
