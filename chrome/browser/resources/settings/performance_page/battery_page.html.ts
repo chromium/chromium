@@ -22,7 +22,7 @@ export function getHtml(this: SettingsBatteryPageElement) {
   ` : ''}
 </if>
   ${!this.isBatterySaverModeManagedByOs_ ? html`
-    <div>
+    <div class="settings-row-group">
       <settings-toggle-button id="toggleButton" @change="${this.onChange_}"
           pref-key="performance_tuning.battery_saver_mode.state"
           label="$i18n{batterySaverModeLabel}"

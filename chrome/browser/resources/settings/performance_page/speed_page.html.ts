@@ -12,7 +12,7 @@ export function getHtml(this: SpeedPageElement) {
   return html`<!--_html_template_start_-->
 <settings-section ?show-send-feedback-button="${this.showSendFeedbackButton_()}"
     @send-feedback="${this.onSendFeedback_}" page-title="$i18n{speedPageTitle}">
-  <div>
+  <div class="settings-row-group">
     <settings-toggle-button id="preloadingToggle"
         pref-key="net.network_prediction_options"
         label="$i18n{preloadingPageTitle}"
@@ -112,7 +112,9 @@ export function getHtml(this: SpeedPageElement) {
 
 ${this.cpuPerformanceEnabled_ && this.settingsRefresh2026Enabled_ ? html`
   <settings-section>
-    ${getCpuPerformanceHtml.bind(this)()}
+    <div class="settings-row-group">
+      ${getCpuPerformanceHtml.bind(this)()}
+    </div>
   </settings-section>
 ` : ''}<!--_html_template_end_-->`;
 }

@@ -12,7 +12,7 @@ export function getHtml(this: SettingsMemoryPageElement) {
 <settings-section ?show-send-feedback-button="${this.showSendFeedbackButton_()}"
     @send-feedback="${this.onSendFeedback_}"
     page-title="$i18n{memoryPageTitle}">
-  <div>
+  <div class="settings-row-group">
     <settings-toggle-button id="toggleButton"
         @change="${this.onMemorySaverModeChange_}"
         pref-key="performance_tuning.high_efficiency_mode.state"
