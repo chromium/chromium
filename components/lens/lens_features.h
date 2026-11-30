@@ -147,11 +147,6 @@ BASE_DECLARE_FEATURE(kLensVideoCitations);
 COMPONENT_EXPORT(LENS_FEATURES)
 BASE_DECLARE_FEATURE(kLensUpdatedFeedbackEntrypoint);
 
-// Unifies the Lens and Contextual Tasks side panels into a single cohesive
-// panel and prepares for the removal of the old LensOverlay panel.
-COMPONENT_EXPORT(LENS_FEATURES)
-BASE_DECLARE_FEATURE(kLensSidePanelUnification);
-
 // Enables using the non-blocking privacy notice for the Lens overlay.
 COMPONENT_EXPORT(LENS_FEATURES)
 BASE_DECLARE_FEATURE(kLensOverlayNonBlockingPrivacyNotice);
@@ -623,14 +618,6 @@ extern bool IsLensOverlayTranslateButtonEnabled();
 // Whether to enable the "open in new tab" option in the side panel.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern bool IsLensOverlaySidePanelOpenInNewTabEnabled();
-
-// Whether to enable the unified side panel.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern bool IsLensSidePanelUnificationEnabled();
-
-// Whether to allow routing signed out users to the unified side panel.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern bool IsLensSidePanelUnificationAllowSignedOut();
 
 // Returns whether to use the new optimized request flow which makes a request
 // to get the cluster info prior to uploading any image or page content bytes.

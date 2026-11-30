@@ -1008,17 +1008,16 @@ void ContextualTasksUI::BindInterface(
       std::move(pending_receiver));
 }
 
-
 bool ContextualTasksUIConfig::IsWebUIEnabled(
     content::BrowserContext* browser_context) {
-  // Keep Contextual Tasks disabled for incognito profiles unless Lens Side
-  // Panel Unification is enabled or signed-out users are allowed on Desktop
-  // Android.
+#if BUILDFLAG(IS_ANDROID)
+  // Keep Contextual Tasks disabled for incognito profiles unless signed-out
+  // users are allowed on Desktop Android.
   if (browser_context->IsOffTheRecord() &&
-      !lens::features::IsLensSidePanelUnificationEnabled() &&
       !contextual_tasks::IsAllowSignedOutUserInDesktopAndroidEnabled()) {
     return false;
   }
+#endif
   return contextual_tasks::IsContextualTasksUIEnabled();
 }
 
