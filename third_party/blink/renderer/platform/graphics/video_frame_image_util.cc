@@ -183,7 +183,6 @@ VideoFrameAcceleratedSnapshotPool::Create(const CanvasSnapshotInfo& info) {
   // If the context is lost we don't want to re-create it here, the resulting
   // snapshot pool would be invalid anyway.
   if (!context_provider_wrapper ||
-      !context_provider_wrapper->ContextProvider().RasterInterface() ||
       context_provider_wrapper->ContextProvider().IsContextLost()) {
     return nullptr;
   }

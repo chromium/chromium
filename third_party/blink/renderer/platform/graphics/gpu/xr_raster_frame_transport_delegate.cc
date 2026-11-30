@@ -4,7 +4,6 @@
 
 #include "third_party/blink/renderer/platform/graphics/gpu/xr_raster_frame_transport_delegate.h"
 
-#include "gpu/command_buffer/client/raster_interface.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
 
 namespace blink {
@@ -22,10 +21,6 @@ XRRasterFrameTransportDelegate::CopyImage(SharedImageHolder* image,
 
 bool XRRasterFrameTransportDelegate::IsContextLost() {
   auto wrapper = SharedGpuContext::ContextProviderWrapper();
-  if (!wrapper || wrapper->ContextProvider().IsContextLost()) {
-    return true;
-  }
-  // We rely on the RasterInterface to create sync tokens.
-  return !wrapper->ContextProvider().RasterInterface();
+  return !wrapper || wrapper->ContextProvider().IsContextLost();
 }
 }  // namespace blink
