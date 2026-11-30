@@ -258,8 +258,8 @@ class FormData {
   }
 
   // A monotonically increasing counter that indicates the generation of the
-  // form: if `f.version < g.version`, then `f` has been received from the
-  // renderer before `g`. On non-iOS, the converse direction holds as well.
+  // form: `f.version < g.version` iff `f` has been received from the renderer
+  // before `g`.
   //
   // This is intended only for AutofillManager's form cache as a workaround for
   // the cache-downdating problem.

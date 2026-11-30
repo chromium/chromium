@@ -37,6 +37,18 @@ using ::testing::Property;
 
 namespace autofill {
 
+namespace {
+
+// Returns a copy of `form` with `version` reset to its default value so tests
+// can compare a pre-routing `FormData` against one submitted via
+// `AutofillDriverIOS` (which bumps `FormData::version`).
+FormData WithoutVersion(FormData form) {
+  form.set_version(FormVersion());
+  return form;
+}
+
+}  // namespace
+
 class TestingAutofillManager : public BrowserAutofillManager {
  public:
   explicit TestingAutofillManager(AutofillDriverIOS* driver)
@@ -164,7 +176,8 @@ TEST_F(AutofillXHRSubmissionDetectionTest,
   auto& autofill_manager = main_frame_manager();
   ASSERT_TRUE(autofill_manager.submitted_form());
   // Check that the submitted form has the values "typed" in each field.
-  EXPECT_THAT(*autofill_manager.submitted_form(), FormDataEq(form_data2));
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_data2));
   EXPECT_THAT(autofill_manager.submitted_form()->fields(),
               ElementsAre(Property(&FormFieldData::value, u"value2"),
                           Property(&FormFieldData::value, u"value3")));
@@ -209,7 +222,8 @@ TEST_F(AutofillXHRSubmissionDetectionTest,
   // AutofillManager.
   auto& autofill_manager = main_frame_manager();
   ASSERT_TRUE(autofill_manager.submitted_form());
-  EXPECT_THAT(*autofill_manager.submitted_form(), FormDataEq(form_data));
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_data));
   EXPECT_THAT(autofill_manager.submitted_form()->fields(),
               ElementsAre(Property(&FormFieldData::value, u"value")));
 
@@ -290,7 +304,8 @@ TEST_F(AutofillXHRSubmissionDetectionTest,
   // Validate that the formless form was detected as submitted and sent to
   // AutofillManager.
   ASSERT_TRUE(autofill_manager.submitted_form());
-  EXPECT_THAT(*autofill_manager.submitted_form(), FormDataEq(form_data));
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_data));
   EXPECT_THAT(autofill_manager.submitted_form()->fields(),
               ElementsAre(Property(&FormFieldData::value, u"value1"),
                           Property(&FormFieldData::value, u"value2")));
@@ -380,8 +395,8 @@ TEST_F(AutofillXHRSubmissionDetectionTest,
   // FieldDataManager.
   auto& autofill_manager = main_frame_manager();
   ASSERT_TRUE(autofill_manager.submitted_form());
-  EXPECT_THAT(WithoutValues(form_data),
-              FormDataEq(WithoutValues(*autofill_manager.submitted_form())));
+  EXPECT_THAT(WithoutValues(WithoutVersion(*autofill_manager.submitted_form())),
+              FormDataEq(WithoutValues(form_data)));
   EXPECT_THAT(autofill_manager.submitted_form()->fields(),
               ElementsAre(Property(&FormFieldData::value, u"value2")));
 }
