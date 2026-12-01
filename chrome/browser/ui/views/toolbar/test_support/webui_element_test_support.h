@@ -29,6 +29,16 @@ class TrackedElement;
 class TrackedElementWebUI;
 }  // namespace ui
 
+// JavaScript snippet defining `findDeep(root, selectorOrPredicate)` to search
+// through open Shadow DOM trees to find an element matching either a CSS
+// selector string or a predicate function.
+extern const char kFindDeepJS[];
+
+// JavaScript helper defining `getSubtreeAnimations(root)` to collect active
+// Web Animations across `root` (including pseudo-elements) and any nested open
+// Shadow DOM trees.
+extern const char kGetSubtreeAnimationsJS[];
+
 // Shared helper for locating, waiting on, interacting with, and reading DOM or
 // computed style properties from a WebUI toolbar element in `TestAccessor`s.
 class WebUIElementTestSupport {
@@ -39,6 +49,14 @@ class WebUIElementTestSupport {
       BrowserWindowInterface* browser,
       std::initializer_list<std::string_view> selector_path,
       ui::ElementIdentifier element_id = ui::ElementIdentifier());
+
+  // Targets an element resolved via `element_id` in `TrackedElementManager`,
+  // falling back to `findDeep(document.body, <find_deep_predicate_js>)` while
+  // TrackedElements support for page actions (crbug.com/526715177) is pending.
+  static WebUIElementTestSupport ForTrackedOrMatchingElement(
+      BrowserWindowInterface* browser,
+      ui::ElementIdentifier element_id,
+      std::string find_deep_predicate_js = "");
 
   WebUIElementTestSupport(const WebUIElementTestSupport&);
   WebUIElementTestSupport& operator=(const WebUIElementTestSupport&);
@@ -79,6 +97,12 @@ class WebUIElementTestSupport {
   // Use only when there is no observable state change to wait for instead.
   [[nodiscard]] static ::testing::AssertionResult FlushToolbarPipes(
       BrowserWindowInterface* browser);
+
+  // Fast-forwards and finishes all active animations across `web_contents`,
+  // optionally awaiting `custom_wait_js` first (with `findDeep` in scope).
+  [[nodiscard]] static ::testing::AssertionResult FinishAnimations(
+      content::WebContents* web_contents,
+      std::string_view custom_wait_js = "");
 
   // Queries or waits on the tracked element configured at construction.
   content::WebContents* GetWebContents() const;
@@ -121,17 +145,35 @@ class WebUIElementTestSupport {
   SkColor GetComputedColor(std::string_view css_property,
                            SkColor fallback = SK_ColorTRANSPARENT) const;
 
+  // Returns true if any Web Animation in this element's subtree (including
+  // pseudo-elements and nested open Shadow DOM trees) is currently running,
+  // or false if the element is not found.
+  bool IsAnimating() const;
+
   // Performs common DOM interactions on the inner button element.
   bool Click() const;
   bool RightClick() const;
   bool Focus() const;
 
  private:
+  // Constructs an instance resolved via `TrackedElementManager` and/or
+  // `findDeep` for `ForTrackedOrMatchingElement()`.
+  WebUIElementTestSupport(BrowserWindowInterface* browser,
+                          ui::ElementIdentifier element_id,
+                          std::string find_deep_predicate_js);
+
   raw_ptr<BrowserWindowInterface> browser_ = nullptr;
   // Precomputed JS preamble traversing `selector_path` from `toolbar-app` and
   // awaiting Lit updates; empty when constructed with an empty selector path.
   std::string eval_preamble_;
   ui::ElementIdentifier element_id_;
+  // Optional JS predicate passed to `findDeep(document.body, ...)` when
+  // `use_tracked_or_predicate_lookup_` is true and tracked lookup misses.
+  std::string find_deep_predicate_js_;
+  // When true, `EvalOnElement()` resolves the target via
+  // `TrackedElementManager` (falling back to `find_deep_predicate_js_`)
+  // instead of `eval_preamble_`.
+  bool use_tracked_or_predicate_lookup_ = false;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_TOOLBAR_TEST_SUPPORT_WEBUI_ELEMENT_TEST_SUPPORT_H_

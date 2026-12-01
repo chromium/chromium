@@ -1368,29 +1368,6 @@ bool WebUIToolbarDropSimulator::SimulateFileDrop(const base::FilePath& path,
   return PerformDrop(drop_data, drag_exited_before_drop);
 }
 
-const char kFindDeepJS[] = R"(
-  function findDeep(root, selectorOrPredicate) {
-    if (!root) return null;
-    if (typeof selectorOrPredicate === 'string') {
-      if (root.matches?.(selectorOrPredicate)) return root;
-      const found = root.querySelector(selectorOrPredicate) ||
-                    root.shadowRoot?.querySelector(selectorOrPredicate);
-      if (found) return found;
-    } else if (selectorOrPredicate(root)) {
-      return root;
-    }
-    const children = [
-      ...(root.children || []),
-      ...(root.shadowRoot ? Array.from(root.shadowRoot.children) : []),
-    ];
-    for (const child of children) {
-      const found = findDeep(child, selectorOrPredicate);
-      if (found) return found;
-    }
-    return null;
-  }
-)";
-
 namespace {
 
 const char kGetAllAnimationsJS[] = R"(

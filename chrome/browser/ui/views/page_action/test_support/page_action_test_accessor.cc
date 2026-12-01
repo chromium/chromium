@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/views/page_action/page_action_view_interface.h"
 #include "chrome/browser/ui/views/page_action/webui_page_action_control.h"
 #include "chrome/browser/ui/views/page_action/webui_page_action_view.h"
+#include "chrome/browser/ui/views/toolbar/test_support/webui_element_test_support.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
 #include "chrome/browser/ui/webui/webui_toolbar/utils/toolbar_button_utils.h"
@@ -45,8 +46,9 @@
 
 namespace page_actions {
 
-// Note: `kFindDeepJS` is defined in `webui_test_utils.h` for traversing shadow
-// DOM trees to find an element matching a CSS selector or predicate.
+// Note: `kFindDeepJS` is defined in `webui_element_test_support.h` for
+// traversing shadow DOM trees to find an element matching a CSS selector or
+// predicate.
 
 PageActionTestAccessor::PageActionTestAccessor(BrowserWindowInterface* browser,
                                                actions::ActionId action_id)

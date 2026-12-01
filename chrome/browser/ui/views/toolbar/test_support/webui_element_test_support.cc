@@ -33,6 +33,20 @@
 
 namespace {
 
+constexpr char kFlushLitUpdatesDeepJS[] = R"(
+  async function flushLitUpdatesDeep(root) {
+    if (!root) return;
+    if (root.updateComplete) await root.updateComplete;
+    const sr = root.shadowRoot || root;
+    if (!sr.querySelectorAll) return;
+    for (const child of sr.querySelectorAll('*')) {
+      if (child.updateComplete || child.shadowRoot) {
+        await flushLitUpdatesDeep(child);
+      }
+    }
+  }
+)";
+
 std::optional<content::EvalJsResult> EvalNonNullResult(
     content::WebContents* web_contents,
     std::string_view script) {
@@ -65,6 +79,54 @@ std::string WithButtonElements(std::string_view fn_js) {
 
 }  // namespace
 
+const char kFindDeepJS[] = R"(
+  function findDeep(root, selectorOrPredicate) {
+    if (!root) return null;
+    if (typeof selectorOrPredicate === 'string') {
+      if (root.matches?.(selectorOrPredicate)) return root;
+      const found = root.querySelector(selectorOrPredicate) ||
+                    root.shadowRoot?.querySelector(selectorOrPredicate);
+      if (found) return found;
+    } else if (selectorOrPredicate(root)) {
+      return root;
+    }
+    const children = [
+      ...(root.children || []),
+      ...(root.shadowRoot ? Array.from(root.shadowRoot.children) : []),
+    ];
+    for (const child of children) {
+      const found = findDeep(child, selectorOrPredicate);
+      if (found) return found;
+    }
+    return null;
+  }
+)";
+
+const char kGetSubtreeAnimationsJS[] = R"(
+  function getSubtreeAnimations(root) {
+    if (!root) return [];
+    const anims = [];
+    if (root.getAnimations) {
+      anims.push(...(root.nodeType === Node.ELEMENT_NODE
+                         ? root.getAnimations({subtree: true})
+                         : root.getAnimations()));
+    }
+    function traverseShadowRoots(node) {
+      if (node.shadowRoot) {
+        anims.push(...node.shadowRoot.getAnimations());
+        for (const child of node.shadowRoot.children) {
+          traverseShadowRoots(child);
+        }
+      }
+      for (const child of (node.children || [])) {
+        traverseShadowRoots(child);
+      }
+    }
+    traverseShadowRoots(root);
+    return Array.from(new Set(anims));
+  }
+)";
+
 WebUIElementTestSupport::WebUIElementTestSupport(
     BrowserWindowInterface* browser,
     std::initializer_list<std::string_view> selector_path,
@@ -91,6 +153,24 @@ WebUIElementTestSupport::WebUIElementTestSupport(
          if (chip?.updateComplete) await chip.updateComplete;)",
       std::move(selectors), kButtonSelector);
 }
+
+// static
+WebUIElementTestSupport WebUIElementTestSupport::ForTrackedOrMatchingElement(
+    BrowserWindowInterface* browser,
+    ui::ElementIdentifier element_id,
+    std::string find_deep_predicate_js) {
+  return WebUIElementTestSupport(browser, element_id,
+                                 std::move(find_deep_predicate_js));
+}
+
+WebUIElementTestSupport::WebUIElementTestSupport(
+    BrowserWindowInterface* browser,
+    ui::ElementIdentifier element_id,
+    std::string find_deep_predicate_js)
+    : browser_(browser),
+      element_id_(element_id),
+      find_deep_predicate_js_(std::move(find_deep_predicate_js)),
+      use_tracked_or_predicate_lookup_(true) {}
 
 WebUIElementTestSupport::WebUIElementTestSupport(
     const WebUIElementTestSupport&) = default;
@@ -275,6 +355,52 @@ void WebUIElementTestSupport::PressTrackedElement(
   return content::ExecJs(web_contents, kFlushJS);
 }
 
+// static
+::testing::AssertionResult WebUIElementTestSupport::FinishAnimations(
+    content::WebContents* web_contents,
+    std::string_view custom_wait_js) {
+  if (!web_contents) {
+    return ::testing::AssertionFailure() << "web_contents is null";
+  }
+  const std::string wrapped_wait_js =
+      custom_wait_js.empty() ? std::string()
+                             : base::StrCat({"await (async () => {\n",
+                                             custom_wait_js, "\n})();\n"});
+  const std::string script =
+      base::StrCat({"(async () => {\n", kFindDeepJS, "\n",
+                    kGetSubtreeAnimationsJS, "\n", wrapped_wait_js,
+                    R"(
+        // Await an animation frame so that style and layout calculations run,
+        // ensuring any CSS transitions triggered by the preceding state changes
+        // or Lit renders are instantiated before we query animations.
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        const anims = getSubtreeAnimations(document);
+        for (const anim of anims) {
+          try {
+            anim.finish();
+          } catch (e) {
+            if (e?.name !== 'InvalidStateError') {
+              throw e;
+            }
+            // `anim.finish()` throws `InvalidStateError` when `playbackRate` is
+            // 0 or the target effect end is infinite (such as infinite spin
+            // loaders). Fast-forward `currentTime` to one computed iteration
+            // duration when finite on a `DocumentTimeline`.
+            const duration = anim.effect?.getComputedTiming()?.duration;
+            if (typeof duration === 'number' && Number.isFinite(duration) &&
+                (!anim.timeline || anim.timeline instanceof DocumentTimeline)) {
+              anim.currentTime = duration;
+            }
+          }
+        }
+        // Await a final animation frame so layout updates after fast-forwarding
+        // animations are committed and painted.
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      )",
+                    "})()"});
+  return content::ExecJs(web_contents, script);
+}
+
 content::WebContents* WebUIElementTestSupport::GetWebContents() const {
   return GetToolbarWebContents(browser_);
 }
@@ -304,13 +430,59 @@ bool WebUIElementTestSupport::WaitForHidden() const {
 std::optional<content::EvalJsResult> WebUIElementTestSupport::EvalOnElement(
     std::string_view element_fn_js) const {
   content::WebContents* const web_contents = GetWebContents();
-  if (!web_contents || eval_preamble_.empty()) {
+  if (!web_contents) {
     return std::nullopt;
   }
 
-  const std::string script =
-      base::StrCat({"(async () => {\n", eval_preamble_, "\nreturn await (",
-                    element_fn_js, ")(el);\n})()"});
+  if (!use_tracked_or_predicate_lookup_) {
+    if (eval_preamble_.empty()) {
+      return std::nullopt;
+    }
+    const std::string script =
+        base::StrCat({"(async () => {\n", eval_preamble_, "\nreturn await (",
+                      element_fn_js, ")(el);\n})()"});
+    return EvalNonNullResult(web_contents, script);
+  }
+
+  ui::TrackedElementWebUI* const tracked_el = GetTrackedWebUIElement();
+  if (!tracked_el && find_deep_predicate_js_.empty()) {
+    return std::nullopt;
+  }
+
+  std::string tracked_lookup_js;
+  if (tracked_el) {
+    tracked_lookup_js = content::JsReplace(
+        R"(el = window._trackedElementManager?.getElementWithId({
+             nativeIdentifier: $1,
+             secondaryIdentifier: $2,
+           })?.element ?? null;)",
+        tracked_el->identifier().GetName(),
+        tracked_el->GetSecondaryIdentifier());
+  }
+
+  std::string fallback_lookup_js;
+  if (!find_deep_predicate_js_.empty()) {
+    fallback_lookup_js =
+        base::StrCat({"if (!el) {\n"
+                      "  el = findDeep(document.body, ",
+                      find_deep_predicate_js_,
+                      ");\n"
+                      "}"});
+  }
+
+  const std::string script = base::StrCat(
+      {"(async () => {\n", find_deep_predicate_js_.empty() ? "" : kFindDeepJS,
+       "\n", kFlushLitUpdatesDeepJS,
+       "\nconst app = document.querySelector('toolbar-app');"
+       "\nawait flushLitUpdatesDeep(app);"
+       "\nlet el = null;\n",
+       tracked_lookup_js, "\n", fallback_lookup_js,
+       "\nif (!el) return null;"
+       "\nif (el.updateComplete) await el.updateComplete;"
+       "\nconst chip = el.shadowRoot?.querySelector('#button');"
+       "\nif (chip?.updateComplete) await chip.updateComplete;"
+       "\nreturn await (",
+       element_fn_js, ")(el);\n})()"});
   return EvalNonNullResult(web_contents, script);
 }
 
@@ -405,6 +577,12 @@ SkColor WebUIElementTestSupport::GetComputedColor(std::string_view css_property,
   ADD_FAILURE() << "Failed to resolve computed CSS color for property: "
                 << css_property;
   return fallback;
+}
+
+bool WebUIElementTestSupport::IsAnimating() const {
+  return EvalBool(base::StrCat({"el => {\n", kGetSubtreeAnimationsJS,
+                                "\nreturn getSubtreeAnimations(el).some("
+                                "a => a.playState === 'running');\n}"}));
 }
 
 bool WebUIElementTestSupport::Click() const {

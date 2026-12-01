@@ -156,11 +156,6 @@ std::string AddMockPointerCaptureFunctions(const char* target);
 // bound to fail quickly rather than hanging until the browser test timeout.
 inline constexpr int kMaxWebUIWaitFrames = 50;
 
-// JavaScript snippet defining `findDeep(root, selectorOrPredicate)` to search
-// through open Shadow DOM trees to find an element matching either a CSS
-// selector string or a predicate function.
-extern const char kFindDeepJS[];
-
 // Fast-forwards and completes all active animations and CSS transitions across
 // all open ShadowRoot subtrees in `web_contents`.
 // If `custom_wait_js` is non-empty, it is executed first inside the async
