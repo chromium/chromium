@@ -9,13 +9,9 @@
 -InstallableManagerBrowserTest.DebugModeBadFallbackMaskable
 -InstallableManagerBrowserTest.GetAllInstallabilityErrorsWithPlayAppManifest
 
-# https://crbug.com/393195683, b/427866914
--OmniboxPrerenderBrowserTest.DisableNetworkPrediction
--PrerenderBrowserTest.PrerenderTriggeredByEmbedderAndActivate
+# https://crbug.com/393195683
 -PrerenderBrowserTest.SameOriginMainFrameNavigation
 -PrerenderBrowserTest.SameSiteCrossOriginMainFrameNavigation
--PrerenderNewTabPageBrowserTest.PrerenderTriggeredByNewTabPageAndActivate
--PrerenderNewTabPageBrowserTest.PrerenderTriggeredCancelAndRetrigger
 
 # https://crbug.com/580993842
 -DeveloperPrivateApiTest.InspectSplitModeServiceWorkerBackgrounds

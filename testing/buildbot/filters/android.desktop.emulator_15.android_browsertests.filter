@@ -7,16 +7,12 @@
 -InstallableManagerBrowserTest.DebugModeBadFallbackMaskable
 -InstallableManagerBrowserTest.GetAllInstallabilityErrorsWithPlayAppManifest
 
-# https://crbug.com/393195683, b/427866914
+# https://crbug.com/393195683
 -AppBannerManagerPrerenderBrowserTest.PrerenderingShouldNotUpdateState
--OmniboxPrerenderBrowserTest.DisableNetworkPrediction
 -PrerenderBrowserTest.PreloadingHoldbackOverridden
 -PrerenderBrowserTest.PrerenderAndActivate
--PrerenderBrowserTest.PrerenderTriggeredByEmbedderAndActivate
 -PrerenderBrowserTest.SameOriginMainFrameNavigation
 -PrerenderBrowserTest.SameSiteCrossOriginMainFrameNavigation
--PrerenderNewTabPageBrowserTest.PrerenderTriggeredByNewTabPageAndActivate
--PrerenderNewTabPageBrowserTest.PrerenderTriggeredCancelAndRetrigger
 
 # https://crbug.com/402163619
 -AdDensityViolationBrowserTestMessagesUi.MobilePageAdDensityByHeightAbove30_AdInterventionTriggered_MessagesUi

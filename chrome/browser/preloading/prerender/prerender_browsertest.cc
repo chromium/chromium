@@ -323,13 +323,6 @@ IN_PROC_BROWSER_TEST_F(PrerenderUntilScriptBrowserTest, UseCounter) {
 
 IN_PROC_BROWSER_TEST_F(PrerenderBrowserTest,
                        PrerenderTriggeredByEmbedderAndActivate) {
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/576393693): Prerender activation fails with
-  // kActivationNavigationParameterMismatch on Android tablets.
-  if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET) {
-    GTEST_SKIP() << "Prerender activation fails on Android tablets.";
-  }
-#endif
   base::HistogramTester histogram_tester;
 
   // Navigate to an initial page.
@@ -814,16 +807,8 @@ class PrerenderNewTabPageBrowserTest
       attempt_entry_builder_;
 };
 
-// TODO(crbug.com/585080255): Consistently failing on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_PrerenderTriggeredByNewTabPageAndActivate \
-  DISABLED_PrerenderTriggeredByNewTabPageAndActivate
-#else
-#define MAYBE_PrerenderTriggeredByNewTabPageAndActivate \
-  PrerenderTriggeredByNewTabPageAndActivate
-#endif
 IN_PROC_BROWSER_TEST_F(PrerenderNewTabPageBrowserTest,
-                       MAYBE_PrerenderTriggeredByNewTabPageAndActivate) {
+                       PrerenderTriggeredByNewTabPageAndActivate) {
   base::HistogramTester histogram_tester;
 
   // Navigate to an initial page.
