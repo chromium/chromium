@@ -238,7 +238,9 @@ class FuchsiaCdm::CdmSession {
     ZX_LOG(ERROR, status) << "Session error.";
 
     if (session_ready_cb_) {
+      CHECK(!result_cb_);
       std::move(session_ready_cb_).Run(false);
+      return;
     }
 
     if (result_cb_) {
@@ -295,6 +297,10 @@ FuchsiaCdm::FuchsiaCdm(fuchsia::media::drm::ContentDecryptionModulePtr cdm,
     // Keep `this` alive in case rejecting a promise drops the last reference
     // to `this` while clearing promises or invoking `ready_cb_`.
     scoped_refptr<FuchsiaCdm> self(this);
+
+    // Cancel any in-flight LoadSession requests before rejecting their promises
+    // so their LicenseSession channels cannot later settle for a dead CDM.
+    pending_load_sessions_.clear();
 
     // Reject all the pending promises.
     promises_.Clear(CdmPromiseAdapter::ClearReason::kConnectionError);
@@ -459,26 +465,45 @@ void FuchsiaCdm::LoadSession(CdmSessionType session_type,
       base::BindRepeating(&FuchsiaCdm::OnNewKey, base::Unretained(this)));
   CdmSession* session_ptr = session.get();
 
-  session_ptr->set_session_id(session_id);
-  session_ptr->set_session_ready_cb(
-      base::BindOnce(&FuchsiaCdm::OnSessionLoaded, base::Unretained(this),
-                     std::move(session), promise_id));
+  session_ptr->set_session_ready_cb(base::BindOnce(&FuchsiaCdm::OnSessionLoaded,
+                                                   base::Unretained(this),
+                                                   promise_id, session_id));
+
+  const bool inserted =
+      pending_load_sessions_.emplace(promise_id, std::move(session)).second;
+  CHECK(inserted);
 
   cdm_->LoadLicenseSession(session_id, session_ptr->NewRequest());
 }
 
-void FuchsiaCdm::OnSessionLoaded(std::unique_ptr<CdmSession> session,
-                                 uint32_t promise_id,
+void FuchsiaCdm::OnSessionLoaded(uint32_t promise_id,
+                                 const std::string& session_id,
                                  bool loaded) {
+  // Keep `this` alive across settling the promise and ensure `session` is
+  // destroyed before `self` on stack unwind since `session` references
+  // `session_callbacks_`.
+  scoped_refptr<FuchsiaCdm> self(this);
+
+  auto it = pending_load_sessions_.find(promise_id);
+  CHECK(it != pending_load_sessions_.end());
+  std::unique_ptr<CdmSession> session = std::move(it->second);
+  pending_load_sessions_.erase(it);
+
   if (!loaded) {
+    session.reset();
     promises_.ResolvePromise(promise_id, std::string());
     return;
   }
 
-  std::string session_id = session->session_id();
-  CHECK(!session_map_.contains(session_id))
-      << "Duplicated session id " << session_id;
+  if (session_map_.contains(session_id)) {
+    session.reset();
+    promises_.RejectPromise(promise_id,
+                            CdmPromise::Exception::QUOTA_EXCEEDED_ERROR, 0,
+                            "session already exists.");
+    return;
+  }
 
+  session->set_session_id(session_id);
   session_map_.emplace(session_id, std::move(session));
 
   promises_.ResolvePromise(promise_id, session_id);

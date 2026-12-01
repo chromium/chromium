@@ -71,7 +71,8 @@ std::unique_ptr<CdmPromiseTemplate<ResolveArgs...>> MakeRejectedPromise(
 
 class FakeLicenseSession final : public drm::testing::LicenseSession_TestBase {
  public:
-  explicit FakeLicenseSession(std::optional<drm::Error> initial_error)
+  explicit FakeLicenseSession(
+      std::optional<drm::Error> initial_error = std::nullopt)
       : next_error_(initial_error) {}
   ~FakeLicenseSession() override = default;
 
@@ -79,7 +80,11 @@ class FakeLicenseSession final : public drm::testing::LicenseSession_TestBase {
     binding_.Bind(std::move(request));
   }
 
+  bool is_bound() const { return binding_.is_bound(); }
+
   void set_next_error(drm::Error error) { next_error_ = error; }
+
+  void SendOnReady() { binding_.events().OnReady(); }
 
   // drm::testing::LicenseSession_TestBase:
   void NotImplemented_(const std::string& name) override { FAIL() << name; }
@@ -118,6 +123,12 @@ class FakeLicenseSession final : public drm::testing::LicenseSession_TestBase {
 class FakeContentDecryptionModule final
     : public drm::testing::ContentDecryptionModule_TestBase {
  public:
+  enum class LoadSessionBehavior {
+    kSucceed,
+    kFail,
+    kDefer,
+  };
+
   FakeContentDecryptionModule() = default;
   ~FakeContentDecryptionModule() override = default;
 
@@ -133,7 +144,15 @@ class FakeContentDecryptionModule final
 
   FakeLicenseSession& last_session() { return sessions_.back(); }
 
+  FakeLicenseSession& session(size_t index) { return sessions_[index]; }
+
+  size_t sessions_count() const { return sessions_.size(); }
+
   void set_next_session_error(drm::Error error) { next_session_error_ = error; }
+
+  void set_load_session_behavior(LoadSessionBehavior behavior) {
+    load_session_behavior_ = behavior;
+  }
 
   size_t pending_cert_callbacks_count() const {
     return pending_cert_callbacks_.size();
@@ -159,11 +178,33 @@ class FakeContentDecryptionModule final
     session.Bind(std::move(session_request));
   }
 
+  void LoadLicenseSession(
+      std::string session_id,
+      fidl::InterfaceRequest<drm::LicenseSession> session_request) override {
+    switch (load_session_behavior_) {
+      case LoadSessionBehavior::kSucceed: {
+        FakeLicenseSession& session = sessions_.emplace_back();
+        session.Bind(std::move(session_request));
+        session.SendOnReady();
+        break;
+      }
+      case LoadSessionBehavior::kFail:
+        session_request.Close(ZX_ERR_NOT_FOUND);
+        break;
+      case LoadSessionBehavior::kDefer: {
+        FakeLicenseSession& session = sessions_.emplace_back();
+        session.Bind(std::move(session_request));
+        break;
+      }
+    }
+  }
+
  private:
   fidl::Binding<drm::ContentDecryptionModule> binding_{this};
   std::deque<FakeLicenseSession> sessions_;
   int next_session_id_ = 1;
   std::optional<drm::Error> next_session_error_;
+  LoadSessionBehavior load_session_behavior_ = LoadSessionBehavior::kSucceed;
   std::vector<SetServerCertificateCallback> pending_cert_callbacks_;
 };
 
@@ -324,6 +365,124 @@ TEST_F(FuchsiaCdmTest, CloseSessionDestroysCdmInClosedCallback) {
 
   base::test::TestFuture<void> closed;
   cdm_->CloseSession(session_id, MakeResolvedPromise(closed.GetCallback()));
+  EXPECT_TRUE(closed.Wait());
+}
+
+TEST_F(FuchsiaCdmTest, LoadSessionSuccess) {
+  ProvisionCdm();
+
+  base::test::TestFuture<std::string> loaded_session;
+  cdm_->LoadSession(CdmSessionType::kPersistentLicense, "loaded_session",
+                    std::make_unique<CdmCallbackPromise<std::string>>(
+                        loaded_session.GetCallback<const std::string&>(),
+                        base::BindOnce(&FailOnReject)));
+  EXPECT_EQ(loaded_session.Take(), "loaded_session");
+
+  EXPECT_CALL(
+      cdm_client_,
+      OnSessionClosed("loaded_session", CdmSessionClosedReason::kInternalError))
+      .Times(1);
+
+  base::test::TestFuture<void> closed;
+  cdm_->CloseSession("loaded_session",
+                     MakeResolvedPromise(closed.GetCallback()));
+  EXPECT_TRUE(closed.Wait());
+}
+
+TEST_F(FuchsiaCdmTest, LoadSessionFailureDestroysCdmInResolveCallback) {
+  ProvisionCdm();
+  fake_cdm_.set_load_session_behavior(
+      FakeContentDecryptionModule::LoadSessionBehavior::kFail);
+
+  base::test::TestFuture<std::string> loaded_session;
+  cdm_->LoadSession(
+      CdmSessionType::kPersistentLicense, "missing_session",
+      std::make_unique<CdmCallbackPromise<std::string>>(
+          base::BindLambdaForTesting([&](const std::string& session_id) {
+            cdm_.reset();
+            loaded_session.GetCallback<const std::string&>().Run(session_id);
+          }),
+          base::BindOnce(&FailOnReject)));
+
+  EXPECT_EQ(loaded_session.Take(), std::string());
+}
+
+TEST_F(FuchsiaCdmTest, DestroyCdmWithPendingLoadSession) {
+  ProvisionCdm();
+  fake_cdm_.set_load_session_behavior(
+      FakeContentDecryptionModule::LoadSessionBehavior::kDefer);
+
+  base::test::TestFuture<void> rejected;
+  cdm_->LoadSession(CdmSessionType::kPersistentLicense, "pending_session",
+                    MakeRejectedPromise<std::string>(rejected.GetCallback()));
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return fake_cdm_.sessions_count() == 1u; }));
+
+  cdm_.reset();
+  EXPECT_TRUE(rejected.Wait());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !fake_cdm_.last_session().is_bound(); }));
+}
+
+TEST_F(FuchsiaCdmTest, ConnectionErrorCancelsPendingLoadSession) {
+  ProvisionCdm();
+  fake_cdm_.set_load_session_behavior(
+      FakeContentDecryptionModule::LoadSessionBehavior::kDefer);
+
+  base::test::TestFuture<void> rejected;
+  cdm_->LoadSession(CdmSessionType::kPersistentLicense, "pending_session",
+                    MakeRejectedPromise<std::string>(rejected.GetCallback()));
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return fake_cdm_.sessions_count() == 1u; }));
+
+  fake_cdm_.Close();
+  EXPECT_TRUE(rejected.Wait());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !fake_cdm_.last_session().is_bound(); }));
+}
+
+TEST_F(FuchsiaCdmTest, ConcurrentDuplicateLoadSessionRejectsSecond) {
+  ProvisionCdm();
+  fake_cdm_.set_load_session_behavior(
+      FakeContentDecryptionModule::LoadSessionBehavior::kDefer);
+
+  base::test::TestFuture<std::string> first_loaded;
+  cdm_->LoadSession(CdmSessionType::kPersistentLicense, "dup_session",
+                    std::make_unique<CdmCallbackPromise<std::string>>(
+                        first_loaded.GetCallback<const std::string&>(),
+                        base::BindOnce(&FailOnReject)));
+
+  base::test::TestFuture<CdmPromise::Exception> second_rejected;
+  cdm_->LoadSession(
+      CdmSessionType::kPersistentLicense, "dup_session",
+      std::make_unique<CdmCallbackPromise<std::string>>(
+          base::BindOnce([](const std::string&) { FAIL(); }),
+          base::BindLambdaForTesting([&](CdmPromise::Exception exception,
+                                         uint32_t, const std::string&) {
+            second_rejected.GetCallback().Run(exception);
+          })));
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return fake_cdm_.sessions_count() == 2u; }));
+
+  fake_cdm_.session(0).SendOnReady();
+  EXPECT_EQ(first_loaded.Take(), "dup_session");
+
+  fake_cdm_.session(1).SendOnReady();
+  EXPECT_EQ(second_rejected.Take(),
+            CdmPromise::Exception::QUOTA_EXCEEDED_ERROR);
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return !fake_cdm_.session(1).is_bound(); }));
+
+  EXPECT_CALL(
+      cdm_client_,
+      OnSessionClosed("dup_session", CdmSessionClosedReason::kInternalError))
+      .Times(1);
+
+  base::test::TestFuture<void> closed;
+  cdm_->CloseSession("dup_session", MakeResolvedPromise(closed.GetCallback()));
   EXPECT_TRUE(closed.Wait());
 }
 
