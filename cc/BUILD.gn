@@ -1072,10 +1072,7 @@ cc_test("cc_unittests") {
   }
 
   if (enable_vulkan) {
-    deps += [
-      "//gpu/vulkan:test_support",
-      "//gpu/vulkan/init",
-    ]
+    deps += []
   }
 
   if (is_ios) {
