@@ -268,6 +268,28 @@ IN_PROC_BROWSER_TEST_F(ForeignTabsPageHandlerBrowserTest,
   EXPECT_EQ(initial_tab_count, browser()->GetTabStripModel()->count());
 }
 
+IN_PROC_BROWSER_TEST_F(ForeignTabsPageHandlerBrowserTest,
+                       OpenTabIgnoresPopupBrowser) {
+  auto* open_tabs = session_sync_service()->GetOpenTabsUIDelegate();
+  open_tabs->AddForeignSession("session_laptop", base::Time::Now());
+  sessions::SessionTab* session_tab = open_tabs->AddTabToForeignSession(
+      "session_laptop", GURL("https://www.example.com/"));
+
+  BrowserWindowInterface* const popup_browser =
+      CreateBrowserForPopup(browser()->GetProfile());
+  ASSERT_EQ(1, popup_browser->GetTabStripModel()->count());
+  {
+    mojo::Remote<organizer_panel::mojom::ForeignTabsPageHandler> remote;
+    ForeignTabsPageHandler handler(
+        remote.BindNewPipeAndPassReceiver(),
+        popup_browser->GetTabStripModel()->GetActiveWebContents());
+    remote->OpenTab("session_laptop", session_tab->tab_id.id());
+    remote.FlushForTesting();
+  }
+  EXPECT_EQ(1, popup_browser->GetTabStripModel()->count());
+  CloseBrowserSynchronously(popup_browser);
+}
+
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 class ForeignTabsPageHandlerPromoBrowserTest
     : public ForeignTabsPageHandlerBrowserTest {

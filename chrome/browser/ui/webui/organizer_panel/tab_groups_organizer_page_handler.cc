@@ -202,15 +202,17 @@ void TabGroupsOrganizerPageHandler::GetTabGroups(
 }
 
 void TabGroupsOrganizerPageHandler::OpenTabGroup(const std::string& id) {
+  BrowserWindowInterface* browser =
+      webui::GetBrowserWindowInterface(web_contents_);
+  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
+    return;
+  }
+
   const base::Uuid uuid = base::Uuid::ParseLowercase(id);
   if (tab_group_sync_service_ && uuid.is_valid()) {
     const std::optional<tab_groups::SavedTabGroup> group =
         tab_group_sync_service_->GetGroup(uuid);
     if (group && !group->saved_tabs().empty()) {
-      BrowserWindowInterface* browser =
-          webui::GetBrowserWindowInterface(web_contents_);
-      CHECK(browser);
-
       if (auto* organizer_controller =
               OrganizerPanelController::From(browser)) {
         organizer_controller->SetCloseAction(
@@ -227,13 +229,9 @@ void TabGroupsOrganizerPageHandler::OpenTabGroup(const std::string& id) {
   std::optional<tab_groups::LocalTabGroupID> group_id =
       tab_groups::LocalTabGroupIDFromString(id);
   if (group_id && GetUnsavedTabGroup(*group_id)) {
-    if (BrowserWindowInterface* browser =
-            webui::GetBrowserWindowInterface(web_contents_)) {
-      if (auto* organizer_controller =
-              OrganizerPanelController::From(browser)) {
-        organizer_controller->SetCloseAction(
-            OrganizerPanelCloseAction::kOpenTabGroup);
-      }
+    if (auto* organizer_controller = OrganizerPanelController::From(browser)) {
+      organizer_controller->SetCloseAction(
+          OrganizerPanelCloseAction::kOpenTabGroup);
     }
     tab_groups::SavedTabGroupUtils::FocusFirstTabOrWindowInOpenGroup(*group_id);
   }
@@ -272,7 +270,7 @@ void TabGroupsOrganizerPageHandler::ShowContextMenu(
 
   BrowserWindowInterface* browser =
       webui::GetBrowserWindowInterface(web_contents_);
-  if (!browser) {
+  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
     OnContextMenuClosed();
     return;
   }
@@ -324,7 +322,7 @@ void TabGroupsOrganizerPageHandler::ShowContextMenu(
 void TabGroupsOrganizerPageHandler::CreateNewTabGroup() {
   BrowserWindowInterface* browser =
       webui::GetBrowserWindowInterface(web_contents_);
-  if (!browser) {
+  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
     return;
   }
 

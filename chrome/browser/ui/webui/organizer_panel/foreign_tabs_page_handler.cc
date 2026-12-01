@@ -78,7 +78,7 @@ void ForeignTabsPageHandler::OpenTab(const std::string& session_tag,
                                      int32_t session_tab_id) {
   BrowserWindowInterface* browser =
       webui::GetBrowserWindowInterface(web_contents_);
-  if (!browser) {
+  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
     return;
   }
   content::WebContents* source_web_contents =
@@ -202,7 +202,7 @@ void ForeignTabsPageHandler::ShowCrossDeviceSignInPromo() {
   }
   BrowserWindowInterface* browser =
       webui::GetBrowserWindowInterface(web_contents_);
-  if (!browser) {
+  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
     return;
   }
   if (auto* controller = OrganizerPanelController::From(browser)) {
@@ -237,7 +237,7 @@ void ForeignTabsPageHandler::OnBrowserWindowInterfaceChanged() {
   OnOrganizerPanelStateChanged(nullptr);
   BrowserWindowInterface* browser =
       webui::GetBrowserWindowInterface(web_contents_);
-  if (!browser) {
+  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
     return;
   }
   if (auto* panel_controller = OrganizerPanelController::From(browser)) {

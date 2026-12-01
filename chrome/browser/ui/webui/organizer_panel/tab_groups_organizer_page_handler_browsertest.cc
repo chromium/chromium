@@ -14,6 +14,7 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -27,6 +28,7 @@
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -794,6 +796,54 @@ IN_PROC_BROWSER_TEST_F(TabGroupsOrganizerPageHandlerBrowserTest,
   EXPECT_EQ(1, user_action_tester.GetActionCount(
                    "TabGroups_SavedTabGroups_"
                    "CreateNewGroupTriggeredFromOrganizerPanel"));
+}
+
+IN_PROC_BROWSER_TEST_F(TabGroupsOrganizerPageHandlerBrowserTest,
+                       IgnoresUnattachedAndPopupWebContents) {
+  tab_groups::TabGroupSyncService* const service = sync_service();
+  ASSERT_TRUE(service);
+
+  const base::Uuid id = base::Uuid::GenerateRandomV4();
+  tab_groups::SavedTabGroupTab tab(GURL("https://www.google.com"), u"Google",
+                                   id, /*position=*/0);
+  tab_groups::SavedTabGroup group(
+      u"Closed Group", tab_groups::TabGroupColorId::kBlue, {tab},
+      /*position=*/std::nullopt, id, /*local_group_id=*/std::nullopt);
+  service->AddGroup(group);
+
+  auto verify_ignores_actions = [&](content::WebContents* contents) {
+    FakeTabGroupsOrganizerPage page;
+    mojo::Remote<organizer_panel::mojom::TabGroupsOrganizerPageHandler>
+        handler_remote;
+    TabGroupsOrganizerPageHandler handler(
+        handler_remote.BindNewPipeAndPassReceiver(), page.BindAndPassRemote(),
+        contents);
+
+    handler_remote->OpenTabGroup(id.AsLowercaseString());
+    handler_remote->CreateNewTabGroup();
+    base::test::TestFuture<void> menu_closed_future;
+    handler_remote->ShowContextMenu(id.AsLowercaseString(),
+                                    gfx::Rect(0, 0, 1, 1),
+                                    menu_closed_future.GetCallback());
+    EXPECT_TRUE(menu_closed_future.Wait());
+    handler_remote.FlushForTesting();
+    EXPECT_FALSE(handler.IsContextMenuRunningForTesting());
+    EXPECT_FALSE(service->GetGroup(id)->local_group_id().has_value());
+  };
+
+  std::unique_ptr<content::WebContents> unattached_contents =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(browser()->GetProfile()));
+  verify_ignores_actions(unattached_contents.get());
+  EXPECT_EQ(1, browser()->GetTabStripModel()->count());
+
+  BrowserWindowInterface* const popup_browser =
+      CreateBrowserForPopup(browser()->GetProfile());
+  ASSERT_EQ(1, popup_browser->GetTabStripModel()->count());
+  verify_ignores_actions(
+      popup_browser->GetTabStripModel()->GetActiveWebContents());
+  EXPECT_EQ(1, popup_browser->GetTabStripModel()->count());
+  CloseBrowserSynchronously(popup_browser);
 }
 
 }  // namespace

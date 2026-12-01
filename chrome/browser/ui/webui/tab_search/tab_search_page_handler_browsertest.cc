@@ -48,6 +48,7 @@
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/metrics_reporter/metrics_reporter.h"
@@ -59,6 +60,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/browser_apis/tab_strip/types/node_id.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/sessions/core/tab_restore_service_impl.h"
 #include "components/split_tabs/split_tab_id.h"
@@ -1570,6 +1572,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, ReplaceActiveSplitTab) {
   EXPECT_CALL(page_, TabUpdated(_)).Times(0);
   EXPECT_CALL(page_, TabsRemoved(_)).Times(1);
 
+  handler()->ReplaceActiveSplitTab(-1);
   const int32_t replacement_tab_id =
       tab_strip_model->GetTabAtIndex(2)->GetHandle().raw_value();
   handler()->ReplaceActiveSplitTab(replacement_tab_id);
@@ -2118,6 +2121,74 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
   EXPECT_TRUE(content::WaitForLoadStop(active_contents));
   EXPECT_FALSE(active_contents->WasDiscarded());
   EXPECT_TRUE(active_contents->GetPrimaryMainFrame()->IsRenderFrameLive());
+}
+
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
+                       ActionsIgnoreDetachedAndPopupBrowser) {
+  AddTabWithTitle(browser1(), tab_url1_, kTabName1);
+  AddTabWithTitle(browser1(), tab_url2_, kTabName2);
+  AddTabWithTitle(browser5(), tab_url3_, kTabName3);
+  sessions::TabRestoreService* const tab_restore_service =
+      TabRestoreServiceFactory::GetForProfile(profile1());
+  ASSERT_TRUE(tab_restore_service);
+
+  const int32_t tab_id =
+      browser1()->tab_strip_model()->GetTabAtIndex(0)->GetHandle().raw_value();
+  handler()->CloseTab(tab_id);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !tab_restore_service->entries().empty(); }));
+  const int32_t recent_id = tab_restore_service->entries().front()->id.id();
+  const int browser1_tab_count = browser1()->tab_strip_model()->count();
+  const int browser5_tab_count = browser5()->tab_strip_model()->count();
+
+  // `web_contents_` is not inside a tab strip, so CloseWebUiTab() must be a
+  // no-op instead of crashing on TabInterface::GetFromContents().
+  handler()->CloseWebUiTab();
+  EXPECT_EQ(browser1_tab_count, browser1()->tab_strip_model()->count());
+
+  // Detached / preloaded WebContents (`browser == nullptr`) must ignore
+  // actions that require a host browser.
+  webui::SetBrowserWindowInterface(web_contents_.get(), nullptr);
+  handler()->OpenRecentlyClosedEntry(recent_id);
+  handler()->ReplaceActiveSplitTab(tab_id);
+  EXPECT_EQ(browser1_tab_count, browser1()->tab_strip_model()->count());
+  EXPECT_FALSE(tab_restore_service->entries().empty());
+
+  // Non-normal host windows (e.g. `TYPE_POPUP`) must also ignore actions that
+  // restore tabs into the host window.
+  webui::SetBrowserWindowInterface(web_contents_.get(), browser5());
+  handler()->OpenRecentlyClosedEntry(recent_id);
+  EXPECT_EQ(browser1_tab_count, browser1()->tab_strip_model()->count());
+  EXPECT_EQ(browser5_tab_count, browser5()->tab_strip_model()->count());
+  EXPECT_FALSE(tab_restore_service->entries().empty());
+}
+
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
+                       OnTabDataChangedIgnoresDetachedTab) {
+  AddTabWithTitle(browser1(), tab_url1_, kTabName1);
+  AddTabWithTitle(browser1(), tab_url2_, kTabName2);
+
+  std::unique_ptr<tabs::TabModel> detached_tab =
+      browser1()->tab_strip_model()->DetachTabAtForInsertion(1);
+  ASSERT_TRUE(detached_tab);
+  ASSERT_EQ(nullptr, detached_tab->GetBrowserWindowInterface());
+
+  ClearSetupExpectations();
+  ASSERT_TRUE(handler()->IsWebContentsVisible());
+
+  auto tab_change = tabs_api::mojom::TabChange::New();
+  tab_change->data.id =
+      tabs_api::NodeId::FromTabHandle(detached_tab->GetHandle());
+  tab_change->mask = tabs_api::mojom::TabFieldMask::New();
+  tab_change->mask->title = true;
+
+  std::vector<tabs_api::mojom::TabsEventPtr> events;
+  events.push_back(tabs_api::mojom::TabsEvent::NewDataChangedEvent(
+      tabs_api::mojom::OnDataChangedEvent::NewTab(std::move(tab_change))));
+
+  EXPECT_CALL(page_, TabUpdated(_)).Times(0);
+  handler()->OnTabEvents(events);
+  page_.receiver_.FlushForTesting();
 }
 
 }  // namespace

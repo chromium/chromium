@@ -89,7 +89,9 @@ void OrganizerPanelPageHandler::ShowUI() {
 void OrganizerPanelPageHandler::ClosePanel() {
   BrowserWindowInterface* browser =
       webui::GetBrowserWindowInterface(web_contents_);
-  CHECK(browser);
+  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
+    return;
+  }
 
   auto* controller = OrganizerPanelController::From(browser);
   CHECK(controller);
