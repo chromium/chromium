@@ -20732,6 +20732,21 @@
             ]
         }
     ],
+    "UseEventBasedMessagePumpForIOInRenderer": [
+        {
+            "platforms": [
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "UseEventBasedMessagePumpForIOInRenderer"
+                    ]
+                }
+            ]
+        }
+    ],
     "UseFrameIntervalDeciderAdaptiveFrameRate": [
         {
             "platforms": [
