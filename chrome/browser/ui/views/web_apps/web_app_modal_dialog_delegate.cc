@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/views/web_apps/web_app_modal_dialog_delegate.h"
 
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/profiles/profile.h"
@@ -35,7 +38,7 @@ void WebAppModalDialogDelegate::OnWidgetShownStartTracking(
 void WebAppModalDialogDelegate::OnVisibilityChanged(
     content::Visibility visibility) {
   if (visibility != content::Visibility::VISIBLE) {
-    CloseDialogAsIgnored();
+    CloseDialogAsIgnoredSoon();
   }
 }
 
@@ -57,6 +60,13 @@ void WebAppModalDialogDelegate::OnOcclusionStateChanged(bool occluded) {
   if (occluded) {
     PictureInPictureWindowManager::ExitPictureInPictureSoon();
   }
+}
+
+void WebAppModalDialogDelegate::CloseDialogAsIgnoredSoon() {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&WebAppModalDialogDelegate::CloseDialogAsIgnored,
+                     GetWeakPtr()));
 }
 
 void WebAppModalDialogDelegate::MaybeRestoreFocusToInstallPageAction() {
