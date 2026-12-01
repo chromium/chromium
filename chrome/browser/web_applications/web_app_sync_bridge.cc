@@ -29,7 +29,6 @@
 #include "base/strings/to_string.h"
 #include "base/types/expected.h"
 #include "base/types/pass_key.h"
-#include "build/build_config.h"
 #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
 #include "chrome/browser/web_applications/user_display_mode.h"
@@ -222,16 +221,6 @@ void WebAppSyncBridge::SetAppUserDisplayModeForTesting(
   registrar_->NotifyWebAppUserDisplayModeChanged(app_id, user_display_mode);
 }
 
-void WebAppSyncBridge::SetAppWindowControlsOverlayEnabled(
-    const webapps::AppId& app_id,
-    bool enabled) {
-  ScopedRegistryUpdate update = BeginUpdate();
-  WebApp* web_app = update->UpdateApp(app_id);
-  if (web_app) {
-    web_app->SetWindowControlsOverlayEnabled(enabled);
-  }
-}
-
 void WebAppSyncBridge::SetAppIsDisabled(AppLock& lock,
                                         const webapps::AppId& app_id,
                                         bool is_disabled) {
@@ -358,23 +347,6 @@ void WebAppSyncBridge::SetUserLaunchOrdinal(
     web_app->SetUserLaunchOrdinal(launch_ordinal);
   }
 }
-
-#if BUILDFLAG(IS_MAC)
-void WebAppSyncBridge::SetAlwaysShowToolbarInFullscreen(
-    const webapps::AppId& app_id,
-    bool show) {
-  // TODO(crbug.com/379136842): This is likely too 'permissive' of a check, and
-  // different more restrictive filter should likely be used instead.
-  if (!registrar_->AppMatches(app_id, WebAppFilter::IsAppSurfaceableToUser())) {
-    return;
-  }
-  {
-    ScopedRegistryUpdate update = BeginUpdate();
-    update->UpdateApp(app_id)->SetAlwaysShowToolbarInFullscreen(show);
-  }
-  registrar_->NotifyAlwaysShowToolbarInFullscreenChanged(app_id, show);
-}
-#endif
 
 void WebAppSyncBridge::CommitUpdate(
     CommitCallback callback,

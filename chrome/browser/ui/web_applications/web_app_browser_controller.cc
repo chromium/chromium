@@ -38,6 +38,7 @@
 #include "chrome/browser/web_applications/proto/web_app.pb.h"
 #include "chrome/browser/web_applications/ui_manager/update_dialog_types.h"
 #include "chrome/browser/web_applications/url_pattern_with_regex_matcher.h"
+#include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_constants.h"
 #include "chrome/browser/web_applications/web_app_filter.h"
@@ -46,6 +47,7 @@
 #include "chrome/browser/web_applications/web_app_install_manager.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
+#include "chrome/browser/web_applications/web_app_registry_update.h"
 #include "chrome/browser/web_applications/web_app_scope.h"
 #include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/browser/web_applications/web_app_tab_helper.h"
@@ -200,8 +202,13 @@ void WebAppBrowserController::ToggleWindowControlsOverlayEnabled(
       base::BindOnce(
           [](const webapps::AppId& app_id, bool wco_enabled, AppLock& lock,
              base::DictValue& debug_value) {
-            lock.sync_bridge().SetAppWindowControlsOverlayEnabled(app_id,
-                                                                  wco_enabled);
+            if (!lock.registrar().AppMatches(
+                    app_id, WebAppFilter::IsAppSurfaceableToUser())) {
+              return;
+            }
+            ScopedRegistryUpdate update = lock.sync_bridge().BeginUpdate();
+            update->UpdateApp(app_id)->SetWindowControlsOverlayEnabled(
+                wco_enabled);
           },
           app_id(), per_window_wco_enabled_),
       /*on_complete=*/std::move(on_complete));
@@ -389,9 +396,19 @@ void WebAppBrowserController::ToggleAlwaysShowToolbarInFullscreen() {
       base::BindOnce(
           [](const webapps::AppId& app_id, AppLock& lock,
              base::DictValue& debug_value) {
-            lock.sync_bridge().SetAlwaysShowToolbarInFullscreen(
-                app_id,
-                !lock.registrar().AlwaysShowToolbarInFullscreen(app_id));
+            // TODO(crbug.com/379136842): Consider requiring a local install.
+            if (!lock.registrar().AppMatches(
+                    app_id, WebAppFilter::IsAppSurfaceableToUser())) {
+              return;
+            }
+            const bool show =
+                !lock.registrar().AlwaysShowToolbarInFullscreen(app_id);
+            {
+              ScopedRegistryUpdate update = lock.sync_bridge().BeginUpdate();
+              update->UpdateApp(app_id)->SetAlwaysShowToolbarInFullscreen(show);
+            }
+            lock.registrar().NotifyAlwaysShowToolbarInFullscreenChanged(app_id,
+                                                                        show);
           },
           app_id()),
       /*on_complete=*/base::DoNothing());

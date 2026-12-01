@@ -1224,10 +1224,16 @@ TEST_F(WebAppRegistrarTest, WindowControlsOverlay) {
 
   EXPECT_EQ(false, registrar().GetWindowControlsOverlayEnabled(app_id));
 
-  sync_bridge().SetAppWindowControlsOverlayEnabled(app_id, true);
+  {
+    ScopedRegistryUpdate update = sync_bridge().BeginUpdate();
+    update->UpdateApp(app_id)->SetWindowControlsOverlayEnabled(true);
+  }
   EXPECT_EQ(true, registrar().GetWindowControlsOverlayEnabled(app_id));
 
-  sync_bridge().SetAppWindowControlsOverlayEnabled(app_id, false);
+  {
+    ScopedRegistryUpdate update = sync_bridge().BeginUpdate();
+    update->UpdateApp(app_id)->SetWindowControlsOverlayEnabled(false);
+  }
   EXPECT_EQ(false, registrar().GetWindowControlsOverlayEnabled(app_id));
 }
 
