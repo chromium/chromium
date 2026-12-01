@@ -214,7 +214,7 @@ public class TabSwitcherLayoutPTTest {
             CtaPageStation currentStation) {
         TabModelSelector selector = currentStation.getTabModelSelector();
         return currentStation
-                .toolbar
+                .getToolbar()
                 .tabSwitcherButtonElement
                 .performViewActionTo(
                         new ViewAction() {

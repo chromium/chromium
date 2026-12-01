@@ -655,28 +655,28 @@ public class ToolbarTest {
     @ImportantFormFactors(DeviceFormFactor.TABLET_OR_DESKTOP)
     public void testHomeButton_loadsNtpOnSameTab() {
         WebPageStation webPage = mPage;
-        webPage.toolbar.homeButtonElement.checkPresent();
+        webPage.getToolbar().homeButtonElement.checkPresent();
 
         RegularNewTabPageStation ntp =
-                webPage.toolbar
+                webPage.getToolbar()
                         .homeButtonElement
                         .clickTo()
                         .arriveAt(RegularNewTabPageStation.newBuilder().initFrom(webPage).build());
-        ntp.toolbar.homeButtonElement.checkPresent();
+        ntp.getToolbar().homeButtonElement.checkPresent();
 
         WebPageStation incognitoWebPage = ntp.openNewIncognitoTabOrWindowFast().loadAboutBlank();
-        incognitoWebPage.toolbar.homeButtonElement.checkPresent();
+        incognitoWebPage.getToolbar().homeButtonElement.checkPresent();
 
         IncognitoNewTabPageStation incognitoNtp =
                 incognitoWebPage
-                        .toolbar
+                        .getToolbar()
                         .homeButtonElement
                         .clickTo()
                         .arriveAt(
                                 IncognitoNewTabPageStation.newBuilder()
                                         .initFrom(incognitoWebPage)
                                         .build());
-        incognitoNtp.toolbar.homeButtonElement.checkPresent();
+        incognitoNtp.getToolbar().homeButtonElement.checkPresent();
     }
 
     @Test

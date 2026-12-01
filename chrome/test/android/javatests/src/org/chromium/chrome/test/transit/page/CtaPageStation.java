@@ -79,10 +79,7 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
                     withId(R.id.optional_toolbar_button),
                     withContentDescription(R.string.accessibility_toolbar_btn_mic));
 
-    /**
-     * @deprecated Use {@link #getToolbar()}.
-     */
-    @Deprecated public final ToolbarFacility toolbar;
+    private final ToolbarFacility mToolbar;
 
     /** Prefer the CtaPageStation's subclass |newBuilder()|. */
     public static Builder<CtaPageStation> newGenericBuilder() {
@@ -96,7 +93,7 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
         declareEnterCondition(
                 new LayoutTypeVisibleCondition(mActivityElement, LayoutType.BROWSING));
 
-        toolbar = declareDefaultFacility(new ToolbarFacility());
+        mToolbar = declareDefaultFacility(new ToolbarFacility());
     }
 
     /** Returns the ACTIVE toolbar of this Station. */
@@ -111,7 +108,7 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
      * Outcome#withoutDefaultFacility} before the Station is entered.
      */
     public ToolbarFacility getDefaultToolbar() {
-        return toolbar;
+        return mToolbar;
     }
 
     /**

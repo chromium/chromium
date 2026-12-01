@@ -100,7 +100,7 @@ public class ToolbarButtonIphTest {
                 .thenReturn(new TriggerDetails(true, false));
 
         mPage = mPage.loadAboutBlank();
-        mPage.toolbar.tabSwitcherButtonElement.check(matches(withHighlight(true)));
+        mPage.getToolbar().tabSwitcherButtonElement.check(matches(withHighlight(true)));
         mPage.openRegularTabSwitcher();
     }
 }

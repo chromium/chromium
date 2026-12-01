@@ -186,7 +186,7 @@ public class HomepagePolicyIntegrationTest {
                 });
 
         anotherPage
-                .toolbar
+                .getToolbar()
                 .homeButtonElement
                 .clickTo()
                 .arriveAt(

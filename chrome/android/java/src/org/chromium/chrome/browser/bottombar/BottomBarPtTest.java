@@ -55,7 +55,7 @@ public class BottomBarPtTest {
     @MediumTest
     public void testBottomBarAppMenuKeptBelowTopControls() {
         WebPageStation page = mActivityTestRule.startOnBlankPage();
-        View toolbar = page.toolbar.toolbarElement.value();
+        View toolbar = page.getToolbar().toolbarElement.value();
         RegularWebPageAppMenuFacility menu = page.openRegularTabAppMenu();
         ListView listView = menu.menuListElement.value();
 
