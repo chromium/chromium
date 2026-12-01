@@ -34,11 +34,7 @@ class FakeBlob : public blink::mojom::Blob {
                  mojo::PendingRemote<blink::mojom::BlobReaderClient>) override;
   void ReadAll(mojo::ScopedDataPipeProducerHandle,
                mojo::PendingRemote<blink::mojom::BlobReaderClient>) override;
-  void Load(mojo::PendingReceiver<network::mojom::URLLoader>,
-            const std::string& method,
-            const net::HttpRequestHeaders&,
-            mojo::PendingRemote<network::mojom::URLLoaderClient>) override;
-  void CaptureSnapshot(CaptureSnapshotCallback) override;
+  void GetMetadata(GetMetadataCallback) override;
   void GetInternalUUID(GetInternalUUIDCallback callback) override;
 
  private:

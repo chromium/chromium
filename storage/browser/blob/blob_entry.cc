@@ -60,9 +60,13 @@ void BlobEntry::AppendSharedBlobItem(
     scoped_refptr<ShareableBlobDataItem> item) {
   DCHECK(item);
   if (!items_.empty()) {
-    offsets_.push_back(size_);
+    offsets_.push_back(size_.value_or(0));
   }
-  size_ += item->item()->length();
+  if (size_ && item->item()->length()) {
+    *size_ += *item->item()->length();
+  } else {
+    size_.reset();
+  }
   items_.push_back(std::move(item));
 }
 
@@ -70,18 +74,12 @@ void BlobEntry::SetSharedBlobItems(
     std::vector<scoped_refptr<ShareableBlobDataItem>> items) {
   DCHECK(items_.empty());
   DCHECK(offsets_.empty());
-  DCHECK_EQ(size_, 0u);
+  CHECK_EQ(size_.value(), 0u);
 
-  items_ = std::move(items);
-  offsets_.reserve(items_.size());
-  for (const auto& item : items_) {
-    size_ += item->item()->length();
-    offsets_.emplace_back(size_);
+  offsets_.reserve(items.size());
+  for (scoped_refptr<ShareableBlobDataItem>& item : items) {
+    AppendSharedBlobItem(std::move(item));
   }
-  // The loop above pushed one too many offset onto offsets_, so remove the
-  // last one.
-  if (!offsets_.empty())
-    offsets_.pop_back();
 }
 
 const std::vector<scoped_refptr<ShareableBlobDataItem>>& BlobEntry::items()

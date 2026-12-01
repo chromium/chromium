@@ -34,7 +34,7 @@ void CacheStorageBlobToDiskCache::StreamBlobToCache(
     ScopedWritableEntry entry,
     int disk_cache_body_index,
     mojo::PendingRemote<blink::mojom::Blob> blob_remote,
-    uint64_t blob_size,
+    std::optional<uint64_t> blob_size,
     EntryAndBoolCallback callback) {
   CHECK(entry, base::NotFatalUntil::M158);
   CHECK_LE(0, disk_cache_body_index, base::NotFatalUntil::M158);

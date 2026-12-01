@@ -41,7 +41,6 @@
 #include "services/network/public/mojom/early_hints.mojom.h"
 #include "services/network/public/mojom/service_worker_router_info.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
-#include "third_party/blink/public/common/blob/blob_utils.h"
 #include "third_party/blink/public/common/loader/resource_type_util.h"
 #include "third_party/blink/public/common/service_worker/service_worker_loader_helpers.h"
 #include "third_party/blink/public/common/service_worker/service_worker_type_converters.h"
@@ -383,7 +382,6 @@ ServiceWorkerSubresourceLoader::ServiceWorkerSubresourceLoader(
       redirect_limit_(net::URLRequest::kMaxRedirects),
       url_loader_client_(std::move(client)),
       url_loader_receiver_(this, std::move(receiver)),
-      body_as_blob_size_(blink::BlobUtils::kUnknownSize),
       controller_connector_(std::move(controller_connector)),
       fetch_request_restarted_(false),
       body_reading_complete_(false),
@@ -1034,11 +1032,10 @@ void ServiceWorkerSubresourceLoader::StartResponse(
     DCHECK(response->blob->blob.is_valid());
 
     body_as_blob_.Bind(std::move(response->blob->blob));
-    body_as_blob_size_ = response->blob->size;
 
     // Start reading the body blob immediately. This will allow the body to
     // start buffering in the pipe while the side data is read.
-    int error = StartBlobReading(&data_pipe);
+    int error = StartBlobReading(response->blob->size, &data_pipe);
     if (error != net::OK) {
       CommitCompleted(error, "Failed to read blob body");
       return;
@@ -1442,6 +1439,7 @@ void ServiceWorkerSubresourceLoader::SetPriority(net::RequestPriority priority,
 }
 
 int ServiceWorkerSubresourceLoader::StartBlobReading(
+    uint64_t blob_size,
     mojo::ScopedDataPipeConsumerHandle* body_pipe) {
   TRACE_EVENT("ServiceWorker",
               "ServiceWorkerSubresourceLoader::StartBlobReading",
@@ -1451,7 +1449,7 @@ int ServiceWorkerSubresourceLoader::StartBlobReading(
   DCHECK(!body_reading_complete_);
 
   return blink::ServiceWorkerLoaderHelpers::ReadBlobResponseBody(
-      &body_as_blob_, body_as_blob_size_,
+      &body_as_blob_, blob_size,
       base::BindOnce(&ServiceWorkerSubresourceLoader::OnBodyReadingComplete,
                      weak_factory_.GetWeakPtr()),
       body_pipe);

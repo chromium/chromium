@@ -5,10 +5,12 @@
 #include "storage/browser/blob/blob_url_loader_factory.h"
 
 #include "base/functional/bind.h"
+#include "base/task/thread_pool.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
+#include "storage/browser/blob/blob_url_loader.h"
 #include "storage/browser/blob/blob_url_registry.h"
 
 namespace storage {
@@ -37,8 +39,18 @@ void BlobURLLoaderFactory::Create(
     mojo::PendingRemote<blink::mojom::Blob> pending_blob,
     const GURL& blob_url,
     mojo::PendingReceiver<network::mojom::URLLoaderFactory> receiver) {
-  new BlobURLLoaderFactory(std::move(pending_blob), blob_url,
-                           std::move(receiver));
+  base::ThreadPool::CreateSequencedTaskRunner(
+      {base::TaskPriority::USER_BLOCKING})
+      ->PostTask(
+          FROM_HERE,
+          base::BindOnce(
+              [](mojo::PendingRemote<blink::mojom::Blob> blob, GURL blob_url,
+                 mojo::PendingReceiver<network::mojom::URLLoaderFactory>
+                     receiver) {
+                new BlobURLLoaderFactory(std::move(blob), blob_url,
+                                         std::move(receiver));
+              },
+              std::move(pending_blob), blob_url, std::move(receiver)));
 }
 
 // static
@@ -77,8 +89,10 @@ void BlobURLLoaderFactory::CreateLoaderAndStart(
             network::URLLoaderCompletionStatus(net::ERR_FILE_NOT_FOUND));
     return;
   }
-  blob_->Load(std::move(loader), request.method, request.headers,
-              std::move(client));
+  mojo::PendingRemote<blink::mojom::Blob> blob;
+  blob_->Clone(blob.InitWithNewPipeAndPassReceiver());
+  BlobURLLoader::CreateAndStart(std::move(loader), request, std::move(client),
+                                std::move(blob));
 }
 
 void BlobURLLoaderFactory::Clone(

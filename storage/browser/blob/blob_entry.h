@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -127,7 +128,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobEntry
   const std::string& content_type() const { return content_type_; }
 
   // Total size of this blob in bytes.
-  uint64_t total_size() const { return size_; }
+  std::optional<uint64_t> total_size() const { return size_; }
 
   // We record the cumulative offsets of each blob item (except for the first,
   // which would always be 0) to enable binary searching for an item at a
@@ -145,7 +146,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobEntry
   void OnCancelBuilding(BlobStatus reason);
 
   void set_status(BlobStatus status) { status_ = status; }
-  void set_size(uint64_t size) { size_ = size; }
+  void set_size(std::optional<uint64_t> size) { size_ = size; }
 
   void set_building_state(std::unique_ptr<BuildingState> building_state) {
     building_state_ = std::move(building_state);
@@ -164,8 +165,9 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobEntry
 
   std::vector<scoped_refptr<ShareableBlobDataItem>> items_;
 
-  // Size in bytes. IFF we're a single file then this can be uint64_max.
-  uint64_t size_ = 0;
+  // Size in bytes, or null while constructing or for a single unknown-size
+  // file.
+  std::optional<uint64_t> size_ = 0;
 
   // Only populated if len(items_) > 1.  Used for binary search.
   // Since the offset of the first item is always 0, we exclude this.

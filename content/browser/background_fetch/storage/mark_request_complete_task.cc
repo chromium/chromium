@@ -44,7 +44,7 @@ blink::mojom::SerializedBlobPtr MakeBlob(
 
   auto blob = blink::mojom::SerializedBlob::New();
   blob->uuid = response_blob_handle->uuid();
-  blob->size = response_blob_handle->size();
+  blob->size = response_blob_handle->size().value();
 
   storage::BlobImpl::Create(std::move(response_blob_handle),
                             blob->blob.InitWithNewPipeAndPassReceiver());

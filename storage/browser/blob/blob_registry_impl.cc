@@ -535,6 +535,11 @@ void BlobRegistryImpl::Register(
     BlobUnderConstruction::ElementEntry entry(std::move(element));
     if (entry.element->is_file()) {
       const blink::mojom::DataElementFilePtr& file = entry.element->get_file();
+      if (!file->length && file->expected_modification_time) {
+        receivers_.ReportBadMessage(
+            "File modification time requires a known length");
+        return;
+      }
       if (!delegate->CanReadFile(file->path)) {
         std::unique_ptr<BlobDataHandle> handle = context_->AddBrokenBlob(
             uuid, content_type, BlobStatus::ERR_REFERENCED_FILE_UNAVAILABLE);
@@ -542,7 +547,7 @@ void BlobRegistryImpl::Register(
         std::move(callback).Run(uuid);
         return;
       }
-      if (file->length == std::numeric_limits<uint64_t>::max()) {
+      if (!file->length) {
         // A blob can have at most one file element with unknown length, in
         // which case it must have an offset of 0 and be the only element.
         if (file->offset != 0 || elements.size() > 1) {
@@ -551,6 +556,11 @@ void BlobRegistryImpl::Register(
           return;
         }
       }
+    } else if (entry.element->is_blob() &&
+               entry.element->get_blob()->length == 0) {
+      receivers_.ReportBadMessage(
+          "Zero-length blob reference in BlobRegistry::Register");
+      return;
     }
     element_entries.push_back(std::move(entry));
   }
@@ -616,7 +626,7 @@ void BlobRegistryImpl::StreamingBlobDone(
   if (result) {
     DCHECK_EQ(BlobStatus::DONE, result->GetBlobStatus());
     blob = blink::mojom::SerializedBlob::New(
-        result->uuid(), result->content_type(), result->size(),
+        result->uuid(), result->content_type(), result->size().value(),
         mojo::NullRemote());
     BlobImpl::Create(std::move(result),
                      blob->blob.InitWithNewPipeAndPassReceiver());

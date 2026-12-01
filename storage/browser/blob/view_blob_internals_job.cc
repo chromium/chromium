@@ -210,9 +210,10 @@ void ViewBlobInternalsJob::GenerateHTMLForBlobData(
                                    static_cast<int64_t>(item.offset()))),
                       out);
     }
-    if (static_cast<int64_t>(item.length()) != -1) {
-      AddHTMLListItem(kLength, base::UTF16ToUTF8(base::FormatNumber(
-                                   static_cast<int64_t>(item.length()))),
+    if (item.length()) {
+      AddHTMLListItem(kLength,
+                      base::UTF16ToUTF8(base::FormatNumber(
+                          static_cast<int64_t>(*item.length()))),
                       out);
     }
 

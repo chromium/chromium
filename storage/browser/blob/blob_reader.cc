@@ -308,8 +308,9 @@ BlobReader::Status BlobReader::CalculateSizeImpl(
   for (size_t i = 0; i < items.size(); ++i) {
     const BlobDataItem& item = *items.at(i);
     if (!IsFileType(item.type())) {
-      if (!AddItemLength(i, item.length()))
+      if (!AddItemLength(i, item.length().value())) {
         return ReportError(net::ERR_INSUFFICIENT_RESOURCES);
+      }
       continue;
     }
     ++pending_get_file_info_count_;
@@ -363,7 +364,6 @@ bool BlobReader::ResolveFileItemLength(const BlobDataItem& item,
   DCHECK(output_length);
   uint64_t file_length = total_length;
   uint64_t item_offset = item.offset();
-  uint64_t item_length = item.length();
   if (item_offset > file_length)
     return false;
 
@@ -371,9 +371,8 @@ bool BlobReader::ResolveFileItemLength(const BlobDataItem& item,
 
   // If item length is undefined, then we need to use the file size being
   // resolved in the real time.
-  if (item_length == std::numeric_limits<uint64_t>::max()) {
-    item_length = max_length;
-  } else if (item_length > max_length) {
+  uint64_t item_length = item.length().value_or(max_length);
+  if (item_length > max_length) {
     return false;
   }
 
@@ -687,10 +686,10 @@ std::unique_ptr<FileStreamReader> BlobReader::CreateFileStreamReader(
           item.file_access());
     case BlobDataItem::Type::kFileFilesystem: {
       int64_t max_bytes_to_read;
-      if (item.length() == std::numeric_limits<uint64_t>::max()) {
+      if (!item.length()) {
         max_bytes_to_read = kMaximumLength;
       } else {
-        max_bytes_to_read = base::CheckSub(item.length(), additional_offset)
+        max_bytes_to_read = base::CheckSub(*item.length(), additional_offset)
                                 .ValueOrDie<int64_t>();
         CHECK_GE(max_bytes_to_read, 0);
       }
@@ -758,7 +757,7 @@ std::unique_ptr<network::DataPipeToSourceStream> BlobReader::CreateDataPipe(
     uint64_t additional_offset) {
   DCHECK_EQ(item.type(), BlobDataItem::Type::kReadableDataHandle);
 
-  uint64_t blob_size = item.length();
+  uint64_t blob_size = item.length().value();
   uint64_t max_bytes_to_read = blob_size - additional_offset;
   mojo::ScopedDataPipeProducerHandle producer;
   mojo::ScopedDataPipeConsumerHandle consumer;

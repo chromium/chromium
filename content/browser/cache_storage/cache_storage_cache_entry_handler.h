@@ -42,9 +42,9 @@ struct PutContext {
   PutContext(blink::mojom::FetchAPIRequestPtr request,
              blink::mojom::FetchAPIResponsePtr response,
              mojo::PendingRemote<blink::mojom::Blob> blob,
-             uint64_t blob_size,
+             std::optional<uint64_t> blob_size,
              mojo::PendingRemote<blink::mojom::Blob> side_data_blob,
-             uint64_t side_data_blob_size,
+             std::optional<uint64_t> side_data_blob_size,
              std::optional<mojo_base::BigBuffer> side_data_buffer,
              int64_t trace_id);
 
@@ -57,10 +57,10 @@ struct PutContext {
   blink::mojom::FetchAPIRequestPtr request;
   blink::mojom::FetchAPIResponsePtr response;
   mojo::PendingRemote<blink::mojom::Blob> blob;
-  uint64_t blob_size;
+  std::optional<uint64_t> blob_size;
   // TODO(crbug.com/567175133): remove these in favor of `side_data_buffer`.
   mojo::PendingRemote<blink::mojom::Blob> side_data_blob;
-  uint64_t side_data_blob_size;
+  std::optional<uint64_t> side_data_blob_size;
   std::optional<mojo_base::BigBuffer> side_data_buffer;
   int64_t trace_id;
 

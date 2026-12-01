@@ -44,9 +44,6 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_response_headers.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
-#include "net/url_request/redirect_info.h"
-#include "services/network/public/mojom/early_hints.mojom.h"
-#include "services/network/public/mojom/link_header.mojom.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "storage/browser/blob/blob_url_registry.h"
@@ -369,78 +366,17 @@ IN_PROC_BROWSER_TEST_F(BlobUrlBrowserTest, ReplaceStateToAddAuthorityToBlob) {
 
 namespace {
 
-// A blink::mojom::Blob implementation that, when Load() is called, responds
-// with a redirect to `redirect_target_` instead of a blob body. This simulates
-// a Blob endpoint that does not behave like a real blob.
-class RedirectingBlob : public blink::mojom::Blob {
- public:
-  explicit RedirectingBlob(const GURL& redirect_target)
-      : redirect_target_(redirect_target) {}
-
-  mojo::PendingRemote<blink::mojom::Blob> BindNewPipeAndPassRemote() {
-    mojo::PendingRemote<blink::mojom::Blob> remote;
-    receivers_.Add(this, remote.InitWithNewPipeAndPassReceiver());
-    return remote;
-  }
-
-  // blink::mojom::Blob:
-  void Clone(mojo::PendingReceiver<blink::mojom::Blob> receiver) override {
-    receivers_.Add(this, std::move(receiver));
-  }
-  void AsDataPipeGetter(
-      mojo::PendingReceiver<network::mojom::DataPipeGetter>) override {
-    NOTREACHED();
-  }
-  void ReadAll(mojo::ScopedDataPipeProducerHandle,
-               mojo::PendingRemote<blink::mojom::BlobReaderClient>) override {
-    NOTREACHED();
-  }
-  void ReadRange(uint64_t,
-                 uint64_t,
-                 mojo::ScopedDataPipeProducerHandle,
-                 mojo::PendingRemote<blink::mojom::BlobReaderClient>) override {
-    NOTREACHED();
-  }
-  void Load(
-      mojo::PendingReceiver<network::mojom::URLLoader> loader,
-      const std::string& method,
-      const net::HttpRequestHeaders&,
-      mojo::PendingRemote<network::mojom::URLLoaderClient> client) override {
-    loader_receiver_ = std::move(loader);
-    client_.reset();
-    client_.Bind(std::move(client));
-    net::RedirectInfo redirect_info;
-    redirect_info.status_code = net::HTTP_FOUND;
-    redirect_info.new_method = method;
-    redirect_info.new_url = redirect_target_;
-    redirect_info.new_site_for_cookies =
-        net::SiteForCookies::FromUrl(redirect_target_);
-    auto head = network::mojom::URLResponseHead::New();
-    head->headers = net::HttpResponseHeaders::TryToCreate(
-        "HTTP/1.1 302 Found\r\nLocation: " + redirect_target_.spec() + "\r\n");
-    head->encoded_data_length = 0;
-    client_->OnReceiveRedirect(redirect_info, std::move(head));
-  }
-  void CaptureSnapshot(CaptureSnapshotCallback callback) override {
-    std::move(callback).Run(0, std::nullopt);
-  }
-  void GetInternalUUID(GetInternalUUIDCallback callback) override {
-    std::move(callback).Run("");
-  }
-
- private:
-  const GURL redirect_target_;
-  mojo::ReceiverSet<blink::mojom::Blob> receivers_;
-  mojo::PendingReceiver<network::mojom::URLLoader> loader_receiver_;
-  mojo::Remote<network::mojom::URLLoaderClient> client_;
+enum class BlobMisbehavior {
+  kInvalidContentType,
+  kIncorrectSize,
+  kCompleteBeforeSize,
+  kDisconnectReader,
 };
 
-// A blink::mojom::Blob implementation that, when Load() is called, sends
-// Early Hints before sending the response body.
-class EarlyHintsBlob : public blink::mojom::Blob {
+// Simulates a renderer-supplied Blob endpoint with invalid responses.
+class MisbehavingBlob : public blink::mojom::Blob {
  public:
-  explicit EarlyHintsBlob(const GURL& preload_target)
-      : preload_target_(preload_target) {}
+  explicit MisbehavingBlob(BlobMisbehavior behavior) : behavior_(behavior) {}
 
   mojo::PendingRemote<blink::mojom::Blob> BindNewPipeAndPassRemote() {
     mojo::PendingRemote<blink::mojom::Blob> remote;
@@ -456,9 +392,23 @@ class EarlyHintsBlob : public blink::mojom::Blob {
       mojo::PendingReceiver<network::mojom::DataPipeGetter>) override {
     NOTREACHED();
   }
-  void ReadAll(mojo::ScopedDataPipeProducerHandle,
-               mojo::PendingRemote<blink::mojom::BlobReaderClient>) override {
-    NOTREACHED();
+  void ReadAll(
+      mojo::ScopedDataPipeProducerHandle,
+      mojo::PendingRemote<blink::mojom::BlobReaderClient> client) override {
+    reader_client_.Bind(std::move(client));
+    switch (behavior_) {
+      case BlobMisbehavior::kInvalidContentType:
+        NOTREACHED();
+      case BlobMisbehavior::kIncorrectSize:
+        reader_client_->OnCalculatedSize(1, 2);
+        break;
+      case BlobMisbehavior::kCompleteBeforeSize:
+        reader_client_->OnComplete(net::OK, 0);
+        break;
+      case BlobMisbehavior::kDisconnectReader:
+        reader_client_.reset();
+        break;
+    }
   }
   void ReadRange(uint64_t,
                  uint64_t,
@@ -466,68 +416,32 @@ class EarlyHintsBlob : public blink::mojom::Blob {
                  mojo::PendingRemote<blink::mojom::BlobReaderClient>) override {
     NOTREACHED();
   }
-  void Load(
-      mojo::PendingReceiver<network::mojom::URLLoader> loader,
-      const std::string& method,
-      const net::HttpRequestHeaders&,
-      mojo::PendingRemote<network::mojom::URLLoaderClient> client) override {
-    loader_receiver_ = std::move(loader);
-    client_.reset();
-    client_.Bind(std::move(client));
-
-    auto hints = network::mojom::EarlyHints::New();
-    hints->referrer_policy = network::mojom::ReferrerPolicy::kNever;
-    hints->ip_address_space = network::mojom::IPAddressSpace::kLoopback;
-    hints->headers = network::mojom::ParsedHeaders::New();
-    auto link = network::mojom::LinkHeader::New();
-    link->href = preload_target_;
-    link->rel = network::mojom::LinkRelAttribute::kPreload;
-    link->as = network::mojom::LinkAsAttribute::kScript;
-    hints->headers->link_headers.push_back(std::move(link));
-    client_->OnReceiveEarlyHints(std::move(hints));
-
-    std::string body = "<html><body>sample_blob_content</body></html>";
-    mojo::ScopedDataPipeProducerHandle producer_handle;
-    mojo::ScopedDataPipeConsumerHandle consumer_handle;
-    CHECK_EQ(MOJO_RESULT_OK,
-             mojo::CreateDataPipe(nullptr, producer_handle, consumer_handle));
-    size_t actually_written_bytes = 0;
-    CHECK_EQ(MOJO_RESULT_OK,
-             producer_handle->WriteData(base::as_byte_span(body),
-                                        MOJO_WRITE_DATA_FLAG_NONE,
-                                        actually_written_bytes));
-    CHECK_EQ(actually_written_bytes, body.size());
-
-    auto head = network::mojom::URLResponseHead::New();
-    head->headers = net::HttpResponseHeaders::TryToCreate(
-        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n");
-    head->mime_type = "text/html";
-    client_->OnReceiveResponse(std::move(head), std::move(consumer_handle),
-                               std::nullopt);
-    client_->OnComplete(network::URLLoaderCompletionStatus(net::OK));
-  }
-  void CaptureSnapshot(CaptureSnapshotCallback callback) override {
-    std::move(callback).Run(0, std::nullopt);
+  void GetMetadata(GetMetadataCallback callback) override {
+    std::move(callback).Run(blink::mojom::BlobMetadata::New(
+        1, std::nullopt,
+        behavior_ == BlobMisbehavior::kInvalidContentType
+            ? std::string("text/html") + '\0' + "Location: https://b.test"
+            : "text/html"));
   }
   void GetInternalUUID(GetInternalUUIDCallback callback) override {
     std::move(callback).Run("");
   }
 
  private:
-  const GURL preload_target_;
+  const BlobMisbehavior behavior_;
   mojo::ReceiverSet<blink::mojom::Blob> receivers_;
-  // Retain the receiver so the endpoint does not signal disconnect.
-  mojo::PendingReceiver<network::mojom::URLLoader> loader_receiver_;
-  mojo::Remote<network::mojom::URLLoaderClient> client_;
+  mojo::Remote<blink::mojom::BlobReaderClient> reader_client_;
 };
 
 }  // namespace
 
-// A blob never serves a redirect, so a navigation to a blob URL whose
-// underlying Blob endpoint replies with OnReceiveRedirect must not follow the
-// redirect, regardless of any flags carried in the response head.
-IN_PROC_BROWSER_TEST_F(BlobUrlBrowserTest,
-                       NavigationToBlobUrlDoesNotFollowRedirect) {
+class MisbehavingBlobBrowserTest
+    : public BlobUrlBrowserTest,
+      public testing::WithParamInterface<BlobMisbehavior> {};
+
+// The registered Blob can be renderer-implemented, but cannot supply arbitrary
+// URLLoaderClient messages or unchecked response metadata to a navigation.
+IN_PROC_BROWSER_TEST_P(MisbehavingBlobBrowserTest, NavigationFails) {
   GURL url = embedded_test_server()->GetURL("a.test", "/title1.html");
   url::Origin origin = url::Origin::Create(url);
   ASSERT_TRUE(NavigateToURL(shell(), url));
@@ -535,8 +449,7 @@ IN_PROC_BROWSER_TEST_F(BlobUrlBrowserTest,
   RenderFrameHostImpl* rfh = static_cast<RenderFrameHostImpl*>(
       shell()->web_contents()->GetPrimaryMainFrame());
 
-  const GURL redirect_target("data:text/html,redirected");
-  RedirectingBlob blob(redirect_target);
+  MisbehavingBlob blob(GetParam());
 
   const GURL blob_url("blob:" + origin.Serialize() +
                       "/33221100-0000-0000-0000-000000000000");
@@ -551,39 +464,15 @@ IN_PROC_BROWSER_TEST_F(BlobUrlBrowserTest,
   NavigationHandleObserver observer(shell()->web_contents(), blob_url);
   EXPECT_FALSE(NavigateToURL(shell(), blob_url));
   EXPECT_TRUE(observer.is_error());
-  EXPECT_EQ(net::ERR_UNSAFE_REDIRECT, observer.net_error_code());
-  EXPECT_NE(redirect_target, shell()->web_contents()->GetLastCommittedURL());
+  EXPECT_EQ(net::ERR_FAILED, observer.net_error_code());
 }
 
-// A blob URL navigation should ignore Early Hints.
-IN_PROC_BROWSER_TEST_F(BlobUrlBrowserTest,
-                       NavigationToBlobUrlIgnoresEarlyHints) {
-  GURL url = embedded_test_server()->GetURL("a.test", "/title1.html");
-  url::Origin origin = url::Origin::Create(url);
-  EXPECT_TRUE(NavigateToURL(shell(), url));
-
-  RenderFrameHostImpl* rfh = static_cast<RenderFrameHostImpl*>(
-      shell()->web_contents()->GetPrimaryMainFrame());
-
-  const GURL preload_target =
-      embedded_test_server()->GetURL("a.test", "/title2.html");
-  EarlyHintsBlob blob(preload_target);
-
-  const GURL blob_url("blob:" + origin.Serialize() +
-                      "/33221100-0000-0000-0000-000000000001");
-  static_cast<StoragePartitionImpl*>(rfh->GetStoragePartition())
-      ->GetBlobUrlRegistry()
-      ->AddUrlMapping(blob_url, blob.BindNewPipeAndPassRemote(),
-                      blink::StorageKey::CreateFirstParty(origin), origin,
-                      rfh->GetProcess()->GetDeprecatedID());
-
-  EXPECT_TRUE(NavigateToURL(shell(), blob_url));
-  RenderFrameHostImpl* new_rfh = static_cast<RenderFrameHostImpl*>(
-      shell()->web_contents()->GetPrimaryMainFrame());
-  EXPECT_EQ(new_rfh->early_hints_manager(), nullptr);
-  EXPECT_EQ("sample_blob_content",
-            EvalJs(shell()->web_contents(), "document.body.innerText"));
-}
+INSTANTIATE_TEST_SUITE_P(All,
+                         MisbehavingBlobBrowserTest,
+                         testing::Values(BlobMisbehavior::kInvalidContentType,
+                                         BlobMisbehavior::kIncorrectSize,
+                                         BlobMisbehavior::kCompleteBeforeSize,
+                                         BlobMisbehavior::kDisconnectReader));
 
 IN_PROC_BROWSER_TEST_F(BlobUrlBrowserTest,
                        TestUseCounterForCrossPartitionSameOriginBlobURLFetch) {

@@ -689,8 +689,7 @@ TEST_F(BlobStorageContextMojoTest, WriteSingleFileBlobNoFileSize) {
 
   std::unique_ptr<BlobDataBuilder> builder =
       std::make_unique<BlobDataBuilder>("1234");
-  builder->AppendFile(copy_from_file, 0, blink::BlobUtils::kUnknownSize,
-                      base::Time());
+  builder->AppendFile(copy_from_file, 0, std::nullopt, base::Time());
   std::unique_ptr<BlobDataHandle> blob_handle =
       context_->AddFinishedBlob(std::move(builder));
 
@@ -761,8 +760,7 @@ TEST_F(BlobStorageContextMojoTest, WriteSingleFileBlobUnexpectedSize) {
 
   std::unique_ptr<BlobDataBuilder> builder =
       std::make_unique<BlobDataBuilder>("1234");
-  builder->AppendFile(copy_from_file, 0, blink::BlobUtils::kUnknownSize,
-                      base::Time());
+  builder->AppendFile(copy_from_file, 0, std::nullopt, base::Time());
   std::unique_ptr<BlobDataHandle> blob_handle =
       context_->AddFinishedBlob(std::move(builder));
 

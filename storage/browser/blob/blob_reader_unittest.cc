@@ -850,9 +850,8 @@ TEST_F(BlobReaderTest, ReadableDataHandleRange) {
   UNSAFE_TODO(EXPECT_EQ(0, memcmp(buffer->data(), "st ", kReadLength)));
 }
 
-TEST_F(BlobReaderTest, FileSomeAsyncSegmentedOffsetsUnknownSizes) {
+TEST_F(BlobReaderTest, FileSomeAsyncSegmentedOffsets) {
   // This tests includes:
-  // * Unknown file sizes (item length of uint64_t::max) for every other item.
   // * Offsets for every 3rd file item.
   // * Non-async reader for every 4th file item.
   auto b = std::make_unique<BlobDataBuilder>("uuid");

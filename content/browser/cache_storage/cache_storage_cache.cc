@@ -2034,9 +2034,9 @@ void CacheStorageCache::PutDidCreateEntry(
   int64_t side_data_padding = 0;
   if (ShouldPadResourceSize(*put_context->response) &&
       (put_context->side_data_blob || put_context->side_data_buffer)) {
-    const uint64_t side_data_size = put_context->side_data_blob
-                                        ? put_context->side_data_blob_size
-                                        : put_context->side_data_buffer->size();
+    const uint64_t side_data_size =
+        put_context->side_data_blob ? put_context->side_data_blob_size.value()
+                                    : put_context->side_data_buffer->size();
     side_data_padding = CalculateSideDataPadding(
         bucket_locator_, response_metadata, side_data_size);
   }
@@ -2100,7 +2100,7 @@ void CacheStorageCache::PutWriteBlobToCache(
   mojo::PendingRemote<blink::mojom::Blob> blob;
   mojo::PendingRemote<blink::mojom::Blob> side_data_blob;
   std::optional<mojo_base::BigBuffer> side_data_buffer;
-  int64_t blob_size = 0;
+  std::optional<uint64_t> blob_size;
 
   switch (disk_cache_body_index) {
     case INDEX_RESPONSE_BODY: {

@@ -177,7 +177,11 @@ File* File::CreateForFileSystemFile(ExecutionContext& context,
 
   scoped_refptr<BlobDataHandle> handle;
   CoreInitializer::GetInstance().GetFileSystemManager(&context).RegisterBlob(
-      content_type, url, metadata.length, metadata.modification_time, &handle);
+      content_type, url,
+      metadata.length < 0
+          ? std::nullopt
+          : std::make_optional(static_cast<uint64_t>(metadata.length)),
+      metadata.modification_time, &handle);
 
   return MakeGarbageCollected<File>(url, metadata, user_visibility, handle);
 }
@@ -251,9 +255,10 @@ File::File(const KURL& file_system_url,
       name_(DecodeUrlEscapeSequences(file_system_url.LastPathComponent(),
                                      DecodeUrlMode::kUtf8OrIsomorphic)),
       file_system_url_(file_system_url),
-      snapshot_size_(metadata.length),
       snapshot_modification_time_(metadata.modification_time) {
-  DCHECK_GE(metadata.length, 0);
+  if (metadata.length >= 0) {
+    snapshot_size_ = metadata.length;
+  }
 }
 
 File::File(const File& other)

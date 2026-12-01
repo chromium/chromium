@@ -6,6 +6,7 @@
 
 #include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -13,7 +14,7 @@
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
-#include "base/memory/safety_checks.h"
+#include "base/functional/callback_helpers.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -22,23 +23,65 @@
 #include "storage/browser/blob/blob_data_handle.h"
 #include "storage/browser/blob/blob_data_item.h"
 #include "storage/browser/blob/blob_data_snapshot.h"
-#include "storage/browser/blob/blob_url_loader.h"
 #include "storage/browser/blob/mojo_blob_reader.h"
+#include "storage/browser/file_system/file_stream_reader.h"
+#include "storage/browser/file_system/file_system_context.h"
 
 namespace storage {
 namespace {
 
+void GetFileSystemBlobMetadata(
+    const BlobDataItem& item,
+    const std::string& content_type,
+    blink::mojom::Blob::GetMetadataCallback callback) {
+  std::unique_ptr<FileStreamReader> reader =
+      item.file_system_context()->CreateFileStreamReader(
+          item.filesystem_url(), 0, std::numeric_limits<int64_t>::max(),
+          item.expected_modification_time(), item.file_access());
+  if (!reader) {
+    std::move(callback).Run(nullptr);
+    return;
+  }
+
+  FileStreamReader* reader_ptr = reader.get();
+  // Keep the reader alive until the size lookup completes.
+  auto callbacks = base::SplitOnceCallback(base::BindOnce(
+      [](std::unique_ptr<FileStreamReader> reader,
+         blink::mojom::Blob::GetMetadataCallback callback,
+         const std::string& content_type, base::Time modification_time,
+         base::expected<int64_t, net::Error> size) {
+        std::move(callback).Run(
+            size.has_value() ? blink::mojom::BlobMetadata::New(
+                                   static_cast<uint64_t>(size.value()),
+                                   modification_time.is_null()
+                                       ? std::nullopt
+                                       : std::make_optional(modification_time),
+                                   content_type)
+                             : nullptr);
+      },
+      std::move(reader), std::move(callback), content_type,
+      item.expected_modification_time()));
+  const int64_t result = reader_ptr->GetLength(std::move(callbacks.first));
+  if (result >= 0) {
+    std::move(callbacks.second).Run(result);
+  } else if (result != net::ERR_IO_PENDING) {
+    std::move(callbacks.second).Run(base::unexpected(net::ERR_FAILED));
+  }
+}
+
 class ReaderDelegate : public MojoBlobReader::Delegate {
  public:
-  ReaderDelegate(mojo::PendingRemote<blink::mojom::BlobReaderClient> client)
+  explicit ReaderDelegate(
+      mojo::PendingRemote<blink::mojom::BlobReaderClient> client)
       : client_(std::move(client)) {}
 
   ReaderDelegate(const ReaderDelegate&) = delete;
   ReaderDelegate& operator=(const ReaderDelegate&) = delete;
 
   void DidCalculateSize(uint64_t total_size, uint64_t content_size) override {
-    if (client_)
+    if (client_) {
       client_->OnCalculatedSize(total_size, content_size);
+    }
   }
 
   void OnComplete(net::Error result, uint64_t total_written_bytes) override {
@@ -127,24 +170,9 @@ void BlobImpl::ReadAll(
                          std::move(handle));
 }
 
-void BlobImpl::Load(
-    mojo::PendingReceiver<network::mojom::URLLoader> loader,
-    const std::string& method,
-    const net::HttpRequestHeaders& headers,
-    mojo::PendingRemote<network::mojom::URLLoaderClient> client) {
-  // This function is known to be heap allocation heavy and performance
-  // critical. Extra memory safety checks can introduce regression
-  // (https://crbug.com/414710225) and these are disabled here.
-  base::ScopedSafetyChecksExclusion scoped_unsafe;
-
-  BlobURLLoader::CreateAndStart(std::move(loader), method, headers,
-                                std::move(client),
-                                std::make_unique<BlobDataHandle>(*handle_));
-}
-
-void BlobImpl::CaptureSnapshot(CaptureSnapshotCallback callback) {
+void BlobImpl::GetMetadata(GetMetadataCallback callback) {
   handle_->RunOnConstructionComplete(base::BindOnce(
-      [](base::WeakPtr<BlobImpl> blob_impl, CaptureSnapshotCallback callback,
+      [](base::WeakPtr<BlobImpl> blob_impl, GetMetadataCallback callback,
          BlobStatus status) {
         if (!blob_impl) {
           // No need to call callback, since blob_impl is only destroyed if the
@@ -156,7 +184,7 @@ void BlobImpl::CaptureSnapshot(CaptureSnapshotCallback callback) {
 
         if (status != BlobStatus::DONE) {
           DCHECK(BlobStatusIsError(status));
-          std::move(callback).Run(0, std::nullopt);
+          std::move(callback).Run(nullptr);
           return;
         }
 
@@ -165,50 +193,56 @@ void BlobImpl::CaptureSnapshot(CaptureSnapshotCallback callback) {
         // time.
         const auto& items = snapshot->items();
         if (items.size() != 1) {
-          std::move(callback).Run(handle->size(), std::nullopt);
+          std::move(callback).Run(blink::mojom::BlobMetadata::New(
+              handle->size().value(), std::nullopt, handle->content_type()));
           return;
         }
 
         const auto& item = items[0];
+        // Some file system files (namely: ARC documents) can have an unknown
+        // size.
+        if (item->type() == BlobDataItem::Type::kFileFilesystem &&
+            !handle->size()) {
+          GetFileSystemBlobMetadata(*item, handle->content_type(),
+                                    std::move(callback));
+          return;
+        }
         if (item->type() != BlobDataItem::Type::kFile) {
-          std::move(callback).Run(handle->size(), std::nullopt);
+          std::move(callback).Run(blink::mojom::BlobMetadata::New(
+              handle->size().value(), std::nullopt, handle->content_type()));
           return;
         }
 
         base::Time modification_time = item->expected_modification_time();
-        if (!modification_time.is_null() &&
-            handle->size() != BlobDataHandle::kUnknownSize) {
-          std::move(callback).Run(handle->size(), modification_time);
+        if (!modification_time.is_null() && handle->size()) {
+          std::move(callback).Run(blink::mojom::BlobMetadata::New(
+              *handle->size(), modification_time, handle->content_type()));
           return;
         }
 
-        struct SizeAndTime {
-          uint64_t size;
-          std::optional<base::Time> time;
-        };
         base::ThreadPool::PostTaskAndReplyWithResult(
             FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
             base::BindOnce(
-                [](const base::FilePath& path, base::Time modification_time) {
+                [](const base::FilePath& path, std::optional<uint64_t> size,
+                   base::Time modification_time,
+                   const std::string& content_type)
+                    -> blink::mojom::BlobMetadataPtr {
                   base::File::Info info;
                   if (!base::GetFileInfo(path, &info)) {
-                    return SizeAndTime{0, std::nullopt};
+                    return nullptr;
                   }
                   // TODO(crbug.com/587861740): The modification time and the
                   // size may describe different versions of the file. Is that a
                   // problem?
-                  return SizeAndTime{static_cast<uint64_t>(info.size),
-                                     modification_time.is_null()
-                                         ? info.last_modified
-                                         : modification_time};
+                  return blink::mojom::BlobMetadata::New(
+                      size.value_or(static_cast<uint64_t>(info.size)),
+                      modification_time.is_null() ? info.last_modified
+                                                  : modification_time,
+                      content_type);
                 },
-                item->path(), modification_time),
-            base::BindOnce(
-                [](CaptureSnapshotCallback callback,
-                   const SizeAndTime& result) {
-                  std::move(callback).Run(result.size, result.time);
-                },
-                std::move(callback)));
+                item->path(), handle->size(), modification_time,
+                handle->content_type()),
+            std::move(callback));
       },
       weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }

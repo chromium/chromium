@@ -29,7 +29,7 @@ namespace storage {
 BlobDataHandle::BlobDataHandleShared::BlobDataHandleShared(
     const std::string& uuid,
     const std::string& content_type,
-    uint64_t size,
+    std::optional<uint64_t> size,
     BlobStorageContext* context)
     : uuid_(uuid),
       content_type_(content_type),
@@ -49,7 +49,7 @@ BlobDataHandle::BlobDataHandleShared::~BlobDataHandleShared() {
 
 BlobDataHandle::BlobDataHandle(const std::string& uuid,
                                const std::string& content_type,
-                               uint64_t size,
+                               std::optional<uint64_t> size,
                                BlobStorageContext* context,
                                base::SequencedTaskRunner* io_task_runner)
     : io_task_runner_(io_task_runner),
@@ -123,7 +123,7 @@ const std::string& BlobDataHandle::content_type() const {
   return shared_->content_type_;
 }
 
-uint64_t BlobDataHandle::size() const {
+std::optional<uint64_t> BlobDataHandle::size() const {
   return shared_->size_;
 }
 

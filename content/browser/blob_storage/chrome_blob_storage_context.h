@@ -9,8 +9,10 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
+#include "base/byte_size.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ref_counted.h"
@@ -92,7 +94,7 @@ class CONTENT_EXPORT ChromeBlobStorageContext
       const storage::FileSystemURL& url,
       const std::string& blob_uuid,
       const std::string& content_type,
-      const uint64_t file_size,
+      std::optional<base::ByteSize> file_size,
       const base::Time& file_modification_time,
       file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback
           file_access);
@@ -105,7 +107,7 @@ class CONTENT_EXPORT ChromeBlobStorageContext
       const storage::FileSystemURL& url,
       const std::string& blob_uuid,
       const std::string& content_type,
-      const uint64_t file_size,
+      std::optional<base::ByteSize> file_size,
       const base::Time& file_modification_time);
 
   // Returns a SharedURLLoaderFactory capable of creating URLLoaders for exactly

@@ -62,17 +62,20 @@ class MockBlob : public FakeBlob {
         std::make_unique<MockBlob>(uuid_, modified_time_), std::move(receiver));
   }
 
-  void CaptureSnapshot(CaptureSnapshotCallback callback) override {
-    std::move(callback).Run(
-        /*size=*/0, NullableTimeToOptionalTime(modified_time_));
+  void GetMetadata(GetMetadataCallback callback) override {
+    std::move(callback).Run(mojom::blink::BlobMetadata::New(
+        /*length=*/0, NullableTimeToOptionalTime(modified_time_), ""));
   }
 
  private:
   base::Time modified_time_;
 };
 
-using MockRegisterBlobCallback = base::OnceCallback<
-    void(const String&, const KURL&, uint64_t, std::optional<base::Time>)>;
+using MockRegisterBlobCallback =
+    base::OnceCallback<void(const String&,
+                            const KURL&,
+                            std::optional<uint64_t>,
+                            std::optional<base::Time>)>;
 class MockFileSystemManager : public mojom::blink::FileSystemManager {
  public:
   explicit MockFileSystemManager(
@@ -142,7 +145,7 @@ class MockFileSystemManager : public mojom::blink::FileSystemManager {
                        GetPlatformPathCallback callback) override {}
   void RegisterBlob(const String& content_type,
                     const KURL& url,
-                    uint64_t length,
+                    std::optional<uint64_t> length,
                     std::optional<base::Time> expected_modification_time,
                     RegisterBlobCallback callback) override {
     std::move(mock_register_blob_callback_)
@@ -472,9 +475,10 @@ TEST(FileTest, createForFileSystem) {
   MockFileSystemManager manager(
       document.GetFrame()->GetBrowserInterfaceBroker());
   manager.SetMockRegisterBlobCallback(base::BindLambdaForTesting(
-      [&](const String& content_type, const KURL& url, uint64_t length,
+      [&](const String& content_type, const KURL& url,
+          std::optional<uint64_t> length,
           std::optional<base::Time> expected_modification_time) {
-        EXPECT_EQ(metadata.length, static_cast<int64_t>(length));
+        EXPECT_EQ(static_cast<uint64_t>(metadata.length), length);
         EXPECT_EQ("", content_type);
         EXPECT_EQ(url, filesystem_url);
         run_loop.Quit();

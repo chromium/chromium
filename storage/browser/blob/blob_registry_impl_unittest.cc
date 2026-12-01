@@ -565,9 +565,8 @@ TEST_F(BlobRegistryImplTest, Register_SingleUnknownSizeFile) {
   const base::FilePath path(FILE_PATH_LITERAL("foobar"));
 
   std::vector<blink::mojom::DataElementPtr> elements;
-  elements.push_back(
-      blink::mojom::DataElement::NewFile(blink::mojom::DataElementFile::New(
-          path, 0, std::numeric_limits<uint64_t>::max(), std::nullopt)));
+  elements.push_back(blink::mojom::DataElement::NewFile(
+      blink::mojom::DataElementFile::New(path, 0, std::nullopt, std::nullopt)));
 
   mojo::PendingRemote<blink::mojom::Blob> blob;
   EXPECT_TRUE(Register(blob.InitWithNewPipeAndPassReceiver(), id, "",
@@ -579,7 +578,7 @@ TEST_F(BlobRegistryImplTest, Register_SingleUnknownSizeFile) {
 
   EXPECT_FALSE(handle->IsBroken());
   EXPECT_EQ(BlobStatus::DONE, handle->GetBlobStatus());
-  EXPECT_EQ(std::numeric_limits<uint64_t>::max(), handle->size());
+  EXPECT_EQ(std::nullopt, handle->size());
 }
 
 TEST_F(BlobRegistryImplTest, Register_UnknownSizeFileWithOtherElements) {
@@ -589,9 +588,8 @@ TEST_F(BlobRegistryImplTest, Register_UnknownSizeFileWithOtherElements) {
   const std::string kData = "hello world";
 
   std::vector<blink::mojom::DataElementPtr> elements;
-  elements.push_back(
-      blink::mojom::DataElement::NewFile(blink::mojom::DataElementFile::New(
-          path, 0, std::numeric_limits<uint64_t>::max(), std::nullopt)));
+  elements.push_back(blink::mojom::DataElement::NewFile(
+      blink::mojom::DataElementFile::New(path, 0, std::nullopt, std::nullopt)));
   elements.push_back(
       blink::mojom::DataElement::NewBytes(blink::mojom::DataElementBytes::New(
           kData.size(), std::vector<uint8_t>(kData.begin(), kData.end()),
@@ -613,7 +611,7 @@ TEST_F(BlobRegistryImplTest, Register_UnknownSizeFileWithNonZeroOffset) {
   std::vector<blink::mojom::DataElementPtr> elements;
   elements.push_back(
       blink::mojom::DataElement::NewFile(blink::mojom::DataElementFile::New(
-          path, 10, std::numeric_limits<uint64_t>::max(), std::nullopt)));
+          path, 10, std::nullopt, std::nullopt)));
 
   std::string id;
   mojo::PendingRemote<blink::mojom::Blob> blob;
@@ -890,7 +888,7 @@ TEST_F(BlobRegistryImplTest, Register_ValidBytesAsFile) {
     } else {
       EXPECT_EQ(remaining_size, item->length());
     }
-    remaining_size -= item->length();
+    remaining_size -= item->length().value();
   }
   EXPECT_EQ(0u, remaining_size);
   EXPECT_EQ(0u, BlobsUnderConstruction());

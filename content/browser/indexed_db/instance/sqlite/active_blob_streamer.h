@@ -67,12 +67,7 @@ class CONTENT_EXPORT ActiveBlobStreamer : public BlobEndpoint {
   void ReadAll(
       mojo::ScopedDataPipeProducerHandle handle,
       mojo::PendingRemote<blink::mojom::BlobReaderClient> client) override;
-  void Load(
-      mojo::PendingReceiver<network::mojom::URLLoader> loader,
-      const std::string& method,
-      const net::HttpRequestHeaders& headers,
-      mojo::PendingRemote<network::mojom::URLLoaderClient> client) override;
-  void CaptureSnapshot(CaptureSnapshotCallback callback) override;
+  void GetMetadata(GetMetadataCallback callback) override;
   void GetInternalUUID(GetInternalUUIDCallback callback) override;
 
   // network::mojom::DataPipeGetter:

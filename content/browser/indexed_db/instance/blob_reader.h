@@ -29,8 +29,8 @@ class FileStreamReaderToDataPipe;
 // * For the most common case, i.e. reading a blob with blink::mojom::ReadAll(),
 //   this class reads from disk and pipes bytes directly to the renderer.
 // * In cases where the blob registry needs to read bytes, such as for copying
-//   to a local file or to serve data for blob:// URLs, this class reads from
-//   disk and returns the bytes via `BlobDataItemReader`.
+//   to a local file, this class reads from disk and returns the bytes via
+//   `BlobDataItemReader`.
 class CONTENT_EXPORT BlobReader : public BlobEndpoint {
  public:
   BlobReader(const IndexedDBExternalObject& blob_info,
@@ -57,12 +57,7 @@ class CONTENT_EXPORT BlobReader : public BlobEndpoint {
   void ReadAll(
       mojo::ScopedDataPipeProducerHandle handle,
       mojo::PendingRemote<blink::mojom::BlobReaderClient> client) override;
-  void Load(
-      mojo::PendingReceiver<network::mojom::URLLoader> loader,
-      const std::string& method,
-      const net::HttpRequestHeaders& headers,
-      mojo::PendingRemote<network::mojom::URLLoaderClient> client) override;
-  void CaptureSnapshot(CaptureSnapshotCallback callback) override;
+  void GetMetadata(GetMetadataCallback callback) override;
   void GetInternalUUID(GetInternalUUIDCallback callback) override;
 
   // network::mojom::DataPipeGetter:

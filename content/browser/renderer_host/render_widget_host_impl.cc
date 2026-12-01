@@ -3277,6 +3277,13 @@ void RenderWidgetHostImpl::StartDragging(
     const gfx::Vector2d& cursor_offset_in_dip,
     const gfx::Rect& drag_obj_rect_in_dip,
     blink::mojom::DragEventSourceInfoPtr event_info) {
+  for (const blink::mojom::DragItemPtr& item : drag_data->items) {
+    if (item->is_file_system_file() && item->get_file_system_file()->size < 0) {
+      mojo::ReportBadMessage("Invalid filesystem file size in drag data");
+      return;
+    }
+  }
+
   DropData drop_data = DragDataToDropData(*drag_data);
   DropData filtered_data(drop_data);
   RenderProcessHost* process = GetProcess();

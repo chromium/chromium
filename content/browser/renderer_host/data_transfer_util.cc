@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/byte_size.h"
 #include "base/check.h"
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
@@ -172,14 +173,18 @@ FileSystemFileInfosToDragItemFileSystemFilePtr(
     item->serialized_blob = blink::mojom::SerializedBlob::New(
         uuid, content_type, item->size, std::move(blob_remote));
 
+    std::optional<base::ByteSize> file_size;
+    if (item->size >= 0) {
+      file_size = base::ByteSize(static_cast<uint64_t>(item->size));
+    }
+
     GetIOThreadTaskRunner({})->PostTask(
         FROM_HERE,
         base::BindOnce(
             &ChromeBlobStorageContext::CreateFileSystemBlob, context,
             base::WrapRefCounted(file_system_access_manager->context()),
             std::move(blob_receiver), std::move(file_system_url),
-            std::move(uuid), std::move(content_type), item->size,
-            base::Time()));
+            std::move(uuid), std::move(content_type), file_size, base::Time()));
 
     result.push_back(std::move(item));
   }

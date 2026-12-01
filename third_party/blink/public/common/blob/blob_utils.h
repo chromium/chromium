@@ -6,7 +6,9 @@
 #define THIRD_PARTY_BLINK_PUBLIC_COMMON_BLOB_BLOB_UTILS_H_
 
 #include <stdint.h>
+
 #include <limits>
+#include <optional>
 
 #include "third_party/blink/public/common/common_export.h"
 
@@ -16,7 +18,7 @@ class BlobUtils {
  public:
   // Get the preferred capacity a mojo::DataPipe being used to read a blob.
   static uint32_t BLINK_COMMON_EXPORT
-  GetDataPipeCapacity(uint64_t target_blob_size);
+  GetDataPipeCapacity(std::optional<uint64_t> target_blob_size);
 
   // Get the preferred chunk size to use when reading a blob to copy
   // into a mojo::DataPipe.

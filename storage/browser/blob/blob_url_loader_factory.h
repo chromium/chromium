@@ -19,10 +19,12 @@ class BlobUrlRegistry;
 
 // URLLoaderFactory that can create loaders for exactly one url, loading the
 // blob that was passed to its constructor. This factory keeps the blob alive.
-// Self destroys when no more bindings exist.
+// Self destroys when no more bindings exist. This object is created and
+// operates on a threadpool sequence.
 class COMPONENT_EXPORT(STORAGE_BROWSER) BlobURLLoaderFactory
     : public network::mojom::URLLoaderFactory {
  public:
+  // This may be called on any sequence.
   static void Create(
       mojo::PendingRemote<blink::mojom::Blob> blob,
       const GURL& blob_url,
@@ -31,6 +33,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobURLLoaderFactory
   // Creates a factory for a BlobURLToken. The token is used to look up the blob
   // and blob URL in the (browser side) BlobStorageRegistry, to ensure you can't
   // use a blob URL to load the contents of an unrelated blob.
+  // This must be called on the sequence where `url_registry` operates.
   static void Create(
       mojo::PendingRemote<blink::mojom::BlobURLToken> token,
       base::WeakPtr<BlobUrlRegistry> url_registry,

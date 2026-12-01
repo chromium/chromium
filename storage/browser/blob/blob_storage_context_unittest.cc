@@ -487,6 +487,40 @@ TEST_F(BlobStorageContextTest, AddFinishedBlob_LargeOffset) {
   base::RunLoop().RunUntilIdle();
 }
 
+// ARC documents can have an unknown size.
+TEST_F(BlobStorageContextTest, SliceUnknownSizeFileSystemBlob) {
+  std::unique_ptr<BlobDataBuilder> builder =
+      std::make_unique<BlobDataBuilder>("unknown-filesystem");
+  builder->AppendFileSystemFile(FileSystemURL(), 0, std::nullopt, base::Time(),
+                                file_system_context_);
+  std::unique_ptr<BlobDataHandle> handle =
+      context_->AddFinishedBlob(std::move(builder));
+  ASSERT_FALSE(handle->IsBroken());
+
+  std::unique_ptr<BlobDataBuilder> slice_builder =
+      std::make_unique<BlobDataBuilder>("slice");
+  slice_builder->AppendBlob(handle->uuid(), 2, 4, context_->registry());
+  std::unique_ptr<BlobDataHandle> slice =
+      context_->AddFinishedBlob(std::move(slice_builder));
+  ASSERT_FALSE(slice->IsBroken());
+  std::unique_ptr<BlobDataSnapshot> snapshot = slice->CreateSnapshot();
+  ASSERT_EQ(1u, snapshot->items().size());
+  const BlobDataItem& item = *snapshot->items()[0];
+  EXPECT_EQ(BlobDataItem::Type::kFileFilesystem, item.type());
+  EXPECT_EQ(2u, item.offset());
+  EXPECT_EQ(4u, item.length());
+  EXPECT_EQ(file_system_context_.get(), item.file_system_context());
+
+  constexpr uint64_t kMaxFileSize = std::numeric_limits<int64_t>::max();
+  slice_builder = std::make_unique<BlobDataBuilder>("oversized-slice");
+  slice_builder->AppendBlob(handle->uuid(), 0, kMaxFileSize + 1,
+                            context_->registry());
+  slice = context_->AddFinishedBlob(std::move(slice_builder));
+  EXPECT_TRUE(slice->IsBroken());
+  EXPECT_EQ(BlobStatus::ERR_INVALID_CONSTRUCTION_ARGUMENTS,
+            slice->GetBlobStatus());
+}
+
 TEST_F(BlobStorageContextTest, BuildFutureFileOnlyBlob) {
   const std::string kId1("id1");
   context_ = std::make_unique<BlobStorageContext>(

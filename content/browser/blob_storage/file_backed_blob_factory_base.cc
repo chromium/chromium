@@ -70,7 +70,7 @@ void ContinueRegisterBlob(
   }
 
   auto builder = std::make_unique<storage::BlobDataBuilder>(uuid);
-  if (file->length > 0) {
+  if (!file->length || *file->length > 0) {
     builder->AppendFile(file->path, file->offset, file->length,
                         file->expected_modification_time.value_or(base::Time()),
                         file_access);
@@ -98,6 +98,16 @@ void FileBackedBlobFactoryBase::RegisterBlob(
     blink::mojom::DataElementFilePtr file,
     RegisterBlobCallback finish_callback) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+
+  if (!file->length && file->expected_modification_time) {
+    GetBadMessageCallback().Run(
+        "File modification time requires a known length");
+    return;
+  }
+  if (!file->length && file->offset != 0) {
+    GetBadMessageCallback().Run("Unknown file length requires a zero offset");
+    return;
+  }
 
   const bool security_check_success =
       ChildProcessSecurityPolicyImpl::GetInstance()->CanReadFile(process_id_,

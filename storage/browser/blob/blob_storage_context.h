@@ -132,7 +132,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobStorageContext
   // occured).
   // The returned BlobDataHandle (as well as any handles returned by
   // GetBlobDataFromUUID before BuildPreregisteredBlob is called) will always
-  // have kUnknownSize for its size. A BlobDataHandle with the correct size is
+  // have an unknown size. A BlobDataHandle with the correct size is
   // later returned by BuildPreregisteredBlob.
   std::unique_ptr<BlobDataHandle> AddFutureBlob(
       const std::string& uuid,

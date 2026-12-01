@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <string>
 
@@ -76,7 +77,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataItem
   static scoped_refptr<BlobDataItem> CreateFile(
       base::FilePath path,
       uint64_t offset,
-      uint64_t length,
+      std::optional<uint64_t> length,
       base::Time expected_modification_time = base::Time(),
       scoped_refptr<ShareableFileReference> file_ref = nullptr,
       file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback
@@ -87,7 +88,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataItem
   static scoped_refptr<BlobDataItem> CreateFileFilesystem(
       const FileSystemURL& url,
       uint64_t offset,
-      uint64_t length,
+      std::optional<uint64_t> length,
       base::Time expected_modification_time,
       scoped_refptr<FileSystemContext> file_system_context,
       file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback
@@ -101,7 +102,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataItem
 
   Type type() const { return type_; }
   uint64_t offset() const { return offset_; }
-  uint64_t length() const { return length_; }
+  std::optional<uint64_t> length() const { return length_; }
 
   base::span<const uint8_t> bytes() const {
     DCHECK_EQ(type_, Type::kBytes);
@@ -153,7 +154,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataItem
   friend COMPONENT_EXPORT(STORAGE_BROWSER) void PrintTo(const BlobDataItem& x,
                                                         ::std::ostream* os);
 
-  BlobDataItem(Type type, uint64_t offset, uint64_t length);
+  BlobDataItem(Type type, uint64_t offset, std::optional<uint64_t> length);
   virtual ~BlobDataItem();
 
   base::span<uint8_t> mutable_bytes() {
@@ -181,7 +182,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataItem
 
   Type type_;
   uint64_t offset_;
-  uint64_t length_;
+  std::optional<uint64_t> length_;
 
   std::vector<uint8_t> bytes_;    // For Type::kBytes.
   base::FilePath path_;           // For Type::kFile.

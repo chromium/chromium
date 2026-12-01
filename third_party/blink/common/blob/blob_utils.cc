@@ -40,12 +40,15 @@ constexpr base::FeatureParam<int> kBlobDataPipeChunkSize{
 }  // namespace
 
 // static
-uint32_t BlobUtils::GetDataPipeCapacity(uint64_t target_blob_size) {
-  static_assert(kUnknownSize > kBlobDefaultDataPipeCapacity,
-                "The unknown size constant must be greater than our capacity.");
+uint32_t BlobUtils::GetDataPipeCapacity(
+    std::optional<uint64_t> target_blob_size) {
+  const uint32_t max_capacity =
+      base::saturated_cast<uint32_t>(kBlobDataPipeCapacity.Get());
   uint32_t result =
-      std::min(base::saturated_cast<uint32_t>(target_blob_size),
-               base::saturated_cast<uint32_t>(kBlobDataPipeCapacity.Get()));
+      target_blob_size
+          ? std::min(base::saturated_cast<uint32_t>(*target_blob_size),
+                     max_capacity)
+          : max_capacity;
   return std::max(result,
                   base::saturated_cast<uint32_t>(kBlobMinDataPipeCapacity));
 }

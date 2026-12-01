@@ -139,34 +139,36 @@ class BlobBuilderFromStreamTestWithDelayedLimits
         EXPECT_EQ(0u, next_file_offset)
             << "Bytes item after file items is invalid";
 
-        EXPECT_LE(item->length(), kTestBlobStorageMaxBlobMemorySize);
-        ASSERT_LE(next_memory_offset + item->length(), in_memory_data.size());
+        EXPECT_LE(item->length().value(), kTestBlobStorageMaxBlobMemorySize);
+        ASSERT_LE(next_memory_offset + item->length().value(),
+                  in_memory_data.size());
 
-        EXPECT_TRUE(std::equal(
-            in_memory_data.begin() + next_memory_offset,
-            in_memory_data.begin() + next_memory_offset + item->length(),
-            item->bytes().begin(), item->bytes().end()));
+        EXPECT_TRUE(std::equal(in_memory_data.begin() + next_memory_offset,
+                               in_memory_data.begin() + next_memory_offset +
+                                   item->length().value(),
+                               item->bytes().begin(), item->bytes().end()));
 
-        next_memory_offset += item->length();
+        next_memory_offset += item->length().value();
       } else if (item->type() == BlobDataItem::Type::kFile) {
         EXPECT_EQ(next_memory_offset, in_memory_data.size())
             << "File item before all in memory data was found";
 
-        EXPECT_LE(item->length(), kTestBlobStorageMaxFileSizeBytes);
-        ASSERT_LE(next_file_offset + item->length(), on_disk_data.size());
+        EXPECT_LE(item->length().value(), kTestBlobStorageMaxFileSizeBytes);
+        ASSERT_LE(next_file_offset + item->length().value(),
+                  on_disk_data.size());
 
         std::string file_contents;
         EXPECT_TRUE(base::ReadFileToString(item->path(), &file_contents));
-        EXPECT_EQ(item->length(), file_contents.size());
+        EXPECT_EQ(item->length().value(), file_contents.size());
         auto file_bytes = base::as_byte_span(file_contents);
-        EXPECT_TRUE(
-            std::equal(on_disk_data.begin() + next_file_offset,
-                       on_disk_data.begin() + next_file_offset + item->length(),
-                       file_bytes.begin(), file_bytes.end()));
+        EXPECT_TRUE(std::equal(
+            on_disk_data.begin() + next_file_offset,
+            on_disk_data.begin() + next_file_offset + item->length().value(),
+            file_bytes.begin(), file_bytes.end()));
 
-        next_file_offset += item->length();
+        next_file_offset += item->length().value();
         if (next_file_offset < on_disk_data.size()) {
-          EXPECT_EQ(kTestBlobStorageMaxFileSizeBytes, item->length())
+          EXPECT_EQ(kTestBlobStorageMaxFileSizeBytes, item->length().value())
               << "All but the last file should be max sized";
         }
       } else {

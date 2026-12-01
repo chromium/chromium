@@ -59,14 +59,7 @@ void FakeBlob::ReadAll(
   }
 }
 
-void FakeBlob::Load(mojo::PendingReceiver<network::mojom::URLLoader>,
-                    const std::string& method,
-                    const net::HttpRequestHeaders&,
-                    mojo::PendingRemote<network::mojom::URLLoaderClient>) {
-  NOTREACHED();
-}
-
-void FakeBlob::CaptureSnapshot(CaptureSnapshotCallback) {
+void FakeBlob::GetMetadata(GetMetadataCallback) {
   NOTREACHED();
 }
 

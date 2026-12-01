@@ -6,8 +6,6 @@ module blink.mojom;
 
 import "mojo/public/mojom/base/time.mojom";
 import "services/network/public/mojom/data_pipe_getter.mojom";
-import "services/network/public/mojom/http_request_headers.mojom";
-import "services/network/public/mojom/url_loader.mojom";
 
 // Interface that can be implemented to be informed of certain information while
 // reading the data for a blob.
@@ -17,8 +15,7 @@ interface BlobReaderClient {
   //   |expected_content_size| is how many bytes should be sent over the data
   //      pipe, taking into account a range if the blob was read with ReadRange.
   // If an error occurs while reading the blob, this method might not get called.
-  OnCalculatedSize(uint64 total_size,
-                   uint64 expected_content_size);
+  OnCalculatedSize(uint64 total_size, uint64 expected_content_size);
 
   // Called when reading the blob finished (with success or failure). Status is
   // a net::Error indicating any potential error that might have occurred,
@@ -26,6 +23,12 @@ interface BlobReaderClient {
   // pipe, and can be used as a sanity check to make sure all bytes were
   // received.
   OnComplete(int32 status, uint64 data_length);
+};
+
+struct BlobMetadata {
+  uint64 length;
+  mojo_base.mojom.Time? modification_time;
+  string content_type;
 };
 
 // This interface provides access to a blob in the blob system.
@@ -49,18 +52,9 @@ interface Blob {
   ReadRange(uint64 offset, uint64 length, handle<data_pipe_producer> pipe,
             pending_remote<BlobReaderClient>? client);
 
-  // Provides a response to a request for a blob: URL to a URLLoaderClient.
-  // This takes into account optional Range request headers, but otherwise
-  // ignores the headers. Also verifies the |request_method| is a supported
-  // http request method for blob: URLs, and replies with an error if not.
-  Load(pending_receiver<network.mojom.URLLoader> loader,
-       string request_method,
-       network.mojom.HttpRequestHeaders headers,
-       pending_remote<network.mojom.URLLoaderClient> client);
-
-  // If this blob represents a single file on disk, this will capture the
-  // current snapshot state of that file.
-  [Sync] CaptureSnapshot() => (uint64 length, mojo_base.mojom.Time? modification_time);
+  // Returns the blob's length, MIME type and, for a single file on disk, its
+  // modification time. A null result indicates failure.
+  [Sync] GetMetadata() => (BlobMetadata? metadata);
 
   // This method is an implementation detail of the blob system. You should not
   // ever need to call it directly.

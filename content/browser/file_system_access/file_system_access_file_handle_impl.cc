@@ -4,6 +4,7 @@
 
 #include "content/browser/file_system_access/file_system_access_file_handle_impl.h"
 
+#include "base/byte_size.h"
 #include "base/files/file_error_or.h"
 #include "base/files/file_util.h"
 #include "base/files/safe_base_name.h"
@@ -614,13 +615,18 @@ void FileSystemAccessFileHandleImpl::DidResolveMimeTypeForBlob(
       blink::mojom::SerializedBlob::New(uuid, content_type, info.size,
                                         std::move(blob_remote)));
 
+  std::optional<base::ByteSize> file_size;
+  if (info.size >= 0) {
+    file_size = base::ByteSize(static_cast<uint64_t>(info.size));
+  }
+
   GetIOThreadTaskRunner({})->PostTask(
       FROM_HERE,
       base::BindOnce(
           &ChromeBlobStorageContext::CreateFileSystemBlobWithFileAccess,
           base::WrapRefCounted(manager()->blob_context()),
           base::WrapRefCounted(file_system_context()), std::move(blob_receiver),
-          url(), std::move(uuid), std::move(content_type), info.size,
+          url(), std::move(uuid), std::move(content_type), file_size,
           info.last_modified, CreateFileAccessCallback(context().url)));
 }
 

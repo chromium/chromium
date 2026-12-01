@@ -5,36 +5,38 @@
 #ifndef STORAGE_BROWSER_BLOB_BLOB_URL_LOADER_H_
 #define STORAGE_BROWSER_BLOB_BLOB_URL_LOADER_H_
 
-#include <memory>
+#include <cstdint>
+#include <optional>
 #include <string>
-#include <vector>
 
 #include "base/component_export.h"
+#include "base/memory/weak_ptr.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
-#include "services/network/public/cpp/resource_request.h"
+#include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "net/base/net_errors.h"
+#include "net/http/http_byte_range.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
-#include "storage/browser/blob/mojo_blob_reader.h"
+#include "third_party/blink/public/mojom/blob/blob.mojom.h"
+
+namespace network {
+struct ResourceRequest;
+}
 
 namespace storage {
-class BlobDataHandle;
-
-// This class handles a request for a blob:// url. It self-destructs (directly,
-// or after passing ownership to MojoBlobReader at the end of the Start
-// method) when it has finished responding.
-// Note: some of this code is duplicated from BlobURLRequestJob.
+// Handles a request for a blob: URL. Owned by its self-owned URLLoader
+// receiver, which closes when the read finishes or the client disconnects.
 class COMPONENT_EXPORT(STORAGE_BROWSER) BlobURLLoader
-    : public MojoBlobReader::Delegate,
-      public network::mojom::URLLoader {
+    : public network::mojom::URLLoader,
+      public blink::mojom::BlobReaderClient {
  public:
   static void CreateAndStart(
       mojo::PendingReceiver<network::mojom::URLLoader> url_loader_receiver,
-      const std::string& method,
-      const net::HttpRequestHeaders& headers,
+      const network::ResourceRequest& request,
       mojo::PendingRemote<network::mojom::URLLoaderClient> client,
-      std::unique_ptr<BlobDataHandle> blob_handle);
+      mojo::PendingRemote<blink::mojom::Blob> blob);
 
   BlobURLLoader(const BlobURLLoader&) = delete;
   BlobURLLoader& operator=(const BlobURLLoader&) = delete;
@@ -42,12 +44,13 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobURLLoader
   ~BlobURLLoader() override;
 
  private:
-  BlobURLLoader(
-      mojo::PendingReceiver<network::mojom::URLLoader> url_loader_receiver,
-      mojo::PendingRemote<network::mojom::URLLoaderClient> client,
-      std::unique_ptr<BlobDataHandle> blob_handle);
+  BlobURLLoader(mojo::PendingRemote<network::mojom::URLLoaderClient> client,
+                mojo::PendingRemote<blink::mojom::Blob> blob);
 
   void Start(const std::string& method, const net::HttpRequestHeaders& headers);
+  void OnBlobDisconnected();
+  void OnGotMetadata(blink::mojom::BlobMetadataPtr metadata);
+  void Complete(net::Error error_code, uint64_t total_written_bytes);
 
   // network::mojom::URLLoader implementation:
   void FollowRedirect(
@@ -56,20 +59,22 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobURLLoader
   void SetPriority(net::RequestPriority priority,
                    int32_t intra_priority_value) override {}
 
-  // MojoBlobReader::Delegate implementation:
-  void DidCalculateSize(uint64_t total_size, uint64_t content_size) override;
-  void OnComplete(net::Error error_code, uint64_t total_written_bytes) override;
+  // blink::mojom::BlobReaderClient implementation:
+  void OnCalculatedSize(uint64_t total_size, uint64_t content_size) override;
+  void OnComplete(int32_t error_code, uint64_t total_written_bytes) override;
 
-  mojo::Receiver<network::mojom::URLLoader> receiver_;
+  mojo::SelfOwnedReceiverRef<network::mojom::URLLoader> receiver_;
   mojo::Remote<network::mojom::URLLoaderClient> client_;
+  mojo::Remote<blink::mojom::Blob> blob_;
+  mojo::Receiver<blink::mojom::BlobReaderClient> blob_reader_client_receiver_{
+      this};
 
-  bool byte_range_set_ = false;
-  net::HttpByteRange byte_range_;
+  std::optional<net::HttpByteRange> byte_range_;
 
-  bool sent_headers_ = false;
+  std::optional<uint64_t> content_size_;
+  std::optional<uint64_t> range_total_size_;
+  std::string content_type_;
 
-  std::unique_ptr<BlobDataHandle> blob_handle_;
-  mojo::ScopedDataPipeProducerHandle response_body_producer_handle_;
   mojo::ScopedDataPipeConsumerHandle response_body_consumer_handle_;
 
   base::WeakPtrFactory<BlobURLLoader> weak_factory_{this};

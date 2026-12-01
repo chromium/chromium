@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_CACHE_STORAGE_CACHE_STORAGE_BLOB_TO_DISK_CACHE_H_
 #define CONTENT_BROWSER_CACHE_STORAGE_CACHE_STORAGE_BLOB_TO_DISK_CACHE_H_
 
+#include <optional>
+
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -47,7 +49,7 @@ class CONTENT_EXPORT CacheStorageBlobToDiskCache
   void StreamBlobToCache(ScopedWritableEntry entry,
                          int disk_cache_body_index,
                          mojo::PendingRemote<blink::mojom::Blob> blob_remote,
-                         uint64_t blob_size,
+                         std::optional<uint64_t> blob_size,
                          EntryAndBoolCallback callback);
 
   // BlobReaderClient:

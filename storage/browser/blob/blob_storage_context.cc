@@ -145,7 +145,7 @@ std::unique_ptr<BlobDataHandle> BlobStorageContext::AddFutureBlob(
   DCHECK(!registry_.HasEntry(uuid));
 
   scoped_refptr<BlobEntry> entry = registry_.CreateEntry(uuid, content_type);
-  entry->set_size(blink::BlobUtils::kUnknownSize);
+  entry->set_size(std::nullopt);
   entry->set_status(BlobStatus::PENDING_CONSTRUCTION);
   entry->set_building_state(std::make_unique<BlobEntry::BuildingState>(
       false, TransportAllowedCallback(), 0));
@@ -197,7 +197,8 @@ std::unique_ptr<BlobDataHandle> BlobStorageContext::BuildBlobInternal(
 
   DCHECK((content->total_size() == 0 && !content->IsValid()) ||
          content->total_size() == entry->total_size())
-      << content->total_size() << " vs " << entry->total_size();
+      << content->total_size().value_or(0) << " vs "
+      << entry->total_size().value_or(0);
 
   if (!content->IsValid()) {
     entry->set_size(0);
@@ -482,7 +483,8 @@ void BlobStorageContext::FinishBuilding(scoped_refptr<BlobEntry> entry) {
     for (const ItemCopyEntry& copy : entry->building_state_->copies) {
       // Our source item can be a file if it was a slice of an unpopulated file,
       // or a slice of data that was then paged to disk.
-      size_t dest_size = static_cast<size_t>(copy.dest_item->item()->length());
+      size_t dest_size =
+          static_cast<size_t>(copy.dest_item->item()->length().value());
       BlobDataItem::Type dest_type = copy.dest_item->item()->type();
       switch (copy.source_item->item()->type()) {
         case BlobDataItem::Type::kBytes: {

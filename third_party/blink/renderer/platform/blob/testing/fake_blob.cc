@@ -86,16 +86,9 @@ void FakeBlob::ReadAll(
     client_remote->OnComplete(0 /* OK */, body_.size());
 }
 
-void FakeBlob::Load(
-    mojo::PendingReceiver<network::mojom::blink::URLLoader>,
-    const String& method,
-    const net::HttpRequestHeaders&,
-    mojo::PendingRemote<network::mojom::blink::URLLoaderClient>) {
-  NOTREACHED();
-}
-
-void FakeBlob::CaptureSnapshot(CaptureSnapshotCallback callback) {
-  std::move(callback).Run(body_.size(), std::nullopt);
+void FakeBlob::GetMetadata(GetMetadataCallback callback) {
+  std::move(callback).Run(
+      mojom::blink::BlobMetadata::New(body_.size(), std::nullopt, ""));
 }
 
 void FakeBlob::GetInternalUUID(GetInternalUUIDCallback callback) {

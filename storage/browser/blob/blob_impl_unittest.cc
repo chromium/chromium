@@ -6,15 +6,20 @@
 
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "base/containers/span.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_view_util.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -120,6 +125,46 @@ TEST_F(BlobImplTest, GetInternalUUID) {
       BlobImpl::Create(std::move(handle), remote.BindNewPipeAndPassReceiver());
   EXPECT_EQ(kId, UUIDFromBlob(blob.get()));
   EXPECT_EQ(kId, UUIDFromBlob(remote.get()));
+}
+
+TEST_F(BlobImplTest, GetMetadataForMissingFile) {
+  base::ScopedTempDir dir;
+  ASSERT_TRUE(dir.CreateUniqueTempDir());
+  std::unique_ptr<BlobDataBuilder> builder =
+      std::make_unique<BlobDataBuilder>("missing");
+  builder->AppendFile(dir.GetPath().AppendASCII("missing"), 0, std::nullopt,
+                      base::Time());
+  mojo::Remote<blink::mojom::Blob> blob;
+  BlobImpl::Create(context_->AddFinishedBlob(std::move(builder)),
+                   blob.BindNewPipeAndPassReceiver());
+  base::test::TestFuture<blink::mojom::BlobMetadataPtr> metadata;
+
+  blob->GetMetadata(metadata.GetCallback());
+
+  EXPECT_FALSE(metadata.Get());
+}
+
+TEST_F(BlobImplTest, GetMetadataResolvesUnknownSizeAndModificationTime) {
+  base::ScopedTempDir dir;
+  ASSERT_TRUE(dir.CreateUniqueTempDir());
+  const base::FilePath path = dir.GetPath().AppendASCII("file");
+  ASSERT_TRUE(base::WriteFile(path, "body"));
+  const base::Time unknown_modification_time = base::Time();
+  std::unique_ptr<BlobDataBuilder> builder =
+      std::make_unique<BlobDataBuilder>("unknown-size");
+  builder->set_content_type("image/png");
+  builder->AppendFile(path, 0, std::nullopt, unknown_modification_time);
+  mojo::Remote<blink::mojom::Blob> blob;
+  BlobImpl::Create(context_->AddFinishedBlob(std::move(builder)),
+                   blob.BindNewPipeAndPassReceiver());
+  base::test::TestFuture<blink::mojom::BlobMetadataPtr> metadata;
+
+  blob->GetMetadata(metadata.GetCallback());
+
+  ASSERT_TRUE(metadata.Get());
+  EXPECT_EQ(4u, metadata.Get()->length);
+  EXPECT_NE(unknown_modification_time, metadata.Get()->modification_time);
+  EXPECT_EQ("image/png", metadata.Get()->content_type);
 }
 
 TEST_F(BlobImplTest, CloneAndLifetime) {

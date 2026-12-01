@@ -143,7 +143,8 @@ class CONTENT_EXPORT ServiceWorkerSubresourceLoader
   void SetPriority(net::RequestPriority priority,
                    int intra_priority_value) override;
 
-  int StartBlobReading(mojo::ScopedDataPipeConsumerHandle* body_pipe);
+  int StartBlobReading(uint64_t blob_size,
+                       mojo::ScopedDataPipeConsumerHandle* body_pipe);
   void OnCachedMetadataReadingComplete(
       mojo::ScopedDataPipeConsumerHandle data_pipe,
       std::optional<mojo_base::BigBuffer> metadata);
@@ -255,7 +256,6 @@ class CONTENT_EXPORT ServiceWorkerSubresourceLoader
       response_callback_receiver_{this};
   // The blob needs to be held while it's read to keep it alive.
   mojo::Remote<blink::mojom::Blob> body_as_blob_;
-  uint64_t body_as_blob_size_;
   std::unique_ptr<CachedMetadataReader> cached_metadata_reader_;
   mojo::PendingRemote<network::mojom::CacheStorageSideDataWriter>
       cache_storage_side_data_writer_;

@@ -85,7 +85,8 @@ class BlobHandleImpl : public BlobHandle {
 
   blink::mojom::SerializedBlobPtr Serialize() override {
     return blink::mojom::SerializedBlob::New(
-        handle_->uuid(), handle_->content_type(), handle_->size(), PassBlob());
+        handle_->uuid(), handle_->content_type(), handle_->size().value(),
+        PassBlob());
   }
 
  private:
@@ -226,20 +227,21 @@ void ChromeBlobStorageContext::CreateFileSystemBlobWithFileAccess(
     const storage::FileSystemURL& url,
     const std::string& blob_uuid,
     const std::string& content_type,
-    const uint64_t file_size,
+    std::optional<base::ByteSize> file_size,
     const base::Time& file_modification_time,
     file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback
         file_access) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M159);
 
   auto blob_builder = std::make_unique<storage::BlobDataBuilder>(blob_uuid);
-  if (file_size > 0) {
+  if (!file_size || file_size->is_positive()) {
     // Use AppendFileSystemFile here, since we're streaming the file directly
     // from the file system backend, and the file thus might not actually be
     // backed by a file on disk.
     blob_builder->AppendFileSystemFile(
-        url, 0, file_size, file_modification_time,
-        std::move(file_system_context), std::move(file_access));
+        url, 0, file_size.transform(&base::ByteSize::InBytes),
+        file_modification_time, std::move(file_system_context),
+        std::move(file_access));
   }
   blob_builder->set_content_type(content_type);
 
@@ -259,7 +261,7 @@ void ChromeBlobStorageContext::CreateFileSystemBlob(
     const storage::FileSystemURL& url,
     const std::string& blob_uuid,
     const std::string& content_type,
-    const uint64_t file_size,
+    std::optional<base::ByteSize> file_size,
     const base::Time& file_modification_time) {
   CreateFileSystemBlobWithFileAccess(
       file_system_context, std::move(blob_receiver), url, blob_uuid,

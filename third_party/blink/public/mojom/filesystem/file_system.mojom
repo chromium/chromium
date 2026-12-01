@@ -198,6 +198,7 @@ interface FileSystemManager {
   // |url| should be a serialized "filesystem:" url that is readable by the
   // renderer. An invalid url will create a blob that will return an error any
   // time it is read from.
+  // |length| is null if the file size is unknown.
   // |expected_modification_time| is used to implement the snapshotting behavior
   // described in the Blob spec. If a time is provided the resulting Blob will
   // only be readable as long as the last modified timestamp of the underlying
@@ -205,7 +206,7 @@ interface FileSystemManager {
   [Sync]
   RegisterBlob(string content_type,
                url.mojom.Url url,
-               uint64 length,
+               uint64? length,
                mojo_base.mojom.Time? expected_modification_time) =>
       (SerializedBlob blob);
 };

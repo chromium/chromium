@@ -56,7 +56,7 @@ class BackgroundFetchRequestInfo::BlobDataOnIO {
     blob_data_handle_ = GetBlobStorageContext(blob_storage_context.get())
                             ->AddFinishedBlob(std::move(blob_builder));
     CHECK_EQ(expected_response_size,
-             blob_data_handle_ ? blob_data_handle_->size() : 0,
+             blob_data_handle_ ? blob_data_handle_->size().value() : 0,
              base::NotFatalUntil::M158);
   }
 
@@ -114,7 +114,7 @@ void BackgroundFetchRequestInfo::SetResult(
 
   // Get the response size.
   if (result_->blob_handle)
-    response_size_ = result_->blob_handle->size();
+    response_size_ = result_->blob_handle->size().value();
   else
     response_size_ = result_->file_size;
 }

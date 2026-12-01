@@ -15,3 +15,9 @@ include_rules = [
   "+third_party/leveldatabase",
   "+third_party/sqlite",
 ]
+
+specific_include_rules = {
+  "blob_url_loader_unittest\\.cc": [
+    "+services/network/test/test_url_loader_client.h",
+  ],
+}

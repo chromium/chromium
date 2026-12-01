@@ -856,7 +856,7 @@ class BackgroundFetchDataManagerTest
 
     auto blob = blink::mojom::SerializedBlob::New();
     blob->uuid = blob_handle->uuid();
-    blob->size = blob_handle->size();
+    blob->size = blob_handle->size().value();
     storage::BlobImpl::Create(
         std::make_unique<storage::BlobDataHandle>(*blob_handle),
         blob->blob.InitWithNewPipeAndPassReceiver());

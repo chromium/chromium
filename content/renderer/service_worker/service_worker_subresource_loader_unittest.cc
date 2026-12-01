@@ -91,14 +91,9 @@ class FakeBlob final : public blink::mojom::Blob {
       client_remote->OnComplete(net::OK, body_.size());
     }
   }
-  void Load(mojo::PendingReceiver<network::mojom::URLLoader>,
-            const std::string& method,
-            const net::HttpRequestHeaders&,
-            mojo::PendingRemote<network::mojom::URLLoaderClient>) override {
-    NOTREACHED();
-  }
-  void CaptureSnapshot(CaptureSnapshotCallback callback) override {
-    std::move(callback).Run(body_.size(), std::nullopt);
+  void GetMetadata(GetMetadataCallback callback) override {
+    std::move(callback).Run(
+        blink::mojom::BlobMetadata::New(body_.size(), std::nullopt, ""));
   }
   void GetInternalUUID(GetInternalUUIDCallback callback) override {
     NOTREACHED();

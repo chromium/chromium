@@ -72,12 +72,11 @@ struct DataElementFile {
   mojo_base.mojom.FilePath path;
   // Offset inside the file.
   uint64 offset;
-  // Length of the slice. Can be uint64_max if the length is unknown. If this is
-  // the case the offset is always 0 and this DataElement should be the only
-  // element making up the blob.
-  uint64 length;
-  // Expected modification time of the file being referenced. Can be null if the
-  // modification time is unknown.
+  // Length of the slice, or null if unknown. If unknown, the offset is always 0
+  // and this DataElement must be the only element making up the blob.
+  uint64? length;
+  // Expected modification time of the file being referenced. Must be null if
+  // the length is unknown, and may be null if the modification time is unknown.
   mojo_base.mojom.Time? expected_modification_time;
 };
 

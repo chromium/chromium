@@ -384,7 +384,7 @@ void BackgroundFetchDelegateBase::OnDownloadSucceeded(
   job_details->UpdateJobOnDownloadComplete(download_guid);
 
   job_details->fetch_description->downloaded_bytes +=
-      context_->IsOffTheRecord() ? result->blob_handle->size()
+      context_->IsOffTheRecord() ? result->blob_handle->size().value()
                                  : result->file_size;
 
   DoUpdateUi(job_id);

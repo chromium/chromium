@@ -284,12 +284,12 @@ uint64_t GetTotalSizeAndFileSizes(
     uint64_t file_id = item->item()->GetFutureFileID();
     auto it = file_id_to_sizes.find(file_id);
     if (it != file_id_to_sizes.end())
-      it->second =
-          std::max(it->second, item->item()->offset() + item->item()->length());
+      it->second = std::max(
+          it->second, item->item()->offset() + item->item()->length().value());
     else
       file_id_to_sizes[file_id] =
-          item->item()->offset() + item->item()->length();
-    total_size_output += item->item()->length();
+          item->item()->offset() + item->item()->length().value();
+    total_size_output += item->item()->length().value();
   }
   for (const auto& size_pair : file_id_to_sizes) {
     file_sizes_output->push_back(size_pair.second);
@@ -703,8 +703,8 @@ base::WeakPtr<QuotaAllocationTask> BlobMemoryController::ReserveMemoryQuota(
     DCHECK_EQ(ShareableBlobDataItem::QUOTA_NEEDED, item->state());
     DCHECK(item->item()->type() == BlobDataItem::Type::kBytesDescription ||
            item->item()->type() == BlobDataItem::Type::kBytes);
-    DCHECK(item->item()->length() > 0);
-    unsafe_total_bytes_needed += item->item()->length();
+    CHECK(item->item()->length().value() > 0);
+    unsafe_total_bytes_needed += item->item()->length().value();
     item->set_state(ShareableBlobDataItem::QUOTA_REQUESTED);
   }
 
@@ -756,15 +756,15 @@ base::WeakPtr<QuotaAllocationTask> BlobMemoryController::ReserveFileQuota(
 void BlobMemoryController::ShrinkMemoryAllocation(ShareableBlobDataItem* item) {
   DCHECK(item->HasGrantedQuota());
   DCHECK_EQ(item->item()->type(), BlobDataItem::Type::kBytes);
-  DCHECK_GE(item->memory_allocation_->length(), item->item()->length());
+  CHECK_GE(item->memory_allocation_->length(), item->item()->length().value());
   DCHECK_EQ(item->memory_allocation_->controller_.get(), this);
 
   // Setting a new MemoryAllocation will delete and free the existing memory
   // allocation, so here we only have to account for the new allocation.
-  blob_memory_used_ += item->item()->length();
+  blob_memory_used_ += item->item()->length().value();
   item->set_memory_allocation(std::make_unique<MemoryAllocation>(
       weak_factory_.GetWeakPtr(), item->item_id(),
-      base::checked_cast<size_t>(item->item()->length()),
+      base::checked_cast<size_t>(item->item()->length().value()),
       item->creator_identity()));
   MaybeGrantPendingMemoryRequests();
 }
@@ -806,7 +806,7 @@ void BlobMemoryController::NotifyMemoryItemsUsed(
     auto iterator = populated_memory_items_.Get(item->item_id());
     if (iterator == populated_memory_items_.end()) {
       populated_memory_items_bytes_ +=
-          static_cast<size_t>(item->item()->length());
+          static_cast<size_t>(item->item()->length().value());
       populated_memory_items_.Put(item->item_id(), item.get());
     }
   }
@@ -931,7 +931,7 @@ size_t BlobMemoryController::CollectItemsForEviction(
     ShareableBlobDataItem* item = iterator->second;
     DCHECK_EQ(item->item()->type(), BlobDataItem::Type::kBytes);
     populated_memory_items_.Erase(iterator);
-    size_t size = base::checked_cast<size_t>(item->item()->length());
+    size_t size = base::checked_cast<size_t>(item->item()->length().value());
     populated_memory_items_bytes_ -= size;
     total_items_size += size;
     output->push_back(base::WrapRefCounted(item));
@@ -1054,14 +1054,15 @@ void BlobMemoryController::OnEvictionComplete(
   // Switch item from memory to the new file.
   uint64_t offset = 0;
   for (const scoped_refptr<ShareableBlobDataItem>& shareable_item : items) {
-    scoped_refptr<BlobDataItem> new_item = BlobDataItem::CreateFile(
-        file_reference->path(), offset, shareable_item->item()->length(),
-        file_info.last_modified, file_reference);
+    scoped_refptr<BlobDataItem> new_item =
+        BlobDataItem::CreateFile(file_reference->path(), offset,
+                                 shareable_item->item()->length().value(),
+                                 file_info.last_modified, file_reference);
     DCHECK(shareable_item->memory_allocation_);
     shareable_item->set_memory_allocation(nullptr);
     shareable_item->set_item(new_item);
     items_paging_to_file_.erase(shareable_item->item_id());
-    offset += shareable_item->item()->length();
+    offset += shareable_item->item()->length().value();
   }
   in_flight_memory_used_ -= total_items_size;
 
@@ -1160,7 +1161,7 @@ void BlobMemoryController::GrantMemoryAllocations(
     item->set_state(ShareableBlobDataItem::QUOTA_GRANTED);
     item->set_memory_allocation(std::make_unique<MemoryAllocation>(
         weak_factory_.GetWeakPtr(), item->item_id(),
-        base::checked_cast<size_t>(item->item()->length()),
+        base::checked_cast<size_t>(item->item()->length().value()),
         item->creator_identity()));
   }
 }

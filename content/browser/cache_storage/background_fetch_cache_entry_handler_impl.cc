@@ -7,7 +7,6 @@
 #include <optional>
 
 #include "services/network/public/cpp/resource_request_body.h"
-#include "third_party/blink/public/common/blob/blob_utils.h"
 
 namespace content {
 
@@ -24,9 +23,9 @@ BackgroundFetchCacheEntryHandlerImpl::CreatePutContext(
     blink::mojom::FetchAPIResponsePtr response,
     int64_t trace_id) {
   mojo::PendingRemote<blink::mojom::Blob> response_blob;
-  uint64_t response_blob_size = blink::BlobUtils::kUnknownSize;
+  std::optional<uint64_t> response_blob_size;
   mojo::PendingRemote<blink::mojom::Blob> request_blob;
-  uint64_t request_blob_size = blink::BlobUtils::kUnknownSize;
+  std::optional<uint64_t> request_blob_size;
 
   if (response->blob) {
     response_blob = std::move(response->blob->blob);

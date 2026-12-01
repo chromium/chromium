@@ -201,25 +201,12 @@ void ActiveBlobStreamer::ReadAll(
             std::move(client));
 }
 
-void ActiveBlobStreamer::Load(
-    mojo::PendingReceiver<network::mojom::URLLoader> loader,
-    const std::string& method,
-    const net::HttpRequestHeaders& headers,
-    mojo::PendingRemote<network::mojom::URLLoaderClient> client) {
-  // Bounce back to the registry so that we can avoid reimplementing
-  // `BlobUrlLoader`. This is used for Object URLs. It's not clear how often
-  // this is used or how important it is to make it super efficient.
-  registry_blob_->Load(std::move(loader), method, headers, std::move(client));
-}
-
-void ActiveBlobStreamer::CaptureSnapshot(CaptureSnapshotCallback callback) {
-  // This method is used for the File API. Technically IDB can store Files, but
-  // when it does so, the size and last modification date should always be known
-  // and propagated to the renderer through IndexedDBExternalObject's metadata.
-  // This path is likely only reached when the file modification date and/or
-  // size is somehow unknown, but reproducing this scenario has proven
-  // difficult. See crbug.com/390586616
-  std::move(callback).Run(blob_length_, std::nullopt);
+void ActiveBlobStreamer::GetMetadata(GetMetadataCallback callback) {
+  // Modification date is only used to prevent script from reading uploaded
+  // files (e.g. through <input type="file">) after they've been modified, after
+  // upload. IndexedDB blobs are immutable.
+  std::move(callback).Run(blink::mojom::BlobMetadata::New(
+      blob_length_, std::nullopt, content_type_));
 }
 
 void ActiveBlobStreamer::GetInternalUUID(GetInternalUUIDCallback callback) {

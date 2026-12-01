@@ -4,9 +4,11 @@
 
 #include "content/browser/file_system/file_system_manager_impl.h"
 
+#include <limits>
 #include <string>
 #include <utility>
 
+#include "base/byte_size.h"
 #include "base/check_op.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
@@ -1132,9 +1134,15 @@ void FileSystemManagerImpl::GetPlatformPath(const GURL& path,
 void FileSystemManagerImpl::RegisterBlob(
     const std::string& content_type,
     const GURL& url,
-    uint64_t length,
+    std::optional<uint64_t> length,
     std::optional<base::Time> expected_modification_time,
     RegisterBlobCallback callback) {
+  if (length &&
+      *length > static_cast<uint64_t>(std::numeric_limits<int64_t>::max())) {
+    receivers_.ReportBadMessage("Invalid filesystem blob length");
+    return;
+  }
+
   storage::FileSystemURL crack_url =
       context_->CrackURL(url, receivers_.current_context());
 
@@ -1148,16 +1156,17 @@ void FileSystemManagerImpl::RegisterBlob(
           std::make_unique<ChildProcessSecurityPolicyImpl::Handle>(
               security_policy_handle_.Duplicate()),
           crack_url),
-      base::BindOnce(&FileSystemManagerImpl::ContinueRegisterBlob,
-                     weak_factory_.GetWeakPtr(), content_type, url, length,
-                     expected_modification_time, std::move(callback),
-                     crack_url));
+      base::BindOnce(
+          &FileSystemManagerImpl::ContinueRegisterBlob,
+          weak_factory_.GetWeakPtr(), content_type, url,
+          length.transform([](uint64_t size) { return base::ByteSize(size); }),
+          expected_modification_time, std::move(callback), crack_url));
 }
 
 void FileSystemManagerImpl::ContinueRegisterBlob(
     const std::string& content_type,
     const GURL& url,
-    uint64_t length,
+    std::optional<base::ByteSize> length,
     std::optional<base::Time> expected_modification_time,
     RegisterBlobCallback callback,
     storage::FileSystemURL crack_url,
@@ -1183,7 +1192,8 @@ void FileSystemManagerImpl::ContinueRegisterBlob(
   }
 
   std::move(callback).Run(blink::mojom::SerializedBlob::New(
-      uuid, content_type, length, std::move(blob_remote)));
+      uuid, content_type, length ? length->InBytes() : UINT64_MAX,
+      std::move(blob_remote)));
 }
 
 void FileSystemManagerImpl::Cancel(
