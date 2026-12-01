@@ -137,6 +137,23 @@ TEST_F(TabCopyLinksHelperTest, CopyLinks_SkipsNonWebSchemes) {
   EXPECT_EQ(urls[0].title, u"Page");
 }
 
+TEST_F(TabCopyLinksHelperTest, CopyLinks_UrlInfoSpanFiltersNonWebSchemes) {
+  const std::vector<ui::ClipboardUrlInfo> candidates = {
+      {.url = GURL("https://example.com/one"), .title = u"One"},
+      {.url = GURL("chrome://newtab"), .title = u"New Tab"},
+      {.url = GURL("javascript:alert(1)"), .title = u"Script"},
+      {.url = GURL("http://example.com/two"), .title = u"Two"},
+  };
+
+  EXPECT_EQ(CopyLinks(/*browser=*/nullptr, candidates), 2u);
+  const std::vector<ui::ClipboardUrlInfo> urls = ReadClipboardURLs();
+  ASSERT_EQ(urls.size(), 2u);
+  EXPECT_EQ(urls[0].url, GURL("https://example.com/one"));
+  EXPECT_EQ(urls[0].title, u"One");
+  EXPECT_EQ(urls[1].url, GURL("http://example.com/two"));
+  EXPECT_EQ(urls[1].title, u"Two");
+}
+
 TEST_F(TabCopyLinksHelperTest, CopyLinks_UsesLastCommittedUrl) {
   auto tab = CreateTestContentsWithUrl(GURL("https://example.com/committed"),
                                        u"Committed");

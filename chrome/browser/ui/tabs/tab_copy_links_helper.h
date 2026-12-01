@@ -16,6 +16,10 @@ namespace content {
 class WebContents;
 }  // namespace content
 
+namespace ui {
+struct ClipboardUrlInfo;
+}  // namespace ui
+
 namespace tabs {
 
 // Returns `contents->GetLastCommittedURL()` if it is a valid HTTP or HTTPS URL,
@@ -28,6 +32,11 @@ GURL GetURLForTabCopy(content::WebContents* contents);
 // number of copied links.
 size_t CopyLinks(BrowserWindowInterface* browser,
                  base::span<content::WebContents* const> web_contents_list);
+
+// Same as above, for links that have no `WebContents`, such as the tabs of a
+// saved tab group.
+size_t CopyLinks(BrowserWindowInterface* browser,
+                 base::span<const ui::ClipboardUrlInfo> url_infos);
 
 }  // namespace tabs
 

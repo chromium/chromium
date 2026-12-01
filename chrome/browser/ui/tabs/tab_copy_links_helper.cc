@@ -54,8 +54,18 @@ GURL GetURLForTabCopy(content::WebContents* contents) {
 
 size_t CopyLinks(BrowserWindowInterface* browser,
                  base::span<content::WebContents* const> web_contents_list) {
-  std::vector<ui::ClipboardUrlInfo> links =
-      FilterURLsForCopy(web_contents_list);
+  return CopyLinks(browser, FilterURLsForCopy(web_contents_list));
+}
+
+size_t CopyLinks(BrowserWindowInterface* browser,
+                 base::span<const ui::ClipboardUrlInfo> url_infos) {
+  std::vector<ui::ClipboardUrlInfo> links;
+  links.reserve(url_infos.size());
+  for (const ui::ClipboardUrlInfo& url_info : url_infos) {
+    if (url_info.url.is_valid() && url_info.url.SchemeIsHTTPOrHTTPS()) {
+      links.push_back(url_info);
+    }
+  }
   if (links.empty()) {
     return 0;
   }
