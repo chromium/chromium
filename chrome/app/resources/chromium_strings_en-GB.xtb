@@ -77,6 +77,7 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="1820835682567584003">Chromium is trying to <ph name="AUTHENTICATION_PURPOSE" /></translation>
 <translation id="1828328511398219809"><ph name="EXISTING_USER" /> is already signed in. To keep your browsing separate, sign in to Chromium in your own profile as <ph name="USER_EMAIL_ADDRESS" />. You’ll also get your extensions and more from <ph name="DEVICE" />.</translation>
 <translation id="183031085822326697">Next time you open Chromium on your <ph name="DEVICE_TYPE" />, you'll see a prompt to use Google Password Manager.</translation>
+<translation id="1833464938462854539">To always get back to sites that you've bookmarked, scan the QR code with your phone's camera to sign in to Chromium.</translation>
 <translation id="1838374766361614909">Clear search</translation>
 <translation id="18552579716432081">To delete browsing data from this device only, while keeping it in your Google Account, <ph name="BEGIN_LINK" />sign out of Chromium<ph name="END_LINK" />.</translation>
 <translation id="1857749206890802997">Download Chromium on your phone to open or create new tab groups on the go.</translation>
@@ -144,6 +145,7 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="2425157128016763890">Click the Summarise button to share this document with Gemini in Chromium to get a quick overview and ask follow-up questions</translation>
 <translation id="2440750600860946460">With <ph name="BEGIN_LINK" />tools from Chromium<ph name="END_LINK" />, you can browse safely and stay in control</translation>
 <translation id="2449487342837813167"><ph name="EXISTING_USER" /> is already signed in. To keep your browsing separate, sign in to Chromium in your own profile as <ph name="USER_EMAIL_ADDRESS" />. You'll also get your passwords and more on all your devices.</translation>
+<translation id="2450352156071813659">To use your saved passwords across devices, scan the QR code with your phone's camera to sign in to Chromium.</translation>
 <translation id="2451727308784734061">Use your shortcut to quickly get to the Password Manager. You can move your shortcut to your computer's home screen or app launcher.</translation>
 <translation id="2478295928299953161">Chromium will soon close</translation>
 <translation id="2483889755041906834">In Chromium</translation>

@@ -7043,6 +7043,15 @@ Las cuentas gestionadas no pueden unirse ni crear grupos familiares, por lo que 
 <translation id="532848608876725157">Habilitar DNS-over-HTTPS con alternativa no segura</translation>
 <translation id="5328965694451556034">Informar de inicio o cierre de sesión</translation>
 <translation id="5329018127554115226">El modo Alta eficiencia se inhabilitará.</translation>
+<translation id="5329329053077644873">Esta política controla si las aplicaciones web aisladas (IWAs) podrán añadir subaplicaciones de forma predeterminada.
+
+Si se asigna el valor 1 a esta política, los orígenes de IWAs podrán añadir subaplicaciones y eludir los requisitos de gesto o confirmación del usuario.
+
+Si se le asigna el valor 2, se impedirá que los orígenes de IWAs añadan subaplicaciones.
+
+Si se le asigna el valor 3 o no se define, los orígenes de aplicaciones web aisladas podrán añadir subaplicaciones con la confirmación del usuario.
+
+Esta política se puede anular para orígenes de aplicaciones web aisladas específicos usando las políticas <ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME" /> y <ph name="SUB_APPS_WITHOUT_PROMPTS_BLOCKED_FOR_ORIGINS_POLICY_NAME" />.</translation>
 <translation id="5331342092479819688">Permitir hashes no seguros en handshakes de TLS</translation>
 <translation id="5331746669335642668">La política relativa a la nube de <ph name="PRODUCT_NAME" /> anula la política de la plataforma.</translation>
 <translation id="533287753294126753">Permitir la función Comparación de pestañas y mejorar los modelos de IA.</translation>

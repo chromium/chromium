@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="zh-CN">
 <translation id="1001534784610492198">安装程序存档文件损坏或无效。请重新下载 Google Chrome。</translation>
+<translation id="1003032879891166432">若要跨设备使用您已保存的密码，请使用手机相机扫描二维码，以登录 Chrome。</translation>
 <translation id="1006034097353797313">从上次停下的地方继续：Chrome 会在您每次重启后恢复标签页。如需关闭此功能，请前往</translation>
 <translation id="1018937009655463387">若要共享窗口，请在“系统设置”中为 Chrome 启用屏幕录制功能。</translation>
 <translation id="1026101648481255140">继续安装</translation>
@@ -485,6 +486,7 @@
 <translation id="5947104538377036631">Chrome 快捷方式</translation>
 <translation id="5960071705175224773">未知应用更改了您的设置</translation>
 <translation id="5980111191913430208">来源不明的扩展程序、应用和主题可能会危害您的设备。Chrome 建议只从 <ph name="IDS_EXTENSION_WEB_STORE_TITLE" />安装这些内容</translation>
+<translation id="5985355560468572884">若要随时返回您已添加书签的网站，请使用手机相机扫描二维码，以登录 Chrome。</translation>
 <translation id="6004427865367382148">{COUNT,plural, =1{您的管理员要求您重新启动 Chrome 以应用一项更新。有无痕式窗口或隔离窗口处于打开状态。重新启动后，这个窗口将不会重新打开。}other{您的管理员要求您重新启动 Chrome 以应用一项更新。有 # 个无痕式窗口和隔离窗口在多份个人资料中打开。重新启动后，这些窗口将不会重新打开。}}</translation>
 <translation id="6009821354356307391">继续提问</translation>
 <translation id="6014316319780893079">借助 <ph name="BEGIN_LINK" />Chrome 中的工具<ph name="END_LINK" />，您可以安全地浏览并掌控个人数据的安全</translation>

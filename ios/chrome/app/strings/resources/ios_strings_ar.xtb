@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">انقر على "الخصوصية والأمان".</translation>
 <translation id="1411386976162024013">‏البحث المرئي عبر "عدسة Google"</translation>
 <translation id="1414315029670184034">عدم السماح للمواقع الإلكترونية باستخدام الكاميرا</translation>
+<translation id="141484693809490782">‏يطلب الموقع الإلكتروني <ph name="WEBSITE" /> تنزيل ملف وفتحه في تطبيق Apple Wallet.</translation>
 <translation id="1426410128494586442">نعم</translation>
 <translation id="1430915738399379752">طباعة</translation>
 <translation id="1433478348197382180">وضع القراءة</translation>
@@ -2593,6 +2594,7 @@
 <translation id="8909459547399237818">اختَر "مدير كلمات المرور"، ثم انقُر على رمز "إضافة تطبيق مصغّر"</translation>
 <translation id="891282356902782456">‏يتم حفظ كلمة المرور هذه على هذا الجهاز فقط. ولاستخدامها على أجهزتك الأخرى، يجب حفظها في حسابك على Google‏ (<ph name="EMAIL" />).</translation>
 <translation id="8915916167043355778">إغلاق الكل</translation>
+<translation id="8917404568798356367">يطلب الموقع الإلكتروني <ph name="WEBSITE" /> تنزيل ملف وإضافته إلى تقويمك.</translation>
 <translation id="892185197271200809">سيفقد جميع المستخدمين على الفور إمكانية الوصول إلى مجموعة علامات التبويب "<ph name="GROUP_NAME" />"، وسيتم حذفها من جميع الأجهزة</translation>
 <translation id="8923178205567790913">كلمات المرور</translation>
 <translation id="8926498511977337209">استخدام وضع التصفّح المتخفّي</translation>

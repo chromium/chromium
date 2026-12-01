@@ -7253,6 +7253,15 @@ Akun terkelola tidak memenuhi syarat untuk bergabung atau membuat grup keluarga,
 <translation id="532848608876725157">Aktifkan DNS-over-HTTPS dengan fallback yang tidak aman</translation>
 <translation id="5328965694451556034">Melaporkan login/logout</translation>
 <translation id="5329018127554115226">Mode Efisiensi Tinggi akan dinonaktifkan.</translation>
+<translation id="5329329053077644873">Kebijakan ini mengontrol apakah Aplikasi Web Terisolasi (IWA) secara default dapat menambahkan Sub Apps.
+
+Jika kebijakan ini disetel ke 1, origin IWA dapat menambahkan Sub Apps dan mengabaikan persyaratan gestur pengguna atau konfirmasi pengguna.
+
+Jika kebijakan ini disetel ke 2, origin IWA tidak akan dapat menambahkan Sub Apps.
+
+Jika kebijakan ini disetel ke 3 atau tidak disetel, origin Aplikasi Web Terisolasi akan dapat menambahkan Sub Apps setelah pengguna mengonfirmasi.
+
+Kebijakan ini dapat diganti untuk origin Aplikasi Web Terisolasi tertentu menggunakan kebijakan <ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME" /> dan <ph name="SUB_APPS_WITHOUT_PROMPTS_BLOCKED_FOR_ORIGINS_POLICY_NAME" />.</translation>
 <translation id="5331342092479819688">Izinkan Hash Tidak Aman di Handshake TLS</translation>
 <translation id="5331746669335642668">Kebijakan cloud <ph name="PRODUCT_NAME" /> menggantikan kebijakan Platform.</translation>
 <translation id="533287753294126753">Izinkan Tab Perbandingan Produk dan tingkatkan kualitas model AI.</translation>

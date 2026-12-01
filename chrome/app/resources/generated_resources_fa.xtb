@@ -541,6 +541,7 @@
 <translation id="1594703455918849716">رفتن به صفحه «بازبینی»</translation>
 <translation id="1596286373007273895">دردسترس</translation>
 <translation id="1596780725094407793">- شامل زیردامنه‌ها می‌شود</translation>
+<translation id="1597359766734075461">دریافت کردن نشانک‌ها در تلفن</translation>
 <translation id="1598163867407640634">استفاده از <ph name="SITE_ETLD_PLUS_ONE" /> با <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1598233202702788831">سرپرست سیستم شما به‌روزرسانی‌ها را غیرفعال کرده است.</translation>
 <translation id="1598293830962835699">هر زمان که نیاز داشتید، به‌سرعت نمای دونیمه ایجاد کنید</translation>
@@ -3237,6 +3238,7 @@
 <translation id="4490798467014431984">افزونه‌ها در این سایت مجاز نیست</translation>
 <translation id="4492265221907525667">برای استفاده از این ویژگی آزمایشی جدید، لطفاً به سیستم وارد شوید.</translation>
 <translation id="449232563137139956">سایت‌ها معمولاً تصاویر را برای روشن‌سازی نمایش می‌دهند، برای مثال عکس‌های فروشگاه‌های آنلاین یا مقاله‌های خبری</translation>
+<translation id="4492544090316143330">دریافت کردن گذرواژه‌ها در تلفن</translation>
 <translation id="4493167769966437077">حذف <ph name="LANGUAGE_NAME" /> از زبان‌هایی که هرگز ترجمه نمی‌شود</translation>
 <translation id="4495002167047709180">این افزونه در <ph name="SITE" /> مجاز شود؟</translation>
 <translation id="4500055235123625757">‏‫Gemini می‌تواند به سؤالات مربوط به ویدیو یا صدایی که در <ph name="LINK_BEGIN" />برخی‌از وب‌سایت‌ها<ph name="LINK_END" /> پخش کرده‌اید پاسخ دهد.</translation>

@@ -6925,6 +6925,15 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 <translation id="532848608876725157">启用 DNS-over-HTTPS，且允许改用不安全的查询</translation>
 <translation id="5328965694451556034">报告登录/退出</translation>
 <translation id="5329018127554115226">将停用高效模式。</translation>
+<translation id="5329329053077644873">此政策用于控制独立式 Web 应用 (IWA) 是否默认能够添加子应用。
+
+如果此政策设为 1，系统会允许 IWA 源添加子应用，并绕过用户手势或用户确认要求。
+
+如果此政策设为 2，系统会禁止 IWA 源添加子应用。
+
+如果此政策设为 3 或未设置，系统会允许 IWA 源在用户确认后添加子应用。
+
+您可通过在 <ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME" /> 和 <ph name="SUB_APPS_WITHOUT_PROMPTS_BLOCKED_FOR_ORIGINS_POLICY_NAME" /> 政策中设置特定 IWA 源来覆盖此政策。</translation>
 <translation id="5331342092479819688">允许在 TLS 握手时使用不安全哈希</translation>
 <translation id="5331746669335642668"><ph name="PRODUCT_NAME" /> 云政策会替换平台政策。</translation>
 <translation id="533287753294126753">允许使用“标签页比较”工具并改进 AI 模型。</translation>

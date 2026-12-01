@@ -541,6 +541,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1594703455918849716">Lehe Kontroll avamine</translation>
 <translation id="1596286373007273895">Saadaval</translation>
 <translation id="1596780725094407793">ja kõik alamdomeenid</translation>
+<translation id="1597359766734075461">Kasutage järjehoidjaid oma telefonis</translation>
 <translation id="1598163867407640634">Kasutage saiti <ph name="SITE_ETLD_PLUS_ONE" /> kontoga <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1598233202702788831">Administraator on värskendused keelanud.</translation>
 <translation id="1598293830962835699">Looge kiirelt poolitatud vaade, kui seda vajate.</translation>
@@ -3229,6 +3230,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="4490798467014431984">Laiendused pole sellel saidil lubatud</translation>
 <translation id="4492265221907525667">Selle uue katselise funktsiooni kasutamiseks logige sisse.</translation>
 <translation id="449232563137139956">Saidid kuvavad pilte tavaliselt illustratiivsel eesmärgil, näiteks fotosid veebipoes või uudisteartiklite juures</translation>
+<translation id="4492544090316143330">Kasutage paroole oma telefonis</translation>
 <translation id="4493167769966437077"><ph name="LANGUAGE_NAME" /> keele eemaldamine nende keelte hulgast, mille tõlkimist ei pakuta kunagi</translation>
 <translation id="4495002167047709180">Kas lubada see laiendus saidil <ph name="SITE" />?</translation>
 <translation id="4500055235123625757">Gemini saab vastata küsimustele video või heli kohta, mida olete <ph name="LINK_BEGIN" />mõnel veebisaidil<ph name="LINK_END" /> esitanud.</translation>

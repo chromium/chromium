@@ -77,6 +77,7 @@
 <translation id="112840717907525620">Richtlinien-Cache einwandfrei</translation>
 <translation id="1131264053432022307">Von dir kopiertes Bild</translation>
 <translation id="1132735979845538847"><ph name="ORIGIN" /> – zum Beenden des Vollbildmodus: von oben ziehen und auf den Button „Zurück“ tippen</translation>
+<translation id="1132789342529761192">Hochladen nicht empfohlen</translation>
 <translation id="1136582904187541177"><ph name="ITEM_LABEL" />, ausgewählt, Menüpunkt. Auswählen, um das Teilen zu deaktivieren</translation>
 <translation id="11370190534773372">Kartendetails eingetragen</translation>
 <translation id="1138458427267715730">Du kannst dich benachrichtigen lassen, wenn der Preis auf einer Website sinkt</translation>
@@ -604,6 +605,7 @@ Du wirst sonst gemäß deinen Datenschutzeinstellungen blockiert. Wenn Cookies u
 <translation id="2025891858974379949">Unsichere Inhalte</translation>
 <translation id="2027465737841872819">Kunststoff</translation>
 <translation id="2027707238798802149">Karte nicht verfügbar</translation>
+<translation id="2028329426302356196">Herunterladen nicht empfohlen</translation>
 <translation id="2032962459168915086"><ph name="BEGIN_LINK" />Proxy und Firewall prüfen<ph name="END_LINK" /></translation>
 <translation id="2033550997390154638">Diese Chrome-Instanz wird mit manuell festgelegten Befehlszeilen-Flags ausgeführt. Beachte, dass sich Befehlszeilen-Flags jederzeit ändern können und nicht unterstützt werden.</translation>
 <translation id="2033900728810589426">Das Kürzel darf nicht mit dem in „<ph name="DEFAULT_SEARCH_PROVIDER_KEYWORD_POLICY_NAME" />“ festgelegten Suchbegriff des Standardsuchanbieters identisch sein: <ph name="SHORTCUT_NAME" /></translation>
@@ -1459,6 +1461,7 @@ Wenn du die Optionen für „Später bezahlen“ ausblenden möchtest, rufe die 
 <translation id="3443504041532578451">Optische Disk (Satin)</translation>
 <translation id="3447661539832366887">Der Eigentümer dieses Geräts hat das Dinosaurier-Spiel deaktiviert.</translation>
 <translation id="3447884698081792621">Zertifikat anzeigen (ausgestellt von <ph name="ISSUER" />)</translation>
+<translation id="3449239216441121005">Drucken nicht empfohlen</translation>
 <translation id="3450323514459570273">Darf darum bitten, meine MIDI-Geräte zu steuern und neu zu programmieren</translation>
 <translation id="3452404311384756672">Abrufintervall: </translation>
 <translation id="345268527248907593">Diese Website ist nicht erreichbar</translation>
@@ -2914,6 +2917,7 @@ Wenn du die Optionen für „Später bezahlen“ ausblenden möchtest, rufe die 
 <translation id="5851548754964597211">Tab-Liste</translation>
 <translation id="5851868085455377790">Aussteller</translation>
 <translation id="5852909432155870672">RA4</translation>
+<translation id="5857470404774131196">Kopieren nicht empfohlen</translation>
 <translation id="5860491529813859533">Aktivieren</translation>
 <translation id="5862579898803147654">Stapelfach 8</translation>
 <translation id="5863515189965725638">IBAN bearbeiten</translation>

@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">ដើម្បីប្រាកដថា អ្នកអាចប្រើពាក្យ​សម្ងាត់​នៅក្នុងគណនី Google របស់អ្នកបានជានិច្ច សូមផ្ទៀងផ្ទាត់ថាជាអ្នក</translation>
 <translation id="1187810343066461819">លុប​ចំណាំ ប្រវត្តិ និងអ្វីៗជាច្រើនទៀត​ពីរថយន្តនេះ​ផងដែរ</translation>
 <translation id="1191987227666124897">សំណើសុំ​ផ្ដាច់ចេញ</translation>
+<translation id="119220636935771414">ផ្ទាំង​អសកម្ម ក្រុម​ពីឧបករណ៍​ផ្សេងទៀត</translation>
 <translation id="1193729455103054076">ប្រើ​ពាក្យសម្ងាត់ខ្លាំងឬ?</translation>
 <translation id="11947597112837849">អាសយដ្ឋាន​អ៊ីមែល</translation>
 <translation id="1197267115302279827">ផ្លាស់ទីចំណាំ</translation>
@@ -115,6 +116,7 @@
 សម្រាប់ការកំណត់ច្រើនទៀតដែលប្រើទិន្នន័យដើម្បីកែលម្អបទពិសោធប្រើប្រាស់ Chrome របស់អ្នក សូមចូលទៅកាន់<ph name="BEGIN_LINK2" />សេវាកម្ម Google<ph name="END_LINK2" />។</translation>
 <translation id="1407069428457324124">​រចនាប័ទ្ម​ងងឹត</translation>
 <translation id="1407135791313364759">បើកទាំងអស់</translation>
+<translation id="1408135466133328510">ការពង្រីកបង្រួម​លំនាំដើម អក្សររត់</translation>
 <translation id="1409879593029778104">ការដោនឡូត <ph name="FILE_NAME" /> ត្រូវបានទប់ស្កាត់ ដោយសារតែឯកសារនេះមានរួចហើយ។</translation>
 <translation id="1413446866325418126">រក្សាទុក​ទិន្នន័យ​នៅក្នុង​គណនី Google របស់អ្នក</translation>
 <translation id="1414919006379339073">បិទ​វិនដូ​បច្ចុប្បន្ន</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">កុំ​បង្ហាញ​ម្ដងទៀត</translation>
 <translation id="1683774088349393383">\u0020និងបិទក្រោយពេល <ph name="MONTHS_ARCHIVED" /> ខែ</translation>
 <translation id="1689333818294560261">ឈ្មោះ​ហៅក្រៅ</translation>
+<translation id="1692712537475336402">ទិន្នន័យរុករក ការពិនិត្យ​សុវត្ថិភាព</translation>
 <translation id="1696555181932908973">អ្នកអាច​សាកល្បង​ប្រើវិធីផ្សេងទៀត ដើម្បីបន្ត​នៅលើ <ph name="SITE_ETLD_PLUS_ONE" />។</translation>
 <translation id="1702543251015153180">ប្ដូរការកំណត់​រចនាប័ទ្ម​ងងឹតរបស់អ្នកឬ?</translation>
 <translation id="1702907158640575240">កម្មវិធីរុករក​តាមអ៊ីនធឺណិត​ដែលស្ថិតក្រោមការគ្រប់គ្រង</translation>
@@ -2085,6 +2088,7 @@
 <translation id="8863714995118816041">បាន​ផ្ដល់​ការ​អនុញ្ញាត​ម្ដង​ទៀត​សម្រាប់ <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877">កំពុងចែករំលែក <ph name="TAB_NAME" /> ទៅ <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">ទិន្នន័យ Chrome នៅក្នុងគណនីរបស់អ្នក</translation>
+<translation id="8866771569205959287">ភាសា​ដែលចង់ប្រើ ការបកប្រែ</translation>
 <translation id="886968456388055613">ត្រង​តាម​អ្នកដែល​បានរុករក</translation>
 <translation id="8872506776304248286">បើកនៅក្នុងកម្មវិធី</translation>
 <translation id="8876112961028111440">ចូលគណនី ដើម្បី​ទទួលបាន​ចំណាំ ពាក្យសម្ងាត់ ព័ត៌មាន​បំពេញស្វ័យប្រវត្តិ​របស់អ្នក និង​អ្វីៗជាច្រើនទៀត​នៅលើ​ឧបករណ៍​ទាំងអស់​របស់អ្នក។</translation>
@@ -2159,6 +2163,7 @@
 <translation id="9106148373857059373">លំហូរនៃការរក្សាទុកចំណាំបានបិទ</translation>
 <translation id="9108808586816295166">DNS សុវត្ថិភាពប្រហែលជាមិនអាចប្រើបានគ្រប់ពេលនោះទេ</translation>
 <translation id="9112483451228487295">លុប​ទិន្នន័យរុករក​យ៉ាងរហ័ស</translation>
+<translation id="9114157328827328761">ទម្រង់រចនា ទំព័រដើម ផ្លូវកាត់​របារឧបករណ៍</translation>
 <translation id="9124978074365039456">រកទិញ បកប្រែ និងកំណត់អ្វីដែលអ្នកមើលឃើញដោយប្រើកាមេរ៉ា និងសាលរូបថតរបស់អ្នក</translation>
 <translation id="9130135798965366513">ដើម្បី​បន្ត <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> នឹង​ចែករំលែក<ph name="FIELDS_STRING" />របស់អ្នក​ជាមួយ​គេហទំព័រ​នេះ។ សូមមើល<ph name="BEGIN_LINK1" />គោលការណ៍​ឯកជនភាព<ph name="END_LINK1" /> និង<ph name="BEGIN_LINK2" />លក្ខខណ្ឌ​ប្រើប្រាស់<ph name="END_LINK2" />របស់​គេហទំព័រ​នេះ។</translation>
 <translation id="9133397713400217035">រុករក​ដោយគ្មានអ៊ីនធឺណិត</translation>

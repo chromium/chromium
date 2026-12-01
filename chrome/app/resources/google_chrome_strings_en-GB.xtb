@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="en-GB">
 <translation id="1001534784610492198">The installer archive is corrupted or invalid. Please download Google Chrome again.</translation>
+<translation id="1003032879891166432">To use your saved passwords across devices, scan the QR code with your phone's camera to sign in to Chrome.</translation>
 <translation id="1006034097353797313">Continue where you left off: Chrome restores your tabs every time you restart. To turn this off, go to</translation>
 <translation id="1018937009655463387">To share your window, allow screen recording for Chrome in System Settings.</translation>
 <translation id="1026101648481255140">Resume installation</translation>
@@ -493,6 +494,7 @@ Google Chrome is unable to recover your settings.</translation>
 <translation id="5947104538377036631">Chrome shortcut</translation>
 <translation id="5960071705175224773">Your settings were changed by an unknown app</translation>
 <translation id="5980111191913430208">Extensions, apps and themes from unknown sources can harm your device. Chrome recommends only installing them from the <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /></translation>
+<translation id="5985355560468572884">To always get back to sites that you've bookmarked, scan the QR code with your phone's camera to sign in to Chrome.</translation>
 <translation id="6004427865367382148">{COUNT,plural, =1{Your administrator requires that you relaunch Chrome to apply an update. There is an Incognito or Isolated Window open. It won't reopen after you relaunch.}other{Your administrator requires that you relaunch Chrome to apply an update. There are # Incognito and Isolated Windows open across profiles. They won't reopen after you relaunch.}}</translation>
 <translation id="6009821354356307391">Ask a follow-up</translation>
 <translation id="6014316319780893079">With <ph name="BEGIN_LINK" />tools from Chrome<ph name="END_LINK" />, you can browse safely and stay in control</translation>
