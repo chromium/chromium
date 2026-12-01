@@ -32,16 +32,6 @@
 -All/OfferNotificationBubbleViewPixelBrowserTest.InvokeUi_show_notification_bubble/FreeListingOffer_default
 -All/OfferNotificationBubbleViewPixelBrowserTest.InvokeUi_show_notification_bubble/FreeListingOffer_on_navigation
 
-# TODO(crbug.com/40131756): fix these tests.
-
-# Failed:
--BrowserViewTest.GetAccessibleTabModalDialogTree
--OmniboxPopupViewViewsTest.ClickOmnibox
--OmniboxPopupViewViewsTest.PopupMatchesLocationBarBackground
--PageInfoBubbleViewBrowserTest.FocusDoesNotReturnToContentsOnReloadPrompt
--PageInfoBubbleViewBrowserTest.FocusReturnsToContentOnClose
--PrintBrowserTest.PDFPluginNotKeyboardFocusable
-
 # Fail on try bot due to DCHECKs being enabled there
 -PermissionElementBrowserTest.TabSwitchingClosesPrompt
 
