@@ -45,6 +45,7 @@ class TestRendererHostImpl : public mojom::RendererHost {
                                  int32_t call_type) override {}
 
   void GetMessageBundle(const ExtensionId& extension_id,
+                        const std::optional<GURL>& resource_url,
                         GetMessageBundleCallback callback) override {
     std::move(callback).Run({});
   }
@@ -80,7 +81,8 @@ class RendererHostMojomExtensionIdTest : public testing::Test {
   }
 
   void GetMessageBundle(const ExtensionId& extension_id) {
-    renderer_host_remote_->GetMessageBundle(extension_id, base::DoNothing());
+    renderer_host_remote_->GetMessageBundle(extension_id, std::nullopt,
+                                            base::DoNothing());
     renderer_host_remote_.FlushForTesting();
   }
 

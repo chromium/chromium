@@ -83,6 +83,7 @@ class RendererStartupHelper : public KeyedService,
                                  const std::u16string& url_title,
                                  int32_t call_type) override;
   void GetMessageBundle(const ExtensionId& extension_id,
+                        const std::optional<GURL>& resource_url,
                         GetMessageBundleCallback callback) override;
 
   // Initializes the specified process, informing it of system state and loaded
@@ -155,8 +156,23 @@ class RendererStartupHelper : public KeyedService,
   // Untracks the given process.
   void UntrackProcess(content::RenderProcessHost* process);
 
-  // Return the browser context associated with the renderer.
-  content::BrowserContext* GetRendererBrowserContext();
+  // Returns the sender context for permitted activity; drops stale or
+  // unavailable activity and reports unauthorized extension identities.
+  content::BrowserContext* GetContextForActivityLog(
+      const std::optional<ExtensionId>& extension_id,
+      const std::string& call_name,
+      bool is_dom_action);
+  enum class UnauthorizedMessageAction {
+    kTerminateRenderer,
+    kDumpWithoutCrashing,
+  };
+
+  // Attaches sender diagnostics and either reports bad activity-log messages
+  // or dumps nonfatally for rejected message-bundle requests.
+  void ReportUnauthorizedExtensionMessage(content::RenderProcessHost& process,
+                                          const ExtensionId& extension_id,
+                                          const std::string& call_name,
+                                          UnauthorizedMessageAction action);
 
   // TODO(hferreiro): can be nullptr as in ChromeExtensionMessageFilter?
   raw_ptr<content::BrowserContext> browser_context_;  // Not owned.

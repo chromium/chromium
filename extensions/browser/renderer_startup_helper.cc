@@ -13,19 +13,23 @@
 #include "base/debug/crash_logging.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
+#include "base/files/file.h"
+#include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
-#include "base/strings/string_util.h"
 #include "base/task/thread_pool.h"
 #include "base/unguessable_token.h"
 #include "base/values.h"
 #include "components/guest_view/buildflags/buildflags.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/child_process_security_policy.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "extensions/browser/bad_message.h"
+#include "extensions/browser/browser_process_context_data.h"
 #include "extensions/browser/extension_function_dispatcher.h"
 #include "extensions/browser/extension_mojo_binder_registry.h"
 #include "extensions/browser/extension_mojo_binder_registry_factory.h"
@@ -36,25 +40,34 @@
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/l10n_file_util.h"
 #include "extensions/browser/network_permissions_updater.h"
+#include "extensions/browser/process_map.h"
+#include "extensions/browser/script_injection_tracker.h"
 #include "extensions/browser/service_worker/service_worker_task_queue.h"
 #include "extensions/browser/user_script_manager.h"
 #include "extensions/browser/user_script_world_configuration_manager.h"
+#include "extensions/common/constants.h"
+#include "extensions/common/extension_api.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/extension_l10n_util.h"
+#include "extensions/common/extension_resource.h"
 #include "extensions/common/extension_set.h"
 #include "extensions/common/extensions_client.h"
 #include "extensions/common/features/feature_channel.h"
 #include "extensions/common/features/feature_developer_mode_only.h"
 #include "extensions/common/features/feature_session_type.h"
+#include "extensions/common/file_util.h"
 #include "extensions/common/manifest_handlers/background_info.h"
 #include "extensions/common/manifest_handlers/default_locale_handler.h"
 #include "extensions/common/manifest_handlers/incognito_info.h"
 #include "extensions/common/manifest_handlers/shared_module_info.h"
+#include "extensions/common/manifest_handlers/web_accessible_resources_info.h"
 #include "extensions/common/message_bundle.h"
+#include "extensions/common/mojom/context_type.mojom.h"
 #include "extensions/common/mojom/renderer.mojom.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "ipc/ipc_channel_proxy.h"
+#include "net/base/mime_util.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "url/origin.h"
 
@@ -66,6 +79,91 @@
 namespace extensions {
 
 namespace {
+
+constexpr char kUnauthorizedActivityLog[] =
+    "Renderer cannot log activity for an unauthorized extension ID.";
+
+// RendererHost is process-scoped, so accept identities associated with any
+// extension frame, worker, content script, or user script in the sender
+// process.
+bool IsRendererAssociatedWithExtension(const ExtensionId& extension_id,
+                                       content::RenderProcessHost& process) {
+  // This also covers hosted apps, whose documents have web origins.
+  if (ProcessMap::Get(process.GetBrowserContext())
+          ->Contains(extension_id, process.GetID())) {
+    return true;
+  }
+
+  return util::CanRendererActOnBehalfOfExtension(
+             extension_id, /*render_frame_host=*/nullptr, process,
+             /*include_user_scripts=*/true) ||
+         // Sandboxed extension documents have opaque origins. HostsOrigin()
+         // validates the browser-recorded extension origin precursor as well.
+         util::CanRendererHostExtensionOrigin(process.GetDeprecatedID(),
+                                              extension_id,
+                                              /*is_sandboxed=*/true);
+}
+
+// Activity is process-scoped. Only allow API/event names available to a script
+// context the browser has recorded for this extension in the sending process.
+bool CanRendererLogAPIForExtension(const Extension& extension,
+                                   content::RenderProcessHost& process,
+                                   const std::string& call_name) {
+  auto* process_map = ProcessMap::Get(process.GetBrowserContext());
+  if (process_map->IsPrivilegedExtensionProcess(extension, process.GetID())) {
+    return true;
+  }
+  const auto is_available = [&](mojom::ContextType context) {
+    return ExtensionAPI::GetSharedInstance()
+        ->IsAvailable(call_name, &extension, context, GURL(),
+                      CheckAliasStatus::ALLOWED,
+                      util::GetBrowserContextId(process.GetBrowserContext()),
+                      BrowserProcessContextData(&process))
+        .is_available();
+  };
+  for (auto context :
+       {mojom::ContextType::kContentScript, mojom::ContextType::kUserScript,
+        mojom::ContextType::kUnprivilegedExtension,
+        mojom::ContextType::kPrivilegedWebPage}) {
+    if (process_map->CanProcessHostContextType(&extension, process, context) &&
+        is_available(context)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Web pages can load localized web-accessible CSS without running a content
+// script. The supplied resource is untrusted: validate its extension and path,
+// and use browser-known origins rather than a renderer-supplied initiator.
+bool CanRendererLocalizeResource(const Extension& extension,
+                                 content::RenderProcessHost& process,
+                                 const std::optional<GURL>& resource_url) {
+  if (!resource_url || !resource_url->is_valid() ||
+      !resource_url->SchemeIs(kExtensionScheme) ||
+      (resource_url->host() != extension.id() &&
+       resource_url->host() != extension.guid())) {
+    return false;
+  }
+  // Use the same MIME lookup as the extension resource loader. Merely having
+  // a public image or script must not grant access to the message catalog.
+  std::string mime_type;
+  if (!net::GetWellKnownMimeTypeFromFile(
+          file_util::ExtensionURLToRelativeFilePath(*resource_url),
+          &mime_type) ||
+      mime_type != "text/css") {
+    return false;
+  }
+  bool allowed = false;
+  process.ForEachRenderFrameHost([&](content::RenderFrameHost* frame) {
+    const auto& origin = frame->GetLastCommittedOrigin();
+    if (WebAccessibleResourcesInfo::IsResourceWebAccessibleRedirect(
+            &extension, *resource_url, origin, GURL())) {
+      allowed = true;
+    }
+  });
+  return allowed;
+}
 
 #if BUILDFLAG(IS_CHROMEOS)
 std::string GetFeatureSessionTypeAsString() {
@@ -234,8 +332,9 @@ RendererStartupHelper::RendererStartupHelper(BrowserContext* browser_context)
 }
 
 RendererStartupHelper::~RendererStartupHelper() {
-  for (auto& process_entry : process_mojo_map_)
+  for (auto& process_entry : process_mojo_map_) {
     process_entry.first->RemoveObserver(this);
+  }
 }
 
 void RendererStartupHelper::OnRenderProcessHostCreated(
@@ -439,8 +538,9 @@ void RendererStartupHelper::UntrackProcess(
   process->RemoveObserver(this);
   process_mojo_map_.erase(process);
   pending_active_extensions_.erase(process);
-  for (auto& extension_process_pair : extension_process_map_)
+  for (auto& extension_process_pair : extension_process_map_) {
     extension_process_pair.second.erase(process);
+  }
 }
 
 void RendererStartupHelper::ActivateExtensionInProcess(
@@ -455,8 +555,9 @@ void RendererStartupHelper::ActivateExtensionInProcess(
   }
 
   if (!util::IsExtensionVisibleToContext(extension,
-                                         process->GetBrowserContext()))
+                                         process->GetBrowserContext())) {
     return;
+  }
 
   // Populate NetworkContext's OriginAccessList for this extension.
   //
@@ -502,8 +603,9 @@ void RendererStartupHelper::OnExtensionLoaded(const Extension& extension) {
   for (auto& process_entry : process_mojo_map_) {
     content::RenderProcessHost* process = process_entry.first;
     if (!util::IsExtensionVisibleToContext(extension,
-                                           process->GetBrowserContext()))
+                                           process->GetBrowserContext())) {
       continue;
+    }
 
     // We don't need to include tab permissions here, since the extension
     // was just loaded.
@@ -538,8 +640,9 @@ void RendererStartupHelper::OnExtensionUnloaded(const Extension& extension) {
   NetworkPermissionsUpdater::ResetOriginAccessForExtension(*browser_context_,
                                                            extension);
 
-  for (auto& process_extensions_pair : pending_active_extensions_)
+  for (auto& process_extensions_pair : pending_active_extensions_) {
     process_extensions_pair.second.erase(extension.id());
+  }
 
   // Mark the extension as unloaded.
   extension_process_map_.erase(extension.id());
@@ -625,15 +728,69 @@ mojom::Renderer* RendererStartupHelper::GetRenderer(
   return it->second.get();
 }
 
-BrowserContext* RendererStartupHelper::GetRendererBrowserContext() {
-  // `browser_context_` is redirected to remove incognito mode. This method
-  // returns the original browser context associated with the renderer.
-  auto* host = content::RenderProcessHost::FromID(receivers_.current_context());
-  if (!host) {
+void RendererStartupHelper::ReportUnauthorizedExtensionMessage(
+    content::RenderProcessHost& process,
+    const ExtensionId& extension_id,
+    const std::string& call_name,
+    UnauthorizedMessageAction action) {
+  SCOPED_CRASH_KEY_STRING64("RendererHost", "extension_id", extension_id);
+  SCOPED_CRASH_KEY_STRING64("RendererHost", "call_name", call_name);
+  SCOPED_CRASH_KEY_NUMBER(
+      "RendererHost", "cs_ext_count",
+      ScriptInjectionTracker::GetExtensionsThatRanContentScriptsInProcess(
+          process)
+          .size());
+  SCOPED_CRASH_KEY_BOOL(
+      "RendererHost", "cpsp_allows_origin",
+      content::ChildProcessSecurityPolicy::GetInstance()
+          ->CanAccessDataForOrigin(
+              process.GetDeprecatedID(),
+              url::Origin::Create(
+                  Extension::GetBaseURLFromExtensionId(extension_id))));
+  SCOPED_CRASH_KEY_STRING64("RendererHost", "process_map_entry",
+                            ProcessMap::Get(process.GetBrowserContext())
+                                ->GetExtensionIdForProcess(process.GetID())
+                                .value_or("none"));
+  if (action == UnauthorizedMessageAction::kTerminateRenderer) {
+    receivers_.ReportBadMessage(kUnauthorizedActivityLog);
+  } else {
+    base::debug::DumpWithoutCrashing();
+  }
+}
+
+BrowserContext* RendererStartupHelper::GetContextForActivityLog(
+    const std::optional<ExtensionId>& extension_id,
+    const std::string& call_name,
+    bool is_dom_action) {
+  auto* process =
+      content::RenderProcessHost::FromID(receivers_.current_context());
+  if (!process || !extension_id) {
     return nullptr;
   }
-
-  return host->GetBrowserContext();
+  // Logging can race with disable/unload. Ignore stale messages.
+  const Extension* extension =
+      ExtensionRegistry::Get(process->GetBrowserContext())
+          ->enabled_extensions()
+          .GetByID(*extension_id);
+  // The registry is shared with the original profile. Treat extensions hidden
+  // from this sender like missing extensions, including for stale associations.
+  if (!extension || !util::IsExtensionVisibleToContext(
+                        *extension, process->GetBrowserContext())) {
+    return nullptr;
+  }
+  if (!IsRendererAssociatedWithExtension(*extension_id, *process)) {
+    ReportUnauthorizedExtensionMessage(
+        *process, *extension_id, call_name,
+        UnauthorizedMessageAction::kTerminateRenderer);
+    return nullptr;
+  }
+  if (!is_dom_action &&
+      !CanRendererLogAPIForExtension(*extension, *process, call_name)) {
+    // Availability can change while a log message is in flight (for example,
+    // optional permissions can be revoked). Drop it without killing the sender.
+    return nullptr;
+  }
+  return process->GetBrowserContext();
 }
 
 void RendererStartupHelper::AddAPIActionToActivityLog(
@@ -641,14 +798,11 @@ void RendererStartupHelper::AddAPIActionToActivityLog(
     const std::string& call_name,
     base::ListValue args,
     const std::string& extra) {
-  auto* browser_context = GetRendererBrowserContext();
-  if (!browser_context) {
-    return;
+  if (auto* context = GetContextForActivityLog(extension_id, call_name,
+                                               /*is_dom_action=*/false)) {
+    ExtensionsBrowserClient::Get()->AddAPIActionToActivityLog(
+        context, *extension_id, call_name, std::move(args), extra);
   }
-
-  ExtensionsBrowserClient::Get()->AddAPIActionToActivityLog(
-      browser_context, extension_id.value_or(base::EmptyString()), call_name,
-      std::move(args), extra);
 }
 
 void RendererStartupHelper::AddEventToActivityLog(
@@ -656,14 +810,11 @@ void RendererStartupHelper::AddEventToActivityLog(
     const std::string& call_name,
     base::ListValue args,
     const std::string& extra) {
-  auto* browser_context = GetRendererBrowserContext();
-  if (!browser_context) {
-    return;
+  if (auto* context = GetContextForActivityLog(extension_id, call_name,
+                                               /*is_dom_action=*/false)) {
+    ExtensionsBrowserClient::Get()->AddEventToActivityLog(
+        context, *extension_id, call_name, std::move(args), extra);
   }
-
-  ExtensionsBrowserClient::Get()->AddEventToActivityLog(
-      browser_context, extension_id.value_or(base::EmptyString()), call_name,
-      std::move(args), extra);
 }
 
 void RendererStartupHelper::AddDOMActionToActivityLog(
@@ -673,14 +824,12 @@ void RendererStartupHelper::AddDOMActionToActivityLog(
     const GURL& url,
     const std::u16string& url_title,
     int32_t call_type) {
-  auto* browser_context = GetRendererBrowserContext();
-  if (!browser_context) {
-    return;
+  if (auto* context = GetContextForActivityLog(extension_id, call_name,
+                                               /*is_dom_action=*/true)) {
+    ExtensionsBrowserClient::Get()->AddDOMActionToActivityLog(
+        context, extension_id, call_name, std::move(args), url, url_title,
+        call_type);
   }
-
-  ExtensionsBrowserClient::Get()->AddDOMActionToActivityLog(
-      browser_context, extension_id, call_name, std::move(args), url, url_title,
-      call_type);
 }
 
 // static
@@ -707,24 +856,51 @@ void RendererStartupHelper::FlushAllForTesting() {
 
 void RendererStartupHelper::GetMessageBundle(
     const ExtensionId& extension_id,
+    const std::optional<GURL>& resource_url,
     GetMessageBundleCallback callback) {
-  auto* browser_context = GetRendererBrowserContext();
-  if (!browser_context) {
+  auto* process =
+      content::RenderProcessHost::FromID(receivers_.current_context());
+  if (!process) {
     std::move(callback).Run({});
     return;
   }
 
+  auto* browser_context = process->GetBrowserContext();
   const ExtensionSet& extension_set =
       ExtensionRegistry::Get(browser_context)->enabled_extensions();
   const Extension* extension = extension_set.GetByID(extension_id);
 
-  if (!extension) {  // The extension has gone.
+  // Do not expose regular-profile extensions to incognito renderers, even
+  // through public CSS. Match the missing-extension response to avoid probing.
+  if (!extension ||
+      !util::IsExtensionVisibleToContext(*extension, browser_context)) {
     std::move(callback).Run({});
     return;
   }
 
+  const bool associated =
+      IsRendererAssociatedWithExtension(extension_id, *process);
+  if (!associated &&
+      !CanRendererLocalizeResource(*extension, *process, resource_url)) {
+    // A resource response may outlive its initiating frame or navigation.
+    // For i18n calls, collect diagnostics for missing process associations
+    // without terminating a potentially legitimate sender.
+    if (!resource_url) {
+      ReportUnauthorizedExtensionMessage(
+          *process, extension_id, "GetMessageBundle",
+          UnauthorizedMessageAction::kDumpWithoutCrashing);
+    }
+    std::move(callback).Run({});
+    return;
+  }
+
+  std::optional<ExtensionResource> resource_to_check;
+  if (!associated) {
+    resource_to_check = extension->GetResource(
+        file_util::ExtensionURLToRelativeFilePath(*resource_url));
+  }
   const std::string& default_locale = LocaleInfo::GetDefaultLocale(extension);
-  if (default_locale.empty()) {
+  if (default_locale.empty() && !resource_to_check) {
     // A little optimization: send the answer here to avoid an extra thread hop.
     std::unique_ptr<MessageBundle::SubstitutionMap> dictionary_map =
         l10n_file_util::LoadNonLocalizedMessageBundleSubstitutionMap(
@@ -757,14 +933,30 @@ void RendererStartupHelper::GetMessageBundle(
           [](const std::vector<base::FilePath>& extension_paths,
              const ExtensionId& main_extension_id,
              const std::string& default_locale,
-             extension_l10n_util::GzippedMessagesPermission gzip_permission) {
+             extension_l10n_util::GzippedMessagesPermission gzip_permission,
+             const std::optional<ExtensionResource>& resource_to_check) {
+            // A wildcard WAR declaration must not let a renderer invent a CSS
+            // filename to read an otherwise unrelated extension's catalog.
+            if (resource_to_check) {
+              base::File::Info info;
+              if (!base::GetFileInfo(resource_to_check->GetFilePath(), &info) ||
+                  info.is_directory) {
+                return std::make_unique<MessageBundle::SubstitutionMap>();
+              }
+            }
+            if (default_locale.empty()) {
+              return l10n_file_util::
+                  LoadNonLocalizedMessageBundleSubstitutionMap(
+                      main_extension_id);
+            }
             return l10n_file_util::LoadMessageBundleSubstitutionMapFromPaths(
                 extension_paths, main_extension_id, default_locale,
                 gzip_permission);
           },
           paths_to_load, extension_id, default_locale,
           extension_l10n_util::GetGzippedMessagesPermissionForExtension(
-              extension)),
+              extension),
+          resource_to_check),
       base::BindOnce(
           [](GetMessageBundleCallback callback,
              std::unique_ptr<MessageBundle::SubstitutionMap> dictionary_map) {

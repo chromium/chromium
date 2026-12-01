@@ -60,7 +60,9 @@ class MockRendererHost : public mojom::RendererHost {
               (override));
   MOCK_METHOD(void,
               GetMessageBundle,
-              (const ExtensionId&, GetMessageBundleCallback),
+              (const ExtensionId&,
+               const std::optional<GURL>&,
+               GetMessageBundleCallback),
               (override));
 };
 

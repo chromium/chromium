@@ -34,11 +34,12 @@ std::string SharedL10nMap::GetMessage(const ExtensionId& extension_id,
 
 bool SharedL10nMap::ReplaceMessages(const ExtensionId& extension_id,
                                     std::string* text,
-                                    IPCTarget* ipc_target) {
+                                    IPCTarget* ipc_target,
+                                    const std::optional<GURL>& resource_url) {
   base::AutoLock auto_lock(lock_);
 
   const L10nMessagesMap* extension_map =
-      GetMapForExtension(extension_id, ipc_target);
+      GetMapForExtension(extension_id, ipc_target, resource_url);
   if (!extension_map) {
     return false;
   }
@@ -61,7 +62,8 @@ void SharedL10nMap::SetMessagesForTesting(const ExtensionId& id,
 
 const SharedL10nMap::L10nMessagesMap* SharedL10nMap::GetMapForExtension(
     const ExtensionId& extension_id,
-    IPCTarget* ipc_target) {
+    IPCTarget* ipc_target,
+    const std::optional<GURL>& resource_url) {
   lock_.AssertAcquired();
 
   auto iter = map_.find(extension_id);
@@ -73,17 +75,20 @@ const SharedL10nMap::L10nMessagesMap* SharedL10nMap::GetMapForExtension(
     return nullptr;
   }
 
-  L10nMessagesMap& l10n_messages = map_[extension_id];
-
   // A sync call to load message catalogs for current extension.
   // TODO(devlin): Wait, what?! A synchronous call to the browser to perform
   // potentially blocking work reading files from disk? That's Bad.
   base::flat_map<std::string, std::string> table;
   CHECK(!extension_id.empty());
-  ipc_target->GetMessageBundle(extension_id, &table);
-  l10n_messages = L10nMessagesMap(table.begin(), table.end());
-
-  return &l10n_messages;
+  if (!ipc_target->GetMessageBundle(extension_id, resource_url, &table) ||
+      table.empty()) {
+    // An empty response can be a transient authorization failure. Every valid
+    // bundle contains at least @@extension_id, even without a default locale.
+    return nullptr;
+  }
+  auto [entry, inserted] =
+      map_.emplace(extension_id, L10nMessagesMap(table.begin(), table.end()));
+  return &entry->second;
 }
 
 }  // namespace extensions

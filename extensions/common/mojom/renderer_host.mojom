@@ -28,14 +28,15 @@ interface RendererHost {
                         string extra);
 
   // Log a DOM action to the extension activity log.
-  AddDOMActionToActivityLog(ExtensionId extension_id,
-                            string call_name,
-                            mojo_base.mojom.ListValue args,
-                            url.mojom.Url url,
+  AddDOMActionToActivityLog(ExtensionId extension_id, string call_name,
+                            mojo_base.mojom.ListValue args, url.mojom.Url url,
                             mojo_base.mojom.String16 url_title,
                             int32 call_type);
 
   // Retrieves the message bundle for an extension from the browser.
+  // `resource_url` is supplied only for CSS localization; the browser checks
+  // that an otherwise unrelated sender may access that extension resource.
   [Sync]
-  GetMessageBundle(ExtensionId extension_id) => (map<string, string> message_map);
+  GetMessageBundle(ExtensionId extension_id, url.mojom.Url? resource_url)
+      => (map<string, string> message_map);
 };

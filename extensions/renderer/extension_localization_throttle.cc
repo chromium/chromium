@@ -13,6 +13,7 @@
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_thread.h"
 #include "extensions/common/constants.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/renderer/extension_frame_helper.h"
@@ -56,10 +57,12 @@ class ExtensionLocalizationURLLoader : public network::mojom::URLLoaderClient,
   ExtensionLocalizationURLLoader(
       const std::optional<blink::LocalFrameToken>& frame_token,
       const ExtensionId& extension_id,
+      const GURL& resource_url,
       mojo::PendingRemote<network::mojom::URLLoaderClient>
           destination_url_loader_client)
       : frame_token_(frame_token),
         extension_id_(extension_id),
+        resource_url_(resource_url),
         destination_url_loader_client_(
             std::move(destination_url_loader_client)) {
     DCHECK(crx_file::id_util::IdIsValid(extension_id_));
@@ -210,11 +213,12 @@ class ExtensionLocalizationURLLoader : public network::mojom::URLLoaderClient,
       }
     }
     extensions::SharedL10nMap::GetInstance().ReplaceMessages(
-        extension_id_, &data_, ipc_target);
+        extension_id_, &data_, ipc_target, resource_url_);
   }
 
   const std::optional<blink::LocalFrameToken> frame_token_;
   const ExtensionId extension_id_;
+  const GURL resource_url_;
   std::unique_ptr<mojo::DataPipeDrainer> data_drainer_;
   mojo::ScopedDataPipeProducerHandle producer_handle_;
   std::string data_;
@@ -239,12 +243,15 @@ ExtensionLocalizationThrottle::MaybeCreate(
   if (!request_url.SchemeIs(extensions::kExtensionScheme)) {
     return nullptr;
   }
-  return base::WrapUnique(new ExtensionLocalizationThrottle(local_frame_token));
+  return base::WrapUnique(
+      new ExtensionLocalizationThrottle(local_frame_token, request_url));
 }
 
 ExtensionLocalizationThrottle::ExtensionLocalizationThrottle(
-    base::optional_ref<const blink::LocalFrameToken> local_frame_token)
-    : frame_token_(local_frame_token.CopyAsOptional()) {}
+    base::optional_ref<const blink::LocalFrameToken> local_frame_token,
+    const GURL& request_url)
+    : frame_token_(local_frame_token.CopyAsOptional()),
+      request_url_(request_url) {}
 
 ExtensionLocalizationThrottle::~ExtensionLocalizationThrottle() = default;
 
@@ -296,8 +303,17 @@ void ExtensionLocalizationThrottle::WillProcessResponse(
           ? GetExtensionIdForGurl(response_url)
           : response_url.GetHost();
 
+  // Dynamic extension URLs redirect to the canonical extension ID. Retain the
+  // requested GUID for the browser's web-accessible resource check, but do not
+  // reuse permission for a different resource after a redirect. The browser
+  // still verifies that the requested host belongs to `extension_id`.
+  const GURL& resource_url =
+      !crx_file::id_util::IdIsValid(request_url_.host()) &&
+              request_url_.path() == response_url.path()
+          ? request_url_
+          : response_url;
   auto loader = std::make_unique<ExtensionLocalizationURLLoader>(
-      frame_token_, extension_id, std::move(url_loader_client));
+      frame_token_, extension_id, resource_url, std::move(url_loader_client));
 
   ExtensionLocalizationURLLoader* loader_rawptr = loader.get();
   // `loader` will be deleted when `new_remote` is disconnected.

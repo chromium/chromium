@@ -13,8 +13,7 @@
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/loader/url_loader_throttle.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
-
-class GURL;
+#include "url/gurl.h"
 
 namespace extensions {
 
@@ -42,11 +41,13 @@ class ExtensionLocalizationThrottle : public blink::URLLoaderThrottle {
 
  private:
   explicit ExtensionLocalizationThrottle(
-      base::optional_ref<const blink::LocalFrameToken> local_frame_token);
+      base::optional_ref<const blink::LocalFrameToken> local_frame_token,
+      const GURL& request_url);
   void DeferredCancelWithError(int error_code);
 
   bool force_error_for_test_ = false;
   const std::optional<blink::LocalFrameToken> frame_token_;
+  const GURL request_url_;
   base::WeakPtrFactory<ExtensionLocalizationThrottle> weak_factory_{this};
 };
 

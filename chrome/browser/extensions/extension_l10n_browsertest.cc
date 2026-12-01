@@ -3,10 +3,14 @@
 // found in the LICENSE file.
 
 #include "base/files/file_util.h"
+#include "base/strings/stringprintf.h"
 #include "base/threading/thread_restrictions.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "extensions/common/extension.h"
 #include "extensions/test/test_extension_dir.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 
 namespace extensions {
 
@@ -80,5 +84,57 @@ IN_PROC_BROWSER_TEST_F(ExtensionL10nBrowserTest, CSSFilesAreLocalized) {
                                {.extension_url = "page.html"}, {}))
       << message_;
 }
+
+// A web page may load localized CSS without running any extension scripts.
+// Keep this path working when RendererHost validates message-bundle requests.
+class WebAccessibleL10nBrowserTest : public ExtensionL10nBrowserTest,
+                                     public testing::WithParamInterface<bool> {
+};
+
+IN_PROC_BROWSER_TEST_P(WebAccessibleL10nBrowserTest, CSSIsLocalized) {
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(base::StringPrintf(R"({
+    "name": "Public CSS localization", "version": "1", "manifest_version": 3,
+    "default_locale": "en",
+    "web_accessible_resources": [{
+      "resources": ["style.css"], "matches": ["http://127.0.0.1/*"],
+      "use_dynamic_url": %s
+    }]
+  })",
+                                            GetParam() ? "true" : "false"));
+  test_dir.WriteFile(FILE_PATH_LITERAL("style.css"),
+                     "body { color: __MSG_text_color__; }");
+  {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    const auto locales = test_dir.UnpackedPath().AppendASCII("_locales/en");
+    ASSERT_TRUE(base::CreateDirectory(locales));
+    ASSERT_TRUE(base::WriteFile(locales.AppendASCII("messages.json"),
+                                R"({"text_color": {"message": "green"}})"));
+  }
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+  ASSERT_TRUE(embedded_test_server()->Start());
+  auto* contents = GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(
+      contents, embedded_test_server()->GetURL("/empty.html")));
+  const GURL resource_url =
+      GetParam()
+          ? GURL("chrome-extension://" + extension->guid() + "/style.css")
+          : extension->GetResourceURL("style.css");
+  EXPECT_EQ("rgb(0, 128, 0)", content::EvalJs(contents, content::JsReplace(
+                                                            R"(
+    new Promise((resolve, reject) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = $1;
+      link.onload = () => resolve(getComputedStyle(document.body).color);
+      link.onerror = () => reject('stylesheet failed');
+      document.head.appendChild(link);
+    });
+  )",
+                                                            resource_url)));
+}
+
+INSTANTIATE_TEST_SUITE_P(All, WebAccessibleL10nBrowserTest, testing::Bool());
 
 }  // namespace extensions

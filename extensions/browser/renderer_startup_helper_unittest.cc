@@ -4,14 +4,24 @@
 
 #include "extensions/browser/renderer_startup_helper.h"
 
+#include "base/containers/flat_map.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/types/pass_key.h"
 #include "components/crx_file/id_util.h"
 #include "components/user_prefs/user_prefs.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/mock_render_process_host.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_browser_context.h"
+#include "content/public/test/web_contents_tester.h"
 #include "extensions/browser/extension_mojo_binder_registry.h"
 #include "extensions/browser/extension_mojo_binder_registry_factory.h"
 #include "extensions/browser/extension_prefs.h"
@@ -19,6 +29,8 @@
 #include "extensions/browser/extension_registry_factory.h"
 #include "extensions/browser/extension_util.h"
 #include "extensions/browser/extensions_test.h"
+#include "extensions/browser/process_map.h"
+#include "extensions/browser/script_injection_tracker.h"
 #include "extensions/browser/test_extensions_browser_client.h"
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/extension_features.h"
@@ -27,6 +39,10 @@
 #include "extensions/common/mojom/renderer.mojom.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "mojo/public/cpp/bindings/associated_receiver_set.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
+#include "net/http/http_response_headers.h"
+#include "net/http/http_util.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/constants/chromeos_features.h"
@@ -242,6 +258,15 @@ class RendererStartupHelperTest : public ExtensionsTest {
   }
 
  protected:
+  mojo::AssociatedRemote<mojom::RendererHost> BindRendererHost(
+      content::RenderProcessHost& process) {
+    mojo::AssociatedRemote<mojom::RendererHost> remote;
+    helper_->RendererStartupHelper::receivers_.Add(
+        helper_.get(), remote.BindNewEndpointAndPassDedicatedReceiver(),
+        process.GetID());
+    return remote;
+  }
+
   void SimulateRenderProcessCreated(content::RenderProcessHost* rph) {
     helper_->OnRenderProcessHostCreated(rph);
   }
@@ -384,6 +409,622 @@ TEST_F(RendererStartupHelperTest, NormalExtensionLifecycle) {
       IsExtensionLoadedInProcess(*extension_, render_process_host_.get()));
   EXPECT_FALSE(IsExtensionPendingActivationInProcess(
       *extension_, render_process_host_.get()));
+}
+
+namespace {
+
+enum class ActivityKind { kAPI, kEvent, kDOM };
+
+class ActivityLogBrowserClient : public TestExtensionsBrowserClient {
+ public:
+  struct Action {
+    ActivityKind kind;
+    raw_ptr<content::BrowserContext> context;
+    ExtensionId extension_id;
+    std::string call_name;
+  };
+  std::vector<Action> actions;
+
+  void AddAPIActionToActivityLog(content::BrowserContext* context,
+                                 const ExtensionId& extension_id,
+                                 const std::string& call_name,
+                                 base::ListValue args,
+                                 const std::string& extra) override {
+    actions.push_back({ActivityKind::kAPI, context, extension_id, call_name});
+  }
+  void AddEventToActivityLog(content::BrowserContext* context,
+                             const ExtensionId& extension_id,
+                             const std::string& call_name,
+                             base::ListValue args,
+                             const std::string& extra) override {
+    actions.push_back({ActivityKind::kEvent, context, extension_id, call_name});
+  }
+  void AddDOMActionToActivityLog(content::BrowserContext* context,
+                                 const ExtensionId& extension_id,
+                                 const std::string& call_name,
+                                 base::ListValue args,
+                                 const GURL& url,
+                                 const std::u16string& url_title,
+                                 int call_type) override {
+    actions.push_back({ActivityKind::kDOM, context, extension_id, call_name});
+  }
+};
+
+}  // namespace
+
+class RendererActivityLogTest
+    : public RendererStartupHelperTest,
+      public testing::WithParamInterface<ActivityKind> {
+ public:
+  void SetUp() override {
+    SetExtensionsBrowserClient(std::make_unique<ActivityLogBrowserClient>());
+    RendererStartupHelperTest::SetUp();
+    AddExtensionToRegistry(extension_);
+  }
+
+ protected:
+  ActivityLogBrowserClient& client() {
+    return *static_cast<ActivityLogBrowserClient*>(extensions_browser_client());
+  }
+
+  std::string DefaultCallName() const {
+    switch (GetParam()) {
+      case ActivityKind::kAPI:
+        return "runtime.sendMessage";
+      case ActivityKind::kEvent:
+        return "runtime.onMessage";
+      case ActivityKind::kDOM:
+        return "Document.createElement";
+    }
+  }
+
+  void Send(mojo::AssociatedRemote<mojom::RendererHost>& remote,
+            const std::optional<ExtensionId>& id,
+            const std::string& call_name = "") {
+    const std::string name = call_name.empty() ? DefaultCallName() : call_name;
+    switch (GetParam()) {
+      case ActivityKind::kAPI:
+        remote->AddAPIActionToActivityLog(id, name, base::ListValue(), "");
+        break;
+      case ActivityKind::kEvent:
+        remote->AddEventToActivityLog(id, name, base::ListValue(), "");
+        break;
+      case ActivityKind::kDOM:
+        remote->AddDOMActionToActivityLog(id.value(), name, base::ListValue(),
+                                          GURL(), u"", 0);
+        break;
+    }
+  }
+
+  void ExpectAllowed(content::RenderProcessHost& process,
+                     const std::optional<ExtensionId>& id,
+                     const std::string& call_name = "") {
+    client().actions.clear();
+    auto remote = BindRendererHost(process);
+    Send(remote, id, call_name);
+    remote.FlushForTesting();
+    ASSERT_EQ(1u, client().actions.size());
+    const auto& action = client().actions.front();
+    EXPECT_EQ(GetParam(), action.kind);
+    EXPECT_EQ(process.GetBrowserContext(), action.context);
+    EXPECT_EQ(id.value_or(""), action.extension_id);
+    EXPECT_EQ(call_name.empty() ? DefaultCallName() : call_name,
+              action.call_name);
+  }
+
+  void ExpectDropped(content::RenderProcessHost& process,
+                     const ExtensionId& id,
+                     const std::string& call_name = "") {
+    client().actions.clear();
+    auto remote = BindRendererHost(process);
+    Send(remote, id, call_name);
+    remote.FlushForTesting();
+    EXPECT_TRUE(client().actions.empty());
+    EXPECT_TRUE(remote.is_connected());
+  }
+
+  void ExpectRejected(content::RenderProcessHost& process,
+                      const ExtensionId& id) {
+    client().actions.clear();
+    mojo::test::BadMessageObserver observer;
+    auto remote = BindRendererHost(process);
+    Send(remote, id);
+    EXPECT_EQ("Renderer cannot log activity for an unauthorized extension ID.",
+              observer.WaitForBadMessage());
+    EXPECT_TRUE(client().actions.empty());
+  }
+};
+
+TEST_P(RendererActivityLogTest, ExtensionProcess) {
+  ProcessMap::Get(browser_context())
+      ->Insert(extension_->id(), render_process_host_->GetID());
+  ExpectAllowed(*render_process_host_, extension_->id());
+}
+
+TEST_P(RendererActivityLogTest, CommittedExtensionOrigin) {
+  auto contents = content::WebContentsTester::CreateTestWebContents(
+      browser_context(), nullptr);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents.get(), extension_->GetResourceURL("page.html"));
+  auto& process = *contents->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_FALSE(ProcessMap::Get(browser_context())
+                   ->Contains(extension_->id(), process.GetID()));
+  if (GetParam() == ActivityKind::kDOM) {
+    ExpectAllowed(process, extension_->id());
+  } else {
+    ExpectDropped(process, extension_->id());
+  }
+  auto other = CreateExtension("other");
+  AddExtensionToRegistry(other);
+  ExpectRejected(process, other->id());
+  client().actions.clear();
+}
+
+TEST_P(RendererActivityLogTest, SandboxedExtensionOrigin) {
+  auto contents = content::WebContentsTester::CreateTestWebContents(
+      browser_context(), nullptr);
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      extension_->GetResourceURL("sandbox.html"), contents.get());
+  navigation->SetResponseHeaders(base::MakeRefCounted<net::HttpResponseHeaders>(
+      net::HttpUtil::AssembleRawHeaders(
+          "HTTP/1.1 200 OK\nContent-Security-Policy: sandbox "
+          "allow-scripts\n\n")));
+  navigation->Commit();
+  auto* frame = contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(frame->IsSandboxed(network::mojom::WebSandboxFlags::kOrigin));
+  ASSERT_TRUE(frame->GetLastCommittedOrigin().opaque());
+  auto& process = *frame->GetProcess();
+  ASSERT_FALSE(ProcessMap::Get(browser_context())
+                   ->Contains(extension_->id(), process.GetID()));
+  if (GetParam() == ActivityKind::kDOM) {
+    ExpectAllowed(process, extension_->id());
+  } else {
+    ExpectDropped(process, extension_->id());
+  }
+  auto other = CreateExtension("other");
+  AddExtensionToRegistry(other);
+  ExpectRejected(process, other->id());
+  client().actions.clear();
+}
+
+TEST_P(RendererActivityLogTest, HostedAppProcess) {
+  auto app =
+      ExtensionBuilder()
+          .SetManifest(
+              base::DictValue()
+                  .Set("name", "Hosted app")
+                  .Set("version", "1")
+                  .Set("manifest_version", 2)
+                  .Set("app",
+                       base::DictValue().Set(
+                           "launch", base::DictValue().Set(
+                                         "web_url", "https://example.com/"))))
+          .Build();
+  ASSERT_TRUE(app->is_hosted_app());
+  AddExtensionToRegistry(app);
+  ProcessMap::Get(browser_context())
+      ->Insert(app->id(), render_process_host_->GetID());
+  if (GetParam() == ActivityKind::kDOM) {
+    ExpectAllowed(*render_process_host_, app->id());
+  } else {
+    // The runtime API's default extension types exclude hosted apps, including
+    // runtime.sendMessage and runtime.onMessage.
+    ExpectDropped(*render_process_host_, app->id());
+    if (GetParam() == ActivityKind::kAPI) {
+      // lastError explicitly permits all extension types and contexts. Keep a
+      // positive policy check for an API name available to a hosted app.
+      ExpectAllowed(*render_process_host_, app->id(), "runtime.lastError");
+    }
+  }
+  ExpectRejected(*render_process_host_, extension_->id());
+}
+
+TEST_P(RendererActivityLogTest, ContentScript) {
+  ScriptInjectionTracker::AddExtensionThatRanContentScriptsInProcessForTesting(
+      *render_process_host_, extension_->id());
+  ExpectAllowed(*render_process_host_, extension_->id());
+  auto other = CreateExtension("other");
+  AddExtensionToRegistry(other);
+  ExpectRejected(*render_process_host_, other->id());
+}
+
+TEST_P(RendererActivityLogTest, UserScript) {
+  ScriptInjectionTracker::AddExtensionThatRanUserScriptsInProcessForTesting(
+      *render_process_host_, extension_->id());
+  ExpectAllowed(*render_process_host_, extension_->id());
+  auto other = CreateExtension("other");
+  AddExtensionToRegistry(other);
+  ExpectRejected(*render_process_host_, other->id());
+}
+
+TEST_P(RendererActivityLogTest, ScriptCannotLogPrivilegedActivity) {
+  auto extension = ExtensionBuilder("privileged")
+                       .SetManifestVersion(3)
+                       .AddAPIPermission("scripting")
+                       .Build();
+  AddExtensionToRegistry(extension);
+  ScriptInjectionTracker::AddExtensionThatRanContentScriptsInProcessForTesting(
+      *render_process_host_, extension->id());
+  const std::string name = GetParam() == ActivityKind::kEvent
+                               ? "runtime.onConnectExternal"
+                               : "scripting.executeScript";
+  if (GetParam() == ActivityKind::kDOM) {
+    // DOM names aren't API feature names.
+    ExpectAllowed(*render_process_host_, extension->id());
+  } else {
+    ExpectDropped(*render_process_host_, extension->id(), name);
+    ProcessMap::Get(browser_context())
+        ->Insert(extension->id(), render_process_host_->GetID());
+    ExpectAllowed(*render_process_host_, extension->id(), name);
+  }
+}
+
+TEST_P(RendererActivityLogTest, UserScriptCannotBorrowContentScriptAPIs) {
+  if (GetParam() == ActivityKind::kDOM) {
+    GTEST_SKIP() << "DOM names are not API feature names.";
+  }
+  auto extension = ExtensionBuilder("storage")
+                       .SetManifestVersion(3)
+                       .AddAPIPermission("storage")
+                       .Build();
+  AddExtensionToRegistry(extension);
+  ScriptInjectionTracker::AddExtensionThatRanUserScriptsInProcessForTesting(
+      *render_process_host_, extension->id());
+  const std::string name = GetParam() == ActivityKind::kAPI
+                               ? "storage.local.get"
+                               : "storage.onChanged";
+  ExpectDropped(*render_process_host_, extension->id(), name);
+  ScriptInjectionTracker::AddExtensionThatRanContentScriptsInProcessForTesting(
+      *render_process_host_, extension->id());
+  ExpectAllowed(*render_process_host_, extension->id(), name);
+}
+
+TEST_P(RendererActivityLogTest, ScriptCannotLogUnknownAPI) {
+  if (GetParam() == ActivityKind::kDOM) {
+    GTEST_SKIP() << "DOM names are not API feature names.";
+  }
+  ScriptInjectionTracker::AddExtensionThatRanContentScriptsInProcessForTesting(
+      *render_process_host_, extension_->id());
+  ExpectDropped(*render_process_host_, extension_->id(),
+                "unknownNamespace.call");
+}
+
+TEST_P(RendererActivityLogTest, UnrelatedExtension) {
+  ProcessMap::Get(browser_context())
+      ->Insert(extension_->id(), render_process_host_->GetID());
+  auto other = CreateExtension("other");
+  AddExtensionToRegistry(other);
+  ExpectRejected(*render_process_host_, other->id());
+}
+
+TEST_P(RendererActivityLogTest, UnassociatedProcess) {
+  ExpectRejected(*render_process_host_, extension_->id());
+}
+
+TEST_P(RendererActivityLogTest, MissingOptionalID) {
+  if (GetParam() == ActivityKind::kDOM) {
+    GTEST_SKIP() << "DOM activity requires an extension ID.";
+  }
+  auto remote = BindRendererHost(*render_process_host_);
+  Send(remote, std::nullopt);
+  remote.FlushForTesting();
+  EXPECT_TRUE(client().actions.empty());
+  EXPECT_TRUE(remote.is_connected());
+}
+
+// Queue a legitimate message before the registry changes, then dispatch it
+// afterwards. Process membership alone must not keep logging enabled.
+TEST_P(RendererActivityLogTest, DisabledBeforeDispatch) {
+  ProcessMap::Get(browser_context())
+      ->Insert(extension_->id(), render_process_host_->GetID());
+  auto remote = BindRendererHost(*render_process_host_);
+  Send(remote, extension_->id());
+  registry_->AddDisabled(extension_);
+  RemoveExtensionFromRegistry(extension_);
+  remote.FlushForTesting();
+  EXPECT_TRUE(client().actions.empty());
+  EXPECT_TRUE(remote.is_connected());
+}
+
+TEST_P(RendererActivityLogTest, UnloadedBeforeDispatch) {
+  auto remote = BindRendererHost(*render_process_host_);
+  Send(remote, extension_->id());
+  RemoveExtensionFromRegistry(extension_);
+  remote.FlushForTesting();
+  EXPECT_TRUE(client().actions.empty());
+  EXPECT_TRUE(remote.is_connected());
+}
+
+TEST_P(RendererActivityLogTest, UnloadedContentScript) {
+  ScriptInjectionTracker::AddExtensionThatRanContentScriptsInProcessForTesting(
+      *render_process_host_, extension_->id());
+  auto remote = BindRendererHost(*render_process_host_);
+  Send(remote, extension_->id());
+  RemoveExtensionFromRegistry(extension_);
+  ASSERT_TRUE(ScriptInjectionTracker::DidProcessRunContentScriptFromExtension(
+      *render_process_host_, extension_->id()));
+  remote.FlushForTesting();
+  EXPECT_TRUE(client().actions.empty());
+  EXPECT_TRUE(remote.is_connected());
+}
+
+TEST_P(RendererActivityLogTest, UnloadedUserScript) {
+  ScriptInjectionTracker::AddExtensionThatRanUserScriptsInProcessForTesting(
+      *render_process_host_, extension_->id());
+  auto remote = BindRendererHost(*render_process_host_);
+  Send(remote, extension_->id());
+  RemoveExtensionFromRegistry(extension_);
+  ASSERT_TRUE(ScriptInjectionTracker::DidProcessRunUserScriptFromExtension(
+      *render_process_host_, extension_->id()));
+  remote.FlushForTesting();
+  EXPECT_TRUE(client().actions.empty());
+  EXPECT_TRUE(remote.is_connected());
+}
+
+TEST_P(RendererActivityLogTest, UnknownExtension) {
+  auto remote = BindRendererHost(*render_process_host_);
+  Send(remote, CreateExtension("not_installed")->id());
+  remote.FlushForTesting();
+  EXPECT_TRUE(client().actions.empty());
+  EXPECT_TRUE(remote.is_connected());
+}
+
+TEST_P(RendererActivityLogTest, IncognitoSender) {
+  // Hidden and unknown IDs must have the same non-disconnecting response.
+  ExpectDropped(*incognito_render_process_host_, extension_->id());
+  ExpectDropped(*incognito_render_process_host_,
+                CreateExtension("not_installed")->id());
+  ProcessMap::Get(incognito_context())
+      ->Insert(extension_->id(), incognito_render_process_host_->GetID());
+  ExpectDropped(*incognito_render_process_host_, extension_->id());
+
+  ExtensionPrefs::Get(browser_context())
+      ->SetIsIncognitoEnabled(extension_->id(), true);
+  ExpectAllowed(*incognito_render_process_host_, extension_->id());
+  ExtensionPrefs::Get(browser_context())
+      ->SetIsIncognitoEnabled(extension_->id(), false);
+  // A stale process association must not survive revocation of visibility.
+  ExpectDropped(*incognito_render_process_host_, extension_->id());
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         RendererActivityLogTest,
+                         testing::Values(ActivityKind::kAPI,
+                                         ActivityKind::kEvent,
+                                         ActivityKind::kDOM));
+
+class RendererMessageBundleTest : public RendererStartupHelperTest {
+ protected:
+  using Messages = base::flat_map<std::string, std::string>;
+
+  void ExpectBundle(content::RenderProcessHost& process,
+                    const ExtensionId& id,
+                    const std::optional<GURL>& resource = std::nullopt) {
+    auto remote = BindRendererHost(process);
+    base::test::TestFuture<Messages> future;
+    remote->GetMessageBundle(id, resource,
+                             future.GetCallback<const Messages&>());
+    ASSERT_TRUE(future.Wait());
+    EXPECT_FALSE(future.Get().empty());
+    EXPECT_TRUE(remote.is_connected());
+  }
+
+  void ExpectRejected(content::RenderProcessHost& process,
+                      const ExtensionId& id,
+                      const std::optional<GURL>& resource = std::nullopt) {
+    auto remote = BindRendererHost(process);
+    base::test::TestFuture<Messages> future;
+    remote->GetMessageBundle(id, resource,
+                             future.GetCallback<const Messages&>());
+    ASSERT_TRUE(future.Wait());
+    EXPECT_TRUE(future.Get().empty());
+    remote.FlushForTesting();
+    EXPECT_TRUE(remote.is_connected());
+  }
+};
+
+TEST_F(RendererMessageBundleTest, ExtensionAndContentScript) {
+  AddExtensionToRegistry(extension_);
+  ProcessMap::Get(browser_context())
+      ->Insert(extension_->id(), render_process_host_->GetID());
+  ExpectBundle(*render_process_host_, extension_->id());
+  auto other = CreateExtension("other");
+  AddExtensionToRegistry(other);
+  ExpectRejected(*render_process_host_, other->id());
+  ScriptInjectionTracker::AddExtensionThatRanContentScriptsInProcessForTesting(
+      *render_process_host_, other->id());
+  ExpectBundle(*render_process_host_, other->id());
+}
+
+TEST_F(RendererMessageBundleTest, UnassociatedAndUnloadedExtension) {
+  AddExtensionToRegistry(extension_);
+  ExpectRejected(*render_process_host_, extension_->id());
+  registry_->RemoveEnabled(extension_->id());
+  auto remote = BindRendererHost(*render_process_host_);
+  base::test::TestFuture<Messages> future;
+  remote->GetMessageBundle(extension_->id(), std::nullopt,
+                           future.GetCallback<const Messages&>());
+  ASSERT_TRUE(future.Wait());
+  EXPECT_TRUE(future.Get().empty());
+  EXPECT_TRUE(remote.is_connected());
+}
+
+TEST_F(RendererMessageBundleTest, RetryAfterAssociationIsRecorded) {
+  AddExtensionToRegistry(extension_);
+  auto remote = BindRendererHost(*render_process_host_);
+  base::test::TestFuture<Messages> denied;
+  remote->GetMessageBundle(extension_->id(), std::nullopt,
+                           denied.GetCallback<const Messages&>());
+  ASSERT_TRUE(denied.Wait());
+  EXPECT_TRUE(denied.Get().empty());
+  remote.FlushForTesting();
+  ASSERT_TRUE(remote.is_connected());
+
+  ScriptInjectionTracker::AddExtensionThatRanContentScriptsInProcessForTesting(
+      *render_process_host_, extension_->id());
+  base::test::TestFuture<Messages> allowed;
+  remote->GetMessageBundle(extension_->id(), std::nullopt,
+                           allowed.GetCallback<const Messages&>());
+  ASSERT_TRUE(allowed.Wait());
+  EXPECT_FALSE(allowed.Get().empty());
+  EXPECT_TRUE(remote.is_connected());
+}
+
+TEST_F(RendererMessageBundleTest, IncognitoVisibility) {
+  AddExtensionToRegistry(extension_);
+  auto expect_hidden = [&](const ExtensionId& id) {
+    auto remote = BindRendererHost(*incognito_render_process_host_);
+    base::test::TestFuture<Messages> future;
+    remote->GetMessageBundle(id, std::nullopt,
+                             future.GetCallback<const Messages&>());
+    ASSERT_TRUE(future.Wait());
+    EXPECT_TRUE(future.Get().empty());
+    remote.FlushForTesting();
+    EXPECT_TRUE(remote.is_connected());
+  };
+  expect_hidden(extension_->id());
+  expect_hidden(CreateExtension("not_installed")->id());
+  ProcessMap::Get(incognito_context())
+      ->Insert(extension_->id(), incognito_render_process_host_->GetID());
+  expect_hidden(extension_->id());
+  ExtensionPrefs::Get(browser_context())
+      ->SetIsIncognitoEnabled(extension_->id(), true);
+  ExpectBundle(*incognito_render_process_host_, extension_->id());
+  ExtensionPrefs::Get(browser_context())
+      ->SetIsIncognitoEnabled(extension_->id(), false);
+  expect_hidden(extension_->id());
+}
+
+TEST_F(RendererMessageBundleTest, WebAccessibleLocalization) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir dir;
+  ASSERT_TRUE(dir.CreateUniqueTempDir());
+  ASSERT_TRUE(
+      base::WriteFile(dir.GetPath().AppendASCII("style.css"), "body {}"));
+  ASSERT_TRUE(
+      base::WriteFile(dir.GetPath().AppendASCII("dynamic.css"), "body {}"));
+  ASSERT_TRUE(
+      base::CreateDirectory(dir.GetPath().AppendASCII("missing-dir.css")));
+  auto extension =
+      ExtensionBuilder("localized")
+          .SetPath(dir.GetPath())
+          .SetManifestVersion(3)
+          .SetManifestKey(
+              "web_accessible_resources",
+              base::ListValue()
+                  .Append(base::DictValue()
+                              .Set("resources", base::ListValue()
+                                                    .Append("style.css")
+                                                    .Append("missing*.css")
+                                                    .Append("image.png"))
+                              .Set("matches", base::ListValue().Append(
+                                                  "https://allowed.test/*")))
+                  .Append(base::DictValue()
+                              .Set("resources",
+                                   base::ListValue().Append("dynamic.css"))
+                              .Set("matches", base::ListValue().Append(
+                                                  "https://allowed.test/*"))
+                              .Set("use_dynamic_url", true)))
+          .Build();
+  AddExtensionToRegistry(extension);
+  auto contents = content::WebContentsTester::CreateTestWebContents(
+      browser_context(), nullptr);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents.get(), GURL("https://allowed.test/"));
+  auto& process = *contents->GetPrimaryMainFrame()->GetProcess();
+  {
+    SCOPED_TRACE("static public CSS");
+    ExpectBundle(process, extension->id(),
+                 extension->GetResourceURL("style.css"));
+  }
+  {
+    SCOPED_TRACE("dynamic public CSS");
+    ExpectBundle(
+        process, extension->id(),
+        GURL("chrome-extension://" + extension->guid() + "/dynamic.css"));
+  }
+  {
+    SCOPED_TRACE("dynamic CSS through static URL");
+    ExpectRejected(process, extension->id(),
+                   extension->GetResourceURL("dynamic.css"));
+  }
+  {
+    SCOPED_TRACE("non-CSS resource");
+    ExpectRejected(process, extension->id(),
+                   extension->GetResourceURL("image.png"));
+  }
+  {
+    SCOPED_TRACE("missing CSS file");
+    ExpectRejected(process, extension->id(),
+                   extension->GetResourceURL("missing-file.css"));
+  }
+  {
+    SCOPED_TRACE("CSS directory");
+    ExpectRejected(process, extension->id(),
+                   extension->GetResourceURL("missing-dir.css"));
+  }
+  {
+    SCOPED_TRACE("no resource URL");
+    ExpectRejected(process, extension->id());
+  }
+  {
+    SCOPED_TRACE("private CSS");
+    ExpectRejected(process, extension->id(),
+                   extension->GetResourceURL("private.css"));
+  }
+  {
+    SCOPED_TRACE("non-extension URL");
+    ExpectRejected(process, extension->id(),
+                   GURL("https://allowed.test/style.css"));
+  }
+  auto sandboxed_contents = content::WebContentsTester::CreateTestWebContents(
+      browser_context(), nullptr);
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://allowed.test/sandbox"), sandboxed_contents.get());
+  navigation->SetResponseHeaders(base::MakeRefCounted<net::HttpResponseHeaders>(
+      net::HttpUtil::AssembleRawHeaders(
+          "HTTP/1.1 200 OK\nContent-Security-Policy: sandbox "
+          "allow-scripts\n\n")));
+  navigation->Commit();
+  auto* frame = sandboxed_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(frame->GetLastCommittedOrigin().opaque());
+  {
+    SCOPED_TRACE("sandboxed frame");
+    ExpectBundle(*frame->GetProcess(), extension->id(),
+                 extension->GetResourceURL("style.css"));
+  }
+  auto incognito_contents = content::WebContentsTester::CreateTestWebContents(
+      incognito_context(), nullptr);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      incognito_contents.get(), GURL("https://allowed.test/"));
+  auto& incognito_process =
+      *incognito_contents->GetPrimaryMainFrame()->GetProcess();
+  const GURL css_url = extension->GetResourceURL("style.css");
+  {
+    SCOPED_TRACE("incognito disabled");
+    ExpectRejected(incognito_process, extension->id(), css_url);
+  }
+  ExtensionPrefs::Get(browser_context())
+      ->SetIsIncognitoEnabled(extension->id(), true);
+  {
+    SCOPED_TRACE("incognito enabled");
+    ExpectBundle(incognito_process, extension->id(), css_url);
+  }
+  ExtensionPrefs::Get(browser_context())
+      ->SetIsIncognitoEnabled(extension->id(), false);
+  {
+    SCOPED_TRACE("incognito revoked");
+    ExpectRejected(incognito_process, extension->id(), css_url);
+  }
+  auto other_contents = content::WebContentsTester::CreateTestWebContents(
+      browser_context(), nullptr);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      other_contents.get(), GURL("https://denied.test/"));
+  {
+    SCOPED_TRACE("disallowed origin");
+    ExpectRejected(*other_contents->GetPrimaryMainFrame()->GetProcess(),
+                   extension->id(), extension->GetResourceURL("style.css"));
+  }
 }
 
 // Tests that activating an extension in an uninitialized render process works

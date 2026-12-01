@@ -6,10 +6,12 @@
 #define EXTENSIONS_RENDERER_SHARED_L10N_MAP_H_
 
 #include <map>
+#include <optional>
 #include <string>
 
 #include "base/synchronization/lock.h"
 #include "extensions/common/extension_id.h"
+#include "url/gurl.h"
 
 namespace extensions {
 
@@ -54,7 +56,8 @@ class SharedL10nMap {
   // `extension_id`. Returns false if any messages were unmatched.
   bool ReplaceMessages(const ExtensionId& extension_id,
                        std::string* text,
-                       IPCTarget* ipc_target);
+                       IPCTarget* ipc_target,
+                       const std::optional<GURL>& resource_url = std::nullopt);
 
   // Erases the L10nMessagesMap for the given `id`.
   void EraseMessagesMap(const ExtensionId& extension_id);
@@ -63,8 +66,10 @@ class SharedL10nMap {
   void SetMessagesForTesting(const ExtensionId& id, L10nMessagesMap messages);
 
  private:
-  const L10nMessagesMap* GetMapForExtension(const ExtensionId& extension_id,
-                                            IPCTarget* ipc_target);
+  const L10nMessagesMap* GetMapForExtension(
+      const ExtensionId& extension_id,
+      IPCTarget* ipc_target,
+      const std::optional<GURL>& resource_url = std::nullopt);
 
   using ExtensionToL10nMessagesMap = std::map<ExtensionId, L10nMessagesMap>;
   ExtensionToL10nMessagesMap map_;
