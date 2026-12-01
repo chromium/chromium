@@ -4039,6 +4039,7 @@ const ComputedStyle& StyleResolver::StyleForInitialLetterText(
   builder.SetVerticalAlign(EVerticalAlign::kBaseline);
   builder.SetBaseTextDecorationData(
       initial_letter_box_style.AppliedTextDecorationData());
+  builder.SetStyleType(initial_letter_box_style.StyleType());
   return *builder.TakeStyle();
 }
 
