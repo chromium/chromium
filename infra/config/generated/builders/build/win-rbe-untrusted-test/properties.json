@@ -53,7 +53,8 @@
     "enable_cloud_trace": true,
     "experiments": [
       "no-fallback",
-      "auto-restat-content"
+      "auto-restat-content",
+      "exit-observer"
     ],
     "output_local_strategy": "greedy",
     "profile_mode": "cloud",

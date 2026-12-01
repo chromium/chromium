@@ -48,7 +48,8 @@
     "enable_cloud_monitoring": true,
     "enable_cloud_trace": true,
     "experiments": [
-      "auto-restat-content"
+      "auto-restat-content",
+      "exit-observer"
     ],
     "limits": "fastlocal=0",
     "profile_mode": "cloud",
