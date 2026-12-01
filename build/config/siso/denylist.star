@@ -30,11 +30,20 @@ def __step_config(ctx, step_config):
         "build/modules/unified/generate_system_modulemap.py",
         "build/private_code_test/ninja_parser.py",
         "chrome/installer/linux/debian/build.py",
+        # Invokes fakeroot, which is not present in the trimmed RBE worker
+        # container image.
+        "chrome/installer/linux/debian/build_repo_package.py",
         "chrome/installer/linux/debian/calculate_package_deps.py",
         "chrome/installer/linux/debian/merge_package_versions.py",
+        # Invokes flatpak (plus host packaging tools via common/installer.py)
+        # not present in the RBE worker container image.
+        "chrome/installer/linux/flatpak/build.py",
         "chrome/installer/linux/rpm/build.py",
         "chrome/installer/linux/rpm/calculate_package_deps.py",
         "chrome/installer/linux/rpm/merge_package_deps.py",
+        # Invokes mksquashfs (plus host packaging tools via common/installer.py)
+        # not present in the RBE worker container image.
+        "chrome/installer/linux/snap/build.py",
         # Parses components_locale_settings.grd and dynamically reads multiple
         # translation .xtb files, making static input tracking too complex.
         "components/language/core/browser/generate_incognito_language_list_map.py",
