@@ -440,6 +440,10 @@ BASE_FEATURE(kOmniboxPrefetchSelectedSuggestionsOmtAndroid, DISABLED);
 // Enables simultaneous prefetch and navigation on Enter KeyDown in Omnibox.
 BASE_FEATURE(kOmniboxSearchPrefetchOnEnterKeyDown, DISABLED);
 
+// Enables search prefetch when the soft keyboard (IME) signals a touch-down on
+// its Search/Go action key, ahead of the key release.
+BASE_FEATURE(kOmniboxSearchPrefetchOnImeActionKeyDown, DISABLED);
+
 // If enabled, surfaces recent tabs, including tabs from other devices, as
 // suggestions in the Android Tab Search overlay.
 BASE_FEATURE(kAndroidTabSearchRecentTabs, DISABLED);
@@ -769,6 +773,7 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
       &kExactMatchFavicons,
       &kStarterPackExpansion,
       &kOmniboxSearchPrefetchOnEnterKeyDown,
+      &kOmniboxSearchPrefetchOnImeActionKeyDown,
       &kOmniboxAimImageDownscaling,
       &kOmniboxDebounceKeyboardVisibility,
       &kOmniboxDisableTabsForCanvas,

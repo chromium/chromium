@@ -95,6 +95,15 @@ public class OmniboxFeatures {
                     OmniboxFeatureList.OMNIBOX_SEARCH_PREFETCH_ON_ENTER_KEY_DOWN,
                     FeatureState.ENABLED_IN_TEST);
 
+    /**
+     * Starts a search prefetch when the soft keyboard signals a touch-down on its Search/Go action
+     * key, ahead of the key release that triggers {@link #sOmniboxSearchPrefetchOnEnterKeyDown}.
+     */
+    public static final CachedFlag sOmniboxSearchPrefetchOnImeActionKeyDown =
+            newFlag(
+                    OmniboxFeatureList.OMNIBOX_SEARCH_PREFETCH_ON_IME_ACTION_KEY_DOWN,
+                    FeatureState.DISABLED_IN_PROD);
+
     public static final CachedFlag sZeroSuggestPrefetchOnPageLoadAndTabSwitch =
             newFlag(
                     OmniboxFeatureList.ZERO_SUGGEST_PREFETCH_ON_PAGE_LOAD_AND_TAB_SWITCH,

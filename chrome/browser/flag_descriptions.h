@@ -3769,6 +3769,13 @@ inline constexpr char kOmniboxSearchPrefetchOnEnterKeyDownDescription[] =
     "Triggers search prefetch on the Enter KeyDown event when no suggestion is "
     "selected in the omnibox and the UrlBar itself is selected.";
 
+inline constexpr char kOmniboxSearchPrefetchOnImeActionKeyDownName[] =
+    "Omnibox search prefetch on IME action key-down";
+inline constexpr char kOmniboxSearchPrefetchOnImeActionKeyDownDescription[] =
+    "Triggers search prefetch when the soft keyboard signals a touch-down on "
+    "its Go/Search action key, before the key is released. Requires a "
+    "keyboard that supports the signal.";
+
 inline constexpr char kOmniboxToolbeltName[] = "Omnibox toolbelt";
 inline constexpr char kOmniboxToolbeltDescription[] =
     "Adds a row of buttons at the bottom of the omnibox.";

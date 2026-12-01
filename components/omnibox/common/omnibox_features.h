@@ -208,6 +208,10 @@ BASE_DECLARE_FEATURE(kOmniboxPrefetchSelectedSuggestionsOmtAndroid);
 // Enables simultaneous prefetch and navigation on Enter KeyDown in Omnibox.
 BASE_DECLARE_FEATURE(kOmniboxSearchPrefetchOnEnterKeyDown);
 
+// Enables search prefetch when the soft keyboard (IME) signals a touch-down on
+// its Search/Go action key, ahead of the key release.
+BASE_DECLARE_FEATURE(kOmniboxSearchPrefetchOnImeActionKeyDown);
+
 // Surfaces recent tabs, including tabs from other devices, as suggestions in
 // the Android Tab Search overlay.
 BASE_DECLARE_FEATURE(kAndroidTabSearchRecentTabs);

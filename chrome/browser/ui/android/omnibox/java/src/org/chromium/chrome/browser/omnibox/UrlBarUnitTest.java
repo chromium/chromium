@@ -17,6 +17,7 @@ import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -34,6 +35,7 @@ import android.graphics.Paint.FontMetrics;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.LocaleList;
 import android.text.Editable;
 import android.text.InputType;
@@ -81,6 +83,7 @@ import org.robolectric.shadows.ShadowSystemClock;
 import org.chromium.base.Callback;
 import org.chromium.base.MathUtils;
 import org.chromium.base.SysUtils;
+import org.chromium.base.TimeUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -101,6 +104,7 @@ import org.chromium.ui.base.ViewUtils;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -108,6 +112,11 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(qualifiers = "w100dp-h50dp")
 public class UrlBarUnitTest {
+    private static final String IME_OPT_IN_SUFFIX = ".sendImeActionKeyDown";
+    private static final String THIRD_PARTY_IME_COMMAND = "com.example.ime.IME_ACTION_KEY_DOWN";
+    private static final String GBOARD_COMMAND =
+            "com.google.android.inputmethod.latin.IME_ACTION_KEY_DOWN";
+
     // UrlBar has 4 px of padding on the left and right. Set this to url bar width + padding so
     // getVisibleMeasuredViewportWidth() returns 100. This ensures NUMBER_OF_VISIBLE_CHARACTERS
     // is accurate.
@@ -498,6 +507,86 @@ public class UrlBarUnitTest {
         assertEquals(
                 EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING,
                 info.imeOptions & EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING);
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SEARCH_PREFETCH_ON_IME_ACTION_KEY_DOWN)
+    public void onCreateInputConnection_imeActionKeyDownOptIn() {
+        List<String> options = getPrivateImeOptions();
+        // The opt-in is prefixed with the host app package, not with any IME package.
+        assertTrue(options.contains(mUrlBar.getContext().getPackageName() + IME_OPT_IN_SUFFIX));
+        // Existing options are preserved.
+        assertTrue(options.contains("restrictDirectWritingArea=true"));
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SEARCH_PREFETCH_ON_IME_ACTION_KEY_DOWN)
+    public void onCreateInputConnection_imeActionKeyDownOptIn_usesEditorInfoPackageName() {
+        var info = new EditorInfo();
+        info.packageName = "com.example.host";
+        createInputConnection(info);
+
+        assertTrue(
+                Arrays.asList(info.privateImeOptions.split(","))
+                        .contains("com.example.host" + IME_OPT_IN_SUFFIX));
+    }
+
+    @Test
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_SEARCH_PREFETCH_ON_IME_ACTION_KEY_DOWN)
+    public void onCreateInputConnection_imeActionKeyDownOptIn_featureDisabled() {
+        for (String option : getPrivateImeOptions()) {
+            assertFalse(option, option.endsWith(IME_OPT_IN_SUFFIX));
+        }
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SEARCH_PREFETCH_ON_IME_ACTION_KEY_DOWN)
+    public void onPrivateIMECommand_imeActionKeyDown_anyImePackage() {
+        long downTimeMs = TimeUtils.uptimeMillis();
+        assertTrue(
+                mUrlBar.onPrivateIMECommand(
+                        THIRD_PARTY_IME_COMMAND, createDownTimeData(downTimeMs)));
+        assertTrue(mUrlBar.onPrivateIMECommand(GBOARD_COMMAND, createDownTimeData(downTimeMs)));
+        verify(mUrlBarDelegate, times(2)).onImeActionKeyDown(downTimeMs);
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SEARCH_PREFETCH_ON_IME_ACTION_KEY_DOWN)
+    public void performPrivateCommand_imeActionKeyDown_reachesDelegate() {
+        InputConnection connection = createInputConnection(new EditorInfo());
+        long downTimeMs = TimeUtils.uptimeMillis();
+
+        assertTrue(
+                connection.performPrivateCommand(
+                        THIRD_PARTY_IME_COMMAND, createDownTimeData(downTimeMs)));
+        verify(mUrlBarDelegate).onImeActionKeyDown(downTimeMs);
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SEARCH_PREFETCH_ON_IME_ACTION_KEY_DOWN)
+    public void onPrivateIMECommand_imeActionKeyDown_missingDownTime() {
+        assertTrue(mUrlBar.onPrivateIMECommand(THIRD_PARTY_IME_COMMAND, null));
+        verify(mUrlBarDelegate).onImeActionKeyDown(null);
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SEARCH_PREFETCH_ON_IME_ACTION_KEY_DOWN)
+    public void onPrivateIMECommand_otherCommands() {
+        Bundle data = createDownTimeData(TimeUtils.uptimeMillis());
+        assertFalse(mUrlBar.onPrivateIMECommand("com.example.ime.OTHER_COMMAND", data));
+        assertFalse(mUrlBar.onPrivateIMECommand("IME_ACTION_KEY_DOWN", data));
+        assertFalse(mUrlBar.onPrivateIMECommand(".IME_ACTION_KEY_DOWN", data));
+        assertFalse(mUrlBar.onPrivateIMECommand(null, data));
+        verify(mUrlBarDelegate, never()).onImeActionKeyDown(nullable(Long.class));
+    }
+
+    @Test
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_SEARCH_PREFETCH_ON_IME_ACTION_KEY_DOWN)
+    public void onPrivateIMECommand_imeActionKeyDown_featureDisabled() {
+        assertFalse(
+                mUrlBar.onPrivateIMECommand(
+                        THIRD_PARTY_IME_COMMAND, createDownTimeData(TimeUtils.uptimeMillis())));
+        verify(mUrlBarDelegate, never()).onImeActionKeyDown(nullable(Long.class));
     }
 
     @Test
@@ -3106,5 +3195,26 @@ public class UrlBarUnitTest {
         assertEquals(15, span.getSize(paint, "text", 0, 1, null));
         assertEquals(15, span.getSize(paint, "text", 0, 1, null));
         assertEquals(2, paint.mMeasureCount);
+    }
+
+    private InputConnection createInputConnection(EditorInfo info) {
+        mUrlBar.onFocusChanged(
+                /* focused= */ true, /* direction= */ 0, /* previouslyFocusedRect= */ null);
+        InputConnection connection = mUrlBar.onCreateInputConnection(info);
+        assertNotNull(connection);
+        return connection;
+    }
+
+    private List<String> getPrivateImeOptions() {
+        var info = new EditorInfo();
+        createInputConnection(info);
+        if (TextUtils.isEmpty(info.privateImeOptions)) return Collections.emptyList();
+        return Arrays.asList(info.privateImeOptions.split(","));
+    }
+
+    private static Bundle createDownTimeData(long downTimeMs) {
+        var data = new Bundle();
+        data.putLong(ImeActionKeyDownSignal.EXTRA_DOWN_TIME_MS, downTimeMs);
+        return data;
     }
 }

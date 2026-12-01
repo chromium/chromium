@@ -73,6 +73,7 @@ import org.chromium.chrome.browser.omnibox.FuseboxSessionState;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider;
 import org.chromium.chrome.browser.omnibox.LocationBarEmbedderUiOverrides;
 import org.chromium.chrome.browser.omnibox.OmniboxMetrics;
+import org.chromium.chrome.browser.omnibox.OmniboxMetrics.ImeActionKeyDownResult;
 import org.chromium.chrome.browser.omnibox.OmniboxMetrics.PrefetchResult;
 import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.UrlBarEditingTextStateProvider;
@@ -505,6 +506,32 @@ public class AutocompleteMediatorUnitTest {
         for (int index = 0; index < mSuggestionsList.size(); index++) {
             mSuggestionsList.get(index).updateNativeObjectRef(index + 1);
         }
+    }
+
+    private static HistogramWatcher expectImeActionKeyDownResult(
+            @ImeActionKeyDownResult int result) {
+        return HistogramWatcher.newSingleRecordWatcher(
+                OmniboxMetrics.HISTOGRAM_IME_ACTION_KEY_DOWN_RESULT, result);
+    }
+
+    /** Begins input and offers suggestions computed for the supplied user text. */
+    private void beginInputWithSuggestionsFor(String userText) {
+        var session = createEmptySession();
+        session.getAutocompleteInput().setUserText(userText);
+        mMediator.beginInput(session);
+        mSuggestionsList.add(
+                0,
+                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_WHAT_YOU_TYPED)
+                        .setDisplayText(userText)
+                        .setInlineAutocompletion("")
+                        .setAllowedToBeDefaultMatch(/* allowedToBeDefaultMatch= */ true)
+                        .setUrl(JUnitTestGURLs.URL_1)
+                        .build());
+        // Pass a copy: AutocompleteResult keeps a reference to the list, and the mediator ignores
+        // results that are equal to the current ones.
+        mMediator.onSuggestionsReceived(
+                AutocompleteResult.fromCache(new ArrayList<>(mSuggestionsList), null),
+                /* isFinal= */ true);
     }
 
     @Test
@@ -2038,6 +2065,223 @@ public class AutocompleteMediatorUnitTest {
                         null, mSuggestionsList.get(0), 0, NavigationPredictor.ENTER_KEY_DOWN);
         verify(mAutocompleteController, never())
                 .onNavigationLikely(any(), any(), anyInt(), eq(NavigationPredictor.TOUCH_DOWN));
+    }
+
+    @Test
+    public void onImeActionKeyDown_prefetchStarted() {
+        var histogramWatcher =
+                expectImeActionKeyDownResult(ImeActionKeyDownResult.PREFETCH_STARTED);
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        // The controller starts a prefetch by default (see setUp()).
+
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+
+        verify(mAutocompleteController)
+                .onNavigationLikely(
+                        null, mSuggestionsList.get(0), 0, NavigationPredictor.ENTER_KEY_DOWN);
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onImeActionKeyDown_prefetchNotStarted() {
+        var histogramWatcher =
+                expectImeActionKeyDownResult(ImeActionKeyDownResult.PREFETCH_NOT_STARTED);
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        when(mAutocompleteController.onNavigationLikely(any(), any(), anyInt(), anyInt()))
+                .thenReturn(false);
+
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+
+        verify(mAutocompleteController)
+                .onNavigationLikely(
+                        null, mSuggestionsList.get(0), 0, NavigationPredictor.ENTER_KEY_DOWN);
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onImeActionKeyDown_staleSuggestions() {
+        var histogramWatcher =
+                expectImeActionKeyDownResult(ImeActionKeyDownResult.DROPPED_STALE_SUGGESTIONS);
+        // The latest keystroke has not been processed by autocomplete yet.
+        beginInputWithSuggestionsFor("quer");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+
+        verify(mAutocompleteController, never())
+                .onNavigationLikely(any(), any(), anyInt(), anyInt());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onImeActionKeyDown_zeroPrefix() {
+        var histogramWatcher =
+                expectImeActionKeyDownResult(ImeActionKeyDownResult.DROPPED_ZERO_PREFIX);
+        beginInputWithSuggestionsFor("");
+
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+
+        verify(mAutocompleteController, never())
+                .onNavigationLikely(any(), any(), anyInt(), anyInt());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onImeActionKeyDown_noInputSession() {
+        var histogramWatcher =
+                expectImeActionKeyDownResult(ImeActionKeyDownResult.DROPPED_NO_INPUT_SESSION);
+
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+
+        verify(mAutocompleteController, never())
+                .onNavigationLikely(any(), any(), anyInt(), anyInt());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onImeActionKeyDown_prefetchLimitReached() {
+        var histogramWatcher =
+                expectImeActionKeyDownResult(ImeActionKeyDownResult.DROPPED_PREFETCH_LIMIT_REACHED);
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        int limit = OmniboxFeatures.DEFAULT_MAX_PREFETCHES_PER_OMNIBOX_SESSION;
+        for (int i = 0; i < limit; i++) {
+            mMediator.onSuggestionTouchDown(mSuggestionsList.get(0), 0, TEST_EVENT_TIME);
+        }
+
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+
+        verify(mAutocompleteController, times(limit))
+                .onNavigationLikely(any(), any(), anyInt(), anyInt());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onImeActionKeyDown_leadTimeRecordedOnceOnActivation() {
+        var histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        OmniboxMetrics.HISTOGRAM_IME_ACTION_KEY_DOWN_LEAD_TIME, 80);
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        // Only the last touch-down before the activation counts.
+        mMediator.onImeActionKeyDown(/* downTimeMs= */ 900L);
+        mMediator.onImeActionKeyDown(/* downTimeMs= */ 1000L);
+
+        mMediator.loadTypedOmniboxText(/* eventTime= */ 1080L, NavigationTarget.CURRENT_TAB);
+        mMediator.loadTypedOmniboxText(/* eventTime= */ 1200L, NavigationTarget.CURRENT_TAB);
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onImeActionKeyDown_leadTimeNotRecordedWhenActivationPrecedesTouchDown() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_IME_ACTION_KEY_DOWN_LEAD_TIME)
+                        .build();
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        mMediator.onImeActionKeyDown(/* downTimeMs= */ 1000L);
+
+        // A key event without an event time must not record a (clamped) negative lead time. The
+        // touch-down is still consumed.
+        mMediator.loadTypedOmniboxText(/* eventTime= */ 0L, NavigationTarget.CURRENT_TAB);
+        mMediator.loadTypedOmniboxText(/* eventTime= */ 1080L, NavigationTarget.CURRENT_TAB);
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onImeActionKeyDown_leadTimeNotRecordedWithoutSignal() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_IME_ACTION_KEY_DOWN_LEAD_TIME)
+                        .build();
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+
+        mMediator.loadTypedOmniboxText(TEST_EVENT_TIME, NavigationTarget.CURRENT_TAB);
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onImeActionKeyDown_leadTimeResetOnEndInput() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_IME_ACTION_KEY_DOWN_LEAD_TIME)
+                        .build();
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+        mMediator.endInput();
+
+        beginInputWithSuggestionsFor("query");
+        mMediator.loadTypedOmniboxText(TEST_EVENT_TIME, NavigationTarget.CURRENT_TAB);
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onImeActionKeyDown_leadTimeResetOnBeginInputWithoutEndInput() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_IME_ACTION_KEY_DOWN_LEAD_TIME)
+                        .build();
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+
+        // Jumping to another tab with an active omnibox calls beginInput() without endInput().
+        beginInputWithSuggestionsFor("query");
+        mMediator.loadTypedOmniboxText(TEST_EVENT_TIME + 80L, NavigationTarget.CURRENT_TAB);
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onImeActionKeyDown_nullDownTimePrefetchesWithoutLeadTime() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                OmniboxMetrics.HISTOGRAM_IME_ACTION_KEY_DOWN_RESULT,
+                                ImeActionKeyDownResult.PREFETCH_STARTED)
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_IME_ACTION_KEY_DOWN_LEAD_TIME)
+                        .expectNoRecords(
+                                OmniboxMetrics
+                                        .HISTOGRAM_SEARCH_PREFETCH_SUGGESTION_TOUCH_DOWN_DELAY)
+                        .build();
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        when(mAutocompleteController.onNavigationLikely(
+                        null, mSuggestionsList.get(0), 0, NavigationPredictor.ENTER_KEY_DOWN))
+                .thenReturn(true);
+
+        mMediator.onImeActionKeyDown(/* downTimeMs= */ null);
+        mMediator.loadTypedOmniboxText(TEST_EVENT_TIME, NavigationTarget.CURRENT_TAB);
+
+        verify(mAutocompleteController)
+                .onNavigationLikely(
+                        null, mSuggestionsList.get(0), 0, NavigationPredictor.ENTER_KEY_DOWN);
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onImeActionKeyDown_nullDownTimeClearsPriorValidTimestamp() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_IME_ACTION_KEY_DOWN_LEAD_TIME)
+                        .build();
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        mMediator.onImeActionKeyDown(/* downTimeMs= */ 1000L);
+        mMediator.onImeActionKeyDown(/* downTimeMs= */ null);
+
+        mMediator.loadTypedOmniboxText(/* eventTime= */ 1080L, NavigationTarget.CURRENT_TAB);
+
+        histogramWatcher.assertExpected();
     }
 
     @Test

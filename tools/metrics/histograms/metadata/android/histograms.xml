@@ -4524,6 +4524,67 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.Omnibox.ImeActionKeyDown.LeadTime" units="ms"
+    expires_after="2027-11-01">
+  <owner>bashi@chromium.org</owner>
+  <owner>chrome-prerendering@google.com</owner>
+  <summary>
+    The time from the touch-down on the soft keyboard (IME) action key (e.g.
+    Go/Search), as reported by the IME action key-down signal, to the Omnibox
+    activating its typed text, which happens when the key is released. This is
+    how much earlier than the Enter key-down trigger the signal can start a
+    search prefetch, i.e. the field hold time of the action key.
+
+    Recorded at most once per signal, when the typed Omnibox text is activated
+    in the same omnibox session after a signal carrying a valid touch-down
+    timestamp was received (i.e.
+    Android.Omnibox.ImeActionKeyDown.TimestampStatus is Valid). Signals whose
+    timestamp is missing or invalid do not record this histogram. If several
+    signals arrive before the activation, the time is measured from the last one
+    (and an invalid timestamp clears any prior valid timestamp). Only signals
+    received while the UrlBar is selected in an active omnibox session count:
+    other signals neither start nor clear the measurement. Not recorded if the
+    session ends without activating the typed text (e.g. a suggestion is tapped
+    instead). If the key press is cancelled (e.g. the finger slides off the key)
+    and the typed text is later activated without a new signal (e.g. with a
+    hardware Enter key), the sample also includes the time after the cancelled
+    press. Only recorded on Android with OmniboxSearchPrefetchOnImeActionKeyDown
+    enabled and an IME that supports the signal.
+  </summary>
+</histogram>
+
+<histogram name="Android.Omnibox.ImeActionKeyDown.Result"
+    enum="OmniboxImeActionKeyDownResult" expires_after="2027-11-01">
+  <owner>bashi@chromium.org</owner>
+  <owner>chrome-prerendering@google.com</owner>
+  <summary>
+    The outcome of the IME action key-down signal: whether the Omnibox started a
+    prefetch of the default match on touch-down of the soft keyboard (IME)
+    action key (e.g. Go/Search), or why the signal was dropped.
+
+    Recorded once for each signal received by the UrlBar, so a sample also means
+    that the user's IME supports the signal. If several drop reasons apply to a
+    signal, only the first one in enum order is recorded. Only recorded on
+    Android with OmniboxSearchPrefetchOnImeActionKeyDown enabled.
+  </summary>
+</histogram>
+
+<histogram name="Android.Omnibox.ImeActionKeyDown.TimestampStatus"
+    enum="OmniboxImeActionKeyDownTimestampStatus" expires_after="2027-11-01">
+  <owner>bashi@chromium.org</owner>
+  <owner>chrome-prerendering@google.com</owner>
+  <summary>
+    Validation status of the touch-down timestamp (&quot;downTimeMs&quot;)
+    carried by the IME action key-down signal Bundle: whether a valid positive,
+    non-future long timestamp was supplied, or why it was rejected (missing or
+    malformed Bundle, missing key, non-long value, non-positive value, or future
+    timestamp).
+
+    Recorded once for each signal received by the UrlBar. Only recorded on
+    Android with OmniboxSearchPrefetchOnImeActionKeyDown enabled.
+  </summary>
+</histogram>
+
 <histogram name="Android.Omnibox.InputToNavigationControllerStart.Intent"
     units="ms" expires_after="2027-04-11">
   <owner>gjc@google.com</owner>

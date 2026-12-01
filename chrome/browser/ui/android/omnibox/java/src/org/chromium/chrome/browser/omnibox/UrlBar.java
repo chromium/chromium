@@ -12,6 +12,7 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.LocaleList;
 import android.os.SystemClock;
 import android.text.Editable;
@@ -251,6 +252,15 @@ public class UrlBar extends AutocompleteEditText {
 
         /** Called to notify that a touch down event occurred on the UrlBar. */
         default void onUrlBarTouchDown() {}
+
+        /**
+         * Called when the IME signals a touch-down on its action key (e.g. Search/Go), before the
+         * key is released and the editor action is performed.
+         *
+         * @param downTimeMs The validated touch-down time in the {@link SystemClock#uptimeMillis()}
+         *     time base, or {@code null} if the IME did not provide a valid timestamp.
+         */
+        default void onImeActionKeyDown(@Nullable Long downTimeMs) {}
 
         /** Returns whether showing the keyboard should be suppressed. */
         default boolean isKeyboardSuppressed() {
@@ -1882,7 +1892,29 @@ public class UrlBar extends AutocompleteEditText {
         }
         outAttrs.inputType &= ~EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE;
         outAttrs.imeOptions &= ~EditorInfo.IME_FLAG_NO_ENTER_ACTION;
+        if (OmniboxFeatures.sOmniboxSearchPrefetchOnImeActionKeyDown.isEnabled()) {
+            // IMEs match the opt-in against EditorInfo#packageName, which the framework sets
+            // before calling this method.
+            String hostPackageName =
+                    TextUtils.isEmpty(outAttrs.packageName)
+                            ? getContext().getPackageName()
+                            : outAttrs.packageName;
+            outAttrs.privateImeOptions =
+                    ImeActionKeyDownSignal.appendOptIn(outAttrs.privateImeOptions, hostPackageName);
+        }
         return connection;
+    }
+
+    @Override
+    public boolean onPrivateIMECommand(@Nullable String action, @Nullable Bundle data) {
+        if (!OmniboxFeatures.sOmniboxSearchPrefetchOnImeActionKeyDown.isEnabled()
+                || !ImeActionKeyDownSignal.isCommand(action)) {
+            return super.onPrivateIMECommand(action, data);
+        }
+        if (mUrlBarDelegate != null) {
+            mUrlBarDelegate.onImeActionKeyDown(ImeActionKeyDownSignal.getDownTimeMs(data));
+        }
+        return true;
     }
 
     @Override

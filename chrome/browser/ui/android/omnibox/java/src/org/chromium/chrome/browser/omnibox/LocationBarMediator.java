@@ -75,6 +75,7 @@ import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider.AppInstallState;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider.Observer;
 import org.chromium.chrome.browser.omnibox.LocationBarSelectionController.SelectableView;
+import org.chromium.chrome.browser.omnibox.OmniboxMetrics.ImeActionKeyDownResult;
 import org.chromium.chrome.browser.omnibox.UrlBar.ScrollType;
 import org.chromium.chrome.browser.omnibox.UrlBar.UrlBarDelegate;
 import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBridge;
@@ -3551,6 +3552,20 @@ public class LocationBarMediator
         if (mSelectionController.getSelectedView() != mUrlBarSelectableView) {
             mSelectionController.reset();
         }
+    }
+
+    @Override
+    public void onImeActionKeyDown(@Nullable Long downTimeMs) {
+        // The coordinator is only null after destruction; not worth recording.
+        if (mAutocompleteCoordinator == null) return;
+        // Mirror the Enter key-down prefetch: the IME action key activates the UrlBar text only
+        // when the UrlBar is the selected view.
+        if (mSelectionController.getSelectedView() != mUrlBarSelectableView) {
+            OmniboxMetrics.recordImeActionKeyDownResult(
+                    ImeActionKeyDownResult.DROPPED_URL_BAR_NOT_SELECTED);
+            return;
+        }
+        mAutocompleteCoordinator.onImeActionKeyDown(downTimeMs);
     }
 
     @Override

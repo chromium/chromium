@@ -2287,6 +2287,35 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/omnibox/browser/android/java/src/org/chromium/components/omnibox/OmniboxFocusReason.java:OmniboxFocusReason) -->
 
+<!-- LINT.IfChange(OmniboxImeActionKeyDownResult) -->
+
+<enum name="OmniboxImeActionKeyDownResult">
+  <int value="0" label="Prefetch started"/>
+  <int value="1"
+      label="Prefetch not started (e.g. not a search, prefetch not allowed,
+             or already prefetched)"/>
+  <int value="2" label="Dropped: UrlBar not selected"/>
+  <int value="3" label="Dropped: no omnibox input session"/>
+  <int value="4" label="Dropped: zero-prefix input"/>
+  <int value="5" label="Dropped: suggestions not for the current text"/>
+  <int value="6" label="Dropped: per-session prefetch limit reached"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/OmniboxMetrics.java:ImeActionKeyDownResult) -->
+
+<!-- LINT.IfChange(OmniboxImeActionKeyDownTimestampStatus) -->
+
+<enum name="OmniboxImeActionKeyDownTimestampStatus">
+  <int value="0" label="Valid timestamp sent as long via valid Bundle"/>
+  <int value="1" label="Missing or malformed Bundle"/>
+  <int value="2" label="Missing timestamp key"/>
+  <int value="3" label="Timestamp is not a long"/>
+  <int value="4" label="Non-positive timestamp (zero or negative)"/>
+  <int value="5" label="Timestamp in the future"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/OmniboxMetrics.java:ImeActionKeyDownTimestampStatus) -->
+
 <!-- LINT.IfChange(OmniboxSuggestionUiType) -->
 
 <enum name="OmniboxSuggestionUiType">

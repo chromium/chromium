@@ -84,6 +84,21 @@ public class OmniboxMetrics {
     public static final String HISTOGRAM_SEARCH_PREFETCH_TOUCH_DOWN_PREFETCH_RESULT =
             "Android.Omnibox.SearchPrefetch.TouchDownPrefetchResult.NavigationPrefetch";
 
+    /** The outcome of each IME action key-down signal received by the Omnibox. */
+    public static final String HISTOGRAM_IME_ACTION_KEY_DOWN_RESULT =
+            "Android.Omnibox.ImeActionKeyDown.Result";
+
+    /**
+     * The time from the IME action key touch-down to the activation of the typed Omnibox text that
+     * follows it, i.e. how much earlier than the activation the signal arrived.
+     */
+    public static final String HISTOGRAM_IME_ACTION_KEY_DOWN_LEAD_TIME =
+            "Android.Omnibox.ImeActionKeyDown.LeadTime";
+
+    /** Validation status of the touch-down timestamp carried by an IME action key-down signal. */
+    public static final String HISTOGRAM_IME_ACTION_KEY_DOWN_TIMESTAMP_STATUS =
+            "Android.Omnibox.ImeActionKeyDown.TimestampStatus";
+
     public static final String HISTOGRAM_AIM_ENTRYPOINT_ACTIVATED_USER_TEXT_PRESENT =
             "Omnibox.AimEntrypoint.Activated.UserTextPresent";
 
@@ -122,6 +137,84 @@ public class OmniboxMetrics {
         // No prefetches were started in the omnibox session.
         int NO_PREFETCH = 2;
         int COUNT = 3;
+    }
+
+    @IntDef({
+        ImeActionKeyDownResult.PREFETCH_STARTED,
+        ImeActionKeyDownResult.PREFETCH_NOT_STARTED,
+        ImeActionKeyDownResult.DROPPED_URL_BAR_NOT_SELECTED,
+        ImeActionKeyDownResult.DROPPED_NO_INPUT_SESSION,
+        ImeActionKeyDownResult.DROPPED_ZERO_PREFIX,
+        ImeActionKeyDownResult.DROPPED_STALE_SUGGESTIONS,
+        ImeActionKeyDownResult.DROPPED_PREFETCH_LIMIT_REACHED,
+        ImeActionKeyDownResult.COUNT
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface ImeActionKeyDownResult {
+        // These values are persisted to logs. Entries should not be renumbered and numeric values
+        // should never be reused.
+        // LINT.IfChange(ImeActionKeyDownResult)
+        /// The default match was forwarded for prefetch, and a prefetch was started.
+        int PREFETCH_STARTED = 0;
+
+        /// The default match was forwarded for prefetch, but no prefetch was started (e.g. the
+        /// match is not a search, prefetch is not allowed, or it was already prefetched).
+        int PREFETCH_NOT_STARTED = 1;
+
+        /// Another view (e.g. a button) was selected with the keyboard, so the action key does not
+        /// activate the Omnibox text.
+        int DROPPED_URL_BAR_NOT_SELECTED = 2;
+
+        /// No omnibox input session was active.
+        int DROPPED_NO_INPUT_SESSION = 3;
+
+        /// The input was in zero-prefix context.
+        int DROPPED_ZERO_PREFIX = 4;
+
+        /// There were no suggestions, or they were not computed for the current Omnibox text.
+        int DROPPED_STALE_SUGGESTIONS = 5;
+
+        /// The per-session limit of touch down events forwarded for prefetch was reached.
+        int DROPPED_PREFETCH_LIMIT_REACHED = 6;
+
+        int COUNT = 7;
+        // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:OmniboxImeActionKeyDownResult)
+    }
+
+    @IntDef({
+        ImeActionKeyDownTimestampStatus.VALID,
+        ImeActionKeyDownTimestampStatus.MISSING_OR_MALFORMED_BUNDLE,
+        ImeActionKeyDownTimestampStatus.MISSING_TIMESTAMP,
+        ImeActionKeyDownTimestampStatus.NOT_A_LONG,
+        ImeActionKeyDownTimestampStatus.NON_POSITIVE,
+        ImeActionKeyDownTimestampStatus.IN_FUTURE,
+        ImeActionKeyDownTimestampStatus.COUNT
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface ImeActionKeyDownTimestampStatus {
+        // These values are persisted to logs. Entries should not be renumbered and numeric values
+        // should never be reused.
+        // LINT.IfChange(ImeActionKeyDownTimestampStatus)
+        /// Valid positive non-future long timestamp sent via a valid Bundle.
+        int VALID = 0;
+
+        /// The command Bundle was null or could not be unparcelled.
+        int MISSING_OR_MALFORMED_BUNDLE = 1;
+
+        /// The command Bundle did not contain the timestamp key.
+        int MISSING_TIMESTAMP = 2;
+
+        /// The timestamp key was present, but its value was not a long (or was null).
+        int NOT_A_LONG = 3;
+
+        /// The timestamp value was zero or negative.
+        int NON_POSITIVE = 4;
+
+        /// The timestamp value was in the future (greater than uptimeMillis()).
+        int IN_FUTURE = 5;
+
+        int COUNT = 6;
+        // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:OmniboxImeActionKeyDownTimestampStatus)
     }
 
     @IntDef({
@@ -486,6 +579,40 @@ public class OmniboxMetrics {
 
         RecordHistogram.recordEnumeratedHistogram(
                 HISTOGRAM_SEARCH_PREFETCH_TOUCH_DOWN_PREFETCH_RESULT, result, PrefetchResult.COUNT);
+    }
+
+    /**
+     * Records the outcome of an IME action key-down signal received by the Omnibox.
+     *
+     * @param result The outcome of the signal.
+     */
+    public static void recordImeActionKeyDownResult(@ImeActionKeyDownResult int result) {
+        RecordHistogram.recordEnumeratedHistogram(
+                HISTOGRAM_IME_ACTION_KEY_DOWN_RESULT, result, ImeActionKeyDownResult.COUNT);
+    }
+
+    /**
+     * Records the time from the IME action key touch-down to the activation of the typed Omnibox
+     * text that follows it.
+     *
+     * @param leadTimeMs The time between the touch-down and the activation, in milliseconds.
+     */
+    public static void recordImeActionKeyDownLeadTime(long leadTimeMs) {
+        RecordHistogram.recordTimesHistogram(HISTOGRAM_IME_ACTION_KEY_DOWN_LEAD_TIME, leadTimeMs);
+    }
+
+    /**
+     * Records the validation status of the touch-down timestamp carried by an IME action key-down
+     * signal.
+     *
+     * @param status The validation status of the timestamp.
+     */
+    public static void recordImeActionKeyDownTimestampStatus(
+            @ImeActionKeyDownTimestampStatus int status) {
+        RecordHistogram.recordEnumeratedHistogram(
+                HISTOGRAM_IME_ACTION_KEY_DOWN_TIMESTAMP_STATUS,
+                status,
+                ImeActionKeyDownTimestampStatus.COUNT);
     }
 
     /**

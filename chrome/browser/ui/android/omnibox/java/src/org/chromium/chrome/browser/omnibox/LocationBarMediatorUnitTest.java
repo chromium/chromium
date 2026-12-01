@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
@@ -94,6 +95,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.layouts.toolbar.ToolbarWidthConsumer;
 import org.chromium.chrome.browser.lens.LensController;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider.AppInstallState;
+import org.chromium.chrome.browser.omnibox.OmniboxMetrics.ImeActionKeyDownResult;
 import org.chromium.chrome.browser.omnibox.OmniboxPrerender.NativeOmniboxPrerender;
 import org.chromium.chrome.browser.omnibox.OmniboxPrerender.Natives;
 import org.chromium.chrome.browser.omnibox.SearchEngineService.SearchEngineNameObserver;
@@ -634,6 +636,24 @@ public class LocationBarMediatorUnitTest {
         mProfileSupplier.set(mProfile);
         lenient().doReturn(true).when(mAutocompleteCoordinator).hasAutocompleteController();
         lenient().doReturn(null).when(mAutocompleteCoordinator).getSuggestionsContainer();
+    }
+
+    /** Moves the keyboard selection from the UrlBar to the Delete button. */
+    private void selectDeleteButton() {
+        // Make only UrlBar and Delete button visible to simplify selection.
+        doReturn(View.GONE).when(mActivationChip).getVisibility();
+        mPlusButton.setVisibility(View.GONE);
+        mMicButton.setVisibility(View.GONE);
+        mNavigateButton.setVisibility(View.GONE);
+        doReturn(View.VISIBLE).when(mDeleteButton).getVisibility();
+
+        // Send TAB to move selection from UrlBar (index 0) to Delete button (index 1 in visible
+        // views).
+        doReturn(KeyEvent.ACTION_DOWN).when(mKeyEvent).getAction();
+        doReturn(KeyEvent.KEYCODE_TAB).when(mKeyEvent).getKeyCode();
+        doReturn(true).when(mKeyEvent).hasNoModifiers();
+
+        assertTrue(mMediator.onKey(mView, KeyEvent.KEYCODE_TAB, mKeyEvent));
     }
 
     private void setUpEnterKeyEvent(long eventTime) {
@@ -1853,26 +1873,42 @@ public class LocationBarMediatorUnitTest {
     }
 
     @Test
+    public void testOnImeActionKeyDown_urlBarSelected() {
+        setUpMediatorAndCoordinator();
+        // The result is recorded by the AutocompleteMediator.
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_IME_ACTION_KEY_DOWN_RESULT)
+                        .build();
+
+        mMediator.onImeActionKeyDown(1234L);
+
+        verify(mAutocompleteCoordinator).onImeActionKeyDown(1234L);
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testOnImeActionKeyDown_deleteButtonSelected() {
+        setUpMediatorAndCoordinator();
+        selectDeleteButton();
+        var histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        OmniboxMetrics.HISTOGRAM_IME_ACTION_KEY_DOWN_RESULT,
+                        ImeActionKeyDownResult.DROPPED_URL_BAR_NOT_SELECTED);
+
+        mMediator.onImeActionKeyDown(1234L);
+
+        verify(mAutocompleteCoordinator, never()).onImeActionKeyDown(nullable(Long.class));
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
     @EnableFeatures(OmniboxFeatureList.OMNIBOX_SEARCH_PREFETCH_ON_ENTER_KEY_DOWN)
     public void testOnKey_enter_deleteButtonSelected() {
         setUpMediatorAndCoordinator();
+        selectDeleteButton();
 
-        // Make only UrlBar and Delete button visible to simplify selection.
-        doReturn(View.GONE).when(mActivationChip).getVisibility();
-        mPlusButton.setVisibility(View.GONE);
-        mMicButton.setVisibility(View.GONE);
-        mNavigateButton.setVisibility(View.GONE);
-        doReturn(View.VISIBLE).when(mDeleteButton).getVisibility();
-
-        // 1. Send TAB to move selection from UrlBar (index 0) to Delete button (index 1 in visible
-        // views).
-        doReturn(KeyEvent.ACTION_DOWN).when(mKeyEvent).getAction();
-        doReturn(KeyEvent.KEYCODE_TAB).when(mKeyEvent).getKeyCode();
-        doReturn(true).when(mKeyEvent).hasNoModifiers();
-
-        assertTrue(mMediator.onKey(mView, KeyEvent.KEYCODE_TAB, mKeyEvent));
-
-        // 2. Send ENTER KeyDown event to activate the selected Delete button.
+        // Send ENTER KeyDown event to activate the selected Delete button.
         setUpEnterKeyEvent(0L);
 
         assertTrue(mMediator.onKey(mView, KeyEvent.KEYCODE_ENTER, mKeyEvent));

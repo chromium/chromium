@@ -9207,6 +9207,11 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kOmniboxSearchPrefetchOnEnterKeyDownDescription,
      kOsAndroid,
      FEATURE_VALUE_TYPE(omnibox::kOmniboxSearchPrefetchOnEnterKeyDown)},
+    {"omnibox-search-prefetch-on-ime-action-key-down",
+     flag_descriptions::kOmniboxSearchPrefetchOnImeActionKeyDownName,
+     flag_descriptions::kOmniboxSearchPrefetchOnImeActionKeyDownDescription,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(omnibox::kOmniboxSearchPrefetchOnImeActionKeyDown)},
 
     {"http-cache-custom-backend",
      flag_descriptions::kHttpCacheCustomBackendName,

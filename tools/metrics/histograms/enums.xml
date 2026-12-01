@@ -9492,6 +9492,8 @@ from previous Chrome versions.
   <int value="-1637496014"
       label="AutofillSaveCardBottomSheetStrikeLimitIos:enabled"/>
   <int value="-1636940108" label="EcheSWACheckAndroidNetworkInfo:enabled"/>
+  <int value="-1636522096"
+      label="OmniboxSearchPrefetchOnImeActionKeyDown:enabled"/>
   <int value="-1636188191" label="IncognitoNtpRevamp:enabled"/>
   <int value="-1635048938" label="DetectFormSubmissionOnFormClear:disabled"/>
   <int value="-1634878515" label="ChromeHomeModernLayout:enabled"/>
@@ -11749,6 +11751,8 @@ from previous Chrome versions.
   <int value="-981090414" label="CrOSLegacyMediaFormats:enabled"/>
   <int value="-980889204" label="SharingRenameDevices:enabled"/>
   <int value="-980475527" label="DevToolsTabTarget:disabled"/>
+  <int value="-980317321"
+      label="OmniboxSearchPrefetchOnImeActionKeyDown:disabled"/>
   <int value="-980317085" label="EnablePasswordsAccountStorage:disabled"/>
   <int value="-980260493" label="NTPSnippets:disabled"/>
   <int value="-980260396" label="ShopCardImpressionLimits:disabled"/>
