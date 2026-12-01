@@ -10176,6 +10176,11 @@
     "expiry_milestone": -1
   },
   {
+    "name": "web-backgrounded-scene-rendering-mode",
+    "owners": [ "nicolasmacbeth@google.com", "bling-alchemy-eng@google.com" ],
+    "expiry_milestone": 175
+  },
+  {
     "name": "web-frame-tree",
     "owners": [ "olivierrobin@chromium.org", "michaeldo@chromium.org" ],
     "expiry_milestone": 160

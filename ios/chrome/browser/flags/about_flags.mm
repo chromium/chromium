@@ -3266,6 +3266,11 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(password_manager::features::
                             kRemoteActorCredentialSharingUploadNewCredential)},
+    {"web-backgrounded-scene-rendering-mode",
+     flag_descriptions::kWebBackgroundedSceneRenderingModeName,
+     flag_descriptions::kWebBackgroundedSceneRenderingModeDescription,
+     flags_ui::kOsIos,
+     FEATURE_VALUE_TYPE(web::features::kBackgroundedSceneRenderingMode)},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

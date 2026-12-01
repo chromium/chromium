@@ -2142,6 +2142,12 @@ inline constexpr char kWalletServiceUseSandboxName[] =
 inline constexpr char kWalletServiceUseSandboxDescription[] =
     "Uses the sandbox service for Google Payments API calls.";
 
+inline constexpr char kWebBackgroundedSceneRenderingModeName[] =
+    "Web Backgrounded Scene Rendering Mode";
+inline constexpr char kWebBackgroundedSceneRenderingModeDescription[] =
+    "When enabled, allows embedders to keep individual tabs rendering while "
+    "the scene that hosts them is in the background.";
+
 inline constexpr char kWebFrameTreeName[] = "WebFrame Tree Structure";
 inline constexpr char kWebFrameTreeDescription[] =
     "Enables building a tree structure of WebFrames using isolated world "
