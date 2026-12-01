@@ -544,6 +544,8 @@ suite('NewTabPageAppTest', () => {
       assertStyle(
           $$(app, '#rhsContent')!, 'background-color', 'rgb(255, 0, 0)');
       assertStyle(
+          $$(app, '#backgroundImageContainer')!, 'visibility', 'hidden');
+      assertStyle(
           $$(app, '#content')!, '--color-new-tab-page-attribution-foreground',
           'rgba(0, 0, 255, 1.00)');
       assertEquals(1, backgroundManager.getCallCount('setShowBackgroundImage'));
@@ -591,6 +593,8 @@ suite('NewTabPageAppTest', () => {
       assertTrue(await backgroundManager.whenCalled('setShowBackgroundImage'));
       assertStyle(
           $$(app, '#rhsContent')!, 'background-color', 'rgba(0, 0, 0, 0)');
+      assertStyle(
+          $$(app, '#backgroundImageContainer')!, 'visibility', 'visible');
 
       // Scrim removal will remove text shadows as background protection is
       // applied to the background element instead.
