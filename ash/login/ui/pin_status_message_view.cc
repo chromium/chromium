@@ -89,17 +89,32 @@ void PinStatusMessageView::SetPinInfo(const AccountId& user,
   user_ = user;
   available_at_ = available_at;
   is_pin_only_ = is_pin_only;
-  UpdateUI();
-  timer_.Start(FROM_HERE, kRefreshInterval, this,
-               &PinStatusMessageView::UpdateUI, base::TimeTicks::Now());
+  // Only the message is updated here, even if the PIN is already available
+  // again. This is called while the auth UI is being laid out, and
+  // `on_pin_unlock_` starts another auth layout, which must not happen in the
+  // middle of the first one. `UpdateUI()` reports it on the next timer tick.
+  UpdateMessage();
+  if (!timer_.IsRunning()) {
+    timer_.Start(FROM_HERE, kRefreshInterval, this,
+                 &PinStatusMessageView::UpdateUI, base::TimeTicks::Now());
+  }
 }
 
 void PinStatusMessageView::UpdateUI() {
-  base::TimeDelta time_left = available_at_ - base::Time::Now();
+  UpdateMessage();
+  if (base::Time::Now() < available_at_) {
+    return;
+  }
+  // The PIN is available again. Run the callback last: it can lead back to
+  // `SetPinInfo()`.
+  timer_.Stop();
+  on_pin_unlock_.Run(user_);
+}
+
+void PinStatusMessageView::UpdateMessage() {
+  const base::TimeDelta time_left = available_at_ - base::Time::Now();
   if (!time_left.is_positive()) {
-    on_pin_unlock_.Run(user_);
     message_->SetText(std::u16string());
-    timer_.Stop();
     return;
   }
   std::u16string time_left_message;

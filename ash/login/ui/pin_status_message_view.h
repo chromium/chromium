@@ -41,7 +41,8 @@ class PinStatusMessageView : public views::View {
   ~PinStatusMessageView() override;
 
   // Set the relevant PIN information (account ID, pin available time, if pin
-  // the only auth factor) to be shown in the message.
+  // the only auth factor) to be shown in the message. Does not run
+  // `on_pin_unlock_` synchronously, even if `available_at` is in the past.
   void SetPinInfo(const AccountId& user,
                   base::Time available_at,
                   bool is_pin_only);
@@ -50,8 +51,12 @@ class PinStatusMessageView : public views::View {
   void RequestFocus() override;
 
  private:
-  // Refresh the UI to show the latest remaining time.
+  // Called periodically while the PIN is locked. Refreshes the message, or
+  // reports that the PIN is available again.
   void UpdateUI();
+
+  // Shows the latest remaining time in the message.
+  void UpdateMessage();
 
   raw_ptr<views::Label> message_;
 
