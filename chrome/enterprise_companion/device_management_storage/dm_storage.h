@@ -31,6 +31,10 @@ bool WriteContentToGlobalReadableFile(const base::FilePath& path,
 class CachedPolicyInfo {
  public:
   CachedPolicyInfo() = default;
+  CachedPolicyInfo(const CachedPolicyInfo&) = default;
+  CachedPolicyInfo& operator=(const CachedPolicyInfo&) = default;
+  CachedPolicyInfo(CachedPolicyInfo&&) = default;
+  CachedPolicyInfo& operator=(CachedPolicyInfo&&) = default;
   ~CachedPolicyInfo() = default;
 
   // Populate members with serialized data of DM PolicyFetchResponse.

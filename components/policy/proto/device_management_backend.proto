@@ -1187,6 +1187,8 @@ message DevicePolicyRequest {
     // Policy fetch triggered by the ExtensionInstallPolicyService during
     // initialization.
     EXTENSION_INSTALL_INITIALIZATION = 104;
+    // Policy fetch triggered by DM token renewal.
+    DM_TOKEN_RENEWAL = 105;
   }
   optional Reason reason = 4;
 }

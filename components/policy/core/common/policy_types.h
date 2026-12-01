@@ -164,6 +164,8 @@ enum class PolicyFetchReason {
   // Policy fetch triggered by the ExtensionInstallPolicyService during
   // initialization.
   kExtensionInstallInitialization,
+  // Policy fetch triggered by DM token renewal.
+  kDmTokenRenewal,
 };
 
 }  // namespace policy

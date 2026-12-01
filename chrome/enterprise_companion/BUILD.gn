@@ -108,6 +108,8 @@ source_set("base") {
     "lock.h",
     "proxy_config_service.cc",
     "proxy_config_service.h",
+    "token_renewal_manager.cc",
+    "token_renewal_manager.h",
     "url_loader_factory_provider.cc",
     "url_loader_factory_provider.h",
   ]

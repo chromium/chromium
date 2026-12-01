@@ -205,4 +205,12 @@ TEST(EnterpriseCompanionStatusTest, ConstantsCorrect) {
       kStatusApplicationError);
 }
 
+TEST(EnterpriseCompanionStatusTest, DmTokenPersistenceFailed) {
+  EnterpriseCompanionStatus status(ApplicationError::kDmTokenPersistenceFailed);
+  EXPECT_FALSE(status.ok());
+  EXPECT_TRUE(status.EqualsApplicationError(
+      ApplicationError::kDmTokenPersistenceFailed));
+  EXPECT_EQ(status.description(), "Failed to persist DM token to storage.");
+}
+
 }  // namespace enterprise_companion

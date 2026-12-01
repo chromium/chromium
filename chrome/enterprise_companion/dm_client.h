@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <string>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
@@ -18,6 +19,10 @@
 #include "chrome/enterprise_companion/proto/enterprise_companion_event.pb.h"
 #include "components/policy/core/common/cloud/cloud_policy_validator.h"
 #include "components/policy/core/common/cloud/device_management_service.h"
+
+namespace enterprise_management {
+class PolicyFetchResponse;
+}  // namespace enterprise_management
 
 namespace network {
 class SharedURLLoaderFactory;
@@ -42,7 +47,7 @@ class FailedEnrollmentTokenService {
 extern const char kGoogleUpdateMachineLevelAppsPolicyType[];
 
 using CloudPolicyClientProvider =
-    base::OnceCallback<std::unique_ptr<policy::CloudPolicyClient>(
+    base::RepeatingCallback<std::unique_ptr<policy::CloudPolicyClient>(
         policy::DeviceManagementService* dm_service)>;
 
 // A functional interface for validating policy fetch results. Must not produce

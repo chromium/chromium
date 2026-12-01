@@ -19,6 +19,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -38,8 +39,10 @@
 #include "chrome/enterprise_companion/global_constants.h"
 #include "chrome/enterprise_companion/installer_paths.h"
 #include "chrome/enterprise_companion/proto/enterprise_companion_event.pb.h"
+#include "chrome/enterprise_companion/token_renewal_manager.h"
 #include "components/policy/core/common/cloud/client_data_delegate.h"
 #include "components/policy/core/common/cloud/cloud_policy_client.h"
+#include "components/policy/core/common/cloud/cloud_policy_client_types.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/cloud_policy_util.h"
 #include "components/policy/core/common/cloud/cloud_policy_validator.h"
@@ -295,14 +298,23 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
           failed_enrollment_token_service)
       : task_timeout_(task_timeout),
         dm_service_(std::move(config)),
-        cloud_policy_client_(
-            std::move(cloud_policy_client_provider).Run(&dm_service_)),
+        cloud_policy_client_provider_(cloud_policy_client_provider),
+        cloud_policy_client_(cloud_policy_client_provider_.Run(&dm_service_)),
         dm_storage_(dm_storage),
         policy_fetch_response_validator_(policy_fetch_response_validator),
         failed_enrollment_token_service_(
             std::move(failed_enrollment_token_service)) {
     dm_service_.ScheduleInitialization(0);
     cloud_policy_client_->AddObserver(this);
+    if (GetGlobalConstants()->EnableTokenRenewal()) {
+      token_renewal_manager_ = std::make_unique<TokenRenewalManager>(
+          base::BindRepeating(&DMClientImpl::CreateCloudPolicyClient,
+                              base::Unretained(this)),
+          dm_storage_, policy_fetch_response_validator_,
+          base::BindRepeating(
+              &DMClientImpl::ReplaceCloudPolicyClientWithNewToken,
+              weak_ptr_factory_.GetWeakPtr()));
+    }
     cloud_policy_client_->AddPolicyTypeToFetch(
         policy::dm_protocol::kGoogleUpdateMachineLevelAppsPolicyType,
         /*settings_entity_id=*/"");
@@ -435,10 +447,23 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
       return;
     }
 
-    if (!dm_storage_->PersistPolicies(ToDMPolicyMap(std::move(responses)))) {
+    device_management_storage::DMPolicyMap policy_map =
+        ToDMPolicyMap(responses);
+    if (!dm_storage_->PersistPolicies(policy_map)) {
       std::move(callback).Run(EnterpriseCompanionStatus(
           ApplicationError::kPolicyPersistenceFailed));
       return;
+    }
+
+    // token_renewal_manager_ is only initialized for the environments and
+    // platforms where GetGlobalConstants()->EnableTokenRenewal() is true.
+    if (token_renewal_manager_) {
+      // Update cached_policy_info_ before renewing the DM token, since its
+      // public key is needed for the policy fetch that occurs during token
+      // renewal.
+      UpdateCachedPolicyInfoFromPolicies(policy_map);
+      token_renewal_manager_->MaybeRenewDmToken(cloud_policy_client_.get(),
+                                                *cached_policy_info_);
     }
 
     std::move(callback).Run(EnterpriseCompanionStatus::Success());
@@ -548,7 +573,28 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
   // Update the cached policy information, configuring the CloudPolicyClient
   // with the results.
   void UpdateCachedPolicyInfo() {
-    cached_policy_info_ = dm_storage_->GetCachedPolicyInfo();
+    SetCachedPolicyInfo(dm_storage_->GetCachedPolicyInfo());
+  }
+
+  // Updates `cached_policy_info_` and `cloud_policy_client_` if any persisted
+  // policy contains a new public key, matching `DMStorage::PersistPolicies()`
+  // without reading back from disk.
+  void UpdateCachedPolicyInfoFromPolicies(
+      const device_management_storage::DMPolicyMap& policy_map) {
+    for (const auto& [policy_type, policy_value] : policy_map) {
+      auto new_info =
+          std::make_unique<device_management_storage::CachedPolicyInfo>();
+      if (new_info->Populate(policy_value) && !new_info->public_key().empty()) {
+        SetCachedPolicyInfo(std::move(new_info));
+        return;
+      }
+    }
+  }
+
+  void SetCachedPolicyInfo(
+      std::unique_ptr<device_management_storage::CachedPolicyInfo>
+          cached_policy_info) {
+    cached_policy_info_ = std::move(cached_policy_info);
     if (cached_policy_info_->has_key_version()) {
       cloud_policy_client_->set_public_key_version(
           cached_policy_info_->key_version());
@@ -576,9 +622,31 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
     pending_callback_ = std::move(callback);
   }
 
+  std::unique_ptr<policy::CloudPolicyClient> CreateCloudPolicyClient() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return cloud_policy_client_provider_.Run(&dm_service_);
+  }
+
+  void ReplaceCloudPolicyClientWithNewToken(const std::string& new_dm_token) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    cloud_policy_client_->RemoveObserver(this);
+
+    std::unique_ptr<policy::CloudPolicyClient> new_client =
+        cloud_policy_client_provider_.Run(&dm_service_);
+    for (const auto& type_to_fetch : cloud_policy_client_->types_to_fetch()) {
+      new_client->AddPolicyTypeToFetch(type_to_fetch);
+    }
+    new_client->SetupRegistration(new_dm_token, dm_storage_->GetDeviceID(),
+                                  /*user_affiliation_ids=*/{});
+    new_client->AddObserver(this);
+    cloud_policy_client_ = std::move(new_client);
+    UpdateCachedPolicyInfo();
+  }
+
   SEQUENCE_CHECKER(sequence_checker_);
   const base::TimeDelta task_timeout_;
   policy::DeviceManagementService dm_service_;
+  CloudPolicyClientProvider cloud_policy_client_provider_;
   std::unique_ptr<policy::CloudPolicyClient> cloud_policy_client_;
   scoped_refptr<device_management_storage::DMStorage> dm_storage_;
   PolicyFetchResponseValidator policy_fetch_response_validator_;
@@ -589,13 +657,15 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
       cached_policy_info_;
   std::unique_ptr<FailedEnrollmentTokenService>
       failed_enrollment_token_service_;
+  std::unique_ptr<TokenRenewalManager> token_renewal_manager_;
+  base::WeakPtrFactory<DMClientImpl> weak_ptr_factory_{this};
 };
 
 }  // namespace
 
 CloudPolicyClientProvider GetDefaultCloudPolicyClientProvider(
     scoped_refptr<network::SharedURLLoaderFactory> shared_url_loader_factory) {
-  return base::BindOnce(
+  return base::BindRepeating(
       [](scoped_refptr<network::SharedURLLoaderFactory>
              shared_url_loader_factory,
          policy::DeviceManagementService* dm_service) {

@@ -37,6 +37,8 @@ extern const char kEventLoggerMinTimeoutSecKey[];
 #if BUILDFLAG(IS_WIN)
 extern const char kNamedPipeSecurityDescriptorKey[];
 #endif
+// Boolean controlling whether DM token renewal is enabled.
+inline constexpr char kEnableTokenRenewalKey[] = "enable_token_renewal";
 
 // Constants for the application which may be overridden in test builds via a
 // JSON file at the path returned by `GetOverridesFilePath`. See above for
@@ -51,6 +53,7 @@ class GlobalConstants {
   virtual GURL DeviceManagementServerURL() const = 0;
   virtual GURL EnterpriseCompanionEventLoggingURL() const = 0;
   virtual base::TimeDelta EventLoggerMinTimeout() const = 0;
+  virtual bool EnableTokenRenewal() const = 0;
 #if BUILDFLAG(IS_WIN)
   // The security descriptor to be applied to the server's named pipe for Mojo
   // connections.

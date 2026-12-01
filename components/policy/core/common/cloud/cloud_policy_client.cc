@@ -165,6 +165,8 @@ em::DevicePolicyRequest::Reason TranslateFetchReason(PolicyFetchReason reason) {
       return Request::EXTENSION_INSTALL;
     case PolicyFetchReason::kExtensionInstallInitialization:
       return Request::EXTENSION_INSTALL_INITIALIZATION;
+    case PolicyFetchReason::kDmTokenRenewal:
+      return Request::DM_TOKEN_RENEWAL;
   }
   NOTREACHED();
 }

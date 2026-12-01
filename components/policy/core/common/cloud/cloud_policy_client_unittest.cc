@@ -896,7 +896,10 @@ INSTANTIATE_TEST_SUITE_P(
         std::tuple(PolicyFetchReason::kTest,
                    enterprise_management::DevicePolicyRequest::TEST),
         std::tuple(PolicyFetchReason::kUserRequest,
-                   enterprise_management::DevicePolicyRequest::USER_REQUEST)));
+                   enterprise_management::DevicePolicyRequest::USER_REQUEST),
+        std::tuple(
+            PolicyFetchReason::kDmTokenRenewal,
+            enterprise_management::DevicePolicyRequest::DM_TOKEN_RENEWAL)));
 
 class CloudPolicyClientFetchPolicyCriticalTest
     : public CloudPolicyClientTest,
@@ -967,7 +970,8 @@ INSTANTIATE_TEST_SUITE_P(
         std::tuple(PolicyFetchReason::kScheduled, false),
         std::tuple(PolicyFetchReason::kSignin, false),
         std::tuple(PolicyFetchReason::kTest, false),
-        std::tuple(PolicyFetchReason::kUserRequest, false)));
+        std::tuple(PolicyFetchReason::kUserRequest, false),
+        std::tuple(PolicyFetchReason::kDmTokenRenewal, false)));
 
 class CloudPolicyClientWithRemoteCommandsFetchReasonTest
     : public CloudPolicyClientTest,

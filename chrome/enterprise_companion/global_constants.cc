@@ -75,6 +75,8 @@ class GlobalConstantsImpl : public GlobalConstants {
     return event_logger_min_timeout_;
   }
 
+  bool EnableTokenRenewal() const override { return enable_token_renewal_; }
+
 #if BUILDFLAG(IS_WIN)
   std::wstring NamedPipeSecurityDescriptor() const override {
     return named_pipe_security_descriptor_;
@@ -91,6 +93,15 @@ class GlobalConstantsImpl : public GlobalConstants {
   GURL enterprise_companion_event_logging_url_ =
       GURL(ENTERPRISE_COMPANION_EVENT_LOGGING_URL);
   base::TimeDelta event_logger_min_timeout_ = base::Minutes(15);
+  //  Used to circumvent the lack of Finch experiment flag support in CECA
+  //  during the launch of the token renewal feature. Initially enabling the
+  //  feature in tests only. Later it will be enabled for CECA builds on
+  //  specific platforms in a way that is simple to roll back.
+#ifdef ENTERPRISE_COMPANION_TEST_ONLY
+  bool enable_token_renewal_ = true;
+#else
+  bool enable_token_renewal_ = false;
+#endif
 
 #if BUILDFLAG(IS_WIN)
   // By default allow access from the local system account only.
@@ -134,6 +145,7 @@ class GlobalConstantsImpl : public GlobalConstants {
                   enterprise_companion_event_logging_url_);
     ApplyOverride(overrides, kEventLoggerMinTimeoutSecKey,
                   event_logger_min_timeout_);
+    ApplyOverride(overrides, kEnableTokenRenewalKey, enable_token_renewal_);
 
 #if BUILDFLAG(IS_WIN)
     ApplyOverride(overrides, kNamedPipeSecurityDescriptorKey,
@@ -158,6 +170,16 @@ class GlobalConstantsImpl : public GlobalConstants {
     if (override_val) {
       VLOG(2) << __func__ << ": " << key << " = " << *override_val;
       value = base::Seconds(*override_val);
+    }
+  }
+
+  void ApplyOverride(const base::DictValue& overrides,
+                     const std::string& key,
+                     bool& value) {
+    std::optional<bool> override_val = overrides.FindBool(key);
+    if (override_val) {
+      VLOG(2) << __func__ << ": " << key << " = " << *override_val;
+      value = *override_val;
     }
   }
 

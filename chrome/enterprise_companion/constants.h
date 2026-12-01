@@ -32,6 +32,8 @@ enum class ApplicationError {
   kInvalidEnrollmentToken,
   // Enrollment is blocked as the token was previously rejected by DMServer.
   kEnrollmentBlocked,
+  // DMStorage failed to persist the DM token.
+  kDmTokenPersistenceFailed,
 };
 
 inline constexpr int kStatusOk = 0;

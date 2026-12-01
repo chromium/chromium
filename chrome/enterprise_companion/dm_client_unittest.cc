@@ -7,11 +7,13 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/barrier_closure.h"
+#include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
@@ -29,8 +31,10 @@
 #include "chrome/enterprise_companion/enterprise_companion_status.h"
 #include "chrome/enterprise_companion/event_logger.h"
 #include "chrome/enterprise_companion/proto/enterprise_companion_event.pb.h"
+#include "chrome/enterprise_companion/token_renewal_manager.h"
 #include "components/policy/core/common/cloud/client_data_delegate.h"
 #include "components/policy/core/common/cloud/cloud_policy_client.h"
+#include "components/policy/core/common/cloud/cloud_policy_client_types.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/cloud_policy_util.h"
 #include "components/policy/core/common/cloud/cloud_policy_validator.h"
@@ -103,6 +107,10 @@ class TestDMStorage final : public device_management_storage::DMStorage {
     will_persist_policies_ = will_persist_policies;
   }
 
+  void SetWillStoreDmToken(bool will_store_dm_token) {
+    will_store_dm_token_ = will_store_dm_token;
+  }
+
   // Overrides for DMStorage.
   bool CanPersistPolicies() const override { return can_persist_policies_; }
 
@@ -131,7 +139,7 @@ class TestDMStorage final : public device_management_storage::DMStorage {
   }
 
   bool StoreDmToken(const std::string& dm_token) override {
-    return storage_->StoreDmToken(dm_token);
+    return will_store_dm_token_ ? storage_->StoreDmToken(dm_token) : false;
   }
 
   std::string GetDmToken() const override { return storage_->GetDmToken(); }
@@ -150,8 +158,13 @@ class TestDMStorage final : public device_management_storage::DMStorage {
     return storage_->RemoveAllPolicies();
   }
 
+  int get_cached_policy_info_call_count() const {
+    return get_cached_policy_info_call_count_;
+  }
+
   std::unique_ptr<device_management_storage::CachedPolicyInfo>
   GetCachedPolicyInfo() const override {
+    ++get_cached_policy_info_call_count_;
     return storage_->GetCachedPolicyInfo();
   }
 
@@ -170,6 +183,8 @@ class TestDMStorage final : public device_management_storage::DMStorage {
   scoped_refptr<device_management_storage::DMStorage> storage_;
   bool can_persist_policies_ = true;
   bool will_persist_policies_ = true;
+  bool will_store_dm_token_ = true;
+  mutable int get_cached_policy_info_call_count_ = 0;
 };
 
 class MockCloudPolicyClient : public policy::MockCloudPolicyClient {
@@ -323,6 +338,16 @@ class DMClientTest : public ::testing::Test {
               result->status = status;
               return result;
             });
+  }
+
+  TokenRenewalManager CreateTokenRenewalManager(
+      base::RepeatingCallback<std::unique_ptr<policy::CloudPolicyClient>()>
+          cloud_policy_client_factory = {},
+      TokenRenewalManager::OnTokenRenewedCallback on_token_renewed = {}) {
+    return TokenRenewalManager(std::move(cloud_policy_client_factory),
+                               dm_storage_,
+                               mock_policy_fetch_response_validator_.Get(),
+                               std::move(on_token_renewed));
   }
 };
 
@@ -1236,6 +1261,808 @@ TEST_F(DMClientTest, HandlesTasksAfterTimeout) {
             }));
     run_loop.Run();
   }
+}
+
+TEST_F(DMClientTest, TokenRenewalManagerIgnoresWhenRenewalNotRequired) {
+  TokenRenewalManager manager = CreateTokenRenewalManager();
+
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(false);
+
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  mock_cloud_policy_client_->AddPolicyTypeToFetch(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"");
+  mock_cloud_policy_client_->SetPolicy(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"", response);
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken).Times(0);
+
+  manager.MaybeRenewDmToken(mock_cloud_policy_client_,
+                            device_management_storage::CachedPolicyInfo());
+}
+
+TEST_F(DMClientTest, TokenRenewalManagerIgnoresNonBrowserPolicyTypes) {
+  TokenRenewalManager manager = CreateTokenRenewalManager();
+
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  mock_cloud_policy_client_->SetPolicy(
+      policy::dm_protocol::kGoogleUpdateMachineLevelOmahaPolicyType,
+      /*settings_entity_id=*/"", response);
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken).Times(0);
+
+  manager.MaybeRenewDmToken(mock_cloud_policy_client_,
+                            device_management_storage::CachedPolicyInfo());
+}
+
+TEST_F(DMClientTest,
+       TokenRenewalManagerCompletesRenewalAndUpdatesTokenAndCache) {
+  constexpr char kNewDmToken[] = "new-dm-token";
+  auto dedicated_mock_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  MockCloudPolicyClient* raw_dedicated_client = dedicated_mock_client.get();
+
+  enterprise_management::PublicKeyVerificationData key_verification_data;
+  key_verification_data.set_new_public_key(kPublicKey1);
+  key_verification_data.set_new_public_key_version(kPublicKey1Version);
+  enterprise_management::PolicyData policy_data;
+  policy_data.set_timestamp(kTimestamp1);
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+  response.set_new_public_key_verification_data(
+      key_verification_data.SerializeAsString());
+
+  device_management_storage::CachedPolicyInfo cached_policy_info;
+  ASSERT_TRUE(cached_policy_info.Populate(response.SerializeAsString()));
+
+  mock_cloud_policy_client_->AddPolicyTypeToFetch(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"");
+  mock_cloud_policy_client_->SetPolicy(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"", response);
+
+  enterprise_management::PolicyData new_policy_data;
+  new_policy_data.set_timestamp(kTimestamp1);
+  new_policy_data.set_policy_type(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType);
+  new_policy_data.set_policy_value(kPolicyValue1);
+  enterprise_management::PolicyFetchResponse new_response;
+  new_response.set_policy_data(new_policy_data.SerializeAsString());
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken)
+      .WillOnce([&](enterprise_management::RenewDmTokenRequest,
+                    policy::CloudPolicyClient::RenewDmTokenCallback callback) {
+        enterprise_management::RenewDmTokenResponse renew_response;
+        renew_response.set_device_management_token(kNewDmToken);
+        std::move(callback).Run(policy::DM_STATUS_SUCCESS, renew_response);
+      });
+
+  EXPECT_CALL(*raw_dedicated_client,
+              SetupRegistration(kNewDmToken, kFakeDeviceId, _));
+  EXPECT_CALL(*raw_dedicated_client,
+              FetchPolicy(PolicyFetchReason::kDmTokenRenewal))
+      .WillOnce([&] {
+        EXPECT_TRUE(raw_dedicated_client->public_key_version_valid_);
+        EXPECT_EQ(raw_dedicated_client->public_key_version_,
+                  kPublicKey1Version);
+        EXPECT_EQ(raw_dedicated_client->types_to_fetch(),
+                  mock_cloud_policy_client_->types_to_fetch());
+        EXPECT_THAT(raw_dedicated_client->types_to_fetch(), testing::SizeIs(2));
+        raw_dedicated_client->SetStatus(policy::DM_STATUS_SUCCESS);
+        raw_dedicated_client->SetPolicy(
+            policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType, "",
+            new_response);
+        raw_dedicated_client->NotifyPolicyFetched();
+      });
+
+  EXPECT_CALL(mock_policy_fetch_response_validator_,
+              Run(kNewDmToken, kFakeDeviceId, kPublicKey1, kTimestamp1, _))
+      .WillOnce([] {
+        auto result = std::make_unique<
+            policy::CloudPolicyValidatorBase::ValidationResult>();
+        result->status = policy::CloudPolicyValidatorBase::VALIDATION_OK;
+        return result;
+      });
+
+  base::MockCallback<TokenRenewalManager::OnTokenRenewedCallback>
+      mock_on_token_renewed;
+  EXPECT_CALL(mock_on_token_renewed, Run(kNewDmToken));
+
+  TokenRenewalManager manager(
+      base::BindLambdaForTesting([&] {
+        return std::unique_ptr<policy::CloudPolicyClient>(
+            std::move(dedicated_mock_client));
+      }),
+      dm_storage_, mock_policy_fetch_response_validator_.Get(),
+      mock_on_token_renewed.Get());
+
+  const int cached_info_reads_before =
+      dm_storage_->get_cached_policy_info_call_count();
+  manager.MaybeRenewDmToken(mock_cloud_policy_client_, cached_policy_info);
+  environment_.RunUntilIdle();
+
+  EXPECT_EQ(dm_storage_->get_cached_policy_info_call_count(),
+            cached_info_reads_before);
+  EXPECT_EQ(dm_storage_->GetDmToken(), kNewDmToken);
+  std::optional<enterprise_management::PolicyData> read_data =
+      dm_storage_->ReadPolicyData(
+          policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType);
+  ASSERT_TRUE(read_data);
+  EXPECT_EQ(read_data->SerializeAsString(),
+            new_policy_data.SerializeAsString());
+}
+
+TEST_F(DMClientTest, TokenRenewalManagerFailsIfRenewDmTokenFails) {
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  mock_cloud_policy_client_->AddPolicyTypeToFetch(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"");
+  mock_cloud_policy_client_->SetPolicy(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"", response);
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken)
+      .WillOnce([&](enterprise_management::RenewDmTokenRequest,
+                    policy::CloudPolicyClient::RenewDmTokenCallback callback) {
+        enterprise_management::RenewDmTokenResponse renew_response;
+        std::move(callback).Run(policy::DM_STATUS_REQUEST_FAILED,
+                                renew_response);
+      });
+
+  base::MockCallback<
+      base::RepeatingCallback<std::unique_ptr<policy::CloudPolicyClient>()>>
+      mock_client_factory;
+  EXPECT_CALL(mock_client_factory, Run).Times(0);
+
+  base::MockCallback<TokenRenewalManager::OnTokenRenewedCallback>
+      mock_on_token_renewed;
+  EXPECT_CALL(mock_on_token_renewed, Run).Times(0);
+
+  TokenRenewalManager manager(mock_client_factory.Get(), dm_storage_,
+                              mock_policy_fetch_response_validator_.Get(),
+                              mock_on_token_renewed.Get());
+
+  manager.MaybeRenewDmToken(mock_cloud_policy_client_,
+                            device_management_storage::CachedPolicyInfo());
+  environment_.RunUntilIdle();
+}
+
+TEST_F(DMClientTest, TokenRenewalManagerFailsIfDedicatedFetchFails) {
+  constexpr char kNewDmToken[] = "new-dm-token";
+  auto dedicated_mock_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  MockCloudPolicyClient* raw_dedicated_client = dedicated_mock_client.get();
+
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  mock_cloud_policy_client_->AddPolicyTypeToFetch(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"");
+  mock_cloud_policy_client_->SetPolicy(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"", response);
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken)
+      .WillOnce([&](enterprise_management::RenewDmTokenRequest,
+                    policy::CloudPolicyClient::RenewDmTokenCallback callback) {
+        enterprise_management::RenewDmTokenResponse renew_response;
+        renew_response.set_device_management_token(kNewDmToken);
+        std::move(callback).Run(policy::DM_STATUS_SUCCESS, renew_response);
+      });
+
+  EXPECT_CALL(*raw_dedicated_client,
+              SetupRegistration(kNewDmToken, kFakeDeviceId, _));
+  EXPECT_CALL(*raw_dedicated_client,
+              FetchPolicy(PolicyFetchReason::kDmTokenRenewal))
+      .WillOnce([&] {
+        EXPECT_EQ(raw_dedicated_client->types_to_fetch(),
+                  mock_cloud_policy_client_->types_to_fetch());
+        raw_dedicated_client->SetStatus(policy::DM_STATUS_REQUEST_FAILED);
+        raw_dedicated_client->NotifyClientError();
+      });
+
+  base::MockCallback<TokenRenewalManager::OnTokenRenewedCallback>
+      mock_on_token_renewed;
+  EXPECT_CALL(mock_on_token_renewed, Run).Times(0);
+
+  TokenRenewalManager manager(
+      base::BindLambdaForTesting([&] {
+        return std::unique_ptr<policy::CloudPolicyClient>(
+            std::move(dedicated_mock_client));
+      }),
+      dm_storage_, mock_policy_fetch_response_validator_.Get(),
+      mock_on_token_renewed.Get());
+
+  manager.MaybeRenewDmToken(mock_cloud_policy_client_,
+                            device_management_storage::CachedPolicyInfo());
+  environment_.RunUntilIdle();
+
+  EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
+}
+
+TEST_F(DMClientTest, TokenRenewalManagerFailsIfValidationFails) {
+  constexpr char kNewDmToken[] = "new-dm-token";
+  auto dedicated_mock_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  MockCloudPolicyClient* raw_dedicated_client = dedicated_mock_client.get();
+
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  mock_cloud_policy_client_->AddPolicyTypeToFetch(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"");
+  mock_cloud_policy_client_->SetPolicy(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"", response);
+
+  enterprise_management::PolicyFetchResponse new_response;
+  new_response.set_policy_data("some policy data");
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken)
+      .WillOnce([&](enterprise_management::RenewDmTokenRequest,
+                    policy::CloudPolicyClient::RenewDmTokenCallback callback) {
+        enterprise_management::RenewDmTokenResponse renew_response;
+        renew_response.set_device_management_token(kNewDmToken);
+        std::move(callback).Run(policy::DM_STATUS_SUCCESS, renew_response);
+      });
+
+  EXPECT_CALL(*raw_dedicated_client,
+              SetupRegistration(kNewDmToken, kFakeDeviceId, _));
+  EXPECT_CALL(*raw_dedicated_client,
+              FetchPolicy(PolicyFetchReason::kDmTokenRenewal))
+      .WillOnce([&] {
+        EXPECT_EQ(raw_dedicated_client->types_to_fetch(),
+                  mock_cloud_policy_client_->types_to_fetch());
+        EXPECT_THAT(raw_dedicated_client->types_to_fetch(), testing::SizeIs(2));
+        raw_dedicated_client->SetStatus(policy::DM_STATUS_SUCCESS);
+        raw_dedicated_client->SetPolicy(
+            policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType, "",
+            new_response);
+        raw_dedicated_client->NotifyPolicyFetched();
+      });
+
+  EXPECT_CALL(mock_policy_fetch_response_validator_,
+              Run(kNewDmToken, kFakeDeviceId, _, _, _))
+      .WillOnce([] {
+        auto result = std::make_unique<
+            policy::CloudPolicyValidatorBase::ValidationResult>();
+        result->status =
+            policy::CloudPolicyValidatorBase::VALIDATION_BAD_SIGNATURE;
+        return result;
+      });
+
+  base::MockCallback<TokenRenewalManager::OnTokenRenewedCallback>
+      mock_on_token_renewed;
+  EXPECT_CALL(mock_on_token_renewed, Run).Times(0);
+
+  TokenRenewalManager manager(
+      base::BindLambdaForTesting([&] {
+        return std::unique_ptr<policy::CloudPolicyClient>(
+            std::move(dedicated_mock_client));
+      }),
+      dm_storage_, mock_policy_fetch_response_validator_.Get(),
+      mock_on_token_renewed.Get());
+
+  manager.MaybeRenewDmToken(mock_cloud_policy_client_,
+                            device_management_storage::CachedPolicyInfo());
+  environment_.RunUntilIdle();
+
+  EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
+}
+
+TEST_F(DMClientTest, TokenRenewalManagerFailsIfResponsesEmpty) {
+  constexpr char kNewDmToken[] = "new-dm-token";
+  auto dedicated_mock_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  MockCloudPolicyClient* raw_dedicated_client = dedicated_mock_client.get();
+
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  mock_cloud_policy_client_->AddPolicyTypeToFetch(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"");
+  mock_cloud_policy_client_->SetPolicy(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"", response);
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken)
+      .WillOnce([&](enterprise_management::RenewDmTokenRequest,
+                    policy::CloudPolicyClient::RenewDmTokenCallback callback) {
+        enterprise_management::RenewDmTokenResponse renew_response;
+        renew_response.set_device_management_token(kNewDmToken);
+        std::move(callback).Run(policy::DM_STATUS_SUCCESS, renew_response);
+      });
+
+  EXPECT_CALL(*raw_dedicated_client,
+              SetupRegistration(kNewDmToken, kFakeDeviceId, _));
+  EXPECT_CALL(*raw_dedicated_client,
+              FetchPolicy(PolicyFetchReason::kDmTokenRenewal))
+      .WillOnce([&] {
+        EXPECT_EQ(raw_dedicated_client->types_to_fetch(),
+                  mock_cloud_policy_client_->types_to_fetch());
+        raw_dedicated_client->SetStatus(policy::DM_STATUS_SUCCESS);
+        raw_dedicated_client->NotifyPolicyFetched();
+      });
+
+  EXPECT_CALL(mock_policy_fetch_response_validator_, Run).Times(0);
+
+  base::MockCallback<TokenRenewalManager::OnTokenRenewedCallback>
+      mock_on_token_renewed;
+  EXPECT_CALL(mock_on_token_renewed, Run).Times(0);
+
+  TokenRenewalManager manager(
+      base::BindLambdaForTesting([&] {
+        return std::unique_ptr<policy::CloudPolicyClient>(
+            std::move(dedicated_mock_client));
+      }),
+      dm_storage_, mock_policy_fetch_response_validator_.Get(),
+      mock_on_token_renewed.Get());
+
+  manager.MaybeRenewDmToken(mock_cloud_policy_client_,
+                            device_management_storage::CachedPolicyInfo());
+  environment_.RunUntilIdle();
+
+  EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
+}
+
+TEST_F(DMClientTest, TokenRenewalManagerFailsIfDedicatedFetchReturnsDmError) {
+  constexpr char kNewDmToken[] = "new-dm-token";
+  auto dedicated_mock_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  MockCloudPolicyClient* raw_dedicated_client = dedicated_mock_client.get();
+
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  mock_cloud_policy_client_->AddPolicyTypeToFetch(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"");
+  mock_cloud_policy_client_->SetPolicy(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"", response);
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken)
+      .WillOnce([&](enterprise_management::RenewDmTokenRequest,
+                    policy::CloudPolicyClient::RenewDmTokenCallback callback) {
+        enterprise_management::RenewDmTokenResponse renew_response;
+        renew_response.set_device_management_token(kNewDmToken);
+        std::move(callback).Run(policy::DM_STATUS_SUCCESS, renew_response);
+      });
+
+  EXPECT_CALL(*raw_dedicated_client,
+              SetupRegistration(kNewDmToken, kFakeDeviceId, _));
+  EXPECT_CALL(*raw_dedicated_client,
+              FetchPolicy(PolicyFetchReason::kDmTokenRenewal))
+      .WillOnce([&] {
+        raw_dedicated_client->SetStatus(policy::DM_STATUS_REQUEST_FAILED);
+        raw_dedicated_client->NotifyPolicyFetched();
+      });
+
+  EXPECT_CALL(mock_policy_fetch_response_validator_, Run).Times(0);
+
+  base::MockCallback<TokenRenewalManager::OnTokenRenewedCallback>
+      mock_on_token_renewed;
+  EXPECT_CALL(mock_on_token_renewed, Run).Times(0);
+
+  TokenRenewalManager manager(
+      base::BindLambdaForTesting([&] {
+        return std::unique_ptr<policy::CloudPolicyClient>(
+            std::move(dedicated_mock_client));
+      }),
+      dm_storage_, mock_policy_fetch_response_validator_.Get(),
+      mock_on_token_renewed.Get());
+
+  manager.MaybeRenewDmToken(mock_cloud_policy_client_,
+                            device_management_storage::CachedPolicyInfo());
+  environment_.RunUntilIdle();
+
+  EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
+}
+
+TEST_F(DMClientTest, TokenRenewalManagerFailsIfPersistPoliciesFails) {
+  constexpr char kNewDmToken[] = "new-dm-token";
+  dm_storage_->SetWillPersistPolicies(false);
+  auto dedicated_mock_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  MockCloudPolicyClient* raw_dedicated_client = dedicated_mock_client.get();
+
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  mock_cloud_policy_client_->AddPolicyTypeToFetch(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"");
+  mock_cloud_policy_client_->SetPolicy(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"", response);
+
+  enterprise_management::PolicyFetchResponse new_response;
+  new_response.set_policy_data("some policy data");
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken)
+      .WillOnce([&](enterprise_management::RenewDmTokenRequest,
+                    policy::CloudPolicyClient::RenewDmTokenCallback callback) {
+        enterprise_management::RenewDmTokenResponse renew_response;
+        renew_response.set_device_management_token(kNewDmToken);
+        std::move(callback).Run(policy::DM_STATUS_SUCCESS, renew_response);
+      });
+
+  EXPECT_CALL(*raw_dedicated_client,
+              SetupRegistration(kNewDmToken, kFakeDeviceId, _));
+  EXPECT_CALL(*raw_dedicated_client,
+              FetchPolicy(PolicyFetchReason::kDmTokenRenewal))
+      .WillOnce([&] {
+        raw_dedicated_client->SetStatus(policy::DM_STATUS_SUCCESS);
+        raw_dedicated_client->SetPolicy(
+            policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType, "",
+            new_response);
+        raw_dedicated_client->NotifyPolicyFetched();
+      });
+
+  SetMockPolicyFetchResponseValidatorResult(
+      policy::CloudPolicyValidatorBase::VALIDATION_OK);
+
+  base::MockCallback<TokenRenewalManager::OnTokenRenewedCallback>
+      mock_on_token_renewed;
+  EXPECT_CALL(mock_on_token_renewed, Run).Times(0);
+
+  TokenRenewalManager manager(
+      base::BindLambdaForTesting([&] {
+        return std::unique_ptr<policy::CloudPolicyClient>(
+            std::move(dedicated_mock_client));
+      }),
+      dm_storage_, mock_policy_fetch_response_validator_.Get(),
+      mock_on_token_renewed.Get());
+
+  manager.MaybeRenewDmToken(mock_cloud_policy_client_,
+                            device_management_storage::CachedPolicyInfo());
+  environment_.RunUntilIdle();
+
+  EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
+}
+
+TEST_F(DMClientTest, TokenRenewalManagerFailsIfStoreDmTokenFails) {
+  constexpr char kNewDmToken[] = "new-dm-token";
+  dm_storage_->SetWillStoreDmToken(false);
+  auto dedicated_mock_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  MockCloudPolicyClient* raw_dedicated_client = dedicated_mock_client.get();
+
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  mock_cloud_policy_client_->AddPolicyTypeToFetch(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"");
+  mock_cloud_policy_client_->SetPolicy(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"", response);
+
+  enterprise_management::PolicyData new_policy_data;
+  new_policy_data.set_policy_type(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType);
+  new_policy_data.set_policy_value(kPolicyValue1);
+  enterprise_management::PolicyFetchResponse new_response;
+  new_response.set_policy_data(new_policy_data.SerializeAsString());
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken)
+      .WillOnce([&](enterprise_management::RenewDmTokenRequest,
+                    policy::CloudPolicyClient::RenewDmTokenCallback callback) {
+        enterprise_management::RenewDmTokenResponse renew_response;
+        renew_response.set_device_management_token(kNewDmToken);
+        std::move(callback).Run(policy::DM_STATUS_SUCCESS, renew_response);
+      });
+
+  EXPECT_CALL(*raw_dedicated_client,
+              SetupRegistration(kNewDmToken, kFakeDeviceId, _));
+  EXPECT_CALL(*raw_dedicated_client,
+              FetchPolicy(PolicyFetchReason::kDmTokenRenewal))
+      .WillOnce([&] {
+        raw_dedicated_client->SetStatus(policy::DM_STATUS_SUCCESS);
+        raw_dedicated_client->SetPolicy(
+            policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType, "",
+            new_response);
+        raw_dedicated_client->NotifyPolicyFetched();
+      });
+
+  SetMockPolicyFetchResponseValidatorResult(
+      policy::CloudPolicyValidatorBase::VALIDATION_OK);
+
+  base::MockCallback<TokenRenewalManager::OnTokenRenewedCallback>
+      mock_on_token_renewed;
+  EXPECT_CALL(mock_on_token_renewed, Run).Times(0);
+
+  TokenRenewalManager manager(
+      base::BindLambdaForTesting([&] {
+        return std::unique_ptr<policy::CloudPolicyClient>(
+            std::move(dedicated_mock_client));
+      }),
+      dm_storage_, mock_policy_fetch_response_validator_.Get(),
+      mock_on_token_renewed.Get());
+
+  manager.MaybeRenewDmToken(mock_cloud_policy_client_,
+                            device_management_storage::CachedPolicyInfo());
+  environment_.RunUntilIdle();
+
+  EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
+}
+
+TEST_F(DMClientTest,
+       FetchPoliciesDoesNotTriggerTokenRenewalOnValidationFailure) {
+  EnsureRegistered();
+
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  EXPECT_CALL(*mock_cloud_policy_client_, FetchPolicy).WillOnce([&] {
+    mock_cloud_policy_client_->SetPolicy(
+        policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+        /*settings_entity_id=*/"", response);
+    mock_cloud_policy_client_->NotifyPolicyFetched();
+  });
+  EXPECT_CALL(*mock_cloud_policy_client_,
+              UploadPolicyValidationReport(_, _, _, _, _, _))
+      .WillOnce([&](policy::CloudPolicyValidatorBase::Status,
+                    const std::vector<policy::ValueValidationIssue>&,
+                    policy::ValidationAction, const std::string&,
+                    const std::string&,
+                    policy::CloudPolicyClient::ResultCallback callback) {
+        std::move(callback).Run(policy::CloudPolicyClient::Result(
+            policy::DeviceManagementStatus::DM_STATUS_SUCCESS));
+      });
+  SetMockPolicyFetchResponseValidatorResult(
+      policy::CloudPolicyValidatorBase::VALIDATION_POLICY_PARSE_ERROR);
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken).Times(0);
+
+  base::RunLoop run_loop;
+  dm_client_->FetchPolicies(
+      PolicyFetchReason::kTest, test_event_logger_,
+      base::BindLambdaForTesting([&](const EnterpriseCompanionStatus& status) {
+        EXPECT_TRUE(status.EqualsCloudPolicyValidationResult(
+            policy::CloudPolicyValidatorBase::VALIDATION_POLICY_PARSE_ERROR));
+        test_event_logger_->Flush(run_loop.QuitClosure());
+      }));
+  run_loop.Run();
+}
+
+TEST_F(DMClientTest,
+       FetchPoliciesDoesNotTriggerTokenRenewalOnPersistenceFailure) {
+  EnsureRegistered();
+  dm_storage_->SetWillPersistPolicies(false);
+
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  EXPECT_CALL(*mock_cloud_policy_client_, FetchPolicy).WillOnce([&] {
+    mock_cloud_policy_client_->SetPolicy(
+        policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+        /*settings_entity_id=*/"", response);
+    mock_cloud_policy_client_->NotifyPolicyFetched();
+  });
+  SetMockPolicyFetchResponseValidatorResult(
+      policy::CloudPolicyValidatorBase::VALIDATION_OK);
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken).Times(0);
+
+  base::RunLoop run_loop;
+  dm_client_->FetchPolicies(
+      PolicyFetchReason::kTest, test_event_logger_,
+      base::BindLambdaForTesting([&](const EnterpriseCompanionStatus& status) {
+        EXPECT_TRUE(status.EqualsApplicationError(
+            ApplicationError::kPolicyPersistenceFailed));
+        test_event_logger_->Flush(run_loop.QuitClosure());
+      }));
+  run_loop.Run();
+}
+
+TEST_F(DMClientTest,
+       FetchPoliciesTriggersTokenRenewalAfterValidationAndPersistence) {
+  EnsureRegistered();
+
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  EXPECT_CALL(*mock_cloud_policy_client_, FetchPolicy).WillOnce([&] {
+    mock_cloud_policy_client_->SetPolicy(
+        policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+        /*settings_entity_id=*/"", response);
+    mock_cloud_policy_client_->NotifyPolicyFetched();
+  });
+  SetMockPolicyFetchResponseValidatorResult(
+      policy::CloudPolicyValidatorBase::VALIDATION_OK);
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken)
+      .WillOnce([&](enterprise_management::RenewDmTokenRequest,
+                    policy::CloudPolicyClient::RenewDmTokenCallback callback) {
+        std::move(callback).Run(policy::DM_STATUS_REQUEST_FAILED, {});
+      });
+
+  base::RunLoop run_loop;
+  dm_client_->FetchPolicies(
+      PolicyFetchReason::kTest, test_event_logger_,
+      base::BindLambdaForTesting([&](const EnterpriseCompanionStatus& status) {
+        EXPECT_TRUE(status.ok());
+        test_event_logger_->Flush(run_loop.QuitClosure());
+      }));
+  run_loop.Run();
+}
+
+TEST_F(DMClientTest, FetchPoliciesTokenRenewalReusesUpdatedCachedPolicyInfo) {
+  constexpr char kNewDmToken[] = "new-dm-token";
+  test_token_service_->StoreEnrollmentToken(kFakeEnrollmentToken);
+  test_token_service_->StoreDmToken(kFakeDMToken);
+
+  auto initial_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  initial_client->dm_token_ = kFakeDMToken;
+  MockCloudPolicyClient* raw_initial_client = initial_client.get();
+
+  auto dedicated_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  MockCloudPolicyClient* raw_dedicated_client = dedicated_client.get();
+
+  auto replacement_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  MockCloudPolicyClient* raw_replacement_client = replacement_client.get();
+
+  std::vector<std::unique_ptr<policy::CloudPolicyClient>> clients;
+  clients.push_back(std::move(initial_client));
+  clients.push_back(std::move(dedicated_client));
+  clients.push_back(std::move(replacement_client));
+  size_t next_client_index = 0;
+
+  EXPECT_CALL(*raw_initial_client,
+              SetupRegistration(kFakeDMToken, kFakeDeviceId, _));
+
+  std::unique_ptr<DMClient> dm_client = CreateDMClient(
+      base::BindLambdaForTesting(
+          [&](policy::DeviceManagementService*)
+              -> std::unique_ptr<policy::CloudPolicyClient> {
+            if (next_client_index >= clients.size()) {
+              ADD_FAILURE() << "Unexpected CloudPolicyClient creation";
+              return nullptr;
+            }
+            return std::move(clients[next_client_index++]);
+          }),
+      dm_storage_, mock_policy_fetch_response_validator_.Get(),
+      CreateDeviceManagementServiceConfig(),
+      /*task_timeout=*/base::Milliseconds(250),
+      std::make_unique<TestFailedEnrollmentTokenService>());
+
+  enterprise_management::PublicKeyVerificationData key_verification_data;
+  key_verification_data.set_new_public_key(kPublicKey1);
+  key_verification_data.set_new_public_key_version(kPublicKey1Version);
+  enterprise_management::PolicyData policy_data;
+  policy_data.set_timestamp(kTimestamp1);
+  policy_data.set_policy_type(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType);
+  policy_data.set_policy_value(kPolicyValue1);
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+  response.set_new_public_key_verification_data(
+      key_verification_data.SerializeAsString());
+
+  enterprise_management::PolicyData renewed_policy_data;
+  renewed_policy_data.set_timestamp(kTimestamp2);
+  renewed_policy_data.set_policy_type(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType);
+  renewed_policy_data.set_policy_value(kPolicyValue2);
+  enterprise_management::PolicyFetchResponse renewed_response;
+  renewed_response.set_policy_data(renewed_policy_data.SerializeAsString());
+
+  int cached_info_reads_at_renewal_start = 0;
+  EXPECT_CALL(*raw_initial_client, FetchPolicy(PolicyFetchReason::kTest))
+      .WillOnce([&] {
+        EXPECT_FALSE(raw_initial_client->public_key_version_valid_);
+        raw_initial_client->SetPolicy(
+            policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+            /*settings_entity_id=*/"", response);
+        raw_initial_client->NotifyPolicyFetched();
+      });
+
+  EXPECT_CALL(*raw_initial_client, RenewDmToken)
+      .WillOnce([&](enterprise_management::RenewDmTokenRequest,
+                    policy::CloudPolicyClient::RenewDmTokenCallback callback) {
+        cached_info_reads_at_renewal_start =
+            dm_storage_->get_cached_policy_info_call_count();
+        enterprise_management::RenewDmTokenResponse renew_response;
+        renew_response.set_device_management_token(kNewDmToken);
+        std::move(callback).Run(policy::DM_STATUS_SUCCESS, renew_response);
+      });
+
+  EXPECT_CALL(*raw_dedicated_client,
+              SetupRegistration(kNewDmToken, kFakeDeviceId, _));
+  EXPECT_CALL(*raw_dedicated_client,
+              FetchPolicy(PolicyFetchReason::kDmTokenRenewal))
+      .WillOnce([&] {
+        EXPECT_EQ(dm_storage_->get_cached_policy_info_call_count(),
+                  cached_info_reads_at_renewal_start);
+        EXPECT_TRUE(raw_dedicated_client->public_key_version_valid_);
+        EXPECT_EQ(raw_dedicated_client->public_key_version_,
+                  kPublicKey1Version);
+        raw_dedicated_client->SetStatus(policy::DM_STATUS_SUCCESS);
+        raw_dedicated_client->SetPolicy(
+            policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType, "",
+            renewed_response);
+        raw_dedicated_client->NotifyPolicyFetched();
+        EXPECT_EQ(dm_storage_->get_cached_policy_info_call_count(),
+                  cached_info_reads_at_renewal_start);
+      });
+
+  EXPECT_CALL(*raw_replacement_client,
+              SetupRegistration(kNewDmToken, kFakeDeviceId, _));
+
+  {
+    testing::InSequence expect_validations;
+    EXPECT_CALL(mock_policy_fetch_response_validator_,
+                Run(kFakeDMToken, kFakeDeviceId, "", 0, _))
+        .WillOnce([] {
+          auto result = std::make_unique<
+              policy::CloudPolicyValidatorBase::ValidationResult>();
+          result->status = policy::CloudPolicyValidatorBase::VALIDATION_OK;
+          return result;
+        });
+    EXPECT_CALL(mock_policy_fetch_response_validator_,
+                Run(kNewDmToken, kFakeDeviceId, kPublicKey1, kTimestamp1, _))
+        .WillOnce([] {
+          auto result = std::make_unique<
+              policy::CloudPolicyValidatorBase::ValidationResult>();
+          result->status = policy::CloudPolicyValidatorBase::VALIDATION_OK;
+          return result;
+        });
+  }
+
+  base::RunLoop run_loop;
+  dm_client->FetchPolicies(
+      PolicyFetchReason::kTest, test_event_logger_,
+      base::BindLambdaForTesting([&](const EnterpriseCompanionStatus& status) {
+        EXPECT_TRUE(status.ok());
+        test_event_logger_->Flush(run_loop.QuitClosure());
+      }));
+  run_loop.Run();
+  environment_.RunUntilIdle();
+
+  EXPECT_EQ(dm_storage_->GetDmToken(), kNewDmToken);
+  EXPECT_TRUE(raw_replacement_client->public_key_version_valid_);
+  EXPECT_EQ(raw_replacement_client->public_key_version_, kPublicKey1Version);
 }
 
 }  // namespace enterprise_companion
