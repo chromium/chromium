@@ -7,7 +7,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
-#include "chrome/browser/devtools/features.h"
 #include "chrome/browser/policy/developer_tools_policy_handler.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
@@ -718,69 +717,6 @@ TEST_F(DevToolsAvailabilityCheckerTest, TargetLevelSubframeBlocked) {
             GetDevToolsBlockReason(profile_.get(), subframe));
   EXPECT_FALSE(
       IsInspectionAllowed(profile_.get(), GURL("https://blocked.com/iframe")));
-}
-
-class DevToolsAvailabilityCheckerTargetLevelDisabledTest
-    : public DevToolsAvailabilityCheckerTest {
- public:
-  DevToolsAvailabilityCheckerTargetLevelDisabledTest() {
-    scoped_feature_list_.InitAndDisableFeature(
-        features::kDevToolsTargetLevelEvaluation);
-  }
-
-  ~DevToolsAvailabilityCheckerTargetLevelDisabledTest() override = default;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-TEST_F(DevToolsAvailabilityCheckerTargetLevelDisabledTest,
-       SubframeBlockedByBlocklistPolicy) {
-  base::ListValue blocklist;
-  blocklist.Append("blocked.com");
-  profile_->GetPrefs()->SetList(prefs::kDeveloperToolsAvailabilityBlocklist,
-                                std::move(blocklist));
-
-  content::WebContentsTester::For(web_contents_.get())
-      ->NavigateAndCommit(GURL("https://allowed.com/page"));
-  content::RenderFrameHost* subframe =
-      content::RenderFrameHostTester::For(web_contents_->GetPrimaryMainFrame())
-          ->AppendChild("subframe");
-  content::RenderFrameHostTester::For(subframe)
-      ->InitializeRenderFrameIfNeeded();
-  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
-      GURL("https://blocked.com/iframe"), subframe);
-
-  EXPECT_FALSE(IsInspectionAllowed(profile_.get(), web_contents_.get()));
-  EXPECT_FALSE(IsInspectionAllowed(profile_.get(),
-                                   web_contents_->GetPrimaryMainFrame()));
-  EXPECT_FALSE(IsInspectionAllowed(profile_.get(), subframe));
-}
-
-TEST_F(DevToolsAvailabilityCheckerTargetLevelDisabledTest,
-       BlockReasonForSubframeOnBlocklist) {
-  base::ListValue blocklist;
-  blocklist.Append("blocked.com");
-  profile_->GetPrefs()->SetList(prefs::kDeveloperToolsAvailabilityBlocklist,
-                                std::move(blocklist));
-
-  content::WebContentsTester::For(web_contents_.get())
-      ->NavigateAndCommit(GURL("https://allowed.com/page"));
-  content::RenderFrameHost* subframe =
-      content::RenderFrameHostTester::For(web_contents_->GetPrimaryMainFrame())
-          ->AppendChild("subframe");
-  content::RenderFrameHostTester::For(subframe)
-      ->InitializeRenderFrameIfNeeded();
-  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
-      GURL("https://blocked.com/iframe"), subframe);
-
-  EXPECT_EQ(DevToolsBlockReason::kUrlAllowlistOrBlocklist,
-            GetDevToolsBlockReason(profile_.get(), web_contents_.get()));
-  EXPECT_EQ(DevToolsBlockReason::kUrlAllowlistOrBlocklist,
-            GetDevToolsBlockReason(profile_.get(),
-                                   web_contents_->GetPrimaryMainFrame()));
-  EXPECT_EQ(DevToolsBlockReason::kUrlAllowlistOrBlocklist,
-            GetDevToolsBlockReason(profile_.get(), subframe));
 }
 
 // GetDevToolsBlockReason() names the check that blocked inspection. It is

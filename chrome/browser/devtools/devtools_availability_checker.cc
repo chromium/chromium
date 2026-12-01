@@ -9,11 +9,9 @@
 #include <string>
 
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "base/notreached.h"
 #include "base/types/expected.h"
 #include "base/values.h"
-#include "chrome/browser/devtools/features.h"
 #include "chrome/browser/policy/chrome_policy_blocklist_service_factory.h"
 #include "chrome/browser/policy/developer_tools_policy_checker.h"
 #include "chrome/browser/policy/developer_tools_policy_checker_factory.h"
@@ -134,40 +132,32 @@ DevToolsBlockReason GetRestrictedExtensionBlockReason(
 DevToolsBlockReason GetDevToolsBlockReason(
     Profile* profile,
     content::DevToolsAgentHost* agent_host) {
-  if (base::FeatureList::IsEnabled(features::kDevToolsTargetLevelEvaluation)) {
-    GURL target_url = agent_host->GetURL();
-    DevToolsBlockReason reason = GetDevToolsBlockReason(profile, target_url);
-    if (reason != DevToolsBlockReason::kNotBlocked) {
-      return reason;
-    }
+  GURL target_url = agent_host->GetURL();
+  DevToolsBlockReason reason = GetDevToolsBlockReason(profile, target_url);
+  if (reason != DevToolsBlockReason::kNotBlocked) {
+    return reason;
+  }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-    // Enforce extension policy at the target level before falling back to the
-    // parent WebContents.
-    if (target_url.SchemeIs(extensions::kExtensionScheme)) {
-      if (auto* registry = extensions::ExtensionRegistry::Get(profile)) {
-        if (const extensions::Extension* extension =
-                registry->GetInstalledExtension(
-                    std::string(target_url.host()))) {
-          reason = GetDevToolsBlockReason(profile, extension);
-          if (reason != DevToolsBlockReason::kNotBlocked) {
-            return reason;
-          }
+  // Enforce extension policy at the target level before falling back to the
+  // parent WebContents.
+  if (target_url.SchemeIs(extensions::kExtensionScheme)) {
+    if (auto* registry = extensions::ExtensionRegistry::Get(profile)) {
+      if (const extensions::Extension* extension =
+              registry->GetInstalledExtension(std::string(target_url.host()))) {
+        reason = GetDevToolsBlockReason(profile, extension);
+        if (reason != DevToolsBlockReason::kNotBlocked) {
+          return reason;
         }
       }
     }
-#endif
-
-    if (content::WebContents* web_contents = agent_host->GetWebContents()) {
-      return GetDevToolsBlockReason(profile, web_contents);
-    }
-    return DevToolsBlockReason::kNotBlocked;
   }
+#endif
 
   if (content::WebContents* web_contents = agent_host->GetWebContents()) {
     return GetDevToolsBlockReason(profile, web_contents);
   }
-  return GetDevToolsBlockReason(profile, agent_host->GetURL());
+  return DevToolsBlockReason::kNotBlocked;
 }
 
 DevToolsBlockReason GetDevToolsBlockReason(Profile* profile,
@@ -178,11 +168,9 @@ DevToolsBlockReason GetDevToolsBlockReason(Profile* profile,
                                   static_cast<content::WebContents*>(nullptr));
   }
 
-  // Under target-level evaluation, inspect a non-primary-main frame's own last
-  // committed URL first so restricted subframes are blocked even when the main
-  // frame is allowed.
-  if (!rfh->IsInPrimaryMainFrame() &&
-      base::FeatureList::IsEnabled(features::kDevToolsTargetLevelEvaluation)) {
+  // Inspect a non-primary-main frame's own last committed URL first so
+  // restricted subframes are blocked even when the main frame is allowed.
+  if (!rfh->IsInPrimaryMainFrame()) {
     DevToolsBlockReason reason =
         GetDevToolsBlockReason(profile, rfh->GetLastCommittedURL());
     if (reason != DevToolsBlockReason::kNotBlocked) {
@@ -204,43 +192,12 @@ DevToolsBlockReason GetDevToolsBlockReason(Profile* profile,
         profile, static_cast<const extensions::Extension*>(nullptr));
   }
 
-  if (base::FeatureList::IsEnabled(features::kDevToolsTargetLevelEvaluation)) {
-    if (content::RenderFrameHost* main_frame =
-            web_contents->GetPrimaryMainFrame()) {
-      DevToolsBlockReason reason =
-          GetDevToolsBlockReason(profile, main_frame->GetLastCommittedURL());
-      if (reason != DevToolsBlockReason::kNotBlocked) {
-        return reason;
-      }
-    }
-  } else {
-    policy::DeveloperToolsPolicyChecker* checker =
-        policy::DeveloperToolsPolicyCheckerFactory::GetForBrowserContext(
-            profile);
-    if (checker) {
-      if (content::RenderFrameHost* main_frame =
-              web_contents->GetPrimaryMainFrame()) {
-        using FrameIterationAction =
-            content::RenderFrameHost::FrameIterationAction;
-        bool is_blocked = false;
-        main_frame->ForEachRenderFrameHostWithAction(
-            [&](content::RenderFrameHost* frame) {
-              if (frame->GetLastCommittedURL().is_empty() ||
-                  frame->GetLastCommittedURL().SchemeIs(url::kAboutScheme)) {
-                return FrameIterationAction::kContinue;
-              }
-              auto frame_availability = checker->GetDevToolsAvailabilityForUrl(
-                  frame->GetLastCommittedURL());
-              if (frame_availability == UrlAvailability::kDisallowed) {
-                is_blocked = true;
-                return FrameIterationAction::kStop;
-              }
-              return FrameIterationAction::kContinue;
-            });
-        if (is_blocked) {
-          return DevToolsBlockReason::kUrlAllowlistOrBlocklist;
-        }
-      }
+  if (content::RenderFrameHost* main_frame =
+          web_contents->GetPrimaryMainFrame()) {
+    DevToolsBlockReason reason =
+        GetDevToolsBlockReason(profile, main_frame->GetLastCommittedURL());
+    if (reason != DevToolsBlockReason::kNotBlocked) {
+      return reason;
     }
   }
 

@@ -438,11 +438,11 @@ IN_PROC_BROWSER_TEST_F(DevToolsPolicyDialogTest,
 
 // Regression test: "View frame source" from the context menu, on a frame
 // restricted by the URL blocklist in a page DevTools are allowed on. The
-// context menu checks the tab, which with target-level evaluation only looks at
-// the main frame and passes, so content loads the frame's source in a new tab
-// where `ViewSourceNavigationThrottle` blocks it. The recorded reason must be
-// the one for the frame's URL; recomputing it for the new tab, which has not
-// committed anything, would record `kNotBlocked`.
+// context menu checks the tab, which only looks at the main frame and passes,
+// so content loads the frame's source in a new tab where
+// `ViewSourceNavigationThrottle` blocks it. The recorded reason must be the one
+// for the frame's URL; recomputing it for the new tab, which has not committed
+// anything, would record `kNotBlocked`.
 IN_PROC_BROWSER_TEST_F(DevToolsPolicyDialogTest,
                        BlockedViewFrameSourceRecordsUrlReason) {
   ASSERT_TRUE(embedded_test_server()->Start());

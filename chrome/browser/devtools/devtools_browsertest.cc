@@ -4671,54 +4671,6 @@ IN_PROC_BROWSER_TEST_F(
                                    iframe_host->GetLastCommittedURL()));
 }
 
-class DevToolsPolicyTargetLevelEvaluationDisabledTest
-    : public DevToolsPolicyTest {
- public:
-  DevToolsPolicyTargetLevelEvaluationDisabledTest() {
-    scoped_feature_list_.InitAndDisableFeature(
-        features::kDevToolsTargetLevelEvaluation);
-  }
-
-  ~DevToolsPolicyTargetLevelEvaluationDisabledTest() override = default;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(DevToolsPolicyTargetLevelEvaluationDisabledTest,
-                       PageWithBlocklistedIframeBlocksDevTools) {
-  GURL blocked_url(embedded_test_server()->GetURL("/title1.html"));
-
-  base::ListValue blocklist;
-  blocklist.Append(blocked_url.spec());
-
-  policy::PolicyMap policies;
-  policies.Set(policy::key::kDeveloperToolsAvailabilityBlocklist,
-               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
-               policy::POLICY_SOURCE_CLOUD, base::Value(std::move(blocklist)),
-               nullptr);
-  provider_.UpdateChromePolicy(policies);
-
-  content::WebContents* web_contents =
-      chrome_test_utils::GetActiveWebContents(this);
-  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
-      web_contents, embedded_test_server()->GetURL("/devtools/empty.html")));
-  EXPECT_TRUE(DevToolsWindow::AllowDevToolsFor(
-      chrome_test_utils::GetProfile(this), web_contents));
-
-  content::TestNavigationObserver nav_observer(web_contents);
-  ASSERT_TRUE(content::ExecJs(web_contents->GetPrimaryMainFrame(),
-                              "let iframe = document.createElement('iframe');"
-                              "iframe.src = '" +
-                                  blocked_url.spec() +
-                                  "';"
-                                  "document.body.appendChild(iframe);"));
-  nav_observer.Wait();
-
-  EXPECT_FALSE(DevToolsWindow::AllowDevToolsFor(
-      chrome_test_utils::GetProfile(this), web_contents));
-}
-
 IN_PROC_BROWSER_TEST_F(DevToolsPolicyTest, AllowlistedUrlStaysOpenOnReload) {
   GURL main_url(embedded_test_server()->GetURL("/devtools/empty.html"));
 
