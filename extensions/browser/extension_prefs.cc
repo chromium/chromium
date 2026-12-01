@@ -1440,7 +1440,7 @@ void ExtensionPrefs::SetIsIncognitoEnabled(const ExtensionId& extension_id,
                                            bool enabled) {
   UpdateExtensionPref(extension_id, kPrefIncognitoEnabled,
                       base::Value(enabled));
-  if (!IsolatedModeReplacesIncognito()) {
+  if (!isolated_mode_) {
     extension_pref_value_map_->SetExtensionIncognitoState(extension_id,
                                                           enabled);
   }
@@ -1459,23 +1459,10 @@ void ExtensionPrefs::SetIsIsolatedModeEnabled(const ExtensionId& extension_id,
                                               bool enabled) {
   UpdateExtensionPref(extension_id, kPrefIsolatedModeEnabled,
                       base::Value(enabled));
-  if (IsolatedModeReplacesIncognito()) {
+  if (isolated_mode_) {
     extension_pref_value_map_->SetExtensionIncognitoState(extension_id,
                                                           enabled);
   }
-}
-
-bool ExtensionPrefs::IsolatedModeReplacesIncognito() {
-  // TODO(crbug.com/576933996): Initialize `isolated_mode_` eagerly in the
-  // constructor and remove this helper once tests set up Isolated Mode before
-  // ExtensionPrefs creation.
-  if (!isolated_mode_.has_value()) {
-    isolated_mode_ =
-        ExtensionsBrowserClient::Get() &&
-        ExtensionsBrowserClient::Get()->IsolatedModeReplacesIncognito(
-            browser_context_);
-  }
-  return *isolated_mode_;
 }
 
 bool ExtensionPrefs::AllowFileAccess(const ExtensionId& extension_id) const {
@@ -2274,7 +2261,11 @@ ExtensionPrefs::ExtensionPrefs(
       install_directory_(root_dir),
       extension_pref_value_map_(extension_pref_value_map),
       clock_(clock),
-      extensions_disabled_(extensions_disabled) {
+      extensions_disabled_(extensions_disabled),
+      isolated_mode_(
+          ExtensionsBrowserClient::Get() &&
+          ExtensionsBrowserClient::Get()->IsolatedModeReplacesIncognito(
+              browser_context)) {
   MakePathsRelative();
 
   // Ensure that any early observers are watching before prefs are initialized.
@@ -2526,7 +2517,7 @@ void ExtensionPrefs::InitExtensionControlledPrefs(
     // `ExtensionPrefValueMap::OnExtensionLoaded()` overwrites this with
     // `util::IsIncognitoEnabled()`.
     bool is_incognito_enabled =
-        IsolatedModeReplacesIncognito()
+        isolated_mode_
             ? GetIsolatedModeEnabledPref(extension_id).value_or(false)
             : IsIncognitoEnabled(extension_id);
     extension_pref_value_map_->RegisterExtension(
@@ -2638,9 +2629,8 @@ void ExtensionPrefs::FinishExtensionInfoPrefs(
   // `ExtensionPrefValueMap::OnExtensionLoaded()` overwrites this with
   // `util::IsIncognitoEnabled()`.
   bool is_incognito_enabled =
-      IsolatedModeReplacesIncognito()
-          ? GetIsolatedModeEnabledPref(extension_id).value_or(false)
-          : IsIncognitoEnabled(extension_id);
+      isolated_mode_ ? GetIsolatedModeEnabledPref(extension_id).value_or(false)
+                     : IsIncognitoEnabled(extension_id);
 
   extension_pref_value_map_->RegisterExtension(
       extension_id, install_time, is_enabled, is_incognito_enabled);

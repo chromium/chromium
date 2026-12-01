@@ -985,10 +985,6 @@ class ExtensionPrefs : public KeyedService {
   // for a given extension.
   bool HasWithholdingPermissionsSetting(const ExtensionId& extension_id) const;
 
-  // Returns whether Enterprise Isolated Mode replaces Incognito mode for
-  // `browser_context_`, caching the result on first evaluation.
-  bool IsolatedModeReplacesIncognito();
-
   raw_ptr<content::BrowserContext> browser_context_;
 
   // The pref service specific to this set of extension prefs. Owned by the
@@ -1009,9 +1005,9 @@ class ExtensionPrefs : public KeyedService {
 
   bool extensions_disabled_;
 
-  // TODO(crbug.com/576933996): Initialize eagerly in constructor once tests set
-  // up Isolated Mode before ExtensionPrefs creation.
-  std::optional<bool> isolated_mode_;
+  // Whether Enterprise Isolated Mode replaces Incognito mode for
+  // `browser_context_`.
+  const bool isolated_mode_;
 
   // TODO(crbug.com/484371187): Investigate if reentrancy can be removed.
   base::ObserverList<
