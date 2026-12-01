@@ -29,7 +29,6 @@ source_set("coordinator") {
   deps = [
     "//components/crash/core/common:crash_key",
     "//components/signin/public/base:signin_switches",
-    "//ios/chrome/app/strings",
     "//ios/chrome/browser/app_store_rating/coordinator",
     "//ios/chrome/browser/app_store_rating/model:features",
     "//ios/chrome/browser/authentication/account_switching_promo/coordinator",
@@ -69,7 +68,6 @@ source_set("coordinator") {
     "//ios/chrome/common/ui/confirmation_alert",
     "//ios/chrome/common/ui/promo_style",
     "//ios/web/public",
-    "//ui/base",
   ]
 }
 
@@ -81,6 +79,8 @@ source_set("promos") {
     "standard_promo_action_handler.h",
     "standard_promo_alert_handler.h",
     "standard_promo_alert_provider.h",
+    "standard_promo_alert_util.h",
+    "standard_promo_alert_util.mm",
     "standard_promo_display_handler.h",
     "standard_promo_view_provider.h",
   ]
@@ -91,21 +91,34 @@ source_set("promos") {
     "//ios/chrome/common/ui/promo_style",
   ]
   deps = [
+    "//base",
+    "//ios/chrome/app/strings",
     "//ios/chrome/browser/promos_manager/model:constants",
     "//ios/chrome/browser/promos_manager/model:types",
+    "//ui/base",
   ]
 }
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "promos_manager_coordinator_unittest.mm" ]
+  sources = [
+    "promos_manager_coordinator_unittest.mm",
+    "standard_promo_alert_util_unittest.mm",
+  ]
   deps = [
     ":coordinator",
+    "//base",
+    "//base/test:test_support",
+    "//components/feature_engagement/public",
     "//components/sync:test_support",
     "//ios/chrome/app/application_delegate:test_support",
     "//ios/chrome/app/profile",
     "//ios/chrome/app/profile:test_utils",
+    "//ios/chrome/app/strings",
+    "//ios/chrome/browser/default_browser/promo/post_restore/public",
     "//ios/chrome/browser/promos_manager/coordinator:promos",
+    "//ios/chrome/browser/promos_manager/model:constants",
+    "//ios/chrome/browser/promos_manager/model:types",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/coordinator/scene/test",
     "//ios/chrome/browser/shared/model/browser",
@@ -113,6 +126,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/public/commands",
+    "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/signin/model:authentication_service",
     "//ios/chrome/browser/signin/model:authentication_service_factory",
     "//ios/chrome/browser/signin/model:test_support",
@@ -123,5 +137,6 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//ui/base",
   ]
 }
