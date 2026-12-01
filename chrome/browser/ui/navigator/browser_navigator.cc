@@ -430,12 +430,28 @@ std::tuple<BrowserWindowInterface*, int> GetBrowserAndTabForDisposition(
           BrowserWindowInterface::CreationStatus::kOk) {
         return {nullptr, -1};
       }
+      if (params.window_features.always_on_top) {
+        // Unlike standard popups below, always-on-top popups always use
+        // `TYPE_FLOATING` (even when `app_name` is non-empty, rather than
+        // `TYPE_APP_POPUP`), disallow maximize/fullscreen, and are omitted
+        // from session restore.
+        BrowserWindowCreateParams browser_params(
+            BrowserWindowInterface::TYPE_FLOATING, profile,
+            params.user_gesture);
+        browser_params.app_name = app_name;
+        browser_params.is_trusted_source = params.trusted_source;
+        browser_params.initial_bounds = params.window_features.bounds;
+        browser_params.initial_origin_specified = GetOriginSpecified(params);
+        browser_params.can_maximize = false;
+        browser_params.can_fullscreen = false;
+        browser_params.omit_from_session_restore = true;
+        browser_params.should_trigger_session_restore =
+            should_trigger_session_restore;
+        return {CreateBrowserWindow(std::move(browser_params)), -1};
+      }
       if (app_name.empty()) {
         BrowserWindowCreateParams browser_params(
-            params.window_features.always_on_top
-                ? BrowserWindowInterface::TYPE_FLOATING
-                : BrowserWindowInterface::TYPE_POPUP,
-            profile, params.user_gesture);
+            BrowserWindowInterface::TYPE_POPUP, profile, params.user_gesture);
         browser_params.is_trusted_source = params.trusted_source;
         browser_params.initial_bounds = params.window_features.bounds;
         browser_params.initial_origin_specified = GetOriginSpecified(params);

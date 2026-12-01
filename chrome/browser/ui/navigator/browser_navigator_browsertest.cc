@@ -3326,6 +3326,11 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTestAlwaysOnTop,
               BrowserWindowInterface::Type::TYPE_FLOATING);
     EXPECT_FALSE(DesktopBrowserWindowCapabilities::IsDocumentPictureInPicture(
         popup_browser));
+    const auto* init_state = BrowserInitState::From(popup_browser);
+    EXPECT_FALSE(init_state->create_params().can_maximize);
+    EXPECT_FALSE(init_state->create_params().can_fullscreen);
+    EXPECT_TRUE(init_state->create_params().omit_from_session_restore);
+    EXPECT_TRUE(init_state->omit_from_session_restore());
     content::WebContents* new_contents =
         popup_browser->GetActiveTabInterface()->GetContents();
     ASSERT_TRUE(new_contents);
@@ -3534,6 +3539,71 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTestAlwaysOnTop,
     ASSERT_TRUE(popup_browser);
     EXPECT_EQ(popup_browser->GetType(),
               BrowserWindowInterface::Type::TYPE_FLOATING);
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserNavigatorTestAlwaysOnTop,
+                       AlwaysOnTopFromAppWindow) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL opener_url(embedded_test_server()->GetURL("/title1.html"));
+
+  BrowserWindowInterface* app_browser =
+      CreateEmptyBrowserForApp(browser()->GetProfile());
+  ASSERT_TRUE(app_browser);
+  const std::string app_name =
+      BrowserInitState::From(app_browser)->create_params().app_name;
+  ASSERT_FALSE(app_name.empty());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(app_browser, opener_url));
+  content::WebContents* app_contents =
+      app_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(app_contents);
+
+  // 1. Without window-management permission, an app opener falls back to
+  // TYPE_APP_POPUP with alwaysOnTopPopup == false.
+  {
+    ui_test_utils::BrowserCreatedObserver observer;
+    EXPECT_EQ(
+        false,
+        content::EvalJs(
+            app_contents,
+            "window.open('about:blank', 'app_popup1', 'popup,alwaysontop=true')"
+            ".alwaysOnTopPopup;"));
+    BrowserWindowInterface* popup_browser = observer.Wait();
+    ASSERT_TRUE(popup_browser);
+    EXPECT_EQ(popup_browser->GetType(),
+              BrowserWindowInterface::Type::TYPE_APP_POPUP);
+  }
+
+  // 2. With window-management permission granted, an app opener creates a
+  // TYPE_FLOATING window that preserves app_name and sets alwaysOnTopPopup.
+  HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile())
+      ->SetContentSettingDefaultScope(opener_url, opener_url,
+                                      ContentSettingsType::WINDOW_MANAGEMENT,
+                                      CONTENT_SETTING_ALLOW);
+
+  {
+    ui_test_utils::BrowserCreatedObserver observer;
+    EXPECT_EQ(
+        true,
+        content::EvalJs(
+            app_contents,
+            "window.open('about:blank', 'app_popup2', 'popup,alwaysontop=true')"
+            ".alwaysOnTopPopup;"));
+    BrowserWindowInterface* popup_browser = observer.Wait();
+    ASSERT_TRUE(popup_browser);
+    EXPECT_EQ(popup_browser->GetType(),
+              BrowserWindowInterface::Type::TYPE_FLOATING);
+    EXPECT_FALSE(DesktopBrowserWindowCapabilities::IsDocumentPictureInPicture(
+        popup_browser));
+    const auto* init_state = BrowserInitState::From(popup_browser);
+    EXPECT_EQ(init_state->create_params().app_name, app_name);
+    EXPECT_FALSE(init_state->create_params().can_maximize);
+    EXPECT_FALSE(init_state->create_params().can_fullscreen);
+    EXPECT_TRUE(init_state->omit_from_session_restore());
+    content::WebContents* new_contents =
+        popup_browser->GetActiveTabInterface()->GetContents();
+    ASSERT_TRUE(new_contents);
+    EXPECT_EQ(true, content::EvalJs(new_contents, "window.alwaysOnTopPopup"));
   }
 }
 
