@@ -25,6 +25,8 @@
 #import "ios/components/security_interstitials/ios_blocking_page_tab_helper.h"
 #import "ios/web/public/browser_state.h"
 #import "ios/web/public/web_state.h"
+#import "net/base/features.h"
+#import "net/base/url_util.h"
 #import "net/http/transport_security_state.h"
 #import "net/ssl/ssl_info.h"
 #import "net/traffic_annotation/network_traffic_annotation.h"
@@ -52,16 +54,30 @@ CreateMetricsHelper(web::WebState* web_state,
       web_state, request_url, reporting_info);
 }
 
-// Runs on the network task runner. Returns whether `host` has transport
-// security state that requires certificate errors to be fatal.
+// Runs on the network task runner. Returns whether the host of `url` has
+// transport security state that requires certificate errors to be fatal.
 bool ShouldSSLErrorsBeFatalOnNetworkThread(
     scoped_refptr<net::URLRequestContextGetter> context_getter,
-    const std::string& host) {
+    const GURL& url) {
+  // TransportSecurityState cannot look up hosts that are not compliant
+  // internet hostnames (e.g. containing '!' or a label longer than 63
+  // characters) and treats them as having no policy, skipping the
+  // includeSubDomains policy of their parent domains. Treat certificate errors
+  // as fatal for such hosts to fail closed. This mirrors the check done in
+  // net::URLRequestHttpJob::Create(), which WKWebView navigations don't use.
+  if (!url.HostIsIPAddress() &&
+      !net::IsCanonicalizedHostCompliant(url.host()) &&
+      base::FeatureList::IsEnabled(
+          net::features::kRejectNonCompliantHttpHosts)) {
+    return true;
+  }
+
   net::URLRequestContext* context = context_getter->GetURLRequestContext();
   if (!context || !context->transport_security_state()) {
     return false;
   }
-  return context->transport_security_state()->ShouldSSLErrorsBeFatal(host);
+  return context->transport_security_state()->ShouldSSLErrorsBeFatal(
+      std::string(url.host()));
 }
 }  // namespace
 
@@ -120,7 +136,7 @@ void IOSSSLErrorHandler::StartHandlingError() {
   context_getter->GetNetworkTaskRunner()->PostTaskAndReplyWithResult(
       FROM_HERE,
       base::BindOnce(&ShouldSSLErrorsBeFatalOnNetworkThread, context_getter,
-                     std::string(request_url_.host())),
+                     request_url_),
       base::BindOnce(&IOSSSLErrorHandler::StartCaptivePortalDetection,
                      weak_factory_.GetWeakPtr()));
 }

@@ -7,6 +7,7 @@
 #import "base/functional/bind.h"
 #import "base/run_loop.h"
 #import "base/test/ios/wait_util.h"
+#import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "components/captive_portal/core/captive_portal_detector.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -16,6 +17,7 @@
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/web_state.h"
+#import "net/base/features.h"
 #import "net/http/http_status_code.h"
 #import "net/http/transport_security_state.h"
 #import "net/ssl/ssl_info.h"
@@ -119,6 +121,22 @@ class IOSSSLErrorHandlerTest : public IOSSSLErrorHandlerWithoutTabHelpersTest {
                                      ui::PageTransition::PAGE_TRANSITION_TYPED);
     web_state_->SetNavigationManager(std::move(fake_navigation_manager));
   }
+
+  // Handles an overridable certificate error for `url` and returns whether the
+  // resulting interstitial offers a proceed link.
+  bool IsOverridable(const GURL& url) {
+    EXPECT_TRUE(url.is_valid());
+    net::SSLInfo ssl_info;
+    ssl_info.cert = cert();
+    base::test::TestFuture<NSString*> test_future;
+    IOSSSLErrorHandler::HandleSSLError(
+        web_state(), net::ERR_CERT_AUTHORITY_INVALID, ssl_info, url,
+        /*overridable=*/true,
+        /*navigation_id=*/0, test_future.GetCallback());
+    NSString* blocking_page_html = test_future.Get();
+    EXPECT_NE(blocking_page_html, nil);
+    return [blocking_page_html containsString:@"id=\"proceed-link\""];
+  }
 };
 
 // Tests that error HTML is returned instead of calling the usual show
@@ -178,4 +196,55 @@ TEST_F(IOSSSLErrorHandlerTest, OverridableWithoutKnownHSTS) {
   EXPECT_NE(blocking_page_html, nil);
 
   EXPECT_TRUE([blocking_page_html containsString:@"id=\"proceed-link\""]);
+}
+
+// Tests that certificate errors are non-overridable for subdomains of a known
+// HSTS host with includeSubDomains, including subdomains whose host is not a
+// compliant internet hostname (e.g. contains '!' or a label longer than 63
+// characters).
+TEST_F(IOSSSLErrorHandlerTest, StrictEnforcementForSubdomainsOfHSTSHost) {
+  profile_->GetRequestContext()
+      ->GetURLRequestContext()
+      ->transport_security_state()
+      ->AddHSTS("chromium.test", base::Time::Now() + base::Days(1000),
+                /*include_subdomains=*/true);
+
+  const std::string long_label(64, 'a');
+  for (const std::string& spec :
+       {std::string("https://x.chromium.test/"),
+        std::string("https://a!b.chromium.test/"),
+        "https://" + long_label + ".chromium.test/"}) {
+    SCOPED_TRACE(spec);
+    EXPECT_FALSE(IsOverridable(GURL(spec)));
+  }
+}
+
+// Tests that certificate errors are non-overridable for hosts that are not
+// compliant internet hostnames, as their transport security state cannot be
+// looked up.
+TEST_F(IOSSSLErrorHandlerTest, StrictEnforcementForNonCompliantHost) {
+  const std::string long_label(64, 'a');
+  for (const std::string& spec : {std::string("https://a!b.example.test/"),
+                                  "https://" + long_label + ".example.test/"}) {
+    SCOPED_TRACE(spec);
+    EXPECT_FALSE(IsOverridable(GURL(spec)));
+  }
+}
+
+// Tests that certificate errors remain overridable for non-compliant hosts
+// when kRejectNonCompliantHttpHosts is disabled.
+TEST_F(IOSSSLErrorHandlerTest, OverridableForNonCompliantHostWhenDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      net::features::kRejectNonCompliantHttpHosts);
+  EXPECT_TRUE(IsOverridable(GURL("https://a!b.example.test/")));
+}
+
+// Tests that certificate errors remain overridable for IP address hosts with
+// no transport security state requiring strict enforcement.
+TEST_F(IOSSSLErrorHandlerTest, OverridableForIPAddressHost) {
+  for (const char* spec : {"https://127.0.0.1/", "https://[::1]/"}) {
+    SCOPED_TRACE(spec);
+    EXPECT_TRUE(IsOverridable(GURL(spec)));
+  }
 }
