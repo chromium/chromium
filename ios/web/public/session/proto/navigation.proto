@@ -50,6 +50,8 @@ message HttpHeaderListStorage {
 // The `url`, `title`, `timestamp` and `user_agent` are required,
 // other fields are optional.
 message NavigationItemStorage {
+  reserved 9;  // Deprecated fields, do not re-use them.
+
   string url = 1;
   string virtual_url = 2;
   string title = 3;
@@ -58,7 +60,6 @@ message NavigationItemStorage {
   ReferrerStorage referrer = 6;
   HttpHeaderListStorage http_request_headers = 7;
   bytes security_scoped_file_resource = 8;
-  bool was_created_automatically = 9;
   string internal_scroll_to_text_fragment = 10;
 }
 
