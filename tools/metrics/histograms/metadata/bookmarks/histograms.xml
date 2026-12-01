@@ -272,7 +272,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Bookmarks.BookmarkBar.ContextMenu.{Entrypoint}.{Gesture}.Opened"
-    enum="Boolean" expires_after="2027-01-01">
+    enum="Boolean" expires_after="2028-01-01">
   <owner>wylieb@google.com</owner>
   <owner>evanluo@google.com</owner>
   <owner>chrome-collections@google.com</owner>
@@ -516,7 +516,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Bookmarks.DesktopPopup.{PopupType}.Outcome"
-    enum="BookmarkDesktopPopupOutcome" expires_after="2027-01-01">
+    enum="BookmarkDesktopPopupOutcome" expires_after="2028-01-01">
   <owner>wylieb@google.com</owner>
   <owner>evanluo@google.com</owner>
   <owner>chrome-collections@google.com</owner>
@@ -532,7 +532,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Bookmarks.Edit.{BookmarkType}.Outcome"
-    enum="BookmarkEditOutcome" expires_after="2027-01-01">
+    enum="BookmarkEditOutcome" expires_after="2028-01-01">
   <owner>wylieb@google.com</owner>
   <owner>evanluo@google.com</owner>
   <owner>chrome-collections@google.com</owner>
@@ -601,7 +601,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Bookmarks.FolderPicker.Outcome"
-    enum="BookmarkFolderPickerOutcome" expires_after="2027-01-01">
+    enum="BookmarkFolderPickerOutcome" expires_after="2028-01-01">
   <owner>wylieb@google.com</owner>
   <owner>evanluo@google.com</owner>
   <owner>chrome-collections@google.com</owner>
