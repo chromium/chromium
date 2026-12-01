@@ -4,6 +4,7 @@
 
 #include <utility>
 
+#include "base/barrier_closure.h"
 #include "base/feature_list.h"
 #include "base/files/file.h"
 #include "base/files/file_util.h"
@@ -14,10 +15,15 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/task/bind_post_task.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/threading/platform_thread.h"
+#include "base/threading/thread.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "net/base/completion_once_callback.h"
@@ -25,7 +31,9 @@
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
 #include "net/base/request_priority.h"
+#include "net/base/scheduler/task_runner.h"
 #include "net/base/test_completion_callback.h"
+#include "net/disk_cache/backend_cleanup_tracker.h"
 #include "net/disk_cache/blockfile/backend_impl.h"
 #include "net/disk_cache/blockfile/entry_impl.h"
 #include "net/disk_cache/buildflags.h"
@@ -6300,3 +6308,320 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<BackendToTest>& info) {
       return DiskCacheTestWithCache::BackendToTestName(info.param);
     });
+
+namespace {
+
+template <typename T>
+base::OnceCallback<void(T)> VerifySequence(
+    scoped_refptr<base::SequencedTaskRunner> expected,
+    base::OnceCallback<void(T)> actual_callback) {
+  return base::BindOnce(
+      [](scoped_refptr<base::SequencedTaskRunner> expected,
+         base::OnceCallback<void(T)> actual_callback, T result) {
+        EXPECT_TRUE(expected->RunsTasksInCurrentSequence());
+        std::move(actual_callback).Run(std::move(result));
+      },
+      std::move(expected), std::move(actual_callback));
+}
+
+}  // namespace
+
+class DiskCacheSimpleTaskSchedulerTest
+    : public DiskCacheEntryTest,
+      public testing::WithParamInterface<bool> {
+ protected:
+  DiskCacheSimpleTaskSchedulerTest() {
+    SetBackendToTest(BackendToTest::kSimple);
+    if (IsFeatureEnabled()) {
+      AddScopedFeatureList().InitAndEnableFeature(
+          net::features::kNetTaskSchedulerSimpleDiskCache);
+    } else {
+      AddScopedFeatureList().InitAndDisableFeature(
+          net::features::kNetTaskSchedulerSimpleDiskCache);
+    }
+  }
+
+  bool IsFeatureEnabled() const { return GetParam(); }
+
+  // Creates a SimpleCache entry with `priority` and guarantees it is in
+  // STATE_READY with no pending operations (closing and reopening because
+  // OpenEntry is never optimistic).
+  disk_cache::Entry* CreateReadyEntry(const std::string& key,
+                                      net::RequestPriority priority) {
+    disk_cache::Entry* entry = nullptr;
+    EXPECT_THAT(CreateEntryWithPriority(key, priority, &entry), IsOk());
+    if (!entry) {
+      return nullptr;
+    }
+    entry->Close();
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return simple_cache_impl_->GetNumActiveEntriesForTesting() == 0;
+    }));
+    entry = nullptr;
+    EXPECT_THAT(OpenEntryWithPriority(key, priority, &entry), IsOk());
+    return entry;
+  }
+};
+
+TEST_P(DiskCacheSimpleTaskSchedulerTest, OpenReadyEntryCallbackPriority) {
+  InitCache();
+  ASSERT_NE(net::GetTaskRunner(net::HIGHEST),
+            base::SingleThreadTaskRunner::GetCurrentDefault());
+
+  disk_cache::Entry* entry = CreateReadyEntry("high_key", net::HIGHEST);
+  ASSERT_NE(entry, nullptr);
+
+  std::vector<std::string> execution_order;
+  base::RunLoop run_loop;
+  base::RepeatingClosure done = base::BarrierClosure(2, run_loop.QuitClosure());
+
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        execution_order.push_back("default");
+        done.Run();
+      }));
+
+  disk_cache::Entry* opened_entry = nullptr;
+  EntryResult result =
+      cache_->OpenEntry("high_key", net::HIGHEST,
+                        base::BindLambdaForTesting([&](EntryResult res) {
+                          EXPECT_THAT(res.net_error(), IsOk());
+                          opened_entry = res.ReleaseEntry();
+                          execution_order.push_back("high_open");
+                          done.Run();
+                        }));
+  EXPECT_THAT(result.net_error(), IsError(net::ERR_IO_PENDING));
+
+  run_loop.Run();
+
+  if (IsFeatureEnabled()) {
+    EXPECT_THAT(execution_order, testing::ElementsAre("high_open", "default"));
+  } else {
+    EXPECT_THAT(execution_order, testing::ElementsAre("default", "high_open"));
+  }
+
+  ASSERT_NE(opened_entry, nullptr);
+  opened_entry->Close();
+  entry->Close();
+}
+
+TEST_P(DiskCacheSimpleTaskSchedulerTest, CreateExistingEntryCallbackPriority) {
+  InitCache();
+  ASSERT_NE(net::GetTaskRunner(net::HIGHEST),
+            base::SingleThreadTaskRunner::GetCurrentDefault());
+
+  disk_cache::Entry* entry = CreateReadyEntry("high_key", net::HIGHEST);
+  ASSERT_NE(entry, nullptr);
+
+  std::vector<std::string> execution_order;
+  base::RunLoop run_loop;
+  base::RepeatingClosure done = base::BarrierClosure(2, run_loop.QuitClosure());
+
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        execution_order.push_back("default");
+        done.Run();
+      }));
+
+  EntryResult result = cache_->CreateEntry(
+      "high_key", net::HIGHEST,
+      base::BindLambdaForTesting([&](EntryResult res) {
+        EXPECT_THAT(res.net_error(), IsError(net::ERR_FAILED));
+        execution_order.push_back("high_create_failed");
+        done.Run();
+      }));
+  EXPECT_THAT(result.net_error(), IsError(net::ERR_IO_PENDING));
+
+  run_loop.Run();
+
+  if (IsFeatureEnabled()) {
+    EXPECT_THAT(execution_order,
+                testing::ElementsAre("high_create_failed", "default"));
+  } else {
+    EXPECT_THAT(execution_order,
+                testing::ElementsAre("default", "high_create_failed"));
+  }
+
+  entry->Close();
+}
+
+TEST_P(DiskCacheSimpleTaskSchedulerTest,
+       LowPriorityEntryDoesNotPreemptDefault) {
+  InitCache();
+  ASSERT_NE(net::GetTaskRunner(net::HIGHEST),
+            base::SingleThreadTaskRunner::GetCurrentDefault());
+
+  disk_cache::Entry* entry = CreateReadyEntry("low_key", net::LOWEST);
+  ASSERT_NE(entry, nullptr);
+
+  std::vector<std::string> execution_order;
+  base::RunLoop run_loop;
+  base::RepeatingClosure done = base::BarrierClosure(2, run_loop.QuitClosure());
+
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        execution_order.push_back("default");
+        done.Run();
+      }));
+
+  disk_cache::Entry* opened_entry = nullptr;
+  EntryResult result = cache_->OpenEntry(
+      "low_key", net::LOWEST, base::BindLambdaForTesting([&](EntryResult res) {
+        EXPECT_THAT(res.net_error(), IsOk());
+        opened_entry = res.ReleaseEntry();
+        execution_order.push_back("low_open");
+        done.Run();
+      }));
+  EXPECT_THAT(result.net_error(), IsError(net::ERR_IO_PENDING));
+
+  run_loop.Run();
+  EXPECT_THAT(execution_order, testing::ElementsAre("default", "low_open"));
+
+  ASSERT_NE(opened_entry, nullptr);
+  opened_entry->Close();
+  entry->Close();
+}
+
+TEST_P(DiskCacheSimpleTaskSchedulerTest, FallbackOnNonNetworkThread) {
+  disk_cache::SimpleFileTracker file_tracker(64);
+  base::Thread other_thread("SimpleCacheOtherThread");
+  ASSERT_TRUE(other_thread.Start());
+  scoped_refptr<base::SingleThreadTaskRunner> other_runner =
+      other_thread.task_runner();
+  scoped_refptr<base::SingleThreadTaskRunner> main_runner =
+      base::SingleThreadTaskRunner::GetCurrentDefault();
+
+  // The callback returned by `wrap_callback` runs on `other_runner` (where
+  // `VerifySequence` asserts the sequence) and forwards its result back to
+  // `future`, which is waited on from `main_runner`.
+  auto wrap_callback = [&]<typename T>(base::test::TestFuture<T>& future) {
+    return VerifySequence<T>(
+        other_runner, base::BindPostTask(main_runner, future.GetCallback()));
+  };
+
+  std::unique_ptr<disk_cache::SimpleBackendImpl> backend;
+  {
+    base::test::TestFuture<int> init_future;
+    auto cb = wrap_callback(init_future);
+    other_runner->PostTask(
+        FROM_HERE,
+        base::BindLambdaForTesting([&, cb = std::move(cb)]() mutable {
+          backend = std::make_unique<disk_cache::SimpleBackendImpl>(
+              /*file_operations=*/nullptr, cache_path_,
+              /*cleanup_tracker=*/nullptr, &file_tracker,
+              /*max_bytes=*/0, net::DISK_CACHE,
+              /*cache_entry_hasher=*/nullptr, /*net_log=*/nullptr);
+          backend->Init(std::move(cb));
+        }));
+    ASSERT_THAT(init_future.Get(), IsOk());
+  }
+
+  disk_cache::Entry* entry = nullptr;
+  {
+    base::test::TestFuture<EntryResult> create_future;
+    auto cb = wrap_callback(create_future);
+    other_runner->PostTask(
+        FROM_HERE,
+        base::BindLambdaForTesting([&, cb = std::move(cb)]() mutable {
+          auto split = base::SplitOnceCallback(std::move(cb));
+          EntryResult res = backend->CreateEntry("thread_key", net::HIGHEST,
+                                                 std::move(split.first));
+          if (res.net_error() != net::ERR_IO_PENDING) {
+            std::move(split.second).Run(std::move(res));
+          }
+        }));
+    EntryResult create_res = create_future.Take();
+    ASSERT_THAT(create_res.net_error(), IsOk());
+    entry = create_res.ReleaseEntry();
+    ASSERT_NE(entry, nullptr);
+  }
+
+  {
+    auto write_buf = base::MakeRefCounted<net::StringIOBuffer>("hello");
+    base::test::TestFuture<int> write_future;
+    auto cb = wrap_callback(write_future);
+    other_runner->PostTask(
+        FROM_HERE,
+        base::BindLambdaForTesting([&, cb = std::move(cb)]() mutable {
+          auto split = base::SplitOnceCallback(std::move(cb));
+          int rv = entry->WriteData(1, 0, write_buf.get(), 5,
+                                    std::move(split.first), true);
+          if (rv != net::ERR_IO_PENDING) {
+            std::move(split.second).Run(rv);
+          }
+        }));
+    ASSERT_EQ(5, write_future.Get());
+  }
+
+  // Re-open active entry to trigger ReturnEntryToCallerAsync on `other_runner`
+  // (where net::GetTaskRunner does not run in the current sequence).
+  disk_cache::Entry* opened_entry = nullptr;
+  {
+    base::test::TestFuture<EntryResult> open_future;
+    auto cb = wrap_callback(open_future);
+    other_runner->PostTask(
+        FROM_HERE,
+        base::BindLambdaForTesting([&, cb = std::move(cb)]() mutable {
+          EntryResult res =
+              backend->OpenEntry("thread_key", net::HIGHEST, std::move(cb));
+          EXPECT_THAT(res.net_error(), IsError(net::ERR_IO_PENDING));
+        }));
+    EntryResult open_res = open_future.Take();
+    ASSERT_THAT(open_res.net_error(), IsOk());
+    opened_entry = open_res.ReleaseEntry();
+    ASSERT_NE(opened_entry, nullptr);
+  }
+
+  // Read stream 1 asynchronously to trigger EntryOperationComplete on
+  // `other_runner`.
+  {
+    auto read_buf = base::MakeRefCounted<net::IOBufferWithSize>(5);
+    base::test::TestFuture<int> read_future;
+    auto cb = wrap_callback(read_future);
+    other_runner->PostTask(
+        FROM_HERE,
+        base::BindLambdaForTesting([&, cb = std::move(cb)]() mutable {
+          auto split = base::SplitOnceCallback(std::move(cb));
+          int rv =
+              entry->ReadData(1, 0, read_buf.get(), 5, std::move(split.first));
+          if (rv != net::ERR_IO_PENDING) {
+            std::move(split.second).Run(rv);
+          }
+        }));
+    ASSERT_EQ(5, read_future.Get());
+    EXPECT_EQ(base::as_string_view(read_buf->span()), "hello");
+  }
+
+  other_runner->PostTask(FROM_HERE, base::BindLambdaForTesting([&]() {
+                           opened_entry->Close();
+                           entry->Close();
+                         }));
+
+  // Watch for closes to complete via GetNumActiveEntriesForTesting() on
+  // `other_runner` before destroying the backend.
+  bool all_entries_closed = false;
+  base::RepeatingClosure poll_active_entries;
+  poll_active_entries = base::BindLambdaForTesting([&]() {
+    other_runner->PostTaskAndReplyWithResult(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          return backend->GetNumActiveEntriesForTesting() == 0;
+        }),
+        base::BindLambdaForTesting([&](bool closed) {
+          all_entries_closed = closed;
+          if (!closed) {
+            main_runner->PostTask(FROM_HERE, poll_active_entries);
+          }
+        }));
+  });
+  poll_active_entries.Run();
+  EXPECT_TRUE(base::test::RunUntil([&]() { return all_entries_closed; }));
+
+  other_runner->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() { backend.reset(); }));
+  other_thread.Stop();
+  EXPECT_TRUE(file_tracker.IsEmptyForTesting());
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         DiskCacheSimpleTaskSchedulerTest,
+                         testing::Bool());

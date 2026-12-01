@@ -600,7 +600,7 @@ SimpleBackendImpl::MaybeOptimisticCreateForPostDoom(
     simple_entry = base::MakeRefCounted<SimpleEntryImpl>(
         GetCacheType(), path_, cleanup_tracker_.get(), entry_hash,
         entry_operations_mode_, this, file_tracker_, file_operations_factory_,
-        net_log_, GetNewEntryPriority(request_priority));
+        net_log_, GetNewEntryPriority(request_priority), request_priority);
     simple_entry->SetKey(key);
     simple_entry->SetActiveEntryProxy(
         ActiveEntryProxy::Create(entry_hash, weak_ptr_factory_.GetWeakPtr()));
@@ -960,7 +960,7 @@ SimpleBackendImpl::CreateOrFindActiveOrDoomedEntry(
     SimpleEntryImpl* entry = it->second = new SimpleEntryImpl(
         GetCacheType(), path_, cleanup_tracker_.get(), entry_hash,
         entry_operations_mode_, this, file_tracker_, file_operations_factory_,
-        net_log_, GetNewEntryPriority(request_priority));
+        net_log_, GetNewEntryPriority(request_priority), request_priority);
     entry->SetKey(key);
     entry->SetActiveEntryProxy(
         ActiveEntryProxy::Create(entry_hash, weak_ptr_factory_.GetWeakPtr()));

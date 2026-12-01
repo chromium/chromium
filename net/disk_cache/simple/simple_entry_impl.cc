@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -19,13 +20,16 @@
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/task/task_runner.h"
 #include "base/time/time.h"
 #include "base/trace_event/memory_usage_estimator.h"
 #include "base/trace_event/trace_event.h"
+#include "net/base/features.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
 #include "net/base/prioritized_task_runner.h"
+#include "net/base/scheduler/task_runner.h"
 #include "net/disk_cache/backend_cleanup_tracker.h"
 #include "net/disk_cache/net_log_parameters.h"
 #include "net/disk_cache/simple/simple_backend_impl.h"
@@ -109,13 +113,39 @@ void InvokeEntryResultCallbackIfBackendIsAlive(
   std::move(completion_callback).Run(std::move(result));
 }
 
+// Returns the task runner to post entry completion callbacks to.
+// SimpleCache is also used outside the main network thread (for example, in
+// the browser process or on ThreadPool SequencedTaskRunners). We only use
+// net::GetTaskRunner() when:
+// 1. A SingleThreadTaskRunner is bound to the current thread (otherwise
+//    net::GetTaskRunner()'s fallback to
+//    SingleThreadTaskRunner::GetCurrentDefault() would CHECK-fail on a
+//    ThreadPool SequencedTaskRunner when no scheduler task runner is
+//    installed), and
+// 2. The returned task runner actually runs on the current sequence (so
+//    clients on non-network threads never post callbacks onto the network
+//    thread).
+scoped_refptr<base::SequencedTaskRunner> GetTaskRunnerForEntry(
+    net::RequestPriority priority) {
+  if (base::FeatureList::IsEnabled(
+          net::features::kNetTaskSchedulerSimpleDiskCache) &&
+      base::SingleThreadTaskRunner::HasCurrentDefault()) {
+    auto task_runner = net::GetTaskRunner(priority);
+    if (task_runner->RunsTasksInCurrentSequence()) {
+      return task_runner;
+    }
+  }
+  return base::SequencedTaskRunner::GetCurrentDefault();
+}
+
 // If |sync_possible| is false, and callback is available, posts rv to it and
 // return net::ERR_IO_PENDING; otherwise just passes through rv.
 int PostToCallbackIfNeeded(bool sync_possible,
                            net::CompletionOnceCallback callback,
-                           int rv) {
+                           int rv,
+                           net::RequestPriority priority) {
   if (!sync_possible && !callback.is_null()) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+    GetTaskRunnerForEntry(priority)->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), rv));
     return net::ERR_IO_PENDING;
   } else {
@@ -157,7 +187,8 @@ SimpleEntryImpl::SimpleEntryImpl(
     SimpleFileTracker* file_tracker,
     scoped_refptr<BackendFileOperationsFactory> file_operations_factory,
     net::NetLog* net_log,
-    uint32_t entry_priority)
+    uint32_t entry_priority,
+    net::RequestPriority request_priority)
     : cleanup_tracker_(std::move(cleanup_tracker)),
       backend_(backend->AsWeakPtr()),
       file_tracker_(file_tracker),
@@ -172,7 +203,8 @@ SimpleEntryImpl::SimpleEntryImpl(
           net::NetLogWithSource::Make(net_log,
                                       net::NetLogSourceType::DISK_CACHE_ENTRY)),
       stream_0_data_(base::MakeRefCounted<net::GrowableIOBuffer>()),
-      entry_priority_(entry_priority) {
+      entry_priority_(entry_priority),
+      request_priority_(request_priority) {
   static_assert(std::tuple_size<decltype(data_size_)>() ==
                     std::tuple_size<decltype(crc32s_end_offset_)>(),
                 "arrays should be the same size");
@@ -654,10 +686,6 @@ void SimpleEntryImpl::SetLastUsedTimeForTest(base::Time time) {
   }
 }
 
-void SimpleEntryImpl::SetPriority(uint32_t entry_priority) {
-  entry_priority_ = entry_priority;
-}
-
 SimpleEntryImpl::~SimpleEntryImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK_EQ(0U, pending_operations_.size());
@@ -678,8 +706,9 @@ void SimpleEntryImpl::PostClientCallback(net::CompletionOnceCallback callback,
     return;
   // Note that the callback is posted rather than directly invoked to avoid
   // reentrancy issues.
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&InvokeCallbackIfBackendIsAlive, backend_,
+  GetTaskRunnerForEntry(request_priority_)
+      ->PostTask(FROM_HERE,
+                 base::BindOnce(&InvokeCallbackIfBackendIsAlive, backend_,
                                 std::move(callback), result));
 }
 
@@ -689,10 +718,11 @@ void SimpleEntryImpl::PostClientCallback(EntryResultCallback callback,
     return;
   // Note that the callback is posted rather than directly invoked to avoid
   // reentrancy issues.
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&InvokeEntryResultCallbackIfBackendIsAlive, backend_,
-                     std::move(callback), std::move(result)));
+  GetTaskRunnerForEntry(request_priority_)
+      ->PostTask(
+          FROM_HERE,
+          base::BindOnce(&InvokeEntryResultCallbackIfBackendIsAlive, backend_,
+                         std::move(callback), std::move(result)));
 }
 
 void SimpleEntryImpl::ResetEntry() {
@@ -722,10 +752,11 @@ void SimpleEntryImpl::ReturnEntryToCallerAsync(bool is_open,
 
   // Note that the callback is posted rather than directly invoked to avoid
   // reentrancy issues.
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&SimpleEntryImpl::FinishReturnEntryToCallerAsync, this,
-                     is_open, std::move(callback)));
+  GetTaskRunnerForEntry(request_priority_)
+      ->PostTask(
+          FROM_HERE,
+          base::BindOnce(&SimpleEntryImpl::FinishReturnEntryToCallerAsync, this,
+                         is_open, std::move(callback)));
 }
 
 void SimpleEntryImpl::FinishReturnEntryToCallerAsync(
@@ -1052,14 +1083,15 @@ int SimpleEntryImpl::ReadDataInternal(bool sync_possible,
     // (i.e. non-backend) operations (e.g. read, write) are invoked even if
     // the backend was already destroyed.
     return PostToCallbackIfNeeded(sync_possible, std::move(callback),
-                                  net::ERR_FAILED);
+                                  net::ERR_FAILED, request_priority_);
   }
   DCHECK_EQ(STATE_READY, state_);
   if (offset >= GetDataSize(stream_index) || !buf_len) {
     // If there is nothing to read, we bail out before setting state_ to
     // STATE_IO_PENDING (so ScopedOperationRunner might start us on next op
     // here).
-    return PostToCallbackIfNeeded(sync_possible, std::move(callback), 0);
+    return PostToCallbackIfNeeded(sync_possible, std::move(callback), 0,
+                                  request_priority_);
   }
 
   // Truncate read to not go past end of stream. Note that `buf_len` must fit
@@ -1078,7 +1110,8 @@ int SimpleEntryImpl::ReadDataInternal(bool sync_possible,
     ReadFromBuffer(stream_0_data_.get(), static_cast<size_t>(offset), buf_len,
                    buf);
     state_ = STATE_READY;
-    return PostToCallbackIfNeeded(sync_possible, std::move(callback), buf_len);
+    return PostToCallbackIfNeeded(sync_possible, std::move(callback), buf_len,
+                                  request_priority_);
   }
 
   // Sometimes we can read in-ram prefetched stream 1 data immediately, too.
@@ -1092,8 +1125,8 @@ int SimpleEntryImpl::ReadDataInternal(bool sync_possible,
       ReadFromBuffer(stream_1_prefetch_data_.get(), static_cast<size_t>(offset),
                      buf_len, buf);
       state_ = STATE_READY;
-      return PostToCallbackIfNeeded(sync_possible, std::move(callback),
-                                    buf_len);
+      return PostToCallbackIfNeeded(sync_possible, std::move(callback), buf_len,
+                                    request_priority_);
     }
   }
 
@@ -1563,8 +1596,9 @@ void SimpleEntryImpl::EntryOperationComplete(
     int result) {
   UpdateStateAfterOperationComplete(entry_stat, result);
   if (!completion_callback.is_null()) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(completion_callback), result));
+    GetTaskRunnerForEntry(request_priority_)
+        ->PostTask(FROM_HERE,
+                   base::BindOnce(std::move(completion_callback), result));
   }
   RunNextOperationIfNeeded();
 }

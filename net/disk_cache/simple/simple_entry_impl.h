@@ -29,10 +29,6 @@
 #include "net/log/net_log_event_type.h"
 #include "net/log/net_log_with_source.h"
 
-namespace base {
-class TaskRunner;
-}
-
 namespace net {
 class GrowableIOBuffer;
 class IOBuffer;
@@ -79,7 +75,8 @@ class NET_EXPORT_PRIVATE SimpleEntryImpl : public Entry,
       SimpleFileTracker* file_tracker,
       scoped_refptr<BackendFileOperationsFactory> file_operations_factory,
       net::NetLog* net_log,
-      uint32_t entry_priority);
+      uint32_t entry_priority,
+      net::RequestPriority request_priority = net::DEFAULT_PRIORITY);
 
   void SetActiveEntryProxy(
       std::unique_ptr<ActiveEntryProxy> active_entry_proxy);
@@ -148,9 +145,6 @@ class NET_EXPORT_PRIVATE SimpleEntryImpl : public Entry,
   net::Error ReadyForSparseIO(CompletionOnceCallback callback) override;
   void SetEntryInMemoryData(uint8_t data) override;
   void SetLastUsedTimeForTest(base::Time time) override;
-
-  // Changes the entry's priority in its TaskRunner.
-  void SetPriority(uint32_t entry_priority);
 
  private:
   class ScopedOperationRunner;
@@ -450,10 +444,19 @@ class NET_EXPORT_PRIVATE SimpleEntryImpl : public Entry,
   // This is used only while a doom is pending.
   scoped_refptr<SimplePostOperationWaiterTable> post_doom_waiting_;
 
+  // Priority passed to `prioritized_task_runner_` to order worker-pool disk
+  // I/O tasks for this entry (lower values have higher priority; see
+  // SimpleBackendImpl::GetNewEntryPriority).
   // Choosing uint32_t over uint64_t for space savings. Pages have in the
-  // hundres to possibly thousands of resources. Wrapping every 4 billion
+  // hundreds to possibly thousands of resources. Wrapping every 4 billion
   // shouldn't cause inverted priorities very often.
-  uint32_t entry_priority_ = 0;
+  const uint32_t entry_priority_ = 0;
+
+  // Original network RequestPriority associated with this entry. When
+  // kNetTaskSchedulerSimpleDiskCache is enabled, this is passed to
+  // net::GetTaskRunner() to select the network-thread task queue when posting
+  // completion callbacks back to the caller.
+  const net::RequestPriority request_priority_ = net::DEFAULT_PRIORITY;
 };
 
 }  // namespace disk_cache
