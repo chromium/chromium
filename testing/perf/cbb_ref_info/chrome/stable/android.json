@@ -1,6 +1,1 @@
-{
-  "browser": "chrome",
-  "channel": "stable",
-  "platform": "android",
-  "version": "159.0.8154.33"
-}
+{  "browser": "chrome",  "channel": "stable",  "platform": "android",  "version": "155.0.8059.39"}
