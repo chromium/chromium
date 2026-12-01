@@ -26,6 +26,7 @@
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service_factory.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/actor/core/actor_features.h"
 #include "components/ttc/app/public/conversation.h"
 #include "components/ttc/app/public/page_context_types.h"
 #include "content/public/test/browser_task_environment.h"
@@ -65,7 +66,8 @@ class FakeConversation : public Conversation {
 class HarnessPageHandlerTest : public testing::Test {
  public:
   HarnessPageHandlerTest() {
-    scoped_feature_list_.InitWithFeatures({kTtc, kTtcGetPointer}, {});
+    scoped_feature_list_.InitWithFeatures({kTtc, actor::kActorGetPointerTool},
+                                          {});
     scoped_command_line_.GetProcessCommandLine()->AppendSwitch(
         switches::kEnableTtcTestApi);
     service_ = static_cast<TtcKeyedService*>(

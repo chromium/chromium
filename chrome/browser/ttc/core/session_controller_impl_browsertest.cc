@@ -16,6 +16,7 @@
 #include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/browser/ttc/core/ttc_core_browser_test_base.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
+#include "components/actor/core/actor_features.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -35,7 +36,7 @@ class SessionControllerImplGetPointerBrowserTest
     : public TtcCoreBrowserTestBase {
  public:
   SessionControllerImplGetPointerBrowserTest() {
-    scoped_feature_list_.InitAndEnableFeature(kTtcGetPointer);
+    scoped_feature_list_.InitAndEnableFeature(actor::kActorGetPointerTool);
   }
 
   // Starts a session and waits for it to learn of the active tab, which the

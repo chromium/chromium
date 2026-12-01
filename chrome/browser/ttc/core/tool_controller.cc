@@ -62,6 +62,7 @@
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/webui_url_constants.h"
+#include "components/actor/core/actor_features.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/actor/core/shared_types.h"
 #include "components/search_engines/template_url_service.h"
@@ -168,7 +169,7 @@ std::optional<actor::ScrollPageToolRequest::Direction> ParseScrollDirection(
 
 ToolController::ToolController(SessionControllerImpl& session_controller)
     : session_controller_(session_controller) {
-  if (base::FeatureList::IsEnabled(kTtcGetPointer)) {
+  if (base::FeatureList::IsEnabled(actor::kActorGetPointerTool)) {
     get_pointer_tool_ = std::make_unique<GetPointerTool>(session_controller);
   }
 

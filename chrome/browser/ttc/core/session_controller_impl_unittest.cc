@@ -43,6 +43,7 @@
 #include "chrome/browser/ttc/core/output_volume_monitor.h"
 #include "chrome/browser/ttc/core/pointer_tracker.h"
 #include "chrome/browser/ttc/core/states.h"
+#include "components/actor/core/actor_features.h"
 #if BUILDFLAG(ENABLE_TTC_WEBUI)
 #include "chrome/browser/ttc/core/eval_harness.mojom.h"
 #include "chrome/browser/ttc/core/ttc_eval_harness.h"
@@ -769,7 +770,7 @@ TEST_F(TtcSessionControllerImplTest, PointerTrackerFollowsFeatureAndParams) {
        {std::pair("2", 2u), std::pair("-1", 1u)}) {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitAndEnableFeatureWithParameters(
-        kTtcGetPointer, {{"max_results", max_results}});
+        actor::kActorGetPointerTool, {{"max_results", max_results}});
     SessionControllerImpl controller(*service_);
     ASSERT_TRUE(controller.pointer_tracker());
     const base::TimeTicks now = base::TimeTicks::Now();

@@ -2775,8 +2775,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBatchBrowserTest,
       [&]() { return !ttc_service().is_session_active(); }));
 }
 
-// get_pointer is behind kTtcGetPointer, off by default: the model is not
-// offered it and cannot call it.
+// get_pointer is behind actor::kActorGetPointerTool, off by default: the model
+// is not offered it and cannot call it.
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetPointerDisabledByDefault) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
@@ -2797,7 +2797,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetPointerDisabledByDefault) {
 class ToolControllerGetPointerBrowserTest : public ToolControllerBrowserTest {
  public:
   ToolControllerGetPointerBrowserTest() {
-    scoped_feature_list_.InitAndEnableFeature(kTtcGetPointer);
+    scoped_feature_list_.InitAndEnableFeature(actor::kActorGetPointerTool);
   }
 
  protected:
@@ -2993,7 +2993,7 @@ class ToolControllerGetPointerNodeIdentityBrowserTest
  public:
   ToolControllerGetPointerNodeIdentityBrowserTest() {
     scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        kTtcGetPointer, {{"include_node_identity", "true"}});
+        actor::kActorGetPointerTool, {{"include_node_identity", "true"}});
   }
 
  private:
@@ -3058,7 +3058,7 @@ class ToolControllerGetPointerSelectionBrowserTest
  public:
   ToolControllerGetPointerSelectionBrowserTest() {
     scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        kTtcGetPointer, {{"use_selection", "true"}});
+        actor::kActorGetPointerTool, {{"use_selection", "true"}});
   }
 
  protected:

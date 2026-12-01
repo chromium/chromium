@@ -34,6 +34,7 @@
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/session_journal_impl.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
+#include "components/actor/core/actor_features.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "content/public/browser/page.h"
@@ -137,7 +138,7 @@ GetPointerOutcome ToGetPointerOutcome(const ToolResponse& response) {
 
 GetPointerTool::GetPointerTool(SessionControllerImpl& session_controller)
     : session_controller_(session_controller) {
-  CHECK(base::FeatureList::IsEnabled(kTtcGetPointer));
+  CHECK(base::FeatureList::IsEnabled(actor::kActorGetPointerTool));
 }
 
 GetPointerTool::~GetPointerTool() = default;

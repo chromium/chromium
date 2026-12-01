@@ -149,6 +149,8 @@ const base::FeatureParam<base::TimeDelta>
         &kGlicActorLoadAndExtractContentTool, "timeout",
         kGlicActorLoadAndExtractContentToolTimeoutDefault};
 
+BASE_FEATURE(kActorGetPointerTool, base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kGlicActorFileUploadTool, base::FEATURE_DISABLED_BY_DEFAULT);
 
 const base::FeatureParam<int> kGlicActorFileUploadToolMaxFileSizeBytes{

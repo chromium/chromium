@@ -36,6 +36,7 @@
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ttc/core/ttc_page_context_monitor.h"
 #include "chrome/browser/ttc/core/voice_focused_contents_tracker.h"
+#include "components/actor/core/actor_features.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/ttc/app/public/conversation.h"
@@ -143,7 +144,7 @@ SessionControllerImpl::SessionControllerImpl(
   observers_.AddObserver(session_view_.get());
   GetJournal().Log("TtcSessionStart", {});
 
-  if (base::FeatureList::IsEnabled(kTtcGetPointer)) {
+  if (base::FeatureList::IsEnabled(actor::kActorGetPointerTool)) {
     pointer_tracker_ = std::make_unique<PointerTracker>(
         PointerTrackerConfigFromFeatureParams());
   }

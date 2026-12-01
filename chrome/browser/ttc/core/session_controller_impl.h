@@ -138,7 +138,7 @@ class SessionControllerImpl : public SessionController,
   }
 
   // Where the pointer has been over the voice-focused contents, for the
-  // get_pointer tool. Null unless kTtcGetPointer is enabled.
+  // get_pointer tool. Null unless actor::kActorGetPointerTool is enabled.
   PointerTracker* pointer_tracker() { return pointer_tracker_.get(); }
 
   // When the user's current request began: when they started speaking or sent
@@ -196,9 +196,9 @@ class SessionControllerImpl : public SessionController,
 #endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
   ToolController tool_controller_;
 
-  // Both null unless kTtcGetPointer is enabled; the observer also while there
-  // are no voice-focused contents. The observer refers to the tracker, so it
-  // is declared after it.
+  // Both null unless actor::kActorGetPointerTool is enabled; the observer also
+  // while there are no voice-focused contents. The observer refers to the
+  // tracker, so it is declared after it.
   std::unique_ptr<PointerTracker> pointer_tracker_;
   std::unique_ptr<PointerInputObserver> pointer_input_observer_;
   base::TimeTicks user_turn_start_ = base::TimeTicks::Now();

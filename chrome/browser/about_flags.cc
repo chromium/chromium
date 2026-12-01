@@ -13660,7 +13660,7 @@ const FeatureEntry kFeatureEntries[] = {
 
     {"ttc-get-pointer", flag_descriptions::kTtcGetPointerName,
      flag_descriptions::kTtcGetPointerDescription, kOsDesktop | kOsAndroid,
-     FEATURE_VALUE_TYPE(ttc::kTtcGetPointer)},
+     FEATURE_VALUE_TYPE(actor::kActorGetPointerTool)},
 
     // TODO(b/590170353): Remove this flag once we have a settings page
     // to toggle it.

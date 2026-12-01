@@ -123,6 +123,11 @@ BASE_DECLARE_FEATURE(kGlicActorLoadAndExtractContentTool);
 extern const base::FeatureParam<base::TimeDelta>
     kGlicActorLoadAndExtractContentToolTimeout;
 
+// Enables the get_pointer tool, which tells what the user pointed at in a tab.
+// TTC offers it to the model and has the feature's params; see
+// chrome/browser/ttc/core/features.h. Design: go/ttc-get-pointer.
+BASE_DECLARE_FEATURE(kActorGetPointerTool);
+
 // Enables the file upload tool, which lets the actor fulfill a page's file
 // chooser request with files downloaded from model-provided URLs instead of
 // showing the native file picker.

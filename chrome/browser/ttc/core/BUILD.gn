@@ -33,6 +33,7 @@ source_set("features") {
   sources = [ "features.cc" ]
   public_deps = [
     "//base",
+    "//components/actor/core:features",
     "//components/ttc:features",
   ]
 }

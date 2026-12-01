@@ -38,6 +38,7 @@
 #include "chrome/browser/ui/views/voice/waveform_view.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/actor/core/actor_features.h"
 #include "components/ttc/app/public/error_codes.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
@@ -386,7 +387,7 @@ class SessionViewImplPointerMarkBrowserTest
  public:
   SessionViewImplPointerMarkBrowserTest() {
     scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        kTtcGetPointer, {{"show_mark", "true"}});
+        actor::kActorGetPointerTool, {{"show_mark", "true"}});
   }
 
  private:
