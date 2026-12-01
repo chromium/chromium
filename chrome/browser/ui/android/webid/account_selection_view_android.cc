@@ -383,6 +383,11 @@ content::WebContents* AccountSelectionViewAndroid::ShowModalDialog(
     blink::mojom::RpMode rp_mode,
     content::IdentityRequestDialogController::ShownModalAsyncCallback
         on_shown_async) {
+  // Content only passes valid HTTP(S) URLs, so this check is preventative, as
+  // in desktop's `FedCmModalDialogView::ShowPopupWindow()`.
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
+    return nullptr;
+  }
   if (!MaybeCreateJavaObject(rp_mode)) {
     // The Java object is tied to the bottomsheet availability, so if we hadn't
     // created one and the bottomsheet is not available then the CCT will not be

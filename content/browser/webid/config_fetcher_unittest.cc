@@ -527,6 +527,49 @@ TEST_F(ConfigFetcherTest, InvalidCrossOriginSigninUrl) {
             blink::mojom::FederatedRequestResult::kConfigInvalidResponse);
 }
 
+TEST_F(ConfigFetcherTest, InvalidNonHttpOrHttpsEndpointUrls) {
+  auto network_manager =
+      std::make_unique<StrictMock<MockIdpNetworkRequestManager>>();
+  ConfigFetcher fetcher(*main_rfh(), network_manager.get());
+
+  {
+    ConfigFetcher::FetchResult result;
+    result.endpoints.accounts = GURL("https://idp.example/accounts");
+    result.endpoints.token = GURL("https://idp.example/token");
+    IdentityProviderMetadata metadata;
+    metadata.idp_login_url =
+        GURL("filesystem:https://idp.example/temporary/sign-in.html");
+    result.metadata = metadata;
+    result.wellknown.provider_urls = {GURL("https://idp.example/fedcm.json")};
+    result.identity_provider_config_url =
+        GURL("https://idp.example/fedcm.json");
+
+    fetcher.ValidateAndMaybeSetError(result);
+
+    ASSERT_TRUE(result.error);
+    EXPECT_EQ(result.error->result,
+              blink::mojom::FederatedRequestResult::kConfigInvalidResponse);
+  }
+
+  {
+    ConfigFetcher::FetchResult result;
+    result.endpoints.accounts = GURL("https://idp.example/accounts");
+    result.endpoints.token = GURL("blob:https://idp.example/token");
+    IdentityProviderMetadata metadata;
+    metadata.idp_login_url = GURL("https://idp.example/sign-in");
+    result.metadata = metadata;
+    result.wellknown.provider_urls = {GURL("https://idp.example/fedcm.json")};
+    result.identity_provider_config_url =
+        GURL("https://idp.example/fedcm.json");
+
+    fetcher.ValidateAndMaybeSetError(result);
+
+    ASSERT_TRUE(result.error);
+    EXPECT_EQ(result.error->result,
+              blink::mojom::FederatedRequestResult::kConfigInvalidResponse);
+  }
+}
+
 TEST_F(ConfigFetcherTest, InvalidConfigUrlNotInProviders) {
   IdentityProviderMetadata metadata;
   metadata.idp_login_url = GURL("https://idp.example/idp_login_url.php");

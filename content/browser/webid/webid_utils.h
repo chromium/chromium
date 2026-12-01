@@ -61,8 +61,8 @@ CONTENT_EXPORT std::optional<std::string>
 ComputeConsoleMessageForHttpResponseCode(const char* endpoint_name,
                                          int http_response_code);
 
-// Returns whether a FedCM endpoint URL is valid given the passed-in config
-// endpoint URL.
+// Returns whether a FedCM endpoint URL is a valid HTTP(S) URL with the same
+// origin as the passed-in config endpoint URL.
 bool IsEndpointSameOrigin(const GURL& identity_provider_config_url,
                           const GURL& endpoint_url);
 

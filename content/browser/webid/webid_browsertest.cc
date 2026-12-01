@@ -1710,6 +1710,129 @@ IN_PROC_BROWSER_TEST_F(WebIdBrowserTest, IdentityCredentialError) {
             ExtractJsError(EvalJs(shell(), GetBasicRequestString())));
 }
 
+// Verify that non-HTTP(S) error URLs (such as `filesystem:` and `blob:` URLs
+// wrapping the IdP origin or a same-site sibling origin) are dropped from both
+// the error dialog callback and `IdentityCredentialError.url`, while valid
+// HTTP(S) same-site error URLs are preserved.
+IN_PROC_BROWSER_TEST_F(WebIdBrowserTest,
+                       IdentityCredentialErrorRejectsNonHttpOrHttpsUrl) {
+  std::string error_url_to_serve;
+
+  IdpTestServer::ConfigDetails config_details = BuildValidConfigDetails();
+  config_details.id_assertion_endpoint_url = "/error/id_assertion_endpoint.php";
+  config_details.servlets["/error/id_assertion_endpoint.php"] =
+      base::BindLambdaForTesting(
+          [&error_url_to_serve](
+              const HttpRequest& request) -> std::unique_ptr<HttpResponse> {
+            auto response = std::make_unique<BasicHttpResponse>();
+            response->set_code(net::HTTP_OK);
+            response->set_content_type("text/json");
+            response->set_content(base::StringPrintf(
+                R"({"error": {"code": "invalid_request", "url": "%s"}})",
+                error_url_to_serve.c_str()));
+            CHECK(request.headers.contains("Origin"));
+            response->AddCustomHeader(
+                network::cors::header_names::kAccessControlAllowOrigin,
+                request.headers.at("Origin"));
+            response->AddCustomHeader(
+                network::cors::header_names::kAccessControlAllowCredentials,
+                "true");
+            return response;
+          });
+  idp_server()->SetConfigResponseDetails(config_details);
+
+  auto run_error_request = [&](const std::string& config_url,
+                               const std::string& error_url,
+                               bool expect_url_preserved) {
+    SCOPED_TRACE(error_url);
+    error_url_to_serve = error_url;
+
+    auto mock =
+        std::make_unique<NiceMock<MockIdentityRequestDialogController>>();
+    MockIdentityRequestDialogController* controller = mock.get();
+    test_browser_client_->SetIdentityRequestDialogController(std::move(mock));
+
+    EXPECT_CALL(*controller, ShowAccountsDialog)
+        .WillOnce(WithArg<5>(
+            [&config_url](
+                IdentityRequestDialogController::AccountSelectionCallback
+                    on_selected) {
+              std::move(on_selected)
+                  .Run(GURL(config_url), "not_real_account",
+                       /*is_sign_in=*/true);
+              return true;
+            }));
+    EXPECT_CALL(*controller, ShowErrorDialog)
+        .WillOnce(WithArgs<5, 6, 7>(
+            [&error_url, expect_url_preserved](
+                const std::optional<IdentityCredentialTokenError>& error,
+                IdentityRequestDialogController::DismissCallback
+                    dismiss_callback,
+                IdentityRequestDialogController::MoreDetailsCallback
+                    more_details_callback) {
+              EXPECT_TRUE(error.has_value());
+              if (error.has_value()) {
+                if (expect_url_preserved) {
+                  EXPECT_EQ(GURL(error_url), error->url);
+                } else {
+                  EXPECT_TRUE(error->url.is_empty());
+                }
+              }
+              EXPECT_EQ(!expect_url_preserved, more_details_callback.is_null());
+              std::move(dismiss_callback)
+                  .Run(IdentityRequestDialogController::DismissReason::kOther);
+              return true;
+            }));
+
+    const std::string script = base::StringPrintf(
+        R"(
+          (async () => {
+            try {
+              await navigator.credentials.get({
+                identity: {
+                  providers: [{
+                    configURL: '%s',
+                    clientId: 'client_id_1',
+                    nonce: '12345',
+                  }]
+                }
+              });
+              return 'unexpected_success';
+            } catch (e) {
+              return e.name + '|' + e.error + '|' + e.url;
+            }
+          })()
+        )",
+        config_url.c_str());
+
+    const std::string expected_url = expect_url_preserved ? error_url : "";
+    EXPECT_EQ("IdentityCredentialError|invalid_request|" + expected_url,
+              EvalJs(shell(), script));
+  };
+
+  const std::string same_site_idp_config_url = BaseRpUrl() + "/fedcm.json";
+
+  // Non-HTTP(S) error URLs are dropped for both same-origin and cross-origin
+  // same-site cases.
+  run_error_request(BaseIdpUrl(),
+                    "filesystem:" + IdpRootUrl() + "/temporary/details.html",
+                    /*expect_url_preserved=*/false);
+  run_error_request(BaseIdpUrl(), "blob:" + IdpRootUrl() + "/1234-5678",
+                    /*expect_url_preserved=*/false);
+  run_error_request(
+      same_site_idp_config_url,
+      "filesystem:https://victim.rp.example/temporary/details.html",
+      /*expect_url_preserved=*/false);
+
+  // Valid HTTP(S) same-origin and cross-origin same-site error URLs are
+  // preserved.
+  run_error_request(BaseIdpUrl(), IdpRootUrl() + "/error_details.html",
+                    /*expect_url_preserved=*/true);
+  run_error_request(same_site_idp_config_url,
+                    "https://victim.rp.example/error_details.html",
+                    /*expect_url_preserved=*/true);
+}
+
 // Verify that an CORSError is returned.
 IN_PROC_BROWSER_TEST_F(WebIdBrowserTest, CorsError) {
   IdpTestServer::ConfigDetails config_details = BuildValidConfigDetails();

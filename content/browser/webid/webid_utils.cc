@@ -139,6 +139,11 @@ std::optional<std::string> ComputeConsoleMessageForHttpResponseCode(
 
 bool IsEndpointSameOrigin(const GURL& identity_provider_config_url,
                           const GURL& endpoint_url) {
+  if (!identity_provider_config_url.is_valid() || !endpoint_url.is_valid() ||
+      !identity_provider_config_url.SchemeIsHTTPOrHTTPS() ||
+      !endpoint_url.SchemeIsHTTPOrHTTPS()) {
+    return false;
+  }
   return url::Origin::Create(identity_provider_config_url)
       .IsSameOriginWith(endpoint_url);
 }

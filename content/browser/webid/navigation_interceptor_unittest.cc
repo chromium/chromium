@@ -774,6 +774,20 @@ TEST_F(NavigationInterceptorTest, RequestBuilderDisallowsCrossOriginUrl) {
   ASSERT_FALSE(result.has_value());
 }
 
+TEST_F(NavigationInterceptorTest, RequestBuilderDisallowsNonHttpOrHttpsUrl) {
+  for (const char* non_http_url :
+       {"filesystem:https://idp.example/temporary/fedcm.json",
+        "blob:https://idp.example/1234-5678"}) {
+    SCOPED_TRACE(non_http_url);
+    NavigationInterceptor::RequestBuilder builder;
+    auto parsed_dictionary = EncodeParams({
+        {"config_url", non_http_url},
+        {"client_id", "123"},
+    });
+    EXPECT_FALSE(builder.Build(base_url_, parsed_dictionary).has_value());
+  }
+}
+
 TEST_F(NavigationInterceptorTest,
        RequestBuilderReturnsNulloptOnMissingconfig_url) {
   NavigationInterceptor::RequestBuilder builder;

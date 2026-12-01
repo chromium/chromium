@@ -415,10 +415,7 @@ NavigationInterceptor::RequestBuilder::Build(
     return std::nullopt;
   }
   GURL config_url = base_url.Resolve(*config_url_str);
-  if (!config_url.is_valid()) {
-    return std::nullopt;
-  }
-  if (!url::IsSameOriginWith(base_url, config_url)) {
+  if (!IsEndpointSameOrigin(base_url, config_url)) {
     return std::nullopt;
   }
 

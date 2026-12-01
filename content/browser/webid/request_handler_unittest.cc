@@ -254,6 +254,8 @@ enum class NativeAppUiAction {
   kError,
   // Returns an error whose URL is cross-site with respect to the IdP.
   kErrorWithCrossSiteUrl,
+  // Returns an error whose URL uses a non-HTTP(S) scheme.
+  kErrorWithNonHttpUrl,
   kLoginFinished,
 };
 
@@ -941,6 +943,18 @@ class TestDialogController
             IdentityRequestDialogController::NativeAppResult::Type::kError;
         result.error = IdentityCredentialTokenError{
             "access_denied", GURL("https://cross-site.example/error")};
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindOnce(std::move(native_result_callback),
+                                      std::move(result)));
+        return true;
+      }
+      case NativeAppUiAction::kErrorWithNonHttpUrl: {
+        IdentityRequestDialogController::NativeAppResult result;
+        result.type =
+            IdentityRequestDialogController::NativeAppResult::Type::kError;
+        result.error = IdentityCredentialTokenError{
+            "access_denied",
+            GURL("filesystem:https://idp.example/temporary/details.html")};
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
             FROM_HERE, base::BindOnce(std::move(native_result_callback),
                                       std::move(result)));
@@ -7223,6 +7237,43 @@ TEST_F(RequestHandlerTest, FailsLoadingAContinueOnForADifferentOrigin) {
       "Blink.FedCm.Timing.ContinueOn.TurnaroundTime", 0);
 }
 
+TEST_F(RequestHandlerTest, FailsLoadingAContinueOnForNonHttpOrHttpsUrl) {
+  constexpr const char* kDisallowedUrls[] = {
+      "filesystem:https://idp.example/temporary/more-permissions.html",
+      "blob:https://idp.example/1234-5678",
+  };
+
+  for (const char* url_str : kDisallowedUrls) {
+    SCOPED_TRACE(url_str);
+    base::HistogramTester histogram_tester;
+    request_helper_ = std::make_unique<RequestCallbackHelper>();
+    SetNetworkRequestManager(std::make_unique<TestIdpNetworkRequestManager>());
+
+    RequestParameters parameters = kDefaultRequestParameters;
+    parameters.identity_providers[0].fields = {"non_default_field"};
+
+    MockConfiguration config = kConfigurationValid;
+    config.continue_on = GURL(url_str);
+
+    auto dialog_controller = std::make_unique<TestDialogController>(config);
+    base::WeakPtr<TestDialogController> weak_dialog_controller =
+        dialog_controller->AsWeakPtr();
+    SetDialogController(std::move(dialog_controller));
+    EXPECT_CALL(*weak_dialog_controller, ShowModalDialog).Times(0);
+
+    RequestExpectations error = {
+        RequestTokenStatus::kError,
+        FederatedRequestResult::kIdTokenInvalidResponse,
+        /*standalone_console_message=*/std::nullopt,
+        /*selected_idp_config_url=*/std::nullopt};
+
+    RunTest(parameters, error, config);
+    histogram_tester.ExpectUniqueSample(
+        "Blink.FedCm.ContinueOn.PopupWindowStatus",
+        ContinueOnPopupStatus::kUrlNotSameOrigin, 1);
+  }
+}
+
 // Test metrics for a request with parameters.
 TEST_F(RequestHandlerTest, RequestWithParameters) {
   RequestParameters parameters = kDefaultRequestParameters;
@@ -11298,6 +11349,129 @@ TEST_F(RequestHandlerTest, NativeAppUiCrossSiteErrorUrl) {
 
   RunTest(parameters, expectations, config);
   EXPECT_TRUE(dialog_controller_state_.did_show_native_app_ui);
+}
+
+TEST_F(RequestHandlerTest, NativeAppUiNonHttpOrHttpsErrorUrl) {
+  base::test::ScopedFeatureList list;
+  list.InitAndEnableFeature(features::kFedCmNativeIdPs);
+
+  MockConfiguration config = kConfigurationValid;
+  config.idp_info[kProviderUrlFull].accounts_response.parse_status =
+      ParseStatus::kUseNativeUiDelegation;
+  config.native_app_ui_action = NativeAppUiAction::kErrorWithNonHttpUrl;
+
+  RequestParameters parameters = kDefaultRequestParameters;
+  parameters.rp_mode = blink::mojom::RpMode::kActive;
+
+  static_cast<TestRenderFrameHost*>(web_contents()->GetPrimaryMainFrame())
+      ->SimulateUserActivation();
+
+  RequestExpectations expectations = {
+      RequestTokenStatus::kError,
+      FederatedRequestResult::kIdTokenIdpErrorResponse,
+      /*standalone_console_message=*/std::nullopt,
+      /*selected_idp_config_url=*/std::nullopt};
+
+  RunTest(parameters, expectations, config);
+  EXPECT_TRUE(dialog_controller_state_.did_show_native_app_ui);
+  ASSERT_TRUE(request_helper_->error());
+  EXPECT_EQ("access_denied", request_helper_->error()->code);
+  EXPECT_EQ(GURL(), request_helper_->error()->url);
+}
+
+class ContinuationPopupNativeAppErrorTest : public RequestHandlerTest {
+ protected:
+  void RunNativeErrorTest(
+      const GURL& raw_error_url,
+      FederatedRequestResult expected_result =
+          FederatedRequestResult::kIdTokenIdpErrorResponse) {
+    RequestParameters parameters = kDefaultRequestParameters;
+
+    MockConfiguration config = kConfigurationValid;
+    config.continue_on =
+        GURL(kProviderUrlFull).Resolve("/more-permissions.php");
+
+    auto dialog_controller = std::make_unique<TestDialogController>(config);
+    base::WeakPtr<TestDialogController> weak_dialog_controller =
+        dialog_controller->AsWeakPtr();
+    SetDialogController(std::move(dialog_controller));
+
+    std::unique_ptr<WebContents> modal(CreateTestWebContents());
+    EXPECT_CALL(*weak_dialog_controller, ShowModalDialog)
+        .WillOnce(::testing::WithArg<4>(
+            [&modal, &raw_error_url](
+                IdentityRequestDialogController::NativeAppResultCallback
+                    native_result_callback) {
+              std::move(native_result_callback)
+                  .Run(IdentityRequestDialogController::NativeAppResult{
+                      IdentityRequestDialogController::NativeAppResult::Type::
+                          kError,
+                      /*token=*/"",
+                      IdentityCredentialTokenError{"invalid_request",
+                                                   raw_error_url}});
+              return modal.get();
+            }));
+
+    RequestExpectations expectations = {
+        RequestTokenStatus::kError, expected_result,
+        /*standalone_console_message=*/std::nullopt,
+        /*selected_idp_config_url=*/std::nullopt};
+
+    RunTest(parameters, expectations, config);
+  }
+};
+
+TEST_F(ContinuationPopupNativeAppErrorTest, NonHttpOrHttpsUrlRejected) {
+  RunNativeErrorTest(
+      GURL("filesystem:https://idp.example/temporary/details.html"));
+  ASSERT_TRUE(request_helper_->error());
+  EXPECT_EQ("invalid_request", request_helper_->error()->code);
+  EXPECT_EQ(GURL(), request_helper_->error()->url);
+}
+
+TEST_F(ContinuationPopupNativeAppErrorTest, CrossSiteHttpsUrlRejected) {
+  RunNativeErrorTest(GURL("https://cross-site.example/details.html"),
+                     FederatedRequestResult::kIdTokenCrossSiteIdpErrorResponse);
+  ASSERT_TRUE(request_helper_->error());
+  EXPECT_EQ("invalid_request", request_helper_->error()->code);
+  EXPECT_EQ(GURL(), request_helper_->error()->url);
+}
+
+TEST_F(ContinuationPopupNativeAppErrorTest, InvalidRelativeUrlDiscarded) {
+  RunNativeErrorTest(GURL("/details.html"));
+  ASSERT_TRUE(request_helper_->error());
+  EXPECT_EQ("invalid_request", request_helper_->error()->code);
+  EXPECT_EQ(GURL(), request_helper_->error()->url);
+}
+
+TEST_F(ContinuationPopupNativeAppErrorTest, ValidHttpsUrlPreserved) {
+  const GURL valid_https_url("https://idp.example/details.html");
+  RunNativeErrorTest(valid_https_url);
+  ASSERT_TRUE(request_helper_->error());
+  EXPECT_EQ("invalid_request", request_helper_->error()->code);
+  EXPECT_EQ(valid_https_url, request_helper_->error()->url);
+}
+
+TEST_F(RequestHandlerTest, ShowModalDialogRejectsNonHttpOrHttpsUrl) {
+  MockConfiguration configuration = kConfigurationValid;
+  configuration.token_error = TokenError(
+      /*code=*/"invalid_request",
+      GURL("filesystem:https://idp.example/temporary/details.html"));
+  configuration.error_dialog_action = ErrorDialogAction::kMoreDetails;
+
+  auto dialog_controller =
+      std::make_unique<TestDialogController>(configuration);
+  base::WeakPtr<TestDialogController> weak_dialog_controller =
+      dialog_controller->AsWeakPtr();
+  SetDialogController(std::move(dialog_controller));
+  EXPECT_CALL(*weak_dialog_controller, ShowModalDialog).Times(0);
+
+  RequestExpectations expectations = {
+      RequestTokenStatus::kError, FederatedRequestResult::kError,
+      /*standalone_console_message=*/std::nullopt,
+      /*selected_idp_config_url=*/std::nullopt};
+  RunTest(kDefaultRequestParameters, expectations, configuration);
+  EXPECT_TRUE(dialog_controller_state_.did_show_error_dialog);
 }
 
 }  // namespace content::webid

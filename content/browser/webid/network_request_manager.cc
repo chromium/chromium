@@ -106,7 +106,11 @@ GURL ExtractEndpoint(const GURL& provider,
   if (!endpoint || endpoint->empty()) {
     return GURL();
   }
-  return provider.Resolve(*endpoint);
+  GURL url = provider.Resolve(*endpoint);
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
+    return GURL();
+  }
+  return url;
 }
 
 GURL FindBestMatchingIconUrl(const base::ListValue& icons_value,

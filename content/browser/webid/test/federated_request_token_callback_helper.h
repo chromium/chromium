@@ -36,6 +36,7 @@ class FederatedRequestTokenCallbackHelper {
     return selected_idp_config_url_;
   }
   const std::optional<base::Value>& token() const { return token_; }
+  const blink::mojom::TokenErrorPtr& error() const { return error_; }
   bool is_auto_selected() const { return is_auto_selected_; }
 
   // Returns base::OnceClosure which quits base::RunLoop started by

@@ -277,6 +277,12 @@ class CONTENT_EXPORT RequestHandler
   friend class TestIdentityCredentialSourceImpl;
   friend class RequestService;
 
+  // If `error` is non-null, sanitizes its URL via `GetErrorUrlAndType()`. Then
+  // completes the request with the corresponding IdP error status.
+  void CompleteRequestWithNativeAppError(
+      const GURL& idp_config_url,
+      const IdentityCredentialTokenError* error);
+
   struct FetchData {
     FetchData();
     ~FetchData();

@@ -220,4 +220,47 @@ TEST_F(EmailVerifierNetworkRequestManagerTest, FetchWellKnownParsesBranding) {
   }
 }
 
+TEST_F(EmailVerifierNetworkRequestManagerTest,
+       FetchWellKnownRejectsNonHttpOrHttpsEndpoints) {
+  constexpr char kWellKnownUrl[] =
+      "https://idp.example/.well-known/email-verification";
+  struct {
+    const char* name;
+    const char* body;
+    ParseStatus expected_status;
+    const char* expected_jwks_uri;
+  } kCases[] = {
+      {"filesystem issuance_endpoint",
+       R"({"issuance_endpoint": "filesystem:https://idp.example/temporary/token"})",
+       ParseStatus::kInvalidResponseError, ""},
+      {"blob issuance_endpoint",
+       R"({"issuance_endpoint": "blob:https://idp.example/1234-5678"})",
+       ParseStatus::kInvalidResponseError, ""},
+      {"filesystem jwks_uri",
+       R"({"issuance_endpoint": "https://idp.example/token",
+           "jwks_uri": "filesystem:https://idp.example/temporary/jwks"})",
+       ParseStatus::kSuccess, ""},
+      {"blob jwks_uri",
+       R"({"issuance_endpoint": "https://idp.example/token",
+           "jwks_uri": "blob:https://idp.example/1234-5678"})",
+       ParseStatus::kSuccess, ""},
+  };
+
+  for (const auto& test : kCases) {
+    SCOPED_TRACE(test.name);
+    auto head = network::CreateURLResponseHead(net::HTTP_OK);
+    head->headers->SetHeader("Content-Type", "application/json");
+    test_url_loader_factory_.AddResponse(
+        GURL(kWellKnownUrl), std::move(head), test.body,
+        network::URLLoaderCompletionStatus(net::OK));
+
+    base::test::TestFuture<FetchStatus,
+                           EmailVerifierNetworkRequestManager::WellKnown>
+        future;
+    manager_->FetchWellKnown(GURL("https://idp.example"), future.GetCallback());
+    EXPECT_EQ(test.expected_status, future.Get<0>().parse_status);
+    EXPECT_EQ(GURL(test.expected_jwks_uri), future.Get<1>().jwks_uri);
+  }
+}
+
 }  // namespace content::webid

@@ -44,7 +44,7 @@ std::pair<GURL, std::optional<ErrorUrlType>> GetErrorUrlAndType(
   }
 
   GURL error_url = idp_url.Resolve(*url);
-  if (!error_url.is_valid()) {
+  if (!error_url.is_valid() || !error_url.SchemeIsHTTPOrHTTPS()) {
     return std::make_pair(GURL(), std::nullopt);
   }
 

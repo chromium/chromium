@@ -2693,6 +2693,80 @@ TEST_F(IdpNetworkRequestManagerTest, IdAssertionRequestErrorWithLocalHostUrl) {
   }
 }
 
+TEST_F(IdpNetworkRequestManagerTest,
+       IdAssertionRequestErrorWithNonHttpOrHttpsUrl) {
+  constexpr const char* kNonHttpUrls[] = {
+      "filesystem:https://idp.test/temporary/details.html",
+      "filesystem:https://cross-origin.idp.test/temporary/details.html",
+      "blob:https://idp.test/1234-5678",
+      "blob:https://cross-origin.idp.test/1234-5678",
+      "data:text/html,details",
+      "javascript:void(0)",
+      "file:///tmp/details.html",
+      "about:blank",
+  };
+
+  for (const char* non_http_url : kNonHttpUrls) {
+    SCOPED_TRACE(non_http_url);
+    std::string response = base::StringPrintf(
+        R"({
+          "error": {
+            "error": "invalid_request",
+            "url": "%s"
+          }
+        })",
+        non_http_url);
+    auto [fetch_status, token_result] = SendTokenRequestAndWaitForResponse(
+        "account", "request", net::HTTP_OK, "application/json",
+        response.c_str());
+
+    ASSERT_TRUE(token_result.error);
+    EXPECT_EQ("invalid_request", token_result.error->code);
+    EXPECT_EQ(GURL(), token_result.error->url);
+    EXPECT_EQ(TokenResponseType::
+                  kTokenNotReceivedAndErrorReceivedAndContinueOnNotReceived,
+              token_response_type());
+    ASSERT_TRUE(error_dialog_type());
+    EXPECT_EQ(ErrorDialogType::kInvalidRequestWithoutUrl, *error_dialog_type());
+    EXPECT_FALSE(error_url_type());
+  }
+}
+
+TEST_F(IdpNetworkRequestManagerTest,
+       FetchConfigRejectsNonHttpOrHttpsEndpoints) {
+  GURL config_url(kTestConfigUrl);
+  AddResponse(config_url, net::HTTP_OK, "application/json", R"({
+    "accounts_endpoint": "filesystem:https://idp.test/temporary/accounts",
+    "id_assertion_endpoint": "blob:https://idp.test/1234-5678",
+    "metrics_endpoint": "data:text/plain,metrics",
+    "login_url": "filesystem:https://idp.test/temporary/login.html"
+  })");
+
+  base::RunLoop run_loop;
+  FetchStatus parsed_fetch_status;
+  Endpoints parsed_endpoints;
+  IdentityProviderMetadata parsed_idp_metadata;
+  auto callback = base::BindLambdaForTesting(
+      [&](FetchStatus fetch_status, Endpoints endpoints,
+          IdentityProviderMetadata idp_metadata) {
+        parsed_fetch_status = fetch_status;
+        parsed_endpoints = std::move(endpoints);
+        parsed_idp_metadata = std::move(idp_metadata);
+        run_loop.Quit();
+      });
+
+  std::unique_ptr<IdpNetworkRequestManager> manager = CreateTestManager();
+  manager->FetchConfig(config_url, kTestBrandIconIdealSize,
+                       kTestBrandIconMinimumSize, std::move(callback));
+  run_loop.Run();
+
+  EXPECT_EQ(ParseStatus::kSuccess, parsed_fetch_status.parse_status);
+  EXPECT_EQ(GURL(), parsed_endpoints.accounts);
+  EXPECT_EQ(GURL(), parsed_endpoints.token);
+  EXPECT_EQ(GURL(), parsed_endpoints.metrics);
+  EXPECT_EQ(GURL(), parsed_idp_metadata.idp_login_url);
+}
+
 TEST_F(IdpNetworkRequestManagerTest, IdAssertionResponse200NonParsable) {
   FetchStatus fetch_status;
   TokenResult token_result;

@@ -51,6 +51,7 @@ import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerItemDec
 import org.chromium.chrome.browser.webid.DigitalAssetLinksVerifier;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.embedder_support.util.Origin;
+import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.content.webid.IdentityRequestDialogDismissReason;
 import org.chromium.content.webid.IdentityRequestDialogLinkType;
 import org.chromium.content_public.browser.ContentFeatureMap;
@@ -384,6 +385,11 @@ public class AccountSelectionCoordinator
 
     @Override
     public @Nullable WebContents showModalDialog(GURL url) {
+        // Content only passes valid HTTP(S) URLs, so this check is preventative, as in desktop's
+        // `FedCmModalDialogView::ShowPopupWindow()`.
+        if (GURL.isEmptyOrInvalid(url) || !UrlUtilities.isHttpOrHttps(url)) {
+            return null;
+        }
         if (ContentFeatureMap.isEnabled(ContentFeatures.FED_CM_NATIVE_ID_PS)) {
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.addCategory(Intent.CATEGORY_BROWSABLE);

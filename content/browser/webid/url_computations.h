@@ -35,10 +35,11 @@ std::string ComputeUrlEncodedTokenPostData(
 // Resolves an IdP-supplied error URL against `idp_url` and classifies it
 // relative to `idp_url`'s origin. `url` may be null, empty, or relative.
 //
-// Returns an empty GURL when the error URL is absent, unparsable, or
-// cross-site with respect to the IdP: cross-site error URLs are deliberately
-// dropped so that they are never surfaced to the relying party. The returned
-// type is std::nullopt when there was no usable error URL to classify.
+// Returns an empty `GURL` when the error URL is absent, unparsable,
+// non-HTTP(S), or cross-site with respect to the IdP: non-HTTP(S) and
+// cross-site error URLs are deliberately dropped so that they are never
+// surfaced to the relying party. The returned type is `std::nullopt` when there
+// was no usable error URL to classify.
 //
 // This must be applied to every IdP-supplied error URL regardless of whether it
 // arrived over HTTP or from a native identity provider application.

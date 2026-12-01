@@ -48,6 +48,9 @@ struct FetchStatus {
   bool from_accounts_push = false;
 };
 
+// Extracts and resolves an HTTP(S) endpoint URL for `key` from `response`
+// against `provider`. Returns an empty `GURL` if absent, invalid, or not
+// HTTP(S).
 GURL ExtractEndpoint(const GURL& provider,
                      const base::DictValue& response,
                      const char* key);

@@ -339,6 +339,25 @@ public class AccountSelectionCoordinatorTest {
         histogramWatcher.assertExpected();
     }
 
+    /**
+     * Tests that `showModalDialog()` doesn't open empty, invalid, or non-HTTP(S) URLs. Content only
+     * passes valid HTTP(S) URLs, so this is a preventative check.
+     */
+    @Test
+    @DisableFeatures(ContentFeatures.FED_CM_NATIVE_ID_PS)
+    public void testShowModalDialogIgnoresUrlsThatAreNotValidHttpOrHttps() {
+        assertNull(
+                mCoordinator.showModalDialog(
+                        new GURL("filesystem:https://idp.example/temporary/details.html")));
+        assertNull(mCoordinator.showModalDialog(new GURL("blob:https://idp.example/1234-5678")));
+        assertNull(mCoordinator.showModalDialog(JUnitTestGURLs.CHROME_ABOUT));
+        assertNull(mCoordinator.showModalDialog(GURL.emptyGURL()));
+        assertNull(mCoordinator.showModalDialog(JUnitTestGURLs.INVALID_URL));
+
+        assertNull(shadowOf(mActivity).getNextStartedActivity());
+        verify(mWindowAndroid, never()).addActivityStateObserver(any());
+    }
+
     @Test
     @DisableFeatures({
         ContentFeatures.FED_CM_NATIVE_ID_PS,

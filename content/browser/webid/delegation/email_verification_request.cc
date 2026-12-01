@@ -508,7 +508,7 @@ void EmailVerificationRequest::OnWebIdentityWellKnownFetched(
     return;
   }
 
-  if (!issuer.IsSameOriginWith(well_known.accounts)) {
+  if (!IsEndpointSameOrigin(issuer.GetURL(), well_known.accounts)) {
     accounts->data = base::unexpected(
         EmailVerificationRequestResult::kWellKnownAccountsEndpointCrossOrigin);
     barrier.Run();
@@ -563,7 +563,8 @@ void EmailVerificationRequest::OnAccountStatusFetched(
     return;
   }
 
-  if (!issuer_origin.IsSameOriginWith(well_known->data->issuance_endpoint)) {
+  if (!IsEndpointSameOrigin(issuer_origin.GetURL(),
+                            well_known->data->issuance_endpoint)) {
     CompleteIsVerifiableRequest(
         std::move(callback), std::nullopt,
         EmailVerificationRequestResult::kWellKnownIssuanceEndpointCrossOrigin);
