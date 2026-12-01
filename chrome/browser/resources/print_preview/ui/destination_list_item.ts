@@ -55,7 +55,8 @@ export class PrintPreviewDestinationListItemElement extends CrLitElement {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('focus', this.onFocus_.bind(this));
   }
 

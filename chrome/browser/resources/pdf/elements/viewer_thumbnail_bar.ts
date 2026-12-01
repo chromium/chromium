@@ -97,7 +97,8 @@ export class ViewerThumbnailBarElement extends CrLitElement {
     // </if>
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('focus', this.onFocus_);
     this.addEventListener('keydown', this.onKeydown_);
 

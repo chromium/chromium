@@ -194,7 +194,8 @@ export class HistorySyncedDeviceManagerElement extends CrLitElement {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('synced-device-card-open-menu', this.onOpenMenu_);
     this.addEventListener('update-focus-grid', this.updateFocusGrid_);
   }

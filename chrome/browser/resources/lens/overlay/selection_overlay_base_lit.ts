@@ -312,7 +312,8 @@ export abstract class SelectionOverlayBaseLitElement extends
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('pointerdown', this.onPointerDown.bind(this));
     this.addEventListener('pointermove', this.updateCursorPosition.bind(this));
     this.eventTracker_.add(

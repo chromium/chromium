@@ -244,7 +244,8 @@ export class ModulesElement extends ModulesElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.style.setProperty('--container-gap', `${CONTAINER_GAP_WIDTH}px`);
 
     assert(SUPPORTED_MODULE_WIDTHS[0]);

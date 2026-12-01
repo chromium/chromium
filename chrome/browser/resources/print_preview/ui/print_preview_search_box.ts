@@ -10,6 +10,7 @@ import {CrSearchFieldMixinLit} from 'chrome://resources/cr_elements/cr_search_fi
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {stripDiacritics} from 'chrome://resources/js/search_highlight_utils.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './print_preview_search_box.css.js';
 import {getHtml} from './print_preview_search_box.html.js';
@@ -60,7 +61,8 @@ export class PrintPreviewSearchBoxElement extends
   accessor searchQuery: RegExp|null = null;
   private lastQuery_: string = '';
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('search-changed', e => this.onSearchChanged_(e));
   }
 

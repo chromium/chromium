@@ -8,6 +8,7 @@ import '//resources/cr_elements/cr_shared_vars.css.js';
 
 import type {CrInputElement} from '//resources/cr_elements/cr_input/cr_input.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import type {Time} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
 
 import {getCss} from './app.css.js';
@@ -76,7 +77,8 @@ export class MultistepFilterInternalsAppElement extends CrLitElement {
     this.listenerIds_ = [];
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.initializeMojo();
   }
 

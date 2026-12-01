@@ -223,7 +223,8 @@ export class NewTabFooterAppElement extends NewTabFooterAppElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     ColorChangeUpdater.forDocument().start();
   }
 

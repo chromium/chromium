@@ -261,8 +261,8 @@ export class GlicSelectionOverlayElement extends
     this.hasSelection = this.hasSelection_();
   }
 
-  override firstUpdated() {
-    super.firstUpdated();
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     GLIC_BORDER_GLOW_COLORS.forEach((color, index) => {
       this.style.setProperty(`--overlay-border-glow-color-${index + 1}`, color);
     });

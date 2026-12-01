@@ -381,9 +381,8 @@ export class NtpSearchboxElement extends NtpSearchboxElementBase implements
     }
   }
 
-  override firstUpdated() {
-    // After crbug.com/502367598, there is no super.firstUpdated() call, the new
-    // base chain does not override firstUpdated().
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     if (performance.getEntriesByName('realbox-creation-start').length > 0) {
       performance.measure('realbox-creation', 'realbox-creation-start');
     }

@@ -74,7 +74,8 @@ export class PrintPreviewAdvancedSettingsDialogElement extends
     this.$.dialog.showModal();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('keydown', e => this.onKeydown_(e));
   }
 

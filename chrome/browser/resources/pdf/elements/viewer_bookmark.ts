@@ -7,6 +7,7 @@ import 'chrome://resources/cr_elements/icons.html.js';
 
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {Bookmark} from '../bookmark_type.js';
 
@@ -89,7 +90,8 @@ export class ViewerBookmarkElement extends CrLitElement {
   accessor depth: number = 0;
   protected accessor childrenShown_: boolean = false;
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.$.item.addEventListener('keydown', e => {
       if (e.key === 'Enter') {
         this.onEnter_(e);

@@ -7,6 +7,7 @@ import './icons.html.js';
 import './viewer_zoom_button.js';
 
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {FittingType} from '../constants.js';
 
@@ -50,7 +51,8 @@ export class ViewerZoomToolbarElement extends CrLitElement {
   protected accessor keyboardNavigationActive_: boolean = false;
   private accessor visible_: boolean = false;
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('focus', this.onFocus_);
     this.addEventListener('keyup', this.onKeyUp_);
     this.addEventListener('pointerdown', this.onPointerDown_);

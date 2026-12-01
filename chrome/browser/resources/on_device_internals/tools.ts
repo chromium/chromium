@@ -170,7 +170,8 @@ class OnDeviceInternalsToolsElement extends CrLitElement {
   private sessionTemperature_: number = 0;
   private sessionTopK_: number = 1;
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.getPerformanceClass_();
     this.$.temperatureInput.inputElement.step = '0.1';
     this.$.imageInput.addEventListener(

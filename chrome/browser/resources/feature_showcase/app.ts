@@ -20,6 +20,7 @@ import type {CrViewManagerElement} from '//resources/cr_elements/cr_view_manager
 import {assert} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
@@ -104,7 +105,8 @@ export class FeatureShowcaseAppElement extends CrLitElement {
     this.matchMedia_.removeEventListener('change', this.darkModeListener_);
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     // TODO(crbug.com/500274411): Clarify if assert here is ok or it's better
     // to have more graceful handling.
     assert(

@@ -5,6 +5,7 @@
 import {assert} from 'chrome://resources/js/assert.js';
 import {isRTL} from 'chrome://resources/js/util.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {Viewport} from '../viewport.js';
 
@@ -42,7 +43,8 @@ export class ViewerPageIndicatorElement extends CrLitElement {
   private timerId_?: number;
   private viewport_: Viewport|null = null;
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     const callback = () => this.fadeIn_();
     window.addEventListener('scroll', function() {
       requestAnimationFrame(callback);

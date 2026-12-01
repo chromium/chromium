@@ -8,6 +8,7 @@ import {Authenticator} from 'chrome://chrome-signin/gaia_auth_host/authenticator
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './inline_login_app.css.js';
 import {getHtml} from './inline_login_app.html.js';
@@ -89,7 +90,8 @@ export class InlineLoginAppElement extends InlineLoginAppElementBase {
     this.addWebUiListener('close-dialog', () => this.closeDialog_());
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.authenticator_ = new Authenticator(this.$.signinFrame);
     this.addAuthenticatorListeners_();
     this.browserProxy_.initialize();

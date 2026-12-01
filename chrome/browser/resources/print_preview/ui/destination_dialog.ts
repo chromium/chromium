@@ -77,7 +77,8 @@ export class PrintPreviewDestinationDialogElement extends CrLitElement {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('keydown', (e: KeyboardEvent) => this.onKeydown_(e));
   }
 

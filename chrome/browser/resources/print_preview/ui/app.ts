@@ -149,7 +149,8 @@ export class PrintPreviewAppElement extends PrintPreviewAppElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     FocusOutlineManager.forDocument(document);
 
     // <if expr="is_macosx">

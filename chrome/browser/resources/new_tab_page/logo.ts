@@ -128,7 +128,8 @@ export class LogoElement extends LogoElementBase {
     this.imageDoodleTabIndex_ = this.computeImageDoodleTabIndex_();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     performance.measure('logo-creation', 'logo-creation-start');
   }
 

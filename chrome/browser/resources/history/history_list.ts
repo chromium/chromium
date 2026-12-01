@@ -207,7 +207,8 @@ export class HistoryListElement extends HistoryListElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.setAttribute('role', 'application');
     this.setAttribute('aria-roledescription', this.i18n('ariaRoleDescription'));
 

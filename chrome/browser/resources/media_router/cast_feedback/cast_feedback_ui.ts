@@ -143,7 +143,8 @@ export class CastFeedbackUiElement extends CrLitElement {
     this.sufficientFeedback_ = this.computeSufficientFeedback_();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.shadowRoot.querySelector('#send-logs a')!.addEventListener(
         'click', event => {
           event.preventDefault();

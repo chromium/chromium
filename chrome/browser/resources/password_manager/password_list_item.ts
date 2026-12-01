@@ -90,7 +90,8 @@ export class PasswordListItemElement extends PasswordListItemElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('click', this.onRowClick_);
   }
 

@@ -244,7 +244,8 @@ export class SettingsSectionElement extends SettingsSectionElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     chrome.metricsPrivate.recordBoolean(
         'PasswordManager.OpenedAsShortcut',
         window.matchMedia('(display-mode: standalone)').matches);

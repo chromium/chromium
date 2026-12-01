@@ -109,7 +109,8 @@ export class PrintPreviewMarginControlElement extends
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('input-change', e => this.onInputChange_(e));
   }
 
