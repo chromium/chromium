@@ -715,9 +715,11 @@ TEST_F(PopupRowViewTest, AutofillAiSourceAttributionLinkFocusNavigation) {
   suggestion.payload = Suggestion::AutofillAiPayload(
       EntityInstance::EntityId("test-guid"),
       {Suggestion::PersonalContextSourceCitation(
+           Suggestion::PersonalContextSourceCitation::SourceType::kGmail,
            GURL("https://mail.google.com/1"), gfx::Range(39, 42),
            u"Gmail source 1"),
        Suggestion::PersonalContextSourceCitation(
+           Suggestion::PersonalContextSourceCitation::SourceType::kGmail,
            GURL("https://mail.google.com/2"), gfx::Range(43, 46),
            u"Gmail source 2")});
 

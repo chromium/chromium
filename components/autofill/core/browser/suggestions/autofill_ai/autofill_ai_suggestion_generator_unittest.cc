@@ -721,6 +721,7 @@ TEST_F(AutofillAiSuggestionGeneratorTest,
                             Suggestion::AutofillAiPayload(
                                 passport_personal_context.guid(),
                                 {Suggestion::PersonalContextSourceCitation(
+                                    Source::Type::kPhotos,
                                     GURL("https://photos.example.com"),
                                     gfx::Range(40, 43), u"Photos source 1")})),
                         HasAcceptability(Suggestion::Acceptability::
@@ -770,6 +771,7 @@ TEST_F(AutofillAiSuggestionGeneratorTest,
                         Suggestion::AutofillAiPayload(
                             passport_personal_context.guid(),
                             {Suggestion::PersonalContextSourceCitation(
+                                Source::Type::kGmail,
                                 GURL("https://mail.example.com"),
                                 gfx::Range(39, 42), u"Gmail source 1")})),
                     EqualsSuggestion(SuggestionType::kSeparator),
@@ -818,9 +820,11 @@ TEST_F(
                           Suggestion::AutofillAiPayload(
                               passport_personal_context.guid(),
                               {Suggestion::PersonalContextSourceCitation(
+                                   Source::Type::kGmail,
                                    GURL("https://mail.example.com"),
                                    gfx::Range(39, 42), u"Gmail source 1"),
                                Suggestion::PersonalContextSourceCitation(
+                                   Source::Type::kPhotos,
                                    GURL("https://photos.example.com"),
                                    gfx::Range(52, 55), u"Photos source 1")})),
                       HasSourceAttributionVoiceOver(
@@ -869,9 +873,11 @@ TEST_F(AutofillAiSuggestionGeneratorTest,
                         Suggestion::AutofillAiPayload(
                             passport_personal_context.guid(),
                             {Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/1"),
                                  gfx::Range(39, 42), u"Gmail source 1"),
                              Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/2"),
                                  gfx::Range(43, 46), u"Gmail source 2")})),
                     EqualsSuggestion(SuggestionType::kSeparator),
@@ -945,18 +951,23 @@ TEST_F(
                             Suggestion::AutofillAiPayload(
                                 passport_personal_context.guid(),
                                 {Suggestion::PersonalContextSourceCitation(
+                                     Source::Type::kGmail,
                                      GURL("https://mail.example.com/newest"),
                                      gfx::Range(39, 42), u"Gmail source 1"),
                                  Suggestion::PersonalContextSourceCitation(
+                                     Source::Type::kGmail,
                                      GURL("https://mail.example.com/second"),
                                      gfx::Range(43, 46), u"Gmail source 2"),
                                  Suggestion::PersonalContextSourceCitation(
+                                     Source::Type::kGmail,
                                      GURL("https://mail.example.com/third"),
                                      gfx::Range(47, 50), u"Gmail source 3"),
                                  Suggestion::PersonalContextSourceCitation(
+                                     Source::Type::kPhotos,
                                      GURL("https://photos.example.com/newest"),
                                      gfx::Range(60, 63), u"Photos source 1"),
                                  Suggestion::PersonalContextSourceCitation(
+                                     Source::Type::kPhotos,
                                      GURL("https://photos.example.com/second"),
                                      gfx::Range(64, 67), u"Photos source 2")})),
                         // The "+ N other sources" suffix is kept in the
@@ -1029,18 +1040,23 @@ TEST_F(
                         Suggestion::AutofillAiPayload(
                             passport_personal_context.guid(),
                             {Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/1"),
                                  gfx::Range(39, 42), u"Gmail source 1"),
                              Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/2"),
                                  gfx::Range(43, 46), u"Gmail source 2"),
                              Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/3"),
                                  gfx::Range(47, 50), u"Gmail source 3"),
                              Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/4"),
                                  gfx::Range(51, 54), u"Gmail source 4"),
                              Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/5"),
                                  gfx::Range(55, 58), u"Gmail source 5")})),
                     EqualsSuggestion(SuggestionType::kSeparator),
@@ -1104,18 +1120,23 @@ TEST_F(
                         Suggestion::AutofillAiPayload(
                             passport_personal_context.guid(),
                             {Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/1"),
                                  gfx::Range(39, 42), u"Gmail source 1"),
                              Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/2"),
                                  gfx::Range(43, 46), u"Gmail source 2"),
                              Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/3"),
                                  gfx::Range(47, 50), u"Gmail source 3"),
                              Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/4"),
                                  gfx::Range(51, 54), u"Gmail source 4"),
                              Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/5"),
                                  gfx::Range(55, 58), u"Gmail source 5")})),
                     EqualsSuggestion(SuggestionType::kSeparator),
@@ -1171,12 +1192,15 @@ TEST_F(AutofillAiSuggestionGeneratorTest,
                         Suggestion::AutofillAiPayload(
                             passport_personal_context.guid(),
                             {Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/day3"),
                                  gfx::Range(39, 42), u"Gmail source 1"),
                              Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/day2"),
                                  gfx::Range(43, 46), u"Gmail source 2"),
                              Suggestion::PersonalContextSourceCitation(
+                                 Source::Type::kGmail,
                                  GURL("https://mail.example.com/day1"),
                                  gfx::Range(47, 50), u"Gmail source 3")})),
                     EqualsSuggestion(SuggestionType::kSeparator),
@@ -1221,6 +1245,7 @@ TEST_F(AutofillAiSuggestionGeneratorTest,
                         Suggestion::AutofillAiPayload(
                             passport_personal_context.guid(),
                             {Suggestion::PersonalContextSourceCitation(
+                                Source::Type::kPhotos,
                                 GURL("https://photos.example.com"),
                                 gfx::Range(40, 43), u"Photos source 1")})),
                     EqualsSuggestion(SuggestionType::kSeparator),

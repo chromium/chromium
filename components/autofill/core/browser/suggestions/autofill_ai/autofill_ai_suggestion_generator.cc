@@ -656,7 +656,7 @@ std::optional<AttributionData> BuildAttributionData(
           IDS_AUTOFILL_AI_SOURCE_ATTRIBUTION_LINK_A11Y_LABEL, app_name,
           base::NumberToString16(i + 1));
       base::StrAppend(&a11y_sources_text, {u", ", accessible_name});
-      citations.emplace_back(urls[i],
+      citations.emplace_back(app_type, urls[i],
                              gfx::Range(base_offset + badge_range.start(),
                                         base_offset + badge_range.end()),
                              std::move(accessible_name));

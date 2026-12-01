@@ -20,6 +20,7 @@
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
@@ -407,8 +408,10 @@ std::unique_ptr<PopupRowContentView> CreateFooterPopupRowContentView(
   return view;
 }
 
-void OnCitationClicked(base::WeakPtr<AutofillPopupController> controller,
-                       const GURL& url) {
+void OnCitationClicked(
+    base::WeakPtr<AutofillPopupController> controller,
+    const GURL& url,
+    Suggestion::PersonalContextSourceCitation::SourceType source_type) {
   if (!controller || !url.is_valid()) {
     return;
   }
@@ -420,6 +423,8 @@ void OnCitationClicked(base::WeakPtr<AutofillPopupController> controller,
         /*is_renderer_initiated=*/false);
     params.user_gesture = true;
     web_contents->OpenURL(params, /*navigation_handle_callback=*/{});
+    base::UmaHistogramEnumeration("Autofill.Ai.SourceAttribution.SourceClicked",
+                                  source_type);
   }
 }
 
@@ -523,8 +528,9 @@ std::vector<StyledRange> CreateStyleCitationBadges(
                        gfx::Range(last_end, citation.range.start())),
                    &CreateStyledRange);
       views::StyledLabel::RangeStyleInfo style_info =
-          views::StyledLabel::RangeStyleInfo::CreateForLink(base::BindRepeating(
-              &OnCitationClicked, controller, citation.url));
+          views::StyledLabel::RangeStyleInfo::CreateForLink(
+              base::BindRepeating(&OnCitationClicked, controller, citation.url,
+                                  citation.source_type));
       style_info.accessible_name = citation.accessible_name;
       citation_ranges.emplace_back(citation.range, std::move(style_info));
       last_end = citation.range.end();

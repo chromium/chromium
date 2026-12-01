@@ -96,8 +96,12 @@ struct Suggestion {
   // Citation linking a substring range of a suggestion's main text to a source
   // URL.
   struct PersonalContextSourceCitation final {
+    using SourceType =
+        EntityInstance::PersonalContextRecordTypePayload::Source::Type;
+
     PersonalContextSourceCitation();
-    PersonalContextSourceCitation(GURL url,
+    PersonalContextSourceCitation(SourceType source_type,
+                                  GURL url,
                                   gfx::Range range,
                                   std::u16string accessible_name);
     PersonalContextSourceCitation(const PersonalContextSourceCitation&);
@@ -110,6 +114,8 @@ struct Suggestion {
     friend bool operator==(const PersonalContextSourceCitation&,
                            const PersonalContextSourceCitation&) = default;
 
+    // Product source (e.g., Gmail or Google Photos) of the citation.
+    SourceType source_type = SourceType::kGmail;
     // Destination URL to navigate to when the citation link is clicked.
     GURL url;
     // Character range in `Suggestion::main_text.value` corresponding to the

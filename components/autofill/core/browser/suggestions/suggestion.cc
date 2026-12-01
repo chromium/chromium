@@ -279,10 +279,12 @@ Suggestion::PersonalContextSourceCitation::PersonalContextSourceCitation() =
     default;
 
 Suggestion::PersonalContextSourceCitation::PersonalContextSourceCitation(
+    SourceType source_type,
     GURL url,
     gfx::Range range,
     std::u16string accessible_name)
-    : url(std::move(url)),
+    : source_type(source_type),
+      url(std::move(url)),
       range(range),
       accessible_name(std::move(accessible_name)) {}
 

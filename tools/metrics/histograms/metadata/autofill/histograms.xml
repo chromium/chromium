@@ -2570,6 +2570,17 @@ Called by update_autofill_enums.py. This is a manual comment.-->
   <token key="EntityTypeName" variants="Autofill.Ai.EntityType"/>
 </histogram>
 
+<histogram name="Autofill.Ai.SourceAttribution.SourceClicked"
+    enum="AutofillAiSourceType" expires_after="2027-06-01">
+  <owner>vizcay@google.com</owner>
+  <owner>chrome-autofill-alerts@google.com</owner>
+  <summary>
+    Recorded when a user activates a source attribution citation link in the
+    Autofill AI suggestion submenu on Desktop, opening the source URL in a new
+    tab.
+  </summary>
+</histogram>
+
 <histogram name="Autofill.Ai.SpiiVerification.Decision"
     enum="AutofillAiVerificationDecision" expires_after="2027-04-01">
   <owner>friedrichh@chromium.org</owner>

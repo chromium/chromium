@@ -8,8 +8,10 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
 #include "base/test/icu_test_util.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/autofill/mock_autofill_popup_controller.h"
 #include "chrome/browser/ui/views/autofill/payments/bnpl_issuer_linked_pill.h"
@@ -18,15 +20,24 @@
 #include "chrome/browser/ui/views/autofill/popup/popup_row_content_view.h"
 #include "chrome/browser/ui/views/autofill/popup/popup_row_view.h"
 #include "chrome/browser/ui/views/autofill/popup/popup_row_with_button_view.h"
+#include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/strings/grit/components_strings.h"
+#include "content/public/browser/page_navigator.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
+#include "content/public/test/test_renderer_host.h"
+#include "content/public/test/web_contents_tester.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/compositor/layer.h"
+#include "ui/events/event.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/range/range.h"
 #include "ui/gfx/text_constants.h"
@@ -40,6 +51,7 @@
 #include "ui/views/widget/widget_utils.h"
 #include "url/gurl.h"
 
+using ::testing::ElementsAre;
 using ::testing::IsNull;
 using ::testing::NotNull;
 using ::testing::Return;
@@ -307,6 +319,7 @@ TEST_F(PopupRowFactoryUtilsTest, AutofillAiSourceAttributionRowView) {
   suggestion.payload = Suggestion::AutofillAiPayload(
       EntityInstance::EntityId("test-guid"),
       {Suggestion::PersonalContextSourceCitation(
+          Suggestion::PersonalContextSourceCitation::SourceType::kPhotos,
           GURL("https://photos.google.com/test"), gfx::Range(40, 43),
           u"Photos source 1")});
   ShowSuggestion(suggestion);
@@ -335,15 +348,19 @@ TEST_F(PopupRowFactoryUtilsTest,
   suggestion.payload = Suggestion::AutofillAiPayload(
       EntityInstance::EntityId("test-guid"),
       {Suggestion::PersonalContextSourceCitation(
+           Suggestion::PersonalContextSourceCitation::SourceType::kPhotos,
            GURL("https://photos.google.com/test"), gfx::Range(100, 150),
            u"Photos source 1"),
        Suggestion::PersonalContextSourceCitation(
+           Suggestion::PersonalContextSourceCitation::SourceType::kPhotos,
            GURL("https://photos.google.com/test2"), gfx::Range::InvalidRange(),
            u"Photos source 2"),
        Suggestion::PersonalContextSourceCitation(
+           Suggestion::PersonalContextSourceCitation::SourceType::kPhotos,
            GURL("https://photos.google.com/test3"), gfx::Range(5, 5),
            u"Photos source 3"),
        Suggestion::PersonalContextSourceCitation(
+           Suggestion::PersonalContextSourceCitation::SourceType::kPhotos,
            GURL("https://photos.google.com/test4"), gfx::Range(43, 40),
            u"Photos source 4")});
   ShowSuggestion(suggestion);
@@ -366,6 +383,7 @@ TEST_F(PopupRowFactoryUtilsTest, AutofillAiSourceAttributionRowView_RtlLayout) {
   suggestion.payload = Suggestion::AutofillAiPayload(
       EntityInstance::EntityId("test-guid"),
       {Suggestion::PersonalContextSourceCitation(
+          Suggestion::PersonalContextSourceCitation::SourceType::kPhotos,
           GURL("https://photos.google.com/test"), gfx::Range(40, 43),
           u"Photos source 1")});
   ShowSuggestion(suggestion);
@@ -403,6 +421,7 @@ TEST_F(PopupRowFactoryUtilsTest,
   suggestion.payload = Suggestion::AutofillAiPayload(
       EntityInstance::EntityId("test-guid"),
       {Suggestion::PersonalContextSourceCitation(
+          Suggestion::PersonalContextSourceCitation::SourceType::kPhotos,
           GURL("https://photos.google.com/test"), gfx::Range(29, 32),
           u"Photos source 1")});
   ShowSuggestion(suggestion);
@@ -442,6 +461,7 @@ TEST_F(
   suggestion.payload = Suggestion::AutofillAiPayload(
       EntityInstance::EntityId("test-guid"),
       {Suggestion::PersonalContextSourceCitation(
+          Suggestion::PersonalContextSourceCitation::SourceType::kPhotos,
           GURL("https://photos.google.com/test"), gfx::Range(40, 43),
           u"Photos source 1")});
   ShowSuggestion(suggestion);
@@ -500,12 +520,15 @@ TEST_F(PopupRowFactoryUtilsTest,
   suggestion.payload = Suggestion::AutofillAiPayload(
       EntityInstance::EntityId("test-guid"),
       {Suggestion::PersonalContextSourceCitation(
+           Suggestion::PersonalContextSourceCitation::SourceType::kGmail,
            GURL("https://mail.google.com/1"), gfx::Range(39, 42),
            u"Gmail source 1"),
        Suggestion::PersonalContextSourceCitation(
+           Suggestion::PersonalContextSourceCitation::SourceType::kGmail,
            GURL("https://mail.google.com/2"), gfx::Range(43, 46),
            u"Gmail source 2"),
        Suggestion::PersonalContextSourceCitation(
+           Suggestion::PersonalContextSourceCitation::SourceType::kPhotos,
            GURL("https://photos.google.com/1"), gfx::Range(56, 59),
            u"Photos source 1")});
   ShowSuggestion(suggestion);
@@ -539,12 +562,14 @@ TEST_F(PopupRowFactoryUtilsTest,
 
 TEST_F(PopupRowFactoryUtilsTest,
        AutofillAiSourceAttributionRowView_ClickLinkHandlesNullWebContents) {
+  base::HistogramTester histogram_tester;
   Suggestion suggestion(u"From Gemini and connected apps · Photos\u00A0[1]",
                         SuggestionType::kAutofillAiSourceAttribution);
   suggestion.icon = Suggestion::Icon::kSpark;
   suggestion.payload = Suggestion::AutofillAiPayload(
       EntityInstance::EntityId("test-guid"),
       {Suggestion::PersonalContextSourceCitation(
+          Suggestion::PersonalContextSourceCitation::SourceType::kPhotos,
           GURL("https://photos.google.com/test"), gfx::Range(40, 43),
           u"Photos source 1")});
   ShowSuggestion(suggestion);
@@ -556,6 +581,81 @@ TEST_F(PopupRowFactoryUtilsTest,
 
   EXPECT_CALL(controller(), GetWebContents()).WillRepeatedly(Return(nullptr));
   styled_label->ClickFirstLinkForTesting();
+  histogram_tester.ExpectTotalCount(
+      "Autofill.Ai.SourceAttribution.SourceClicked", 0);
+}
+
+TEST_F(PopupRowFactoryUtilsTest,
+       AutofillAiSourceAttributionRowView_ClickLinkRecordsMetricsAndOpensUrl) {
+  class CapturingWebContentsDelegate : public content::WebContentsDelegate {
+   public:
+    content::WebContents* OpenURLFromTab(
+        content::WebContents* source,
+        const content::OpenURLParams& params,
+        base::OnceCallback<void(content::NavigationHandle&)>
+            navigation_handle_callback) override {
+      opened_urls.push_back(params.url);
+      return source;
+    }
+    std::vector<GURL> opened_urls;
+  };
+
+  using SourceType = Suggestion::PersonalContextSourceCitation::SourceType;
+  base::HistogramTester histogram_tester;
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  TestingProfile profile;
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile,
+                                                        /*instance=*/nullptr);
+  CapturingWebContentsDelegate web_contents_delegate;
+  web_contents->SetDelegate(&web_contents_delegate);
+
+  Suggestion suggestion(
+      u"From Gemini and connected apps · Gmail\u00A0[1] · Photos\u00A0[1]",
+      SuggestionType::kAutofillAiSourceAttribution);
+  suggestion.icon = Suggestion::Icon::kSpark;
+  suggestion.payload = Suggestion::AutofillAiPayload(
+      EntityInstance::EntityId("test-guid"),
+      {Suggestion::PersonalContextSourceCitation(
+           SourceType::kGmail, GURL("https://mail.google.com/1"),
+           gfx::Range(39, 42), u"Gmail source 1"),
+       Suggestion::PersonalContextSourceCitation(
+           SourceType::kPhotos, GURL("https://photos.google.com/1"),
+           gfx::Range(52, 55), u"Photos source 1")});
+  ShowSuggestion(suggestion);
+
+  views::StyledLabel* styled_label =
+      FindStyledLabel(&row_view().GetContentView());
+  ASSERT_THAT(styled_label, NotNull());
+  styled_label->SizeToFit(1000);
+
+  std::vector<views::Link*> link_views;
+  for (views::View* child : styled_label->children()) {
+    if (auto* link = AsViewClass<views::Link>(child)) {
+      link_views.push_back(link);
+    }
+  }
+  ASSERT_EQ(link_views.size(), 2u);
+
+  EXPECT_CALL(controller(), GetWebContents())
+      .WillRepeatedly(Return(web_contents.get()));
+
+  const ui::KeyEvent space_event(ui::EventType::kKeyPressed, ui::VKEY_SPACE,
+                                 ui::EF_NONE);
+  EXPECT_TRUE(link_views[0]->OnKeyPressed(space_event));
+  histogram_tester.ExpectBucketCount(
+      "Autofill.Ai.SourceAttribution.SourceClicked", SourceType::kGmail, 1);
+  histogram_tester.ExpectBucketCount(
+      "Autofill.Ai.SourceAttribution.SourceClicked", SourceType::kPhotos, 0);
+
+  EXPECT_TRUE(link_views[1]->OnKeyPressed(space_event));
+  histogram_tester.ExpectBucketCount(
+      "Autofill.Ai.SourceAttribution.SourceClicked", SourceType::kGmail, 1);
+  histogram_tester.ExpectBucketCount(
+      "Autofill.Ai.SourceAttribution.SourceClicked", SourceType::kPhotos, 1);
+  EXPECT_THAT(web_contents_delegate.opened_urls,
+              ElementsAre(GURL("https://mail.google.com/1"),
+                          GURL("https://photos.google.com/1")));
 }
 
 // Tests that Wallet Direct Offer suggestions have a multiline main text label
