@@ -45,7 +45,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.bookmarks.PowerBookmarkUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.layouts.animation.CompositorAnimationHandler;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.sync.FakeSyncServiceImpl;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
@@ -129,12 +129,11 @@ public class TabbedAppMenuTest {
 
         CompositorAnimationHandler.setTestingMode(false);
 
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     WebsitePreferenceBridge.setCategoryEnabled(
-                            ProfileManager.getLastUsedRegularProfile(),
-                            ContentSettingsType.REQUEST_DESKTOP_SITE,
-                            false);
+                            profile, ContentSettingsType.REQUEST_DESKTOP_SITE, false);
                 });
     }
 
@@ -253,12 +252,11 @@ public class TabbedAppMenuTest {
         mRenderTestRule.render(
                 getMenuItemView(R.id.request_desktop_site_id), "request_desktop_site_uncheck");
 
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         WebsitePreferenceBridge.setCategoryEnabled(
-                                ProfileManager.getLastUsedRegularProfile(),
-                                ContentSettingsType.REQUEST_DESKTOP_SITE,
-                                true));
+                                profile, ContentSettingsType.REQUEST_DESKTOP_SITE, true));
         mPage =
                 mPage.runOnUiThreadTo(tab::reload)
                         .withPossiblyAlreadyFulfilled()
