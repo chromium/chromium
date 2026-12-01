@@ -453,36 +453,39 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
       AutofillSuggestionTriggerSource trigger_source,
       const SynchronousFormCache& form_cache);
 
-  // Finds the PasswordInfo, username and password fields corresponding to the
-  // passed in `element`, which can refer to either a username or a password
-  // element. If a PasswordInfo was found, returns `true` and assigns the
-  // corresponding username, password elements and PasswordInfo into
-  // `username_element`, `password_element` and `password_info`, respectively.
-  // Note that `username_element->IsNull()` can be true if `element` is a
-  // password. Callers have the chance to restrict the usage of fallback data
-  // by setting `use_fallback_data` to false. In that case data provided via
-  // MaybeStoreFallbackData will be ignored and the function returns early.
-  bool FindPasswordInfoForElement(const blink::WebInputElement& element,
-                                  UseFallbackData use_fallback_data,
-                                  blink::WebInputElement* username_element,
-                                  blink::WebInputElement* password_element,
-                                  PasswordInfo** password_info);
+  // Finds the `PasswordInfo` key (for the map `field_id_to_password_info_`),
+  // username and password fields corresponding to the passed in `element`,
+  // which can refer to either a username or a password element. If a
+  // `PasswordInfo` was found, returns `true` and assigns the corresponding
+  // username, password elements and `field_id_to_password_info_` key into
+  // `username_element`, `password_element` and `password_info_id`,
+  // respectively. Note that `username_element->IsNull()` can be true if
+  // `element` is a password, and `FieldRendererId()` is a valid key for
+  // fallback data. Callers have the chance to restrict the usage of fallback
+  // data by setting `use_fallback_data` to false. In that case data provided
+  // via MaybeStoreFallbackData will be ignored and the function returns early.
+  bool FindPasswordInfoForElement(
+      const blink::WebInputElement& element,
+      UseFallbackData use_fallback_data,
+      blink::WebInputElement* username_element,
+      blink::WebInputElement* password_element,
+      std::optional<FieldRendererId>* password_info_id);
 
   // Returns true if at least one of the found username or password field is
   // fillable.
   bool IsUsernameOrPasswordFillable(
       const blink::WebInputElement& username_element,
       const blink::WebInputElement& password_element,
-      PasswordInfo* password_info);
+      std::optional<FieldRendererId> password_info_id);
 
-  // Finds the PasswordInfo, username and password fields corresponding to the
-  // passed in `element` and returns true if there is at least one field that
-  // can be filled by a password suggestion.
+  // Finds the `PasswordInfo` key, username and password fields corresponding to
+  // the passed in `element` and returns true if there is at least one field
+  // that can be filled by a password suggestion.
   bool HasElementsToFill(const blink::WebInputElement& trigger_element,
                          UseFallbackData use_fallback_data,
                          blink::WebInputElement* username_element,
                          blink::WebInputElement* password_element,
-                         PasswordInfo** password_info);
+                         std::optional<FieldRendererId>* password_info_id);
 
   // Cleans up the state when document is shut down, e.g. when committing a new
   // document or closing the frame.

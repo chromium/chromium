@@ -872,17 +872,20 @@ void PasswordAutofillAgent::FillPasswordSuggestion(
   }
   WebInputElement username_element;
   WebInputElement password_element;
-  PasswordInfo* password_info = nullptr;
+  std::optional<FieldRendererId> password_info_id;
   if (!HasElementsToFill(focused_element, UseFallbackData(true),
                          &username_element, &password_element,
-                         &password_info)) {
+                         &password_info_id)) {
     std::move(callback).Run(/*success=*/false);
     return;
   }
   if (focused_element.FormControlTypeForAutofill() == kInputPassword) {
     CHECK(password_element);
-    password_info->password_field_suggestion_was_accepted = true;
-    password_info->password_field_id = GetFieldRendererId(password_element);
+    if (PasswordInfo* password_info =
+            base::FindOrNull(field_id_to_password_info_, *password_info_id)) {
+      password_info->password_field_suggestion_was_accepted = true;
+      password_info->password_field_id = GetFieldRendererId(password_element);
+    }
   }
   bool success = FillUsernameAndPasswordElements(
       username_element, password_element, username, password,
@@ -1114,9 +1117,9 @@ void PasswordAutofillAgent::PreviewSuggestion(
   }
   WebInputElement username_element;
   WebInputElement password_element;
-  PasswordInfo* password_info;
+  std::optional<FieldRendererId> password_info_id;
   if (!HasElementsToFill(element, UseFallbackData(true), &username_element,
-                         &password_element, &password_info)) {
+                         &password_element, &password_info_id)) {
     return;
   }
   PreviewUsernameAndPasswordElements(username_element, password_element,
@@ -1209,12 +1212,12 @@ PasswordAutofillAgent::CreateSuggestionRequest(
   // TODO(crbug.com/408843433): Don't find this data again. Pass it from caller.
   WebInputElement username_element;
   WebInputElement password_element;
-  PasswordInfo* password_info = nullptr;
+  std::optional<FieldRendererId> password_info_id;
 
   // If false, neither info nor fields were found. Continue for fallback data.
   FindPasswordInfoForElement(user_input, UseFallbackData(false),
                              &username_element, &password_element,
-                             &password_info);
+                             &password_info_id);
 
   gfx::Rect bounds = user_input.BoundsInWidget();
   if (content::RenderFrame* render_frame = unsafe_render_frame()) {
@@ -1238,10 +1241,11 @@ bool PasswordAutofillAgent::FindPasswordInfoForElement(
     UseFallbackData use_fallback_data,
     WebInputElement* username_element,
     WebInputElement* password_element,
-    PasswordInfo** password_info) {
-  DCHECK(username_element && password_element && password_info);
+    std::optional<FieldRendererId>* password_info_id) {
+  DCHECK(username_element && password_element && password_info_id);
   username_element->Reset();
   password_element->Reset();
+  password_info_id->reset();
   const WebDocument doc = GetDocument();
   if (!element || !doc) {
     return false;
@@ -1286,11 +1290,10 @@ bool PasswordAutofillAgent::FindPasswordInfoForElement(
       // FindUsernameElementPrecedingPasswordElement() queries focusability,
       // which updates layout and may run script that mutates
       // `field_id_to_password_info_`.
-      auto iter = field_id_to_password_info_.find(*password_info_key);
-      if (iter == field_id_to_password_info_.end()) {
+      if (!field_id_to_password_info_.contains(*password_info_key)) {
         return false;
       }
-      *password_info = &iter->second;
+      *password_info_id = password_info_key;
       return true;
     }
   }
@@ -1298,15 +1301,16 @@ bool PasswordAutofillAgent::FindPasswordInfoForElement(
   if (username_element == nullptr || username_element->IsNull()) {
     return false;
   }
-  auto iter =
-      field_id_to_password_info_.find(GetFieldRendererId(*username_element));
-  if (iter == field_id_to_password_info_.end()) {
+  const FieldRendererId username_id = GetFieldRendererId(*username_element);
+  const PasswordInfo* password_info =
+      base::FindOrNull(field_id_to_password_info_, username_id);
+  if (!password_info) {
     return false;
   }
-  *password_info = &iter->second;
+  *password_info_id = username_id;
   if (password_element->IsNull()) {
     if (WebInputElement password_input =
-            GetFormControlByRendererId(doc, (*password_info)->password_field_id)
+            GetFormControlByRendererId(doc, password_info->password_field_id)
                 .DynamicTo<WebInputElement>()) {
       *password_element = password_input;
     }
@@ -1317,7 +1321,7 @@ bool PasswordAutofillAgent::FindPasswordInfoForElement(
 bool PasswordAutofillAgent::IsUsernameOrPasswordFillable(
     const WebInputElement& username_element,
     const WebInputElement& password_element,
-    PasswordInfo* password_info) {
+    std::optional<FieldRendererId> password_info_id) {
   if (username_element && IsElementEditable(username_element) &&
       !password_element) {
     return true;
@@ -1328,9 +1332,12 @@ bool PasswordAutofillAgent::IsUsernameOrPasswordFillable(
   // Password field might be disabled before entering valid username.
   // For such cases, check that the password field is under <form> tag.
   // Otherwise, username and password element might not be related.
+  const PasswordInfo* password_info =
+      password_info_id
+          ? base::FindOrNull(field_id_to_password_info_, *password_info_id)
+          : nullptr;
   return username_element && IsElementEditable(username_element) &&
-         (password_info != nullptr &&
-          !password_info->fill_data.form_renderer_id.is_null());
+         password_info && !password_info->fill_data.form_renderer_id.is_null();
 }
 
 bool PasswordAutofillAgent::HasElementsToFill(
@@ -1338,14 +1345,14 @@ bool PasswordAutofillAgent::HasElementsToFill(
     UseFallbackData use_fallback_data,
     WebInputElement* username_element,
     WebInputElement* password_element,
-    PasswordInfo** password_info) {
+    std::optional<FieldRendererId>* password_info_id) {
   if (!FindPasswordInfoForElement(trigger_element, use_fallback_data,
                                   username_element, password_element,
-                                  password_info)) {
+                                  password_info_id)) {
     return false;
   }
   return IsUsernameOrPasswordFillable(*username_element, *password_element,
-                                      *password_info);
+                                      *password_info_id);
 }
 
 void PasswordAutofillAgent::MaybeCheckSafeBrowsingReputation(
@@ -1866,11 +1873,11 @@ PasswordAutofillAgent::CreateRequestForDomain(
     const SynchronousFormCache& form_cache) {
   WebInputElement username_element;
   WebInputElement password_element;
-  PasswordInfo* password_info = nullptr;
+  std::optional<FieldRendererId> password_info_id;
   FindPasswordInfoForElement(element, UseFallbackData(true), &username_element,
-                             &password_element, &password_info);
+                             &password_element, &password_info_id);
 
-  if (!password_info) {
+  if (!password_info_id) {
     MaybeCheckSafeBrowsingReputation(element);
     if (!CanShowPopupWithoutPasswords(password_element)) {
       return std::nullopt;
@@ -1882,7 +1889,7 @@ PasswordAutofillAgent::CreateRequestForDomain(
   }
   // Check that at least one fillable element is editable.
   if (!IsUsernameOrPasswordFillable(username_element, password_element,
-                                    password_info)) {
+                                    password_info_id)) {
     return std::nullopt;
   }
 
@@ -1903,6 +1910,10 @@ PasswordAutofillAgent::CreateRequestForDomain(
                                                         element) &&
         !base::FeatureList::IsEnabled(
             password_manager::features::kNoPasswordSuggestionFiltering)) {
+      const PasswordInfo* password_info =
+          password_info_id
+              ? base::FindOrNull(field_id_to_password_info_, *password_info_id)
+              : nullptr;
       if (!password_info ||
           !CanShowUsernameSuggestion(password_info->fill_data,
                                      element.Value().Utf16())) {
@@ -1930,10 +1941,10 @@ PasswordAutofillAgent::CreateManualFallbackRequest(
     const SynchronousFormCache& form_cache) {
   WebInputElement username_element;
   WebInputElement password_element;
-  PasswordInfo* password_info = nullptr;
+  std::optional<FieldRendererId> password_info_id;
   if (!FindPasswordInfoForElement(element, UseFallbackData(false),
                                   &username_element, &password_element,
-                                  &password_info)) {
+                                  &password_info_id)) {
     // Perform this action only if there's no passwords saved for the triggering
     // field. Manual fallback suggestions can be shown on any field.
     MaybeCheckSafeBrowsingReputation(element);
@@ -1956,12 +1967,17 @@ bool PasswordAutofillAgent::HasAcceptedSuggestionOnOtherField(
     const WebInputElement& element) {
   WebInputElement username_element;
   WebInputElement password_element;
-  PasswordInfo* password_info = nullptr;
-  FindPasswordInfoForElement(element, UseFallbackData(true), &username_element,
-                             &password_element, &password_info);
-  return password_info &&
-         password_info->password_field_suggestion_was_accepted &&
-         GetFieldRendererId(element) != password_info->password_field_id;
+  std::optional<FieldRendererId> password_info_id;
+  if (FindPasswordInfoForElement(element, UseFallbackData(true),
+                                 &username_element, &password_element,
+                                 &password_info_id)) {
+    const PasswordInfo* password_info =
+        base::FindOrNull(field_id_to_password_info_, *password_info_id);
+    return password_info &&
+           password_info->password_field_suggestion_was_accepted &&
+           GetFieldRendererId(element) != password_info->password_field_id;
+  }
+  return false;
 }
 
 void PasswordAutofillAgent::CleanupOnDocumentShutdown() {
