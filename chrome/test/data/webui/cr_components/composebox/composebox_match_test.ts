@@ -421,10 +421,10 @@ suite('ComposeboxMatch', () => {
     matchElement.match = createAutocompleteMatch({
       supportsDeletion: true,
       suggestTemplate:
-          createSuggestTemplateInfo({actionIcon: ActionIconType.kBlueDot}),
+          createSuggestTemplateInfo({actionIcon: ActionIconType.kDot}),
     });
     await microtasksFinished();
-    let dot = matchElement.shadowRoot.querySelector('#actionIcon.blue-dot');
+    let dot = matchElement.shadowRoot.querySelector('#actionIcon.dot');
     assertTrue(!!dot);
     assertStyle(dot, 'display', 'block');
     const dotRect = dot.getBoundingClientRect();
@@ -443,10 +443,10 @@ suite('ComposeboxMatch', () => {
     // Matches that can't be removed keep the dot.
     matchElement.match = createAutocompleteMatch({
       suggestTemplate:
-          createSuggestTemplateInfo({actionIcon: ActionIconType.kBlueDot}),
+          createSuggestTemplateInfo({actionIcon: ActionIconType.kDot}),
     });
     await microtasksFinished();
-    dot = matchElement.shadowRoot.querySelector('#actionIcon.blue-dot');
+    dot = matchElement.shadowRoot.querySelector('#actionIcon.dot');
     assertTrue(!!dot);
     assertStyle(dot, 'display', 'block');
   });

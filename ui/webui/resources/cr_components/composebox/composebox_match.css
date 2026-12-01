@@ -206,7 +206,7 @@
 }
 
 /* The 8x8 dot uses the URL color so that it follows dark mode and themes. */
-:host([base-layout='text']) #actionIcon.blue-dot {
+:host([base-layout='text']) #actionIcon.dot {
   -webkit-mask-image: url(chrome://resources/cr_components/searchbox/icons/dot.svg);
   -webkit-mask-position: center;
   -webkit-mask-repeat: no-repeat;
@@ -215,7 +215,7 @@
 }
 
 :host([base-layout='text']:is(:focus-visible, [selected]))
-    #actionIcon.blue-dot {
+    #actionIcon.dot {
   background-color: var(--color-searchbox-results-url-selected);
 }
 
@@ -230,16 +230,16 @@
 @media (forced-colors: active) {
   /* Kept after the dot rules above so that it overrides their colors. */
   :host([base-layout='text']) #badge.dot,
-  :host([base-layout='text']) #actionIcon.blue-dot {
+  :host([base-layout='text']) #actionIcon.dot {
     background-color: ButtonText;
     forced-color-adjust: none;
   }
 
   :host([base-layout='text']) .container:hover #badge.dot,
-  :host([base-layout='text']) .container:hover #actionIcon.blue-dot,
+  :host([base-layout='text']) .container:hover #actionIcon.dot,
   :host([base-layout='text']:is(:focus-visible, [selected])) #badge.dot,
   :host([base-layout='text']:is(:focus-visible, [selected]))
-      #actionIcon.blue-dot {
+      #actionIcon.dot {
     background-color: HighlightText;
   }
 }

@@ -525,11 +525,11 @@ public class BasicSuggestionProcessorUnitTest {
     }
 
     @Test
-    public void blueDot_replacesRefineButton() {
+    public void dot_replacesRefineButton() {
         mProcessor.onNativeInitialized();
         var template =
                 SuggestTemplateInfo.newBuilder()
-                        .setActionIcon(SuggestTemplateInfo.ActionIconType.BLUE_DOT)
+                        .setActionIcon(SuggestTemplateInfo.ActionIconType.DOT)
                         .build();
         mSuggestion =
                 createSuggestionBuilder(OmniboxSuggestionType.SEARCH_SUGGEST, "query")
@@ -548,11 +548,11 @@ public class BasicSuggestionProcessorUnitTest {
     }
 
     @Test
-    public void blueDot_shownForNonRefineableSuggestions() {
+    public void dot_shownForNonRefineableSuggestions() {
         mProcessor.onNativeInitialized();
         var template =
                 SuggestTemplateInfo.newBuilder()
-                        .setActionIcon(SuggestTemplateInfo.ActionIconType.BLUE_DOT)
+                        .setActionIcon(SuggestTemplateInfo.ActionIconType.DOT)
                         .build();
         mSuggestion =
                 createSuggestionBuilder(OmniboxSuggestionType.SEARCH_WHAT_YOU_TYPED, "query")
@@ -569,14 +569,14 @@ public class BasicSuggestionProcessorUnitTest {
     }
 
     @Test
-    public void blueDot_shownWithRemoveButton() {
+    public void dot_shownWithRemoveButton() {
         // Devices with a precision pointer show the remove button.
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
         mProcessor = new BasicSuggestionProcessor(mUiContext);
         mProcessor.onNativeInitialized();
         var template =
                 SuggestTemplateInfo.newBuilder()
-                        .setActionIcon(SuggestTemplateInfo.ActionIconType.BLUE_DOT)
+                        .setActionIcon(SuggestTemplateInfo.ActionIconType.DOT)
                         .build();
         mSuggestion =
                 createSuggestionBuilder(OmniboxSuggestionType.SEARCH_HISTORY, "query")

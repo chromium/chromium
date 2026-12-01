@@ -115,9 +115,9 @@ const CGFloat kOmniboxPopupCellMinimumHeight = 58;
         l10n_util::GetNSString(IDS_IOS_OMNIBOX_POPUP_SWITCH_TO_OPEN_TAB);
   } else {
     switch (_suggestion.actionIcon) {
-      case omnibox::SuggestTemplateInfo::BLUE_DOT:
+      case omnibox::SuggestTemplateInfo::DOT:
         // The dot is only an indicator and has no action of its own.
-        self.trailingIconType = TrailingIconType::kBlueDot;
+        self.trailingIconType = TrailingIconType::kDot;
         break;
       default:
         if (_suggestion.isAppendable) {
