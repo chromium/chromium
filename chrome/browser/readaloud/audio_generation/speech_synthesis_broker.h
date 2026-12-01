@@ -77,7 +77,6 @@ class SpeechSynthesisBroker {
 
   const std::string& voice_id() const;
   const base::i18n::LanguageTag& language_tag() const;
-  std::string_view language_code() const;
 
   // Constructs a ReadAloudSynthesizeRequest protobuf from the given text chunk
   // and active voice/language settings. If `voice_id_override` is non-empty, it

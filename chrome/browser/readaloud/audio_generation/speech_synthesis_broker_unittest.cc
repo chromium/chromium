@@ -6,6 +6,7 @@
 
 #include <string_view>
 
+#include "base/i18n/language_tag.h"
 #include "base/strings/string_view_util.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -79,27 +80,25 @@ TEST_F(SpeechSynthesisBrokerTest, BuildSynthesizeRequestEmptyTextChunk) {
 
 TEST_F(SpeechSynthesisBrokerTest, SetLanguageCodeValidTags) {
   broker_.SetLanguageCode("es-ES");
-  EXPECT_EQ(broker_.language_code(), "es-ES");
-  EXPECT_EQ(broker_.language_tag().tag_string(), "es-ES");
+  EXPECT_EQ(broker_.language_tag(), base::i18n::GetKnownLanguageTag("es-ES"));
 
   broker_.SetLanguageCode("fr");
-  EXPECT_EQ(broker_.language_code(), "fr");
-  EXPECT_EQ(broker_.language_tag().tag_string(), "fr");
+  EXPECT_EQ(broker_.language_tag(), base::i18n::GetKnownLanguageTag("fr"));
 }
 
 TEST_F(SpeechSynthesisBrokerTest, SetLanguageCodeEmptyStringFallback) {
   broker_.SetLanguageCode("es");
-  EXPECT_EQ(broker_.language_code(), "es");
+  EXPECT_EQ(broker_.language_tag(), base::i18n::GetKnownLanguageTag("es"));
 
   // Reset with empty string; should fall back to default language tag.
   broker_.SetLanguageCode("");
-  EXPECT_EQ(broker_.language_code(), "en");
+  EXPECT_EQ(broker_.language_tag(), SpeechSynthesisBroker::kDefaultLanguageTag);
 }
 
 TEST_F(SpeechSynthesisBrokerTest, SetLanguageCodeInvalidTagFallback) {
   broker_.SetLanguageCode("invalid_xyz_tag_123");
   // Invalid language tags should be rejected safely and fall back to default.
-  EXPECT_EQ(broker_.language_code(), "en");
+  EXPECT_EQ(broker_.language_tag(), SpeechSynthesisBroker::kDefaultLanguageTag);
 }
 
 TEST_F(SpeechSynthesisBrokerTest, SynthesizeSpeechNullOptGuideService) {

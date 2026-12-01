@@ -72,11 +72,6 @@ const base::i18n::LanguageTag& SpeechSynthesisBroker::language_tag() const {
   return language_tag_;
 }
 
-std::string_view SpeechSynthesisBroker::language_code() const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return language_tag_.tag_string();
-}
-
 optimization_guide::proto::ReadAloudSynthesizeRequest
 SpeechSynthesisBroker::BuildSynthesizeRequest(
     std::u16string_view text_chunk,

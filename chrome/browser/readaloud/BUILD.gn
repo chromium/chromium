@@ -24,6 +24,7 @@ source_set("readaloud") {
   ]
   public_deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//chrome/browser/profiles:profile",
     "//chrome/common:mojo_bindings",
     "//components/keyed_service/core",
@@ -87,6 +88,7 @@ source_set("unit_tests") {
     ":blocklist",
     ":impl",
     ":readaloud",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//chrome/browser/media/router",
     "//chrome/browser/optimization_guide:test_support",
