@@ -14,8 +14,9 @@ bool DidInitLocalStateEarly();
 
 // Creates the FeatureList and starts the ThreadPool if
 // InitializeFeatureList.initializeFeatureList() has not already done so (e.g.
-// because the first-run variations seed was being fetched). Must be called
-// only when DidInitLocalStateEarly() is true.
+// because the first-run variations seed was being fetched), or terminates the
+// process if Java's default locale drifted since early initialization. Must be
+// called only when DidInitLocalStateEarly() is true.
 void EnsureFeatureListInitialized();
 
 }  // namespace variations::android

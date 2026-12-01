@@ -13,9 +13,11 @@
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/profiler/chrome_thread_group_profiler_client.h"
 #include "content/public/browser/startup_helper.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/base_module_jni/InitializeFeatureList_jni.h"
+#include "chrome/android/chrome_jni_headers/ProcessInitializationHandler_jni.h"
 
 namespace {
 
@@ -67,6 +69,11 @@ bool DidInitLocalStateEarly() {
 void EnsureFeatureListInitialized() {
   CHECK(did_init_local_state_early);
   if (did_init_feature_list) {
+    // FeatureList was already created early in attachBaseContext(). Ensure the
+    // locale did not change before ChromeMainDelegate::PostEarlyInitialization
+    // calls LoadLocalState() and VariationsService::EnsureLocaleEquals().
+    ProcessInitializationHandlerJni::maybeTerminateForLocaleChange(
+        jni_zero::AttachCurrentThread(), /*forceKill=*/true);
     return;
   }
   ChromeFeatureListCreator::GetInstance()->CreateFeatureList();

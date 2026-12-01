@@ -165,6 +165,10 @@ public class ChromeBrowserInitializer {
                             + "ChromeBrowserInitializer.postInflationStartup has been run.");
         }
 
+        if (ProcessInitializationHandler.maybeTerminateForLocaleChange(/* forceKill= */ false)) {
+            return;
+        }
+
         ProcessInitializationHandler.getInstance().onPostNativeStartup();
 
         final ChainedTasks tasks = new ChainedTasks();
@@ -330,5 +334,11 @@ public class ChromeBrowserInitializer {
         var oldValue = sBrowserStartupController;
         sBrowserStartupController = controller;
         ResettersForTesting.register(() -> sBrowserStartupController = oldValue);
+    }
+
+    void setPostInflationStartupCompleteForTesting(boolean complete) {
+        boolean oldValue = mPostInflationStartupComplete;
+        mPostInflationStartupComplete = complete;
+        ResettersForTesting.register(() -> mPostInflationStartupComplete = oldValue);
     }
 }

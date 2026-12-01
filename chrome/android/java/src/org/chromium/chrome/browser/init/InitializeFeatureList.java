@@ -9,12 +9,18 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.base.BaseSwitches;
 import org.chromium.base.CommandLine;
+import org.chromium.base.ResettersForTesting;
+import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+
+import java.util.Locale;
 
 @JNINamespace("variations::android")
 @NullMarked
 public final class InitializeFeatureList {
+    private static @Nullable Locale sInitialLocale;
 
     private InitializeFeatureList() {}
 
@@ -39,14 +45,31 @@ public final class InitializeFeatureList {
      * finishes initialization during content main.
      */
     public static void initializeLocalState() {
+        ThreadUtils.assertOnUiThread();
         setupBackgroundThreadPoolFieldTrial();
+        sInitialLocale = Locale.getDefault();
         InitializeFeatureListJni.get().initializeLocalState();
     }
 
     /** Creates the ThreadPool, BrowserTaskExecutor, Local State, and the FeatureList. */
     public static void initializeFeatureList() {
+        ThreadUtils.assertOnUiThread();
         setupBackgroundThreadPoolFieldTrial();
+        sInitialLocale = Locale.getDefault();
         InitializeFeatureListJni.get().initializeFeatureList();
+    }
+
+    /**
+     * Returns the default locale captured before early native initialization, or null if not run.
+     */
+    public static @Nullable Locale getInitialLocale() {
+        return sInitialLocale;
+    }
+
+    static void setInitialLocaleForTesting(@Nullable Locale locale) {
+        Locale oldValue = sInitialLocale;
+        sInitialLocale = locale;
+        ResettersForTesting.register(() -> sInitialLocale = oldValue);
     }
 
     @NativeMethods
