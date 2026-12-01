@@ -42,6 +42,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.actor.ActorTask;
 import org.chromium.chrome.browser.actor.ActorTaskState;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.glic.GlicActivityIcon;
 import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
 import org.chromium.chrome.browser.glic.toolbar_button.GlicTaskMenuCoordinator.ButtonSource;
 import org.chromium.chrome.browser.tab.Tab;
@@ -55,6 +56,7 @@ import org.chromium.ui.test.util.RenderTestRule;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Function;
 
 /** Render tests for {@link GlicTaskMenuCoordinator}. */
 @RunWith(ParameterizedRunner.class)
@@ -107,7 +109,9 @@ public class GlicTaskMenuRenderTest {
         mActivityTestRule.launchActivity(null);
         Activity activity = mActivityTestRule.getActivity();
         activity.setTheme(R.style.Theme_BrowserUI_DayNight);
+    }
 
+    private void setUpTabModelSelector() {
         Tab tab1 = mock(Tab.class);
         Tab tab2 = mock(Tab.class);
         Tab tab3 = mock(Tab.class);
@@ -126,6 +130,7 @@ public class GlicTaskMenuRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testRender_ToolbarMenu() throws Exception {
+        setUpTabModelSelector();
         ActorTask standardTask = mock(ActorTask.class);
         doReturn(STANDARD_TASK_TITLE).when(standardTask).getTitle();
         doReturn(ActorTaskState.ACTING).when(standardTask).getState();
@@ -153,6 +158,7 @@ public class GlicTaskMenuRenderTest {
     @Feature({"RenderTest"})
     @DisabledTest(message = "https://crbug.com/566426376")
     public void testRender_TabStripMenu() throws Exception {
+        setUpTabModelSelector();
         ActorTask standardTask = mock(ActorTask.class);
         doReturn(STANDARD_TASK_TITLE).when(standardTask).getTitle();
         doReturn(ActorTaskState.ACTING).when(standardTask).getState();
@@ -176,11 +182,87 @@ public class GlicTaskMenuRenderTest {
                 /* hoveredIndex= */ 0);
     }
 
+    @Test
+    @MediumTest
+    @Feature({"RenderTest"})
+    public void testRender_ActivityHubTabStripMenu() throws Exception {
+        List<GlicActivityRowData> rows =
+                Arrays.asList(
+                        GlicActivityRowData.forConversation(
+                                "conv-ready",
+                                "Understanding USB-C",
+                                "Response ready",
+                                GlicActivityIcon.TASK_SPARK,
+                                /* isHighlighted= */ true),
+                        GlicActivityRowData.forTask(
+                                /* taskId= */ 1,
+                                REVIEW_TASK_TITLE,
+                                "Waiting for your help",
+                                GlicActivityIcon.HOURGLASS,
+                                /* isEnabled= */ true,
+                                /* hasTab= */ true,
+                                /* needsReview= */ true,
+                                /* isHighlighted= */ true,
+                                TAB_ID_2),
+                        GlicActivityRowData.forConversation(
+                                "conv-working",
+                                "Summarizing article",
+                                "Working…",
+                                GlicActivityIcon.CHAT_SPARK,
+                                /* isHighlighted= */ true),
+                        GlicActivityRowData.forConversation(
+                                "conv-idle",
+                                "Calendar Conflict Check",
+                                "",
+                                GlicActivityIcon.CHAT_SPARK,
+                                /* isHighlighted= */ false),
+                        GlicActivityRowData.forTask(
+                                /* taskId= */ 2,
+                                "Done task",
+                                "Done",
+                                GlicActivityIcon.TASK_SPARK,
+                                /* isEnabled= */ true,
+                                /* hasTab= */ true,
+                                /* needsReview= */ false,
+                                /* isHighlighted= */ false,
+                                TAB_ID_1),
+                        GlicActivityRowData.forTask(
+                                /* taskId= */ 3,
+                                LONG_TASK_TITLE,
+                                "Tab closed",
+                                GlicActivityIcon.TASK_SPARK,
+                                /* isEnabled= */ false,
+                                /* hasTab= */ false,
+                                /* needsReview= */ false,
+                                /* isHighlighted= */ false,
+                                Tab.INVALID_TAB_ID));
+
+        renderMenuContent(
+                ButtonSource.TAB_STRIP,
+                "glic_activity_hub_menu_tab_strip",
+                /* hoveredIndex= */ -1,
+                coordinator ->
+                        coordinator.createContentView(coordinator.buildModelListFromRowData(rows)));
+    }
+
     private void renderMenu(
             @ButtonSource int buttonSource,
             List<ActorTask> tasks,
             String renderId,
             int hoveredIndex)
+            throws Exception {
+        renderMenuContent(
+                buttonSource,
+                renderId,
+                hoveredIndex,
+                coordinator -> coordinator.createContentView(tasks));
+    }
+
+    private void renderMenuContent(
+            @ButtonSource int buttonSource,
+            String renderId,
+            int hoveredIndex,
+            Function<GlicTaskMenuCoordinator, View> contentViewFactory)
             throws Exception {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -193,7 +275,7 @@ public class GlicTaskMenuRenderTest {
                                     GlicInvocationSource.TOP_CHROME_BUTTON,
                                     buttonSource);
 
-                    mView = coordinator.createContentView(tasks);
+                    mView = contentViewFactory.apply(coordinator);
                     if (mView.getParent() != null) {
                         ((ViewGroup) mView.getParent()).removeView(mView);
                     }
@@ -207,15 +289,16 @@ public class GlicTaskMenuRenderTest {
         CriteriaHelper.pollUiThread(
                 () -> mView.getWidth() > 0 && mView.getHeight() > 0, "View not rendered");
 
-        if (hoveredIndex >= 0) {
-            ThreadUtils.runOnUiThreadBlocking(
-                    () -> {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    if (hoveredIndex >= 0) {
                         ListView listView = mView.findViewById(R.id.menu_list);
                         View hoveredView = listView.getChildAt(hoveredIndex);
                         hoveredView.setHovered(true);
                         hoveredView.jumpDrawablesToCurrentState();
-                    });
-        }
+                    }
+                    ChromeRenderTestRule.sanitize(mView);
+                });
 
         mRenderTestRule.render(mView, renderId);
     }

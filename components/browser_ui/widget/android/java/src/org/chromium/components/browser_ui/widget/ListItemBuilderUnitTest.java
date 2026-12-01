@@ -297,4 +297,30 @@ public class ListItemBuilderUnitTest {
         ListItem listItem = new ListItemBuilder().withShortcutText(shortcutText).build();
         assertEquals(shortcutText, listItem.model.get(ListMenuItemProperties.SHORTCUT_TEXT));
     }
+
+    @Test
+    public void testBuild_withSubtitleAndEllipsize() {
+        ListItem listItem =
+                new ListItemBuilder()
+                        .withTitle(FAKE_TITLE_STRING)
+                        .withSubtitle("Subtitle text")
+                        .withSubtitleTextAppearanceStyle(FAKE_STYLE_ID)
+                        .withIsSubtitleEllipsizedAtEnd(true)
+                        .build();
+        PropertyModel model = listItem.model;
+
+        assertEquals("Subtitle text", model.get(ListMenuItemProperties.SUBTITLE));
+        assertEquals(FAKE_STYLE_ID, model.get(ListMenuItemProperties.SUBTITLE_TEXT_APPEARANCE_ID));
+        assertTrue(model.get(ListMenuItemProperties.IS_SUBTITLE_ELLIPSIZED_AT_END));
+    }
+
+    @Test
+    public void testBuild_withSubtitleEllipsizeIgnoredWithoutSubtitle() {
+        ListItem listItem =
+                new ListItemBuilder()
+                        .withTitle(FAKE_TITLE_STRING)
+                        .withIsSubtitleEllipsizedAtEnd(true)
+                        .build();
+        assertFalse(listItem.model.get(ListMenuItemProperties.IS_SUBTITLE_ELLIPSIZED_AT_END));
+    }
 }

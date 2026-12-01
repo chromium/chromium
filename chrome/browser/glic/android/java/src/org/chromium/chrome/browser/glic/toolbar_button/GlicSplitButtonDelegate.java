@@ -77,21 +77,21 @@ public interface GlicSplitButtonDelegate {
     /**
      * Called when native C++ updates the actor nudge button pressed state.
      *
-     * @param pressed True if the actor task list bubble is open / pressed.
+     * @param pressed True if the activity list bubble / menu is open / pressed.
      */
     default void setGlicActorNudgePressedState(boolean pressed) {}
 
     /**
-     * Called when native C++ requests showing the actor task list bubble / menu.
+     * Called when native C++ requests showing the activity list bubble / menu.
      *
-     * @param rows The prioritized list of task row data to display.
+     * @param rows The prioritized list of activity row data to display.
      */
-    default void showActorTaskListBubble(List<ActorTaskRowData> rows) {}
+    default void showActivityListBubble(List<GlicActivityRowData> rows) {}
 
-    /** Called when native C++ requests closing the actor task list bubble / menu. */
+    /** Called when native C++ requests closing the activity list bubble / menu. */
     default void closeActorTaskListBubble() {}
 
-    /** Returns whether the actor task list bubble / menu is currently showing. */
+    /** Returns whether the activity list bubble / menu is currently showing. */
     default boolean isActorTaskListBubbleShowing() {
         return false;
     }

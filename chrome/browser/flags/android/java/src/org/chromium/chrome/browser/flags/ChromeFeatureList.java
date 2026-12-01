@@ -676,6 +676,7 @@ public abstract class ChromeFeatureList {
             "FullscreenVideoPictureInPicture";
     public static final String GESTURE_USER_EDUCATION_BACK_SWIPE = "GestureUserEducationBackSwipe";
     public static final String GLIC = "Glic";
+    public static final String GLIC_ACTIVITY_HUB = "GlicActivityHub";
     public static final String GLIC_ANDROID_TABLET = "GlicAndroidTablet";
     public static final String GLIC_BACKGROUND_ACTUATION = "GlicBackgroundActuation";
     public static final String GLIC_BACKGROUND_ACTUATION_TAB_GROUP_SYNC =
@@ -1877,6 +1878,8 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(FLOATING_PILL_LAYER, false);
     public static final MutableFlagWithSafeDefault sFlyoutInBookmarksBar =
             newMutableFlagWithSafeDefault(FLYOUT_IN_BOOKMARKS_BAR, false);
+    public static final MutableFlagWithSafeDefault sGlicActivityHub =
+            newMutableFlagWithSafeDefault(GLIC_ACTIVITY_HUB, false);
     public static final MutableFlagWithSafeDefault sGlicNoWebview =
             newMutableFlagWithSafeDefault(GLIC_NO_WEBVIEW, false);
     public static final MutableFlagWithSafeDefault sHighPrioritySiteNotifications =

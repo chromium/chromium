@@ -42,6 +42,7 @@ public class ListItemBuilder {
     private @Nullable OnClickListener mClickListener;
     private @Nullable String mContentDescription;
     private boolean mIsTextEllipsizedAtEnd;
+    private boolean mIsSubtitleEllipsizedAtEnd;
     private boolean mIsIncognito;
     private boolean mShouldTintIcon;
     private boolean mShouldTintEndIcon;
@@ -201,6 +202,15 @@ public class ListItemBuilder {
     }
 
     /**
+     * @param isSubtitleEllipsizedAtEnd Whether the subtitle in this menu item is ellipsized at the
+     *     end. By default, this is false.
+     */
+    public ListItemBuilder withIsSubtitleEllipsizedAtEnd(boolean isSubtitleEllipsizedAtEnd) {
+        mIsSubtitleEllipsizedAtEnd = isSubtitleEllipsizedAtEnd;
+        return this;
+    }
+
+    /**
      * @param isIncognito Whether the current menu item will be displayed in incognito mode. By
      *     default, this is false.
      */
@@ -311,6 +321,9 @@ public class ListItemBuilder {
                 builder.with(
                         ListMenuItemProperties.SUBTITLE_TEXT_APPEARANCE_ID,
                         mSubtitleTextAppearanceStyle);
+                if (mIsSubtitleEllipsizedAtEnd) {
+                    builder.with(ListMenuItemProperties.IS_SUBTITLE_ELLIPSIZED_AT_END, true);
+                }
             }
             if (mShortcutText != null) {
                 builder.with(ListMenuItemProperties.SHORTCUT_TEXT, mShortcutText);

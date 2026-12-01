@@ -15,12 +15,14 @@ import android.widget.PopupWindow.OnDismissListener;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.IntDef;
+import androidx.annotation.StyleRes;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.ActorTask;
 import org.chromium.chrome.browser.actor.ActorTaskState;
+import org.chromium.chrome.browser.glic.GlicActivityIcon;
 import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
 import org.chromium.chrome.browser.glic.R;
 import org.chromium.chrome.browser.tab.Tab;
@@ -49,8 +51,8 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Coordinates the shared task list drop-down list menu for Glic buttons. Takes a collection of
- * supplied active background tasks and presents them inside an anchored window.
+ * Coordinates the shared Activity Hub / task list pop-up menu for Glic buttons. Presents background
+ * Gemini conversations and actor tasks inside an anchored popup window.
  */
 @NullMarked
 public class GlicTaskMenuCoordinator {
@@ -148,18 +150,19 @@ public class GlicTaskMenuCoordinator {
      *
      * @param rectProvider Coordinates defining the geometric anchor frame.
      * @param rootView The root view hierarchy stack to inject the popup layer.
-     * @param rows The prioritized list of task rows to list.
+     * @param rows The prioritized list of Activity Hub rows to list.
      */
     public void showFromRowData(
-            RectProvider rectProvider, View rootView, List<ActorTaskRowData> rows) {
+            RectProvider rectProvider, View rootView, List<GlicActivityRowData> rows) {
         showInternal(rectProvider, rootView, buildModelListFromRowData(rows));
     }
 
-    /** Safely dismisses and tears down the floating task popup window overlay if visible. */
+    /** Safely dismisses and tears down the floating activity popup window overlay if visible. */
     public void dismiss() {
         if (mMenuWindow != null) {
-            mMenuWindow.dismiss();
+            AnchoredPopupWindow menuWindow = mMenuWindow;
             mMenuWindow = null;
+            menuWindow.dismiss();
         }
     }
 
@@ -173,7 +176,7 @@ public class GlicTaskMenuCoordinator {
     }
 
     /**
-     * Creates and returns the content view for the task menu list from a list of actor tasks.
+     * Creates and returns the content view for the activity menu list from a list of actor tasks.
      *
      * @param tasks The collection of active actor tasks to list.
      * @return The populated menu {@link View}.
@@ -268,39 +271,59 @@ public class GlicTaskMenuCoordinator {
         mMenuWindow.show();
     }
 
-    /** Constructs the model list from a collection of actor task row data. */
+    /** Constructs the model list from a collection of Activity Hub row data. */
     @VisibleForTesting
-    ModelList buildModelListFromRowData(List<ActorTaskRowData> rows) {
+    ModelList buildModelListFromRowData(List<GlicActivityRowData> rows) {
         ModelList modelList = new ModelList();
-        for (ActorTaskRowData row : rows) {
-            OnClickListener clickListener =
-                    row.isEnabled
-                            ? v -> {
-                                TabModelSelector selector = mTabModelSelectorSupplier.get();
-                                if (selector != null && row.tabId != Tab.INVALID_TAB_ID) {
-                                    TabModelUtils.selectTabById(
-                                            selector, row.tabId, TabSelectionType.FROM_USER);
-                                }
-                                mToggleGlicCallback.onClick(
-                                        /* preventClose= */ true, mInvocationSource);
-                                if (mDelegateBridge != null) {
-                                    mDelegateBridge.onTaskRowClicked(row.taskId);
-                                }
-                                dismiss();
-                            }
-                            : null;
-
+        for (GlicActivityRowData row : rows) {
             modelList.add(
                     buildTaskListItem(
                             row.title,
                             row.subtitle,
+                            row.iconType,
                             row.isEnabled,
+                            row.hasTab,
                             row.needsReview,
-                            clickListener));
+                            row.isHighlighted,
+                            createRowClickListener(row)));
         }
 
         maybeAddOpenChatSection(modelList);
         return modelList;
+    }
+
+    private @Nullable OnClickListener createRowClickListener(GlicActivityRowData row) {
+        if (!row.isEnabled) {
+            return null;
+        }
+        if (!TextUtils.isEmpty(row.conversationId)) {
+            String conversationId = row.conversationId;
+            return v -> {
+                dismiss();
+                if (mDelegateBridge != null) {
+                    mDelegateBridge.onConversationRowClicked(conversationId);
+                }
+            };
+        }
+        if (row.isTaskRow()) {
+            return v -> {
+                dismiss();
+                if (mDelegateBridge != null) {
+                    mDelegateBridge.onTaskRowClicked(row.taskId);
+                    if (row.tabId == Tab.INVALID_TAB_ID) {
+                        mToggleGlicCallback.onClick(/* preventClose= */ true, mInvocationSource);
+                    }
+                } else {
+                    TabModelSelector selector = mTabModelSelectorSupplier.get();
+                    if (selector != null && row.tabId != Tab.INVALID_TAB_ID) {
+                        TabModelUtils.selectTabById(
+                                selector, row.tabId, TabSelectionType.FROM_USER);
+                    }
+                    mToggleGlicCallback.onClick(/* preventClose= */ true, mInvocationSource);
+                }
+            };
+        }
+        return null;
     }
 
     /** Constructs the model list from a collection of actor tasks. */
@@ -318,20 +341,25 @@ public class GlicTaskMenuCoordinator {
                             : null;
             OnClickListener clickListener =
                     v -> {
+                        dismiss();
                         switchToActuatingTab(task);
                         mToggleGlicCallback.onClick(/* preventClose= */ true, mInvocationSource);
                         if (mDelegateBridge != null) {
                             mDelegateBridge.onTaskRowClicked(task.getId());
                         }
-                        dismiss();
                     };
 
+            @GlicActivityIcon
+            int iconType = needsReview ? GlicActivityIcon.HOURGLASS : GlicActivityIcon.CURSOR_SPARK;
             modelList.add(
                     buildTaskListItem(
                             task.getTitle(),
                             subtitle,
+                            iconType,
                             /* isEnabled= */ true,
+                            /* hasTab= */ true,
                             needsReview,
+                            /* isHighlighted= */ false,
                             clickListener));
         }
 
@@ -342,8 +370,11 @@ public class GlicTaskMenuCoordinator {
     private ListItem buildTaskListItem(
             String title,
             @Nullable String subtitle,
+            @GlicActivityIcon int iconType,
             boolean isEnabled,
+            boolean hasTab,
             boolean needsReview,
+            boolean isHighlighted,
             @Nullable OnClickListener clickListener) {
         int endIconWidthPx =
                 AttrUtils.getDimensionPixelSize(mContext, R.attr.glicTaskMenuEndIconWidth);
@@ -353,10 +384,11 @@ public class GlicTaskMenuCoordinator {
                         .withIsIncognito(false)
                         .withIsTextEllipsizedAtEnd(true)
                         .withEnabled(isEnabled)
-                        .withStartIconRes(
-                                needsReview
-                                        ? R.drawable.ic_hourglass_empty_24dp
-                                        : R.drawable.ic_arrow_selector_spark_24dp);
+                        .withStartIconRes(getStartIconRes(iconType));
+
+        if (isHighlighted && isEnabled) {
+            builder.withIconTintColorStateList(R.color.default_icon_color_accent1_tint_list);
+        }
 
         if (clickListener != null) {
             builder.withClickListener(clickListener);
@@ -366,21 +398,43 @@ public class GlicTaskMenuCoordinator {
             int verticalPaddingPx =
                     mContext.getResources()
                             .getDimensionPixelSize(R.dimen.glic_task_menu_item_vertical_padding);
+            @StyleRes
+            int titleAppearance =
+                    isEnabled
+                            ? R.style.TextAppearance_TextLarge_Primary
+                            : R.style.TextAppearance_TextLarge_Disabled;
             builder.withVerticalPaddingPx(verticalPaddingPx)
-                    .withTextAppearanceStyle(R.style.TextAppearance_TextLarge)
-                    .withSubtitleTextAppearanceStyle(R.style.TextAppearance_TextMedium);
+                    .withTextAppearanceStyle(titleAppearance);
             if (!TextUtils.isEmpty(subtitle)) {
-                builder.withSubtitle(subtitle);
+                @StyleRes
+                int subtitleAppearance =
+                        !isEnabled
+                                ? R.style.TextAppearance_TextMedium_Disabled
+                                : isHighlighted
+                                        ? R.style.TextAppearance_TextMedium_Accent1
+                                        : R.style.TextAppearance_TextMedium_Secondary;
+                builder.withSubtitle(subtitle)
+                        .withSubtitleTextAppearanceStyle(subtitleAppearance)
+                        .withIsSubtitleEllipsizedAtEnd(true);
             }
         }
 
-        int endIconRes = getEndIconRes(needsReview, mButtonSource == ButtonSource.TAB_STRIP);
+        @DrawableRes
+        int endIconRes =
+                getEndIconRes(
+                        isEnabled,
+                        hasTab,
+                        needsReview,
+                        /* showActionIcons= */ mButtonSource == ButtonSource.TAB_STRIP);
         boolean shouldTintEndIcon =
-                endIconRes != R.drawable.glic_menu_dot
+                endIconRes != Resources.ID_NULL
+                        && !isHighlighted
+                        && endIconRes != R.drawable.glic_menu_dot
                         && endIconRes != R.drawable.glic_menu_end_icon_needs_review;
-        builder.withEndIconWidth(endIconWidthPx)
-                .withEndIconRes(endIconRes)
-                .withShouldTintEndIcon(shouldTintEndIcon);
+        builder.withEndIconRes(endIconRes).withShouldTintEndIcon(shouldTintEndIcon);
+        if (endIconRes != Resources.ID_NULL) {
+            builder.withEndIconWidth(endIconWidthPx);
+        }
 
         return builder.build();
     }
@@ -462,8 +516,32 @@ public class GlicTaskMenuCoordinator {
     }
 
     @DrawableRes
-    private static int getEndIconRes(boolean needsReview, boolean showActionIcons) {
+    private static int getStartIconRes(@GlicActivityIcon int iconType) {
+        switch (iconType) {
+            case GlicActivityIcon.HOURGLASS:
+                return R.drawable.ic_hourglass_empty_24dp;
+            case GlicActivityIcon.TASK_SPARK:
+                return R.drawable.task_spark_24dp;
+            case GlicActivityIcon.CHAT_SPARK:
+                return R.drawable.ic_chat_spark_24dp;
+            case GlicActivityIcon.AUTO_BROWSE:
+            case GlicActivityIcon.CURSOR_SPARK:
+            case GlicActivityIcon.NONE:
+            default:
+                return R.drawable.ic_arrow_selector_spark_24dp;
+        }
+    }
+
+    @DrawableRes
+    private static int getEndIconRes(
+            boolean isEnabled, boolean hasTab, boolean needsReview, boolean showActionIcons) {
+        if (!isEnabled) {
+            return Resources.ID_NULL;
+        }
         if (showActionIcons) {
+            if (!hasTab) {
+                return Resources.ID_NULL;
+            }
             return needsReview
                     ? R.drawable.glic_menu_end_icon_needs_review
                     : R.drawable.glic_menu_end_icon_standard;

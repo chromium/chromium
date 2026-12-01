@@ -211,6 +211,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kFedCmPermissionUiWithContainer,
     &features::kGenericSensorExtraClasses,
     &features::kGlic,
+    &features::kGlicActivityHub,
     &features::kGlicAndroidTablet,
     &features::kGlicBackgroundActuation,
     &features::kGlicBackgroundTriggering,

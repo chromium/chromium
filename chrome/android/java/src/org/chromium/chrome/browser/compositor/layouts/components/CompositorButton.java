@@ -66,7 +66,6 @@ public class CompositorButton extends StripLayoutView {
         void setTooltipText(String text);
     }
 
-    private final @DrawableRes int mResource;
     private final @DrawableRes int mBackgroundResource;
 
     private final @Nullable TooltipHandler mTooltipHandler;
@@ -76,6 +75,7 @@ public class CompositorButton extends StripLayoutView {
     private final @ButtonType int mType;
     private final float mClickSlop;
 
+    private @DrawableRes int mResource;
     private float mOpacity;
     private float mClickableOpacityThreshold = 1.0f;
     private boolean mIsPressed;
@@ -285,15 +285,25 @@ public class CompositorButton extends StripLayoutView {
     }
 
     /** Returns the Android resource id for this button based on its state. */
-    public int getResourceId() {
+    public @DrawableRes int getResourceId() {
         return mResource;
     }
 
     /**
+     * Sets the Android drawable resource id for this button.
+     *
+     * @param resource The Android drawable resource id to render.
+     */
+    public void setResourceId(@DrawableRes int resource) {
+        mResource = resource;
+    }
+
+    /**
      * Set state for a drag event.
-     * @param x     The x offset of the event.
-     * @param y     The y offset of the event.
-     * @return      Whether or not the button is selected after the event.
+     *
+     * @param x The x offset of the event.
+     * @param y The y offset of the event.
+     * @return Whether or not the button is selected after the event.
      */
     public boolean drag(float x, float y) {
         if (!checkClickedOrHovered(x, y)) {
@@ -381,6 +391,19 @@ public class CompositorButton extends StripLayoutView {
      */
     public void setTooltipText(@Nullable String tooltipText) {
         mTooltipText = tooltipText;
+        refreshHoveredTooltip();
+    }
+
+    @Override
+    public void setAccessibilityDescription(String description) {
+        super.setAccessibilityDescription(description);
+        refreshHoveredTooltip();
+    }
+
+    private void refreshHoveredTooltip() {
+        if (mIsHovered && mTooltipHandler != null) {
+            mTooltipHandler.setTooltipText(getTooltipText());
+        }
     }
 
     private String getTooltipText() {

@@ -19,6 +19,7 @@ import android.view.View;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.ColorRes;
+import androidx.annotation.DrawableRes;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.Callback;
@@ -37,6 +38,7 @@ import org.chromium.chrome.browser.compositor.layouts.components.TintedComposito
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutView.StripLayoutViewOnClickHandler;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutView.StripLayoutViewOnKeyboardFocusHandler;
 import org.chromium.chrome.browser.compositor.overlays.strip.TabContextMenuCoordinator.TabStripLayoutType;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicHelper;
 import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
@@ -45,11 +47,12 @@ import org.chromium.chrome.browser.glic.GlicPrefNames;
 import org.chromium.chrome.browser.glic.GlicUtils;
 import org.chromium.chrome.browser.glic.SecondaryAction;
 import org.chromium.chrome.browser.glic.SecondaryIcon;
-import org.chromium.chrome.browser.glic.toolbar_button.ActorTaskRowData;
+import org.chromium.chrome.browser.glic.toolbar_button.GlicActivityRowData;
 import org.chromium.chrome.browser.glic.toolbar_button.GlicButtonDelegate;
 import org.chromium.chrome.browser.glic.toolbar_button.GlicSplitButtonDelegate;
 import org.chromium.chrome.browser.glic.toolbar_button.GlicSplitButtonDelegateBridge;
 import org.chromium.chrome.browser.glic.toolbar_button.GlicTaskMenuCoordinator;
+import org.chromium.chrome.browser.glic.toolbar_button.GlicTaskMenuCoordinator.ButtonSource;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.layouts.animation.CompositorAnimator;
 import org.chromium.chrome.browser.layouts.components.VirtualView;
@@ -185,7 +188,7 @@ public class StripLayoutTrailingButtonsCoordinator {
 
                 @Override
                 public void onHideGlicNudgeUi() {
-                    if (!getIsShowingGlicNudge()) {
+                    if (mNudgeLabel == null) {
                         return;
                     }
                     mNudgeLabel = null;
@@ -195,7 +198,9 @@ public class StripLayoutTrailingButtonsCoordinator {
 
                 @Override
                 public boolean getIsShowingGlicNudge() {
-                    return mNudgeLabel != null;
+                    return mNudgeLabel != null
+                            && (!shouldGlicActorBeVisible()
+                                    || mSecondaryAction == SecondaryAction.CHEVRON);
                 }
 
                 @Override
@@ -223,18 +228,16 @@ public class StripLayoutTrailingButtonsCoordinator {
 
                 @Override
                 public void showGlicActorTaskIcon() {
-                    mIsGlicActorButtonShowing = true;
-                    mActorNudgeLabel = null;
-                    updateTrailingButtonsState(
-                            /* animate= */ true, /* forceLayoutChanged= */ false);
+                    applySecondaryAction(
+                            SecondaryAction.TEXT,
+                            SecondaryIcon.CURSOR_SPARK,
+                            /* secondaryLabel= */ null);
                 }
 
                 @Override
                 public void hideGlicActorTaskIcon() {
-                    mIsGlicActorButtonShowing = false;
-                    mActorNudgeLabel = null;
-                    updateTrailingButtonsState(
-                            /* animate= */ true, /* forceLayoutChanged= */ false);
+                    applySecondaryAction(
+                            SecondaryAction.NONE, SecondaryIcon.NONE, /* secondaryLabel= */ null);
                 }
 
                 @Override
@@ -244,18 +247,15 @@ public class StripLayoutTrailingButtonsCoordinator {
 
                 @Override
                 public void setGlicActorNudgeLabel(String nudgeLabel) {
-                    assert mIsGlicActorButtonShowing;
-                    mActorNudgeLabel = nudgeLabel;
-                    updateTrailingButtonsState(
-                            /* animate= */ true, /* forceLayoutChanged= */ false);
+                    assert mSecondaryAction != SecondaryAction.NONE;
+                    applySecondaryAction(
+                            SecondaryAction.TEXT, SecondaryIcon.CURSOR_SPARK, nudgeLabel);
                 }
 
                 @Override
                 public void triggerGlicActorNudge(String nudgeLabel) {
-                    mIsGlicActorButtonShowing = true;
-                    mActorNudgeLabel = nudgeLabel;
-                    updateTrailingButtonsState(
-                            /* animate= */ true, /* forceLayoutChanged= */ false);
+                    applySecondaryAction(
+                            SecondaryAction.TEXT, SecondaryIcon.CURSOR_SPARK, nudgeLabel);
                 }
 
                 @Override
@@ -271,23 +271,11 @@ public class StripLayoutTrailingButtonsCoordinator {
                         @SecondaryAction int secondaryAction,
                         @SecondaryIcon int secondaryIcon,
                         String secondaryLabel) {
-                    // TODO(b/582740696): Swap mGlicActorButton's drawable to a chevron when
-                    // secondaryAction == SecondaryAction.CHEVRON, to the per-alert drawable for
-                    // secondaryIcon, and adopt IDS_GLIC_ACTIVITY_INDICATOR_TOOLTIP (adding
-                    // formatter_data="android_java") for the button's default accessibility/tooltip
-                    // string once Android Activity Hub UI is supported; for now both TEXT and
-                    // CHEVRON keep ic_arrow_selector_spark_16dp.
-                    mIsGlicActorButtonShowing = (secondaryAction != SecondaryAction.NONE);
-                    mActorNudgeLabel =
-                            (secondaryAction == SecondaryAction.TEXT && !secondaryLabel.isEmpty())
-                                    ? secondaryLabel
-                                    : null;
-                    updateTrailingButtonsState(
-                            /* animate= */ true, /* forceLayoutChanged= */ false);
+                    applySecondaryAction(secondaryAction, secondaryIcon, secondaryLabel);
                 }
 
                 @Override
-                public void showActorTaskListBubble(List<ActorTaskRowData> rows) {
+                public void showActivityListBubble(List<GlicActivityRowData> rows) {
                     showGlicTaskMenu(rows);
                 }
 
@@ -315,7 +303,7 @@ public class StripLayoutTrailingButtonsCoordinator {
     private boolean mIsInMultiWindowMode;
     private boolean mIsGlicUiVisible;
     private @Nullable String mNudgeLabel;
-    private boolean mIsGlicActorButtonShowing;
+    private @SecondaryAction int mSecondaryAction = SecondaryAction.NONE;
     private @Nullable String mActorNudgeLabel;
 
     // Animations
@@ -325,6 +313,8 @@ public class StripLayoutTrailingButtonsCoordinator {
     private static final int GLIC_ANIMATION_OPACITY_IN_MS = 300;
     private static final int GLIC_ANIMATION_OPACITY_OUT_MS = 100;
     private static final int GLIC_ANIMATION_OPACITY_DELAY_MS = 100;
+    private @Nullable AnimatorSet mGlicButtonAnimatorSet;
+    private @Nullable AnimatorSet mGlicActorButtonAnimatorSet;
     private @Nullable CompositorAnimator mGlicButtonWidthAnimator;
     private @Nullable CompositorAnimator mGlicActorButtonWidthAnimator;
     private @Nullable CompositorAnimator mGlicButtonOpacityAnimator;
@@ -600,8 +590,7 @@ public class StripLayoutTrailingButtonsCoordinator {
 
             mGlicActorButton.setTint(SemanticColorUtils.getDefaultIconColor(mContext));
 
-            mGlicActorButton.setAccessibilityDescription(
-                    mContext.getString(R.string.actor_task_indicator_tooltip));
+            mGlicActorButton.setAccessibilityDescription(getDefaultGlicActorTooltip());
         }
 
         updateButtonTints(mIsIncognito);
@@ -626,6 +615,10 @@ public class StripLayoutTrailingButtonsCoordinator {
             mGlicTaskMenuCoordinator.dismiss();
             mGlicTaskMenuCoordinator = null;
         }
+        cancelAnimator(mGlicButtonAnimatorSet);
+        mGlicButtonAnimatorSet = null;
+        cancelAnimator(mGlicActorButtonAnimatorSet);
+        mGlicActorButtonAnimatorSet = null;
         mModelSelectorButton = null;
     }
 
@@ -731,6 +724,8 @@ public class StripLayoutTrailingButtonsCoordinator {
         if (mGlicButton != null || mModelSelectorButton != null) {
             updateTrailingButtonsState(/* animate= */ false, /* forceLayoutChanged= */ true);
         }
+
+        dismissTrailingButtonsMenu();
     }
 
     /** Sets the cache used for generating textures for the trailing buttons. */
@@ -767,12 +762,55 @@ public class StripLayoutTrailingButtonsCoordinator {
         mGlicSplitButtonDelegateBridge.onGlicActorButtonClicked();
     }
 
-    private void showGlicTaskMenu(List<ActorTaskRowData> rows) {
-        if (mProfile == null || mGlicActorButton == null) return;
-        if (rows.isEmpty()) {
-            handleGlicButtonClick(/* preventClose= */ true);
-            return;
+    private boolean updateGlicActorButtonDrawable(@DrawableRes int drawableRes) {
+        if (mGlicActorButton == null || mGlicActorButton.getResourceId() == drawableRes) {
+            return false;
         }
+        mGlicActorButton.setResourceId(drawableRes);
+        mRenderHost.requestRender();
+        return true;
+    }
+
+    @DrawableRes
+    private static int getSecondaryIconRes(@SecondaryIcon int secondaryIcon) {
+        switch (secondaryIcon) {
+            case SecondaryIcon.TASK_SPARK:
+                return R.drawable.ic_task_spark_16dp;
+            case SecondaryIcon.CHAT_SPARK:
+                return R.drawable.ic_chat_spark_16dp;
+            case SecondaryIcon.CURSOR_SPARK:
+            case SecondaryIcon.NONE:
+            default:
+                return R.drawable.ic_arrow_selector_spark_16dp;
+        }
+    }
+
+    private void applySecondaryAction(
+            @SecondaryAction int secondaryAction,
+            @SecondaryIcon int secondaryIcon,
+            @Nullable String secondaryLabel) {
+        mSecondaryAction = secondaryAction;
+        mActorNudgeLabel =
+                secondaryAction == SecondaryAction.TEXT && !TextUtils.isEmpty(secondaryLabel)
+                        ? secondaryLabel
+                        : null;
+        if (secondaryAction == SecondaryAction.TEXT) {
+            // Secondary status pills and active actor icon take precedence over an active primary
+            // Glic nudge, even when secondaryLabel is empty, so stale nudges don't reappear on a
+            // subsequent CHEVRON/NONE transition.
+            mNudgeLabel = null;
+        }
+        boolean drawableChanged = false;
+        if (secondaryAction == SecondaryAction.CHEVRON) {
+            drawableChanged = updateGlicActorButtonDrawable(R.drawable.ic_keyboard_arrow_down_16dp);
+        } else if (secondaryAction == SecondaryAction.TEXT) {
+            drawableChanged = updateGlicActorButtonDrawable(getSecondaryIconRes(secondaryIcon));
+        }
+        updateTrailingButtonsState(/* animate= */ true, /* forceLayoutChanged= */ drawableChanged);
+    }
+
+    private void showGlicTaskMenu(List<GlicActivityRowData> rows) {
+        if (mProfile == null || mGlicActorButton == null || rows.isEmpty()) return;
 
         RectProvider anchorRectProvider = new RectProvider();
         mGlicActorButton.getAnchorRect(anchorRectProvider.getRect());
@@ -793,7 +831,7 @@ public class StripLayoutTrailingButtonsCoordinator {
                             mGlicClickHandler,
                             mGlicSplitButtonDelegateBridge,
                             GlicInvocationSource.TOP_CHROME_BUTTON,
-                            GlicTaskMenuCoordinator.ButtonSource.TAB_STRIP);
+                            ButtonSource.TAB_STRIP);
             mGlicTaskMenuCoordinator.setOnDismiss(
                     () -> {
                         if (mGlicActorButton != null) {
@@ -804,8 +842,10 @@ public class StripLayoutTrailingButtonsCoordinator {
         }
         mGlicTaskMenuCoordinator.showFromRowData(
                 anchorRectProvider, mToolbarControlContainer.getRootView(), rows);
-        mGlicActorButton.setHighlighted(true);
-        mRenderHost.requestRender();
+        if (mGlicTaskMenuCoordinator.isShowing()) {
+            mGlicActorButton.setHighlighted(true);
+            mRenderHost.requestRender();
+        }
     }
 
     /**
@@ -904,10 +944,10 @@ public class StripLayoutTrailingButtonsCoordinator {
     /**
      * Calculates the minimum required width in DP for the Glic buttons.
      *
-     * <p>Note: Always reserves space for the actor button's condensed footprint when the dismiss
-     * button is not shown, to prevent tab reflow or strip fade when an actor task starts. When the
-     * dismiss button is shown, the actor button is guaranteed to not be showing, so extra space
-     * does not need to be reserved.
+     * <p>Note: Always reserves space for the actor/secondary button's condensed footprint when
+     * {@code showDismissButton} is false. When {@code showDismissButton} is true, the footprint is
+     * only reserved while {@link ChromeFeatureList#GLIC_ACTIVITY_HUB} is enabled, since secondary
+     * chevron coexistence with a primary nudge only occurs with Activity Hub enabled.
      *
      * @param text The candidate text for an expanded trailing button (Glic or Actor).
      * @param showDismissButton Whether to include the dismiss button width for a Glic nudge.
@@ -917,10 +957,10 @@ public class StripLayoutTrailingButtonsCoordinator {
     /* package */ float calculateMinRequiredWidthForGlicButton(
             @Nullable String text, boolean showDismissButton) {
         float actorButtonFootprint =
-                showDismissButton
-                        ? 0.f
-                        : getGlicButtonBgWidthDp()
-                                + getDimensionDp(mContext, R.dimen.tab_strip_glic_actor_button_gap);
+                !showDismissButton || ChromeFeatureList.sGlicActivityHub.isEnabled()
+                        ? getGlicButtonBgWidthDp()
+                                + getDimensionDp(mContext, R.dimen.tab_strip_glic_actor_button_gap)
+                        : 0.0f;
         return calculateGlicButtonWidthForText(text, showDismissButton, mLayerTitleCache)
                 + actorButtonFootprint
                 + GLIC_BUTTON_START_SLOP_DP
@@ -933,12 +973,29 @@ public class StripLayoutTrailingButtonsCoordinator {
             float targetOpacity,
             @Nullable Runnable endAction) {
         boolean isActor = button.getType() == ButtonType.GLIC_ACTOR;
+        AnimatorSet animatorSet = isActor ? mGlicActorButtonAnimatorSet : mGlicButtonAnimatorSet;
+        cancelAnimator(animatorSet);
+        if (isActor) {
+            mGlicActorButtonAnimatorSet = null;
+        } else {
+            mGlicButtonAnimatorSet = null;
+        }
         CompositorAnimator widthAnimator =
                 isActor ? mGlicActorButtonWidthAnimator : mGlicButtonWidthAnimator;
         cancelAnimator(widthAnimator);
+        if (isActor) {
+            mGlicActorButtonWidthAnimator = null;
+        } else {
+            mGlicButtonWidthAnimator = null;
+        }
         CompositorAnimator opacityAnimator =
                 isActor ? mGlicActorButtonOpacityAnimator : mGlicButtonOpacityAnimator;
         cancelAnimator(opacityAnimator);
+        if (isActor) {
+            mGlicActorButtonOpacityAnimator = null;
+        } else {
+            mGlicButtonOpacityAnimator = null;
+        }
         FloatProperty<StripLayoutTrailingButtonsCoordinator> property =
                 isActor ? GLIC_ACTOR_BUTTON_WIDTH : GLIC_BUTTON_WIDTH;
 
@@ -972,6 +1029,9 @@ public class StripLayoutTrailingButtonsCoordinator {
         }
 
         cancelAnimator(mGlicDismissButtonSlideAnimator);
+        if (!isActor) {
+            mGlicDismissButtonSlideAnimator = null;
+        }
 
         CompositorAnimator slideAnimator = null;
         if (!isActor && isGlicDismissNudgeButtonVisible()) {
@@ -1006,6 +1066,12 @@ public class StripLayoutTrailingButtonsCoordinator {
 
                     @Override
                     public void onAnimationEnd(Animator animation) {
+                        if (mGlicActorButtonAnimatorSet == animation) {
+                            mGlicActorButtonAnimatorSet = null;
+                        }
+                        if (mGlicButtonAnimatorSet == animation) {
+                            mGlicButtonAnimatorSet = null;
+                        }
                         if (mGlicActorButtonWidthAnimator == finalWidthAnimator) {
                             mGlicActorButtonWidthAnimator = null;
                         }
@@ -1047,7 +1113,14 @@ public class StripLayoutTrailingButtonsCoordinator {
             animators.add(slideAnimator);
         }
 
-        startAnimations(animators, listener);
+        AnimatorSet runningAnimatorSet = startAnimations(animators, listener);
+        if (runningAnimatorSet != null && runningAnimatorSet.isRunning()) {
+            if (isActor) {
+                mGlicActorButtonAnimatorSet = runningAnimatorSet;
+            } else {
+                mGlicButtonAnimatorSet = runningAnimatorSet;
+            }
+        }
     }
 
     /**
@@ -1055,11 +1128,12 @@ public class StripLayoutTrailingButtonsCoordinator {
      *
      * @param animators The list of animators to start.
      * @param listener An optional listener to attach to the AnimatorSet.
+     * @return The started AnimatorSet, or null if no animators were provided.
      */
     @VisibleForTesting
-    /* package */ void startAnimations(
+    /* package */ @Nullable AnimatorSet startAnimations(
             List<Animator> animators, @Nullable AnimatorListenerAdapter listener) {
-        if (animators == null || animators.isEmpty()) return;
+        if (animators == null || animators.isEmpty()) return null;
 
         AnimatorSet set = new AnimatorSet();
         set.playTogether(animators);
@@ -1067,6 +1141,7 @@ public class StripLayoutTrailingButtonsCoordinator {
             set.addListener(listener);
         }
         set.start();
+        return set;
     }
 
     private void cancelAnimator(@Nullable Animator animator) {
@@ -1101,8 +1176,8 @@ public class StripLayoutTrailingButtonsCoordinator {
             // 2. Resolve target text
             String targetGlicText = null;
             String targetActorText = null;
-            if (targetActorVisible) {
-                // Glic button collapses its text to let the actor button take focus.
+            if (targetActorVisible && mSecondaryAction != SecondaryAction.CHEVRON) {
+                // Glic button collapses its text to let the actor button / status pill take focus.
                 if (mActorNudgeLabel != null
                         && mGlicButtonsAvailableSpaceSupplier.get()
                                 >= calculateMinRequiredWidthForGlicButton(
@@ -1110,9 +1185,9 @@ public class StripLayoutTrailingButtonsCoordinator {
                     targetActorText = mActorNudgeLabel;
                 }
             } else {
-                // When actor is not visible, Glic button keeps its custom text if a nudge is
-                // showing; otherwise, it defaults to the standard label when strip width allows,
-                // or collapses to null (icon-only button) on narrow screens.
+                // When showing the chevron or no secondary button, Glic button keeps its custom
+                // text if a nudge is showing; otherwise, it defaults to the standard label when
+                // strip width allows, or collapses to null (icon-only) on narrow screens.
                 String askGeminiText =
                         mContext.getString(R.string.glic_button_entrypoint_ask_gemini_label);
                 if (targetDismissVisible) {
@@ -1148,6 +1223,7 @@ public class StripLayoutTrailingButtonsCoordinator {
 
             setGlicButtonText(targetGlicText, forceLayoutChanged);
             setGlicActorButtonText(targetActorText, forceLayoutChanged);
+            updateGlicActorButtonAccessibilityDescription();
 
             // 4. Recalculate button widths and apply transitions
             float targetGlicWidth = calculateGlicButtonWidth(mGlicButton, mLayerTitleCache);
@@ -1189,17 +1265,26 @@ public class StripLayoutTrailingButtonsCoordinator {
             // If an animator is already running towards the target width, allow it to continue
             // smoothly instead of interrupting and snapping.
             if (mGlicButtonWidthAnimator == null || mGlicButtonTargetWidth != targetGlicWidth) {
+                cancelAnimator(mGlicButtonAnimatorSet);
+                mGlicButtonAnimatorSet = null;
                 cancelAnimator(mGlicButtonWidthAnimator);
+                mGlicButtonWidthAnimator = null;
                 mGlicButton.setWidth(targetGlicWidth);
             }
             if (mGlicActorButtonWidthAnimator == null
                     || mGlicActorButtonTargetWidth != targetActorWidth) {
+                cancelAnimator(mGlicActorButtonAnimatorSet);
+                mGlicActorButtonAnimatorSet = null;
                 cancelAnimator(mGlicActorButtonWidthAnimator);
+                mGlicActorButtonWidthAnimator = null;
                 mGlicActorButton.setWidth(targetActorWidth);
             }
             cancelAnimator(mGlicButtonOpacityAnimator);
+            mGlicButtonOpacityAnimator = null;
             cancelAnimator(mGlicActorButtonOpacityAnimator);
+            mGlicActorButtonOpacityAnimator = null;
             cancelAnimator(mGlicDismissButtonSlideAnimator);
+            mGlicDismissButtonSlideAnimator = null;
 
             mGlicButton.setOpacity(targetOpacity);
             mGlicActorButton.setOpacity(targetActorVisible ? targetOpacity : 0.0f);
@@ -1260,13 +1345,19 @@ public class StripLayoutTrailingButtonsCoordinator {
         }
     }
 
+    private String getDefaultGlicActorTooltip() {
+        return mContext.getString(
+                ChromeFeatureList.sGlicActivityHub.isEnabled()
+                        ? R.string.glic_activity_indicator_tooltip
+                        : R.string.actor_task_indicator_tooltip);
+    }
+
     private void updateGlicActorButtonAccessibilityDescription() {
         if (mGlicActorButton == null) return;
-        String text = mGlicActorButton.getText();
         String desc =
-                TextUtils.isEmpty(text)
-                        ? mContext.getString(R.string.actor_task_indicator_tooltip)
-                        : text;
+                !TextUtils.isEmpty(mActorNudgeLabel)
+                        ? mActorNudgeLabel
+                        : getDefaultGlicActorTooltip();
         mGlicActorButton.setAccessibilityDescription(desc);
     }
 
@@ -1383,7 +1474,7 @@ public class StripLayoutTrailingButtonsCoordinator {
                     -glicDismissButtonClickSlopDp - mTopPadding);
         } else {
             float endInset =
-                    GLIC_BUTTON_END_SLOP_DP
+                    endSlop
                             + getDimensionDp(
                                     mContext, R.dimen.tab_strip_glic_button_shortened_end_padding);
             float startInset =
@@ -1411,7 +1502,7 @@ public class StripLayoutTrailingButtonsCoordinator {
         float targetOpacity = getTargetGlicButtonOpacity();
         mGlicButton.setOpacity(targetOpacity);
         mGlicButton.setClickableOpacityThreshold(targetOpacity);
-        mGlicActorButton.setOpacity(targetOpacity);
+        mGlicActorButton.setOpacity(isGlicActorButtonVisible() ? targetOpacity : 0.0f);
         mGlicActorButton.setClickableOpacityThreshold(targetOpacity);
         mRenderHost.requestRender();
     }
@@ -1490,6 +1581,12 @@ public class StripLayoutTrailingButtonsCoordinator {
                             mUpdateHost.requestUpdate();
                         });
             } else {
+                cancelAnimator(mGlicActorButtonAnimatorSet);
+                mGlicActorButtonAnimatorSet = null;
+                cancelAnimator(mGlicActorButtonWidthAnimator);
+                cancelAnimator(mGlicActorButtonOpacityAnimator);
+                mGlicActorButtonWidthAnimator = null;
+                mGlicActorButtonOpacityAnimator = null;
                 mGlicActorButton.setOpacity(0.0f);
                 mGlicActorButton.setWidth(0.0f);
                 mGlicActorButton.setVisible(false);
@@ -1577,7 +1674,7 @@ public class StripLayoutTrailingButtonsCoordinator {
     private boolean shouldGlicDismissNudgeBeVisible() {
         return mNudgeLabel != null
                 && shouldGlicBeVisible()
-                && !shouldGlicActorBeVisible()
+                && (!shouldGlicActorBeVisible() || mSecondaryAction == SecondaryAction.CHEVRON)
                 && !mIsIncognito
                 && mGlicButtonsAvailableSpaceSupplier.get()
                         >= calculateMinRequiredWidthForGlicButton(
@@ -1589,7 +1686,7 @@ public class StripLayoutTrailingButtonsCoordinator {
         return shouldGlicBeVisible()
                 && mGlicActorButton != null
                 && !mIsIncognito
-                && mIsGlicActorButtonShowing;
+                && mSecondaryAction != SecondaryAction.NONE;
     }
 
     private float getGlicButtonBgWidthDp() {
@@ -1880,7 +1977,11 @@ public class StripLayoutTrailingButtonsCoordinator {
     }
 
     /* package */ void setIsActorTaskIconVisibleForTesting(boolean visible) {
-        mIsGlicActorButtonShowing = visible;
+        mSecondaryAction = visible ? SecondaryAction.TEXT : SecondaryAction.NONE;
+    }
+
+    /* package */ @Nullable AnimatorSet getGlicActorButtonAnimatorSetForTesting() {
+        return mGlicActorButtonAnimatorSet;
     }
 
     /** Returns the model selector button. */

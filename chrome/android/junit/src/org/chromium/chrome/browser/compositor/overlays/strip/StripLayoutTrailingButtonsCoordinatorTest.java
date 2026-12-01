@@ -7,19 +7,26 @@ package org.chromium.chrome.browser.compositor.overlays.strip;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutUtils.getDimensionDp;
 
 import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.AnimatorSet;
 import android.app.Activity;
 import android.content.res.Resources;
 import android.graphics.Rect;
@@ -60,14 +67,17 @@ import org.chromium.chrome.browser.compositor.layouts.components.TintedComposito
 import org.chromium.chrome.browser.compositor.layouts.components.TintedCompositorTextButton;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutTrailingButtonsCoordinator.StripLayoutTrailingButtonsObserver;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.glic.GlicActivityIcon;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
+import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
 import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
+import org.chromium.chrome.browser.glic.GlicNudgeActivity;
 import org.chromium.chrome.browser.glic.GlicPrefNames;
 import org.chromium.chrome.browser.glic.GlicUtils;
 import org.chromium.chrome.browser.glic.SecondaryAction;
 import org.chromium.chrome.browser.glic.SecondaryIcon;
-import org.chromium.chrome.browser.glic.toolbar_button.ActorTaskRowData;
+import org.chromium.chrome.browser.glic.toolbar_button.GlicActivityRowData;
 import org.chromium.chrome.browser.glic.toolbar_button.GlicButtonDelegate;
 import org.chromium.chrome.browser.glic.toolbar_button.GlicSplitButtonDelegate;
 import org.chromium.chrome.browser.glic.toolbar_button.GlicSplitButtonDelegateBridge;
@@ -95,9 +105,11 @@ import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.LocalizationUtils;
 
 import java.lang.ref.WeakReference;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 @RunWith(BaseRobolectricTestRunner.class)
@@ -590,13 +602,16 @@ public class StripLayoutTrailingButtonsCoordinatorTest {
                 "Glic Actor button should not be highlighted initially.",
                 mGlicActorButton.isHighlighted());
 
-        ActorTaskRowData rowData =
-                new ActorTaskRowData(
+        GlicActivityRowData rowData =
+                GlicActivityRowData.forTask(
                         /* taskId= */ 1,
                         "Test Task",
                         "Working on your task…",
+                        GlicActivityIcon.CURSOR_SPARK,
                         /* isEnabled= */ true,
+                        /* hasTab= */ true,
                         /* needsReview= */ false,
+                        /* isHighlighted= */ false,
                         /* tabId= */ 123);
 
         // Simulate clicking the actor button to trigger native click handler
@@ -606,9 +621,17 @@ public class StripLayoutTrailingButtonsCoordinatorTest {
 
         verify(mGlicSplitButtonDelegateBridgeJniMock).onGlicActorButtonClicked(anyLong());
 
-        // Simulate native showing the actor task list bubble / menu
+        // Simulate native showing the activity list bubble / menu
         GlicSplitButtonDelegate delegate = mCoordinator.getGlicSplitButtonDelegateForTesting();
-        delegate.showActorTaskListBubble(Collections.singletonList(rowData));
+        delegate.showActivityListBubble(
+                Arrays.asList(
+                        rowData,
+                        GlicActivityRowData.forConversation(
+                                "conv-1",
+                                "Background chat",
+                                /* subtitle= */ "",
+                                GlicActivityIcon.CHAT_SPARK,
+                                /* isHighlighted= */ false)));
 
         // Verify button is in highlighted state and task menu is showing
         assertTrue(
@@ -673,8 +696,35 @@ public class StripLayoutTrailingButtonsCoordinatorTest {
     public void testGlicSplitButtonDelegate_UpdateSplitButtonUi() {
         GlicSplitButtonDelegate delegate = mCoordinator.getGlicSplitButtonDelegateForTesting();
         assertNotNull("Glic split button delegate should be created.", delegate);
+        String askGeminiText =
+                mActivity.getString(R.string.glic_button_entrypoint_ask_gemini_label);
 
-        // TEXT with label shows actor button with nudge text.
+        // Initial drawable should be the actor cursor spark.
+        assertEquals(R.drawable.ic_arrow_selector_spark_16dp, mGlicActorButton.getResourceId());
+        assertEquals(askGeminiText, mGlicButton.getText());
+
+        // CHEVRON swaps to chevron drawable, clears actor nudge text, and keeps primary Ask Gemini
+        // text expanded when wide enough.
+        delegate.updateSplitButtonUi(
+                SecondaryAction.CHEVRON, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        assertTrue(
+                "Actor button should remain visible for SecondaryAction.CHEVRON.",
+                mCoordinator.shouldGlicActorBeVisible());
+        assertFalse(
+                "Actor nudge should be cleared for SecondaryAction.CHEVRON.",
+                delegate.getIsShowingGlicActorTaskIconNudge());
+        assertNull("Actor button text should be cleared.", mGlicActorButton.getText());
+        assertEquals(
+                "Actor button drawable should swap to chevron for SecondaryAction.CHEVRON.",
+                R.drawable.ic_keyboard_arrow_down_16dp,
+                mGlicActorButton.getResourceId());
+        assertEquals(
+                "Primary Glic button text should stay expanded for SecondaryAction.CHEVRON.",
+                askGeminiText,
+                mGlicButton.getText());
+
+        // TEXT with CURSOR_SPARK swaps back to cursor spark drawable, sets status label, and
+        // collapses primary button text.
         delegate.updateSplitButtonUi(
                 SecondaryAction.TEXT, SecondaryIcon.CURSOR_SPARK, "Acting on 1 tab");
         assertTrue(
@@ -685,38 +735,289 @@ public class StripLayoutTrailingButtonsCoordinatorTest {
                 "Actor button text should match label.",
                 "Acting on 1 tab",
                 mGlicActorButton.getText());
+        assertEquals(
+                "Actor button drawable should swap to cursor spark for CURSOR_SPARK.",
+                R.drawable.ic_arrow_selector_spark_16dp,
+                mGlicActorButton.getResourceId());
+        assertNull(
+                "Primary Glic button text should collapse for SecondaryAction.TEXT.",
+                mGlicButton.getText());
 
-        // CHAT_SPARK and TASK_SPARK also update nudge text when SecondaryAction.TEXT.
+        // CHAT_SPARK and TASK_SPARK swap to their respective 16dp drawables and update nudge text.
         delegate.updateSplitButtonUi(
                 SecondaryAction.TEXT, SecondaryIcon.CHAT_SPARK, "Response ready");
         assertEquals(
                 "Actor button text should match chat label.",
                 "Response ready",
                 mGlicActorButton.getText());
+        assertEquals(
+                "Actor button drawable should swap to chat spark for CHAT_SPARK.",
+                R.drawable.ic_chat_spark_16dp,
+                mGlicActorButton.getResourceId());
+
         delegate.updateSplitButtonUi(SecondaryAction.TEXT, SecondaryIcon.TASK_SPARK, "Task done");
         assertEquals(
                 "Actor button text should match task done label.",
                 "Task done",
                 mGlicActorButton.getText());
+        assertEquals(
+                "Actor button drawable should swap to task spark for TASK_SPARK.",
+                R.drawable.ic_task_spark_16dp,
+                mGlicActorButton.getResourceId());
 
-        // CHEVRON keeps actor button visible and clears the nudge label.
-        delegate.updateSplitButtonUi(SecondaryAction.CHEVRON, SecondaryIcon.NONE, "");
+        // Transitioning back to CHEVRON restores chevron drawable and re-expands primary button.
+        delegate.updateSplitButtonUi(
+                SecondaryAction.CHEVRON, SecondaryIcon.NONE, /* secondaryLabel= */ "");
         assertTrue(
                 "Actor button should remain visible for SecondaryAction.CHEVRON.",
                 mCoordinator.shouldGlicActorBeVisible());
         assertFalse(
                 "Actor nudge should be cleared for SecondaryAction.CHEVRON.",
                 delegate.getIsShowingGlicActorTaskIconNudge());
+        assertEquals(R.drawable.ic_keyboard_arrow_down_16dp, mGlicActorButton.getResourceId());
         assertNull("Actor button text should be cleared.", mGlicActorButton.getText());
+        assertEquals(askGeminiText, mGlicButton.getText());
 
-        // NONE hides the actor button and clears the nudge.
-        delegate.updateSplitButtonUi(SecondaryAction.NONE, SecondaryIcon.NONE, "");
+        // Legacy actor methods reset secondary action back to spark and collapse primary button.
+        delegate.showGlicActorTaskIcon();
+        assertEquals(R.drawable.ic_arrow_selector_spark_16dp, mGlicActorButton.getResourceId());
+        assertNull(mGlicButton.getText());
+
+        // NONE hides the actor button, clears the nudge, and restores primary button text.
+        delegate.updateSplitButtonUi(
+                SecondaryAction.NONE, SecondaryIcon.NONE, /* secondaryLabel= */ "");
         assertFalse(
                 "Actor button should be hidden for SecondaryAction.NONE.",
                 mCoordinator.shouldGlicActorBeVisible());
         assertFalse(
                 "Actor nudge should not be showing for SecondaryAction.NONE.",
                 delegate.getIsShowingGlicActorTaskIconNudge());
+        assertEquals(askGeminiText, mGlicButton.getText());
+    }
+
+    @Test
+    public void testGlicSplitButtonDelegate_SecondaryTextEmptyLabelClearsPrimaryNudge() {
+        GlicSplitButtonDelegate delegate = mCoordinator.getGlicSplitButtonDelegateForTesting();
+        String askGeminiText =
+                mActivity.getString(R.string.glic_button_entrypoint_ask_gemini_label);
+
+        // Trigger primary nudge, then show active actor icon (empty label) via legacy API.
+        delegate.onTriggerGlicNudgeUi("Primary nudge", "", "");
+        assertTrue(delegate.getIsShowingGlicNudge());
+        assertEquals("Primary nudge", mGlicButton.getText());
+
+        delegate.showGlicActorTaskIcon();
+        assertFalse(delegate.getIsShowingGlicNudge());
+        assertNull(mGlicButton.getText());
+
+        // Subsequent CHEVRON transition must not resurrect the stale primary nudge.
+        delegate.updateSplitButtonUi(
+                SecondaryAction.CHEVRON, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        assertFalse(delegate.getIsShowingGlicNudge());
+        assertEquals(askGeminiText, mGlicButton.getText());
+
+        // Repeat with updateSplitButtonUi(SecondaryAction.TEXT, ..., "") -> NONE transition.
+        delegate.onTriggerGlicNudgeUi("Second primary nudge", "", "");
+        assertTrue(delegate.getIsShowingGlicNudge());
+        assertEquals("Second primary nudge", mGlicButton.getText());
+
+        delegate.updateSplitButtonUi(
+                SecondaryAction.TEXT, SecondaryIcon.CURSOR_SPARK, /* secondaryLabel= */ "");
+        assertFalse(delegate.getIsShowingGlicNudge());
+
+        delegate.updateSplitButtonUi(
+                SecondaryAction.NONE, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        assertFalse(delegate.getIsShowingGlicNudge());
+        assertEquals(askGeminiText, mGlicButton.getText());
+    }
+
+    @Test
+    public void testGlicSplitButtonDelegate_ChevronCollapsesPrimaryOnNarrowScreen() {
+        GlicSplitButtonDelegate delegate = mCoordinator.getGlicSplitButtonDelegateForTesting();
+        String askGeminiText =
+                mActivity.getString(R.string.glic_button_entrypoint_ask_gemini_label);
+        float minFullWidth =
+                mCoordinator.calculateMinRequiredWidthForGlicButton(
+                        askGeminiText, /* showDismissButton= */ false);
+        float minCondensedWidth =
+                mCoordinator.calculateMinRequiredWidthForGlicButton(
+                        /* text= */ null, /* showDismissButton= */ false);
+
+        onSizeChanged(minFullWidth);
+        delegate.updateSplitButtonUi(
+                SecondaryAction.CHEVRON, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        assertEquals(askGeminiText, mGlicButton.getText());
+        assertEquals(R.drawable.ic_keyboard_arrow_down_16dp, mGlicActorButton.getResourceId());
+
+        // Narrow screen: primary collapses to icon-only while chevron stays visible.
+        onSizeChanged(minFullWidth - 1.f);
+        assertTrue(mGlicButton.isVisible());
+        assertTrue(mGlicActorButton.isVisible());
+        assertNull(mGlicButton.getText());
+        assertEquals(R.drawable.ic_keyboard_arrow_down_16dp, mGlicActorButton.getResourceId());
+
+        // Very narrow screen (< minCondensedWidth): both hide.
+        onSizeChanged(minCondensedWidth - 1.f);
+        assertFalse(mGlicButton.isVisible());
+        assertFalse(mGlicActorButton.isVisible());
+
+        // Resizing back to minCondensedWidth restores condensed primary + chevron.
+        onSizeChanged(minCondensedWidth);
+        assertTrue(mGlicButton.isVisible());
+        assertTrue(mGlicActorButton.isVisible());
+        assertNull(mGlicButton.getText());
+        assertEquals(R.drawable.ic_keyboard_arrow_down_16dp, mGlicActorButton.getResourceId());
+
+        // Resizing back to minFullWidth restores full Ask Gemini label + chevron.
+        onSizeChanged(minFullWidth);
+        assertTrue(mGlicButton.isVisible());
+        assertTrue(mGlicActorButton.isVisible());
+        assertEquals(askGeminiText, mGlicButton.getText());
+        assertEquals(R.drawable.ic_keyboard_arrow_down_16dp, mGlicActorButton.getResourceId());
+    }
+
+    @Test
+    public void testGlicNudge_ShownAlongsideChevronAndClearedOnSecondaryText() {
+        GlicSplitButtonDelegate delegate = mCoordinator.getGlicSplitButtonDelegateForTesting();
+        delegate.onTriggerGlicNudgeUi("Summarize page", "", "");
+        delegate.updateSplitButtonUi(
+                SecondaryAction.CHEVRON, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(delegate.getIsShowingGlicNudge());
+        assertTrue(mGlicDismissButton.isVisible());
+        assertEquals("Summarize page", mGlicButton.getText());
+        assertTrue(mGlicActorButton.isVisible());
+        assertEquals(R.drawable.ic_keyboard_arrow_down_16dp, mGlicActorButton.getResourceId());
+
+        // Tapping the start edge of the chevron should hit mGlicActorButton rather than being
+        // swallowed by mGlicDismissButton's end touch slop.
+        float chevronStartEdgeX = mGlicActorButton.getDrawX() + 1.f;
+        float chevronCenterY = mGlicActorButton.getDrawY() + mGlicActorButton.getHeight() / 2;
+        assertFalse(
+                "Dismiss button touch target should not overlap the chevron start edge.",
+                mGlicDismissButton.checkClickedOrHovered(chevronStartEdgeX, chevronCenterY));
+        assertTrue(mCoordinator.click(0L, chevronStartEdgeX, chevronCenterY, 0, 0));
+        verify(mGlicSplitButtonDelegateBridgeJniMock).onGlicActorButtonClicked(anyLong());
+        verify(mGlicSplitButtonDelegateBridgeJniMock, never())
+                .onNudgeActivity(anyLong(), eq(GlicNudgeActivity.NUDGE_DISMISSED));
+
+        // Transitioning to SecondaryAction.TEXT clears the primary nudge so clicking primary uses
+        // TOP_CHROME_BUTTON instead of NUDGE.
+        delegate.updateSplitButtonUi(
+                SecondaryAction.TEXT, SecondaryIcon.CHAT_SPARK, "Response ready");
+        ShadowLooper.idleMainLooper();
+
+        assertFalse(delegate.getIsShowingGlicNudge());
+        assertFalse(mGlicDismissButton.isVisible());
+        assertNull(mGlicButton.getText());
+        assertEquals("Response ready", mGlicActorButton.getText());
+        assertEquals(R.drawable.ic_chat_spark_16dp, mGlicActorButton.getResourceId());
+
+        float glicX = mGlicButton.getDrawX() + mGlicButton.getWidth() / 2;
+        float glicY = mGlicButton.getDrawY() + mGlicButton.getHeight() / 2;
+        mCoordinator.click(0L, glicX, glicY, 0, 0);
+        verify(mGlicClickHandler)
+                .onClick(/* preventClose= */ false, GlicInvocationSource.TOP_CHROME_BUTTON);
+
+        // Returning to NONE restores default Ask Gemini rather than the cleared primary nudge.
+        delegate.updateSplitButtonUi(
+                SecondaryAction.NONE, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        ShadowLooper.idleMainLooper();
+        assertEquals(
+                mActivity.getString(R.string.glic_button_entrypoint_ask_gemini_label),
+                mGlicButton.getText());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.GLIC_ACTIVITY_HUB)
+    public void
+            testGlicSplitButtonDelegate_ChevronShrinkRetainsDrawableAndNarrowSecondaryAlertA11y() {
+        GlicSplitButtonDelegate delegate = mCoordinator.getGlicSplitButtonDelegateForTesting();
+        delegate.updateSplitButtonUi(
+                SecondaryAction.CHEVRON, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        ShadowLooper.idleMainLooper();
+        assertEquals(R.drawable.ic_keyboard_arrow_down_16dp, mGlicActorButton.getResourceId());
+        assertEquals(
+                mActivity.getString(R.string.actor_task_indicator_tooltip),
+                mGlicActorButton.getAccessibilityDescription());
+
+        // Direct CHEVRON -> NONE transition shrinks while retaining chevron drawable until hidden.
+        CompositorAnimationHandler.setTestingMode(false);
+        delegate.updateSplitButtonUi(
+                SecondaryAction.NONE, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        assertEquals(R.drawable.ic_keyboard_arrow_down_16dp, mGlicActorButton.getResourceId());
+        CompositorAnimationHandler.setTestingMode(true);
+        delegate.updateSplitButtonUi(
+                SecondaryAction.NONE, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        ShadowLooper.idleMainLooper();
+        assertFalse(mGlicActorButton.isVisible());
+        assertEquals(0.0f, mGlicActorButton.getOpacity(), MathUtils.EPSILON);
+
+        // SecondaryAction.TEXT with empty label has no nudge pill and keeps default tooltip.
+        delegate.updateSplitButtonUi(
+                SecondaryAction.TEXT, SecondaryIcon.CURSOR_SPARK, /* secondaryLabel= */ "");
+        ShadowLooper.idleMainLooper();
+        assertFalse(delegate.getIsShowingGlicActorTaskIconNudge());
+        assertNull(mGlicActorButton.getText());
+        assertEquals(
+                mActivity.getString(R.string.actor_task_indicator_tooltip),
+                mGlicActorButton.getAccessibilityDescription());
+
+        // Narrow screen condenses rendered text on TEXT alert, while retaining a11y description.
+        float minResponseWidth =
+                mCoordinator.calculateMinRequiredWidthForGlicButton(
+                        "Response ready", /* showDismissButton= */ false);
+        onSizeChanged(minResponseWidth - 1.f);
+        delegate.updateSplitButtonUi(
+                SecondaryAction.TEXT, SecondaryIcon.CHAT_SPARK, "Response ready");
+        ShadowLooper.idleMainLooper();
+        assertTrue(mGlicActorButton.isVisible());
+        assertNull(mGlicActorButton.getText());
+        assertEquals("Response ready", mGlicActorButton.getAccessibilityDescription());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.GLIC_ACTIVITY_HUB)
+    public void testGlicActivityHubTooltip_DefaultAndAlertTextOverrides() {
+        String expectedTooltip = mActivity.getString(R.string.glic_activity_indicator_tooltip);
+        assertEquals(expectedTooltip, mGlicActorButton.getAccessibilityDescription());
+
+        // Hovering in default/chevron state shows the Activity Hub tooltip on the container.
+        GlicSplitButtonDelegate delegate = mCoordinator.getGlicSplitButtonDelegateForTesting();
+        delegate.updateSplitButtonUi(
+                SecondaryAction.CHEVRON, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        ShadowLooper.idleMainLooper();
+        mCoordinator.updateButtonPositions();
+        assertEquals(expectedTooltip, mGlicActorButton.getAccessibilityDescription());
+
+        float actorX = mGlicActorButton.getDrawX() + mGlicActorButton.getWidth() / 2;
+        float actorY = mGlicActorButton.getDrawY() + mGlicActorButton.getHeight() / 2;
+        assertTrue(mCoordinator.onHoverEvent(actorX, actorY));
+        assertEquals(expectedTooltip, mToolbarContainerView.getTooltipText());
+
+        // Active alert label overrides both accessibility description and hover tooltip.
+        delegate.updateSplitButtonUi(SecondaryAction.TEXT, SecondaryIcon.TASK_SPARK, "Task done");
+        ShadowLooper.idleMainLooper();
+        assertEquals("Task done", mGlicActorButton.getAccessibilityDescription());
+        assertEquals("Task done", mToolbarContainerView.getTooltipText());
+
+        // Returning to CHEVRON restores the Activity Hub tooltip.
+        delegate.updateSplitButtonUi(
+                SecondaryAction.CHEVRON, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        ShadowLooper.idleMainLooper();
+        assertEquals(expectedTooltip, mGlicActorButton.getAccessibilityDescription());
+        assertEquals(expectedTooltip, mToolbarContainerView.getTooltipText());
+    }
+
+    @Test
+    public void testShowActivityListBubble_EmptyRowsIsNoOp() {
+        GlicSplitButtonDelegate delegate = mCoordinator.getGlicSplitButtonDelegateForTesting();
+        delegate.showActivityListBubble(Collections.emptyList());
+
+        verifyNoInteractions(mGlicClickHandler);
+        assertFalse(mCoordinator.isMenuShowing());
+        assertFalse(mGlicActorButton.isHighlighted());
     }
 
     @Test
@@ -866,6 +1167,78 @@ public class StripLayoutTrailingButtonsCoordinatorTest {
         assertTrue(mGlicButton.isVisible());
         assertTrue(mGlicDismissButton.isVisible());
         assertEquals(nudgeLabel, mGlicButton.getText());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.GLIC_ACTIVITY_HUB)
+    public void testCalculateMinRequiredWidthForGlicButton_ShowDismissButton_ActivityHubDisabled() {
+        String nudgeLabel = "Summarize page";
+        when(mLayerTitleCache.getButtonTextWidth(nudgeLabel)).thenReturn(150);
+
+        float bgWidth = getDimensionDp(mActivity, R.dimen.tab_strip_glic_button_bg_width);
+        float actorFootprint =
+                bgWidth + getDimensionDp(mActivity, R.dimen.tab_strip_glic_actor_button_gap);
+        float minCondensedWithoutDismiss =
+                mCoordinator.calculateMinRequiredWidthForGlicButton(
+                        /* text= */ null, /* showDismissButton= */ false);
+        float expectedNudgeOnlyWidth =
+                calculateExpectedGlicNudgeWidthDp(150)
+                        + (minCondensedWithoutDismiss - bgWidth - actorFootprint);
+
+        float actualMinWidth =
+                mCoordinator.calculateMinRequiredWidthForGlicButton(
+                        nudgeLabel, /* showDismissButton= */ true);
+        assertEquals(expectedNudgeOnlyWidth, actualMinWidth, MathUtils.EPSILON);
+
+        onSizeChanged(actualMinWidth);
+        mCoordinator
+                .getGlicSplitButtonDelegateForTesting()
+                .onTriggerGlicNudgeUi(nudgeLabel, "", "");
+        assertTrue(mGlicDismissButton.isVisible());
+        assertEquals(nudgeLabel, mGlicButton.getText());
+
+        onSizeChanged(actualMinWidth - 1.f);
+        assertFalse(mGlicDismissButton.isVisible());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.GLIC_ACTIVITY_HUB)
+    public void testCalculateMinRequiredWidthForGlicButton_ShowDismissButton_ActivityHubEnabled() {
+        String nudgeLabel = "Summarize page";
+        when(mLayerTitleCache.getButtonTextWidth(nudgeLabel)).thenReturn(150);
+
+        float bgWidth = getDimensionDp(mActivity, R.dimen.tab_strip_glic_button_bg_width);
+        float minCondensedWithoutDismiss =
+                mCoordinator.calculateMinRequiredWidthForGlicButton(
+                        /* text= */ null, /* showDismissButton= */ false);
+        // minCondensedWithoutDismiss already contains actorButtonFootprint + start/end slop.
+        float expectedWithActorFootprint =
+                calculateExpectedGlicNudgeWidthDp(150) + (minCondensedWithoutDismiss - bgWidth);
+
+        float actualMinWidth =
+                mCoordinator.calculateMinRequiredWidthForGlicButton(
+                        nudgeLabel, /* showDismissButton= */ true);
+        assertEquals(expectedWithActorFootprint, actualMinWidth, MathUtils.EPSILON);
+
+        GlicSplitButtonDelegate delegate = mCoordinator.getGlicSplitButtonDelegateForTesting();
+        delegate.updateSplitButtonUi(
+                SecondaryAction.CHEVRON, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        delegate.onTriggerGlicNudgeUi(nudgeLabel, "", "");
+        onSizeChanged(actualMinWidth);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(mGlicActorButton.isVisible());
+        assertTrue(mGlicDismissButton.isVisible());
+        assertEquals(nudgeLabel, mGlicButton.getText());
+    }
+
+    private float calculateExpectedGlicNudgeWidthDp(int textWidthPx) {
+        return getDimensionDp(mActivity, R.dimen.tab_strip_glic_button_start_padding)
+                + getDimensionDp(mActivity, R.dimen.tab_strip_glic_icon_width)
+                + getDimensionDp(mActivity, R.dimen.tab_strip_glic_icon_text_padding)
+                + (textWidthPx / mActivity.getResources().getDisplayMetrics().density)
+                + getDimensionDp(mActivity, R.dimen.tab_strip_glic_button_shortened_end_padding)
+                + getDimensionDp(mActivity, R.dimen.tab_strip_glic_dismiss_icon_width);
     }
 
     @Test
@@ -1114,9 +1487,8 @@ public class StripLayoutTrailingButtonsCoordinatorTest {
                 "Actor button text should collapse (become null) on narrow screen.",
                 mGlicActorButton.getText());
         assertEquals(
-                "Actor button accessibility description should fall back to default when"
-                        + " condensed.",
-                mActivity.getString(R.string.actor_task_indicator_tooltip),
+                "Actor button accessibility description should keep nudge label when condensed.",
+                actorNudgeLabel,
                 mGlicActorButton.getAccessibilityDescription());
 
         // 3. Very narrow screen (< minCondensedWidth): Actor button hides completely.
@@ -1237,6 +1609,12 @@ public class StripLayoutTrailingButtonsCoordinatorTest {
     public void testGlicButtonsUnfocusedOpacity() {
         assertNotNull("Glic button should be created.", mGlicButton);
         assertNotNull("Glic Actor button should be created.", mGlicActorButton);
+        // Hidden actor button stays at 0 opacity even when unfocused opacity updates.
+        mCoordinator.updateGlicButtonOpacity(
+                /* isInMultiWindowMode= */ true, /* isTopResumedActivity= */ true);
+        assertEquals(0.0f, mGlicActorButton.getOpacity(), MathUtils.EPSILON);
+
+        showGlicActorButton();
 
         // Focused state in multi-window mode
         mCoordinator.updateGlicButtonOpacity(
@@ -1401,6 +1779,30 @@ public class StripLayoutTrailingButtonsCoordinatorTest {
     }
 
     @Test
+    public void testOnTabModelSwitched_DismissesActivityHubMenu() {
+        GlicSplitButtonDelegate delegate = mCoordinator.getGlicSplitButtonDelegateForTesting();
+        delegate.showActivityListBubble(
+                Collections.singletonList(
+                        GlicActivityRowData.forConversation(
+                                "conv-1",
+                                "Background chat",
+                                /* subtitle= */ "",
+                                GlicActivityIcon.CHAT_SPARK,
+                                /* isHighlighted= */ false)));
+        assertTrue("Activity Hub menu should be showing.", mCoordinator.isMenuShowing());
+
+        mIsIncognito = true;
+        mCoordinator.onTabModelSwitched(/* incognito= */ true);
+
+        assertFalse(
+                "Activity Hub menu should be dismissed when tab model switches.",
+                mCoordinator.isMenuShowing());
+        assertFalse(
+                "Glic Actor button should not remain highlighted after menu dismissal.",
+                mGlicActorButton.isHighlighted());
+    }
+
+    @Test
     public void testGlicButtons_HiddenWhenSidePanelNotShowable() {
         assertTrue("Glic button should be visible initially.", mCoordinator.shouldGlicBeVisible());
 
@@ -1545,6 +1947,103 @@ public class StripLayoutTrailingButtonsCoordinatorTest {
                         + " opacity).",
                 2,
                 mAnimatorsListCaptor.getValue().size());
+    }
+
+    @Test
+    public void testGlicActorButton_RapidChevronNoneChevronTransitionCancelsAnimatorSet() {
+        GlicSplitButtonDelegate delegate = mCoordinator.getGlicSplitButtonDelegateForTesting();
+        delegate.updateSplitButtonUi(
+                SecondaryAction.CHEVRON, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        ShadowLooper.idleMainLooper();
+        assertTrue(mGlicActorButton.isVisible());
+
+        // Start an animated hide (NONE) with testing mode off so the shrink AnimatorSet stays
+        // in flight with its hide endAction.
+        CompositorAnimationHandler.setTestingMode(false);
+        delegate.updateSplitButtonUi(
+                SecondaryAction.NONE, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        AnimatorSet shrinkAnimatorSet = mCoordinator.getGlicActorButtonAnimatorSetForTesting();
+        assertNotNull("Shrink AnimatorSet should be tracked while running.", shrinkAnimatorSet);
+        assertTrue("Shrink AnimatorSet should still be running.", shrinkAnimatorSet.isRunning());
+        AtomicBoolean shrinkCanceled = new AtomicBoolean();
+        shrinkAnimatorSet.addListener(
+                new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationCancel(Animator animation) {
+                        shrinkCanceled.set(true);
+                    }
+                });
+
+        // Rapidly transition back to CHEVRON before the shrink finishes.
+        delegate.updateSplitButtonUi(
+                SecondaryAction.CHEVRON, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        assertTrue(
+                "Enclosing shrink AnimatorSet should be canceled on rapid transition.",
+                shrinkCanceled.get());
+        assertFalse(
+                "Canceled shrink AnimatorSet should stop running.", shrinkAnimatorSet.isRunning());
+        assertTrue(
+                "Stale hide endAction must not hide the actor button.",
+                mGlicActorButton.isVisible());
+
+        AnimatorSet expandAnimatorSet = mCoordinator.getGlicActorButtonAnimatorSetForTesting();
+        assertNotNull("New CHEVRON AnimatorSet should be tracked.", expandAnimatorSet);
+        assertNotSame(shrinkAnimatorSet, expandAnimatorSet);
+        assertTrue(expandAnimatorSet.isRunning());
+
+        expandAnimatorSet.end();
+        assertTrue(
+                "Actor button should remain visible after transition completes.",
+                mGlicActorButton.isVisible());
+        assertEquals(1.0f, mGlicActorButton.getOpacity(), MathUtils.EPSILON);
+        assertNull(
+                "Completed AnimatorSet reference should be cleared.",
+                mCoordinator.getGlicActorButtonAnimatorSetForTesting());
+    }
+
+    @Test
+    public void testNonAnimatedUpdate_CancelsActorAnimatorSetOnlyWhenTargetWidthDiffers() {
+        GlicSplitButtonDelegate delegate = mCoordinator.getGlicSplitButtonDelegateForTesting();
+        delegate.updateSplitButtonUi(
+                SecondaryAction.CHEVRON, SecondaryIcon.NONE, /* secondaryLabel= */ "");
+        ShadowLooper.idleMainLooper();
+        assertTrue(mGlicActorButton.isVisible());
+
+        // Start an animated expansion to TEXT with testing mode off so the AnimatorSet stays
+        // in flight.
+        CompositorAnimationHandler.setTestingMode(false);
+        delegate.updateSplitButtonUi(
+                SecondaryAction.TEXT, SecondaryIcon.CHAT_SPARK, "Response ready");
+        AnimatorSet runningSet = mCoordinator.getGlicActorButtonAnimatorSetForTesting();
+        assertNotNull("Expansion AnimatorSet should be tracked while running.", runningSet);
+        assertTrue(runningSet.isRunning());
+        AtomicBoolean canceled = new AtomicBoolean();
+        runningSet.addListener(
+                new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationCancel(Animator animation) {
+                        canceled.set(true);
+                    }
+                });
+
+        // A non-animated update with the same target width preserves the in-flight AnimatorSet.
+        mCoordinator.updateTrailingButtons();
+        assertFalse(
+                "AnimatorSet should continue smoothly when target width matches.", canceled.get());
+        assertSame(runningSet, mCoordinator.getGlicActorButtonAnimatorSetForTesting());
+        assertTrue(runningSet.isRunning());
+
+        // Shrinking available space changes the target actor width (text collapses), so the
+        // non-animated update cancels and clears the enclosing AnimatorSet.
+        float minTextWidth =
+                mCoordinator.calculateMinRequiredWidthForGlicButton(
+                        "Response ready", /* showDismissButton= */ false);
+        onSizeChanged(minTextWidth - 1.f);
+        assertTrue(
+                "Enclosing AnimatorSet should be canceled when non-animated target width differs.",
+                canceled.get());
+        assertFalse(runningSet.isRunning());
+        assertNull(mCoordinator.getGlicActorButtonAnimatorSetForTesting());
     }
 
     @Test

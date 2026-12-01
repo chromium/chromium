@@ -23,11 +23,16 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.glic.GlicActivityIcon;
 import org.chromium.chrome.browser.glic.GlicNudgeActivity;
 import org.chromium.chrome.browser.glic.SecondaryAction;
 import org.chromium.chrome.browser.glic.SecondaryIcon;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.browser_window.ChromeAndroidTaskFeature.InitInfo;
 import org.chromium.chrome.browser.ui.browser_window.NativeBrowserWindowInterface;
+
+import java.util.Arrays;
+import java.util.List;
 
 /** Unit tests for {@link GlicSplitButtonDelegateBridge}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -74,8 +79,11 @@ public class GlicSplitButtonDelegateBridgeUnitTest {
         mBridge.onNudgeActivity(GlicNudgeActivity.NUDGE_SHOWN);
         verify(mNativesMock).onNudgeActivity(NATIVE_BRIDGE_PTR, GlicNudgeActivity.NUDGE_SHOWN);
 
-        mBridge.onTaskRowClicked(42);
+        mBridge.onTaskRowClicked(/* taskId= */ 42);
         verify(mNativesMock).onTaskRowClicked(NATIVE_BRIDGE_PTR, 42);
+
+        mBridge.onConversationRowClicked("conv-123");
+        verify(mNativesMock).onConversationRowClicked(NATIVE_BRIDGE_PTR, "conv-123");
 
         mBridge.onGlicActorButtonClicked();
         verify(mNativesMock).onGlicActorButtonClicked(NATIVE_BRIDGE_PTR);
@@ -102,11 +110,35 @@ public class GlicSplitButtonDelegateBridgeUnitTest {
         mBridge.updateSplitButtonUi(SecondaryAction.CHEVRON, SecondaryIcon.NONE, "");
         verify(mDelegateMock).updateSplitButtonUi(SecondaryAction.CHEVRON, SecondaryIcon.NONE, "");
 
+        List<GlicActivityRowData> rows =
+                Arrays.asList(
+                        GlicActivityRowData.forConversation(
+                                "conv-123",
+                                "Research chat",
+                                "Response ready",
+                                GlicActivityIcon.TASK_SPARK,
+                                /* isHighlighted= */ true),
+                        GlicActivityRowData.forTask(
+                                /* taskId= */ 42,
+                                "Booking task",
+                                "Waiting for your help",
+                                GlicActivityIcon.HOURGLASS,
+                                /* isEnabled= */ true,
+                                /* hasTab= */ true,
+                                /* needsReview= */ true,
+                                /* isHighlighted= */ true,
+                                Tab.INVALID_TAB_ID));
+        mBridge.showActivityListBubble(rows);
+        verify(mDelegateMock).showActivityListBubble(rows);
+
         // Removing the feature destroys the native bridge and stops forwarding.
         mBridge.onFeatureRemoved();
         verify(mNativesMock).destroy(NATIVE_BRIDGE_PTR);
 
         mBridge.onTaskRowClicked(99);
         verify(mNativesMock, never()).onTaskRowClicked(anyLong(), eq(99));
+
+        mBridge.onConversationRowClicked("conv-ignored");
+        verify(mNativesMock, never()).onConversationRowClicked(anyLong(), eq("conv-ignored"));
     }
 }

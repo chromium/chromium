@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.glic.toolbar_button;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniPtr;
@@ -109,8 +111,9 @@ public class GlicSplitButtonDelegateBridge implements ChromeAndroidTaskFeature {
     }
 
     @CalledByNative
-    public void showActorTaskListBubble(@JniType("std::vector") List<ActorTaskRowData> rows) {
-        mDelegate.showActorTaskListBubble(rows);
+    @VisibleForTesting
+    void showActivityListBubble(@JniType("std::vector") List<GlicActivityRowData> rows) {
+        mDelegate.showActivityListBubble(rows);
     }
 
     @CalledByNative
@@ -146,6 +149,14 @@ public class GlicSplitButtonDelegateBridge implements ChromeAndroidTaskFeature {
         }
     }
 
+    /** Notifies native side that a conversation row was clicked. */
+    void onConversationRowClicked(String conversationId) {
+        if (mNativePtr != 0) {
+            GlicSplitButtonDelegateBridgeJni.get()
+                    .onConversationRowClicked(mNativePtr, conversationId);
+        }
+    }
+
     /** Notifies native side that the Glic actor button was clicked. */
     public void onGlicActorButtonClicked() {
         if (mNativePtr != 0) {
@@ -153,7 +164,7 @@ public class GlicSplitButtonDelegateBridge implements ChromeAndroidTaskFeature {
         }
     }
 
-    /** Notifies native side that the actor task list bubble / menu was dismissed. */
+    /** Notifies native side that the activity list bubble / menu was dismissed. */
     public void onActorTaskListBubbleDismissed() {
         if (mNativePtr != 0) {
             GlicSplitButtonDelegateBridgeJni.get().onActorTaskListBubbleDismissed(mNativePtr);
@@ -172,6 +183,10 @@ public class GlicSplitButtonDelegateBridge implements ChromeAndroidTaskFeature {
                 long nativeGlicSplitButtonDelegateAndroid, @JniType("GlicNudgeActivity") int event);
 
         void onTaskRowClicked(long nativeGlicSplitButtonDelegateAndroid, int taskId);
+
+        void onConversationRowClicked(
+                long nativeGlicSplitButtonDelegateAndroid,
+                @JniType("std::string") String conversationId);
 
         void onGlicActorButtonClicked(long nativeGlicSplitButtonDelegateAndroid);
 

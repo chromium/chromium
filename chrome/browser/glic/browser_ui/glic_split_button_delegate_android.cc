@@ -4,28 +4,28 @@
 
 #include "chrome/browser/glic/browser_ui/glic_split_button_delegate.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/feature_list.h"
-#include "base/strings/utf_string_conversions.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble_controller.h"
+#include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_row_view_model.h"
 #include "chrome/browser/glic/browser_ui/glic_nudge_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_ui_state.h"
 #include "chrome/browser/glic/public/features.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
-#include "chrome/browser/glic/public/service/legacy_glic_activity_manager.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/actor/core/task_id.h"
 #include "third_party/jni_zero/default_conversions.h"
 
 // Must come after headers that provide symbols used by @JniType.
-#include "chrome/browser/glic/android/jni_headers/ActorTaskRowData_jni.h"
+#include "chrome/browser/glic/android/jni_headers/GlicActivityRowData_jni.h"
 #include "chrome/browser/glic/android/jni_headers/GlicSplitButtonDelegateBridge_jni.h"
 
 namespace glic {
@@ -126,20 +126,28 @@ class GlicSplitButtonDelegateAndroid : public GlicSplitButtonDelegate {
     std::vector<GlicActivityRowViewModel> rows =
         bubble_controller_->CreateRowViewModels();
 
+    constexpr int kNoTaskId = -1;
     JNIEnv* env = AttachCurrentThread();
     std::vector<jni_zero::ScopedJavaLocalRef<jobject>> j_rows;
     j_rows.reserve(rows.size());
     for (const auto& row : rows) {
-      if (!row.task_id.has_value()) {
+      const bool has_task_id = row.task_id.has_value();
+      const bool has_conversation_id =
+          row.conversation_id.has_value() && !row.conversation_id->empty();
+      if (!has_task_id && !has_conversation_id) {
         continue;
       }
-      j_rows.push_back(Java_ActorTaskRowData_Constructor(
-          env, row.task_id->value(), base::UTF16ToUTF8(row.title),
-          base::UTF16ToUTF8(row.subtitle), row.is_enabled, row.needs_review,
-          row.tab_id));
+      j_rows.push_back(Java_GlicActivityRowData_Constructor(
+          env, has_task_id ? row.task_id->value() : kNoTaskId,
+          has_conversation_id ? row.conversation_id : std::nullopt, row.title,
+          row.subtitle, row.icon, row.is_enabled, row.has_tab, row.needs_review,
+          row.is_highlighted, row.tab_id));
     }
-    Java_GlicSplitButtonDelegateBridge_showActorTaskListBubble(env, j_delegate_,
-                                                               j_rows);
+    if (j_rows.empty()) {
+      return;
+    }
+    Java_GlicSplitButtonDelegateBridge_showActivityListBubble(env, j_delegate_,
+                                                              j_rows);
     // All rows may be skipped, in which case the bubble is not shown.
     if (IsActivityListBubbleShowing()) {
       bubble_controller_->OnBubbleShown();
@@ -176,6 +184,12 @@ class GlicSplitButtonDelegateAndroid : public GlicSplitButtonDelegate {
   void OnTaskRowClicked(int task_id) {
     if (bubble_controller_) {
       bubble_controller_->OnTaskRowClicked(actor::TaskId(task_id));
+    }
+  }
+
+  void OnConversationRowClicked(const std::string& conversation_id) {
+    if (bubble_controller_) {
+      bubble_controller_->OnConversationRowClicked(conversation_id);
     }
   }
 
