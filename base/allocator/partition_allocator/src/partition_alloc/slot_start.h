@@ -31,7 +31,7 @@ class SlotSpanStart;
 }  // namespace internal
 
 // Note on Aggregate Layout for SlotSpanStart, SlotStart, and UntaggedSlotStart:
-// These classes intentionally have a public `address_` member and no
+// These classes intentionally have a single public data member and no
 // user-declared constructors so that they remain standard-layout aggregate
 // types (verified by static_assert below).
 //
@@ -46,7 +46,7 @@ class SlotSpanStart;
 
 // Represents an address of a slot span start.
 // A slot span start is always also a slot start. This type is MTE-untagged.
-// It can be safely converted to `UntaggedSlotStart` or `SlotStart`.
+// It can be safely converted to `UntaggedSlotStart` or `tagging::UntaggedAddr`.
 class internal::SlotSpanStart {
  public:
   uintptr_t address_ = 0;
@@ -54,29 +54,35 @@ class internal::SlotSpanStart {
   PA_ALWAYS_INLINE explicit constexpr operator bool() const {
     return address_ != 0;
   }
-  PA_ALWAYS_INLINE constexpr uintptr_t value() const { return address_; }
-  PA_ALWAYS_INLINE constexpr ptrdiff_t offset(uintptr_t other) const {
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr uintptr_t value() const {
+    return address_;
+  }
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr tagging::UntaggedAddr
+  AsUntaggedAddr() const {
+    return tagging::UntaggedAddr::FromUntaggedValue(address_);
+  }
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr ptrdiff_t offset(
+      uintptr_t other) const {
     return static_cast<ptrdiff_t>(other - address_);
   }
-  PA_ALWAYS_INLINE constexpr ptrdiff_t offset(UntaggedSlotStart other) const;
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr ptrdiff_t offset(
+      tagging::UntaggedAddr other) const {
+    return offset(other.value());
+  }
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr ptrdiff_t offset(
+      UntaggedSlotStart other) const;
 
-  PA_ALWAYS_INLINE constexpr UntaggedSlotStart AsSlotStart() const;
-  PA_ALWAYS_INLINE constexpr UntaggedSlotStart GetNthSlotStart(
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr UntaggedSlotStart AsSlotStart()
+      const;
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr UntaggedSlotStart GetNthSlotStart(
       size_t n,
       size_t slot_size) const;
 
   PA_ALWAYS_INLINE constexpr bool operator==(SlotSpanStart other) const {
     return value() == other.value();
   }
-  PA_ALWAYS_INLINE constexpr bool operator!=(SlotSpanStart other) const {
-    return !(*this == other);
-  }
-
   PA_ALWAYS_INLINE constexpr bool operator==(uintptr_t other) const {
     return value() == other;
-  }
-  PA_ALWAYS_INLINE constexpr bool operator!=(uintptr_t other) const {
-    return value() != other;
   }
 };
 
@@ -87,64 +93,74 @@ static_assert(std::is_standard_layout_v<internal::SlotSpanStart>);
 static_assert(std::is_aggregate_v<internal::SlotSpanStart>);
 
 // Represents an address of a slot start, MTE-tagged.
-// This type should be used when dealing with pointers that may carry an MTE
-// tag. It provides methods for checked and unchecked construction, as well as
+//
+// Unlike `UntaggedSlotStart`, `SlotStart` intentionally provides no `.value()`
+// or `uintptr_t` comparison operators so a tagged slot address cannot leak into
+// untagged `uintptr_t` math. Convert to a dereferenceable pointer via
+// `ToObject()` / `Offset()`, or strip the tag explicitly via `Untag()`.
+//
 // NOTE: Must remain an aggregate type (see note above internal::SlotSpanStart)
 // to be returned in %rax under MSVC x64 ABI without hidden pointer (sret).
 class SlotStart {
  public:
-  uintptr_t address_ = 0;
+  uintptr_t tagged_address_ = 0;
 
-  // `SlotStart::Checked()` may perform runtime check to confirm that it is
-  // indeed a slot start. Prefer this variant for untrusted input or payload
-  // which can be corrupted by Use-after-Free etc.  `SlotStart::Unchecked()` has
-  // no check at all and faster.
-  static SlotStart Checked(uintptr_t tagged_address,
-                           const PartitionRoot* root) {
+  // `SlotStart::Checked()` may perform runtime checks to confirm that it is
+  // indeed a slot start (and in DCHECK builds with MTE, that its pointer tag
+  // matches memory). Prefer this variant for untrusted input or payload which
+  // can be corrupted by Use-after-Free etc. `SlotStart::Unchecked()` has no
+  // check at all and is faster.
+  [[nodiscard]] static SlotStart Checked(uintptr_t tagged_address,
+                                         const PartitionRoot* root) {
     SlotStart ret{tagged_address};
     ret.Check(root);
     return ret;
   }
-  PA_ALWAYS_INLINE static SlotStart Checked(void* ptr,
-                                            const PartitionRoot* root) {
+  [[nodiscard]] PA_ALWAYS_INLINE static SlotStart Checked(
+      void* ptr,
+      const PartitionRoot* root) {
     return Checked(reinterpret_cast<uintptr_t>(ptr), root);
   }
-  PA_ALWAYS_INLINE static constexpr SlotStart Unchecked(
+  [[nodiscard]] PA_ALWAYS_INLINE static constexpr SlotStart Unchecked(
       uintptr_t tagged_address) {
     return SlotStart{tagged_address};
   }
-  PA_ALWAYS_INLINE static SlotStart Unchecked(const void* ptr) {
+  [[nodiscard]] PA_ALWAYS_INLINE static SlotStart Unchecked(const void* ptr) {
     return SlotStart{reinterpret_cast<uintptr_t>(ptr)};
   }
 
   PA_ALWAYS_INLINE explicit constexpr operator bool() const {
-    return address_ != 0;
+    return tagged_address_ != 0;
   }
-  PA_ALWAYS_INLINE constexpr uintptr_t value() const { return address_; }
+
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr uint8_t ExtractTag() const {
+    return tagging::ActiveTagSpec::Extract(tagged_address_);
+  }
 
   // Check if this indeed points to the beginning of a slot.
   PA_EXPORT_IF_DCHECK_IS_ON()
   void Check(const PartitionRoot* root) const PA_EMPTY_BODY_IF_DCHECK_IS_OFF();
 
-  PA_ALWAYS_INLINE constexpr UntaggedSlotStart Untag() const;
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr UntaggedSlotStart Untag() const;
 
   template <typename T = unsigned char>
-  PA_ALWAYS_INLINE T* ToObject() const {
-    return reinterpret_cast<T*>(address_);
+  [[nodiscard]] PA_ALWAYS_INLINE T* ToObject() const {
+    return reinterpret_cast<T*>(tagged_address_);
+  }
+
+  // Advances by `n` bytes within a slot of `slot_size` bytes while preserving
+  // the pointer tag (no `LDG`).
+  template <typename T = void>
+  [[nodiscard]] PA_ALWAYS_INLINE T* Offset(size_t n, size_t slot_size) const {
+    PA_DCHECK(tagged_address_ != 0 || n == 0);
+    PA_DCHECK(n <= slot_size);
+    const uintptr_t result = tagged_address_ + n;
+    PA_DCHECK(tagging::ActiveTagSpec::Extract(result) == ExtractTag());
+    return reinterpret_cast<T*>(result);
   }
 
   PA_ALWAYS_INLINE constexpr bool operator==(SlotStart other) const {
-    return value() == other.value();
-  }
-  PA_ALWAYS_INLINE constexpr bool operator!=(SlotStart other) const {
-    return !(*this == other);
-  }
-
-  PA_ALWAYS_INLINE constexpr bool operator==(uintptr_t other) const {
-    return value() == other;
-  }
-  PA_ALWAYS_INLINE constexpr bool operator!=(uintptr_t other) const {
-    return value() != other;
+    return tagged_address_ == other.tagged_address_;
   }
 };
 
@@ -154,60 +170,81 @@ static_assert(std::is_trivially_destructible_v<SlotStart>);
 static_assert(std::is_standard_layout_v<SlotStart>);
 static_assert(std::is_aggregate_v<SlotStart>);
 
-// Represents an address of a slot start, MTE-untagged.
-// This type should be used when the MTE tag bits are not relevant or have been
-// explicitly removed. It provides methods for checked and unchecked
+// Represents an address of a slot start, MTE-untagged, built on `UntaggedAddr`.
 // NOTE: Must remain an aggregate type (see note above internal::SlotSpanStart)
 // to be returned in %rax under MSVC x64 ABI without hidden pointer (sret).
 class UntaggedSlotStart {
  public:
-  uintptr_t address_ = 0;
+  tagging::UntaggedAddr addr_ = {};
 
-  // `UntaggedSlotStart::Checked()` may perform runtime check to confirm that
+  // `UntaggedSlotStart::Checked()` may perform runtime checks to confirm that
   // it is indeed a slot start. Prefer this variant for untrusted input or
   // payload which can be corrupted by Use-after-Free etc.
-  // `UntaggedSlotStart::Unchecked()` has no check at all and faster.
-  static UntaggedSlotStart Checked(uintptr_t address,
-                                   const PartitionRoot* root) {
+  // `UntaggedSlotStart::Unchecked()` only DCHECKs that the top byte is zero.
+  [[nodiscard]] static UntaggedSlotStart Checked(uintptr_t address,
+                                                 const PartitionRoot* root) {
+    UntaggedSlotStart ret = Unchecked(address);
+    ret.Check(root);
+    return ret;
+  }
+  [[nodiscard]] static UntaggedSlotStart Checked(tagging::UntaggedAddr address,
+                                                 const PartitionRoot* root) {
     UntaggedSlotStart ret{address};
     ret.Check(root);
     return ret;
   }
-  PA_ALWAYS_INLINE static constexpr UntaggedSlotStart Unchecked(
+  [[nodiscard]] PA_ALWAYS_INLINE static constexpr UntaggedSlotStart Unchecked(
       uintptr_t address) {
+    return UntaggedSlotStart{tagging::UntaggedAddr::FromUntaggedValue(address)};
+  }
+  [[nodiscard]] PA_ALWAYS_INLINE static constexpr UntaggedSlotStart Unchecked(
+      tagging::UntaggedAddr address) {
     return UntaggedSlotStart{address};
   }
 
   PA_ALWAYS_INLINE explicit constexpr operator bool() const {
-    return address_ != 0;
+    return static_cast<bool>(addr_);
   }
-  PA_ALWAYS_INLINE constexpr uintptr_t value() const { return address_; }
-  PA_ALWAYS_INLINE constexpr ptrdiff_t offset(uintptr_t other) const {
-    return static_cast<ptrdiff_t>(other - address_);
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr uintptr_t value() const {
+    return addr_.value();
+  }
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr tagging::UntaggedAddr
+  AsUntaggedAddr() const {
+    return addr_;
+  }
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr ptrdiff_t offset(
+      uintptr_t other) const {
+    return static_cast<ptrdiff_t>(other - addr_.value());
   }
 
   // Check if this indeed points to the beginning of a slot.
   PA_EXPORT_IF_DCHECK_IS_ON()
   void Check(const PartitionRoot* root) const PA_EMPTY_BODY_IF_DCHECK_IS_OFF();
 
-  PA_ALWAYS_INLINE SlotStart Tag() const;
-
-  PA_ALWAYS_INLINE constexpr ptrdiff_t offset(UntaggedSlotStart other) const {
-    return static_cast<ptrdiff_t>(address_ - other.address_);
+  // Attaches a known tag in register bits with a single OR (cheap alternative
+  // to `Tag()`, which executes an `LDG`).
+  [[nodiscard]] PA_ALWAYS_INLINE SlotStart WithTag(uint8_t tag) const {
+    return SlotStart::Unchecked(addr_.WithTag(tag));
   }
+
+  // Converts to a `SlotStart` for a slot whose memory is not MTE-tagged (such
+  // as direct-mapped or large normal-bucket slots).
+  [[nodiscard]] PA_ALWAYS_INLINE SlotStart WithoutTag() const {
+    return WithTag(0);
+  }
+
+  // Loads the allocation tag from memory (`LDG` on MTE hardware).
+  [[nodiscard]] PA_ALWAYS_INLINE SlotStart Tag() const;
 
   PA_ALWAYS_INLINE constexpr bool operator==(UntaggedSlotStart other) const {
-    return value() == other.value();
+    return addr_ == other.addr_;
   }
-  PA_ALWAYS_INLINE constexpr bool operator!=(UntaggedSlotStart other) const {
-    return !(*this == other);
+  PA_ALWAYS_INLINE constexpr bool operator==(
+      tagging::UntaggedAddr other) const {
+    return addr_ == other;
   }
-
   PA_ALWAYS_INLINE constexpr bool operator==(uintptr_t other) const {
-    return value() == other;
-  }
-  PA_ALWAYS_INLINE constexpr bool operator!=(uintptr_t other) const {
-    return value() != other;
+    return addr_.value() == other;
   }
 };
 
@@ -237,11 +274,11 @@ constexpr UntaggedSlotStart SlotSpanStart::GetNthSlotStart(
 
 inline SlotStart UntaggedSlotStart::Tag() const {
   return SlotStart::Unchecked(
-      reinterpret_cast<uintptr_t>(internal::TagAddr(address_)));
+      reinterpret_cast<uintptr_t>(internal::TagAddr(addr_.value())));
 }
 
 constexpr UntaggedSlotStart SlotStart::Untag() const {
-  return UntaggedSlotStart::Unchecked(internal::UntagAddr(address_));
+  return UntaggedSlotStart::Unchecked(internal::UntagAddr(tagged_address_));
 }
 
 }  // namespace partition_alloc

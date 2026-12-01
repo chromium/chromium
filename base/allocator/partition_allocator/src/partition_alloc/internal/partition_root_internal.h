@@ -899,12 +899,13 @@ PA_ALWAYS_INLINE void PartitionRoot::RawFree(SlotStart slot_start,
     internal::SecureMemset(ptr, 0, GetSlotUsableSize(slot_span));
   }
 
-  DecreaseTotalSizeOfAllocatedBytes(slot_start.value(),
+  UntaggedSlotStart untagged_slot_start = slot_start.Untag();
+  DecreaseTotalSizeOfAllocatedBytes(untagged_slot_start.value(),
                                     slot_span->GetSlotSizeForBookkeeping());
 
   ::partition_alloc::internal::ScopedGuard guard{
       internal::PartitionRootLock(this)};
-  FreeInSlotSpan(slot_start.Untag(), slot_span);
+  FreeInSlotSpan(untagged_slot_start, slot_span);
 }
 #if PA_CONFIG(IS_NONCLANG_MSVC)
 #pragma optimize("", on)

@@ -99,11 +99,12 @@ class FreelistEntry {
   // This is for testing purposes only! |make_shadow_match| allows you to choose
   // if the shadow matches the next pointer properly or is trash.
   template <typename... Args>
-  PA_ALWAYS_INLINE static void EmplaceAndInitForTest(uintptr_t slot_start,
-                                                     void* next,
-                                                     Args&&... args,
-                                                     bool make_shadow_match) {
-    new (UntaggedSlotStart::Unchecked(slot_start).Tag().ToObject())
+  PA_ALWAYS_INLINE static void EmplaceAndInitForTest(
+      UntaggedSlotStart slot_start,
+      void* next,
+      Args&&... args,
+      bool make_shadow_match) {
+    new (slot_start.Tag().ToObject())
         FreelistEntry(next, std::forward<Args>(args)..., make_shadow_match);
   }
 
