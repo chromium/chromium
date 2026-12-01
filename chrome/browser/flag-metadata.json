@@ -2425,7 +2425,7 @@
   {
     "name": "contextual-tasks-allow-signed-out-user-in-desktop-android",
     "owners": [ "khanhtmn@google.com", "chrome-contextual-tasks-eng@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "contextual-tasks-back-button-expands-side-panel",
