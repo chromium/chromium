@@ -149,4 +149,34 @@ INSTANTIATE_TEST_SUITE_P(All,
                          XdgToplevelDecorationShadowTest,
                          ::testing::Values(gfx::Size(800, 600), gfx::Size()));
 
+// The client-side decoration insets may change without a frame type change,
+// e.g. when a browser window leaves unframed mode. The window geometry size
+// must be kept and the bounds grow by the new insets (crbug.com/40276143).
+TEST_F(XdgToplevelDecorationTest, DecorationInsetsChangeKeepsGeometrySize) {
+  constexpr gfx::Size kGeometrySize(800, 600);
+  ::testing::NiceMock<MockWaylandPlatformWindowDelegate> delegate(
+      connection_.get());
+  gfx::Insets insets(4);
+  ON_CALL(delegate, CalculateInsetsInDIP(::testing::_))
+      .WillByDefault(::testing::ReturnPointee(&insets));
+  gfx::Size bounds_size = kGeometrySize;
+  bounds_size.Enlarge(insets.width(), insets.height());
+  auto window = CreateWaylandWindowWithParams(
+      PlatformWindowType::kWindow, gfx::Rect(bounds_size), &delegate);
+  ASSERT_TRUE(window);
+  const uint32_t surface_id = window->root_surface()->get_surface_id();
+  SendConfigureEvent(surface_id, kGeometrySize,
+                     wl::ScopedWlArray({XDG_TOPLEVEL_STATE_ACTIVATED}));
+  AdvanceFrameToCurrent(window.get(), delegate);
+  ASSERT_EQ(window->GetBoundsInDIP().size(), bounds_size);
+
+  insets = gfx::Insets(10);
+  window->OnDecorationInsetsChanged();
+  AdvanceFrameToCurrent(window.get(), delegate);
+  bounds_size = kGeometrySize;
+  bounds_size.Enlarge(insets.width(), insets.height());
+  EXPECT_EQ(window->GetBoundsInDIP().size(), bounds_size);
+  EXPECT_EQ(window->applied_state().geometry_size_dip, kGeometrySize);
+}
+
 }  // namespace ui

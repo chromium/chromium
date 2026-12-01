@@ -128,6 +128,11 @@ bool BrowserDesktopWindowTreeHostLinux::UsesNativeSystemMenu() const {
   return false;
 }
 
+void BrowserDesktopWindowTreeHostLinux::FrameInsetsChanged() {
+  platform_window()->OnDecorationInsetsChanged();
+  UpdateFrameHints();
+}
+
 void BrowserDesktopWindowTreeHostLinux::TabDraggingKindChanged(
     TabDragKind tab_drag_kind) {
   CHECK(browser_widget_);

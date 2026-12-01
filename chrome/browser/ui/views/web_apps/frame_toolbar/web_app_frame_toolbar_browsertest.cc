@@ -188,6 +188,9 @@
 
 #if BUILDFLAG(IS_LINUX)
 #include "chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h"
+#include "ui/aura/window_tree_host.h"
+#include "ui/platform_window/platform_window_delegate.h"
+#include "ui/views/widget/desktop_aura/desktop_window_tree_host_platform.h"
 #endif
 
 #if BUILDFLAG(IS_MAC)
@@ -1411,6 +1414,46 @@ IN_PROC_BROWSER_TEST_F(UnframedIsolatedWebAppBrowserTest, FrameMinimumSize) {
   EXPECT_EQ(frame_view()->GetMinimumSize(), gfx::Size(1, 1));
 #endif
 }
+
+#if BUILDFLAG(IS_LINUX)
+// Exiting unframed mode changes the client-side decoration insets. The window
+// geometry, which excludes them, must keep its size. Regression test for
+// crbug.com/40276143.
+IN_PROC_BROWSER_TEST_F(UnframedIsolatedWebAppBrowserTest,
+                       ExitingUnframedModeKeepsWindowGeometrySize) {
+  InstallAndLaunchIsolatedWebApp(/*uses_unframed=*/true);
+  GrantWindowManagementPermission();
+  ASSERT_TRUE(browser_view()->IsUnframedModeEnabled());
+
+  views::Widget* widget = browser_view()->GetWidget();
+  ui::PlatformWindowDelegate* host =
+      views::DesktopWindowTreeHostPlatform::GetHostForWidget(
+          widget->GetNativeWindow()->GetHost()->GetAcceleratedWidget());
+  ASSERT_TRUE(host);
+  const auto geometry_size = [&] {
+    gfx::Rect bounds = widget->GetWindowBoundsInScreen();
+    bounds.Inset(host->CalculateInsetsInDIP(ui::PlatformWindowState::kNormal));
+    return bounds.size();
+  };
+  const gfx::Size unframed_geometry_size = geometry_size();
+
+  // Resetting the permission exits unframed mode.
+  auto* web_contents = browser_view()->GetActiveWebContents();
+  content::TitleWatcher title_watcher(web_contents, kUnframedAppOnloadTitle);
+  const GURL url = web_contents->GetLastCommittedURL();
+  HostContentSettingsMapFactory::GetForProfile(profile())
+      ->SetContentSettingDefaultScope(url, url,
+                                      ContentSettingsType::WINDOW_MANAGEMENT,
+                                      CONTENT_SETTING_DEFAULT);
+  ASSERT_EQ(title_watcher.WaitAndGetTitle(), kUnframedAppOnloadTitle);
+  ASSERT_FALSE(browser_view()->IsUnframedModeEnabled());
+
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return geometry_size() == unframed_geometry_size;
+  })) << geometry_size().ToString()
+      << " != " << unframed_geometry_size.ToString();
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 class UnframedIsolatedWebAppBrowserTestDisabledFlag
     : public UnframedIsolatedWebAppBrowserTest {

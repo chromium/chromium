@@ -7,3 +7,5 @@
 gfx::Insets BrowserNativeWidget::GetInvisibleFrameInsets(bool restored) const {
   return gfx::Insets();
 }
+
+void BrowserNativeWidget::FrameInsetsChanged() {}

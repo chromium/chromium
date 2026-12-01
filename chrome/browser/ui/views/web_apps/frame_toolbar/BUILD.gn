@@ -371,6 +371,7 @@ if (toolkit_views) {
       "//ui/base:ozone_buildflags",
       "//ui/base:test_support",
       "//ui/events:test_support",
+      "//ui/platform_window",
       "//ui/views",
       "//ui/views:test_support",
     ]
