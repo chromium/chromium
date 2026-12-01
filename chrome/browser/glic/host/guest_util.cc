@@ -1361,7 +1361,17 @@ class GlicClipboardEligibilityMonitor : public ui::ClipboardObserver {
     if (!clipboard) {
       return;
     }
-    last_seqno_ = clipboard->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste);
+    const ui::ClipboardSequenceNumberToken current_seqno =
+        clipboard->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste);
+    if (pending_baseline_seqno_.has_value() &&
+        current_seqno == *pending_baseline_seqno_) {
+      // The clipboard has not changed since the copy was staged, so this
+      // notification can't be for this copy's write (e.g., a late or spurious
+      // platform notification; see b/590451994). Keep the copy pending until
+      // its own write lands.
+      return;
+    }
+    last_seqno_ = current_seqno;
     last_eligibility_ = *pending_eligibility_;
     ScheduleFinalizePendingCopy();
   }

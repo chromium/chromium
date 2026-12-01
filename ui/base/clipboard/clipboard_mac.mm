@@ -136,7 +136,16 @@ ClipboardMac::~ClipboardMac() {
 }
 
 void ClipboardMac::StartNotifying() {
+  StartNotifyingInternal(GetPasteboard());
+}
+
+void ClipboardMac::StartNotifyingInternal(NSPasteboard* pasteboard) {
   if (!clipboard_change_subscription_) {
+    // Changes made while unsubscribed were never observed. Start from the
+    // current changeCount so a pasteboard-cache callback that arrives after
+    // re-subscribing doesn't report a change for an unchanged pasteboard
+    // (b/590451994).
+    last_known_sequence_number_ = pasteboard.changeCount;
     // Unretained is safe because the subscription's lifetime is scoped to the
     // lifetime of this object.
     clipboard_change_subscription_ =

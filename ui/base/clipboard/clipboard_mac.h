@@ -135,6 +135,7 @@ class COMPONENT_EXPORT(UI_BASE_CLIPBOARD) ClipboardMac
   // Invoked when the pasteboard changes.
   void OnPasteboardChanged();
   void ClipboardChanged(NSPasteboard* pasteboard);
+  void StartNotifyingInternal(NSPasteboard* pasteboard);
 
   // Mapping of OS-provided sequence number to a unique token.
   mutable struct {

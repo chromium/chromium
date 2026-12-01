@@ -160,6 +160,14 @@ class ClipboardMacTest : public PlatformTest {
     clipboard_mac->ClipboardChanged(pasteboard);
   }
 
+  void StartNotifying(ClipboardMac* clipboard_mac, NSPasteboard* pasteboard) {
+    clipboard_mac->StartNotifyingInternal(pasteboard);
+  }
+
+  void StopNotifying(ClipboardMac* clipboard_mac) {
+    clipboard_mac->StopNotifying();
+  }
+
   // Helper method to run assertion with given count value
   void AssertClipboardObserverCount(TestClipboardObserver& observer,
                                     int expected_count) {
@@ -272,13 +280,18 @@ TEST_F(ClipboardMacTest, SourceTracking) {
 
   Clipboard* clipboard = Clipboard::GetForCurrentThread();
   ClipboardMac* clipboard_mac = static_cast<ClipboardMac*>(clipboard);
+  // Track the private pasteboard so the change below is compared against its
+  // own changeCount rather than the general pasteboard's.
+  StopNotifying(clipboard_mac);
+  StartNotifying(clipboard_mac, pasteboard->get());
 
   GURL google_url = GURL("https://www.google.com");
   WritePortableAndPlatformRepresentations(
       clipboard_mac, std::make_unique<DataTransferEndpoint>(google_url),
       pasteboard->get());
 
-  AssertClipboardObserverCount(observer, 1);
+  ClipboardChanged(clipboard_mac, pasteboard->get());
+  EXPECT_EQ(observer.data_changed_count(), 1);
 
   auto source = GetSource(clipboard_mac, pasteboard->get());
   ASSERT_TRUE(source);
@@ -356,6 +369,10 @@ TEST_F(ClipboardMacTest, SequenceNumberStableAcrossChangeNotification) {
 
   Clipboard* clipboard = Clipboard::GetForCurrentThread();
   ClipboardMac* clipboard_mac = static_cast<ClipboardMac*>(clipboard);
+  // Track the private pasteboard so changes are compared against its own
+  // changeCount rather than the general pasteboard's.
+  StopNotifying(clipboard_mac);
+  StartNotifying(clipboard_mac, pasteboard->get());
 
   // Simulate an external application writing to the pasteboard.
   [pasteboard->get() clearContents];
@@ -437,6 +454,39 @@ TEST_F(ClipboardMacTest, WriteURLsSingleItemSharesFirstPasteboardItem) {
               [pasteboard.get() stringForType:NSPasteboardTypeString]);
   EXPECT_NSEQ(@"https://a.example/",
               [pasteboard.get() stringForType:NSPasteboardTypeURL]);
+}
+
+// Regression test for b/590451994: re-subscribing to clipboard notifications
+// must sync `last_known_sequence_number_` to the current pasteboard
+// changeCount so a pasteboard-cache callback for an unchanged pasteboard does
+// not emit a spurious change notification.
+TEST_F(ClipboardMacTest,
+       NoChangeNotificationForUnchangedPasteboardAfterResubscribe) {
+  ScopedTestPasteboard pasteboard;
+  TestClipboardObserver observer;
+
+  ClipboardMac* clipboard_mac =
+      static_cast<ClipboardMac*>(Clipboard::GetForCurrentThread());
+  // Observe the fresh pasteboard (changeCount 0) first, so the change below is
+  // one ClipboardMac has not seen.
+  StopNotifying(clipboard_mac);
+  StartNotifying(clipboard_mac, pasteboard.get());
+  ClipboardChanged(clipboard_mac, pasteboard.get());
+  StopNotifying(clipboard_mac);
+
+  [pasteboard.get() clearContents];
+  [pasteboard.get() setString:@"changed while unsubscribed"
+                      forType:NSPasteboardTypeString];
+
+  StartNotifying(clipboard_mac, pasteboard.get());
+  const int count = observer.data_changed_count();
+  ClipboardChanged(clipboard_mac, pasteboard.get());
+  EXPECT_EQ(observer.data_changed_count(), count);
+
+  [pasteboard.get() clearContents];
+  [pasteboard.get() setString:@"real change" forType:NSPasteboardTypeString];
+  ClipboardChanged(clipboard_mac, pasteboard.get());
+  EXPECT_EQ(observer.data_changed_count(), count + 1);
 }
 
 }  // namespace ui
