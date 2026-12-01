@@ -16,6 +16,7 @@ namespace password_manager::features {
 #if !BUILDFLAG(IS_ANDROID)
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharing);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingSearch);
+BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingAlreadyConsented);
 
 BASE_DECLARE_FEATURE_PARAM(std::string, kRemoteActorGeminiConfigJson);
 BASE_DECLARE_FEATURE_PARAM(std::string, kRemoteActorSearchConfigJson);
@@ -36,6 +37,11 @@ bool RemoteActorCredentialSharingGeminiEnabled();
 // origins (`RemoteActorType::kSearch`). Always returns false on platforms
 // where the feature is not available.
 bool RemoteActorCredentialSharingSearchEnabled();
+
+// Returns whether pre-consented remote actor credential sharing is enabled
+// (`kRemoteActorCredentialSharingAlreadyConsented`). Always returns false on
+// platforms where the feature is not available.
+bool RemoteActorCredentialSharingAlreadyConsentedEnabled();
 
 }  // namespace password_manager::features
 
