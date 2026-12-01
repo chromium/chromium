@@ -198,6 +198,7 @@ if (is_android) {
       "device/nfc/android/junit/src/org/chromium/device/nfc/NfcBlocklistTest.java",
       "device/serial/android/javatests/src/org/chromium/device/serial/ChromeSerialManagerTest.java",
       "device/wake_lock/power_save_blocker/android/junit/src/org/chromium/device/power_save_blocker/PowerSaveBlockerTest.java",
+      "shape_detection/android/junit/src/org/chromium/shape_detection/BarcodeDetectionImplTest.java",
       "shape_detection/android/junit/src/org/chromium/shape_detection/BitmapUtilsTest.java",
     ]
     deps = [
@@ -226,9 +227,11 @@ if (is_android) {
       "//services/device/serial:java",
       "//services/device/wake_lock/power_save_blocker:java",
       "//services/shape_detection:shape_detection_java",
+      "//services/shape_detection/public/mojom:mojom_java",
       "//skia/public/mojom:mojom_java",
       "//third_party/androidx:androidx_annotation_annotation_java",
       "//third_party/google-truth:google_truth_java",
+      "//ui/gfx/geometry/mojom:mojom_java",
     ]
 
     # Enable tests for MLKit-based implementations for AICore.
