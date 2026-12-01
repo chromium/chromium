@@ -34,6 +34,12 @@ struct PageAccessibilityConfiguration {
     // pages that may later be re-mapped as executable, on platforms which
     // distinguish never-executable and maybe-executable pages.
     kInaccessibleWillJitLater,
+    // This flag is valid only with AllocPages() and
+    // DecommitAndZeroSystemPages(). It creates kInaccessible pages that may
+    // later be committed as kReadWriteTagged, on platforms where support for
+    // memory tags must be requested when the mapping is created (Apple). It
+    // is equivalent to kInaccessible elsewhere.
+    kInaccessibleWillBeTaggedLater,
     kRead,
     kReadWrite,
     // This flag is mapped to kReadWrite on systems that
@@ -266,14 +272,27 @@ void DecommitSystemPages(
 // In contrast to |DecommitSystemPages|, this API guarantees that the pages are
 // zeroed and will always mark the region as inaccessible (the equivalent of
 // setting them to PageAccessibilityConfiguration::kInaccessible).
+//
+// |accessibility| must be kInaccessible or kInaccessibleWillBeTaggedLater. Pass
+// the latter for pages that were allocated with it, so that they can still be
+// committed as kReadWriteTagged afterwards: on some platforms, zeroing works by
+// replacing the mapping, which would otherwise lose support for memory tags.
 PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-bool DecommitAndZeroSystemPages(uintptr_t address,
-                                size_t length,
-                                PageTag page_tag = PageTag::kChromium);
+bool DecommitAndZeroSystemPages(
+    uintptr_t address,
+    size_t length,
+    PageTag page_tag = PageTag::kChromium,
+    PageAccessibilityConfiguration accessibility =
+        PageAccessibilityConfiguration(
+            PageAccessibilityConfiguration::kInaccessible));
 PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-bool DecommitAndZeroSystemPages(void* address,
-                                size_t length,
-                                PageTag page_tag = PageTag::kChromium);
+bool DecommitAndZeroSystemPages(
+    void* address,
+    size_t length,
+    PageTag page_tag = PageTag::kChromium,
+    PageAccessibilityConfiguration accessibility =
+        PageAccessibilityConfiguration(
+            PageAccessibilityConfiguration::kInaccessible));
 
 // Whether decommitted memory is guaranteed to be zeroed when it is
 // recommitted. Do not assume that this will not change over time.

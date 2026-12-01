@@ -90,6 +90,7 @@ zx_vm_option_t PageAccessibilityToZxVmOptions(
       return ZX_VM_PERM_READ | ZX_VM_PERM_WRITE | ZX_VM_PERM_EXECUTE;
     case PageAccessibilityConfiguration::kInaccessible:
     case PageAccessibilityConfiguration::kInaccessibleWillJitLater:
+    case PageAccessibilityConfiguration::kInaccessibleWillBeTaggedLater:
       return 0;
   };
   PA_NOTREACHED();
@@ -237,9 +238,11 @@ void DecommitSystemPagesInternal(
   DiscardSystemPagesInternal(address, length);
 }
 
-bool DecommitAndZeroSystemPagesInternal(uintptr_t address,
-                                        size_t length,
-                                        PageTag page_tag) {
+bool DecommitAndZeroSystemPagesInternal(
+    uintptr_t address,
+    size_t length,
+    PageTag page_tag,
+    [[maybe_unused]] PageAccessibilityConfiguration accessibility) {
   SetSystemPagesAccess(address, length,
                        PageAccessibilityConfiguration(
                            PageAccessibilityConfiguration::kInaccessible));

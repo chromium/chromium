@@ -12,6 +12,10 @@
 #include "partition_alloc/page_allocator.h"
 #include "partition_alloc/partition_alloc_base/notreached.h"
 
+#if PA_BUILDFLAG(IS_APPLE) && PA_BUILDFLAG(PA_ARCH_CPU_ARM64)
+#include "partition_alloc/partition_alloc_base/cpu.h"
+#endif
+
 #if PA_BUILDFLAG(IS_APPLE)
 #include "partition_alloc/partition_alloc_base/apple/foundation_util.h"
 #if PA_BUILDFLAG(IS_IOS)
@@ -83,6 +87,7 @@ int GetAccessFlags(PageAccessibilityConfiguration accessibility,
              (bti_enabled ? PA_PROT_BTI : 0);
     case PageAccessibilityConfiguration::kInaccessible:
     case PageAccessibilityConfiguration::kInaccessibleWillJitLater:
+    case PageAccessibilityConfiguration::kInaccessibleWillBeTaggedLater:
       return PROT_NONE;
   }
   PA_NOTREACHED();
@@ -210,6 +215,12 @@ bool UseMapJit() {
   return true;
 }
 #endif  // PA_BUILDFLAG(IS_IOS)
+
+#if PA_BUILDFLAG(IS_APPLE) && PA_BUILDFLAG(PA_ARCH_CPU_ARM64)
+bool UseVmFlagsMte() {
+  return base::CPU::GetInstanceNoAllocation().has_mte();
+}
+#endif  // PA_BUILDFLAG(IS_APPLE) && PA_BUILDFLAG(PA_ARCH_CPU_ARM64)
 
 #if PA_BUILDFLAG(IS_MAC)
 

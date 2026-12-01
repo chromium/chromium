@@ -328,18 +328,24 @@ void DecommitSystemPages(
 
 bool DecommitAndZeroSystemPages(uintptr_t address,
                                 size_t length,
-                                PageTag page_tag) {
+                                PageTag page_tag,
+                                PageAccessibilityConfiguration accessibility) {
   PA_DCHECK(!(address & internal::SystemPageOffsetMask()));
   PA_DCHECK(!(length & internal::SystemPageOffsetMask()));
-  return internal::DecommitAndZeroSystemPagesInternal(address, length,
-                                                      page_tag);
+  PA_DCHECK(accessibility.permissions ==
+                PageAccessibilityConfiguration::kInaccessible ||
+            accessibility.permissions ==
+                PageAccessibilityConfiguration::kInaccessibleWillBeTaggedLater);
+  return internal::DecommitAndZeroSystemPagesInternal(address, length, page_tag,
+                                                      accessibility);
 }
 
 bool DecommitAndZeroSystemPages(void* address,
                                 size_t length,
-                                PageTag page_tag) {
+                                PageTag page_tag,
+                                PageAccessibilityConfiguration accessibility) {
   return DecommitAndZeroSystemPages(reinterpret_cast<uintptr_t>(address),
-                                    length, page_tag);
+                                    length, page_tag, accessibility);
 }
 
 void RecommitSystemPages(
@@ -351,6 +357,8 @@ void RecommitSystemPages(
   PA_DCHECK(!(length & internal::SystemPageOffsetMask()));
   PA_DCHECK(accessibility.permissions !=
             PageAccessibilityConfiguration::kInaccessible);
+  PA_DCHECK(accessibility.permissions !=
+            PageAccessibilityConfiguration::kInaccessibleWillBeTaggedLater);
   internal::RecommitSystemPagesInternal(address, length, accessibility,
                                         accessibility_disposition);
 }
@@ -366,6 +374,8 @@ bool TryRecommitSystemPages(
   PA_DCHECK(!(length & internal::SystemPageOffsetMask()));
   PA_DCHECK(accessibility.permissions !=
             PageAccessibilityConfiguration::kInaccessible);
+  PA_DCHECK(accessibility.permissions !=
+            PageAccessibilityConfiguration::kInaccessibleWillBeTaggedLater);
   return internal::TryRecommitSystemPagesInternal(
       address, length, accessibility, accessibility_disposition);
 }

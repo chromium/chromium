@@ -102,6 +102,7 @@ int GetAccessFlags(PageAccessibilityConfiguration accessibility) {
       return PAGE_EXECUTE_READWRITE;
     case PageAccessibilityConfiguration::kInaccessible:
     case PageAccessibilityConfiguration::kInaccessibleWillJitLater:
+    case PageAccessibilityConfiguration::kInaccessibleWillBeTaggedLater:
       return PAGE_NOACCESS;
   }
   PA_NOTREACHED();
@@ -197,9 +198,11 @@ void DecommitSystemPagesInternal(
                            PageAccessibilityConfiguration::kInaccessible));
 }
 
-bool DecommitAndZeroSystemPagesInternal(uintptr_t address,
-                                        size_t length,
-                                        PageTag page_tag) {
+bool DecommitAndZeroSystemPagesInternal(
+    uintptr_t address,
+    size_t length,
+    PageTag page_tag,
+    [[maybe_unused]] PageAccessibilityConfiguration accessibility) {
   // https://docs.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualfree:
   // "If a page is decommitted but not released, its state changes to reserved.
   // Subsequently, you can call VirtualAlloc to commit it, or VirtualFree to
