@@ -60,7 +60,11 @@ if (is_win) {
   executable("remoting_crashpad_tester") {
     testonly = true
 
-    sources = [ "crashpad_tester_win.cc" ]
+    sources = [
+      "crashpad_tester.h",
+      "crashpad_tester_main.cc",
+      "crashpad_tester_win.cc",
+    ]
 
     deps = [
       "//base",
