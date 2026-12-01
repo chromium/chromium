@@ -18,7 +18,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
-#include "third_party/ced/src/compact_enc_det/compact_enc_det.h"
+#include "third_party/ced/compact_enc_det/compact_enc_det.h"
 #include "third_party/lzma_sdk/src/C/7zCrc.h"
 #include "third_party/lzma_sdk/src/C/7zTypes.h"
 #include "third_party/lzma_sdk/src/C/Alloc.h"

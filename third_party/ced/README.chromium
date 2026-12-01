@@ -1,8 +1,10 @@
 Name: Compact Encoding Detection
 Short Name: ced
 URL: https://github.com/google/compact_enc_det
-Version: 2f40a850bcc5d6f7c1bfa02dbf42ad19d8220dc0
-Update Mechanism: Autoroll
+Version: N/A
+Revision: d127078cedef9c6642cbe592dacdd2292b50bb19
+Date: 2024-02-12
+Update Mechanism: Static (https://crbug.com/589761642)
 License: Apache-2.0
 License File: LICENSE
 Security Critical: yes
@@ -13,4 +15,6 @@ Description:
 Compact Encoding Detection(CED for short) is a library written in C++ that
 scans given raw bytes and detect the most likely text encoding.
 
-Local Modifications: None
+Local Modifications:
+Omitted unused upstream files (CMakeLists.txt, autogen.sh, .gitignore,
+README.md, and duplicate LICENSE).

@@ -83,7 +83,7 @@ include_rules = [
     "+third_party/angle/include",
     #TODO(nverne): remove this
     "+third_party/blink/public/web/blink.h",
-    "+third_party/ced/src/compact_enc_det/compact_enc_det.h",
+    "+third_party/ced/compact_enc_det/compact_enc_det.h",
     "+third_party/skia",
     "+ui/base/cursor/cursor.h",
     "+ui/base/prediction",

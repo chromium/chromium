@@ -423,6 +423,7 @@ third_party/blink/web_tests/wpt_internal/hid
 third_party/blink/web_tests/wpt_internal/html/semantics/parser-blocking-stylesheets
 third_party/brotli/src/c/enc
 third_party/byte_buddy
+third_party/ced/compact_enc_det
 third_party/chevron
 third_party/closure_compiler/compiler
 third_party/closure_compiler/externs

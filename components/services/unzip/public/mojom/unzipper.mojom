@@ -65,7 +65,7 @@ interface Unzipper {
 
   // Detects the encoding of filenames stored in the ZIP archive.
   // Returns an Encoding as defined in
-  // third_party/ced/src/util/encodings/encodings.pb.h
+  // third_party/ced/util/encodings/encodings.pb.h
   // or UNKNOWN_ENCODING in case of error.
   DetectEncoding(mojo_base.mojom.ReadOnlyFile zip_file) => (int32 encoding);
 

@@ -5,9 +5,9 @@
 #include "base/i18n/encoding_detection.h"
 
 #include "build/build_config.h"
-#include "third_party/ced/src/compact_enc_det/compact_enc_det.h"
+#include "third_party/ced/compact_enc_det/compact_enc_det.h"
 
-// third_party/ced/src/util/encodings/encodings.h, which is included
+// third_party/ced/util/encodings/encodings.h, which is included
 // by the include above, undefs UNICODE because that is a macro used
 // internally in ced. If we later in the same translation unit do
 // anything related to Windows or Windows headers those will then use

@@ -9,7 +9,7 @@
 
 #include <vector>
 
-#include "third_party/ced/src/compact_enc_det/compact_enc_det.h"
+#include "third_party/ced/compact_enc_det/compact_enc_det.h"
 
 namespace {
 constexpr size_t kMaxInputSize = 64 * 1024;
