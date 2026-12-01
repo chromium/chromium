@@ -1,2 +1,34 @@
 # Documentation of the possible configuration options can be found at
 # https://doc.rust-lang.org/clippy/lint_configuration.html
+
+disallowed-methods = [
+  # std's float conversion methods. These are currently unstable under the
+  # `float_conversions` feature, but we ban them preemptively because they
+  # round or truncate silently. Use //base/numerics/safe_conversions.rs instead.
+  { path = "f32::cast", reason = "Rounds silently. Use `exact_as`, `checked_exact_as` or `lossy_as` from //base:safe_conversions." },
+  { path = "f64::cast", reason = "Rounds silently. Use `exact_as`, `checked_exact_as` or `lossy_as` from //base:safe_conversions." },
+  { path = "f32::to_int_checked", reason = "Truncates silently. Round explicitly, then use `exact_as` or `checked_exact_as` from //base:safe_conversions" },
+  { path = "f64::to_int_checked", reason = "Truncates silently. Round explicitly, then use `exact_as` or `checked_exact_as` from //base:safe_conversions" },
+  { path = "f32::to_int_strict", reason = "Truncates silently. Round explicitly, then use `exact_as` or `checked_exact_as` from //base:safe_conversions" },
+  { path = "f64::to_int_strict", reason = "Truncates silently. Round explicitly, then use `exact_as` or `checked_exact_as` from //base:safe_conversions" },
+  { path = "f32::to_int_saturating", reason = "Truncates silently, and maps NaN to 0. Round and handle NaN explicitly, then use `checked_exact_as` from //base:safe_conversions." },
+  { path = "f64::to_int_saturating", reason = "Truncates silently, and maps NaN to 0. Round and handle NaN explicitly, then use `checked_exact_as` from //base:safe_conversions." },
+
+  # std's integer-to-float conversions
+  # (https://github.com/rust-lang/libs-team/issues/810) silently allow precision
+  # loss, so we ban them too. Note that for integers, `cast` also covers
+  # integer-to-integer conversions, but this is good because they use
+  # `as`-like semantics.
+  { path = "u8::cast", reason = "Rounds or wraps silently, like `as`. Use //base:safe_conversions instead.", allow-invalid = true },
+  { path = "u16::cast", reason = "Rounds or wraps silently, like `as`. Use //base:safe_conversions instead.", allow-invalid = true },
+  { path = "u32::cast", reason = "Rounds or wraps silently, like `as`. Use //base:safe_conversions instead.", allow-invalid = true },
+  { path = "u64::cast", reason = "Rounds or wraps silently, like `as`. Use //base:safe_conversions instead.", allow-invalid = true },
+  { path = "u128::cast", reason = "Rounds or wraps silently, like `as`. Use //base:safe_conversions instead.", allow-invalid = true },
+  { path = "usize::cast", reason = "Rounds or wraps silently, like `as`. Use //base:safe_conversions instead.", allow-invalid = true },
+  { path = "i8::cast", reason = "Rounds or wraps silently, like `as`. Use //base:safe_conversions instead.", allow-invalid = true },
+  { path = "i16::cast", reason = "Rounds or wraps silently, like `as`. Use //base:safe_conversions instead.", allow-invalid = true },
+  { path = "i32::cast", reason = "Rounds or wraps silently, like `as`. Use //base:safe_conversions instead.", allow-invalid = true },
+  { path = "i64::cast", reason = "Rounds or wraps silently, like `as`. Use //base:safe_conversions instead.", allow-invalid = true },
+  { path = "i128::cast", reason = "Rounds or wraps silently, like `as`. Use //base:safe_conversions instead.", allow-invalid = true },
+  { path = "isize::cast", reason = "Rounds or wraps silently, like `as`. Use //base:safe_conversions instead.", allow-invalid = true },
+]

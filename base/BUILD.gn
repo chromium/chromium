@@ -2721,10 +2721,16 @@ group("base_rust") {
     ":histogram",
     ":location",
     ":run_loop",
+    ":safe_conversions",
     ":sequenced",
     ":sequenced_task_runner",
     ":unguessable_token",
   ]
+}
+
+rust_static_library("safe_conversions") {
+  crate_root = "numerics/safe_conversions.rs"
+  sources = [ "numerics/safe_conversions.rs" ]
 }
 
 source_set("file_path_shim") {
@@ -3021,6 +3027,7 @@ rust_static_library("base_rust_unittests") {
     "files/file_path_unittest.rs",
     "location_unittest.rs",
     "metrics/histogram_unittest.rs",
+    "numerics/safe_conversions_unittest.rs",
     "task/sequenced_task_runner_unittest.rs",
     "task/thread_lock_unittest.rs",
   ]
@@ -3031,6 +3038,7 @@ rust_static_library("base_rust_unittests") {
     ":file_path",
     ":histogram",
     ":location",
+    ":safe_conversions",
     ":scoped_refptr",
     ":sequenced",
     ":sequenced_task_runner",

@@ -24,3 +24,6 @@ mod location_unittest;
 
 #[path = "metrics/histogram_unittest.rs"]
 mod histogram_unittest;
+
+#[path = "numerics/safe_conversions_unittest.rs"]
+mod safe_conversions_unittest;
