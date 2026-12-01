@@ -5,11 +5,13 @@
 #include "third_party/blink/renderer/modules/webaudio/audio_buffer_source_handler.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
+#include "base/check_op.h"
 #include "base/containers/span.h"
-#include "base/numerics/safe_conversions.h"
+#include "media/base/limits.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_audio_buffer_source_options.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_graph_tracer.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_node_output.h"
@@ -36,6 +38,13 @@ constexpr double kMaxRate = 1024.0;
 // Default to mono. A call to setBuffer() will set the number of output
 // channels to that of the buffer.
 constexpr unsigned kDefaultNumberOfOutputChannels = 1;
+
+// Use std::fill_n on the raw pointer rather than std::ranges::fill on
+// base::span because libc++'s std::ranges::fill does not unwrap
+// CheckedContiguousIterator to a raw pointer for memset lowering.
+void ZeroSpan(base::span<float> span) {
+  std::fill_n(span.data(), span.size(), 0.0f);
+}
 
 // Convert the time to a floating-point sample frame at the given sample rate,
 // snapping to the nearest integer frame if within machine tolerance to
@@ -130,6 +139,7 @@ void AudioBufferSourceHandler::Process(uint32_t frames_to_process) {
                "AudioBufferSourceHandler::Process");
 
   AudioBus* output_bus = Output(0).Bus();
+  CHECK(output_bus);
 
   if (!IsInitialized()) {
     output_bus->Zero();
@@ -170,12 +180,8 @@ void AudioBufferSourceHandler::Process(uint32_t frames_to_process) {
       return;
     }
 
-    for (unsigned i = 0; i < output_bus->NumberOfChannels(); ++i) {
-      destination_channels_[i] = output_bus->Channel(i)->MutableSpan();
-    }
-
     // Render by reading directly from the buffer.
-    if (!RenderFromBuffer(output_bus, quantum_frame_offset,
+    if (!RenderFromBuffer(*output_bus, quantum_frame_offset,
                           buffer_frames_to_process, start_time_offset)) {
       output_bus->Zero();
       return;
@@ -190,23 +196,23 @@ void AudioBufferSourceHandler::Process(uint32_t frames_to_process) {
 }
 
 void AudioBufferSourceHandler::RenderSilenceAndFinish(
+    AudioBus& bus,
     size_t index,
     size_t frames_to_process) {
   if (frames_to_process > 0) {
-    for (auto& destination : destination_channels_) {
-      std::ranges::fill(destination.subspan(index, frames_to_process), 0.0f);
+    for (unsigned i = 0; i < bus.NumberOfChannels(); ++i) {
+      ZeroSpan(bus.Channel(i)->MutableSpan().subspan(index, frames_to_process));
     }
   }
   Finish();
 }
 
 AudioBufferSourceHandler::ProcessResult
-AudioBufferSourceHandler::ProcessFastPath(double virtual_delta_frames,
+AudioBufferSourceHandler::ProcessFastPath(AudioBus& bus,
+                                          double virtual_delta_frames,
                                           double virtual_end_frame,
                                           uint32_t buffer_length,
-                                          size_t destination_length,
-                                          unsigned number_of_channels,
-                                          int frames_to_process,
+                                          size_t frames_to_process,
                                           unsigned write_index,
                                           double virtual_read_index) {
   unsigned read_index = static_cast<unsigned>(virtual_read_index);
@@ -214,23 +220,24 @@ AudioBufferSourceHandler::ProcessFastPath(double virtual_delta_frames,
   const unsigned end_frame = static_cast<unsigned>(virtual_end_frame);
 
   while (frames_to_process > 0) {
-    const int frames_to_end = end_frame - read_index;
-    int frames_this_time = std::clamp(frames_to_end, 0, frames_to_process);
-    const size_t frames_this_time_size =
-        base::checked_cast<size_t>(frames_this_time);
+    const size_t frames_to_end =
+        read_index < end_frame ? end_frame - read_index : 0;
+    const size_t frames_this_time = std::min(frames_to_end, frames_to_process);
 
-    DCHECK_LE(write_index + frames_this_time, destination_length);
+    DCHECK_LE(write_index + frames_this_time, bus.length());
     DCHECK_LE(read_index + frames_this_time, buffer_length);
 
-    for (unsigned i = 0; i < number_of_channels; ++i) {
-      auto dest =
-          destination_channels_[i].subspan(write_index, frames_this_time_size);
+    for (unsigned i = 0; i < bus.NumberOfChannels(); ++i) {
+      base::span<float> dest =
+          bus.Channel(i)->MutableSpan().subspan(write_index, frames_this_time);
 
-      if (!source_channels_[i].empty()) {
-        dest.copy_from(
-            source_channels_[i].subspan(read_index, frames_this_time_size));
+      // Not `auto`: it would deduce and copy a `base::raw_span`, which is
+      // not free under BackupRefPtr.
+      const base::span<const float> source = source_channels_[i];
+      if (!source.empty()) {
+        dest.copy_from(source.subspan(read_index, frames_this_time));
       } else {
-        std::ranges::fill(dest, 0.0f);
+        ZeroSpan(dest);
       }
     }
 
@@ -255,7 +262,7 @@ AudioBufferSourceHandler::ProcessFastPath(double virtual_delta_frames,
       if (!is_looping_) {
         // We're not looping and we've reached the end of the sample data.
         // Generate silence for any remaining samples and stop playing.
-        RenderSilenceAndFinish(write_index, frames_to_process);
+        RenderSilenceAndFinish(bus, write_index, frames_to_process);
         read_index = std::min(read_index, buffer_length);
         break;
       }
@@ -275,27 +282,39 @@ AudioBufferSourceHandler::ProcessFastPath(double virtual_delta_frames,
 }
 
 AudioBufferSourceHandler::ProcessResult
-AudioBufferSourceHandler::ProcessInterpolatedPath(double virtual_start_frame,
+AudioBufferSourceHandler::ProcessInterpolatedPath(AudioBus& bus,
+                                                  double virtual_start_frame,
                                                   double virtual_delta_frames,
                                                   double virtual_end_frame,
                                                   uint32_t buffer_length,
-                                                  unsigned number_of_channels,
                                                   double computed_playback_rate,
-                                                  int frames_to_process,
+                                                  size_t frames_to_process,
                                                   unsigned write_index,
                                                   double virtual_read_index) {
   DCHECK_GT(buffer_length, 0u);
-  const unsigned max_index = buffer_length - 1;
 
-  // Hoisted out of the per-frame loop below: these are loop-invariant.
-  const base::span<const base::raw_span<float>> destinations =
-      destination_channels_.as_span();
+  if (frames_to_process == 0) {
+    return ProcessResult{write_index, virtual_read_index};
+  }
+
+  // Hoist destination and source channel spans out of the per-frame loop
+  // below: they are loop-invariant, and caching `number_of_channels` and
+  // destination spans avoids per-sample bounds checks, `silent_` clears, and
+  // `bus.channels_` reloads across float stores under `-fno-strict-aliasing`.
+  const unsigned number_of_channels = bus.NumberOfChannels();
+  std::array<base::span<float>, media::limits::kMaxChannels> destinations;
+  CHECK_LE(number_of_channels, destinations.size());
+  for (unsigned channel = 0; channel < number_of_channels; ++channel) {
+    destinations[channel] = bus.Channel(channel)->MutableSpan();
+  }
+
   const base::span<const base::raw_span<const float>> sources =
       source_channels_.as_span();
+  CHECK_LE(number_of_channels, sources.size());
 
-  for (int i = 0; i < frames_to_process; ++i) {
-    const uint32_t frames_remaining = frames_to_process - i - 1;
-    unsigned read_index = static_cast<unsigned>(virtual_read_index);
+  for (size_t i = 0; i < frames_to_process; ++i) {
+    const size_t frames_remaining = frames_to_process - i - 1;
+    const unsigned read_index = static_cast<unsigned>(virtual_read_index);
     const double interpolation_factor = virtual_read_index - read_index;
 
     // For linear interpolation we need the next sample-frame too.
@@ -328,29 +347,33 @@ AudioBufferSourceHandler::ProcessInterpolatedPath(double virtual_start_frame,
       read_index2 = read_index;
     }
 
-    read_index = std::min(read_index, max_index);
-    read_index2 = std::min(read_index2, max_index);
-
     // Linear interpolation.
     for (unsigned channel = 0; channel < number_of_channels; ++channel) {
+      base::span<float> destination = destinations[channel];
       // Not `auto`: it would deduce and copy a `base::raw_span`, which is
       // not free under BackupRefPtr.
-      base::span<float> destination = destinations[channel];
-      base::span<const float> source = sources[channel];
+      const base::span<const float> source = sources[channel];
 
       // The source channel may have been transferred already, so don't try
       // to read from it if it was. Just set the destination to 0.
       if (!source.empty()) {
+        // Clamping against `source.size() - 1` allows the compiler to prove
+        // all `source[...]` accesses below are in bounds and elide per-sample
+        // bounds checks.
+        const size_t max_index = source.size() - 1;
+        const size_t index1 = std::min<size_t>(read_index, max_index);
+        const size_t index2 = std::min<size_t>(read_index2, max_index);
+
         double sample = 0.0;
-        if (read_index == read_index2 && read_index >= 1) {
+        if (index1 == index2 && index1 >= 1) {
           // We're at the end of the buffer, so just linearly extrapolate
           // from the last two samples.
-          const double sample1 = source[read_index - 1];
-          const double sample2 = source[read_index];
+          const double sample1 = source[index1 - 1];
+          const double sample2 = source[index1];
           sample = sample2 + (sample2 - sample1) * interpolation_factor;
         } else {
-          const double sample1 = source[read_index];
-          const double sample2 = source[read_index2];
+          const double sample1 = source[index1];
+          const double sample2 = source[index2];
           sample = (1.0 - interpolation_factor) * sample1 +
                    interpolation_factor * sample2;
         }
@@ -375,7 +398,7 @@ AudioBufferSourceHandler::ProcessInterpolatedPath(double virtual_start_frame,
       if (!is_looping_) {
         // We're not looping and we've reached the end of the sample data.
         // Generate silence for any remaining samples and stop playing.
-        RenderSilenceAndFinish(write_index, frames_remaining);
+        RenderSilenceAndFinish(bus, write_index, frames_remaining);
         virtual_read_index =
             std::min(virtual_read_index, static_cast<double>(buffer_length));
         break;
@@ -391,7 +414,7 @@ AudioBufferSourceHandler::ProcessInterpolatedPath(double virtual_start_frame,
       if (!is_looping_) {
         // We're not looping and we've reached the end of the sample data.
         // Generate silence for any remaining samples and stop playing.
-        RenderSilenceAndFinish(write_index, frames_remaining);
+        RenderSilenceAndFinish(bus, write_index, frames_remaining);
         virtual_read_index = std::max(0.0, virtual_read_index);
         break;
       }
@@ -404,32 +427,24 @@ AudioBufferSourceHandler::ProcessInterpolatedPath(double virtual_start_frame,
     }
   }
 
-  // Update frames_to_process for the caller.
-  frames_to_process = 0;
-
   return ProcessResult{write_index, virtual_read_index};
 }
 
 bool AudioBufferSourceHandler::RenderFromBuffer(
-    AudioBus* bus,
+    AudioBus& bus,
     unsigned destination_frame_offset,
     uint32_t number_of_frames,
     double start_time_offset) {
   DCHECK(Context()->IsAudioThread());
 
   // Basic sanity checking
-  DCHECK(bus);
   DCHECK(Buffer());
 
-  unsigned number_of_channels = NumberOfChannels();
-  unsigned bus_number_of_channels = bus->NumberOfChannels();
-
-  bool channel_count_good =
-      number_of_channels && number_of_channels == bus_number_of_channels;
-  DCHECK(channel_count_good);
+  DCHECK_GT(bus.NumberOfChannels(), 0u);
+  DCHECK_EQ(NumberOfChannels(), bus.NumberOfChannels());
 
   // Sanity check destinationFrameOffset, numberOfFrames.
-  size_t destination_length = bus->length();
+  size_t destination_length = bus.length();
 
   DCHECK_LE(destination_length, GetDeferredTaskHandler().RenderQuantumFrames());
   DCHECK_LE(number_of_frames, GetDeferredTaskHandler().RenderQuantumFrames());
@@ -439,9 +454,8 @@ bool AudioBufferSourceHandler::RenderFromBuffer(
 
   // Potentially zero out initial frames leading up to the offset.
   if (destination_frame_offset) {
-    for (unsigned i = 0; i < number_of_channels; ++i) {
-      std::ranges::fill(
-          destination_channels_[i].first(destination_frame_offset), 0.0f);
+    for (unsigned i = 0; i < bus.NumberOfChannels(); ++i) {
+      ZeroSpan(bus.Channel(i)->MutableSpan().first(destination_frame_offset));
     }
   }
 
@@ -461,7 +475,7 @@ bool AudioBufferSourceHandler::RenderFromBuffer(
 
   // Get local copy.
   double virtual_read_index = virtual_read_index_;
-  int frames_to_process = number_of_frames;
+  size_t frames_to_process = number_of_frames;
 
   // Directional playhead setup
   if (computed_playback_rate >= 0) {
@@ -496,8 +510,8 @@ bool AudioBufferSourceHandler::RenderFromBuffer(
     // Pre-process silence if starting out-of-bounds backwards so we bypass the
     // legacy check.
     while (frames_to_process > 0 && virtual_read_index >= buffer_length) {
-      for (unsigned channel = 0; channel < number_of_channels; ++channel) {
-        destination_channels_.as_span()[channel][write_index] = 0.0f;
+      for (unsigned channel = 0; channel < bus.NumberOfChannels(); ++channel) {
+        bus.Channel(channel)->MutableSpan()[write_index] = 0.0f;
       }
       ++write_index;
       virtual_read_index += computed_playback_rate;
@@ -518,7 +532,7 @@ bool AudioBufferSourceHandler::RenderFromBuffer(
       double frames_until_limit =
           std::ceil(source_frames_left / std::abs(computed_playback_rate));
       if (frames_until_limit < frames_to_process) {
-        frames_to_process = static_cast<int>(frames_until_limit);
+        frames_to_process = static_cast<size_t>(frames_until_limit);
         is_stopping_this_quantum = true;
       }
     }
@@ -545,21 +559,18 @@ bool AudioBufferSourceHandler::RenderFromBuffer(
       virtual_delta_frames == floor(virtual_delta_frames) &&
       virtual_end_frame == floor(virtual_end_frame)) {
     is_using_fast_path_for_testing_ = true;
-    process_result =
-        ProcessFastPath(virtual_delta_frames, virtual_end_frame, buffer_length,
-                        destination_length, number_of_channels,
-                        frames_to_process, write_index, virtual_read_index);
+    process_result = ProcessFastPath(
+        bus, virtual_delta_frames, virtual_end_frame, buffer_length,
+        frames_to_process, write_index, virtual_read_index);
   } else {
     is_using_fast_path_for_testing_ = false;
     process_result = ProcessInterpolatedPath(
-        virtual_start_frame, virtual_delta_frames, virtual_end_frame,
-        buffer_length, number_of_channels, computed_playback_rate,
-        frames_to_process, write_index, virtual_read_index);
+        bus, virtual_start_frame, virtual_delta_frames, virtual_end_frame,
+        buffer_length, computed_playback_rate, frames_to_process, write_index,
+        virtual_read_index);
   }
   write_index = process_result.write_index;
   virtual_read_index = process_result.virtual_read_index;
-
-  bus->ClearSilentFlag();
 
   // Update tracking exactly once per loop block to save per-sample arithmetic.
   if (computed_playback_rate != 0) {
@@ -569,15 +580,10 @@ bool AudioBufferSourceHandler::RenderFromBuffer(
   }
 
   if (is_stopping_this_quantum) {
-    auto destination_channels = destination_channels_.as_span();
-    for (unsigned i = 0; i < number_of_channels; ++i) {
-      std::ranges::fill(
-          destination_channels[i].subspan(
-              write_index,
-              (destination_frame_offset + number_of_frames) - write_index),
-          0.0f);
-    }
-    Finish();
+    const size_t total_frames = destination_frame_offset + number_of_frames;
+    const size_t remaining_frames =
+        write_index < total_frames ? total_frames - write_index : 0;
+    RenderSilenceAndFinish(bus, write_index, remaining_frames);
   }
 
   virtual_read_index_ = virtual_read_index;
@@ -633,8 +639,6 @@ void AudioBufferSourceHandler::SetBuffer(AudioBuffer* buffer,
 
     source_channels_ = base::HeapArray<base::raw_span<const float>>::WithSize(
         number_of_channels);
-    destination_channels_ =
-        base::HeapArray<base::raw_span<float>>::WithSize(number_of_channels);
 
     for (unsigned i = 0; i < number_of_channels; ++i) {
       const base::span<const float> channel = shared_buffer_->ChannelSpan(i);

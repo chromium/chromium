@@ -95,7 +95,7 @@ class MODULES_EXPORT AudioBufferSourceHandler final
   // success, i.e., audio was written to the output bus because all the internal
   // checks passed.
   //
-  //   output_bus -
+  //   bus -
   //     AudioBus where the rendered audio goes.
   //   destination_frame_offset -
   //     Index into the output bus where the first frame should be written.
@@ -106,33 +106,34 @@ class MODULES_EXPORT AudioBufferSourceHandler final
   //     Actual start time relative to the `destination_frame_offset`.  This
   //     should be the `start_time_offset` value returned by
   //     `UpdateSchedulingInfo`.
-  bool RenderFromBuffer(AudioBus* output_bus,
+  bool RenderFromBuffer(AudioBus& bus,
                         unsigned destination_frame_offset,
                         uint32_t number_of_frames,
                         double start_time_offset);
 
-  ProcessResult ProcessFastPath(double virtual_delta_frames,
+  ProcessResult ProcessFastPath(AudioBus& bus,
+                                double virtual_delta_frames,
                                 double virtual_end_frame,
                                 uint32_t buffer_length,
-                                size_t destination_length,
-                                unsigned number_of_channels,
-                                int frames_to_process,
+                                size_t frames_to_process,
                                 unsigned write_index,
                                 double virtual_read_index);
 
-  ProcessResult ProcessInterpolatedPath(double virtual_start_frame,
+  ProcessResult ProcessInterpolatedPath(AudioBus& bus,
+                                        double virtual_start_frame,
                                         double virtual_delta_frames,
                                         double virtual_end_frame,
                                         uint32_t buffer_length,
-                                        unsigned number_of_channels,
                                         double computed_playback_rate,
-                                        int frames_to_process,
+                                        size_t frames_to_process,
                                         unsigned write_index,
                                         double virtual_read_index);
 
   // Render silence starting from `index` frame in AudioBus, then call
   // `Finish()`.
-  inline void RenderSilenceAndFinish(size_t index, size_t frames_to_process);
+  inline void RenderSilenceAndFinish(AudioBus& bus,
+                                     size_t index,
+                                     size_t frames_to_process);
 
   // Clamps grain parameters to the duration of the given AudioBuffer.
   void ClampGrainParameters(const SharedAudioBuffer*)
@@ -160,9 +161,8 @@ class MODULES_EXPORT AudioBufferSourceHandler final
   // accessed from the audio thread.
   std::unique_ptr<SharedAudioBuffer> shared_buffer_;
 
-  // Channel views for the source buffer and render destination.
+  // Channel views for the source buffer.
   base::HeapArray<base::raw_span<const float>> source_channels_;
-  base::HeapArray<base::raw_span<float>> destination_channels_;
 
   scoped_refptr<AudioParamHandler> playback_rate_;
   scoped_refptr<AudioParamHandler> detune_;
