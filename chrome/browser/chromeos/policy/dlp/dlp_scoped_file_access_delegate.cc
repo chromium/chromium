@@ -6,6 +6,7 @@
 
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/path_service.h"
 #include "base/process/process_handle.h"
 #include "base/task/bind_post_task.h"
@@ -33,26 +34,28 @@ dlp::RequestFileAccessRequest PrepareBaseRequestFileAccessRequest(
   return request;
 }
 
-void RequestFileAccessForSystem(
+void RequestDefaultFilesAccessOnUI(
     const std::vector<base::FilePath>& files,
-    base::OnceCallback<void(file_access::ScopedFileAccess)> callback,
-    bool check_default) {
+    base::OnceCallback<void(file_access::ScopedFileAccess)> callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
   if (file_access::ScopedFileAccessDelegate::HasInstance()) {
-    if (check_default) {
-      file_access::ScopedFileAccessDelegate::Get()->RequestDefaultFilesAccess(
-          files, base::BindPostTask(content::GetIOThreadTaskRunner({}),
-                                    std::move(callback)));
-    } else {
-      file_access::ScopedFileAccessDelegate::Get()->RequestFilesAccessForSystem(
-          files, base::BindPostTask(content::GetIOThreadTaskRunner({}),
-                                    std::move(callback)));
-    }
+    file_access::ScopedFileAccessDelegate::Get()->RequestDefaultFilesAccess(
+        files, base::BindPostTask(content::GetIOThreadTaskRunner({}),
+                                  std::move(callback)));
   } else {
     content::GetIOThreadTaskRunner({})->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback),
                                   file_access::ScopedFileAccess::Allowed()));
   }
+}
+
+void RequestDefaultFilesAccessOnIO(
+    const std::vector<base::FilePath>& files,
+    base::OnceCallback<void(file_access::ScopedFileAccess)> callback) {
+  CHECK_CURRENTLY_ON(content::BrowserThread::IO);
+  content::GetUIThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(&RequestDefaultFilesAccessOnUI, files,
+                                std::move(callback)));
 }
 
 // Returns true if `file_path` is in MyFiles directory.
@@ -103,12 +106,10 @@ void DlpScopedFileAccessDelegate::Initialize(
   }
   content::GetIOThreadTaskRunner({})->PostTask(
       FROM_HERE, base::BindOnce([]() {
-        if (!request_files_access_for_system_io_callback_) {
-          request_files_access_for_system_io_callback_ =
-              new file_access::ScopedFileAccessDelegate::
-                  RequestFilesAccessCheckDefaultCallback(base::BindPostTask(
-                      content::GetUIThreadTaskRunner({}),
-                      base::BindRepeating(&RequestFileAccessForSystem)));
+        if (!request_default_files_access_io_callback_) {
+          request_default_files_access_io_callback_ =
+              new RequestFilesAccessIOCallback(
+                  base::BindRepeating(&RequestDefaultFilesAccessOnIO));
         }
       }));
 }
@@ -126,9 +127,9 @@ DlpScopedFileAccessDelegate::~DlpScopedFileAccessDelegate() {
   DlpFileAccessCopyOrMoveDelegateFactory::DeleteInstance();
   content::GetIOThreadTaskRunner({})->PostTask(
       FROM_HERE, base::BindOnce([]() {
-        if (request_files_access_for_system_io_callback_) {
-          delete request_files_access_for_system_io_callback_;
-          request_files_access_for_system_io_callback_ = nullptr;
+        if (request_default_files_access_io_callback_) {
+          delete request_default_files_access_io_callback_;
+          request_default_files_access_io_callback_ = nullptr;
         }
       }));
 }

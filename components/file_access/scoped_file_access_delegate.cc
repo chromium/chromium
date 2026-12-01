@@ -31,39 +31,11 @@ void ScopedFileAccessDelegate::DeleteInstance() {
 void ScopedFileAccessDelegate::RequestDefaultFilesAccessIO(
     const std::vector<base::FilePath>& files,
     base::OnceCallback<void(ScopedFileAccess)> callback) {
-  if (request_files_access_for_system_io_callback_) {
-    request_files_access_for_system_io_callback_->Run(
-        files, std::move(callback), /*check_default=*/true);
+  if (request_default_files_access_io_callback_) {
+    request_default_files_access_io_callback_->Run(files, std::move(callback));
   } else {
     std::move(callback).Run(ScopedFileAccess::Allowed());
   }
-}
-
-// static
-void ScopedFileAccessDelegate::RequestFilesAccessForSystemIO(
-    const std::vector<base::FilePath>& files,
-    base::OnceCallback<void(ScopedFileAccess)> callback) {
-  if (request_files_access_for_system_io_callback_) {
-    request_files_access_for_system_io_callback_->Run(
-        files, std::move(callback), /*check_default=*/false);
-  } else {
-    std::move(callback).Run(ScopedFileAccess::Allowed());
-  }
-}
-
-// static
-ScopedFileAccessDelegate::RequestFilesAccessIOCallback
-ScopedFileAccessDelegate::GetCallbackForSystem() {
-  return base::BindRepeating(
-      [](const std::vector<base::FilePath>& file_paths,
-         base::OnceCallback<void(ScopedFileAccess)> callback) {
-        if (request_files_access_for_system_io_callback_) {
-          request_files_access_for_system_io_callback_->Run(
-              file_paths, std::move(callback), /*check_default=*/false);
-        } else {
-          std::move(callback).Run(ScopedFileAccess::Allowed());
-        }
-      });
 }
 
 ScopedFileAccessDelegate::ScopedFileAccessDelegate() {
@@ -84,8 +56,8 @@ ScopedFileAccessDelegate*
     ScopedFileAccessDelegate::scoped_file_access_delegate_ = nullptr;
 
 // static
-ScopedFileAccessDelegate::RequestFilesAccessCheckDefaultCallback*
-    ScopedFileAccessDelegate::request_files_access_for_system_io_callback_ =
+ScopedFileAccessDelegate::RequestFilesAccessIOCallback*
+    ScopedFileAccessDelegate::request_default_files_access_io_callback_ =
         nullptr;
 
 ScopedFileAccessDelegate::ScopedRequestFilesAccessCallbackForTesting::
@@ -94,32 +66,27 @@ ScopedFileAccessDelegate::ScopedRequestFilesAccessCallbackForTesting::
         bool restore_original_callback)
     : restore_original_callback_(restore_original_callback) {
   original_callback_ =
-      base::WrapUnique(request_files_access_for_system_io_callback_);
-  request_files_access_for_system_io_callback_ =
-      new RequestFilesAccessCheckDefaultCallback(base::BindRepeating(
-          [](RequestFilesAccessIOCallback callback,
-             const std::vector<base::FilePath>& files,
-             base::OnceCallback<void(ScopedFileAccess)> cb,
-             bool check_default) { callback.Run(files, std::move(cb)); },
-          std::move(callback)));
+      base::WrapUnique(request_default_files_access_io_callback_);
+  request_default_files_access_io_callback_ =
+      new RequestFilesAccessIOCallback(std::move(callback));
 }
 
 ScopedFileAccessDelegate::ScopedRequestFilesAccessCallbackForTesting::
     ~ScopedRequestFilesAccessCallbackForTesting() {
-  if (request_files_access_for_system_io_callback_) {
-    delete request_files_access_for_system_io_callback_;
+  if (request_default_files_access_io_callback_) {
+    delete request_default_files_access_io_callback_;
   }
   if (!restore_original_callback_ && original_callback_) {
     original_callback_.reset();
   }
-  request_files_access_for_system_io_callback_ = original_callback_.release();
+  request_default_files_access_io_callback_ = original_callback_.release();
 }
 
 void ScopedFileAccessDelegate::ScopedRequestFilesAccessCallbackForTesting::
     RunOriginalCallback(
         const std::vector<base::FilePath>& path,
         base::OnceCallback<void(file_access::ScopedFileAccess)> callback) {
-  original_callback_->Run(path, std::move(callback), /*check_default=*/false);
+  original_callback_->Run(path, std::move(callback));
 }
 
 void RequestFilesAccess(

@@ -10,17 +10,21 @@
 #include "base/files/scoped_file.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "chrome/common/chrome_paths.h"
+#include "chrome/test/base/testing_browser_process_death_test_mixin.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "chromeos/dbus/dlp/dlp_client.h"
 #include "chromeos/dbus/dlp/dlp_service.pb.h"
@@ -149,40 +153,6 @@ TEST_F(DlpScopedFileAccessDelegateTest,
   auto* delegate = file_access::ScopedFileAccessDelegate::Get();
   auto cb = delegate->CreateFileAccessCallback(GURL("https://google.com"));
   delegate_.reset();
-  cb.Run({file_path}, future.GetCallback());
-  EXPECT_TRUE(future.Get<0>().is_allowed());
-}
-
-TEST_F(DlpScopedFileAccessDelegateTest, GetCallbackSystemTest) {
-  base::FilePath file_path;
-  base::CreateTemporaryFile(&file_path);
-
-  InitializeWithFakeClient();
-
-  // Post a task on IO thread to sync with to be sure the IO task setting
-  // `request_files_access_for_system_io_callback_` has run.
-  base::RunLoop init;
-  auto io_thread = content::GetIOThreadTaskRunner({});
-  io_thread->PostTask(
-      FROM_HERE, base::BindOnce(&base::RunLoop::Quit, base::Unretained(&init)));
-  init.Run();
-
-  base::test::TestFuture<file_access::ScopedFileAccess> future;
-  auto* delegate = file_access::ScopedFileAccessDelegate::Get();
-  auto cb = delegate->GetCallbackForSystem();
-  EXPECT_TRUE(cb);
-  cb.Run({file_path}, future.GetCallback());
-  EXPECT_TRUE(future.Get<0>().is_allowed());
-}
-
-TEST_F(DlpScopedFileAccessDelegateTest, GetCallbackSystemNoSingletonTest) {
-  base::FilePath file_path;
-  base::CreateTemporaryFile(&file_path);
-
-  base::test::TestFuture<file_access::ScopedFileAccess> future;
-  auto* delegate = file_access::ScopedFileAccessDelegate::Get();
-  auto cb = delegate->GetCallbackForSystem();
-  EXPECT_TRUE(cb);
   cb.Run({file_path}, future.GetCallback());
   EXPECT_TRUE(future.Get<0>().is_allowed());
 }
@@ -335,14 +305,14 @@ TEST_F(DlpScopedFileAccessDelegateTaskTest,
   fake_dlp_client_.SetFileAccessAllowed(false);
 
   // Post a task on IO thread to sync with to be sure the IO task setting
-  // `request_files_access_for_system_io_callback_` has run.
+  // `request_default_files_access_io_callback_` has run.
   base::RunLoop init;
   io_thread_->PostTask(
       FROM_HERE, base::BindOnce(&base::RunLoop::Quit, base::Unretained(&init)));
   init.Run();
 
   // Callback that calls the original
-  // request_files_access_for_system_io_callback_ after destructing
+  // request_default_files_access_io_callback_ after destructing
   // DlpScopedFileAccessDelegate.
   file_access::ScopedFileAccessDelegate::
       ScopedRequestFilesAccessCallbackForTesting file_access_callback(
@@ -492,6 +462,43 @@ TEST_F(DlpScopedFileAccessDelegateUMATest, TestUMADefaultDeny) {
                        base::Bucket(DefaultAccess::kSystemFilesAllow, 0),
                        base::Bucket(DefaultAccess::kMyFilesDeny, 1),
                        base::Bucket(DefaultAccess::kSystemFilesDeny, 2)));
+}
+
+// `BrowserTaskEnvironment::Init()` calls
+// `SetBrowserStartupIsCompleteForTesting()`, which dereferences
+// `g_browser_process` via `GlobalBrowserCollection::GetInstance()`; the mixin
+// initializes `TestingBrowserProcess` in death-test subprocesses where
+// `ChromeUnitTestSuiteInitializer::OnTestStart()` is suppressed.
+class DlpScopedFileAccessDelegateDeathTest
+    : public chrome_test_utils::TestingBrowserProcessDeathTestMixin,
+      public testing::Test {};
+
+TEST_F(DlpScopedFileAccessDelegateDeathTest,
+       RequestDefaultFilesAccessIOOffIOThread) {
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        content::BrowserTaskEnvironment task_environment(
+            content::BrowserTaskEnvironment::REAL_IO_THREAD);
+        file_access::ScopedFileAccessDelegate::DeleteInstance();
+        chromeos::FakeDlpClient fake_dlp_client;
+        DlpScopedFileAccessDelegate::Initialize(base::BindLambdaForTesting(
+            [&fake_dlp_client]() -> chromeos::DlpClient* {
+              return &fake_dlp_client;
+            }));
+
+        // Synchronize with the IO thread so
+        // `request_default_files_access_io_callback_` is initialized before
+        // invoking `RequestDefaultFilesAccessIO()` on the UI thread.
+        base::RunLoop init_loop;
+        content::GetIOThreadTaskRunner({})->PostTask(FROM_HERE,
+                                                     init_loop.QuitClosure());
+        init_loop.Run();
+
+        file_access::ScopedFileAccessDelegate::RequestDefaultFilesAccessIO(
+            {base::FilePath(FILE_PATH_LITERAL("/tmp/test"))},
+            base::DoNothing());
+      },
+      "Must be called on Chrome_IOThread");
 }
 
 }  // namespace policy

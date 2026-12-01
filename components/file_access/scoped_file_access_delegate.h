@@ -33,11 +33,6 @@ class COMPONENT_EXPORT(FILE_ACCESS) ScopedFileAccessDelegate {
   using RequestFilesAccessIOCallback =
       base::RepeatingCallback<void(const std::vector<base::FilePath>&,
                                    base::OnceCallback<void(ScopedFileAccess)>)>;
-
-  using RequestFilesAccessCheckDefaultCallback =
-      base::RepeatingCallback<void(const std::vector<base::FilePath>&,
-                                   base::OnceCallback<void(ScopedFileAccess)>,
-                                   bool check_default)>;
   // When new entries are added, EnterpriseDlpFilesDefaultAccess enum in
   // histograms/enums.xml should be updated.
   enum class DefaultAccess {
@@ -92,21 +87,10 @@ class COMPONENT_EXPORT(FILE_ACCESS) ScopedFileAccessDelegate {
   virtual RequestFilesAccessIOCallback CreateFileAccessCallback(
       const GURL& destination) const = 0;
 
-  // Called from the IO thread. Depending on the default behaviour
-  // (kDataControlsDefaultDeny feature) executes the callback without requesting
-  // file access (denying access to managed files) or switch to the UI thread
-  // and call RequestFilesAccessForSystem there. The `callback` is run on the IO
-  // thread in both cases. The feature might get removed at some point
-  // (b/306619855); the behaviour after that will like executing the `callback`
-  // directly.
+  // Called from the IO thread. Hops to the UI thread and delegates to
+  // `RequestDefaultFilesAccess()` if an instance exists (otherwise allows
+  // access directly). The `callback` is always run on the IO thread.
   static void RequestDefaultFilesAccessIO(
-      const std::vector<base::FilePath>& files,
-      base::OnceCallback<void(ScopedFileAccess)> callback);
-
-  // Called from the IO thread. The method will switch to the UI thread and call
-  // RequestFilesAccessForSystem there. The `callback` is run on the IO thread
-  // with the gained file access token.
-  static void RequestFilesAccessForSystemIO(
       const std::vector<base::FilePath>& files,
       base::OnceCallback<void(ScopedFileAccess)> callback);
 
@@ -137,8 +121,8 @@ class COMPONENT_EXPORT(FILE_ACCESS) ScopedFileAccessDelegate {
             path, from_here, traits, std::move(task), std::move(reply)));
   }
 
-  // This class sets the callback forwarding the RequestFilesAccessForSystem
-  // call from IO to UI thread.
+  // Overrides the IO-thread callback invoked by `RequestDefaultFilesAccessIO()`
+  // for testing.
   class COMPONENT_EXPORT(FILE_ACCESS)
       ScopedRequestFilesAccessCallbackForTesting {
    public:
@@ -162,13 +146,8 @@ class COMPONENT_EXPORT(FILE_ACCESS) ScopedFileAccessDelegate {
 
    private:
     bool restore_original_callback_;
-    std::unique_ptr<RequestFilesAccessCheckDefaultCallback> original_callback_ =
-        nullptr;
+    std::unique_ptr<RequestFilesAccessIOCallback> original_callback_ = nullptr;
   };
-  // Get a callback to get file access to files for system component
-  // destination. Can be called from IO or UI thread. The callback should be
-  // called on IO thread only.
-  static RequestFilesAccessIOCallback GetCallbackForSystem();
 
  protected:
   ScopedFileAccessDelegate();
@@ -180,10 +159,10 @@ class COMPONENT_EXPORT(FILE_ACCESS) ScopedFileAccessDelegate {
   static ScopedFileAccessDelegate* scoped_file_access_delegate_;
 
   // A single instance for a callback living on the IO thread which switches to
-  // the UI thread to call RequestFilesAccessForSystem from there and switch
+  // the UI thread to call RequestDefaultFilesAccess from there and switches
   // back to IO thread handing the ScopedFileAccess to another (given) callback.
-  static RequestFilesAccessCheckDefaultCallback*
-      request_files_access_for_system_io_callback_;
+  static RequestFilesAccessIOCallback*
+      request_default_files_access_io_callback_;
 };
 
 // Calls ScopedFilesAccessDelegate::RequestFilesAccess if

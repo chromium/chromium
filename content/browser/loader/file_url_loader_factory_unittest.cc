@@ -15,12 +15,10 @@
 #include "base/synchronization/waitable_event.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
-#include "base/test/mock_callback.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "components/file_access/scoped_file_access.h"
-#include "components/file_access/scoped_file_access_delegate.h"
 #include "components/file_access/test/mock_scoped_file_access_delegate.h"
 #include "content/public/browser/file_url_loader.h"
 #include "content/public/browser/shared_cors_origin_access_list.h"
@@ -491,12 +489,6 @@ TEST_F(FileURLLoaderFactoryTest, DlpNoInitiatorDeny) {
 
 TEST_F(FileURLLoaderFactoryTest, DlpRemoteValidFileUrl) {
   file_access::MockScopedFileAccessDelegate file_access_delegate;
-  base::MockCallback<
-      file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback>
-      io_cb;
-  EXPECT_CALL(io_cb, Run).Times(0);
-  file_access::ScopedFileAccessDelegate::
-      ScopedRequestFilesAccessCallbackForTesting scoped_callback(io_cb.Get());
   EXPECT_CALL(file_access_delegate, RequestFilesAccessForSystem)
       .WillOnce(base::test::RunOnceCallback<1>(
           file_access::ScopedFileAccess::Denied()));
@@ -509,12 +501,6 @@ TEST_F(FileURLLoaderFactoryTest, DlpRemoteValidFileUrl) {
 
 TEST_F(FileURLLoaderFactoryTest, DlpRemoteValidFileUrlAllow) {
   file_access::MockScopedFileAccessDelegate file_access_delegate;
-  base::MockCallback<
-      file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback>
-      io_cb;
-  EXPECT_CALL(io_cb, Run).Times(0);
-  file_access::ScopedFileAccessDelegate::
-      ScopedRequestFilesAccessCallbackForTesting scoped_callback(io_cb.Get());
 
   base::ScopedTempDir temp_dir;
   ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
@@ -535,12 +521,6 @@ TEST_F(FileURLLoaderFactoryTest, DlpRemoteValidFileUrlAllow) {
 
 TEST_F(FileURLLoaderFactoryTest, DlpRemoteInvalidFileUrl) {
   file_access::MockScopedFileAccessDelegate file_access_delegate;
-  base::MockCallback<
-      file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback>
-      io_cb;
-  EXPECT_CALL(io_cb, Run).Times(0);
-  file_access::ScopedFileAccessDelegate::
-      ScopedRequestFilesAccessCallbackForTesting scoped_callback(io_cb.Get());
   EXPECT_CALL(file_access_delegate, RequestFilesAccessForSystem).Times(0);
   auto request = std::make_unique<network::ResourceRequest>();
   request->url = GURL("file:///%00");
