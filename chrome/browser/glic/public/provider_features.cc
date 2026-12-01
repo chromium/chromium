@@ -159,4 +159,13 @@ BASE_FEATURE(kGeicPinOnBind, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicDrivePicker, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicShareImage, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// When off, disables both live mode and the glic floating panel.
+BASE_FEATURE(kGlicLiveMode,
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+             base::FEATURE_DISABLED_BY_DEFAULT
+#else
+             base::FEATURE_ENABLED_BY_DEFAULT
+#endif
+);
 }  // namespace features

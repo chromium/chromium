@@ -466,8 +466,12 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
   // value can change at runtime.
   static bool IsOsEntryPointEnabledForProfile(Profile* profile);
 
-  // Whether the live mode and floaty window are enabled by flags.
-  static bool IsLiveAndFloatyEnabledByFlags();
+  // Whether live mode and the floaty window are supported for `profile`'s
+  // provider (checks `GetGlicProviderSpec(profile).SupportsFeature(
+  // GlicFeature::kLive)` only; unlike `IsShareImageEnabledForProfile()` and
+  // `IsOsEntryPointEnabledForProfile()` above, this does not check
+  // `IsEnabledForProfile()` or `EligibleForLive()`).
+  static bool IsLiveAndFloatyEnabledForProfile(Profile* profile);
 
   struct ProfileEnablement {
     ProfileEnablement();
@@ -511,7 +515,8 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
     // Glic partially enabled to show error states instead of hiding the button.
     bool anchor_entrypoint_override_active : 1 = false;
 
-    // Whether live (audio) functionality is allowed for this account type.
+    // Whether live (audio) functionality is allowed for this provider, flag,
+    // and account type.
     bool live_allowed : 1 = true;
 
     // Whether share image functionality is allowed for this provider, flag,

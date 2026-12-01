@@ -4649,6 +4649,7 @@ TEST_F(GlicEnablingGeicPolicyTest,
 // profile, even with their features enabled.
 TEST_F(GlicEnablingGeicPolicyTest, ConsumerOnlyEntryPointsDisabledForGeic) {
   std::vector<base::test::FeatureRef> enabled_features = {
+      features::kGlicLiveMode,
       features::kGlicShareImage,
       features::kAutoOpenGlicForPdf,
       features::kGlicSelectionPrompt,
@@ -4666,6 +4667,8 @@ TEST_F(GlicEnablingGeicPolicyTest, ConsumerOnlyEntryPointsDisabledForGeic) {
   geic::CompleteFre(profile());
   ASSERT_TRUE(GlicEnabling::HasConsentedForProfile(profile()));
 
+  EXPECT_FALSE(GlicEnabling::EnablementForProfile(profile()).EligibleForLive());
+  EXPECT_FALSE(GlicEnabling::IsLiveAndFloatyEnabledForProfile(profile()));
   EXPECT_FALSE(GlicEnabling::IsShareImageEnabledForProfile(profile()));
   EXPECT_FALSE(GlicEnabling::IsPdfSummarizeEnabled(profile()));
   EXPECT_FALSE(GlicEnabling::IsAutoOpenForPdfEnabled(profile()));

@@ -1104,30 +1104,50 @@ TEST_F(GuestUtilTest, PopulateGlobalClientInitialState_OnboardingArm2) {
 
 TEST_F(GuestUtilMultiInstanceTest,
        PopulateGlobalClientInitialState_ConsumerOnlyCapabilitiesForGemini) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {features::kGlicCaptureRegion, features::kGlicDynamicChromeTools}, {});
+  TestingProfile* profile = CreateTestingProfile();
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        {features::kGlicCaptureRegion, features::kGlicDynamicChromeTools,
+         features::kGlicLiveMode},
+        {});
 
-  auto state = mojom::WebClientInitialState::New();
-  PopulateGlobalClientInitialState(state.get(), CreateTestingProfile());
+    auto state = mojom::WebClientInitialState::New();
+    PopulateGlobalClientInitialState(state.get(), profile);
 
-  EXPECT_TRUE(state->enable_capture_region);
+    EXPECT_TRUE(state->enable_capture_region);
+    EXPECT_THAT(state->host_capabilities,
+                Not(Contains(mojom::HostCapability::kNoLiveMode)));
 #if !BUILDFLAG(IS_ANDROID)
-  EXPECT_THAT(state->host_capabilities,
-              Contains(mojom::HostCapability::kChromeTools));
+    EXPECT_THAT(state->host_capabilities,
+                Contains(mojom::HostCapability::kChromeTools));
 #else
-  EXPECT_THAT(state->host_capabilities,
-              Not(Contains(mojom::HostCapability::kChromeTools)));
+    EXPECT_THAT(state->host_capabilities,
+                Not(Contains(mojom::HostCapability::kChromeTools)));
 #endif
+  }
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({}, {features::kGlicLiveMode});
+
+    auto state = mojom::WebClientInitialState::New();
+    PopulateGlobalClientInitialState(state.get(), profile);
+
+    EXPECT_THAT(state->host_capabilities,
+                Contains(mojom::HostCapability::kNoLiveMode));
+  }
 }
 
-// The capture region (selection overlay) and Chrome tools are consumer-only.
+// The capture region (selection overlay), Chrome tools, and live mode are
+// consumer-only.
 TEST_F(GuestUtilMultiInstanceTest,
        PopulateGlobalClientInitialState_NoConsumerOnlyCapabilitiesForGeic) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({features::kGeic, features::kGlicCaptureRegion,
-                                 features::kGlicDynamicChromeTools},
-                                {});
+  feature_list.InitWithFeatures(
+      {features::kGeic, features::kGlicCaptureRegion,
+       features::kGlicDynamicChromeTools, features::kGlicLiveMode},
+      {});
   TestingProfile* profile = CreateTestingProfileWithGeicPolicyUrl(
       "https://business.gemini.google/home/cid/abc123");
   ASSERT_EQ(GetGlicProviderSpec(profile).GetSettingsSectionId(),
@@ -1139,6 +1159,8 @@ TEST_F(GuestUtilMultiInstanceTest,
   EXPECT_FALSE(state->enable_capture_region);
   EXPECT_THAT(state->host_capabilities,
               Not(Contains(mojom::HostCapability::kChromeTools)));
+  EXPECT_THAT(state->host_capabilities,
+              Contains(mojom::HostCapability::kNoLiveMode));
 }
 
 TEST_F(GuestUtilMultiInstanceTest,

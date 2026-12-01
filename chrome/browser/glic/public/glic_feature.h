@@ -16,7 +16,7 @@ namespace glic {
 // separate features file, so that any call site that requires a feature check
 // goes through `GlicProviderSpec`.
 enum class GlicFeature {
-  // Gemini Live.
+  // Gemini Live and the Glic floating panel ("Floaty").
   kLive,
   // Sharing images with Glic.
   kShareImage,

@@ -130,6 +130,9 @@ BASE_DECLARE_FEATURE(kGlicDrivePicker);
 // Sharing images with Glic from the context menu. See
 // GlicFeature::kShareImage.
 BASE_DECLARE_FEATURE(kGlicShareImage);
+
+// Live mode and the glic floating panel. See GlicFeature::kLive.
+BASE_DECLARE_FEATURE(kGlicLiveMode);
 }  // namespace features
 
 #endif  // CHROME_BROWSER_GLIC_PUBLIC_PROVIDER_FEATURES_H_

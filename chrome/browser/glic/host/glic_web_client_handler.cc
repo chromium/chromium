@@ -827,6 +827,12 @@ class GlicWebClientHandler
   }
 
   void DetachPanel() override {
+    if (!GlicEnabling::IsLiveAndFloatyEnabledForProfile(profile_)) {
+      receiver_.ReportBadMessage(
+          "Client should not call DetachPanel when live and floaty are not "
+          "supported.");
+      return;
+    }
     LogApiRequestCount(GlicHostApiRequestId::kDetachPanel);
     host().DetachPanel();
   }

@@ -582,6 +582,10 @@ using GlicApiMultiProfileActorTest = GlicApiMultiProfileTest;
 using GlicApiConsumerAuthTest = GlicApiTest;
 // Tests of captureRegion, which is consumer-only (not supported by GEiC).
 using GlicApiCaptureRegionTest = GlicApiTest;
+// Tests of Floaty / detached panel, which is consumer-only (not supported by
+// GEiC).
+using GlicApiFloatyTest = GlicApiTest;
+using GlicApiFloatyWithNewTabDaisyChainTest = GlicApiTestWithNewTabDaisyChain;
 
 // Tests of experimental triggering ("Spark"), which is consumer-only: GEiC
 // doesn't bind `ExperimentalTriggeringClient`.
@@ -700,6 +704,9 @@ class GlicApiTestWithActionFirstSuggestionsEnabled : public GlicApiTest {
   base::test::ScopedFeatureList feature_list_;
 };
 
+using GlicApiFloatyWithDefaultTabContextDisabledTest =
+    GlicApiTestWithDefaultTabContextDisabled;
+
 class GlicApiTestWithBlankInstanceDelay : public GlicApiTest {
  public:
   GlicApiTestWithBlankInstanceDelay() {
@@ -759,7 +766,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithDefaultTabContextDisabled,
 #define MAYBE_testCanAttachPanelDetachedTabClosed \
   testCanAttachPanelDetachedTabClosed
 #endif
-IN_PROC_BROWSER_TEST_P(GlicApiTestWithDefaultTabContextDisabled,
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyWithDefaultTabContextDisabledTest,
                        MAYBE_testCanAttachPanelDetachedTabClosed) {
   ASSERT_OK(OpenGlicForActiveTab());
   // Save first tab.
@@ -800,7 +807,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithDefaultTabContextDisabled,
 #else
 #define MAYBE_testAttachPanel testAttachPanel
 #endif
-IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testAttachPanel) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, MAYBE_testAttachPanel) {
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
 }
@@ -1403,7 +1410,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testCanAttachPanelSidePanel) {
 #else
 #define MAYBE_testCanAttachPanelDetached testCanAttachPanelDetached
 #endif
-IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testCanAttachPanelDetached) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, MAYBE_testCanAttachPanelDetached) {
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
 }
@@ -1413,7 +1420,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testCanAttachPanelDetached) {
 #else
 #define MAYBE_testDetachPanel testDetachPanel
 #endif
-IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testDetachPanel) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, MAYBE_testDetachPanel) {
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
 }
@@ -1425,7 +1432,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testDetachPanel) {
 #define MAYBE_testMultiplePanelsAttachedAndDetached \
   testMultiplePanelsAttachedAndDetached
 #endif
-IN_PROC_BROWSER_TEST_P(GlicApiTest,
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest,
                        MAYBE_testMultiplePanelsAttachedAndDetached) {
   // Save first tab (already active and navigated in SetUpOnMainThread).
   tabs::TabInterface* first_tab = GetTabListInterface()->GetActiveTab();
@@ -1463,7 +1470,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest,
 #else
 #define MAYBE_testThereCanOnlyBeOneFloaty testThereCanOnlyBeOneFloaty
 #endif
-IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testThereCanOnlyBeOneFloaty) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, MAYBE_testThereCanOnlyBeOneFloaty) {
   // Save first tab (already active and navigated in SetUpOnMainThread).
   tabs::TabInterface* first_tab = GetTabListInterface()->GetActiveTab();
 
@@ -1674,7 +1681,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest,
 #define MAYBE_testDetachDoesNotLogActivationMetric \
   testDetachDoesNotLogActivationMetric
 #endif
-IN_PROC_BROWSER_TEST_P(GlicApiTest,
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest,
                        MAYBE_testDetachDoesNotLogActivationMetric) {
   glic::GlicHistogramTester histogram_tester;
   ASSERT_OK(OpenGlicForActiveTab());
@@ -2089,7 +2096,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithDefaultTabContextDisabled,
 
 // Glic floaty/detached and live (Audio) modes are not supported on Android.
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTestWithDefaultTabContextDisabled,
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyWithDefaultTabContextDisabledTest,
                        testGetContextFromFocusedTabWithoutPermission) {
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTabAndDetach());
   // Wait for the panel opening handshake to complete. Otherwise, the delayed
@@ -2388,7 +2395,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetContextFromFocusedTabWithTable) {
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testPinTabsFailsWhenIncognitoWindow) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testPinTabsFailsWhenIncognitoWindow) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
 
   // Open a new incognito window.
@@ -2436,7 +2443,8 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithFileUploadPolicyEnabled,
   ContinueJsTest();
 }
 
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetFocusedTabStateV2BrowserClosed) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest,
+                       testGetFocusedTabStateV2BrowserClosed) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
   ExecuteJsTest();
   CloseMainBrowserWithIncognitoKeepAlive();
@@ -2444,13 +2452,13 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetFocusedTabStateV2BrowserClosed) {
 }
 
 // TODO(b/545187457): Figure out if this test really needs detached mode.
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testUnpinTabsWhileClosing) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testUnpinTabsWhileClosing) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
   ExecuteJsTest();
 }
 
 // TODO(b/545187457): Figure out if this test really needs detached mode.
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testPinTabsWithTwoTabs) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testPinTabsWithTwoTabs) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
   ExecuteJsTest();
 
@@ -2876,7 +2884,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithNewTabDaisyChain,
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTestWithNewTabDaisyChain,
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyWithNewTabDaisyChainTest,
                        testCanAttachPanelToFallbackEmbedder) {
   ASSERT_OK(OpenGlicForActiveTab());
 
@@ -2989,7 +2997,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithNewTabDaisyChain, testNewTabMetrics) {
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testEnableDragResize) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testEnableDragResize) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
   ASSERT_OK(WaitForGlicClient());
   ASSERT_OK(WaitUntilCanResize(false));
@@ -2999,7 +3007,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testEnableDragResize) {
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testDisableDragResize) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testDisableDragResize) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
   ASSERT_OK(WaitUntilCanResize(true));
   ExecuteJsTest();
@@ -3008,7 +3016,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testDisableDragResize) {
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testInitiallyNotResizable) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testInitiallyNotResizable) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
   ExecuteJsTest();
   ASSERT_OK(WaitUntilCanResize(false));
@@ -3016,7 +3024,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testInitiallyNotResizable) {
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testSetMinimumWidgetSize) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testSetMinimumWidgetSize) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
   ExecuteJsTest();
   ASSERT_TRUE(step_data().has_value() && step_data()->is_dict());
@@ -3038,7 +3046,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testSetMinimumWidgetSize) {
 // Detached floating window mode (Floaty) is not supported on Android, where
 // Glic runs exclusively attached to tabs or side panels.
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testPanelActiveWithMicrophone) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testPanelActiveWithMicrophone) {
   tabs::TabInterface* background_tab = CreateBackgroundTab(
       embedded_test_server()->GetURL("/browser_tests/test.html"));
 
@@ -3071,7 +3079,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testPanelActiveWithMicrophone) {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testManualResizeChanged) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testManualResizeChanged) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
   GlicWidget* glic_widget = GetGlicWidget();
   ASSERT_TRUE(glic_widget);
@@ -3090,7 +3098,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testManualResizeChanged) {
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testResizeWindowTooSmall) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testResizeWindowTooSmall) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
   // Web client requests the window to be resized to 0x0, below the minimum
   // dimensions, so it gets discarded in favor of the initial size.
@@ -3107,7 +3115,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testResizeWindowTooSmall) {
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testResizeWindowTooLarge) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testResizeWindowTooLarge) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
   // Web client requests the window to be resized to 20000x20000, above the
   // maximum dimensions, so it gets discarded in favor of the max size. This max
@@ -3125,7 +3133,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testResizeWindowTooLarge) {
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testResizeWindowWithinBounds) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testResizeWindowWithinBounds) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
   // Web client requests the window to be resized to 800x700, which are valid
   // dimensions.
@@ -3667,7 +3675,7 @@ IN_PROC_BROWSER_TEST_P(GlicGetHostCapabilityApiTest, testGetHostCapabilities) {
     expected_capabilities.Append(std::to_underlying(
         mojom::HostCapability::kShareAdditionalImageContext));
   }
-  if (!base::FeatureList::IsEnabled(features::kGlicLiveMode)) {
+  if (!GlicEnabling::IsLiveAndFloatyEnabledForProfile(GetProfile())) {
     expected_capabilities.Append(
         std::to_underlying(mojom::HostCapability::kNoLiveMode));
   }
@@ -3874,7 +3882,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testReloadWebUi) {
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testReloadDetachedRemainsResizable) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testReloadDetachedRemainsResizable) {
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTabAndDetach());
   GlicClientConnectionObserver connection_observer(instance);
   ExecuteJsTest();
@@ -3911,7 +3919,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testDefaultInvocationSource) {
 
 // This test is only useful for platforms that support floaty.
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testIsBrowserOpen) {
+IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testIsBrowserOpen) {
   ASSERT_OK(OpenGlicForActiveTabAndDetach());
   ExecuteJsTest();
 
@@ -6329,6 +6337,11 @@ INSTANTIATE_TEST_SUITE_P(,
                          &WithTestParams::PrintTestVariant);
 
 INSTANTIATE_TEST_SUITE_P(,
+                         GlicApiFloatyTest,
+                         ConsumerOnlyTestParamSet(),
+                         &WithTestParams::PrintTestVariant);
+
+INSTANTIATE_TEST_SUITE_P(,
                          GlicApiExperimentalTriggeringTest,
                          ConsumerOnlyTestParamSet(),
                          &WithTestParams::PrintTestVariant);
@@ -6383,6 +6396,11 @@ INSTANTIATE_TEST_SUITE_P(,
 INSTANTIATE_TEST_SUITE_P(,
                          GlicApiTestWithActionFirstSuggestionsEnabled,
                          DefaultTestParamSet(),
+                         &WithTestParams::PrintTestVariant);
+
+INSTANTIATE_TEST_SUITE_P(,
+                         GlicApiFloatyWithDefaultTabContextDisabledTest,
+                         ConsumerOnlyTestParamSet(),
                          &WithTestParams::PrintTestVariant);
 
 INSTANTIATE_TEST_SUITE_P(,
@@ -6470,6 +6488,13 @@ INSTANTIATE_TEST_SUITE_P(,
                          GlicApiTestWithNewTabDaisyChain,
                          DefaultTestParamSet(),
                          &WithTestParams::PrintTestVariant);
+
+#if !BUILDFLAG(IS_ANDROID)
+INSTANTIATE_TEST_SUITE_P(,
+                         GlicApiFloatyWithNewTabDaisyChainTest,
+                         ConsumerOnlyTestParamSet(),
+                         &WithTestParams::PrintTestVariant);
+#endif
 
 INSTANTIATE_TEST_SUITE_P(,
                          GlicApiTestWithSendTabToSelf,

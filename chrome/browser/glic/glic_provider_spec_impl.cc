@@ -211,9 +211,7 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
     // requires a feature check goes through the spec.
     switch (feature) {
       case GlicFeature::kLive:
-        // TODO(crbug.com/578498098): Return features::kGlicLiveMode once
-        // callers that skip the flag are updated.
-        return true;
+        return base::FeatureList::IsEnabled(features::kGlicLiveMode);
       case GlicFeature::kShareImage:
         return base::FeatureList::IsEnabled(features::kGlicShareImage);
       case GlicFeature::kOsEntryPoints:

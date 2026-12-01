@@ -1192,7 +1192,7 @@ void PopulateGlobalClientInitialState(mojom::WebClientInitialState* state,
     state->host_capabilities.push_back(
         mojom::HostCapability::kShareAdditionalImageContext);
   }
-  if (!GlicEnabling::IsLiveAndFloatyEnabledByFlags()) {
+  if (!GlicEnabling::IsLiveAndFloatyEnabledForProfile(profile)) {
     state->host_capabilities.push_back(mojom::HostCapability::kNoLiveMode);
   }
   if (base::FeatureList::IsEnabled(features::kFedCmEmbedderInitiatedLogin)) {

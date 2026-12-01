@@ -58,8 +58,6 @@ BASE_DECLARE_FEATURE(kGlicSmartSelectionToolbarButton);
 
 BASE_DECLARE_FEATURE(kGlicCreateTabAdjacent);
 
-BASE_DECLARE_FEATURE(kGlicLiveMode);
-
 BASE_DECLARE_FEATURE(kGlicSummarizeVideoSuggestion);
 
 BASE_DECLARE_FEATURE(kGlicContextMenu);

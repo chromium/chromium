@@ -567,7 +567,7 @@ GlicInstance* GlicInstanceCoordinatorImpl::GetInstanceWithGlicWebContents(
 
 bool GlicInstanceCoordinatorImpl::MaybeInvoke(BrowserWindowInterface* bwi,
                                               mojom::InvocationSource source) {
-  if (!bwi && GlicEnabling::IsLiveAndFloatyEnabledByFlags()) {
+  if (!bwi && GlicEnabling::IsLiveAndFloatyEnabledForProfile(profile_)) {
     return false;
   }
   BrowserWindowInterface* target_bwi =
@@ -608,7 +608,7 @@ void GlicInstanceCoordinatorImpl::Show(BrowserWindowInterface* browser,
   service()->enabling().MaybeRecordRecoveryOnInteraction();
 
   if (!browser) {
-    if (!GlicEnabling::IsLiveAndFloatyEnabledByFlags()) {
+    if (!GlicEnabling::IsLiveAndFloatyEnabledForProfile(profile_)) {
 #if !BUILDFLAG(IS_ANDROID)
       browser = chrome::OpenEmptyWindow(profile_);
 #endif
@@ -655,7 +655,7 @@ std::optional<GlicInstanceCoordinatorImpl::ToggleCloseTarget>
 GlicInstanceCoordinatorImpl::FindCloseTargetForToggle(
     BrowserWindowInterface* browser) const {
   if (!browser) {
-    if (!GlicEnabling::IsLiveAndFloatyEnabledByFlags()) {
+    if (!GlicEnabling::IsLiveAndFloatyEnabledForProfile(profile_)) {
       return std::nullopt;
     }
     GlicInstanceImpl* instance = GetInstanceWithFloaty();
@@ -964,7 +964,8 @@ GlicInvocationHandle GlicInstanceCoordinatorImpl::InvokeInternal(
 
   // Leave the conversation in the floaty instead of pulling it into the
   // targeted tab's side panel.
-  if (*keep_in_floaty && tab) {
+  if (*keep_in_floaty && tab &&
+      GlicEnabling::IsLiveAndFloatyEnabledForProfile(profile_)) {
     // A `DefaultConversation` only resolves to a floating instance when the tab
     // is already bound to it. An explicitly targeted one may still need to
     // adopt the tab.

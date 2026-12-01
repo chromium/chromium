@@ -1503,9 +1503,8 @@ bool GlicEnabling::IsInlineCueEnabledForProfile(Profile* profile) {
 }
 
 // static
-bool GlicEnabling::IsLiveAndFloatyEnabledByFlags() {
-  // Despite the name, when off, this disables live mode and floaty.
-  return base::FeatureList::IsEnabled(features::kGlicLiveMode);
+bool GlicEnabling::IsLiveAndFloatyEnabledForProfile(Profile* profile) {
+  return GetGlicProviderSpec(profile).SupportsFeature(GlicFeature::kLive);
 }
 
 // static

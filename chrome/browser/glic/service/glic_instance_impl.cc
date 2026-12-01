@@ -654,8 +654,8 @@ void GlicInstanceImpl::Show(ShowOptions options) {
 }
 
 void GlicInstanceImpl::Detach(tabs::TabInterface& tab) {
-  CHECK(GlicEnabling::IsLiveAndFloatyEnabledByFlags())
-      << "Detach called when floaty is disabled by flags.";
+  CHECK(GlicEnabling::IsLiveAndFloatyEnabledForProfile(profile_))
+      << "Detach called when floaty is disabled by provider or flags.";
   instance_metrics_.OnDetach();
   auto show_options =
       ShowOptions::ForFloating(tab.GetHandle(), interaction_mode_);
@@ -1325,15 +1325,13 @@ void GlicInstanceImpl::DeactivateCurrentEmbedder() {
 
 GlicUiEmbedder* GlicInstanceImpl::CreateActiveEmbedder(ShowOptions& options) {
   return std::visit(
-      absl::Overload{
-          [&](const SidePanelShowOptions& opts) {
-            return CreateActiveEmbedderForSidePanel(opts);
-          },
-          [&](const FloatingShowOptions& opts) {
-            CHECK(base::FeatureList::IsEnabled(features::kGlicLiveMode));
-            return CreateActiveEmbedderForFloaty(opts.initial_bounds,
-                                                 opts.source_tab);
-          }},
+      absl::Overload{[&](const SidePanelShowOptions& opts) {
+                       return CreateActiveEmbedderForSidePanel(opts);
+                     },
+                     [&](const FloatingShowOptions& opts) {
+                       return CreateActiveEmbedderForFloaty(opts.initial_bounds,
+                                                            opts.source_tab);
+                     }},
       options.embedder_options);
 }
 
@@ -1349,7 +1347,7 @@ GlicUiEmbedder* GlicInstanceImpl::CreateActiveEmbedderForSidePanel(
 GlicUiEmbedder* GlicInstanceImpl::CreateActiveEmbedderForFloaty(
     const gfx::Rect& initial_bounds,
     tabs::TabInterface::Handle source_tab) {
-  CHECK(GlicEnabling::IsLiveAndFloatyEnabledByFlags());
+  CHECK(GlicEnabling::IsLiveAndFloatyEnabledForProfile(profile_));
   if (coordinator_delegate_) {
     coordinator_delegate_->OnWillCreateFloaty();
   }
