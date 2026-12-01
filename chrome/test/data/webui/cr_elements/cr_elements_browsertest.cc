@@ -54,6 +54,10 @@ IN_PROC_BROWSER_TEST_F(CrElementsTest, CrSplitter) {
   RunTest("cr_elements/cr_splitter_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(CrElementsTest, CrToast) {
+  RunTest("cr_elements/cr_toast_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(CrElementsTest, CrTooltip) {
   RunTest("cr_elements/cr_tooltip_test.js", "mocha.run()");
 }
@@ -154,10 +158,6 @@ IN_PROC_BROWSER_TEST_F(CrElementsTest, CrSearchField) {
 
 IN_PROC_BROWSER_TEST_F(CrElementsTest, CrSelectableMixin) {
   RunTest("cr_elements/cr_selectable_mixin_test.js", "mocha.run()");
-}
-
-IN_PROC_BROWSER_TEST_F(CrElementsTest, CrToast) {
-  RunTest("cr_elements/cr_toast_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(CrElementsTest, CrToastManager) {
