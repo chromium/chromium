@@ -283,11 +283,6 @@ AX_BASE_EXPORT BASE_DECLARE_FEATURE(kPageColorsSettings);
 AX_BASE_EXPORT bool IsPageColorsSettingsEnabled();
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
-// Identify and annotate the main node of the AXTree where one was not already
-// provided.
-AX_BASE_EXPORT BASE_DECLARE_FEATURE(kMainNodeAnnotations);
-AX_BASE_EXPORT bool IsMainNodeAnnotationsEnabled();
-
 // Enable Improved Read Aloud.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kImprovedReadAloud);
 AX_BASE_EXPORT bool IsImprovedReadAloudEnabled();

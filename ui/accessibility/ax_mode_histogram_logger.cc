@@ -78,12 +78,6 @@ void RecordAccessibilityModeHistograms(AXHistogramPrefix prefix,
       RecordModeFlag(prefix, AXMode::ModeFlagHistogramValue::UMA_AX_MODE_PDF);
     }
 
-    if (new_mode_flags & AXMode::kAnnotateMainNode) {
-      RecordModeFlag(
-          prefix,
-          AXMode::ModeFlagHistogramValue::UMA_AX_MODE_ANNOTATE_MAIN_NODE);
-    }
-
     // ui::AXMode::kFromPlatform is unconditionally filtered out and is
     // therefore never present in `mode`.
     CHECK(!mode.has_mode(ui::AXMode::kFromPlatform));

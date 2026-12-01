@@ -24,10 +24,6 @@
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 #include "services/screen_ai/screen_ai_library_wrapper.h"
 
-namespace ui {
-class AXTree;
-}
-
 namespace screen_ai {
 
 class ModelDataHolder;
@@ -48,10 +44,6 @@ class ScreenAIService : public mojom::ScreenAIServiceFactory,
   ScreenAIService(const ScreenAIService&) = delete;
   ScreenAIService& operator=(const ScreenAIService&) = delete;
   ~ScreenAIService() override;
-
-  static ui::AXNodeID ComputeMainNodeForTesting(
-      const ui::AXTree* tree,
-      const std::vector<ui::AXNodeID>& content_node_ids);
 
  private:
   std::unique_ptr<ScreenAILibraryWrapper> library_;
@@ -75,10 +67,6 @@ class ScreenAIService : public mojom::ScreenAIServiceFactory,
   // mojom::Screen2xMainContentExtractor:
   void ExtractMainContent(const ui::AXTreeUpdate& snapshot,
                           ExtractMainContentCallback callback) override;
-  void ExtractMainNode(const ui::AXTreeUpdate& snapshot,
-                       ExtractMainNodeCallback callback) override;
-  void IdentifyMainNode(const ui::AXTreeUpdate& snapshot,
-                        IdentifyMainNodeCallback callback) override;
   void SetClientType(mojom::MceClientType client) override;
 
   // mojom::ScreenAIServiceFactory:
@@ -106,14 +94,9 @@ class ScreenAIService : public mojom::ScreenAIServiceFactory,
       mojo::PendingReceiver<mojom::Screen2xMainContentExtractor>
           main_content_extractor) override;
 
-  // Takes as input as `AXTreeUpdate` and references to an empty AXTree and
-  // vector of ints. Unserializes `snapshot` into `tree`. Runs the library
-  // `ExtractMainContent` function whose return value sets `content_node_ids`.
-  // If `content_node_ids` is empty; returns false; otherwise, returns true.
-  bool ExtractMainContentInternalAndRecordMetrics(
-      const ui::AXTreeUpdate& snapshot,
-      ui::AXTree& tree,
-      std::optional<std::vector<int32_t>>& content_node_ids);
+  // Wrapper to call `ExtractMainContent` library function and record metrics.
+  std::optional<std::vector<int32_t>> ExtractMainContentAndRecordMetrics(
+      const ui::AXTreeUpdate& snapshot);
 
   // Wrapper to call `PerformOcr` library function and record metrics.
   std::optional<chrome_screen_ai::VisualAnnotation> PerformOcrAndRecordMetrics(

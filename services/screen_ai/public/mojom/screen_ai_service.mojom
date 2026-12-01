@@ -6,7 +6,6 @@ module screen_ai.mojom;
 
 import "skia/public/mojom/bitmap.mojom";
 import "ui/accessibility/ax_features.mojom";
-import "ui/accessibility/mojom/ax_tree_id.mojom";
 import "ui/accessibility/mojom/ax_tree_update.mojom";
 import "ui/gfx/geometry/mojom/geometry.mojom";
 
@@ -47,8 +46,6 @@ enum MceClientType {
   kTest,
   // Used in the reading mode.
   kReadingMode,
-  // Used for main node annotation.
-  kMainNode,
   // Used for Mahi feature on ChromeOS.
   kMahi,
 };
@@ -172,18 +169,6 @@ interface Screen2xMainContentExtractor {
   // returns the main content of the given tree.
   ExtractMainContent(ax.mojom.AXTreeUpdate snapshot) =>
     (array<int32> content_node_ids);
-
-  // Receives the accessibility tree as a snapshot, schedules processing, and
-  // returns the main node id of the given tree.
-  // DEPRECATED, use IdentifyMainNode method below.
-  // TODO(crbug.com/401052200): Clean up existing calls and delete method.
-  ExtractMainNode(ax.mojom.AXTreeUpdate snapshot) => (int32 main_node_id);
-
-  // Receives an AXTreeUpdate and identifies the main node. The AXTreeUpdate
-  // should represent an entire AXTree; not a diff or partial tree, in order
-  // to identify an accurate main node for the entire page.
-  IdentifyMainNode(ax.mojom.AXTreeUpdate ax_tree) =>
-    (ax.mojom.AXTreeID tree_id, int32 node_id);
 
   // Sets Mce client type for metrics.
   SetClientType(MceClientType client_type);

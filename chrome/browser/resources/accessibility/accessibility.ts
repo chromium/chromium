@@ -20,10 +20,9 @@ enum AxMode {
   HTML_METADATA = 1 << 5,
   LABEL_IMAGES = 1 << 6,
   PDF_PRINTING = 1 << 7,
-  ANNOTATE_MAIN_NODE = 1 << 8,
-  FROM_PLATFORM = 1 << 9,
-  SCREEN_READER = 1 << 10,
-  NATIVE_ADAPTED_WEB_CONTENTS = 1 << 11,
+  FROM_PLATFORM = 1 << 8,
+  SCREEN_READER = 1 << 9,
+  NATIVE_ADAPTED_WEB_CONTENTS = 1 << 10,
 }
 
 interface BrowserData {
@@ -105,7 +104,7 @@ interface InitData {
 type RequestType = 'showOrRefreshTree';
 
 type GlobalStateName = 'native'|'web'|'html'|'text'|'metadata'|'pdfPrinting'|
-    'extendedProperties'|'screenReader'|'labelImages'|'annotateMainNode';
+    'extendedProperties'|'screenReader'|'labelImages';
 
 class BrowserProxy {
   initialize() {
@@ -472,9 +471,6 @@ function formatRow(row: HTMLElement, data: BrowserData|PageData|WidgetData) {
     row.appendChild(createModeElement(
         AxMode.LABEL_IMAGES, data, 'labelImages',
         /*readonly=*/ true));
-    row.appendChild(createModeElement(
-        AxMode.ANNOTATE_MAIN_NODE, data, 'annotateMainNode',
-        /* readOnly= */ true));
     // AxMode.FROM_PLATFORM is unconditionally filtered out and is therefore
     // never presented to renderers or the user.
   } else {
@@ -577,8 +573,6 @@ function getNameForAccessibilityMode(mode: AxMode): string {
       return 'Label images';
     case AxMode.PDF_PRINTING:
       return 'PDF printing';
-    case AxMode.ANNOTATE_MAIN_NODE:
-      return 'Annotate main node';
     case AxMode.SCREEN_READER:
       return 'Screen reader';
     case AxMode.FROM_PLATFORM:

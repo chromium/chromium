@@ -1246,20 +1246,6 @@ Unknown properties are collapsed to zero. -->
 
 <!-- LINT.ThenChange(//ash/public/cpp/accessibility_controller_enums.h:AutoclickEventType) -->
 
-<!-- LINT.IfChange(AXTreeFixingClientScreenAIRequestType) -->
-
-<enum name="AXTreeFixingClientScreenAIRequestType">
-  <summary>
-    The various types of requests that an AXTreeFixing client can make to
-    ScreenAI.
-  </summary>
-  <int value="0" label="Invalid tree (contains kMain)"/>
-  <int value="1" label="Request before service initialized"/>
-  <int value="2" label="Valid"/>
-</enum>
-
-<!-- LINT.ThenChange(//chrome/browser/accessibility/tree_fixing/internal/ax_tree_fixing_screen_ai_service.cc:AXTreeFixingClientScreenAIRequestType) -->
-
 <!-- LINT.IfChange(AXTreeSnapshotErrorReason) -->
 
 <enum name="AXTreeSnapshotErrorReason">
@@ -2107,16 +2093,6 @@ Unknown properties are collapsed to zero. -->
 </enum>
 
 <!-- LINT.ThenChange(//chrome/services/speech/soda/soda_client.h:LoadSodaResult) -->
-
-<!-- LINT.IfChange(MainNodeAnnotationResult) -->
-
-<enum name="MainNodeAnnotationResult">
-  <int value="0" label="Main node successfully identified"/>
-  <int value="1" label="Invalid node returned"/>
-  <int value="2" label="Main node was already set"/>
-</enum>
-
-<!-- LINT.ThenChange(//content/renderer/accessibility/annotations/ax_main_node_annotator.cc:MainNodeAnnotationResult) -->
 
 <!-- LINT.IfChange(NVDAMajorVersion)-->
 

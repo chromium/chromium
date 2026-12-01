@@ -26,7 +26,6 @@ auto AnyAXModeFlag() {
       ui::AXMode::kHTMLMetadata,
       ui::AXMode::kLabelImages,
       ui::AXMode::kPDFPrinting,
-      ui::AXMode::kAnnotateMainNode,
       ui::AXMode::kFromPlatform,
       ui::AXMode::kScreenReader,
       ui::AXMode::kNativeAdaptedWebContents,

@@ -99,7 +99,6 @@ source_set("unit_tests") {
     "proto/main_content_extractor_proto_convertor_unittest.cc",
     "proto/visual_annotator_proto_convertor_unittest.cc",
     "public/cpp/metrics_unittest.cc",
-    "screen_ai_service_impl_unittest.cc",
   ]
 
   data = [ "//services/test/data/screen_ai/" ]
@@ -114,6 +113,7 @@ source_set("unit_tests") {
   ]
 
   if (is_linux) {
+    sources += [ "public/cpp/utilities_unittest.cc" ]
     deps += [ "//services/screen_ai/public/cpp:utilities" ]
   }
 

@@ -26,9 +26,7 @@
 #include "services/screen_ai/proto/visual_annotator_proto_convertor.h"
 #include "services/screen_ai/public/cpp/metrics.h"
 #include "services/screen_ai/public/cpp/utilities.h"
-#include "ui/accessibility/ax_node.h"
 #include "ui/accessibility/ax_tree.h"
-#include "ui/accessibility/ax_tree_id.h"
 #include "ui/gfx/geometry/rect_f.h"
 
 #if BUILDFLAG(USE_FAKE_SCREEN_AI)
@@ -102,15 +100,6 @@ ui::AXTreeUpdate ConvertVisualAnnotationToTreeUpdate(
   return VisualAnnotationToAXTreeUpdate(*annotation_proto, image_rect);
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
-
-ui::AXNodeID ComputeMainNode(
-    const ui::AXTree* tree,
-    const std::vector<ui::AXNodeID>& content_node_ids) {
-  ui::AXNode* front = tree->GetFromId(content_node_ids.front());
-  ui::AXNode* back = tree->GetFromId(content_node_ids.back());
-  ui::AXNode* main = front->GetLowestCommonAncestor(*back);
-  return main->id();
-}
 
 class HangTimer : public base::OneShotTimer {
  public:
@@ -507,75 +496,43 @@ void ScreenAIService::PerformOcrAndReturnAXTreeUpdate(
 
 void ScreenAIService::ExtractMainContent(const ui::AXTreeUpdate& snapshot,
                                          ExtractMainContentCallback callback) {
-  ui::AXTree tree;
-  std::optional<std::vector<int32_t>> content_node_ids;
-  bool success = ExtractMainContentInternalAndRecordMetrics(snapshot, tree,
-                                                            content_node_ids);
+  std::optional<std::vector<int32_t>> content_node_ids =
+      ExtractMainContentAndRecordMetrics(snapshot);
 
-  if (success) {
+  if (content_node_ids) {
     std::move(callback).Run(*content_node_ids);
   } else {
     std::move(callback).Run(std::vector<int32_t>());
   }
 }
 
-void ScreenAIService::ExtractMainNode(const ui::AXTreeUpdate& snapshot,
-                                      ExtractMainNodeCallback callback) {
-  ui::AXTree tree;
-  std::optional<std::vector<int32_t>> content_node_ids;
-  bool success = ExtractMainContentInternalAndRecordMetrics(snapshot, tree,
-                                                            content_node_ids);
-
-  if (success) {
-    ui::AXNodeID main_node_id = ComputeMainNode(&tree, *content_node_ids);
-    std::move(callback).Run(main_node_id);
-  } else {
-    std::move(callback).Run(ui::kInvalidAXNodeID);
-  }
-}
-
-void ScreenAIService::IdentifyMainNode(const ui::AXTreeUpdate& snapshot,
-                                       IdentifyMainNodeCallback callback) {
-  ui::AXTree tree;
-  std::optional<std::vector<int32_t>> content_node_ids;
-  bool success = ExtractMainContentInternalAndRecordMetrics(snapshot, tree,
-                                                            content_node_ids);
-
-  if (success) {
-    ui::AXNodeID main_node_id = ComputeMainNode(&tree, *content_node_ids);
-    std::move(callback).Run(tree.GetAXTreeID(), main_node_id);
-  } else {
-    std::move(callback).Run(ui::AXTreeIDUnknown(), ui::kInvalidAXNodeID);
-  }
-}
-
-bool ScreenAIService::ExtractMainContentInternalAndRecordMetrics(
-    const ui::AXTreeUpdate& snapshot,
-    ui::AXTree& tree,
-    std::optional<std::vector<int32_t>>& content_node_ids) {
+std::optional<std::vector<int32_t>>
+ScreenAIService::ExtractMainContentAndRecordMetrics(
+    const ui::AXTreeUpdate& snapshot) {
   mce_last_used_ = base::TimeTicks::Now();
 
   // Early return if input is empty.
   if (snapshot.nodes.empty()) {
-    return false;
+    return std::nullopt;
   }
 
   // Deserialize the snapshot and reserialize it to a view hierarchy proto.
+  ui::AXTree tree;
   if (!tree.Unserialize(snapshot)) {
-    return false;
+    return std::nullopt;
   }
 
   std::optional<ViewHierarchyAndTreeSize> converted_snapshot =
       SnapshotToViewHierarchy(tree);
   if (!converted_snapshot) {
-    return false;
+    return std::nullopt;
   }
 
   base::TimeTicks start_time = base::TimeTicks::Now();
   base::SequenceBound<HangTimer> hang_timer(background_task_runner_,
                                             /*is_ocr=*/false);
   hang_timer.AsyncCall(&HangTimer::StartTimer);
-  content_node_ids =
+  std::optional<std::vector<int32_t>> content_node_ids =
       library_->ExtractMainContent(converted_snapshot->serialized_proto);
   hang_timer.AsyncCall(&HangTimer::Stop);
   base::TimeDelta elapsed_time = base::TimeTicks::Now() - start_time;
@@ -591,20 +548,14 @@ bool ScreenAIService::ExtractMainContentInternalAndRecordMetrics(
         "Accessibility.ScreenAI.MainContentExtraction.Latency.Success",
         elapsed_time);
     VLOG(2) << "Screen2x returned " << content_node_ids->size() << " node ids.";
-    return true;
+    return content_node_ids;
   } else {
     base::UmaHistogramTimes(
         "Accessibility.ScreenAI.MainContentExtraction.Latency.Failure",
         elapsed_time);
     VLOG(0) << "Screen2x returned no results.";
-    return false;
+    return std::nullopt;
   }
-}
-
-ui::AXNodeID ScreenAIService::ComputeMainNodeForTesting(
-    const ui::AXTree* tree,
-    const std::vector<ui::AXNodeID>& content_node_ids) {
-  return ComputeMainNode(tree, content_node_ids);
 }
 
 void ScreenAIService::StartShutDownOnIdleTimer() {

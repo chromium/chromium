@@ -36,9 +36,6 @@ metrics::SystemProfileProto::AccessibilityState::AXMode ModeFlagsToProtoEnum(
       return metrics::SystemProfileProto::AccessibilityState::LABEL_IMAGES;
     case ui::AXMode::kPDFPrinting:
       return metrics::SystemProfileProto::AccessibilityState::PDF_PRINTING;
-    case ui::AXMode::kAnnotateMainNode:
-      return metrics::SystemProfileProto::AccessibilityState::
-          ANNOTATE_MAIN_NODE;
     case ui::AXMode::kScreenReader:
       return metrics::SystemProfileProto::AccessibilityState::SCREEN_READER;
     default:
@@ -87,7 +84,6 @@ void AccessibilityStateProvider::ProvideSystemProfileMetrics(
   MaybeAddAccessibilityModeFlags(mode, ui::AXMode::kHTMLMetadata, state);
   MaybeAddAccessibilityModeFlags(mode, ui::AXMode::kLabelImages, state);
   MaybeAddAccessibilityModeFlags(mode, ui::AXMode::kPDFPrinting, state);
-  MaybeAddAccessibilityModeFlags(mode, ui::AXMode::kAnnotateMainNode, state);
   // ui::AXMode::kFromPlatform is unconditionally filtered out and is therefore
   // never present in `mode`.
   CHECK(!mode.has_mode(ui::AXMode::kFromPlatform));

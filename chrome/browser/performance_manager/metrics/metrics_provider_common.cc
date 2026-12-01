@@ -44,8 +44,6 @@ ui::AXMode::ModeFlagHistogramValue ModeFlagsToEnum(uint32_t mode_flags) {
       return ui::AXMode::ModeFlagHistogramValue::UMA_AX_MODE_LABEL_IMAGES;
     case ui::AXMode::kPDFPrinting:
       return ui::AXMode::ModeFlagHistogramValue::UMA_AX_MODE_PDF;
-    case ui::AXMode::kAnnotateMainNode:
-      return ui::AXMode::ModeFlagHistogramValue::UMA_AX_MODE_ANNOTATE_MAIN_NODE;
     case ui::AXMode::kScreenReader:
       return ui::AXMode::ModeFlagHistogramValue::UMA_AX_MODE_SCREEN_READER;
     default:
@@ -228,7 +226,6 @@ void MetricsProviderCommon::RecordA11yFlags() {
     MaybeRecordAccessibilityModeFlags(mode, ui::AXMode::kHTMLMetadata);
     MaybeRecordAccessibilityModeFlags(mode, ui::AXMode::kLabelImages);
     MaybeRecordAccessibilityModeFlags(mode, ui::AXMode::kPDFPrinting);
-    MaybeRecordAccessibilityModeFlags(mode, ui::AXMode::kAnnotateMainNode);
     // ui::AXMode::kFromPlatform and ui::AXMode::kNativeAdaptedWebContents are
     // unconditionally filtered out from the process-wide mode to prevent
     // metrics/UMA pollution, and are therefore never present in `mode`.

@@ -57,9 +57,6 @@ std::string AXMode::ToString() const {
       case AXMode::kHTMLMetadata:
         flag_name = "kHTMLMetadata";
         break;
-      case AXMode::kAnnotateMainNode:
-        flag_name = "kAnnotateMainNode";
-        break;
       case kFromPlatform:
         flag_name = "kFromPlatform";
         break;
