@@ -1394,6 +1394,27 @@ chromium-metrics-reviews@google.com.
   <token key="ToolRequest" variants="ToolRequest"/>
 </histogram>
 
+<histogram name="Actor.Tools.GetPointer.CaptureLatency" units="ms"
+    expires_after="2027-02-13">
+  <owner>jamescook@chromium.org</owner>
+  <owner>src/chrome/browser/ttc/OWNERS</owner>
+  <summary>
+    How long it took to capture the page's screenshot and content for a call of
+    the get_pointer tool. Recorded when the capture succeeds.
+  </summary>
+</histogram>
+
+<histogram name="Actor.Tools.GetPointer.ImageBytes" units="bytes"
+    expires_after="2027-02-13">
+  <owner>jamescook@chromium.org</owner>
+  <owner>src/chrome/browser/ttc/OWNERS</owner>
+  <summary>
+    The size of the encoded image, of the page around where the user pointed,
+    that a call of the get_pointer tool answered with. Recorded for each call
+    that is answered with an image.
+  </summary>
+</histogram>
+
 <histogram name="Actor.Tools.PageStabilization.{ToolRequest}" units="ms"
     expires_after="2027-04-11">
   <owner>dtapuska@google.com</owner>

@@ -19,6 +19,12 @@
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "components/actor/public/mojom/actor_types.mojom-forward.h"
 
+class GURL;
+
+namespace base {
+class ElapsedTimer;
+}  // namespace base
+
 namespace content {
 class Page;
 }  // namespace content
@@ -26,6 +32,12 @@ class Page;
 namespace actor {
 
 class ActorSurface;
+
+// The histograms that `GetPointerTool` records.
+inline constexpr char kGetPointerCaptureLatencyHistogram[] =
+    "Actor.Tools.GetPointer.CaptureLatency";
+inline constexpr char kGetPointerImageBytesHistogram[] =
+    "Actor.Tools.GetPointer.ImageBytes";
 
 // Tells what the user pointed at in a tab: captures the tab's page and answers
 // with what `BuildGetPointerResult()` makes of it.
@@ -50,6 +62,7 @@ class GetPointerTool : public Tool {
   void Invoke(ToolResultCallback callback) override;
   std::string DebugString() const override;
   std::string JournalEvent() const override;
+  GURL JournalURL() const override;
   std::unique_ptr<ObservationDelayController> GetObservationDelayer(
       ObservationDelayController::PageStabilityConfig page_stability_config)
       override;
@@ -60,7 +73,8 @@ class GetPointerTool : public Tool {
   // shows `target_page_`.
   std::optional<mojom::ActionResultCode> CheckTargetPage() const;
 
-  void OnCaptured(ToolResultCallback callback,
+  void OnCaptured(base::ElapsedTimer capture_timer,
+                  ToolResultCallback callback,
                   PointerContextCapturer::Result context);
   void OnResultBuilt(ToolResultCallback callback, ToolResult result);
 

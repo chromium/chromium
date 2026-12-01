@@ -13,10 +13,13 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
 #include "chrome/browser/actor/actor_surface.h"
+#include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_result_builder.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_context.h"
 #include "chrome/browser/actor/tools/tool_result.h"
@@ -25,6 +28,7 @@
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
+#include "url/gurl.h"
 
 namespace actor {
 
@@ -62,10 +66,10 @@ mojom::ActionResultPtr GetPointerTool::TimeOfUseValidation(
 
 void GetPointerTool::Invoke(ToolResultCallback callback) {
   // The tab was found to be there just before this was called.
-  capturer_.Capture(
-      actor_surface_handle_.Get()->GetWebContents(),
-      base::BindOnce(&GetPointerTool::OnCaptured,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+  capturer_.Capture(actor_surface_handle_.Get()->GetWebContents(),
+                    base::BindOnce(&GetPointerTool::OnCaptured,
+                                   weak_ptr_factory_.GetWeakPtr(),
+                                   base::ElapsedTimer(), std::move(callback)));
 }
 
 std::optional<mojom::ActionResultCode> GetPointerTool::CheckTargetPage() const {
@@ -83,13 +87,16 @@ std::optional<mojom::ActionResultCode> GetPointerTool::CheckTargetPage() const {
   return std::nullopt;
 }
 
-void GetPointerTool::OnCaptured(ToolResultCallback callback,
+void GetPointerTool::OnCaptured(base::ElapsedTimer capture_timer,
+                                ToolResultCallback callback,
                                 PointerContextCapturer::Result context) {
   if (!context.has_value()) {
     PostResponseTask(std::move(callback),
                      ToolResult::Error(std::move(context).error()));
     return;
   }
+  base::UmaHistogramTimes(kGetPointerCaptureLatencyHistogram,
+                          capture_timer.Elapsed());
   // Making the image is CPU-bound, so not for this thread; someone may be
   // waiting on the answer, so not to be put off either.
   base::ThreadPool::PostTaskAndReplyWithResult(
@@ -107,6 +114,10 @@ void GetPointerTool::OnResultBuilt(ToolResultCallback callback,
     result = ToolResult::Error(ToolError(*error));
   } else if (result.Ok()) {
     result.deprecated_action_result()->requires_page_stabilization = false;
+    if (std::optional<ToolResultImage> image = result.data()->GetImage()) {
+      base::UmaHistogramCounts1M(kGetPointerImageBytesHistogram,
+                                 image->data.size());
+    }
   }
   std::move(callback).Run(std::move(result));
 }
@@ -117,6 +128,14 @@ std::string GetPointerTool::DebugString() const {
 
 std::string GetPointerTool::JournalEvent() const {
   return "GetPointer";
+}
+
+GURL GetPointerTool::JournalURL() const {
+  ActorSurface* actor_surface = actor_surface_handle_.Get();
+  if (actor_surface && actor_surface->GetWebContents()) {
+    return actor_surface->GetWebContents()->GetLastCommittedURL();
+  }
+  return GURL();
 }
 
 std::unique_ptr<ObservationDelayController>
