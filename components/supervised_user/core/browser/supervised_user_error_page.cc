@@ -86,18 +86,15 @@ std::string BuildErrorPageHtmlWithoutApprovals(const GURL& url,
 #endif  // BUILDFLAG(IS_ANDROID)
 
 std::string BuildErrorPageHtmlWithApprovals(
-    bool allow_access_requests,
+    AllowAccessRequests allow_access_requests,
     std::optional<Custodian> custodian,
     std::optional<Custodian> second_custodian,
-    FilteringBehaviorReason reason,
     const std::string& app_locale,
-    bool already_sent_remote_request,
-    bool is_main_frame,
-    std::optional<float> ios_font_size_multiplier) {
+    const ErrorPageOptions& options) {
   base::DictValue load_time_data;
   load_time_data.Set("blockPageTitle",
                      l10n_util::GetStringUTF8(IDS_BLOCK_INTERSTITIAL_TITLE));
-  load_time_data.Set("allowAccessRequests", allow_access_requests);
+  load_time_data.Set("allowAccessRequests", allow_access_requests.value());
 
   if (custodian.has_value()) {
     load_time_data.Set("custodianName", custodian->GetName());
@@ -132,22 +129,25 @@ std::string BuildErrorPageHtmlWithApprovals(
     load_time_data.Set("secondCustodianName", "");
   }
 
-  load_time_data.Set("alreadySentRemoteRequest", already_sent_remote_request);
-  load_time_data.Set("isMainFrame", is_main_frame);
+  load_time_data.Set("alreadySentRemoteRequest",
+                     options.already_sent_remote_request);
+  load_time_data.Set("isMainFrame", options.is_main_frame);
 
   bool local_web_approvals_enabled =
-      (is_main_frame && supervised_user::IsLocalWebApprovalsEnabled()) ||
-      (!is_main_frame &&
-       supervised_user::IsLocalWebApprovalsEnabledForSubframes());
+      options.is_local_web_approvals_supported &&
+      ((options.is_main_frame &&
+        supervised_user::IsLocalWebApprovalsEnabled()) ||
+       (!options.is_main_frame &&
+        supervised_user::IsLocalWebApprovalsEnabledForSubframes()));
   load_time_data.Set("isLocalWebApprovalsEnabled", local_web_approvals_enabled);
 
   std::string block_page_header;
   std::string block_page_message;
-  if (allow_access_requests) {
+  if (allow_access_requests.value()) {
     block_page_header =
         l10n_util::GetStringUTF8(IDS_CHILD_BLOCK_INTERSTITIAL_HEADER);
     block_page_message =
-        l10n_util::GetStringUTF8(GetInterstitialMessageID(reason));
+        l10n_util::GetStringUTF8(GetInterstitialMessageID(options.reason));
   } else {
     block_page_header = l10n_util::GetStringUTF8(
         IDS_BLOCK_INTERSTITIAL_HEADER_ACCESS_REQUESTS_DISABLED);
@@ -189,9 +189,9 @@ std::string BuildErrorPageHtmlWithApprovals(
   load_time_data.Set("requestFailedMessage", std::move(request_failed_message));
   webui::SetLoadTimeDataDefaults(app_locale, &load_time_data);
 
-  if (ios_font_size_multiplier) {
-    security_interstitials::AdjustFontSize(load_time_data,
-                                           ios_font_size_multiplier.value());
+  if (options.ios_font_size_multiplier) {
+    security_interstitials::AdjustFontSize(
+        load_time_data, options.ios_font_size_multiplier.value());
   }
 
   std::string html =

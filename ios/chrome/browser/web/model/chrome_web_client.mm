@@ -37,6 +37,7 @@
 #import "components/search_engines/template_url.h"
 #import "components/search_engines/template_url_service.h"
 #import "components/strings/grit/components_strings.h"
+#import "components/supervised_user/core/browser/supervised_user_error_page.h"
 #import "components/supervised_user/core/browser/supervised_user_interstitial.h"
 #import "components/sync/base/features.h"
 #import "components/translate/ios/browser/translate_java_script_feature.h"
@@ -280,14 +281,16 @@ NSString* GetSupervisedUserErrorPageHTML(web::WebState* web_state,
   std::string error_page_content =
       supervised_user::SupervisedUserInterstitial::GetHTMLContentsWithApprovals(
           supervised_user::SupervisedUserServiceFactory::GetForProfile(profile),
-          error_info->filtering_result().reason,
-          container->IsRemoteApprovalPendingForUrl(url),
-          error_info->is_main_frame(),
           std::string(GetApplicationContext()
                           ->GetApplicationLocaleStorage()
                           ->GetTag()
                           .tag_string()),
-          ui_util::SystemSuggestedFontSizeMultiplier());
+          {.reason = error_info->filtering_result().reason,
+           .already_sent_remote_request =
+               container->IsRemoteApprovalPendingForUrl(url),
+           .is_main_frame = error_info->is_main_frame(),
+           .ios_font_size_multiplier =
+               ui_util::SystemSuggestedFontSizeMultiplier()});
 
   security_interstitials::IOSBlockingPageTabHelper::FromWebState(web_state)
       ->AssociateBlockingPage(navigation_id, std::move(page));

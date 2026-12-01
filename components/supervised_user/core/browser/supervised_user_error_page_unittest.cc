@@ -10,6 +10,7 @@
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "components/grit/components_resources.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/supervised_user/core/browser/supervised_user_service.h"
@@ -115,11 +116,8 @@ TEST_P(SupervisedUserErrorPageTest_BuildHtml, BuildHtml) {
   // easily check that the scripts are correct, but can check that the output
   // contains the expected values.
   html_error_page_ = BuildErrorPageHtmlWithApprovals(
-      param.allow_access_requests, param.custodian, param.second_custodian,
-      param.reason,
-      /*app_locale=*/"",
-      /*already_sent_remote_request=*/false, /*is_main_frame=*/true,
-      /*ios_font_size_multiplier=*/std::nullopt);
+      AllowAccessRequests(param.allow_access_requests), param.custodian,
+      param.second_custodian, /*app_locale=*/"", {.reason = param.reason});
 
   VerifyCustodianInfo();
 
@@ -188,6 +186,63 @@ std::vector<BuildHtmlTestParameter> GetBuildHtmlTestParameters() {
 INSTANTIATE_TEST_SUITE_P(BuildHtmlParameterized,
                          SupervisedUserErrorPageTest_BuildHtml,
                          ::testing::ValuesIn(GetBuildHtmlTestParameters()));
+
+TEST(SupervisedUserErrorPageTest, LocalWebApprovalsDisabledWhenUnsupported) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {supervised_user::kLocalWebApprovals,
+       supervised_user::kAllowSubframeLocalWebApprovals},
+      {});
+
+  Custodian custodian("custodian", "custodian_email", "url1");
+
+  for (bool is_main_frame : {true, false}) {
+    SCOPED_TRACE(is_main_frame ? "main frame" : "subframe");
+    // On unbranded Android builds, `IsLocalWebApprovalsEnabled()` returns false
+    // even when `kLocalWebApprovals` is enabled, while subframe support only
+    // depends on `kAllowSubframeLocalWebApprovals`.
+    const bool expected_when_supported =
+        is_main_frame ? IsLocalWebApprovalsEnabled()
+                      : IsLocalWebApprovalsEnabledForSubframes();
+#if BUILDFLAG(IS_ANDROID)
+    if (!is_main_frame) {
+      ASSERT_TRUE(expected_when_supported);
+    }
+#else
+    ASSERT_TRUE(expected_when_supported);
+#endif
+
+    // Omitting `is_local_web_approvals_supported` defaults to true.
+    std::string default_html = BuildErrorPageHtmlWithApprovals(
+        AllowAccessRequests(true), custodian, std::nullopt, /*app_locale=*/"",
+        {.reason = FilteringBehaviorReason::DEFAULT,
+         .is_main_frame = is_main_frame});
+    EXPECT_THAT(
+        default_html,
+        testing::HasSubstr(expected_when_supported
+                               ? "\"isLocalWebApprovalsEnabled\":true"
+                               : "\"isLocalWebApprovalsEnabled\":false"));
+
+    std::string supported_html = BuildErrorPageHtmlWithApprovals(
+        AllowAccessRequests(true), custodian, std::nullopt, /*app_locale=*/"",
+        {.reason = FilteringBehaviorReason::DEFAULT,
+         .is_main_frame = is_main_frame,
+         .is_local_web_approvals_supported = true});
+    EXPECT_THAT(
+        supported_html,
+        testing::HasSubstr(expected_when_supported
+                               ? "\"isLocalWebApprovalsEnabled\":true"
+                               : "\"isLocalWebApprovalsEnabled\":false"));
+
+    std::string unsupported_html = BuildErrorPageHtmlWithApprovals(
+        AllowAccessRequests(true), custodian, std::nullopt, /*app_locale=*/"",
+        {.reason = FilteringBehaviorReason::DEFAULT,
+         .is_main_frame = is_main_frame,
+         .is_local_web_approvals_supported = false});
+    EXPECT_THAT(unsupported_html,
+                testing::HasSubstr("\"isLocalWebApprovalsEnabled\":false"));
+  }
+}
 
 }  // namespace
 }  // namespace supervised_user

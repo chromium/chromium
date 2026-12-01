@@ -734,10 +734,9 @@ std::string InterstitialHTMLSource::GetSupervisedUserAskParentInterstitialHTML(
       second_custodian_name, second_custodian_email, profile_image_url2);
 
   return supervised_user::BuildErrorPageHtmlWithApprovals(
-      allow_access_requests, first_custodian, second_custodian, reason,
-      g_browser_process->GetApplicationLocale(),
-      /*already_sent_remote_request=*/false,
-      /*is_main_frame=*/true, /*ios_font_size_multiplier=*/std::nullopt);
+      supervised_user::AllowAccessRequests(allow_access_requests),
+      first_custodian, second_custodian,
+      g_browser_process->GetApplicationLocale(), {.reason = reason});
 }
 
 #if BUILDFLAG(IS_ANDROID)

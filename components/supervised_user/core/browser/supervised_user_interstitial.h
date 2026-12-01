@@ -11,13 +11,13 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ref.h"
 #include "components/supervised_user/core/browser/supervised_user_url_filtering_service.h"
-#include "components/supervised_user/core/browser/supervised_user_utils.h"
 #include "url/gurl.h"
 
 namespace supervised_user {
-class WebContentHandler;
-class SupervisedUserService;
+struct ErrorPageOptions;
 class FamilyLinkSettingsService;
+class SupervisedUserService;
+class WebContentHandler;
 
 // This class is used by SupervisedUserNavigationObserver to handle requests
 // from supervised user error page. The error page is shown when a page is
@@ -85,11 +85,8 @@ class SupervisedUserInterstitial {
   // Returns the HTML contents of the error page with the approvals section.
   static std::string GetHTMLContentsWithApprovals(
       SupervisedUserService* supervised_user_service,
-      FilteringBehaviorReason reason,
-      bool already_sent_request,
-      bool is_main_frame,
       const std::string& application_locale,
-      std::optional<float> font_size_multiplier = std::nullopt);
+      const ErrorPageOptions& options);
 
   void GoBack();
   void RequestUrlAccessRemote(base::OnceCallback<void(bool)> callback);
