@@ -154,7 +154,7 @@ GrContextType SharedImageTestBase::gr_context_type() {
   return context_state_->gr_context_type();
 }
 
-bool SharedImageTestBase::IsGraphiteDawnSupported() {
+bool SharedImageTestBase::IsGraphiteSupported() {
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   return true;
 #elif BUILDFLAG(IS_ANDROID) && BUILDFLAG(SKIA_USE_DAWN)
@@ -182,7 +182,12 @@ void SharedImageTestBase::InitializeContext(GrContextType context_type) {
 #else
     FAIL() << "Graphite-Dawn not available";
 #endif  // BUILDFLAG(SKIA_USE_DAWN)
-  } else if (context_type == GrContextType::kVulkan) {
+  } else if (context_type == GrContextType::kVulkan ||
+             context_type == GrContextType::kGraphiteVulkan) {
+    if (context_type == GrContextType::kGraphiteVulkan) {
+      features::InitSkiaGraphiteDefaultParamsForTesting();
+    }
+
 #if BUILDFLAG(ENABLE_VULKAN)
     vulkan_implementation_ = gpu::CreateVulkanImplementation();
     ASSERT_TRUE(vulkan_implementation_);

@@ -59,7 +59,7 @@ class SharedImageTestBase : public testing::Test {
   GrContextType gr_context_type();
 
   // Returns true if graphite/dawn is supported for running tests.
-  bool IsGraphiteDawnSupported();
+  bool IsGraphiteSupported();
 
   // Initializes `context_state_` for `context_type`. Expected to be called as
   // part of test SetUp(). Note this function can fail with an assertion error

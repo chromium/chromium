@@ -68,7 +68,7 @@ class WrappedSkImageBackingFactoryTest
   void SetUp() override {
     auto gr_context_type = GetGrContextType();
     if (gr_context_type == GrContextType::kGraphiteDawn &&
-        !IsGraphiteDawnSupported()) {
+        !IsGraphiteSupported()) {
       GTEST_SKIP() << "Graphite/Dawn not supported";
     }
     ASSERT_NO_FATAL_FAILURE(InitializeContext(gr_context_type));

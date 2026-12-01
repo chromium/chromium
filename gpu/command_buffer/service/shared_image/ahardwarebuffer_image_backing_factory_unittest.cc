@@ -6,7 +6,6 @@
 
 #include <android/hardware_buffer.h>
 
-#include <thread>
 #include <vector>
 
 #include "base/android/scoped_hardware_buffer_fence_sync.h"
@@ -17,6 +16,8 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/unsafe_shared_memory_region.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/test/bind.h"
+#include "base/threading/thread.h"
 #include "components/viz/common/resources/shared_image_format_utils.h"
 #include "gpu/command_buffer/common/mailbox.h"
 #include "gpu/command_buffer/common/shared_image_info.h"
@@ -29,6 +30,7 @@
 #include "gpu/command_buffer/service/shared_image/shared_image_test_base.h"
 #include "gpu/command_buffer/service/texture_manager.h"
 #include "gpu/command_buffer/service/vulkan_context_provider.h"
+#include "gpu/command_buffer/service/vulkan_in_process_context_provider.h"
 #include "gpu/config/gpu_feature_info.h"
 #include "gpu/config/gpu_preferences.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -69,15 +71,16 @@ class AHardwareBufferImageBackingFactoryTest
  public:
   GrContextType GrContextType() const { return GetParam(); }
 
-  bool IsGraphiteDawn() {
-    return GrContextType() == GrContextType::kGraphiteDawn;
+  bool IsGraphite() {
+    return GrContextType() == GrContextType::kGraphiteDawn ||
+           GrContextType() == GrContextType::kGraphiteVulkan;
   }
 
   void SetUp() override {
     // AHardwareBuffer is only supported on ANDROID O+. Hence these tests
     // should not be run on android versions less that O.
 
-    if (IsGraphiteDawn() && !IsGraphiteDawnSupported()) {
+    if (IsGraphite() && !IsGraphiteSupported()) {
       GTEST_SKIP() << "Graphite/Dawn not supported";
     }
 
@@ -134,6 +137,7 @@ TEST_P(AHardwareBufferImageBackingFactoryTest, Basic) {
   EXPECT_EQ(gl_legacy_shared_image.size().height(), surface->height());
   EXPECT_EQ(0u, begin_semaphores.size());
   EXPECT_EQ(0u, end_semaphores.size());
+  scoped_write_access->ApplyBackendSurfaceEndState();
   scoped_write_access.reset();
 
   std::unique_ptr<SkiaImageRepresentation::ScopedReadAccess> scoped_read_access;
@@ -142,7 +146,7 @@ TEST_P(AHardwareBufferImageBackingFactoryTest, Basic) {
   EXPECT_TRUE(scoped_read_access);
   EXPECT_EQ(0u, begin_semaphores.size());
   EXPECT_EQ(0u, end_semaphores.size());
-  if (IsGraphiteDawn()) {
+  if (IsGraphite()) {
     auto graphite_texture = scoped_read_access->graphite_texture();
     EXPECT_TRUE(graphite_texture.isValid());
     EXPECT_EQ(gl_legacy_shared_image.size(),
@@ -156,6 +160,7 @@ TEST_P(AHardwareBufferImageBackingFactoryTest, Basic) {
     EXPECT_EQ(gl_legacy_shared_image.size().height(), backend_texture.height());
   }
 
+  scoped_read_access->ApplyBackendSurfaceEndState();
   scoped_read_access.reset();
   skia_representation.reset();
 }
@@ -427,56 +432,92 @@ TEST_P(AHardwareBufferImageBackingFactoryTest,
 
   // Perform UploadFromMemory and ReadbackToMemory on a second thread using its
   // thread-local SharedContextState.
-  std::thread second_thread([&]() {
-    auto surface2 = gl::init::CreateOffscreenGLSurface(
-        gl::GetDefaultDisplayEGL(), gfx::Size());
-    ASSERT_TRUE(surface2);
-    gl::GLContextAttribs attribs;
-    attribs.angle_context_virtualization_group_number =
-        gl::AngleContextVirtualizationGroup::kDrDc;
-    auto context2 = gl::init::CreateGLContext(nullptr, surface2.get(), attribs);
-    ASSERT_TRUE(context2);
-    ASSERT_TRUE(context2->MakeCurrent(surface2.get()));
+  base::Thread second_thread("SecondThread");
+  ASSERT_TRUE(second_thread.Start());
+  second_thread.task_runner()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        auto surface2 = gl::init::CreateOffscreenGLSurface(
+            gl::GetDefaultDisplayEGL(), gfx::Size());
+        ASSERT_TRUE(surface2);
+        gl::GLContextAttribs attribs;
+        attribs.angle_context_virtualization_group_number =
+            gl::AngleContextVirtualizationGroup::kDrDc;
+        auto context2 =
+            gl::init::CreateGLContext(nullptr, surface2.get(), attribs);
+        ASSERT_TRUE(context2);
+        ASSERT_TRUE(context2->MakeCurrent(surface2.get()));
 
-    DawnContextProvider* dawn_context_provider2 = nullptr;
+        DawnContextProvider* dawn_context_provider2 = nullptr;
 #if BUILDFLAG(SKIA_USE_DAWN)
-    std::unique_ptr<DawnContextProvider> owned_dawn_context_provider2;
-    if (IsGraphiteDawn()) {
-      owned_dawn_context_provider2 =
-          DawnContextProvider::CreateWithSharedDevice(
-              context_state_->dawn_context_provider());
-      dawn_context_provider2 = owned_dawn_context_provider2.get();
-    }
+        std::unique_ptr<DawnContextProvider> owned_dawn_context_provider2;
+        if (GrContextType() == GrContextType::kGraphiteDawn) {
+          owned_dawn_context_provider2 =
+              DawnContextProvider::CreateWithSharedDevice(
+                  context_state_->dawn_context_provider());
+          dawn_context_provider2 = owned_dawn_context_provider2.get();
+        }
 #endif
 
-    auto context_state2 = base::MakeRefCounted<SharedContextState>(
-        base::MakeRefCounted<gl::GLShareGroup>(), surface2, context2,
-        /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
-        GrContextType(), context_state_->vk_context_provider(),
-        dawn_context_provider2);
-    ASSERT_TRUE(context_state2->InitializeGL(gpu_preferences_, gpu_workarounds_,
-                                             GpuFeatureInfo()));
-    ASSERT_TRUE(
-        context_state2->InitializeSkia(gpu_preferences_, gpu_workarounds_));
-    SharedContextState::SetForCurrentThread(context_state2.get());
+        VulkanContextProvider* vulkan_context_provider = nullptr;
+#if BUILDFLAG(SKIA_USE_GRAPHITE_VULKAN)
+        scoped_refptr<VulkanInProcessContextProvider>
+            owned_vulkan_context_provider;
+        if (GrContextType() == GrContextType::kGraphiteVulkan) {
+          auto* vulkan_context = context_state_->vk_context_provider();
 
-    // Release the GL context so UploadFromMemory and ReadbackToMemory must
-    // make it current via TLS when using GL and restore it to nullptr after.
-    context2->ReleaseCurrent(surface2.get());
-    EXPECT_EQ(gl::GLContext::GetCurrent(), nullptr);
-    EXPECT_TRUE(backing->UploadFromMemory({src_pixmap}));
-    EXPECT_EQ(gl::GLContext::GetCurrent(), nullptr);
-    EXPECT_TRUE(backing->ReadbackToMemory({dst_pixmap}));
-    EXPECT_EQ(gl::GLContext::GetCurrent(), nullptr);
+          auto* device_queue = vulkan_context->GetDeviceQueue();
+          auto compositor_thread_device_queue =
+              std::make_unique<gpu::VulkanDeviceQueue>(
+                  vulkan_context->GetVulkanImplementation()
+                      ->GetVulkanInstance());
+          bool created =
+              compositor_thread_device_queue->InitializeForCompositorGpuThread(
+                  device_queue->GetVulkanPhysicalDevice(),
+                  device_queue->GetVulkanDevice(),
+                  device_queue->GetVulkanQueue(),
+                  device_queue->GetVulkanQueueLockContext(),
+                  device_queue->GetVulkanQueueIndex(),
+                  device_queue->enabled_extensions(),
+                  device_queue->enabled_device_features_2(),
+                  device_queue->vma_allocator());
+          ASSERT_TRUE(created);
 
-    SharedContextState::ClearForCurrentThread();
-    context_state2->MakeCurrent(surface2.get(), /*needs_gl=*/true);
-    context_state2.reset();
-    context2.reset();
-    surface2.reset();
-  });
+          owned_vulkan_context_provider =
+              VulkanInProcessContextProvider::CreateForCompositorGpuThread(
+                  vulkan_context->GetVulkanImplementation(),
+                  std::move(compositor_thread_device_queue));
+          vulkan_context_provider = owned_vulkan_context_provider.get();
+        }
+#endif
 
-  second_thread.join();
+        auto context_state2 = base::MakeRefCounted<SharedContextState>(
+            base::MakeRefCounted<gl::GLShareGroup>(), surface2, context2,
+            /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
+            GrContextType(), vulkan_context_provider, dawn_context_provider2);
+        ASSERT_TRUE(context_state2->InitializeGL(
+            gpu_preferences_, gpu_workarounds_, GpuFeatureInfo()));
+        ASSERT_TRUE(
+            context_state2->InitializeSkia(gpu_preferences_, gpu_workarounds_));
+        SharedContextState::SetForCurrentThread(context_state2.get());
+
+        // Release the GL context so UploadFromMemory and ReadbackToMemory must
+        // make it current via TLS when using GL and restore it to nullptr
+        // after.
+        context2->ReleaseCurrent(surface2.get());
+        EXPECT_EQ(gl::GLContext::GetCurrent(), nullptr);
+        EXPECT_TRUE(backing->UploadFromMemory({src_pixmap}));
+        EXPECT_EQ(gl::GLContext::GetCurrent(), nullptr);
+        EXPECT_TRUE(backing->ReadbackToMemory({dst_pixmap}));
+        EXPECT_EQ(gl::GLContext::GetCurrent(), nullptr);
+
+        SharedContextState::ClearForCurrentThread();
+        context_state2->MakeCurrent(surface2.get(), /*needs_gl=*/true);
+        context_state2.reset();
+        context2.reset();
+        surface2.reset();
+      }));
+
+  second_thread.Stop();
   EXPECT_EQ(src_pixels, dst_pixels);
 }
 
@@ -536,7 +577,7 @@ TEST_P(AHardwareBufferImageBackingFactoryTest,
 }
 
 TEST_P(AHardwareBufferImageBackingFactoryTest, MultiplanarAHB) {
-  if (IsGraphiteDawn()) {
+  if (IsGraphite()) {
     GTEST_SKIP() << "Graphite/Dawn not supported";
   }
 
@@ -671,6 +712,7 @@ TEST_P(AHardwareBufferImageBackingFactoryTest, OnlyOneWriter) {
   EXPECT_EQ(0u, end_semaphores2.size());
   skia_representation2.reset();
 
+  scoped_write_access->ApplyBackendSurfaceEndState();
   scoped_write_access.reset();
   skia_representation.reset();
 }
@@ -704,8 +746,10 @@ TEST_P(AHardwareBufferImageBackingFactoryTest, CanHaveMultipleReaders) {
   EXPECT_EQ(0u, begin_semaphores.size());
   EXPECT_EQ(0u, end_semaphores.size());
 
+  scoped_read_access2->ApplyBackendSurfaceEndState();
   scoped_read_access2.reset();
   skia_representation2.reset();
+  scoped_read_access->ApplyBackendSurfaceEndState();
   scoped_read_access.reset();
   skia_representation.reset();
 }
@@ -746,6 +790,7 @@ TEST_P(AHardwareBufferImageBackingFactoryTest, CannotWriteWhileReading) {
   EXPECT_EQ(0u, end_semaphores2.size());
   skia_representation2.reset();
 
+  scoped_read_access->ApplyBackendSurfaceEndState();
   scoped_read_access.reset();
   skia_representation.reset();
 }
@@ -782,6 +827,7 @@ TEST_P(AHardwareBufferImageBackingFactoryTest, CannotReadWhileWriting) {
   EXPECT_EQ(0u, end_semaphores2.size());
   skia_representation2.reset();
 
+  scoped_write_access->ApplyBackendSurfaceEndState();
   scoped_write_access.reset();
   skia_representation.reset();
 }
@@ -813,6 +859,9 @@ TEST_P(AHardwareBufferImageBackingFactoryTest, ConcurrentReadWrite) {
   EXPECT_TRUE(scoped_write_access);
   EXPECT_EQ(0u, begin_semaphores.size());
   EXPECT_EQ(0u, end_semaphores.size());
+
+  scoped_read_access->ApplyBackendSurfaceEndState();
+  scoped_write_access->ApplyBackendSurfaceEndState();
 }
 
 GlLegacySharedImage::GlLegacySharedImage(
@@ -894,6 +943,7 @@ TEST_P(AHardwareBufferImageBackingFactoryTest, Overlay) {
   EXPECT_TRUE(scoped_write_access);
   EXPECT_EQ(0u, begin_semaphores.size());
   EXPECT_EQ(0u, end_semaphores.size());
+  scoped_write_access->ApplyBackendSurfaceEndState();
   scoped_write_access.reset();
 
   auto overlay_representation =
@@ -1232,7 +1282,8 @@ TEST_P(AHardwareBufferImageBackingFactoryTest, ArrayLayersValidation) {
 INSTANTIATE_TEST_SUITE_P(,
                          AHardwareBufferImageBackingFactoryTest,
                          testing::Values(GrContextType::kGL,
-                                         GrContextType::kGraphiteDawn),
+                                         GrContextType::kGraphiteDawn,
+                                         GrContextType::kGraphiteVulkan),
                          testing::PrintToStringParamName());
 
 // Usage bits of a real NV12 buffer that is read back to shared memory: it is

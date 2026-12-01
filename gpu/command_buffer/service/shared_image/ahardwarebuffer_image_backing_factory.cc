@@ -803,10 +803,12 @@ bool AHardwareBufferImageBacking::UploadFromMemoryGraphite(
     }
   }
 
-  if (!GraphiteFlushAndSubmit(context_state->graphite_shared_context(),
-                              context_state->gpu_main_graphite_recorder())) {
-    return false;
+  if (!GraphiteFlush(context_state->graphite_shared_context(),
+                     context_state->gpu_main_graphite_recorder())) {
+    written = false;
   }
+  dest_scoped_access->ApplyBackendSurfaceEndState();
+  context_state->graphite_shared_context()->submit();
 
   if (written && !IsCleared()) {
     SetCleared();
