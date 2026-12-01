@@ -14,6 +14,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "chrome/browser/default_browser/default_browser_changed_notification_handler.h"
 #include "chrome/browser/default_browser/default_browser_controller.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
 #include "chrome/browser/default_browser/default_browser_metrics.h"
@@ -22,6 +23,7 @@
 #include "chrome/browser/default_browser/test_support/fake_default_browser_setter.h"
 #include "chrome/browser/default_browser/test_support/fake_shell_delegate.h"
 #include "chrome/browser/global_features.h"
+#include "chrome/browser/notifications/notification_handler.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/ui/hats/hats_service.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
@@ -467,5 +469,29 @@ TEST_F(DefaultBrowserManagerTest,
 }
 
 #endif  // BUILDFLAG(IS_WIN)
+
+// The notification handler belongs to a profile service, which outlives the
+// manager at shutdown.
+TEST_F(DefaultBrowserManagerTest,
+       NotificationEventsAfterManagerIsGoneDoNothing) {
+  base::HistogramTester histogram_tester;
+  DefaultBrowserChangedNotificationHandler handler;
+  NotificationHandler& notification_handler = handler;
+  notification_handler.OnShow(/*profile=*/nullptr,
+                              DefaultBrowserManager::kNotificationId);
+  fake_shell_delegate_ptr_ = nullptr;
+  fake_monitor_ptr_ = nullptr;
+  TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
+
+  notification_handler.OnClose(/*profile=*/nullptr, GURL(),
+                               DefaultBrowserManager::kNotificationId,
+                               /*by_user=*/true, base::DoNothing());
+
+  histogram_tester.ExpectTotalCount(
+      "DefaultBrowser.ChangeDetectedNotification.ShellIntegration.Shown", 1);
+  histogram_tester.ExpectTotalCount(
+      "DefaultBrowser.ChangeDetectedNotification.ShellIntegration.Interaction",
+      0);
+}
 
 }  // namespace default_browser

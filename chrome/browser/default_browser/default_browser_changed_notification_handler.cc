@@ -4,9 +4,11 @@
 
 #include "chrome/browser/default_browser/default_browser_changed_notification_handler.h"
 
+#include <memory>
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
+#include "base/notreached.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/default_browser/default_browser_controller.h"
 #include "chrome/browser/default_browser/default_browser_manager.h"
@@ -15,6 +17,22 @@
 #include "chrome/browser/notifications/notification_display_service_impl.h"
 
 namespace default_browser {
+
+namespace {
+
+std::unique_ptr<DefaultBrowserController> CreateController() {
+  DefaultBrowserManager* manager =
+      DefaultBrowserManager::From(g_browser_process);
+  // Null at shutdown: the manager is destroyed before profile services, and
+  // this handler belongs to one.
+  if (!manager) {
+    return nullptr;
+  }
+  return manager->CreateControllerFor(
+      DefaultBrowserEntrypointType::kChangeDetectedNotification);
+}
+
+}  // namespace
 
 DefaultBrowserChangedNotificationHandler::
     DefaultBrowserChangedNotificationHandler() = default;
@@ -36,13 +54,15 @@ bool DefaultBrowserChangedNotificationHandler::CloseNotification(
   if (!handler) {
     return false;
   }
-  // Take `controller_` before calling `Close()`, as the message-center
-  // fallback dispatches `OnClose()` synchronously inside `Close()`.
-  auto controller = std::exchange(handler->controller_, nullptr);
-  if (!controller) {
+  // Clear `showing_` before calling `Close()`, as the message-center fallback
+  // dispatches `OnClose()` synchronously inside `Close()`.
+  if (!std::exchange(handler->showing_, false)) {
     return false;
   }
-  controller->OnClosedOnDefaultRestored();
+  if (std::unique_ptr<DefaultBrowserController> controller =
+          CreateController()) {
+    controller->OnClosedOnDefaultRestored();
+  }
   display_service->Close(NotificationHandler::Type::DEFAULT_BROWSER_CHANGED,
                          DefaultBrowserManager::kNotificationId);
   return true;
@@ -55,13 +75,11 @@ void DefaultBrowserChangedNotificationHandler::OnShow(
     return;
   }
 
-  // Create a new controller for this interaction.
-  controller_ =
-      DefaultBrowserManager::From(g_browser_process)
-          ->CreateControllerFor(
-              DefaultBrowserEntrypointType::kChangeDetectedNotification);
-  CHECK(controller_);
-  controller_->OnShown();
+  showing_ = true;
+  if (std::unique_ptr<DefaultBrowserController> controller =
+          CreateController()) {
+    controller->OnShown();
+  }
 }
 
 void DefaultBrowserChangedNotificationHandler::OnClose(
@@ -76,7 +94,12 @@ void DefaultBrowserChangedNotificationHandler::OnClose(
     return;
   }
 
-  if (auto controller = std::exchange(controller_, nullptr)) {
+  if (!std::exchange(showing_, false)) {
+    return;
+  }
+
+  if (std::unique_ptr<DefaultBrowserController> controller =
+          CreateController()) {
     // If the notification closes without a click action (e.g. user-initiated
     // close or system timeout), record the outcome as ignored or dismissed.
     if (by_user) {
@@ -100,19 +123,21 @@ void DefaultBrowserChangedNotificationHandler::OnClick(
     return;
   }
 
-  auto controller = std::exchange(controller_, nullptr);
-  if (!controller) {
+  if (!std::exchange(showing_, false)) {
     return;
   }
 
-  if (!action_index.has_value() || action_index.value() == 0) {
-    auto* controller_ptr = controller.get();
-    controller_ptr->OnAccepted(
-        base::DoNothingWithBoundArgs(std::move(controller)));
-  } else if (action_index.value() == 1) {
-    controller->OnDismissed();
-  } else {
-    NOTREACHED();
+  if (std::unique_ptr<DefaultBrowserController> controller =
+          CreateController()) {
+    if (!action_index.has_value() || action_index.value() == 0) {
+      auto* controller_ptr = controller.get();
+      controller_ptr->OnAccepted(
+          base::DoNothingWithBoundArgs(std::move(controller)));
+    } else if (action_index.value() == 1) {
+      controller->OnDismissed();
+    } else {
+      NOTREACHED();
+    }
   }
 
   NotificationDisplayServiceFactory::GetForProfile(profile)->Close(
