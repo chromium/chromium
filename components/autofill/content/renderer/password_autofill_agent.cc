@@ -1265,7 +1265,7 @@ bool PasswordAutofillAgent::FindPasswordInfoForElement(
     }
 
     std::optional<FieldRendererId> password_info_key;
-    if (web_input_to_password_info_.contains(element_id)) {
+    if (field_id_to_password_info_.contains(element_id)) {
       password_info_key = element_id;
     } else if (auto password_iter = password_to_username_.find(element_id);
                password_iter != password_to_username_.end()) {
@@ -1285,9 +1285,9 @@ bool PasswordAutofillAgent::FindPasswordInfoForElement(
           FindUsernameElementPrecedingPasswordElement(doc, *password_element);
       // FindUsernameElementPrecedingPasswordElement() queries focusability,
       // which updates layout and may run script that mutates
-      // `web_input_to_password_info_`.
-      auto iter = web_input_to_password_info_.find(*password_info_key);
-      if (iter == web_input_to_password_info_.end()) {
+      // `field_id_to_password_info_`.
+      auto iter = field_id_to_password_info_.find(*password_info_key);
+      if (iter == field_id_to_password_info_.end()) {
         return false;
       }
       *password_info = &iter->second;
@@ -1299,8 +1299,8 @@ bool PasswordAutofillAgent::FindPasswordInfoForElement(
     return false;
   }
   auto iter =
-      web_input_to_password_info_.find(GetFieldRendererId(*username_element));
-  if (iter == web_input_to_password_info_.end()) {
+      field_id_to_password_info_.find(GetFieldRendererId(*username_element));
+  if (iter == field_id_to_password_info_.end()) {
     return false;
   }
   *password_info = &iter->second;
@@ -1624,8 +1624,7 @@ bool PasswordAutofillAgent::IsUsernameInputField(
     const WebInputElement& input_element) const {
   return input_element &&
          input_element.FormControlTypeForAutofill() != kInputPassword &&
-         web_input_to_password_info_.contains(
-             GetFieldRendererId(input_element));
+         field_id_to_password_info_.contains(GetFieldRendererId(input_element));
 }
 
 void PasswordAutofillAgent::ReadyToCommitNavigation(
@@ -1966,7 +1965,7 @@ bool PasswordAutofillAgent::HasAcceptedSuggestionOnOtherField(
 }
 
 void PasswordAutofillAgent::CleanupOnDocumentShutdown() {
-  web_input_to_password_info_.clear();
+  field_id_to_password_info_.clear();
   password_to_username_.clear();
   last_supplied_password_info_id_.reset();
   field_data_manager().ClearData();
@@ -2003,7 +2002,7 @@ void PasswordAutofillAgent::InformBrowserAboutUserInput(
   // password-related and provided filling data for it.
   if (IsRendererRecognizedCredentialForm(*form_data) ||
       (element &&
-       web_input_to_password_info_.contains(GetFieldRendererId(element)))) {
+       field_id_to_password_info_.contains(GetFieldRendererId(element)))) {
     if (unsafe_driver()) {
       unsafe_driver()->InformAboutUserInput(*form_data);
     }
@@ -2280,7 +2279,7 @@ void PasswordAutofillAgent::StoreDataForFillOnAccountSelect(
   }
   if (main_element) {
     last_supplied_password_info_id_ = GetFieldRendererId(main_element);
-    web_input_to_password_info_[*last_supplied_password_info_id_] =
+    field_id_to_password_info_[*last_supplied_password_info_id_] =
         password_info;
     if (main_element.FormControlTypeForAutofill() != kInputPassword &&
         password_element && username_element) {
@@ -2292,17 +2291,18 @@ void PasswordAutofillAgent::StoreDataForFillOnAccountSelect(
 
 void PasswordAutofillAgent::MaybeStoreFallbackData(
     const PasswordFormFillData& form_data) {
-  if (!web_input_to_password_info_.empty())
+  if (!field_id_to_password_info_.empty()) {
     return;
+  }
   // If for some reasons elements for filling were not found (for example
   // because they were renamed by JavaScript) then add fill data for
-  // `web_input_to_password_info_`. When the user clicks on a password field
-  // which is not a key in `web_input_to_password_info_`, the first element from
-  // `web_input_to_password_info_` will be used in
+  // `field_id_to_password_info_`. When the user clicks on a password field
+  // which is not a key in `field_id_to_password_info_`, the first element from
+  // `field_id_to_password_info_` will be used in
   // PasswordAutofillAgent::FindPasswordInfoForElement to propose to fill.
   PasswordInfo password_info;
   password_info.fill_data = form_data;
-  web_input_to_password_info_[FieldRendererId()] = password_info;
+  field_id_to_password_info_[FieldRendererId()] = password_info;
   last_supplied_password_info_id_ = FieldRendererId();
 }
 

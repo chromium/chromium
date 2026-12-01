@@ -547,16 +547,16 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
   std::pair<blink::WebInputElement, blink::WebInputElement>
   FindUsernamePasswordElements(const PasswordFormFillData& form_data);
 
-  // Populates `web_input_to_password_info_` and `password_to_username_` in
+  // Populates `field_id_to_password_info_` and `password_to_username_` in
   // order to provide fill on account select on `username_element` and
   // `password_element` with credentials from `form_data`.
   void StoreDataForFillOnAccountSelect(const PasswordFormFillData& form_data,
                                        blink::WebInputElement username_element,
                                        blink::WebInputElement password_element);
 
-  // In case when `web_input_to_password_info_` is empty (i.e. no fill on
+  // In case when `field_id_to_password_info_` is empty (i.e. no fill on
   // account select data yet) this function populates
-  // `web_input_to_password_info_` in order to provide fill on account select on
+  // `field_id_to_password_info_` in order to provide fill on account select on
   // any password field (aka filling fallback) with credentials from
   // `form_data`.
   void MaybeStoreFallbackData(const PasswordFormFillData& form_data);
@@ -614,17 +614,18 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
     return autofill_agent_->field_data_manager();
   }
 
-  // A map from WebInput elements to `PasswordInfo` for all elements that
-  // password manager has fill information for.
+  // Maps the `FieldRendererId` of each `WebInputElement` that Password Manager
+  // has fill information for (or `FieldRendererId()` for fallback data) to its
+  // `PasswordInfo`.
   //
   // After any mutation, `last_supplied_password_info_id_` must be updated.
-  std::map<FieldRendererId, PasswordInfo> web_input_to_password_info_;
+  std::map<FieldRendererId, PasswordInfo> field_id_to_password_info_;
 
-  // A (sort-of) reverse map to `web_input_to_password_info_`.
+  // A (sort-of) reverse map to `field_id_to_password_info_`.
   std::map<FieldRendererId, FieldRendererId> password_to_username_;
 
   // Key of the chronologically last insertion into
-  // `web_input_to_password_info_`, if any. Note that `FieldRendererId()` is a
+  // `field_id_to_password_info_`, if any. Note that `FieldRendererId()` is a
   // valid key when fallback data is stored via `MaybeStoreFallbackData()`.
   std::optional<FieldRendererId> last_supplied_password_info_id_;
 
