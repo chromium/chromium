@@ -17,11 +17,12 @@
 #include "chrome/browser/ash/system/timezone_resolver_manager.h"
 #include "chrome/browser/ash/system/timezone_util.h"
 #include "chrome/browser/ui/webui/ash/set_time/set_time_dialog.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/dbus/system_clock/system_clock_client.h"
 #include "chromeos/ash/components/settings/timezone_settings.h"
 #include "components/policy/proto/chrome_device_policy.pb.h"
 #include "components/prefs/pref_service.h"
-#include "components/user_manager/user_manager.h"
+#include "components/user_manager/user.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 
@@ -147,8 +148,13 @@ void DateTimeHandler::HandleShowSetDateTimeUI(const base::ListValue& args) {
 
 void DateTimeHandler::HandleShowParentAccessForTimeZone(
     const base::ListValue& args) {
-  CHECK(user_manager::UserManager::Get()->GetActiveUser()->IsChild(),
-        base::NotFatalUntil::M162);
+  // The settings page belongs to one user, and it is their parent who is
+  // asked to approve the change, so take them from the page rather than from
+  // whoever is active by the time the request arrives.
+  const user_manager::User& user =
+      CHECK_DEREF(BrowserContextHelper::Get()->GetUserByBrowserContext(
+          web_ui()->GetWebContents()->GetBrowserContext()));
+  CHECK(user.IsChild(), base::NotFatalUntil::M162);
 
   if (!parent_access::ParentAccessService::IsApprovalRequired(
           SupervisedAction::kUpdateTimezone)) {
@@ -157,7 +163,7 @@ void DateTimeHandler::HandleShowParentAccessForTimeZone(
   }
 
   ParentAccessController::Get()->ShowWidget(
-      user_manager::UserManager::Get()->GetActiveUser()->GetAccountId(),
+      user.GetAccountId(),
       base::BindOnce(&DateTimeHandler::OnParentAccessValidation,
                      weak_ptr_factory_.GetWeakPtr()),
       SupervisedAction::kUpdateTimezone, false /* extra_dimmer */,
