@@ -12,19 +12,24 @@
 #include "base/i18n/language_tag.h"
 #include "base/notreached.h"
 #include "base/test/bind.h"
+#include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #include "components/payments/content/mock_content_payment_request_delegate.h"
 #include "components/payments/content/payment_request_display_manager.h"
+#include "components/payments/core/error_strings.h"
+#include "components/payments/core/features.h"
 #include "components/payments/core/payment_request_metrics.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
+#include "net/http/http_response_headers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/payments/payment_request.mojom-test-utils.h"
@@ -434,6 +439,18 @@ class MockPaymentRequestClient
               OnPaymentResponse,
               (mojom::PaymentResponsePtr response),
               (override));
+  MOCK_METHOD(void,
+              OnError,
+              (mojom::PaymentErrorReason error,
+               const std::string& error_message),
+              (override));
+  MOCK_METHOD(void,
+              AllowConnectToSource,
+              (const GURL& url,
+               const GURL& url_before_redirects,
+               bool did_follow_redirect,
+               AllowConnectToSourceCallback callback),
+              (override));
 };
 
 // Tests that OnPaymentResponseAvailable handles synchronous teardown of the
@@ -553,6 +570,79 @@ TEST_F(PaymentRequestDiscardTest,
   EXPECT_FALSE(weak_request);
   histogram_tester.ExpectUniqueSample("PaymentRequest.Outcome",
                                       PaymentRequestOutcome::kAbortedOther, 1);
+}
+
+class PaymentRequestOpaqueOriginTest : public PaymentRequestTestBase {
+ protected:
+  void NavigateToSandboxedPage() {
+    auto simulator = content::NavigationSimulator::CreateBrowserInitiated(
+        page_url_, web_contents());
+    auto headers =
+        base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK\r\n");
+    headers->AddHeader("Content-Security-Policy", "sandbox allow-scripts");
+    simulator->SetResponseHeaders(headers);
+    simulator->Commit();
+    ASSERT_EQ(page_url_, main_rfh()->GetLastCommittedURL());
+    ASSERT_TRUE(main_rfh()->GetLastCommittedOrigin().opaque());
+  }
+
+  void InitPaymentRequestWithUrlMethod(
+      mojo::Remote<mojom::PaymentRequest>& payment_request,
+      mojo::Receiver<mojom::PaymentRequestClient>& client_receiver) {
+    base::MakeSelfDeleting<PaymentRequest>(
+        CreateMockDelegate(), payment_request.BindNewPipeAndPassReceiver());
+
+    std::vector<mojom::PaymentMethodDataPtr> method_data;
+    auto method = mojom::PaymentMethodData::New();
+    method->supported_method = "https://example.test/pay";
+    method->stringified_data = "{}";
+    method_data.push_back(std::move(method));
+
+    payment_request->Init(client_receiver.BindNewPipeAndPassRemote(),
+                          std::move(method_data), CreateDummyDetails(),
+                          mojom::PaymentOptions::New());
+    payment_request.FlushForTesting();
+    client_receiver.FlushForTesting();
+  }
+};
+
+// Tests that PaymentRequest::Init() rejects requests from an opaque origin.
+TEST_F(PaymentRequestOpaqueOriginTest, OpaqueOriginRejected) {
+  NavigateToSandboxedPage();
+
+  MockPaymentRequestClient mock_client;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver(&mock_client);
+  EXPECT_CALL(
+      mock_client,
+      OnError(
+          mojom::PaymentErrorReason::NOT_SUPPORTED_FOR_INVALID_ORIGIN_OR_SSL,
+          errors::kProhibitedSandboxOrOpaqueOrigin))
+      .Times(1);
+
+  mojo::Remote<mojom::PaymentRequest> payment_request;
+  InitPaymentRequestWithUrlMethod(payment_request, client_receiver);
+  EXPECT_FALSE(payment_request.is_connected());
+}
+
+// Tests that PaymentRequest::Init() allows opaque origins when
+// kPaymentRequestRejectOpaqueOrigins is disabled.
+TEST_F(PaymentRequestOpaqueOriginTest,
+       OpaqueOriginAllowedWhenRejectOpaqueOriginsDisabled) {
+  base::test::ScopedFeatureList scoped_features(
+      /*enabled_features=*/{},
+      /*disabled_features=*/{features::kPaymentRequestRejectOpaqueOrigins});
+
+  NavigateToSandboxedPage();
+
+  MockPaymentRequestClient mock_client;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver(&mock_client);
+  EXPECT_CALL(mock_client, OnError(testing::_, testing::_)).Times(0);
+  EXPECT_CALL(mock_client, AllowConnectToSource)
+      .WillOnce(base::test::RunOnceCallback<3>(false));
+
+  mojo::Remote<mojom::PaymentRequest> payment_request;
+  InitPaymentRequestWithUrlMethod(payment_request, client_receiver);
+  EXPECT_TRUE(payment_request.is_connected());
 }
 
 }  // namespace

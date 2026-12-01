@@ -20,3 +20,19 @@ async function checkCanMakePayment(method) {
     return error.toString();
   }
 }
+
+/**
+ * Calls PaymentRequest.show() for the given payment method identifier.
+ * @param {string} method - Payment method identifier.
+ * @return {Promise<string>} - Stringified result or error message.
+ */
+async function showPaymentRequest(method) {
+  try {
+    const request = new PaymentRequest(
+        [{supportedMethods: method}],
+        {total: {label: 'Total', amount: {currency: 'USD', value: '1.00'}}});
+    return String(await request.show());
+  } catch (error) {
+    return error.toString();
+  }
+}

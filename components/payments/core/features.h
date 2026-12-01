@@ -145,6 +145,10 @@ extern const base::FeatureParam<std::string>
 extern const base::FeatureParam<std::string>
     kCheckoutTelemetryOrderConfirmationTitleRegex;
 
+// Killswitch for rejecting PaymentRequest from opaque origins (e.g. sandboxed
+// pages or iframes without allow-same-origin).
+BASE_DECLARE_FEATURE(kPaymentRequestRejectOpaqueOrigins);
+
 }  // namespace features
 }  // namespace payments
 

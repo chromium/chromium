@@ -220,21 +220,26 @@ void PaymentRequest::Init(
     return;
   }
 
-  bool allowed_origin =
+  const bool opaque_origin =
+      base::FeatureList::IsEnabled(
+          features::kPaymentRequestRejectOpaqueOrigins) &&
+      frame_security_origin_.opaque();
+  const bool allowed_origin =
       UrlUtil::IsOriginAllowedToUseWebPaymentApis(last_committed_url);
-  if (!allowed_origin) {
-    reject_show_error_message_ = errors::kProhibitedOrigin;
-  }
-
   bool invalid_ssl = false;
-  if (last_committed_url.SchemeIsCryptographic()) {
+
+  if (opaque_origin) {
+    reject_show_error_message_ = errors::kProhibitedSandboxOrOpaqueOrigin;
+  } else if (!allowed_origin) {
+    reject_show_error_message_ = errors::kProhibitedOrigin;
+  } else if (last_committed_url.SchemeIsCryptographic()) {
     DCHECK(reject_show_error_message_.empty());
     reject_show_error_message_ =
         delegate_->GetInvalidSslCertificateErrorMessage();
     invalid_ssl = !reject_show_error_message_.empty();
   }
 
-  if (!allowed_origin || invalid_ssl) {
+  if (opaque_origin || !allowed_origin || invalid_ssl) {
     // Intentionally don't set |spec_| and |state_|, so the UI is never shown.
     log_.Error(reject_show_error_message_);
     log_.Error(errors::kProhibitedOriginOrInvalidSslExplanation);

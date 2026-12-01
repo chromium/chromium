@@ -1431,4 +1431,30 @@ public class PaymentRequestServiceTest implements PaymentRequestClient {
         builder.build();
         Mockito.verify(mJourneyLogger, Mockito.times(1)).setInitiatedInCrossSiteIframe();
     }
+
+    @Test
+    @Feature({"Payments"})
+    public void testOpaqueOriginFailsCreation() {
+        org.chromium.url.Origin opaqueOrigin = Mockito.mock(org.chromium.url.Origin.class);
+        Mockito.doReturn(true).when(opaqueOrigin).isOpaque();
+
+        PaymentRequestService service =
+                defaultBuilder().setRenderFrameHostLastCommittedOrigin(opaqueOrigin).build();
+        Assert.assertNull(service);
+        Assert.assertEquals(
+                PaymentErrorReason.NOT_SUPPORTED_FOR_INVALID_ORIGIN_OR_SSL, mSentErrorReason);
+        Assert.assertEquals(ErrorStrings.PROHIBITED_SANDBOX_OR_OPAQUE_ORIGIN, mSentErrorMessage);
+    }
+
+    @Test
+    @Feature({"Payments"})
+    @DisableFeatures({PaymentFeatureList.PAYMENT_REQUEST_REJECT_OPAQUE_ORIGINS})
+    public void testOpaqueOriginAllowedWhenRejectOpaqueOriginsDisabled() {
+        org.chromium.url.Origin opaqueOrigin = Mockito.mock(org.chromium.url.Origin.class);
+        Mockito.doReturn(true).when(opaqueOrigin).isOpaque();
+
+        PaymentRequestService service =
+                defaultBuilder().setRenderFrameHostLastCommittedOrigin(opaqueOrigin).build();
+        Assert.assertNotNull(service);
+    }
 }

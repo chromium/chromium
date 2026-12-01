@@ -541,6 +541,17 @@ public class PaymentRequestService
             mJourneyLogger.setInitiatedInCrossSiteIframe();
         }
 
+        if (PaymentFeatureList.isEnabled(PaymentFeatureList.PAYMENT_REQUEST_REJECT_OPAQUE_ORIGINS)
+                && mPaymentRequestSecurityOrigin.isOpaque()) {
+            Log.d(TAG, ErrorStrings.PROHIBITED_SANDBOX_OR_OPAQUE_ORIGIN);
+            Log.d(TAG, ErrorStrings.PROHIBITED_ORIGIN_OR_INVALID_SSL_EXPLANATION);
+            mJourneyLogger.setAborted(AbortReason.INVALID_DATA_FROM_RENDERER);
+            disconnectFromClientWithDebugMessage(
+                    ErrorStrings.PROHIBITED_SANDBOX_OR_OPAQUE_ORIGIN,
+                    PaymentErrorReason.NOT_SUPPORTED_FOR_INVALID_ORIGIN_OR_SSL);
+            return false;
+        }
+
         if (!mDelegate.isOriginAllowedToUseWebPaymentApis(mWebContents.getLastCommittedUrl())) {
             Log.d(TAG, ErrorStrings.PROHIBITED_ORIGIN);
             Log.d(TAG, ErrorStrings.PROHIBITED_ORIGIN_OR_INVALID_SSL_EXPLANATION);

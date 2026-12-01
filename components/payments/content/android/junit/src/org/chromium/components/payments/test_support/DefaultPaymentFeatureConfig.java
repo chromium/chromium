@@ -18,6 +18,7 @@ public abstract class DefaultPaymentFeatureConfig {
                 .enable(PaymentFeatureList.WEB_PAYMENTS)
                 .enable(PaymentFeatureList.WEB_PAYMENTS_SINGLE_APP_UI_SKIP)
                 .enable(PaymentFeatureList.WEB_PAYMENTS_EXPERIMENTAL_FEATURES)
+                .enable(PaymentFeatureList.PAYMENT_REQUEST_REJECT_OPAQUE_ORIGINS)
                 .disable(PaymentFeatureList.OMIT_PARAMETERS_IN_READY_TO_PAY)
                 .applyWithoutOverwrite();
     }

@@ -38,6 +38,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kPaymentHandlerDialogUseInitiatorInUrlLoad,
     &features::kPaymentHandlerDialogUseFrameOriginAsInitiator,
     &features::kPaymentHandlerDynamicCustomSize,
+    &features::kPaymentRequestRejectOpaqueOrigins,
     &kAndroidPaymentIntentsOmitDeprecatedParameters,
     &kGooglePayViaAndroidIntents,
     &kOmitParametersInReadyToPay,

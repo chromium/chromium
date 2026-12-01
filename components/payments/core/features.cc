@@ -149,5 +149,8 @@ const base::FeatureParam<std::string>
         R"(|\border[- ]placed\b)"
         R"(|\breceipt\b)"};
 
+BASE_FEATURE(kPaymentRequestRejectOpaqueOrigins,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace features
 }  // namespace payments

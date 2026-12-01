@@ -77,6 +77,9 @@ extern const char kProhibitedOrigin[];
 // or kInvalidSslCertificate error.
 extern const char kProhibitedOriginOrInvalidSslExplanation[];
 
+// Chrome blocks PaymentRequest in sandboxed or opaque origins.
+extern const char kProhibitedSandboxOrOpaqueOrigin[];
+
 // Mojo call PaymentRequest::UpdateWith() is not allowed for the
 // "secure-payment-confirmation" method once its dialog has been shown.
 extern const char kSecurePaymentConfirmationUpdateWithNotAllowed[];
