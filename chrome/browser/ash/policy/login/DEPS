@@ -14,15 +14,7 @@ include_rules = [
   # Files residing in certain directories (e.g., //chrome/browser) are listed
   # individually. Other dependencies within //chrome are listed on a per-
   # directory basis. See //tools/chromeos/gen_deps.sh for details.
-  "+chrome/browser/ash/accessibility",
-  "+chrome/browser/ash/login",
   "+chrome/browser/ash/policy/core",
-  "+chrome/browser/ash/policy/test_support",
-  "+chrome/browser/ash/profiles",
-  "+chrome/browser/ui/ash/keyboard",
-  "+chrome/browser/ui/ash/login",
-  "+chrome/browser/ui/webui/ash/login",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
@@ -31,15 +23,30 @@ specific_include_rules = {
     "+chrome/browser/policy/extension_force_install_mixin.h",
   ],
   ".*(unittest|browsertest)\\.cc": [
+    "+chrome/browser/ash/accessibility",
+    "+chrome/browser/ash/login",
+    "+chrome/browser/ash/profiles",
     "+chrome/browser/browser_process.h",
     "+chrome/browser/extensions/install_tracker_factory.h",
     "+chrome/browser/profiles",
+    "+chrome/browser/ui/ash/keyboard",
+    "+chrome/browser/ui/ash/login",
     "+chrome/browser/ui/browser_window.h",
     "+chrome/browser/ui/browser_window/public",
+    "+chrome/browser/ui/webui/ash/login",
     "+chrome/common/chrome_paths.h",
+    "+chrome/test/base",
   ],
   "login_policy_test_base\\.cc": [
+    "+chrome/browser/ash/login",
     "+chrome/browser/profiles",
+    "+chrome/browser/ui/ash/login",
+    "+chrome/browser/ui/webui/ash/login",
+  ],
+  "login_policy_test_base\\.h": [
+    "+chrome/browser/ash/login",
+    "+chrome/browser/ash/policy/test_support",
+    "+chrome/test/base",
   ],
   "login_screen_default_policy_browsertest\\.cc": [
     "+chrome/common/pref_names.h",
