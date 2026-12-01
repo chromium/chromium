@@ -226,9 +226,19 @@ class ContextLostIntegrationTest(gpu_integration_test.GpuIntegrationTest):
       # If we're running the GPU process crash test, we need the test
       # to have fully reset before crashing the GPU process.
       if check_crash_count:
-        tab.WaitForJavaScriptCondition(
-          'window.domAutomationController._finished', timeout=timeout
-        )
+        completed = self._WaitForPageToFinish(tab, timeout=timeout)
+        if not completed:
+          self.fail(
+            'Timed out waiting for page reset to complete before crashing '
+            'GPU process'
+          )
+        if not tab.EvaluateJavaScript(
+          'window.domAutomationController._succeeded'
+        ):
+          self.fail(
+            'Test failed during pre-crash setup (failed to establish '
+            'WebGL context / GPU channel?)'
+          )
 
       # Crash the GPU process.
       #
@@ -240,25 +250,21 @@ class ContextLostIntegrationTest(gpu_integration_test.GpuIntegrationTest):
       # process was chosen.
       tab.EvaluateJavaScript('chrome.gpuBenchmarking.crashGpuProcess()')
 
-      completed = self._WaitForPageToFinish(tab, timeout=timeout)
-
       if check_crash_count:
         self._CheckCrashCount(tab, expected_kills)
-
-      if not completed:
-        self.fail("Test didn't complete (no context lost event?)")
-      if not tab.EvaluateJavaScript(
-        'window.domAutomationController._succeeded'
-      ):
-        self.fail('Test failed (context not restored properly?)')
+      else:
+        completed = self._WaitForPageToFinish(tab, timeout=timeout)
+        if not completed:
+          self.fail("Test didn't complete (no context lost event?)")
+        if not tab.EvaluateJavaScript(
+          'window.domAutomationController._succeeded'
+        ):
+          self.fail('Test failed (context not restored properly?)')
 
   def _CheckCrashCount(self, tab: ct.Tab, expected_kills: int) -> None:
     system_info = tab.browser.GetSystemInfo()
     if not system_info:
       self.fail('Browser must support system info')
-
-    if not tab.EvaluateJavaScript('window.domAutomationController._succeeded'):
-      self.fail("Test failed (didn't render content properly?)")
 
     number_of_crashes = -1
     if expected_kills > 0:
@@ -293,9 +299,14 @@ class ContextLostIntegrationTest(gpu_integration_test.GpuIntegrationTest):
   def _NavigateAndWaitForLoad(self, test_path: str) -> None:
     url = self.UrlOfStaticFilePath(test_path)
     tab = self.tab
-    tab.Navigate(url, script_to_evaluate_on_commit=harness_script)
+    timeout = self._GetWaitTimeout()
+    tab.action_runner.Navigate(
+      url,
+      script_to_evaluate_on_commit=harness_script,
+      timeout_in_seconds=timeout,
+    )
     tab.action_runner.WaitForJavaScriptCondition(
-      'window.domAutomationController._loaded'
+      'window.domAutomationController._loaded', timeout=timeout
     )
 
   def _GetWebGLFeatureStatus(self, for_hardware_gpu: bool) -> str:
