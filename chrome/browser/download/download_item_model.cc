@@ -34,7 +34,6 @@
 #include "chrome/browser/download/download_stats.h"
 #include "chrome/browser/download/download_target_determiner.h"
 #include "chrome/browser/download/download_ui_model.h"
-#include "chrome/browser/download/download_ui_safe_browsing_util.h"
 #include "chrome/browser/download/offline_item_utils.h"
 #include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/profiles/profile.h"
@@ -1070,10 +1069,13 @@ bool DownloadItemModel::ShouldShowInBubble() const {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 bool DownloadItemModel::IsEphemeralWarning() const {
-  // On Android, insecure downloads display a InsecureDownloadDialog prior to
-  // the download and do not display any warning in the UI, so there is no
-  // associated warning message to hide/cancel.
-#if !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, insecure downloads display an InsecureDownloadDialog prior to
+  // the download and do not display any warning in the UI. Only downloads
+  // blocked by Safe Browsing for dangerous content should be subject to
+  // ephemeral warnings and scheduled cancellation.
+  return GetDangerType() == download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT;
+#else
   switch (GetInsecureDownloadStatus()) {
     case download::DownloadItem::InsecureDownloadStatus::BLOCK:
     case download::DownloadItem::InsecureDownloadStatus::WARN:
@@ -1084,16 +1086,6 @@ bool DownloadItemModel::IsEphemeralWarning() const {
     case download::DownloadItem::InsecureDownloadStatus::SILENT_BLOCK:
       break;
   }
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-  // When MaliciousApkDownloadCheck is enabled, only downloads blocked by Safe
-  // Browsing for dangerous content should be subject to ephemeral warnings
-  // and scheduled cancellation.
-  if (ShouldShowSafeBrowsingAndroidDownloadWarnings()) {
-    return GetDangerType() == download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT;
-  }
-#endif
 
   switch (GetDangerType()) {
     case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE:
@@ -1125,6 +1117,7 @@ bool DownloadItemModel::IsEphemeralWarning() const {
     case download::DOWNLOAD_DANGER_TYPE_BLOCKED_SCAN_FAILED:
       return false;
   }
+#endif
 }
 
 offline_items_collection::FailState DownloadItemModel::GetLastFailState()

@@ -16,7 +16,6 @@
 #include "base/lazy_instance.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/singleton.h"
-#include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
@@ -37,7 +36,6 @@
 #include "chrome/browser/download/download_offline_content_provider_factory.h"
 #include "chrome/browser/download/download_stats.h"
 #include "chrome/browser/download/download_ui_model.h"
-#include "chrome/browser/download/download_ui_safe_browsing_util.h"
 #include "chrome/browser/download/insecure_download_blocking.h"
 #include "chrome/browser/download/simple_download_manager_coordinator_factory.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
@@ -58,7 +56,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -539,13 +536,8 @@ void DownloadController::OnDownloadUpdated(DownloadItem* item) {
     } else if (isEnterpriseBlockDownloadDangerType(item->GetDangerType())) {
       // The download is deemed blocked by enterprise policy, do
       // nothing here so the download will fail the completion check.
-    } else if (ShouldShowSafeBrowsingAndroidDownloadWarnings(
-                   /*enable_for_telemetry=*/true)) {
-      warning_shown = ShowDangerousDownloadWarning(model);
     } else {
-      // Don't show notification for a dangerous download, as user can resume
-      // the download after browser crash through notification.
-      warning_shown = ShowDangerousDownloadDialog(item);
+      warning_shown = ShowDangerousDownloadWarning(model);
     }
 
     if (warning_shown) {
@@ -587,8 +579,7 @@ bool DownloadController::ShowDangerousDownloadWarning(DownloadUIModel& model) {
   download::DownloadItem* item = model.GetDownloadItem();
   CHECK(item);
   // Schedule the dangerous download to be canceled after a time delay.
-  if (!safe_browsing::kMaliciousApkDownloadCheckTelemetryOnly.Get() &&
-      model.IsEphemeralWarning()) {
+  if (model.IsEphemeralWarning()) {
     if (DownloadCoreService* download_core_service =
             DownloadCoreServiceFactory::GetForBrowserContext(
                 content::DownloadItemUtils::GetBrowserContext(item))) {

@@ -10,7 +10,6 @@
 #include "components/download/public/common/download_item.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 
 #if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
@@ -103,17 +102,6 @@ void SendSafeBrowsingDownloadReport(
 #endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 
 #if BUILDFLAG(IS_ANDROID)
-bool ShouldShowSafeBrowsingAndroidDownloadWarnings(bool enable_for_telemetry) {
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  return base::FeatureList::IsEnabled(
-             safe_browsing::kMaliciousApkDownloadCheck) &&
-         (enable_for_telemetry ||
-          !safe_browsing::kMaliciousApkDownloadCheckTelemetryOnly.Get());
-#else
-  return false;
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-}
-
 bool IsApkFile(download::DownloadItem* item) {
   return item->GetFileNameToReportUser().MatchesExtension(kApkSuffix);
 }

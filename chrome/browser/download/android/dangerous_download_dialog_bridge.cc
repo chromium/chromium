@@ -9,7 +9,6 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/android/android_theme_resources.h"
@@ -17,33 +16,12 @@
 #include "chrome/browser/download/android/download_controller.h"
 #include "chrome/browser/download/android/download_dialog_utils.h"
 #include "chrome/browser/download/download_ui_model.h"
-#include "components/safe_browsing/core/common/features.h"
-#include "components/url_formatter/elide_url.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "url/gurl.h"
-#include "url/origin.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/download/android/jni_headers/DangerousDownloadDialogBridge_jni.h"
-
-namespace {
-std::u16string GetDownloadDomain(download::DownloadItem* item) {
-  if (!base::FeatureList::IsEnabled(
-          safe_browsing::kMaliciousApkDownloadCheck)) {
-    const GURL& url = item->GetURL();
-    if (url::Origin::Create(url).opaque()) {
-      // Return empty string for downloads from opaque origins.
-      return std::u16string();
-    }
-    return url_formatter::FormatUrlForDisplayOmitSchemePathAndTrivialSubdomains(
-        url);
-  }
-
-  return DownloadUIModel::GetDownloadDomainForDisplay(item);
-}
-}  // namespace
 
 DangerousDownloadDialogBridge::DangerousDownloadDialogBridge() {
   JNIEnv* env = base::android::AttachCurrentThread();
@@ -76,7 +54,8 @@ void DangerousDownloadDialogBridge::Show(download::DownloadItem* download_item,
       window_android ? window_android->GetJavaObject() : nullptr,
       download_item->GetGuid(),
       base::UTF8ToUTF16(download_item->GetFileNameToReportUser().value()),
-      download_item->GetTotalBytes(), GetDownloadDomain(download_item),
+      download_item->GetTotalBytes(),
+      DownloadUIModel::GetDownloadDomainForDisplay(download_item),
       ResourceMapper::MapToJavaDrawableId(IDR_ANDROID_PERMISSION_WARNING),
       download_item->IsDangerous());
 }
@@ -140,12 +119,6 @@ void DangerousDownloadDialogBridge::Cancelled(
   if (!download->IsDone()) {
     DownloadController::ScheduleRemoveDownloadItem(download);
   }
-}
-
-// static
-std::u16string DangerousDownloadDialogBridge::GetDownloadDomainForTesting(
-    download::DownloadItem* item) {
-  return GetDownloadDomain(item);
 }
 
 DEFINE_JNI(DangerousDownloadDialogBridge)

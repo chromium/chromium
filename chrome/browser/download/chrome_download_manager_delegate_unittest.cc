@@ -85,7 +85,6 @@
 #include "chrome/browser/safe_browsing/download_protection/download_protection_util.h"
 #include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
 #include "components/enterprise/obfuscation/core/utils.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/proto/csd.pb.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #endif
@@ -1880,13 +1879,6 @@ TEST_F(ChromeDownloadManagerDelegateTest,
 
 #if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(ChromeDownloadManagerDelegateTest, ScheduleCancelForEphemeralWarning) {
-#if BUILDFLAG(IS_ANDROID)
-  // Enable the feature on Android to activate warnings, and thus ephemeral
-  // warning cancellation.
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(safe_browsing::kMaliciousApkDownloadCheck);
-#endif
-
   std::unique_ptr<download::MockDownloadItem> download_item =
       CreateActiveDownloadItem(0);
   EXPECT_CALL(*download_item, GetDangerType())
@@ -1903,13 +1895,6 @@ TEST_F(ChromeDownloadManagerDelegateTest, ScheduleCancelForEphemeralWarning) {
 
 TEST_F(ChromeDownloadManagerDelegateTest,
        ScheduleCancelForEphemeralWarning_DownloadKept) {
-#if BUILDFLAG(IS_ANDROID)
-  // Enable the feature on Android to activate warnings, and thus ephemeral
-  // warning cancellation.
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(safe_browsing::kMaliciousApkDownloadCheck);
-#endif
-
   std::unique_ptr<download::MockDownloadItem> download_item =
       CreateActiveDownloadItem(0);
   EXPECT_CALL(*download_item, GetDangerType())
@@ -1924,13 +1909,6 @@ TEST_F(ChromeDownloadManagerDelegateTest,
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(ChromeDownloadManagerDelegateTest, CancelAllEphemeralWarnings) {
-#if BUILDFLAG(IS_ANDROID)
-  // Enable the feature on Android to activate warnings, and thus ephemeral
-  // warning cancellation.
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(safe_browsing::kMaliciousApkDownloadCheck);
-#endif
-
   std::vector<raw_ptr<download::DownloadItem, DanglingUntriaged>> items;
   auto safe_item = CreateActiveDownloadItem(0);
   EXPECT_CALL(*safe_item, GetDangerType())
@@ -2113,25 +2091,18 @@ class ChromeDownloadManagerDelegateTestWithSafeBrowsing
 
   void RunUnknownVerdictTest(base::FilePath::StringViewType file_name,
                              download::DownloadDangerType expected) {
-#if BUILDFLAG(IS_ANDROID)
-    // Enable telemetry-only mode to prevent UNKNOWN verdicts from triggering the
-    // DangerousDownloadDialog, which would block the UI thread and timeout the test.
-    base::test::ScopedFeatureList feature_list;
-    base::FieldTrialParams params = {
-        {std::string(
-             safe_browsing::kMaliciousApkDownloadCheckTelemetryOnly.name),
-         "true"}};
-    feature_list.InitAndEnableFeatureWithParameters(
-        safe_browsing::kMaliciousApkDownloadCheck, params);
-#endif
-
+    download::DownloadDangerType danger_type =
+        download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS;
     std::unique_ptr<download::MockDownloadItem> download_item =
         CreateActiveDownloadItem(0);
     EXPECT_CALL(*delegate(), GetDownloadProtectionService());
     EXPECT_CALL(*download_protection_service(), MockCheckClientDownload())
         .WillOnce(Return(safe_browsing::DownloadCheckResult::UNKNOWN));
     EXPECT_CALL(*download_item, GetDangerType())
-        .WillRepeatedly(Return(download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS));
+        .WillRepeatedly([&danger_type]() { return danger_type; });
+    ON_CALL(*download_item, IsDangerous()).WillByDefault([&danger_type]() {
+      return danger_type != download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS;
+    });
     EXPECT_CALL(*download_item, RequireSafetyChecks())
         .WillRepeatedly(Return(true));
 
@@ -2140,7 +2111,11 @@ class ChromeDownloadManagerDelegateTestWithSafeBrowsing
 
     EXPECT_CALL(*download_item,
                 OnContentCheckCompleted(
-                    expected, download::DOWNLOAD_INTERRUPT_REASON_NONE));
+                    expected, download::DOWNLOAD_INTERRUPT_REASON_NONE))
+        .WillOnce([&danger_type](download::DownloadDangerType new_danger_type,
+                                 download::DownloadInterruptReason) {
+          danger_type = new_danger_type;
+        });
 
     base::RunLoop run_loop;
     ASSERT_FALSE(delegate()->ShouldCompleteDownload(download_item.get(),
@@ -2514,9 +2489,6 @@ TEST_F(ChromeDownloadManagerDelegateTestWithSafeBrowsing,
 
 TEST_F(ChromeDownloadManagerDelegateTestWithSafeBrowsing,
        AndroidApkCheck_RegisteredAppStore_SuppressesWarning) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(safe_browsing::kMaliciousApkDownloadCheck);
-
   std::unique_ptr<download::MockDownloadItem> download_item =
       CreateActiveDownloadItem(0);
   EXPECT_CALL(*download_item, RequireSafetyChecks())

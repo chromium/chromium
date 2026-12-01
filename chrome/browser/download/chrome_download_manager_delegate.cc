@@ -218,9 +218,8 @@ constexpr base::TimeDelta kEphemeralWarningLifetimeBeforeCancel =
     base::Hours(1);
 
 bool IsEphemeralWarningCancellationEnabled() {
-#if BUILDFLAG(IS_ANDROID)
-  return ShouldShowSafeBrowsingAndroidDownloadWarnings();
-#elif BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS) || \
+    (BUILDFLAG(IS_ANDROID) && !BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION))
   return false;
 #else
   return true;
@@ -1131,8 +1130,7 @@ bool ChromeDownloadManagerDelegate::
         download::DownloadItem* item,
         const SafeBrowsingState& state) const {
   // The download of the APK should be complete before a warning is shown.
-  if (!ShouldShowSafeBrowsingAndroidDownloadWarnings() || !IsApkFile(item) ||
-      !state.is_complete()) {
+  if (!IsApkFile(item) || !state.is_complete()) {
     return false;
   }
 
@@ -2093,9 +2091,7 @@ void ChromeDownloadManagerDelegate::CheckClientDownloadDone(
 #if BUILDFLAG(IS_ANDROID)
         // Only on Android APK files, UNKNOWN verdicts are considered a
         // DANGEROUS_FILE and produce a generic warning.
-        if (base::FeatureList::IsEnabled(
-                safe_browsing::kMaliciousApkDownloadCheck) &&
-            IsApkFile(item)) {
+        if (IsApkFile(item)) {
           danger_type = download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE;
           break;
         }

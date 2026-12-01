@@ -11,7 +11,6 @@
 #include "base/json/values_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/android/profile_key_startup_accessor.h"
 #include "chrome/browser/android/tab_android.h"
@@ -31,7 +30,6 @@
 #include "components/download/public/common/simple_download_manager_coordinator.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/web_contents.h"
@@ -231,31 +229,7 @@ TEST_F(DownloadControllerTest, CleanupOldTimestamps) {
               IsEmpty());
 }
 
-TEST_F(DownloadControllerTest,
-       ShowDangerousDownloadDialog_NullWindowAndroid_FeatureDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(safe_browsing::kMaliciousApkDownloadCheck);
-
-  EXPECT_CALL(*item(), GetDownloadSource())
-      .WillRepeatedly(Return(download::DownloadSource::NAVIGATION));
-  EXPECT_CALL(*item(), IsDone()).WillRepeatedly(Return(false));
-  EXPECT_CALL(*item(), GetGuid())
-      .WillRepeatedly(ReturnRefOfCopy(std::string("test-guid")));
-  EXPECT_CALL(*item(), GetFileNameToReportUser())
-      .WillRepeatedly(Return(base::FilePath(FILE_PATH_LITERAL("test.apk"))));
-  EXPECT_CALL(*item(), GetTotalBytes()).WillRepeatedly(Return(1024));
-  EXPECT_CALL(*item(), GetURL())
-      .WillRepeatedly(ReturnRefOfCopy(GURL("https://example.com/path")));
-  EXPECT_CALL(*item(), IsDangerous()).WillRepeatedly(Return(true));
-
-  EXPECT_TRUE(controller()->ShowDangerousDownloadDialog(item()));
-}
-
-TEST_F(DownloadControllerTest,
-       ShowDangerousDownloadDialog_NullWindowAndroid_FeatureEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(safe_browsing::kMaliciousApkDownloadCheck);
-
+TEST_F(DownloadControllerTest, ShowDangerousDownloadDialog_NullWindowAndroid) {
   EXPECT_CALL(*item(), GetDownloadSource())
       .WillRepeatedly(Return(download::DownloadSource::NAVIGATION));
   EXPECT_CALL(*item(), IsDone()).WillRepeatedly(Return(false));
@@ -332,8 +306,6 @@ TEST_F(DownloadControllerTest, OnDownloadFailed_KeepsObserverWhenResumable) {
 
 TEST_F(DownloadControllerTest,
        OnDownloadUpdated_DangerousContent_RecordsWarningShownOnce) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(safe_browsing::kMaliciousApkDownloadCheck);
   base::HistogramTester histogram_tester;
 
   EXPECT_CALL(*item(), IsTemporary()).WillRepeatedly(Return(false));
@@ -369,12 +341,7 @@ TEST_F(DownloadControllerTest,
       download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT, 1);
 }
 
-TEST_F(DownloadControllerTest,
-       OnDownloadUpdated_TelemetryOnly_DangerousFileShowsDialog) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      safe_browsing::kMaliciousApkDownloadCheck,
-      {{safe_browsing::kMaliciousApkDownloadCheckTelemetryOnly.name, "true"}});
+TEST_F(DownloadControllerTest, OnDownloadUpdated_DangerousFile_ShowsDialog) {
   base::HistogramTester histogram_tester;
 
   const std::string kGuid = "test-guid";
@@ -403,7 +370,7 @@ TEST_F(DownloadControllerTest,
 
   OnDownloadUpdated(item());
 
-  // Must not be treated as an ephemeral warning in telemetry-only mode.
+  // Generic filetype warnings are not ephemeral warnings.
   histogram_tester.ExpectTotalCount("SBClientDownload.CancelEphemeralWarning",
                                     0);
   histogram_tester.ExpectUniqueSample(

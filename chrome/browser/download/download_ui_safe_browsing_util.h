@@ -60,13 +60,7 @@ void SendSafeBrowsingDownloadReport(
 #endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 
 #if BUILDFLAG(IS_ANDROID)
-// Whether Safe Browsing Android Download Protection warnings should be shown
-// in the UI (for malicious APK downloads). This checks the feature state only;
-// Safe Browsing state is checked elsewhere.
-bool ShouldShowSafeBrowsingAndroidDownloadWarnings(
-    bool enable_for_telemetry = false);
-
-// Whether the download item ".apk" as a file extension.
+// Whether the download item has ".apk" as a file extension.
 bool IsApkFile(download::DownloadItem* item);
 #endif
 
