@@ -29,6 +29,7 @@ static_library("metrics") {
     "//chrome/browser/ui/webui/ash/settings/pages",
     "//chrome/browser/ui/webui/ash/settings/search",
     "//chromeos/ash/components/settings",
+    "//components/session_manager/core",
     "//components/user_manager",
   ]
 }

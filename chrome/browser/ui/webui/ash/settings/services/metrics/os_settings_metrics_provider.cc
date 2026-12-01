@@ -12,6 +12,8 @@
 #include "chromeos/ash/components/settings/cros_settings_names.h"
 #include "components/metrics/metrics_service.h"
 #include "components/prefs/pref_service.h"
+#include "components/session_manager/core/session.h"
+#include "components/session_manager/core/session_manager.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
 
@@ -56,11 +58,15 @@ void OsSettingsMetricsProvider::MaybeLogTotalUniqueSettingsChanged() {
   // Metrics are uploaded whether or not anybody is logged in, and these are
   // the user's own prefs, which only exist once their profile has been
   // created.
-  if (!user_manager::UserManager::IsInitialized()) {
-    return;
-  }
+  const session_manager::SessionManager* const session_manager =
+      session_manager::SessionManager::Get();
+  const session_manager::Session* const session =
+      session_manager ? session_manager->GetActiveSession() : nullptr;
+  // Non-const because ShouldRecordMetrics() clears a pref on the way past.
   user_manager::User* const user =
-      user_manager::UserManager::Get()->GetActiveUser();
+      session ? user_manager::UserManager::Get()->FindUserAndModify(
+                    session->account_id())
+              : nullptr;
   PrefService* const profile_pref_service =
       user ? user->GetProfilePrefs() : nullptr;
   if (!profile_pref_service) {
