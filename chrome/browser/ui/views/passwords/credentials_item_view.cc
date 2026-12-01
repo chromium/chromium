@@ -41,8 +41,6 @@ CredentialsItemView::CredentialsItemView(
     const std::u16string& upper_text,
     const std::u16string& lower_text,
     const password_manager::PasswordForm* form,
-    network::mojom::URLLoaderFactory* loader_factory,
-    const url::Origin& initiator,
     int upper_text_style,
     int lower_text_style)
     : Button(std::move(callback)) {
@@ -55,22 +53,16 @@ CredentialsItemView::CredentialsItemView(
   layout->set_between_child_spacing(
       ChromeLayoutProvider::Get()->GetDistanceMetric(
           views::DISTANCE_RELATED_LABEL_HORIZONTAL));
-  // Create an image-view for the avatar. Make sure it ignores events so that
-  // the parent can receive the events instead.
+  // Create a generic placeholder image-view for the avatar. Make sure it
+  // ignores events so that the parent can receive the events instead.
   auto image_view = std::make_unique<CircularImageView>();
-  image_view_ = image_view.get();
-  image_view_->SetCanProcessEventsWithinSubtree(false);
+  image_view->SetCanProcessEventsWithinSubtree(false);
   gfx::Image image = ui::ResourceBundle::GetSharedInstance().GetImageNamed(
       IDR_PROFILE_AVATAR_PLACEHOLDER_LARGE);
   CHECK(image.Width() >= kAvatarImageSize && image.Height() >= kAvatarImageSize,
         base::NotFatalUntil::M162);
-  UpdateAvatar(image.AsImageSkia());
-  if (form->icon_url.is_valid()) {
-    // Fetch the actual avatar.
-    AccountAvatarFetcher* fetcher = new AccountAvatarFetcher(
-        form->icon_url, weak_ptr_factory_.GetWeakPtr());
-    fetcher->Start(loader_factory, initiator);
-  }
+  image_view->SetImage(ui::ImageModel::FromImageSkia(
+      ScaleImageForAccountAvatar(image.AsImageSkia())));
   AddChildView(std::move(image_view));
 
   const int kLabelContext = CONTEXT_DIALOG_BODY_TEXT_SMALL;
@@ -136,11 +128,6 @@ CredentialsItemView::CredentialsItemView(
 }
 
 CredentialsItemView::~CredentialsItemView() = default;
-
-void CredentialsItemView::UpdateAvatar(const gfx::ImageSkia& image) {
-  image_view_->SetImage(
-      ui::ImageModel::FromImageSkia(ScaleImageForAccountAvatar(image)));
-}
 
 int CredentialsItemView::GetPreferredHeight() const {
   return GetPreferredSize().height();

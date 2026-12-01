@@ -405,8 +405,8 @@ IN_PROC_BROWSER_TEST_P(PasswordDialogViewTest,
   local_credentials.push_back(
       std::make_unique<password_manager::PasswordForm>(form));
 
-  // Prepare to capture the network request.
-  EXPECT_CALL(*this, OnIconRequestDone());
+  // Credential `icon_url` must not be fetched over the network.
+  EXPECT_CALL(*this, OnIconRequestDone()).Times(0);
   embedded_test_server()->StartAcceptingConnections();
 
   SetupChooseCredentials(std::move(local_credentials),

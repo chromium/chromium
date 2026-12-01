@@ -168,8 +168,7 @@ class PasswordCombinedSelectorViewWrapper : public views::View {
 BEGIN_METADATA(PasswordCombinedSelectorViewWrapper)
 END_METADATA
 
-class PasswordCombinedSelectorRowView : public AccountAvatarFetcherDelegate,
-                                        public views::TableLayoutView {
+class PasswordCombinedSelectorRowView : public views::TableLayoutView {
   METADATA_HEADER(PasswordCombinedSelectorRowView, views::TableLayoutView)
  public:
   PasswordCombinedSelectorRowView(
@@ -178,9 +177,7 @@ class PasswordCombinedSelectorRowView : public AccountAvatarFetcherDelegate,
       bool show_radio_button,
       bool is_federated,
       bool is_remote_actor,
-      const GURL& icon_url,
       const GURL& page_url,
-      network::mojom::URLLoaderFactory* loader_factory,
       const url::Origin& initiator,
       favicon::FaviconService* favicon_service,
       PasswordCombinedSelectorRadioButtonDelegate* radio_delegate,
@@ -217,17 +214,11 @@ class PasswordCombinedSelectorRowView : public AccountAvatarFetcherDelegate,
     if (is_federated) {
       auto image_view = std::make_unique<CircularImageView>(
           gfx::Size(kFluxFederatedAvatarSize, kFluxFederatedAvatarSize));
-      image_view_ = image_view.get();
       gfx::Image image = ui::ResourceBundle::GetSharedInstance().GetImageNamed(
           IDR_PROFILE_AVATAR_PLACEHOLDER_LARGE);
-      UpdateAvatar(image.AsImageSkia());
-
-      if (icon_url.is_valid() && loader_factory) {
-        // Fetch the actual avatar.
-        AccountAvatarFetcher* fetcher =
-            new AccountAvatarFetcher(icon_url, weak_ptr_factory_.GetWeakPtr());
-        fetcher->Start(loader_factory, initiator);
-      }
+      image_view->SetImage(
+          ui::ImageModel::FromImageSkia(ScaleImageForAccountAvatar(
+              image.AsImageSkia(), kFluxFederatedAvatarSize)));
       AddChildView(std::move(image_view));
     } else if (is_remote_actor) {
       auto image_view =
@@ -319,15 +310,6 @@ class PasswordCombinedSelectorRowView : public AccountAvatarFetcherDelegate,
 
   views::RadioButton* GetRadioButton() { return radio_button_; }
 
-  // AccountAvatarFetcherDelegate:
-  void UpdateAvatar(const gfx::ImageSkia& image) override {
-    if (!image_view_) {
-      return;
-    }
-    image_view_->SetImage(ui::ImageModel::FromImageSkia(
-        ScaleImageForAccountAvatar(image, kFluxFederatedAvatarSize)));
-  }
-
   // views::TableLayoutView:
   void RequestFocus() override {
     if (radio_button_) {
@@ -372,7 +354,6 @@ class PasswordCombinedSelectorRowView : public AccountAvatarFetcherDelegate,
   }
 
  private:
-  // AccountAvatarFetcherDelegate:
   raw_ptr<views::ImageView> image_view_ = nullptr;
   raw_ptr<PasswordCombinedSelectorRadioButton> radio_button_ = nullptr;
 
@@ -412,13 +393,6 @@ class PasswordCombinedSelectorListView : public views::View {
                                web_contents->GetBrowserContext()),
                            ServiceAccessType::EXPLICIT_ACCESS)
                      : nullptr;
-
-    mojo::Remote<network::mojom::URLLoaderFactory> url_loader_factory;
-    network::mojom::URLLoaderFactory* loader_factory = nullptr;
-    if (web_contents) {
-      url_loader_factory = GetURLLoaderForMainFrame(web_contents);
-      loader_factory = url_loader_factory.get();
-    }
 
     bool is_remote_actor =
         controller->GetDisplayType() ==
@@ -472,9 +446,8 @@ class PasswordCombinedSelectorListView : public views::View {
       auto* row = wrapper->AddChildView(
           std::make_unique<PasswordCombinedSelectorRowView>(
               username, details, show_radio_buttons,
-              form->IsFederatedCredential(), is_remote_actor, form->icon_url,
-              form->url, loader_factory, initiator, favicon_service, delegate,
-              i, /*pos_in_set=*/i + 1,
+              form->IsFederatedCredential(), is_remote_actor, form->url,
+              initiator, favicon_service, delegate, i, /*pos_in_set=*/i + 1,
               /*set_size=*/static_cast<int>(forms.size())));
 
       if (i == 0) {

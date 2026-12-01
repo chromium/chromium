@@ -13,8 +13,6 @@
 #include "chrome/browser/password_manager/android/credential_android.h"
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/passwords/account_avatar_fetcher.h"
-#include "chrome/browser/ui/passwords/ui_utils.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/password_manager/core/browser/password_manager_constants.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
@@ -22,7 +20,6 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/gfx/android/java_bitmap.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/AccountChooserDialog_jni.h"
@@ -41,60 +38,6 @@ static void JNI_AccountChooserDialog_AddElementsToJavaCredentialArray(
                                java_credential.obj());
     index++;
   }
-}
-
-class AvatarFetcherAndroid : public AccountAvatarFetcher {
- public:
-  AvatarFetcherAndroid(
-      const GURL& url,
-      int index,
-      const base::android::ScopedJavaGlobalRef<jobject>& java_dialog);
-
-  AvatarFetcherAndroid(const AvatarFetcherAndroid&) = delete;
-  AvatarFetcherAndroid& operator=(const AvatarFetcherAndroid&) = delete;
-
- private:
-  ~AvatarFetcherAndroid() override = default;
-
-  // chrome::BitmapFetcherDelegate:
-  void OnFetchComplete(const GURL& url, const SkBitmap* bitmap) override;
-
-  int index_;
-  base::android::ScopedJavaGlobalRef<jobject> java_dialog_;
-};
-
-AvatarFetcherAndroid::AvatarFetcherAndroid(
-    const GURL& url,
-    int index,
-    const base::android::ScopedJavaGlobalRef<jobject>& java_dialog)
-    : AccountAvatarFetcher(url, base::WeakPtr<AccountAvatarFetcherDelegate>()),
-      index_(index),
-      java_dialog_(java_dialog) {}
-
-void AvatarFetcherAndroid::OnFetchComplete(const GURL& url,
-                                           const SkBitmap* bitmap) {
-  if (bitmap) {
-    base::android::ScopedJavaLocalRef<jobject> java_bitmap =
-        gfx::ConvertToJavaBitmap(*bitmap);
-    Java_AccountChooserDialog_imageFetchComplete(
-        base::android::AttachCurrentThread(), java_dialog_, index_,
-        java_bitmap);
-  }
-  delete this;
-}
-
-void FetchAvatar(const base::android::ScopedJavaGlobalRef<jobject>& java_dialog,
-                 const password_manager::PasswordForm* password_form,
-                 int index,
-                 network::mojom::URLLoaderFactory* loader_factory,
-                 const url::Origin& initiator) {
-  if (!password_form->icon_url.is_valid()) {
-    return;
-  }
-  // Fetcher deletes itself once fetching is finished.
-  auto* fetcher =
-      new AvatarFetcherAndroid(password_form->icon_url, index, java_dialog);
-  fetcher->Start(loader_factory, initiator);
 }
 
 }  // namespace
@@ -139,7 +82,6 @@ bool AccountChooserDialogAndroid::ShowDialog() {
       CreateNativeCredentialArray(env, local_credentials_forms().size());
   JNI_AccountChooserDialog_AddElementsToJavaCredentialArray(
       env, java_credentials_array, local_credentials_forms());
-  base::android::ScopedJavaGlobalRef<jobject> java_dialog_global;
   const std::string origin = password_manager::GetShownOrigin(origin_);
   std::u16string signin_button;
   if (local_credentials_forms().size() == 1) {
@@ -149,14 +91,6 @@ bool AccountChooserDialogAndroid::ShowDialog() {
   dialog_jobject_.Reset(Java_AccountChooserDialog_createAndShowAccountChooser(
       env, native_window->GetJavaObject(), jni_zero::MakeRaw(this),
       java_credentials_array, title, origin, signin_button));
-  mojo::Remote<network::mojom::URLLoaderFactory> loader_factory =
-      GetURLLoaderForMainFrame(web_contents_);
-  int avatar_index = 0;
-  for (const auto& form : local_credentials_forms()) {
-    FetchAvatar(dialog_jobject_, form.get(), avatar_index++,
-                loader_factory.get(),
-                web_contents_->GetPrimaryMainFrame()->GetLastCommittedOrigin());
-  }
   return true;
 }
 

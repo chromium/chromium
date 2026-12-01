@@ -133,9 +133,7 @@ void AccountChooserDialogView::InitWindow() {
             base::BindRepeating(
                 &AccountChooserDialogView::CredentialsItemPressed,
                 base::Unretained(this), base::Unretained(form.get())),
-            titles.first, titles.second, form.get(),
-            GetURLLoaderForMainFrame(web_contents_.get()).get(),
-            web_contents_->GetPrimaryMainFrame()->GetLastCommittedOrigin()));
+            titles.first, titles.second, form.get()));
     ChromeLayoutProvider* layout_provider = ChromeLayoutProvider::Get();
     gfx::Insets insets =
         layout_provider->GetInsetsMetric(views::INSETS_DIALOG_SUBSECTION);

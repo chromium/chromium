@@ -1,11 +1,11 @@
 // Copyright 2016 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
+#include <atomic>
 #include <optional>
 
-#include "base/auto_reset.h"
 #include "base/command_line.h"
-#include "base/memory/raw_ptr.h"
+#include "base/functional/callback_helpers.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -41,6 +41,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/prerender_test_util.h"
+#include "content/public/test/url_loader_interceptor.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/dns/mock_host_resolver.h"
 
@@ -1081,6 +1082,20 @@ class CredentialManagerAvatarTest : public PasswordManagerBrowserTestBase {
         &CredentialManagerAvatarTest::HandleRequest, base::Unretained(this)));
   }
 
+  void SetUpOnMainThread() override {
+    PasswordManagerBrowserTestBase::SetUpOnMainThread();
+    url_loader_interceptor_ = std::make_unique<content::URLLoaderInterceptor>(
+        base::BindRepeating(&CredentialManagerAvatarTest::InterceptRequest,
+                            base::Unretained(this)));
+  }
+
+  void TearDownOnMainThread() override {
+    EXPECT_TRUE(https_test_server().ShutdownAndWaitUntilComplete());
+    url_loader_interceptor_.reset();
+    EXPECT_EQ(avatar_request_counter(), 0u);
+    PasswordManagerBrowserTestBase::TearDownOnMainThread();
+  }
+
   // Add a Credential Management API password with an icon to the store.
   void AddPasswordForURL(const GURL& url);
 
@@ -1088,21 +1103,33 @@ class CredentialManagerAvatarTest : public PasswordManagerBrowserTestBase {
   // store.
   void AddFederatedCredentialForURL(const GURL& url);
 
-  // A counter for requests made to fetch the avatar.
-  size_t avatar_request_counter() const { return avatar_request_counter_; }
+  // Flushes pending UI and IO thread tasks so any asynchronously initiated
+  // avatar fetch reaches `InterceptRequest()` before checking the counter.
+  void FlushPendingRequests() {
+    base::RunLoop().RunUntilIdle();
+    // Two IO-thread hops: the first runs after `URLLoaderInterceptor` binds any
+    // newly created factory receiver, and the second runs after Mojo dispatches
+    // any `CreateLoaderAndStart` call queued on that receiver.
+    for (int i = 0; i < 2; ++i) {
+      base::RunLoop io_flush;
+      content::GetIOThreadTaskRunner({})->PostTaskAndReply(
+          FROM_HERE, base::DoNothing(), io_flush.QuitClosure());
+      io_flush.Run();
+    }
+  }
 
-  // Runs the message loop until the avatar counter equals |expected|.
-  void WaitForAvatarCounter(size_t expected);
+  // A counter for requests made to fetch the avatar.
+  size_t avatar_request_counter() const {
+    return avatar_request_counter_.load();
+  }
 
  private:
+  bool InterceptRequest(content::URLLoaderInterceptor::RequestParams* params);
   std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       const net::test_server::HttpRequest& request);
-  void OnIncrementAvatarCounter();
 
-  size_t avatar_request_counter_ = 0;
-
-  // A pointer to the run loop used to wait for the avatar.
-  raw_ptr<base::RunLoop> run_loop_ = nullptr;
+  std::unique_ptr<content::URLLoaderInterceptor> url_loader_interceptor_;
+  std::atomic<size_t> avatar_request_counter_ = 0;
 };
 
 const char CredentialManagerAvatarTest::kAvatarOrigin[] = "avatarserver.com";
@@ -1141,18 +1168,12 @@ void CredentialManagerAvatarTest::AddFederatedCredentialForURL(
   password_store->AddLogin(password_manager::FromPasswordForm(form));
 }
 
-void CredentialManagerAvatarTest::WaitForAvatarCounter(size_t expected) {
-  if (avatar_request_counter_ == expected) {
-    return;
+bool CredentialManagerAvatarTest::InterceptRequest(
+    content::URLLoaderInterceptor::RequestParams* params) {
+  if (params->url_request.url.path() == kAvatarPath) {
+    avatar_request_counter_.fetch_add(1);
   }
-  // The logic doesn't support increments by more than one.
-  EXPECT_EQ(expected, avatar_request_counter_ + 1);
-  base::RunLoop loop;
-  // To satisfy `-Wlifetime-safety`, ensure that frame-local `loop` doesn't
-  // get smuggled out of this scope.
-  base::AutoReset<decltype(run_loop_)> auto_reset(&run_loop_, &loop);
-  loop.Run();
-  EXPECT_EQ(expected, avatar_request_counter_);
+  return false;
 }
 
 std::unique_ptr<net::test_server::HttpResponse>
@@ -1163,10 +1184,7 @@ CredentialManagerAvatarTest::HandleRequest(
     http_response->set_code(net::HTTP_OK);
     http_response->set_content_type("image/gif");
     http_response->AddCustomHeader("Cache-Control", "max-age=100000");
-    content::GetUIThreadTaskRunner({})->PostTask(
-        FROM_HERE,
-        base::BindOnce(&CredentialManagerAvatarTest::OnIncrementAvatarCounter,
-                       base::Unretained(this)));
+    avatar_request_counter_.fetch_add(1);
   } else if (request.relative_url == kLoginPath) {
     http_response->set_code(net::HTTP_OK);
     http_response->set_content_type("text/plain");
@@ -1175,49 +1193,64 @@ CredentialManagerAvatarTest::HandleRequest(
   return http_response;
 }
 
-void CredentialManagerAvatarTest::OnIncrementAvatarCounter() {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  avatar_request_counter_++;
-  if (run_loop_) {
-    run_loop_->Quit();
-    run_loop_ = nullptr;
-  }
-}
-
-// Test that fetches federated credentials avatar in the context of the main
-// frame. Thus, it should not be cached by one origin for another origin.
+// Regression test for crbug.com/431206021: browser UI
+// (`PasswordSaveUpdateView`, `PasswordCombinedSelectorView`, and
+// `PasswordAutoSignInView`) must use a generic placeholder rather than fetching
+// a web-supplied `iconURL`, while preserving `iconURL` when returning the
+// credential to JavaScript.
 IN_PROC_BROWSER_TEST_F(CredentialManagerAvatarTest,
-                       FederatedCredentialsAvatarFetchIsolatedPerOrigin) {
-  const GURL a_url = https_test_server().GetURL("a.com", kLoginPath);
-  const GURL b_url = https_test_server().GetURL("b.com", kLoginPath);
-  const std::string request =
-      "navigator.credentials.get({federated: {providers: "
-      "['https://google.com']}})";
+                       StoreAndGetDoNotFetchCredentialIconUrl) {
+  const GURL page_url = https_test_server().GetURL("a.com", kLoginPath);
+  const GURL icon_url = https_test_server().GetURL(kAvatarOrigin, kAvatarPath);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
 
-  AddFederatedCredentialForURL(a_url);
-  AddFederatedCredentialForURL(b_url);
+  // 1. Storing and choosing a `FederatedCredential` must not fetch `icon_url`.
+  ASSERT_TRUE(content::ExecJs(WebContents(), content::JsReplace(R"(
+          navigator.credentials.store(new FederatedCredential({
+            id: 'alice',
+            provider: 'https://google.com',
+            iconURL: $1
+          }));)",
+                                                                icon_url)));
+  BubbleObserver federated_save_prompt(WebContents());
+  federated_save_prompt.WaitForAutomaticSavePrompt();
+  federated_save_prompt.AcceptSavePrompt();
+  WaitForPasswordStore();
 
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), a_url));
-  ASSERT_TRUE(content::ExecJs(WebContents(), request,
-                              content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
-
-  // The account chooser UI requested the avatar.
+  ASSERT_TRUE(
+      content::ExecJs(WebContents(),
+                      "navigator.credentials.get({federated: {providers: "
+                      "['https://google.com']}})",
+                      content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
   BubbleObserver(WebContents()).WaitForAccountChooser();
-  WaitForAvatarCounter(1u);
+  FlushPendingRequests();
+  EXPECT_EQ(avatar_request_counter(), 0u);
 
-  // Navigate to the second site, the icon is requested again.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), b_url));
-  ASSERT_TRUE(content::ExecJs(WebContents(), request,
-                              content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
-  BubbleObserver(WebContents()).WaitForAccountChooser();
-  WaitForAvatarCounter(2u);
+  // 2. Storing and auto-signing-in a `PasswordCredential` must not fetch
+  // `icon_url`, while `cred.iconURL` is still returned to JavaScript.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
+  ASSERT_TRUE(content::ExecJs(WebContents(), content::JsReplace(R"(
+          navigator.credentials.store(new PasswordCredential({
+            id: 'bob',
+            password: 'secret',
+            iconURL: $1
+          }));)",
+                                                                icon_url)));
+  BubbleObserver password_save_prompt(WebContents());
+  password_save_prompt.WaitForAutomaticSavePrompt();
+  password_save_prompt.AcceptSavePrompt();
+  WaitForPasswordStore();
 
-  // Navigate back to the first site, the icon is already cached.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), a_url));
-  ASSERT_TRUE(content::ExecJs(WebContents(), request,
-                              content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
-  BubbleObserver(WebContents()).WaitForAccountChooser();
-  EXPECT_EQ(avatar_request_counter(), 2u);
+  // Accept the auto-sign-in first-run prompt if needed, or trigger auto-sign-in
+  // directly by disabling the first-run prompt pref.
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      password_manager::prefs::kWasAutoSignInFirstRunExperienceShown, true);
+  EXPECT_EQ(icon_url.spec(),
+            content::EvalJs(WebContents(),
+                            "navigator.credentials.get({password: true})"
+                            ".then(c => c.iconURL)"));
+  FlushPendingRequests();
+  EXPECT_EQ(avatar_request_counter(), 0u);
 }
 
 class CredentialManagerAvatarWithUnifiedUiDisabledTest
@@ -1232,41 +1265,26 @@ class CredentialManagerAvatarWithUnifiedUiDisabledTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-// Test that the avatar is requested in the context of the main frame. Thus,
-// it should not be cached by one origin for another origin.
+// Verify that the legacy `AccountChooserDialogView` also uses a placeholder
+// without fetching `icon_url` over the network.
 IN_PROC_BROWSER_TEST_F(CredentialManagerAvatarWithUnifiedUiDisabledTest,
-                       AvatarFetchIsolatedPerOrigin) {
-  // The avatar is not requested for the unified UI.
+                       AccountChooserDoesNotFetchAvatar) {
   const GURL a_url = https_test_server().GetURL("a.com", kLoginPath);
-  const GURL b_url = https_test_server().GetURL("b.com", kLoginPath);
 
   AddPasswordForURL(a_url);
-  AddPasswordForURL(b_url);
+  AddFederatedCredentialForURL(a_url);
+  WaitForPasswordStore();
 
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), a_url));
-  ASSERT_TRUE(content::ExecJs(WebContents(),
-                              "navigator.credentials.get({password: true})",
-                              content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
+  ASSERT_TRUE(content::ExecJs(
+      WebContents(),
+      "navigator.credentials.get({password: true, federated: {providers: "
+      "['https://google.com']}})",
+      content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
 
-  // The account chooser UI requested the avatar.
   BubbleObserver(WebContents()).WaitForAccountChooser();
-  WaitForAvatarCounter(1u);
-
-  // Navigate to the second site, the icon is requested again.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), b_url));
-  ASSERT_TRUE(content::ExecJs(WebContents(),
-                              "navigator.credentials.get({password: true})",
-                              content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
-  BubbleObserver(WebContents()).WaitForAccountChooser();
-  WaitForAvatarCounter(2u);
-
-  // Navigate back to the first site, the icon is already cached.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), a_url));
-  ASSERT_TRUE(content::ExecJs(WebContents(),
-                              "navigator.credentials.get({password: true})",
-                              content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
-  BubbleObserver(WebContents()).WaitForAccountChooser();
-  EXPECT_EQ(avatar_request_counter(), 2u);
+  FlushPendingRequests();
+  EXPECT_EQ(avatar_request_counter(), 0u);
 }
 
 // Regression test for crbug.com/562242421: A disconnected CredentialManager

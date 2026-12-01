@@ -88,7 +88,6 @@
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_id.h"
-#import "services/network/public/cpp/shared_url_loader_factory.h"
 #import "ui/base/device_form_factor.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 #import "url/gurl.h"
@@ -369,10 +368,7 @@ constexpr int kNotifyAutoSigninDuration = 3;  // seconds
   // Creates view controller then shows the subview.
   self.notifyAutoSigninViewController =
       [[NotifyUserAutoSigninViewController alloc]
-          initWithUsername:SysUTF16ToNSString(formSignedIn->username_value)
-                   iconURL:formSignedIn->icon_url
-          URLLoaderFactory:_webState->GetBrowserState()
-                               ->GetSharedURLLoaderFactory()];
+          initWithUsername:SysUTF16ToNSString(formSignedIn->username_value)];
   if (![_delegate displaySignInNotification:self.notifyAutoSigninViewController
                                   fromTabId:_webState->GetUniqueIdentifier()]) {
     // The notification was not shown. Store the password form in

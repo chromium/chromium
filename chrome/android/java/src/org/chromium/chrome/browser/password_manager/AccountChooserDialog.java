@@ -11,8 +11,6 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.res.Resources;
-import android.graphics.Bitmap;
-import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -22,7 +20,6 @@ import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.ImageButton;
 import android.widget.ImageView;
-import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -38,15 +35,15 @@ import org.jni_zero.NativeMethods;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.components.browser_ui.util.AvatarGenerator;
 import org.chromium.components.url_formatter.UrlFormatter;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.widget.Toast;
 
 /**
  * A dialog offers the user the ability to choose credentials for authentication. User is presented
- * with username along with avatar and full name in case they are available. Native counterpart
- * should be notified about credentials user have chosen and also if user haven't chosen anything.
+ * with username along with a generic placeholder avatar and full name in case it is available.
+ * Native counterpart should be notified about credentials user have chosen and also if user haven't
+ * chosen anything.
  */
 @NullMarked
 public class AccountChooserDialog implements DialogInterface.OnDismissListener {
@@ -134,6 +131,10 @@ public class AccountChooserDialog implements DialogInterface.OnDismissListener {
                     LayoutInflater inflater = LayoutInflater.from(getContext());
                     convertView =
                             inflater.inflate(R.layout.account_chooser_dialog_item, parent, false);
+                    ImageView avatarView = convertView.findViewById(R.id.profile_image);
+                    avatarView.setImageDrawable(
+                            AppCompatResources.getDrawable(
+                                    getContext(), R.drawable.logo_avatar_anonymous));
                 }
                 convertView.setSelected(false);
                 convertView.setOnClickListener(
@@ -149,15 +150,6 @@ public class AccountChooserDialog implements DialogInterface.OnDismissListener {
 
                 Credential credential = getItem(position);
                 assumeNonNull(credential); // ArrayAdapter.getItem() can return @Nullable.
-
-                ImageView avatarView = convertView.findViewById(R.id.profile_image);
-                Drawable avatar = credential.getAvatar();
-                if (avatar == null) {
-                    avatar =
-                            AppCompatResources.getDrawable(
-                                    getContext(), R.drawable.logo_avatar_anonymous);
-                }
-                avatarView.setImageDrawable(avatar);
 
                 TextView mainNameView = convertView.findViewById(R.id.main_name);
                 TextView secondaryNameView = convertView.findViewById(R.id.secondary_name);
@@ -277,26 +269,6 @@ public class AccountChooserDialog implements DialogInterface.OnDismissListener {
         toast.setGravity(Gravity.TOP | xGravity, xOffset, yOffset);
         toast.setDuration(Toast.LENGTH_SHORT);
         toast.show();
-    }
-
-    @CalledByNative
-    private void imageFetchComplete(int index, Bitmap avatarBitmap) {
-        if (mNativeAccountChooserDialog == null) return;
-        assert index >= 0 && index < mCredentials.length;
-        assert mCredentials[index] != null;
-        Drawable avatar =
-                AvatarGenerator.makeRoundAvatar(
-                        mContext.getResources(), avatarBitmap, avatarBitmap.getHeight());
-        mCredentials[index].setAvatar(avatar);
-        assumeNonNull(mDialog);
-        ListView view = mDialog.getListView();
-        if (index >= view.getFirstVisiblePosition() && index <= view.getLastVisiblePosition()) {
-            // Profile image is in the visible range.
-            View credentialView = view.getChildAt(index - view.getFirstVisiblePosition());
-            if (credentialView == null) return;
-            ImageView avatarView = credentialView.findViewById(R.id.profile_image);
-            avatarView.setImageDrawable(avatar);
-        }
     }
 
     @CalledByNative

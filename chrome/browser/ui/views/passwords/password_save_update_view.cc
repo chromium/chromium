@@ -329,11 +329,9 @@ PasswordSaveUpdateView::PasswordSaveUpdateView(
                             0));
 
     const auto titles = GetCredentialLabelsForAccountChooser(password_form);
-    AddChildView(
-        std::make_unique<CredentialsItemView>(
-            views::Button::PressedCallback(), titles.first, titles.second,
-            &password_form, GetURLLoaderForMainFrame(web_contents).get(),
-            web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin()))
+    AddChildView(std::make_unique<CredentialsItemView>(
+                     views::Button::PressedCallback(), titles.first,
+                     titles.second, &password_form))
         ->SetEnabled(false);
   } else {
     std::unique_ptr<views::EditableCombobox> username_dropdown =
