@@ -68,7 +68,7 @@ class TestDragDropRequestHandler
       enterprise_connectors::BinaryUploadService* upload_service,
       enterprise_connectors::ReportingEventRouter* router,
       GURL url,
-      Type type,
+      ui::ClipboardFormatType format_type,
       enterprise_connectors::DeepScanAccessPoint access_point,
       enterprise_connectors::ContentMetaData::CopiedTextSource clipboard_source,
       std::string source_content_area_email,
@@ -78,8 +78,8 @@ class TestDragDropRequestHandler
       enterprise_connectors::BinaryUploadRequest::BrowserPolicyConnectorGetter
           policy_getter) {
     auto handler = base::WrapUnique(new TestDragDropRequestHandler(
-        content_analysis_info, upload_service, router, std::move(url), type,
-        access_point, std::move(clipboard_source),
+        content_analysis_info, upload_service, router, std::move(url),
+        std::move(format_type), access_point, std::move(clipboard_source),
         std::move(source_content_area_email),
         std::move(content_transfer_method), std::move(data),
         std::move(callback), std::move(policy_getter)));

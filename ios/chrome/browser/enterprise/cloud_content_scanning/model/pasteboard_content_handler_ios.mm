@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/enterprise/connectors/analysis/content_analysis_info.h"
 #import "ios/chrome/browser/policy/model/browser_policy_connector_ios.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
+#import "ui/base/clipboard/clipboard_format_type.h"
 
 namespace enterprise_connectors {
 
@@ -85,9 +86,10 @@ void PasteboardContentHandlerIOS::StartContentAnalysisRequest() {
 
     text_request_handler_ = ClipboardRequestHandler::Create(
         content_analysis_info_.get(), upload_service_, router_,
-        pasteboard_info_.destination_url, ClipboardRequestHandler::Type::kText,
-        DeepScanAccessPoint::PASTE, copied_source_,
-        content_analysis_info_->GetContentAreaAccountEmail(),
+        pasteboard_info_.destination_url,
+        // `text` concatenates every text representation in the pasteboard.
+        ui::ClipboardFormatType::PlainTextType(), DeepScanAccessPoint::PASTE,
+        copied_source_, content_analysis_info_->GetContentAreaAccountEmail(),
         /*content_transfer_method=*/"", std::move(pasteboard_info_.text),
         base::BindOnce(&PasteboardContentHandlerIOS::OnGetTextResult,
                        weak_ptr_factory_.GetWeakPtr())
@@ -107,7 +109,7 @@ void PasteboardContentHandlerIOS::StartContentAnalysisRequest() {
 
     image_request_handler_ = ClipboardRequestHandler::Create(
         content_analysis_info_.get(), upload_service_, router_,
-        pasteboard_info_.destination_url, ClipboardRequestHandler::Type::kImage,
+        pasteboard_info_.destination_url, ui::ClipboardFormatType::PngType(),
         DeepScanAccessPoint::PASTE, copied_source_,
         content_analysis_info_->GetContentAreaAccountEmail(),
         /*content_transfer_method=*/"", std::move(pasteboard_info_.image),

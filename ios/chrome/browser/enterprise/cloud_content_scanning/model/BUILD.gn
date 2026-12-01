@@ -53,6 +53,7 @@ source_set("model") {
     "//ios/components/enterprise/analysis:features",
     "//ios/web/public",
     "//ui/base",
+    "//ui/base/clipboard:clipboard_types",
   ]
   frameworks = [ "Foundation.framework" ]
 }

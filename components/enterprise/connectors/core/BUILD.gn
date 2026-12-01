@@ -178,6 +178,7 @@ if (enterprise_cloud_content_analysis || is_android) {
       "//services/network/public/cpp",
       "//services/network/public/mojom",
     ]
+    public_deps = [ "//ui/base/clipboard:clipboard_types" ]
 
     if (!is_ios) {
       deps += [ "//components/safe_browsing/content/browser/web_ui" ]

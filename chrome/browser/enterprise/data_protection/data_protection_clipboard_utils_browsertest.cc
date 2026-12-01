@@ -80,6 +80,7 @@
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
 #include "ui/base/clipboard/clipboard_metadata.h"
 #include "ui/base/clipboard/clipboard_monitor.h"
 #include "ui/base/clipboard/clipboard_sequence_number_token.h"
@@ -190,27 +191,28 @@ class HoldBitmapVerdictDelegate
   }
 
   void FakeUploadClipboardDataForDeepScanning(
-      enterprise_connectors::ClipboardRequestHandler::Type type,
+      ui::ClipboardFormatType format_type,
       std::unique_ptr<enterprise_connectors::BinaryUploadRequest> request)
       override {
-    if (type != enterprise_connectors::ClipboardRequestHandler::Type::kImage) {
+    if (format_type != ui::ClipboardFormatType::PngType() &&
+        format_type != ui::ClipboardFormatType::BitmapType()) {
       FakeContentAnalysisDelegate::FakeUploadClipboardDataForDeepScanning(
-          type, std::move(request));
+          std::move(format_type), std::move(request));
       return;
     }
     *release_ = base::BindOnce(
         [](base::WeakPtr<FakeContentAnalysisDelegate> delegate,
+           ui::ClipboardFormatType format_type,
            std::unique_ptr<enterprise_connectors::BinaryUploadRequest>
                request) {
           if (delegate) {
             delegate->FakeContentAnalysisDelegate::
-                FakeUploadClipboardDataForDeepScanning(
-                    enterprise_connectors::ClipboardRequestHandler::Type::
-                        kImage,
-                    std::move(request));
+                FakeUploadClipboardDataForDeepScanning(std::move(format_type),
+                                                       std::move(request));
           }
         },
-        weakptr_factory_.GetWeakPtr(), std::move(request));
+        weakptr_factory_.GetWeakPtr(), std::move(format_type),
+        std::move(request));
   }
 
  private:

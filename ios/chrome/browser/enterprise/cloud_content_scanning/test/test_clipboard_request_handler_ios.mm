@@ -19,7 +19,7 @@ TestClipboardRequestHandlerIOS::TestClipboardRequestHandlerIOS(
     BinaryUploadService* upload_service,
     ReportingEventRouter* router,
     GURL url,
-    Type type,
+    ui::ClipboardFormatType format_type,
     DeepScanAccessPoint access_point,
     ContentMetaData::CopiedTextSource clipboard_source,
     std::string source_content_area_email,
@@ -31,7 +31,7 @@ TestClipboardRequestHandlerIOS::TestClipboardRequestHandlerIOS(
                               upload_service,
                               router,
                               std::move(url),
-                              type,
+                              std::move(format_type),
                               access_point,
                               std::move(clipboard_source),
                               std::move(source_content_area_email),
@@ -64,7 +64,7 @@ std::unique_ptr<ClipboardRequestHandler> CreateTestClipboardRequestHandlerIOS(
     BinaryUploadService* upload_service,
     ReportingEventRouter* router,
     GURL url,
-    ClipboardRequestHandler::Type type,
+    ui::ClipboardFormatType format_type,
     DeepScanAccessPoint access_point,
     ContentMetaData::CopiedTextSource clipboard_source,
     std::string source_content_area_email,
@@ -74,7 +74,7 @@ std::unique_ptr<ClipboardRequestHandler> CreateTestClipboardRequestHandlerIOS(
     BinaryUploadRequest::BrowserPolicyConnectorGetter policy_getter) {
   return std::make_unique<TestClipboardRequestHandlerIOS>(
       action, content_analysis_info, upload_service, router, std::move(url),
-      type, access_point, std::move(clipboard_source),
+      format_type, access_point, std::move(clipboard_source),
       std::move(source_content_area_email), std::move(content_transfer_method),
       std::move(data), std::move(callback), std::move(policy_getter));
 }
@@ -90,7 +90,7 @@ void SetMockClipboardRequestHandlerWithClosureForTesting(
                  content_analysis_info,
              enterprise_connectors::BinaryUploadService* upload_service,
              enterprise_connectors::ReportingEventRouter* router, GURL url,
-             enterprise_connectors::ClipboardRequestHandler::Type type,
+             ui::ClipboardFormatType format_type,
              enterprise_connectors::DeepScanAccessPoint access_point,
              enterprise_connectors::ContentMetaData::CopiedTextSource
                  clipboard_source,
@@ -112,7 +112,8 @@ void SetMockClipboardRequestHandlerWithClosureForTesting(
 
             return enterprise_connectors::CreateTestClipboardRequestHandlerIOS(
                 action, content_analysis_info, upload_service, router,
-                std::move(url), type, access_point, std::move(clipboard_source),
+                std::move(url), std::move(format_type), access_point,
+                std::move(clipboard_source),
                 std::move(source_content_area_email),
                 std::move(content_transfer_method), std::move(data),
                 std::move(wrapped_callback), std::move(policy_getter));
@@ -131,7 +132,7 @@ void SetMockClipboardRequestHandlerWithClosureAndNoResultForTesting(
                  content_analysis_info,
              enterprise_connectors::BinaryUploadService* upload_service,
              enterprise_connectors::ReportingEventRouter* router, GURL url,
-             enterprise_connectors::ClipboardRequestHandler::Type type,
+             ui::ClipboardFormatType format_type,
              enterprise_connectors::DeepScanAccessPoint access_point,
              enterprise_connectors::ContentMetaData::CopiedTextSource
                  clipboard_source,
@@ -153,7 +154,8 @@ void SetMockClipboardRequestHandlerWithClosureAndNoResultForTesting(
 
             return enterprise_connectors::CreateTestClipboardRequestHandlerIOS(
                 action, content_analysis_info, upload_service, router,
-                std::move(url), type, access_point, std::move(clipboard_source),
+                std::move(url), std::move(format_type), access_point,
+                std::move(clipboard_source),
                 std::move(source_content_area_email),
                 std::move(content_transfer_method), std::move(data),
                 std::move(dropped_callback), std::move(policy_getter));
@@ -173,7 +175,7 @@ void SetMockClipboardRequestHandlerWithDelayForTesting(
                  content_analysis_info,
              enterprise_connectors::BinaryUploadService* upload_service,
              enterprise_connectors::ReportingEventRouter* router, GURL url,
-             enterprise_connectors::ClipboardRequestHandler::Type type,
+             ui::ClipboardFormatType format_type,
              enterprise_connectors::DeepScanAccessPoint access_point,
              enterprise_connectors::ContentMetaData::CopiedTextSource
                  clipboard_source,
@@ -198,7 +200,8 @@ void SetMockClipboardRequestHandlerWithDelayForTesting(
 
             return enterprise_connectors::CreateTestClipboardRequestHandlerIOS(
                 action, content_analysis_info, upload_service, router,
-                std::move(url), type, access_point, std::move(clipboard_source),
+                std::move(url), std::move(format_type), access_point,
+                std::move(clipboard_source),
                 std::move(source_content_area_email),
                 std::move(content_transfer_method), std::move(data),
                 std::move(wrapped_callback), std::move(policy_getter));

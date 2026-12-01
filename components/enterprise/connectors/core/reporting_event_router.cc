@@ -22,7 +22,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/url_matcher/url_matcher.h"
-#include "ui/base/clipboard/clipboard_constants.h"
 
 namespace enterprise_connectors {
 
@@ -77,25 +76,6 @@ std::string DangerTypeToThreatType(download::DownloadDangerType danger_type) {
 }
 
 #if BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
-// TODO(crbug.com/311679168): Move this to share logic with
-// ContentAnalysisDelegate.
-std::string GetMimeType(const ui::ClipboardFormatType& clipboard_format) {
-  if (clipboard_format == ui::ClipboardFormatType::PlainTextType()) {
-    return ui::kMimeTypePlainText;
-  } else if (clipboard_format == ui::ClipboardFormatType::HtmlType()) {
-    return ui::kMimeTypeHtml;
-  } else if (clipboard_format == ui::ClipboardFormatType::SvgType()) {
-    return ui::kMimeTypeSvg;
-  } else if (clipboard_format == ui::ClipboardFormatType::RtfType()) {
-    return ui::kMimeTypeRtf;
-  } else if (clipboard_format == ui::ClipboardFormatType::PngType()) {
-    return ui::kMimeTypePng;
-  } else if (clipboard_format == ui::ClipboardFormatType::FilenamesType()) {
-    return ui::kMimeTypeUriList;
-  }
-  return "";
-}
-
 enterprise_connectors::EventResult GetEventResult(
     data_controls::Rule::Level level) {
   switch (level) {
@@ -769,7 +749,7 @@ void ReportingEventRouter::ReportCopyOrPaste(
       /*tab_url=*/url,
       /*source=*/source_string,
       /*destination=*/destination_string,
-      /*mime_type=*/GetMimeType(context.format_type()),
+      /*mime_type=*/GetMimeTypeForClipboardFormat(context.format_type()),
       /*trigger=*/trigger,
       /*source_active_user_email=*/context.source_active_user(),
       /*content_area_account_email=*/content_area_account_email,

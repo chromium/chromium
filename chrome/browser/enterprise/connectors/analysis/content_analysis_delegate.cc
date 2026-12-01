@@ -1069,9 +1069,9 @@ void ContentAnalysisDelegate::PrepareTextRequest() {
     text_request_handler_ = ClipboardRequestHandler::Create(
         this, GetBinaryUploadService(),
         ReportingEventRouterFactory::GetForBrowserContext(profile_), url_,
-        ClipboardRequestHandler::Type::kText, access_point_,
-        data_.clipboard_source, data_.source_content_area_email,
-        GetContentTransferMethod(), std::move(full_text),
+        data_.GetTextFormatType(), access_point_, data_.clipboard_source,
+        data_.source_content_area_email, GetContentTransferMethod(),
+        std::move(full_text),
         base::BindOnce(&ContentAnalysisDelegate::TextRequestCallback,
                        weak_ptr_factory_.GetWeakPtr()),
         base::BindRepeating(&GetBrowserPolicyConnector));
@@ -1123,9 +1123,9 @@ void ContentAnalysisDelegate::PrepareImageRequest() {
     image_request_handler_ = ClipboardRequestHandler::Create(
         this, GetBinaryUploadService(),
         ReportingEventRouterFactory::GetForBrowserContext(profile_), url_,
-        ClipboardRequestHandler::Type::kImage, access_point_,
-        data_.clipboard_source, data_.source_content_area_email,
-        GetContentTransferMethod(), data_.image->data,
+        data_.image->format_type, access_point_, data_.clipboard_source,
+        data_.source_content_area_email, GetContentTransferMethod(),
+        data_.image->data,
         base::BindOnce(&ContentAnalysisDelegate::ImageRequestCallback,
                        weak_ptr_factory_.GetWeakPtr()),
         base::BindRepeating(&GetBrowserPolicyConnector));

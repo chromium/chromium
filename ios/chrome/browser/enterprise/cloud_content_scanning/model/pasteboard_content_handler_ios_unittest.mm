@@ -42,7 +42,7 @@ class FakeClipboardRequestHandler : public ClipboardRequestHandler {
       BinaryUploadService* upload_service,
       ReportingEventRouter* router,
       GURL url,
-      Type type,
+      ui::ClipboardFormatType format_type,
       DeepScanAccessPoint access_point,
       ContentMetaData::CopiedTextSource clipboard_source,
       std::string source_content_area_email,
@@ -55,7 +55,7 @@ class FakeClipboardRequestHandler : public ClipboardRequestHandler {
                                 upload_service,
                                 router,
                                 std::move(url),
-                                type,
+                                std::move(format_type),
                                 access_point,
                                 std::move(clipboard_source),
                                 std::move(source_content_area_email),
@@ -118,7 +118,7 @@ class PasteboardContentHandlerIOSTest : public PlatformTest {
       BinaryUploadService* upload_service,
       ReportingEventRouter* router,
       GURL url,
-      ClipboardRequestHandler::Type type,
+      ui::ClipboardFormatType format_type,
       DeepScanAccessPoint access_point,
       ContentMetaData::CopiedTextSource clipboard_source,
       std::string source_content_area_email,
@@ -126,17 +126,17 @@ class PasteboardContentHandlerIOSTest : public PlatformTest {
       std::string data,
       ClipboardRequestHandler::CompletionCallback callback,
       BinaryUploadRequest::BrowserPolicyConnectorGetter policy_getter) {
+    bool is_text = format_type != ui::ClipboardFormatType::PngType() &&
+                   format_type != ui::ClipboardFormatType::BitmapType();
     auto handler = std::make_unique<FakeClipboardRequestHandler>(
-        content_analysis_info, upload_service, router, std::move(url), type,
-        access_point, std::move(clipboard_source),
+        content_analysis_info, upload_service, router, std::move(url),
+        std::move(format_type), access_point, std::move(clipboard_source),
         std::move(source_content_area_email),
         std::move(content_transfer_method), std::move(data),
         std::move(callback), std::move(policy_getter),
-        std::move(type == ClipboardRequestHandler::Type::kText
-                      ? text_result_
-                      : image_result_));
+        std::move(is_text ? text_result_ : image_result_));
 
-    if (type == ClipboardRequestHandler::Type::kText) {
+    if (is_text) {
       text_request_handler_ = handler.get();
     } else {
       image_request_handler_ = handler.get();

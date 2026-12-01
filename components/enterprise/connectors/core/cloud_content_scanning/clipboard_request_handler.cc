@@ -29,7 +29,7 @@ std::unique_ptr<ClipboardRequestHandler> ClipboardRequestHandler::Create(
     BinaryUploadService* upload_service,
     ReportingEventRouter* router,
     GURL url,
-    Type type,
+    ui::ClipboardFormatType format_type,
     DeepScanAccessPoint access_point,
     ContentMetaData::CopiedTextSource clipboard_source,
     std::string source_content_area_email,
@@ -39,15 +39,15 @@ std::unique_ptr<ClipboardRequestHandler> ClipboardRequestHandler::Create(
     BinaryUploadRequest::BrowserPolicyConnectorGetter policy_getter) {
   if (!TestFactoryStorage()->is_null()) {
     return TestFactoryStorage()->Run(
-        content_analysis_info, upload_service, router, std::move(url), type,
-        access_point, std::move(clipboard_source),
+        content_analysis_info, upload_service, router, std::move(url),
+        std::move(format_type), access_point, std::move(clipboard_source),
         std::move(source_content_area_email),
         std::move(content_transfer_method), std::move(data),
         std::move(callback), std::move(policy_getter));
   }
   return base::WrapUnique(new ClipboardRequestHandler(
-      content_analysis_info, upload_service, router, std::move(url), type,
-      access_point, std::move(clipboard_source),
+      content_analysis_info, upload_service, router, std::move(url),
+      std::move(format_type), access_point, std::move(clipboard_source),
       std::move(source_content_area_email), std::move(content_transfer_method),
       std::move(data), std::move(callback), std::move(policy_getter)));
 }
@@ -69,7 +69,7 @@ ClipboardRequestHandler::ClipboardRequestHandler(
     BinaryUploadService* upload_service,
     ReportingEventRouter* router,
     GURL url,
-    Type type,
+    ui::ClipboardFormatType format_type,
     DeepScanAccessPoint access_point,
     ContentMetaData::CopiedTextSource clipboard_source,
     std::string source_content_area_email,
@@ -81,7 +81,7 @@ ClipboardRequestHandler::ClipboardRequestHandler(
                          upload_service,
                          std::move(url),
                          access_point),
-      type_(type),
+      format_type_(std::move(format_type)),
       data_(std::move(data)),
       content_size_(data_.size()),
       clipboard_source_(std::move(clipboard_source)),
@@ -97,11 +97,15 @@ void ClipboardRequestHandler::ReportWarningBypass(
       reporting_event_router_, content_analysis_info(),
       /*source*/
       ReportingEventRouter::GetClipboardSourceString(clipboard_source_),
-      /*destination*/ url().spec(),
-      type_ == Type::kText ? "Text data" : "Image data",
-      /*download_digest_sha256*/ "", type_ == Type::kText ? "text/plain" : "",
-      data_transfer_trigger(), content_transfer_method_, content_size_,
-      response_, user_justification);
+      /*destination*/ url().spec(), IsImage() ? "Image data" : "Text data",
+      /*download_digest_sha256*/ "",
+      GetMimeTypeForClipboardFormat(format_type_), data_transfer_trigger(),
+      content_transfer_method_, content_size_, response_, user_justification);
+}
+
+bool ClipboardRequestHandler::IsImage() const {
+  return format_type_ == ui::ClipboardFormatType::PngType() ||
+         format_type_ == ui::ClipboardFormatType::BitmapType();
 }
 
 DataTransferEventTrigger ClipboardRequestHandler::data_transfer_trigger()
@@ -135,10 +139,15 @@ bool ClipboardRequestHandler::UploadDataImpl() {
   } else {
     request->set_analysis_connector(BULK_DATA_ENTRY);
   }
-  if (type_ == Type::kImage) {
-    request->set_image_paste(true);
+  // Explicitly set the content type so the server doesn't need to infer it from
+  // the uploaded bytes.
+  std::string content_type = GetMimeTypeForClipboardFormat(format_type_);
+  if (!content_type.empty()) {
+    request->set_content_type(content_type);
   }
-  if (type_ == Type::kText) {
+  if (IsImage()) {
+    request->set_image_paste(true);
+  } else {
     request->set_destination(url().spec());
     std::string source_string =
         ReportingEventRouter::GetClipboardSourceString(clipboard_source_);
@@ -176,8 +185,7 @@ void ClipboardRequestHandler::OnContentAnalysisResponse(
 
   auto request_handler_result = CalculateRequestHandlerResult(
       content_analysis_info()->settings(), result, response_);
-  DVLOG(1) << __func__
-           << (type_ == Type::kText ? ": text result=" : ": image result=")
+  DVLOG(1) << __func__ << (IsImage() ? ": image result=" : ": text result=")
            << request_handler_result.complies;
 
   bool should_warn = request_handler_result.final_result ==
@@ -187,11 +195,11 @@ void ClipboardRequestHandler::OnContentAnalysisResponse(
       reporting_event_router_, content_analysis_info(),
       /*source*/
       ReportingEventRouter::GetClipboardSourceString(clipboard_source_),
-      /*destination*/ url().spec(),
-      type_ == Type::kText ? "Text data" : "Image data",
-      /*download_digest_sha256*/ "", type_ == Type::kText ? "text/plain" : "",
-      data_transfer_trigger(), content_transfer_method_,
-      source_content_area_email_, content_size_, result, response_,
+      /*destination*/ url().spec(), IsImage() ? "Image data" : "Text data",
+      /*download_digest_sha256*/ "",
+      GetMimeTypeForClipboardFormat(format_type_), data_transfer_trigger(),
+      content_transfer_method_, source_content_area_email_, content_size_,
+      result, response_,
       CalculateEventResult(content_analysis_info()->settings(),
                            request_handler_result.complies, should_warn,
                            result));

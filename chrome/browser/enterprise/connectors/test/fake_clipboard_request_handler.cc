@@ -17,7 +17,7 @@ std::unique_ptr<ClipboardRequestHandler> FakeClipboardRequestHandler::Create(
     BinaryUploadService* upload_service,
     ReportingEventRouter* router,
     GURL url,
-    Type type,
+    ui::ClipboardFormatType format_type,
     DeepScanAccessPoint access_point,
     ContentMetaData::CopiedTextSource clipboard_source,
     std::string source_content_area_email,
@@ -26,8 +26,8 @@ std::unique_ptr<ClipboardRequestHandler> FakeClipboardRequestHandler::Create(
     CompletionCallback callback,
     BinaryUploadRequest::BrowserPolicyConnectorGetter policy_getter) {
   auto handler = base::WrapUnique(new FakeClipboardRequestHandler(
-      content_analysis_info, upload_service, router, std::move(url), type,
-      access_point, std::move(clipboard_source),
+      content_analysis_info, upload_service, router, std::move(url),
+      std::move(format_type), access_point, std::move(clipboard_source),
       std::move(source_content_area_email), std::move(content_transfer_method),
       std::move(data), std::move(callback), std::move(policy_getter)));
   handler->delegate_ = delegate;
@@ -36,7 +36,8 @@ std::unique_ptr<ClipboardRequestHandler> FakeClipboardRequestHandler::Create(
 
 void FakeClipboardRequestHandler::UploadForDeepScanning(
     std::unique_ptr<enterprise_connectors::ClipboardAnalysisRequest> request) {
-  delegate_->FakeUploadClipboardDataForDeepScanning(type_, std::move(request));
+  delegate_->FakeUploadClipboardDataForDeepScanning(format_type_,
+                                                    std::move(request));
 }
 
 }  // namespace enterprise_connectors::test

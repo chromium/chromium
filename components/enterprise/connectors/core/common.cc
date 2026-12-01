@@ -15,6 +15,8 @@
 #include "components/enterprise/connectors/core/connectors_prefs.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "ui/base/clipboard/clipboard_constants.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
 #include "ui/gfx/range/range.h"
 
 namespace enterprise_connectors {
@@ -478,6 +480,26 @@ std::string GetFailedUploadDurationUmaMetricName(
   return metric_name
              ? base::StrCat({*metric_name, "UploadFailure.Duration"})
              : base::StrCat({kUnknownUmaMetricName, "UploadFailure.Duration"});
+}
+
+std::string GetMimeTypeForClipboardFormat(
+    const ui::ClipboardFormatType& clipboard_format) {
+  if (clipboard_format == ui::ClipboardFormatType::PlainTextType()) {
+    return ui::kMimeTypePlainText;
+  } else if (clipboard_format == ui::ClipboardFormatType::HtmlType()) {
+    return ui::kMimeTypeHtml;
+  } else if (clipboard_format == ui::ClipboardFormatType::SvgType()) {
+    return ui::kMimeTypeSvg;
+  } else if (clipboard_format == ui::ClipboardFormatType::RtfType()) {
+    return ui::kMimeTypeRtf;
+  } else if (clipboard_format == ui::ClipboardFormatType::PngType()) {
+    return ui::kMimeTypePng;
+  } else if (clipboard_format == ui::ClipboardFormatType::FilenamesType()) {
+    return ui::kMimeTypeUriList;
+  } else if (clipboard_format == ui::ClipboardFormatType::BitmapType()) {
+    return "image/bmp";
+  }
+  return "";
 }
 
 // LINT.IfChange(EnterpriseConnector)

@@ -9,6 +9,7 @@
 #include "components/enterprise/connectors/core/cloud_content_scanning/clipboard_analysis_request.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/common.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/request_handler_base.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
 
 namespace enterprise_connectors {
 
@@ -23,14 +24,14 @@ class ClipboardRequestHandler : public RequestHandlerBase {
  public:
   using CompletionCallback = base::OnceCallback<void(RequestHandlerResult)>;
 
-  enum class Type { kText, kImage };
-
+  // `format_type` is the clipboard format of `data`. PNG and bitmap data is
+  // scanned as an image, and every other format is scanned as text.
   static std::unique_ptr<ClipboardRequestHandler> Create(
       ContentAnalysisInfoBase* content_analysis_info,
       BinaryUploadService* upload_service,
       ReportingEventRouter* router,
       GURL url,
-      Type type,
+      ui::ClipboardFormatType format_type,
       DeepScanAccessPoint access_point,
       ContentMetaData::CopiedTextSource clipboard_source,
       std::string source_content_area_email,
@@ -65,7 +66,7 @@ class ClipboardRequestHandler : public RequestHandlerBase {
       BinaryUploadService* upload_service,
       ReportingEventRouter* router,
       GURL url,
-      Type type,
+      ui::ClipboardFormatType format_type,
       DeepScanAccessPoint access_point,
       ContentMetaData::CopiedTextSource clipboard_source,
       std::string source_content_area_email,
@@ -75,11 +76,14 @@ class ClipboardRequestHandler : public RequestHandlerBase {
       BinaryUploadRequest::BrowserPolicyConnectorGetter policy_getter);
 
   // Protected instead of private for test sub-classes.
-  Type type_;
+  ui::ClipboardFormatType format_type_;
 
  private:
   // RequestHandlerBase:
   bool UploadDataImpl() override;
+
+  // Returns true if the data to scan is an image.
+  bool IsImage() const;
 
   // The bytes of the text or image to scan. This will be moved for scanning, so
   // don't assumed this is still valid data for code that runs afterwards

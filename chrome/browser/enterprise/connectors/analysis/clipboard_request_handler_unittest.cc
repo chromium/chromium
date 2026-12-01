@@ -165,7 +165,7 @@ TEST_F(ClipboardRequestHandlerTest, Text) {
   auto handler = ClipboardRequestHandler::Create(
       &info, &binary_upload_service_,
       ReportingEventRouterFactory::GetForBrowserContext(profile_.get()),
-      GURL(kUrl), ClipboardRequestHandler::Type::kText,
+      GURL(kUrl), ui::ClipboardFormatType::PlainTextType(),
       DeepScanAccessPoint::PASTE, GetSource(), kSourceEmail,
       kContentTransferMethodFilePaste, CreateTestData(kMaxSize),
       base::BindOnce([](RequestHandlerResult result) {
@@ -261,7 +261,7 @@ TEST_F(ClipboardRequestHandlerTest, CopyText) {
   auto handler = ClipboardRequestHandler::Create(
       &info, &binary_upload_service_,
       ReportingEventRouterFactory::GetForBrowserContext(profile_.get()),
-      GURL(kUrl), ClipboardRequestHandler::Type::kText,
+      GURL(kUrl), ui::ClipboardFormatType::PlainTextType(),
       DeepScanAccessPoint::COPY, GetSource(), kSourceEmail,
       kContentTransferMethodClipboardCopy, CreateTestData(kMaxSize),
       base::BindOnce([](RequestHandlerResult result) {
@@ -356,7 +356,7 @@ TEST_F(ClipboardRequestHandlerTest, Image) {
   auto handler = ClipboardRequestHandler::Create(
       &info, &binary_upload_service_,
       ReportingEventRouterFactory::GetForBrowserContext(profile_.get()),
-      GURL(kUrl), ClipboardRequestHandler::Type::kImage,
+      GURL(kUrl), ui::ClipboardFormatType::PngType(),
       DeepScanAccessPoint::DRAG_AND_DROP, GetSource(), kSourceEmail,
       kContentTransferMethodFilePaste, CreateTestData(kMaxSize),
       base::BindOnce([](RequestHandlerResult result) {
@@ -380,7 +380,7 @@ TEST_F(ClipboardRequestHandlerTest, Image) {
   expected_event.set_source(kSourceUrl);
   expected_event.set_destination(kUrl);
   expected_event.set_file_name("Image data");
-  expected_event.set_content_type("");
+  expected_event.set_content_type("image/png");
   expected_event.set_content_size(kMaxSize);
   expected_event.set_scan_id("");
   expected_event.set_event_result(
@@ -418,7 +418,7 @@ TEST_F(ClipboardRequestHandlerTest, Image) {
   expected_bypass_event.set_source(kSourceUrl);
   expected_bypass_event.set_destination(kUrl);
   expected_bypass_event.set_file_name("Image data");
-  expected_bypass_event.set_content_type("");
+  expected_bypass_event.set_content_type("image/png");
   expected_bypass_event.set_content_size(kMaxSize);
   expected_bypass_event.set_scan_id("");
   expected_bypass_event.set_event_result(
@@ -455,7 +455,7 @@ TEST_F(ClipboardRequestHandlerTest, CancelledByUser) {
   auto handler = ClipboardRequestHandler::Create(
       &info, &binary_upload_service_,
       ReportingEventRouterFactory::GetForBrowserContext(profile_.get()),
-      GURL(kUrl), ClipboardRequestHandler::Type::kText,
+      GURL(kUrl), ui::ClipboardFormatType::PlainTextType(),
       DeepScanAccessPoint::PASTE, GetSource(), kSourceEmail,
       kContentTransferMethodFilePaste, CreateTestData(kMaxSize),
       base::BindOnce([](RequestHandlerResult result) {

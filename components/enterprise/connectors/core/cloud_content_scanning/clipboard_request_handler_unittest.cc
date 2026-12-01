@@ -23,6 +23,7 @@
 #include "components/enterprise/connectors/core/reporting_event_router.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
 
 namespace enterprise_connectors {
 
@@ -41,7 +42,7 @@ class TestClipboardRequestHandler : public ClipboardRequestHandler {
       BinaryUploadService* upload_service,
       ReportingEventRouter* router,
       GURL url,
-      Type type,
+      ui::ClipboardFormatType format_type,
       DeepScanAccessPoint access_point,
       ContentMetaData::CopiedTextSource clipboard_source,
       std::string source_content_area_email,
@@ -53,7 +54,7 @@ class TestClipboardRequestHandler : public ClipboardRequestHandler {
                                 upload_service,
                                 router,
                                 std::move(url),
-                                type,
+                                std::move(format_type),
                                 access_point,
                                 std::move(clipboard_source),
                                 std::move(source_content_area_email),
@@ -92,7 +93,7 @@ TEST_F(ClipboardRequestHandlerTest, TextPasteRequest) {
 
   auto handler = std::make_unique<TestClipboardRequestHandler>(
       &content_analysis_info_, /*upload_service=*/nullptr,
-      /*router=*/nullptr, url, ClipboardRequestHandler::Type::kText,
+      /*router=*/nullptr, url, ui::ClipboardFormatType::PlainTextType(),
       DeepScanAccessPoint::PASTE, clipboard_source,
       /*source_content_area_email=*/kUserEmail,
       /*content_transfer_method=*/"paste",
@@ -116,6 +117,7 @@ TEST_F(ClipboardRequestHandlerTest, TextPasteRequest) {
   EXPECT_FALSE(request->image_paste());
 
   const auto& analysis_request = request->content_analysis_request();
+  EXPECT_EQ(analysis_request.request_data().content_type(), "text/plain");
   EXPECT_EQ(analysis_request.request_data().destination(), url.spec());
   EXPECT_EQ(analysis_request.request_data().source(), kSourceUrl);
   EXPECT_EQ(analysis_request.request_data().copied_text_source().context(),
@@ -149,7 +151,7 @@ TEST_F(ClipboardRequestHandlerTest, ImagePasteRequest) {
 
   auto handler = std::make_unique<TestClipboardRequestHandler>(
       &content_analysis_info_, /*upload_service=*/nullptr,
-      /*router=*/nullptr, url, ClipboardRequestHandler::Type::kImage,
+      /*router=*/nullptr, url, ui::ClipboardFormatType::PngType(),
       DeepScanAccessPoint::PASTE, clipboard_source,
       /*source_content_area_email=*/"",
       /*content_transfer_method=*/"paste",
@@ -173,6 +175,7 @@ TEST_F(ClipboardRequestHandlerTest, ImagePasteRequest) {
   EXPECT_TRUE(request->image_paste());
 
   const auto& analysis_request = request->content_analysis_request();
+  EXPECT_EQ(analysis_request.request_data().content_type(), "image/png");
   // Image paste shouldn't set destination/source on the request (only for text)
   EXPECT_FALSE(analysis_request.request_data().has_destination());
   EXPECT_FALSE(analysis_request.request_data().has_source());
@@ -190,6 +193,98 @@ TEST_F(ClipboardRequestHandlerTest, ImagePasteRequest) {
   EXPECT_EQ(callback_result.final_result, FinalContentAnalysisResult::SUCCESS);
 }
 
+// Tests that a text copy request uses the DATA_COPIED connector and sets an
+// explicit content type.
+TEST_F(ClipboardRequestHandlerTest, TextCopyRequestSetsContentType) {
+  GURL url(kTestUrl);
+  base::test::TestFuture<RequestHandlerResult> future;
+
+  auto handler = std::make_unique<TestClipboardRequestHandler>(
+      &content_analysis_info_, /*upload_service=*/nullptr,
+      /*router=*/nullptr, url, ui::ClipboardFormatType::PlainTextType(),
+      DeepScanAccessPoint::COPY, ContentMetaData::CopiedTextSource(),
+      /*source_content_area_email=*/"",
+      /*content_transfer_method=*/"",
+      /*data=*/"copied text data", future.GetCallback(),
+      base::BindRepeating(
+          []() -> policy::BrowserPolicyConnector* { return nullptr; }));
+
+  EXPECT_CALL(content_analysis_info_, settings())
+      .WillRepeatedly(testing::ReturnRef(settings_));
+  EXPECT_CALL(content_analysis_info_, InitializeRequest(testing::_, testing::_))
+      .Times(1);
+
+  EXPECT_TRUE(handler->UploadData());
+
+  ASSERT_TRUE(handler->analysis_request_);
+  auto* request = handler->analysis_request_.get();
+  EXPECT_EQ(request->analysis_connector(), DATA_COPIED);
+  EXPECT_FALSE(request->image_paste());
+  EXPECT_EQ(request->content_type(), "text/plain");
+}
+
+// Tests that text data in a non-plain-text format is scanned as text and uses
+// the MIME type of its clipboard format.
+TEST_F(ClipboardRequestHandlerTest, HtmlPasteRequestSetsContentType) {
+  GURL url(kTestUrl);
+  base::test::TestFuture<RequestHandlerResult> future;
+
+  auto handler = std::make_unique<TestClipboardRequestHandler>(
+      &content_analysis_info_, /*upload_service=*/nullptr,
+      /*router=*/nullptr, url, ui::ClipboardFormatType::HtmlType(),
+      DeepScanAccessPoint::PASTE, ContentMetaData::CopiedTextSource(),
+      /*source_content_area_email=*/"",
+      /*content_transfer_method=*/"paste",
+      /*data=*/"<b>pasted html</b>", future.GetCallback(),
+      base::BindRepeating(
+          []() -> policy::BrowserPolicyConnector* { return nullptr; }));
+
+  EXPECT_CALL(content_analysis_info_, settings())
+      .WillRepeatedly(testing::ReturnRef(settings_));
+  EXPECT_CALL(content_analysis_info_, InitializeRequest(testing::_, testing::_))
+      .Times(1);
+
+  EXPECT_TRUE(handler->UploadData());
+
+  ASSERT_TRUE(handler->analysis_request_);
+  auto* request = handler->analysis_request_.get();
+  EXPECT_EQ(request->analysis_connector(), BULK_DATA_ENTRY);
+  EXPECT_FALSE(request->image_paste());
+  EXPECT_EQ(request->content_type(), "text/html");
+  EXPECT_EQ(request->content_analysis_request().request_data().destination(),
+            url.spec());
+}
+
+// Tests that no content type is set for a clipboard format without a known MIME
+// type, so the server falls back to its own detection.
+TEST_F(ClipboardRequestHandlerTest, UnknownFormatDoesNotSetContentType) {
+  GURL url(kTestUrl);
+  base::test::TestFuture<RequestHandlerResult> future;
+
+  auto handler = std::make_unique<TestClipboardRequestHandler>(
+      &content_analysis_info_, /*upload_service=*/nullptr,
+      /*router=*/nullptr, url,
+      ui::ClipboardFormatType::DataTransferCustomType(),
+      DeepScanAccessPoint::PASTE, ContentMetaData::CopiedTextSource(),
+      /*source_content_area_email=*/"",
+      /*content_transfer_method=*/"paste",
+      /*data=*/"custom data", future.GetCallback(),
+      base::BindRepeating(
+          []() -> policy::BrowserPolicyConnector* { return nullptr; }));
+
+  EXPECT_CALL(content_analysis_info_, settings())
+      .WillRepeatedly(testing::ReturnRef(settings_));
+  EXPECT_CALL(content_analysis_info_, InitializeRequest(testing::_, testing::_))
+      .Times(1);
+
+  EXPECT_TRUE(handler->UploadData());
+
+  ASSERT_TRUE(handler->analysis_request_);
+  auto* request = handler->analysis_request_.get();
+  EXPECT_FALSE(request->image_paste());
+  EXPECT_TRUE(request->content_type().empty());
+}
+
 // Tests that if the content analysis service returns a verdict with a BLOCK
 // action, the request handler correctly reports a non-compliant FAILURE result
 // to its callback.
@@ -201,7 +296,7 @@ TEST_F(ClipboardRequestHandlerTest, ScanResponseBlock) {
 
   auto handler = std::make_unique<TestClipboardRequestHandler>(
       &content_analysis_info_, /*upload_service=*/nullptr,
-      /*router=*/nullptr, url, ClipboardRequestHandler::Type::kText,
+      /*router=*/nullptr, url, ui::ClipboardFormatType::PlainTextType(),
       DeepScanAccessPoint::PASTE, clipboard_source,
       /*source_content_area_email=*/"",
       /*content_transfer_method=*/"paste",
@@ -250,7 +345,7 @@ TEST_F(ClipboardRequestHandlerTest, ScanResponseWarning) {
 
   auto handler = std::make_unique<TestClipboardRequestHandler>(
       &content_analysis_info_, /*upload_service=*/nullptr,
-      /*router=*/nullptr, url, ClipboardRequestHandler::Type::kText,
+      /*router=*/nullptr, url, ui::ClipboardFormatType::PlainTextType(),
       DeepScanAccessPoint::PASTE, clipboard_source,
       /*source_content_area_email=*/"",
       /*content_transfer_method=*/"paste",
@@ -296,7 +391,7 @@ TEST_F(ClipboardRequestHandlerTest, ReportWarningBypass) {
 
   auto handler = std::make_unique<TestClipboardRequestHandler>(
       &content_analysis_info_, /*upload_service=*/nullptr,
-      /*router=*/nullptr, url, ClipboardRequestHandler::Type::kText,
+      /*router=*/nullptr, url, ui::ClipboardFormatType::PlainTextType(),
       DeepScanAccessPoint::PASTE, clipboard_source,
       /*source_content_area_email=*/"",
       /*content_transfer_method=*/"paste",

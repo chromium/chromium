@@ -16,6 +16,7 @@
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_request.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/clipboard_request_handler.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/common.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
 
 namespace content {
 class WebContents;
@@ -98,7 +99,7 @@ class FakeContentAnalysisDelegate : public ContentAnalysisDelegate {
                                     const base::FilePath& path);
 
   virtual void FakeUploadClipboardDataForDeepScanning(
-      ClipboardRequestHandler::Type type,
+      ui::ClipboardFormatType format_type,
       std::unique_ptr<BinaryUploadRequest> request);
 
  protected:

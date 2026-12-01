@@ -37,6 +37,10 @@ namespace signin {
 class IdentityManager;
 }
 
+namespace ui {
+class ClipboardFormatType;
+}  // namespace ui
+
 namespace enterprise_connectors {
 
 // Alias to reduce verbosity when using TriggeredRule::Actions.
@@ -375,6 +379,11 @@ std::string GetSuccessfulUploadDurationUmaMetricName(
 // Returns the UMA metrics for tracking the failed-to-upload event duration.
 std::string GetFailedUploadDurationUmaMetricName(
     EnterpriseReportingEventType event_type);
+
+// Returns the MIME type corresponding to `clipboard_format`, or an empty string
+// if the format has no known MIME type equivalent.
+std::string GetMimeTypeForClipboardFormat(
+    const ui::ClipboardFormatType& clipboard_format);
 
 // Access points used to record UMA metrics and specify which code location is
 // initiating a deep scan. Any new caller of

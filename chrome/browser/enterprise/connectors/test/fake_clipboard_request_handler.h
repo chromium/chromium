@@ -20,7 +20,7 @@ class FakeClipboardRequestHandler : public ClipboardRequestHandler {
       BinaryUploadService* upload_service,
       ReportingEventRouter* router,
       GURL url,
-      Type type,
+      ui::ClipboardFormatType format_type,
       DeepScanAccessPoint access_point,
       ContentMetaData::CopiedTextSource clipboard_source,
       std::string source_content_area_email,

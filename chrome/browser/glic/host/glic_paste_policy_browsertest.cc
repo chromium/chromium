@@ -75,6 +75,7 @@
 #include "chrome/browser/enterprise/connectors/test/fake_content_analysis_delegate.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/clipboard_request_handler.h"
 #include "components/enterprise/connectors/core/features.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
 #endif
 
 namespace glic {
@@ -154,25 +155,26 @@ class ControllableClipboardAnalysisDelegate
   }
 
   void FakeUploadClipboardDataForDeepScanning(
-      enterprise_connectors::ClipboardRequestHandler::Type type,
+      ui::ClipboardFormatType format_type,
       std::unique_ptr<enterprise_connectors::BinaryUploadRequest> request)
       override {
     if (!controller_) {
       FakeContentAnalysisDelegate::FakeUploadClipboardDataForDeepScanning(
-          type, std::move(request));
+          std::move(format_type), std::move(request));
       return;
     }
     controller_->HoldScan(
         base::BindOnce(&ControllableClipboardAnalysisDelegate::ResumeUpload,
-                       weak_factory_.GetWeakPtr(), type, std::move(request)));
+                       weak_factory_.GetWeakPtr(), std::move(format_type),
+                       std::move(request)));
   }
 
  private:
   void ResumeUpload(
-      enterprise_connectors::ClipboardRequestHandler::Type type,
+      ui::ClipboardFormatType format_type,
       std::unique_ptr<enterprise_connectors::BinaryUploadRequest> request) {
     FakeContentAnalysisDelegate::FakeUploadClipboardDataForDeepScanning(
-        type, std::move(request));
+        std::move(format_type), std::move(request));
   }
 
   raw_ptr<PendingClipboardScanController> controller_;

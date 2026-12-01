@@ -332,7 +332,7 @@ void FakeContentAnalysisDelegate::FakeUploadPageForDeepScanning(
 }
 
 void FakeContentAnalysisDelegate::FakeUploadClipboardDataForDeepScanning(
-    ClipboardRequestHandler::Type type,
+    ui::ClipboardFormatType format_type,
     std::unique_ptr<BinaryUploadRequest> request) {
   if (GetDataForTesting()
           .settings.cloud_or_local_settings.is_cloud_analysis()) {
@@ -355,7 +355,8 @@ void FakeContentAnalysisDelegate::FakeUploadClipboardDataForDeepScanning(
       base::BindOnce(&FakeContentAnalysisDelegate::Response,
                      weakptr_factory_.GetWeakPtr(), data.contents,
                      base::FilePath(), std::move(request), std::nullopt,
-                     type == ClipboardRequestHandler::Type::kImage),
+                     format_type == ui::ClipboardFormatType::PngType() ||
+                         format_type == ui::ClipboardFormatType::BitmapType()),
       response_delay);
 }
 
