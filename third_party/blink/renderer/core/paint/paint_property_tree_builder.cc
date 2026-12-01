@@ -3645,7 +3645,6 @@ void FragmentPaintPropertyTreeBuilder::UpdateScrollAndScrollTranslation() {
     if (NeedsScrollAndScrollTranslation(
             object_, full_context_.direct_compositing_reasons)) {
       UpdateScrollNode();
-      UpdateOverflowControlEffects();
       UpdateScrollTranslation();
       if (object_.IsOverscrollAreaParent()) {
         // The overscroll areas of a document's body element reparent the
@@ -3713,9 +3712,6 @@ void FragmentPaintPropertyTreeBuilder::UpdateScrollAndScrollTranslation() {
             *To<LayoutBox>(object_).GetScrollableArea());
       }
       OnClearScroll(properties_->ClearScroll());
-      OnClearEffect(properties_->ClearVerticalScrollbarEffect());
-      OnClearEffect(properties_->ClearHorizontalScrollbarEffect());
-      OnClearEffect(properties_->ClearScrollCornerEffect());
       OnClearTransform(properties_->ClearScrollTranslation());
     }
   }
@@ -3818,14 +3814,26 @@ void FragmentPaintPropertyTreeBuilder::UpdateScrollNode() {
 }
 
 void FragmentPaintPropertyTreeBuilder::UpdateOverflowControlEffects() {
-  DCHECK(NeedsPaintPropertyUpdate());
-  DCHECK(NeedsScrollAndScrollTranslation(
-      object_, full_context_.direct_compositing_reasons));
+  DCHECK(properties_);
+
+  if (!NeedsPaintPropertyUpdate()) {
+    return;
+  }
+
+  auto* scrollable_area = object_.IsScrollContainer()
+                              ? To<LayoutBox>(object_).GetScrollableArea()
+                              : nullptr;
+  if (!scrollable_area) {
+    OnClearEffect(properties_->ClearVerticalScrollbarEffect());
+    OnClearEffect(properties_->ClearHorizontalScrollbarEffect());
+    OnClearEffect(properties_->ClearScrollCornerEffect());
+    return;
+  }
 
   // While in a view transition, page content is painted into a "snapshot"
   // surface by creating a new effect node to force a separate surface.
   // e.g.:
-  //    #Root
+  //    #Root (or ViewTransitionScopeRootEffect for local subframes)
   //      +--ViewTransitionEffect
   //         +--PageContentEffect
   //            +--...
@@ -3835,41 +3843,33 @@ void FragmentPaintPropertyTreeBuilder::UpdateOverflowControlEffects() {
   //    ...
   //    FrameBackground (effect: ViewTransitionEffect),
   //    PageContent (effect: PageContentEffect),
-  //    FrameScrollbar (effect ViewTransitionEffect),
+  //    FrameScrollbar (effect: ViewTransitionEffect),
   //    ...
   // ]
   // The non-contiguous node causes the creation of two compositor effect
   // nodes from this one paint effect node which isn't supported by view
-  // transitions. Create a separate effect node, a child of the root, for
-  // any frame scrollbars so that:
+  // transitions. Create a separate effect node, as a sibling of
+  // ViewTransitionEffect, for any frame scrollbars so that:
   // 1) they don't cause multiple compositor effect nodes for a view
   //    transition
-  // 2) scrollbars aren't captured in the root snapshot.
-  bool transition_forces_scrollbar_effect_nodes =
-      object_.IsLayoutView() &&
-      ViewTransitionUtils::GetTransition(object_.GetDocument());
-
-  // Overflow controls are not clipped by InnerBorderRadiusClip or
-  // OverflowClip, so the output clip should skip them.
-  const auto* output_clip = context_.current.clip;
-  if (const auto* clip_to_skip = properties_->InnerBorderRadiusClip()
-                                     ? properties_->InnerBorderRadiusClip()
-                                     : properties_->OverflowClip()) {
-    output_clip = clip_to_skip->Parent();
+  // 2) scrollbars aren't captured in the root snapshot
+  // 3) in a local subframe, scrollbars remain under
+  //    ViewTransitionScopeRootEffect and any embedder ancestor effects.
+  const EffectPaintPropertyNodeOrAlias* transition_scrollbar_parent = nullptr;
+  if (object_.IsLayoutView() && properties_->ViewTransitionEffect()) {
+    transition_scrollbar_parent = properties_->ViewTransitionEffect()->Parent();
+    DCHECK(transition_scrollbar_parent);
   }
 
-  auto* scrollable_area = To<LayoutBox>(object_).GetScrollableArea();
   auto setup_scrollbar_effect_node = [this, scrollable_area,
-                                      transition_forces_scrollbar_effect_nodes,
-                                      output_clip](
+                                      transition_scrollbar_parent](
                                          ScrollbarOrientation orientation) {
     Scrollbar* scrollbar = scrollable_area->GetScrollbar(orientation);
 
     bool scrollbar_is_overlay = scrollbar && scrollbar->IsOverlayScrollbar();
 
     bool needs_effect_node =
-        scrollbar &&
-        (transition_forces_scrollbar_effect_nodes || scrollbar_is_overlay);
+        scrollbar && (transition_scrollbar_parent || scrollbar_is_overlay);
 
     if (needs_effect_node) {
       EffectPaintPropertyNode::State effect_state;
@@ -3877,7 +3877,7 @@ void FragmentPaintPropertyTreeBuilder::UpdateOverflowControlEffects() {
       effect_state.is_in_drawable_canvas_subtree =
           context_.is_in_drawable_canvas_subtree;
       effect_state.local_transform_space = context_.current.transform;
-      effect_state.output_clip = output_clip;
+      effect_state.output_clip = context_.current.clip;
       effect_state.compositor_element_id =
           scrollable_area->GetScrollbarElementId(orientation);
 
@@ -3887,9 +3887,8 @@ void FragmentPaintPropertyTreeBuilder::UpdateOverflowControlEffects() {
       }
 
       const EffectPaintPropertyNodeOrAlias* parent =
-          transition_forces_scrollbar_effect_nodes
-              ? &EffectPaintPropertyNode::Root()
-              : context_.current_effect;
+          transition_scrollbar_parent ? transition_scrollbar_parent
+                                      : context_.current_effect;
 
       PaintPropertyChangeType change_type =
           orientation == ScrollbarOrientation::kHorizontalScrollbar
@@ -3916,7 +3915,7 @@ void FragmentPaintPropertyTreeBuilder::UpdateOverflowControlEffects() {
   DCHECK(!has_scroll_corner ||
          !scrollable_area->HorizontalScrollbar()->IsOverlayScrollbar());
 
-  if (transition_forces_scrollbar_effect_nodes && has_scroll_corner) {
+  if (transition_scrollbar_parent && has_scroll_corner) {
     // The scroll corner needs to paint with the scrollbars during a
     // transition, for the same reason as explained above. Scroll corners
     // are only painted for non-overlay scrollbars.
@@ -3925,11 +3924,11 @@ void FragmentPaintPropertyTreeBuilder::UpdateOverflowControlEffects() {
     effect_state.is_in_drawable_canvas_subtree =
         context_.is_in_drawable_canvas_subtree;
     effect_state.local_transform_space = context_.current.transform;
-    effect_state.output_clip = output_clip;
+    effect_state.output_clip = context_.current.clip;
     effect_state.compositor_element_id =
         scrollable_area->GetScrollCornerElementId();
     OnUpdateEffect(properties_->UpdateScrollCornerEffect(
-        EffectPaintPropertyNode::Root(), std::move(effect_state)));
+        *transition_scrollbar_parent, std::move(effect_state)));
   } else {
     OnClearEffect(properties_->ClearScrollCornerEffect());
   }
@@ -4520,6 +4519,7 @@ void FragmentPaintPropertyTreeBuilder::UpdateForSelf() {
     UpdateFilter();
     UpdateOverflowControlsClip();
     UpdateLineClampFloatClip();
+    UpdateOverflowControlEffects();
     UpdateBackgroundClip();
 
     if (old_reference_filter_nodes != GetReferenceFilterNodes(properties_)) {
