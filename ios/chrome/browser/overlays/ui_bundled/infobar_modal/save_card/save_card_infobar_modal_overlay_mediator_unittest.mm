@@ -205,6 +205,43 @@ TEST_F(SaveCardInfobarModalOverlayMediatorTest, SetUpConsumer) {
   EXPECT_NSEQ(@"Test message", consumer.legalMessages[0].messageText);
 }
 
+// Tests that saving or dismissing the modal after the infobar or request is
+// destroyed does not crash.
+TEST_F(SaveCardInfobarModalOverlayMediatorTest, ActionsAfterInfobarDestroyed) {
+  delegate_ = nullptr;
+  infobar_.reset();
+
+  SaveCard();
+
+  OCMExpect([mediator_delegate_ stopOverlayForMediator:mediator_]);
+  [mediator_ dismissInfobarModal:nil];
+
+  OCMExpect([mediator_delegate_ stopOverlayForMediator:mediator_]);
+  [mediator_ dismissModalAndOpenURL:GURL("https://example.com")];
+
+  request_.reset();
+
+  SaveCard();
+
+  OCMExpect([mediator_delegate_ stopOverlayForMediator:mediator_]);
+  [mediator_ dismissInfobarModal:nil];
+
+  OCMExpect([mediator_delegate_ stopOverlayForMediator:mediator_]);
+  [mediator_ dismissModalAndOpenURL:GURL("https://example.com")];
+}
+
+// Tests that initializing the mediator after the infobar is destroyed does not
+// crash.
+TEST_F(SaveCardInfobarModalOverlayMediatorTest, InitAfterInfobarDestroyed) {
+  delegate_ = nullptr;
+  infobar_.reset();
+
+  SaveCardInfobarModalOverlayMediator* mediator =
+      [[SaveCardInfobarModalOverlayMediator alloc]
+          initWithRequest:request_.get()];
+  EXPECT_TRUE(mediator);
+}
+
 // Tests that calling dismissModalAndOpenURL: sends the passed URL to the
 // mediator's save_card_delegate.
 TEST_F(SaveCardInfobarModalOverlayMediatorTest, LoadURL) {

@@ -9,7 +9,9 @@
 DefaultInfobarOverlayRequestConfig::DefaultInfobarOverlayRequestConfig(
     InfoBarIOS* infobar,
     InfobarOverlayType overlay_type)
-    : weak_infobar_(infobar->GetWeakPtr()), overlay_type_(overlay_type) {
+    : weak_infobar_(infobar->GetWeakPtr()),
+      infobar_type_(infobar->infobar_type()),
+      overlay_type_(overlay_type) {
   DCHECK(weak_infobar_.get());
 }
 

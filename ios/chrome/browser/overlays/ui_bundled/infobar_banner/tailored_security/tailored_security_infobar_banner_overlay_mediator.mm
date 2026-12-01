@@ -44,8 +44,12 @@ Symbol GetBrandedGoogleShieldSymbol() {
              : nullptr;
 }
 
-// Returns the delegate attached to the config.
+// Returns the delegate attached to the config, or `nullptr` if there is no
+// config or the infobar has been destroyed.
 - (safe_browsing::TailoredSecurityServiceInfobarDelegate*)tailoredDelegate {
+  if (!self.config) {
+    return nullptr;
+  }
   return static_cast<safe_browsing::TailoredSecurityServiceInfobarDelegate*>(
       self.config->delegate());
 }
@@ -60,7 +64,15 @@ Symbol GetBrandedGoogleShieldSymbol() {
 
 - (void)bannerInfobarButtonWasPressed:(UIButton*)sender {
   InfoBarIOS* infobar = GetOverlayRequestInfobar(self.request);
-  infobar->set_accepted(self.tailoredDelegate->Accept());
+  if (!infobar) {
+    return;
+  }
+  safe_browsing::TailoredSecurityServiceInfobarDelegate* delegate =
+      self.tailoredDelegate;
+  if (!delegate) {
+    return;
+  }
+  infobar->set_accepted(delegate->Accept());
 
   [self dismissOverlay];
 }

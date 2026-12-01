@@ -38,8 +38,12 @@
   return nullptr;
 }
 
-// Returns the delegate attached to the config.
+// Returns the delegate attached to the config, or `nullptr` if there is no
+// config or the infobar has been destroyed.
 - (autofill::AutofillSaveCardInfoBarDelegateIOS*)saveCardDelegate {
+  if (!self.config) {
+    return nullptr;
+  }
   return static_cast<autofill::AutofillSaveCardInfoBarDelegateIOS*>(
       self.config->delegate());
 }
@@ -55,6 +59,9 @@
 - (void)bannerInfobarButtonWasPressed:(UIButton*)sender {
   autofill::AutofillSaveCardInfoBarDelegateIOS* delegate =
       self.saveCardDelegate;
+  if (!delegate) {
+    return;
+  }
 
   _bannerButtonWasPressed = YES;
 

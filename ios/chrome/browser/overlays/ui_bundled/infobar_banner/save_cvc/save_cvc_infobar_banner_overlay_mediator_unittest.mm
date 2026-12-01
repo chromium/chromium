@@ -108,6 +108,20 @@ TEST_F(SaveCVCInfobarBannerOverlayMediatorTest, PresentModal) {
   [mediator_ bannerInfobarButtonWasPressed:nil];
 }
 
+// Tests that tapping the banner button after the infobar or request is
+// destroyed does not crash.
+TEST_F(SaveCVCInfobarBannerOverlayMediatorTest,
+       BannerButtonPressedAfterInfobarDestroyed) {
+  InitInfobar(/*for_upload=*/false);
+
+  delegate_ = nullptr;
+  infobar_.reset();
+  [mediator_ bannerInfobarButtonWasPressed:nil];
+
+  request_.reset();
+  [mediator_ bannerInfobarButtonWasPressed:nil];
+}
+
 class SaveCVCInfobarBannerOverlayMediatorOfferTest
     : public SaveCVCInfobarBannerOverlayMediatorTest,
       public ::testing::WithParamInterface<bool> {

@@ -54,11 +54,13 @@
       autofill::AutofillSaveCardInfoBarDelegateIOS* delegate =
           static_cast<autofill::AutofillSaveCardInfoBarDelegateIOS*>(
               config->delegate());
-      __weak __typeof__(self) weakSelf = self;
-      delegate->SetCreditCardUploadCompletionCallback(
-          base::BindOnce(^(BOOL card_saved) {
-            [weakSelf creditCardUploadCompleted:card_saved];
-          }));
+      if (delegate) {
+        __weak __typeof__(self) weakSelf = self;
+        delegate->SetCreditCardUploadCompletionCallback(
+            base::BindOnce(^(BOOL card_saved) {
+              [weakSelf creditCardUploadCompleted:card_saved];
+            }));
+      }
     }
   }
   return self;
@@ -97,10 +99,13 @@
   if (!delegate) {
     return;
   }
+  InfoBarIOS* infobar = GetOverlayRequestInfobar(self.request);
+  if (!infobar) {
+    return;
+  }
 
   delegate->SetInfobarIsPresenting(YES);
 
-  InfoBarIOS* infobar = GetOverlayRequestInfobar(self.request);
   NSString* cardNumber = [NSString
       stringWithFormat:@"•••• %@", base::SysUTF16ToNSString(
                                        delegate->card_last_four_digits())];
@@ -205,7 +210,13 @@
                            cardCvc:(NSString*)cardCvc {
   autofill::AutofillSaveCardInfoBarDelegateIOS* delegate =
       self.saveCardDelegate;
+  if (!delegate) {
+    return;
+  }
   InfoBarIOS* infobar = GetOverlayRequestInfobar(self.request);
+  if (!infobar) {
+    return;
+  }
 
   delegate->LogSaveCreditCardInfoBarResultMetric(
       autofill::autofill_metrics::SaveCreditCardPromptResultIOS::kAccepted,
@@ -232,11 +243,13 @@
 
 - (void)dismissModalAndOpenURL:(const GURL&)linkURL {
   InfoBarIOS* infobar = GetOverlayRequestInfobar(self.request);
+  autofill::AutofillSaveCardInfoBarDelegateIOS* delegate =
+      self.saveCardDelegate;
 
-  if (infobar && !infobar->accepted()) {
+  if (infobar && !infobar->accepted() && delegate) {
     // Logs that modal is being dismissed without being accepted due to link
     // clicked by the user.
-    self.saveCardDelegate->LogSaveCreditCardInfoBarResultMetric(
+    delegate->LogSaveCreditCardInfoBarResultMetric(
         autofill::autofill_metrics::SaveCreditCardPromptResultIOS::kLinkClicked,
         autofill::autofill_metrics::SaveCreditCardPromptOverlayType::kModal);
   }
@@ -269,12 +282,13 @@
   } else {
     autofill::AutofillSaveCardInfoBarDelegateIOS* delegate =
         self.saveCardDelegate;
-
-    // Logs that modal is being dismissed without being accepted due to cancel
-    // button tapped by the user.
-    delegate->LogSaveCreditCardInfoBarResultMetric(
-        autofill::autofill_metrics::SaveCreditCardPromptResultIOS::kDenied,
-        autofill::autofill_metrics::SaveCreditCardPromptOverlayType::kModal);
+    if (delegate) {
+      // Logs that modal is being dismissed without being accepted due to cancel
+      // button tapped by the user.
+      delegate->LogSaveCreditCardInfoBarResultMetric(
+          autofill::autofill_metrics::SaveCreditCardPromptResultIOS::kDenied,
+          autofill::autofill_metrics::SaveCreditCardPromptOverlayType::kModal);
+    }
   }
 }
 
@@ -286,7 +300,8 @@
       self.saveCardDelegate;
   // Only display legal Messages if the card is being uploaded and there are
   // any.
-  if (delegate->is_for_upload() && !delegate->legal_message_lines().empty()) {
+  if (delegate && delegate->is_for_upload() &&
+      !delegate->legal_message_lines().empty()) {
     return
         [AutofillLegalMessageLine convertFrom:delegate->legal_message_lines()];
   }

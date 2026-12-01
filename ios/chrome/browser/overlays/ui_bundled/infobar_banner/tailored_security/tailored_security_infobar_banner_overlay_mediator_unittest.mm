@@ -109,3 +109,17 @@ TEST_F(TailoredSecurityInfobarBannerOverlayMediatorTest,
   EXPECT_TRUE(TailoredSecurityServiceMessageState::kUnconsentedAndFlowEnabled ==
               delegate_->message_state());
 }
+
+// Tests that tapping the banner button after the infobar or request is
+// destroyed does not crash.
+TEST_F(TailoredSecurityInfobarBannerOverlayMediatorTest,
+       BannerButtonPressedAfterInfobarDestroyed) {
+  InitInfobar(TailoredSecurityServiceMessageState::kConsentedAndFlowEnabled);
+
+  delegate_ = nullptr;
+  infobar_.reset();
+  [mediator_ bannerInfobarButtonWasPressed:nil];
+
+  request_.reset();
+  [mediator_ bannerInfobarButtonWasPressed:nil];
+}

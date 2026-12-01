@@ -73,8 +73,12 @@ enum class VoiceOverOverrideForTesting {
              : nullptr;
 }
 
-// Returns the delegate attached to the config.
+// Returns the delegate attached to the config, or `nullptr` if there is no
+// config or the infobar has been destroyed.
 - (autofill::AutofillSaveCardInfoBarDelegateIOS*)saveCardDelegate {
+  if (!self.config) {
+    return nullptr;
+  }
   return static_cast<autofill::AutofillSaveCardInfoBarDelegateIOS*>(
       self.config->delegate());
 }
@@ -133,6 +137,13 @@ enum class VoiceOverOverrideForTesting {
 - (void)bannerInfobarButtonWasPressed:(UIButton*)sender {
   autofill::AutofillSaveCardInfoBarDelegateIOS* delegate =
       self.saveCardDelegate;
+  if (!delegate) {
+    return;
+  }
+  InfoBarIOS* infobar = GetOverlayRequestInfobar(self.request);
+  if (!infobar) {
+    return;
+  }
 
   _bannerButtonWasPressed = YES;
 
@@ -145,7 +156,6 @@ enum class VoiceOverOverrideForTesting {
   if (delegate->is_for_upload()) {
     [self presentInfobarModalFromBanner];
   } else {
-    InfoBarIOS* infobar = GetOverlayRequestInfobar(self.request);
     infobar->set_accepted(delegate->UpdateAndAccept(
         delegate->cardholder_name(), delegate->expiration_date_month(),
         delegate->expiration_date_year(), delegate->card_cvc()));

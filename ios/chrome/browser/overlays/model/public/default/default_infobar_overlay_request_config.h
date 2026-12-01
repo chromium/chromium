@@ -20,9 +20,7 @@ class DefaultInfobarOverlayRequestConfig
   infobars::InfoBarDelegate* delegate() const;
 
   // Returns the InfobarType of the InfoBar.
-  InfobarType infobar_type() const {
-    return weak_infobar_.get()->infobar_type();
-  }
+  InfobarType infobar_type() const { return infobar_type_; }
 
  private:
   friend class OverlayUserData<DefaultInfobarOverlayRequestConfig>;
@@ -34,6 +32,8 @@ class DefaultInfobarOverlayRequestConfig
 
   // The InfoBar causing this overlay.
   base::WeakPtr<InfoBarIOS> weak_infobar_ = nullptr;
+  // Type of InfoBar.
+  const InfobarType infobar_type_;
   // Type of Overlay.
   const InfobarOverlayType overlay_type_;
 };

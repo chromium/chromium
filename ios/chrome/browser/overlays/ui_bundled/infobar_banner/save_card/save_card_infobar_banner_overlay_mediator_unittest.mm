@@ -110,6 +110,27 @@ class SaveCardInfobarBannerOverlayMediatorTest : public PlatformTest {
   std::unique_ptr<base::test::TaskEnvironment> task_environment_;
 };
 
+// Tests that tapping the banner button or dismissing after the infobar or
+// request is destroyed does not crash, and that `infobar_type()` remains valid.
+TEST_F(SaveCardInfobarBannerOverlayMediatorTest, ActionsAfterInfobarDestroyed) {
+  InitInfobar(/*for_upload=*/false);
+  DefaultInfobarOverlayRequestConfig* config =
+      request_->GetConfig<DefaultInfobarOverlayRequestConfig>();
+  ASSERT_TRUE(config);
+
+  delegate_ = nullptr;
+  infobar_.reset();
+  EXPECT_EQ(InfobarType::kInfobarTypeSaveCard, config->infobar_type());
+  OCMReject([mock_snackbar_commands_handler_ showSnackbarMessage:OCMOCK_ANY]);
+
+  [mediator_ bannerInfobarButtonWasPressed:nil];
+  [mediator_ dismissInfobarBannerForUserInteraction:YES];
+
+  request_.reset();
+  [mediator_ bannerInfobarButtonWasPressed:nil];
+  [mediator_ dismissInfobarBannerForUserInteraction:YES];
+}
+
 TEST_F(SaveCardInfobarBannerOverlayMediatorTest, SetUpConsumer) {
   InitInfobar(/*for_upload=*/false);
 
