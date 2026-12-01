@@ -385,21 +385,17 @@ base::ScopedClosureRunner ToolbarController::CreateScopedPopOut(
 void ToolbarController::ApplyPopOutSpec(views::View* element,
                                         const PopOutState& state) {
   if (state.original_spec.has_value()) {
-    if (base::FeatureList::IsEnabled(features::kToolbarProfileChipResizing)) {
-      // Some elements (e.g. profile chip) use flex rules that allow
-      // snapping/scaling to zero. When popping out, elements should never be
-      // below the minimum size.
-      element->SetProperty(
-          views::kFlexBehaviorKey,
-          views::FlexSpecification(views::LayoutOrientation::kHorizontal,
-                                   views::MinimumFlexSizeRule::kScaleToMinimum,
-                                   views::MaximumFlexSizeRule::kPreferred)
-              .WithOrder(state.original_spec->order())
-              .WithWeight(state.original_spec->weight())
-              .WithAlignment(state.original_spec->alignment()));
-    } else {
-      element->SetProperty(views::kFlexBehaviorKey, *state.original_spec);
-    }
+    // Some elements (e.g. profile chip) use flex rules that allow
+    // snapping/scaling to zero. When popping out, elements should never be
+    // below the minimum size.
+    element->SetProperty(
+        views::kFlexBehaviorKey,
+        views::FlexSpecification(views::LayoutOrientation::kHorizontal,
+                                 views::MinimumFlexSizeRule::kScaleToMinimum,
+                                 views::MaximumFlexSizeRule::kPreferred)
+            .WithOrder(state.original_spec->order())
+            .WithWeight(state.original_spec->weight())
+            .WithAlignment(state.original_spec->alignment()));
   } else {
     element->ClearProperty(views::kFlexBehaviorKey);
   }

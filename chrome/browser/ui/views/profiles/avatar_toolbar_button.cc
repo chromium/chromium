@@ -6,7 +6,6 @@
 
 #include "base/check.h"
 #include "base/check_is_test.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/task/single_thread_task_runner.h"
@@ -18,7 +17,6 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/profiles/avatar_toolbar_button_state_manager.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
@@ -492,9 +490,6 @@ SkColor AvatarToolbarButton::GetForegroundColor(ButtonState state) const {
 bool AvatarToolbarButton::IsLabelPresentAndVisible() const {
   if (!label() || !label()->GetVisible() || label()->GetText().empty()) {
     return false;
-  }
-  if (!base::FeatureList::IsEnabled(features::kToolbarProfileChipResizing)) {
-    return true;
   }
   // If the chip is narrow enough that text doesn't fit, return false. The left
   // padding is wider than the right padding so the label will disappear when

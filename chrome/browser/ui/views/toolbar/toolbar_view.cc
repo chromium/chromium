@@ -1719,8 +1719,7 @@ void ToolbarView::InitLayout() {
                                  views::MaximumFlexSizeRule::kPreferred));
   }
 
-  if (avatar_ &&
-      base::FeatureList::IsEnabled(features::kToolbarProfileChipResizing)) {
+  if (avatar_) {
     // Flex order for the profile avatar button is determined by the
     // `toolbar_controller`.
     avatar_->SetProperty(
