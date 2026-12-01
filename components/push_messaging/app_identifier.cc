@@ -118,11 +118,6 @@ AppIdentifier::AppIdentifier(const std::string& app_id,
       expiration_time_(expiration_time),
       user_visible_only_(user_visible_only) {}
 
-bool AppIdentifier::IsExpired() const {
-  // TODO(crbug.com/444713031): Should DCHECK(!is_null()) as other getters.
-  return (expiration_time_) ? *expiration_time_ < base::Time::Now() : false;
-}
-
 void AppIdentifier::DCheckValid() const {
 #if DCHECK_IS_ON()
   DCHECK_GE(service_worker_registration_id_, 0);

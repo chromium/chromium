@@ -12,10 +12,6 @@ namespace features {
 // Feature flag to disallow creation of push messages with GCM Sender IDs.
 BASE_DECLARE_FEATURE(kPushMessagingDisallowSenderIDs);
 
-// Feature flag to enable push subscription with expiration times specified in
-// /chrome/browser/push_messaging/push_messaging_constants.h
-BASE_DECLARE_FEATURE(kPushSubscriptionWithExpirationTime);
-
 // Feature flag to control use of new /wp/ path based Webpush endpoints.
 BASE_DECLARE_FEATURE(kPushMessagingGcmEndpointWebpushPath);
 

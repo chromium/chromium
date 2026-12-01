@@ -74,12 +74,6 @@ class AppIdentifier final {
     return service_worker_registration_id_;
   }
 
-  void set_expiration_time(const std::optional<base::Time>& expiration_time) {
-    expiration_time_ = expiration_time;
-  }
-
-  bool IsExpired() const;
-
   std::optional<base::Time> expiration_time() const {
     DCHECK(!is_null());
     return expiration_time_;

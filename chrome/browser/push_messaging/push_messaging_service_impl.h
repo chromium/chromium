@@ -107,9 +107,6 @@ class PushMessagingServiceImpl : public content::PushMessagingService,
 
   ~PushMessagingServiceImpl() override;
 
-  // Check and remove subscriptions that are expired when |this| is initialized
-  void RemoveExpiredSubscriptions();
-
   // Gets the permission status for the given |origin|.
   blink::mojom::PermissionStatus GetPermissionStatus(const GURL& origin,
                                                      bool user_visible);
@@ -220,8 +217,6 @@ class PushMessagingServiceImpl : public content::PushMessagingService,
       base::RepeatingClosure callback);
   void SetServiceWorkerDatabaseWipedCallbackForTesting(
       base::RepeatingClosure callback);
-  void SetRemoveExpiredSubscriptionsCallbackForTesting(
-      base::OnceClosure closure);
 
  private:
   friend class PushMessagingBrowserTestBase;
@@ -491,7 +486,6 @@ class PushMessagingServiceImpl : public content::PushMessagingService,
   base::RepeatingClosure content_setting_changed_callback_for_testing_;
   base::RepeatingClosure service_worker_unregistered_callback_for_testing_;
   base::RepeatingClosure service_worker_database_wiped_callback_for_testing_;
-  base::OnceClosure remove_expired_subscriptions_callback_for_testing_;
   base::OnceClosure invalidation_callback_for_testing_;
 
   PushMessagingNotificationManager notification_manager_;

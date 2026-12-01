@@ -52,7 +52,6 @@ TEST_F(AppIdentifierTest, FromPrefValueWithExpiration) {
   auto first = push_messaging::AppIdentifier::Generate(
       GURL("https://www.example.com"), 1,
       base::Time::FromSecondsSinceUnixEpoch(100));
-  ASSERT_TRUE(first.IsExpired());
   auto second =
       AppIdentifier::FromPrefValue(first.app_id(), first.ToPrefValue());
   ASSERT_TRUE(second);
@@ -66,7 +65,6 @@ TEST_F(AppIdentifierTest, DISABLED_FromPrefValueWithZeroExpiration) {
   auto first = push_messaging::AppIdentifier::Generate(
       GURL("https://www.example.com"), 1,
       base::Time::FromSecondsSinceUnixEpoch(0));
-  ASSERT_FALSE(first.IsExpired());
   auto second =
       AppIdentifier::FromPrefValue(first.app_id(), first.ToPrefValue());
   ASSERT_TRUE(second);

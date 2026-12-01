@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/fuchsia/file_utils.h"
@@ -21,12 +20,11 @@
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/time.h"
 #include "build/branding_buildflags.h"
 #include "components/gcm_driver/gcm_client_factory.h"
 #include "components/gcm_driver/gcm_desktop_utils.h"
 #include "components/gcm_driver/gcm_driver_constants.h"
-#include "components/push_messaging/push_messaging_constants.h"
-#include "components/push_messaging/push_messaging_features.h"
 #include "components/push_messaging/push_messaging_utils.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
@@ -358,16 +356,6 @@ void PushMessagingServiceImpl::DoSubscribe(
           .value_or(push_messaging::AppIdentifier::Generate(
               origin, service_worker_registration_id));
 
-  // Set time to live for GCM registration
-  base::TimeDelta ttl = base::TimeDelta();
-
-  if (base::FeatureList::IsEnabled(
-          features::kPushSubscriptionWithExpirationTime)) {
-    ttl = kPushSubscriptionExpirationPeriodTimeDelta;
-    app_identifier.set_expiration_time(base::Time::Now() + ttl);
-    CHECK(app_identifier.expiration_time());
-  }
-
   pending_subscriptions_++;
   if (pending_subscriptions_ == 1 && app_ids_.empty()) {
     // Initial subscription, register the AppHandler.
@@ -377,7 +365,8 @@ void PushMessagingServiceImpl::DoSubscribe(
   GetInstanceIDDriver()
       .GetInstanceID(app_identifier.app_id())
       ->GetToken(push_messaging::NormalizeSenderInfo(application_server_key),
-                 instance_id::kGCMScope, ttl, /*flags=*/{},
+                 instance_id::kGCMScope, /*time_to_live=*/base::TimeDelta(),
+                 /*flags=*/{},
                  base::BindOnce(&PushMessagingServiceImpl::DidSubscribe,
                                 weak_ptr_factory_.GetWeakPtr(), app_identifier,
                                 application_server_key, std::move(callback)));

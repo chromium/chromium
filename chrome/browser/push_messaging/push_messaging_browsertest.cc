@@ -15,7 +15,6 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -2920,85 +2919,7 @@ IN_PROC_BROWSER_TEST_F(PushMessagingDisallowSenderIdsBrowserTest,
       RunScript("documentSubscribePushWithNumericKey()"));
 }
 
-class PushSubscriptionWithExpirationTimeTest
-    : public PushMessagingBrowserTestBase {
- public:
-  PushSubscriptionWithExpirationTimeTest() {
-    scoped_feature_list_.InitAndEnableFeature(
-        features::kPushSubscriptionWithExpirationTime);
-  }
-
-  ~PushSubscriptionWithExpirationTimeTest() override = default;
-
-  // Checks whether |expiration_time| lies in the future and is in the
-  // valid format (seconds elapsed since Unix time)
-  bool IsExpirationTimeValid(const std::string& expiration_time);
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-bool PushSubscriptionWithExpirationTimeTest::IsExpirationTimeValid(
-    const std::string& expiration_time) {
-  int64_t output;
-  if (!base::StringToInt64(expiration_time, &output))
-    return false;
-  return base::Time::Now().InMillisecondsFSinceUnixEpochIgnoringNull() < output;
-}
-
-IN_PROC_BROWSER_TEST_F(PushSubscriptionWithExpirationTimeTest,
-                       SubscribeGetSubscriptionWithExpirationTime) {
-  ASSERT_EQ("ok - service worker registered",
-            RunScript("registerServiceWorker()"));
-
-  ASSERT_NO_FATAL_FAILURE(RequestAndAcceptPermission());
-
-  LoadTestPage();  // Reload to become controlled.
-
-  ASSERT_EQ("true - is controlled", RunScript("isControlled()"));
-
-  // Subscribe with expiration time enabled, should get a subscription with
-  // expiration time in the future back
-  std::string subscription_expiration_time =
-      RunScript("documentSubscribePushGetExpirationTime()").ExtractString();
-  EXPECT_TRUE(IsExpirationTimeValid(subscription_expiration_time));
-
-  // Get subscription should also yield a subscription with expiration time
-  std::string get_subscription_expiration_time =
-      RunScript("GetSubscriptionExpirationTime()").ExtractString();
-  EXPECT_TRUE(IsExpirationTimeValid(get_subscription_expiration_time));
-  // Both methods should return the same expiration time
-  ASSERT_EQ(subscription_expiration_time, get_subscription_expiration_time);
-}
-
-IN_PROC_BROWSER_TEST_F(PushSubscriptionWithExpirationTimeTest,
-                       GetSubscriptionWithExpirationTime) {
-  ASSERT_NO_FATAL_FAILURE(SubscribeSuccessfully());
-
-  EXPECT_EQ("true - subscribed", RunScript("hasSubscription()"));
-
-  // Get subscription should also yield a subscription with expiration time
-  EXPECT_TRUE(IsExpirationTimeValid(
-      RunScript("GetSubscriptionExpirationTime()").ExtractString()));
-}
-
-class PushSubscriptionWithoutExpirationTimeTest
-    : public PushMessagingBrowserTestBase {
- public:
-  PushSubscriptionWithoutExpirationTimeTest() {
-    // Override current feature list to ensure having
-    // |kPushSubscriptionWithExpirationTime| disabled
-    scoped_feature_list_.InitAndDisableFeature(
-        features::kPushSubscriptionWithExpirationTime);
-  }
-
-  ~PushSubscriptionWithoutExpirationTimeTest() override = default;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(PushSubscriptionWithoutExpirationTimeTest,
+IN_PROC_BROWSER_TEST_F(PushMessagingBrowserTest,
                        SubscribeDocumentExpirationTimeNull) {
   ASSERT_EQ("ok - service worker registered",
             RunScript("registerServiceWorker()"));
@@ -3009,19 +2930,16 @@ IN_PROC_BROWSER_TEST_F(PushSubscriptionWithoutExpirationTimeTest,
 
   ASSERT_EQ("true - is controlled", RunScript("isControlled()"));
 
-  // When |features::kPushSubscriptionWithExpirationTime| is disabled,
-  // expiration time should be null
   EXPECT_EQ("null", RunScript("documentSubscribePushGetExpirationTime()"));
+  EXPECT_EQ("null", RunScript("GetSubscriptionExpirationTime()"));
 }
 
 class PushSubscriptionChangeEventOnInvalidationTest
     : public PushMessagingBrowserTestBase {
  public:
   PushSubscriptionChangeEventOnInvalidationTest() {
-    scoped_feature_list_.InitWithFeatures(
-        {features::kPushSubscriptionChangeEventOnInvalidation,
-         features::kPushSubscriptionWithExpirationTime},
-        {});
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kPushSubscriptionChangeEventOnInvalidation);
   }
 
   ~PushSubscriptionChangeEventOnInvalidationTest() override = default;

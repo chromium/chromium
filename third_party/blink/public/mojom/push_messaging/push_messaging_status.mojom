@@ -199,9 +199,9 @@ enum PushUnregistrationReason {
   // The Service Worker database got wiped, most likely due to corruption.
   SERVICE_WORKER_DATABASE_WIPED = 10,
 
-  // The subscription has expired, delete local subscription automatically.
-  // Only happens if features::kPushSubscriptionWithExpirationTime is enabled.
-  SUBSCRIPTION_EXPIRED = 11,
+  // Obsolete: The subscription has expired, delete local subscription
+  // automatically.
+  // SUBSCRIPTION_EXPIRED = 11,
 
   // The subscription was successfully refreshed, which is why we want to remove
   // the old subscription

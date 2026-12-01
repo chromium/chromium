@@ -21,12 +21,6 @@ extern const char kPushMessagingStagingWebpushEndpoint[];
 // receives a push message then fails to show a notification.
 extern const char kPushMessagingForcedNotificationTag[];
 
-// Chrome decided cadence on subscription refreshes. According to the standards:
-// https://w3c.github.io/push-api/#dfn-subscription-expiration-time it is
-// optional and set by the browser.
-inline constexpr base::TimeDelta kPushSubscriptionExpirationPeriodTimeDelta =
-    base::Days(90);
-
 // TimeDelta for subscription refreshes to keep old subscriptions alive
 inline constexpr base::TimeDelta kPushSubscriptionRefreshTimeDelta =
     base::Minutes(2);

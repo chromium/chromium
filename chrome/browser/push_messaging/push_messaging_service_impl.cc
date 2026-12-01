@@ -52,7 +52,6 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/push_messaging/app_identifier.h"
-#include "components/push_messaging/push_messaging_constants.h"
 #include "components/push_messaging/push_messaging_features.h"
 #include "components/push_messaging/push_messaging_utils.h"
 #include "content/public/browser/browser_context.h"
@@ -244,36 +243,6 @@ void PushMessagingServiceImpl::InitializeForProfile(Profile* profile) {
       PushMessagingServiceFactory::GetForProfile(profile);
   if (push_service) {
     push_service->IncreasePushSubscriptionCount(count, false /* is_pending */);
-    push_service->RemoveExpiredSubscriptions();
-  }
-}
-
-void PushMessagingServiceImpl::RemoveExpiredSubscriptions() {
-  if (!base::FeatureList::IsEnabled(
-          features::kPushSubscriptionWithExpirationTime)) {
-    return;
-  }
-
-  base::RepeatingClosure barrier_closure = base::BarrierClosure(
-      PushMessagingAppIdentifier::GetCount(profile_),
-      remove_expired_subscriptions_callback_for_testing_.is_null()
-          ? base::DoNothing()
-          : std::move(remove_expired_subscriptions_callback_for_testing_));
-
-  for (const auto& identifier : PushMessagingAppIdentifier::GetAll(profile_)) {
-    if (!identifier.IsExpired()) {
-      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE, barrier_closure);
-      continue;
-    }
-    content::GetUIThreadTaskRunner({base::TaskPriority::BEST_EFFORT})
-        ->PostTask(
-            FROM_HERE,
-            base::BindOnce(
-                &PushMessagingServiceImpl::UnexpectedChange,
-                weak_factory_.GetWeakPtr(), identifier,
-                blink::mojom::PushUnregistrationReason::SUBSCRIPTION_EXPIRED,
-                barrier_closure));
   }
 }
 
@@ -1078,22 +1047,11 @@ void PushMessagingServiceImpl::DoSubscribe(
 
   IncreasePushSubscriptionCount(1, true /* is_pending */);
 
-  // Set time to live for GCM registration
-  base::TimeDelta ttl = base::TimeDelta();
-
-  if (base::FeatureList::IsEnabled(
-          features::kPushSubscriptionWithExpirationTime)) {
-    app_identifier.set_expiration_time(
-        base::Time::Now() + kPushSubscriptionExpirationPeriodTimeDelta);
-    CHECK(app_identifier.expiration_time(), base::NotFatalUntil::M162);
-    ttl = kPushSubscriptionExpirationPeriodTimeDelta;
-  }
-
   GetInstanceIDDriver()
       ->GetInstanceID(app_identifier.app_id())
       ->GetToken(
           push_messaging::NormalizeSenderInfo(application_server_key_string),
-          kGCMScope, ttl, {} /* flags */,
+          kGCMScope, /*time_to_live=*/base::TimeDelta(), /*flags=*/{},
           base::BindOnce(&PushMessagingServiceImpl::DidSubscribe,
                          weak_factory_.GetWeakPtr(), app_identifier,
                          application_server_key_string,
@@ -1370,7 +1328,6 @@ void PushMessagingServiceImpl::DidClearPushSubscriptionId(
             GET_SUBSCRIPTION_STORAGE_CORRUPT:
         case blink::mojom::PushUnregistrationReason::
             SERVICE_WORKER_DATABASE_WIPED:
-        case blink::mojom::PushUnregistrationReason::SUBSCRIPTION_EXPIRED:
         case blink::mojom::PushUnregistrationReason::REFRESH_FINISHED:
         case blink::mojom::PushUnregistrationReason::NO_APP_LEVEL_PERMISSION:
           break;
@@ -1726,8 +1683,7 @@ void PushMessagingServiceImpl::StartRefresh(
       features::kPushSubscriptionChangeEventOnInvalidation));
 
   // Generate a new app_identifier with the same information, but a different
-  // app_id. Expiration time will be overwritten by DoSubscribe, if the flag
-  // features::kPushSubscriptionWithExpiration time is enabled
+  // app_id.
   push_messaging::AppIdentifier new_app_identifier =
       push_messaging::AppIdentifier::Generate(
           old_app_identifier.origin(),
@@ -1783,8 +1739,7 @@ void PushMessagingServiceImpl::UpdateSubscription(
       permission_status = blink::mojom::PermissionStatus::DENIED;
     }
   }
-  // Subscribe using the new subscription information, this will overwrite
-  // the expiration time of |app_identifier|
+  // Subscribe using the new subscription information.
   DoSubscribe(
       app_identifier, std::move(options), std::move(register_callback),
       -1 /* render_process_id */, -1 /* render_frame_id */,
@@ -1863,11 +1818,6 @@ void PushMessagingServiceImpl::SetInvalidationCallbackForTesting(
 }
 
 // Helper methods --------------------------------------------------------------
-
-void PushMessagingServiceImpl::SetRemoveExpiredSubscriptionsCallbackForTesting(
-    base::OnceClosure closure) {
-  remove_expired_subscriptions_callback_for_testing_ = std::move(closure);
-}
 
 bool PushMessagingServiceImpl::IsPermissionSet(const GURL& origin,
                                                bool user_visible) {

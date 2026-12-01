@@ -4,14 +4,9 @@
 
 #include "components/push_messaging/push_messaging_features.h"
 
-#include "components/push_messaging/push_messaging_constants.h"
-
 namespace features {
 
 BASE_FEATURE(kPushMessagingDisallowSenderIDs,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kPushSubscriptionWithExpirationTime,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kPushMessagingGcmEndpointWebpushPath,

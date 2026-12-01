@@ -19,7 +19,6 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_command_line.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "build/config/linux/dbus/buildflags.h"
@@ -51,11 +50,9 @@
 #include "components/permissions/permission_uma_util.h"
 #include "components/push_messaging/app_identifier.h"
 #include "components/push_messaging/app_identifier_test_support.h"
-#include "components/push_messaging/push_messaging_features.h"
 #include "components/push_messaging/push_messaging_utils.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/permission_result.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/buildflags/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -653,58 +650,6 @@ TEST_F(PushMessagingServiceTest, NormalizeSenderInfo) {
   p256dh[0] = 0x05;  // invalidate |p256dh| as a public key.
 
   EXPECT_EQ(p256dh, push_messaging::NormalizeSenderInfo(p256dh));
-}
-
-// Fails too often on Linux TSAN builder: http://crbug.com/40767573.
-#if BUILDFLAG(IS_LINUX) && defined(THREAD_SANITIZER)
-#define MAYBE_RemoveExpiredSubscriptions DISABLED_RemoveExpiredSubscriptions
-#else
-#define MAYBE_RemoveExpiredSubscriptions RemoveExpiredSubscriptions
-#endif
-TEST_F(PushMessagingServiceTest, MAYBE_RemoveExpiredSubscriptions) {
-  // (1) Enable push subscriptions with expiration time and
-  // `pushsubscriptionchange` events
-  base::test::ScopedFeatureList scoped_feature_list_;
-  scoped_feature_list_.InitWithFeatures(
-      /* enabled features */
-      {features::kPushSubscriptionWithExpirationTime,
-       features::kPushSubscriptionChangeEventOnInvalidation},
-      /* disabled features */
-      {});
-
-  const GURL origin(kTestOrigin);
-  SetPermission(origin, CONTENT_SETTING_ALLOW);
-
-  // (2) Set up push service and test origin
-  PushMessagingServiceImpl* push_service = profile()->GetPushMessagingService();
-  ASSERT_TRUE(push_service);
-
-  // (3) Subscribe origin to push service and find corresponding
-  // |app_identifier|
-  Subscribe(push_service, origin);
-  push_messaging::AppIdentifier app_identifier =
-      PushMessagingAppIdentifier::FindByServiceWorker(profile(), origin,
-                                                      kTestServiceWorkerId);
-  ASSERT_FALSE(app_identifier.is_null());
-
-  // (4) Manually set the time as expired, save the time in preferences
-  app_identifier.set_expiration_time(base::Time::UnixEpoch());
-  PushMessagingAppIdentifier::PersistToPrefs(app_identifier, profile());
-  ASSERT_EQ(1u, PushMessagingAppIdentifier::GetCount(profile()));
-
-  // (3) Remove all expired subscriptions
-  base::RunLoop run_loop;
-  push_service->SetRemoveExpiredSubscriptionsCallbackForTesting(
-      run_loop.QuitClosure());
-  push_service->RemoveExpiredSubscriptions();
-  run_loop.Run();
-
-  // (5) We expect the subscription to be deleted
-  ASSERT_EQ(0u, PushMessagingAppIdentifier::GetCount(profile()));
-  push_messaging::AppIdentifier deleted_identifier =
-      PushMessagingAppIdentifier::FindByAppId(profile(),
-                                              app_identifier.app_id());
-  EXPECT_TRUE(deleted_identifier.is_null());
 }
 
 // Guards that GetSubscriptionInfo() for a legacy (non-InstanceID) app_id is

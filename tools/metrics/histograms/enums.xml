@@ -25724,7 +25724,7 @@ Called by update_net_error_codes.py.-->
   <int value="8" label="subscribe() storage corrupt"/>
   <int value="9" label="getSubscription() storage corrupt"/>
   <int value="10" label="Service Worker database got wiped"/>
-  <int value="11" label="Subscription has expired"/>
+  <int value="11" label="(Obsolete) Subscription has expired"/>
   <int value="12" label="Subscription has been refreshed"/>
   <int value="13" label="Abusive origin permission auto-revoked"/>
   <int value="14"
