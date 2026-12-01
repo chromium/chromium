@@ -38,7 +38,11 @@ bool WasPreSandboxInitCalled();
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 void AddSandboxLinuxOptions(sandbox::policy::SandboxLinux::Options& options);
 
+// Starts the syscall broker and preloads GPU libraries. When
+// `run_pre_sandbox_init` is true, also calls `PreSandboxInit()` after forking
+// the broker so driver-warming threads are not present during fork.
 [[nodiscard]] bool PreSandboxHook(
+    bool run_pre_sandbox_init,
     sandbox::policy::SandboxLinux::Options options);
 #endif
 
