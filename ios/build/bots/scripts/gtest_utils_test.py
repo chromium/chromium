@@ -1293,6 +1293,289 @@ class TestGTestLogParserTests(unittest.TestCase):
       ],
     )
 
+  def testGTestLogParserInterleavedOnTestEnd(self):
+    log = '\n'.join(
+      [
+        '[==========] Running 5 tests from 3 test suites.',
+        '[----------] Global test environment set-up.',
+        '[ RUN      ] CRWHTMLElementFetchRequestTest.Invalidate',
+        (
+          '[       OK ] CRWHTMLElementFetchRequestTest.Invalidate'
+          'Content Rule List compiling failed (12 ms)'
+        ),
+        '[ RUN      ] SnapshotTabHelperTest.FailToUpdateSnapshotStorage',
+        (
+          '[       OK ] SnapshotTabHelperTest.FailToUpdateSnapshotStorage'
+          'Failed to store an image: Error Domain=NSCocoaErrorDomain Code=4'
+        ),
+        ' (106 ms)',
+        '[ RUN      ] Prefix/InterleavedSuite.ParamCase/0',
+        '[       OK ] Prefix/InterleavedSuite.ParamCase/0Failed/SubPath (7 ms)',
+        '[ RUN      ] InterleavedSuite.SkippedCase',
+        '[  SKIPPED ] InterleavedSuite.SkippedCaseBackgroundLog: skipped',
+        ' (3 ms)',
+        '[ RUN      ] InterleavedSuite.FailedCase',
+        '../../ios/some_unittest.mm:42: Failure',
+        'Expected equality of these values: 1 and 2',
+        '[  FAILED  ] InterleavedSuite.FailedCase/ExtraPathLog',
+        ' (5 ms)',
+        '[==========] 5 tests from 3 test suites ran. (133 ms total)',
+        '[  PASSED  ] 3 tests.',
+        '[  SKIPPED ] 1 test, listed below:',
+        '[  SKIPPED ] InterleavedSuite.SkippedCase',
+        '[  FAILED  ] 1 test, listed below:',
+        '[  FAILED  ] InterleavedSuite.FailedCase',
+      ]
+    )
+    parser = gtest_utils.GTestLogParser()
+    for line in log.splitlines():
+      parser.ProcessLine(line)
+    parser.Finalize()
+
+    self.assertEqual([], parser.ParsingErrors())
+    self.assertEqual([], parser.RunningTests())
+    self.assertEqual(
+      [
+        'CRWHTMLElementFetchRequestTest.Invalidate',
+        'SnapshotTabHelperTest.FailToUpdateSnapshotStorage',
+        'Prefix/InterleavedSuite.ParamCase/0',
+      ],
+      parser.PassedTests(),
+    )
+    self.assertEqual(['InterleavedSuite.SkippedCase'], parser.SkippedTests())
+    self.assertEqual(['InterleavedSuite.FailedCase'], parser.FailedTests())
+
+    collection = parser.GetResultCollection()
+    self.assertFalse(collection.crashed)
+    # _test_skipped emits a TestResult both at OnTestEnd and on the summary
+    # line; verify the full ordered sequence so neither entry is mangled.
+    self.assertEqual(
+      [
+        ('CRWHTMLElementFetchRequestTest.Invalidate', TestStatus.PASS),
+        ('SnapshotTabHelperTest.FailToUpdateSnapshotStorage', TestStatus.PASS),
+        ('Prefix/InterleavedSuite.ParamCase/0', TestStatus.PASS),
+        ('InterleavedSuite.SkippedCase', TestStatus.SKIP),
+        ('InterleavedSuite.FailedCase', TestStatus.FAIL),
+        ('InterleavedSuite.SkippedCase', TestStatus.SKIP),
+      ],
+      [(r.name, r.status) for r in collection.test_results],
+    )
+    results_by_name = {r.name: r for r in collection.test_results}
+    self.assertEqual(
+      12, results_by_name['CRWHTMLElementFetchRequestTest.Invalidate'].duration
+    )
+    self.assertIsNone(
+      results_by_name[
+        'SnapshotTabHelperTest.FailToUpdateSnapshotStorage'
+      ].duration
+    )
+    self.assertEqual(
+      7, results_by_name['Prefix/InterleavedSuite.ParamCase/0'].duration
+    )
+    self.assertIn(
+      'Expected equality of these values: 1 and 2',
+      results_by_name['InterleavedSuite.FailedCase'].test_log,
+    )
+
+  def testGTestLogParserInterleavedOnTestStartAndSummary(self):
+    log = '\n'.join(
+      [
+        '[==========] Running 5 tests from 2 test suites.',
+        '[----------] Global test environment set-up.',
+        (
+          '[ RUN      ] CRWHTMLElementFetchRequestTest.Invalidate'
+          'Content Rule List compiling failed'
+        ),
+        '[       OK ] CRWHTMLElementFetchRequestTest.Invalidate (12 ms)',
+        '[ RUN      ] Prefix/InterleavedSuite.ParamCase/0/ExtraPathLog',
+        '[       OK ] Prefix/InterleavedSuite.ParamCase/0 (4 ms)',
+        '[ RUN      ] InterleavedSuite.SkipContent Rule List',
+        '[  SKIPPED ] InterleavedSuite.Skip (2 ms)',
+        '[ RUN      ] InterleavedSuite.SkipLongerAsyncNoise',
+        '[  SKIPPED ] InterleavedSuite.SkipLonger (3 ms)',
+        '[ RUN      ] InterleavedSuite.FailedCaseSwiftPrint',
+        '../../ios/some_unittest.mm:99: Failure',
+        'Expected true',
+        '[  FAILED  ] InterleavedSuite.FailedCase (5 ms)',
+        '[==========] 5 tests from 2 test suites ran. (26 ms total)',
+        '[  PASSED  ] 2 tests.',
+        '[  SKIPPED ] 2 tests, listed below:',
+        '[  SKIPPED ] InterleavedSuite.SkipContent Rule List',
+        '[  SKIPPED ] InterleavedSuite.SkipLongerExtraNoise',
+        '[  FAILED  ] 1 test, listed below:',
+        '[  FAILED  ] InterleavedSuite.FailedCaseContent Rule List',
+      ]
+    )
+    parser = gtest_utils.GTestLogParser()
+    for line in log.splitlines():
+      parser.ProcessLine(line)
+    parser.Finalize()
+
+    self.assertEqual([], parser.ParsingErrors())
+    self.assertEqual([], parser.RunningTests())
+    self.assertEqual(
+      [
+        'CRWHTMLElementFetchRequestTest.Invalidate',
+        'Prefix/InterleavedSuite.ParamCase/0',
+      ],
+      parser.PassedTests(),
+    )
+    self.assertEqual(
+      ['InterleavedSuite.Skip', 'InterleavedSuite.SkipLonger'],
+      parser.SkippedTests(),
+    )
+    self.assertEqual(['InterleavedSuite.FailedCase'], parser.FailedTests())
+
+    collection = parser.GetResultCollection()
+    self.assertFalse(collection.crashed)
+    self.assertEqual(
+      [
+        ('CRWHTMLElementFetchRequestTest.Invalidate', TestStatus.PASS),
+        ('Prefix/InterleavedSuite.ParamCase/0', TestStatus.PASS),
+        ('InterleavedSuite.Skip', TestStatus.SKIP),
+        ('InterleavedSuite.SkipLonger', TestStatus.SKIP),
+        ('InterleavedSuite.FailedCase', TestStatus.FAIL),
+        ('InterleavedSuite.Skip', TestStatus.SKIP),
+        ('InterleavedSuite.SkipLonger', TestStatus.SKIP),
+      ],
+      [(r.name, r.status) for r in collection.test_results],
+    )
+    results_by_name = {r.name: r for r in collection.test_results}
+    self.assertIn(
+      'Expected true',
+      results_by_name['InterleavedSuite.FailedCase'].test_log,
+    )
+
+  def testGTestLogParserInterleavedRepeatIterations(self):
+    log = '\n'.join(
+      [
+        'Repeating all tests (iteration 1) . . .',
+        '[==========] Running 2 tests from 1 test suite.',
+        '[ RUN      ] Prefix/RepeatSuite.Case/0',
+        '[       OK ] Prefix/RepeatSuite.Case/0FirstIterLog (10 ms)',
+        '[ RUN      ] RepeatSuite.SkippedCase',
+        '[  SKIPPED ] RepeatSuite.SkippedCase (1 ms)',
+        '[==========] 2 tests from 1 test suite ran. (11 ms total)',
+        '[  PASSED  ] 1 test.',
+        '[  SKIPPED ] 1 test, listed below:',
+        '[  SKIPPED ] RepeatSuite.SkippedCaseIter1SummaryLog',
+        'Repeating all tests (iteration 2) . . .',
+        '[==========] Running 2 tests from 1 test suite.',
+        '[ RUN      ] Prefix/RepeatSuite.Case/0SecondIterStartLog',
+        '[       OK ] Prefix/RepeatSuite.Case/0 (11 ms)',
+        '[ RUN      ] RepeatSuite.SkippedCase',
+        '[  SKIPPED ] RepeatSuite.SkippedCaseSecondIterEndLog (2 ms)',
+        '[==========] 2 tests from 1 test suite ran. (13 ms total)',
+        '[  PASSED  ] 1 test.',
+        '[  SKIPPED ] 1 test, listed below:',
+        '[  SKIPPED ] RepeatSuite.SkippedCaseIter2SummaryLog',
+      ]
+    )
+    parser = gtest_utils.GTestLogParser()
+    for line in log.splitlines():
+      parser.ProcessLine(line)
+    parser.Finalize()
+
+    self.assertEqual([], parser.ParsingErrors())
+    self.assertEqual([], parser.RunningTests())
+    self.assertEqual(['Prefix/RepeatSuite.Case/0'], parser.PassedTests())
+    self.assertEqual(['RepeatSuite.SkippedCase'], parser.SkippedTests())
+
+    collection = parser.GetResultCollection()
+    self.assertFalse(collection.crashed)
+    self.assertEqual(
+      [
+        ('Prefix/RepeatSuite.Case/0', TestStatus.PASS),
+        ('RepeatSuite.SkippedCase', TestStatus.SKIP),
+        ('RepeatSuite.SkippedCase', TestStatus.SKIP),
+        ('Prefix/RepeatSuite.Case/0', TestStatus.PASS),
+        ('RepeatSuite.SkippedCase', TestStatus.SKIP),
+        ('RepeatSuite.SkippedCase', TestStatus.SKIP),
+      ],
+      [(r.name, r.status) for r in collection.test_results],
+    )
+
+    # Retries before [  PASSED  ] also reconcile OnTestStart-mangled names.
+    retry_log = '\n'.join(
+      [
+        '[ RUN      ] RetrySuite.FlakyCase',
+        'Failure on first try',
+        '[  FAILED  ] RetrySuite.FlakyCase (3 ms)',
+        'RETRYING FAILED TESTS:',
+        '[ RUN      ] RetrySuite.FlakyCaseRetryStartLog',
+        '[       OK ] RetrySuite.FlakyCase (4 ms)',
+      ]
+    )
+    retry_parser = gtest_utils.GTestLogParser()
+    for line in retry_log.splitlines():
+      retry_parser.ProcessLine(line)
+    retry_parser.Finalize()
+
+    self.assertEqual([], retry_parser.ParsingErrors())
+    self.assertEqual([], retry_parser.RunningTests())
+    self.assertEqual(
+      ['WARNING'], retry_parser.TriesForTest('RetrySuite.FlakyCase')
+    )
+
+  def testGTestLogParserInterleavedNormalizationGuards(self):
+    # Unrelated unknown test name and already-known prefix matches (in both
+    # directions and in summaries) must not be normalized.
+    non_spawning_log = """
+[ RUN      ] Suite.TestPrefix
+[       OK ] Suite.TestPrefix (1 ms)
+[ RUN      ] Suite.Test
+[       OK ] Suite.TestPrefix (2 ms)
+[ RUN      ] Suite.ReversePrefix
+[       OK ] Suite.ReversePrefix (1 ms)
+[ RUN      ] Suite.ReversePrefix
+[       OK ] Suite.Reverse (2 ms)
+[ RUN      ] Suite.SingleIterShort
+[       OK ] Suite.SingleIterShort (1 ms)
+[ RUN      ] Suite.SingleIterShortPrefix
+[       OK ] Suite.SingleIterShort (2 ms)
+[ RUN      ] Suite.Other
+[       OK ] Suite.Unrelated (3 ms)
+[ RUN      ] Suite.SkippedBase
+[  SKIPPED ] Suite.SkippedBase (1 ms)
+[ RUN      ] Suite.SkippedBaseKnownPass
+[       OK ] Suite.SkippedBaseKnownPass (1 ms)
+[  PASSED  ] 4 tests.
+[  SKIPPED ] 1 test, listed below:
+[  SKIPPED ] Suite.SkippedBaseKnownPass
+[  SKIPPED ] Suite.UnrelatedSummary
+"""
+    parser = gtest_utils.GTestLogParser()
+    for line in non_spawning_log.splitlines():
+      parser.ProcessLine(line)
+    parser.Finalize()
+
+    self.assertEqual(
+      [
+        'Suite.Test',
+        'Suite.ReversePrefix',
+        'Suite.SingleIterShortPrefix',
+        'Suite.Other',
+      ],
+      parser.RunningTests(),
+    )
+    self.assertEqual(6, len(parser.ParsingErrors()))
+
+    # Spawning launcher mode must not normalize parallel subprocess output.
+    spawning_log = """
+Using 2 parallel jobs.
+[ RUN      ] Suite.Test
+[       OK ] Suite.TestOther (4 ms)
+Tests took 1 seconds.
+"""
+    spawning_parser = gtest_utils.GTestLogParser()
+    for line in spawning_log.splitlines():
+      spawning_parser.ProcessLine(line)
+    spawning_parser.Finalize()
+
+    self.assertIn('Suite.TestOther', spawning_parser.PassedTests())
+    self.assertEqual(['Suite.Test'], spawning_parser.RunningTests())
+    self.assertEqual(1, len(spawning_parser.ParsingErrors()))
+
 
 if __name__ == '__main__':
   unittest.main()

@@ -202,6 +202,7 @@ class GTestLogParser(object):
     # State tracking for log parsing
     self.completed = False
     self._current_test = ''
+    self._current_test_was_known = False
     self._failure_description = []
     self._parsing_failures = False
     self._spawning_launcher = False
@@ -289,6 +290,80 @@ class GTestLogParser(object):
     """Returns the status code for the given test, or 'not known'."""
     test_status = self._test_status.get(test, ('not known', []))
     return test_status[0]
+
+  def _NormalizeTestName(self, test_name, summary_statuses=()):
+    """Normalizes a test name mangled by interleaved simulator output.
+
+    In GoogleTest's PrettyUnitTestResultPrinter (OnTestStart, OnTestEnd,
+    PrintSkippedTests, and PrintFailedTests), Suite.Test and the trailing
+    duration or newline are written in separate printf calls before
+    fflush(stdout). In non-spawning mode, concurrent output starting with word
+    characters or '/' can interleave immediately after Suite.Test, causing the
+    test name regex to match across the boundary (crbug.com/479577768).
+
+    When reconciling an OnTestStart-mangled name, this also renames the
+    'started' entry in self._test_status and updates self._current_test in
+    place.
+    """
+    if self._spawning_launcher:
+      return test_name
+
+    if (
+      self._current_test and self._StatusOfTest(self._current_test) == 'started'
+    ):
+      if test_name == self._current_test:
+        return test_name
+      if self._StatusOfTest(test_name) == 'not known' and test_name.startswith(
+        self._current_test
+      ):
+        LOGGER.warning(
+          'Normalized interleaved test name %r to %r',
+          test_name,
+          self._current_test,
+        )
+        return self._current_test
+      if (
+        not self._current_test_was_known
+        and (
+          self._StatusOfTest(test_name) == 'not known'
+          or self.completed
+          or self.retrying_failed
+        )
+        and self._current_test.startswith(test_name)
+      ):
+        mangled_test = self._current_test
+        self._test_status[test_name] = self._test_status.pop(mangled_test)
+        self._current_test = test_name
+        LOGGER.warning(
+          'Normalized interleaved started test name %r to %r',
+          mangled_test,
+          test_name,
+        )
+        return test_name
+      return test_name
+
+    if (
+      summary_statuses
+      and self.completed
+      and not self._current_test
+      and self._StatusOfTest(test_name) == 'not known'
+    ):
+      candidates = [
+        known_test
+        for known_test in self._test_status
+        if self._StatusOfTest(known_test) in summary_statuses
+        and test_name.startswith(known_test)
+      ]
+      if candidates:
+        matched = max(candidates, key=len)
+        LOGGER.warning(
+          'Normalized interleaved summary test name %r to %r',
+          test_name,
+          matched,
+        )
+        return matched
+
+    return test_name
 
   def _TestsByStatus(self, status, include_fails, include_flaky):
     """Returns list of tests with the given status.
@@ -450,12 +525,6 @@ class GTestLogParser(object):
     # Code below tries to detect such cases and recognize a mixed line as two
     # separate lines.
 
-    # HACK: Workaround for interleaved "Content Rule List" errors that mangle
-    # test names (crbug.com/467732058). This ensures a space exists between
-    # the test name and the error message so the regex parser stops at the
-    # correct boundary.
-    line = line.replace('Content Rule List', ' Content Rule List')
-
     # List of regexps that parses expects to find at the start of a line but
     # which can be somewhere in the middle.
     gtest_regexps = [
@@ -614,6 +683,9 @@ class GTestLogParser(object):
             )
           )
       test_name = results.group(1)
+      self._current_test_was_known = (
+        self._StatusOfTest(test_name) != 'not known'
+      )
       self._test_status[test_name] = ('started', [DID_NOT_COMPLETE])
       self._current_test = test_name
       if self.retrying_failed:
@@ -626,7 +698,7 @@ class GTestLogParser(object):
     # Is it a test success line?
     results = self._test_ok.match(line)
     if results:
-      test_name = results.group(1)
+      test_name = self._NormalizeTestName(results.group(1))
       status = self._StatusOfTest(test_name)
       duration = self._ParseDuration(line)
       if status != 'started':
@@ -655,7 +727,9 @@ class GTestLogParser(object):
     # Is it a test skipped line?
     results = self._test_skipped.match(line)
     if results:
-      test_name = results.group(1)
+      test_name = self._NormalizeTestName(
+        results.group(1), summary_statuses=('skipped',)
+      )
       status = self._StatusOfTest(test_name)
       # Skipped tests are listed again in the summary.
       if status not in ('started', 'skipped'):
@@ -676,7 +750,9 @@ class GTestLogParser(object):
     # Is it a test failure line?
     results = self._test_fail.match(line)
     if results:
-      test_name = results.group(1)
+      test_name = self._NormalizeTestName(
+        results.group(1), summary_statuses=('failed', 'timeout')
+      )
       status = self._StatusOfTest(test_name)
       duration = self._ParseDuration(line)
       if status not in ('started', 'failed', 'timeout'):
