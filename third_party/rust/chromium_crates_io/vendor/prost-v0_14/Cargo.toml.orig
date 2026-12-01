@@ -23,7 +23,7 @@ std = []
 
 [dependencies]
 bytes = { version = "1", default-features = false }
-prost-derive = { version = "0.14.4", path = "../prost-derive", optional = true }
+prost-derive = { version = "0.14.6", path = "../prost-derive", optional = true }
 
 [dev-dependencies]
 criterion = { version = "0.8", default-features = false }
