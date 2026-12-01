@@ -13,6 +13,7 @@
 #include "partition_alloc/build_config.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/internal/partition_address_space_internal.h"
+#include "partition_alloc/page_allocator.h"
 #include "partition_alloc/partition_alloc_base/compiler_specific.h"
 #include "partition_alloc/partition_alloc_base/component_export.h"
 #include "partition_alloc/partition_alloc_base/thread_annotations.h"
@@ -62,10 +63,15 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC)
   AddressPoolManager& operator=(const AddressPoolManager&) = delete;
 
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
+  // |reservation| is the accessibility the pool's address space was reserved
+  // with (see AllocPages()); it is preserved when the pool decommits memory.
   void Add(pool_handle handle,
            uintptr_t address,
            size_t length,
-           int pkey = kInvalidPkey);
+           int pkey = kInvalidPkey,
+           PageAccessibilityConfiguration reservation =
+               PageAccessibilityConfiguration(
+                   PageAccessibilityConfiguration::kInaccessible));
   void Remove(pool_handle handle);
 
   // Populate a |used| bitset of superpages currently in use.
@@ -160,7 +166,10 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC)
     Pool(const Pool&) = delete;
     Pool& operator=(const Pool&) = delete;
 
-    void Initialize(uintptr_t ptr, size_t length, int pkey = kInvalidPkey)
+    void Initialize(uintptr_t ptr,
+                    size_t length,
+                    int pkey,
+                    PageAccessibilityConfiguration reservation)
         PA_LOCKS_EXCLUDED(lock_);
     bool IsInitialized();
     bool Reset(std::atomic<size_t>& almost_full_pool_count)
@@ -238,6 +247,9 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC)
 #if PA_BUILDFLAG(ENABLE_PKEYS)
     int pkey_ = kInvalidPkey;
 #endif
+    PageAccessibilityConfiguration reservation_ =
+        PageAccessibilityConfiguration(
+            PageAccessibilityConfiguration::kInaccessible);
 
 #if PA_BUILDFLAG(ENABLE_THREAD_ISOLATION)
     friend class AddressPoolManager;

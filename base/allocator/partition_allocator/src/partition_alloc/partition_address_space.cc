@@ -150,12 +150,19 @@ void PartitionAddressSpace::Init() {
 #endif
 
   size_t core_pool_size = CorePoolSize();
+  // Slot spans in the core pools are committed as kReadWriteTagged when memory
+  // tagging is enabled for a partition. Some platforms need to know about that
+  // when the address space is reserved.
+  constexpr PageAccessibilityConfiguration kCorePoolReservation(
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+      PageAccessibilityConfiguration::kInaccessibleWillBeTaggedLater
+#else
+      PageAccessibilityConfiguration::kInaccessible
+#endif
+  );
   auto map_base_pages = [&](const size_t pool_size) {
-    uintptr_t new_base_address =
-        AllocPages(pool_size, pool_size,
-                   PageAccessibilityConfiguration(
-                       PageAccessibilityConfiguration::kInaccessible),
-                   PageTag::kPartitionAlloc);
+    uintptr_t new_base_address = AllocPages(
+        pool_size, pool_size, kCorePoolReservation, PageTag::kPartitionAlloc);
     return new_base_address;
   };
 
@@ -214,9 +221,11 @@ void PartitionAddressSpace::Init() {
 #endif  // PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
 
   AddressPoolManager::GetInstance().Add(
-      kRegularPoolHandle, setup_.regular_pool_base_address_, core_pool_size);
+      kRegularPoolHandle, setup_.regular_pool_base_address_, core_pool_size,
+      kInvalidPkey, kCorePoolReservation);
   AddressPoolManager::GetInstance().Add(
-      kBRPPoolHandle, setup_.brp_pool_base_address_, core_pool_size);
+      kBRPPoolHandle, setup_.brp_pool_base_address_, core_pool_size,
+      kInvalidPkey, kCorePoolReservation);
 
   // Sanity check pool alignment.
   PA_DCHECK(!(setup_.regular_pool_base_address_ & (core_pool_size - 1)));

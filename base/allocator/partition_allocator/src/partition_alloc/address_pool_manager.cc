@@ -62,14 +62,15 @@ void AddressPoolManager::NotifyMemoryPressureIfNeeded(bool should_notify) {
 void AddressPoolManager::Add(pool_handle handle,
                              uintptr_t ptr,
                              size_t length,
-                             int pkey) {
+                             int pkey,
+                             PageAccessibilityConfiguration reservation) {
   PA_DCHECK(!(ptr & kSuperPageOffsetMask));
   PA_DCHECK(!((ptr + length) & kSuperPageOffsetMask));
   PA_CHECK(handle > 0 && handle <= std::size(pools_));
 
   Pool* pool = GetPool(handle);
   PA_CHECK(!pool->IsInitialized());
-  pool->Initialize(ptr, length, pkey);
+  pool->Initialize(ptr, length, pkey, reservation);
 }
 
 void AddressPoolManager::GetPoolUsedSuperPages(
@@ -151,13 +152,20 @@ void AddressPoolManager::UnreserveAndDecommit(pool_handle handle,
   NotifyMemoryPressureIfNeeded(should_notify);
 }
 
-void AddressPoolManager::Pool::Initialize(uintptr_t ptr,
-                                          size_t length,
-                                          int pkey) {
+void AddressPoolManager::Pool::Initialize(
+    uintptr_t ptr,
+    size_t length,
+    int pkey,
+    PageAccessibilityConfiguration reservation) {
   PA_CHECK(ptr != 0);
   PA_CHECK(!(ptr & kSuperPageOffsetMask));
   PA_CHECK(!(length & kSuperPageOffsetMask));
+  PA_CHECK(reservation.permissions ==
+               PageAccessibilityConfiguration::kInaccessible ||
+           reservation.permissions ==
+               PageAccessibilityConfiguration::kInaccessibleWillBeTaggedLater);
   address_begin_ = ptr;
+  reservation_ = reservation;
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
   address_end_ = ptr + length;
   PA_DCHECK(address_begin_ < address_end_);
@@ -190,7 +198,10 @@ void AddressPoolManager::Pool::DecommitPages(uintptr_t address, size_t size) {
   // Callers rely on the pages being zero-initialized when recommitting them.
   // |DecommitSystemPages| doesn't guarantee this on all operating systems, in
   // particular on macOS, but |DecommitAndZeroSystemPages| does.
-  PA_CHECK(DecommitAndZeroSystemPages(address, size, kPageTag));
+  //
+  // Pass the reservation accessibility, so that pools reserved with
+  // kInaccessibleWillBeTaggedLater can still be committed as kReadWriteTagged.
+  PA_CHECK(DecommitAndZeroSystemPages(address, size, kPageTag, reservation_));
 #if PA_BUILDFLAG(ENABLE_PKEYS)
   if (pkey_ != kInvalidPkey) {
     // DecommitAndZeroSystemPages replaces the mapping with fresh anonymous
