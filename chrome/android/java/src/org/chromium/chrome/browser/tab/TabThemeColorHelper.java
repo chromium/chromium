@@ -54,6 +54,17 @@ public class TabThemeColorHelper implements TabObserver {
     }
 
     @Override
+    public void didFirstVisuallyNonEmptyPaint(Tab tab) {
+        // Showing a native page resets the tab theme color without WebContents knowing. At first
+        // paint, WebContents only notifies if the page color differs from the last one it sent, so
+        // a page reusing that color would otherwise never apply it.
+        if (tab.isNativePage()) {
+            return;
+        }
+        updateIfNeeded(tab, /* didWebContentsThemeColorChange= */ true);
+    }
+
+    @Override
     public void onDestroyed(Tab tab) {
         tab.removeObserver(this);
     }

@@ -1371,6 +1371,38 @@ public class TabUnitTest {
     }
 
     @Test
+    public void testDidFirstVisuallyNonEmptyPaint_resyncsThemeColor() {
+        when(mSecurityStateModelNatives.getSecurityLevelForWebContents(mWebContents))
+                .thenReturn(ConnectionSecurityLevel.NONE);
+        when(mWebContents.getThemeColor()).thenReturn(Color.RED);
+        TabImpl tab = createThemeColorTestTab(/* isNativePage= */ false);
+        TabWebContentsObserver tabWebContentsObserver = TabWebContentsObserver.from(tab);
+        tabWebContentsObserver.initWebContents(mWebContents);
+
+        // Simulate a native page clearing the tab's theme color while WebContents still holds RED.
+        tab.updateThemeColor(Color.RED);
+        tab.updateThemeColor(TabState.UNSPECIFIED_THEME_COLOR);
+        clearInvocations(mObserver);
+
+        tabWebContentsObserver.getWebContentsObserverForTesting().didFirstVisuallyNonEmptyPaint();
+        verify(mObserver).onDidChangeThemeColor(tab, Color.RED);
+    }
+
+    @Test
+    public void testDidFirstVisuallyNonEmptyPaint_skipsThemeColorOnNativePage() {
+        when(mSecurityStateModelNatives.getSecurityLevelForWebContents(mWebContents))
+                .thenReturn(ConnectionSecurityLevel.NONE);
+        when(mWebContents.getThemeColor()).thenReturn(Color.RED);
+        TabImpl tab = createThemeColorTestTab(/* isNativePage= */ true);
+        TabWebContentsObserver tabWebContentsObserver = TabWebContentsObserver.from(tab);
+        tabWebContentsObserver.initWebContents(mWebContents);
+
+        tabWebContentsObserver.getWebContentsObserverForTesting().didFirstVisuallyNonEmptyPaint();
+        verify(mWebContents, never()).getThemeColor();
+        verify(mObserver, never()).onDidChangeThemeColor(any(), anyInt());
+    }
+
+    @Test
     public void testDestroy_SendsWillDetachUpdate() {
         TabImplJni.setInstanceForTesting(mNativeMock);
         mTab.setNativePtrForTesting(1);
@@ -2388,5 +2420,27 @@ public class TabUnitTest {
         assertTrue(mTab.isDetachedFromActivity());
 
         verify(mObserver, never()).onActivityAttachmentChanged(eq(mTab), notNull());
+    }
+
+    private TabImpl createThemeColorTestTab(boolean isNativePage) {
+        TabImpl tab =
+                new TabImpl(TAB1_ID, mProfile, TabLaunchType.FROM_CHROME_UI) {
+                    @Override
+                    public boolean isInitialized() {
+                        return true;
+                    }
+
+                    @Override
+                    public boolean isNativePage() {
+                        return isNativePage;
+                    }
+
+                    @Override
+                    public WebContents getWebContents() {
+                        return mWebContents;
+                    }
+                };
+        tab.addObserver(mObserver);
+        return tab;
     }
 }

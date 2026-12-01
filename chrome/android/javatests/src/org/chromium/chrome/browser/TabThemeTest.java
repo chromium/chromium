@@ -10,6 +10,7 @@ import android.graphics.Color;
 
 import androidx.test.filters.MediumTest;
 
+import org.hamcrest.Matchers;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -19,8 +20,8 @@ import org.junit.runner.RunWith;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
+import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.ntp.NewTabPage;
@@ -61,23 +62,13 @@ public class TabThemeTest {
     // The theme_color_test.html page uses a pure red theme color.
     private static final int THEME_COLOR = 0xffff0000;
 
-    /** A WebContentsObserver for watching changes in the theme color. */
+    /** A ThemeColorObserver that records the most recent theme color. */
     private static class ThemeColorWebContentsObserver implements ThemeColorObserver {
-        private final CallbackHelper mCallbackHelper;
         private int mColor;
-
-        public ThemeColorWebContentsObserver() {
-            mCallbackHelper = new CallbackHelper();
-        }
 
         @Override
         public void onThemeColorChanged(int color, boolean shouldAnimate) {
             mColor = color;
-            mCallbackHelper.notifyCalled();
-        }
-
-        public CallbackHelper getCallbackHelper() {
-            return mCallbackHelper;
         }
 
         public int getColor() {
@@ -95,13 +86,27 @@ public class TabThemeTest {
         Assert.assertEquals(Integer.toHexString(color1), Integer.toHexString(color2));
     }
 
-    private int getThemeColor() throws ExecutionException {
-        return ThreadUtils.runOnUiThreadBlocking(
-                mActivityTestRule
-                                .getActivity()
-                                .getRootUiCoordinatorForTesting()
-                                .getTopUiThemeColorProvider()
-                        ::getThemeColor);
+    private TopUiThemeColorProvider getTopUiThemeColorProvider() {
+        return mActivityTestRule
+                .getActivity()
+                .getRootUiCoordinatorForTesting()
+                .getTopUiThemeColorProvider();
+    }
+
+    /**
+     * Waits for the top UI theme color, and the last color sent to {@code observer}, to settle on
+     * {@code expectedColor}. A navigation can pass through intermediate colors on the way.
+     */
+    private void waitForThemeColor(ThemeColorWebContentsObserver observer, int expectedColor) {
+        String expected = Integer.toHexString(expectedColor);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(
+                            Integer.toHexString(getTopUiThemeColorProvider().getThemeColor()),
+                            Matchers.is(expected));
+                    Criteria.checkThat(
+                            Integer.toHexString(observer.getColor()), Matchers.is(expected));
+                });
     }
 
     private static int getDefaultThemeColor(Tab tab) throws ExecutionException {
@@ -111,67 +116,57 @@ public class TabThemeTest {
                 });
     }
 
+    private static int getNativePageToolbarColor(Tab tab) throws ExecutionException {
+        int defaultColor = getDefaultThemeColor(tab);
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> tab.getNativePage().getToolbarSceneLayerBackground(defaultColor));
+    }
+
     /** Test that the toolbar has the correct color set. */
     @Test
     @Feature({"Toolbar-Theme-Color"})
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE)
-    @DisabledTest(message = "Flaky: https://crbug.com/40859837")
     public void testThemeColorIsCorrect() throws ExecutionException, TimeoutException {
         EmbeddedTestServer testServer = mActivityTestRule.getTestServer();
 
-        final Tab tab = mActivityTestRule.getActivityTab();
+        Tab tab = mActivityTestRule.getActivityTab();
+        int defaultColor = getDefaultThemeColor(tab);
 
         ThemeColorWebContentsObserver colorObserver = new ThemeColorWebContentsObserver();
-        CallbackHelper themeColorHelper = colorObserver.getCallbackHelper();
         ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mActivityTestRule
-                            .getActivity()
-                            .getRootUiCoordinatorForTesting()
-                            .getTopUiThemeColorProvider()
-                            .addThemeColorObserver(colorObserver);
-                });
+                () -> getTopUiThemeColorProvider().addThemeColorObserver(colorObserver));
 
         // Navigate to a themed page.
-        int curCallCount = themeColorHelper.getCallCount();
         mActivityTestRule.loadUrl(testServer.getURL(THEMED_TEST_PAGE));
-        themeColorHelper.waitForCallback(curCallCount, 1);
-        assertColorsEqual(THEME_COLOR, getThemeColor());
+        waitForThemeColor(colorObserver, THEME_COLOR);
 
-        // Setting page theme color to white is forbidden.
-        JavaScriptUtils.executeJavaScriptAndWaitForResult(
-                mActivityTestRule.getActivityTab().getWebContents(),
-                "document.querySelector(meta).setAttribute('content', 'white');");
-        themeColorHelper.waitForCallback(curCallCount, 1);
-        assertColorsEqual(THEME_COLOR, colorObserver.getColor());
-        assertColorsEqual(THEME_COLOR, getThemeColor());
-
-        // Navigate to a native page from a themed page.
+        // Navigate to a native page from a themed page. The page theme is dropped, and the native
+        // page may draw its own toolbar background.
         mActivityTestRule.loadUrl("chrome://newtab/");
-        // WebContents does not set theme color for native pages, so don't wait for the call.
-        assertColorsEqual(getDefaultThemeColor(tab), getThemeColor());
+        waitForThemeColor(colorObserver, getNativePageToolbarColor(tab));
+        assertColorsEqual(
+                TabState.UNSPECIFIED_THEME_COLOR,
+                ThreadUtils.runOnUiThreadBlocking(tab::getThemeColor));
 
         // Navigate to a themed page from a native page.
-        curCallCount = themeColorHelper.getCallCount();
         mActivityTestRule.loadUrl(testServer.getURL(THEMED_TEST_PAGE));
-        themeColorHelper.waitForCallback(curCallCount, 1);
-        assertColorsEqual(THEME_COLOR, colorObserver.getColor());
-        assertColorsEqual(THEME_COLOR, getThemeColor());
+        waitForThemeColor(colorObserver, THEME_COLOR);
 
         // Navigate to a non-native non-themed page.
-        curCallCount = themeColorHelper.getCallCount();
         mActivityTestRule.loadUrl(testServer.getURL(TEST_PAGE));
-        themeColorHelper.waitForCallback(curCallCount, 1);
-        assertColorsEqual(getDefaultThemeColor(tab), colorObserver.getColor());
-        assertColorsEqual(getDefaultThemeColor(tab), getThemeColor());
+        waitForThemeColor(colorObserver, defaultColor);
 
         // Navigate to a themed page from a non-native page.
-        curCallCount = themeColorHelper.getCallCount();
         mActivityTestRule.loadUrl(testServer.getURL(THEMED_TEST_PAGE));
-        themeColorHelper.waitForCallback(curCallCount, 1);
-        assertColorsEqual(THEME_COLOR, colorObserver.getColor());
-        assertColorsEqual(THEME_COLOR, getThemeColor());
+        waitForThemeColor(colorObserver, THEME_COLOR);
+
+        // A white page theme color is too bright, so the default color is used instead.
+        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                tab.getWebContents(),
+                "document.querySelector('meta[name=theme-color]').setAttribute('content',"
+                        + " 'white');");
+        waitForThemeColor(colorObserver, defaultColor);
     }
 
     @Test
