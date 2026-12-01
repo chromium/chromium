@@ -38,6 +38,7 @@
 #include "chrome/browser/glic/selection/selection_overlay_untrusted_ui.h"
 #include "chrome/browser/glic/selection/selection_suggestion.h"
 #include "chrome/browser/glic/selection/selection_toolbar_controller.h"
+#include "chrome/browser/glic/widget/browser_conditions.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/page_content_annotations/multi_source_page_context_fetcher.h"
@@ -824,6 +825,9 @@ bool SelectionOverlayController::CanStartSession() {
   content::WebContents* web_contents = tab_->GetContents();
   if (state() != State::kOff) {
     LOG(ERROR) << "Overlay is still showing for " << web_contents->GetURL();
+    return false;
+  }
+  if (IsAnyBrowserLockedFullscreen()) {
     return false;
   }
   // TODO(b/586483147): Reject paused sign-in here (refresh-token error) and

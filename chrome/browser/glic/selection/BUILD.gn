@@ -234,6 +234,12 @@ source_set("browser_tests") {
     "//ui/gfx/geometry",
     "//ui/views",
   ]
+  if (is_chromeos) {
+    deps += [
+      "//ash",
+      "//chrome/browser/ui:browser_command_controller",
+    ]
+  }
 }
 
 source_set("unit_tests") {

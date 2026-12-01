@@ -136,6 +136,12 @@
 #include "ui/views/widget/widget_delegate.h"
 #include "ui/views/window/dialog_delegate.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ash/wm/window_pin_util.h"
+#include "chrome/browser/ui/browser_command_controller.h"
+#include "ui/gfx/native_ui_types.h"
+#endif
+
 namespace glic {
 
 using ::testing::NiceMock;
@@ -325,6 +331,73 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayBrowserTest, ClosesLensWhenOpened) {
       SelectionOverlayController::State::kOverlay,
       "Timeout waiting for SelectionOverlayController state to be kOverlay"));
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+namespace {
+
+class SelectionOverlayLockedFullscreenBrowserTest : public GlicBrowserTest {
+ public:
+  SelectionOverlayLockedFullscreenBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(::features::kGlicCaptureRegion);
+  }
+
+ protected:
+  void SetLockedFullscreen(bool locked) {
+    gfx::NativeWindow window = GetBrowser()->GetWindow()->GetNativeWindow();
+    if (locked) {
+      ash::PinWindow(window, /*trusted=*/true);
+    } else {
+      ash::UnpinWindow(window);
+    }
+    chrome::BrowserCommandController::From(GetBrowser())
+        ->LockedFullscreenStateChanged();
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayLockedFullscreenBrowserTest,
+                       DoesNotShowOverlay) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(tab->GetContents());
+  ASSERT_TRUE(controller);
+  EXPECT_TRUE(controller->CanStartSession());
+
+  SetLockedFullscreen(true);
+  EXPECT_FALSE(controller->CanStartSession());
+  controller->Show(/*options=*/nullptr,
+                   ::selection::EntryPoint::kKeyboardShortcut);
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOff);
+
+  SetLockedFullscreen(false);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayLockedFullscreenBrowserTest,
+                       ClosesOverlayOnLock) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(tab->GetContents());
+  ASSERT_TRUE(controller);
+  controller->Show(/*options=*/nullptr,
+                   ::selection::EntryPoint::kKeyboardShortcut);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return controller->state(); },
+      SelectionOverlayController::State::kOverlay,
+      "Timeout waiting for SelectionOverlayController state to be kOverlay"));
+
+  SetLockedFullscreen(true);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return controller->state(); },
+      SelectionOverlayController::State::kOff,
+      "Timeout waiting for SelectionOverlayController state to be kOff"));
+
+  SetLockedFullscreen(false);
+}
+
+}  // namespace
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace {
 

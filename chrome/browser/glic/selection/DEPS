@@ -1,4 +1,7 @@
 specific_include_rules = {
+  "selection_overlay_browsertest\\.cc": [
+    "+ash/wm/window_pin_util.h",
+  ],
   "selection_overlay_interactive_uitests\\.cc": [
     "+ash/shell.h",
   ],

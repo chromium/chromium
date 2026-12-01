@@ -26,6 +26,7 @@
 #include "chrome/browser/glic/selection/selection_context.h"
 #include "chrome/browser/glic/selection/selection_context_sender.h"
 #include "chrome/browser/glic/selection/shake_trigger.h"
+#include "chrome/browser/glic/widget/browser_conditions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -436,7 +437,8 @@ void GlicSelectionObserver::UpdateSelectionState(
       is_pending_selection && IsInlineCueEnabled() &&
       IsQuickAnswersEligible() &&
       // Only normal browser windows show the widget, not popups or app windows.
-      bwi->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;
+      bwi->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
+      !IsAnyBrowserLockedFullscreen();
 
   if (show_widget) {
     ShowSelectionAffordance(selected_text);

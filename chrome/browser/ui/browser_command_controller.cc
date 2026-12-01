@@ -89,6 +89,7 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
+#include "chrome/browser/glic/selection/selection_overlay_controller.h"
 #include "chrome/browser/glic/selection/selection_toolbar_controller.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
@@ -1528,6 +1529,14 @@ void BrowserCommandController::UpdateCommandsForLockedFullscreenMode() {
     if (auto* const toolbar_controller =
             glic::SelectionToolbarController::From(browser_)) {
       toolbar_controller->UpdateState();
+    }
+    // The selection overlay isn't a glic instance, so close it here.
+    for (tabs::TabInterface* tab : *browser_->GetTabStripModel()) {
+      if (auto* overlay = glic::SelectionOverlayController::FromTabWebContents(
+              tab->GetContents());
+          overlay && overlay->IsOverlayShowing()) {
+        overlay->Close();
+      }
     }
     if (auto* service =
             glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile())) {
