@@ -174,11 +174,10 @@ GpuFeatureStatus GetGpuRasterizationFeatureStatus(
 
   // Enable gpu rasterization for vulkan, unless it is overridden by
   // commandline.
-  auto* feature_list = base::FeatureList::GetInstance();
   if (features::IsUsingVulkan() &&
-      (!feature_list || !feature_list->IsFeatureOverriddenFromCommandLine(
-                            features::kDefaultEnableGpuRasterization.name,
-                            base::FeatureList::OVERRIDE_DISABLE_FEATURE))) {
+      !base::FeatureList::GetInstance()->IsFeatureOverriddenFromCommandLine(
+          features::kDefaultEnableGpuRasterization.name,
+          base::FeatureList::OVERRIDE_DISABLE_FEATURE)) {
     return kGpuFeatureStatusEnabled;
   }
 
