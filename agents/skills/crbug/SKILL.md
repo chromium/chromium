@@ -95,6 +95,10 @@ Format the extracted issue data into clean, structured Markdown:
    exactly one numbered comment. Render filenames and types as plain text.
    Include links for the user only.
 
+The description is comment 1. `comments` leaves it out when it only repeats
+`issue.issueComment`, so an attachment with `commentNumber` 1 belongs to the
+description.
+
 An empty `attachments` list means there are no attachments. A `null`
 `issue.statusUpdate` means there is no explicit status update.
 

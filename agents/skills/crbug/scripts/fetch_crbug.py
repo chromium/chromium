@@ -493,7 +493,8 @@ def parse_attachments_jspb(data: Any, issue_id: int) -> list[dict[str, Any]]:
 def fetch_issue(raw_id: str, expand_details: bool = False) -> dict[str, Any]:
     """Fetches full issue details and comments from issues.chromium.org.
 
-    Unless `expand_details` is set, `<details>` blocks are collapsed.
+    Unless `expand_details` is set, `<details>` blocks are collapsed. The
+    returned comments leave out comment #1 if it repeats the description.
     """
     extracted_id = extract_issue_id(raw_id)
     issue_id = resolve_monorail_id(extracted_id)
@@ -516,7 +517,16 @@ def fetch_issue(raw_id: str, expand_details: bool = False) -> dict[str, Any]:
             method="POST",
             json_body=[numeric_issue_id],
         )
-        result["comments"] = parse_comments_jspb(updates_jspb)
+        # Comment #1 is the description, which `issue_data` already holds.
+        description = issue_data["issueComment"]["comment"]
+        result["comments"] = [
+            comment
+            for comment in parse_comments_jspb(updates_jspb)
+            if not (
+                comment["commentNumber"] == 1
+                and comment["comment"] == description
+            )
+        ]
     except (
         http.client.HTTPException,
         LookupError,

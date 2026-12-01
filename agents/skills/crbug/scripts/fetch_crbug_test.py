@@ -462,7 +462,29 @@ class FetchIssueTest(unittest.TestCase):
         mock_resolve.assert_called_once_with("1414530")
         self.assertEqual(result["issue"]["issueId"], "40256175")
         self.assertEqual(result["issue"]["monorailId"], "1414530")
-        self.assertEqual(len(result["comments"]), 2)
+        self.assertEqual(len(result["comments"]), 1)
+
+    @mock.patch("fetch_crbug.http_request_jspb")
+    def test_fetch_issue_omits_comment_repeating_description(self, mock_http):
+        for description, expected_numbers in (
+            ("Initial issue description", [2]),
+            ("Edited issue description", [1, 2]),
+        ):
+            with self.subTest(description=description):
+                issue_jspb = _make_sample_issue_jspb()
+                issue_jspb[0][1][22][43] = [description]
+                mock_http.side_effect = [
+                    issue_jspb,
+                    _make_sample_updates_jspb(),
+                ]
+                result = fetch_crbug.fetch_issue("40256175")
+                self.assertEqual(
+                    result["issue"]["issueComment"]["comment"], description
+                )
+                self.assertEqual(
+                    [c["commentNumber"] for c in result["comments"]],
+                    expected_numbers,
+                )
 
     @mock.patch("fetch_crbug.http_request_jspb")
     def test_fetch_issue_reports_explicit_status_separately(self, mock_http):
@@ -506,7 +528,7 @@ class FetchIssueTest(unittest.TestCase):
         )
         self.assertEqual(
             [comment["commentNumber"] for comment in result["comments"]],
-            [1, 2],
+            [2],
         )
 
     @mock.patch("fetch_crbug.http_request_jspb")
