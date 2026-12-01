@@ -283,9 +283,10 @@ void AugmentWindowSize(aura::Window* window,
       union_in_window_space.y() + union_in_window_space.height() -
           (world_at_start.y() + world_at_start.height()));
 
-  CHECK(top_left_delta.x() >= 0 && top_left_delta.y() >= 0 &&
-            bottom_right_delta.x() >= 0 && bottom_right_delta.y() >= 0,
-        base::NotFatalUntil::M163);
+  // TODO(crbug.com/590805740): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(top_left_delta.x() >= 0 && top_left_delta.y() >= 0 &&
+         bottom_right_delta.x() >= 0 && bottom_right_delta.y() >= 0);
 
   animation_host->SetHostTransitionOffsets(top_left_delta, bottom_right_delta);
 }
