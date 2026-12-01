@@ -4,6 +4,8 @@
 
 #include "components/segmentation_platform/internal/post_processor/post_processor.h"
 
+#include <optional>
+
 #include "base/containers/span.h"
 #include "components/segmentation_platform/internal/metadata/metadata_utils.h"
 #include "components/segmentation_platform/internal/metadata/metadata_writer.h"
@@ -386,6 +388,38 @@ TEST(PostProcessorTest, GetRawResultForMulticlassClassifier) {
   EXPECT_EQ(all_results.size(), 4u);
   EXPECT_NEAR(1, all_results[kShareUser], 0.001);
   EXPECT_NEAR(3, all_results[kNewTabUser], 0.001);
+}
+
+TEST(PostProcessorTest, GetRawResultForBinaryClassifierReturnsPositiveScore) {
+  // A score below the classifier threshold is still returned as-is, so callers
+  // can apply their own cutoff.
+  proto::PredictionResult pred_result = metadata_utils::CreatePredictionResult(
+      /*model_scores=*/{0.3}, GetTestOutputConfigForBinaryClassifier(),
+      /*timestamp=*/base::Time::Now(), /*model_version=*/1);
+  RawResult result =
+      PostProcessor().GetRawResult(pred_result, PredictionStatus::kSucceeded);
+  EXPECT_EQ(PredictionStatus::kSucceeded, result.status);
+
+  std::optional<float> positive_score = result.GetResultForLabel(kShowShare);
+  ASSERT_TRUE(positive_score.has_value());
+  EXPECT_NEAR(0.3, *positive_score, 0.001);
+  EXPECT_FALSE(result.GetResultForLabel(kNotShowShare).has_value());
+
+  base::flat_map<std::string, float> all_results = result.GetAllResults();
+  EXPECT_EQ(all_results.size(), 1u);
+  EXPECT_NEAR(0.3, all_results[kShowShare], 0.001);
+  EXPECT_THAT(result.ToDebugString(), testing::HasSubstr(kShowShare));
+}
+
+TEST(PostProcessorTest, GetRawResultForBinaryClassifierWithoutScoreIsEmpty) {
+  proto::PredictionResult pred_result = metadata_utils::CreatePredictionResult(
+      /*model_scores=*/{}, GetTestOutputConfigForBinaryClassifier(),
+      /*timestamp=*/base::Time::Now(), /*model_version=*/1);
+  RawResult result =
+      PostProcessor().GetRawResult(pred_result, PredictionStatus::kSucceeded);
+
+  EXPECT_FALSE(result.GetResultForLabel(kShowShare).has_value());
+  EXPECT_TRUE(result.GetAllResults().empty());
 }
 
 TEST(PostProcessorTest, IsClassificationModel) {

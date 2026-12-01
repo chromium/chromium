@@ -85,6 +85,15 @@ std::optional<float> AnnotatedNumericResult::GetResultForLabel(
         return result.result().at(index);
       }
     }
+  } else if (result.output_config().predictor().has_binary_classifier()) {
+    // A binary classifier has a single output: the score for its positive
+    // label.
+    if (result.result_size() == 1 && result.output_config()
+                                             .predictor()
+                                             .binary_classifier()
+                                             .positive_label() == label) {
+      return result.result(0);
+    }
   }
 
   return std::nullopt;
@@ -107,6 +116,13 @@ base::flat_map<std::string, float> AnnotatedNumericResult::GetAllResults()
     for (int index = 0; index < labels.size(); ++index) {
       all_results[labels.at(index)] = result.result().at(index);
     }
+  } else if (result.output_config().predictor().has_binary_classifier()) {
+    if (status == PredictionStatus::kSucceeded && result.result_size() == 1) {
+      all_results[result.output_config()
+                      .predictor()
+                      .binary_classifier()
+                      .positive_label()] = result.result(0);
+    }
   }
   return all_results;
 }
@@ -126,6 +142,12 @@ std::string AnnotatedNumericResult::ToDebugString() const {
       label =
           &result.output_config().predictor().generic_predictor().output_labels(
               i);
+    } else if (result.output_config().predictor().has_binary_classifier() &&
+               i == 0) {
+      label = &result.output_config()
+                   .predictor()
+                   .binary_classifier()
+                   .positive_label();
     }
     debug_string << " output " << (label ? *label : "") << ": "
                  << result.result(i);
