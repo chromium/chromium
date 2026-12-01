@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 #include <algorithm>
-#include <climits>
+#include <bit>
 
 #include "base/bits.h"
 #include "base/check_op.h"
@@ -159,13 +159,11 @@ void TransferBuffer::AllocateRingBuffer(unsigned int size) {
 }
 
 static unsigned int ComputePOTSize(unsigned int dimension) {
-  // Avoid shifting by more than the size of an unsigned int - 1, because that's
-  // undefined behavior.
-  return (dimension == 0)
-             ? 0
-             : 1u << std::min(
-                   static_cast<int>(sizeof(dimension) * CHAR_BIT - 1),
-                   base::bits::Log2Ceiling(dimension));
+  if (dimension == 0) {
+    return 0;
+  }
+  return std::bit_ceil(
+      std::min(dimension, base::bits::LeftmostBit<unsigned int>()));
 }
 
 void TransferBuffer::ReallocateRingBuffer(unsigned int size, bool shrink) {
