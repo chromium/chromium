@@ -153,6 +153,7 @@ void ColorPropertyFunctions::SetUnvisitedColor(const CSSProperty& property,
       return;
     case CSSPropertyID::kColor:
       builder.SetColor(style_color);
+      builder.SetColorIsCurrentColor(false);
       return;
     case CSSPropertyID::kFloodColor:
       builder.SetFloodColor(style_color);
@@ -212,6 +213,7 @@ void ColorPropertyFunctions::SetVisitedColor(const CSSProperty& property,
       return;
     case CSSPropertyID::kColor:
       builder.SetInternalVisitedColor(style_color);
+      builder.SetInternalVisitedColorIsCurrentColor(false);
       return;
     case CSSPropertyID::kFloodColor:
       builder.SetInternalVisitedFloodColor(style_color);

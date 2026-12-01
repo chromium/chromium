@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/core/animation/interpolable_color.h"
 #include "third_party/blink/renderer/core/animation/interpolable_value.h"
 #include "third_party/blink/renderer/core/css/css_test_helpers.h"
+#include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
@@ -187,6 +188,29 @@ TEST_F(CSSColorConversionDependencyTest, AccentDependencyWithAutoAccent) {
       "color-mix(in srgb, rgb(from AccentColor r g b), "
       "contrast-color(AccentColorText))",
       1u);
+}
+
+TEST_F(CSSColorConversionDependencyTest, AppliedColorClearsCurrentColorFlags) {
+  SetBodyInnerHTML("<div></div>");
+  const ComputedStyle& style = GetDocument().body()->ComputedStyleRef();
+  auto* type = MakeGarbageCollected<CSSColorInterpolationType>(
+      PropertyHandle(GetCSSPropertyColor()));
+  InterpolationValue value =
+      type->MaybeConvertStandardPropertyUnderlyingValue(style);
+  for (EInsideLink inside_link :
+       {EInsideLink::kNotInsideLink, EInsideLink::kInsideVisitedLink}) {
+    StyleResolverState state(GetDocument(), *GetDocument().body());
+    state.CreateNewClonedStyle(style);
+    state.StyleBuilder().SetInsideLink(inside_link);
+    state.StyleBuilder().SetColorIsCurrentColor(true);
+    state.StyleBuilder().SetInternalVisitedColorIsCurrentColor(true);
+    type->ApplyStandardPropertyValue(*value.interpolable_value, nullptr, state);
+
+    bool is_current_color = true;
+    state.TakeStyle()->VisitedDependentColor(GetCSSPropertyColor(),
+                                             &is_current_color);
+    EXPECT_FALSE(is_current_color);
+  }
 }
 
 }  // namespace blink
