@@ -9,6 +9,7 @@ import {EntryType} from '../context_hub.mojom-webui.js';
 import type {MemoryBankEntry} from '../context_hub.mojom-webui.js';
 
 import type {MemoryBanksElement} from './memory_banks.js';
+import {getHtml as getMatchBadgesHtml} from './memory_banks_match_badges.html.js';
 
 export function getHtml(
     this: MemoryBanksElement, entry: MemoryBankEntry, index: number) {
@@ -19,6 +20,9 @@ export function getHtml(
       ?checked="${this.isSelected(entry.id)}" @change="${this.onCheckboxChange}"
       @click="${this.onCheckboxClick}">
   </cr-checkbox>
+  ${getMatchBadgesHtml(
+      this.isKeywordMatch_(entry.id), this.isSemanticMatch_(entry.id),
+      'card-match-badges')}
   ${entry.type === EntryType.kImage && entry.imageUrl ? html`
     <div class="card-body image-type">
       <img is="cr-auto-img" class="card-image-preview"

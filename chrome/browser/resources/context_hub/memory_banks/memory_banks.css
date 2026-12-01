@@ -32,6 +32,47 @@ h2 {
   margin-bottom: 16px;
 }
 
+.search-results-header {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  margin: 24px 0 16px;
+}
+
+.search-results-header h2 {
+  margin: 0;
+}
+
+.semantic-search-status {
+  align-items: center;
+  color: var(--cr-secondary-text-color);
+  display: inline-flex;
+  font-size: 13px;
+  gap: 6px;
+}
+
+.semantic-search-spinner {
+  animation: semantic-search-spin 800ms linear infinite;
+  border: 2px solid var(--cr-separator-color);
+  border-radius: 50%;
+  border-top-color: var(--cr-link-color);
+  box-sizing: border-box;
+  height: 14px;
+  width: 14px;
+}
+
+@keyframes semantic-search-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .semantic-search-spinner {
+    animation: none;
+  }
+}
+
 .controls-container {
   align-items: center;
   display: flex;
@@ -393,6 +434,52 @@ h2 {
   font-weight: 500;
   padding: 2px 8px;
   white-space: nowrap;
+}
+
+/* Pills showing whether an entry matched the search by keyword ("Exact"),
+ * semantically ("Semantic"), or both. */
+.match-badges {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.match-badge {
+  border-radius: 10px;
+  cursor: default;
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.exact-match-badge {
+  background-color: var(
+      --color-sys-secondary-container,
+      var(--cr-fallback-color-secondary-container));
+  color: var(
+      --color-sys-on-secondary-container,
+      var(--cr-fallback-color-on-secondary-container));
+}
+
+.semantic-match-badge {
+  background-color: var(--color-sys-tertiary-container, rgb(196, 238, 208));
+  color: var(--color-sys-on-tertiary-container, rgb(7, 39, 17));
+}
+
+@media (prefers-color-scheme: dark) {
+  .semantic-match-badge {
+    background-color: var(--color-sys-tertiary-container, rgb(15, 82, 35));
+    color: var(--color-sys-on-tertiary-container, rgb(196, 238, 208));
+  }
+}
+
+.card-match-badges {
+  inset-inline-start: 10px;
+  position: absolute;
+  top: 10px;
+  z-index: 2;
 }
 
 .col-url {

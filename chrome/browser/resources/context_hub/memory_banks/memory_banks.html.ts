@@ -135,7 +135,15 @@ ${this.showingChat_ ? html`
         ` : ''}
 
         ${this.searchQuery ? html`
-          <h2>Search results (${this.filteredEntries_.length})</h2>
+          <div class="search-results-header">
+            <h2>Search results (${this.filteredEntries_.length})</h2>
+            <span class="semantic-search-status" role="status">
+              ${this.isSemanticSearching_ ? html`
+                <span class="semantic-search-spinner" aria-hidden="true"></span>
+                <span>Searching by meaning...</span>
+              ` : ''}
+            </span>
+          </div>
         ` : html`
           <div class="controls-container">
             <div class="filter-chips">
@@ -248,10 +256,12 @@ ${this.showingChat_ ? html`
         `}
 
         ${this.filteredEntries_.length === 0 ? html`
-          <p>
-            ${this.searchQuery ? 'No results found.' :
-                               'No memories in this view.'}
-          </p>
+          ${!this.searchQuery || !this.isSemanticSearching_ ? html`
+            <p>
+              ${this.searchQuery ? 'No results found.' :
+                                 'No memories in this view.'}
+            </p>
+          ` : ''}
         ` : html`
           ${this.viewMode_ === 'table' ? html`
             ${getMemoryBanksTableHtml.call(this)}

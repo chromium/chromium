@@ -39,6 +39,11 @@ export interface ParsedSearchQuery {
   entryType: string[];
   /** Freeform search terms matching any searchable property. */
   freeform: string[];
+  /**
+   * True when the query contains a recognized qualifier prefix whose value has
+   * not been entered yet (e.g. `tag:` while autocompleting).
+   */
+  hasIncompleteQualifier?: boolean;
 }
 
 /**
@@ -104,6 +109,15 @@ const MAX_SUGGESTIONS = 10;
 /** Candidate values suggested for "type:". */
 const TYPE_CANDIDATES: readonly string[] = ['tab', 'selected_text', 'image'];
 
+/**
+ * Minimum freeform query length required before triggering semantic search,
+ * so 1-2 character prefixes do not run noisy embedding queries.
+ */
+export const MIN_SEMANTIC_SEARCH_LENGTH = 3;
+
+const RECOGNIZED_QUALIFIERS: ReadonlySet<string> =
+    new Set(QUALIFIERS.map(q => q.prefix.slice(0, -1)));
+
 /** The qualifiers whose values come from a known set and can be completed. */
 const ENUMERABLE_QUALIFIERS: ReadonlySet<string> =
     new Set(['tag', 'collection', 'type']);
@@ -152,7 +166,7 @@ export function parseSearchQuery(rawQuery: string): ParsedSearchQuery {
       continue;
     }
 
-    const parsedToken = splitQualifier(token);
+    const parsedToken = rawToken.startsWith('"') ? null : splitQualifier(token);
     if (parsedToken) {
       const {qualifier, value} = parsedToken;
       const val = value.trim();
@@ -174,6 +188,12 @@ export function parseSearchQuery(rawQuery: string): ParsedSearchQuery {
             // Unrecognized qualifier; fall through to freeform search.
             break;
         }
+      } else if (RECOGNIZED_QUALIFIERS.has(qualifier)) {
+        // Incomplete recognized qualifier (e.g. `tag:` while autocompleting):
+        // avoid treating the qualifier prefix itself as a freeform/semantic
+        // search term.
+        result.hasIncompleteQualifier = true;
+        continue;
       }
     }
 
@@ -187,6 +207,93 @@ export function parseSearchQuery(rawQuery: string): ParsedSearchQuery {
   }
 
   return result;
+}
+
+/**
+ * Result of combining exact keyword/qualifier matching with semantic search
+ * results.
+ */
+export interface HybridSearchResult {
+  /**
+   * Matched entries ordered with exact keyword matches first, followed by
+   * semantic-only matches in relevance order.
+   */
+  entries: MemoryBankEntry[];
+  /** IDs of entries in `entries` that matched by keyword/qualifier. */
+  keywordMatchIds: Set<bigint>;
+  /** IDs of entries in `entries` that matched semantically. */
+  semanticMatchIds: Set<bigint>;
+}
+
+/**
+ * Tooltip for the pill on entries that matched the search query by keyword.
+ */
+export const EXACT_MATCH_TOOLTIP = 'Contains the words you searched for';
+
+/**
+ * Tooltip for the pill on entries that matched the search query semantically.
+ */
+export const SEMANTIC_MATCH_TOOLTIP = 'Matches the meaning of your search';
+
+/**
+ * Returns the text to run semantic search on, or an empty string if semantic
+ * search should not run.
+ *
+ * Semantic search only runs for plain freeform queries of at least
+ * `MIN_SEMANTIC_SEARCH_LENGTH` characters. Queries with any recognized
+ * qualifier (including incomplete `qualifier:` prefixes while autocompleting)
+ * use keyword matching alone: the user is asking for exact filtering, and
+ * semantic results are capped before they could be filtered, so narrow
+ * qualifiers would hide relevant matches.
+ */
+export function getSemanticSearchText(parsed: ParsedSearchQuery): string {
+  const hasQualifiers = parsed.tag.length > 0 || parsed.collection.length > 0 ||
+      parsed.note.length > 0 || parsed.url.length > 0 ||
+      parsed.title.length > 0 || parsed.text.length > 0 ||
+      parsed.entryType.length > 0 || Boolean(parsed.hasIncompleteQualifier);
+  if (hasQualifiers) {
+    return '';
+  }
+  const text = parsed.freeform.join(' ');
+  return text.length >= MIN_SEMANTIC_SEARCH_LENGTH ? text : '';
+}
+
+/**
+ * Combines exact keyword/qualifier matches from `entries` with semantic search
+ * results (`semanticResultIds`), placing exact matches first followed by
+ * semantic-only matches in relevance order.
+ *
+ * Looks semantic result IDs up in `entries` so that results reflect the latest
+ * annotations and skip entries deleted since the search ran.
+ */
+export function mergeSearchResults(
+    entries: MemoryBankEntry[], parsed: ParsedSearchQuery,
+    semanticResultIds: bigint[]): HybridSearchResult {
+  const keywordMatches =
+      entries.filter(entry => matchesMemoryBankEntry(entry, parsed));
+  const keywordMatchIds = new Set(keywordMatches.map(entry => entry.id));
+  const mergedEntries = [...keywordMatches];
+  const semanticMatchIds = new Set<bigint>();
+
+  if (semanticResultIds.length > 0 && getSemanticSearchText(parsed)) {
+    const entriesById = new Map(entries.map(entry => [entry.id, entry]));
+    for (const id of semanticResultIds) {
+      const entry = entriesById.get(id);
+      if (!entry || semanticMatchIds.has(id)) {
+        continue;
+      }
+      semanticMatchIds.add(id);
+      if (!keywordMatchIds.has(id)) {
+        mergedEntries.push(entry);
+      }
+    }
+  }
+
+  return {
+    entries: mergedEntries,
+    keywordMatchIds,
+    semanticMatchIds,
+  };
 }
 
 /**

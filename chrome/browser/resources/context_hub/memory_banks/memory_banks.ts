@@ -25,8 +25,8 @@ import type {MemoryBankEntry, MemoryBankEntryAnnotations} from '../context_hub.m
 
 import {getCss} from './memory_banks.css.js';
 import {getHtml} from './memory_banks.html.js';
-import {computeSuggestions, matchesMemoryBankEntry, parseSearchQuery} from './memory_banks_search.js';
-import type {SearchSuggestion} from './memory_banks_search.js';
+import {computeSuggestions, getSemanticSearchText, mergeSearchResults, parseSearchQuery} from './memory_banks_search.js';
+import type {HybridSearchResult, SearchSuggestion} from './memory_banks_search.js';
 import {convertMojoTimeToDate, formatEntriesAsMarkdown} from './memory_banks_utils.js';
 
 function downloadFile(
@@ -87,6 +87,8 @@ export class MemoryBanksElement extends CrLitElement {
       editingEntry_: {type: Object, state: true},
       searchSuggestions_: {type: Array, state: true},
       highlightedSuggestionIndex_: {type: Number, state: true},
+      isSemanticSearching_: {type: Boolean, state: true},
+      semanticResultIds_: {type: Array, state: true},
     };
   }
 
@@ -113,6 +115,19 @@ export class MemoryBanksElement extends CrLitElement {
   protected accessor editingEntry_: MemoryBankEntry|null = null;
   protected accessor searchSuggestions_: SearchSuggestion[] = [];
   protected accessor highlightedSuggestionIndex_: number = -1;
+  protected accessor isSemanticSearching_: boolean = false;
+  // IDs of the entries returned by semantic search for `semanticQuery_`,
+  // ordered by descending relevance.
+  private accessor semanticResultIds_: bigint[] = [];
+
+  // The text that the pending or completed semantic search was run on.
+  private semanticQuery_: string = '';
+  private semanticSearchRequestId_: number = 0;
+  // IDs of the entries in `filteredEntries_` that matched the search query by
+  // keyword and semantically. An entry can be in both. Both are empty when
+  // there is no search query. Recomputed together with `filteredEntries_`.
+  private keywordMatchIds_: Set<bigint> = new Set();
+  private semanticMatchIds_: Set<bigint> = new Set();
   private activeMenuEntry_: MemoryBankEntry|null = null;
   private listenerIds_: number[] = [];
 
@@ -145,11 +160,17 @@ export class MemoryBanksElement extends CrLitElement {
                   this.entries.filter(entry => !deletedIds.has(entry.id));
             }));
     this.fetchEntries();
+    this.updateSemanticSearch_();
     document.addEventListener('pointerdown', this.onDocumentPointerDown_);
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.semanticQuery_ = '';
+    if (this.semanticResultIds_.length > 0) {
+      this.semanticResultIds_ = [];
+    }
+    this.cancelSemanticSearch_();
     document.removeEventListener('pointerdown', this.onDocumentPointerDown_);
     this.listenerIds_.forEach(
         id => browserProxyFactory.getInstance().callbackRouter.removeListener(
@@ -170,11 +191,33 @@ export class MemoryBanksElement extends CrLitElement {
           new Set(this.availableTags_.filter(t => this.selectedTags_.has(t)));
     }
 
+    if (changedProperties.has('searchQuery') ||
+        changedProperties.has('entries') ||
+        changedPrivateProperties.has('showingChat_')) {
+      const updated = this.updateSemanticSearch_();
+      if (!updated && changedProperties.has('entries') && this.semanticQuery_) {
+        const previousEntries = changedProperties.get('entries');
+        const currentIds = new Set(this.entries.map(entry => entry.id));
+        if (previousEntries?.some(entry => !currentIds.has(entry.id))) {
+          // ContextHubService notifies observers before asynchronous kPassive
+          // embedding completes, so only refresh when entries are removed
+          // rather than on additions or edits, without clearing existing
+          // results while waiting.
+          this.runSemanticSearch_(this.semanticQuery_);
+        }
+      }
+    }
+
     if (changedProperties.has('entries') ||
         changedProperties.has('searchQuery') ||
         changedPrivateProperties.has('selectedCollections_') ||
-        changedPrivateProperties.has('selectedTags_')) {
-      this.filteredEntries_ = this.computeFilteredEntries_();
+        changedPrivateProperties.has('selectedTags_') ||
+        changedPrivateProperties.has('semanticResultIds_')) {
+      const {entries, keywordMatchIds, semanticMatchIds} =
+          this.computeFilteredEntries_();
+      this.filteredEntries_ = entries;
+      this.keywordMatchIds_ = keywordMatchIds;
+      this.semanticMatchIds_ = semanticMatchIds;
       // Drop selections that are no longer visible, so bulk actions (copy,
       // download, delete, Ask Gemini) never act on entries the user can't see.
       const visibleIds = new Set(this.filteredEntries_.map(entry => entry.id));
@@ -194,6 +237,9 @@ export class MemoryBanksElement extends CrLitElement {
   private async fetchEntries() {
     const {entries} = await browserProxyFactory.getInstance()
                           .handler.getAllMemoryBankEntries();
+    if (!this.isConnected) {
+      return;
+    }
     this.entries = entries;
   }
 
@@ -235,31 +281,106 @@ export class MemoryBanksElement extends CrLitElement {
     return sorted;
   }
 
-  private computeFilteredEntries_(): MemoryBankEntry[] {
+  private computeFilteredEntries_(): HybridSearchResult {
     const query = this.searchQuery.trim();
     if (query) {
-      const parsed = parseSearchQuery(query);
-      return this.entries.filter(
-          entry => matchesMemoryBankEntry(entry, parsed));
+      return mergeSearchResults(
+          this.entries, parseSearchQuery(query), this.semanticResultIds_);
     }
 
-    let result = this.entries;
+    let entries = this.entries;
 
     // `''` represents the "No collection" / "No tags" bucket for entries
     // without those annotations.
     if (this.isCollectionFilterActive_()) {
-      result = result.filter(
+      entries = entries.filter(
           entry => this.selectedCollections_.has(entry.collection || ''));
     }
 
     if (this.isTagFilterActive_()) {
-      result = result.filter(
+      entries = entries.filter(
           entry => !entry.tags || entry.tags.length === 0 ?
               this.selectedTags_.has('') :
               entry.tags.some(tag => this.selectedTags_.has(tag)));
     }
 
-    return result;
+    return {
+      entries,
+      keywordMatchIds: new Set(),
+      semanticMatchIds: new Set(),
+    };
+  }
+
+  /**
+   * Returns whether the entry with `id` should display an "Exact" match badge.
+   * Shown whenever a freeform query triggers semantic search (even if semantic
+   * search returns no matches), so qualifier-only filters (e.g. `tag:recipes`)
+   * and short queries do not badge every result.
+   */
+  protected isKeywordMatch_(id: bigint): boolean {
+    return Boolean(this.semanticQuery_) && this.keywordMatchIds_.has(id);
+  }
+
+  /**
+   * Returns whether the entry with `id` was returned by semantic search for the
+   * search query. False when there is no search query.
+   */
+  protected isSemanticMatch_(id: bigint): boolean {
+    return this.semanticMatchIds_.has(id);
+  }
+
+  /**
+   * Starts or cancels semantic search to match `searchQuery`, `entries`, chat
+   * visibility, and connection state. Clears results that belong to the
+   * previous search right away, and returns whether semantic search state
+   * changed.
+   */
+  private updateSemanticSearch_(): boolean {
+    const canSearch =
+        this.isConnected && !this.showingChat_ && this.entries.length > 0;
+    const text = canSearch ?
+        getSemanticSearchText(parseSearchQuery(this.searchQuery)) :
+        '';
+    if (text === this.semanticQuery_) {
+      return false;
+    }
+    this.semanticQuery_ = text;
+    this.semanticResultIds_ = [];
+    if (!text) {
+      this.cancelSemanticSearch_();
+      return true;
+    }
+    this.runSemanticSearch_(text);
+    return true;
+  }
+
+  /**
+   * Invalidates any pending semantic search response and, if a search is in
+   * flight, signals `ContextHubService` to cancel the query embedding job.
+   */
+  private cancelSemanticSearch_() {
+    this.semanticSearchRequestId_++;
+    if (this.isSemanticSearching_) {
+      this.isSemanticSearching_ = false;
+      browserProxyFactory.getInstance()
+          .handler.searchMemoryBankEntries('')
+          .catch(() => {});
+    }
+  }
+
+  private async runSemanticSearch_(text: string) {
+    const requestId = ++this.semanticSearchRequestId_;
+    this.isSemanticSearching_ = true;
+    const result = await browserProxyFactory.getInstance()
+                       .handler.searchMemoryBankEntries(text)
+                       .catch(() => null);
+    // Drop responses from superseded or canceled searches.
+    if (requestId !== this.semanticSearchRequestId_) {
+      return;
+    }
+    this.isSemanticSearching_ = false;
+    this.semanticResultIds_ =
+        result ? result.entries.map(entry => entry.id) : [];
   }
 
   protected onFilterChipClick_(e: MouseEvent) {

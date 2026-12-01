@@ -8,6 +8,7 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
 import {EntryType} from '../context_hub.mojom-webui.js';
 
 import type {MemoryBanksElement} from './memory_banks.js';
+import {getHtml as getMatchBadgesHtml} from './memory_banks_match_badges.html.js';
 
 export function getHtml(this: MemoryBanksElement) {
   return html`
@@ -55,6 +56,9 @@ export function getHtml(this: MemoryBanksElement) {
                   title="${item.tabTitle}">
                 ${item.tabTitle}
               </a>
+              ${getMatchBadgesHtml(
+                  this.isKeywordMatch_(item.id),
+                  this.isSemanticMatch_(item.id))}
             </div>
           </td>
           <td class="col-collection">
