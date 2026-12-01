@@ -32,15 +32,19 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 
 import android.content.res.Configuration;
 import android.os.SystemClock;
+import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewStub;
 
+import androidx.annotation.IntDef;
 import androidx.annotation.Nullable;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
@@ -56,6 +60,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.params.ParameterAnnotations.UseMethodParameter;
+import org.chromium.base.test.params.ParameterAnnotations.UseRunnerDelegate;
+import org.chromium.base.test.params.ParameterProvider;
+import org.chromium.base.test.params.ParameterSet;
+import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -66,10 +75,12 @@ import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils.BookmarkBarSettingChangeOrigin;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.chrome.test.ChromeActivityTestRule;
+import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.OverrideContextWrapperTestRule;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.BookmarkTestUtil;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
 import org.chromium.components.bookmarks.BookmarkId;
@@ -78,6 +89,8 @@ import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.DeviceRestriction;
 import org.chromium.url.GURL;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -87,8 +100,61 @@ import java.util.stream.IntStream;
 /** Integration tests for the bookmark bar feature. */
 @Batch(Batch.PER_CLASS)
 @Restriction({DeviceFormFactor.TABLET_OR_DESKTOP, DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
-@RunWith(ChromeJUnit4ClassRunner.class)
+@RunWith(ParameterizedRunner.class)
+@UseRunnerDelegate(ChromeJUnit4RunnerDelegate.class)
 public class BookmarkBarTest {
+
+    /** Where a click on a bookmark bar URL item opens the bookmark. */
+    @IntDef({ClickResult.CURRENT_TAB, ClickResult.NEW_BACKGROUND_TAB, ClickResult.NEW_WINDOW})
+    @Retention(RetentionPolicy.SOURCE)
+    private @interface ClickResult {
+        int CURRENT_TAB = 0;
+        int NEW_BACKGROUND_TAB = 1;
+        int NEW_WINDOW = 2;
+    }
+
+    /**
+     * Every click on a bookmark bar URL item and what it does today, as (metaState, isMiddleClick,
+     * ClickResult).
+     */
+    public static class ClickParams implements ParameterProvider {
+        @Override
+        public List<ParameterSet> getParameters() {
+            return List.of(
+                    new ParameterSet().value(0, false, ClickResult.CURRENT_TAB).name("NoModifier"),
+                    new ParameterSet()
+                            .value(META_CTRL_ON, false, ClickResult.NEW_BACKGROUND_TAB)
+                            .name("Ctrl"),
+                    new ParameterSet()
+                            .value(0, true, ClickResult.NEW_BACKGROUND_TAB)
+                            .name("Middle"),
+                    new ParameterSet()
+                            .value(META_SHIFT_ON, false, ClickResult.NEW_WINDOW)
+                            .name("Shift"),
+                    // Desktop opens a foreground tab.
+                    new ParameterSet()
+                            .value(
+                                    META_CTRL_ON | META_SHIFT_ON,
+                                    false,
+                                    ClickResult.NEW_BACKGROUND_TAB)
+                            .name("CtrlShift"),
+                    // Desktop opens a foreground tab.
+                    new ParameterSet()
+                            .value(META_SHIFT_ON, true, ClickResult.NEW_BACKGROUND_TAB)
+                            .name("MiddleShift"),
+                    // Desktop opens nothing.
+                    new ParameterSet()
+                            .value(META_ALT_ON, false, ClickResult.CURRENT_TAB)
+                            .name("Alt"),
+                    // Desktop opens a split view.
+                    new ParameterSet()
+                            .value(
+                                    META_CTRL_ON | META_ALT_ON,
+                                    false,
+                                    ClickResult.NEW_BACKGROUND_TAB)
+                            .name("CtrlAlt"));
+        }
+    }
 
     @Rule
     public AutoResetCtaTransitTestRule mCtaTestRule =
@@ -98,6 +164,7 @@ public class BookmarkBarTest {
     public OverrideContextWrapperTestRule mOverrideContextRule =
             new OverrideContextWrapperTestRule();
 
+    private WebPageStation mPage;
     private BookmarkModel mModel;
     private BookmarkId mDesktopFolderId;
     private @Nullable List<BookmarkId> mItemIds;
@@ -107,7 +174,7 @@ public class BookmarkBarTest {
         mOverrideContextRule.setIsDesktop(true);
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
 
-        mCtaTestRule.startOnBlankPage();
+        mPage = mCtaTestRule.startOnBlankPage();
         ThreadUtils.runOnUiThreadBlocking(() -> setBookmarkBarSetting(/* enabled= */ true));
         waitForBookmarkBarVisibility(/* visible= */ true);
         BookmarkTestUtil.waitForBookmarkModelLoaded();
@@ -231,19 +298,57 @@ public class BookmarkBarTest {
 
     @Test
     @MediumTest
-    public void testOnBookmarkItemClick() throws ExecutionException {
+    @UseMethodParameter(ClickParams.class)
+    public void testOnBookmarkItemClick(
+            int metaState, boolean isMiddleClick, @ClickResult int expectedResult)
+            throws ExecutionException {
         final Tab originalTab = getCurrentTab();
+        final GURL originalUrl = originalTab.getUrl();
+        final int initialTabCount = mCtaTestRule.tabsCount(/* incognito= */ false);
         final String title = "Google";
         final GURL url = getTestServerUrl("/chrome/test/data/android/google.html");
         mItemIds = List.of(addBookmark(/* index= */ 0, title, url));
-        waitForView(bookmarkBarItemWithText(title)).click();
+        final ViewAction click = isMiddleClick ? middleClickWith(metaState) : clickWith(metaState);
+        final Runnable clickItem =
+                () -> waitForView(bookmarkBarItemWithText(title)).performViewAction(click);
+
+        if (expectedResult == ClickResult.NEW_WINDOW) {
+            final WebPageStation newWindow =
+                    mPage.runTo(clickItem)
+                            .reach(
+                                    WebPageStation.newBuilder()
+                                            .withExpectedUrlSubstring(url.getSpec())
+                                            .inNewWindow());
+            assertNotEquals(mCtaTestRule.getActivity(), newWindow.getActivity());
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        assertEquals(
+                                initialTabCount, mCtaTestRule.tabsCount(/* incognito= */ false));
+                        assertEquals(originalTab, getCurrentTab());
+                        assertEquals(originalUrl, originalTab.getUrl());
+                    });
+            // The window's deferred startup registers a resetter on the UI thread, which
+            // deadlocks with the resetters run before the next test. Let it finish first.
+            assertTrue(ChromeActivityTestRule.waitForDeferredStartup(newWindow.getActivity()));
+            return;
+        }
+
+        clickItem.run();
         CriteriaHelper.pollUiThread(
                 () -> {
-                    final Tab currentTab = getCurrentTab();
-                    Criteria.checkThat(currentTab, is(originalTab));
-                    Criteria.checkThat(currentTab, notNullValue());
-                    Criteria.checkThat(currentTab.getUrl(), notNullValue());
-                    Criteria.checkThat(currentTab.getUrl(), is(url));
+                    Criteria.checkThat(getCurrentTab(), is(originalTab));
+                    if (expectedResult == ClickResult.CURRENT_TAB) {
+                        Criteria.checkThat(
+                                mCtaTestRule.tabsCount(/* incognito= */ false),
+                                is(initialTabCount));
+                        Criteria.checkThat(originalTab.getUrl(), is(url));
+                        return;
+                    }
+                    Criteria.checkThat(
+                            mCtaTestRule.tabsCount(/* incognito= */ false),
+                            is(initialTabCount + 1));
+                    Criteria.checkThat(originalTab.getUrl(), is(originalUrl));
+                    Criteria.checkThat(getLastTab().getUrl(), is(url));
                 });
     }
 
@@ -448,6 +553,55 @@ public class BookmarkBarTest {
             @Override
             public void perform(UiController uiController, View view) {
                 TouchCommon.singleClickView(view, metaState);
+            }
+        };
+    }
+
+    private ViewAction middleClickWith(int metaState) {
+        return new ViewAction() {
+            @Override
+            public Matcher<View> getConstraints() {
+                return isDisplayed();
+            }
+
+            @Override
+            public String getDescription() {
+                return String.format("middleClickWith(metaState=%d)", metaState);
+            }
+
+            @Override
+            public void perform(UiController uiController, View view) {
+                // A test can't set ACTION_BUTTON_RELEASE's action button, so do what its handler
+                // does: press the middle button, then click. Releasing resets the button state.
+                final long now = SystemClock.uptimeMillis();
+                final MotionEvent.PointerProperties properties =
+                        new MotionEvent.PointerProperties();
+                properties.id = 0;
+                properties.toolType = MotionEvent.TOOL_TYPE_MOUSE;
+                final MotionEvent.PointerCoords coords = new MotionEvent.PointerCoords();
+                coords.x = view.getWidth() / 2f;
+                coords.y = view.getHeight() / 2f;
+                final MotionEvent event =
+                        MotionEvent.obtain(
+                                now,
+                                now,
+                                MotionEvent.ACTION_DOWN,
+                                /* pointerCount= */ 1,
+                                new MotionEvent.PointerProperties[] {properties},
+                                new MotionEvent.PointerCoords[] {coords},
+                                metaState,
+                                MotionEvent.BUTTON_TERTIARY,
+                                /* xPrecision= */ 1f,
+                                /* yPrecision= */ 1f,
+                                /* deviceId= */ 0,
+                                /* edgeFlags= */ 0,
+                                InputDevice.SOURCE_MOUSE,
+                                /* flags= */ 0);
+                view.onTouchEvent(event);
+                view.performClick();
+                event.setAction(MotionEvent.ACTION_UP);
+                view.onTouchEvent(event);
+                event.recycle();
             }
         };
     }
