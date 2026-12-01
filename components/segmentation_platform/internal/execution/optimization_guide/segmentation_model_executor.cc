@@ -7,8 +7,8 @@
 #include <vector>
 
 #include "base/check_op.h"
+#include "components/optimization_guide/core/inference/tflite_tensor_conversions.h"
 #include "third_party/tflite/src/tensorflow/lite/c/common.h"
-#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/task_utils.h"
 
 namespace segmentation_platform {
 
@@ -29,15 +29,12 @@ bool SegmentationModelExecutor::Preprocess(
     LOG(ERROR) << "input tensor type is not float";
     return false;
   }
-  if (input_tensors[0]->bytes / sizeof(input_tensors[0]->type) !=
-      input.size()) {
+  if (input_tensors[0]->bytes / sizeof(float) != input.size()) {
     LOG(ERROR) << "length of input data does not match length of tensor";
     return false;
   }
 
-  absl::Status status =
-      tflite::task::core::PopulateTensor<float>(input, input_tensors[0]);
-  return status.ok();
+  return optimization_guide::WriteToTensor<float>(input, input_tensors[0]);
 }
 
 std::optional<ModelProvider::Response> SegmentationModelExecutor::Postprocess(
@@ -45,10 +42,8 @@ std::optional<ModelProvider::Response> SegmentationModelExecutor::Postprocess(
   // The output must be a single tensor with float elements.
   DCHECK_EQ(1u, output_tensors.size());
   DCHECK_EQ(kTfLiteFloat32, output_tensors[0]->type);
-  ModelProvider::Response data;
-  absl::Status status =
-      tflite::task::core::PopulateVector<float>(output_tensors[0], &data);
-  if (!status.ok()) {
+  auto data = optimization_guide::VectorFromTensor<float>(output_tensors[0]);
+  if (!data) {
     NOTREACHED();
   }
   return data;

@@ -240,6 +240,7 @@ static_library("optimization_guide_segmentation_handler") {
     ":internal",
     "//base",
     "//components/optimization_guide/core",
+    "//components/optimization_guide/core/inference:tflite_tensor_conversions",
     "//components/segmentation_platform/internal/proto",
     "//components/segmentation_platform/public",
   ]
