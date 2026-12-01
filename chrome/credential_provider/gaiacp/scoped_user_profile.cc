@@ -7,8 +7,6 @@
 #include <Windows.h>
 
 #include <aclapi.h>
-#include <atlcomcli.h>
-#include <atlconv.h>
 #include <dpapi.h>
 #include <objidl.h>
 #include <security.h>

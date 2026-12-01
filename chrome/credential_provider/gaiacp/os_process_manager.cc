@@ -11,7 +11,6 @@
 #include <Shellapi.h>
 #include <Shlobj.h>
 #include <aclapi.h>
-#include <atlconv.h>
 #include <dpapi.h>
 #include <malloc.h>
 #include <memory.h>

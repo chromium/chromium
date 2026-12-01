@@ -6,8 +6,6 @@
 
 #include <windows.h>
 
-#include <atlcomcli.h>
-
 #include <memory>
 
 #include "base/functional/bind.h"

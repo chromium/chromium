@@ -6,7 +6,6 @@
 
 #include <Windows.h>
 
-#include <atlconv.h>
 #include <process.h>
 #include <winhttp.h>
 

@@ -6,10 +6,9 @@
 
 #include <windows.h>
 
-#include <atlcomcli.h>
-#include <atlconv.h>
 #include <lm.h>
 #include <ntstatus.h>
+#include <oleauto.h>
 #include <process.h>
 #include <sddl.h>
 

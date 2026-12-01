@@ -7,7 +7,6 @@
 #include <windows.h>
 
 #include <MDMRegistration.h>
-#include <atlconv.h>
 #include <lm.h>
 
 #include "base/base64.h"
