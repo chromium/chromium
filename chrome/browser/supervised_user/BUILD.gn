@@ -143,6 +143,7 @@ source_set("impl") {
     "//chrome/browser/signin",
     "//chrome/browser/sync",
     "//chrome/browser/ui/browser_window",
+    "//components/application_locale_storage",
     "//components/history/content/browser",
     "//components/infobars/content",
     "//components/input",

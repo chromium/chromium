@@ -5,6 +5,7 @@
 #include "chrome/browser/supervised_user/linux_mac_windows/parent_access_view.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -12,9 +13,11 @@
 #include "base/memory/weak_ptr.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/supervised_user/core/browser/supervised_user_utils.h"
@@ -63,7 +66,11 @@ const GURL GetPacpUrl(
     const GURL& blocked_url,
     const supervised_user::FilteringBehaviorReason& filtering_reason) {
   return supervised_user::GetParentAccessURL(
-      g_browser_process->GetApplicationLocale(), blocked_url, filtering_reason);
+      std::string(g_browser_process->GetFeatures()
+                      ->application_locale_storage()
+                      ->GetTag()
+                      .tag_string()),
+      blocked_url, filtering_reason);
 }
 
 // Override the default zoom level for the parent approval dialog.

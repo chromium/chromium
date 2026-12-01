@@ -17,6 +17,7 @@
 #include "base/not_fatal_until.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/supervised_user/child_accounts/child_account_service_factory.h"
@@ -25,6 +26,7 @@
 #include "chrome/browser/supervised_user/supervised_user_service_factory.h"
 #include "chrome/browser/supervised_user/supervised_user_url_filtering_service_factory.h"
 #include "chrome/browser/supervised_user/supervised_user_verification_page.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/signin/public/identity_manager/tribool.h"
 #include "components/supervised_user/core/browser/child_account_service.h"
 #include "components/supervised_user/core/browser/family_link_user_capabilities.h"
@@ -275,10 +277,17 @@ std::string ClassifyUrlNavigationThrottle::GetInterstitialHTML(
   switch (result.interstitial_mode) {
     case InterstitialMode::kLearnMoreInterstitial:
       return SupervisedUserInterstitial::GetHTMLContentsWithoutApprovals(
-          result.url, g_browser_process->GetApplicationLocale());
+          result.url, std::string(g_browser_process->GetFeatures()
+                                      ->application_locale_storage()
+                                      ->GetTag()
+                                      .tag_string()));
     case InterstitialMode::kParentalReviewInterstitial:
       return SupervisedUserInterstitial::GetHTMLContentsWithApprovals(
-          supervised_user_service(), g_browser_process->GetApplicationLocale(),
+          supervised_user_service(),
+          std::string(g_browser_process->GetFeatures()
+                          ->application_locale_storage()
+                          ->GetTag()
+                          .tag_string()),
           {.reason = result.reason,
            .already_sent_remote_request = already_sent_request,
            .is_main_frame = is_main_frame});
@@ -295,7 +304,11 @@ std::string ClassifyUrlNavigationThrottle::GetInterstitialHTML(
       << "Non-android platforms should not produce other interstitials than "
          "parental review.";
   return SupervisedUserInterstitial::GetHTMLContentsWithApprovals(
-      supervised_user_service(), g_browser_process->GetApplicationLocale(),
+      supervised_user_service(),
+      std::string(g_browser_process->GetFeatures()
+                      ->application_locale_storage()
+                      ->GetTag()
+                      .tag_string()),
       {.reason = result.reason,
        .already_sent_remote_request = already_sent_request,
        .is_main_frame = is_main_frame});

@@ -10,12 +10,14 @@
 #include "base/feature_list.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/supervised_user/child_accounts/child_account_service_factory.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/prefs/pref_service.h"
 #include "components/security_interstitials/content/security_interstitial_tab_helper.h"
 #include "components/signin/public/base/consent_level.h"
@@ -159,7 +161,10 @@ std::string CreateReauthenticationInterstitialForYouTube(
           ChildAccountServiceFactory::GetForProfile(profile),
           std::make_unique<SupervisedUserVerificationControllerClient>(
               web_contents, profile->GetPrefs(),
-              g_browser_process->GetApplicationLocale(),
+              std::string(g_browser_process->GetFeatures()
+                              ->application_locale_storage()
+                              ->GetTag()
+                              .tag_string()),
               chrome::ChromeUINewTabURLAsGURL(), request_url),
           is_main_frame);
 
@@ -187,7 +192,10 @@ std::string CreateReauthenticationInterstitialForBlockedSites(
           ChildAccountServiceFactory::GetForProfile(profile),
           std::make_unique<SupervisedUserVerificationControllerClient>(
               web_contents, profile->GetPrefs(),
-              g_browser_process->GetApplicationLocale(),
+              std::string(g_browser_process->GetFeatures()
+                              ->application_locale_storage()
+                              ->GetTag()
+                              .tag_string()),
               chrome::ChromeUINewTabURLAsGURL(), request_url),
           is_main_frame);
 
