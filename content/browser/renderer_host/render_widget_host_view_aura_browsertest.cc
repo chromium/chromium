@@ -709,7 +709,9 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewAuraActiveWidgetTest,
 
   // Now unfocus the main frame, this should keep the active state.
   main_frame->GetRenderWidgetHost()->Blur();
-  base::RunLoop().RunUntilIdle();
+  // The blur is sent through the widget input handler, which is not ordered
+  // with script execution, so wait for the renderer to process it.
+  RunUntilInputProcessed(main_frame->GetRenderWidgetHost());
   EXPECT_TRUE(FrameIsActivated(main_frame));
   EXPECT_TRUE(FrameIsActivated(iframe));
   EXPECT_FALSE(FrameIsFocused(main_frame));
