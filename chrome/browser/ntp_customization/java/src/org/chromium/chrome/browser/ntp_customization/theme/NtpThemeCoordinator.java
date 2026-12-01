@@ -142,12 +142,12 @@ public class NtpThemeCoordinator {
      * This is the callback method that gets invoked by the Mediator to initialize the {@code
      * UploadImagePreviewCoordinator}.
      */
-    public void onImageSelectedForPreview(@Nullable Bitmap bitmap, String fileIdHash) {
+    public void onImageSelectedForPreview(@Nullable Bitmap bitmap, @Nullable String fileIdHash) {
         if (bitmap == null) return;
 
         // A non-null file ID is used when NTP theme sync is enabled. This is because we only keep
         // at most one image file for upload image theme if sync is disabled.
-        String fileIdHashToUse = mIsNtpThemeSyncEnabled ? fileIdHash : null;
+        @Nullable String fileIdHashToUse = mIsNtpThemeSyncEnabled ? fileIdHash : null;
 
         // Tablets bypass the preview dialog and apply the selection directly.
         if (DeviceFormFactor.isNonMultiDisplayContextOnTablet(mContext)) {

@@ -105,6 +105,7 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
+import org.chromium.chrome.browser.util.HashUtil;
 import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.components.image_fetcher.ImageFetcher.Params;
 import org.chromium.ui.base.WindowAndroid;
@@ -1876,7 +1877,8 @@ public class NtpCustomizationUtilsUnitTest {
     @Test
     public void testGetBitmapFromUriAsync_SingleReadSuccess() throws IOException {
         String fileName = TEST_FILE_NAME;
-        String expectedFileIdHash = fileName + FILE_ID_HASH_SUFFIX;
+        String expectedFileIdHash =
+                HashUtil.getSha256Hash(new HashUtil.Params(fileName + FILE_ID_HASH_SUFFIX));
         byte[] bitmapBytes = new byte[] {1, 2, 3, 4, 5};
         Uri uri = mock(Uri.class);
         ContentResolver contentResolver = mock(ContentResolver.class);
@@ -1894,7 +1896,8 @@ public class NtpCustomizationUtilsUnitTest {
     @Test
     public void testGetBitmapFromUriAsync_ExceedsMaxSizeCap() throws IOException {
         String fileName = LARGE_FILE_NAME;
-        String expectedFileIdHash = fileName + FILE_ID_HASH_SUFFIX;
+        String expectedFileIdHash =
+                HashUtil.getSha256Hash(new HashUtil.Params(fileName + FILE_ID_HASH_SUFFIX));
         byte[] largeBytes = new byte[25 * 1024 * 1024 + 100];
         Uri uri = mock(Uri.class);
         ContentResolver contentResolver = mock(ContentResolver.class);
@@ -1911,7 +1914,8 @@ public class NtpCustomizationUtilsUnitTest {
     @Test
     public void testGetBitmapFromUriAsync_StreamIOException() throws IOException {
         String fileName = ERROR_FILE_NAME;
-        String expectedFileIdHash = fileName + FILE_ID_HASH_SUFFIX;
+        String expectedFileIdHash =
+                HashUtil.getSha256Hash(new HashUtil.Params(fileName + FILE_ID_HASH_SUFFIX));
         String errorMessage = STREAM_ERROR_MESSAGE;
         Uri uri = mock(Uri.class);
         ContentResolver contentResolver = mock(ContentResolver.class);
@@ -1928,7 +1932,8 @@ public class NtpCustomizationUtilsUnitTest {
     @Test
     public void testGetBitmapFromUriAsync_DecodingFailed() throws IOException {
         String fileName = INVALID_FILE_NAME;
-        String expectedFileIdHash = fileName + FILE_ID_HASH_SUFFIX;
+        String expectedFileIdHash =
+                HashUtil.getSha256Hash(new HashUtil.Params(fileName + FILE_ID_HASH_SUFFIX));
         byte[] bitmapBytes = new byte[] {1, 2, 3};
         Uri uri = mock(Uri.class);
         ContentResolver contentResolver = mock(ContentResolver.class);
@@ -1953,7 +1958,8 @@ public class NtpCustomizationUtilsUnitTest {
     @Test
     public void testGetBitmapFromUriAsync_NullInputStream() throws IOException {
         String fileName = NULL_FILE_NAME;
-        String expectedFileIdHash = fileName + FILE_ID_HASH_SUFFIX;
+        String expectedFileIdHash =
+                HashUtil.getSha256Hash(new HashUtil.Params(fileName + FILE_ID_HASH_SUFFIX));
         Uri uri = mock(Uri.class);
         ContentResolver contentResolver = mock(ContentResolver.class);
         when(contentResolver.openInputStream(uri)).thenReturn(null);
@@ -1968,7 +1974,8 @@ public class NtpCustomizationUtilsUnitTest {
     @Test
     public void testGetBitmapFromUriAsync_AssetFileDescriptorExceedsMaxSize() throws IOException {
         String fileName = LARGE_FILE_NAME;
-        String expectedFileIdHash = fileName + FILE_ID_HASH_SUFFIX;
+        String expectedFileIdHash =
+                HashUtil.getSha256Hash(new HashUtil.Params(fileName + FILE_ID_HASH_SUFFIX));
         Uri uri = mock(Uri.class);
         ContentResolver contentResolver = mock(ContentResolver.class);
         AssetFileDescriptor afd =
@@ -1998,7 +2005,8 @@ public class NtpCustomizationUtilsUnitTest {
     @Test
     public void testGetBitmapFromUriAsync_AssetFileDescriptorException() throws IOException {
         String fileName = TEST_FILE_NAME;
-        String expectedFileIdHash = fileName + FILE_ID_HASH_SUFFIX;
+        String expectedFileIdHash =
+                HashUtil.getSha256Hash(new HashUtil.Params(fileName + FILE_ID_HASH_SUFFIX));
         byte[] bitmapBytes = new byte[] {70, 80, 90};
         Uri uri = mock(Uri.class);
         ContentResolver contentResolver = mock(ContentResolver.class);
@@ -2051,7 +2059,7 @@ public class NtpCustomizationUtilsUnitTest {
             Uri uri, String fileName, ContentResolver contentResolver) {
         Context context = spy(mContext);
         when(context.getContentResolver()).thenReturn(contentResolver);
-        when(uri.getLastPathSegment()).thenReturn(fileName);
+        when(uri.toString()).thenReturn(fileName);
 
         NtpCustomizationUtils.OnImageLoadedCallback callback =
                 mock(NtpCustomizationUtils.OnImageLoadedCallback.class);
@@ -2090,7 +2098,8 @@ public class NtpCustomizationUtilsUnitTest {
     private void runAssetFileDescriptorSuccessTest(long afdLength, byte[] bitmapBytes)
             throws IOException {
         String fileName = TEST_FILE_NAME;
-        String expectedFileIdHash = fileName + FILE_ID_HASH_SUFFIX;
+        String expectedFileIdHash =
+                HashUtil.getSha256Hash(new HashUtil.Params(fileName + FILE_ID_HASH_SUFFIX));
         Uri uri = mock(Uri.class);
         ContentResolver contentResolver = mock(ContentResolver.class);
         AssetFileDescriptor afd = setupMockAssetFileDescriptor(contentResolver, uri, afdLength);

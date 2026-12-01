@@ -48,6 +48,13 @@ import java.io.File;
 /** Tests for {@link NtpBackgroundDataUtils}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class NtpBackgroundDataUtilsUnitTest {
+    private static final String TEST_DISPLAY_NAME = "test_image.jpg";
+    private static final String TEST_URI_STRING =
+            "content://com.example.provider/fallback_name.png";
+    // SHA-256 of "content://com.example.provider/fallback_name.png_-1".
+    private static final String EXPECTED_FALLBACK_HASH =
+            "75e750b8f1950a0d30eb7f2bb9791bba70f0f1ccab62e190758aaf46444b0c58";
+
     private Context mContext;
 
     @Before
@@ -155,56 +162,43 @@ public class NtpBackgroundDataUtilsUnitTest {
     }
 
     @Test
-    public void testGetMetadataFingerprint_nullUri() {
-        assertEquals("", NtpBackgroundDataUtils.getMetadataFingerprint(mContext, /* uri= */ null));
+    public void testGetMetadataFingerprint_nullOrEmptyUri_returnsNull() {
+        assertNull(NtpBackgroundDataUtils.getMetadataFingerprint(mContext, /* uri= */ null));
+        assertNull(NtpBackgroundDataUtils.getMetadataFingerprint(mContext, Uri.EMPTY));
     }
 
     @Test
     public void testGetMetadataFingerprint_success() {
-        Cursor cursor = mock(Cursor.class);
-        when(cursor.moveToFirst()).thenReturn(true);
-        when(cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)).thenReturn(0);
-        when(cursor.getColumnIndex(OpenableColumns.SIZE)).thenReturn(1);
-        when(cursor.getString(0)).thenReturn("test_image.jpg");
-        when(cursor.getLong(1)).thenReturn(12345L);
+        Cursor cursor = createMetadataCursor(/* fileSize= */ 12345L);
 
-        runGetMetadataFingerprintTestImpl(
-                cursor, /* expectQueryException= */ false, "test_image.jpg_12345");
+        // Expected SHA-256 of "test_image.jpg_12345".
+        assertEquals(
+                "303c9ee139480f3906ed1ad0a9d812c0d1d554d5d1d039bddff2bc86fdad4867",
+                queryMetadataFingerprint(cursor, /* expectQueryException= */ false));
+    }
+
+    @Test
+    public void testGetMetadataFingerprint_nullSizeColumn_usesUnknownSize() {
+        Cursor cursor = createMetadataCursor(/* fileSize= */ null);
+
+        // Expected SHA-256 of "test_image.jpg_-1".
+        assertEquals(
+                "f878703a781d23d888d7c2d3eca80a07bc2c9bf34b81d813897b6b938004c188",
+                queryMetadataFingerprint(cursor, /* expectQueryException= */ false));
     }
 
     @Test
     public void testGetMetadataFingerprint_queryThrowsException() {
-        runGetMetadataFingerprintTestImpl(
-                /* cursor= */ null, /* expectQueryException= */ true, "fallback_name.png_-1");
+        assertEquals(
+                EXPECTED_FALLBACK_HASH,
+                queryMetadataFingerprint(/* cursor= */ null, /* expectQueryException= */ true));
     }
 
     @Test
     public void testGetMetadataFingerprint_nullCursor() {
-        runGetMetadataFingerprintTestImpl(
-                /* cursor= */ null, /* expectQueryException= */ false, "fallback_name.png_-1");
-    }
-
-    private void runGetMetadataFingerprintTestImpl(
-            @Nullable Cursor cursor, boolean expectQueryException, String expectedFingerprint) {
-        ContentResolver contentResolver = mock(ContentResolver.class);
-        Context context = spy(mContext);
-        when(context.getContentResolver()).thenReturn(contentResolver);
-        Uri uri = mock(Uri.class);
-        when(uri.getLastPathSegment()).thenReturn("fallback_name.png");
-
-        if (expectQueryException) {
-            when(contentResolver.query(eq(uri), any(), any(), any(), any()))
-                    .thenThrow(new SecurityException("Test exception"));
-        } else {
-            when(contentResolver.query(eq(uri), any(), any(), any(), any())).thenReturn(cursor);
-        }
-
-        String fingerprint = NtpBackgroundDataUtils.getMetadataFingerprint(context, uri);
-        assertEquals(expectedFingerprint, fingerprint);
-
-        if (cursor != null && !expectQueryException) {
-            verify(cursor).close();
-        }
+        assertEquals(
+                EXPECTED_FALLBACK_HASH,
+                queryMetadataFingerprint(/* cursor= */ null, /* expectQueryException= */ false));
     }
 
     @Test
@@ -217,6 +211,47 @@ public class NtpBackgroundDataUtilsUnitTest {
         File customFile =
                 NtpCustomizationUtils.createUploadImageFileInDirForTesting("customImage.png");
         testLoadImageImpl(customFile.getAbsolutePath());
+    }
+
+    /** Creates a mock cursor returning {@link #TEST_DISPLAY_NAME} and optional {@code fileSize}. */
+    private Cursor createMetadataCursor(@Nullable Long fileSize) {
+        int nameIndex = 0;
+        int sizeIndex = 1;
+        Cursor cursor = mock(Cursor.class);
+        when(cursor.moveToFirst()).thenReturn(true);
+        when(cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)).thenReturn(nameIndex);
+        when(cursor.getColumnIndex(OpenableColumns.SIZE)).thenReturn(sizeIndex);
+        when(cursor.getString(nameIndex)).thenReturn(TEST_DISPLAY_NAME);
+        if (fileSize == null) {
+            when(cursor.isNull(sizeIndex)).thenReturn(true);
+        } else {
+            when(cursor.isNull(sizeIndex)).thenReturn(false);
+            when(cursor.getLong(sizeIndex)).thenReturn(fileSize);
+        }
+        return cursor;
+    }
+
+    /** Queries {@link NtpBackgroundDataUtils#getMetadataFingerprint} with a mocked resolver. */
+    private @Nullable String queryMetadataFingerprint(
+            @Nullable Cursor cursor, boolean expectQueryException) {
+        ContentResolver contentResolver = mock(ContentResolver.class);
+        Context context = spy(mContext);
+        when(context.getContentResolver()).thenReturn(contentResolver);
+        Uri uri = Uri.parse(TEST_URI_STRING);
+
+        if (expectQueryException) {
+            when(contentResolver.query(eq(uri), any(), any(), any(), any()))
+                    .thenThrow(new SecurityException("Test exception"));
+        } else {
+            when(contentResolver.query(eq(uri), any(), any(), any(), any())).thenReturn(cursor);
+        }
+
+        String fingerprint = NtpBackgroundDataUtils.getMetadataFingerprint(context, uri);
+
+        if (cursor != null && !expectQueryException) {
+            verify(cursor).close();
+        }
+        return fingerprint;
     }
 
     private void testLoadImageImpl(@Nullable String filePath) {

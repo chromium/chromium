@@ -13,6 +13,7 @@ import android.graphics.Matrix;
 import android.graphics.Point;
 import android.net.Uri;
 import android.provider.OpenableColumns;
+import android.text.TextUtils;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -24,6 +25,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationConfigManager;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
+import org.chromium.chrome.browser.util.HashUtil;
 
 /** Utility class for NTP background data conversion. */
 @NullMarked
@@ -151,18 +153,15 @@ public class NtpBackgroundDataUtils {
     }
 
     /**
-     * Generates an instant metadata-based unique key for a Photo Picker URI. Safe to run on the
-     * Main UI thread.
-     *
-     * @return A string identity key like "1000003842.jpg_3421055"
+     * Returns a SHA-256 hash of the image's display name and size to use as its local file name.
+     * Returns null if {@code uri} is null or empty.
      */
-    public static String getMetadataFingerprint(Context context, Uri uri) {
-        if (uri == null) return "";
+    public static @Nullable String getMetadataFingerprint(Context context, @Nullable Uri uri) {
+        if (uri == null || TextUtils.isEmpty(uri.toString())) return null;
 
-        String displayName = "";
+        @Nullable String displayName = null;
         long fileSize = -1;
 
-        // Query the ContentResolver using try-with-resources to auto-close the cursor.
         try (Cursor cursor =
                 context.getContentResolver().query(uri, sProjection, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
@@ -172,7 +171,7 @@ public class NtpBackgroundDataUtils {
                 if (nameIndex != -1) {
                     displayName = cursor.getString(nameIndex);
                 }
-                if (sizeIndex != -1) {
+                if (sizeIndex != -1 && !cursor.isNull(sizeIndex)) {
                     fileSize = cursor.getLong(sizeIndex);
                 }
             }
@@ -180,13 +179,7 @@ public class NtpBackgroundDataUtils {
             Log.e(TAG, "Failed to resolve content metadata for the given Uri.", e);
         }
 
-        // Safety fallback: if the system provider fails to yield a name,
-        // fall back to using the last path segment of the wrapper URI itself.
-        if (displayName == null || displayName.isEmpty()) {
-            displayName = uri.getLastPathSegment();
-        }
-
-        // Return a combined string key.
-        return displayName + "_" + fileSize;
+        String name = TextUtils.isEmpty(displayName) ? uri.toString() : displayName;
+        return HashUtil.getSha256Hash(new HashUtil.Params(name + "_" + fileSize));
     }
 }

@@ -205,14 +205,14 @@ public class NtpCustomizationUtils {
          * @param bitmap The loaded bitmap, or null if loading failed.
          * @param fileIdHash The hash of the image file metadata.
          */
-        void onImageLoaded(@Nullable Bitmap bitmap, String fileIdHash);
+        void onImageLoaded(@Nullable Bitmap bitmap, @Nullable String fileIdHash);
     }
 
     private static class ImageLoadResult {
         public final byte @Nullable [] data;
-        public final String fileIdHash;
+        public final @Nullable String fileIdHash;
 
-        ImageLoadResult(byte @Nullable [] data, String fileIdHash) {
+        ImageLoadResult(byte @Nullable [] data, @Nullable String fileIdHash) {
             this.data = data;
             this.fileIdHash = fileIdHash;
         }
@@ -2015,7 +2015,8 @@ public class NtpCustomizationUtils {
         new AsyncTask<ImageLoadResult>() {
             @Override
             protected ImageLoadResult doInBackground() {
-                String fileIdHash = NtpBackgroundDataUtils.getMetadataFingerprint(context, uri);
+                @Nullable String fileIdHash =
+                        NtpBackgroundDataUtils.getMetadataFingerprint(context, uri);
                 try (AssetFileDescriptor afd =
                         context.getContentResolver().openAssetFileDescriptor(uri, "r")) {
                     if (afd != null) {
