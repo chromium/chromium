@@ -25,8 +25,13 @@ namespace shape_detection {
 namespace {
 
 // Minimum and maximum image dimensions supported for barcode detection.
+// LINT.IfChange(BarcodeImageDimensions)
 constexpr int kMinImageDimension = 4;
 constexpr int kMaxImageDimension = 2048;
+// LINT.ThenChange(
+//     //third_party/blink/renderer/modules/shapedetection/barcode_detector.cc:BarcodeImageDimensions,
+//     //services/shape_detection/android/java/src/org/chromium/shape_detection/BarcodeDetectionImpl.java:BarcodeImageDimensions
+// )
 
 gfx::RectF CornerPointsToBoundingBox(
     base::span<const ChromePointF>& corner_points) {

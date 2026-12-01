@@ -5,6 +5,9 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_SHAPEDETECTION_BARCODE_DETECTOR_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_SHAPEDETECTION_BARCODE_DETECTOR_H_
 
+#include "base/feature_list.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/task/sequenced_task_runner.h"
 #include "services/shape_detection/public/mojom/barcodedetection.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
@@ -16,7 +19,11 @@
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_wrapper_mode.h"
 
+class SkBitmap;
+
 namespace blink {
+
+MODULES_EXPORT BASE_DECLARE_FEATURE(kBarcodeDetectorDownscaleOversizedImages);
 
 class DetectedBarcode;
 class ExecutionContext;
@@ -48,9 +55,20 @@ class MODULES_EXPORT BarcodeDetector final : public ScriptWrappable {
 
   void Trace(Visitor*) const override;
 
+  base::SequencedTaskRunner* resize_task_runner_for_testing() const {
+    return resize_task_runner_.get();
+  }
+
  private:
+  void OnBitmapResized(ScriptPromiseResolver<IDLSequence<DetectedBarcode>>*,
+                       float scale_x,
+                       float scale_y,
+                       SkBitmap resized_bitmap);
+
   void OnDetectBarcodes(
       ScriptPromiseResolver<IDLSequence<DetectedBarcode>>*,
+      float scale_x,
+      float scale_y,
       Vector<shape_detection::mojom::blink::BarcodeDetectionResultPtr>);
 
   void OnConnectionError();
@@ -58,6 +76,8 @@ class MODULES_EXPORT BarcodeDetector final : public ScriptWrappable {
   HeapMojoRemote<shape_detection::mojom::blink::BarcodeDetection> service_;
 
   HeapHashSet<Member<ScriptPromiseResolverBase>> detect_requests_;
+
+  scoped_refptr<base::SequencedTaskRunner> resize_task_runner_;
 };
 
 }  // namespace blink
