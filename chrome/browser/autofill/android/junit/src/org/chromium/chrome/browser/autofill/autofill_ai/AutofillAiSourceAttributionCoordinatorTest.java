@@ -100,7 +100,6 @@ public class AutofillAiSourceAttributionCoordinatorTest {
         assertFalse(mCoordinator.requestShowContent());
         assertFalse(mCoordinator.isShowingForTesting());
         verify(mBottomSheetController, never()).addObserver(any());
-        verify(mBottomSheetController, never()).removeObserver(any());
         verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
         verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
         verify(mOnDismissedCallback).run();
@@ -111,7 +110,7 @@ public class AutofillAiSourceAttributionCoordinatorTest {
     public void testDestroy_whenNotShown() {
         mCoordinator.destroy();
         assertFalse(mCoordinator.isShowingForTesting());
-        verify(mBottomSheetController, never()).removeObserver(any());
+        verify(mBottomSheetController).removeObserver(mCoordinator.getSheetObserverForTesting());
         verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
         verify(mOnDismissedCallback).run();
     }
@@ -167,6 +166,8 @@ public class AutofillAiSourceAttributionCoordinatorTest {
                 .getSheetObserverForTesting()
                 .onSheetClosed(StateChangeReason.INTERACTION_COMPLETE);
         assertFalse(mCoordinator.isShowingForTesting());
+        verify(mBottomSheetController).removeObserver(mCoordinator.getSheetObserverForTesting());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
         verify(mOnDismissedCallback).run();
         histogramWatcher.assertExpected();
     }

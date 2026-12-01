@@ -108,8 +108,8 @@ public class AutofillAiSourceAttributionCoordinator {
             return;
         }
         mIsDestroyed = true;
+        mBottomSheetController.removeObserver(mSheetObserver);
         if (mIsShowing) {
-            mBottomSheetController.removeObserver(mSheetObserver);
             mBottomSheetController.hideContent(
                     mContent, /* animate= */ false, StateChangeReason.NONE);
             mIsShowing = false;
