@@ -22,6 +22,7 @@
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_source.h"
 #include "components/enterprise/connectors/core/features.h"
+#include "components/enterprise/connectors/core/reporting_constants.h"
 #include "components/enterprise/connectors/core/reporting_test_utils.h"
 #include "components/policy/core/common/cloud/dm_token.h"
 #include "content/public/browser/download_manager.h"
@@ -53,9 +54,15 @@ class ExtensionActorTrackerBrowserTest : public InProcessBrowserTest {
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
     ASSERT_TRUE(embedded_test_server()->Start());
+    // `ExtensionActorTracker` only tracks the tabs of a profile that reports
+    // security events. Only download events are enabled: installing an
+    // extension (e.g., ChromeOS's lazy-loaded Image Loader component
+    // extension when thumbnailing downloaded images) would otherwise report
+    // an event, which requires a client ID that these tests do not have.
     policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
-    test::SetOnSecurityEventReporting(browser()->GetProfile()->GetPrefs(),
-                                      true);
+    test::SetOnSecurityEventReporting(
+        browser()->GetProfile()->GetPrefs(), /*enabled=*/true,
+        /*enabled_event_names=*/{kKeyDangerousDownloadEvent});
   }
 
  protected:
