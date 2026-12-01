@@ -16,7 +16,7 @@ import org.chromium.base.test.util.Feature;
 /** Tests the ExponentialBackoffScheduler. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ExponentialBackoffSchedulerTest {
-    private static final String PREFERENCE_NAME = "scheduler";
+    private static final String PREFERENCE_NAME = OmahaPrefUtils.PREF_PACKAGE;
     private static final long BACKOFF_MS = 15000;
     private static final long MAX_MS = 1000000;
 

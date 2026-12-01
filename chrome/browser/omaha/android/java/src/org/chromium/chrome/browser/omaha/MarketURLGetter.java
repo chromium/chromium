@@ -4,10 +4,9 @@
 
 package org.chromium.chrome.browser.omaha;
 
-import android.content.SharedPreferences;
-
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -41,7 +40,7 @@ public class MarketURLGetter {
     /** Returns the Play Store URL that points to Chrome. */
     protected String getMarketUrlInternal() {
         assert !ThreadUtils.runningOnUiThread();
-        SharedPreferences prefs = OmahaPrefUtils.getSharedPreferences();
-        return prefs.getString(OmahaPrefUtils.PREF_MARKET_URL, "");
+        SharedPreferencesManager prefs = OmahaPrefUtils.getSharedPreferences();
+        return prefs.readString(OmahaPrefUtils.PREF_MARKET_URL, "");
     }
 }

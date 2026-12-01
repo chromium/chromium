@@ -17,6 +17,7 @@ import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.StreamUtil;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.version_info.VersionInfo;
 import org.chromium.build.annotations.EnsuresNonNullIf;
 import org.chromium.build.annotations.NullMarked;
@@ -187,7 +188,7 @@ public class OmahaBase {
         String sessionID = mDelegate.generateUUID();
         long timestampOfInstall =
                 OmahaPrefUtils.getSharedPreferences()
-                        .getLong(OmahaPrefUtils.PREF_TIMESTAMP_OF_INSTALL, currentTimestamp);
+                        .readLong(OmahaPrefUtils.PREF_TIMESTAMP_OF_INSTALL, currentTimestamp);
         // Send the request and parse the response.
         VersionConfig versionConfig =
                 generateAndPostRequest(
@@ -511,27 +512,27 @@ public class OmahaBase {
         ExponentialBackoffScheduler scheduler = getBackoffScheduler();
         long currentTime = scheduler.getCurrentTime();
 
-        SharedPreferences preferences = OmahaPrefUtils.getSharedPreferences();
+        SharedPreferencesManager preferences = OmahaPrefUtils.getSharedPreferences();
         mTimestampForNewRequest =
-                preferences.getLong(OmahaPrefUtils.PREF_TIMESTAMP_FOR_NEW_REQUEST, currentTime);
+                preferences.readLong(OmahaPrefUtils.PREF_TIMESTAMP_FOR_NEW_REQUEST, currentTime);
         mTimestampForNextPostAttempt =
-                preferences.getLong(
+                preferences.readLong(
                         OmahaPrefUtils.PREF_TIMESTAMP_FOR_NEXT_POST_ATTEMPT, currentTime);
         mTimestampOfInstall =
-                preferences.getLong(OmahaPrefUtils.PREF_TIMESTAMP_OF_INSTALL, currentTime);
-        mSendInstallEvent = preferences.getBoolean(OmahaPrefUtils.PREF_SEND_INSTALL_EVENT, true);
-        mInstallSource = preferences.getString(OmahaPrefUtils.PREF_INSTALL_SOURCE, installSource);
+                preferences.readLong(OmahaPrefUtils.PREF_TIMESTAMP_OF_INSTALL, currentTime);
+        mSendInstallEvent = preferences.readBoolean(OmahaPrefUtils.PREF_SEND_INSTALL_EVENT, true);
+        mInstallSource = preferences.readString(OmahaPrefUtils.PREF_INSTALL_SOURCE, installSource);
         mVersionConfig = getVersionConfig(preferences);
 
         // If we're not sending an install event, don't bother restoring the request ID:
         // the server does not expect to have persisted request IDs for pings or update checks.
         String persistedRequestId =
                 mSendInstallEvent
-                        ? preferences.getString(
+                        ? preferences.readString(
                                 OmahaPrefUtils.PREF_PERSISTED_REQUEST_ID, INVALID_REQUEST_ID)
                         : INVALID_REQUEST_ID;
         long requestTimestamp =
-                preferences.getLong(OmahaPrefUtils.PREF_TIMESTAMP_OF_REQUEST, INVALID_TIMESTAMP);
+                preferences.readLong(OmahaPrefUtils.PREF_TIMESTAMP_OF_REQUEST, INVALID_TIMESTAMP);
         mCurrentRequest =
                 requestTimestamp == INVALID_TIMESTAMP
                         ? null
@@ -567,8 +568,8 @@ public class OmahaBase {
 
     /** Writes out the current state to a file. */
     private void saveState() {
-        SharedPreferences prefs = OmahaPrefUtils.getSharedPreferences();
-        SharedPreferences.Editor editor = prefs.edit();
+        SharedPreferencesManager prefs = OmahaPrefUtils.getSharedPreferences();
+        SharedPreferences.Editor editor = prefs.getEditor();
         editor.putBoolean(OmahaPrefUtils.PREF_SEND_INSTALL_EVENT, mSendInstallEvent);
         editor.putLong(OmahaPrefUtils.PREF_TIMESTAMP_OF_INSTALL, mTimestampOfInstall);
         editor.putLong(
@@ -603,8 +604,8 @@ public class OmahaBase {
 
     /** Checks whether Chrome has ever tried contacting Omaha before. */
     public static boolean isProbablyFreshInstall() {
-        SharedPreferences prefs = OmahaPrefUtils.getSharedPreferences();
-        return prefs.getLong(OmahaPrefUtils.PREF_TIMESTAMP_OF_INSTALL, -1) == -1;
+        SharedPreferencesManager prefs = OmahaPrefUtils.getSharedPreferences();
+        return prefs.readLong(OmahaPrefUtils.PREF_TIMESTAMP_OF_INSTALL, -1) == -1;
     }
 
     /** Sends the request to the server and returns the response. */
@@ -677,11 +678,11 @@ public class OmahaBase {
         }
     }
 
-    static VersionConfig getVersionConfig(SharedPreferences sharedPref) {
+    static VersionConfig getVersionConfig(SharedPreferencesManager sharedPref) {
         return new VersionConfig(
-                sharedPref.getString(OmahaPrefUtils.PREF_LATEST_VERSION, ""),
-                sharedPref.getString(OmahaPrefUtils.PREF_MARKET_URL, ""),
-                sharedPref.getInt(OmahaPrefUtils.PREF_SERVER_DATE, -2),
+                sharedPref.readString(OmahaPrefUtils.PREF_LATEST_VERSION, ""),
+                sharedPref.readString(OmahaPrefUtils.PREF_MARKET_URL, ""),
+                sharedPref.readInt(OmahaPrefUtils.PREF_SERVER_DATE, -2),
                 // updateStatus is only used for the on-demand check.
                 null);
     }

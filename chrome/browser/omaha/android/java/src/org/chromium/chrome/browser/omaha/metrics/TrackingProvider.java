@@ -39,7 +39,7 @@ class TrackingProvider {
 
                     String serialized =
                             OmahaPrefUtils.getSharedPreferences()
-                                    .getString(TRACKING_PERSISTENT_KEY, null);
+                                    .readString(TRACKING_PERSISTENT_KEY, null);
                     if (serialized != null) {
                         try {
                             state = Tracking.parseFrom(Base64.decode(serialized, Base64.DEFAULT));
@@ -57,11 +57,7 @@ class TrackingProvider {
     /** Clears any persisted instance of {@link Tracking}. */
     public void clear() {
         mTaskRunner.execute(
-                () ->
-                        OmahaPrefUtils.getSharedPreferences()
-                                .edit()
-                                .remove(TRACKING_PERSISTENT_KEY)
-                                .apply());
+                () -> OmahaPrefUtils.getSharedPreferences().removeKey(TRACKING_PERSISTENT_KEY));
     }
 
     /**
@@ -74,9 +70,7 @@ class TrackingProvider {
                 () -> {
                     String serialized = Base64.encodeToString(state.toByteArray(), Base64.DEFAULT);
                     OmahaPrefUtils.getSharedPreferences()
-                            .edit()
-                            .putString(TRACKING_PERSISTENT_KEY, serialized)
-                            .apply();
+                            .writeString(TRACKING_PERSISTENT_KEY, serialized);
                 });
     }
 }

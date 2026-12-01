@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.omaha;
 
-import android.content.SharedPreferences;
 import android.os.Build;
 
 import androidx.annotation.VisibleForTesting;
@@ -13,6 +12,7 @@ import org.chromium.base.ApkInfo;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 
@@ -47,14 +47,15 @@ public class VersionNumberGetter {
     protected VersionNumberGetter() {}
 
     /**
-     * Retrieve the latest version we know about from disk.
-     * This function incurs I/O, so make sure you don't use it from the main thread.
+     * Retrieve the latest version we know about from disk. This function incurs I/O, so make sure
+     * you don't use it from the main thread.
+     *
      * @return The latest version if we retrieved one from the Omaha server, or "" if we haven't.
      */
     public String getLatestKnownVersion() {
         assert !ThreadUtils.runningOnUiThread();
-        SharedPreferences prefs = OmahaPrefUtils.getSharedPreferences();
-        return prefs.getString(OmahaPrefUtils.PREF_LATEST_VERSION, "");
+        SharedPreferencesManager prefs = OmahaPrefUtils.getSharedPreferences();
+        return prefs.readString(OmahaPrefUtils.PREF_LATEST_VERSION, "");
     }
 
     /**

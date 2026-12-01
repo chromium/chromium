@@ -4,11 +4,9 @@
 
 package org.chromium.chrome.browser.omaha;
 
-import android.content.Context;
-import android.content.SharedPreferences;
-
-import org.chromium.base.ContextUtils;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 
 @NullMarked
 public class OmahaPrefUtils {
@@ -27,8 +25,7 @@ public class OmahaPrefUtils {
     static final String PREF_TIMESTAMP_OF_REQUEST = "timestampOfRequest";
 
     /** Returns the Omaha SharedPreferences. */
-    public static SharedPreferences getSharedPreferences() {
-        return ContextUtils.getApplicationContext()
-                .getSharedPreferences(PREF_PACKAGE, Context.MODE_PRIVATE);
+    public static SharedPreferencesManager getSharedPreferences() {
+        return ChromeSharedPreferences.getSideStore(PREF_PACKAGE);
     }
 }

@@ -18,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.omaha.MockRequestGenerator.DeviceType;
@@ -309,7 +310,7 @@ public class OmahaBaseTest {
         final long now = mDelegate.getScheduler().getCurrentTime();
 
         // Record that an install event has already been sent and that we're due for a new request.
-        SharedPreferences.Editor editor = OmahaPrefUtils.getSharedPreferences().edit();
+        SharedPreferences.Editor editor = OmahaPrefUtils.getSharedPreferences().getEditor();
         editor.putBoolean(OmahaPrefUtils.PREF_SEND_INSTALL_EVENT, false);
         editor.putLong(OmahaPrefUtils.PREF_TIMESTAMP_FOR_NEW_REQUEST, now);
         editor.putLong(OmahaPrefUtils.PREF_TIMESTAMP_FOR_NEXT_POST_ATTEMPT, now);
@@ -349,10 +350,10 @@ public class OmahaBaseTest {
         Assert.assertTrue(mDelegate.mGenerateAndPostRequestResults.get(0));
         Assert.assertTrue(mDelegate.mGenerateAndPostRequestResults.get(1));
 
-        SharedPreferences sharedPreferences = OmahaPrefUtils.getSharedPreferences();
+        SharedPreferencesManager sharedPreferences = OmahaPrefUtils.getSharedPreferences();
         String storedLastVersion =
-                sharedPreferences.getString(OmahaPrefUtils.PREF_LATEST_VERSION, null);
-        String storedMarketURL = sharedPreferences.getString(OmahaPrefUtils.PREF_MARKET_URL, null);
+                sharedPreferences.readString(OmahaPrefUtils.PREF_LATEST_VERSION, null);
+        String storedMarketURL = sharedPreferences.readString(OmahaPrefUtils.PREF_MARKET_URL, null);
         Assert.assertEquals(updateVersion, storedLastVersion);
         Assert.assertEquals(MockConnection.STRIPPED_MARKET_URL, storedMarketURL);
     }
@@ -364,7 +365,7 @@ public class OmahaBaseTest {
         String updateVersion = "10.0.0.0";
 
         // Record that an install event has already been sent and that we're due for a new request.
-        SharedPreferences.Editor editor = OmahaPrefUtils.getSharedPreferences().edit();
+        SharedPreferences.Editor editor = OmahaPrefUtils.getSharedPreferences().getEditor();
         editor.putBoolean(OmahaPrefUtils.PREF_SEND_INSTALL_EVENT, false);
         editor.putLong(OmahaPrefUtils.PREF_TIMESTAMP_FOR_NEW_REQUEST, now);
         editor.putLong(OmahaPrefUtils.PREF_TIMESTAMP_FOR_NEXT_POST_ATTEMPT, now);
@@ -379,10 +380,10 @@ public class OmahaBaseTest {
         Assert.assertEquals(1, mDelegate.mGenerateAndPostRequestResults.size());
         Assert.assertTrue(mDelegate.mGenerateAndPostRequestResults.get(0));
 
-        SharedPreferences sharedPreferences = OmahaPrefUtils.getSharedPreferences();
+        SharedPreferencesManager sharedPreferences = OmahaPrefUtils.getSharedPreferences();
         String storedLastVersion =
-                sharedPreferences.getString(OmahaPrefUtils.PREF_LATEST_VERSION, null);
-        String storedMarketURL = sharedPreferences.getString(OmahaPrefUtils.PREF_MARKET_URL, null);
+                sharedPreferences.readString(OmahaPrefUtils.PREF_LATEST_VERSION, null);
+        String storedMarketURL = sharedPreferences.readString(OmahaPrefUtils.PREF_MARKET_URL, null);
         Assert.assertEquals(updateVersion, storedLastVersion);
         Assert.assertEquals(MockConnection.STRIPPED_MARKET_URL, storedMarketURL);
     }
@@ -394,8 +395,8 @@ public class OmahaBaseTest {
         final long later = now + 10000;
 
         // Put the time for the next request in the future.
-        SharedPreferences prefs = OmahaPrefUtils.getSharedPreferences();
-        prefs.edit().putLong(OmahaPrefUtils.PREF_TIMESTAMP_FOR_NEW_REQUEST, later).apply();
+        SharedPreferencesManager prefs = OmahaPrefUtils.getSharedPreferences();
+        prefs.writeLong(OmahaPrefUtils.PREF_TIMESTAMP_FOR_NEW_REQUEST, later);
 
         // Trigger Omaha.
         mOmahaBase = createOmahaBase();
@@ -419,8 +420,8 @@ public class OmahaBaseTest {
         final long timeSendNewPost = timeGeneratedRequest + 20000L;
         final long timeSendNewRequest = timeSendNewPost + 30000L;
 
-        SharedPreferences prefs = OmahaPrefUtils.getSharedPreferences();
-        SharedPreferences.Editor editor = prefs.edit();
+        SharedPreferencesManager prefs = OmahaPrefUtils.getSharedPreferences();
+        SharedPreferences.Editor editor = prefs.getEditor();
 
         // Make it so that a request was generated and is just waiting to be sent.
         editor.putLong(OmahaPrefUtils.PREF_TIMESTAMP_FOR_NEW_REQUEST, timeSendNewRequest);
@@ -458,8 +459,8 @@ public class OmahaBaseTest {
         final long timeSendNewPost = now;
         final long timeRegisterNewRequest = now + 10000;
 
-        SharedPreferences prefs = OmahaPrefUtils.getSharedPreferences();
-        SharedPreferences.Editor editor = prefs.edit();
+        SharedPreferencesManager prefs = OmahaPrefUtils.getSharedPreferences();
+        SharedPreferences.Editor editor = prefs.getEditor();
 
         // Make it so that a regular <ping> was generated and is just waiting to be sent.
         editor.putBoolean(OmahaPrefUtils.PREF_SEND_INSTALL_EVENT, false);
@@ -501,8 +502,8 @@ public class OmahaBaseTest {
         final long timeSendNewPost = now;
         final long timeRegisterNewRequest = timeGeneratedRequest + OmahaBase.MS_BETWEEN_REQUESTS;
 
-        SharedPreferences prefs = OmahaPrefUtils.getSharedPreferences();
-        SharedPreferences.Editor editor = prefs.edit();
+        SharedPreferencesManager prefs = OmahaPrefUtils.getSharedPreferences();
+        SharedPreferences.Editor editor = prefs.getEditor();
 
         // Make it so that a regular <ping> was generated and is just waiting to be sent.
         editor.putBoolean(OmahaPrefUtils.PREF_SEND_INSTALL_EVENT, false);
@@ -546,8 +547,8 @@ public class OmahaBaseTest {
         final long now = mDelegate.getScheduler().getCurrentTime();
         final long timeRegisterNewRequest = OmahaBase.MS_BETWEEN_REQUESTS + 1;
 
-        SharedPreferences prefs = OmahaPrefUtils.getSharedPreferences();
-        SharedPreferences.Editor editor = prefs.edit();
+        SharedPreferencesManager prefs = OmahaPrefUtils.getSharedPreferences();
+        SharedPreferences.Editor editor = prefs.getEditor();
 
         // Indicate that the next request should be generated way past an expected timeframe.
         editor.putBoolean(OmahaPrefUtils.PREF_SEND_INSTALL_EVENT, false);
@@ -588,8 +589,8 @@ public class OmahaBaseTest {
 
         // Record that a regular <ping> was generated, but not sent, then assign it an invalid
         // timestamp and try to send it now.
-        SharedPreferences prefs = OmahaPrefUtils.getSharedPreferences();
-        SharedPreferences.Editor editor = prefs.edit();
+        SharedPreferencesManager prefs = OmahaPrefUtils.getSharedPreferences();
+        SharedPreferences.Editor editor = prefs.getEditor();
         editor.putBoolean(OmahaPrefUtils.PREF_SEND_INSTALL_EVENT, false);
         editor.putLong(OmahaPrefUtils.PREF_TIMESTAMP_FOR_NEW_REQUEST, timeRegisterNewRequest);
         editor.putLong(OmahaPrefUtils.PREF_TIMESTAMP_OF_REQUEST, timeGeneratedRequest);

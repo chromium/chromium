@@ -4,12 +4,10 @@
 
 package org.chromium.chrome.browser.omaha;
 
-import android.content.Context;
-import android.content.SharedPreferences;
-
-import org.chromium.base.ContextUtils;
 import org.chromium.base.TimeUtils;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 
 import java.util.Random;
 
@@ -66,19 +64,16 @@ public class ExponentialBackoffScheduler {
     }
 
     public int getNumFailedAttempts() {
-        SharedPreferences preferences = getSharedPreferences();
-        return preferences.getInt(PREFERENCE_FAILED_ATTEMPTS, 0);
+        return getSharedPreferences().readInt(PREFERENCE_FAILED_ATTEMPTS, 0);
     }
 
     public void increaseFailedAttempts() {
-        SharedPreferences preferences = getSharedPreferences();
         int numFailedAttempts = getNumFailedAttempts() + 1;
-        preferences.edit().putInt(PREFERENCE_FAILED_ATTEMPTS, numFailedAttempts).apply();
+        getSharedPreferences().writeInt(PREFERENCE_FAILED_ATTEMPTS, numFailedAttempts);
     }
 
     public void resetFailedAttempts() {
-        SharedPreferences preferences = getSharedPreferences();
-        preferences.edit().putInt(PREFERENCE_FAILED_ATTEMPTS, 0).apply();
+        getSharedPreferences().writeInt(PREFERENCE_FAILED_ATTEMPTS, 0);
     }
 
     /** Returns a timestamp representing now, according to the backoff scheduler. */
@@ -87,12 +82,11 @@ public class ExponentialBackoffScheduler {
     }
 
     /**
-     * Returns the delay used to generate the last alarm.  If no previous alarm was generated,
-     * return the base delay.
+     * Returns the delay used to generate the last alarm. If no previous alarm was generated, return
+     * the base delay.
      */
     public long getGeneratedDelay() {
-        SharedPreferences preferences = getSharedPreferences();
-        return preferences.getLong(PREFERENCE_DELAY, mBaseMilliseconds);
+        return getSharedPreferences().readLong(PREFERENCE_DELAY, mBaseMilliseconds);
     }
 
     /**
@@ -110,8 +104,7 @@ public class ExponentialBackoffScheduler {
         }
 
         // Save the delay for validation checks.
-        SharedPreferences preferences = getSharedPreferences();
-        preferences.edit().putLong(PREFERENCE_DELAY, delay).apply();
+        getSharedPreferences().writeLong(PREFERENCE_DELAY, delay);
         return delay;
     }
 
@@ -127,10 +120,7 @@ public class ExponentialBackoffScheduler {
         return sRandom.nextInt(twoToThePowerOfN) + 1;
     }
 
-    private SharedPreferences getSharedPreferences() {
-        SharedPreferences preferences =
-                ContextUtils.getApplicationContext()
-                        .getSharedPreferences(mPreferencePackage, Context.MODE_PRIVATE);
-        return preferences;
+    private SharedPreferencesManager getSharedPreferences() {
+        return ChromeSharedPreferences.getSideStore(mPreferencePackage);
     }
 }
