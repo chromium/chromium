@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "ash/constants/web_app_id_constants.h"
 #include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_helpers.h"
@@ -64,6 +63,7 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
+#include "ash/constants/web_app_id_constants.h"
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
 #include "chrome/browser/ash/profiles/profile_helper.h"
 #include "components/user_manager/scoped_user_manager.h"
@@ -1802,6 +1802,18 @@ TEST_F(WebAppRegistrarTest, TrustedIconMetrics) {
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(WebAppRegistrarTest, Microsoft365RespectsDisabledNavigationCapturing) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kPwaNavigationCapturing);
+  StartWebAppProvider();
+  auto info = WebAppInstallInfo::CreateForTesting(
+      GURL("https://www.microsoft365.com/?from=Homescreen"),
+      DisplayMode::kStandalone, mojom::UserDisplayMode::kStandalone);
+  const webapps::AppId app_id = test::InstallWebApp(profile(), std::move(info));
+  ASSERT_EQ(app_id, ash::kMicrosoft365AppId);
+  EXPECT_FALSE(registrar().CanCaptureLinksInScope(app_id));
+}
 
 class WebAppRegistrarAshTest : public WebAppTest {
  public:

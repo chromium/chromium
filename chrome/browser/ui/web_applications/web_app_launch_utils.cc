@@ -111,7 +111,6 @@
 #include "chrome/browser/ash/app_mode/kiosk_web_app_browser_controller.h"
 #include "chrome/browser/ash/system_web_apps/system_web_app_manager.h"
 #include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
-#include "chrome/browser/web_applications/chromeos_web_app_experiments.h"
 #include "chromeos/ash/experiences/system_web_apps/types/system_web_app_delegate.h"
 #include "chromeos/components/kiosk/kiosk_utils.h"
 #include "chromeos/constants/chromeos_features.h"
@@ -247,8 +246,6 @@ base::DictValue ToDebugDict(const apps::AppLaunchParams& params) {
 }
 
 bool IsNavigationCapturingReimplExperimentEnabled(
-    const std::optional<webapps::AppId>& current_browser_app_id,
-    const GURL& url,
     const std::optional<webapps::AppId>& controlling_app_id,
     const std::optional<blink::mojom::DisplayMode>& display_mode) {
   if (display_mode &&
@@ -256,39 +253,22 @@ bool IsNavigationCapturingReimplExperimentEnabled(
           *display_mode)) {
     return false;
   }
-  // Enabling the generic flag turns it on for all navigations.
-  if (base::FeatureList::IsEnabled(features::kPwaNavigationCapturing)) {
-    if (!features::kForcedOffCapturingAppsOnFirstNavigation.Get().empty() &&
-        controlling_app_id.has_value()) {
-      std::vector<std::string> forced_capturing_off_app_ids = base::SplitString(
-          features::kForcedOffCapturingAppsOnFirstNavigation.Get(), ",",
-          base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-      for (const std::string& forced_capturing_off_app_id :
-           forced_capturing_off_app_ids) {
-        if (controlling_app_id == forced_capturing_off_app_id) {
-          return false;
-        }
+  if (!base::FeatureList::IsEnabled(features::kPwaNavigationCapturing)) {
+    return false;
+  }
+  if (!features::kForcedOffCapturingAppsOnFirstNavigation.Get().empty() &&
+      controlling_app_id.has_value()) {
+    std::vector<std::string> forced_capturing_off_app_ids = base::SplitString(
+        features::kForcedOffCapturingAppsOnFirstNavigation.Get(), ",",
+        base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
+    for (const std::string& forced_capturing_off_app_id :
+         forced_capturing_off_app_ids) {
+      if (controlling_app_id == forced_capturing_off_app_id) {
+        return false;
       }
     }
-    return true;
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Check application-specific flags.
-  if (controlling_app_id.has_value() &&
-      ::web_app::ChromeOsWebAppExperiments::
-          IsNavigationCapturingReimplEnabledForTargetApp(*controlling_app_id)) {
-    return true;
-  }
-  if (current_browser_app_id.has_value() &&
-      ::web_app::ChromeOsWebAppExperiments::
-          IsNavigationCapturingReimplEnabledForSourceApp(
-              *current_browser_app_id, url)) {
-    return true;
-  }
-#endif
-
-  return false;
+  return true;
 }
 
 void RecordDiyOrCraftedAppLaunch(const WebApp& web_app) {
@@ -602,11 +582,7 @@ BrowserWindowInterface* ReparentWebContentsIntoAppBrowser(
   blink::mojom::DisplayMode display_mode =
       registrar.GetAppEffectiveDisplayMode(app_id);
 
-  // The current browser, in this situation, is a browser tab, so std::nullopt
-  // is appropriate for `current_browser_app_id`.
-  if (IsNavigationCapturingReimplExperimentEnabled(
-          /*current_browser_app_id=*/std::nullopt, launch_url, app_id,
-          display_mode)) {
+  if (IsNavigationCapturingReimplExperimentEnabled(app_id, display_mode)) {
     // The Intent Picker needs to respect kFocusExisting and kNavigateExisting,
     // by focusing such apps in the background instead of re-parenting the
     // current contents.

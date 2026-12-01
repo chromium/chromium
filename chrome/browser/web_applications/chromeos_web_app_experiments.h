@@ -23,13 +23,8 @@ class Profile;
 
 namespace web_app {
 
-// This class contains short-term experiments to specific web apps for testing
-// improvements to the user experience of notable web apps.
-// These are not intended for public release; this is for testing capabilities
-// that will be available to websites at a later date. All experiments should be
-// behind a disabled-by-default feature flag. All experiments should eventually
-// be replaced by server-side changes made by the specific web app and/or
-// improvements to existing web app APIs.
+// ChromeOS-specific behavior for the Microsoft 365 web app. These experiments
+// should eventually be replaced by changes to the app or to web app APIs.
 class ChromeOsWebAppExperiments {
  public:
   // Extensions to the app's primary scope. This may include scopes outside
@@ -55,12 +50,9 @@ class ChromeOsWebAppExperiments {
   // `app_id`.
   static bool IgnoreManifestColor(const webapps::AppId& app_id);
 
-  // Whether the Navigation Capturing Reimplementation behavior should be
-  // enabled when navigating to a URL controlled by the given app.
-  static bool IsNavigationCapturingReimplEnabledForTargetApp(
-      const webapps::AppId& target_app_id);
-  // Whether the Navigation Capturing Reimplementation behavior should be
-  // enabled when navigating from the given app's window to the given URL.
+  // Whether an auxiliary context navigation from `source_app_id` to `url`
+  // should open in a new app window. Returns true for about:blank navigations
+  // from Microsoft 365.
   static bool IsNavigationCapturingReimplEnabledForSourceApp(
       const webapps::AppId& source_app_id,
       const GURL& url);

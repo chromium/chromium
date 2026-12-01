@@ -159,19 +159,9 @@ bool ChromeOsWebAppExperiments::IgnoreManifestColor(
   return IsExperimentEnabled(app_id);
 }
 
-bool ChromeOsWebAppExperiments::IsNavigationCapturingReimplEnabledForTargetApp(
-    const webapps::AppId& target_app_id) {
-  return IsExperimentEnabled(target_app_id);
-}
-
 bool ChromeOsWebAppExperiments::IsNavigationCapturingReimplEnabledForSourceApp(
     const webapps::AppId& source_app_id,
     const GURL& url) {
-  // Until Navigation Capturing Reimplementation is fully enabled, hardcode
-  // specific destination URLs for the typical scenarios in which we want the
-  // user to stay inside the Office PWA (note that URLs that are already within
-  // the PWA's scope are covered by
-  // `IsNavigationCapturingReimplEnabledForTargetApp()`).
   return IsExperimentEnabled(source_app_id) && url == url::kAboutBlankURL;
 }
 

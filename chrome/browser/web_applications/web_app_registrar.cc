@@ -63,7 +63,6 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_pref_names.h"
 #include "ash/constants/web_app_id_constants.h"
-#include "chrome/browser/web_applications/chromeos_web_app_experiments.h"
 #endif
 
 namespace web_app {
@@ -1189,12 +1188,7 @@ bool WebAppRegistrar::CanCaptureLinksInScope(
   if (IsAppCapturingSettingForcedOff(app_id)) {
     return false;
   }
-  if (!base::FeatureList::IsEnabled(features::kPwaNavigationCapturing)
-#if BUILDFLAG(IS_CHROMEOS)
-      && !ChromeOsWebAppExperiments::
-             IsNavigationCapturingReimplEnabledForTargetApp(app_id)
-#endif
-  ) {
+  if (!base::FeatureList::IsEnabled(features::kPwaNavigationCapturing)) {
     return false;
   }
   if (!AppMatches(app_id, WebAppFilter::InstalledInChrome()) ||

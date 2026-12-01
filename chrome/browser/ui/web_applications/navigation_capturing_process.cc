@@ -66,7 +66,6 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
-#include "chrome/browser/web_applications/chromeos_web_app_experiments.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace web_app {
@@ -1556,40 +1555,22 @@ bool NavigationCapturingProcess::
           *first_navigation_app_display_mode_)) {
     return false;
   }
-  // Enabling the generic flag turns it on for all navigations.
-  if (base::FeatureList::IsEnabled(features::kPwaNavigationCapturing)) {
-    if (!features::kForcedOffCapturingAppsOnFirstNavigation.Get().empty() &&
-        first_navigation_app_id_.has_value()) {
-      std::vector<std::string> forced_capturing_off_app_ids = base::SplitString(
-          features::kForcedOffCapturingAppsOnFirstNavigation.Get(), ",",
-          base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-      for (const std::string& forced_capturing_off_app_id :
-           forced_capturing_off_app_ids) {
-        if (first_navigation_app_id_ == forced_capturing_off_app_id) {
-          return false;
-        }
+  if (!base::FeatureList::IsEnabled(features::kPwaNavigationCapturing)) {
+    return false;
+  }
+  if (!features::kForcedOffCapturingAppsOnFirstNavigation.Get().empty() &&
+      first_navigation_app_id_.has_value()) {
+    std::vector<std::string> forced_capturing_off_app_ids = base::SplitString(
+        features::kForcedOffCapturingAppsOnFirstNavigation.Get(), ",",
+        base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
+    for (const std::string& forced_capturing_off_app_id :
+         forced_capturing_off_app_ids) {
+      if (first_navigation_app_id_ == forced_capturing_off_app_id) {
+        return false;
       }
     }
-    return true;
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Check application-specific flags.
-  if (first_navigation_app_id_.has_value() &&
-      ::web_app::ChromeOsWebAppExperiments::
-          IsNavigationCapturingReimplEnabledForTargetApp(
-              *first_navigation_app_id_)) {
-    return true;
-  }
-  if (source_browser_app_id_.has_value() &&
-      ::web_app::ChromeOsWebAppExperiments::
-          IsNavigationCapturingReimplEnabledForSourceApp(
-              *source_browser_app_id_, navigation_params_url_)) {
-    return true;
-  }
-#endif
-
-  return false;
+  return true;
 }
 
 NavigationCapturingProcess::ClientModeAndBrowser
