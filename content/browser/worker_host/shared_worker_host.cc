@@ -11,7 +11,9 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/time/time.h"
 #include "base/unguessable_token.h"
+#include "build/build_config.h"
 #include "content/browser/broadcast_channel/broadcast_channel_provider.h"
 #include "content/browser/broadcast_channel/broadcast_channel_service.h"
 #include "content/browser/code_cache/generated_code_cache_context.h"
@@ -71,12 +73,38 @@
 #include "third_party/blink/public/mojom/worker/shared_worker_info.mojom.h"
 #include "third_party/blink/public/mojom/worker/worker_content_settings_proxy.mojom.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "base/location.h"
+#include "base/logging.h"
+#include "base/process/process.h"
+#include "base/process/process_handle.h"
+#include "content/browser/site_instance_impl.h"
+#include "content/public/common/url_constants.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 namespace {
 
 // TODO(crbug.com/400473072): revisit the duration.
 // Also, we may want to use the same constant we use for service workers.
 // Current value come from `ServiceWorkerVersion::kRequestTimeout`.
 constexpr base::TimeDelta kSharedWorkerDestructionDelay = base::Minutes(5);
+
+#if BUILDFLAG(IS_CHROMEOS)
+// TODO(crbug.com/589433673): Remove once SharedWorker startup stalls are
+// resolved.
+constexpr base::TimeDelta kStartupWatchdogTimeout = base::Seconds(10);
+
+// Scope the temporary watchdog to internal WebUI SharedWorkers so slow web
+// workers cannot spam UI-thread warnings or log visited web origins.
+bool ShouldEnableStartupWatchdog(
+    const content::SharedWorkerInstance& instance) {
+  const url::Origin& origin = instance.worker_storage_key().origin();
+  return (instance.url().SchemeIs(content::kChromeUIScheme) ||
+          instance.url().SchemeIs(content::kChromeUIUntrustedScheme)) &&
+         (origin.scheme() == content::kChromeUIScheme ||
+          origin.scheme() == content::kChromeUIUntrustedScheme);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
@@ -205,6 +233,14 @@ SharedWorkerHost::SharedWorkerHost(
   service_->NotifyWorkerCreated(token_, GetProcessHost()->GetID(),
                                 instance_.worker_storage_key().origin(),
                                 devtools_handle_->dev_tools_token());
+
+#if BUILDFLAG(IS_CHROMEOS)
+  rph_ready_at_ctor_ = GetProcessHost()->IsReady();
+  if (ShouldEnableStartupWatchdog(instance_)) {
+    startup_watchdog_timer_.Start(FROM_HERE, kStartupWatchdogTimeout, this,
+                                  &SharedWorkerHost::OnStartupWatchdogExpired);
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 SharedWorkerHost::~SharedWorkerHost() {
@@ -270,6 +306,15 @@ void SharedWorkerHost::Start(
         base::NotFatalUntil::M160);
 
   started_ = true;
+#if BUILDFLAG(IS_CHROMEOS)
+  rph_ready_at_start_ = GetProcessHost()->IsReady();
+  if (ShouldEnableStartupWatchdog(instance_)) {
+    // Re-arm the watchdog so post-`Start()` worker initialization gets a full
+    // timeout window separate from the pre-`Start()` script fetch.
+    startup_watchdog_timer_.Start(FROM_HERE, kStartupWatchdogTimeout, this,
+                                  &SharedWorkerHost::OnStartupWatchdogExpired);
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
   final_response_url_ = result.final_response_url;
 
   // `network::mojom::ClientSecurityState` contains a worker-relevant subset of
@@ -921,6 +966,9 @@ SharedWorkerHost::ClientInfo::ClientInfo(
 SharedWorkerHost::ClientInfo::~ClientInfo() {}
 
 void SharedWorkerHost::OnConnected(int connection_request_id) {
+#if BUILDFLAG(IS_CHROMEOS)
+  startup_watchdog_timer_.Stop();
+#endif  // BUILDFLAG(IS_CHROMEOS)
   for (const ClientInfo& info : clients_) {
     if (info.connection_request_id != connection_request_id) {
       continue;
@@ -944,11 +992,17 @@ void SharedWorkerHost::OnReadyForInspection(
     mojo::PendingRemote<blink::mojom::DevToolsAgent> agent_remote,
     mojo::PendingReceiver<blink::mojom::DevToolsAgentHost>
         agent_host_receiver) {
+#if BUILDFLAG(IS_CHROMEOS)
+  ready_for_inspection_ = true;
+#endif  // BUILDFLAG(IS_CHROMEOS)
   devtools_handle_->WorkerReadyForInspection(std::move(agent_remote),
                                              std::move(agent_host_receiver));
 }
 
 void SharedWorkerHost::OnScriptLoadFailed(const std::string& error_message) {
+#if BUILDFLAG(IS_CHROMEOS)
+  startup_watchdog_timer_.Stop();
+#endif  // BUILDFLAG(IS_CHROMEOS)
   for (const ClientInfo& info : clients_) {
     info.client->OnScriptLoadFailed(error_message);
   }
@@ -1028,6 +1082,39 @@ void SharedWorkerHost::RenderProcessHostDestroyed(RenderProcessHost* host) {
 StoragePartitionImpl* SharedWorkerHost::GetStoragePartitionImpl() {
   return service_->storage_partition();
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+void SharedWorkerHost::OnStartupWatchdogExpired() {
+  RenderProcessHost* rph =
+      site_instance_->HasProcess() ? site_instance_->GetProcess() : nullptr;
+  const bool is_otr = site_instance_->GetBrowserContext() &&
+                      site_instance_->GetBrowserContext()->IsOffTheRecord();
+  const std::string origin_for_log =
+      is_otr ? "<redacted>"
+             : instance_.worker_storage_key().origin().Serialize();
+  LOG(WARNING)
+      << "SharedWorkerHost startup stalled for "
+      << kStartupWatchdogTimeout.InSeconds() << "s: origin=" << origin_for_log
+      << " scheme=" << instance_.url().scheme() << " otr=" << is_otr
+      << " started=" << started_
+      << " ready_for_inspection=" << ready_for_inspection_
+      << " pause_on_start=" << devtools_handle_->pause_on_start()
+      << " frozen=" << is_frozen_ << " clients=" << clients_.size()
+      << " process_assignment="
+      << static_cast<int>(site_instance_->GetLastProcessAssignmentOutcome())
+      << " rph_id=" << (rph ? rph->GetID() : ChildProcessId()) << " rph_pid="
+      << (rph && rph->GetProcess().IsValid() ? rph->GetProcess().Pid()
+                                             : base::kNullProcessId)
+      << " rph_alive=" << (rph && rph->IsInitializedAndNotDead())
+      << " rph_ready_ctor=" << rph_ready_at_ctor_
+      << " rph_ready_start=" << rph_ready_at_start_
+      << " rph_ready_now=" << (rph && rph->IsReady())
+      << " factory_bound=" << factory_.is_bound() << " factory_connected="
+      << (factory_.is_bound() && factory_.is_connected())
+      << " worker_bound=" << worker_.is_bound()
+      << " worker_connected=" << (worker_.is_bound() && worker_.is_connected());
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 std::vector<GlobalRenderFrameHostId>
 SharedWorkerHost::GetRenderFrameIDsForWorker() {

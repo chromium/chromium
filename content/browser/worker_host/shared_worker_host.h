@@ -17,6 +17,7 @@
 #include "base/scoped_observation.h"
 #include "base/supports_user_data.h"
 #include "base/unguessable_token.h"
+#include "build/build_config.h"
 #include "content/browser/back_forward_cache/back_forward_cache_metrics.h"
 #include "content/browser/browser_interface_broker_impl.h"
 #include "content/browser/buckets/bucket_context.h"
@@ -68,6 +69,10 @@
 #include "content/browser/compute_pressure/pressure_service_for_shared_worker.h"
 #include "third_party/blink/public/mojom/compute_pressure/web_pressure_manager.mojom.h"
 #endif  // BUILDFLAG(ENABLE_COMPUTE_PRESSURE)
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "base/timer/timer.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class GURL;
 
@@ -384,6 +389,12 @@ class CONTENT_EXPORT SharedWorkerHost
 
   StoragePartitionImpl* GetStoragePartitionImpl();
 
+#if BUILDFLAG(IS_CHROMEOS)
+  // TODO(crbug.com/589433673): Remove this temporary diagnostic callback once
+  // SharedWorker startup stalls are resolved.
+  void OnStartupWatchdogExpired();
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
   mojo::Receiver<blink::mojom::SharedWorkerHost> receiver_{this};
 
   // |service_| owns |this|.
@@ -483,6 +494,15 @@ class CONTENT_EXPORT SharedWorkerHost
   const net::StorageAccessApiStatus storage_access_api_status_;
 
   std::unique_ptr<network::PermissionsPolicy> permissions_policy_;
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // TODO(crbug.com/589433673): Remove this temporary diagnostic state once the
+  // root cause of SharedWorker startup stalls is fixed.
+  bool rph_ready_at_ctor_ = false;
+  bool rph_ready_at_start_ = false;
+  bool ready_for_inspection_ = false;
+  base::OneShotTimer startup_watchdog_timer_;
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
   base::WeakPtrFactory<SharedWorkerHost> weak_factory_{this};
 };
