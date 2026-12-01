@@ -17,6 +17,8 @@ namespace password_manager::features {
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharing);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingSearch);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingAlreadyConsented);
+BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingSaveNewCredential);
+BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingUploadNewCredential);
 
 BASE_DECLARE_FEATURE_PARAM(std::string, kRemoteActorGeminiConfigJson);
 BASE_DECLARE_FEATURE_PARAM(std::string, kRemoteActorSearchConfigJson);
@@ -42,6 +44,17 @@ bool RemoteActorCredentialSharingSearchEnabled();
 // (`kRemoteActorCredentialSharingAlreadyConsented`). Always returns false on
 // platforms where the feature is not available.
 bool RemoteActorCredentialSharingAlreadyConsentedEnabled();
+
+// Returns whether the remote actor add-password flow is enabled
+// (`kRemoteActorCredentialSharingSaveNewCredential`). Always returns false on
+// platforms where the feature is not available.
+bool RemoteActorCredentialSharingSaveNewCredentialEnabled();
+
+// Returns whether uploading new credentials to Passbox in the remote actor
+// add-password flow is enabled
+// (`kRemoteActorCredentialSharingUploadNewCredential`). Always returns false on
+// platforms where the feature is not available.
+bool RemoteActorCredentialSharingUploadNewCredentialEnabled();
 
 }  // namespace password_manager::features
 
