@@ -26,6 +26,7 @@
 #include "ui/views/controls/highlight_path_generator.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_tracker.h"
 
 namespace message_center {
 
@@ -170,10 +171,15 @@ bool NotificationInputContainer::HandleKeyEvent(views::Textfield* sender,
                                                 const ui::KeyEvent& event) {
   if (event.type() == ui::EventType::kKeyPressed &&
       event.key_code() == ui::VKEY_RETURN) {
+    views::ViewTracker tracker(this);
     delegate_->OnNotificationInputSubmit(
         textfield_->GetProperty(kTextfieldIndexKey),
         std::u16string(textfield_->GetText()));
-    textfield_->SetText(std::u16string());
+    // Submitting input may synchronously close the notification and delete
+    // `this`.
+    if (tracker) {
+      textfield_->SetText(std::u16string());
+    }
     return true;
   }
   return event.type() == ui::EventType::kKeyReleased;
