@@ -817,4 +817,88 @@ TEST_F(UrlIndexTest,
   EXPECT_TRUE(redirect_dest->HasOpaqueServiceWorkerResponse());
 }
 
+// Regression test for b/590518143: over-long URLs (> url::kMaxURLChars)
+// deserialize across Mojo as empty, non-null KURLs (`KURL(KURL(), "")`).
+// Invalid/empty response URLs (and opaque null URLs) must be rejected by
+// `UrlData::CanAcceptDataFrom()` rather than matching each other.
+TEST_F(UrlIndexTest, EmptyOrInvalidResponseUrlRejectedByCanAcceptDataFrom) {
+  const KURL empty_deserialized_url(KURL(), "");
+  ASSERT_FALSE(empty_deserialized_url.IsNull());
+  ASSERT_TRUE(empty_deserialized_url.IsEmpty());
+  ASSERT_FALSE(empty_deserialized_url.IsValid());
+
+  const KURL malformed_url("not a valid url");
+  ASSERT_FALSE(malformed_url.IsNull());
+  ASSERT_FALSE(malformed_url.IsValid());
+
+  scoped_refptr<UrlData> entry = GetByUrl(KURL("https://attacker.example/clip"),
+                                          UrlData::CORS_UNSPECIFIED);
+
+  // Empty non-null and malformed URLs are rejected regardless of opacity or
+  // service worker provenance.
+  EXPECT_FALSE(entry->CanAcceptDataFrom(
+      empty_deserialized_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/true));
+  EXPECT_FALSE(entry->CanAcceptDataFrom(
+      empty_deserialized_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/false));
+  EXPECT_FALSE(entry->CanAcceptDataFrom(
+      empty_deserialized_url, /*is_cors_cross_origin=*/false,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/true));
+  EXPECT_FALSE(
+      entry->CanAcceptDataFrom(malformed_url, /*is_cors_cross_origin=*/false,
+                               /*has_cross_origin_redirect=*/false,
+                               /*was_fetched_via_service_worker=*/false));
+
+  // Null `KURL()` is rejected whenever the response is opaque/cross-origin
+  // without being a cross-origin-redirected synthetic service worker response.
+  EXPECT_FALSE(
+      entry->CanAcceptDataFrom(KURL(), /*is_cors_cross_origin=*/true,
+                               /*has_cross_origin_redirect=*/false,
+                               /*was_fetched_via_service_worker=*/true));
+  EXPECT_FALSE(
+      entry->CanAcceptDataFrom(KURL(), /*is_cors_cross_origin=*/true,
+                               /*has_cross_origin_redirect=*/false,
+                               /*was_fetched_via_service_worker=*/false));
+  EXPECT_TRUE(
+      entry->CanAcceptDataFrom(KURL(), /*is_cors_cross_origin=*/true,
+                               /*has_cross_origin_redirect=*/true,
+                               /*was_fetched_via_service_worker=*/true));
+  EXPECT_FALSE(entry->CanAcceptDataFrom(
+      empty_deserialized_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/true,
+      /*was_fetched_via_service_worker=*/true));
+
+  // Non-opaque synthetic service worker `new Response()` (`KURL()`) continues
+  // to be accepted and still rejects an emptied Mojo URL even when
+  // `kDisallowMixedOpaqueMediaResponses` is disabled.
+  {
+    base::test::ScopedFeatureList disable_mixed_opaque;
+    disable_mixed_opaque.InitAndDisableFeature(
+        media::kDisallowMixedOpaqueMediaResponses);
+    entry->SetDataOrigin(KURL(), /*is_cors_cross_origin=*/false,
+                         /*has_cross_origin_redirect=*/false,
+                         /*was_fetched_via_service_worker=*/true);
+    EXPECT_TRUE(
+        entry->CanAcceptDataFrom(KURL(), /*is_cors_cross_origin=*/false,
+                                 /*has_cross_origin_redirect=*/false,
+                                 /*was_fetched_via_service_worker=*/true));
+    EXPECT_FALSE(entry->CanAcceptDataFrom(
+        empty_deserialized_url, /*is_cors_cross_origin=*/true,
+        /*has_cross_origin_redirect=*/false,
+        /*was_fetched_via_service_worker=*/true));
+    EXPECT_FALSE(entry->CanAcceptDataFrom(
+        empty_deserialized_url, /*is_cors_cross_origin=*/false,
+        /*has_cross_origin_redirect=*/false,
+        /*was_fetched_via_service_worker=*/true));
+    EXPECT_FALSE(
+        entry->CanAcceptDataFrom(KURL(), /*is_cors_cross_origin=*/true,
+                                 /*has_cross_origin_redirect=*/false,
+                                 /*was_fetched_via_service_worker=*/true));
+  }
+}
+
 }  // namespace blink
