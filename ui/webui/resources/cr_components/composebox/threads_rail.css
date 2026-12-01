@@ -17,15 +17,18 @@
   height: 100%;
 }
 
+/* Search: google3/java/com/google/search/next/aim/ui/lhspanel/lhs_panel.scss
+ * &ColumnIcons */
 #rail {
   align-items: center;
   box-sizing: border-box;
   cursor: e-resize;
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
-  gap: 18px;
   height: 100%;
-  padding: 30px 12px 20px 12px;
+  inline-size: 64px;
+  padding-block: 0 24px;
+  position: relative;
 }
 
 :host([suppress-pointer-hover_]) #rail,
@@ -37,9 +40,13 @@
   cursor: w-resize;
 }
 
+/* Search: lhs_panel.scss &MinimizedTopGroup */
 #iconsContainer {
+  align-items: center;
   display: flex;
   flex-direction: column;
+  gap: 0;
+  margin-block-start: 88px;
 }
 
 cr-icon-button {
@@ -65,6 +72,9 @@ cr-icon-button {
   background-position: center;
   background-repeat: no-repeat;
   background-size: 26px;
+  inset-block-start: 30px;
+  inset-inline-start: 12px;
+  position: absolute;
 }
 
 @media (forced-colors: active) {
