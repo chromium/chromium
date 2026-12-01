@@ -756,14 +756,26 @@ NavigationItemImpl* NavigationManagerImpl::GetLastCommittedItemImpl() const {
     return empty_window_open_item_.get();
   }
 
-  int index = GetLastCommittedItemIndex();
-  if (index == -1) {
-    DCHECK_EQ(0, GetItemCount());
-    return nullptr;
+  NavigationItemImpl* last_committed_item = nullptr;
+  // Gets the item directly from the `WKBackForwardList` to avoid scanning the
+  // list with the index.
+  if (base::FeatureList::IsEnabled(
+          features::kOptimizeWKBackForwardListAccess) &&
+      pending_item_index_ == -1 && web_view_cache_.IsAttachedToWebView()) {
+    last_committed_item = GetNavigationItemFromWKItem(
+        delegate_->GetWebViewNavigationProxy().backForwardList.currentItem);
   }
 
-  NavigationItemImpl* last_committed_item =
-      GetNavigationItemImplAtIndex(static_cast<size_t>(index));
+  if (!last_committed_item) {
+    int index = GetLastCommittedItemIndex();
+    if (index == -1) {
+      DCHECK_EQ(0, GetItemCount());
+      return nullptr;
+    }
+
+    last_committed_item =
+        GetNavigationItemImplAtIndex(static_cast<size_t>(index));
+  }
   if (last_committed_item && GetWebState() &&
       !CanTrustLastCommittedItem(last_committed_item)) {
     // Don't check trust level here, as at this point it's expected

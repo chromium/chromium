@@ -168,6 +168,11 @@ BASE_DECLARE_FEATURE(kBackgroundedSceneRenderingMode);
 // Returns whether backgrounded scene rendering mode is enabled for web views.
 bool IsBackgroundedSceneRenderingModeEnabled();
 
+// Enable to avoid unnecessary `WKBackForwardList` scans when reading
+// navigation items.
+// TODO(crbug.com/592225692): Remove this flag once the experiment is complete.
+BASE_DECLARE_FEATURE(kOptimizeWKBackForwardListAccess);
+
 }  // namespace web::features
 
 #endif  // IOS_WEB_COMMON_FEATURES_H_

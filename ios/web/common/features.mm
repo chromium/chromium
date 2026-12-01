@@ -140,4 +140,7 @@ bool IsBackgroundedSceneRenderingModeEnabled() {
   return base::FeatureList::IsEnabled(kBackgroundedSceneRenderingMode);
 }
 
+BASE_FEATURE(kOptimizeWKBackForwardListAccess,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace web::features
