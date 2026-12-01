@@ -36,6 +36,15 @@ typedef NS_ENUM(NSInteger, GREYDirection);
 // unavailable.
 + (CGFloat)secondaryToolbarTopInWindow;
 
+// Returns the current vertical `contentOffset.y` of the active web view's
+// scroll view, or `NAN` if unavailable.
++ (CGFloat)webViewContentOffsetY;
+
+// Returns an action that engages UIKit's native vertical scroll indicator and
+// scrubs it downward when `down` is YES (toward 75% of the track) or upward
+// when `down` is NO (toward 25% of the track).
++ (id<GREYAction>)scrubVerticalScrollbarDown:(BOOL)down;
+
 // Returns an action that drags in `direction` for `amount` points and holds
 // stationary before release to eliminate `UIScrollView` deceleration momentum.
 + (id<GREYAction>)dragWithoutDecelerationInDirection:(GREYDirection)direction

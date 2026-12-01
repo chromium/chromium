@@ -71,6 +71,15 @@ constexpr CGFloat kHalfwayScrollDragAmount = 18.0;
 // exit, avoiding the top boundary.
 constexpr CGFloat kPreExitScrollDragAmount = 60.0;
 
+// Scroll distance (in points) used before scrollbar scrubbing so
+// `contentOffset.y` starts strictly past the top boundary even on iPad with
+// larger top insets.
+constexpr CGFloat kScrollbarPreScrubScrollAmount = 200.0;
+
+// Minimum vertical `contentOffset.y` delta (in points) required to confirm a
+// scrollbar scrub moved the page.
+constexpr CGFloat kMinScrollbarScrubOffsetDelta = 500.0;
+
 // Hides the toolbar by scrolling down.
 void HideToolbarUsingUI() {
   [[EarlGrey selectElementWithMatcher:WebStateScrollViewMatcher()]
@@ -1357,6 +1366,70 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [[EarlGrey selectElementWithMatcher:WebStateScrollViewMatcher()]
       assertWithMatcher:grey_scrollViewContentOffset(
                             CGPointMake(0, expectedYOffset))];
+}
+
+// Tests that pressing and dragging the native vertical scrollbar indicator
+// scrubs the page both down and back up (regression test for
+// crbug.com/589779563).
+- (void)testNativeScrollbarScrubbing {
+  _responses["/scrollbar"] =
+      "<!DOCTYPE html>"
+      "<html>"
+      "<head>"
+      "  <meta name='viewport' content='width=device-width, "
+      "initial-scale=1.0'>"
+      "  <style>body { margin: 0; height: 3500px; }</style>"
+      "</head>"
+      "<body>Top</body>"
+      "</html>";
+
+  GURL URL = self.testServer->GetURL("/scrollbar");
+  [ChromeEarlGrey loadURL:URL withTimeout:kWaitForPageLoadTimeout];
+  [ChromeEarlGrey waitForWebStateContainingText:"Top"];
+  [ChromeEarlGrey waitForWebStateZoomScale:1.0];
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+
+  GREYAssertTrue(WaitUntilConditionOrTimeout(
+                     kWaitForPageLoadTimeout,
+                     ^bool {
+                       return ![FullscreenAppInterface isScrolledToBottom];
+                     }),
+                 @"Page content height was not initialized.");
+
+  // Scroll slightly past the top boundary so `contentOffset.y` is strictly
+  // inside the scrollable bounds before scrubbing.
+  [[EarlGrey selectElementWithMatcher:WebStateScrollViewMatcher()]
+      performAction:
+          [FullscreenAppInterface
+              dragWithoutDecelerationInDirection:kGREYDirectionUp
+                                          amount:
+                                              kScrollbarPreScrubScrollAmount]];
+
+  // Scrubbing the scrollbar down must scroll the page downward (increasing
+  // `contentOffset.y`), unlike a normal downward drag on page content.
+  CGFloat offsetBeforeScrubDown =
+      [FullscreenAppInterface webViewContentOffsetY];
+  [[EarlGrey selectElementWithMatcher:WebStateScrollViewMatcher()]
+      performAction:[FullscreenAppInterface scrubVerticalScrollbarDown:YES]];
+
+  CGFloat offsetAfterScrubDown = [FullscreenAppInterface webViewContentOffsetY];
+  GREYAssertTrue(offsetAfterScrubDown >
+                     offsetBeforeScrubDown + kMinScrollbarScrubOffsetDelta,
+                 @"Scrubbing scrollbar down should increase contentOffset.y "
+                 @"(before: %.1f, after: %.1f).",
+                 offsetBeforeScrubDown, offsetAfterScrubDown);
+
+  // Scrubbing the scrollbar back up must scroll the page upward (decreasing
+  // `contentOffset.y`).
+  [[EarlGrey selectElementWithMatcher:WebStateScrollViewMatcher()]
+      performAction:[FullscreenAppInterface scrubVerticalScrollbarDown:NO]];
+
+  CGFloat offsetAfterScrubUp = [FullscreenAppInterface webViewContentOffsetY];
+  GREYAssertTrue(
+      offsetAfterScrubUp < offsetAfterScrubDown - kMinScrollbarScrubOffsetDelta,
+      @"Scrubbing scrollbar up should decrease contentOffset.y "
+      @"(before: %.1f, after: %.1f).",
+      offsetAfterScrubDown, offsetAfterScrubUp);
 }
 
 @end

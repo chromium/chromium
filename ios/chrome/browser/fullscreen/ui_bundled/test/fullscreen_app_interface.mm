@@ -31,7 +31,19 @@ namespace {
 constexpr CGFloat kStepDistance = 3.0;
 constexpr int kMaxMoveSteps = 100;
 constexpr int kHoldSteps = 10;
+// Timeout for `GREYSyntheticEvents` touch injection.
 constexpr NSTimeInterval kTouchTimeout = 10.0;
+
+// Returns the underlying `UIScrollView` for the active web state, or `nil` if
+// unavailable.
+UIScrollView* ActiveWebStateScrollView() {
+  web::WebState* web_state = chrome_test_util::GetCurrentWebState();
+  if (!web_state) {
+    return nil;
+  }
+  return base::apple::ObjCCast<UIScrollView>(
+      web_state->GetWebViewProxy().scrollViewProxy.panGestureRecognizer.view);
+}
 
 }  // namespace
 
@@ -115,12 +127,7 @@ constexpr NSTimeInterval kTouchTimeout = 10.0;
 }
 
 + (BOOL)shouldScrollToTopOnStatusBarTap {
-  web::WebState* webState = chrome_test_util::GetCurrentWebState();
-  if (!webState) {
-    return NO;
-  }
-  UIScrollView* scrollView = base::apple::ObjCCast<UIScrollView>(
-      webState->GetWebViewProxy().scrollViewProxy.panGestureRecognizer.view);
+  UIScrollView* scrollView = ActiveWebStateScrollView();
   if (!scrollView ||
       ![scrollView.delegate
           respondsToSelector:@selector(scrollViewShouldScrollToTop:)]) {
@@ -142,6 +149,126 @@ constexpr NSTimeInterval kTouchTimeout = 10.0;
   return [secondaryToolbar convertRect:secondaryToolbar.bounds
                                 toView:secondaryToolbar.window]
       .origin.y;
+}
+
++ (CGFloat)webViewContentOffsetY {
+  UIScrollView* scrollView = ActiveWebStateScrollView();
+  return scrollView ? scrollView.contentOffset.y : NAN;
+}
+
++ (id<GREYAction>)scrubVerticalScrollbarDown:(BOOL)down {
+  return [GREYActionBlock
+      actionWithName:(down ? @"Scrub vertical scrollbar down"
+                           : @"Scrub vertical scrollbar up")
+         constraints:grey_kindOfClass([UIScrollView class])
+        performBlock:^(UIScrollView* scrollView,
+                       NSError* __strong* errorOrNil) {
+          UIWindow* window = scrollView.window;
+          UIEdgeInsets insets = scrollView.verticalScrollIndicatorInsets;
+          if (scrollView.automaticallyAdjustsScrollIndicatorInsets) {
+            UIEdgeInsets adjusted = scrollView.adjustedContentInset;
+            insets.top += adjusted.top;
+            insets.bottom += adjusted.bottom;
+            insets.left += adjusted.left;
+            insets.right += adjusted.right;
+          }
+          UIEdgeInsets safeArea = scrollView.safeAreaInsets;
+          insets.top = std::max(insets.top, safeArea.top);
+          insets.bottom = std::max(insets.bottom, safeArea.bottom);
+          insets.left = std::max(insets.left, safeArea.left);
+          insets.right = std::max(insets.right, safeArea.right);
+          CGRect trackRect = window
+                                 ? UIEdgeInsetsInsetRect(
+                                       [scrollView convertRect:scrollView.bounds
+                                                        toView:window],
+                                       insets)
+                                 : CGRectZero;
+
+          CGFloat contentHeight = scrollView.contentSize.height;
+          CGFloat scrollableRange = contentHeight +
+                                    scrollView.adjustedContentInset.top +
+                                    scrollView.adjustedContentInset.bottom -
+                                    CGRectGetHeight(scrollView.bounds);
+          if (!window || CGRectIsEmpty(trackRect) || contentHeight <= 0.0 ||
+              scrollableRange <= 0.0) {
+            if (errorOrNil) {
+              *errorOrNil = [NSError
+                  errorWithDomain:@"FullscreenAppInterface"
+                             code:0
+                         userInfo:@{
+                           @"Failure Reason" :
+                               @"Scroll view is unavailable or not scrollable."
+                         }];
+            }
+            return NO;
+          }
+
+          [scrollView flashScrollIndicators];
+
+          constexpr CGFloat kMinThumbHeight = 36.0;
+          constexpr CGFloat kIndicatorEdgeOffset = 4.5;
+          CGFloat trackHeight = CGRectGetHeight(trackRect);
+          CGFloat thumbHeight =
+              std::clamp(trackHeight * (trackHeight / contentHeight),
+                         std::min(kMinThumbHeight, trackHeight), trackHeight);
+          CGFloat fraction = std::clamp((scrollView.contentOffset.y +
+                                         scrollView.adjustedContentInset.top) /
+                                            scrollableRange,
+                                        0.0, 1.0);
+          bool isRTL = scrollView.effectiveUserInterfaceLayoutDirection ==
+                       UIUserInterfaceLayoutDirectionRightToLeft;
+          CGPoint start = CGPointMake(
+              isRTL ? CGRectGetMinX(trackRect) + kIndicatorEdgeOffset
+                    : CGRectGetMaxX(trackRect) - kIndicatorEdgeOffset,
+              CGRectGetMinY(trackRect) +
+                  fraction * (trackHeight - thumbHeight) + thumbHeight / 2.0);
+          // Target 75% down / 25% up to stay clear of overscroll bounce.
+          CGPoint end =
+              CGPointMake(start.x, CGRectGetMinY(trackRect) +
+                                       trackHeight * (down ? 0.75 : 0.25));
+
+          // Hold ~0.5s (25/75 steps of 1.5s) on the thumb to engage UIKit's
+          // scrollbar grab, drag across the track, then hold stationary so
+          // `UIScrollView` ends dragging without deceleration.
+          constexpr int kLongPressSteps = 25;
+          constexpr int kDragSteps = 35;
+          constexpr int kEndHoldSteps = 15;
+          NSMutableArray<NSValue*>* path = [NSMutableArray
+              arrayWithCapacity:kLongPressSteps + kDragSteps + kEndHoldSteps];
+          for (int i = 0; i < kLongPressSteps; ++i) {
+            [path addObject:[NSValue valueWithCGPoint:start]];
+          }
+          for (int i = 1; i <= kDragSteps; ++i) {
+            CGFloat t = static_cast<CGFloat>(i) / kDragSteps;
+            [path addObject:[NSValue
+                                valueWithCGPoint:CGPointMake(
+                                                     start.x,
+                                                     start.y + t * (end.y -
+                                                                    start.y))]];
+          }
+          for (int i = 0; i < kEndHoldSteps; ++i) {
+            [path addObject:[NSValue valueWithCGPoint:end]];
+          }
+          [GREYSyntheticEvents touchAlongPath:path
+                             relativeToWindow:window
+                                  forDuration:1.5
+                                      timeout:kTouchTimeout];
+
+          // Drain the main runloop briefly so UIKit finishes scroll tracking
+          // teardown and pops `UITrackingRunLoopMode` before returning to
+          // EarlGrey's `GREYRunLoopSpinner`.
+          CFAbsoluteTime trackingDeadline = CFAbsoluteTimeGetCurrent() + 1.0;
+          while ((scrollView.isTracking || scrollView.isDragging ||
+                  scrollView.isDecelerating) &&
+                 CFAbsoluteTimeGetCurrent() < trackingDeadline) {
+            CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, false);
+          }
+          CFAbsoluteTime settleDeadline = CFAbsoluteTimeGetCurrent() + 0.15;
+          while (CFAbsoluteTimeGetCurrent() < settleDeadline) {
+            CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, false);
+          }
+          return YES;
+        }];
 }
 
 + (id<GREYAction>)dragWithoutDecelerationInDirection:(GREYDirection)direction
