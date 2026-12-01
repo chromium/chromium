@@ -14,8 +14,6 @@
 
 #include "base/containers/map_util.h"
 #include "base/functional/bind.h"
-#include "base/json/json_writer.h"
-#include "base/json/values_util.h"
 #include "base/lazy_instance.h"
 #include "base/memory/raw_ptr.h"
 #include "base/numerics/safe_conversions.h"
@@ -40,7 +38,6 @@ namespace {
 
 // A list of alarms that this extension has set.
 const char kRegisteredAlarms[] = "alarms";
-const char kAlarmGranularity[] = "granularity";
 const char kAlarmPersistAcrossSessions[] = "persistAcrossSessions";
 
 // The minimum period between polling for alarms to run.
@@ -96,17 +93,7 @@ AlarmManager::AlarmList AlarmsFromValue(base::TimeDelta min_delay,
     Alarm alarm;
     alarm.js_alarm = alarms::Alarm::FromValue(alarm_value);
     if (alarm.js_alarm) {
-      std::optional<base::TimeDelta> delta =
-          base::ValueToTimeDelta(alarm_value.Find(kAlarmGranularity));
-      if (delta) {
-        alarm.granularity = *delta;
-        // No else branch. It's okay to ignore the failure since we have
-        // minimum granularity.
-      }
       alarm.minimum_granularity = min_delay;
-      if (alarm.granularity < alarm.minimum_granularity) {
-        alarm.granularity = alarm.minimum_granularity;
-      }
       alarms.emplace_back(std::move(alarm));
     }
   }
@@ -119,9 +106,7 @@ base::ListValue PersistentAlarmsToValue(const AlarmManager::AlarmList& alarms) {
     if (!item.js_alarm->persist_across_sessions) {
       continue;
     }
-    base::DictValue alarm = item.js_alarm->ToValue();
-    alarm.Set(kAlarmGranularity, base::TimeDeltaToValue(item.granularity));
-    list.Append(std::move(alarm));
+    list.Append(item.js_alarm->ToValue());
   }
   return list;
 }
@@ -586,9 +571,6 @@ Alarm::Alarm(const alarms::AlarmCreateInfo& create_info,
   if (create_info.when) {
     // Absolute scheduling.
     js_alarm->scheduled_time = *create_info.when;
-    granularity =
-        base::Time::FromMillisecondsSinceUnixEpoch(js_alarm->scheduled_time) -
-        now;
   } else {
     // Relative scheduling.
     CHECK(create_info.delay_in_minutes || create_info.period_in_minutes)
@@ -599,11 +581,6 @@ Alarm::Alarm(const alarms::AlarmCreateInfo& create_info,
                                         : *create_info.period_in_minutes;
     base::TimeDelta delay = TimeDeltaFromDelay(delay_in_minutes);
     js_alarm->scheduled_time = (now + delay).InMillisecondsFSinceUnixEpoch();
-    granularity = delay;
-  }
-
-  if (granularity < min_granularity) {
-    granularity = min_granularity;
   }
 
   // Check for repetition.

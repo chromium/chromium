@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -66,6 +67,61 @@ class AlarmsObjectTest : public testing::Test {
     return std::move(*alarm);
   }
 };
+
+// Test for api::alarms::Alarm::FromValue to ensure old alarms on disk
+// are parsed correctly. Prior to CL 8824771, alarms contained "granularity"
+// key. This test ensures old alarms continue to be parsed correctly.
+using AlarmJSON = testing::Test;
+TEST_F(AlarmJSON, AlarmFromValue) {
+  {
+    base::DictValue value = base::DictValue()
+                                .Set("name", "")
+                                .Set("scheduledTime", 1000000.)
+                                .Set("persistAcrossSessions", true);
+    std::optional<JsAlarm> alarm = api::alarms::Alarm::FromValue(value);
+    ASSERT_TRUE(alarm);
+    EXPECT_EQ(alarm->ToValue(), value);
+    EXPECT_EQ("", alarm->name);
+    EXPECT_EQ(1000000, alarm->scheduled_time);
+    EXPECT_FALSE(alarm->period_in_minutes);
+    EXPECT_TRUE(alarm->persist_across_sessions);
+  }
+
+  // Tests old format one-time alarm with "granularity" key.
+  {
+    base::DictValue value = base::DictValue()
+                                .Set("name", "has granularity")
+                                .Set("scheduledTime", 1000000)
+                                .Set("persistAcrossSessions", true)
+                                .Set("granularity", "1000");
+    std::optional<JsAlarm> alarm = api::alarms::Alarm::FromValue(value);
+    ASSERT_TRUE(alarm);
+    // Exported alarm should not contain "granularity".
+    EXPECT_FALSE(alarm->ToValue().contains("granularity"));
+    EXPECT_EQ("has granularity", alarm->name);
+    EXPECT_EQ(1000000, alarm->scheduled_time);
+    EXPECT_FALSE(alarm->period_in_minutes);
+    EXPECT_TRUE(alarm->persist_across_sessions);
+  }
+
+  // Tests old format repeating alarm with "granularity" key.
+  {
+    base::DictValue value = base::DictValue()
+                                .Set("name", "has granularity")
+                                .Set("scheduledTime", 1000000.)
+                                .Set("periodInMinutes", 10)
+                                .Set("persistAcrossSessions", true)
+                                .Set("granularity", "1000");
+    std::optional<JsAlarm> alarm = api::alarms::Alarm::FromValue(value);
+    ASSERT_TRUE(alarm);
+    // Exported alarm should not contain "granularity".
+    EXPECT_FALSE(alarm->ToValue().contains("granularity"));
+    EXPECT_EQ("has granularity", alarm->name);
+    EXPECT_EQ(1000000, alarm->scheduled_time);
+    EXPECT_EQ(10., alarm->period_in_minutes);
+    EXPECT_TRUE(alarm->persist_across_sessions);
+  }
+}
 
 TEST_F(AlarmsObjectTest, OperatorEqualsEquals) {
   // Everything is the same.
@@ -966,6 +1022,79 @@ TEST_F(ExtensionAlarmsTest, OldPersistentAlarmFromStorage) {
   alarm_manager_->RemoveAlarm(extension()->id(), "hello", base::DoNothing());
 }
 
+// Tests that when reading an alarm from storage that was created with legacy
+// "granularity" key, the alarm will be loaded properly.
+TEST_F(ExtensionAlarmsTest, OldGranularityAlarmFromStorage) {
+  // Mimic retrieving a few alarms from StateStore.
+  std::string alarms =
+      // Old format one-time alarm with "granularity" key.
+      "[{\"name\": \"old one-time\", \"scheduledTime\": 10000, "
+      "\"granularity\": \"1000\", \"persistAcrossSessions\": true},"
+      // Old format repeating alarm with "granularity" key.
+      "{\"name\": \"old repeating\", \"scheduledTime\": 10000, "
+      "\"granularity\": \"1000\", \"periodInMinutes\": 10, "
+      "\"persistAcrossSessions\": true},"
+      // Modern one-time alarm without "granularity" key.
+      "{\"name\": \"modern one-time\", \"scheduledTime\": 10000, "
+      "\"persistAcrossSessions\": true},"
+      // Modern repeating alarm without "granularity" key.
+      "{\"name\": \"modern repeating\", \"scheduledTime\": 10000, "
+      "\"periodInMinutes\": 10, \"persistAcrossSessions\": true}]";
+
+  alarm_manager_->ReadFromStorage(extension()->id(),
+                                  /*min_delay=*/base::Seconds(1),
+                                  base::test::ParseJson(alarms));
+
+  // Old format one-time alarm with "granularity" key.
+  {
+    base::test::TestFuture<std::optional<JsAlarm>> alarm_future;
+    alarm_manager_->GetAlarm(extension()->id(), "old one-time",
+                             alarm_future.GetCallback());
+    const std::optional<JsAlarm>& alarm = alarm_future.Get();
+    ASSERT_TRUE(alarm);
+    EXPECT_EQ("old one-time", alarm->name);
+    EXPECT_DOUBLE_EQ(10000, alarm->scheduled_time);
+    EXPECT_FALSE(alarm->period_in_minutes);
+    EXPECT_TRUE(alarm->persist_across_sessions);
+  }
+  // Old format repeating alarm with "granularity" key.
+  {
+    base::test::TestFuture<std::optional<JsAlarm>> alarm_future;
+    alarm_manager_->GetAlarm(extension()->id(), "old repeating",
+                             alarm_future.GetCallback());
+    const std::optional<JsAlarm>& alarm = alarm_future.Get();
+    ASSERT_TRUE(alarm);
+    EXPECT_EQ("old repeating", alarm->name);
+    EXPECT_DOUBLE_EQ(10000, alarm->scheduled_time);
+    EXPECT_EQ(10, alarm->period_in_minutes);
+    EXPECT_TRUE(alarm->persist_across_sessions);
+  }
+  // Modern one-time alarm without "granularity" key.
+  {
+    base::test::TestFuture<std::optional<JsAlarm>> alarm_future;
+    alarm_manager_->GetAlarm(extension()->id(), "modern one-time",
+                             alarm_future.GetCallback());
+    const std::optional<JsAlarm>& alarm = alarm_future.Get();
+    ASSERT_TRUE(alarm);
+    EXPECT_EQ("modern one-time", alarm->name);
+    EXPECT_DOUBLE_EQ(10000, alarm->scheduled_time);
+    EXPECT_FALSE(alarm->period_in_minutes);
+    EXPECT_TRUE(alarm->persist_across_sessions);
+  }
+  // Modern repeating alarm without "granularity" key.
+  {
+    base::test::TestFuture<std::optional<JsAlarm>> alarm_future;
+    alarm_manager_->GetAlarm(extension()->id(), "modern repeating",
+                             alarm_future.GetCallback());
+    const std::optional<JsAlarm>& alarm = alarm_future.Get();
+    ASSERT_TRUE(alarm);
+    EXPECT_EQ("modern repeating", alarm->name);
+    EXPECT_DOUBLE_EQ(10000, alarm->scheduled_time);
+    EXPECT_EQ(10, alarm->period_in_minutes);
+    EXPECT_TRUE(alarm->persist_across_sessions);
+  }
+}
+
 // Test that scheduled alarms go off at set intervals, even if their actual
 // trigger is off.
 TEST_F(ExtensionAlarmsSchedulingTest, RepeatingAlarmsScheduledPredictably) {
@@ -1224,6 +1353,50 @@ TEST_F(ExtensionAlarmsSchedulingTest, RemoveAlarmStorageWrite) {
     EXPECT_TRUE(found);
     EXPECT_EQ(2, write_counter.write_counts[extension()->id()]);
   }
+}
+
+// Tests that newly created persistent alarms are written to storage without
+// the legacy "granularity" key.
+TEST_F(ExtensionAlarmsSchedulingTest, PersistedAlarmsOmitGranularity) {
+  extension_system()->SetStateStore(std::make_unique<StateStore>(
+      browser_context(),
+      base::MakeRefCounted<value_store::TestValueStoreFactory>(),
+      StateStore::BackendType::STATE, /*deferred_load=*/false));
+
+  // Relative one-shot, relative repeating and absolute alarms all take
+  // different scheduling paths in AlarmManager.
+  CreateAlarm(
+      "[null, {\"name\": \"delay\", \"delayInMinutes\": 10, "
+      "\"persistAcrossSessions\": true}]");
+  CreateAlarm(
+      "[null, {\"name\": \"period\", \"periodInMinutes\": 10, "
+      "\"persistAcrossSessions\": true}]");
+  CreateAlarm(
+      "[null, {\"name\": \"when\", \"when\": 100000, "
+      "\"persistAcrossSessions\": true}]");
+  // Non-persistent alarms are not stored at all.
+  CreateAlarm(
+      "[null, {\"name\": \"session\", \"delayInMinutes\": 10, "
+      "\"persistAcrossSessions\": false}]");
+
+  base::test::TestFuture<std::optional<base::Value>> alarms_future;
+  extension_system()->state_store()->GetExtensionValue(
+      extension()->id(), "alarms", alarms_future.GetCallback());
+  const std::optional<base::Value>& alarms = alarms_future.Get();
+  ASSERT_TRUE(alarms);
+  ASSERT_TRUE(alarms->is_list());
+
+  std::set<std::string> names;
+  for (const base::Value& item : alarms->GetList()) {
+    ASSERT_TRUE(item.is_dict());
+    const base::DictValue& alarm = item.GetDict();
+    EXPECT_FALSE(alarm.contains("granularity"));
+    EXPECT_TRUE(alarm.contains("scheduledTime"));
+    const std::string* name = alarm.FindString("name");
+    ASSERT_TRUE(name);
+    names.insert(*name);
+  }
+  EXPECT_THAT(names, testing::UnorderedElementsAre("delay", "period", "when"));
 }
 
 class ExtensionAlarmsCreateStateStoreWriteEfficiency

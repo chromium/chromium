@@ -52,12 +52,6 @@ struct Alarm {
   ~Alarm();
 
   std::optional<api::alarms::Alarm> js_alarm;
-  // The granularity isn't exposed to the extension's javascript, but we poll at
-  // least as often as the shortest alarm's granularity.  It's initialized as
-  // the relative delay requested in creation, even if creation uses an absolute
-  // time.  This will always be at least as large as the min_granularity
-  // constructor argument.
-  base::TimeDelta granularity;
   // The minimum granularity is the minimum allowed polling rate. This stops
   // alarms from polling too often.
   base::TimeDelta minimum_granularity;
@@ -166,6 +160,7 @@ class AlarmManager : public BrowserContextKeyedAPI,
   FRIEND_TEST_ALL_PREFIXES(ExtensionAlarmsCreateStateStoreWriteEfficiency,
                            CreateAlarmStateStoreWriteEfficiency);
   FRIEND_TEST_ALL_PREFIXES(ExtensionAlarmsTest, OldPersistentAlarmFromStorage);
+  FRIEND_TEST_ALL_PREFIXES(ExtensionAlarmsTest, OldGranularityAlarmFromStorage);
   friend class BrowserContextKeyedAPIFactory<AlarmManager>;
 
   using AlarmMap = std::map<ExtensionId, AlarmList>;
