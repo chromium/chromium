@@ -3392,8 +3392,6 @@ component("i18n") {
     "i18n/unicode_string_util.cc",
     "i18n/unicode_string_util.h",
     "i18n/unicodestring.h",
-    "i18n/utf8_validator_tables.cc",
-    "i18n/utf8_validator_tables.h",
   ]
   defines = [ "BASE_I18N_IMPLEMENTATION" ]
   public_deps = [
