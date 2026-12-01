@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/signin/core/browser/account_list_utils.h"
 
 #include <initializer_list>
 #include <string>
@@ -13,6 +13,7 @@
 #include "build/build_config.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
@@ -300,6 +301,105 @@ TEST_F(AccountPreviewOrderedAccountsTest,
           HasGaiaId(seeded[1].GetGaiaId()), HasGaiaId(seeded[2].GetGaiaId())));
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
+// Verifies that the 2-argument `GetOrderedAccountsForDisplay()` returns an
+// empty list when no accounts exist.
+TEST_F(AccountPreviewOrderedAccountsTest,
+       GetOrderedAccountsForDisplayNoAccounts) {
+  EXPECT_TRUE(GetOrderedAccountsForDisplay(identity_manager()).empty());
+}
+
+// Verifies that the 2-argument `GetOrderedAccountsForDisplay()` returns the
+// primary account first when signed in.
+TEST_F(AccountPreviewOrderedAccountsTest,
+       GetOrderedAccountsForDisplayPrimaryAccount) {
+  AccountInfo primary_account = identity_test_env_.MakePrimaryAccountAvailable(
+      kEmail1, ConsentLevel::kSignin);
+  std::vector<AccountInfo> accounts =
+      GetOrderedAccountsForDisplay(identity_manager());
+  ASSERT_EQ(accounts.size(), 1u);
+  EXPECT_EQ(accounts[0].GetAccountId(), primary_account.GetAccountId());
+}
+
+#if BUILDFLAG(IS_IOS)
+// Verifies iOS device-order ranking and username-pattern filtering for the
+// 2-argument `GetOrderedAccountsForDisplay()`.
+TEST_F(AccountPreviewOrderedAccountsTest,
+       GetOrderedAccountsForDisplayDeviceOrderOnIOS) {
+  AccountInfo account1 =
+      identity_test_env_.MakeAccountAvailable("alpha@example.com");
+  AccountInfo account2 =
+      identity_test_env_.MakeAccountAvailable("beta@example.com");
+
+  std::vector<AccountInfo> accounts =
+      GetOrderedAccountsForDisplay(identity_manager());
+  ASSERT_EQ(accounts.size(), 2u);
+  EXPECT_EQ(accounts[0].GetAccountId(), account1.GetAccountId());
+  EXPECT_EQ(accounts[1].GetAccountId(), account2.GetAccountId());
+
+  // Filter by pattern so only beta is allowed.
+  local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "beta@.*");
+  std::vector<AccountInfo> filtered_accounts =
+      GetOrderedAccountsForDisplay(identity_manager(), &local_state_);
+  ASSERT_EQ(filtered_accounts.size(), 1u);
+  EXPECT_EQ(filtered_accounts[0].GetAccountId(), account2.GetAccountId());
+}
+#endif
+
+#if BUILDFLAG(IS_ANDROID)
+// Verifies Android device-order ranking and username-pattern filtering for
+// the 2-argument `GetOrderedAccountsForDisplay()`.
+TEST_F(AccountPreviewOrderedAccountsTest,
+       GetOrderedAccountsForDisplayDeviceOrderOnAndroid) {
+  AccountInfo account1 =
+      identity_test_env_.MakeAccountAvailable("alpha@example.com");
+  AccountInfo account2 =
+      identity_test_env_.MakeAccountAvailable("beta@example.com");
+
+  std::vector<AccountInfo> accounts =
+      GetOrderedAccountsForDisplay(identity_manager());
+  ASSERT_EQ(accounts.size(), 2u);
+  EXPECT_EQ(accounts[0].GetAccountId(), account1.GetAccountId());
+  EXPECT_EQ(accounts[1].GetAccountId(), account2.GetAccountId());
+
+  // Filter by pattern so only beta is allowed.
+  local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "beta@.*");
+  std::vector<AccountInfo> filtered_accounts =
+      GetOrderedAccountsForDisplay(identity_manager(), &local_state_);
+  ASSERT_EQ(filtered_accounts.size(), 1u);
+  EXPECT_EQ(filtered_accounts[0].GetAccountId(), account2.GetAccountId());
+}
+#endif
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Verifies Desktop cookie-jar ranking and username-pattern filtering for the
+// 2-argument `GetOrderedAccountsForDisplay()`.
+TEST_F(AccountPreviewOrderedAccountsTest,
+       GetOrderedAccountsForDisplayCookieOrderOnDesktop) {
+  AccountInfo account1 =
+      identity_test_env_.MakeAccountAvailable("alpha@example.com");
+  AccountInfo account2 =
+      identity_test_env_.MakeAccountAvailable("beta@example.com");
+
+  // Cookie jar specifies beta first, then alpha.
+  identity_test_env_.SetCookieAccounts(
+      {{std::string(account2.GetEmail()), account2.GetGaiaId()},
+       {std::string(account1.GetEmail()), account1.GetGaiaId()}});
+
+  std::vector<AccountInfo> accounts =
+      GetOrderedAccountsForDisplay(identity_manager());
+  ASSERT_EQ(accounts.size(), 2u);
+  EXPECT_EQ(accounts[0].GetAccountId(), account2.GetAccountId());
+  EXPECT_EQ(accounts[1].GetAccountId(), account1.GetAccountId());
+
+  // Filter by pattern so only alpha is allowed.
+  local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "alpha@.*");
+  std::vector<AccountInfo> filtered_accounts =
+      GetOrderedAccountsForDisplay(identity_manager(), &local_state_);
+  ASSERT_EQ(filtered_accounts.size(), 1u);
+  EXPECT_EQ(filtered_accounts[0].GetAccountId(), account1.GetAccountId());
+}
+#endif
 
 }  // namespace
 }  // namespace signin

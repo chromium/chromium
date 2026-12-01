@@ -128,7 +128,7 @@ Account mutators ([`PrimaryAccountMutator`](./primary_account_mutator.h), [`Acco
 - [`signin::PrimaryAccountChangeEvent`](./primary_account_change_event.h): Event details describing previous and current `PrimaryAccountChangeEvent::State` along with mutation access points.
 - [`signin::LoadCredentialsState`](./load_credentials_state.h): Enum indicating the status of loading credentials from persistent storage.
 - [`signin::Tribool`](./tribool.h): Three-state boolean enum (`kUnknown`, `kFalse`, `kTrue`) with conversion utilities.
-- [`signin::IdentityUtils`](./identity_utils.h): Utility functions for checking username patterns (`IsUsernameAllowedByPattern`) and ranking accounts for UI display (`GetOrderedAccountsForDisplay`).
+- [`signin::IdentityUtils`](./identity_utils.h): Utility functions for checking username patterns (`IsUsernameAllowedByPattern`) and resolving accounts for keyed preferences (`GetAllGaiaIdsForKeyedPreferences`).
 
 ### Test Support Utilities
 - [`signin::IdentityTestEnvironment`](./identity_test_environment.h): High-level test fixture and harness for managing `IdentityManager` in unit tests.

@@ -17,13 +17,9 @@
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "google_apis/gaia/gaia_id.h"
 
-class AccountInfo;
 class PrefRegistrySimple;
-class PrefService;
 
 namespace signin {
-
-class IdentityManager;
 
 // Represents the quartile tier classification of sync data count relative to
 // thresholds.
@@ -154,19 +150,6 @@ class AccountPreviewDataService : public KeyedService {
       const std::optional<std::string>& email) = 0;
 #endif
 };
-
-// Returns candidate accounts ordered for display (as in
-// `signin::GetOrderedAccountsForDisplay(&identity_manager, local_state)`),
-// promoting `account_preview_data_service->GetPreferredAccountForSignin()` to
-// the front when `identity_manager` has no primary account.
-// `account_preview_data_service` and `local_state` may be null.
-// TODO(crbug.com/570417844): Move this helper to a dedicated account-list
-// utility file in `components/signin/core/browser/` alongside
-// `GetSingleAccountForPromos()`.
-std::vector<AccountInfo> GetOrderedAccountsForDisplay(
-    const IdentityManager& identity_manager,
-    const AccountPreviewDataService* account_preview_data_service,
-    const PrefService* local_state);
 
 }  // namespace signin
 

@@ -1,0 +1,43 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_LIST_UTILS_H_
+#define COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_LIST_UTILS_H_
+
+#include <vector>
+
+class AccountInfo;
+class PrefService;
+
+namespace signin {
+
+class AccountPreviewDataService;
+class IdentityManager;
+
+// Returns the candidate accounts in priority order for display in sign-in
+// promos or UI.
+// - If signed in to Chrome, the primary account is always returned first.
+// - On iOS: device accounts in system keychain order.
+// - On Android: accounts with refresh tokens in device order.
+// - On Desktop: accounts with refresh tokens in Gaia cookie jar order.
+//
+// If `local_state` is provided, accounts disallowed by enterprise pattern
+// policies (`prefs::kGoogleServicesUsernamePattern`) are filtered out.
+std::vector<AccountInfo> GetOrderedAccountsForDisplay(
+    const IdentityManager* identity_manager,
+    const PrefService* local_state = nullptr);
+
+// Returns candidate accounts ordered for display (as in
+// `signin::GetOrderedAccountsForDisplay(&identity_manager, local_state)`),
+// promoting `account_preview_data_service->GetPreferredAccountForSignin()` to
+// the front when `identity_manager` has no primary account.
+// `account_preview_data_service` and `local_state` may be null.
+std::vector<AccountInfo> GetOrderedAccountsForDisplay(
+    const IdentityManager& identity_manager,
+    const AccountPreviewDataService* account_preview_data_service,
+    const PrefService* local_state);
+
+}  // namespace signin
+
+#endif  // COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_LIST_UTILS_H_
