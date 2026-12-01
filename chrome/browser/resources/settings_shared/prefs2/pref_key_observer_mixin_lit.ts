@@ -29,6 +29,19 @@ export const PrefKeyObserverMixinLit =
         accessor pref: chrome.settingsPrivate.PrefObject|undefined = undefined;
         private observedPref_: chrome.settingsPrivate.PrefObject|undefined =
             undefined;
+        private isObserving_: boolean = false;
+
+        override connectedCallback() {
+          super.connectedCallback();
+          if (this.prefKey && !this.isObserving_) {
+            this.addPrefKeyObserver_();
+          }
+        }
+
+        override disconnectedCallback() {
+          super.disconnectedCallback();
+          this.isObserving_ = false;
+        }
 
         override willUpdate(changedProperties: PropertyValues<this>) {
           super.willUpdate(changedProperties);
@@ -45,16 +58,26 @@ export const PrefKeyObserverMixinLit =
         }
 
         private onPrefKeyChanged_(newKey: string, oldKey: string|undefined) {
-          if (newKey === '' && oldKey === undefined) {
+          // Disallow re-assigning the prefKey after initial assignment.
+          assert(!oldKey);
+
+          if (!newKey) {
             return;
           }
 
-          // Disallow re-assigning the prefKey after initial assignment.
-          assert(!oldKey);
-          this.addPrefObserver(newKey, pref => {
+          if (this.isConnected && !this.isObserving_) {
+            this.addPrefKeyObserver_();
+          }
+        }
+
+        private addPrefKeyObserver_() {
+          assert(this.prefKey);
+          assert(!this.isObserving_);
+          this.addPrefObserver(this.prefKey, pref => {
             this.observedPref_ = pref;
             this.pref = pref;
           });
+          this.isObserving_ = true;
         }
       }
 

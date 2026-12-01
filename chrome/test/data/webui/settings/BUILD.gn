@@ -110,6 +110,7 @@ build_webui_tests("build") {
     "performance_page_index_test.ts",
     "performance_page_test.ts",
     "personalization_options_test.ts",
+    "pref_key_observer_mixin_lit_test.ts",
     "pref_service_test.ts",
     "pref_service_observer_mixin_test.ts",
     "pref_service_observer_mixin_lit_test.ts",

@@ -456,6 +456,10 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, MAYBE_PrivacyPageIndexSiteSettings) {
           "runMochaSuite('PrivacyPageIndex SiteSettings')");
 }
 
+IN_PROC_BROWSER_TEST_F(SettingsTest, PrefKeyObserverMixinLit) {
+  RunTest("settings/pref_key_observer_mixin_lit_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(SettingsTest, PrefService) {
   RunTest("settings/pref_service_test.js", "mocha.run()");
 }
