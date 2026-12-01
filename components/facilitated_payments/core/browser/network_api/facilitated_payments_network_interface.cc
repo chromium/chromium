@@ -31,7 +31,7 @@ FacilitatedPaymentsNetworkInterface::InitiatePayment(
     std::unique_ptr<FacilitatedPaymentsInitiatePaymentRequestDetails>
         request_details,
     InitiatePaymentResponseCallback response_callback,
-    const std::string& app_locale) {
+    const base::i18n::LanguageTag& app_locale) {
   return IssueRequest(
       std::make_unique<FacilitatedPaymentsInitiatePaymentRequest>(
           std::move(request_details), std::move(response_callback), app_locale,

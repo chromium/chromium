@@ -8,6 +8,7 @@
 
 #include "base/base64.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/json/json_reader.h"
 #include "base/values.h"
 #include "components/facilitated_payments/core/browser/network_api/facilitated_payments_initiate_payment_request_details.h"
@@ -35,7 +36,8 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
 
   auto request = std::make_unique<FacilitatedPaymentsInitiatePaymentRequest>(
       std::move(request_details_full), /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
 
   EXPECT_EQ(request->GetRequestUrlPath(),
             "payments/apis-secure/chromepaymentsservice/initiatepayment");
@@ -47,7 +49,7 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
       "\"dG9rZW4=\",\"context\":{\"billable_service\":70154,\"customer_"
       "context\":{"
       "\"external_customer_id\":\"11\"},\"integrator_experiment_ids\":[1111],"
-      "\"language_code\":\"US\"},\"merchant_"
+      "\"language_code\":\"en-US\"},\"merchant_"
       "info\":{\"merchant_checkout_page_url\":\"foo.com\"},\"payment_details\":"
       "{\"payment_rail\":\"PIX\",\"qr_code\":\"a "
       "valid "
@@ -74,7 +76,8 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
 
   auto request = std::make_unique<FacilitatedPaymentsInitiatePaymentRequest>(
       std::move(request_details_full), /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
 
   EXPECT_EQ(request->GetRequestUrlPath(),
             "payments/apis-secure/chromepaymentsservice/initiatepayment");
@@ -86,7 +89,7 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
       "\"dG9rZW4=\",\"context\":{\"billable_service\":70154,\"customer_"
       "context\":{"
       "\"external_customer_id\":\"11\"},\"integrator_experiment_ids\":[2222],"
-      "\"language_code\":\"US\"},\"merchant_"
+      "\"language_code\":\"en-US\"},\"merchant_"
       "info\":{\"merchant_checkout_page_url\":\"foo.com\",\"payment_trigger_"
       "page_url\":\"psp.com\"},\"payment_details\":"
       "{\"payment_rail\":\"PIX\",\"qr_code\":\"a "
@@ -112,7 +115,8 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
 
   auto request = std::make_unique<FacilitatedPaymentsInitiatePaymentRequest>(
       std::move(request_details_full), /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
 
   EXPECT_EQ(request->GetRequestUrlPath(),
             "payments/apis-secure/chromepaymentsservice/initiatepayment");
@@ -122,7 +126,8 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
       request->GetRequestContent(),
       "{\"chrome_user_context\":{\"full_sync_enabled\":true},\"client_token\":"
       "\"dG9rZW4=\",\"context\":{\"billable_service\":70154,\"customer_"
-      "context\":{\"external_customer_id\":\"11\"},\"language_code\":\"US\"},"
+      "context\":{\"external_customer_id\":\"11\"},\"language_code\":\"en-US\"}"
+      ","
       "\"merchant_info\":{\"merchant_checkout_page_url\":\"foo.com\"},"
       "\"payment_details\":{\"payment_hyperlink\":\"a valid payment "
       "link\",\"payment_rail\":\"PAYMENT_HYPERLINK\"},\"risk_data_encoded\":{"
@@ -148,7 +153,8 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
       std::ignore = std::make_unique<FacilitatedPaymentsInitiatePaymentRequest>(
           std::move(request_details_full),
           /*response_callback=*/base::DoNothing(),
-          /*app_locale=*/"US", /*full_sync_enabled=*/true),
+          /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+          /*full_sync_enabled=*/true),
       "");
 }
 
@@ -162,7 +168,8 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
   auto request = std::make_unique<FacilitatedPaymentsInitiatePaymentRequest>(
       std::move(request_details),
       /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
   // The action token "token" is base64 encoded as "dG9rZW4=" in the response
   // content.
   std::optional<base::Value> response = base::JSONReader::Read(
@@ -194,7 +201,8 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
   auto request = std::make_unique<FacilitatedPaymentsInitiatePaymentRequest>(
       std::move(request_details),
       /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
   // Set a corrupt base64 action token to simulate Base64Decode to return an
   // empty vector.
   std::optional<base::Value> response = base::JSONReader::Read(
@@ -220,7 +228,8 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
   auto request = std::make_unique<FacilitatedPaymentsInitiatePaymentRequest>(
       std::move(request_details),
       /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
   // Set a corrupt base64 action token to simulate Base64Decode to return an
   // empty vector.
   std::optional<base::Value> response = base::JSONReader::Read(
@@ -245,7 +254,8 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
   auto request = std::make_unique<FacilitatedPaymentsInitiatePaymentRequest>(
       std::move(request_details),
       /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
   // Set a corrupt base64 action token to simulate Base64Decode to return an
   // empty vector.
   std::optional<base::Value> response = base::JSONReader::Read(
@@ -269,7 +279,8 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
   auto request = std::make_unique<FacilitatedPaymentsInitiatePaymentRequest>(
       std::move(request_details),
       /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
   // Set a corrupt base64 action token to simulate Base64Decode to return an
   // empty vector.
   std::optional<base::Value> response = base::JSONReader::Read(
@@ -294,7 +305,8 @@ TEST_F(FacilitatedPaymentsInitiatePaymentRequestTest,
   auto request = std::make_unique<FacilitatedPaymentsInitiatePaymentRequest>(
       std::move(request_details),
       /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
   std::optional<base::Value> response = base::JSONReader::Read(
       "{\"error\":{\"user_error_message\":\"Something went wrong!\"}}",
       base::JSON_PARSE_CHROMIUM_EXTENSIONS);

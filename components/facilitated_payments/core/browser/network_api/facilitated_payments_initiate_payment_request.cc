@@ -33,7 +33,7 @@ FacilitatedPaymentsInitiatePaymentRequest::
             request_details,
         FacilitatedPaymentsNetworkInterface::InitiatePaymentResponseCallback
             response_callback,
-        const std::string& app_locale,
+        const base::i18n::LanguageTag& app_locale,
         const bool full_sync_enabled)
     : request_details_(std::move(request_details)),
       response_details_(std::make_unique<
@@ -75,7 +75,7 @@ std::string FacilitatedPaymentsInitiatePaymentRequest::GetRequestContent() {
       base::Value(base::Base64Encode(request_details_->client_token_)));
 
   base::DictValue context;
-  context.Set("language_code", app_locale_);
+  context.Set("language_code", app_locale_.tag_string());
   context.Set("billable_service", kFacilitatedPaymentsBillableServiceNumber);
   if (request_details_->billing_customer_number_.has_value()) {
     base::DictValue customer_context;

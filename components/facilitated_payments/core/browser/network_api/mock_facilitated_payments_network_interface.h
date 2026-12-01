@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/i18n/language_tag.h"
 #include "base/values.h"
 #include "components/facilitated_payments/core/browser/network_api/facilitated_payments_initiate_payment_request_details.h"
 #include "components/facilitated_payments/core/browser/network_api/facilitated_payments_network_interface.h"
@@ -27,7 +28,7 @@ class MockFacilitatedPaymentsNetworkInterface
       InitiatePayment,
       (std::unique_ptr<FacilitatedPaymentsInitiatePaymentRequestDetails>,
        InitiatePaymentResponseCallback,
-       const std::string&),
+       const base::i18n::LanguageTag&),
       (override));
   MOCK_METHOD(RequestId,
               GetDetailsForCreatePaymentInstrument,

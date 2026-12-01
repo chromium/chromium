@@ -53,6 +53,7 @@ static_library("browser") {
 
   public_deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//components/autofill/core/browser",
     "//components/facilitated_payments/core/features",
     "//components/facilitated_payments/core/metrics",

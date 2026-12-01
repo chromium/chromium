@@ -312,8 +312,7 @@ void PixManager::SendInitiatePaymentRequest() {
         std::move(initiate_payment_request_details_),
         base::BindOnce(&PixManager::OnInitiatePaymentResponseReceived,
                        weak_ptr_factory_.GetWeakPtr(), base::TimeTicks::Now()),
-        std::string(
-            client_->GetPaymentsDataManager()->app_locale().tag_string()));
+        client_->GetPaymentsDataManager()->app_locale());
   }
 }
 

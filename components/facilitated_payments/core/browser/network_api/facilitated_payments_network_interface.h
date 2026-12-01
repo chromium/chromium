@@ -9,6 +9,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ref.h"
 #include "base/types/strong_alias.h"
 #include "base/values.h"
@@ -70,7 +71,7 @@ class FacilitatedPaymentsNetworkInterface
       std::unique_ptr<FacilitatedPaymentsInitiatePaymentRequestDetails>
           request_details,
       InitiatePaymentResponseCallback response_callback,
-      const std::string& app_locale);
+      const base::i18n::LanguageTag& app_locale);
 
   // Makes a `GetDetailsForCreatePaymentInstrumentRequest` to the Payments
   // server. This method is virtual so it can be overridden in tests.
