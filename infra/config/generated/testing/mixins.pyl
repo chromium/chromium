@@ -978,6 +978,14 @@
       'expiration': 43200,
     },
   },
+  'win-any': {
+    'fail_if_unused': False,
+    'swarming': {
+      'dimensions': {
+        'os': 'Windows',
+      },
+    },
+  },
   'win-arm64': {
     'swarming': {
       'dimensions': {

@@ -2242,6 +2242,15 @@ targets.mixin(
 )
 
 targets.mixin(
+    name = "win-any",
+    swarming = targets.swarming(
+        dimensions = {
+            "os": "Windows",
+        },
+    ),
+)
+
+targets.mixin(
     name = "win10",
     swarming = targets.swarming(
         dimensions = {

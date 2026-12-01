@@ -5994,8 +5994,9 @@
         },
         "swarming": {
           "dimensions": {
+            "cpu": "x86-64",
             "gce": "0",
-            "os": "Windows-10-19045",
+            "os": "Windows",
             "pool": "chrome.tests.intelligence"
           },
           "service_account": "chrome-tester@chops-service-accounts.iam.gserviceaccount.com"
@@ -6021,8 +6022,9 @@
         },
         "swarming": {
           "dimensions": {
+            "cpu": "x86-64",
             "gce": "0",
-            "os": "Windows-10-19045",
+            "os": "Windows",
             "pool": "chrome.tests.intelligence"
           },
           "service_account": "chrome-tester@chops-service-accounts.iam.gserviceaccount.com"
@@ -6047,8 +6049,9 @@
         },
         "swarming": {
           "dimensions": {
+            "cpu": "x86-64",
             "gce": "0",
-            "os": "Windows-10-19045",
+            "os": "Windows",
             "pool": "chrome.tests.intelligence"
           },
           "service_account": "chrome-tester@chops-service-accounts.iam.gserviceaccount.com"
@@ -6073,8 +6076,9 @@
         },
         "swarming": {
           "dimensions": {
+            "cpu": "x86-64",
             "gce": "0",
-            "os": "Windows-10-19045",
+            "os": "Windows",
             "pool": "chrome.tests.intelligence"
           },
           "service_account": "chrome-tester@chops-service-accounts.iam.gserviceaccount.com"
@@ -6099,8 +6103,9 @@
         },
         "swarming": {
           "dimensions": {
+            "cpu": "x86-64",
             "gce": "0",
-            "os": "Windows-10-19045",
+            "os": "Windows",
             "pool": "chrome.tests.intelligence"
           },
           "service_account": "chrome-tester@chops-service-accounts.iam.gserviceaccount.com"
@@ -6125,8 +6130,9 @@
         },
         "swarming": {
           "dimensions": {
+            "cpu": "x86-64",
             "gce": "0",
-            "os": "Windows-10-19045",
+            "os": "Windows",
             "pool": "chrome.tests.intelligence"
           },
           "service_account": "chrome-tester@chops-service-accounts.iam.gserviceaccount.com"

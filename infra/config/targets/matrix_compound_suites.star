@@ -1139,14 +1139,16 @@ targets.legacy_matrix_compound_suite(
             mixins = [
                 "chrome-intelligence-swarming-pool",
                 "non-gce",
-                "win10",
+                "win-any",
+                "x86-64",
             ],
         ),
         "litert_conversation_e2e_tests_gpu_suite": targets.legacy_matrix_config(
             mixins = [
                 "chrome-intelligence-swarming-pool",
                 "non-gce",
-                "win10",
+                "win-any",
+                "x86-64",
             ],
         ),
         "chrome_ai_wpt_tests_manifest_cpu_suite": targets.legacy_matrix_config(
@@ -1251,28 +1253,32 @@ targets.legacy_matrix_compound_suite(
             mixins = [
                 "chrome-intelligence-swarming-pool",
                 "non-gce",
-                "win10",
+                "win-any",
+                "x86-64",
             ],
         ),
         "litert_conversation_e2e_tests_cpu_suite": targets.legacy_matrix_config(
             mixins = [
                 "chrome-intelligence-swarming-pool",
                 "non-gce",
-                "win10",
+                "win-any",
+                "x86-64",
             ],
         ),
         "litert_lm_advanced_main_legacy_tests_cpu_suite": targets.legacy_matrix_config(
             mixins = [
                 "chrome-intelligence-swarming-pool",
                 "non-gce",
-                "win10",
+                "win-any",
+                "x86-64",
             ],
         ),
         "litert_lm_advanced_main_legacy_tests_gpu_suite": targets.legacy_matrix_config(
             mixins = [
                 "chrome-intelligence-swarming-pool",
                 "non-gce",
-                "win10",
+                "win-any",
+                "x86-64",
             ],
         ),
     },

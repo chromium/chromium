@@ -292,6 +292,7 @@ chromium_luci.configure_targets(
             "use_isolated_scripts_api": True,
             "vaapi_unittest_args": True,
             "vaapi_unittest_libfake_args": True,
+            "win-any": targets.IGNORE_UNUSED,
             "win-arm64": True,
             "win10": True,
             "win10-any": True,
