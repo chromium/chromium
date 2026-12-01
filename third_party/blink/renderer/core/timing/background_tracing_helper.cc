@@ -44,11 +44,17 @@ uint64_t SHA256Hash64ForBackgroundTracingHelper(std::string_view string) {
 
 namespace {
 
-// Converts `chars` to a 1-16 character hash. If successful the parsed hash is
-// returned.
+bool IsValidSiteHash(uint64_t hash) {
+  return hash != HashTraits<uint64_t>::EmptyValue() &&
+         hash != HashTraits<uint64_t>::DeletedValue();
+}
+
+// Converts `chars` to a 16-character (64-bit) hex hash. If successful the
+// parsed hash is returned.
 std::optional<uint64_t> ConvertToHashInteger(std::string_view chars) {
-  // Fail if the hash string is too long or empty.
-  if (chars.size() == 0 || chars.size() > 16) {
+  // Require a full 16-character (64-bit) hex hash to prevent truncated/32-bit
+  // hashes from being accepted.
+  if (chars.size() != 16) {
     return std::nullopt;
   }
   for (auto c : chars) {
@@ -84,12 +90,17 @@ BackgroundTracingHelper::SiteHashSet MakeSiteHashSet() {
 
 }  // namespace
 
-BackgroundTracingHelper::BackgroundTracingHelper(ExecutionContext* context) {
+BackgroundTracingHelper::BackgroundTracingHelper(ExecutionContext* context)
+    : BackgroundTracingHelper(context, GetSiteHashSet()) {}
+
+BackgroundTracingHelper::BackgroundTracingHelper(
+    ExecutionContext* context,
+    const SiteHashSet& site_hash_set) {
   // Used to configure a per-origin allowlist of performance.mark events that
   // are permitted to be included in background traces. See crbug.com/1181774.
 
   // If there's no allow-list, then bail early.
-  if (GetSiteHashSet().empty()) {
+  if (site_hash_set.empty()) {
     return;
   }
 
@@ -109,15 +120,18 @@ BackgroundTracingHelper::BackgroundTracingHelper(ExecutionContext* context) {
   // hashing in the Finch list).
   String this_site = EncodeWithUrlEscapeSequences(origin->Domain());
   std::string this_site_ascii = this_site.Ascii();
-  uint32_t this_site_hash_32 = MD5Hash32(this_site_ascii);
   uint64_t this_site_hash_64 = SHA256Hash64(this_site_ascii);
 
   // We only need the site information if it's allowed by the allow list.
-  if (GetSiteHashSet().Contains(this_site_hash_64) ||
-      GetSiteHashSet().Contains(this_site_hash_32)) {
-    site_ = this_site_ascii;
-    site_hash_ = this_site_hash_32;
+  if (!IsValidSiteHash(this_site_hash_64) ||
+      !site_hash_set.Contains(this_site_hash_64)) {
+    return;
   }
+
+  site_ = this_site_ascii;
+  // ChromeHashedPerformanceMark.site_hash uses a 32-bit MD5 hash for trace
+  // symbolization compatibility.
+  site_hash_ = MD5Hash32(this_site_ascii);
 
   // Extract a unique ID for the ExecutionContext, using the UnguessableToken
   // associated with it. This squishes the 128 bits of token down into a 32-bit
@@ -258,7 +272,7 @@ BackgroundTracingHelper::ParsePerformanceMarkSiteHashes(
                                        base::SPLIT_WANT_NONEMPTY);
   for (auto& hash_str : hashes) {
     auto hash = ConvertToHashInteger(hash_str);
-    if (!hash.has_value()) {
+    if (!hash.has_value() || !IsValidSiteHash(*hash)) {
       return {};
     }
     allow_listed_hashes.insert(*hash);

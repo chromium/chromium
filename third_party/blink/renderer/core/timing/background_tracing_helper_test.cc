@@ -8,7 +8,10 @@
 #include <string_view>
 
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
 
 namespace blink {
 
@@ -44,6 +47,15 @@ class BackgroundTracingHelperTest : public testing::Test {
       const std::string& allow_list) {
     return BackgroundTracingHelper::ParsePerformanceMarkSiteHashes(allow_list);
   }
+
+  static const std::string& GetSite(const BackgroundTracingHelper& helper) {
+    return helper.site_;
+  }
+
+  static uint32_t GetSiteHash(const BackgroundTracingHelper& helper) {
+    return helper.site_hash_;
+  }
+
   test::TaskEnvironment task_environment_;
 };
 
@@ -136,8 +148,20 @@ TEST_F(BackgroundTracingHelperTest, ParsePerformanceMarkSiteHashes) {
   EXPECT_EQ(SiteHashSet{},
             ParsePerformanceMarkSiteHashes("000011112222333344"));
 
+  // Hashes shorter than 16 chars (e.g. legacy 32-bit MD5 hashes) are invalid.
+  EXPECT_EQ(SiteHashSet{}, ParsePerformanceMarkSiteHashes(",abcd,"));
+  EXPECT_EQ(SiteHashSet{}, ParsePerformanceMarkSiteHashes("aabbccdd"));
+  EXPECT_EQ(SiteHashSet{}, ParsePerformanceMarkSiteHashes("00deadc0de"));
+  EXPECT_EQ(SiteHashSet{},
+            ParsePerformanceMarkSiteHashes("aabbccdd,123456789abcdef0"));
+
   // A list with a non-hex mark hash is invalid.
-  EXPECT_EQ(SiteHashSet{}, ParsePerformanceMarkSiteHashes("deadc0de,nothex"));
+  EXPECT_EQ(SiteHashSet{}, ParsePerformanceMarkSiteHashes(
+                               "123456789abcdef0,nothex0000000000"));
+
+  // HashSet<uint64_t> empty/deleted sentinel values are invalid.
+  EXPECT_EQ(SiteHashSet{}, ParsePerformanceMarkSiteHashes("0000000000000000"));
+  EXPECT_EQ(SiteHashSet{}, ParsePerformanceMarkSiteHashes("ffffffffffffffff"));
 
   {
     auto hashes = ParsePerformanceMarkSiteHashes("");
@@ -145,39 +169,63 @@ TEST_F(BackgroundTracingHelperTest, ParsePerformanceMarkSiteHashes) {
   }
 
   {
-    auto hashes = ParsePerformanceMarkSiteHashes(",abcd,");
-    EXPECT_EQ(1u, hashes.size());
-    EXPECT_TRUE(hashes.Contains(0x0000abcdULL));
-  }
-
-  {
-    auto hashes = ParsePerformanceMarkSiteHashes("aabbccdd");
-    EXPECT_EQ(1u, hashes.size());
-    EXPECT_TRUE(hashes.Contains(0xaabbccddULL));
-  }
-
-  {
-    // 10 chars is valid now (64-bit)
-    auto hashes = ParsePerformanceMarkSiteHashes("00deadc0de");
-    EXPECT_EQ(1u, hashes.size());
-    EXPECT_TRUE(hashes.Contains(0x00deadc0deULL));
-  }
-
-  {
-    // 16 chars is valid (64-bit)
-    auto hashes = ParsePerformanceMarkSiteHashes("123456789abcdef0");
+    auto hashes = ParsePerformanceMarkSiteHashes(",123456789abcdef0,");
     EXPECT_EQ(1u, hashes.size());
     EXPECT_TRUE(hashes.Contains(0x123456789abcdef0ULL));
   }
 
   {
-    // Mixed 32-bit and 64-bit
-    auto hashes =
-        ParsePerformanceMarkSiteHashes("bcd,aabbccdd,123456789abcdef0");
+    // Uppercase hex with a leading zero is valid.
+    auto hashes = ParsePerformanceMarkSiteHashes("0123456789ABCDEF");
+    EXPECT_EQ(1u, hashes.size());
+    EXPECT_TRUE(hashes.Contains(0x0123456789ABCDEFULL));
+  }
+
+  {
+    // Multiple 64-bit hashes.
+    auto hashes = ParsePerformanceMarkSiteHashes(
+        "0123456789ABCDEF, FEDCBA9876543210, 123456789abcdef0");
     EXPECT_EQ(3u, hashes.size());
-    EXPECT_TRUE(hashes.Contains(0x00000bcdULL));
-    EXPECT_TRUE(hashes.Contains(0xaabbccddULL));
+    EXPECT_TRUE(hashes.Contains(0x0123456789ABCDEFULL));
+    EXPECT_TRUE(hashes.Contains(0xFEDCBA9876543210ULL));
     EXPECT_TRUE(hashes.Contains(0x123456789abcdef0ULL));
+  }
+}
+
+TEST_F(BackgroundTracingHelperTest, AllowListRequiresSHA256Hash64) {
+  V8TestingScope scope(KURL("https://example.com/"));
+  ExecutionContext* context = scope.GetExecutionContext();
+
+  // A 64-bit SHA-256 hash matches the origin and populates site_ and
+  // site_hash_ (32-bit MD5 for trace symbolization).
+  {
+    SiteHashSet allow_list;
+    allow_list.insert(SHA256Hash64("example.com"));
+    auto* helper =
+        MakeGarbageCollected<BackgroundTracingHelper>(context, allow_list);
+    EXPECT_EQ("example.com", GetSite(*helper));
+    EXPECT_EQ(MD5Hash32("example.com"), GetSiteHash(*helper));
+  }
+
+  // A 32-bit MD5 hash in the allow-list (even zero-padded to 64 bits) must not
+  // match.
+  {
+    SiteHashSet allow_list;
+    allow_list.insert(static_cast<uint64_t>(MD5Hash32("example.com")));
+    auto* helper =
+        MakeGarbageCollected<BackgroundTracingHelper>(context, allow_list);
+    EXPECT_TRUE(GetSite(*helper).empty());
+    EXPECT_EQ(0u, GetSiteHash(*helper));
+  }
+
+  // An unrelated 64-bit hash must not match.
+  {
+    SiteHashSet allow_list;
+    allow_list.insert(SHA256Hash64("other.example"));
+    auto* helper =
+        MakeGarbageCollected<BackgroundTracingHelper>(context, allow_list);
+    EXPECT_TRUE(GetSite(*helper).empty());
+    EXPECT_EQ(0u, GetSiteHash(*helper));
   }
 }
 

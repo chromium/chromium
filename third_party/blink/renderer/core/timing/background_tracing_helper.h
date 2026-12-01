@@ -30,6 +30,8 @@ class CORE_EXPORT BackgroundTracingHelper final
   using SiteHashSet = HashSet<uint64_t>;
 
   explicit BackgroundTracingHelper(ExecutionContext* context);
+  BackgroundTracingHelper(ExecutionContext* context,
+                          const SiteHashSet& site_hash_set);
   ~BackgroundTracingHelper();
 
   void MaybeEmitBackgroundTracingPerformanceMarkEvent(
@@ -39,9 +41,9 @@ class CORE_EXPORT BackgroundTracingHelper final
   void Trace(Visitor*) const;
 
   // Parses a comma separated `allow_list` composed of `target_site_hash`
-  // (`MD5Hash32()` of eTLD+1 represented in ASCII) and returns a set. This uses
-  // std::string because it is interacting with Finch code, which doesn't use
-  // WTF primitives.
+  // (zero-padded 16-character hex `SHA256Hash64()` of the domain represented in
+  // ASCII) and returns a set. This uses std::string_view because it is
+  // interacting with Finch code, which doesn't use WTF primitives.
   static SiteHashSet ParsePerformanceMarkSiteHashes(
       std::string_view allow_list);
 
