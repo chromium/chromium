@@ -14689,6 +14689,7 @@ from previous Chrome versions.
   <int value="-110756896"
       label="NTPArticleSuggestionsExpandableHeader:enabled"/>
   <int value="-110726049" label="KeyboardLockAPI:disabled"/>
+  <int value="-110623385" label="IncrementalFontTransfer:enabled"/>
   <int value="-110465424" label="PictureInPicture:enabled"/>
   <int value="-110186322"
       label="AccessibilityGoogleTtsAutomaticReconnect:enabled"/>
@@ -21301,6 +21302,7 @@ from previous Chrome versions.
   <int value="1834968807" label="OmniboxAutocompleteTitles:enabled"/>
   <int value="1835075399" label="PostQuantumCECPQ2:disabled"/>
   <int value="1835523483" label="OmniboxUIExperimentSwapTitleAndUrl:enabled"/>
+  <int value="1835925742" label="IncrementalFontTransfer:disabled"/>
   <int value="1835930032"
       label="VideoPictureInPictureControlsUpdate2024:disabled"/>
   <int value="1835931933" label="ShareUsageRankingFixedMore:enabled"/>

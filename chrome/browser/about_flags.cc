@@ -14017,6 +14017,11 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(
          autofill::features::kAutofillRegionalizedPrivatePassesUxRefine)},
 
+    {"incremental-font-transfer",
+     flag_descriptions::kIncrementalFontTransferName,
+     flag_descriptions::kIncrementalFontTransferDescription, kOsAll,
+     FEATURE_VALUE_TYPE(blink::features::kIncrementalFontTransfer)},
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag

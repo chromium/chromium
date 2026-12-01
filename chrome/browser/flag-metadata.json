@@ -6360,6 +6360,11 @@
     "expiry_milestone": -1
   },
   {
+    "name": "incremental-font-transfer",
+    "owners": [ "wmedrano@chromium.org", "//third_party/blink/renderer/platform/fonts/OWNERS" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "infobar-banner-revamp",
     "owners": [ "kanouche@google.com", "bling-alchemy-eng@google.com" ],
     "expiry_milestone": 172

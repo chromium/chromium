@@ -3228,6 +3228,12 @@ inline constexpr char kIncognitoScreenshotDescription[] =
     "Enables Incognito screenshots on Android. It will also make Incognito "
     "thumbnails visible.";
 
+inline constexpr char kIncrementalFontTransferName[] =
+    "Incremental Font Transfer";
+inline constexpr char kIncrementalFontTransferDescription[] =
+    "Enables support for Incremental Font Transfer (IFT), allowing web fonts "
+    "to be loaded incrementally as patches based on page content.";
+
 inline constexpr char kInfoBarQueuedCountPillName[] =
     "InfoBar queued count pill";
 inline constexpr char kInfoBarQueuedCountPillDescription[] =
