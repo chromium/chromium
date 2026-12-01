@@ -1614,8 +1614,12 @@ void ListBoxSelectType::DidBlur() {
 }
 
 void ListBoxSelectType::DidSetSuggestedOption(HTMLOptionElement* option) {
-  if (!select_->GetLayoutObject())
+  // TODO(crbug.com/574306198): Remove this override when the
+  // SelectAutofillPreviewAlwaysHide kill switch is removed.
+  if (!RuntimeEnabledFeatures::SelectAutofillPreviewAlwaysHideEnabled() &&
+      !select_->GetLayoutObject()) {
     return;
+  }
   SelectType::DidSetSuggestedOption(option);
 }
 

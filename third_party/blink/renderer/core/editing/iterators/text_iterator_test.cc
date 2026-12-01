@@ -33,6 +33,7 @@
 #include <tuple>
 #include <vector>
 
+#include "base/test/gtest_util.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/editing/ephemeral_range.h"
 #include "third_party/blink/renderer/core/editing/position.h"
@@ -1238,6 +1239,46 @@ TEST_F(TextIteratorTest, ExcludeAutofilledValueListboxSelect) {
   TextIteratorBehavior behavior =
       TextIteratorBehavior::Builder().SetExcludeAutofilledValue(true).Build();
   EXPECT_EQ("", IteratePartial<DomTree>(start, end, behavior));
+}
+
+// The autofill preview popover of a <select> is only expected to be open while
+// the select is previewed. Even if that invariant breaks, the popover's text
+// must not be exposed when excluding autofilled values.
+TEST_F(TextIteratorTest, ExcludeAutofillPreviewOfNotPreviewedSelect) {
+  ScopedSelectAutofillPreviewAlwaysHideForTest scoped_feature(true);
+  SetBodyContent(
+      "<select id='sel' size='2'>"
+      "<option value='1' selected>One</option>"
+      "<option value='2'>Two</option>"
+      "</select>");
+  auto* select = To<HTMLSelectElement>(GetElementById("sel"));
+  select->SetSuggestedValue("2");
+  ASSERT_TRUE(select->IsPreviewed());
+
+  // Reset the autofill state without going through
+  // HTMLSelectElement::SetAutofillState(), which would hide the popover.
+  select->HTMLFormControlElement::SetAutofillState(
+      WebAutofillState::kNotFilled);
+  ASSERT_FALSE(select->IsPreviewed());
+  ASSERT_FALSE(select->IsAutofilled());
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+
+  HTMLElement* popover = select->GetAutofillPreviewElement();
+  ASSERT_TRUE(popover);
+  ASSERT_TRUE(popover->popoverOpen());
+
+  const Position start = Position::FirstPositionInNode(*popover);
+  const Position end = Position::LastPositionInNode(*popover);
+  EXPECT_EQ("[Two]", IteratePartial<DomTree>(start, end));
+
+  TextIteratorBehavior behavior =
+      TextIteratorBehavior::Builder().SetExcludeAutofilledValue(true).Build();
+#if DCHECK_IS_ON()
+  EXPECT_DCHECK_DEATH(IteratePartial<DomTree>(start, end, behavior));
+#else
+  EXPECT_EQ("", IteratePartial<DomTree>(start, end, behavior));
+#endif
 }
 
 using RunContainers =

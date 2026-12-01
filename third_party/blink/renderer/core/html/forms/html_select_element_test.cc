@@ -8,8 +8,10 @@
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/css/css_default_style_sheets.h"
+#include "third_party/blink/renderer/core/css/css_property_names.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
+#include "third_party/blink/renderer/core/css_value_keywords.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/scroll_marker_group_data.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
@@ -280,6 +282,66 @@ TEST_F(HTMLSelectElementTest,
   EXPECT_FALSE(select->IsPreviewed());
   EXPECT_EQ("", select->SuggestedValue());
   EXPECT_FALSE(select->matches(AtomicString(":autofill"), ASSERT_NO_EXCEPTION));
+}
+
+TEST_F(HTMLSelectElementTest,
+       ListBoxAutofillPreviewClearedWithoutLayoutObject) {
+  ScopedSelectAutofillPreviewAlwaysHideForTest scoped_feature(true);
+  SetHtmlInnerHTML(R"HTML(
+    <!DOCTYPE HTML>
+    <select id='sel' size='4'>
+      <option value='v0' selected>Option Zero</option>
+      <option value='v1'>Option One</option>
+    </select>
+  )HTML");
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* select = To<HTMLSelectElement>(GetElementById("sel"));
+  auto* preview = select->GetAutofillPreviewElement();
+  ASSERT_TRUE(preview);
+
+  select->SetSuggestedValue("v1");
+  ASSERT_TRUE(select->IsPreviewed());
+  EXPECT_TRUE(preview->popoverOpen());
+  EXPECT_EQ("Option One", preview->textContent());
+
+  // Clearing the preview while the listbox has no layout object must still
+  // hide the preview popover. Otherwise the popover keeps showing the
+  // previewed label after the autofill state was reset.
+  select->SetInlineStyleProperty(CSSPropertyID::kDisplay, CSSValueID::kNone);
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_FALSE(select->GetLayoutObject());
+
+  select->setSelectedIndex(select->selectedIndex());
+  EXPECT_FALSE(select->IsPreviewed());
+  EXPECT_EQ("", select->SuggestedValue());
+  EXPECT_FALSE(preview->popoverOpen());
+  EXPECT_EQ("", preview->textContent());
+
+  select->RemoveInlineStyleProperty(CSSPropertyID::kDisplay);
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(select->GetLayoutObject());
+  EXPECT_FALSE(select->IsPreviewed());
+  EXPECT_FALSE(preview->popoverOpen());
+  EXPECT_EQ("", preview->textContent());
+
+  // Previewing while the listbox has no layout object keeps state and popover
+  // in sync, and the preview is shown once the listbox is displayed again.
+  select->SetInlineStyleProperty(CSSPropertyID::kDisplay, CSSValueID::kNone);
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_FALSE(select->GetLayoutObject());
+
+  select->SetSuggestedValue("v1");
+  EXPECT_TRUE(select->IsPreviewed());
+  EXPECT_TRUE(preview->popoverOpen());
+  EXPECT_EQ("Option One", preview->textContent());
+
+  select->RemoveInlineStyleProperty(CSSPropertyID::kDisplay);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(select->IsPreviewed());
+  EXPECT_TRUE(preview->popoverOpen());
+  EXPECT_EQ("Option One", preview->textContent());
 }
 
 TEST_F(HTMLSelectElementTest, SaveRestoreSelectSingleFormControlState) {

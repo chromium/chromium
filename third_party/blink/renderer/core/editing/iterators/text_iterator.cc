@@ -542,6 +542,19 @@ void TextIteratorAlgorithm<Strategy>::HandleTextNode() {
     if (control && (control->IsAutofilled() || control->IsPreviewed())) {
       return;
     }
+    // Never expose the text of a <select>'s autofill preview popover,
+    // independently of the autofill state. The popover is only expected to be
+    // open while the select is previewed, but don't rely on that invariant.
+    if (const auto* select = DynamicTo<HTMLSelectElement>(control);
+        select &&
+        RuntimeEnabledFeatures::SelectAutofillPreviewAlwaysHideEnabled()) {
+      const HTMLSelectElement::SelectAutofillPreviewElement* preview =
+          select->GetAutofillPreviewElement();
+      if (preview && node_->IsDescendantOf(preview)) {
+        DCHECK(!preview->popoverOpen() || select->IsPreviewed());
+        return;
+      }
+    }
   }
 
   DCHECK_NE(last_text_node_, node_)

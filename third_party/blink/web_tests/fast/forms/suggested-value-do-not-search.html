@@ -137,6 +137,23 @@ if (!window.internals) {
     assert_false(lookup('view'));
   }, 'crbug.com/562224383: Test that suggested values in a listbox select are not found by search after selectedIndex self-assignment');
 
+  test(() => {
+    listbox.innerHTML = '<option value="value">option-text</option><option>preview</option>';
+    internals.setSuggestedValue(listbox, 'preview');
+    assert_true(listbox.matches(':autofill'));
+
+    // Clearing the preview while the listbox has no layout object must also
+    // hide the preview popover.
+    listbox.style.display = 'none';
+    listbox.offsetWidth;
+    listbox.selectedIndex = listbox.selectedIndex;
+    assert_false(listbox.matches(':autofill'));
+    listbox.style.display = '';
+    listbox.offsetWidth;
+    assert_false(lookup('preview'));
+    assert_false(lookup('view'));
+  }, 'crbug.com/574306198: Test that suggested values in a listbox select are not found by search after clearing the preview while display:none');
+
 }
 
 </script>

@@ -6315,6 +6315,15 @@
       },
     },
     {
+      // Kill switch. Always hides the autofill preview popover of a listbox
+      // <select> when the suggestion is cleared, even without a layout object,
+      // and never exposes the popover's text via TextIterator when autofilled
+      // values are excluded. https://crbug.com/574306198
+      // Shipped in M161, safe to remove in M164.
+      name: "SelectAutofillPreviewAlwaysHide",
+      status: "stable",
+    },
+    {
       // The selectedcontentelement attribute is for connecting select elements
       // to arbitrary <selectedcontent> elements.
       // https://github.com/openui/open-ui/issues/1063
