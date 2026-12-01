@@ -1,31 +1,49 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 # Copyright 2019 The Chromium Authors
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
-
-
 """Generates the list of expired flags as a C++ source file.
 
-This program generates a data structure representing the set of flags that
-expired before the current Chromium milestone. Specifically, it reads
-the flag metadata JSON file and emits a structure mapping flag internal names to
-expiration milestones. This data structure is then linked into the built
-Chromium, to be used to decide whether to show or hide a given flag in the flags
-UI.
+This program emits sorted 32-bit FNV-1a flag name hashes and parallel
+int16_t expiration milestones for flags that expired before the current
+Chromium milestone. Storing striped integer arrays in .rodata eliminates
+.data.rel.ro relocations, struct padding, and expired-only flag strings.
+
+Hash uniqueness is verified across all flags in metadata (including active
+and never-expiring flags) so an active flag cannot collide with an expired
+hash at runtime.
 
 This program can be run with no arguments to run its own unit tests.
 """
 
-from __future__ import print_function
-
-import flags_utils
+import doctest
 import os
 import sys
+
+import flags_utils
 
 
 ROOT_PATH = os.path.normpath(
   os.path.join(os.path.dirname(__file__), '..', '..')
 )
+
+
+def _hash_flag_name(name):
+  """Returns the 32-bit FNV-1a hash of `name`.
+
+  >>> hex(_hash_flag_name(''))
+  '0x811c9dc5'
+  >>> hex(_hash_flag_name('foo'))
+  '0xa9f37ed7'
+  >>> hex(_hash_flag_name('bar'))
+  '0x76b77d1a'
+  """
+  # LINT.IfChange(FlagNameHash)
+  h = 0x811C9DC5
+  for byte in name.encode('utf-8'):
+    h = ((h ^ byte) * 0x01000193) & 0xFFFFFFFF
+  return h
+  # LINT.ThenChange(//chrome/browser/unexpire_flags.cc:FlagNameHash)
 
 
 def get_chromium_version():
@@ -65,17 +83,32 @@ def gen_file_header(prog_name, meta_name):
 
 #include "chrome/browser/expired_flags_list.h"
 
+#include <stdint.h>
+
+#include <array>
+
+#include "base/containers/span.h"
+
 namespace flags {{
-const ExpiredFlag kExpiredFlags[] = {{
+namespace {{
 """.format(prog_name=prog_name, meta_name=meta_name)
 
 
 def gen_file_footer():
   return """
-  {nullptr, 0},
-};
 
-}  // namespace flags"""
+}  // namespace
+
+base::span<const uint32_t> GetExpiredFlagHashes() {
+  return kExpiredFlagHashes;
+}
+
+base::span<const int16_t> GetExpiredFlagMilestones() {
+  return kExpiredFlagMilestones;
+}
+
+}  // namespace flags
+"""
 
 
 def gen_file_body(flags, mstone):
@@ -89,24 +122,88 @@ def gen_file_body(flags, mstone):
   >>> flags = [ { 'name': 'foo', 'expiry_milestone': 1 } ]
   >>> flags.append({ 'name': 'bar', 'expiry_milestone': 2 })
   >>> flags.append({ 'name': 'baz', 'expiry_milestone': -1 })
-  >>> gen_file_body(flags, 1)
-  ''
-  >>> gen_file_body(flags, 2)
-  '  {"foo", 1},'
-  >>> gen_file_body(flags, 3)
-  '  {"foo", 1},\\n  {"bar", 2},'
-  >>> gen_file_body(flags, None)
-  '  {"foo", 1},\\n  {"bar", 2},'
+  >>> print(gen_file_body(flags, 1))
+  constexpr std::array<uint32_t, 0> kExpiredFlagHashes = {};
+  <BLANKLINE>
+  constexpr std::array<int16_t, 0> kExpiredFlagMilestones = {};
+  >>> print(gen_file_body(flags, 2))
+  constexpr std::array<uint32_t, 1> kExpiredFlagHashes = {
+      0xa9f37ed7,  // foo
+  };
+  <BLANKLINE>
+  constexpr std::array<int16_t, 1> kExpiredFlagMilestones = {
+      1,  // foo
+  };
+  >>> print(gen_file_body(flags, 3))
+  constexpr std::array<uint32_t, 2> kExpiredFlagHashes = {
+      0x76b77d1a,  // bar
+      0xa9f37ed7,  // foo
+  };
+  <BLANKLINE>
+  constexpr std::array<int16_t, 2> kExpiredFlagMilestones = {
+      2,  // bar
+      1,  // foo
+  };
+  >>> gen_file_body(flags, None) == gen_file_body(flags, 3)
+  True
+  >>> collision = [
+  ...     {'name': 'liquid', 'expiry_milestone': 1},
+  ...     {'name': 'costarring', 'expiry_milestone': 999},
+  ... ]
+  >>> gen_file_body(collision, 2)  # doctest: +ELLIPSIS
+  Traceback (most recent call last):
+  ...
+  ValueError: 32-bit FNV-1a ... 'liquid' and 'costarring' (0x5e4daa9d)
   """
-  if mstone != None:
+  # Check every flag before filtering so an active or -1 flag cannot
+  # accidentally collide with an expired flag's hash in IsFlagExpired().
+  seen = {}
+  name_to_hash = {}
+  for f in flags:
+    name = f['name']
+    h = _hash_flag_name(name)
+    existing = seen.get(h)
+    if existing is not None:
+      # With ~404 expired flags (~1,770 total), collision odds are ~1 in 53,000
+      # (~0.002%) among expired flags alone, ~1 in 2,750 (~0.04%) across all
+      # checked flags, and ~1 in 2.4M for a single new flag. If this ever hits,
+      # switch to a different seed or 64-bit hashes.
+      raise ValueError(
+        f'32-bit FNV-1a hash collision between flags '
+        f'{existing!r} and {name!r} (0x{h:08x})'
+      )
+    seen[h] = name
+    name_to_hash[name] = h
+
+  if mstone is not None:
     # IsFlagExpired() uses < CHROME_VERSION_MAJOR; mstone flags are not expired.
     flags = flags_utils.keep_expired_by(flags, mstone - 1)
-  output = []
-  for f in flags:
-    if f['expiry_milestone'] != -1:
-      name, expiry = f['name'], f['expiry_milestone']
-      output.append('  {"' + name + '", ' + str(expiry) + '},')
-  return '\n'.join(output)
+  entries = [
+    (name_to_hash[f['name']], f['name'], f['expiry_milestone'])
+    for f in flags
+    if f['expiry_milestone'] != -1
+  ]
+  entries.sort()
+
+  count = len(entries)
+  if count == 0:
+    return (
+      'constexpr std::array<uint32_t, 0> kExpiredFlagHashes = {};\n\n'
+      'constexpr std::array<int16_t, 0> kExpiredFlagMilestones = {};'
+    )
+
+  # Store striped arrays sorted by hash so IsFlagExpired() can binary search
+  # hashes without storing flag name strings or struct padding.
+  hashes = '\n'.join(f'    0x{h:08x},  // {name}' for h, name, _ in entries)
+  milestones = '\n'.join(f'    {m},  // {name}' for _, name, m in entries)
+  return (
+    f'constexpr std::array<uint32_t, {count}> kExpiredFlagHashes = {{\n'
+    f'{hashes}\n'
+    '};\n\n'
+    f'constexpr std::array<int16_t, {count}> kExpiredFlagMilestones = {{\n'
+    f'{milestones}\n'
+    '};'
+  )
 
 
 def gen_expiry_file(program_name, metadata_name):
@@ -134,8 +231,6 @@ def write_if_changed(filename, contents):
 
 
 def main():
-  import doctest
-
   if doctest.testmod().failed:
     sys.exit(1)
 

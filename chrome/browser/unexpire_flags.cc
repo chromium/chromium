@@ -4,10 +4,19 @@
 
 #include "chrome/browser/unexpire_flags.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
+#include <algorithm>
+#include <set>
+#include <string>
+#include <string_view>
+
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/no_destructor.h"
 #include "chrome/browser/expired_flags_list.h"
@@ -26,29 +35,41 @@ static FlagNameToExpirationMap* GetFlagExpirationOverrideMap() {
   return map.get();
 }
 
-int ExpirationMilestoneForFlag(const char* flag) {
-  if (GetFlagExpirationOverrideMap()->contains(flag)) {
-    return GetFlagExpirationOverrideMap()->at(flag);
+// Computes the 32-bit FNV-1a hash of `name`.
+// LINT.IfChange(FlagNameHash)
+constexpr uint32_t HashFlagName(std::string_view name) {
+  uint32_t hash = 0x811c9dc5u;
+  for (unsigned char c : name) {
+    hash ^= c;
+    hash *= 0x01000193u;
+  }
+  return hash;
+}
+// LINT.ThenChange(//tools/flags/generate_expired_list.py:FlagNameHash)
+
+static_assert(HashFlagName("") == 0x811c9dc5u);
+static_assert(HashFlagName("foo") == 0xa9f37ed7u);
+static_assert(HashFlagName("bar") == 0x76b77d1au);
+
+int ExpirationMilestoneForFlag(std::string_view flag) {
+  const auto* overrides = GetFlagExpirationOverrideMap();
+  if (auto it = overrides->find(flag); it != overrides->end()) {
+    return it->second;
   }
 
-  for (int i = 0; UNSAFE_TODO(kExpiredFlags[i]).name; ++i) {
-    const ExpiredFlag* f = &UNSAFE_TODO(kExpiredFlags[i]);
-    if (UNSAFE_TODO(strcmp(f->name, flag))) {
-      continue;
-    }
-
-    // To keep the size of the expired flags list down,
-    // //tools/flags/generate_expired_flags.py doesn't emit flags with expiry
-    // mstone -1; it makes no sense for these flags to be in the expiry list
-    // anyway. However, if a bug did cause that to happen, and this function
-    // didn't handle that case, all flags with expiration -1 would immediately
-    // expire, which would be very bad. As such there's an extra error-check
-    // here: a DCHECK to catch bugs in the script, and a regular if to ensure we
-    // never expire flags that should never expire.
-    CHECK_NE(f->mstone, -1, base::NotFatalUntil::M162);
-    return f->mstone;
+  base::span<const uint32_t> hashes = GetExpiredFlagHashes();
+  uint32_t hash = HashFlagName(flag);
+  auto it = std::ranges::lower_bound(hashes, hash);
+  if (it == hashes.end() || *it != hash) {
+    return -1;
   }
-  return -1;
+  int mstone =
+      GetExpiredFlagMilestones()[static_cast<size_t>(it - hashes.begin())];
+  // `//tools/flags/generate_expired_list.py` never emits flags with expiry
+  // mstone -1; catching -1 here prevents expiring non-expiring flags if
+  // generated data is malformed.
+  CHECK_NE(mstone, -1, base::NotFatalUntil::M162);
+  return mstone;
 }
 
 // This function is a nasty hack - normally, the logic to turn flags into

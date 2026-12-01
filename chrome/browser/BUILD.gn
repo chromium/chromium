@@ -1015,7 +1015,6 @@ source_set("core") {
     "chrome_resource_bundle_helper.cc",
     "chrome_resource_bundle_helper.h",
     "chrome_runtime_mutable_features.cc",
-    "expired_flags_list.h",
     "file_select_helper.cc",
     "font_family_cache.cc",
     "font_family_cache.h",
@@ -4777,6 +4776,8 @@ python_action("expired_flags_list_gen") {
 }
 
 source_set("expired_flags_list") {
+  public = [ "expired_flags_list.h" ]
+  public_deps = [ "//base" ]
   deps = [ ":expired_flags_list_gen" ]
   sources = [ "$root_gen_dir/chrome/browser/expired_flags_list.cc" ]
 }
@@ -5043,6 +5044,7 @@ source_set("core_unit_tests") {
     ":chrome_content_browser_client",
     ":chrome_content_browser_client_parts",
     ":command_updater_impl",
+    ":expired_flags_list",
     ":file_select_helper",
     ":flags",
     ":font_pref",

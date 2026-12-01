@@ -5,7 +5,9 @@
 #include "chrome/browser/about_flags.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <set>
@@ -18,11 +20,15 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_enum_reader.h"
 #include "build/build_config.h"
+#include "chrome/browser/expired_flags_list.h"
+#include "chrome/browser/unexpire_flags.h"
 #include "chrome/common/chrome_version.h"
+#include "components/prefs/testing_pref_service.h"
 #include "components/webui/flags/feature_entry.h"
 #include "components/webui/flags/feature_entry_macros.h"
 #include "components/webui/flags/flags_test_helpers.h"
 #include "components/webui/flags/flags_ui_metrics.h"
+#include "components/webui/flags/pref_service_flags_storage.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace about_flags {
@@ -178,6 +184,32 @@ TEST(AboutFlagsTest, EveryFlagIsValid) {
 TEST(AboutFlagsTest, RecentUnexpireFlagsArePresent) {
   flags_ui::testing::EnsureRecentUnexpireFlagsArePresent(
       testing::GetFeatureEntries(), CHROME_VERSION_MAJOR);
+}
+
+TEST(AboutFlagsTest, IsFlagExpired) {
+  base::span<const uint32_t> hashes = flags::GetExpiredFlagHashes();
+  base::span<const int16_t> milestones = flags::GetExpiredFlagMilestones();
+  ASSERT_FALSE(hashes.empty());
+  ASSERT_EQ(hashes.size(), milestones.size());
+  EXPECT_TRUE(std::ranges::is_sorted(hashes));
+  EXPECT_EQ(std::ranges::adjacent_find(hashes), hashes.end());
+  for (int16_t mstone : milestones) {
+    EXPECT_NE(mstone, -1);
+    EXPECT_LT(mstone, CHROME_VERSION_MAJOR);
+  }
+
+  TestingPrefServiceSimple prefs;
+  flags_ui::PrefServiceFlagsStorage::RegisterPrefs(prefs.registry());
+  flags_ui::PrefServiceFlagsStorage storage(&prefs);
+  EXPECT_FALSE(
+      flags::IsFlagExpired(&storage, "nonexistent-about-flags-unittest-flag"));
+
+  auto entries = testing::GetFeatureEntries();
+  auto is_expired = [&](const auto& entry) {
+    return flags::IsFlagExpired(&storage, entry.internal_name);
+  };
+  EXPECT_TRUE(std::ranges::any_of(entries, is_expired));
+  EXPECT_FALSE(std::ranges::all_of(entries, is_expired));
 }
 
 // Ensures that all variation IDs specified are well-formed.

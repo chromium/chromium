@@ -5,19 +5,16 @@
 #ifndef CHROME_BROWSER_EXPIRED_FLAGS_LIST_H_
 #define CHROME_BROWSER_EXPIRED_FLAGS_LIST_H_
 
-// This header file declares a data structure that is generated at compile time
-// by //tools/flags/generate_expired_list.py - also see the
-// //chrome/browser:expired_flags_list target.
+#include <stdint.h>
+
+#include "base/containers/span.h"
 
 namespace flags {
 
-struct ExpiredFlag {
-  const char* name;
-  int mstone;
-};
-
-// This array of names is terminated with a flag whose name is nullptr.
-extern const ExpiredFlag kExpiredFlags[];
+// Returns the sorted 32-bit FNV-1a hashes of expired flag names and their
+// parallel expiration milestones. Both spans have the same length.
+base::span<const uint32_t> GetExpiredFlagHashes();
+base::span<const int16_t> GetExpiredFlagMilestones();
 
 }  // namespace flags
 
