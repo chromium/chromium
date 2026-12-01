@@ -4,13 +4,26 @@
 
 #include "chrome/browser/ui/unload_controller.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
+#include <string_view>
+#include <utility>
+#include <vector>
+
 #include "ash/constants/web_app_id_constants.h"
 #include "base/callback_list.h"
+#include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/location.h"
+#include "base/run_loop.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -25,6 +38,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/base_tab_strip_region_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
@@ -38,19 +52,25 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/download/public/common/download_item.h"
+#include "components/javascript_dialogs/tab_modal_dialog_manager.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/browser/browser_policy_connector_base.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
 #include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/download_manager.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/download_test_observer.h"
 #include "content/public/test/slow_download_http_response.h"
+#include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/base_window.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/views/view_utils.h"
@@ -349,6 +369,227 @@ IN_PROC_BROWSER_TEST_F(UnloadControllerBrowserTest,
   // 3. Let the ClosePage() ACK (ClosePageIgnoringUnloadEvents) arrive.
   content::WebContentsDestroyedWatcher(contents).Wait();
 }
+
+namespace {
+
+class NoOpDevToolsAgentHostClient : public content::DevToolsAgentHostClient {
+ public:
+  void DispatchProtocolMessage(content::DevToolsAgentHost* agent_host,
+                               base::span<const uint8_t> message) override {}
+  void AgentHostClosed(content::DevToolsAgentHost* agent_host) override {}
+};
+
+// Shows a JavaScript `alert()` dialog on `tab` with a debugger client attached
+// so `TabModalDialogManager` does not auto-dismiss the dialog on background
+// tabs. This makes `IsPageReadyToBeClosed()` return `true`
+// (`delegate_->IsJavaScriptDialogShowing()`) so a subsequent
+// `WebContents::ClosePage()` completes synchronously inside the dispatch loop.
+void ShowJavaScriptAlertDialog(content::WebContents* tab,
+                               NoOpDevToolsAgentHostClient& devtools_client) {
+  content::DevToolsAgentHost::GetOrCreateFor(tab)->AttachClient(
+      &devtools_client);
+  auto* const dialog_manager =
+      javascript_dialogs::TabModalDialogManager::FromWebContents(tab);
+  base::RunLoop dialog_shown_loop;
+  dialog_manager->SetDialogShownCallbackForTesting(
+      dialog_shown_loop.QuitClosure());
+  content::ExecuteScriptAsync(tab, "alert('block');");
+  dialog_shown_loop.Run();
+}
+
+}  // namespace
+
+class ParallelUnloadControllerBrowserTest : public InProcessBrowserTest {
+ public:
+  using Batch = std::pair<size_t, size_t>;
+
+  ParallelUnloadControllerBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kParallelUnloadDispatch);
+  }
+  explicit ParallelUnloadControllerBrowserTest(size_t max_in_flight) {
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        features::kParallelUnloadDispatch,
+        {{features::kParallelUnloadMaxInFlight.name,
+          base::NumberToString(max_in_flight)}});
+  }
+  ~ParallelUnloadControllerBrowserTest() override = default;
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    InProcessBrowserTest::SetUpCommandLine(command_line);
+    content::IsolateAllSitesForTesting(command_line);
+  }
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+    ASSERT_TRUE(embedded_test_server()->Start());
+  }
+
+ protected:
+  content::WebContents* OpenTabWithPageHideListener(std::string_view host,
+                                                    bool in_new_tab) {
+    const GURL url = embedded_test_server()->GetURL(host, "/title1.html");
+    if (in_new_tab) {
+      ui_test_utils::NavigateToURLWithDisposition(
+          browser(), url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+          ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+    } else {
+      EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+    }
+    content::WebContents* const tab =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    EXPECT_TRUE(
+        content::ExecJs(tab, "window.addEventListener('pagehide', () => {});"));
+    EXPECT_TRUE(tab->NeedToFireBeforeUnloadOrUnloadEvents());
+    return tab;
+  }
+
+  void RecordUnloadBatches(std::vector<Batch>& batches) {
+    UnloadController::From(browser())->SetUnloadBatchCallbackForTesting(
+        base::BindLambdaForTesting(
+            [&batches](size_t dispatched, size_t in_flight) {
+              batches.emplace_back(dispatched, in_flight);
+            }));
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Verifies that two tabs in separate processes are dispatched in a single
+// parallel batch `(2, 2)` and that
+// `Browser.UnloadController.UnloadPhaseDuration` is recorded once when unload
+// completes.
+IN_PROC_BROWSER_TEST_F(ParallelUnloadControllerBrowserTest, ParallelDispatch) {
+  base::HistogramTester histograms;
+  content::WebContents* const tab1 =
+      OpenTabWithPageHideListener("a.test", /*in_new_tab=*/false);
+  content::WebContents* const tab2 =
+      OpenTabWithPageHideListener("b.test", /*in_new_tab=*/true);
+  ASSERT_NE(tab1->GetPrimaryMainFrame()->GetProcess(),
+            tab2->GetPrimaryMainFrame()->GetProcess());
+
+  std::vector<Batch> batches;
+  RecordUnloadBatches(batches);
+
+  ui_test_utils::BrowserDestroyedObserver browser_destroyed(browser());
+  chrome::CloseWindow(browser());
+  browser_destroyed.Wait();
+
+  EXPECT_THAT(batches, testing::ElementsAre(Batch{2, 2}));
+  histograms.ExpectTotalCount("Browser.UnloadController.UnloadPhaseDuration",
+                              1);
+}
+
+// Verifies that tabs sharing a renderer process are dispatched one at a time
+// `[(1, 1), (1, 1)]` so they do not contend for a single 500 ms unload timer.
+IN_PROC_BROWSER_TEST_F(ParallelUnloadControllerBrowserTest, SameProcess) {
+  content::WebContents* const tab1 =
+      OpenTabWithPageHideListener("a.test", /*in_new_tab=*/false);
+
+  ui_test_utils::TabAddedWaiter tab_added(browser());
+  ASSERT_TRUE(content::ExecJs(tab1, "window.open('/title2.html');"));
+  content::WebContents* const tab2 = tab_added.Wait();
+  ASSERT_TRUE(content::WaitForLoadStop(tab2));
+  ASSERT_EQ(tab1->GetPrimaryMainFrame()->GetProcess(),
+            tab2->GetPrimaryMainFrame()->GetProcess());
+  ASSERT_TRUE(
+      content::ExecJs(tab2, "window.addEventListener('pagehide', () => {});"));
+  ASSERT_TRUE(tab2->NeedToFireBeforeUnloadOrUnloadEvents());
+
+  std::vector<Batch> batches;
+  RecordUnloadBatches(batches);
+
+  ui_test_utils::BrowserDestroyedObserver browser_destroyed(browser());
+  chrome::CloseWindow(browser());
+  browser_destroyed.Wait();
+
+  EXPECT_THAT(batches, testing::ElementsAre(Batch{1, 1}, Batch{1, 1}));
+}
+
+// Verifies that when two tabs complete `ClosePage()` synchronously inside the
+// dispatch loop (`IsPageReadyToBeClosed() == true`) alongside one async tab,
+// `is_dispatching_unload_` suppresses mid-loop recursion and records `(3, 1)`.
+IN_PROC_BROWSER_TEST_F(ParallelUnloadControllerBrowserTest,
+                       SynchronousCompletion) {
+  content::WebContents* const tab1 =
+      OpenTabWithPageHideListener("a.test", /*in_new_tab=*/false);
+  content::WebContents* const tab2 =
+      OpenTabWithPageHideListener("b.test", /*in_new_tab=*/true);
+  OpenTabWithPageHideListener("c.test", /*in_new_tab=*/true);
+
+  // Queue all three tabs into `tabs_needing_unload_fired_` before showing the
+  // JavaScript alert dialogs: once a dialog is showing on a tab,
+  // `IsPageReadyToBeClosed()` is already true, which causes
+  // `NeedToFireBeforeUnloadOrUnloadEvents()` to return false and would make
+  // `GetTabsNeedingBeforeUnloadFired()` skip the tab during a fresh scan.
+  UnloadController* const unload_controller = UnloadController::From(browser());
+  unload_controller->RunBeforeUnloadForShutdown(/*skip_beforeunload=*/true,
+                                                base::DoNothing());
+  NoOpDevToolsAgentHostClient devtools_client1;
+  NoOpDevToolsAgentHostClient devtools_client2;
+  ShowJavaScriptAlertDialog(tab1, devtools_client1);
+  ShowJavaScriptAlertDialog(tab2, devtools_client2);
+
+  std::vector<Batch> batches;
+  RecordUnloadBatches(batches);
+
+  ui_test_utils::BrowserDestroyedObserver browser_destroyed(browser());
+  chrome::CloseWindow(browser());
+  browser_destroyed.Wait();
+
+  EXPECT_THAT(batches, testing::ElementsAre(Batch{3, 1}));
+}
+
+// Verifies that batched browser shutdown (`chrome::CloseAllBrowsers()`,
+// `kBeforeUnloadConfirmed` -> `kRunningUnload`) dispatches tabs in parallel.
+IN_PROC_BROWSER_TEST_F(ParallelUnloadControllerBrowserTest, ShutdownPath) {
+  OpenTabWithPageHideListener("a.test", /*in_new_tab=*/false);
+  OpenTabWithPageHideListener("b.test", /*in_new_tab=*/true);
+
+  std::vector<Batch> batches;
+  RecordUnloadBatches(batches);
+
+  ui_test_utils::BrowserDestroyedObserver browser_destroyed(browser());
+  chrome::CloseAllBrowsers();
+  browser_destroyed.Wait();
+
+  EXPECT_THAT(batches, testing::ElementsAre(Batch{2, 2}));
+}
+
+class ParallelUnloadMaxInFlightBrowserTest
+    : public ParallelUnloadControllerBrowserTest,
+      public testing::WithParamInterface<size_t> {
+ public:
+  ParallelUnloadMaxInFlightBrowserTest()
+      : ParallelUnloadControllerBrowserTest(/*max_in_flight=*/GetParam()) {}
+};
+
+IN_PROC_BROWSER_TEST_P(ParallelUnloadMaxInFlightBrowserTest,
+                       RespectsMaxInFlightCap) {
+  OpenTabWithPageHideListener("a.test", /*in_new_tab=*/false);
+  OpenTabWithPageHideListener("b.test", /*in_new_tab=*/true);
+  OpenTabWithPageHideListener("c.test", /*in_new_tab=*/true);
+
+  std::vector<Batch> batches;
+  RecordUnloadBatches(batches);
+
+  ui_test_utils::BrowserDestroyedObserver browser_destroyed(browser());
+  chrome::CloseWindow(browser());
+  browser_destroyed.Wait();
+
+  if (GetParam() == 1) {
+    EXPECT_THAT(batches,
+                testing::ElementsAre(Batch{1, 1}, Batch{1, 1}, Batch{1, 1}));
+  } else {
+    EXPECT_THAT(batches, testing::ElementsAre(Batch{2, 2}, Batch{1, 2}));
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ParallelUnloadMaxInFlightBrowserTest,
+                         testing::Values(size_t{1}, size_t{2}));
 
 // On Mac and ChromeOS, in-progress downloads of regular profiles don't block
 // window close, so the download warning dialog is never shown.

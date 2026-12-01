@@ -1338,6 +1338,19 @@ chromium-metrics-reviews@google.com.
   <token key="TabSwitchingType" variants="TabSwitchingType"/>
 </histogram>
 
+<histogram name="Browser.UnloadController.UnloadPhaseDuration" units="ms"
+    expires_after="2027-08-01">
+  <owner>aattar@google.com</owner>
+  <owner>catan-team@chromium.org</owner>
+  <summary>
+    Measures the wall-clock time spent in UnloadController's Phase 2 unload
+    state (from entering State::kRunningUnload until entering
+    State::kUnloadCompleted, reset if a tab dynamically registers a beforeunload
+    handler mid-close and returns to beforeunload) when closing a browser window
+    that had at least one tab requiring unload processing.
+  </summary>
+</histogram>
+
 <histogram name="Browser.UpdaterWebUI.HistoryFilterChanged"
     enum="UpdaterWebUIHistoryFilterCategory" expires_after="2027-03-27">
   <owner>noahrose@google.com</owner>

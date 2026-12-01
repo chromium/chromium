@@ -655,6 +655,21 @@ BASE_FEATURE(kToolbarProfileChipResizing, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kToolbarGlicButtonResizing, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When enabled, UnloadController dispatches ClosePage() unload events across
+// pending tabs in parallel rather than serially waiting on each IPC.
+// TODO(crbug.com/586491737): Remove the serial path once
+// kParallelUnloadDispatch launches.
+BASE_FEATURE(kParallelUnloadDispatch, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Maximum number of concurrent in-flight ClosePage() unload requests per
+// browser window when kParallelUnloadDispatch is enabled (so batched shutdown
+// across W windows allows up to W * cap in flight). At most one tab per
+// renderer process is in flight regardless of this cap. 0 means unlimited.
+BASE_FEATURE_PARAM(size_t,
+                   kParallelUnloadMaxInFlight,
+                   &kParallelUnloadDispatch,
+                   8);
+
 BASE_FEATURE(kOSCryptAsyncAvailabilityInfoBar,
 #if BUILDFLAG(IS_MAC)
              base::FEATURE_ENABLED_BY_DEFAULT

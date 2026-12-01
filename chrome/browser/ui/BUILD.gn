@@ -604,6 +604,7 @@ if (!is_android) {
       ":browser_tabstrip",
       ":browser_window_header",
       ":chrome_pages",
+      ":ui_features",
       "//base",
       "//chrome/browser:browser_process",
       "//chrome/browser/actor",

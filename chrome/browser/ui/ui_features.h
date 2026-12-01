@@ -8,6 +8,8 @@
 #ifndef CHROME_BROWSER_UI_UI_FEATURES_H_
 #define CHROME_BROWSER_UI_UI_FEATURES_H_
 
+#include <stddef.h>
+
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "build/build_config.h"
@@ -432,6 +434,9 @@ BASE_DECLARE_FEATURE(kToolbarAppMenuLabelResizing);
 BASE_DECLARE_FEATURE(kToolbarProfileChipResizing);
 
 BASE_DECLARE_FEATURE(kToolbarGlicButtonResizing);
+
+BASE_DECLARE_FEATURE(kParallelUnloadDispatch);
+BASE_DECLARE_FEATURE_PARAM(size_t, kParallelUnloadMaxInFlight);
 
 // Whether or not OSCryptAsyncAvailabilityInfoBarDelegate is enabled.
 // Currently only used on MacOS as that's the only platform we can
