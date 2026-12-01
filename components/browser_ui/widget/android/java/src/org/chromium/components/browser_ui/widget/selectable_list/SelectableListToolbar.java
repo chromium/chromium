@@ -185,6 +185,8 @@ public class SelectableListToolbar<E> extends Toolbar
     public SelectableListToolbar(Context context, AttributeSet attrs) {
         super(context, attrs);
         mIsSearchingSupplier.set(false);
+        // Prevent Android's default focus highlight scrim from tinting the entire toolbar bar.
+        setDefaultFocusHighlightEnabled(false);
     }
 
     /** Destroys and cleans up itself. */

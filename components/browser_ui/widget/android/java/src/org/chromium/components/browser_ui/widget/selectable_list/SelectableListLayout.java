@@ -156,6 +156,8 @@ public class SelectableListLayout<E> extends FrameLayout
 
         setFocusable(true);
         setFocusableInTouchMode(true);
+        // Prevent Android's default focus highlight scrim from tinting the entire list layout.
+        setDefaultFocusHighlightEnabled(false);
     }
 
     @Override
