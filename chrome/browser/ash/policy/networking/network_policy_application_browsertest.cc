@@ -52,6 +52,7 @@
 #include "chromeos/ash/components/network/network_connection_handler.h"
 #include "chromeos/ash/components/network/network_handler.h"
 #include "chromeos/ash/components/network/network_policy_observer.h"
+#include "chromeos/ash/components/network/test_support/scoped_network_policy_application_observer.h"
 #include "chromeos/ash/components/system/fake_statistics_provider.h"
 #include "chromeos/ash/services/network_config/cros_network_config.h"
 #include "chromeos/dbus/power/fake_power_manager_client.h"
@@ -92,6 +93,7 @@ namespace policy {
 namespace {
 
 namespace network_mojom = ::chromeos::network_config::mojom;
+using ::ash::ScopedNetworkPolicyApplicationObserver;
 using ::base::test::DictionaryHasValue;
 using ::base::test::DictionaryHasValues;
 using ::testing::ElementsAre;
@@ -333,59 +335,6 @@ class ConfigureServiceObserver {
   const std::string service_type_;
 
   int configure_count_ = 0;
-};
-
-// Registers itself as ash::NetworkPolicyObserver and records events for
-// ash::NetworkPolicyObserver::PoliciesApplied and
-// ash::NetworkPolicyObserver::PolicyAppliedtoNetwork.
-class ScopedNetworkPolicyApplicationObserver
-    : public ash::NetworkPolicyObserver {
- public:
-  ScopedNetworkPolicyApplicationObserver() {
-    ash::ManagedNetworkConfigurationHandler*
-        managed_network_configuration_handler =
-            ash::NetworkHandler::Get()->managed_network_configuration_handler();
-    managed_network_configuration_handler->AddObserver(this);
-  }
-
-  ~ScopedNetworkPolicyApplicationObserver() override {
-    ash::ManagedNetworkConfigurationHandler*
-        managed_network_configuration_handler =
-            ash::NetworkHandler::Get()->managed_network_configuration_handler();
-    managed_network_configuration_handler->RemoveObserver(this);
-  }
-
-  void PoliciesApplied(const std::string& userhash) override {
-    policies_applied_events_.push_back(userhash);
-    policies_applied_wait_loop_[userhash].Quit();
-  }
-
-  void PolicyAppliedToNetwork(const std::string& service_path) override {
-    policy_applied_to_network_events_.push_back(service_path);
-  }
-
-  const std::vector<std::string>& policies_applied_events() {
-    return policies_applied_events_;
-  }
-  const std::vector<std::string>& policy_applied_to_network_events() {
-    return policy_applied_to_network_events_;
-  }
-
-  // Clears all recorded events.
-  void ResetEvents() {
-    policies_applied_events_.clear();
-    policy_applied_to_network_events_.clear();
-  }
-
-  void WaitPoliciesApplied(const std::string& userhash) {
-    policies_applied_wait_loop_[userhash].Run();
-  }
-
- private:
-  std::vector<std::string> policies_applied_events_;
-  std::vector<std::string> policy_applied_to_network_events_;
-
-  std::map<std::string, base::RunLoop> policies_applied_wait_loop_;
 };
 
 class ScopedNetworkCertLoaderRefreshWaiter
