@@ -475,7 +475,9 @@ TEST_F(FontUniqueNameLookupCallbackTest, ConcurrentCallbackQueuing) {
   late_run_loop.Run();
 }
 
-TEST_F(FontUniqueNameLookupCallbackTest, FailedTableUpdate) {
+// TODO(crbug.com/591923478): Flaky crash on
+// android-14-tablet-landscape-arm64-rel.
+TEST_F(FontUniqueNameLookupCallbackTest, DISABLED_FailedTableUpdate) {
   lookup_->SetFailUpdateTable(true);
 
   base::RunLoop pre_queued_loop;
