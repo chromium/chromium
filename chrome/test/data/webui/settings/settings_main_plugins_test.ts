@@ -271,6 +271,14 @@ suite('SettingsMain', function() {
     assertEquals('general', active.id);
     assertTrue(!!active.querySelector('settings-general-page-index'));
 
+    Router.getInstance().navigateTo(routes.FONTS);
+    await settingsMain.whenViewSwitchingDone();
+    active = settingsMain.$.switcher.querySelector<HTMLElement>(
+        '.active[slot=view]');
+    assertTrue(!!active);
+    assertEquals('a11y', active.id);
+    assertTrue(!!active.querySelector('settings-a11y-page-index'));
+
     Router.getInstance().navigateTo(routes.BASIC);
     await settingsMain.whenViewSwitchingDone();
     active = settingsMain.$.switcher.querySelector<HTMLElement>(

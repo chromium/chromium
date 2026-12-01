@@ -19,6 +19,14 @@ export function getHtml(this: SettingsA11yPageIndexElement) {
       route-path="${this.routes_.CAPTIONS.path}">
   </settings-captions-page>
 </if>
+
+  ${this.settingsRefresh2026Enabled_ ? html`
+    <!-- TODO(b/549886348): Remove no-search once the fonts trigger is added to
+         a11y_page. -->
+    <settings-appearance-fonts-page slot="view" id="fonts" no-search
+        data-parent-view-id="parent" route-path="${this.routes_.FONTS.path}">
+    </settings-appearance-fonts-page>
+  ` : ''}
 </cr-view-manager>
 <!--_html_template_end_-->`;
 }

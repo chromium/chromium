@@ -6,17 +6,28 @@ import 'chrome://settings/settings.js';
 import 'chrome://settings/lazy_load.js';
 
 import type {SettingsAppearancePageIndexElement} from 'chrome://settings/settings.js';
-import {AppearanceBrowserProxyImpl, Router, routes} from 'chrome://settings/settings.js';
+import {AppearanceBrowserProxyImpl, loadTimeData, resetRouterForTesting, Router, routes} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestAppearanceBrowserProxy} from './test_appearance_browser_proxy.js';
+
+function assertActiveView(
+    index: SettingsAppearancePageIndexElement, id: string) {
+  assertTrue(!!index.$.viewManager.querySelector(`#${id}.active[slot=view]`));
+  assertFalse(
+      !!index.$.viewManager.querySelector(`.active[slot=view]:not(#${id})`));
+}
 
 suite('AppearancePageIndex', function() {
   let index: SettingsAppearancePageIndexElement;
 
   setup(async function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+    });
+    resetRouterForTesting();
     const browserProxy = new TestAppearanceBrowserProxy();
     AppearanceBrowserProxyImpl.setInstance(browserProxy);
 
@@ -26,23 +37,16 @@ suite('AppearancePageIndex', function() {
   });
 
   test('Routing', async function() {
-    function assertActiveView(id: string) {
-      assertTrue(
-          !!index.$.viewManager.querySelector(`#${id}.active[slot=view]`));
-      assertFalse(!!index.$.viewManager.querySelector(
-          `.active[slot=view]:not(#${id})`));
-    }
-
     assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
-    assertActiveView('parent');
+    assertActiveView(index, 'parent');
 
     Router.getInstance().navigateTo(routes.FONTS);
     await microtasksFinished();
-    assertActiveView('fonts');
+    assertActiveView(index, 'fonts');
 
     Router.getInstance().navigateTo(routes.APPEARANCE);
     await microtasksFinished();
-    assertActiveView('parent');
+    assertActiveView(index, 'parent');
   });
 
   // Minimal (non-exhaustive) tests to ensure SearchableViewContainerMixin is
@@ -57,5 +61,52 @@ suite('AppearancePageIndex', function() {
     assertFalse(result.canceled);
     assertEquals(2, result.matchCount);
     assertFalse(result.wasClearSearch);
+  });
+});
+
+suite('AppearancePageIndexSettingsRefresh2026', function() {
+  let index: SettingsAppearancePageIndexElement;
+
+  setup(async function() {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+    });
+    resetRouterForTesting();
+    const browserProxy = new TestAppearanceBrowserProxy();
+    AppearanceBrowserProxyImpl.setInstance(browserProxy);
+
+    index = document.createElement('settings-appearance-page-index');
+    document.body.appendChild(index);
+    return microtasksFinished();
+  });
+
+  test('Routing', async function() {
+    assertFalse(!!index.shadowRoot.querySelector('#fonts'));
+    assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
+    assertActiveView(index, 'parent');
+
+    Router.getInstance().navigateTo(routes.FONTS);
+    await microtasksFinished();
+    assertActiveView(index, 'parent');
+  });
+
+  test('Search', async function() {
+    // Text inside the fonts subpage yields no matches since #fonts is not
+    // rendered under Appearance when SettingsRefresh2026 is enabled.
+    let result = await index.searchContents('Minimum font size');
+    assertFalse(result.canceled);
+    assertEquals(0, result.matchCount);
+    assertFalse(result.wasClearSearch);
+    assertTrue(
+        !!index.$.viewManager.querySelector('#parent[hidden-by-search]'));
+
+    // Only the parent view matches 'Customize fonts' (1 match instead of 2).
+    result = await index.searchContents('Customize fonts');
+    assertFalse(result.canceled);
+    assertEquals(1, result.matchCount);
+    assertFalse(result.wasClearSearch);
+    assertTrue(
+        !!index.$.viewManager.querySelector('#parent:not([hidden-by-search])'));
   });
 });

@@ -170,7 +170,7 @@ suite('SettingsSearchDropdown', () => {
   test('ShowsSideNavIconForSubpageWithoutIcon', async () => {
     handler.setSearchResults([createSearchResult({route: routes.FONTS.path})]);
     await simulateSearchQuery('font');
-    assertDeepEquals(['settings:palette'], getRowIcons());
+    assertDeepEquals(['settings:accessibility'], getRowIcons());
   });
 
   test('ShowsSubpageIcon', async () => {

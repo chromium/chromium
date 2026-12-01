@@ -415,6 +415,19 @@ suite('Basic', function() {
     assertFalse(!!routes.SEARCH_ENGINES);
   });
 
+  test('fonts route default', function() {
+    assertTrue(!!routes.FONTS);
+    assertEquals('/fonts', routes.FONTS.path);
+    assertEquals(routes.APPEARANCE, routes.FONTS.parent);
+    assertEquals('appearance', routes.FONTS.section);
+    assertEquals('settings:palette', routes.FONTS.getIcon());
+    assertTrue(routes.APPEARANCE.contains(routes.FONTS));
+    assertFalse(routes.ACCESSIBILITY.contains(routes.FONTS));
+    assertEquals(routes.FONTS, Router.getInstance().getRouteForPath('/fonts'));
+    assertEquals(
+        null, Router.getInstance().getRouteForPath('/accessibility/font'));
+  });
+
   test('SettingsRefresh2026 routes', function() {
     loadTimeData.overrideValues({
       isGuest: false,
@@ -439,6 +452,18 @@ suite('Basic', function() {
     assertFalse(routes.BASIC.contains(routes.APPEARANCE));
     assertFalse(routes.BASIC.contains(routes.PRIVACY));
     assertFalse(routes.BASIC.contains(routes.GENERAL));
+
+    assertTrue(!!routes.FONTS);
+    assertEquals('/accessibility/font', routes.FONTS.path);
+    assertEquals(routes.ACCESSIBILITY, routes.FONTS.parent);
+    assertEquals('a11y', routes.FONTS.section);
+    assertEquals('settings:accessibility', routes.FONTS.getIcon());
+    assertTrue(routes.ACCESSIBILITY.contains(routes.FONTS));
+    assertFalse(routes.APPEARANCE.contains(routes.FONTS));
+    assertEquals(
+        routes.FONTS,
+        Router.getInstance().getRouteForPath('/accessibility/font'));
+    assertEquals(null, Router.getInstance().getRouteForPath('/fonts'));
 
     assertTrue(!!routes.RESET_DIALOG);
     assertEquals('/resetProfileSettings', routes.RESET_DIALOG.path);

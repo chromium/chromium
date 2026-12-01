@@ -14,9 +14,11 @@ export function getHtml(this: SettingsAppearancePageIndexElement) {
       route-path="${this.routes_.APPEARANCE.path}">
   </settings-appearance-page>
 
-  <settings-appearance-fonts-page slot="view" id="fonts"
-      data-parent-view-id="parent" route-path="${this.routes_.FONTS.path}">
-  </settings-appearance-fonts-page>
+  ${!this.settingsRefresh2026Enabled_ ? html`
+    <settings-appearance-fonts-page slot="view" id="fonts"
+        data-parent-view-id="parent" route-path="${this.routes_.FONTS.path}">
+    </settings-appearance-fonts-page>
+  ` : ''}
 </cr-view-manager>
 <!--_html_template_end_-->`;
 }
