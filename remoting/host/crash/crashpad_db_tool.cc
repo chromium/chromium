@@ -38,13 +38,18 @@ void RemotingCrashpadDatabaseTool::LogError(std::string_view message) const {
 }
 
 int RemotingCrashpadDatabaseTool::DatabaseToolMain() {
-  if (!database_.InitializeCrashpadDatabase()) {
-    std::cout << "Unable to load crashpad database at "
-              << GetCrashpadDatabasePath() << '\n';
+  const base::FilePath db_path = GetCrashpadDatabasePathWithoutCreating();
+  if (db_path.empty()) {
+    std::cout << "Unable to load crashpad database at <none>\n";
+    return EXIT_FAILURE;
+  }
+  if (!database_.InitializeCrashpadDatabaseWithoutCreating(db_path)) {
+    std::cout << "Unable to load crashpad database at " << db_path << '\n';
     return EXIT_FAILURE;
   }
 
   database_.LogCompletedCrashpadReports();
+  database_.LogPendingCrashpadReports();
   return EXIT_SUCCESS;
 }
 
