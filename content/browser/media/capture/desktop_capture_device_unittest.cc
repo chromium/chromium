@@ -44,13 +44,18 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "services/device/public/mojom/wake_lock.mojom.h"
+#include "skia/ext/skia_utils_base.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkColorSpace.h"
+#include "third_party/skia/include/core/SkData.h"
+#include "third_party/skia/include/encode/SkICC.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capture_options.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_frame.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_geometry.h"
 #include "third_party/webrtc/modules/desktop_capture/frame_texture.h"
 #include "ui/base/ozone_buildflags.h"
+#include "ui/gfx/color_space.h"
 
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
@@ -207,6 +212,10 @@ class FakeScreenCapturer : public webrtc::DesktopCapturer {
     pixel_format_ = pixel_format;
   }
 
+  void set_icc_profile(std::vector<uint8_t> icc_profile) {
+    icc_profile_ = std::move(icc_profile);
+  }
+
   // DesktopCapturer interface.
   void Start(Callback* callback) override { callback_ = callback; }
 
@@ -224,6 +233,9 @@ class FakeScreenCapturer : public webrtc::DesktopCapturer {
     std::unique_ptr<webrtc::DesktopFrame> frame =
         CreateBasicFrame(size, pixel_format_);
     frame->set_device_scale_factor(2.0f);
+    if (!icc_profile_.empty()) {
+      frame->set_icc_profile(icc_profile_);
+    }
     if (generate_non_updated_frames_ &&
         captured_frames_ % no_update_period_ == 0) {
       // Indicates that no region of the screen has been updated since the last
@@ -271,6 +283,7 @@ class FakeScreenCapturer : public webrtc::DesktopCapturer {
   bool generate_non_updated_frames_ = false;
   int no_update_period_ = std::numeric_limits<int>::max();
   webrtc::FourCC pixel_format_ = webrtc::FOURCC_ARGB;
+  std::vector<uint8_t> icc_profile_;
   base::WeakPtrFactory<FakeScreenCapturer> weak_factory_{this};
 };
 
@@ -485,6 +498,44 @@ class DesktopCaptureDeviceTest : public testing::TestWithParam<bool> {
               Invoke(this, &DesktopCaptureDeviceTest::CopyFrameScaledLegacy),
               InvokeWithoutArgs(done_event, &base::WaitableEvent::Signal)));
     }
+  }
+
+  void CaptureFirstFrame(std::unique_ptr<webrtc::DesktopCapturer> capturer,
+                         const gfx::Size& requested_size,
+                         media::VideoCaptureFormat* format,
+                         gfx::ColorSpace* color_space) {
+    CreateScreenCaptureDevice(std::move(capturer));
+
+    base::WaitableEvent done_event(
+        base::WaitableEvent::ResetPolicy::AUTOMATIC,
+        base::WaitableEvent::InitialState::NOT_SIGNALED);
+
+    std::unique_ptr<media::MockVideoCaptureDeviceClient> client(
+        CreateMockVideoCaptureDeviceClient());
+    EXPECT_CALL(*client, OnError).Times(0);
+    EXPECT_CALL(*client, OnStarted);
+    if (GetParam()) {
+      EXPECT_CALL(*client, DoOnIncomingCapturedBufferExt)
+          .WillOnce(DoAll(
+              SaveArg<1>(format), SaveArg<2>(color_space),
+              InvokeWithoutArgs(&done_event, &base::WaitableEvent::Signal)))
+          .WillRepeatedly([] {});
+    } else {
+      EXPECT_CALL(*client, OnIncomingCapturedData)
+          .WillOnce(DoAll(
+              SaveArg<1>(format), SaveArg<2>(color_space),
+              InvokeWithoutArgs(&done_event, &base::WaitableEvent::Signal)))
+          .WillRepeatedly([] {});
+    }
+
+    media::VideoCaptureParams capture_params;
+    capture_params.requested_format.frame_size = requested_size;
+    capture_params.requested_format.frame_rate = kFrameRate;
+    capture_params.requested_format.pixel_format = media::PIXEL_FORMAT_I420;
+
+    capture_device_->AllocateAndStart(capture_params, std::move(client));
+    EXPECT_TRUE(done_event.TimedWait(TestTimeouts::action_max_timeout()));
+    capture_device_->StopAndDeAllocate();
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -768,6 +819,124 @@ TEST_P(DesktopCaptureDeviceTest, CaptureAbgrFrameWithScaling) {
 
   EXPECT_TRUE(done_event.TimedWait(TestTimeouts::action_max_timeout()));
   capture_device_->StopAndDeAllocate();
+}
+
+// Verifies that frames without an ICC profile receive a valid color space with
+// sRGB/BT.709 primaries (Rec.709 in zero-copy mode, sRGB in legacy mode) when
+// delivered without scaling.
+TEST_P(DesktopCaptureDeviceTest, DefaultColorSpaceWithoutScaling) {
+  media::VideoCaptureFormat format;
+  gfx::ColorSpace color_space;
+  CaptureFirstFrame(std::make_unique<FakeScreenCapturer>(),
+                    gfx::Size(kTestFrameWidth1, kTestFrameHeight1), &format,
+                    &color_space);
+
+  if (GetParam()) {
+    EXPECT_EQ(format.pixel_format, media::PIXEL_FORMAT_I420);
+    EXPECT_EQ(color_space, gfx::ColorSpace::CreateREC709());
+  } else {
+    EXPECT_EQ(format.pixel_format, media::PIXEL_FORMAT_ARGB);
+    EXPECT_EQ(color_space, gfx::ColorSpace::CreateSRGB());
+  }
+}
+
+// Verifies that frames without an ICC profile receive a valid color space with
+// sRGB/BT.709 primaries when scaled and converted to I420.
+TEST_P(DesktopCaptureDeviceTest, DefaultColorSpaceWithScaling) {
+  media::VideoCaptureFormat format;
+  gfx::ColorSpace color_space;
+  CaptureFirstFrame(std::make_unique<FakeScreenCapturer>(),
+                    gfx::Size(kTestFrameWidth2, kTestFrameHeight2), &format,
+                    &color_space);
+
+  EXPECT_EQ(format.pixel_format, media::PIXEL_FORMAT_I420);
+  if (GetParam()) {
+    EXPECT_EQ(color_space, gfx::ColorSpace::CreateREC709());
+  } else {
+    EXPECT_EQ(color_space, gfx::ColorSpace::CreateSRGB().GetWithMatrixAndRange(
+                               gfx::ColorSpace::MatrixID::SMPTE170M,
+                               gfx::ColorSpace::RangeID::LIMITED));
+  }
+}
+
+// Verifies that a malformed non-empty ICC profile falls back to sRGB primaries
+// and transfer function rather than an invalid color space.
+TEST_P(DesktopCaptureDeviceTest, MalformedIccProfileFallsBackToSrgb) {
+  auto capturer = std::make_unique<FakeScreenCapturer>();
+  capturer->set_icc_profile({0x01, 0x02, 0x03});
+
+  media::VideoCaptureFormat format;
+  gfx::ColorSpace color_space;
+  CaptureFirstFrame(std::move(capturer),
+                    gfx::Size(kTestFrameWidth1, kTestFrameHeight1), &format,
+                    &color_space);
+
+  if (GetParam()) {
+    EXPECT_EQ(format.pixel_format, media::PIXEL_FORMAT_I420);
+    EXPECT_EQ(color_space, gfx::ColorSpace::CreateSRGB().GetWithMatrixAndRange(
+                               gfx::ColorSpace::MatrixID::BT709,
+                               gfx::ColorSpace::RangeID::LIMITED));
+  } else {
+    EXPECT_EQ(format.pixel_format, media::PIXEL_FORMAT_ARGB);
+    EXPECT_EQ(color_space, gfx::ColorSpace::CreateSRGB());
+  }
+}
+
+// Verifies that frames with an ICC profile preserve the profile's primaries and
+// transfer function when delivered without scaling.
+TEST_P(DesktopCaptureDeviceTest, IccProfileColorSpaceWithoutScaling) {
+  sk_sp<SkData> p3_icc =
+      SkWriteICCProfile(SkNamedTransferFn::kSRGB, SkNamedGamut::kDisplayP3);
+  ASSERT_TRUE(p3_icc);
+  const auto icc_span = skia::as_byte_span(*p3_icc);
+
+  auto capturer = std::make_unique<FakeScreenCapturer>();
+  capturer->set_icc_profile(
+      std::vector<uint8_t>(icc_span.begin(), icc_span.end()));
+
+  media::VideoCaptureFormat format;
+  gfx::ColorSpace color_space;
+  CaptureFirstFrame(std::move(capturer),
+                    gfx::Size(kTestFrameWidth1, kTestFrameHeight1), &format,
+                    &color_space);
+
+  if (GetParam()) {
+    EXPECT_EQ(format.pixel_format, media::PIXEL_FORMAT_I420);
+    EXPECT_EQ(color_space,
+              gfx::ColorSpace::CreateDisplayP3D65().GetWithMatrixAndRange(
+                  gfx::ColorSpace::MatrixID::BT709,
+                  gfx::ColorSpace::RangeID::LIMITED));
+  } else {
+    EXPECT_EQ(format.pixel_format, media::PIXEL_FORMAT_ARGB);
+    EXPECT_EQ(color_space, gfx::ColorSpace::CreateDisplayP3D65());
+  }
+}
+
+// Verifies that frames with an ICC profile preserve the profile's primaries and
+// transfer function alongside the YUV matrix used during I420 conversion.
+TEST_P(DesktopCaptureDeviceTest, IccProfileColorSpaceWithScaling) {
+  sk_sp<SkData> p3_icc =
+      SkWriteICCProfile(SkNamedTransferFn::kSRGB, SkNamedGamut::kDisplayP3);
+  ASSERT_TRUE(p3_icc);
+  const auto icc_span = skia::as_byte_span(*p3_icc);
+
+  auto capturer = std::make_unique<FakeScreenCapturer>();
+  capturer->set_icc_profile(
+      std::vector<uint8_t>(icc_span.begin(), icc_span.end()));
+
+  media::VideoCaptureFormat format;
+  gfx::ColorSpace color_space;
+  CaptureFirstFrame(std::move(capturer),
+                    gfx::Size(kTestFrameWidth2, kTestFrameHeight2), &format,
+                    &color_space);
+
+  EXPECT_EQ(format.pixel_format, media::PIXEL_FORMAT_I420);
+  const gfx::ColorSpace expected_color_space =
+      gfx::ColorSpace::CreateDisplayP3D65().GetWithMatrixAndRange(
+          GetParam() ? gfx::ColorSpace::MatrixID::BT709
+                     : gfx::ColorSpace::MatrixID::SMPTE170M,
+          gfx::ColorSpace::RangeID::LIMITED);
+  EXPECT_EQ(color_space, expected_color_space);
 }
 
 // This test verifies that calling RequestRefreshFrame() on the screen capturer
@@ -1464,7 +1633,12 @@ TEST_F(DesktopCaptureDeviceTextureTest,
       std::make_unique<NiceMock<media::MockVideoCaptureDeviceClient>>();
   EXPECT_CALL(*client, OnStarted);
   EXPECT_CALL(*client, OnIncomingCapturedImage)
-      .WillOnce([&] { quit_image_loop.Run(); })
+      .WillOnce(
+          WithArg<0>([&](scoped_refptr<gpu::ClientSharedImage> shared_image) {
+            EXPECT_EQ(shared_image->color_space(),
+                      gfx::ColorSpace::CreateSRGB());
+            quit_image_loop.Run();
+          }))
       .WillRepeatedly([] {});
   EXPECT_CALL(
       *client,

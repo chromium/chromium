@@ -232,6 +232,16 @@ bool IsFrameUnpackedOrInverted(webrtc::DesktopFrame* frame) {
          frame->size().width() * webrtc::DesktopFrame::kBytesPerPixel;
 }
 
+gfx::ColorSpace GetFrameRgbColorSpace(const webrtc::DesktopFrame& frame) {
+  if (!frame.icc_profile().empty()) {
+    if (auto color_profile =
+            skia::ColorProfile::Make(base::as_byte_span(frame.icc_profile()))) {
+      return gfx::ColorSpace(color_profile->GetDisplaySkColorSpace().get());
+    }
+  }
+  return gfx::ColorSpace::CreateSRGB();
+}
+
 // Creates a GpuMemoryBufferHandle from the platform-specific texture handle
 // of a captured frame. Returns std::nullopt on failure.
 std::optional<gfx::GpuMemoryBufferHandle> CreateGmbHandleFromTexture(
@@ -878,15 +888,9 @@ void DesktopCaptureDevice::Core::OnCaptureResultZeroCopy(
   // Set color space correctly.
   gfx::ColorSpace frame_color_space;
   if (!frame->icc_profile().empty()) {
-    if (auto color_profile =
-            skia::ColorProfile::Make(base::as_byte_span(frame->icc_profile()))) {
-      frame_color_space =
-          gfx::ColorSpace(color_profile->GetSkColorSpace().get());
-    }
-    // Conversion ARGB->I420 will switch the color space.
-    frame_color_space = frame_color_space.GetWithMatrixAndRange(
-        gfx::ColorSpace::MatrixID::SMPTE170M,
-        gfx::ColorSpace::RangeID::LIMITED);
+    // ConvertAndScale() converts untagged RGB to BT.709 limited-range I420.
+    frame_color_space = GetFrameRgbColorSpace(*frame).GetWithMatrixAndRange(
+        gfx::ColorSpace::MatrixID::BT709, gfx::ColorSpace::RangeID::LIMITED);
   } else {
     frame_color_space = dest_frame->ColorSpace();
   }
@@ -1125,20 +1129,14 @@ void DesktopCaptureDevice::Core::OnCaptureResultLegacy(
       base::CheckMul(returned_frame->stride(), returned_frame->size().height())
           .ValueOrDie<size_t>()));
 
-  gfx::ColorSpace frame_color_space;
-  if (!frame->icc_profile().empty()) {
-    if (auto color_profile =
-            skia::ColorProfile::Make(base::as_byte_span(frame->icc_profile()))) {
-      frame_color_space =
-          gfx::ColorSpace(color_profile->GetSkColorSpace().get());
-    }
-    if (frame->pixel_format() != output_format &&
-        output_format == webrtc::FOURCC_I420) {
-      // Conversion ARGB->I420 will switch the color space.
-      frame_color_space = frame_color_space.GetWithMatrixAndRange(
-          gfx::ColorSpace::MatrixID::SMPTE170M,
-          gfx::ColorSpace::RangeID::LIMITED);
-    }
+  gfx::ColorSpace frame_color_space = GetFrameRgbColorSpace(*frame);
+  if (frame->pixel_format() != output_format &&
+      output_format == webrtc::FOURCC_I420) {
+    // Conversion ARGB->I420 via libyuv uses BT.601 limited-range coefficients
+    // while preserving the RGB primaries and transfer function.
+    frame_color_space = frame_color_space.GetWithMatrixAndRange(
+        gfx::ColorSpace::MatrixID::SMPTE170M,
+        gfx::ColorSpace::RangeID::LIMITED);
   }
 
   base::TimeTicks now = NowTicks();
@@ -1226,7 +1224,7 @@ DesktopCaptureDevice::Core::DeliverTextureToClient(
       gpu::SHARED_IMAGE_USAGE_RASTER_READ |
       gpu::SHARED_IMAGE_USAGE_VIDEO_ENCODE_ACCELERATOR;
   auto shared_image = sii_->CreateSharedImage(
-      {*si_format, texture_size, gfx::ColorSpace(),
+      {*si_format, texture_size, GetFrameRgbColorSpace(*frame),
        gpu::SharedImageUsageSet(kSharedImageUsage), "DesktopCaptureDevice"},
       std::move(*gmb_handle));
   if (!shared_image) {

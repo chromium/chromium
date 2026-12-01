@@ -548,4 +548,58 @@ TEST_F(VideoCaptureDeviceClientTest, CheckRotationsAndCrops) {
   Cleanup();
 }
 
+// Verifies that RGB frames converted to I420 via libyuv preserve sRGB
+// primaries/transfer (rather than Rec601/SMPTE170M primaries) when no input
+// color space is specified, and preserve an explicit RGB color space when one
+// is provided.
+TEST_F(VideoCaptureDeviceClientTest, RgbToI420PreservesRgbPrimaries) {
+  InitWithSharedMemoryBufferPool();
+  ScratchpadBuffer data = {};
+  const VideoCaptureFormat kArgbFormat(gfx::Size(10, 10), 30.0f,
+                                       PIXEL_FORMAT_ARGB);
+
+  const gfx::ColorSpace kExpectedSrgbI601 =
+      gfx::ColorSpace::CreateSRGB().GetWithMatrixAndRange(
+          gfx::ColorSpace::MatrixID::SMPTE170M,
+          gfx::ColorSpace::RangeID::LIMITED);
+  EXPECT_CALL(*receiver_, OnLog(_)).Times(1);
+  EXPECT_CALL(*receiver_, MockOnFrameReadyInBuffer(Field(
+                              &ReadyFrameInBuffer::frame_info,
+                              Pointee(Field(&mojom::VideoFrameInfo::color_space,
+                                            Eq(kExpectedSrgbI601))))));
+  device_client_->VideoCaptureDevice::Client::OnIncomingCapturedData(
+      data, kArgbFormat, gfx::ColorSpace(), 0 /* clockwise_rotation */,
+      false /* flip_y */, base::TimeTicks(), base::TimeDelta(),
+      /*capture_begin_timestamp=*/std::nullopt, /*metadata=*/std::nullopt);
+  Mock::VerifyAndClearExpectations(receiver_);
+
+  const gfx::ColorSpace kDisplayP3 = gfx::ColorSpace::CreateDisplayP3D65();
+  const gfx::ColorSpace kExpectedP3I601 = kDisplayP3.GetWithMatrixAndRange(
+      gfx::ColorSpace::MatrixID::SMPTE170M, gfx::ColorSpace::RangeID::LIMITED);
+  EXPECT_CALL(*receiver_, MockOnFrameReadyInBuffer(Field(
+                              &ReadyFrameInBuffer::frame_info,
+                              Pointee(Field(&mojom::VideoFrameInfo::color_space,
+                                            Eq(kExpectedP3I601))))));
+  device_client_->VideoCaptureDevice::Client::OnIncomingCapturedData(
+      data, kArgbFormat, kDisplayP3, 0 /* clockwise_rotation */,
+      false /* flip_y */, base::TimeTicks(), base::TimeDelta(),
+      /*capture_begin_timestamp=*/std::nullopt, /*metadata=*/std::nullopt);
+  Mock::VerifyAndClearExpectations(receiver_);
+
+  const VideoCaptureFormat kBgraFormat(gfx::Size(10, 10), 30.0f,
+                                       PIXEL_FORMAT_BGRA);
+  EXPECT_CALL(*receiver_, OnLog(_)).Times(1);
+  EXPECT_CALL(*receiver_, MockOnFrameReadyInBuffer(Field(
+                              &ReadyFrameInBuffer::frame_info,
+                              Pointee(Field(&mojom::VideoFrameInfo::color_space,
+                                            Eq(kExpectedSrgbI601))))));
+  device_client_->VideoCaptureDevice::Client::OnIncomingCapturedData(
+      data, kBgraFormat, gfx::ColorSpace(), 0 /* clockwise_rotation */,
+      false /* flip_y */, base::TimeTicks(), base::TimeDelta(),
+      /*capture_begin_timestamp=*/std::nullopt, /*metadata=*/std::nullopt);
+  Mock::VerifyAndClearExpectations(receiver_);
+
+  Cleanup();
+}
+
 }  // namespace media

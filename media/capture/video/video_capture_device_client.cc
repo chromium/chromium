@@ -113,30 +113,25 @@ gfx::ColorSpace OverrideColorSpaceForLibYuvConversion(
     case media::PIXEL_FORMAT_RGB24:
     case media::PIXEL_FORMAT_ABGR:
     case media::PIXEL_FORMAT_XBGR:
-      // Check if we can merge data 's primary and transfer function into the
-      // returned color space.
-      if (color_space.IsValid()) {
-        // The raw data is rgb so we expect its color space to only hold gamma
-        // correction.
-        DCHECK(color_space == color_space.GetAsFullRangeRGB());
+    case media::PIXEL_FORMAT_BGRA: {
+      // When the input RGB color space is unspecified, assume sRGB so that
+      // sRGB primaries and transfer function are preserved (unlike
+      // CreateREC601(), which uses SMPTE170M primaries).
+      const gfx::ColorSpace rgb_color_space =
+          color_space.IsValid() ? color_space : gfx::ColorSpace::CreateSRGB();
+      // The raw data is rgb so we expect its color space to only hold gamma
+      // correction.
+      DCHECK(rgb_color_space == rgb_color_space.GetAsFullRangeRGB());
 
-        // This captured ARGB data is going to be converted to yuv using libyuv
-        // ConvertToI420 which internally uses Rec601 coefficients. So build a
-        // combined colorspace that contains both the above gamma correction
-        // and the yuv conversion information.
-        // TODO(julien.isorce): instead pass color space information to libyuv
-        // once the support is added, see http://crbug.com/libyuv/835.
-        overriden_color_space = color_space.GetWithMatrixAndRange(
-            gfx::ColorSpace::MatrixID::SMPTE170M,
-            gfx::ColorSpace::RangeID::LIMITED);
-      } else {
-        // Color space is not specified but it is probably safe to assume it is
-        // sRGB though, and so it would be valid to assume that libyuv's
-        // ConvertToI420() is going to produce results in Rec601, or very close
-        // to it.
-        overriden_color_space = gfx::ColorSpace::CreateREC601();
-      }
+      // This captured RGB data is going to be converted to I420 using libyuv
+      // ConvertToI420 which internally uses Rec601 limited-range coefficients.
+      // Build a combined color space that preserves the RGB primaries and
+      // transfer function alongside the YUV matrix and range.
+      overriden_color_space = rgb_color_space.GetWithMatrixAndRange(
+          gfx::ColorSpace::MatrixID::SMPTE170M,
+          gfx::ColorSpace::RangeID::LIMITED);
       break;
+    }
     default:
       break;
   }
