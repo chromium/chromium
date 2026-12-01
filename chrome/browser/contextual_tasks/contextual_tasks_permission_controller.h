@@ -115,6 +115,13 @@ class ContextualTasksPermissionController
   virtual void OnChipCollapseAnimationEnded(
       toolbar_ui_api::mojom::LhsChipIdentifier chip_identifier);
 
+  // Synchronously completes any in-progress chip collapse animations. Called
+  // when a new toolbar WebUI observer binds while no observers were listening,
+  // because a freshly rendered `<permission-chip>` starts collapsed and will
+  // never fire `OnChipCollapseAnimationEnded()` for a collapse that already
+  // began in C++.
+  virtual void CompletePendingCollapseAnimations();
+
 #if !BUILDFLAG(IS_ANDROID)
   ContextualTasksLocationBar* GetLocationBarForTesting() {
     return location_bar_.get();

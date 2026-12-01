@@ -282,9 +282,13 @@ class FakeContextualTasksPermissionController
       toolbar_ui_api::mojom::LhsChipIdentifier identifier) override {}
   void OnChipCollapseAnimationEnded(
       toolbar_ui_api::mojom::LhsChipIdentifier identifier) override {}
+  void CompletePendingCollapseAnimations() override {
+    ++complete_pending_collapse_animations_count;
+  }
 
   // Arguments of the last `OnChipClicked()` call.
   int chip_clicked_count = 0;
+  int complete_pending_collapse_animations_count = 0;
   toolbar_ui_api::mojom::LhsChipIdentifier last_clicked_identifier =
       toolbar_ui_api::mojom::LhsChipIdentifier::kLocationIcon;
   bool last_clicked_is_mouse_interaction = false;
@@ -2166,7 +2170,36 @@ TEST_F(ContextualTasksUiTest, ContextualTasksToolbarUIServiceBindTest) {
     auto result = future.Take();
     ASSERT_TRUE(result.has_value());
     EXPECT_TRUE(result.value()->state);
-    EXPECT_TRUE(result.value()->update_stream.is_valid());
+    ASSERT_TRUE(result.value()->update_stream.is_valid());
+    EXPECT_EQ(fake_controller.complete_pending_collapse_animations_count, 1);
+
+    // Keep the first observer pipe alive while a second client queries initial
+    // state: pending collapse animations must not be force-completed while an
+    // active observer is still connected.
+    mojo::ScopedMessagePipeHandle live_observer_pipe =
+        result.value()->update_stream.PassPipe();
+    base::test::TestFuture<
+        base::expected<contextual_tasks_toolbar::mojom::InitialStatePtr,
+                       mojo_base::mojom::ErrorPtr>>
+        second_future;
+    remote->GetInitialState(second_future.GetCallback());
+    auto second_result = second_future.Take();
+    ASSERT_TRUE(second_result.has_value());
+    EXPECT_EQ(fake_controller.complete_pending_collapse_animations_count, 1);
+  }
+
+  // Once all previous observers disconnect (e.g. across a WebUI rebind), the
+  // next `GetInitialState()` settles any stranded mid-collapse animations.
+  task_environment()->RunUntilIdle();
+  {
+    base::test::TestFuture<
+        base::expected<contextual_tasks_toolbar::mojom::InitialStatePtr,
+                       mojo_base::mojom::ErrorPtr>>
+        rebind_future;
+    remote->GetInitialState(rebind_future.GetCallback());
+    auto rebind_result = rebind_future.Take();
+    ASSERT_TRUE(rebind_result.has_value());
+    EXPECT_EQ(fake_controller.complete_pending_collapse_animations_count, 2);
   }
 
   remote->OnChipClicked(

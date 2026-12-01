@@ -1262,4 +1262,80 @@ TEST_F(ContextualTasksPermissionControllerTest,
   histogram_tester.ExpectTotalCount("ContextualTasks.PermissionChip.Click", 1);
 }
 
+TEST_F(ContextualTasksPermissionControllerTest,
+       CompletePendingCollapseAnimationsSettlesCollapsingChipsOnly) {
+  const GURL url("https://example.com");
+  ContextualTasksLocationBar* location_bar =
+      controller()->GetLocationBarForTesting();
+  ASSERT_TRUE(location_bar);
+  WebUIPermissionDashboard* dashboard = location_bar->permission_dashboard();
+  WebUIPermissionChip* request_chip = dashboard->request_chip();
+  WebUIPermissionChip* indicator_chip = dashboard->indicator_chip();
+  PermissionDashboardController* dashboard_controller =
+      location_bar->GetPermissionDashboardController();
+
+  NavigateAndCommit(url);
+  content_settings::PageSpecificContentSettings::CreateForWebContents(
+      web_contents(),
+      std::make_unique<PageSpecificContentSettingsDelegate>(web_contents()));
+  content_settings::PageSpecificContentSettings* pscs =
+      content_settings::PageSpecificContentSettings::GetForFrame(
+          web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(pscs);
+  pscs->OnMediaStreamPermissionSet(
+      url, {content_settings::PageSpecificContentSettings::kMicrophoneAccessed,
+            content_settings::PageSpecificContentSettings::kMicrophoneBlocked});
+
+  // While the indicator chip is animating expand (`!should_collapse`), binding
+  // a new toolbar observer must leave the expand animation intact so the fresh
+  // WebUI chip still plays its expand transition (and `is_verbose()` remains
+  // false until `OnChipExpandAnimationEnded()` fires).
+  ASSERT_TRUE(indicator_chip->GetVisible());
+  ASSERT_TRUE(indicator_chip->IsAnimating());
+  ASSERT_FALSE(indicator_chip->IsFullyCollapsed());
+  controller()->CompletePendingCollapseAnimations();
+  EXPECT_TRUE(indicator_chip->IsAnimating());
+  EXPECT_FALSE(indicator_chip->IsFullyCollapsed());
+  EXPECT_FALSE(dashboard_controller->is_verbose());
+
+  // Finish the expand and start the collapse animation, then simulate a WebUI
+  // bind mid-collapse: `CompletePendingCollapseAnimations()` must settle the
+  // collapse, clear `is_verbose()`, and mark the verbose indicator displayed.
+  controller()->OnChipExpandAnimationEnded(
+      toolbar_ui_api::mojom::LhsChipIdentifier::kPermissionIndicator);
+  EXPECT_TRUE(dashboard_controller->is_verbose());
+  dashboard_controller->get_collapse_timer_for_testing().FireNow();
+  ASSERT_TRUE(indicator_chip->IsAnimating());
+  EXPECT_TRUE(dashboard_controller->is_verbose());
+
+  controller()->CompletePendingCollapseAnimations();
+  EXPECT_FALSE(indicator_chip->IsAnimating());
+  EXPECT_TRUE(indicator_chip->IsFullyCollapsed());
+  EXPECT_FALSE(dashboard_controller->is_verbose());
+
+  // Re-triggering the same blocked-mic indicator after hiding must stay
+  // collapsed rather than re-expanding, confirming `OnCollapseAnimationEnded()`
+  // marked the verbose indicator as already displayed for this origin.
+  pscs->OnMediaStreamPermissionSet(url, {});
+  pscs->OnMediaStreamPermissionSet(
+      url, {content_settings::PageSpecificContentSettings::kMicrophoneAccessed,
+            content_settings::PageSpecificContentSettings::kMicrophoneBlocked});
+  EXPECT_TRUE(indicator_chip->GetVisible());
+  EXPECT_FALSE(indicator_chip->IsAnimating());
+  EXPECT_TRUE(indicator_chip->IsFullyCollapsed());
+  EXPECT_FALSE(dashboard_controller->is_verbose());
+
+  // A request chip mid-collapse is likewise settled synchronously.
+  request_chip->SetVisible(true);
+  request_chip->AnimateExpand(base::Milliseconds(350));
+  controller()->OnChipExpandAnimationEnded(
+      toolbar_ui_api::mojom::LhsChipIdentifier::kPermissionRequest);
+  request_chip->AnimateCollapse(base::Milliseconds(250));
+  ASSERT_TRUE(request_chip->IsAnimating());
+
+  controller()->CompletePendingCollapseAnimations();
+  EXPECT_FALSE(request_chip->IsAnimating());
+  EXPECT_TRUE(request_chip->IsFullyCollapsed());
+}
+
 }  // namespace contextual_tasks
