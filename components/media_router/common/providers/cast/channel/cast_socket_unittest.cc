@@ -73,11 +73,12 @@ using ::openscreen::cast::proto::CastMessage;
 namespace cast_channel {
 namespace {
 const char kAuthNamespace[] = "urn:x-cast:com.google.cast.tp.deviceauth";
+constexpr char kTestNonce[] = "test-nonce";
 
 // Returns an auth challenge message inline.
 CastMessage CreateAuthChallenge() {
   CastMessage output;
-  CreateAuthChallengeMessage(&output, AuthContext::Create());
+  CreateAuthChallengeMessage(&output, AuthContext::CreateForTest(kTestNonce));
   return output;
 }
 
@@ -166,7 +167,7 @@ class TestCastSocketBase : public CastSocketImpl {
                            network_context),
                        open_params,
                        logger,
-                       AuthContext::Create()),
+                       AuthContext::CreateForTest(kTestNonce)),
         verify_challenge_result_(true),
         verify_challenge_disallow_(false),
         mock_timer_(new base::MockOneShotTimer()) {
