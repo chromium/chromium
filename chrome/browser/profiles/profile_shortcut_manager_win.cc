@@ -957,7 +957,9 @@ void ProfileShortcutManagerWin::GetShortcutProperties(
       profile_manager_->GetProfileAttributesStorage();
   ProfileAttributesEntry* entry =
       storage.GetProfileAttributesWithPath(profile_path);
-  CHECK(entry, base::NotFatalUntil::M162);
+  // TODO(crbug.com/587146121): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(entry);
 
   // The shortcut shouldn't include the profile name if there is only 1 profile.
   std::u16string shortcut_profile_name;
