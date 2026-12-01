@@ -15,9 +15,12 @@
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/metrics/histogram_functions.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/timer/elapsed_timer.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -195,6 +198,8 @@ AppMenuSearchController::~AppMenuSearchController() = default;
 void AppMenuSearchController::InitializeSearchIndex() {
   CHECK(!fuzzy_finder_);
 
+  const base::ElapsedTimer timer;
+
   FlattenHierarchyRecursive(menu_root_, AppMenuSearchItem::Type::kAction,
                             /*context=*/u"");
 
@@ -206,6 +211,12 @@ void AppMenuSearchController::InitializeSearchIndex() {
 
   fuzzy_finder_ =
       std::make_unique<FuzzyFinder>(std::move(raw_items), GetScoringParams());
+
+  base::UmaHistogramMicrosecondsTimes(
+      "WrenchMenu.Search.IndexInitializationTime", timer.Elapsed());
+  base::UmaHistogramCounts10000(
+      "WrenchMenu.Search.CorpusSize",
+      base::saturated_cast<int>(search_items_.size()));
 }
 
 std::unique_ptr<actions::ActionItem> AppMenuSearchController::Search(
@@ -218,8 +229,11 @@ std::unique_ptr<actions::ActionItem> AppMenuSearchController::Search(
     return nullptr;
   }
 
+  const base::ElapsedTimer timer;
   const std::vector<FuzzySearchResult> matches =
       fuzzy_finder_->FuzzyFind(trimmed_query, kMaxGlobalCandidates);
+  base::UmaHistogramMicrosecondsTimes("WrenchMenu.Search.QueryLatency",
+                                      timer.Elapsed());
 
   return BuildSearchResultsTree(ProcessSearchResults(matches), trimmed_query);
 }
