@@ -86,7 +86,7 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.prefs.LocalStatePrefs;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
@@ -169,6 +169,7 @@ public class ToolbarPhoneTest {
     @Before
     public void setUp() {
         mPage = mActivityTestRule.startOnBlankPage();
+        Profile profile = mActivityTestRule.getProfile(false);
         TemplateUrlService originalService =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
@@ -178,8 +179,7 @@ public class ToolbarPhoneTest {
                                             new StatusIconResource(
                                                     R.drawable.ic_search_spark_24dp,
                                                     Resources.ID_NULL));
-                            return TemplateUrlServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                            return TemplateUrlServiceFactory.getForProfile(profile);
                         });
         mTemplateUrlService = spy(originalService);
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);

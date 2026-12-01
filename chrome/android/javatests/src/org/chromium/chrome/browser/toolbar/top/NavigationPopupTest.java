@@ -45,7 +45,6 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.history.HistoryManagerUtils;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -324,12 +323,7 @@ public class NavigationPopupTest {
         displayMetrics.widthPixels = savedScreenWidth;
     }
 
-    private NavigationPopup createAndShowPopup(
-            NavigationController controller, boolean isOffTheRecord) {
-        Profile profile =
-                isOffTheRecord
-                        ? ProfileManager.getLastUsedRegularProfile().getPrimaryOtrProfile(true)
-                        : ProfileManager.getLastUsedRegularProfile();
+    private NavigationPopup createAndShowPopup(NavigationController controller, Profile profile) {
         NavigationPopup popup =
                 new NavigationPopup(
                         profile,
@@ -349,14 +343,15 @@ public class NavigationPopupTest {
 
     private ListPopupWindow showPopup(NavigationController controller, boolean isOffTheRecord)
             throws ExecutionException {
+        Profile profile = mActivityTestRule.getProfile(isOffTheRecord);
         return ThreadUtils.runOnUiThreadBlocking(
-                () -> createAndShowPopup(controller, isOffTheRecord).getPopupForTesting());
+                () -> createAndShowPopup(controller, profile).getPopupForTesting());
     }
 
     private NavigationPopup showListMenuPopup(
             NavigationController controller, boolean isOffTheRecord) throws ExecutionException {
-        return ThreadUtils.runOnUiThreadBlocking(
-                () -> createAndShowPopup(controller, isOffTheRecord));
+        Profile profile = mActivityTestRule.getProfile(isOffTheRecord);
+        return ThreadUtils.runOnUiThreadBlocking(() -> createAndShowPopup(controller, profile));
     }
 
     @Test
