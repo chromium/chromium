@@ -11,8 +11,10 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/dom/quota_exceeded_error.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/modules/indexeddb/idb_key.h"
 #include "third_party/blink/renderer/modules/indexeddb/idb_request.h"
 #include "third_party/blink/renderer/modules/indexeddb/idb_request_loader.h"
@@ -33,7 +35,12 @@ class IDBDatabaseGetAllResultSinkImpl
       mojom::blink::IDBGetAllResultType get_all_result_type)
       : owner_(owner), get_all_result_type_(get_all_result_type) {
     if (receiver.is_valid()) {
-      receiver_.Bind(std::move(receiver));
+      // Like the other IndexedDB endpoints, dispatch on the context's database
+      // task runner so that results are not delivered while the context is
+      // paused or frozen.
+      receiver_.Bind(std::move(receiver),
+                     owner_->request_->GetExecutionContext()->GetTaskRunner(
+                         TaskType::kDatabaseAccess));
     }
   }
 

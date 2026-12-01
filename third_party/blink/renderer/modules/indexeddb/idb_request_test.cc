@@ -57,6 +57,7 @@
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/null_execution_context.h"
 #include "third_party/blink/renderer/modules/indexeddb/idb_database.h"
 #include "third_party/blink/renderer/modules/indexeddb/idb_factory.h"
@@ -948,6 +949,60 @@ TEST_F(IDBRequestTest, GetAllRecordsWithInjectedKey) {
   ASSERT_NO_FATAL_FAILURE(
       TestGetAll(scope, mojom::blink::IDBGetAllResultType::Records,
                  std::move(get_all_results), std::move(expected_results)));
+}
+
+// Results streamed through the get all sink must not be delivered while the
+// execution context is paused, matching every other IndexedDB endpoint.
+TEST_F(IDBRequestTest, GetAllSinkResultsDeferredWhilePaused) {
+  V8TestingScope scope;
+  MockIDBDatabase database_backend;
+  MockIDBTransaction transaction_backend;
+  base::RunLoop commit_run_loop;
+  EXPECT_CALL(transaction_backend, Commit(0))
+      .WillOnce(base::test::RunClosure(commit_run_loop.QuitClosure()));
+  BuildTransaction(scope, database_backend, transaction_backend);
+  ASSERT_TRUE(!scope.GetExceptionState().HadException());
+  ASSERT_TRUE(transaction_);
+
+  IDBRequest* request =
+      IDBRequest::Create(scope.GetScriptState(), store_.Get(),
+                         transaction_.Get(), IDBRequest::AsyncTraceState());
+  bool success_fired = false;
+  request->addEventListener(event_type_names::kSuccess,
+                            MakeGarbageCollected<CallbackEventListener>(
+                                BindOnce([](bool* fired) { *fired = true; },
+                                         base::Unretained(&success_fired))));
+  scope.PerformMicrotaskCheckpoint();
+
+  Vector<Vector<mojom::blink::IDBRecordPtr>> get_all_results;
+  get_all_results.push_back(GenerateGetAllResults(
+      /*result_count=*/2, /*generate_primary_key=*/false,
+      /*generate_value=*/true, /*generate_index_key=*/false));
+  get_all_results.push_back(GenerateGetAllResults(
+      /*result_count=*/2, /*generate_primary_key=*/false,
+      /*generate_value=*/true, /*generate_index_key=*/false));
+  IDBRecordArray expected_results = ToIDBRecordArray(get_all_results);
+
+  mojo::AssociatedRemote<mojom::blink::IDBDatabaseGetAllResultSink>
+      get_all_sink_remote;
+  request->OnGetAll(
+      mojom::blink::IDBGetAllResultType::Values, std::move(get_all_results[0]),
+      get_all_sink_remote.BindNewEndpointAndPassDedicatedReceiver());
+
+  scope.GetPage().SetPaused(true);
+  get_all_sink_remote->ReceiveResults(std::move(get_all_results[1]),
+                                      /*done=*/true);
+  platform_->RunUntilIdle();
+  EXPECT_EQ(request->readyState(), V8IDBRequestReadyState::Enum::kPending);
+  EXPECT_FALSE(success_fired);
+
+  scope.GetPage().SetPaused(false);
+  commit_run_loop.Run();
+  EXPECT_EQ(request->readyState(), V8IDBRequestReadyState::Enum::kDone);
+  EXPECT_TRUE(success_fired);
+  ASSERT_NO_FATAL_FAILURE(ExpectEqualsGetAllResults(
+      request->ResultAsAny(), mojom::blink::IDBGetAllResultType::Values,
+      std::move(expected_results)));
 }
 
 TEST_F(IDBRequestTest, AbortGetAll) {
