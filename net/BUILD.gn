@@ -2975,11 +2975,14 @@ if (!is_cronet_build) {
       "cert/qwac_fuzztest.cc",
       "cert/x509_certificate_fuzztest.cc",
       "http/http_cookie_indices_fuzztest.cc",
+      "http/http_no_vary_search_data_fuzztest.cc",
       "http/http_security_headers_hsts_fuzzer.cc",
     ]
 
     fuzztests = [
       "CookieIndicesFuzzTest.FuzzParseFromHeader",
+      "HttpNoVarySearchDataFuzzTest.DeserializeFromPickleAndCompareUrls",
+      "HttpNoVarySearchDataFuzzTest.ParseHeaderAndCompareUrls",
       "HttpSecurityHeadersHstsFuzzer.TestParseHSTSHeader",
       "QwacFuzzTest.FuzzParseQcStatements",
       "QwacFuzzTest.FuzzParseQcTypeInfo",
@@ -2994,8 +2997,10 @@ if (!is_cronet_build) {
 
     deps = [
       ":net",
+      "//base",
       "//testing/gtest",
       "//third_party/fuzztest:fuzztest_gtest_main",
+      "//url",
     ]
   }
 }
