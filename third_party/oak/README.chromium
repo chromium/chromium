@@ -1,7 +1,7 @@
 Name: oak
 URL: https://github.com/project-oak/oak/
 Version: N/A
-Revision: 57b920b01692586a34f0e1319f270619b46a8e1b
+Revision: 43eceac07aa93de3845c628173b2fca102f6a233
 Update Mechanism: Autoroll
 License: Apache-2.0
 License File: src/LICENSE

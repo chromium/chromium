@@ -2380,7 +2380,7 @@ deps = {
     Var('chromium_git') + '/external/github.com/google/emoji-segmenter.git' + '@' + Var('emoji_segmenter_revision'),
 
   'src/third_party/oak/src':
-    Var('chromium_git') + '/external/github.com/project-oak/oak.git' + '@' + '57b920b01692586a34f0e1319f270619b46a8e1b',
+    Var('chromium_git') + '/external/github.com/project-oak/oak.git' + '@' + '43eceac07aa93de3845c628173b2fca102f6a233',
 
   'src/third_party/ots/src':
     Var('chromium_git') + '/external/github.com/khaledhosny/ots.git' + '@' + Var('ots_revision'),
