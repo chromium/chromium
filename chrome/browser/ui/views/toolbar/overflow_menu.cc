@@ -17,7 +17,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_button_status_indicator.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/grit/generated_resources.h"
@@ -197,15 +196,12 @@ OverflowMenu::GetDefaultResponsiveElements(BrowserWindowInterface* browser) {
                                      ? kAccountCircleIcon
                                      : kUserAccountAvatarRefreshOldIcon)),
                kToolbarAvatarButtonElementId, kToolbarAvatarBubbleElementId),
+           /*is_section_end=*/false),
+       ResponsiveElementInfo(
+           ElementIdInfo(kGlicButtonElementId,
+                         IDS_GLIC_BUTTON_ENTRYPOINT_ASK_GEMINI_LABEL, nullptr,
+                         kGlicButtonElementId),
            /*is_section_end=*/false)});
-
-  if (base::FeatureList::IsEnabled(features::kToolbarGlicButtonResizing)) {
-    elements.emplace_back(
-        ElementIdInfo(kGlicButtonElementId,
-                      IDS_GLIC_BUTTON_ENTRYPOINT_ASK_GEMINI_LABEL, nullptr,
-                      kGlicButtonElementId),
-        /*is_section_end=*/false);
-  }
 
   return elements;
 }

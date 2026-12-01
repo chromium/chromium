@@ -618,8 +618,6 @@ BASE_FEATURE(kNonGroupFocus, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE_PARAM(int, kNonGroupFocusIphMinTabs, &kNonGroupFocus, 3);
 
-BASE_FEATURE(kToolbarGlicButtonResizing, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // When enabled, UnloadController dispatches ClosePage() unload events across
 // pending tabs in parallel rather than serially waiting on each IPC.
 // TODO(crbug.com/586491737): Remove the serial path once

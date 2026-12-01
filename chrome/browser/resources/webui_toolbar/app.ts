@@ -205,8 +205,6 @@ export class ToolbarAppElement extends AppElementBase {
       !this.initialState_.getBoolean(
           ToolbarStateKey.INITIAL_WEBUI_SURFACE_SYNC_ENABLED) ||
       this.initialState_.hasKey(ToolbarStateKey.IS_NAVIGATION_LOADING);
-  private toolbarGlicButtonResizingEnabled_: boolean =
-      loadTimeData.getBoolean('toolbarGlicButtonResizingEnabled');
   protected readonly webUIToolbarFullyEnabled_: boolean =
       loadTimeData.getBoolean('webUIToolbarFullyEnabled');
   protected accessor toolbarState_: ToolbarState = {
@@ -1082,14 +1080,10 @@ export class ToolbarAppElement extends AppElementBase {
       this.shadowRoot.querySelector<ResponsiveControl&HTMLElement>('#avatar'),
       this.shadowRoot.querySelector<ResponsiveControl&HTMLElement>(
           '#split-tabs'),
-      this.toolbarGlicButtonResizingEnabled_ ?
-          this.shadowRoot.querySelector<ResponsiveControl&HTMLElement>(
-              '#glic-button') :
-          null,
-      this.toolbarGlicButtonResizingEnabled_ ?
-          this.shadowRoot.querySelector<ResponsiveControl&HTMLElement>(
-              '#glic-actor-task-icon') :
-          null,
+      this.shadowRoot.querySelector<ResponsiveControl&HTMLElement>(
+          '#glic-button'),
+      this.shadowRoot.querySelector<ResponsiveControl&HTMLElement>(
+          '#glic-actor-task-icon'),
       this.shadowRoot.querySelector<ResponsiveControl&HTMLElement>('#forward'),
       this.shadowRoot.querySelector<ResponsiveControl&HTMLElement>('#home'),
       this.shadowRoot.querySelector<ResponsiveControl&HTMLElement>(

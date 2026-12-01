@@ -70,7 +70,6 @@ class WebUIGlicControlInteractiveTest : public WebUIToolbarWebViewTestBase {
             {features::kInitialWebUI, features::kWebUIToolbar,
              ::features::kWebUIGlicButton, features::kGlic,
              features::kGlicHorizontalTabToolbarButton,
-             features::kToolbarGlicButtonResizing,
 #if BUILDFLAG(IS_CHROMEOS)
              chromeos::features::kFeatureManagementGlic,
 #endif

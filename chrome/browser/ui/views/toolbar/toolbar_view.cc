@@ -768,14 +768,12 @@ ToolbarView::CreateGlicSecondaryButton() {
   glic_secondary_button->SetProperty(views::kCrossAxisAlignmentKey,
                                      views::LayoutAlignment::kCenter);
 
-  if (base::FeatureList::IsEnabled(features::kToolbarGlicButtonResizing)) {
-    glic_secondary_button->SetProperty(
-        views::kFlexBehaviorKey,
-        views::FlexSpecification(
-            views::LayoutOrientation::kHorizontal,
-            views::MinimumFlexSizeRule::kPreferredSnapToMinimum,
-            views::MaximumFlexSizeRule::kPreferred));
-  }
+  glic_secondary_button->SetProperty(
+      views::kFlexBehaviorKey,
+      views::FlexSpecification(
+          views::LayoutOrientation::kHorizontal,
+          views::MinimumFlexSizeRule::kPreferredSnapToMinimum,
+          views::MaximumFlexSizeRule::kPreferred));
 
   return glic_secondary_button;
 }
@@ -1701,8 +1699,7 @@ void ToolbarView::InitLayout() {
             0, GetLayoutConstant(LayoutConstant::kToolbarDividerSpacing)));
   }
 
-  if (glic_button_view_ &&
-      base::FeatureList::IsEnabled(features::kToolbarGlicButtonResizing)) {
+  if (glic_button_view_) {
     glic_button_view_->SetProperty(
         views::kFlexBehaviorKey,
         views::FlexSpecification(

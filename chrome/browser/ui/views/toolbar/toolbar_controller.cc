@@ -31,7 +31,6 @@
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/toolbar_controller_util.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/toolbar/overflow_button.h"
 #include "chrome/browser/ui/views/toolbar/overflow_menu.h"
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_button_status_indicator.h"
@@ -194,23 +193,17 @@ ToolbarController::~ToolbarController() = default;
 
 std::vector<ui::ElementIdentifier>
 ToolbarController::GetDefaultOverflowOrder() {
-  std::vector<ui::ElementIdentifier> order = {
-      kToolbarMediaButtonElementId, kToolbarBatterySaverButtonElementId,
-      kToolbarHomeButtonElementId,
-      // `kWebUIToolbarElementIdentifier` is a placeholder element representing
-      // the order it uses for both the home and forward buttons, if it's
-      // displaying them. Using a value in the middle of the two means that it
-      // uses the correct relative order, even when only one of the two buttons
-      // is being handled by the WebUI toolbar.
-      kWebUIToolbarElementIdentifier, kToolbarForwardButtonElementId,
-      kToolbarAvatarButtonElementId, kToolbarSplitTabsToolbarButtonElementId,
-      kPinnedToolbarActionShowSidePanelContextualTasksElementId};
-  if (base::FeatureList::IsEnabled(features::kToolbarGlicButtonResizing)) {
-    const auto it =
-        std::find(order.begin(), order.end(), kToolbarAvatarButtonElementId);
-    order.insert(it, kGlicButtonElementId);
-  }
-  return order;
+  return {kToolbarMediaButtonElementId, kToolbarBatterySaverButtonElementId,
+          kToolbarHomeButtonElementId,
+          // `kWebUIToolbarElementIdentifier` is a placeholder element
+          // representing the order it uses for both the home and forward
+          // buttons, if it's displaying them. Using a value in the middle of
+          // the two means that it uses the correct relative order, even when
+          // only one of the two buttons is being handled by the WebUI toolbar.
+          kWebUIToolbarElementIdentifier, kToolbarForwardButtonElementId,
+          kGlicButtonElementId, kToolbarAvatarButtonElementId,
+          kToolbarSplitTabsToolbarButtonElementId,
+          kPinnedToolbarActionShowSidePanelContextualTasksElementId};
 }
 
 // Every activate identifier should have an action name in order to emit
