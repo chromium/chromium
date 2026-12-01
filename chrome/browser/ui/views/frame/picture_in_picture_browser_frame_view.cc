@@ -9,6 +9,7 @@
 #include "base/containers/to_vector.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/numerics/clamped_math.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_occlusion_tracker.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
@@ -387,28 +388,9 @@ void PictureInPictureBrowserFrameView::OnBrowserViewInitViewsComplete() {
   const gfx::Insets insets;
 #endif
 
-  const std::optional<blink::mojom::PictureInPictureWindowOptions> pip_options =
-      GetBrowserView()->GetDocumentPictureInPictureOptions();
-
-  // If the request includes pip options with an inner width and height, then we
-  // need to recompute the outer size now that we can compute the correct
-  // margin.  While we know how much space we will reserve for the title bar,
-  // etc., we do not know how much the platform window will reserve until we
-  // have a Widget and can ask it.  Since we now have a Widget, do that.
-  if (!pip_options.has_value() || pip_options->width <= 0 ||
-      pip_options->height <= 0) {
-    // Request didn't specify a width and height -- whatever's fine!
-    return;
-  }
-
-  // Convert the inner bounds in the request to outer bounds.  Note that the
-  // bounds cache might make all of this work wasted; it caches the outer size
-  // directly.  In that case, the excluded margin we compute won't be used, and
-  // probably the browser coordinates are already correct, but that's fine.
-
   // Compute the margin required by both the platform and the browser frame
   // (us) to provide the requested inner size.
-
+  //
   // This is the area that is included in the outer size that chrome doesn't
   // get to use.  This is called the "client area" of the widget, but it's
   // different than what we call the client area.  The former client is chrome,
@@ -422,18 +404,90 @@ void PictureInPictureBrowserFrameView::OnBrowserViewInitViewsComplete() {
       FrameBorderInsets().width() + platform_border.width(),
       GetTopAreaHeight() + FrameBorderInsets().bottom() +
           platform_border.height());
+  const gfx::Size min_outer_size =
+      GetMinimumSize() + gfx::Size(insets.width(), insets.height());
 
-  // Remember that this might ignore the pip options if the bounds cache
-  // provides the correct outer size.  This is fine; `excluded_margin` will
-  // simply be ignored and nothing will change.
-  const gfx::Rect window_bounds =
-      PictureInPictureWindowManager::GetInstance()->CalculateOuterWindowBounds(
-          pip_options.value(),
-          GetMinimumSize() + gfx::Size(insets.width(), insets.height()),
-          excluded_margin);
+  const std::optional<blink::mojom::PictureInPictureWindowOptions> pip_options =
+      GetBrowserView()->GetDocumentPictureInPictureOptions();
 
-  BrowserInitState::From(GetBrowserView()->browser())
-      ->set_override_bounds(window_bounds);
+  if (pip_options.has_value()) {
+    // If the request includes pip options with an inner width and height, then
+    // we need to recompute the outer size now that we can compute the correct
+    // margin.  While we know how much space we will reserve for the title bar,
+    // etc., we do not know how much the platform window will reserve until we
+    // have a Widget and can ask it.  Since we now have a Widget, do that.
+    if (pip_options->width <= 0 || pip_options->height <= 0) {
+      // Request didn't specify a width and height -- whatever's fine!
+      return;
+    }
+
+    // Remember that this might ignore the pip options if the bounds cache
+    // provides the correct outer size.  This is fine; `excluded_margin` will
+    // simply be ignored and nothing will change.
+    const gfx::Rect window_bounds =
+        PictureInPictureWindowManager::GetInstance()
+            ->CalculateOuterWindowBounds(pip_options.value(), min_outer_size,
+                                         excluded_margin);
+
+    BrowserInitState::From(GetBrowserView()->browser())
+        ->set_override_bounds(window_bounds);
+    return;
+  }
+
+  // For always-on-top popup windows (`TYPE_FLOATING` without `pip_options`),
+  // convert any caller-specified inner size to outer size (or choose a sensible
+  // default size within [min_outer_size, max_outer_size]) and preserve any
+  // caller-specified origin adjusted to fit the target display's work area.
+  auto* const init_state = BrowserInitState::From(GetBrowserView()->browser());
+  gfx::Rect window_bounds = init_state->override_bounds();
+  const bool origin_specified =
+      init_state->create_params().initial_origin_specified ==
+          BrowserWindowCreateParams::ValueSpecified::kSpecified ||
+      !window_bounds.origin().IsOrigin();
+
+  auto* const screen = display::Screen::Get();
+  display::Display display;
+  if (!window_bounds.IsEmpty()) {
+    display = screen->GetDisplayMatching(window_bounds);
+  } else if (origin_specified) {
+    display = screen->GetDisplayNearestPoint(window_bounds.origin());
+  } else if (GetWidget()->GetNativeWindow()) {
+    display = screen->GetDisplayNearestWindow(GetWidget()->GetNativeWindow());
+  } else {
+    display = screen->GetDisplayForNewWindows();
+  }
+
+  const gfx::Rect work_area = display.work_area();
+  const gfx::Size max_outer_size =
+      PictureInPictureWindowManager::GetMaximumWindowSize(display);
+
+  gfx::Size default_size(work_area.width() / 5, work_area.height() / 5);
+  default_size.SetToMin(max_outer_size);
+  default_size.SetToMax(min_outer_size);
+
+  const int width =
+      window_bounds.width() > 0
+          ? int{base::ClampAdd(window_bounds.width(), excluded_margin.width())}
+          : default_size.width();
+  const int height = window_bounds.height() > 0
+                         ? int{base::ClampAdd(window_bounds.height(),
+                                              excluded_margin.height())}
+                         : default_size.height();
+  gfx::Size window_size(width, height);
+  window_size.SetToMin(max_outer_size);
+  window_size.SetToMax(min_outer_size);
+  window_bounds.set_size(window_size);
+
+  if (!origin_specified) {
+    int window_diff_width = work_area.right() - window_bounds.width();
+    int window_diff_height = work_area.bottom() - window_bounds.height();
+    int buffer = (window_diff_width + window_diff_height) / 2 * 0.02;
+    window_bounds.set_origin(
+        gfx::Point(window_diff_width - buffer, window_diff_height - buffer));
+  }
+  window_bounds.AdjustToFit(work_area);
+
+  init_state->set_override_bounds(window_bounds);
 }
 
 gfx::Rect PictureInPictureBrowserFrameView::GetBoundsForClientView() const {

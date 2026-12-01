@@ -3608,6 +3608,119 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTestAlwaysOnTop,
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserNavigatorTestAlwaysOnTop,
+                       AlwaysOnTopInitialBoundsClamping) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL opener_url(embedded_test_server()->GetURL("/title1.html"));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), opener_url));
+
+  HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile())
+      ->SetContentSettingDefaultScope(opener_url, opener_url,
+                                      ContentSettingsType::WINDOW_MANAGEMENT,
+                                      CONTENT_SETTING_ALLOW);
+
+  content::WebContents* opener_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(opener_contents);
+
+  const display::Display display =
+      display::Screen::Get()->GetDisplayNearestWindow(
+          browser()->GetWindow()->GetNativeWindow());
+  const gfx::Size min_inner_size =
+      PictureInPictureWindowManager::GetMinimumInnerWindowSize();
+  const gfx::Size max_window_size =
+      PictureInPictureWindowManager::GetMaximumWindowSize(display);
+
+  // 1. Omitted width/height gets sensible non-maximized default bounds within
+  // [min_inner_size, max_window_size] rather than inheriting the opener's
+  // normal browser bounds or maximized state.
+  browser()->GetWindow()->Maximize();
+  {
+    ui_test_utils::BrowserCreatedObserver observer;
+    ASSERT_TRUE(content::ExecJs(opener_contents,
+                                "window.open('about:blank', 'default_bounds', "
+                                "'popup,alwaysontop=true');"));
+    BrowserWindowInterface* popup_browser = observer.Wait();
+    ASSERT_TRUE(popup_browser);
+    EXPECT_EQ(popup_browser->GetType(),
+              BrowserWindowInterface::Type::TYPE_FLOATING);
+    EXPECT_FALSE(popup_browser->GetWindow()->IsMaximized());
+
+    const gfx::Rect bounds =
+        BrowserInitState::From(popup_browser)->override_bounds();
+    EXPECT_GE(bounds.width(), min_inner_size.width());
+    EXPECT_GE(bounds.height(), min_inner_size.height());
+    EXPECT_LE(bounds.width(), max_window_size.width());
+    EXPECT_LE(bounds.height(), max_window_size.height());
+  }
+
+  // 2. Oversized width/height is clamped to <= max_window_size (80% of
+  // display).
+  {
+    ui_test_utils::BrowserCreatedObserver observer;
+    ASSERT_TRUE(
+        content::ExecJs(opener_contents,
+                        "window.open('about:blank', 'oversized_bounds', "
+                        "'popup,alwaysontop=true,width=5000,height=5000');"));
+    BrowserWindowInterface* popup_browser = observer.Wait();
+    ASSERT_TRUE(popup_browser);
+    EXPECT_EQ(popup_browser->GetType(),
+              BrowserWindowInterface::Type::TYPE_FLOATING);
+
+    const gfx::Rect bounds =
+        BrowserInitState::From(popup_browser)->override_bounds();
+    EXPECT_EQ(bounds.size(), max_window_size);
+    EXPECT_LE(popup_browser->GetWindow()->GetBounds().width(),
+              max_window_size.width());
+    EXPECT_LE(popup_browser->GetWindow()->GetBounds().height(),
+              max_window_size.height());
+  }
+
+  // 3. Undersized width/height is clamped to >= minimum floating window size.
+  {
+    ui_test_utils::BrowserCreatedObserver observer;
+    ASSERT_TRUE(
+        content::ExecJs(opener_contents,
+                        "window.open('about:blank', 'undersized_bounds', "
+                        "'popup,alwaysontop=true,width=50,height=50');"));
+    BrowserWindowInterface* popup_browser = observer.Wait();
+    ASSERT_TRUE(popup_browser);
+    EXPECT_EQ(popup_browser->GetType(),
+              BrowserWindowInterface::Type::TYPE_FLOATING);
+
+    const gfx::Rect bounds =
+        BrowserInitState::From(popup_browser)->override_bounds();
+    EXPECT_GE(bounds.width(), min_inner_size.width());
+    EXPECT_GE(bounds.height(), min_inner_size.height());
+    EXPECT_GE(popup_browser->GetWindow()->GetBounds().width(),
+              min_inner_size.width());
+    EXPECT_GE(popup_browser->GetWindow()->GetBounds().height(),
+              min_inner_size.height());
+  }
+
+  // 4. Caller-specified left/top within display work_area is respected.
+  {
+    const gfx::Point target_origin =
+        display.work_area().origin() + gfx::Vector2d(50, 60);
+    ui_test_utils::BrowserCreatedObserver observer;
+    ASSERT_TRUE(content::ExecJs(
+        opener_contents,
+        content::JsReplace(
+            "window.open('about:blank', 'positioned_bounds', "
+            "'popup,alwaysontop=true,left=' + $1 + ',top=' + $2 + "
+            "',width=320,height=240');",
+            target_origin.x(), target_origin.y())));
+    BrowserWindowInterface* popup_browser = observer.Wait();
+    ASSERT_TRUE(popup_browser);
+    EXPECT_EQ(popup_browser->GetType(),
+              BrowserWindowInterface::Type::TYPE_FLOATING);
+
+    const gfx::Rect bounds =
+        BrowserInitState::From(popup_browser)->override_bounds();
+    EXPECT_EQ(bounds.origin(), target_origin);
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserNavigatorTestAlwaysOnTop,
                        AlwaysOnTopUseCounters) {
   base::HistogramTester histogram_tester;
   ASSERT_TRUE(embedded_test_server()->Start());

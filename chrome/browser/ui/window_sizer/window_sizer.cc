@@ -58,6 +58,32 @@ ui::BaseWindow* FindMostRecentWindow(
   return window;
 }
 
+// Returns whether the last active window state can be used when `browser` is
+// opened/shown.
+bool CanUseLastActiveWindowState(const BrowserWindowInterface& browser) {
+  const auto type = browser.GetType();
+
+  // Floating windows and DevTools should not inherit state from the last active
+  // window.
+  if (type == BrowserWindowInterface::Type::TYPE_FLOATING ||
+      type == BrowserWindowInterface::Type::TYPE_DEVTOOLS) {
+    return false;
+  }
+
+  // Web apps can inherit state from the last active matching app window.
+  if (web_app::AppBrowserController::IsWebApp(&browser)) {
+    return true;
+  }
+
+  // Legacy apps are always restored with the same position.
+  if (type == BrowserWindowInterface::Type::TYPE_APP ||
+      type == BrowserWindowInterface::Type::TYPE_APP_POPUP) {
+    return false;
+  }
+
+  return true;
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 // An implementation of WindowSizer::StateProvider that gets the last active
 // and persistent state from the browser window and the user's profile.
@@ -77,7 +103,8 @@ class DefaultStateProvider : public WindowSizer::StateProvider {
     CHECK(bounds, base::NotFatalUntil::M162);
     CHECK(show_state, base::NotFatalUntil::M162);
 
-    if (!browser_ || !browser_->GetProfile()->GetPrefs()) {
+    if (!browser_ || !browser_->GetProfile()->GetPrefs() ||
+        browser_->GetType() == BrowserWindowInterface::Type::TYPE_FLOATING) {
       return false;
     }
 
@@ -110,12 +137,7 @@ class DefaultStateProvider : public WindowSizer::StateProvider {
       gfx::Rect* bounds,
       ui::mojom::WindowShowState* show_state) const override {
     CHECK(show_state, base::NotFatalUntil::M162);
-    // Legacy Applications and Devtools are always restored with the same
-    // position.
-    if (browser_ && !web_app::AppBrowserController::IsWebApp(browser_) &&
-        (browser_->GetType() == BrowserWindowInterface::Type::TYPE_APP ||
-         browser_->GetType() == BrowserWindowInterface::Type::TYPE_APP_POPUP ||
-         browser_->GetType() == BrowserWindowInterface::Type::TYPE_DEVTOOLS)) {
+    if (browser_ && !CanUseLastActiveWindowState(*browser_)) {
       return false;
     }
 
