@@ -339,6 +339,7 @@ source_set("impl") {
     "//components/affiliations/core/browser/domain_matching",
     "//components/autofill/content/browser",
     "//components/autofill/core/browser",
+    "//components/autofill/core/browser/actor",
     "//components/autofill/core/browser/integrators/actor:actor_form_filling_types",
     "//components/bookmarks/browser",
     "//components/browser_actuator/public:feature_list",

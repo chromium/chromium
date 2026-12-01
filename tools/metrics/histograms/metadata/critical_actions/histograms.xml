@@ -157,8 +157,10 @@ chromium-metrics-reviews@google.com.
     dropped before that are not recorded (see
     CriticalActions.VisitIdResolutionOutcome.{ActionSource}).
 
-    Since M160, Autofill records form fills as their form fill group
-    (FormFillContactInfo or FormFillPayments) instead of FormFill.
+    Since M160, form fills are recorded once per form fill group
+    (FormFillContactInfo or FormFillPayments) instead of FormFill. For Actor, a
+    multi-group tool call is now recorded once per group instead of once total.
+    Autofill already fires one event per group.
   </summary>
   <token key="ActionSource" variants="ActionSource"/>
 </histogram>

@@ -59,7 +59,7 @@ chromium-metrics-reviews@google.com.
 
 <enum name="CriticalActionType">
   <int value="0" label="Unknown"/>
-  <int value="1" label="FormFill"/>
+  <int value="1" label="(Obsolete since M160) FormFill"/>
   <int value="2" label="Download"/>
   <int value="3" label="SettingChange"/>
   <int value="4" label="CredentialAccess"/>

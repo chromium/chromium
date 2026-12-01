@@ -5,11 +5,13 @@
 #include "chrome/browser/actor/actor_critical_action_logger.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
@@ -48,6 +50,7 @@ namespace {
 
 using ::testing::HasSubstr;
 using ::testing::Not;
+using ::testing::UnorderedElementsAre;
 
 constexpr char kConversationId[] = "conversation-123";
 
@@ -222,7 +225,7 @@ TEST_F(ActorCriticalActionLoggerTest, LogsAttemptOtpFillingAction) {
       task_id, actor::ActorTask::StoppedReason::kTaskComplete);
 }
 
-TEST_F(ActorCriticalActionLoggerTest, LogsFormFillActionWithMetadata) {
+TEST_F(ActorCriticalActionLoggerTest, LogsFormFillActionPerActionGroup) {
   TaskId task_id = CreateGlicTask();
   ActorTask* task = actor_service().GetTask(task_id);
 
@@ -243,15 +246,108 @@ TEST_F(ActorCriticalActionLoggerTest, LogsFormFillActionWithMetadata) {
                                             /*navigation_id=*/1002);
   FlushPendingActions(1002);
 
+  // One entry per form fill action group, with empty metadata (Autofill
+  // performs the fill and logs the filled attributes, which History merges).
+  auto logged_actions = GetLoggedActions();
+  ASSERT_EQ(logged_actions.size(), 2u);
+  std::vector<critical_actions::ActionType> action_types;
+  for (const critical_actions::CriticalActionEntry& logged : logged_actions) {
+    EXPECT_EQ(logged.conversation_id, kConversationId);
+    EXPECT_EQ(logged.actor_task_id, base::NumberToString(task_id.value()));
+    EXPECT_TRUE(logged.metadata.empty());
+    EXPECT_TRUE(logged.GetFormFillTypes().empty());
+    action_types.push_back(logged.action_type);
+  }
+  EXPECT_THAT(
+      action_types,
+      UnorderedElementsAre(critical_actions::ActionType::kFormFillContactInfo,
+                           critical_actions::ActionType::kFormFillPayments));
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+// Requests of the same form fill action group are deduplicated into one entry
+// with empty metadata.
+TEST_F(ActorCriticalActionLoggerTest, MergesFormFillRequestsOfSameActionGroup) {
+  TaskId task_id = CreateGlicTask();
+  ActorTask* task = actor_service().GetTask(task_id);
+
+  AttemptFormFillingToolRequest::FormFillingRequest contact_req;
+  contact_req.requested_data =
+      autofill::ActorFormFillingRequestedData::kContactInformation;
+  AttemptFormFillingToolRequest::FormFillingRequest shipping_req;
+  shipping_req.requested_data =
+      autofill::ActorFormFillingRequestedData::kShippingAddress;
+  AttemptFormFillingToolRequest::FormFillingRequest billing_req;
+  billing_req.requested_data =
+      autofill::ActorFormFillingRequestedData::kBillingAddress;
+
+  AttemptFormFillingToolRequest request(
+      CreateActorSurfaceHandle(), {contact_req, shipping_req, billing_req},
+      /*credit_card_opaque_token=*/"",
+      /*enqueued_click=*/true);
+  ActorCriticalActionLogger::MaybeLogAction(*task, profile(), request,
+                                            *MakeOkResult(),
+                                            /*navigation_id=*/1017);
+  FlushPendingActions(1017);
+
   auto logged_actions = GetLoggedActions();
   ASSERT_EQ(logged_actions.size(), 1u);
   EXPECT_EQ(logged_actions[0].action_type,
-            critical_actions::ActionType::kFormFill);
-  EXPECT_EQ(logged_actions[0].conversation_id, kConversationId);
-  EXPECT_EQ(logged_actions[0].actor_task_id,
-            base::NumberToString(task_id.value()));
-  EXPECT_EQ(logged_actions[0].metadata,
-            "{\"requested_data\":[\"kCreditCard\",\"kAddress\"]}");
+            critical_actions::ActionType::kFormFillContactInfo);
+  EXPECT_TRUE(logged_actions[0].metadata.empty());
+  EXPECT_TRUE(logged_actions[0].GetFormFillTypes().empty());
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest, SkipsFormFillOfUnknownData) {
+  TaskId task_id = CreateGlicTask();
+  ActorTask* task = actor_service().GetTask(task_id);
+
+  AttemptFormFillingToolRequest::FormFillingRequest unknown_req;
+  unknown_req.requested_data =
+      autofill::ActorFormFillingRequestedData::kUnknown;
+
+  AttemptFormFillingToolRequest request(CreateActorSurfaceHandle(),
+                                        {unknown_req},
+                                        /*credit_card_opaque_token=*/"",
+                                        /*enqueued_click=*/true);
+  ActorCriticalActionLogger::MaybeLogAction(*task, profile(), request,
+                                            *MakeOkResult(),
+                                            /*navigation_id=*/1019);
+  FlushPendingActions(1019);
+
+  EXPECT_TRUE(GetLoggedActions().empty());
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       SkipsFormFillWhenSkipHistoryRecordingIsTrue) {
+  ActorTaskOptions options;
+  options.skip_history_recording = true;
+  TaskId task_id = CreateGlicTask(std::move(options));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  AttemptFormFillingToolRequest::FormFillingRequest address_req;
+  address_req.requested_data =
+      autofill::ActorFormFillingRequestedData::kAddress;
+
+  AttemptFormFillingToolRequest request(CreateActorSurfaceHandle(),
+                                        {address_req},
+                                        /*credit_card_opaque_token=*/"",
+                                        /*enqueued_click=*/true);
+  ActorCriticalActionLogger::MaybeLogAction(*task, profile(), request,
+                                            *MakeOkResult(),
+                                            /*navigation_id=*/1020);
+  FlushPendingActions(1020);
+
+  EXPECT_TRUE(GetLoggedActions().empty());
 
   actor_service().StopTaskForTesting(
       task_id, actor::ActorTask::StoppedReason::kTaskComplete);
@@ -368,7 +464,7 @@ TEST_F(ActorCriticalActionLoggerTest, FormFillingLoggingPreClickGating) {
   auto logged_actions = GetLoggedActions();
   ASSERT_EQ(logged_actions.size(), 1u);
   EXPECT_EQ(logged_actions[0].action_type,
-            critical_actions::ActionType::kFormFill);
+            critical_actions::ActionType::kFormFillContactInfo);
 
   actor_service().StopTaskForTesting(
       task_id, actor::ActorTask::StoppedReason::kTaskComplete);

@@ -8,10 +8,12 @@
 
 #include "base/notreached.h"
 #include "components/autofill/core/browser/field_types.h"
+#include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
 
 namespace autofill {
 
+using critical_actions::ActionType;
 using critical_actions::FormFillType;
 
 std::optional<FormFillType> ToFormFillType(FieldTypeGroup group) {
@@ -39,6 +41,24 @@ std::optional<FormFillType> ToFormFillType(FieldTypeGroup group) {
     case FieldTypeGroup::kTransaction:
     case FieldTypeGroup::kUnfillable:
     case FieldTypeGroup::kOneTimePassword:
+      return std::nullopt;
+  }
+  NOTREACHED();
+}
+
+std::optional<ActionType> ToFormFillActionGroup(
+    ActorFormFillingRequestedData data) {
+  switch (data) {
+    case ActorFormFillingRequestedData::kAddress:
+    case ActorFormFillingRequestedData::kShippingAddress:
+    case ActorFormFillingRequestedData::kBillingAddress:
+    case ActorFormFillingRequestedData::kHomeAddress:
+    case ActorFormFillingRequestedData::kWorkAddress:
+    case ActorFormFillingRequestedData::kContactInformation:
+      return ActionType::kFormFillContactInfo;
+    case ActorFormFillingRequestedData::kCreditCard:
+      return ActionType::kFormFillPayments;
+    case ActorFormFillingRequestedData::kUnknown:
       return std::nullopt;
   }
   NOTREACHED();

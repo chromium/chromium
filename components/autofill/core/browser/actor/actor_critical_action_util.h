@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "components/autofill/core/browser/field_types.h"
+#include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
 
 namespace autofill {
@@ -18,6 +19,14 @@ namespace autofill {
 // yet.
 std::optional<critical_actions::FormFillType> ToFormFillType(
     FieldTypeGroup group);
+
+// Maps the data requested by the actor to its form fill action group
+// (`ActionType::kFormFillContactInfo` or `ActionType::kFormFillPayments`).
+// Returns `std::nullopt` for `ActorFormFillingRequestedData::kUnknown`.
+// Intentionally maps only to the group (not `FormFillType`), since requested
+// data does not determine which fields are actually filled.
+std::optional<critical_actions::ActionType> ToFormFillActionGroup(
+    ActorFormFillingRequestedData data);
 
 }  // namespace autofill
 

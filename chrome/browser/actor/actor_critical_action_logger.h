@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <string>
 
+#include "base/containers/flat_set.h"
 #include "chrome/common/actor.mojom.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
@@ -55,6 +56,20 @@ class ActorCriticalActionLogger {
       std::string metadata = "");
 
  private:
+  // Logs one form fill entry with empty metadata per form fill action group in
+  // `form_fill_action_groups`, if `ShouldLogForTask()` is true for `task`.
+  // The actor never fills forms itself (it only requests filling); Autofill
+  // always performs the fill and records the filled attributes. We still log
+  // on the actor side for auditing, and History merges both rows on display.
+  // Notifies feature engagement once per call, not once per form fill action
+  // group.
+  static void LogFormFillActions(
+      Profile* profile,
+      const ActorTask& task,
+      const base::flat_set<critical_actions::ActionType>&
+          form_fill_action_groups,
+      int64_t navigation_id);
+
   // Helper method to populate and dispatch a CriticalActionEntry.
   static void LogEntry(critical_actions::CriticalActionService& service,
                        critical_actions::ActionType action_type,
