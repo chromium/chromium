@@ -140,14 +140,10 @@ class PlatformThreadMetricsTest : public ::testing::Test {
  public:
   void SetUp() override {
 #if BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_ARM64)
-    // TSC is only initialized once TSCTicksPerSecond() is called twice at least
-    // 50 ms apart on the same thread to get a baseline. If the system has a
-    // TSC, make sure it's initialized so all GetCumulativeCPUUsage calls use
-    // it.
+    // Wait until TSC calibration completes so all GetCumulativeCPUUsage calls
+    // use it.
     if (time_internal::HasConstantRateTSC()) {
-      if (time_internal::TSCTicksPerSecond() == 0) {
-        PlatformThread::Sleep(Milliseconds(51));
-      }
+      ThreadTicks::WaitUntilInitialized();
       ASSERT_GT(time_internal::TSCTicksPerSecond(), 0);
     }
 #endif
