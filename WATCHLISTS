@@ -2776,7 +2776,7 @@
     'android_popup_windows': ['jthiesen+watch@chromium.org',
                               'linyuh+watch@google.com'],
     'android_search_widget': ['yusufo+watch@chromium.org'],
-    'android_side_panel': ['clhager@google.com',
+    'android_side_panel': ['clhager+watch@google.com',
                            'linyuh+watch@google.com',
                            'nemco+watch@google.com',
                            'shuyng+watch-android-side-panel@google.com'],
