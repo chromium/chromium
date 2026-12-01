@@ -262,7 +262,7 @@ Encoding InternalDetectEncoding(
     Encoding* second_best_enc);
 
 typedef struct {
-  const uint8* hires[4];  // Pointers to possible high-resolution bigram deltas
+  int8 hires[4];          // Indices into ced_hires (-1 if none)
   uint8 x_bar;          // Average byte2 value
   uint8 y_bar;          // Average byte1 value
   uint8 x_stddev;       // Standard deviation of byte2 value
@@ -289,6 +289,9 @@ typedef struct {
 // =============================================================================
 
 #include "compact_enc_det/compact_enc_det_generated_tables.h"
+
+static_assert(arraysize(ced_hires) <= kint8max + 1,
+              "ced_hires index must fit in int8");
 
 
 #define F_ASCII F_Latin1    // "ASCII" is a misnomer, so this code uses "Latin1"
@@ -3885,8 +3888,9 @@ void BoostPrune(const uint8* src, DetectEncodingState* destatep,
             // Use a more-precise table
             int byte32x32 = ((byte1 & 0x1f) << 5) | (byte2 & 0x1f);
             int hiressub = (byte2 & 0x60) >> 5;   // select w/bits 5&6 of byte 2
-            DCHECK(ue->hires[hiressub] != NULL);
-            incr += ue->hires[hiressub][byte32x32];
+            DCHECK(ue->hires[hiressub] >= 0 &&
+                   ue->hires[hiressub] < static_cast<int>(arraysize(ced_hires)));
+            incr += ced_hires[ue->hires[hiressub]][byte32x32];
           } else {
             // Default final offset
             incr += ue->so;
@@ -4828,8 +4832,9 @@ int RobustScan(const char* text,
           // Use a more-precise table
           int byte32x32 = ((byte1 & 0x1f) << 5) | (byte2 & 0x1f);
           int hiressub = (byte2 & 0x60) >> 5;   // select w/bits 5&6 of byte 2
-          DCHECK(ue->hires[hiressub] != NULL);
-          incr += ue->hires[hiressub][byte32x32];
+          DCHECK(ue->hires[hiressub] >= 0 &&
+                 ue->hires[hiressub] < static_cast<int>(arraysize(ced_hires)));
+          incr += ced_hires[ue->hires[hiressub]][byte32x32];
         } else {
           // Default final offset
           incr += ue->so;

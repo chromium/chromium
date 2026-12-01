@@ -16,5 +16,7 @@ Compact Encoding Detection(CED for short) is a library written in C++ that
 scans given raw bytes and detect the most likely text encoding.
 
 Local Modifications:
-Omitted unused upstream files (CMakeLists.txt, autogen.sh, .gitignore,
-README.md, and duplicate LICENSE).
+- Omitted unused upstream files (CMakeLists.txt, autogen.sh, .gitignore,
+  README.md, and duplicate LICENSE).
+- Replaced UnigramEntry::hires pointers with int8 indices into a 2D
+  ced_hires array to move unigram_table from .data.rel.ro to .rodata.
