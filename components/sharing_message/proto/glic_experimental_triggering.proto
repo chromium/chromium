@@ -61,7 +61,7 @@ message GlicExperimentalTriggering {
 
       // Opaque payment metadata, passed through verbatim to the Glic web
       // client in the invocation payload.
-      optional bytes payment_metadata = 2;
+      optional bytes payment_metadata = 2 [debug_redact = true];
     }
 
     message ContinueActuationRequest {
@@ -85,7 +85,7 @@ message GlicExperimentalTriggering {
       optional bytes public_key = 1;
 
       // Ephemeral auth secret.
-      optional bytes auth_secret = 2;
+      optional bytes auth_secret = 2 [debug_redact = true];
 
       // Opaque identifier to correlate this request with its response.
       optional bytes request_token = 3;

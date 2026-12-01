@@ -23,12 +23,42 @@
 #include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/sharing_message/proto/glic_experimental_triggering.pb.h"
+#include "components/stream_transport/public/buildflags.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_session.h"
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+#include "base/values.h"
+#include "components/sharing_message/proto/glic_experimental_triggering.to_value.h"
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 namespace glic {
 
 namespace {
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+// TODO(crbug.com/590586946): Remove once `credit_card_opaque_token` is
+// annotated with `[debug_redact = true]` in `actions_data.proto`.
+void RedactSensitiveFields(base::DictValue& dict) {
+  base::ListValue* actions = dict.FindListByDottedPath(
+      "request.execute_actions_request.actions.actions");
+  if (!actions) {
+    return;
+  }
+  for (base::Value& action_val : *actions) {
+    base::DictValue* action = action_val.GetIfDict();
+    if (!action) {
+      continue;
+    }
+    if (base::DictValue* form_filling =
+            action->FindDict("attempt_form_filling");
+        form_filling && form_filling->contains("credit_card_opaque_token")) {
+      static constexpr char kRedactedValue[] = "<redacted>";
+      form_filling->Set("credit_card_opaque_token", kRedactedValue);
+    }
+  }
+}
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 bool IsTerminalResponse(const ExperimentalTriggeringResponse& response) {
   if (response.task_update.has_value()) {
@@ -218,5 +248,34 @@ GlicExperimentalTriggeringTransportHandlerFactory::OnNewSession(
   return std::make_unique<GlicExperimentalTriggeringTransportHandler>(
       profile_, session, coordinator_ ? coordinator_->GetWeakPtr() : nullptr);
 }
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+std::optional<base::DictValue>
+GlicExperimentalTriggeringTransportHandlerFactory::DecodePayloadForDiagnostics(
+    stream_transport::PayloadType payload_type,
+    stream_transport::MessageDirection direction,
+    std::string_view type_url,
+    std::string_view serialized_payload) const {
+  if (payload_type != stream_transport::PayloadType::kExperimentalTriggering) {
+    return std::nullopt;
+  }
+  if (!stream_transport::MatchesTypeUrl(
+          type_url,
+          GlicExperimentalTriggering::default_instance().GetTypeName())) {
+    return std::nullopt;
+  }
+  GlicExperimentalTriggering triggering;
+  if (!triggering.ParseFromString(serialized_payload)) {
+    return std::nullopt;
+  }
+  // TODO(crbug.com/590247824): `GlicExperimentalTriggering` is proto2, so
+  // non-UTF-8 string fields are not rejected during `ParseFromString()`.
+  // `proto_extras` should handle proto2 UTF-8 centrally before `base::Value`.
+  base::DictValue dict =
+      components_sharing_message::ToValue(triggering).TakeDict();
+  RedactSensitiveFields(dict);
+  return dict;
+}
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 }  // namespace glic
