@@ -39,6 +39,7 @@
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "net/base/network_handle.h"
 #include "net/base/url_util.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/http/http_util.h"
 #include "net/url_request/redirect_info.h"
@@ -175,6 +176,15 @@ bool IsHttpsFirstModeExemptedError(int error) {
          error == net::ERR_NETWORK_CHANGED ||
          error == net::ERR_INTERNET_DISCONNECTED ||
          error == net::ERR_ADDRESS_UNREACHABLE;
+}
+
+// HttpsOnlyModeTabHelper tracks a single navigation per tab and
+// HttpsUpgradesNavigationThrottle only runs for primary main frame navigations;
+// only those may read or write the tab helper's state.
+bool IsPrimaryMainFrameNavigation(content::WebContents* web_contents,
+                                  content::FrameTreeNodeId frame_tree_node_id) {
+  return web_contents->GetPrimaryMainFrame()->GetFrameTreeNodeId() ==
+         frame_tree_node_id;
 }
 
 }  // namespace
@@ -495,6 +505,8 @@ void HttpsUpgradesInterceptor::MaybeCreateLoaderOnHstsQueryCompleted(
     std::move(callback).Run({});
     return;
   }
+  const bool is_primary_main_frame =
+      IsPrimaryMainFrameNavigation(web_contents, frame_tree_node_id_);
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
   HttpsOnlyModeTabHelper* tab_helper =
@@ -511,7 +523,8 @@ void HttpsUpgradesInterceptor::MaybeCreateLoaderOnHstsQueryCompleted(
   }
 
   // Only serve upgrade redirects for main frame, GET requests.
-  if (!is_outermost_main_frame || method != "GET") {
+  if (!is_outermost_main_frame ||
+      method != net::HttpRequestHeaders::kGetMethod) {
     RecordNavigationRequestSecurityLevel(
         NavigationRequestSecurityLevel::kInsecure);
     std::move(callback).Run({});
@@ -633,7 +646,8 @@ void HttpsUpgradesInterceptor::MaybeCreateLoaderOnHstsQueryCompleted(
   // "extra" interstitial entry to be added to the history list and lose other
   // entries.
   auto* entry = web_contents->GetController().GetPendingEntry();
-  if (entry && entry->GetTransitionType() & ui::PAGE_TRANSITION_FORWARD_BACK &&
+  if (is_primary_main_frame && entry &&
+      entry->GetTransitionType() & ui::PAGE_TRANSITION_FORWARD_BACK &&
       tab_helper->has_failed_upgrade(url)) {
     RecordNavigationRequestSecurityLevel(
         NavigationRequestSecurityLevel::kInsecure);
@@ -673,6 +687,15 @@ void HttpsUpgradesInterceptor::MaybeCreateLoaderOnHstsQueryCompleted(
       !MustDisableSiteEngagementHeuristic(profile)) {
     RecordNavigationRequestSecurityLevel(
         NavigationRequestSecurityLevel::kHttpsEnforcedOnHostname);
+  }
+
+  if (!is_primary_main_frame) {
+    // Still upgrade non-primary outermost main frames (e.g. prerenders) so
+    // they can't bypass upgrades, but don't touch tab-wide upgrade state.
+    RecordNavigationRequestSecurityLevel(
+        NavigationRequestSecurityLevel::kUpgraded);
+    std::move(callback).Run(CreateRedirectHandler(UpgradeUrlToHttps(url)));
+    return;
   }
 
   // If the request URL is in the set of URLs that HttpsUpgradesInterceptor has
@@ -788,6 +811,13 @@ bool HttpsUpgradesInterceptor::MaybeCreateLoaderForResponse(
     return false;
   }
 
+  // Only GET navigations are upgraded and redirects never turn a GET into
+  // another method, so a non-GET request cannot be a failed upgrade. Never
+  // replay a request body to the fallback URL.
+  if (request.method != net::HttpRequestHeaders::kGetMethod) {
+    return false;
+  }
+
   auto* web_contents =
       content::WebContents::FromFrameTreeNodeId(frame_tree_node_id_);
   if (!web_contents) {
@@ -797,7 +827,8 @@ bool HttpsUpgradesInterceptor::MaybeCreateLoaderForResponse(
   }
 
   auto* tab_helper = HttpsOnlyModeTabHelper::FromWebContents(web_contents);
-  if (!tab_helper || !tab_helper->is_navigation_upgraded()) {
+  if (!IsPrimaryMainFrameNavigation(web_contents, frame_tree_node_id_) ||
+      !tab_helper || !tab_helper->is_navigation_upgraded()) {
     return false;
   }
 
