@@ -213,9 +213,11 @@ void PerUserStateManagerChromeOS::SetCurrentUserMetricsChoice(
 
   auto* user_prefs = GetCurrentUserPrefs();
 
-  // Value of |user_choice| is the same as the current choice. Terminate
-  // early.
-  if (user_prefs->GetBoolean(prefs::kMetricsUserConsent) == user_choice) {
+  // Opting in again while already opted in must stay a no-op, because the code
+  // below would generate a new user ID and may reset the client ID. Opting out
+  // is idempotent, so always apply it. A new guest profile's consent pref
+  // defaults to off, so an opt-out would otherwise never be propagated.
+  if (user_choice && user_prefs->GetBoolean(prefs::kMetricsUserConsent)) {
     return;
   }
 

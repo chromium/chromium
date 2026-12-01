@@ -4,7 +4,11 @@
 
 #include "chrome/browser/metrics/per_user_state_manager_chromeos.h"
 
+#include <optional>
+
 #include "ash/constants/ash_login_pref_names.h"
+#include "base/callback_list.h"
+#include "base/test/bind.h"
 #include "chrome/browser/ash/login/startup_utils.h"
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
 #include "chrome/browser/ash/profiles/profile_helper.h"
@@ -28,6 +32,7 @@ namespace {
 
 using ::testing::Eq;
 using ::testing::Ne;
+using ::testing::Optional;
 
 // Testing version of PerUserStateManager that decouples external dependencies
 // used for unit testing purposes.
@@ -370,6 +375,114 @@ TEST_F(PerUserStateManagerChromeOSTest,
 
   // Guest user can always change consent.
   EXPECT_TRUE(GetPerUserStateManager()->IsUserAllowedToChoose(guest_user));
+}
+
+TEST_F(PerUserStateManagerChromeOSTest, GuestOptOutIsPropagated) {
+  GetPerUserStateManager()->SetIsManaged(false);
+  GetPerUserStateManager()->SetIsDeviceOwned(true);
+
+  // A user ID left over from a previous session.
+  GetLocalState()->SetString(prefs::kMetricsCurrentUserId, "stale_user_id");
+
+  std::optional<bool> observed_choice;
+  base::CallbackListSubscription subscription =
+      GetPerUserStateManager()->AddObserver(base::BindLambdaForTesting(
+          [&](bool user_choice) { observed_choice = user_choice; }));
+
+  // Guest user went through oobe and declined metrics.
+  SetGuestOobeMetricsConsent(false);
+
+  // Simulate ephemeral user login.
+  user_manager::User* guest_user = RegisterGuestUser();
+  LoginGuestUser(guest_user);
+
+  // User log store is created async. Ensure that the log store loading
+  // finishes.
+  RunUntilIdle();
+
+  // The opt-out is propagated to observers even though it matches the default
+  // value of the profile pref.
+  EXPECT_THAT(observed_choice, Optional(false));
+  EXPECT_THAT(
+      GetPerUserStateManager()->GetCurrentUserReportingChoiceIfApplicable(),
+      Optional(false));
+  EXPECT_FALSE(
+      GetTestProfile()->GetPrefs()->GetBoolean(prefs::kMetricsUserConsent));
+
+  // No user ID is associated with the guest session.
+  EXPECT_THAT(GetPerUserStateManager()->GetCurrentUserId(), Eq(std::nullopt));
+  EXPECT_THAT(GetLocalState()->GetString(prefs::kMetricsCurrentUserId), Eq(""));
+
+  // Ensure state has been reset.
+  EXPECT_FALSE(
+      GetLocalState()->GetBoolean(ash::prefs::kOobeGuestMetricsEnabled));
+}
+
+TEST_F(PerUserStateManagerChromeOSTest, RepeatedOptInIsNoOp) {
+  auto* test_user = RegisterUser(
+      AccountId::FromUserEmailGaiaId("test@example.com", GaiaId("1")));
+  InitializeProfileState(/*user_id=*/"user_id",
+                         /*metrics_consent=*/true,
+                         /*has_consented_to_metrics=*/true);
+  GetPerUserStateManager()->SetIsManaged(false);
+
+  LoginRegularUser(test_user);
+
+  // User log store is created async. Ensure that the log store loading
+  // finishes.
+  RunUntilIdle();
+
+  // Observe only what happens after login.
+  std::optional<bool> observed_choice;
+  base::CallbackListSubscription subscription =
+      GetPerUserStateManager()->AddObserver(base::BindLambdaForTesting(
+          [&](bool user_choice) { observed_choice = user_choice; }));
+
+  GetPerUserStateManager()->SetCurrentUserMetricsChoice(true);
+
+  // Opting in while already opted in does not notify observers, generate a new
+  // user ID or reset the client ID.
+  EXPECT_THAT(observed_choice, Eq(std::nullopt));
+  EXPECT_TRUE(
+      GetTestProfile()->GetPrefs()->GetBoolean(prefs::kMetricsUserConsent));
+  EXPECT_THAT(GetTestProfile()->GetPrefs()->GetString(prefs::kMetricsUserId),
+              Eq("user_id"));
+  EXPECT_THAT(GetLocalState()->GetString(prefs::kMetricsCurrentUserId),
+              Eq("user_id"));
+  EXPECT_FALSE(GetPerUserStateManager()->is_client_id_reset());
+}
+
+TEST_F(PerUserStateManagerChromeOSTest, RepeatedOptOutIsApplied) {
+  auto* test_user = RegisterUser(
+      AccountId::FromUserEmailGaiaId("test@example.com", GaiaId("1")));
+  InitializeProfileState(/*user_id=*/"", /*metrics_consent=*/false,
+                         /*has_consented_to_metrics=*/true);
+  GetPerUserStateManager()->SetIsManaged(false);
+
+  LoginRegularUser(test_user);
+
+  // User log store is created async. Ensure that the log store loading
+  // finishes.
+  RunUntilIdle();
+
+  // Observe only what happens after login.
+  std::optional<bool> observed_choice;
+  base::CallbackListSubscription subscription =
+      GetPerUserStateManager()->AddObserver(base::BindLambdaForTesting(
+          [&](bool user_choice) { observed_choice = user_choice; }));
+
+  GetPerUserStateManager()->SetCurrentUserMetricsChoice(false);
+
+  // Opting out while already opted out is still propagated to observers.
+  EXPECT_THAT(observed_choice, Optional(false));
+  EXPECT_FALSE(
+      GetTestProfile()->GetPrefs()->GetBoolean(prefs::kMetricsUserConsent));
+
+  // It leaves no user ID behind and does not reset the client ID.
+  EXPECT_THAT(GetTestProfile()->GetPrefs()->GetString(prefs::kMetricsUserId),
+              Eq(""));
+  EXPECT_THAT(GetLocalState()->GetString(prefs::kMetricsCurrentUserId), Eq(""));
+  EXPECT_FALSE(GetPerUserStateManager()->is_client_id_reset());
 }
 
 TEST_F(PerUserStateManagerChromeOSTest,
