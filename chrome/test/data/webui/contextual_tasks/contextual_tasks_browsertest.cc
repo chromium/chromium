@@ -727,14 +727,54 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
           "TabUploadSpinner');");
 }
 
-// TODO(crbug.com/487147580): Re-enable the test
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_Composebox_Submit DISABLED_Composebox_Submit
-#else
-#define MAYBE_Composebox_Submit Composebox_Submit
-#endif
-IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, MAYBE_Composebox_Submit) {
-  RunTest("contextual_tasks/composebox_submit_test.js", "mocha.run();");
+// Run each Composebox_Submit suite as a separate test so each group has its own
+// per-test time budget.
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_Submit_BasicModeAndUploads) {
+  RunTest("contextual_tasks/composebox_submit_test.js",
+          "runMochaSuite('ContextualTasksComposeboxSubmitTest "
+          "BasicModeAndUploads')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_Submit_KeyboardAndAnimations) {
+  RunTest("contextual_tasks/composebox_submit_test.js",
+          "runMochaSuite('ContextualTasksComposeboxSubmitTest "
+          "KeyboardAndAnimations')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_Submit_DelayedTabsAndStatuses) {
+  RunTest("contextual_tasks/composebox_submit_test.js",
+          "runMochaSuite('ContextualTasksComposeboxSubmitTest "
+          "DelayedTabsAndStatuses')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_Submit_ForkSubmit) {
+  RunTest("contextual_tasks/composebox_submit_test.js",
+          "runMochaSuite('ContextualTasksComposeboxForkSubmitTest')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_Submit_InjectInput_SubmitAndFields) {
+  RunTest("contextual_tasks/composebox_submit_test.js",
+          "runMochaSuite('ContextualTasksComposeboxForkInjectInputTest "
+          "SubmitAndFields')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_Submit_InjectInput_DeferredAndLate) {
+  RunTest("contextual_tasks/composebox_submit_test.js",
+          "runMochaSuite('ContextualTasksComposeboxForkInjectInputTest "
+          "DeferredAndLate')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_Submit_InjectInput_UnimodalAndDelete) {
+  RunTest("contextual_tasks/composebox_submit_test.js",
+          "runMochaSuite('ContextualTasksComposeboxForkInjectInputTest "
+          "UnimodalAndDelete')");
 }
 
 // Run each Composebox_ZeroState suite as a separate test so each group has its
