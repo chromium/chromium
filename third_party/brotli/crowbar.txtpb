@@ -1,0 +1,15 @@
+upstream {
+  commit: "d89c4b1c52e25ddafe047bc78bbee5c1e24b1809"
+  artifacts {
+    git {
+      repository: "https://github.com/google/brotli"
+      commit: "d89c4b1c52e25ddafe047bc78bbee5c1e24b1809"
+    }
+  }
+}
+stages {
+  input {
+    patch { copybara {} }
+  }
+  publish { git {} }
+}

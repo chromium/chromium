@@ -1,0 +1,24 @@
+load("//crowbar", "crowbar_workflow")
+
+crowbar_workflow(
+    origin_files = glob(
+        [
+            "LICENSE",
+            "README.md",
+            "c/**",
+        ],
+        exclude = [
+            # Not used by the build; see Local Modifications in README.chromium.
+            "c/common/dictionary.bin",
+            "c/common/dictionary.bin.br",
+            # Auxiliary fuzzer runners; Chromium builds
+            # c/fuzz/decode_fuzzer.c with its own BUILD.gn.
+            "c/fuzz/.bazelrc",
+            "c/fuzz/BUILD.bazel",
+            "c/fuzz/MODULE.bazel",
+            "c/fuzz/MODULE.bazel.lock",
+            "c/fuzz/run_decode_fuzzer.c",
+            "c/fuzz/test_fuzzer.sh",
+        ],
+    ),
+)
