@@ -817,7 +817,9 @@ gfx::Size TabHoverCardBubbleView::CalculatePreferredSize(
   const int height =
       GetLayoutManager()->GetPreferredHeightForWidth(this, width);
   const gfx::Size preferred_size(width, height);
-  CHECK(!preferred_size.IsEmpty(), base::NotFatalUntil::M162);
+  // TODO(crbug.com/590948083): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!preferred_size.IsEmpty());
   return preferred_size;
 }
 
