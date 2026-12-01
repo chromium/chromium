@@ -70,7 +70,7 @@ class TabManagementTool : public Tool, public TabListInterfaceObserver {
  private:
   void CreateTab(TabListInterface* tab_list);
   void ActivateTab(TabListInterface* tab_list);
-  void CloseTab();
+  void CloseTab(TabListInterface* tab_list);
 
   // Called when the browser with `window_id_` has closed.
   void OnBrowserDidClose(BrowserWindowInterface* browser);

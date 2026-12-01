@@ -102,7 +102,7 @@ void TabManagementTool::Invoke(ToolResultCallback callback) {
       ActivateTab(tab_list);
       break;
     case kClose:
-      CloseTab();
+      CloseTab(tab_list);
       break;
   }
 }
@@ -128,9 +128,9 @@ void TabManagementTool::ActivateTab(TabListInterface* tab_list) {
   tab_list->ActivateTab(*target_tab_);
 }
 
-void TabManagementTool::CloseTab() {
+void TabManagementTool::CloseTab(TabListInterface* tab_list) {
   CHECK(target_tab_.has_value());
-  target_tab_->Get()->Close();
+  tab_list->CloseTab(*target_tab_);
 }
 
 std::string TabManagementTool::DebugString() const {
