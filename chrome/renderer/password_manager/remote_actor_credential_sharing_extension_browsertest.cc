@@ -4,6 +4,7 @@
 
 #include "chrome/renderer/password_manager/remote_actor_credential_sharing_extension.h"
 
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -27,8 +28,13 @@
 #include "third_party/blink/public/web/web_frame.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_script_source.h"
+#include "v8/include/v8-context.h"
+#include "v8/include/v8-exception.h"
+#include "v8/include/v8-function.h"
 #include "v8/include/v8-isolate.h"
 #include "v8/include/v8-local-handle.h"
+#include "v8/include/v8-persistent-handle.h"
+#include "v8/include/v8-primitive.h"
 #include "v8/include/v8-value.h"
 
 namespace {
@@ -53,11 +59,14 @@ class FakeRemoteActorCredentialSharing
       const std::string& gaia_id,
       const std::string& domain,
       const std::string& task_id,
+      chrome::mojom::RequestAgentAuthenticationOptionsPtr options,
       RequestAgentAuthenticationCallback callback) override {
     ++request_count_;
     last_gaia_id_ = gaia_id;
     last_domain_ = domain;
     last_task_id_ = task_id;
+    last_user_has_already_consented_ =
+        options && options->user_has_already_consented;
     if (hold_callback_) {
       pending_callback_ = std::move(callback);
     } else {
@@ -79,6 +88,9 @@ class FakeRemoteActorCredentialSharing
   const std::string& last_gaia_id() const { return last_gaia_id_; }
   const std::string& last_domain() const { return last_domain_; }
   const std::string& last_task_id() const { return last_task_id_; }
+  bool last_user_has_already_consented() const {
+    return last_user_has_already_consented_;
+  }
 
  private:
   void OnDisconnect() { ++disconnect_count_; }
@@ -93,11 +105,22 @@ class FakeRemoteActorCredentialSharing
   std::string last_gaia_id_;
   std::string last_domain_;
   std::string last_task_id_;
+  bool last_user_has_already_consented_ = false;
   RequestAgentAuthenticationCallback pending_callback_;
 };
 
 class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
  protected:
+  explicit RemoteActorCredentialSharingExtensionTest(
+      bool enable_already_consented = true) {
+    feature_list_.InitWithFeatureStates({
+        {password_manager::features::kRemoteActorCredentialSharing, true},
+        {password_manager::features::
+             kRemoteActorCredentialSharingAlreadyConsented,
+         enable_already_consented},
+    });
+  }
+
   // ChromeRenderViewTest:
   void RegisterMainFrameRemoteInterfaces() override {
     GetMainRenderFrame()
@@ -119,10 +142,12 @@ class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
     return exposed == 1;
   }
 
-  std::optional<bool> CallRequestAgentAuthentication(std::string_view gaia_id,
-                                                     std::string_view domain,
-                                                     std::string_view task_id) {
-    ExecuteJavaScriptForTests(base::StrCat({
+  std::optional<bool> CallRequestAgentAuthentication(
+      std::string_view gaia_id,
+      std::string_view domain,
+      std::string_view task_id,
+      std::optional<std::string_view> options_js = std::nullopt) {
+    std::string script = base::StrCat({
         "window.authResult = -1;"
         "chrome.requestAgentAuthentication('",
         gaia_id,
@@ -130,9 +155,12 @@ class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
         domain,
         "', '",
         task_id,
-        "', (ok) => { window.authResult = "
+        "', ",
+        options_js ? base::StrCat({*options_js, ", "}) : "",
+        "(ok) => { window.authResult = "
         "typeof ok === 'boolean' ? (ok ? 1 : 0) : -2; });",
-    }));
+    });
+    ExecuteJavaScriptForTests(script);
     base::RunLoop().RunUntilIdle();
 
     int result = -1;
@@ -143,8 +171,22 @@ class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
     return result == 1;
   }
 
-  base::test::ScopedFeatureList feature_list_{
-      password_manager::features::kRemoteActorCredentialSharing};
+  [[nodiscard]] bool DoesCallThrowTypeError(std::string_view call_js) {
+    ExecuteJavaScriptForTests(base::StrCat({
+        "window.threwTypeError = 0;"
+        "try { ",
+        call_js,
+        " } catch (e) { window.threwTypeError = (e instanceof TypeError) ? 1 : "
+        "2; }",
+    }));
+
+    int threw = 0;
+    return ExecuteJavaScriptAndReturnIntValue(u"window.threwTypeError;",
+                                              &threw) &&
+           threw == 1;
+  }
+
+  base::test::ScopedFeatureList feature_list_;
   std::optional<base::AutoReset<std::optional<bool>>> site_lock_override_{
       RemoteActorCredentialSharingExtension::SetIsLockedToSiteForTesting(true)};
   FakeRemoteActorCredentialSharing fake_service_;
@@ -230,6 +272,7 @@ TEST_F(RemoteActorCredentialSharingExtensionTest,
   EXPECT_EQ(fake_service_.last_gaia_id(), "gaia_1");
   EXPECT_EQ(fake_service_.last_domain(), "example.com");
   EXPECT_EQ(fake_service_.last_task_id(), "task_1");
+  EXPECT_FALSE(fake_service_.last_user_has_already_consented());
 
   // A second request in the same document reuses the cached Mojo remote and
   // propagates a `false` reply.
@@ -281,6 +324,61 @@ TEST_F(RemoteActorCredentialSharingExtensionTest,
 }
 
 TEST_F(RemoteActorCredentialSharingExtensionTest,
+       ThrowsTypeErrorWhenCalledFromStaleContext) {
+  LoadHTMLWithUrlOverride("<html><body>doc 1</body></html>", kAllowedUrl);
+  ASSERT_EQ(IsApiExposedInMainWorld(), true);
+
+  v8::Isolate* isolate = Isolate();
+  v8::Global<v8::Context> old_context;
+  v8::Global<v8::Function> stale_fn;
+  {
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Context> ctx = GetMainFrame()->MainWorldScriptContext();
+    ASSERT_FALSE(ctx.IsEmpty());
+    old_context.Reset(isolate, ctx);
+
+    v8::Local<v8::Value> fn_val = GetMainFrame()->ExecuteScriptAndReturnValue(
+        blink::WebScriptSource("chrome.requestAgentAuthentication"));
+    ASSERT_FALSE(fn_val.IsEmpty());
+    ASSERT_TRUE(fn_val->IsFunction());
+    stale_fn.Reset(isolate, fn_val.As<v8::Function>());
+  }
+
+  // Navigating to a new document replaces the main world's script context,
+  // making `old_context` stale (`context !=
+  // web_frame->MainWorldScriptContext()`).
+  LoadHTMLWithUrlOverride("<html><body>doc 2</body></html>", kAllowedUrl);
+  ASSERT_EQ(IsApiExposedInMainWorld(), true);
+
+  {
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Context> ctx = old_context.Get(isolate);
+    v8::Context::Scope context_scope(ctx);
+    v8::Local<v8::Function> cb =
+        v8::Function::New(ctx, [](const v8::FunctionCallbackInfo<v8::Value>&) {
+        }).ToLocalChecked();
+    std::array<v8::Local<v8::Value>, 4> argv = {
+        v8::String::NewFromUtf8Literal(isolate, "gaia"),
+        v8::String::NewFromUtf8Literal(isolate, "example.com"),
+        v8::String::NewFromUtf8Literal(isolate, "task"),
+        cb,
+    };
+
+    v8::TryCatch try_catch(isolate);
+    EXPECT_TRUE(stale_fn.Get(isolate)
+                    ->Call(ctx, ctx->Global(), argv.size(), argv.data())
+                    .IsEmpty());
+    ASSERT_TRUE(try_catch.HasCaught());
+    v8::String::Utf8Value exception_str(isolate, try_catch.Exception());
+    EXPECT_EQ(std::string_view(*exception_str, exception_str.length()),
+              "TypeError: Invalid execution context.");
+  }
+
+  EXPECT_EQ(fake_service_.bind_count(), 0);
+  EXPECT_EQ(fake_service_.request_count(), 0);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionTest,
        ResetsMojoPipeAndDropsPendingCallbackOnNavigation) {
   // Navigating to a new document calls `DidCreateNewDocument()`, which resets
   // `remote_interface_` and disconnects the Mojo pipe before any pending reply
@@ -305,6 +403,207 @@ TEST_F(RemoteActorCredentialSharingExtensionTest,
   // Completing the orphaned callback after pipe disconnect must not crash.
   fake_service_.CompletePendingCallback(true);
   base::RunLoop().RunUntilIdle();
+}
+
+class RemoteActorCredentialSharingExtensionAlreadyConsentedDisabledTest
+    : public RemoteActorCredentialSharingExtensionTest {
+ protected:
+  RemoteActorCredentialSharingExtensionAlreadyConsentedDisabledTest()
+      : RemoteActorCredentialSharingExtensionTest(
+            /*enable_already_consented=*/false) {}
+};
+
+TEST_F(RemoteActorCredentialSharingExtensionAlreadyConsentedDisabledTest,
+       FiveArgCallIgnoresOptionsWhenOptionsFeatureDisabled) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsApiExposedInMainWorld(), true);
+
+  // When the options feature is disabled, 5-arg calls succeed and ignore
+  // `options` fields (forwarding default
+  // `user_has_already_consented = false`).
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallRequestAgentAuthentication("gaia", "example.com", "task",
+                                           "{userHasAlreadyConsented: true}"),
+            true);
+  EXPECT_EQ(fake_service_.request_count(), 1);
+  EXPECT_FALSE(fake_service_.last_user_has_already_consented());
+
+  // Property getters on `options` are not evaluated when the feature is
+  // disabled.
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallRequestAgentAuthentication(
+                "gaia", "example.com", "task",
+                "{ get userHasAlreadyConsented() { "
+                "throw new RangeError('should not run'); } }"),
+            true);
+  EXPECT_EQ(fake_service_.request_count(), 2);
+  EXPECT_FALSE(fake_service_.last_user_has_already_consented());
+
+  // Malformed 5-arg calls (non-object `options` / non-function callback) still
+  // throw TypeError without preventing a subsequent valid call from succeeding.
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_TRUE(DoesCallThrowTypeError(
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', 123, "
+      "() => {});"));
+  EXPECT_TRUE(DoesCallThrowTypeError(
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', {}, "
+      "'not_a_fn');"));
+  EXPECT_EQ(fake_service_.request_count(), 2);
+
+  EXPECT_EQ(CallRequestAgentAuthentication("gaia", "example.com", "task"),
+            true);
+  EXPECT_EQ(fake_service_.request_count(), 3);
+  EXPECT_FALSE(fake_service_.last_user_has_already_consented());
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionTest,
+       SupportsFourArgAndFiveArgOptionsForms) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsApiExposedInMainWorld(), true);
+
+  // 4-arg backwards compatibility.
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallRequestAgentAuthentication("gaia_4", "example.com", "task_4"),
+            true);
+  EXPECT_EQ(fake_service_.request_count(), 1);
+  EXPECT_FALSE(fake_service_.last_user_has_already_consented());
+
+  // 5-arg with `{userHasAlreadyConsented: true}`.
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallRequestAgentAuthentication("gaia_5t", "example.com", "task_5t",
+                                           "{userHasAlreadyConsented: true}"),
+            true);
+  EXPECT_EQ(fake_service_.request_count(), 2);
+  EXPECT_EQ(fake_service_.last_gaia_id(), "gaia_5t");
+  EXPECT_TRUE(fake_service_.last_user_has_already_consented());
+
+  // 5-arg with `{userHasAlreadyConsented: false}`.
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallRequestAgentAuthentication("gaia_5f", "example.com", "task_5f",
+                                           "{userHasAlreadyConsented: false}"),
+            true);
+  EXPECT_EQ(fake_service_.request_count(), 3);
+  EXPECT_FALSE(fake_service_.last_user_has_already_consented());
+
+  // 5-arg with `{}`, `{userHasAlreadyConsented: undefined}`, and unknown keys
+  // default to `user_has_already_consented = false`.
+  for (std::string_view options_js :
+       {"{}", "{userHasAlreadyConsented: undefined}", "{unknownOption: 123}"}) {
+    SCOPED_TRACE(options_js);
+    GetMainFrame()->NotifyUserActivation(
+        blink::mojom::UserActivationNotificationType::kTest);
+    EXPECT_EQ(CallRequestAgentAuthentication("gaia_d", "example.com", "task_d",
+                                             options_js),
+              true);
+    EXPECT_FALSE(fake_service_.last_user_has_already_consented());
+  }
+  EXPECT_EQ(fake_service_.request_count(), 6);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionTest,
+       FiveArgStillRequiresUserActivation) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsApiExposedInMainWorld(), true);
+  ASSERT_FALSE(GetMainFrame()->HasTransientUserActivation());
+
+  EXPECT_EQ(CallRequestAgentAuthentication("gaia", "example.com", "task",
+                                           "{userHasAlreadyConsented: true}"),
+            false);
+  EXPECT_EQ(fake_service_.bind_count(), 0);
+  EXPECT_EQ(fake_service_.request_count(), 0);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionTest,
+       RejectsInvalidOptionAndArgumentTypes) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsApiExposedInMainWorld(), true);
+
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+
+  constexpr std::string_view kInvalidCalls[] = {
+      // Invalid argument counts.
+      "chrome.requestAgentAuthentication('gaia', 'example.com', () => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', {}, "
+      "() => {}, 'extra');",
+      // Non-string `gaiaId`, `domain`, or `taskId` (4-arg and 5-arg forms).
+      "chrome.requestAgentAuthentication(123, 'example.com', 'task', () => "
+      "{});",
+      "chrome.requestAgentAuthentication('gaia', null, 'task', () => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 456, "
+      "{userHasAlreadyConsented: true}, () => {});",
+      // Non-object / array / function `options`.
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', null, "
+      "() => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', "
+      "undefined, () => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', true, "
+      "() => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', 123, "
+      "() => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', 'str', "
+      "() => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', [], "
+      "() => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', "
+      "() => {}, () => {});",
+      // Non-boolean `options.userHasAlreadyConsented` (must not coerce
+      // truthy/falsy values).
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', "
+      "{userHasAlreadyConsented: 'true'}, () => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', "
+      "{userHasAlreadyConsented: 'false'}, () => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', "
+      "{userHasAlreadyConsented: 1}, () => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', "
+      "{userHasAlreadyConsented: 0}, () => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', "
+      "{userHasAlreadyConsented: null}, () => {});",
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', "
+      "{userHasAlreadyConsented: {}}, () => {});",
+      // Non-function callback.
+      "chrome.requestAgentAuthentication('gaia', 'example.com', 'task', "
+      "{userHasAlreadyConsented: true}, 'not_a_fn');",
+  };
+
+  for (std::string_view call_js : kInvalidCalls) {
+    SCOPED_TRACE(call_js);
+    EXPECT_TRUE(DoesCallThrowTypeError(call_js));
+  }
+  EXPECT_EQ(fake_service_.bind_count(), 0);
+  EXPECT_EQ(fake_service_.request_count(), 0);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionTest,
+       PropagatesExceptionFromOptionsGetterWithoutCallingMojo) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsApiExposedInMainWorld(), true);
+
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  ExecuteJavaScriptForTests(
+      "window.caughtMessage = '';"
+      "const opts = { get userHasAlreadyConsented() { "
+      "  throw new RangeError('boom'); } };"
+      "try {"
+      "  chrome.requestAgentAuthentication('gaia', 'example.com', 'task', "
+      "      opts, () => {});"
+      "} catch (e) {"
+      "  window.caughtMessage = e.name + ':' + e.message;"
+      "}");
+
+  EXPECT_EQ(fake_service_.bind_count(), 0);
+  EXPECT_EQ(fake_service_.request_count(), 0);
+  int matched = 0;
+  ASSERT_TRUE(ExecuteJavaScriptAndReturnIntValue(
+      u"window.caughtMessage === 'RangeError:boom' ? 1 : 0;", &matched));
+  EXPECT_EQ(matched, 1);
 }
 
 }  // namespace
