@@ -58,8 +58,8 @@ explicit).
 
 > Consider how your feature will interact with the whole web ecosystem. In
 particular, consider the interactions with workers (ServiceWorkers,
-SharedWorkers, DedicatedWorkers), Fenced Frames and with the back/forward
-cache.
+SharedWorkers, DedicatedWorkers), Fenced Frames, `PrivilegedWebContents`, and
+with the back/forward cache.
 
 * Some features might need to be restricted in workers. For example, we have
 restricted access to features like camera/microphone/geolocation because we
@@ -68,6 +68,19 @@ have no UI surface with which to explain the implication of an API to users.
 disabling a feature inside them. For example, CSP EE required particular
 integration as enforcing a CSP on a Fenced Frame would provide a
 communication channel with the Fenced Frame embedder.
+* `PrivilegedWebContents` (`WebContents::IsPrivileged()` /
+`RenderProcessHost::IsPrivileged()`) hosts trusted web content in non-tab
+browser surfaces with elevated Mojo capabilities while sharing the profile's
+default `StoragePartition` with ordinary tabs.
+  * Features that enable cross-context control, network interception, or shared
+    execution across same-origin contexts in a `StoragePartition` (similar to
+    ServiceWorkers or SharedWorkers), or that bypass navigation throttles (such
+    as prerendering), must be disabled or isolated for privileged `WebContents`
+    so ordinary tabs (and extensions running in them) cannot compromise the
+    privileged context.
+  * Features that expose `WebContents` to external observation, injection, or
+    control (such as extensions, debugging/capture APIs, or browser agents)
+    must exclude privileged `WebContents`.
 * The interaction of the feature with the back/forward cache might be a
 security concern. For example, audio and video capture should only be allowed
 in pages currently shown to the users, and not in pages located in the
