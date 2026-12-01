@@ -18,6 +18,7 @@ ${hasAllowedInputs(this.inputState, this.usePecApi) ? html`
       @context-menu-entrypoint-click="${this.onContextMenuEntrypointClick_}"
       @context-menu-entrypoint-hover="${this.onContextMenuEntrypointHover_}"
       ?show-context-menu-description="${this.showContextMenuDescription}"
+      ?has-virtual-focus="${this.hasVirtualFocus}"
       .glifAnimationState="${this.glifAnimationState}"
       .energyEffectAnimationEnabled="${this.energyEffectAnimationEnabled}"
       .disableFallbackGlifAnimation="${this.disableFallbackGlifAnimation}">

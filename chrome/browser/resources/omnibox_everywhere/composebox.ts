@@ -6,6 +6,7 @@ import '//resources/cr_components/composebox/composebox_dropdown.js';
 import '//resources/cr_components/composebox/composebox_file_inputs.js';
 import '//resources/cr_components/composebox/composebox_input.js';
 import '//resources/cr_components/composebox/composebox_tool_chip.js';
+import '//resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import '//resources/cr_components/composebox/contextual_entrypoint_button.js';
 import '//resources/cr_components/composebox/composebox_submit.js';
 import '//resources/cr_components/composebox/error_scrim.js';
@@ -20,6 +21,7 @@ import type {ComposeboxFileInputsElement} from '//resources/cr_components/compos
 import type {ComposeboxInputElement} from '//resources/cr_components/composebox/composebox_input.js';
 import {ComposeboxEmbedderMixin} from '//resources/cr_components/composebox/composebox_mixin.js';
 import {ComposeboxProxyImpl} from '//resources/cr_components/composebox/composebox_proxy.js';
+import type {ContextualEntrypointAndMenuElement} from '//resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import type {ContextualEntrypointButtonElement} from '//resources/cr_components/composebox/contextual_entrypoint_button.js';
 import {HelpBubbleMixinLit} from '//resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
 import {GlowAnimationState} from '//resources/cr_components/search/constants.js';
@@ -88,12 +90,15 @@ export class OmniboxEverywhereComposeboxElement extends
         attribute: 'is-active',
       },
       isLensHelpBubbleShowing: {type: Boolean},
+      omniboxEverywhereUnboundedEnabled: {type: Boolean},
     };
   }
 
   accessor isActive: boolean = true;
   accessor isPendingContextUpload: boolean = false;
   accessor isLensHelpBubbleShowing: boolean = false;
+  accessor omniboxEverywhereUnboundedEnabled: boolean =
+      getLoadTimeBoolean('omniboxEverywhereUnboundedEnabled', false);
 
   /**
    * Entrypoint name used by SearchAnimatedGlowElement and
@@ -162,7 +167,15 @@ export class OmniboxEverywhereComposeboxElement extends
   protected onContextMenuEntrypointClick_(e?: CustomEvent<{
     anchorRect?: {x: number, y: number, width: number, height: number},
   }>) {
+    // Update host state (`isContextMenuOpen` and `showDropdown`) synchronously
+    // on click before `ContextualEntrypointAndMenuElement` promotes the inner
+    // `<dialog unbounded>` into a live `UnboundedElement`, avoiding descendant
+    // style invalidations on the active unbounded subtree.
     this.isContextMenuOpen = true;
+    this.showDropdown = this.computeShowDropdown();
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      return;
+    }
     const rect = e?.detail?.anchorRect ||
         this.getContextEntrypointElement()?.getBoundingClientRect();
     if (rect) {
@@ -181,6 +194,16 @@ export class OmniboxEverywhereComposeboxElement extends
   private searchboxHandler_: SearchboxPageHandlerRemote;
   private glowAnimationRafId_: number|null = null;
   private glowAnimationTimeoutId_: number|null = null;
+  private onVisibilityChange_ = () => {
+    if (document.hidden && this.omniboxEverywhereUnboundedEnabled) {
+      (this.getContextEntrypointElement() as
+           ContextualEntrypointAndMenuElement |
+       null)
+          ?.closeMenu?.();
+      this.isContextMenuOpen = false;
+      this.showDropdown = this.computeShowDropdown();
+    }
+  };
 
   constructor() {
     super();
@@ -192,6 +215,7 @@ export class OmniboxEverywhereComposeboxElement extends
 
   override connectedCallback() {
     super.connectedCallback();
+    document.addEventListener('visibilitychange', this.onVisibilityChange_);
     if (!this.isPendingContextUpload) {
       this.playGlowAnimation();
       this.refreshTabSuggestions(/*forceRefresh=*/ true);
@@ -210,6 +234,14 @@ export class OmniboxEverywhereComposeboxElement extends
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    document.removeEventListener('visibilitychange', this.onVisibilityChange_);
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      (this.getContextEntrypointElement() as
+           ContextualEntrypointAndMenuElement |
+       null)
+          ?.closeMenu?.();
+    }
+    this.isContextMenuOpen = false;
     this.cancelGlowAnimation_();
   }
 
@@ -282,9 +314,10 @@ export class OmniboxEverywhereComposeboxElement extends
     return this.searchboxHandler_;
   }
 
-  override getContextEntrypointElement(): ContextualEntrypointButtonElement
-      |null {
-    return this.shadowRoot?.querySelector<ContextualEntrypointButtonElement>(
+  override getContextEntrypointElement(): ContextualEntrypointAndMenuElement
+      |ContextualEntrypointButtonElement|null {
+    return this.shadowRoot?.querySelector<ContextualEntrypointAndMenuElement|
+                                          ContextualEntrypointButtonElement>(
                '#contextEntrypoint') ||
         null;
   }
@@ -344,6 +377,7 @@ export class OmniboxEverywhereComposeboxElement extends
   }
 
   override onContextMenuOpened() {
+    this.isContextMenuOpen = true;
     super.onContextMenuOpened();
     this.showDropdown = this.computeShowDropdown();
   }
@@ -361,11 +395,19 @@ export class OmniboxEverywhereComposeboxElement extends
   }
 
   override async keepMenuOpenForMultiSelection(): Promise<void> {
-    // Omnibox Everywhere uses a native Views context menu rather than an
-    // embedded WebUI menu on the entrypoint button.
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      await super.keepMenuOpenForMultiSelection();
+      return;
+    }
+    // When `omniboxEverywhereUnboundedEnabled` is disabled, Omnibox Everywhere
+    // uses a native Views context menu rather than an embedded WebUI menu on
+    // the entrypoint button.
   }
 
   override shouldShowDivider(): boolean {
+    if (!super.computeShowDropdown()) {
+      return false;
+    }
     if (this.searchboxLayoutMode === 'TallBottomContext' &&
         !this.showFileCarousel) {
       return false;

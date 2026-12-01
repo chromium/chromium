@@ -12,7 +12,9 @@ import {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common
 import type {ComposeboxState} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
 import {ContextUploadErrorType, ContextUploadStatus, InputType, ModelMode, ToolMode} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
+import type {InputState} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
 import type {ComposeboxVoiceSearchElement} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
+import type {ContextualEntrypointAndMenuElement} from 'chrome://resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import type {ContextualEntrypointButtonElement} from 'chrome://resources/cr_components/composebox/contextual_entrypoint_button.js';
 import {HelpBubbleArrowPosition} from 'chrome://resources/cr_components/help_bubble/help_bubble.mojom-webui.js';
 import {browserProxyFactory, MostVisitedPageHandlerRemote} from 'chrome://resources/cr_components/most_visited/most_visited.mojom-webui.js';
@@ -21,7 +23,7 @@ import {AudioProcessorService} from 'chrome://resources/cr_components/search/aud
 import {GlowAnimationState} from 'chrome://resources/cr_components/search/constants.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
-import {FreStage, KeywordType, SelectionDirection, SelectionLineState, SelectionStep} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import {DriveDisclaimerStatus, FreStage, KeywordType, SelectionDirection, SelectionLineState, SelectionStep} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import type {AutocompleteMatch, PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote, SelectedFileInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {TextDirection} from 'chrome://resources/mojo/mojo/public/mojom/base/text_direction.mojom-webui.js';
 import type {UnguessableToken} from 'chrome://resources/mojo/mojo/public/mojom/base/unguessable_token.mojom-webui.js';
@@ -50,6 +52,30 @@ function blurActiveElement() {
   if (activeElement instanceof HTMLElement) {
     activeElement.blur();
   }
+}
+
+function createTestInputState(overrides: Partial<InputState> = {}): InputState {
+  return {
+    allowedModels: [ModelMode.kGeminiRegular],
+    allowedTools: [ToolMode.kDeepSearch],
+    allowedInputTypes: [InputType.kBrowserTab],
+    activeModel: ModelMode.kGeminiRegular,
+    activeTool: ToolMode.kUnspecified,
+    disabledModels: [],
+    disabledTools: [],
+    disabledInputTypes: [],
+    toolConfigs: [],
+    modelConfigs: [],
+    inputTypeConfigs: [],
+    toolsSectionConfig: null,
+    modelSectionConfig: null,
+    hintText: '',
+    maxInputsByType: {},
+    maxTotalInputs: 0,
+    isCanvasQuerySubmitted: false,
+    willFulfillInAim: false,
+    ...overrides,
+  };
 }
 
 suite('OmniboxEverywhereOmniboxTest', () => {
@@ -6433,6 +6459,248 @@ suite('OmniboxEverywhereContextMenuTest', () => {
         } finally {
           navigator.mediaDevices.getUserMedia = originalGetUserMedia;
           window.AudioContext = OriginalAudioContext;
+        }
+      });
+
+  test(
+      'unbounded WebUI context menu enabled renders entrypoint-and-menu in ' +
+          'omnibox and composebox and transitions on action selection',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        loadTimeData.overrideValues({
+          omniboxEverywhereUnboundedEnabled: true,
+        });
+        try {
+          const unboundedApp = document.createElement('omnibox-everywhere-app');
+          document.body.appendChild(unboundedApp);
+          await microtasksFinished();
+
+          const omnibox = unboundedApp.shadowRoot.querySelector(
+              'omnibox-everywhere-omnibox')!;
+          assertTrue(!!omnibox);
+          assertTrue(omnibox.omniboxEverywhereUnboundedEnabled);
+
+          const omniboxEntrypoint =
+              omnibox.shadowRoot
+                  .querySelector<ContextualEntrypointAndMenuElement>(
+                      '#context')!;
+          assertTrue(!!omniboxEntrypoint);
+          assertEquals(
+              'CR-COMPOSEBOX-CONTEXTUAL-ENTRYPOINT-AND-MENU',
+              omniboxEntrypoint.tagName);
+          assertTrue(omniboxEntrypoint.unboundedMenuEnabled);
+
+          // Opening the context menu via keyboard/openContextMenu opens the
+          // WebUI menu directly without calling showContextActionMenu on C++.
+          omnibox.openContextMenu();
+          await microtasksFinished();
+          assertTrue(omnibox.isContextMenuOpen);
+          assertEquals(
+              0,
+              testEverywhereHandler.getCallCount('showContextActionMenu'));
+
+          // Selecting a tab from the WebUI menu transitions to Composebox mode.
+          omniboxEntrypoint.fire('add-tab-context', {
+            id: 42,
+            title: 'Example Tab',
+            url: 'https://example.com',
+            delayUpload: false,
+          });
+          await microtasksFinished();
+
+          const composebox = unboundedApp.shadowRoot.querySelector(
+              'omnibox-everywhere-composebox')!;
+          assertTrue(!!composebox);
+          assertTrue(composebox.omniboxEverywhereUnboundedEnabled);
+
+          composebox.inputState = createTestInputState();
+          await microtasksFinished();
+
+          const composeboxEntrypoint =
+              composebox.shadowRoot
+                  .querySelector<ContextualEntrypointAndMenuElement>(
+                      '#contextEntrypoint')!;
+          assertTrue(!!composeboxEntrypoint);
+          assertEquals(
+              'CR-COMPOSEBOX-CONTEXTUAL-ENTRYPOINT-AND-MENU',
+              composeboxEntrypoint.tagName);
+          assertTrue(composeboxEntrypoint.unboundedMenuEnabled);
+        } finally {
+          loadTimeData.overrideValues({
+            omniboxEverywhereUnboundedEnabled: false,
+          });
+        }
+      });
+
+  test(
+      'unbounded omnibox handlers load tab suggestions, previews, tools, ' +
+          'models, and drive uploads',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        loadTimeData.overrideValues({
+          omniboxEverywhereUnboundedEnabled: true,
+        });
+        try {
+          const unboundedApp = document.createElement('omnibox-everywhere-app');
+          document.body.appendChild(unboundedApp);
+          await microtasksFinished();
+
+          const omnibox = unboundedApp.shadowRoot.querySelector(
+              'omnibox-everywhere-omnibox')!;
+          const omniboxEntrypoint =
+              omnibox.shadowRoot
+                  .querySelector<ContextualEntrypointAndMenuElement>(
+                      '#context')!;
+
+          // Tab suggestions load on hover and preview fetches invoke callback.
+          testProxy.handler.setResultFor('getRecentTabs', Promise.resolve({
+            tabs: [{
+              tabId: 7,
+              title: 'Recent Tab',
+              url: 'https://recent.example',
+              showInCurrentTabChip: true,
+              lastActive: {internalValue: 0n},
+            }],
+          }));
+          testProxy.handler.setResultFor(
+              'getTabPreview',
+              Promise.resolve({previewDataUrl: 'data:image/png;base64,abc'}));
+          omniboxEntrypoint.fire('context-menu-entrypoint-hover');
+          await testProxy.handler.whenCalled('getRecentTabs');
+          await microtasksFinished();
+          assertEquals(1, omniboxEntrypoint.tabSuggestions.length);
+
+          let fetchedPreview = '';
+          omniboxEntrypoint.fire('get-tab-preview', {
+            tabId: 7,
+            onPreviewFetched: (url: string) => {
+              fetchedPreview = url;
+            },
+          });
+          await testProxy.handler.whenCalled('getTabPreview');
+          assertEquals('data:image/png;base64,abc', fetchedPreview);
+
+          // Restricted drive status does not call onDriveUploadClicked.
+          testProxy.handler.setResultFor(
+              'getDriveDisclaimerStatus',
+              Promise.resolve({status: DriveDisclaimerStatus.kRestricted}));
+          testProxy.handler.resetResolver('onDriveUploadClicked');
+          omniboxEntrypoint.fire('open-drive-upload');
+          await testProxy.handler.whenCalled('getDriveDisclaimerStatus');
+          await microtasksFinished();
+          assertEquals(
+              0, testProxy.handler.getCallCount('onDriveUploadClicked'));
+
+          // Non-restricted drive upload with files opens composebox.
+          testProxy.handler.setResultFor(
+              'getDriveDisclaimerStatus',
+              Promise.resolve({status: DriveDisclaimerStatus.kAccepted}));
+          testProxy.handler.setResultFor(
+              'onDriveUploadClicked', Promise.resolve({
+                response: {
+                  files: [{
+                    token: {high: 1n, low: 2n},
+                    mimeType: 'application/pdf',
+                    fileName: 'doc.pdf',
+                    thumbnailUrl: null,
+                    iconUrl: null,
+                  }],
+                  error: null,
+                },
+              }));
+          omniboxEntrypoint.fire('open-drive-upload');
+          await testProxy.handler.whenCalled('onDriveUploadClicked');
+          await microtasksFinished();
+          assertTrue(!!unboundedApp.shadowRoot.querySelector(
+              'omnibox-everywhere-composebox'));
+
+          // Drive upload error with enum value 0 (kSizeLimitExceeded) and empty
+          // files still opens composebox so the error is surfaced.
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          const errorApp = document.createElement('omnibox-everywhere-app');
+          document.body.appendChild(errorApp);
+          await microtasksFinished();
+          const errorOmnibox =
+              errorApp.shadowRoot.querySelector('omnibox-everywhere-omnibox')!;
+          const errorEntrypoint =
+              errorOmnibox.shadowRoot
+                  .querySelector<ContextualEntrypointAndMenuElement>(
+                      '#context')!;
+          testProxy.handler.setResultFor(
+              'onDriveUploadClicked', Promise.resolve({
+                response: {
+                  files: [],
+                  error: 0,  // DriveUploadError.kSizeLimitExceeded
+                },
+              }));
+          errorEntrypoint.fire('open-drive-upload');
+          await testProxy.handler.whenCalled('onDriveUploadClicked');
+          await microtasksFinished();
+          assertTrue(!!errorApp.shadowRoot.querySelector(
+              'omnibox-everywhere-composebox'));
+
+          // openContextMenu() from collapsed pill sets isContextMenuOpen
+          // immediately and onTabStripChanged skips getRecentTabs() when
+          // closed.
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          const collapsedApp = document.createElement('omnibox-everywhere-app');
+          document.body.appendChild(collapsedApp);
+          await microtasksFinished();
+          const collapsedOmnibox = collapsedApp.shadowRoot.querySelector(
+              'omnibox-everywhere-omnibox')!;
+          testProxy.handler.resetResolver('getRecentTabs');
+          testProxy.handler.setResultFor(
+              'getRecentTabs', Promise.resolve({tabs: []}));
+          testProxy.page.onTabStripChanged();
+          await microtasksFinished();
+          assertEquals(0, testProxy.handler.getCallCount('getRecentTabs'));
+          collapsedOmnibox.openContextMenu();
+          assertTrue(collapsedOmnibox.isContextMenuOpen);
+          await testProxy.handler.whenCalled('getRecentTabs');
+          await microtasksFinished();
+          collapsedOmnibox.shadowRoot
+              .querySelector<ContextualEntrypointAndMenuElement>('#context')!
+              .closeMenu();
+          await microtasksFinished();
+
+          // Tool and model clicks from omnibox open composebox with mode/model.
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          const app2 = document.createElement('omnibox-everywhere-app');
+          document.body.appendChild(app2);
+          await microtasksFinished();
+          const omnibox2 =
+              app2.shadowRoot.querySelector('omnibox-everywhere-omnibox')!;
+          const entrypoint2 =
+              omnibox2.shadowRoot
+                  .querySelector<ContextualEntrypointAndMenuElement>(
+                      '#context')!;
+          const openComposebox2 = eventToPromise('open-composebox', omnibox2);
+          entrypoint2.fire('tool-click', {toolMode: ToolMode.kDeepSearch});
+          await openComposebox2;
+          await microtasksFinished();
+          assertTrue(
+              !!app2.shadowRoot.querySelector('omnibox-everywhere-composebox'));
+
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          const app3 = document.createElement('omnibox-everywhere-app');
+          document.body.appendChild(app3);
+          await microtasksFinished();
+          const omnibox3 =
+              app3.shadowRoot.querySelector('omnibox-everywhere-omnibox')!;
+          const entrypoint3 =
+              omnibox3.shadowRoot
+                  .querySelector<ContextualEntrypointAndMenuElement>(
+                      '#context')!;
+          const openComposebox3 = eventToPromise('open-composebox', omnibox3);
+          entrypoint3.fire('model-click', {model: ModelMode.kGeminiRegular});
+          await openComposebox3;
+          await microtasksFinished();
+          assertTrue(
+              !!app3.shadowRoot.querySelector('omnibox-everywhere-composebox'));
+        } finally {
+          loadTimeData.overrideValues({
+            omniboxEverywhereUnboundedEnabled: false,
+          });
         }
       });
 });
