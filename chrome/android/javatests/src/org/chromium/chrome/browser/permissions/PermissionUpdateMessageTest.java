@@ -25,7 +25,7 @@ import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -179,25 +179,17 @@ public class PermissionUpdateMessageTest {
             @ContentSettingsType.EnumType int type,
             final String origin,
             @ContentSetting int value) {
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     if (type == ContentSettingsType.GEOLOCATION_WITH_OPTIONS) {
                         WebsitePreferenceBridgeJni.get()
                                 .setGeolocationSettingForOrigin(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        type,
-                                        origin,
-                                        origin,
-                                        value,
-                                        value);
+                                        profile, type, origin, origin, value, value);
                     } else {
                         WebsitePreferenceBridgeJni.get()
                                 .setPermissionSettingForOrigin(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        type,
-                                        origin,
-                                        origin,
-                                        value);
+                                        profile, type, origin, origin, value);
                     }
                 });
     }

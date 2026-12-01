@@ -42,7 +42,7 @@ import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.permissions.PermissionTestRule.PermissionUpdateWaiter;
 import org.chromium.chrome.browser.permissions.RuntimePermissionTestUtils.RuntimePromptResponse;
 import org.chromium.chrome.browser.permissions.RuntimePermissionTestUtils.TestAndroidPermissionDelegate;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.hats.SurveyClient;
 import org.chromium.chrome.browser.ui.hats.SurveyClientFactory;
@@ -141,25 +141,17 @@ public class EmbeddedPermissionPromptTest {
             @ContentSettingsType.EnumType int type,
             final String origin,
             @ContentSetting int value) {
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     if (type == ContentSettingsType.GEOLOCATION_WITH_OPTIONS) {
                         WebsitePreferenceBridgeJni.get()
                                 .setGeolocationSettingForOrigin(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        type,
-                                        origin,
-                                        origin,
-                                        value,
-                                        value);
+                                        profile, type, origin, origin, value, value);
                     } else {
                         WebsitePreferenceBridgeJni.get()
                                 .setPermissionSettingForOrigin(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        type,
-                                        origin,
-                                        origin,
-                                        value);
+                                        profile, type, origin, origin, value);
                     }
                 });
     }
@@ -181,12 +173,13 @@ public class EmbeddedPermissionPromptTest {
                 .getWindowAndroid()
                 .setAndroidPermissionDelegate(mTestAndroidPermissionDelegate);
         final String origin = mPermissionRule.getURL(TEST_PAGE);
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     if (getGeolocationType() == ContentSettingsType.GEOLOCATION_WITH_OPTIONS) {
                         WebsitePreferenceBridgeJni.get()
                                 .setGeolocationSettingForOrigin(
-                                        ProfileManager.getLastUsedRegularProfile(),
+                                        profile,
                                         ContentSettingsType.GEOLOCATION_WITH_OPTIONS,
                                         origin,
                                         origin,
@@ -195,7 +188,7 @@ public class EmbeddedPermissionPromptTest {
                     } else {
                         WebsitePreferenceBridgeJni.get()
                                 .setPermissionSettingForOrigin(
-                                        ProfileManager.getLastUsedRegularProfile(),
+                                        profile,
                                         ContentSettingsType.GEOLOCATION,
                                         origin,
                                         origin,
@@ -709,7 +702,7 @@ public class EmbeddedPermissionPromptTest {
                     if (getGeolocationType() == ContentSettingsType.GEOLOCATION_WITH_OPTIONS) {
                         GeolocationSetting setting =
                                 WebsitePreferenceBridge.getGeolocationSettingForOrigin(
-                                        ProfileManager.getLastUsedRegularProfile(), origin, origin);
+                                        mActivityTestRule.getProfile(false), origin, origin);
                         assertEquals(ContentSetting.ALLOW, setting.mApproximate);
                         assertEquals(ContentSetting.ASK, setting.mPrecise);
                     }

@@ -37,7 +37,7 @@ import org.chromium.base.test.util.ForgivingClickAction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.omnibox.LocationBarCoordinator;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.test.transit.BaseCtaTransitTestRule;
@@ -380,11 +380,11 @@ public class PermissionTestRule implements TestRule {
      * @param enable_quiet_ui Whether to enable Quiet UI.
      */
     public void resetNotificationsSettingsForTest(boolean enableQuietUi) {
+        Profile profile = mCtaTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    WebsitePreferenceBridge.resetNotificationsSettingsForTest(
-                            ProfileManager.getLastUsedRegularProfile());
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    WebsitePreferenceBridge.resetNotificationsSettingsForTest(profile);
+                    UserPrefs.get(profile)
                             .setBoolean(
                                     "profile.content_settings.enable_quiet_permission_ui.notifications",
                                     enableQuietUi);
@@ -402,10 +402,11 @@ public class PermissionTestRule implements TestRule {
             String url,
             @ContentSetting int setting,
             @ContentSettingsType.EnumType int contentSettingsType) {
+        Profile profile = mCtaTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     WebsitePreferenceBridge.setPermissionSettingForOrigin(
-                            /* browserContextHandle= */ ProfileManager.getLastUsedRegularProfile(),
+                            /* browserContextHandle= */ profile,
                             contentSettingsType,
                             /* origin= */ url,
                             /* embedder= */ url,
@@ -422,10 +423,11 @@ public class PermissionTestRule implements TestRule {
     public @ContentSetting int getPermissionSettingWithEmbargo(
             @ContentSettingsType.EnumType int contentSettingsType, String pageUrl) {
         String url = getURL(pageUrl);
+        Profile profile = mCtaTestRule.getProfile(false);
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     return WebsitePreferenceBridge.getContentSettingWithEmbargo(
-                            /* browserContextHandle= */ ProfileManager.getLastUsedRegularProfile(),
+                            /* browserContextHandle= */ profile,
                             /* contentSettingsType= */ contentSettingsType,
                             /* origin= */ url,
                             /* embedder= */ url);
@@ -439,10 +441,11 @@ public class PermissionTestRule implements TestRule {
      */
     public GeolocationSetting getGeolocationSettingForOrigin(String pageUrl) {
         String url = getURL(pageUrl);
+        Profile profile = mCtaTestRule.getProfile(false);
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     return WebsitePreferenceBridge.getGeolocationSettingForOrigin(
-                            /* browserContextHandle= */ ProfileManager.getLastUsedRegularProfile(),
+                            /* browserContextHandle= */ profile,
                             /* origin= */ url,
                             /* embedder= */ url);
                 });

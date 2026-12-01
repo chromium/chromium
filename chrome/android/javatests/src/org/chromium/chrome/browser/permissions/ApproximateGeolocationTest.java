@@ -29,7 +29,7 @@ import org.chromium.base.test.util.Features;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.permissions.RuntimePermissionTestUtils.RuntimePromptResponse;
 import org.chromium.chrome.browser.permissions.RuntimePermissionTestUtils.TestAndroidPermissionDelegate;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -96,11 +96,12 @@ public class ApproximateGeolocationTest {
 
     private void setGeolocationContentSetting(int approximate, int precise) {
         final String origin = mTestServer.getURL(TEST_FILE);
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     WebsitePreferenceBridgeJni.get()
                             .setGeolocationSettingForOrigin(
-                                    ProfileManager.getLastUsedRegularProfile(),
+                                    profile,
                                     ContentSettingsType.GEOLOCATION_WITH_OPTIONS,
                                     origin,
                                     origin,
@@ -136,13 +137,12 @@ public class ApproximateGeolocationTest {
 
     private void checkPermission(boolean precise) throws Exception {
         final String origin = mTestServer.getURL(TEST_FILE);
+        Profile profile = mActivityTestRule.getProfile(false);
         GeolocationSetting actualSetting =
                 ThreadUtils.runOnUiThreadBlocking(
                         () ->
                                 WebsitePreferenceBridge.getGeolocationSettingForOrigin(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        origin,
-                                        origin));
+                                        profile, origin, origin));
         GeolocationSetting expectedSetting =
                 precise
                         ? new GeolocationSetting(
