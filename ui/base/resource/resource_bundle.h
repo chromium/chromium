@@ -477,12 +477,11 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
     mangle_localized_strings_ = mangle;
   }
 
-  // Returns the tag of the loaded locale, or an empty string if no locale
-  // resources have been loaded. Always returns an empty string on Android,
-  // where LoadLocaleResources() does not record the loaded locale.
-  std::string GetLoadedLocale() const {
-    return loaded_locale_ ? std::string(loaded_locale_->tag_string())
-                          : std::string();
+  // Returns the loaded locale, or `std::nullopt` if no locale resources have
+  // been loaded. Always returns `std::nullopt` on Android, where
+  // LoadLocaleResources() does not record the loaded locale.
+  const std::optional<base::i18n::LanguageTag>& GetLoadedLocale() const {
+    return loaded_locale_;
   }
 
   // Gets whether overriding locale strings is supported.

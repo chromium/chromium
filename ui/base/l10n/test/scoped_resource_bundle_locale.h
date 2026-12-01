@@ -5,7 +5,7 @@
 #ifndef UI_BASE_L10N_TEST_SCOPED_RESOURCE_BUNDLE_LOCALE_H_
 #define UI_BASE_L10N_TEST_SCOPED_RESOURCE_BUNDLE_LOCALE_H_
 
-#include <string>
+#include <optional>
 
 #include "base/i18n/language_tag.h"
 
@@ -34,8 +34,8 @@ class ScopedResourceBundleLocale {
 
  private:
   // The locale of the resources loaded before construction, to restore upon
-  // destruction. Empty if there is nothing to restore.
-  std::string prev_locale_;
+  // destruction. `std::nullopt` if there is nothing to restore.
+  std::optional<base::i18n::LanguageTag> prev_locale_;
 };
 
 }  // namespace ui::test

@@ -4,6 +4,7 @@
 
 #include "ui/base/l10n/test/scoped_resource_bundle_locale.h"
 
+#include <optional>
 #include <string>
 
 #include "base/check_is_test.h"
@@ -14,8 +15,6 @@
 #include "ui/base/resource/resource_bundle.h"
 
 #if !BUILDFLAG(IS_ANDROID)
-#include <optional>
-
 #include "base/files/file_path.h"
 #include "ui/base/l10n/l10n_util.h"
 #endif
@@ -68,31 +67,28 @@ ScopedResourceBundleLocale::ScopedResourceBundleLocale(
   if (!ui::ResourceBundle::HasSharedInstance()) {
     return;
   }
-  std::string current_locale =
-      ui::ResourceBundle::GetSharedInstance().GetLoadedLocale();
+  prev_locale_ = ui::ResourceBundle::GetSharedInstance().GetLoadedLocale();
 #if BUILDFLAG(IS_ANDROID)
   // On Android, `ResourceBundle::LoadLocaleResources()` does not populate
   // `loaded_locale_`, so fall back to the ICU default locale when reloading.
-  if (current_locale.empty()) {
-    current_locale =
-        std::string(base::i18n::GetDefaultIcuLocale().tag_string());
+  if (!prev_locale_) {
+    prev_locale_ = base::i18n::GetDefaultIcuLocale();
   }
 #endif
-  if (current_locale.empty()) {
+  if (!prev_locale_) {
     return;
   }
-  prev_locale_ = current_locale;
   // If the requested locale's pak file cannot be loaded, fall back to the
   // previous locale so resources remain valid.
   if (ReloadResourceBundleLocale(std::string(locale.tag_string())).empty()) {
-    ReloadResourceBundleLocale(prev_locale_);
-    prev_locale_.clear();
+    ReloadResourceBundleLocale(std::string(prev_locale_->tag_string()));
+    prev_locale_.reset();
   }
 }
 
 ScopedResourceBundleLocale::~ScopedResourceBundleLocale() {
-  if (!prev_locale_.empty() && ui::ResourceBundle::HasSharedInstance()) {
-    ReloadResourceBundleLocale(prev_locale_);
+  if (prev_locale_ && ui::ResourceBundle::HasSharedInstance()) {
+    ReloadResourceBundleLocale(std::string(prev_locale_->tag_string()));
   }
 }
 

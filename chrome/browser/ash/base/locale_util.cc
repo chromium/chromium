@@ -175,9 +175,9 @@ void SwitchLanguage(ApplicationLocaleStorage* application_locale_storage,
       std::move(callback), profile);
 
   // Skip resource reloading if requested locale matches the loaded one.
-  if (const auto& loaded_locale =
+  if (const std::optional<base::i18n::LanguageTag>& loaded_locale =
           ui::ResourceBundle::GetSharedInstance().GetLoadedLocale();
-      loaded_locale == locale) {
+      loaded_locale && loaded_locale->tag_string() == locale) {
     // Use resolved locale to match `ResourceBundle::LoadLocaleResources`
     // behavior. And skip reloading if locale is resolved successfully.
     if (std::optional<base::i18n::LanguageTag> resolved =

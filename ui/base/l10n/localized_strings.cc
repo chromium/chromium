@@ -4,12 +4,15 @@
 
 #include "ui/base/l10n/localized_strings.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/debug/crash_logging.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/message_formatter.h"
 #include "base/i18n/number_formatting.h"
 #include "base/i18n/rtl.h"
@@ -36,6 +39,12 @@ void AdjustParagraphDirectionality(std::u16string* paragraph) {
 #endif
 }
 
+// Returns the tag of the locale loaded in `rb`, or an empty string if none.
+std::string_view GetLoadedLocaleTag(const ui::ResourceBundle& rb) {
+  const std::optional<base::i18n::LanguageTag>& locale = rb.GetLoadedLocale();
+  return locale ? locale->tag_string() : std::string_view();
+}
+
 // Formats `format_string` (loaded for `message_id`) with `replacements`.
 // Attaches crash keys on the cold path when `FormatString()` is about to fail
 // its non-empty CHECK so crash reports identify the resource and locale (see
@@ -49,7 +58,7 @@ std::u16string FormatLocalizedString(
     SCOPED_CRASH_KEY_NUMBER("l10n_util", "empty_format_msg_id", message_id);
     SCOPED_CRASH_KEY_STRING32(
         "l10n_util", "empty_format_locale",
-        ui::ResourceBundle::GetSharedInstance().GetLoadedLocale());
+        GetLoadedLocaleTag(ui::ResourceBundle::GetSharedInstance()));
     return FormatString(format_string, replacements, offsets);
   }
   return FormatString(format_string, replacements, offsets);
@@ -201,7 +210,7 @@ std::u16string GetStringFUTF16(int message_id,
     SCOPED_CRASH_KEY_NUMBER("l10n_util", "format_string_len",
                             format_string.size());
     SCOPED_CRASH_KEY_STRING32("l10n_util", "loaded_locale",
-                              rb.GetLoadedLocale());
+                              GetLoadedLocaleTag(rb));
     SCOPED_CRASH_KEY_STRING256("l10n_util", "format_string",
                                base::UTF16ToUTF8(format_string));
     CHECK_EQ(1u, offsets.size(), base::NotFatalUntil::M163);

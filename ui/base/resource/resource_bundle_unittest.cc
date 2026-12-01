@@ -12,6 +12,7 @@
 #include <atomic>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -424,7 +425,7 @@ TEST_F(ResourceBundleTest, ReloadLocaleResourcesWithLanguageTag) {
 
   EXPECT_TRUE(
       resource_bundle->ReloadLocaleResources(GetKnownLanguageTag("en-US")));
-  EXPECT_EQ("en-US", resource_bundle->GetLoadedLocale());
+  EXPECT_EQ(GetKnownLanguageTag("en-US"), resource_bundle->GetLoadedLocale());
   EXPECT_EQ(GetKnownLanguageTag("de"), base::i18n::GetDefaultIcuLocale());
 }
 
@@ -437,7 +438,7 @@ TEST_F(ResourceBundleTest, ReloadLocaleResourcesWithMissingLanguageTag) {
   // loaded, rather than the previous or a bogus one.
   EXPECT_FALSE(
       resource_bundle->ReloadLocaleResources(GetKnownLanguageTag("en-JP")));
-  EXPECT_EQ("", resource_bundle->GetLoadedLocale());
+  EXPECT_EQ(std::nullopt, resource_bundle->GetLoadedLocale());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

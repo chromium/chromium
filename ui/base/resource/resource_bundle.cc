@@ -1409,8 +1409,9 @@ std::u16string ResourceBundle::GetLocalizedStringImpl(int resource_id) const {
     // callers get an empty string; see b/585076655.
     SCOPED_CRASH_KEY_NUMBER("ResourceBundle", "missing_locale_res_id",
                             resource_id);
-    SCOPED_CRASH_KEY_STRING32("ResourceBundle", "loaded_locale",
-                              GetLoadedLocale());
+    SCOPED_CRASH_KEY_STRING32(
+        "ResourceBundle", "loaded_locale",
+        loaded_locale_ ? loaded_locale_->tag_string() : std::string_view());
     base::debug::DumpWithoutCrashing();
     return std::u16string();
   }
@@ -1434,8 +1435,9 @@ std::u16string ResourceBundle::GetLocalizedStringImpl(int resource_id) const {
       // and locale were missing (see b/585076655).
       SCOPED_CRASH_KEY_NUMBER("ResourceBundle", "not_found_res_id",
                               resource_id);
-      SCOPED_CRASH_KEY_STRING32("ResourceBundle", "not_found_locale",
-                                GetLoadedLocale());
+      SCOPED_CRASH_KEY_STRING32(
+          "ResourceBundle", "not_found_locale",
+          loaded_locale_ ? loaded_locale_->tag_string() : std::string_view());
       CHECK(!data->empty())
           << "Unable to find resource: " << resource_id
           << ". If this happens in a browser test running on Windows, it may "
