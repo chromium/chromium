@@ -11,8 +11,6 @@
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/values.h"
-#include "chrome/browser/apps/app_service/app_service_proxy.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_utils.h"
 #include "chrome/browser/ash/tether/tether_service.h"
@@ -29,6 +27,9 @@
 #include "chromeos/ash/experiences/arc/session/arc_service_manager.h"
 #include "components/onc/onc_constants.h"
 #include "components/prefs/pref_service.h"
+#include "components/services/app_service/public/cpp/app_launch_util.h"
+#include "components/services/app_service/public/cpp/app_service.h"
+#include "components/services/app_service/public/cpp/app_service_registry.h"
 #include "components/session_manager/core/session.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/user_manager/user.h"
@@ -143,11 +144,10 @@ void InternetHandler::AddThirdPartyVpn(const base::ListValue& args) {
   // Request to launch Arc VPN provider.
   const auto* arc_app_list_prefs = ArcAppListPrefs::Get(profile_);
   if (arc_app_list_prefs && arc_app_list_prefs->GetApp(app_id)) {
-    CHECK(
-        apps::AppServiceProxyFactory::IsAppServiceAvailableForProfile(profile_),
-        base::NotFatalUntil::M162);
-    apps::AppServiceProxyFactory::GetForProfile(profile_)->Launch(
-        app_id, ui::EF_NONE, apps::LaunchSource::kFromParentalControls);
+    apps::AppService& app_service =
+        CHECK_DEREF(apps::AppServiceRegistry::Get()->Find(user.GetAccountId()));
+    app_service.Launch(app_id, ui::EF_NONE,
+                       apps::LaunchSource::kFromParentalControls);
     return;
   }
 
