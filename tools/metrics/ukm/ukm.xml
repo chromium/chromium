@@ -2389,13 +2389,6 @@ be describing additional metrics about the same event.
     <summary>
       The orientation of the device rotated to.
     </summary>
-    <aggregation>
-      <history>
-        <statistics>
-          <enumeration/>
-        </statistics>
-      </history>
-    </aggregation>
   </metric>
 </event>
 
