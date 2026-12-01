@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/base_export.h"
+#include "base/dcheck_is_on.h"
 #include "base/sequence_token.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
@@ -68,7 +69,9 @@ class THREAD_ANNOTATION_ATTRIBUTE__(capability("context"))
 
  private:
   void EnsureAssigned() const EXCLUSIVE_LOCKS_REQUIRED(lock_);
+#if DCHECK_IS_ON()
   void UpdateFastSequenceToken() const EXCLUSIVE_LOCKS_REQUIRED(lock_);
+#endif  // DCHECK_IS_ON()
 
   // Members are mutable so that `CalledOnValidSequence()` can set them.
 
@@ -77,12 +80,17 @@ class THREAD_ANNOTATION_ATTRIBUTE__(capability("context"))
   // Stack from which this was bound (set if `EnableStackLogging()` was called).
   mutable std::unique_ptr<debug::StackTrace> bound_at_ GUARDED_BY(lock_);
 
-  // Sequence to which this is bound.
+#if DCHECK_IS_ON()
+  // Sequence to which this is bound. In non-DCHECK builds, `locks_` does not
+  // exist so `fast_sequence_token_` holds the bound sequence token directly.
   mutable internal::SequenceToken sequence_token_ GUARDED_BY(lock_);
+#endif  // DCHECK_IS_ON()
 
-  // Fast-path sequence token. Set to `sequence_token_` when bound with no
-  // tracked locks (`locks_.empty()`), or an invalid `SequenceToken()`
-  // otherwise.
+  // Fast-path sequence token. In DCHECK builds, set to `sequence_token_` when
+  // bound with no tracked locks (`locks_.empty()`), or an invalid
+  // `SequenceToken()` otherwise. In non-DCHECK builds, holds the bound sequence
+  // token directly. Written only under `lock_`; read lock-free on the fast path
+  // with `std::memory_order_relaxed`.
   mutable std::atomic<internal::SequenceToken> fast_sequence_token_;
 
 #if DCHECK_IS_ON()
