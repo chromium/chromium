@@ -11,13 +11,16 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/qr_code_generator/bitmap_generator.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/url_formatter/url_formatter.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/download_request_utils.h"
@@ -43,6 +46,7 @@
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/textfield/textfield.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/layout/layout_provider.h"
@@ -111,6 +115,7 @@ void QRCodeGeneratorBubble::Show() {
 }
 
 void QRCodeGeneratorBubble::Hide() {
+  is_hiding_programmatically_ = true;
   if (on_closing_) {
     std::move(on_closing_).Run();
   }
@@ -122,6 +127,7 @@ void QRCodeGeneratorBubble::Hide() {
 
 void QRCodeGeneratorBubble::UpdateQRContent() {
   if (textfield_url_->GetText().empty()) {
+    has_valid_qr_code_ = false;
     DisplayPlaceholderImage();
     HideErrors(false);
     return;
@@ -141,10 +147,12 @@ void QRCodeGeneratorBubble::UpdateQRContent() {
   }
 
   if (!qr_code.has_value()) {
+    has_valid_qr_code_ = false;
     DisplayError(qr_code.error());
     return;
   }
 
+  has_valid_qr_code_ = true;
   HideErrors(true);
   UpdateQRImage(qr_code.value());
 }
@@ -206,6 +214,11 @@ bool QRCodeGeneratorBubble::ShouldShowCloseButton() const {
 }
 
 void QRCodeGeneratorBubble::WindowClosing() {
+  // Closing a valid QR dialog counts as completion because users can scan the
+  // code without clicking Copy or Download.
+  if (!is_hiding_programmatically_ && has_valid_qr_code_) {
+    NotifyQrCodeShared();
+  }
   if (on_closing_) {
     std::move(on_closing_).Run();
   }
@@ -399,6 +412,7 @@ const SkBitmap QRCodeGeneratorBubble::GetBitmap() {
 void QRCodeGeneratorBubble::CopyButtonPressed() {
   const SkBitmap& bitmap = GetBitmap();
   ui::ScopedClipboardWriter(ui::ClipboardBuffer::kCopyPaste).WriteImage(bitmap);
+  NotifyQrCodeShared();
 }
 
 void QRCodeGeneratorBubble::DownloadButtonPressed() {
@@ -444,6 +458,37 @@ void QRCodeGeneratorBubble::DownloadButtonPressed() {
   params->set_suggested_name(GetQRCodeFilenameForURL(url_));
   download_manager->DownloadUrl(std::move(params));
   base::RecordAction(base::UserMetricsAction("SharingQRCode.DownloadQRCode"));
+  NotifyQrCodeShared();
+}
+
+void QRCodeGeneratorBubble::NotifyQrCodeShared() {
+  if (has_recorded_share_) {
+    return;
+  }
+  has_recorded_share_ = true;
+
+  if (web_contents_) {
+    if (tabs::TabInterface* tab =
+            tabs::TabInterface::MaybeGetFromContents(web_contents_.get())) {
+      if (BrowserWindowInterface* browser = tab->GetBrowserWindowInterface()) {
+        if (auto* browser_elements = BrowserElements::From(browser)) {
+          browser_elements->NotifyEvent(kBrowserViewElementId,
+                                        kQrCodeSharedEventId);
+          return;
+        }
+      }
+    }
+  }
+
+  // During WindowClosing(), this bubble's widget has already emitted
+  // OnWidgetDestroying(), so fall back to the still-live anchor view instead of
+  // registering a temporary ElementTrackerViews entry on a destroying widget.
+  if (views::View* anchor_view = GetAnchorView();
+      anchor_view && anchor_view->GetWidget() &&
+      !anchor_view->GetWidget()->IsClosed()) {
+    views::ElementTrackerViews::GetInstance()->NotifyCustomEvent(
+        kQrCodeSharedEventId, anchor_view);
+  }
 }
 
 BEGIN_METADATA(QRCodeGeneratorBubble)

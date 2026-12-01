@@ -57,6 +57,7 @@ class QRCodeGeneratorBubble : public LocationBarBubbleDelegateView,
   views::ImageView* image_for_testing() { return qr_code_image_; }
   views::Textfield* textfield_for_testing() { return textfield_url_; }
   views::Label* error_label_for_testing() { return bottom_error_label_; }
+  views::LabelButton* copy_button_for_testing() { return copy_button_; }
   views::LabelButton* download_button_for_testing() { return download_button_; }
 
   void SetQRCodeErrorForTesting(std::optional<qr_code_generator::Error> error);
@@ -102,6 +103,8 @@ class QRCodeGeneratorBubble : public LocationBarBubbleDelegateView,
 
   void DownloadButtonPressed();
 
+  void NotifyQrCodeShared();
+
   // Unit tests can set `qr_code_error_override_` to inject QR code
   // generation errors.
   std::optional<qr_code_generator::Error> qrcode_error_override_;
@@ -124,6 +127,10 @@ class QRCodeGeneratorBubble : public LocationBarBubbleDelegateView,
 
   base::OnceClosure on_closing_;
   base::WeakPtr<content::WebContents> web_contents_;
+
+  bool has_valid_qr_code_ = false;
+  bool has_recorded_share_ = false;
+  bool is_hiding_programmatically_ = false;
 };
 
 }  // namespace qrcode_generator

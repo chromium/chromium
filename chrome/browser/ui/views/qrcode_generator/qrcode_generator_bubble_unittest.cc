@@ -6,15 +6,18 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/textfield/textfield.h"
+#include "ui/views/test/button_test_api.h"
 #include "ui/views/view_observer.h"
 #include "url/gurl.h"
 
@@ -68,6 +71,7 @@ class QRCodeGeneratorBubbleUITest : public ChromeViewsTestBase {
             .release());
     anchor_view_ =
         anchor_widget_->SetContentsView(std::make_unique<views::View>());
+    anchor_widget_->Show();
     CHECK(anchor_view_);
     auto bubble = std::make_unique<QRCodeGeneratorBubble>(
         views::BubbleAnchor(anchor_view_), web_contents_->GetWeakPtr(),
@@ -91,8 +95,15 @@ class QRCodeGeneratorBubbleUITest : public ChromeViewsTestBase {
   views::ImageView* image() { return bubble_->image_for_testing(); }
   views::Textfield* textfield() { return bubble_->textfield_for_testing(); }
   views::Label* error_label() { return bubble_->error_label_for_testing(); }
+  views::LabelButton* copy_button() {
+    return bubble_->copy_button_for_testing();
+  }
   views::LabelButton* download_button() {
     return bubble_->download_button_for_testing();
+  }
+  void CloseBubbleWidget() {
+    bubble_ = nullptr;
+    bubble_widget_.reset();
   }
 
   bool ImageShowing() {
@@ -242,6 +253,82 @@ TEST_F(QRCodeGeneratorBubbleUITest, LabelHidesAfterErrorState) {
   EXPECT_TRUE(ImagePlaceholderShowing());
   EXPECT_TRUE(ErrorLabelHiddenAndA11yIgnored());
   EXPECT_FALSE(download_button()->GetEnabled());
+}
+
+TEST_F(QRCodeGeneratorBubbleUITest,
+       WindowClosingWithValidQrCodeEmitsShareEventOnce) {
+  int event_count = 0;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()
+          ->AddCustomEventInAnyContextCallback(
+              kQrCodeSharedEventId,
+              base::BindRepeating(
+                  [](int* count, ui::TrackedElement*) { ++(*count); },
+                  &event_count));
+
+  bubble()->Show();
+  ASSERT_TRUE(ImageShowing());
+
+  CloseBubbleWidget();
+  EXPECT_EQ(event_count, 1);
+}
+
+TEST_F(QRCodeGeneratorBubbleUITest, CopyThenCloseEmitsShareEventOnce) {
+  int event_count = 0;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()
+          ->AddCustomEventInAnyContextCallback(
+              kQrCodeSharedEventId,
+              base::BindRepeating(
+                  [](int* count, ui::TrackedElement*) { ++(*count); },
+                  &event_count));
+
+  bubble()->Show();
+  ASSERT_TRUE(ImageShowing());
+
+  views::test::ButtonTestApi(copy_button())
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), base::TimeTicks(), 0, 0));
+  EXPECT_EQ(event_count, 1);
+
+  CloseBubbleWidget();
+  EXPECT_EQ(event_count, 1);
+}
+
+TEST_F(QRCodeGeneratorBubbleUITest, ErrorStateCloseDoesNotEmitShareEvent) {
+  int event_count = 0;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()
+          ->AddCustomEventInAnyContextCallback(
+              kQrCodeSharedEventId,
+              base::BindRepeating(
+                  [](int* count, ui::TrackedElement*) { ++(*count); },
+                  &event_count));
+
+  bubble()->SetQRCodeErrorForTesting(qr_code_generator::Error::kUnknownError);
+  bubble()->Show();
+  ASSERT_FALSE(ImageShowing());
+
+  CloseBubbleWidget();
+  EXPECT_EQ(event_count, 0);
+}
+
+TEST_F(QRCodeGeneratorBubbleUITest, ProgrammaticHideDoesNotEmitShareEvent) {
+  int event_count = 0;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()
+          ->AddCustomEventInAnyContextCallback(
+              kQrCodeSharedEventId,
+              base::BindRepeating(
+                  [](int* count, ui::TrackedElement*) { ++(*count); },
+                  &event_count));
+
+  bubble()->Show();
+  ASSERT_TRUE(ImageShowing());
+
+  bubble()->Hide();
+  CloseBubbleWidget();
+  EXPECT_EQ(event_count, 0);
 }
 
 }  // namespace
