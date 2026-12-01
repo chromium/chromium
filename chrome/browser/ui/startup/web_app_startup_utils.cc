@@ -506,8 +506,9 @@ void FinalizeWebAppLaunch(std::optional<OpenMode> app_open_mode,
 
   switch (container) {
     case apps::LaunchContainer::kLaunchContainerWindow:
-      CHECK(browser->GetType() == BrowserWindowInterface::TYPE_APP,
-            base::NotFatalUntil::M162);
+      // TODO(crbug.com/591308043): CHECK-exclusion: Convert to a CHECK once we
+      // are confident it won't be triggered.
+      DCHECK(browser->GetType() == BrowserWindowInterface::TYPE_APP);
       mode = app_open_mode.value_or(OpenMode::kInWindowOther);
       break;
     case apps::LaunchContainer::kLaunchContainerTab:
