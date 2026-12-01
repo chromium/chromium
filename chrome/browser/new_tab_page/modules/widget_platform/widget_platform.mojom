@@ -1,0 +1,51 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module ntp.widget_platform.mojom;
+
+// Desired grid span for a widget (`col_span` x `row_span` grid units).
+struct WidgetSize {
+  uint8 col_span;
+  uint8 row_span;
+};
+
+// Single entry in a preset's ordered 2D widget layout.
+struct WidgetLayoutItem {
+  string module_id;
+  WidgetSize size;
+  bool enabled;
+};
+
+// Snapshot of the user's NTP widget platform state pushed to WebUI.
+struct WidgetPlatformState {
+  // Active preset ID, or null until the user selects a preset (used to drive
+  // onboarding/discovery UI).
+  string? active_preset_id;
+  // Built-in preset IDs available for selection.
+  array<string> presets;
+  // Ordered layout for the active preset, or empty when `active_preset_id` is
+  // null (indicates the UI should render onboarding instead of widgets).
+  array<WidgetLayoutItem> layout;
+};
+
+// Used by WebUI pages to create a `PageHandler`.
+interface PageHandlerFactory {
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
+};
+
+// Browser-side handler for NTP and Customize Chrome widget platform requests.
+interface PageHandler {
+  // Initializes the pref with built-in presets if not yet populated (leaving
+  // `active_preset_id` unset) and triggers `Page.SetWidgetPlatformState()`.
+  UpdateWidgetPlatformState();
+};
+
+// WebUI-side interface pushed from the browser.
+interface Page {
+  // Pushed on `UpdateWidgetPlatformState()` and whenever
+  // `ntp.widget_platform_presets` changes so all open NTP tabs and side panels
+  // stay in sync.
+  SetWidgetPlatformState(WidgetPlatformState state);
+};
