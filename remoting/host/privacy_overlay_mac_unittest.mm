@@ -420,8 +420,9 @@ TEST_F(PrivacyOverlayMacTest, DisconnectsSessionWhenNoDisplaysFound) {
   auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
       base::BindLambdaForTesting([]() { return std::vector<NSRect>{}; }));
 
-  EXPECT_CALL(client_session_control_,
-              DisconnectSession(protocol::ErrorCode::OK, _, _))
+  EXPECT_CALL(
+      client_session_control_,
+      DisconnectSession(protocol::ErrorCode::HOST_CONFIGURATION_ERROR, _, _))
       .Times(1);
   StartOverlay();
 
@@ -446,8 +447,9 @@ TEST_F(PrivacyOverlayMacTest,
             return call_count == 1;
           }));
 
-  EXPECT_CALL(client_session_control_,
-              DisconnectSession(protocol::ErrorCode::OK, _, _))
+  EXPECT_CALL(
+      client_session_control_,
+      DisconnectSession(protocol::ErrorCode::HOST_CONFIGURATION_ERROR, _, _))
       .Times(1);
   StartOverlay();
 
@@ -972,8 +974,9 @@ TEST_F(PrivacyOverlayMacTest,
   // Fail-closed paths still remove the overlay right away while a disconnect
   // is pending.
   frames.clear();
-  EXPECT_CALL(client_session_control_,
-              DisconnectSession(protocol::ErrorCode::OK, _, _))
+  EXPECT_CALL(
+      client_session_control_,
+      DisconnectSession(protocol::ErrorCode::HOST_CONFIGURATION_ERROR, _, _))
       .Times(1);
   [NSNotificationCenter.defaultCenter
       postNotificationName:NSApplicationDidChangeScreenParametersNotification
@@ -1898,8 +1901,9 @@ TEST_F(PrivacyOverlayMacTest,
   // Destroy `overlay_` synchronously inside `DisconnectSession()` while
   // `-[PrivacyOverlayNotificationObserver onScreenParametersChanged:]` is still
   // on the stack to exercise the re-entrant observer teardown path.
-  EXPECT_CALL(client_session_control_,
-              DisconnectSession(protocol::ErrorCode::OK, _, _))
+  EXPECT_CALL(
+      client_session_control_,
+      DisconnectSession(protocol::ErrorCode::HOST_CONFIGURATION_ERROR, _, _))
       .WillOnce([this]() { DestroyOverlay(); });
 
   [NSNotificationCenter.defaultCenter

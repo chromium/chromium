@@ -39,6 +39,7 @@
 #include "remoting/host/win/core_resource.h"
 #include "remoting/host/win/host_window_win_util.h"
 #include "remoting/host/win/input_extra_info.h"
+#include "remoting/protocol/errors.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_geometry.h"
 #include "ui/events/event.h"
 
@@ -347,7 +348,8 @@ void PrivacyOverlayWin::Start(
 
   if (!BeginOverlay()) {
     EndOverlay();
-    DisconnectSession("Failed to initialize Privacy Overlay.");
+    DisconnectSession(protocol::ErrorCode::HOST_CONFIGURATION_ERROR,
+                      "Failed to initialize Privacy Overlay.");
     return;
   }
 
@@ -494,7 +496,8 @@ BOOL PrivacyOverlayWin::OnDialogMessage(HWND hwnd,
           (message == WM_DPICHANGED) ? static_cast<UINT>(LOWORD(wparam)) : 0;
       if (g_fail_backdrop_updates_for_testing || !UpdateBackdrops()) {
         EndOverlay();
-        DisconnectSession("Failed to update Privacy Overlay backdrops.");
+        DisconnectSession(protocol::ErrorCode::HOST_CONFIGURATION_ERROR,
+                          "Failed to update Privacy Overlay backdrops.");
         return TRUE;
       }
       POINT pt = {mouse_position_.x(), mouse_position_.y()};

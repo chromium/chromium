@@ -102,6 +102,20 @@ TEST_F(DisconnectWindowBaseTest, DisconnectSessionCallsSessionControl) {
   window.DisconnectSession("Custom disconnect reason");
 }
 
+TEST_F(DisconnectWindowBaseTest, DisconnectSessionReportsErrorCode) {
+  FakeClientSessionControl session_control(kTestUserJid);
+  TestDisconnectWindow window;
+  window.Start(session_control.GetWeakPtr());
+
+  EXPECT_CALL(session_control,
+              DisconnectSession(protocol::ErrorCode::HOST_CONFIGURATION_ERROR,
+                                testing::Eq("Overlay failed"), testing::_))
+      .Times(1);
+
+  window.DisconnectSession(protocol::ErrorCode::HOST_CONFIGURATION_ERROR,
+                           "Overlay failed");
+}
+
 TEST_F(DisconnectWindowBaseTest,
        DisconnectSessionAndAwaitTeardownRunsTimeoutClosureOnce) {
   FakeClientSessionControl session_control(kTestUserJid);

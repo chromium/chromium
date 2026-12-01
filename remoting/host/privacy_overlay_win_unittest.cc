@@ -787,7 +787,8 @@ TEST_F(PrivacyOverlayWinTest,
   // is pending.
   base::AutoReset<bool> fail_backdrop_updates =
       ScopedFailBackdropUpdatesForTesting();
-  EXPECT_CALL(client_session_control_, DisconnectSession(ErrorCode::OK, _, _))
+  EXPECT_CALL(client_session_control_,
+              DisconnectSession(ErrorCode::HOST_CONFIGURATION_ERROR, _, _))
       .Times(1);
   SendMessage(windows.button_hwnd, WM_DISPLAYCHANGE, 0, 0);
   testing::Mock::VerifyAndClearExpectations(&client_session_control_);

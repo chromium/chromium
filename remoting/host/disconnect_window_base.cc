@@ -46,10 +46,14 @@ void DisconnectWindowBase::Start(
 }
 
 void DisconnectWindowBase::DisconnectSession(std::string_view reason) {
+  DisconnectSession(protocol::ErrorCode::OK, reason);
+}
+
+void DisconnectWindowBase::DisconnectSession(protocol::ErrorCode error,
+                                             std::string_view reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (client_session_control_) {
-    client_session_control_->DisconnectSession(protocol::ErrorCode::OK, reason,
-                                               FROM_HERE);
+    client_session_control_->DisconnectSession(error, reason, FROM_HERE);
   }
 }
 
