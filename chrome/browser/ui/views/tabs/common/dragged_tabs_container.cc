@@ -18,6 +18,7 @@
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_drag_handler.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
@@ -88,6 +89,38 @@ gfx::Rect GetScrollViewUnmaskedBounds(const views::ScrollView* scroll_view) {
     return tab_strip_view->GetScrollViewUnmaskedBounds(scroll_view);
   }
   return scroll_view->GetLocalBounds();
+}
+
+// Returns the width of a single tab (or collapsed group header) to scale the
+// horizontal move threshold, using `target` when present and falling back to
+// the source dragged view.
+int GetSingleTabWidthForThreshold(const TabCollectionNode* target,
+                                  TabDragHandler& drag_handler) {
+  if (!target) {
+    const auto* drag_controller = drag_handler.GetDragController();
+    CHECK(drag_controller);
+    views::View* attached_view = drag_controller->GetSessionData()
+                                     .source_view_drag_data()
+                                     ->attached_view;
+    CHECK(attached_view);
+    return attached_view->width();
+  }
+
+  const TabCollectionNode* node = target;
+  if (node->type() == TabCollectionNode::Type::GROUP) {
+    const auto* group_view = views::AsViewClass<TabGroupView>(node->view());
+    if ((group_view && group_view->IsCollapsed()) || node->children().empty()) {
+      CHECK(node->view());
+      return node->view()->width();
+    }
+    node = node->children().front().get();
+  }
+  if (node->type() == TabCollectionNode::Type::SPLIT &&
+      !node->children().empty()) {
+    node = node->children().front().get();
+  }
+  CHECK(node->view());
+  return node->view()->width();
 }
 }  // namespace
 
@@ -756,14 +789,18 @@ std::vector<const views::View*> DraggedTabsContainer::GetDraggingViews() const {
 void DraggedTabsContainer::HandleTabDragInContainer(
     const gfx::Rect& dragged_tab_bounds,
     const gfx::Point& point_in_container) {
+  TabDragHandler& drag_handler = GetDragHandler();
+  const views::ProposedLayout& drag_layout = GetLayoutForDrag();
+  const auto* target = GetTargetForTabDrag(drag_layout, dragged_tab_bounds);
+
   // Only reorder tabs if the drag has moved beyond a minimum threshold since
   // the last move to prevent rapid jitter and oscillation.
   if (drag_axes_ == DragAxes::kHorizontalOnly &&
       last_move_drag_x_.has_value()) {
     // Minimum distance a drag must travel between tab reorders in horizontal
-    // mode to prevent jitter. This value gets scaled by the tab's size.
+    // mode to prevent jitter. This value gets scaled by a single tab's size.
     constexpr int kHorizontalMoveThreshold = 16;
-    const int tab_width = dragged_tab_bounds.width();
+    const int tab_width = GetSingleTabWidthForThreshold(target, drag_handler);
     const int standard_width =
         TabStyle::Get()->GetStandardWidth(/*is_split=*/false);
     const int threshold =
@@ -773,10 +810,6 @@ void DraggedTabsContainer::HandleTabDragInContainer(
       return;
     }
   }
-
-  TabDragHandler& drag_handler = GetDragHandler();
-  const views::ProposedLayout& drag_layout = GetLayoutForDrag();
-  const auto* target = GetTargetForTabDrag(drag_layout, dragged_tab_bounds);
 
   // A null target implies the drag is at the end of the container. We
   // intentionally invalidate layout here to support resizing the container as
