@@ -34,15 +34,36 @@
 // Global variables are not necessarily a problem but it is useful to understand
 // them, and monitoring their changes can be instructive.
 
-#include <atlbase.h>
+// clang-format off
+#include <windows.h>
+// clang-format on
+
+#include <objbase.h>
 
 #include <dia2.h>
+#include <oleauto.h>
 #include <stdio.h>
 #include <wrl/client.h>
 
 #include <algorithm>
 #include <string>
 #include <vector>
+
+// Minimal RAII wrapper for BSTR since this standalone tool does not depend on
+// //base.
+class ScopedBstr {
+ public:
+  ScopedBstr() = default;
+  ScopedBstr(const ScopedBstr&) = delete;
+  ScopedBstr& operator=(const ScopedBstr&) = delete;
+  ~ScopedBstr() { ::SysFreeString(bstr_); }
+
+  BSTR* Receive() { return &bstr_; }
+  BSTR Get() const { return bstr_; }
+
+ private:
+  BSTR bstr_ = nullptr;
+};
 
 // Helper function for comparing strings - returns a strcmp/wcscmp compatible
 // value.
@@ -159,9 +180,9 @@ bool DumpInterestingGlobals(IDiaSymbol* global,
     DWORD offset = 0;
     symbol->get_addressOffset(&offset);
 
-    CComBSTR name;
-    if (symbol->get_name(&name) == S_OK) {
-      symbols.push_back(SymbolData(size, section, offset, name));
+    ScopedBstr name;
+    if (symbol->get_name(name.Receive()) == S_OK) {
+      symbols.push_back(SymbolData(size, section, offset, name.Get()));
     }
   }
 
