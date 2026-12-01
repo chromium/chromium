@@ -19,6 +19,54 @@ button {
   border: 1px solid var(--action-row-button-border);
 }
 
+.name-combobox {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+}
+
+.name-combobox input.name {
+  flex: 1;
+  min-width: 0;
+}
+
+.name-combobox .name-dropdown-btn {
+  flex: 0 0 auto;
+  margin: 0 0 0 2px;
+  padding: 0 8px;
+  font-size: 100%;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+.name-dropdown-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  max-height: 240px;
+  margin: 2px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--page-background);
+  border: 1px solid var(--table-border);
+  color: var(--text-color);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.name-dropdown-list li {
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.name-dropdown-list li:hover,
+.name-dropdown-list li:focus {
+  background: var(--table-border);
+}
+
 select:focus {
   outline: none;
 }

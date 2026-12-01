@@ -914,6 +914,45 @@ IN_PROC_BROWSER_TEST_P(PolicyTestUITest, TestRowAddedWhenAddPolicyClicked) {
   EXPECT_EQ(GetNumberOfRows(), 2);
 }
 
+IN_PROC_BROWSER_TEST_P(PolicyTestUITest, NameDropdownButtonOpensListAndPicks) {
+  if (!policy::utils::IsPolicyTestingEnabled(/*pref_service=*/nullptr,
+                                             chrome::GetChannel())) {
+    GTEST_SKIP() << "chrome://policy/test not allowed on this build.";
+  }
+  ASSERT_TRUE(NavigateToPolicyTestPage());
+  const std::string clickDropdownBtnJs = R"(
+    (async () => {
+      const row = document.querySelector('policy-test-table')
+                      .shadowRoot.querySelector('policy-test-row');
+      await row.updateComplete;
+      const btn = row.shadowRoot.querySelector('.name-dropdown-btn');
+      btn.dispatchEvent(new MouseEvent('click',
+          {bubbles: true, composed: true}));
+      await row.updateComplete;
+      const list = row.shadowRoot.querySelector('.name-dropdown-list');
+      return list ? list.children.length : 0;
+    })();
+  )";
+  EXPECT_GT(content::EvalJs(web_contents(), clickDropdownBtnJs).ExtractInt(),
+            0);
+
+  const std::string pickFirstOptionJs = R"(
+    (async () => {
+      const row = document.querySelector('policy-test-table')
+                      .shadowRoot.querySelector('policy-test-row');
+      const li = row.shadowRoot.querySelector('.name-dropdown-list li');
+      window.__pickedName = li.dataset.name;
+      li.dispatchEvent(new MouseEvent('click',
+          {bubbles: true, composed: true}));
+      await row.updateComplete;
+      return row.policyName === window.__pickedName &&
+             row.shadowRoot.querySelector('input.name').value ===
+                 window.__pickedName;
+    })();
+  )";
+  EXPECT_EQ(true, content::EvalJs(web_contents(), pickFirstOptionJs));
+}
+
 IN_PROC_BROWSER_TEST_P(PolicyTestUITest, TestRowDeletedWhenRemoveClicked) {
   if (!policy::utils::IsPolicyTestingEnabled(/*pref_service=*/nullptr,
                                              chrome::GetChannel())) {

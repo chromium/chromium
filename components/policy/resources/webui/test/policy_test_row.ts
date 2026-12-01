@@ -42,6 +42,7 @@ export class PolicyTestRowElement extends CrLitElement {
       namespaceError: {type: Boolean},
       schema: {type: Object},
       initialValues: {type: Object},
+      nameDropdownOpen: {type: Boolean, state: true},
     };
   }
 
@@ -61,11 +62,39 @@ export class PolicyTestRowElement extends CrLitElement {
   accessor namespaceError: boolean = false;
   accessor schema: PolicySchema|null = null;
   accessor initialValues: PolicyInfo|null = null;
+  // The native <datalist> picker is reached through autofill, which does
+  // not service WebUI frames on Android, so the row provides its own
+  // listbox and tracks its open state here.
+  accessor nameDropdownOpen: boolean = false;
+
+  private onDocumentClick_?: (e: Event) => void;
 
   private schema_?: PolicySchema;
 
   constructor() {
     super();
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+    this.onDocumentClick_ = (e: Event) => {
+      if (!this.nameDropdownOpen) {
+        return;
+      }
+      const path = e.composedPath();
+      if (!path.includes(this)) {
+        this.nameDropdownOpen = false;
+      }
+    };
+    document.addEventListener('pointerdown', this.onDocumentClick_, true);
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this.onDocumentClick_) {
+      document.removeEventListener('pointerdown', this.onDocumentClick_, true);
+      this.onDocumentClick_ = undefined;
+    }
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -178,7 +207,15 @@ export class PolicyTestRowElement extends CrLitElement {
   }
 
   onNameChange(e: Event) {
+    this.setPolicyName_((e.target as HTMLInputElement).value);
+  }
+
+  onNameInput(e: Event) {
     this.policyName = (e.target as HTMLInputElement).value;
+  }
+
+  private setPolicyName_(name: string) {
+    this.policyName = name;
     if (this.valueType === 'boolean') {
       this.policyValue = 'true';
     } else {
@@ -186,6 +223,30 @@ export class PolicyTestRowElement extends CrLitElement {
     }
     this.updateValueType();
     this.nameError = false;
+  }
+
+  getFilteredPolicyNames(): string[] {
+    const filter = this.policyName.toLowerCase();
+    if (!filter) {
+      return this.policyNames;
+    }
+    return this.policyNames.filter(n => n.toLowerCase().includes(filter));
+  }
+
+  protected onNameDropdownClick(e: Event) {
+    e.stopPropagation();
+    this.nameDropdownOpen = !this.nameDropdownOpen;
+  }
+
+  protected onNameOptionClick(e: Event) {
+    const target = e.currentTarget as HTMLElement;
+    const name = target.dataset['name'] ?? '';
+    this.setPolicyName_(name);
+    this.nameDropdownOpen = false;
+    const input = this.shadowRoot.querySelector<HTMLInputElement>('input.name');
+    if (input) {
+      input.value = name;
+    }
   }
 
   onValueChange(e: Event) {

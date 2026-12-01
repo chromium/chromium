@@ -21,15 +21,33 @@ export function getHtml(this: PolicyTestRowElement) {
 </div>
 <div role="cell" class="name-cell">
   <label>$i18n{testTableName}</label>
-  <input class="name ${this.nameError ? 'error' : ''}" list="policy-name-list"
-      autocomplete="off" .value="${this.policyName}"
-      placeholder="$i18n{testNameSelect}" @change="${this.onNameChange}"
-      @focus="${this.onFocus}">
-  <datalist id="policy-name-list">
-    ${this.policyNames.map(item => html`
-      <option value="${item}">${item}</option>
-    `)}
-  </datalist>
+  <div class="name-combobox">
+    <input class="name ${this.nameError ? 'error' : ''}" list="policy-name-list"
+        autocomplete="off" .value="${this.policyName}"
+        placeholder="$i18n{testNameSelect}" @change="${this.onNameChange}"
+        @input="${this.onNameInput}" @focus="${this.onFocus}">
+    <button type="button" class="name-dropdown-btn"
+        aria-label="$i18n{testNameSelect}"
+        aria-expanded="${this.nameDropdownOpen ? 'true' : 'false'}"
+        @click="${this.onNameDropdownClick}">
+      ▾
+    </button>
+    <datalist id="policy-name-list">
+      ${this.policyNames.map(item => html`
+        <option value="${item}">${item}</option>
+      `)}
+    </datalist>
+    ${this.nameDropdownOpen ? html`
+      <ul class="name-dropdown-list" role="listbox">
+        ${this.getFilteredPolicyNames().map(item => html`
+          <li role="option" data-name="${item}"
+              @click="${this.onNameOptionClick}">
+            ${item}
+          </li>
+        `)}
+      </ul>
+    ` : ''}
+  </div>
 </div>
 <div role="cell">
   <label>$i18n{testTableValue}</label>
