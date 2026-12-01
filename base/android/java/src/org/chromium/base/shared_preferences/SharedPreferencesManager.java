@@ -41,7 +41,9 @@ import java.util.Set;
  * default file; {@link #getInstanceForRegistry(String, PreferenceKeyRegistry)} returns a manager
  * for another named file. Both are files shared by multiple features, so keys are checked against a
  * {@link PreferenceKeyRegistry} (in builds with asserts) and {@link
- * SharedPreferences.Editor#clear()} is not allowed.
+ * SharedPreferences.Editor#clear()} is not allowed. {@link #getSideStore(String)} returns a manager
+ * for a dedicated side-store file owned by a single feature, which has no registry and allows
+ * {@link SharedPreferences.Editor#clear()}.
  */
 @JNINamespace("base::android")
 @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
@@ -64,6 +66,11 @@ public class SharedPreferencesManager {
                     SharedPreferencesManager>
             sInstances = new HashMap<>();
 
+    // Managers for dedicated side-store files, keyed by file name. A file is opened either as a
+    // side store or with getInstanceForRegistry(), never both (checked with asserts).
+    @GuardedBy("sInstances")
+    private static final Map<String, SharedPreferencesManager> sSideStores = new HashMap<>();
+
     /**
      * The backing SharedPreferences for a named file, or {@code null} when this manager targets the
      * application-wide default file via {@link ContextUtils#getAppSharedPreferences} (see {@link
@@ -72,6 +79,9 @@ public class SharedPreferencesManager {
     private final @Nullable SharedPreferences mNamedSharedPrefs;
 
     private @Nullable PreferenceKeyChecker mKeyChecker;
+
+    /** Whether {@link SharedPreferences.Editor#clear()} is allowed (side stores only). */
+    private final boolean mAllowClear;
 
     /** An Editor that wraps a regular SharedPreferences.Editor while performing key checks. */
     private class CheckingEditor implements SharedPreferences.Editor {
@@ -132,10 +142,14 @@ public class SharedPreferencesManager {
 
         @Override
         public SharedPreferences.Editor clear() {
-            throw new UnsupportedOperationException(
-                    "SharedPreferences.Editor.clear() is not allowed on SharedPreferences files"
-                            + " shared by multiple features; remove individual keys or prefixes"
-                            + " instead.");
+            if (!mAllowClear) {
+                throw new UnsupportedOperationException(
+                        "SharedPreferences.Editor.clear() is not allowed on SharedPreferences files"
+                                + " shared by multiple features; remove individual keys or prefixes"
+                                + " instead.");
+            }
+            mWrappedEditor.clear();
+            return this;
         }
 
         @Override
@@ -162,12 +176,20 @@ public class SharedPreferencesManager {
 
     @VisibleForTesting
     SharedPreferencesManager(@Nullable String fileName, @Nullable PreferenceKeyChecker keyChecker) {
+        this(fileName, keyChecker, /* allowClear= */ false);
+    }
+
+    private SharedPreferencesManager(
+            @Nullable String fileName,
+            @Nullable PreferenceKeyChecker keyChecker,
+            boolean allowClear) {
         mNamedSharedPrefs =
                 fileName == null
                         ? null
                         : ContextUtils.getApplicationContext()
                                 .getSharedPreferences(fileName, Context.MODE_PRIVATE);
         mKeyChecker = keyChecker;
+        mAllowClear = allowClear;
     }
 
     @VisibleForTesting
@@ -208,6 +230,49 @@ public class SharedPreferencesManager {
         return getOrCreateInstance(normalizedName, registry);
     }
 
+    /**
+     * Returns a {@link SharedPreferencesManager} over a dedicated side-store file named |fileName|
+     * that is owned by a single feature. Keys are not checked against a {@link
+     * PreferenceKeyRegistry}, and {@link SharedPreferences.Editor#clear()} is allowed. The same
+     * instance is returned for the same file name.
+     *
+     * <p>A file must not be opened both as a side store and with {@link
+     * #getInstanceForRegistry(String, PreferenceKeyRegistry)}.
+     *
+     * <p>Code under //chrome should not call this directly; use the //chrome entry points for
+     * global or per-profile side stores.
+     *
+     * @param fileName name of the SharedPreferences file, without the ".xml" suffix.
+     * @throws IllegalArgumentException if |fileName| is empty or the default file name.
+     */
+    public static SharedPreferencesManager getSideStore(String fileName) {
+        if (fileName.isEmpty() || fileName.equals(ContextUtils.getDefaultSharedPreferencesName())) {
+            throw new IllegalArgumentException(
+                    "\"" + fileName + "\" can't be opened as a side store.");
+        }
+        // Called from both the UI thread and background threads.
+        synchronized (sInstances) {
+            SharedPreferencesManager manager = sSideStores.get(fileName);
+            if (manager == null) {
+                assert !isOpenedForRegistry(fileName)
+                        : "\"" + fileName + "\" is already opened with getInstanceForRegistry().";
+                manager =
+                        new SharedPreferencesManager(
+                                fileName, /* keyChecker= */ null, /* allowClear= */ true);
+                sSideStores.put(fileName, manager);
+            }
+            return manager;
+        }
+    }
+
+    @GuardedBy("sInstances")
+    private static boolean isOpenedForRegistry(String fileName) {
+        for (Pair<@Nullable String, @Nullable PreferenceKeyRegistry> key : sInstances.keySet()) {
+            if (fileName.equals(key.first)) return true;
+        }
+        return false;
+    }
+
     private static SharedPreferencesManager getOrCreateInstance(
             @Nullable String fileName, @Nullable PreferenceKeyRegistry registry) {
         // Fail fast rather than caching a manager whose key checker throws on first use.
@@ -221,6 +286,8 @@ public class SharedPreferencesManager {
         synchronized (sInstances) {
             SharedPreferencesManager manager = sInstances.get(key);
             if (manager == null) {
+                assert fileName == null || !sSideStores.containsKey(fileName)
+                        : "\"" + fileName + "\" is already opened as a side store.";
                 manager = new SharedPreferencesManager(fileName, registry);
                 sInstances.put(key, manager);
             }
@@ -236,6 +303,7 @@ public class SharedPreferencesManager {
     public static void resetForTesting() {
         synchronized (sInstances) {
             sInstances.keySet().removeIf(key -> key.first != null);
+            sSideStores.clear();
         }
     }
 

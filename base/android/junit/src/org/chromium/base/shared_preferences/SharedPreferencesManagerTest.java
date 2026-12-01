@@ -946,6 +946,51 @@ public class SharedPreferencesManagerTest {
     }
 
     @Test
+    public void testGetSideStore_isCachedAllowsDynamicKeysAndClear() {
+        SharedPreferencesManager sideStore = SharedPreferencesManager.getSideStore(FILE_A);
+        assertSame(sideStore, SharedPreferencesManager.getSideStore(FILE_A));
+
+        sideStore.writeInt("dynamic_side_store_key", 42);
+        assertEquals(42, rawPrefs(FILE_A).getInt("dynamic_side_store_key", 0));
+
+        sideStore.getEditor().clear().commit();
+        assertFalse(sideStore.contains("dynamic_side_store_key"));
+    }
+
+    @Test
+    public void testGetSideStore_rejectsEmptyAndDefaultFileName() {
+        assertThrows(
+                IllegalArgumentException.class, () -> SharedPreferencesManager.getSideStore(""));
+        String defaultName = ContextUtils.getDefaultSharedPreferencesName();
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> SharedPreferencesManager.getSideStore(defaultName));
+    }
+
+    @Test
+    public void testGetSideStore_fileCannotAlsoBeOpenedForRegistry() {
+        Assume.assumeTrue(BuildConfig.ENABLE_ASSERTS);
+        PreferenceKeyRegistry registry = registryWith("int_key");
+
+        SharedPreferencesManager.getSideStore(FILE_A);
+        assertThrows(
+                AssertionError.class,
+                () -> SharedPreferencesManager.getInstanceForRegistry(FILE_A, registry));
+
+        SharedPreferencesManager.getInstanceForRegistry(FILE_B, registry);
+        assertThrows(AssertionError.class, () -> SharedPreferencesManager.getSideStore(FILE_B));
+    }
+
+    @Test
+    public void testResetForTesting_dropsSideStores() {
+        SharedPreferencesManager sideStore = SharedPreferencesManager.getSideStore(FILE_A);
+
+        SharedPreferencesManager.resetForTesting();
+
+        assertNotSame(sideStore, SharedPreferencesManager.getSideStore(FILE_A));
+    }
+
+    @Test
     public void testGetDefaultSharedPreferencesName_matchesAppSharedPreferences() {
         String name = ContextUtils.getDefaultSharedPreferencesName();
         assertTrue(name.endsWith("_preferences"));

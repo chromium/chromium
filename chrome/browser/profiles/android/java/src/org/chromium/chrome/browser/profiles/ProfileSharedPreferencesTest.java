@@ -27,12 +27,14 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.BuildConfig;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 
-/** Unit tests for {@link ProfileSharedPreferences}. */
+/** Unit tests for {@link ProfileSharedPreferences} and {@link ChromeSharedPreferences}. */
 @RunWith(BaseRobolectricTestRunner.class)
 @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
 public class ProfileSharedPreferencesTest {
     private static final String TEST_KEY = "Chrome.TestFeature.Key";
+    private static final String SIDE_STORE_BASE = "test_side_store";
 
     private TestProfile mDefaultProfile;
     private TestProfile mSecondProfile;
@@ -152,5 +154,88 @@ public class ProfileSharedPreferencesTest {
             assertThrows(
                     IllegalArgumentException.class, () -> ProfileSharedPreferences.get(profile));
         }
+    }
+
+    @Test
+    public void testSideStore_routesByProfileDir() {
+        SharedPreferencesManager defaultStore =
+                ProfileSharedPreferences.getSideStore(mDefaultProfile, SIDE_STORE_BASE);
+        SharedPreferencesManager secondStore =
+                ProfileSharedPreferences.getSideStore(mSecondProfile, SIDE_STORE_BASE);
+        assertSame(
+                defaultStore,
+                ProfileSharedPreferences.getSideStore(
+                        TestProfile.createRegular("Default"), SIDE_STORE_BASE));
+
+        defaultStore.writeString(TEST_KEY, "default_val");
+        secondStore.writeString(TEST_KEY, "second_val");
+
+        assertEquals("default_val", rawPrefs(SIDE_STORE_BASE).getString(TEST_KEY, null));
+        assertEquals(
+                "second_val", rawPrefs(SIDE_STORE_BASE + "_Profile 1").getString(TEST_KEY, null));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testSideStore_multiprofileDisabledUsesLegacyFile() {
+        assertSame(
+                ProfileSharedPreferences.getSideStore(mDefaultProfile, SIDE_STORE_BASE),
+                ProfileSharedPreferences.getSideStore(mSecondProfile, SIDE_STORE_BASE));
+    }
+
+    @Test
+    public void testSideStore_allowsClear() {
+        SharedPreferencesManager secondStore =
+                ProfileSharedPreferences.getSideStore(mSecondProfile, SIDE_STORE_BASE);
+        secondStore.writeString(TEST_KEY, "second_val");
+
+        secondStore.getEditor().clear().commit();
+
+        assertFalse(secondStore.contains(TEST_KEY));
+    }
+
+    @Test
+    public void testSideStore_rejectsMainPreferenceFile() {
+        String mainFileName = ContextUtils.getDefaultSharedPreferencesName();
+        IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> ProfileSharedPreferences.getSideStore(mSecondProfile, mainFileName));
+        assertTrue(e.getMessage().contains("ProfileSharedPreferences.get()"));
+    }
+
+    @Test
+    public void testSideStore_rejectsOffTheRecordProfileAndInvalidNames() {
+        TestProfile incognito = mDefaultProfile.getOrCreatePrimaryOtrProfile();
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ProfileSharedPreferences.getSideStore(incognito, SIDE_STORE_BASE));
+        TestProfile pathProfile = TestProfile.createRegular("/data/Profile 1");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ProfileSharedPreferences.getSideStore(pathProfile, SIDE_STORE_BASE));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ProfileSharedPreferences.getSideStore(mSecondProfile, ""));
+    }
+
+    @Test
+    public void testChromeSharedPreferences_getSideStore() {
+        SharedPreferencesManager omahaStore =
+                ChromeSharedPreferences.getSideStore("com.google.android.apps.chrome.omaha");
+        assertNotSame(ChromeSharedPreferences.getInstance(), omahaStore);
+        assertSame(
+                omahaStore,
+                ChromeSharedPreferences.getSideStore("com.google.android.apps.chrome.omaha"));
+    }
+
+    @Test
+    public void testChromeSharedPreferences_getSideStoreRejectsUnauditedFile() {
+        Assume.assumeTrue(BuildConfig.ENABLE_ASSERTS);
+        AssertionError e =
+                assertThrows(
+                        AssertionError.class,
+                        () -> ChromeSharedPreferences.getSideStore("not_an_audited_side_store"));
+        assertTrue(e.getMessage().contains("not_an_audited_side_store"));
     }
 }

@@ -11,7 +11,8 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 
 /**
- * Provides the {@link SharedPreferencesManager} for each regular profile's main preference file.
+ * Provides profile-scoped {@link SharedPreferencesManager} instances: each regular profile's main
+ * preference file, and per-profile side-store files.
  *
  * <p>The initial ("Default") profile keeps its per-profile keys in the legacy default file so
  * single-profile users pay zero migration cost and rollback is lossless. Secondary profiles
@@ -29,12 +30,7 @@ public final class ProfileSharedPreferences {
      * parent profile ({@code profile.getOriginalProfile()}) or skip persistence.
      */
     public static SharedPreferencesManager get(Profile profile) {
-        if (profile.isOffTheRecord()) {
-            throw new IllegalArgumentException(
-                    "ProfileSharedPreferences.get() requires a regular profile; use"
-                            + " profile.getOriginalProfile() if parent-profile persistence is"
-                            + " intended.");
-        }
+        checkRegularProfile(profile);
         return forProfileDir(profile.getBaseName());
     }
 
@@ -53,6 +49,48 @@ public final class ProfileSharedPreferences {
         return SharedPreferencesManager.getInstanceForRegistry(
                 ContextUtils.getDefaultSharedPreferencesName() + "_" + profileDirName,
                 ProfilePreferenceKeys.REGISTRY);
+    }
+
+    /**
+     * Returns the {@link SharedPreferencesManager} for a regular (non-OTR) {@link Profile}'s copy
+     * of the per-profile side store whose legacy (unsuffixed) file name is {@code baseFileName}.
+     * Side stores are dedicated files owned by a single feature (see {@link
+     * SharedPreferencesManager#getSideStore(String)}).
+     *
+     * <p>Resolves to {@code baseFileName} for the Default profile (or when {@link
+     * ChromeFeatureList#sAndroidMultiprofile} is disabled), and {@code baseFileName + "_" +
+     * profileDir} for secondary profiles.
+     *
+     * <p>A profile's main preference file is only available through {@link #get(Profile)}.
+     */
+    public static SharedPreferencesManager getSideStore(Profile profile, String baseFileName) {
+        checkRegularProfile(profile);
+        return getSideStoreForProfileDir(profile.getBaseName(), baseFileName);
+    }
+
+    // Private for the same reason as forProfileDir().
+    private static SharedPreferencesManager getSideStoreForProfileDir(
+            String profileDirName, String baseFileName) {
+        checkProfileDirName(profileDirName);
+        if (baseFileName.isEmpty()) {
+            throw new IllegalArgumentException("baseFileName must not be empty.");
+        }
+        if (baseFileName.equals(ContextUtils.getDefaultSharedPreferencesName())) {
+            throw new IllegalArgumentException(
+                    "Use ProfileSharedPreferences.get() for a profile's main preference file.");
+        }
+        String resolvedFileName =
+                usesLegacyFile(profileDirName) ? baseFileName : baseFileName + "_" + profileDirName;
+        return SharedPreferencesManager.getSideStore(resolvedFileName);
+    }
+
+    private static void checkRegularProfile(Profile profile) {
+        if (profile.isOffTheRecord()) {
+            throw new IllegalArgumentException(
+                    "ProfileSharedPreferences requires a regular profile; use"
+                            + " profile.getOriginalProfile() if parent-profile persistence is"
+                            + " intended.");
+        }
     }
 
     private static void checkProfileDirName(String profileDirName) {
