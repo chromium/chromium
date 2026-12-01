@@ -50,7 +50,7 @@ void FindClientHintsToRemove(
     if ((!permissions_policy && !IsClientHintSentByDefault(type)) ||
         (permissions_policy &&
          !permissions_policy->IsFeatureEnabledForOrigin(
-             network::GetClientHintToPolicyFeatureMap().at(type), origin))) {
+             network::kClientHintToPolicyFeatureMap.at(type), origin))) {
       removed_headers->emplace_back(header);
     }
   }

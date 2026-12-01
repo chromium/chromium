@@ -64,7 +64,7 @@ void UpdateWindowPermissionsPolicyWithDelegationSupportForClientHints(
   network::ParsedPermissionsPolicy container_policy;
   for (const auto& pair : parsed_ch.map) {
     const auto& policy_name =
-        network::GetClientHintToPolicyFeatureMap().at(pair.first);
+        network::kClientHintToPolicyFeatureMap.at(pair.first);
 
     // We need to retain any preexisting settings, just adding new origins.
     const auto& allow_list =
@@ -115,8 +115,7 @@ void UpdateIFrameContainerPolicyWithDelegationSupportForClientHints(
 
   // Promote client hint features to container policy so any modified by HTML
   // via an accept-ch meta tag can propagate to the iframe.
-  for (const auto& feature_and_hint :
-       network::GetPolicyFeatureToClientHintMap()) {
+  for (const auto& feature_and_hint : network::kPolicyFeatureToClientHintMap) {
     // This is the policy which may have been overridden by the meta tag via
     // UpdateWindowPermissionsPolicyWithDelegationSupportForClientHints we want
     // the iframe loader to use instead of the one it got earlier.

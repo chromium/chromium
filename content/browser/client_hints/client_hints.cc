@@ -606,8 +606,7 @@ bool IsClientHintAllowed(const ClientHintsExtendedData& data,
     return true;
   }
   return (data.permissions_policy->IsFeatureEnabledForOrigin(
-      network::GetClientHintToPolicyFeatureMap().at(type),
-      data.resource_origin));
+      network::kClientHintToPolicyFeatureMap.at(type), data.resource_origin));
 }
 
 bool ShouldAddClientHint(const ClientHintsExtendedData& data,
@@ -639,9 +638,9 @@ void UpdateIFramePermissionsPolicyWithDelegationSupportForClientHints(
   // via an accept-ch meta tag can be respected.
   network::ParsedPermissionsPolicy client_hints_container_policy;
   for (const auto& container_policy_item : container_policy) {
-    const auto& it = network::GetPolicyFeatureToClientHintMap().find(
+    const auto it = network::kPolicyFeatureToClientHintMap.find(
         container_policy_item.feature);
-    if (it != network::GetPolicyFeatureToClientHintMap().end()) {
+    if (it != network::kPolicyFeatureToClientHintMap.end()) {
       client_hints_container_policy.push_back(container_policy_item);
 
       // We need to ensure `blink::EnabledClientHints` is updated where the
@@ -650,7 +649,7 @@ void UpdateIFramePermissionsPolicyWithDelegationSupportForClientHints(
            container_policy_item.allowed_origins) {
         if (origin_with_possible_wildcards.DoesMatchOrigin(
                 data.main_frame_origin)) {
-          for (const auto& hint : it->second) {
+          for (WebClientHintsType hint : it->second) {
             data.hints.SetIsEnabled(hint, /*should_send*/ true);
           }
           break;

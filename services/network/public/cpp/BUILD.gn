@@ -499,7 +499,6 @@ component("web_platform") {
     "content_security_policy/csp_source_list.h",
     "cors/origin_access_entry.cc",
     "cors/origin_access_entry.h",
-    "permissions_policy/client_hints_permissions_policy_mapping.cc",
     "permissions_policy/client_hints_permissions_policy_mapping.h",
     "permissions_policy/fenced_frame_permissions_policies.h",
     "permissions_policy/origin_with_possible_wildcards.cc",

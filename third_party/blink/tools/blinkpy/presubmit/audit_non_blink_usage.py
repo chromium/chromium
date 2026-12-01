@@ -3133,7 +3133,7 @@ _CONFIG = [
         ],
         'allowed': [
             'GURL',
-            'network::GetClientHintToPolicyFeatureMap',
+            'network::kClientHintToPolicyFeatureMap',
             'network::PermissionsPolicy',
         ],
     },

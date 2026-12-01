@@ -228,8 +228,7 @@ bool ShouldSendClientHint(const network::PermissionsPolicy& policy,
   // For subresource requests, sending the hint in the fetch request based on
   // the permissions policy.
   if (!policy.IsFeatureEnabledForOrigin(
-          network::GetClientHintToPolicyFeatureMap().at(type),
-          resource_origin)) {
+          network::kClientHintToPolicyFeatureMap.at(type), resource_origin)) {
     return false;
   }
 

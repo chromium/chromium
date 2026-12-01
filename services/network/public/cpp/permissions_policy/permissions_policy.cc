@@ -519,7 +519,7 @@ std::unique_ptr<PermissionsPolicy> PermissionsPolicy::WithClientHints(
        parsed_header) {
     network::mojom::PermissionsPolicyFeature feature =
         parsed_declaration.feature;
-    DCHECK(network::GetPolicyFeatureToClientHintMap().contains(feature));
+    DCHECK(network::kPolicyFeatureToClientHintMap.contains(feature));
     allowlists[feature] = Allowlist::FromDeclaration(parsed_declaration);
   }
 
