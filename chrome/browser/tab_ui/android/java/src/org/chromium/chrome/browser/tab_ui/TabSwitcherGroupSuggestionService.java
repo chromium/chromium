@@ -29,6 +29,7 @@ import org.chromium.chrome.browser.tabmodel.TabGroupObserver;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabwindow.WindowId;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.visited_url_ranking.url_grouping.CachedSuggestions;
 import org.chromium.components.visited_url_ranking.url_grouping.GroupSuggestion;
 import org.chromium.components.visited_url_ranking.url_grouping.GroupSuggestions;
@@ -171,8 +172,7 @@ public class TabSwitcherGroupSuggestionService {
                 }
 
                 @Override
-                public void willCloseTabs(
-                        List<Tab> tabs, boolean isAllTabs, boolean allowUndo) {
+                public void willCloseTabs(List<Tab> tabs, boolean isAllTabs, boolean allowUndo) {
                     clearSuggestions();
                 }
 
@@ -196,7 +196,7 @@ public class TabSwitcherGroupSuggestionService {
                 }
 
                 @Override
-                public void willMoveTabGroup(Token tabGroupId) {
+                public void willMoveTabGroup(TabGroupId tabGroupId) {
                     clearSuggestions();
                 }
 

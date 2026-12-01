@@ -1408,7 +1408,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             ObserverList.RewindableIterator<TabGroupObserver> groupObservers =
                     mTabGroupObservers.rewindableIterator();
             while (groupObservers.hasNext()) {
-                groupObservers.next().willMoveTabGroup(tabGroupId.getToken());
+                groupObservers.next().willMoveTabGroup(tabGroupId);
             }
 
             int finalIndex =

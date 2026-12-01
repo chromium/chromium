@@ -247,7 +247,7 @@ public class StripLayoutHelper
     private final TabGroupObserver mTabGroupObserver =
             new TabGroupObserver() {
                 @Override
-                public void willMoveTabGroup(Token tabGroupId) {
+                public void willMoveTabGroup(TabGroupId tabGroupId) {
                     mMovingGroup = true;
                 }
 

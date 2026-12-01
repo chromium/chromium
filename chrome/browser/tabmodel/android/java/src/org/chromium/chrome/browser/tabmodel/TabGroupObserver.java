@@ -10,6 +10,7 @@ import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -47,9 +48,7 @@ public interface TabGroupObserver {
      *
      * @param tabGroupId The tab group id of the group being moved.
      */
-    // TODO(crbug.com/517544602): tabGroupId is unused across call sites. Evaluate updating/removing
-    // this method.
-    default void willMoveTabGroup(Token tabGroupId) {}
+    default void willMoveTabGroup(TabGroupId tabGroupId) {}
 
     /**
      * This method is called before a tab within a group is moved out of the group.

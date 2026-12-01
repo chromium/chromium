@@ -1065,8 +1065,8 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver groupObserver =
                 new TabGroupObserver() {
                     @Override
-                    public void willMoveTabGroup(Token tabGroupId) {
-                        assertEquals(groupId.getToken(), tabGroupId);
+                    public void willMoveTabGroup(TabGroupId tabGroupId) {
+                        assertEquals(groupId, tabGroupId);
                         willMoveTabGroupHelper.notifyCalled();
                     }
 
