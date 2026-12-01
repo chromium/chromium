@@ -1865,6 +1865,63 @@ TEST(GetString8ValueFromMapTest, RejectsString16Key) {
   EXPECT_EQ("value1", std::string(result1.begin(), result1.end()));
 }
 
+TEST(GetString8ValueFromMapTest, RejectsNonAsciiSearchKey) {
+  // UTF-8 for "key_á" where á is U+00E1.
+  const std::string key8 = "key_\xc3\xa1";
+  std::vector<uint16_t> key16 = {'k', 'e', 'y', '_', 0x00e1};
+
+  // The message has the key two times: as a STRING8 and as a STRING16.
+  {
+    std::vector<uint8_t> encoded;
+    EnvelopeEncoder envelope;
+    envelope.EncodeStart(&encoded);
+    encoded.push_back(EncodeIndefiniteLengthMapStart());
+
+    EncodeString8(SpanFrom(key8), &encoded);
+    EncodeString8(SpanFrom("value1"), &encoded);
+
+    EncodeString16(SpanFrom(key16), &encoded);
+    EncodeString8(SpanFrom("value2"), &encoded);
+
+    encoded.push_back(EncodeStop());
+    envelope.EncodeStop(&encoded);
+
+    // The JSON encoder writes the two keys with the same characters. It
+    // writes á as the escape \u00e1.
+    std::string json;
+    EXPECT_THAT(json::ConvertCBORToJSON(SpanFrom(encoded), &json),
+                StatusIsOk());
+    EXPECT_EQ(
+        "{\"key_\\u00e1\":\"value1\","
+        "\"key_\\u00e1\":\"value2\"}",
+        json);
+
+    // The function cannot compare the STRING16 key with a search key that is
+    // not 7 bit ASCII, so it cannot find the duplicate key.
+    span<uint8_t> result =
+        GetString8ValueFromMap(SpanFrom(encoded), SpanFrom(key8));
+    EXPECT_TRUE(result.empty());
+  }
+  // The message has the key one time, as a STRING8. The result is also an
+  // empty span, because the rule applies to each message.
+  {
+    std::vector<uint8_t> encoded;
+    EnvelopeEncoder envelope;
+    envelope.EncodeStart(&encoded);
+    encoded.push_back(EncodeIndefiniteLengthMapStart());
+
+    EncodeString8(SpanFrom(key8), &encoded);
+    EncodeString8(SpanFrom("value1"), &encoded);
+
+    encoded.push_back(EncodeStop());
+    envelope.EncodeStop(&encoded);
+
+    span<uint8_t> result =
+        GetString8ValueFromMap(SpanFrom(encoded), SpanFrom(key8));
+    EXPECT_TRUE(result.empty());
+  }
+}
+
 TEST(GetString8ValueFromMapTest, RejectsInvalidUTF8Keys) {
   // Each key is ill-formed UTF8. The JSON encoder drops the ill-formed bytes.
   std::vector<std::string> invalid_keys = {
@@ -2340,6 +2397,58 @@ TEST(GetInt32ValueFromMapTest, RejectsString16Key) {
   }
 }
 
+TEST(GetInt32ValueFromMapTest, RejectsNonAsciiSearchKey) {
+  // UTF-8 for "key_á" where á is U+00E1.
+  const std::string key8 = "key_\xc3\xa1";
+  std::vector<uint16_t> key16 = {'k', 'e', 'y', '_', 0x00e1};
+
+  // The message has the key two times: as a STRING8 and as a STRING16.
+  {
+    std::vector<uint8_t> encoded;
+    EnvelopeEncoder envelope;
+    envelope.EncodeStart(&encoded);
+    encoded.push_back(EncodeIndefiniteLengthMapStart());
+
+    EncodeString8(SpanFrom(key8), &encoded);
+    EncodeInt32(5, &encoded);
+
+    EncodeString16(SpanFrom(key16), &encoded);
+    EncodeInt32(7, &encoded);
+
+    encoded.push_back(EncodeStop());
+    envelope.EncodeStop(&encoded);
+
+    // The JSON encoder writes the two keys with the same characters. It
+    // writes á as the escape \u00e1.
+    std::string json;
+    EXPECT_THAT(json::ConvertCBORToJSON(SpanFrom(encoded), &json),
+                StatusIsOk());
+    EXPECT_EQ("{\"key_\\u00e1\":5,\"key_\\u00e1\":7}", json);
+
+    // The function cannot compare the STRING16 key with a search key that is
+    // not 7 bit ASCII, so it cannot find the duplicate key.
+    EXPECT_FALSE(
+        GetInt32ValueFromMap(SpanFrom(encoded), SpanFrom(key8)).has_value());
+  }
+  // The message has the key one time, as a STRING8. The result is also
+  // std::nullopt, because the rule applies to each message.
+  {
+    std::vector<uint8_t> encoded;
+    EnvelopeEncoder envelope;
+    envelope.EncodeStart(&encoded);
+    encoded.push_back(EncodeIndefiniteLengthMapStart());
+
+    EncodeString8(SpanFrom(key8), &encoded);
+    EncodeInt32(5, &encoded);
+
+    encoded.push_back(EncodeStop());
+    envelope.EncodeStop(&encoded);
+
+    EXPECT_FALSE(
+        GetInt32ValueFromMap(SpanFrom(encoded), SpanFrom(key8)).has_value());
+  }
+}
+
 TEST(GetInt32ValueFromMapTest, RejectsInvalidUTF8Keys) {
   // Each key is ill-formed UTF8. The JSON encoder drops the ill-formed bytes.
   std::vector<std::string> invalid_keys = {
@@ -2582,8 +2691,8 @@ TEST(GetInt32ValueFromMapTest, ExtractsValueFromConvertedJSON) {
 }
 
 // =============================================================================
-// cbor::GetString8ValueFromMap and cbor::GetInt32ValueFromMap - messages that
-// the full parser rejects
+// cbor::GetString8ValueFromMap, cbor::GetInt32ValueFromMap, and
+// cbor::MayHaveKeyInMap - messages that the full parser rejects
 // =============================================================================
 
 namespace {
@@ -2597,7 +2706,8 @@ void AppendIdAndKeyEntries(std::vector<uint8_t>* encoded) {
 
 // Expects that the full parser rejects |encoded| with |expected_error|. Also
 // expects that GetInt32ValueFromMap and GetString8ValueFromMap return no value
-// for the entries from AppendIdAndKeyEntries.
+// for the entries from AppendIdAndKeyEntries, and that MayHaveKeyInMap returns
+// true for a key that is not in |encoded|.
 void ExpectNoValueFromMap(const std::vector<uint8_t>& encoded,
                           Error expected_error) {
   std::string json;
@@ -2607,6 +2717,7 @@ void ExpectNoValueFromMap(const std::vector<uint8_t>& encoded,
       GetInt32ValueFromMap(SpanFrom(encoded), SpanFrom("id")).has_value());
   EXPECT_TRUE(
       GetString8ValueFromMap(SpanFrom(encoded), SpanFrom("key")).empty());
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("absent")));
 }
 }  // namespace
 
@@ -2629,6 +2740,10 @@ TEST(GetValueFromMapTest, AcceptsWellFormedMessage) {
   span<uint8_t> value =
       GetString8ValueFromMap(SpanFrom(encoded), SpanFrom("key"));
   EXPECT_EQ("value", std::string(value.begin(), value.end()));
+
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("id")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key")));
+  EXPECT_FALSE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("absent")));
 }
 
 TEST(GetValueFromMapTest, RejectsNonStringKeys) {
@@ -2779,7 +2894,7 @@ TEST(GetValueFromMapTest, RejectsBytesAfterEnvelope) {
   }
 }
 
-TEST(HasKeyInMapTest, FindsKeySuccessfully) {
+TEST(MayHaveKeyInMapTest, FindsKeySuccessfully) {
   std::vector<uint8_t> encoded;
   EnvelopeEncoder envelope;
   envelope.EncodeStart(&encoded);
@@ -2794,11 +2909,11 @@ TEST(HasKeyInMapTest, FindsKeySuccessfully) {
   encoded.push_back(EncodeStop());
   envelope.EncodeStop(&encoded);
 
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key1")));
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key2")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key1")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key2")));
 }
 
-TEST(HasKeyInMapTest, HandlesMissingKey) {
+TEST(MayHaveKeyInMapTest, HandlesMissingKey) {
   std::vector<uint8_t> encoded;
   EnvelopeEncoder envelope;
   envelope.EncodeStart(&encoded);
@@ -2810,10 +2925,10 @@ TEST(HasKeyInMapTest, HandlesMissingKey) {
   encoded.push_back(EncodeStop());
   envelope.EncodeStop(&encoded);
 
-  EXPECT_FALSE(HasKeyInMap(SpanFrom(encoded), SpanFrom("missing_key")));
+  EXPECT_FALSE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("missing_key")));
 }
 
-TEST(HasKeyInMapTest, WorksWithVariousValueTypes) {
+TEST(MayHaveKeyInMapTest, WorksWithVariousValueTypes) {
   std::vector<uint8_t> encoded;
   EnvelopeEncoder envelope;
   envelope.EncodeStart(&encoded);
@@ -2840,15 +2955,15 @@ TEST(HasKeyInMapTest, WorksWithVariousValueTypes) {
   encoded.push_back(EncodeStop());
   envelope.EncodeStop(&encoded);
 
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("string_key")));
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("int_key")));
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("double_key")));
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("bool_true_key")));
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("bool_false_key")));
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("null_key")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("string_key")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("int_key")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("double_key")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("bool_true_key")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("bool_false_key")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("null_key")));
 }
 
-TEST(HasKeyInMapTest, HandlesErrorValue) {
+TEST(MayHaveKeyInMapTest, HandlesErrorValue) {
   // Envelope with 2 bytes of content:
   // [Map Start (0xbf), String Start length 1 (0x61)].
   // The string key is truncated (missing its data byte), which triggers
@@ -2858,10 +2973,12 @@ TEST(HasKeyInMapTest, HandlesErrorValue) {
       0x61 /* major type 3 (string), additional info 1 (length 1) */
   };
 
-  EXPECT_FALSE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key")));
+  // The walk stops at the error and does not examine the keys after it, so the
+  // result is true for each key.
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key")));
 }
 
-TEST(HasKeyInMapTest, AllowsDuplicateKeys) {
+TEST(MayHaveKeyInMapTest, AllowsDuplicateKeys) {
   std::vector<uint8_t> encoded;
   EnvelopeEncoder envelope;
   envelope.EncodeStart(&encoded);
@@ -2876,17 +2993,17 @@ TEST(HasKeyInMapTest, AllowsDuplicateKeys) {
   encoded.push_back(EncodeStop());
   envelope.EncodeStop(&encoded);
 
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key")));
 }
 
-TEST(HasKeyInMapTest, AllowsNestedStructures) {
+TEST(MayHaveKeyInMapTest, ReportsNestedStructuresWithoutEnvelope) {
   std::vector<uint8_t> encoded;
   EnvelopeEncoder envelope;
   envelope.EncodeStart(&encoded);
   encoded.push_back(EncodeIndefiniteLengthMapStart());
 
   EncodeString8(SpanFrom("key1"), &encoded);
-  // Start a nested map as value.
+  // Start a nested map as value. The map is not in an envelope.
   encoded.push_back(EncodeIndefiniteLengthMapStart());
   EncodeString8(SpanFrom("inner_key"), &encoded);
   EncodeInt32(42, &encoded);
@@ -2898,16 +3015,46 @@ TEST(HasKeyInMapTest, AllowsNestedStructures) {
   encoded.push_back(EncodeStop());
   envelope.EncodeStop(&encoded);
 
+  // The walk stops at the nested map, because it cannot skip a map that is
+  // not in an envelope. The result is true for each key.
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key1")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key2")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("inner_key")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("absent")));
+}
+
+TEST(MayHaveKeyInMapTest, IgnoresKeysInEnvelopes) {
+  std::vector<uint8_t> encoded;
+  EnvelopeEncoder envelope;
+  envelope.EncodeStart(&encoded);
+  encoded.push_back(EncodeIndefiniteLengthMapStart());
+
+  EncodeString8(SpanFrom("key1"), &encoded);
+  // Start a nested map as value. The map is in an envelope.
+  EnvelopeEncoder nested_envelope;
+  nested_envelope.EncodeStart(&encoded);
+  encoded.push_back(EncodeIndefiniteLengthMapStart());
+  EncodeString8(SpanFrom("inner_key"), &encoded);
+  EncodeInt32(42, &encoded);
+  encoded.push_back(EncodeStop());
+  nested_envelope.EncodeStop(&encoded);
+
+  EncodeString8(SpanFrom("key2"), &encoded);
+  EncodeInt32(24, &encoded);
+
+  encoded.push_back(EncodeStop());
+  envelope.EncodeStop(&encoded);
+
   // We should find top-level keys even with nested structures.
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key1")));
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key2")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key1")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key2")));
 
   // We should NOT find keys that are inside nested structures (they are not
   // top-level).
-  EXPECT_FALSE(HasKeyInMap(SpanFrom(encoded), SpanFrom("inner_key")));
+  EXPECT_FALSE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("inner_key")));
 }
 
-TEST(HasKeyInMapTest, HandlesTruncation) {
+TEST(MayHaveKeyInMapTest, HandlesTruncation) {
   std::vector<uint8_t> encoded;
   EnvelopeEncoder envelope;
   envelope.EncodeStart(&encoded);
@@ -2920,14 +3067,72 @@ TEST(HasKeyInMapTest, HandlesTruncation) {
   encoded.push_back(EncodeStop());
   envelope.EncodeStop(&encoded);
 
-  // "key1" is found because we return early on seeing the key.
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key1")));
-
-  // "key2" is not found because it is not in the map (and map is truncated).
-  EXPECT_FALSE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key2")));
+  // The last key of the map has no value, so the result is true for each key.
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key1")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key2")));
 }
 
-TEST(HasKeyInMapTest, FindsString16Key) {
+TEST(MayHaveKeyInMapTest, ReportsKeysThatTheWalkDoesNotExamine) {
+  // The value of "big" is 2^32 + 5. This is valid CBOR, but the tokenizer
+  // accepts only the int32_t range. The key "late" comes after this value.
+  {
+    std::vector<uint8_t> encoded;
+    EnvelopeEncoder envelope;
+    envelope.EncodeStart(&encoded);
+    encoded.push_back(EncodeIndefiniteLengthMapStart());
+
+    EncodeString8(SpanFrom("early"), &encoded);
+    EncodeInt32(1, &encoded);
+
+    EncodeString8(SpanFrom("big"), &encoded);
+    const std::vector<uint8_t> big = {0x1b, 0x00, 0x00, 0x00, 0x01,
+                                      0x00, 0x00, 0x00, 0x05};
+    encoded.insert(encoded.end(), big.begin(), big.end());
+
+    EncodeString8(SpanFrom("late"), &encoded);
+    EncodeInt32(2, &encoded);
+
+    encoded.push_back(EncodeStop());
+    envelope.EncodeStop(&encoded);
+
+    std::string json;
+    Status status = json::ConvertCBORToJSON(SpanFrom(encoded), &json);
+    EXPECT_EQ(Error::CBOR_INVALID_INT32, status.error)
+        << status.ToASCIIString();
+
+    EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("early")));
+    EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("late")));
+    EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("absent")));
+  }
+  // The entry for "late" comes after the STOP of the map, inside the envelope.
+  {
+    std::vector<uint8_t> encoded;
+    EnvelopeEncoder envelope;
+    envelope.EncodeStart(&encoded);
+    encoded.push_back(EncodeIndefiniteLengthMapStart());
+
+    EncodeString8(SpanFrom("early"), &encoded);
+    EncodeInt32(1, &encoded);
+
+    encoded.push_back(EncodeStop());
+
+    EncodeString8(SpanFrom("late"), &encoded);
+    EncodeInt32(2, &encoded);
+
+    envelope.EncodeStop(&encoded);
+
+    std::string json;
+    Status status = json::ConvertCBORToJSON(SpanFrom(encoded), &json);
+    EXPECT_EQ(Error::CBOR_ENVELOPE_CONTENTS_LENGTH_MISMATCH, status.error)
+        << status.ToASCIIString();
+
+    EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("early")));
+    EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("late")));
+    EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("absent")));
+  }
+}
+
+TEST(MayHaveKeyInMapTest, FindsString16Key) {
   std::vector<uint8_t> encoded;
   EnvelopeEncoder envelope;
   envelope.EncodeStart(&encoded);
@@ -2943,11 +3148,11 @@ TEST(HasKeyInMapTest, FindsString16Key) {
   encoded.push_back(EncodeStop());
   envelope.EncodeStop(&encoded);
 
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key1")));
-  EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key2")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key1")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key2")));
 }
 
-TEST(HasKeyInMapTest, DoesNotFindNonAsciiString16Key) {
+TEST(MayHaveKeyInMapTest, ReportsNonAsciiSearchKey) {
   std::vector<uint8_t> encoded;
   EnvelopeEncoder envelope;
   envelope.EncodeStart(&encoded);
@@ -2961,15 +3166,26 @@ TEST(HasKeyInMapTest, DoesNotFindNonAsciiString16Key) {
   encoded.push_back(EncodeStop());
   envelope.EncodeStop(&encoded);
 
-  // Searching with UTF-8 "key_á" should fail because it's non-ASCII.
+  // The JSON encoder writes the STRING16 key with the escape \u00e1 for á. A
+  // JSON client reads the same characters as the UTF-8 search key below.
   // UTF-8 for á is \xc3\xa1
-  EXPECT_FALSE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key_\xc3\xa1")));
+  std::string json;
+  EXPECT_THAT(json::ConvertCBORToJSON(SpanFrom(encoded), &json), StatusIsOk());
+  EXPECT_EQ("{\"key_\\u00e1\":\"value1\"}", json);
 
-  // Searching with ASCII "key_a" should also fail.
-  EXPECT_FALSE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key_a")));
+  // The function cannot compare the STRING16 key with a search key that is
+  // not 7 bit ASCII, so the result is true.
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key_\xc3\xa1")));
+
+  // The result is true for each search key that is not 7 bit ASCII, also if
+  // no key of the message has these characters.
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("other_\xc3\xa1")));
+
+  // Searching with ASCII "key_a" should fail.
+  EXPECT_FALSE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key_a")));
 }
 
-TEST(HasKeyInMapTest, ReportsInvalidUTF8Key) {
+TEST(MayHaveKeyInMapTest, ReportsInvalidUTF8Key) {
   std::vector<std::string> invalid_keys = {
       "\x80key",  // Continuation byte without a leading byte.
       "\xc1\xab"
@@ -2995,11 +3211,11 @@ TEST(HasKeyInMapTest, ReportsInvalidUTF8Key) {
     envelope.EncodeStop(&encoded);
 
     // The JSON encoder drops the ill-formed bytes and writes the key "key".
-    EXPECT_TRUE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key")));
+    EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key")));
   }
 }
 
-TEST(HasKeyInMapTest, IgnoresInvalidUTF8InValuesAndNestedKeys) {
+TEST(MayHaveKeyInMapTest, IgnoresInvalidUTF8InValuesAndNestedKeys) {
   std::vector<uint8_t> encoded;
   EnvelopeEncoder envelope;
   envelope.EncodeStart(&encoded);
@@ -3009,10 +3225,14 @@ TEST(HasKeyInMapTest, IgnoresInvalidUTF8InValuesAndNestedKeys) {
   EncodeString8(SpanFrom("\x80key"), &encoded);
 
   EncodeString8(SpanFrom("key2"), &encoded);
+  // The nested map is in an envelope, so the walk does not examine its keys.
+  EnvelopeEncoder nested_envelope;
+  nested_envelope.EncodeStart(&encoded);
   encoded.push_back(EncodeIndefiniteLengthMapStart());
   EncodeString8(SpanFrom("\x80key"), &encoded);
   EncodeInt32(42, &encoded);
   encoded.push_back(EncodeStop());
+  nested_envelope.EncodeStop(&encoded);
 
   // Valid UTF8 for U+00E1.
   EncodeString8(SpanFrom("\xc3\xa1"), &encoded);
@@ -3021,13 +3241,46 @@ TEST(HasKeyInMapTest, IgnoresInvalidUTF8InValuesAndNestedKeys) {
   encoded.push_back(EncodeStop());
   envelope.EncodeStop(&encoded);
 
-  EXPECT_FALSE(HasKeyInMap(SpanFrom(encoded), SpanFrom("key")));
+  EXPECT_FALSE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key")));
 }
 
-TEST(HasKeyInMapTest, InvalidMessage) {
+TEST(MayHaveKeyInMapTest, InvalidMessage) {
+  // The result is true for each message that is not a well-formed map in an
+  // envelope.
   std::vector<uint8_t> msg = {
       0xd8, 0x5a, 0, 0, 0, 2, EncodeIndefiniteLengthMapStart(), 42};
-  EXPECT_FALSE(HasKeyInMap(SpanFrom(msg), SpanFrom("key")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(msg), SpanFrom("key")));
+
+  // The message is empty.
+  EXPECT_TRUE(MayHaveKeyInMap(span<uint8_t>(), SpanFrom("key")));
+
+  // The message is JSON, not CBOR.
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom("{\"other\":5}"), SpanFrom("key")));
+
+  // The envelope contains an array, not a map.
+  std::vector<uint8_t> array_message;
+  EnvelopeEncoder envelope;
+  envelope.EncodeStart(&array_message);
+  array_message.push_back(EncodeIndefiniteLengthArrayStart());
+  EncodeString8(SpanFrom("other"), &array_message);
+  array_message.push_back(EncodeStop());
+  envelope.EncodeStop(&array_message);
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(array_message), SpanFrom("key")));
+}
+
+TEST(MayHaveKeyInMapTest, ReportsConvertedJSONThatIsNotAnObject) {
+  // json::ConvertJSONToCBOR accepts JSON that is not an object. Its output is
+  // then not a map in an envelope.
+  for (const char* json : {"[]", "[1]", "5", "\"key\"", "null", "true"}) {
+    std::vector<uint8_t> encoded = CBORFromJSON(json);
+    EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key")))
+        << "json: " << json;
+  }
+
+  // The output for a JSON object is a map in an envelope.
+  std::vector<uint8_t> encoded = CBORFromJSON("{\"other\":5}");
+  EXPECT_FALSE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("key")));
+  EXPECT_TRUE(MayHaveKeyInMap(SpanFrom(encoded), SpanFrom("other")));
 }
 
 }  // namespace cbor

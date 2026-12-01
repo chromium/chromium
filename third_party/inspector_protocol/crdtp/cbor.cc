@@ -1154,6 +1154,16 @@ bool IsInvalidUTF8String8(const CBORTokenizer& tokenizer) {
          !IsValidUTF8(tokenizer.GetString8());
 }
 
+// Returns true if each byte of |chars| is a 7 bit ASCII character.
+bool IsASCII(span<uint8_t> chars) {
+  for (uint8_t c : chars) {
+    if (c > 127) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // Returns true if the current token of |tokenizer| is a string that equals
 // |key|. A STRING8 token matches on equal bytes. A STRING16 token matches only
 // an ASCII |key|, with each UTF16 code unit equal to one byte of |key|.
@@ -1182,6 +1192,7 @@ bool IsMatchingMapKey(const CBORTokenizer& tokenizer, span<uint8_t> key) {
 // key.
 // Returns false if decoders can disagree on the entry for |string8_key|, or
 // if the map contains nested maps/arrays that are not wrapped in envelopes.
+// Also returns false if |string8_key| is not 7 bit ASCII, for each message.
 // Also returns false for these messages, which the full parser (ParseCBOR)
 // rejects:
 // - a top-level key is not a STRING8 or a STRING16;
@@ -1194,6 +1205,12 @@ template <typename OnValue>
 bool VisitString8KeyValueInMap(span<uint8_t> message,
                                span<uint8_t> string8_key,
                                OnValue on_value) {
+  // IsMatchingMapKey does not match a STRING16 key with a |string8_key| that
+  // is not 7 bit ASCII. A decoder that converts the STRING16 key to UTF8 can
+  // read it as |string8_key|, so the walk cannot give a safe result.
+  if (!IsASCII(string8_key)) {
+    return false;
+  }
   CBORTokenizer tokenizer(message);
   if (tokenizer.TokenTag() != CBORTokenTag::ENVELOPE) {
     return false;
@@ -1288,50 +1305,14 @@ std::optional<int32_t> GetInt32ValueFromMap(span<uint8_t> message,
   return ok ? result : std::nullopt;
 }
 
-bool HasKeyInMap(span<uint8_t> message, span<uint8_t> key) {
-  CBORTokenizer tokenizer(message);
-  if (tokenizer.TokenTag() != CBORTokenTag::ENVELOPE) {
-    return false;
-  }
-  tokenizer.EnterEnvelope();
-  if (tokenizer.TokenTag() != CBORTokenTag::MAP_START) {
-    return false;
-  }
-  tokenizer.Next();
-  bool is_key = true;
-  size_t nested_depth = 0;
-  while (tokenizer.TokenTag() != CBORTokenTag::DONE &&
-         tokenizer.TokenTag() != CBORTokenTag::ERROR_VALUE) {
-    if (tokenizer.TokenTag() == CBORTokenTag::STOP) {
-      if (nested_depth == 0) {
-        break;
-      }
-      nested_depth--;
-      if (nested_depth == 0) {
-        is_key = !is_key;
-      }
-      tokenizer.Next();
-      continue;
-    }
-    if (tokenizer.TokenTag() == CBORTokenTag::MAP_START ||
-        tokenizer.TokenTag() == CBORTokenTag::ARRAY_START) {
-      nested_depth++;
-      tokenizer.Next();
-      continue;
-    }
-    if (nested_depth > 0) {
-      tokenizer.Next();
-      continue;
-    }
-    // A decoder can read an ill-formed UTF8 key as |key|, so report it.
-    if (is_key &&
-        (IsMatchingMapKey(tokenizer, key) || IsInvalidUTF8String8(tokenizer))) {
-      return true;
-    }
-    tokenizer.Next();
-    is_key = !is_key;
-  }
-  return false;
+bool MayHaveKeyInMap(span<uint8_t> message, span<uint8_t> key) {
+  bool found = false;
+  const bool ok = VisitString8KeyValueInMap(
+      message, key, [&found](const CBORTokenizer&) { found = true; });
+  // If the walk fails, it did not examine all the top-level keys, or decoders
+  // can disagree on the entry for |key|. A decoder can then read |key|, so
+  // report it.
+  return !ok || found;
 }
 }  // namespace cbor
 }  // namespace crdtp

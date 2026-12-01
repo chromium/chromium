@@ -1001,8 +1001,8 @@ bool DevToolsSession::ValidateMessage(const std::string& expected_session_id,
   }
 
   if (expected_call_id.has_value()) {
-    if (crdtp::cbor::HasKeyInMap(span_message, crdtp::SpanFrom(kMethod)) ||
-        crdtp::cbor::HasKeyInMap(span_message, crdtp::SpanFrom("params"))) {
+    if (crdtp::cbor::MayHaveKeyInMap(span_message, crdtp::SpanFrom(kMethod)) ||
+        crdtp::cbor::MayHaveKeyInMap(span_message, crdtp::SpanFrom("params"))) {
       DLOG(ERROR) << "Expected no method or params in response message";
       return false;
     }
@@ -1023,9 +1023,9 @@ bool DevToolsSession::ValidateMessage(const std::string& expected_session_id,
       return false;
     }
   } else {
-    if (crdtp::cbor::HasKeyInMap(span_message, crdtp::SpanFrom("id")) ||
-        crdtp::cbor::HasKeyInMap(span_message, crdtp::SpanFrom("result")) ||
-        crdtp::cbor::HasKeyInMap(span_message, crdtp::SpanFrom("error"))) {
+    if (crdtp::cbor::MayHaveKeyInMap(span_message, crdtp::SpanFrom("id")) ||
+        crdtp::cbor::MayHaveKeyInMap(span_message, crdtp::SpanFrom("result")) ||
+        crdtp::cbor::MayHaveKeyInMap(span_message, crdtp::SpanFrom("error"))) {
       DLOG(ERROR) << "Expected no response fields in notification message";
       return false;
     }
@@ -1060,7 +1060,8 @@ bool DevToolsSession::ValidateMessage(const std::string& expected_session_id,
     }
     // This additional check is necessary since GetString8ValueFromMap returns
     // the empty span when encountering duplicate entries.
-    if (crdtp::cbor::HasKeyInMap(span_message, crdtp::SpanFrom("sessionId"))) {
+    if (crdtp::cbor::MayHaveKeyInMap(span_message,
+                                     crdtp::SpanFrom("sessionId"))) {
       DLOG(ERROR) << "Root session expected no sessionId but received dupes.";
       return false;
     }
