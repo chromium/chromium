@@ -93,12 +93,6 @@ class PLATFORM_EXPORT PendingLayer {
                ? content_layer_client_->canvas_drawable_paint_state()
                : nullptr;
   }
-  const cc::DisplayItemList::DeferredPropertyKeyMap* GetDeferredPropertyKeys()
-      const {
-    return content_layer_client_
-               ? content_layer_client_->GetDeferredPropertyKeys()
-               : nullptr;
-  }
 
   DOMNodeId CanvasDrawableId() const { return canvas_drawable_id_; }
 
