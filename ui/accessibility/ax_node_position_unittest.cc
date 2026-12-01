@@ -10612,6 +10612,123 @@ TEST_F(AXPositionTest,
   EXPECT_EQ(1, result->text_offset());
 }
 
+TEST_F(AXPositionTest,
+       CreateNextAndPreviousCharacterPositionAtLineBreakNextToEmptyObject) {
+  ScopedAXEmbeddedObjectBehaviorSetter ax_embedded_object_behavior(
+      AXEmbeddedObjectBehavior::kExposeCharacterForHypertext);
+
+  // ++kRootWebArea
+  // ++++kGenericContainer (line-breaking)
+  // ++++++kStaticText "Label"
+  // ++++++kLineBreak "\n" (line-breaking)
+  // ++++++++kInlineTextBox "\n" (line-breaking)
+  // ++++++kCheckBox
+  // ++++++kLineBreak "\n" (line-breaking)
+  // ++++++++kInlineTextBox "\n" (line-breaking)
+  // ++++++kStaticText "Label"
+  TestAXTreeUpdateNode inline_box(ax::mojom::Role::kInlineTextBox, {});
+  inline_box.data.SetName("\n");
+  inline_box.data.AddBoolAttribute(
+      ax::mojom::BoolAttribute::kIsLineBreakingObject, true);
+  TestAXTreeUpdateNode line_break(ax::mojom::Role::kLineBreak, {inline_box});
+  line_break.data.SetName("\n");
+  line_break.data.AddBoolAttribute(
+      ax::mojom::BoolAttribute::kIsLineBreakingObject, true);
+  TestAXTreeUpdateNode container(
+      ax::mojom::Role::kGenericContainer,
+      {TestAXTreeUpdateNode("Label"), line_break,
+       TestAXTreeUpdateNode(ax::mojom::Role::kCheckBox, {}), line_break,
+       TestAXTreeUpdateNode("Label")});
+  container.data.AddBoolAttribute(
+      ax::mojom::BoolAttribute::kIsLineBreakingObject, true);
+  Init(TestAXTreeUpdate({ax::mojom::Role::kRootWebArea, {container}}));
+  const AXNode& block = *GetTree()->root()->children()[0];
+  const AXNode& text = *block.children()[0];
+  const AXNode& first_br_box = *block.children()[1]->children()[0];
+  const AXNode& checkbox = *block.children()[2];
+  const AXNode& second_br_box = *block.children()[3]->children()[0];
+  const AXMovementOptions options{
+      AXBoundaryBehavior::kCrossBoundary,
+      AXBoundaryDetection::kDontCheckInitialPosition};
+
+  // No generated newline is reported before either <br>, in either direction.
+  auto position =
+      CreateTextPosition(text, 5, ax::mojom::TextAffinity::kDownstream);
+  EXPECT_FALSE(position->IsFollowedByGeneratedNewline());
+  auto result = position->CreateNextCharacterPosition(options);
+  EXPECT_EQ(&first_br_box, result->GetAnchor());
+  EXPECT_EQ(1, result->text_offset());
+  position =
+      CreateTextPosition(first_br_box, 0, ax::mojom::TextAffinity::kDownstream);
+  EXPECT_FALSE(position->IsPrecededByGeneratedNewline());
+  result = position->CreatePreviousCharacterPosition(options);
+  EXPECT_EQ(&text, result->GetAnchor());
+  EXPECT_EQ(4, result->text_offset());
+
+  position =
+      CreateTextPosition(checkbox, 1, ax::mojom::TextAffinity::kDownstream);
+  EXPECT_FALSE(position->IsFollowedByGeneratedNewline());
+  result = position->CreateNextCharacterPosition(options);
+  EXPECT_EQ(&second_br_box, result->GetAnchor());
+  EXPECT_EQ(1, result->text_offset());
+  position = CreateTextPosition(second_br_box, 0,
+                                ax::mojom::TextAffinity::kDownstream);
+  EXPECT_FALSE(position->IsPrecededByGeneratedNewline());
+  result = position->CreatePreviousCharacterPosition(options);
+  EXPECT_EQ(&checkbox, result->GetAnchor());
+  EXPECT_EQ(0, result->text_offset());
+}
+
+TEST_F(AXPositionTest,
+       CreatePreviousCharacterPositionFromLineBreakAfterEmptyText) {
+  ScopedAXEmbeddedObjectBehaviorSetter ax_embedded_object_behavior(
+      AXEmbeddedObjectBehavior::kExposeCharacterForHypertext);
+
+  // ++kRootWebArea (line-breaking)
+  // ++++kGenericContainer (line-breaking)
+  // ++++++kStaticText ""  start of content
+  // ++++kLineBreak "\n" (line-breaking)
+  // ++++kGenericContainer (line-breaking)
+  // ++++++kStaticText ""  start of paragraph
+  // ++++++kStaticText "B"
+  TestAXTreeUpdateNode line_break(ax::mojom::Role::kLineBreak, {});
+  line_break.data.SetName("\n");
+  line_break.data.AddBoolAttribute(
+      ax::mojom::BoolAttribute::kIsLineBreakingObject, true);
+  TestAXTreeUpdateNode first_block(ax::mojom::Role::kGenericContainer,
+                                   {TestAXTreeUpdateNode("")});
+  first_block.data.AddBoolAttribute(
+      ax::mojom::BoolAttribute::kIsLineBreakingObject, true);
+  TestAXTreeUpdateNode second_block(
+      ax::mojom::Role::kGenericContainer,
+      {TestAXTreeUpdateNode(""), TestAXTreeUpdateNode("B")});
+  second_block.data.AddBoolAttribute(
+      ax::mojom::BoolAttribute::kIsLineBreakingObject, true);
+  TestAXTreeUpdateNode root(ax::mojom::Role::kRootWebArea,
+                            {first_block, line_break, second_block});
+  root.data.AddBoolAttribute(ax::mojom::BoolAttribute::kIsLineBreakingObject,
+                             true);
+  Init(TestAXTreeUpdate(root));
+  const AXNode& empty_text = *GetTree()->root()->children()[0]->children()[0];
+  const AXNode& br = *GetTree()->root()->children()[1];
+
+  // Both directions stop at the generated newline before the <br>.
+  auto position =
+      CreateTextPosition(br, 0, ax::mojom::TextAffinity::kDownstream);
+  auto result = position->CreatePreviousCharacterPosition(
+      {AXBoundaryBehavior::kCrossBoundary,
+       AXBoundaryDetection::kDontCheckInitialPosition});
+  EXPECT_EQ(&empty_text, result->GetAnchor());
+  EXPECT_EQ(0, result->text_offset());
+  position =
+      CreateTextPosition(empty_text, 0, ax::mojom::TextAffinity::kDownstream);
+  result = position->CreateNextCharacterPosition(
+      {AXBoundaryBehavior::kCrossBoundary,
+       AXBoundaryDetection::kDontCheckInitialPosition});
+  EXPECT_EQ(&br, result->GetAnchor());
+  EXPECT_EQ(0, result->text_offset());
+}
+
 TEST_F(AXPositionTest, CreatePreviousCharacterPosition) {
   TestPositionType text_position = CreateTextPosition(
       inline_box2_, 5 /* text_offset */, ax::mojom::TextAffinity::kDownstream);

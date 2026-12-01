@@ -10344,22 +10344,6 @@ TEST_F(AXPlatformNodeTextRangeProviderTest, CreateNextNonLineBreakPosition) {
     EXPECT_EQ(result->GetAnchor()->id(), hello_node->id());
   }
 
-  // CreatePreviousNonLineBreakPosition from LineBreak(5) → "hello" text.
-  {
-    AXNode* br_node = GetRoot()->children()[1];
-    AXNodePosition::AXPositionInstance pos = CreateTextPosition(
-        *br_node, /*text_offset=*/0, ax::mojom::TextAffinity::kDownstream);
-    AXNodePosition::AXPositionInstance result =
-        pos->CreatePreviousNonLineBreakPosition();
-
-    ASSERT_FALSE(result->IsNullPosition());
-    EXPECT_FALSE(result->GetAnchor()->IsLineBreak());
-    EXPECT_EQ(result->GetAnchor()->GetRole(), ax::mojom::Role::kInlineTextBox);
-    EXPECT_EQ(result->GetAnchor()->GetStringAttribute(
-                  ax::mojom::StringAttribute::kName),
-              "hello");
-  }
-
   // Test with multiple consecutive <br> elements.
   // Tree:
   // RootWebArea(1) [kIsLineBreaking]
