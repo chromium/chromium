@@ -201,7 +201,7 @@ ScriptPromise<SmartCardConnectResult> SmartCardContext::connect(
   SetOperationInProgress(resolver);
   scard_context_->Connect(
       reader_name, ToMojoSmartCardShareMode(access_mode),
-      ToMojoSmartCardProtocols(preferred_protocols), mojo::NullRemote(),
+      ToMojoSmartCardProtocols(preferred_protocols),
       BindOnce(&SmartCardContext::OnConnectDone, WrapPersistent(this),
                WrapPersistent(resolver), reader_name));
 

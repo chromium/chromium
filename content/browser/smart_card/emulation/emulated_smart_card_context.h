@@ -35,12 +35,10 @@ class EmulatedSmartCardContext : public device::mojom::SmartCardContext {
 
   void Cancel(CancelCallback callback) override;
 
-  void Connect(
-      const std::string& reader,
-      device::mojom::SmartCardShareMode share_mode,
-      device::mojom::SmartCardProtocolsPtr preferred_protocols,
-      mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher> watcher,
-      ConnectCallback callback) override;
+  void Connect(const std::string& reader,
+               device::mojom::SmartCardShareMode share_mode,
+               device::mojom::SmartCardProtocolsPtr preferred_protocols,
+               ConnectCallback callback) override;
 
  private:
   base::WeakPtr<SmartCardEmulationManager> manager_;

@@ -41,28 +41,23 @@ MockSmartCardContextFactory::GetRemote() {
 
 void MockSmartCardContextFactory::ExpectConnectFakeReaderSharedT1(
     mojo::Receiver<device::mojom::SmartCardConnection>& connection_receiver) {
-  EXPECT_CALL(*this,
-              Connect("Fake reader", SmartCardShareMode::kShared, _, _, _))
-      .WillOnce(
-          [&connection_receiver](
-              const std::string& reader,
-              device::mojom::SmartCardShareMode share_mode,
-              device::mojom::SmartCardProtocolsPtr preferred_protocols,
-              mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>
-                  connection_watcher,
-              SmartCardContext::ConnectCallback callback) {
-            EXPECT_FALSE(preferred_protocols->t0);
-            EXPECT_TRUE(preferred_protocols->t1);
-            EXPECT_FALSE(preferred_protocols->raw);
-            EXPECT_FALSE(connection_watcher.is_valid());
-            auto success = device::mojom::SmartCardConnectSuccess::New(
-                connection_receiver.BindNewPipeAndPassRemote(),
-                SmartCardProtocol::kT1);
+  EXPECT_CALL(*this, Connect("Fake reader", SmartCardShareMode::kShared, _, _))
+      .WillOnce([&connection_receiver](
+                    const std::string&, device::mojom::SmartCardShareMode,
+                    device::mojom::SmartCardProtocolsPtr preferred_protocols,
+                    SmartCardContext::ConnectCallback callback) {
+        EXPECT_FALSE(preferred_protocols->t0);
+        EXPECT_TRUE(preferred_protocols->t1);
+        EXPECT_FALSE(preferred_protocols->raw);
 
-            std::move(callback).Run(
-                device::mojom::SmartCardConnectResult::NewSuccess(
-                    std::move(success)));
-          });
+        auto success = device::mojom::SmartCardConnectSuccess::New(
+            connection_receiver.BindNewPipeAndPassRemote(),
+            SmartCardProtocol::kT1);
+
+        std::move(callback).Run(
+            device::mojom::SmartCardConnectResult::NewSuccess(
+                std::move(success)));
+      });
 }
 
 void MockSmartCardContextFactory::ExpectListReaders(

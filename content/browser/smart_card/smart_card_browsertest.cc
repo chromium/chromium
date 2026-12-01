@@ -704,27 +704,24 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, TransmitWithOptions) {
     GetFakeSmartCardDelegate().ExpectHasReaderPermission(kFakeReader);
 
     EXPECT_CALL(mock_context_factory,
-                Connect(kFakeReader, SmartCardShareMode::kDirect, _, _, _))
-        .WillOnce(
-            [&connection_receiver](
-                const std::string& reader,
-                device::mojom::SmartCardShareMode share_mode,
-                device::mojom::SmartCardProtocolsPtr preferred_protocols,
-                mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>
-                    connection_watcher,
-                SmartCardContext::ConnectCallback callback) {
-              EXPECT_FALSE(preferred_protocols->t0);
-              EXPECT_FALSE(preferred_protocols->t1);
-              EXPECT_FALSE(preferred_protocols->raw);
+                Connect(kFakeReader, SmartCardShareMode::kDirect, _, _))
+        .WillOnce([&connection_receiver](
+                      const std::string& reader,
+                      device::mojom::SmartCardShareMode share_mode,
+                      device::mojom::SmartCardProtocolsPtr preferred_protocols,
+                      SmartCardContext::ConnectCallback callback) {
+          EXPECT_FALSE(preferred_protocols->t0);
+          EXPECT_FALSE(preferred_protocols->t1);
+          EXPECT_FALSE(preferred_protocols->raw);
 
-              auto success = device::mojom::SmartCardConnectSuccess::New(
-                  connection_receiver.BindNewPipeAndPassRemote(),
-                  SmartCardProtocol::kUndefined);
+          auto success = device::mojom::SmartCardConnectSuccess::New(
+              connection_receiver.BindNewPipeAndPassRemote(),
+              SmartCardProtocol::kUndefined);
 
-              std::move(callback).Run(
-                  device::mojom::SmartCardConnectResult::NewSuccess(
-                      std::move(success)));
-            });
+          std::move(callback).Run(
+              device::mojom::SmartCardConnectResult::NewSuccess(
+                  std::move(success)));
+        });
 
     EXPECT_CALL(mock_connection, Transmit(SmartCardProtocol::kT0, _, _))
         .WillOnce([](SmartCardProtocol protocol,
@@ -769,8 +766,8 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, TransmitNoProtocol) {
     GetFakeSmartCardDelegate().ExpectHasReaderPermission(kFakeReader);
 
     EXPECT_CALL(mock_context_factory,
-                Connect(kFakeReader, SmartCardShareMode::kDirect, _, _, _))
-        .WillOnce(WithArgs<2, 4>(
+                Connect(kFakeReader, SmartCardShareMode::kDirect, _, _))
+        .WillOnce(WithArgs<2, 3>(
             [&connection_receiver](
                 device::mojom::SmartCardProtocolsPtr preferred_protocols,
                 SmartCardContext::ConnectCallback callback) {
@@ -1243,8 +1240,8 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, Connect) {
       GetFakeSmartCardDelegate().mock_context_factory;
 
   EXPECT_CALL(mock_context_factory,
-              Connect(kFakeReader, SmartCardShareMode::kShared, _, _, _))
-      .WillOnce(WithArgs<2, 4>([](device::mojom::SmartCardProtocolsPtr
+              Connect(kFakeReader, SmartCardShareMode::kShared, _, _))
+      .WillOnce(WithArgs<2, 3>([](device::mojom::SmartCardProtocolsPtr
                                       preferred_protocols,
                                   SmartCardContext::ConnectCallback callback) {
         mojo::PendingRemote<device::mojom::SmartCardConnection> pending_remote;
@@ -1334,7 +1331,7 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, ConnectDeniedUnknownString) {
       GetFakeSmartCardDelegate().mock_context_factory;
 
   // The connection request shall not go through.
-  EXPECT_CALL(mock_context_factory, Connect(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(mock_context_factory, Connect(_, _, _, _)).Times(0);
 
   // We tell that there's no permission yet.
   EXPECT_CALL(GetFakeSmartCardDelegate(),
@@ -2348,22 +2345,19 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, TransactionIsolation) {
     delegate.ExpectHasReaderPermission("Another reader");
     EXPECT_CALL(mock_context_factory,
                 Connect("Another reader",
-                        device::mojom::SmartCardShareMode::kShared, _, _, _))
-        .WillOnce(
-            [&connection_receiver2](
-                const std::string& reader,
-                device::mojom::SmartCardShareMode share_mode,
-                device::mojom::SmartCardProtocolsPtr preferred_protocols,
-                mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>
-                    watcher,
-                SmartCardContext::ConnectCallback callback) {
-              auto success = device::mojom::SmartCardConnectSuccess::New(
-                  connection_receiver2.BindNewPipeAndPassRemote(),
-                  device::mojom::SmartCardProtocol::kT1);
-              std::move(callback).Run(
-                  device::mojom::SmartCardConnectResult::NewSuccess(
-                      std::move(success)));
-            });
+                        device::mojom::SmartCardShareMode::kShared, _, _))
+        .WillOnce([&connection_receiver2](
+                      const std::string& reader,
+                      device::mojom::SmartCardShareMode share_mode,
+                      device::mojom::SmartCardProtocolsPtr preferred_protocols,
+                      SmartCardContext::ConnectCallback callback) {
+          auto success = device::mojom::SmartCardConnectSuccess::New(
+              connection_receiver2.BindNewPipeAndPassRemote(),
+              device::mojom::SmartCardProtocol::kT1);
+          std::move(callback).Run(
+              device::mojom::SmartCardConnectResult::NewSuccess(
+                  std::move(success)));
+        });
 
     mock_connection1.ExpectBeginTransaction(transaction_receiver1);
 
@@ -2431,22 +2425,19 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, TransactionBlocksConnect) {
     delegate.ExpectHasReaderPermission("Another reader");
     EXPECT_CALL(mock_context_factory,
                 Connect("Another reader",
-                        device::mojom::SmartCardShareMode::kShared, _, _, _))
-        .WillOnce(
-            [&connection_receiver2](
-                const std::string& reader,
-                device::mojom::SmartCardShareMode share_mode,
-                device::mojom::SmartCardProtocolsPtr preferred_protocols,
-                mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>
-                    watcher,
-                SmartCardContext::ConnectCallback callback) {
-              auto success = device::mojom::SmartCardConnectSuccess::New(
-                  connection_receiver2.BindNewPipeAndPassRemote(),
-                  device::mojom::SmartCardProtocol::kT1);
-              std::move(callback).Run(
-                  device::mojom::SmartCardConnectResult::NewSuccess(
-                      std::move(success)));
-            });
+                        device::mojom::SmartCardShareMode::kShared, _, _))
+        .WillOnce([&connection_receiver2](
+                      const std::string& reader,
+                      device::mojom::SmartCardShareMode share_mode,
+                      device::mojom::SmartCardProtocolsPtr preferred_protocols,
+                      SmartCardContext::ConnectCallback callback) {
+          auto success = device::mojom::SmartCardConnectSuccess::New(
+              connection_receiver2.BindNewPipeAndPassRemote(),
+              device::mojom::SmartCardProtocol::kT1);
+          std::move(callback).Run(
+              device::mojom::SmartCardConnectResult::NewSuccess(
+                  std::move(success)));
+        });
 
     mock_transaction1.ExpectEndTransaction(SmartCardDisposition::kReset);
   }

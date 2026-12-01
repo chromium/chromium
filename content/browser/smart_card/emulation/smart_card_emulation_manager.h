@@ -38,7 +38,6 @@ class SmartCardEmulationManager {
       const std::string& reader,
       device::mojom::SmartCardShareMode share_mode,
       device::mojom::SmartCardProtocolsPtr preferred_protocols,
-      mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher> watcher,
       device::mojom::SmartCardContext::ConnectCallback callback) = 0;
 
   virtual void OnDisconnect(

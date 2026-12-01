@@ -57,7 +57,6 @@ class MockSmartCardEmulationManager : public SmartCardEmulationManager {
                const std::string&,
                device::mojom::SmartCardShareMode,
                device::mojom::SmartCardProtocolsPtr,
-               mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>,
                device::mojom::SmartCardContext::ConnectCallback),
               (override));
 
@@ -382,9 +381,6 @@ TEST_F(EmulatedSmartCardContextTest, Connect_Success) {
   auto share_mode = device::mojom::SmartCardShareMode::kShared;
   auto protocols = device::mojom::SmartCardProtocols::New(true, true, false);
 
-  mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher> watcher_remote;
-  std::ignore = watcher_remote.InitWithNewPipeAndPassReceiver();
-
   mojo::PendingRemote<device::mojom::SmartCardConnection> connection_remote;
   mojo::PendingReceiver<device::mojom::SmartCardConnection>
       connection_receiver = connection_remote.InitWithNewPipeAndPassReceiver();
@@ -393,14 +389,13 @@ TEST_F(EmulatedSmartCardContextTest, Connect_Success) {
       device::mojom::SmartCardConnectSuccess::New(
           std::move(connection_remote), device::mojom::SmartCardProtocol::kT1));
 
-  EXPECT_CALL(*manager(),
-              OnConnect(kContextId, reader_name, share_mode, _, _, _))
-      .WillOnce(base::test::RunOnceCallback<5>(std::move(success_result)));
+  EXPECT_CALL(*manager(), OnConnect(kContextId, reader_name, share_mode, _, _))
+      .WillOnce(base::test::RunOnceCallback<4>(std::move(success_result)));
   ExpectContextRelease();
 
   base::test::TestFuture<device::mojom::SmartCardConnectResultPtr> future;
   context_->Connect(reader_name, share_mode, std::move(protocols),
-                    std::move(watcher_remote), future.GetCallback());
+                    future.GetCallback());
 
   auto result = future.Take();
   ASSERT_TRUE(result);
@@ -414,8 +409,8 @@ TEST_F(EmulatedSmartCardContextTest, Connect_Success) {
 TEST_F(EmulatedSmartCardContextTest, Connect_Failure) {
   const uint32_t kContextId = 123;
 
-  EXPECT_CALL(*manager(), OnConnect(kContextId, _, _, _, _, _))
-      .WillOnce([](uint32_t, auto, auto, auto, auto, auto callback) {
+  EXPECT_CALL(*manager(), OnConnect(kContextId, _, _, _, _))
+      .WillOnce([](uint32_t, auto, auto, auto, auto callback) {
         std::move(callback).Run(device::mojom::SmartCardConnectResult::NewError(
             device::mojom::SmartCardError::kNoSmartcard));
       });
@@ -424,7 +419,7 @@ TEST_F(EmulatedSmartCardContextTest, Connect_Failure) {
   base::test::TestFuture<device::mojom::SmartCardConnectResultPtr> future;
   context_->Connect("Reader A", device::mojom::SmartCardShareMode::kShared,
                     device::mojom::SmartCardProtocols::New(true, false, false),
-                    mojo::NullRemote(), future.GetCallback());
+                    future.GetCallback());
 
   auto result = future.Take();
   ASSERT_TRUE(result);
@@ -440,7 +435,7 @@ TEST_F(EmulatedSmartCardContextTest, Connect_NoService) {
   base::test::TestFuture<device::mojom::SmartCardConnectResultPtr> future;
   context_->Connect("Reader A", device::mojom::SmartCardShareMode::kShared,
                     device::mojom::SmartCardProtocols::New(true, false, false),
-                    mojo::NullRemote(), future.GetCallback());
+                    future.GetCallback());
 
   auto result = future.Take();
   ASSERT_TRUE(result);
@@ -448,39 +443,21 @@ TEST_F(EmulatedSmartCardContextTest, Connect_NoService) {
   EXPECT_EQ(result->get_error(), device::mojom::SmartCardError::kNoService);
 }
 
-class MockSmartCardConnectionWatcher
-    : public device::mojom::SmartCardConnectionWatcher {
- public:
-  MOCK_METHOD(void, NotifyConnectionUsed, (), (override));
-};
-
 class EmulatedSmartCardConnectionTest
     : public EmulatedSmartCardContextFactoryTest {
  public:
   void SetUp() override {
-    mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>
-        watcher_remote;
-    watcher_receiver_.Bind(watcher_remote.InitWithNewPipeAndPassReceiver());
-
-    EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
-
     connection_ = std::make_unique<EmulatedSmartCardConnection>(
-        manager()->GetWeakPtr(), kConnectionId, std::move(watcher_remote));
-    watcher_receiver_.FlushForTesting();
+        manager()->GetWeakPtr(), kConnectionId);
   }
 
  protected:
-  testing::StrictMock<MockSmartCardConnectionWatcher> mock_watcher_;
-  mojo::Receiver<device::mojom::SmartCardConnectionWatcher> watcher_receiver_{
-      &mock_watcher_};
   std::unique_ptr<EmulatedSmartCardConnection> connection_;
   const uint32_t kConnectionId = 555;
 };
 
 TEST_F(EmulatedSmartCardConnectionTest, Disconnect_Success) {
   const auto kDisposition = device::mojom::SmartCardDisposition::kEject;
-
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
 
   EXPECT_CALL(*manager(), OnDisconnect(kConnectionId, kDisposition, _))
       .WillOnce([](uint32_t, auto, auto callback) {
@@ -494,13 +471,9 @@ TEST_F(EmulatedSmartCardConnectionTest, Disconnect_Success) {
   auto result = future.Take();
   ASSERT_TRUE(result);
   EXPECT_TRUE(result->is_success());
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, Disconnect_Failure) {
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
-
   EXPECT_CALL(*manager(), OnDisconnect(kConnectionId, _, _))
       .WillOnce([](uint32_t, auto, auto callback) {
         std::move(callback).Run(device::mojom::SmartCardResult::NewError(
@@ -515,16 +488,12 @@ TEST_F(EmulatedSmartCardConnectionTest, Disconnect_Failure) {
   ASSERT_TRUE(result);
   ASSERT_TRUE(result->is_error());
   EXPECT_EQ(result->get_error(), device::mojom::SmartCardError::kInvalidHandle);
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, Disconnect_NoService) {
   // Destroy the factory and manager to simulate DevTools closing.
   factory_.reset();
   mock_manager_.reset();
-
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed()).Times(0);
 
   base::test::TestFuture<device::mojom::SmartCardResultPtr> future;
   connection_->Disconnect(device::mojom::SmartCardDisposition::kLeave,
@@ -540,8 +509,6 @@ TEST_F(EmulatedSmartCardConnectionTest, Control_Success) {
   const std::vector<uint8_t> kInData = {1, 2, 3};
   const std::vector<uint8_t> kOutData = {4, 5, 6};
 
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
-
   EXPECT_CALL(*manager(), OnControl(kConnectionId, kControlCode, kInData, _))
       .WillOnce(
           [&](uint32_t, uint32_t, const std::vector<uint8_t>&, auto callback) {
@@ -556,12 +523,9 @@ TEST_F(EmulatedSmartCardConnectionTest, Control_Success) {
   ASSERT_TRUE(result);
   ASSERT_TRUE(result->is_data());
   EXPECT_EQ(result->get_data(), kOutData);
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, Control_Failure) {
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
   EXPECT_CALL(*manager(), OnControl(kConnectionId, _, _, _))
       .WillOnce([](auto, auto, auto, auto callback) {
         std::move(callback).Run(device::mojom::SmartCardDataResult::NewError(
@@ -576,15 +540,12 @@ TEST_F(EmulatedSmartCardConnectionTest, Control_Failure) {
   ASSERT_TRUE(result->is_error());
   EXPECT_EQ(result->get_error(),
             device::mojom::SmartCardError::kInvalidParameter);
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, Control_NoService) {
   // Destroy the factory and manager to simulate DevTools closing.
   factory_.reset();
   mock_manager_.reset();
-
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed()).Times(0);
 
   base::test::TestFuture<device::mojom::SmartCardDataResultPtr> future;
   connection_->Control(0xCAFE, {1, 2}, future.GetCallback());
@@ -600,7 +561,6 @@ TEST_F(EmulatedSmartCardConnectionTest, GetAttrib_Success) {
   const uint32_t kAttrId = 1001;
   const std::vector<uint8_t> kAttrValue = {'F', 'a', 'k', 'e'};
 
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
   EXPECT_CALL(*manager(), OnGetAttrib(kConnectionId, kAttrId, _))
       .WillOnce([&](uint32_t, uint32_t, auto callback) {
         std::move(callback).Run(
@@ -614,12 +574,9 @@ TEST_F(EmulatedSmartCardConnectionTest, GetAttrib_Success) {
   ASSERT_TRUE(result);
   ASSERT_TRUE(result->is_data());
   EXPECT_EQ(result->get_data(), kAttrValue);
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, GetAttrib_Failure) {
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
   EXPECT_CALL(*manager(), OnGetAttrib(kConnectionId, _, _))
       .WillOnce([](auto, auto, auto callback) {
         std::move(callback).Run(device::mojom::SmartCardDataResult::NewError(
@@ -633,16 +590,12 @@ TEST_F(EmulatedSmartCardConnectionTest, GetAttrib_Failure) {
   ASSERT_TRUE(result);
   ASSERT_TRUE(result->is_error());
   EXPECT_EQ(result->get_error(), device::mojom::SmartCardError::kUnknownReader);
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, GetAttrib_NoService) {
   // Destroy the factory and manager to simulate DevTools closing.
   factory_.reset();
   mock_manager_.reset();
-
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed()).Times(0);
 
   base::test::TestFuture<device::mojom::SmartCardDataResultPtr> future;
   connection_->GetAttrib(1234, future.GetCallback());
@@ -659,7 +612,6 @@ TEST_F(EmulatedSmartCardConnectionTest, Transmit_Success) {
   const std::vector<uint8_t> kApdu = {0x01, 0x02, 0x03, 0x04};
   const std::vector<uint8_t> kResponse = {0x90, 0x00};
 
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
   EXPECT_CALL(*manager(), OnTransmit(kConnectionId, kProtocol, kApdu, _))
       .WillOnce([&](uint32_t, auto, auto, auto callback) {
         std::move(callback).Run(
@@ -673,12 +625,9 @@ TEST_F(EmulatedSmartCardConnectionTest, Transmit_Success) {
   ASSERT_TRUE(result);
   ASSERT_TRUE(result->is_data());
   EXPECT_EQ(result->get_data(), kResponse);
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, Transmit_Failure) {
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
   EXPECT_CALL(*manager(), OnTransmit(kConnectionId, _, _, _))
       .WillOnce([](auto, auto, auto, auto callback) {
         std::move(callback).Run(device::mojom::SmartCardDataResult::NewError(
@@ -693,16 +642,12 @@ TEST_F(EmulatedSmartCardConnectionTest, Transmit_Failure) {
   ASSERT_TRUE(result);
   ASSERT_TRUE(result->is_error());
   EXPECT_EQ(result->get_error(), device::mojom::SmartCardError::kProtoMismatch);
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, Transmit_NoService) {
   // Destroy the factory and manager to simulate DevTools closing.
   factory_.reset();
   mock_manager_.reset();
-
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed()).Times(0);
 
   base::test::TestFuture<device::mojom::SmartCardDataResultPtr> future;
   connection_->Transmit(device::mojom::SmartCardProtocol::kT1, {1, 2, 3},
@@ -718,7 +663,6 @@ TEST_F(EmulatedSmartCardConnectionTest, Transmit_NoService) {
 TEST_F(EmulatedSmartCardConnectionTest, Status_Success) {
   const std::vector<uint8_t> kAtr = {0x3B, 0x00};
 
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
   EXPECT_CALL(*manager(), OnStatus(kConnectionId, _))
       .WillOnce([&](uint32_t, auto callback) {
         std::move(callback).Run(device::mojom::SmartCardStatusResult::NewStatus(
@@ -735,12 +679,9 @@ TEST_F(EmulatedSmartCardConnectionTest, Status_Success) {
   ASSERT_TRUE(result->is_status());
   EXPECT_EQ(result->get_status()->reader_name, "Reader A");
   EXPECT_EQ(result->get_status()->answer_to_reset, kAtr);
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, Status_Failure) {
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
   EXPECT_CALL(*manager(), OnStatus(kConnectionId, _))
       .WillOnce([](uint32_t, auto callback) {
         std::move(callback).Run(device::mojom::SmartCardStatusResult::NewError(
@@ -755,16 +696,12 @@ TEST_F(EmulatedSmartCardConnectionTest, Status_Failure) {
   ASSERT_TRUE(result->is_error());
   EXPECT_EQ(result->get_error(),
             device::mojom::SmartCardError::kReaderUnavailable);
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, Status_NoService) {
   // Destroy the factory and manager to simulate DevTools closing.
   factory_.reset();
   mock_manager_.reset();
-
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed()).Times(0);
 
   base::test::TestFuture<device::mojom::SmartCardStatusResultPtr> future;
   connection_->Status(future.GetCallback());
@@ -779,7 +716,6 @@ TEST_F(EmulatedSmartCardConnectionTest, SetAttrib_Success) {
   const uint32_t kAttrId = 1234;
   const std::vector<uint8_t> kData = {0x01, 0x02};
 
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
   EXPECT_CALL(*manager(), OnSetAttrib(kConnectionId, kAttrId, kData, _))
       .WillOnce([&](uint32_t, uint32_t, auto, auto callback) {
         std::move(callback).Run(device::mojom::SmartCardResult::NewSuccess(
@@ -792,12 +728,9 @@ TEST_F(EmulatedSmartCardConnectionTest, SetAttrib_Success) {
   auto result = future.Take();
   ASSERT_TRUE(result);
   EXPECT_TRUE(result->is_success());
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, SetAttrib_Failure) {
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
   EXPECT_CALL(*manager(), OnSetAttrib(kConnectionId, _, _, _))
       .WillOnce([](auto, auto, auto, auto callback) {
         std::move(callback).Run(device::mojom::SmartCardResult::NewError(
@@ -812,16 +745,12 @@ TEST_F(EmulatedSmartCardConnectionTest, SetAttrib_Failure) {
   ASSERT_TRUE(result->is_error());
   EXPECT_EQ(result->get_error(),
             device::mojom::SmartCardError::kUnsupportedCard);
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, SetAttrib_NoService) {
   // Destroy the factory and manager to simulate DevTools closing.
   factory_.reset();
   mock_manager_.reset();
-
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed()).Times(0);
 
   base::test::TestFuture<device::mojom::SmartCardResultPtr> future;
   connection_->SetAttrib(1234, {0x01}, future.GetCallback());
@@ -833,7 +762,6 @@ TEST_F(EmulatedSmartCardConnectionTest, SetAttrib_NoService) {
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, BeginTransaction_Success) {
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
   EXPECT_CALL(*manager(), OnBeginTransaction(kConnectionId, _))
       .WillOnce([](uint32_t, auto callback) {
         mojo::PendingAssociatedRemote<device::mojom::SmartCardTransaction>
@@ -851,12 +779,9 @@ TEST_F(EmulatedSmartCardConnectionTest, BeginTransaction_Success) {
   auto result = future.Take();
   ASSERT_TRUE(result);
   EXPECT_TRUE(result->is_transaction());
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, BeginTransaction_Failure) {
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed());
   EXPECT_CALL(*manager(), OnBeginTransaction(kConnectionId, _))
       .WillOnce([](uint32_t, auto callback) {
         std::move(callback).Run(
@@ -872,16 +797,12 @@ TEST_F(EmulatedSmartCardConnectionTest, BeginTransaction_Failure) {
   ASSERT_TRUE(result->is_error());
   EXPECT_EQ(result->get_error(),
             device::mojom::SmartCardError::kSharingViolation);
-
-  watcher_receiver_.FlushForTesting();
 }
 
 TEST_F(EmulatedSmartCardConnectionTest, BeginTransaction_NoService) {
   // Destroy the factory and manager to simulate DevTools closing.
   factory_.reset();
   mock_manager_.reset();
-
-  EXPECT_CALL(mock_watcher_, NotifyConnectionUsed()).Times(0);
 
   base::test::TestFuture<device::mojom::SmartCardTransactionResultPtr> future;
   connection_->BeginTransaction(future.GetCallback());

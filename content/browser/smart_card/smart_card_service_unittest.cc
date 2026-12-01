@@ -222,22 +222,20 @@ class SmartCardServiceTest : public RenderViewHostTestHarness {
     auto protocols = SmartCardProtocols::New();
     protocols->t1 = true;
     context.Connect(reader, SmartCardShareMode::kShared, std::move(protocols),
-                    mojo::NullRemote(), std::move(callback));
+                    std::move(callback));
   }
 
   void ExpectBackendConnect(
       const std::string& expected_reader,
       base::OnceCallback<void(SmartCardContext::ConnectCallback)> handler) {
     EXPECT_CALL(mock_context_factory_,
-                Connect(expected_reader, SmartCardShareMode::kShared, _, _, _))
-        .WillOnce(
-            [handler = std::move(handler)](
-                const std::string&, SmartCardShareMode,
-                device::mojom::SmartCardProtocolsPtr,
-                mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>,
-                SmartCardContext::ConnectCallback callback) mutable {
-              std::move(handler).Run(std::move(callback));
-            });
+                Connect(expected_reader, SmartCardShareMode::kShared, _, _))
+        .WillOnce([handler = std::move(handler)](
+                      const std::string&, SmartCardShareMode,
+                      device::mojom::SmartCardProtocolsPtr,
+                      SmartCardContext::ConnectCallback callback) mutable {
+          std::move(handler).Run(std::move(callback));
+        });
   }
 
   mojo::Remote<SmartCardConnection> ConnectReader(

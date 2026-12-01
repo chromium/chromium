@@ -255,13 +255,7 @@ class SmartCardService::ContextWrapper
   void Connect(const std::string& reader,
                device::mojom::SmartCardShareMode share_mode,
                device::mojom::SmartCardProtocolsPtr preferred_protocols,
-               mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>
-                   connection_watcher,
                ConnectCallback callback) override {
-    // This argument should be passed only from here to the platform-specific
-    // component - not to here.
-    CHECK(!mojo::Remote(std::move(connection_watcher)).is_bound());
-
     SmartCardDelegate& delegate = GetSmartCardDelegate();
     RenderFrameHost& render_frame_host = service_->render_frame_host();
 
@@ -298,7 +292,7 @@ class SmartCardService::ContextWrapper
                       device::mojom::SmartCardProtocolsPtr preferred_protocols,
                       ConnectCallback callback) {
     remote_->Connect(
-        reader, share_mode, std::move(preferred_protocols), mojo::NullRemote(),
+        reader, share_mode, std::move(preferred_protocols),
         base::BindOnce(&ContextWrapper::OnConnectResult,
                        weak_ptr_factory_.GetWeakPtr(), reader,
                        service_->permission_revocation_generation(),

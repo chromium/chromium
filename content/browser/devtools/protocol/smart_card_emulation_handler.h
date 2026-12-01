@@ -72,24 +72,9 @@ class CONTENT_EXPORT SmartCardEmulationHandler
       device::mojom::SmartCardContext::GetStatusChangeCallback,
       device::mojom::SmartCardStatusChangeResult>;
 
-  class PendingConnect : public PendingRequestImpl<
-                             device::mojom::SmartCardContext::ConnectCallback,
-                             device::mojom::SmartCardConnectResult> {
-   public:
-    PendingConnect(
-        device::mojom::SmartCardContext::ConnectCallback callback,
-        mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher> watcher);
-    ~PendingConnect() override;
-    PendingConnect(PendingConnect&&);
-
-    mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>
-    TakeWatcher() {
-      return std::move(watcher_);
-    }
-
-   private:
-    mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher> watcher_;
-  };
+  using PendingConnect =
+      PendingRequestImpl<device::mojom::SmartCardContext::ConnectCallback,
+                         device::mojom::SmartCardConnectResult>;
 
   // Handles Cancel, Disconnect, SetAttrib, EndTransaction.
   using PendingPlainResult = PendingRequestImpl<
@@ -203,7 +188,6 @@ class CONTENT_EXPORT SmartCardEmulationHandler
       const std::string& reader,
       device::mojom::SmartCardShareMode share_mode,
       device::mojom::SmartCardProtocolsPtr preferred_protocols,
-      mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher> watcher,
       device::mojom::SmartCardContext::ConnectCallback callback) override;
 
   void OnDisconnect(

@@ -77,15 +77,13 @@ class MockSmartCardContext : public device::mojom::blink::SmartCardContext {
                GetStatusChangeCallback),
               (override));
   MOCK_METHOD(void, Cancel, (CancelCallback), (override));
-  MOCK_METHOD(
-      void,
-      Connect,
-      (const String&,
-       SmartCardShareMode,
-       SmartCardProtocolsPtr,
-       mojo::PendingRemote<device::mojom::blink::SmartCardConnectionWatcher>,
-       ConnectCallback),
-      (override));
+  MOCK_METHOD(void,
+              Connect,
+              (const String&,
+               SmartCardShareMode,
+               SmartCardProtocolsPtr,
+               ConnectCallback),
+              (override));
 
  private:
   mojo::Receiver<device::mojom::blink::SmartCardContext> receiver_{this};
@@ -178,11 +176,9 @@ class SmartCardContextTest : public testing::Test {
                                MockSmartCardContext& mock_context,
                                MockSmartCardConnection& mock_connection,
                                const String& reader_name) {
-    EXPECT_CALL(mock_context, Connect(reader_name, _, _, _, _))
+    EXPECT_CALL(mock_context, Connect(reader_name, _, _, _))
         .WillOnce([&mock_connection](
                       const String&, SmartCardShareMode, SmartCardProtocolsPtr,
-                      mojo::PendingRemote<
-                          device::mojom::blink::SmartCardConnectionWatcher>,
                       MockSmartCardContext::ConnectCallback callback) {
           std::move(callback).Run(
               device::mojom::blink::SmartCardConnectResult::NewSuccess(

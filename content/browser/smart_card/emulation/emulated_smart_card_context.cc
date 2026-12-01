@@ -43,7 +43,6 @@ void EmulatedSmartCardContext::Connect(
     const std::string& reader,
     device::mojom::SmartCardShareMode share_mode,
     device::mojom::SmartCardProtocolsPtr preferred_protocols,
-    mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher> watcher,
     ConnectCallback callback) {
   if (!manager_) {
     std::move(callback).Run(
@@ -51,7 +50,7 @@ void EmulatedSmartCardContext::Connect(
     return;
   }
   manager_->OnConnect(id_, reader, share_mode, std::move(preferred_protocols),
-                      std::move(watcher), std::move(callback));
+                      std::move(callback));
 }
 
 void EmulatedSmartCardContext::GetStatusChange(
