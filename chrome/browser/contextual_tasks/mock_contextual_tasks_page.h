@@ -150,6 +150,10 @@ class MockContextualTasksToolbarPage
               (const std::string& full_name, const std::string& email),
               (override));
   MOCK_METHOD(void, SetSignedInAccountCount, (uint32_t count), (override));
+  MOCK_METHOD(void,
+              OnLayoutConstantsVersionChanged,
+              (uint32_t version),
+              (override));
 
  private:
   mojo::Receiver<contextual_tasks_toolbar::mojom::Page> receiver_{this};

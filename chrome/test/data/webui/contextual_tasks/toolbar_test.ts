@@ -185,4 +185,26 @@ suite('ToolbarAppTest', () => {
           {suppressContextMenu: originalSuppressContextMenu});
     }
   });
+
+  // <if expr="not is_android">
+  test(
+      'layout constants stylesheet updates on version change and disconnect',
+      async () => {
+        const link = toolbarApp.shadowRoot.querySelector<HTMLLinkElement>(
+            '#layoutConstantsCss');
+        assertTrue(!!link);
+        assertEquals('layout_constants_v0.css', link.getAttribute('href'));
+
+        toolbarProxy.callbackRouterRemote.onLayoutConstantsVersionChanged(1);
+        await toolbarProxy.callbackRouterRemote.$.flushForTesting();
+        await toolbarApp.updateComplete;
+        assertEquals('layout_constants_v1.css', link.getAttribute('href'));
+
+        toolbarApp.remove();
+        toolbarProxy.callbackRouterRemote.onLayoutConstantsVersionChanged(2);
+        await toolbarProxy.callbackRouterRemote.$.flushForTesting();
+        await toolbarApp.updateComplete;
+        assertEquals('layout_constants_v1.css', link.getAttribute('href'));
+      });
+  // </if>
 });

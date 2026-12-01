@@ -124,6 +124,7 @@
 #include "chrome/grit/webui_toolbar_shared_resources_map.h"
 #include "components/contextual_tasks/public/prefs.h"
 #include "components/feature_engagement/public/feature_constants.h"
+#include "ui/base/pointer/touch_ui_controller.h"
 #endif
 
 #if !BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -546,6 +547,11 @@ ContextualTasksUIBase::ContextualTasksUIBase(content::WebUI* web_ui)
             &ContextualTasksUIBase::OnCanPinOrUnpinMaybeChanged,
             base::Unretained(this)));
   }
+  if (ui::TouchUiController* touch_controller = ui::TouchUiController::Get()) {
+    touch_ui_subscription_ =
+        touch_controller->RegisterCallback(base::BindRepeating(
+            &ContextualTasksUIBase::OnTouchUiChanged, base::Unretained(this)));
+  }
 #endif
 
   std::vector<ui::ElementIdentifier> tracked_element_ids = {
@@ -879,6 +885,12 @@ void ContextualTasksUIBase::CreatePageHandler(
       }
     }
   }
+  if (layout_constants_version_ > 0) {
+    if (contextual_tasks_toolbar::mojom::Page* toolbar_page =
+            GetToolbarPageRemote()) {
+      toolbar_page->OnLayoutConstantsVersionChanged(layout_constants_version_);
+    }
+  }
 #endif
   if (IsAiPage()) {
     NotifyAiPageStatusChanged(true);
@@ -1036,6 +1048,14 @@ void ContextualTasksUIBase::OnActionsChanged() {
   if (auto* toolbar_page = GetToolbarPageRemote()) {
     toolbar_page->OnSidePanelPinStateChanged(
         contextual_tasks::GetEffectivePinState(GetProfile()));
+  }
+}
+
+void ContextualTasksUIBase::OnTouchUiChanged() {
+  ++layout_constants_version_;
+  if (contextual_tasks_toolbar::mojom::Page* toolbar_page =
+          GetToolbarPageRemote()) {
+    toolbar_page->OnLayoutConstantsVersionChanged(layout_constants_version_);
   }
 }
 

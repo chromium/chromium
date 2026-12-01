@@ -48,6 +48,7 @@
 #include "components/feature_engagement/public/feature_constants.h"
 #include "third_party/lens_server_proto/search_communication.pb.h"
 #include "ui/actions/actions.h"  // nogncheck
+#include "ui/base/pointer/touch_ui_controller.h"
 #endif
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
@@ -333,6 +334,10 @@ class MockToolbarPage : public contextual_tasks_toolbar::mojom::Page {
               (const std::string& full_name, const std::string& email),
               (override));
   MOCK_METHOD(void, SetSignedInAccountCount, (uint32_t count), (override));
+  MOCK_METHOD(void,
+              OnLayoutConstantsVersionChanged,
+              (uint32_t version),
+              (override));
 
   mojo::PendingRemote<contextual_tasks_toolbar::mojom::Page>
   BindAndGetRemote() {
@@ -2190,6 +2195,40 @@ TEST_F(ContextualTasksUiTest, ContextualTasksToolbarUIServiceBindTest) {
   EXPECT_EQ(fake_controller.last_pointer_exited(),
             toolbar_ui_api::mojom::LhsChipIdentifier::kPermissionIndicator);
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(ContextualTasksUiTest,
+       TouchUiChangeUpdatesToolbarLayoutConstantsVersion) {
+  ui::TouchUiController::TouchUiScoperForTesting touch_scoper(
+      /*touch_ui_enabled=*/false);
+
+  content::TestWebUI web_ui;
+  web_ui.set_web_contents(embedded_web_contents_.get());
+  ContextualTasksUI controller(&web_ui);
+
+  testing::NiceMock<MockContextualTasksToolbarPage> toolbar_page;
+  mojo::PendingRemote<contextual_tasks_toolbar::mojom::PageHandler>
+      handler_remote;
+  controller.CreatePageHandler(toolbar_page.BindAndGetRemote(),
+                               handler_remote.InitWithNewPipeAndPassReceiver());
+  toolbar_page.FlushForTesting();
+
+  EXPECT_CALL(toolbar_page, OnLayoutConstantsVersionChanged(1u)).Times(1);
+  touch_scoper.UpdateState(/*enabled=*/true);
+  toolbar_page.FlushForTesting();
+
+  // Rebinding a new toolbar `Page` remote pushes the current non-zero version.
+  testing::NiceMock<MockContextualTasksToolbarPage> rebound_toolbar_page;
+  mojo::PendingRemote<contextual_tasks_toolbar::mojom::PageHandler>
+      rebound_handler_remote;
+  EXPECT_CALL(rebound_toolbar_page, OnLayoutConstantsVersionChanged(1u))
+      .Times(1);
+  controller.CreatePageHandler(
+      rebound_toolbar_page.BindAndGetRemote(),
+      rebound_handler_remote.InitWithNewPipeAndPassReceiver());
+  rebound_toolbar_page.FlushForTesting();
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ContextualTasksUiTest, SetThreadTitle_DispatchesToToolbarPage) {
   content::TestWebUI web_ui;

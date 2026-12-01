@@ -279,6 +279,10 @@ class ContextualTasksUIBase
   // open) and pushes the result to the toolbar WebUI so the pin/unpin menu item
   // can be shown or hidden.
   void OnCanPinOrUnpinMaybeChanged();
+
+  // Increments `layout_constants_version_` and notifies the toolbar WebUI to
+  // reload `layout_constants_v<N>.css` when TouchUI mode changes.
+  void OnTouchUiChanged();
 #endif
 
   mojo::Receiver<contextual_tasks_toolbar::mojom::PageHandlerFactory>
@@ -310,6 +314,9 @@ class ContextualTasksUIBase
   // `EntryPointEligibilityManager::CanPinOrUnpin()`.
   base::CallbackListSubscription eligibility_subscription_;
   base::CallbackListSubscription aim_eligibility_subscription_;
+
+  uint32_t layout_constants_version_ = 0;
+  base::CallbackListSubscription touch_ui_subscription_;
 #endif
 
   std::unique_ptr<CookieJarObserver> cookie_jar_observer_;
