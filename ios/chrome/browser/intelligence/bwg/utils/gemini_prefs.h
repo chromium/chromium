@@ -23,8 +23,6 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
 // Enterprise policies allow for Gemini usage within Chrome.
 bool GeminiAllowedByPolicy(PrefService* prefs);
-bool GenAiAllowedByEnterprise(PrefService* prefs);
-bool GeminiAllowedByEnterprise(PrefService* prefs);
 
 // Returns whether enterprise policies allow Gemini to log data for improving
 // AI models. `GenAiDefaultSettings` defaults to allowing model improvement only

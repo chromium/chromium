@@ -54,10 +54,6 @@ GeminiServiceImpl::GeminiServiceImpl(
       prefs::kGeminiEnabledByPolicy,
       base::BindRepeating(&GeminiServiceImpl::OnPolicyPrefChanged,
                           base::Unretained(this)));
-  pref_change_registrar_.Add(
-      prefs::kGenAiEnabledByPolicy,
-      base::BindRepeating(&GeminiServiceImpl::OnPolicyPrefChanged,
-                          base::Unretained(this)));
 
   optimization_guide_ = optimization_guide;
   optimization_guide_->RegisterOptimizationTypes(

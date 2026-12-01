@@ -179,37 +179,23 @@ TEST_F(RemoteActorPolicyUtilTest, PrerequisitePoliciesEnforced) {
   EXPECT_FALSE(IsRemoteActorCredentialSharingAllowedByPolicy(profile_.get()));
   prefs()->RemoveManagedPref(prefs::kGeminiActOnWebSettings);
 
-  // Disabled via `GeminiSettings` = 1 (`kNotAllowed`).
+  // Disabled via `kGeminiEnabledByPolicy` = 1 (`kNotAllowed`), which reflects
+  // either `GeminiSettings` = 1 or `GenAiDefaultSettings` = 2 fallback.
   prefs()->SetManagedPref(
       prefs::kGeminiEnabledByPolicy,
       base::Value(static_cast<int>(gemini::SettingsPolicy::kNotAllowed)));
   EXPECT_FALSE(IsRemoteActorCredentialSharingAllowedByPolicy(profile_.get()));
-  prefs()->RemoveManagedPref(prefs::kGeminiEnabledByPolicy);
 
-  // Disabled via `GenAiDefaultSettings` = 2 (`kNotAllowed`) when
-  // `GeminiSettings` is unset.
+  // Allowed when `GeminiSettings` is explicitly `0` (`kAllowed`), even if
+  // `kGenAiEnabledByPolicy` is `kNotAllowed`.
   prefs()->SetManagedPref(
       prefs::kGenAiEnabledByPolicy,
       base::Value(
           static_cast<int>(gemini::GenAiDefaultSettingsPolicy::kNotAllowed)));
-  EXPECT_FALSE(IsRemoteActorCredentialSharingAllowedByPolicy(profile_.get()));
-
-  // Remains disabled even if `GeminiSettings` is explicitly `0` (`kAllowed`),
-  // matching `gemini::GeminiAllowedByPolicy()`.
   prefs()->SetManagedPref(
       prefs::kGeminiEnabledByPolicy,
       base::Value(static_cast<int>(gemini::SettingsPolicy::kAllowed)));
-  EXPECT_FALSE(IsRemoteActorCredentialSharingAllowedByPolicy(profile_.get()));
-
-  // Allowed when `GenAiDefaultSettings` is `0` or `1`.
-  for (auto allowed_gen_ai :
-       {gemini::GenAiDefaultSettingsPolicy::kAllowedImprovingModels,
-        gemini::GenAiDefaultSettingsPolicy::kAllowedWithoutImprovingModels}) {
-    SCOPED_TRACE(static_cast<int>(allowed_gen_ai));
-    prefs()->SetManagedPref(prefs::kGenAiEnabledByPolicy,
-                            base::Value(static_cast<int>(allowed_gen_ai)));
-    EXPECT_TRUE(IsRemoteActorCredentialSharingAllowedByPolicy(profile_.get()));
-  }
+  EXPECT_TRUE(IsRemoteActorCredentialSharingAllowedByPolicy(profile_.get()));
 }
 
 // Tests that `IsRemoteActorCredentialSharingAllowedByPolicy()` exempts dogfood

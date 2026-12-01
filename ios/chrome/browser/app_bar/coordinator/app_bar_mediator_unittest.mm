@@ -1276,8 +1276,8 @@ TEST_F(AppBarMediatorTest, TestNoFallback_WhenLocalEnterprisePolicyDisabled) {
   SignInWithTriboolCapability(signin::Tribool::kUnknown);
 
   regular_profile_->GetPrefs()->SetInteger(
-      prefs::kGenAiEnabledByPolicy,
-      static_cast<int>(gemini::GenAiDefaultSettingsPolicy::kNotAllowed));
+      prefs::kGeminiEnabledByPolicy,
+      static_cast<int>(gemini::SettingsPolicy::kNotAllowed));
 
   OCMExpect([consumer_
       setAssistantButtonState:AppBarAssistantButtonState::kAccount
@@ -1945,26 +1945,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonStateAccountWhenPolicyDisabled) {
   EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
-// Tests that the assistant button state is kAccount when GenAi is
-// disabled by enterprise policy, even if location is eligible.
-TEST_F(AppBarMediatorTest, TestAssistantButtonStateAccountGenAiPolicy) {
-  SetLocationEligible(true);
-
-  // Disable GenAi using the GenAiDefaultSettings enterprise policy.
-  regular_profile_->GetPrefs()->SetInteger(
-      prefs::kGenAiEnabledByPolicy,
-      static_cast<int>(gemini::GenAiDefaultSettingsPolicy::kNotAllowed));
-
-  OCMExpect([consumer_
-      setAssistantButtonState:AppBarAssistantButtonState::kAccount
-                  highlighted:NO
-                      enabled:YES
-                       avatar:nil
-                     signedIn:NO]);
-  [mediator_ updateAssistantButton];
-  EXPECT_OCMOCK_VERIFY(consumer_);
-}
-
 // Tests that selecting a NTP web state updates the consumer with NTP visible
 // and isStartSurface status.
 TEST_F(AppBarMediatorTest, TestWebStateSelectionNTPUpdatesConsumer) {
@@ -2230,31 +2210,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonState_HiddenWhenPolicyDisabled) {
   EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
-// Tests that the Gemini button is not shown when the GenAiDefaultSettings
-// enterprise policy explicitly disables Gemini.
-TEST_F(AppBarMediatorTest,
-       TestAssistantButtonState_HiddenWhenGenAiPolicyDisabled) {
-  SetLocationEligible(true);
-
-  // Disable GenAi using the GenAiDefaultSettings enterprise policy.
-  regular_profile_->GetPrefs()->SetInteger(
-      prefs::kGenAiEnabledByPolicy,
-      static_cast<int>(gemini::GenAiDefaultSettingsPolicy::kNotAllowed));
-
-  // Force Lens to deterministically check the state.
-  mediator_.overrideLensAvailabilityForTesting = YES;
-  SignInAndSetCapability(true);
-
-  OCMExpect([consumer_ setAssistantButtonState:AppBarAssistantButtonState::kLens
-                                   highlighted:NO
-                                       enabled:YES
-                                        avatar:nil
-                                      signedIn:YES]);
-
-  [mediator_ updateAssistantButton];
-  EXPECT_OCMOCK_VERIFY(consumer_);
-}
-
 // Tests that the assistant button state is kAIM when Gemini is disabled
 // by GeminiSettings policy, but AIM features are allowed.
 TEST_F(AppBarMediatorTest,
@@ -2271,33 +2226,6 @@ TEST_F(AppBarMediatorTest,
   regular_profile_->GetPrefs()->SetInteger(
       prefs::kGeminiEnabledByPolicy,
       static_cast<int>(gemini::SettingsPolicy::kNotAllowed));
-
-  OCMExpect([consumer_ setAssistantButtonState:AppBarAssistantButtonState::kAIM
-                                   highlighted:NO
-                                       enabled:YES
-                                        avatar:nil
-                                      signedIn:NO]);
-
-  [mediator_ updateAssistantButton];
-  EXPECT_OCMOCK_VERIFY(consumer_);
-}
-
-// Tests that the assistant button state is kAIM when Gemini is disabled
-// by GenAiDefaultSettings policy, but AIM features are allowed.
-TEST_F(AppBarMediatorTest,
-       TestAssistantButtonStateAIM_WhenGenAiDisabledByPolicy) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({kPageActionMenu}, {kGeminiKillSwitch});
-
-  EXPECT_CALL(*aim_eligibility_service_, IsAimEligible())
-      .WillRepeatedly(testing::Return(true));
-
-  SetLocationEligible(true);
-
-  // Disable GenAi using the GenAiDefaultSettings enterprise policy.
-  regular_profile_->GetPrefs()->SetInteger(
-      prefs::kGenAiEnabledByPolicy,
-      static_cast<int>(gemini::GenAiDefaultSettingsPolicy::kNotAllowed));
 
   OCMExpect([consumer_ setAssistantButtonState:AppBarAssistantButtonState::kAIM
                                    highlighted:NO

@@ -11,5 +11,35 @@
         0
       ]
     }
+  },
+  {
+    "os": [
+      "ios"
+    ],
+    "policy_pref_mapping_tests": [
+      {
+        "note": "Falls back to disabled (1) when GenAiDefaultSettings is disabled (2) and GeminiSettings is unset.",
+        "policies": {
+          "GenAiDefaultSettings": 2
+        },
+        "prefs": {
+          "ios.gemini_enabled_by_policy": {
+            "value": 1
+          }
+        }
+      },
+      {
+        "note": "Explicit GeminiSettings = 0 overrides GenAiDefaultSettings = 2.",
+        "policies": {
+          "GenAiDefaultSettings": 2,
+          "GeminiSettings": 0
+        },
+        "prefs": {
+          "ios.gemini_enabled_by_policy": {
+            "value": 0
+          }
+        }
+      }
+    ]
   }
 ]

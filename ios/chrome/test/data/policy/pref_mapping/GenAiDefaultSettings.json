@@ -15,6 +15,12 @@
           "omnibox.third_party_ai_chat_settings": {
             "value": 0
           },
+          "ios.gemini_enabled_by_policy": {
+            "value": 0
+          },
+          "ios.gen_ai_enabled_by_policy": {
+            "value": 0
+          },
           "lens.policy.lens_overlay_settings": {
             "value": 0
           },
@@ -36,6 +42,12 @@
           },
           "omnibox.third_party_ai_chat_settings": {
             "value": 0
+          },
+          "ios.gemini_enabled_by_policy": {
+            "value": 0
+          },
+          "ios.gen_ai_enabled_by_policy": {
+            "value": 1
           },
           "lens.policy.lens_overlay_settings": {
             "value": 0
@@ -59,6 +71,12 @@
           "omnibox.third_party_ai_chat_settings": {
             "value": 1
           },
+          "ios.gemini_enabled_by_policy": {
+            "value": 1
+          },
+          "ios.gen_ai_enabled_by_policy": {
+            "value": 2
+          },
           "lens.policy.lens_overlay_settings": {
             "value": 1
           },
@@ -79,6 +97,12 @@
           "omnibox.third_party_ai_chat_settings": {
             "default_value": 0
           },
+          "ios.gemini_enabled_by_policy": {
+            "default_value": 0
+          },
+          "ios.gen_ai_enabled_by_policy": {
+            "default_value": 0
+          },
           "lens.policy.lens_overlay_settings": {
             "default_value": 0
           },
@@ -95,6 +119,7 @@
           "GenAiDefaultSettings": 1,
           "AIModeSettings": 1,
           "ThirdPartyAiChatSettings": 1,
+          "GeminiSettings": 1,
           "LensOverlaySettings": 1,
           "SearchContentSharingSettings": 1,
           "AutofillGenAiSettings": 1
@@ -106,6 +131,12 @@
           "omnibox.third_party_ai_chat_settings": {
             "value": 1
           },
+          "ios.gemini_enabled_by_policy": {
+            "value": 1
+          },
+          "ios.gen_ai_enabled_by_policy": {
+            "value": 1
+          },
           "lens.policy.lens_overlay_settings": {
             "value": 1
           },
@@ -113,12 +144,12 @@
             "value": 1
           },
           "autofill.personal_context.find_and_fill_with_gemini_settings": {
-            "value": 1
+            "value": 2
           }
         }
       },
       {
-        "note": "Unlike on desktop, the iOS handler list does not route GenAiDefaultSettings to browser.gemini_settings, so GenAiDefaultSettings = 2 does not disable the Gemini app and an explicit AutofillGenAiSettings = 1 takes effect for Find and Fill with Gemini.",
+        "note": "Unlike on desktop, the iOS handler list routes GenAiDefaultSettings to ios.gemini_enabled_by_policy rather than browser.gemini_settings, so GenAiDefaultSettings = 2 disables ios.gemini_enabled_by_policy while an explicit AutofillGenAiSettings = 1 still takes effect in AutofillGenAiSettingsPolicyHandler.",
         "policies": {
           "GenAiDefaultSettings": 2,
           "AIModeSettings": 1,
@@ -134,6 +165,12 @@
           "omnibox.third_party_ai_chat_settings": {
             "value": 1
           },
+          "ios.gemini_enabled_by_policy": {
+            "value": 1
+          },
+          "ios.gen_ai_enabled_by_policy": {
+            "value": 2
+          },
           "lens.policy.lens_overlay_settings": {
             "value": 1
           },
@@ -142,6 +179,21 @@
           },
           "autofill.personal_context.find_and_fill_with_gemini_settings": {
             "value": 1
+          }
+        }
+      },
+      {
+        "note": "Explicit GeminiSettings = 0 overrides GenAiDefaultSettings = 2.",
+        "policies": {
+          "GenAiDefaultSettings": 2,
+          "GeminiSettings": 0
+        },
+        "prefs": {
+          "ios.gemini_enabled_by_policy": {
+            "value": 0
+          },
+          "ios.gen_ai_enabled_by_policy": {
+            "value": 2
           }
         }
       }

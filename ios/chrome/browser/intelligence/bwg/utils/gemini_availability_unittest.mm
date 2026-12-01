@@ -486,13 +486,12 @@ TEST_F(GeminiAvailabilityTest, TestBarWorkspacePolicyRestrictedOffline) {
   EXPECT_TRUE(app_bar_result.enabled);
 }
 
-// Tests that bar surfaces are disabled when enterprise policy disables GenAi
-// or Gemini.
+// Tests that bar surfaces are disabled when enterprise policy disables Gemini.
 TEST_F(GeminiAvailabilityTest, TestBarDisabledByPolicy) {
   fake_gemini_service_->SetIsEligible(true);
   profile_->GetPrefs()->SetInteger(
-      prefs::kGenAiEnabledByPolicy,
-      static_cast<int>(gemini::GenAiDefaultSettingsPolicy::kNotAllowed));
+      prefs::kGeminiEnabledByPolicy,
+      static_cast<int>(gemini::SettingsPolicy::kNotAllowed));
 
   GeminiAvailabilityResult toolbar_result =
       IsGeminiAvailable(EntryPoint::Toolbar, profile_, &web_state_);
