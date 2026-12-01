@@ -151,7 +151,7 @@ Vector<String> ClipboardItem::types() const {
   return types;
 }
 
-void ClipboardItem::ResolveFormatData(const String& mime_type, Blob* blob) {
+void ClipboardItem::OnRead(Blob* blob, const String& mime_type) {
   if (representations_with_resolvers_.find(mime_type) ==
       representations_with_resolvers_.end()) {
     return;
@@ -248,14 +248,13 @@ void ClipboardItem::ReadRepresentationFromClipboardReader(
     const String& format) {
   SystemClipboard* system_clipboard = GetSystemClipboard();
   if (!system_clipboard) {
-    ResolveFormatData(format, nullptr);
+    OnRead(nullptr, format);
     return;
   }
-  ClipboardReader* clipboard_reader =
-      ClipboardReader::Create(GetExecutionContext(), system_clipboard, format,
-                              this, sanitize_html_for_lazy_read_);
+  ClipboardReader* clipboard_reader = ClipboardReader::Create(
+      system_clipboard, format, this, sanitize_html_for_lazy_read_);
   if (!clipboard_reader) {
-    ResolveFormatData(format, nullptr);
+    OnRead(nullptr, format);
     return;
   }
   clipboard_reader->Read();
@@ -292,14 +291,10 @@ SystemClipboard* ClipboardItem::GetSystemClipboard() const {
   return frame->GetSystemClipboard();
 }
 
-void ClipboardItem::OnRead(Blob* blob, const String& mime_type) {
-  ResolveFormatData(mime_type, blob);
-}
-
 void ClipboardItem::ContextDestroyed() {
   // Flush SingleSampleMetrics to emit their final values now rather than
   // waiting for GC. The values were pre-computed via SetSample() during
-  // ResolveFormatData(), so no GC-managed state is accessed here.
+  // OnRead(), so no GC-managed state is accessed here.
   formats_never_read_metric_.reset();
   total_blob_size_kb_metric_.reset();
 

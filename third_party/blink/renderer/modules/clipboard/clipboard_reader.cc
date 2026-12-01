@@ -333,12 +333,12 @@ class ClipboardCustomFormatReader final : public ClipboardReader {
 // ClipboardReader functions.
 
 // static
-ClipboardReader* ClipboardReader::Create(ExecutionContext* execution_context,
-                                         SystemClipboard* system_clipboard,
+ClipboardReader* ClipboardReader::Create(SystemClipboard* system_clipboard,
                                          const String& mime_type,
                                          ClipboardItem* clipboard_item,
                                          bool sanitize_html) {
-  CHECK(ClipboardItem::supports(execution_context, mime_type));
+  CHECK(ClipboardItem::supports(clipboard_item->GetExecutionContext(),
+                                mime_type));
   // If this is a web custom format then read the unsanitized version.
   if (!Clipboard::ParseWebCustomFormat(mime_type).empty()) {
     // We read the custom MIME type that has the "web " prefix.

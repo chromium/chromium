@@ -111,7 +111,6 @@ class MODULES_EXPORT ClipboardItem final
   void ContextDestroyed() override;
 
   void ReadRepresentationFromClipboardReader(const String& format);
-  void ResolveFormatData(const String& mime_type, Blob* blob);
   bool HasClipboardChangedSinceClipboardRead();
   // Map of MIME type to `ScriptPromiseResolver` for the promise returned by
   // `getType()`.

@@ -13,7 +13,6 @@
 namespace blink {
 
 class ClipboardItem;
-class ExecutionContext;
 class SystemClipboard;
 
 // Interface for reading an individual Clipboard API format from the sanitized
@@ -42,8 +41,7 @@ class SystemClipboard;
 //     ClipboardReader::NextRead().
 class ClipboardReader : public GarbageCollected<ClipboardReader> {
  public:
-  static ClipboardReader* Create(ExecutionContext* execution_context,
-                                 SystemClipboard* system_clipboard,
+  static ClipboardReader* Create(SystemClipboard* system_clipboard,
                                  const String& mime_type,
                                  ClipboardItem* clipboard_item,
                                  bool sanitize_html);

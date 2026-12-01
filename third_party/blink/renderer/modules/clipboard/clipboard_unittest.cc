@@ -367,7 +367,7 @@ TEST_F(ClipboardTest, ClipboardItemGetTypeTest) {
 }
 
 // Tests that Blink.Clipboard.LazyRead.NullBlobResolved boolean histogram is
-// recorded when ResolveFormatData() resolves with a valid blob.
+// recorded when OnRead() receives a valid blob.
 TEST_F(ClipboardTest, LazyReadNullBlobResolved_Histogram) {
   base::HistogramTester histogram_tester;
   V8TestingScope scope;
