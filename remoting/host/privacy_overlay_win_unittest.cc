@@ -49,6 +49,7 @@ namespace remoting {
 namespace {
 
 using ::testing::_;
+using ::testing::Eq;
 using ::testing::ReturnRef;
 
 // Returns true if `bitmap_dc` contains at least one pixel in `[left, right) x
@@ -618,7 +619,10 @@ TEST_F(PrivacyOverlayWinTest,
   // overlay.
   key_pressed_callback_.Run(0x04);
   ASSERT_TRUE(IsWindowVisible(windows.button_hwnd));
-  EXPECT_CALL(client_session_control_, DisconnectSession(ErrorCode::OK, _, _))
+  EXPECT_CALL(
+      client_session_control_,
+      DisconnectSession(ErrorCode::OK,
+                        Eq(DisconnectWindowBase::kDisconnectClickedReason), _))
       .Times(1);
   SetMessageExtraInfo(0);
   SendMessage(windows.button_hwnd, WM_COMMAND,
@@ -660,7 +664,10 @@ TEST_F(PrivacyOverlayWinTest, HotkeyDisconnectsSessionAndKeepsBackdropsUp) {
   key_pressed_callback_.Run(0x04);
   ASSERT_TRUE(IsWindowVisible(windows.button_hwnd));
 
-  EXPECT_CALL(client_session_control_, DisconnectSession(ErrorCode::OK, _, _))
+  EXPECT_CALL(
+      client_session_control_,
+      DisconnectSession(ErrorCode::OK,
+                        Eq(DisconnectWindowBase::kDisconnectHotkeyReason), _))
       .Times(1);
   SendMessage(windows.button_hwnd, WM_HOTKEY, kDisconnectHotkeyId, 0);
   testing::Mock::VerifyAndClearExpectations(&client_session_control_);
@@ -833,7 +840,10 @@ TEST_F(PrivacyOverlayWinTest,
   // Simulate `DisconnectSession()` synchronously tearing down the session and
   // deleting `overlay_` while `DestroyWindow()` is still dispatching
   // `WM_DESTROY` / `WM_NCDESTROY`.
-  EXPECT_CALL(client_session_control_, DisconnectSession(ErrorCode::OK, _, _))
+  EXPECT_CALL(
+      client_session_control_,
+      DisconnectSession(ErrorCode::OK,
+                        Eq(DisconnectWindowBase::kDisconnectDeletedReason), _))
       .WillOnce([this]() { DestroyOverlay(); });
   DestroyWindow(windows.button_hwnd);
   testing::Mock::VerifyAndClearExpectations(&client_session_control_);

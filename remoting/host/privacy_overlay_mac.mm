@@ -1537,6 +1537,8 @@ void PrivacyOverlayMac::DeactivateDisconnectButton() {
 
 void PrivacyOverlayMac::StopAutoHideBehavior() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  LOG(WARNING) << "Local input monitoring is unavailable; keeping the "
+                  "Privacy Overlay Disconnect button visible.";
   auto_hide_enabled_ = false;
   auto_hide_timer_.Stop();
   if (local_input_monitor_) {

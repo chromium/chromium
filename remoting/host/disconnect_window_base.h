@@ -37,6 +37,8 @@ class DisconnectWindowBase : public HostWindow {
 
   static constexpr char kDisconnectClickedReason[] =
       "Disconnect button was clicked.";
+  static constexpr char kDisconnectHotkeyReason[] =
+      "Disconnect hotkey was pressed.";
   static constexpr char kDisconnectDeletedReason[] =
       "Disconnect window deleted.";
 
