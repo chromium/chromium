@@ -737,14 +737,48 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, MAYBE_Composebox_Submit) {
   RunTest("contextual_tasks/composebox_submit_test.js", "mocha.run();");
 }
 
-// TODO(crbug.com/480689282): Flaky on Linux and ChromeOS.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_Composebox_ZeroState DISABLED_Composebox_ZeroState
-#else
-#define MAYBE_Composebox_ZeroState Composebox_ZeroState
-#endif
-IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, MAYBE_Composebox_ZeroState) {
-  RunTest("contextual_tasks/composebox_zero_state_test.js", "mocha.run();");
+// Run each Composebox_ZeroState suite as a separate test so each group has its
+// own per-test time budget.
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_ZeroState_SuggestionsAndAnimations) {
+  RunTest("contextual_tasks/composebox_zero_state_test.js",
+          "runMochaSuite('ContextualTasksComposeboxZeroStateTest "
+          "SuggestionsAndAnimations')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_ZeroState_DropdownTooltipAndFocus) {
+  RunTest("contextual_tasks/composebox_zero_state_test.js",
+          "runMochaSuite('ContextualTasksComposeboxZeroStateTest "
+          "DropdownTooltipAndFocus')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_ZeroState_AimLayoutAndUploads) {
+  RunTest("contextual_tasks/composebox_zero_state_test.js",
+          "runMochaSuite('ContextualTasksComposeboxZeroStateTest "
+          "AimLayoutAndUploads')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_ZeroState_PlaceholderHints) {
+  RunTest("contextual_tasks/composebox_zero_state_test.js",
+          "runMochaSuite('ContextualTasksComposeboxZeroStateTest "
+          "PlaceholderHints')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_ZeroState_KeyboardAndLoading) {
+  RunTest("contextual_tasks/composebox_zero_state_test.js",
+          "runMochaSuite('ContextualTasksComposeboxZeroStateTest "
+          "KeyboardAndLoading')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_ZeroState_NextboxAnimationLimiting) {
+  RunTest("contextual_tasks/composebox_zero_state_test.js",
+          "runMochaSuite('ContextualTasksComposeboxZeroStateTest "
+          "NextboxAnimationLimiting')");
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, UnboundedMenu) {

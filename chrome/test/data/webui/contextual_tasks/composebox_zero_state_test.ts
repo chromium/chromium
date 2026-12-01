@@ -7,6 +7,7 @@ import 'chrome://contextual-tasks/app.js';
 
 import type {ContextualTasksAppElement} from 'chrome://contextual-tasks/app.js';
 import type {PageRemote} from 'chrome://contextual-tasks/contextual_tasks.mojom-webui.js';
+import {ToolbarBrowserProxyImpl} from 'chrome://contextual-tasks/contextual_tasks_toolbar_browser_proxy.js';
 import type {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
@@ -25,6 +26,7 @@ import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {assertStyle, disableAnimationsRecursively, FAKE_TOKEN_STRING, fixtureUrl, getSubmitButton, getSubmitContainer, installMock, setupTestHandler, simulateUserInput} from './contextual_tasks_test_utils.js';
 import type {TestContextualTasksPageHandler} from './test_contextual_tasks_browser_proxy.js';
+import {TestToolbarBrowserProxy} from './test_contextual_tasks_browser_proxy.js';
 import {ADD_FILE_CONTEXT_FN, setupAutocompleteResults, uploadFileAndVerify} from './test_searchbox_utils.js';
 
 // Checks if suggestions container is rendered yet.
@@ -41,26 +43,48 @@ function checkIfCanFindSuggestionsContainer(
   }
 }
 
-suite('ContextualTasksComposeboxZeroStateTest', () => {
-  let contextualTasksApp: ContextualTasksAppElement;
-  let composebox: any;
-  let testHandler: TestContextualTasksPageHandler;
-  let callbackRouterRemote: PageRemote;
-  let mockComposeboxPageHandler: TestMock<ComposeboxPageHandlerRemote>&
-      ComposeboxPageHandlerRemote;
-  let mockSearchboxPageHandler: TestMock<SearchboxPageHandlerRemote>&
-      SearchboxPageHandlerRemote;
-  let searchboxCallbackRouterRemote: SearchboxPageRemote;
-  let windowProxy: TestMock<WindowProxy>;
-  let mockTimer: MockTimer;
+let contextualTasksApp: ContextualTasksAppElement;
+let composebox: any;
+let testHandler: TestContextualTasksPageHandler;
+let callbackRouterRemote: PageRemote;
+let mockComposeboxPageHandler: TestMock<ComposeboxPageHandlerRemote>&
+    ComposeboxPageHandlerRemote;
+let mockSearchboxPageHandler: TestMock<SearchboxPageHandlerRemote>&
+    SearchboxPageHandlerRemote;
+let searchboxCallbackRouterRemote: SearchboxPageRemote;
+let mockTimer: MockTimer;
 
-  async function setActiveTool(tool: ToolMode) {
-    searchboxCallbackRouterRemote.onInputStateChanged({
-      ...new MockInputState(),
-      activeTool: tool,
-    });
-    await microtasksFinished();
-  }
+async function setActiveTool(tool: ToolMode) {
+  searchboxCallbackRouterRemote.onInputStateChanged({
+    ...new MockInputState(),
+    activeTool: tool,
+  });
+  await searchboxCallbackRouterRemote.$.flushForTesting();
+  await microtasksFinished();
+}
+
+// Captured once, before any test overrides these values.
+const defaultLoadTimeData = {
+  friendlyZeroStateGaiaName:
+      loadTimeData.getString('friendlyZeroStateGaiaName'),
+  enableNativeZeroStateSuggestions:
+      loadTimeData.getBoolean('enableNativeZeroStateSuggestions'),
+  showOnboardingTooltip: loadTimeData.getBoolean('showOnboardingTooltip'),
+  isOnboardingTooltipDismissCountBelowCap:
+      loadTimeData.getBoolean('isOnboardingTooltipDismissCountBelowCap'),
+  composeboxShowOnboardingTooltipSessionImpressionCap: loadTimeData.getInteger(
+      'composeboxShowOnboardingTooltipSessionImpressionCap'),
+  composeboxShowOnboardingTooltipImpressionDelay:
+      loadTimeData.getInteger('composeboxShowOnboardingTooltipImpressionDelay'),
+  suggestionActivityLink: loadTimeData.getString('suggestionActivityLink'),
+  contextMenuAnimationLimitingEnabled:
+      loadTimeData.getBoolean('contextMenuAnimationLimitingEnabled'),
+};
+
+// Registers the hooks shared by the suites below, which are separate so that
+// each one can run as its own browser test.
+function installComposeboxZeroStateTestHooks() {
+  let windowProxy: TestMock<WindowProxy>;
 
   setup(async () => {
     const win = window as unknown as {
@@ -88,9 +112,11 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
     mockTimer = new MockTimer();
 
     loadTimeData.overrideValues({
+      ...defaultLoadTimeData,
       contextualMenuUsePecApi: true,
       composeboxSmartTabSharingVisible: false,
       contextManagementInComposeboxEnabled: false,
+      enableComposeboxJumpFix: false,
       composeboxShowTypedSuggest: true,
       composeboxShowZps: true,
       enableBasicModeZOrder: true,
@@ -102,6 +128,7 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
     const testSetup = setupTestHandler(fixtureUrl);
     testHandler = testSetup.handler;
     callbackRouterRemote = testSetup.callbackRouterRemote;
+    ToolbarBrowserProxyImpl.setInstance(new TestToolbarBrowserProxy());
 
     mockComposeboxPageHandler = TestMock.fromClass(ComposeboxPageHandlerRemote);
     mockComposeboxPageHandler.setResultFor(
@@ -146,6 +173,7 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
     });
 
     searchboxCallbackRouterRemote.onInputStateChanged(new MockInputState());
+    await searchboxCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
 
     // mockTimer.install() is NOT called here because many tests use real
@@ -155,7 +183,12 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
 
   teardown(() => {
     mockTimer.uninstall();
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
   });
+}
+
+suite('ContextualTasksComposeboxZeroStateTest SuggestionsAndAnimations', () => {
+  installComposeboxZeroStateTestHooks();
 
   test(
       'suggestions show correctly in side panel zero state based on loading',
@@ -462,6 +495,10 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
         // The animation should have been triggered exactly once.
         assertEquals(1, playCount);
       });
+});
+
+suite('ContextualTasksComposeboxZeroStateTest DropdownTooltipAndFocus', () => {
+  installComposeboxZeroStateTestHooks();
 
   test('SuggestionsHiddenWhenDropdownNotShown', async () => {
     loadTimeData.overrideValues({
@@ -639,6 +676,10 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
     await microtasksFinished();
     assertEquals(composebox.animationState, GlowAnimationState.NONE);
   });
+});
+
+suite('ContextualTasksComposeboxZeroStateTest AimLayoutAndUploads', () => {
+  installComposeboxZeroStateTestHooks();
 
   test(
       'side panel handles AIM queries to show side panel zero state correctly',
@@ -661,6 +702,7 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
             'When in side panel non-zero-state, composebox min-width');
 
         callbackRouterRemote.onZeroStateChange(true);
+        await callbackRouterRemote.$.flushForTesting();
 
         await contextualTasksApp.updateComplete;
         await contextualTasksApp.$.composebox.updateComplete;
@@ -678,6 +720,7 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
             'When in side panel zero-state, composebox position');
 
         callbackRouterRemote.onZeroStateChange(false);
+        await callbackRouterRemote.$.flushForTesting();
 
         await contextualTasksApp.updateComplete;
         await contextualTasksApp.$.composebox.updateComplete;
@@ -703,6 +746,7 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
 
     callbackRouterRemote.onZeroStateChange(false);
     callbackRouterRemote.onSidePanelStateChanged();
+    await callbackRouterRemote.$.flushForTesting();
     await contextualTasksApp.updateComplete;
     await contextualTasksApp.$.composebox.updateComplete;
     await microtasksFinished();
@@ -715,6 +759,7 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
         'When in full tab mode non-zero-state, composebox header font-size');
 
     callbackRouterRemote.onZeroStateChange(true);
+    await callbackRouterRemote.$.flushForTesting();
 
     await contextualTasksApp.updateComplete;
     await contextualTasksApp.$.composebox.updateComplete;
@@ -732,6 +777,7 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
         'When in full tab mode zero-state, composebox wrapper position');
 
     callbackRouterRemote.onZeroStateChange(false);
+    await callbackRouterRemote.$.flushForTesting();
 
     await contextualTasksApp.updateComplete;
     await contextualTasksApp.$.composebox.updateComplete;
@@ -768,6 +814,7 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
             ContextUploadStatus.kProcessingSuggestSignalsReady,
             /*error_type=*/ null,
         );
+        await searchboxCallbackRouterRemote.$.flushForTesting();
 
         await composebox.updateComplete;
         await microtasksFinished();
@@ -794,6 +841,7 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
             ContextUploadStatus.kUploadSuccessful,
             /*error_type=*/ null,
         );
+        await searchboxCallbackRouterRemote.$.flushForTesting();
 
         await composebox.updateComplete;
         await microtasksFinished();
@@ -870,6 +918,10 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
       assertFalse(!!composebox.result, 'Autocomplete result should be cleared');
     });
   });
+});
+
+suite('ContextualTasksComposeboxZeroStateTest PlaceholderHints', () => {
+  installComposeboxZeroStateTestHooks();
 
   test('Multiple files updates zero state placeholder', async () => {
     const contextualComposebox = contextualTasksApp.$.composebox;
@@ -1003,12 +1055,17 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
             .shadowRoot.querySelector<HTMLElement>('#input')!.getAttribute(
                 'placeholder'));
   });
+});
+
+suite('ContextualTasksComposeboxZeroStateTest KeyboardAndLoading', () => {
+  installComposeboxZeroStateTestHooks();
 
   test('Arrow in zero state is ignored in full tab', async () => {
     callbackRouterRemote.onZeroStateChange(true);
     testHandler.setIsShownInTab(true);
 
     callbackRouterRemote.onSidePanelStateChanged();
+    await callbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
 
     const event = new KeyboardEvent('keydown', {
@@ -1052,6 +1109,7 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
     testHandler.setIsShownInTab(false);  // side panel
 
     callbackRouterRemote.onSidePanelStateChanged();
+    await callbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
 
     const event = new KeyboardEvent('keydown', {
@@ -1155,6 +1213,10 @@ suite('ContextualTasksComposeboxZeroStateTest', () => {
         assertTrue(appElement.hasAttribute('is-dom-content-loaded_'));
         assertEquals('visible', window.getComputedStyle(composebox).visibility);
       });
+});
+
+suite('ContextualTasksComposeboxZeroStateTest', () => {
+  installComposeboxZeroStateTestHooks();
 
   suite('NextboxAnimationLimiting', () => {
     setup(() => {
