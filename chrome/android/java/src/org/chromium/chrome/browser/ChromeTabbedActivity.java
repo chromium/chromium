@@ -3785,7 +3785,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         SafetyHubMagicStackBuilder safetyHubMagicStackBuilder =
                 new SafetyHubMagicStackBuilder(
                         this,
-                        mTabModelProfileSupplier,
+                        getProfileProviderSupplier(),
                         mTabModelSelector,
                         getModalDialogManagerSupplier().asNonNull());
         moduleRegistry.registerModule(ModuleType.SAFETY_HUB, safetyHubMagicStackBuilder);

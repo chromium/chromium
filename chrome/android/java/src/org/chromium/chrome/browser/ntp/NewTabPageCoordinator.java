@@ -1671,7 +1671,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
                         mActivity,
                         this,
                         mNewTabPageLayout,
-                        HomeModulesConfigManager.getInstance(),
+                        HomeModulesConfigManager.getForProfile(mProfile),
                         profileSupplier,
                         assumeNonNull(mModuleRegistrySupplier.get()));
 

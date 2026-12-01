@@ -1692,7 +1692,8 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
         PrefService userPrefs = UserPrefs.get(profile);
         if (userPrefs == null) return;
 
-        HomeModulesConfigManager homeModulesConfigManager = HomeModulesConfigManager.getInstance();
+        HomeModulesConfigManager homeModulesConfigManager =
+                HomeModulesConfigManager.getForProfile(profile);
 
         String allCardsPref = Pref.MAGIC_STACK_HOME_MODULE_ENABLED;
         @Nullable Object allCardsPrefValue = preferencesToApply.get(allCardsPref);

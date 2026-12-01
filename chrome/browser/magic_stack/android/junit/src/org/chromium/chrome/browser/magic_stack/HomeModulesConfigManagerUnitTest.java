@@ -6,9 +6,12 @@ package org.chromium.chrome.browser.magic_stack;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.getSettingsPreferenceKey;
 
@@ -24,24 +27,42 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.magic_stack.HomeModulesConfigManager.HomeModulesStateListener;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.Profile;
 
 /** Unit tests for {@link HomeModulesConfigManager}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class HomeModulesConfigManagerUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Mock private HomeModulesStateListener mListener;
+    @Mock private Profile mProfile;
+    @Mock private Profile mIncognitoProfile;
+    @Mock private Profile mOtherProfile;
 
     private HomeModulesConfigManager mHomeModulesConfigManager;
 
     @Before
     public void setUp() {
         mHomeModulesConfigManager = new HomeModulesConfigManager();
-        HomeModulesConfigManager.setInstanceForTesting(mHomeModulesConfigManager);
         mHomeModulesConfigManager.addListener(mListener);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testGetForProfileReturnsOneInstancePerRegularProfile() {
+        testGetForProfileImpl(/* multiprofileEnabled= */ true);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testGetForProfileReturnsOneInstanceWithoutMultiprofile() {
+        testGetForProfileImpl(/* multiprofileEnabled= */ false);
     }
 
     @Test
@@ -124,5 +145,24 @@ public class HomeModulesConfigManagerUnitTest {
                 ChromeSharedPreferences.getInstance()
                         .readBoolean(ChromePreferenceKeys.HOME_MODULE_CARDS_ENABLED, false));
         verify(mListener).allCardsConfigChanged(eq(true));
+    }
+
+    private void testGetForProfileImpl(boolean multiprofileEnabled) {
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mIncognitoProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mOtherProfile.getOriginalProfile()).thenReturn(mOtherProfile);
+        HomeModulesConfigManager.resetProfileMapAfterTestForTesting();
+
+        HomeModulesConfigManager configManager = HomeModulesConfigManager.getForProfile(mProfile);
+
+        assertSame(configManager, HomeModulesConfigManager.getForProfile(mProfile));
+        assertSame(configManager, HomeModulesConfigManager.getForProfile(mIncognitoProfile));
+        HomeModulesConfigManager otherConfigManager =
+                HomeModulesConfigManager.getForProfile(mOtherProfile);
+        if (multiprofileEnabled) {
+            assertNotSame(configManager, otherConfigManager);
+        } else {
+            assertSame(configManager, otherConfigManager);
+        }
     }
 }

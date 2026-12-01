@@ -88,6 +88,7 @@ import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.logo.LogoCoordinator;
 import org.chromium.chrome.browser.logo.LogoUtils;
+import org.chromium.chrome.browser.magic_stack.HomeModulesConfigManager;
 import org.chromium.chrome.browser.magic_stack.ModuleRegistry;
 import org.chromium.chrome.browser.ntp.NewTabPage.NtpScrollListener;
 import org.chromium.chrome.browser.ntp.search.SearchBoxCoordinator;
@@ -245,6 +246,7 @@ public class NewTabPageCoordinatorUnitTest {
 
     @Before
     public void setUp() {
+        HomeModulesConfigManager.resetProfileMapAfterTestForTesting();
         mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);

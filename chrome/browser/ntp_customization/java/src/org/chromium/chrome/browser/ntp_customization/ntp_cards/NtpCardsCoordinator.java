@@ -74,7 +74,7 @@ public class NtpCardsCoordinator {
         PropertyModelChangeProcessor.create(
                 ntpCardsPropertyModel, view, NtpCardsBottomSheetViewBinder::bind);
 
-        mHomeModulesConfigManager = HomeModulesConfigManager.getInstance();
+        mHomeModulesConfigManager = HomeModulesConfigManager.getForProfile(profileSupplier.get());
         mMediator =
                 new NtpCardsMediator(
                         containerPropertyModel,

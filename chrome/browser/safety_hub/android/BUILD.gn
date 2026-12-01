@@ -142,6 +142,7 @@ robolectric_library("junit") {
     "junit/src/org/chromium/chrome/browser/safety_hub/SafetyHubFetchTaskTest.java",
     "junit/src/org/chromium/chrome/browser/safety_hub/SafetyHubLocalPasswordsDataSourceTest.java",
     "junit/src/org/chromium/chrome/browser/safety_hub/SafetyHubLocalPasswordsModuleMediatorTest.java",
+    "junit/src/org/chromium/chrome/browser/safety_hub/SafetyHubMagicStackBuilderTest.java",
     "junit/src/org/chromium/chrome/browser/safety_hub/SafetyHubMagicStackMediatorTest.java",
     "junit/src/org/chromium/chrome/browser/safety_hub/SafetyHubMagicStackViewBinderTest.java",
     "junit/src/org/chromium/chrome/browser/safety_hub/SafetyHubModuleDelegateTest.java",
