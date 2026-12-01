@@ -9571,6 +9571,30 @@
             ]
         }
     ],
+    "FontCacheReleaseMemoryWithoutClientInvalidation": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "DisableFontGlobalContext",
+                    "params": {
+                        "FontGlobalContext": "disabled"
+                    },
+                    "enable_features": [
+                        "FontCacheReleaseMemoryWithoutClientInvalidation",
+                        "MemoryConsumerModeOverrides"
+                    ]
+                }
+            ]
+        }
+    ],
     "FontDataManagerPrewarming": [
         {
             "platforms": [
