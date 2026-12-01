@@ -227,6 +227,7 @@
 <translation id="1621729191093924223">תכונות שצריכות מיקרופון לא יפעלו</translation>
 <translation id="1622717322707146952">‏בוחרים באפשרות 'הוספה ליומן Google' או 'הוספה ל-Apple Calendar'.</translation>
 <translation id="1629162218487290695">אימות הזהות שלך…</translation>
+<translation id="1633084385573994059">אני לא רוצה להשתמש באתר הזה</translation>
 <translation id="1634520742547161889">MM/YY</translation>
 <translation id="1636234353664774105">קבלת מסלול מפורט ליעד בעזרת תכונת הניווט</translation>
 <translation id="1641113438599504367">גלישה בטוחה</translation>
@@ -387,6 +388,7 @@
 <translation id="2102396546234652240">לא לאפשר לאתרים להשתמש במיקרופון</translation>
 <translation id="2104436223719117661">שאילתות חיפוש פופולריות</translation>
 <translation id="21133533946938348">הצמדת כרטיסייה</translation>
+<translation id="2113761902638026426">‏לאפשר ל-Gemini לעבור אל <ph name="SITE_DOMAIN" />?</translation>
 <translation id="2117650889962717098">כדי לשמור על פרטיות הגלישה, אפשר לעבור למצב פרטי</translation>
 <translation id="2119636449201577317">פתיחה באמצעות…</translation>
 <translation id="2119962645034852864">חלק מהשירותים לא זמינים בחשבון שלך</translation>
@@ -767,6 +769,7 @@
 <translation id="3350976670663926380">העריכות נשמרו</translation>
 <translation id="3353037916374303415"><ph name="EMAIL" />. החשבון הזה מנוהל.</translation>
 <translation id="3365529507898144230">‏שמירה ב-Photos</translation>
+<translation id="3371168305258344914">‏‫Gemini עומד לפעול באתר שעשוי להיות בו מידע רגיש שלך</translation>
 <translation id="3371831930909698441">‏Translate זמין. האפשרויות מוצגות בחלק התחתון של המסך.</translation>
 <translation id="3377063233124932127">עכשיו הסימניות, הסיסמאות ונתונים נוספים ששמרת מופיעים למעלה.</translation>
 <translation id="3378214228000661758">יצירה של מפתח גישה בשביל</translation>
@@ -1507,6 +1510,7 @@
 <translation id="567881659373499783">גרסה <ph name="PRODUCT_VERSION" /></translation>
 <translation id="5683499062697987550">‏כדי להשתמש בסיסמאות ולשמור אותן בחשבון Google, עליך לאמת את הזהות שלך.</translation>
 <translation id="5684761169742812828">‏הסיסמה הזו נחשפה בעקבות פרצה באבטחת מידע באינטרנט. אם אין לך זמן לשנות את ההודעה הזו כרגע, Google ממליצה לשמור את האזהרה הזו כדי להזכיר לך במועד מאוחר יותר.</translation>
+<translation id="5691020463738411542">סנכרון ההעדפות של "גלישה בטוחה" בין מכשירים</translation>
 <translation id="5694848685995373177">‏הקובץ נשמר ב-Drive של <ph name="USER_EMAIL" />.</translation>
 <translation id="570209299585559496">יש לך אפשרות לשנות את תצוגת האתר שמוגדרת כברירת מחדל לגרסה הייעודית למחשב ב'הגדרות' ואז ב'הגדרות תוכן'</translation>
 <translation id="5702108177581350218">‏כשמשתפים עותק של שם המשתמש והסיסמה, החברים בקבוצה המשפחתית יכולים למלא את הפרטים האלה באמצעות מנהל הסיסמאות של Google.</translation>
@@ -1585,6 +1589,7 @@
 <translation id="5948605885471592910">הצגה וניהול של כל הפריטים הפתוחים</translation>
 <translation id="5952641243319721872">בחרת לבטל. להמשיך?</translation>
 <translation id="5956112131836209882">כרטיסייה של קבוצת כרטיסיות. ‫<ph name="TAB_INDEX_IN_GROUP" /> מתוך <ph name="NUMBER_OF_TABS_IN_GROUP" />.</translation>
+<translation id="595662449352471176">התחלת המשימה</translation>
 <translation id="595769230373966252">חיפוש ב-<ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">רוצה שבפעם הבאה, קישורים ייפתחו ישירות כאן?</translation>
 <translation id="5963939892571022323">לא ניתן ליצור קישור לטקסט המודגש.</translation>
@@ -1805,6 +1810,7 @@
 <translation id="656065428026159829">אפשרויות נוספות</translation>
 <translation id="6565899972286925956">אפשר ליצור כל דבר</translation>
 <translation id="6571070086367343653">ערוך כרטיס אשראי</translation>
+<translation id="6571502147204686607">הגנה מפני אתרים לא בטוחים</translation>
 <translation id="6574092468346088891">הפעלת ההתראות של בדיקת האבטחה</translation>
 <translation id="6579867704846662339">‏אפשר לפתוח כתובות URL נכנסות מאפליקציות אחרות במצב פרטי.</translation>
 <translation id="6585618849026997638">כדי לחזור אל דף שחשוב לך אפשר להוסיף אותו לסימניות</translation>
@@ -2245,6 +2251,7 @@
 <translation id="7921559948846049514">בוחרים עיצוב, צבע או אפשרויות נוספות לרקע</translation>
 <translation id="792357691529995513">לא נמצאו בעיות</translation>
 <translation id="7925108652071887026">נתוני מילוי אוטומטי</translation>
+<translation id="7926290435065552539">אבטחת הסיסמאות</translation>
 <translation id="7926975587469166629">כינוי הכרטיס</translation>
 <translation id="792762900715361006">צילום תמונה או סרטון</translation>
 <translation id="7927711904086083099">לא נבחר</translation>
@@ -2664,6 +2671,7 @@
 <translation id="9144230693397287797">קבלת עדכונים לגבי תזכורות שהגדרת וכרטיסיות ממכשירים אחרים</translation>
 <translation id="914781932147356857">סימון הכול…</translation>
 <translation id="9148126808321036104">כניסה חוזרת</translation>
+<translation id="914964947703922647">בדיקת המשימה</translation>
 <translation id="9149866541089851383">עריכה…</translation>
 <translation id="9152637745605628097">אפשר לבחור מתוך קטגוריות העיצוב והאוספים המיוחדים או להעלות תמונה</translation>
 <translation id="9153159728062222866">די ל"העתק-הדבק"</translation>

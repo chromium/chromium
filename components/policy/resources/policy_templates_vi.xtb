@@ -7104,6 +7104,15 @@ Các tài khoản được quản lý không đủ điều kiện tham gia hoặ
 <translation id="532848608876725157">Bật chế độ DNS qua HTTPS có phương án dự phòng cho truy vấn không an toàn</translation>
 <translation id="5328965694451556034">Báo cáo các lần đăng nhập/đăng xuất</translation>
 <translation id="5329018127554115226">Chế độ hiệu quả cao sẽ bị tắt.</translation>
+<translation id="5329329053077644873">Chính sách này kiểm soát việc các Ứng dụng web tách biệt (IWA) có thể thêm Ứng dụng con theo mặc định hay không.
+
+Nếu bạn đặt chính sách này thành 1 thì các nguồn gốc của IWA được phép thêm Ứng dụng con và bỏ qua các yêu cầu về cử chỉ của người dùng hoặc xác nhận của người dùng.
+
+Nếu bạn đặt chính sách này thành 2 thì các nguồn gốc của IWA không được phép thêm Ứng dụng con.
+
+Nếu bạn đặt chính sách này thành 3 hoặc không đặt thì các nguồn gốc của Ứng dụng web tách biệt được phép thêm Ứng dụng con sau khi người dùng xác nhận.
+
+Bạn có thể ghi đè chính sách này cho các nguồn gốc cụ thể của Ứng dụng web tách biệt bằng các chính sách <ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME" /> và <ph name="SUB_APPS_WITHOUT_PROMPTS_BLOCKED_FOR_ORIGINS_POLICY_NAME" />.</translation>
 <translation id="5331342092479819688">Cho phép hàm băm không an toàn trong quá trình giao tiếp qua TLS</translation>
 <translation id="5331746669335642668">Chính sách đám mây <ph name="PRODUCT_NAME" /> ghi đè chính sách Nền tảng.</translation>
 <translation id="533287753294126753">Cho phép tính năng So sánh các thẻ và tham gia cải tiến mô hình AI.</translation>

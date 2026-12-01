@@ -496,6 +496,15 @@ Als je dit beleid instelt op PromptInTab, wordt na het verlopen van de verificat
 <translation id="1386369130542976774">Geeft wekelijkse intervallen aan waarin ChromeOS-apparaten niet kunnen worden gebruikt</translation>
 <translation id="138847842893090358">OS-updatestatus rapporten</translation>
 <translation id="1389138080311956934">Maximale geheugenbesparingen.</translation>
+<translation id="1389862042962362405">Voorkomt dat <ph name="YOUTUBE_PRODUCT_NAME" />-cookies handmatig worden verwijderd.
+
+Dit beleid is bedoeld om te voorkomen dat gebruikers niet-geautoriseerde toegang krijgen tot <ph name="YOUTUBE_PRODUCT_NAME" /> nadat ze hun <ph name="YOUTUBE_PRODUCT_NAME" />-cookies handmatig hebben gewist via de pagina met site-instellingen.
+
+Als je het beleid toepast, kunnen <ph name="YOUTUBE_PRODUCT_NAME" />-cookies niet handmatig worden verwijderd.
+
+Als je het beleid niet toepast of niet instelt, kunnen <ph name="YOUTUBE_PRODUCT_NAME" />-cookies normaal worden verwijderd.
+
+Opmerking: Dit beleid voorkomt alleen handmatige verwijdering via de UI van de site-instellingen. Het voorkomt niet dat items automatisch worden verwijderd op basis van het beleid van <ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> of <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" />. Gebruikers kunnen nog steeds al hun cookies wissen via het dialoogvenster Browsegegevens wissen, ongeacht dit beleid.</translation>
 <translation id="1390529781843037070">Als je het beleid toepast of niet instelt, kunnen gebruikers naar <ph name="CLOUD_PRINT_NAME" /> afdrukken vanaf het <ph name="PRODUCT_NAME" />-afdrukdialoogvenster. <ph name="PRODUCT_NAME" /> kan documenten naar <ph name="CLOUD_PRINT_NAME" /> sturen om ze af te drukken. Dit voorkomt niet dat gebruikers afdruktaken op websites indienen.
 
       Als je dit beleid niet toepast, kunnen gebruikers niet naar <ph name="CLOUD_PRINT_NAME" /> afdrukken vanaf het <ph name="PRODUCT_NAME" />-afdrukdialoogvenster.
@@ -3707,6 +3716,13 @@ Dit beleid is specifiek voor <ph name="PRODUCT_NAME" /> en heeft geen invloed op
 
       Geconfigureerde websites worden automatisch geopend in een andere browser dan <ph name="PRODUCT_NAME" />.</translation>
 <translation id="3252724033247471310">Toestaan dat deze oorsprongen tabbladen met dezelfde oorsprong opnemen</translation>
+<translation id="3253165262360868986">Hiermee kun je een lijst met URL-patronen instellen om aan te geven op welke sites Gemini-app-integraties niet rechtstreeks acties kunnen uitvoeren op webpagina's.
+
+URL's die niet overeenkomen met de toelatingslijst of de blokkeerlijst, gebruiken <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Als een URL overeenkomt met zowel de toelatingslijst als de blokkeerlijst, bepaalt het meest specifieke filter of de URL wordt toegestaan of geblokkeerd. Als even specifieke filters uit beide lijsten overeenkomen, heeft de toelatingslijst voorrang.
+
+Ga naar https://support.google.com/chrome/a?p=url_blocklist_filter_format voor uitgebreide informatie over geldige URL-patronen.</translation>
 <translation id="325374928725737694">Als je het beleid uitzet, betekent dit dat de kiosk-web-app niet offline werkt. Er wordt alleen een netwerkprompt getoond als een kiosksessie wordt gestart terwijl het apparaat offline is. Zo kun je zorgen dat het apparaat online is voordat de app wordt gelanceerd.
 
 Deze netwerkprompt wordt misschien niet getoond als een app is ingesteld op automatisch starten en <ph name="PROMPT_POLICY_NAME" /> (<ph name="PROMPT_POLICY_URL" />) uitstaat.
@@ -4576,6 +4592,8 @@ In <ph name="MS_WIN_NAME" /> is dit beleid alleen beschikbaar voor instanties di
 
 In <ph name="MAC_OS_NAME" /> is dit beleid alleen beschikbaar voor instanties die via MDM worden beheerd, via een MCX aan een domein zijn gekoppeld of zijn ingeschreven voor <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="3845318141474759319">Generatieve AI-achtergronden toestaan zonder AI-modellen te verbeteren</translation>
+<translation id="3847544623017056918">Netwerkacties voorspellen op elk netwerk dat geen mobiel netwerk is.
+          (Beëindigd in 50, verwijderd in 52 op andere platforms dan <ph name="IOS_NAME" />. Op <ph name="IOS_NAME" /> beperkt de instellingswaarde 1 het vooraf laden van webpagina's tot wifi-verbindingen. Op andere platforms na 52 wordt deze behandeld als 0: netwerkacties voorspellen op elke netwerkverbinding.)</translation>
 <translation id="3848302969721895938">ServiceWorkerAutoPreload uitzetten</translation>
 <translation id="3849923496599301707">Chrome-apps in de kioskmodus geforceerd toestaan</translation>
 <translation id="3851443303439635700">De nestdrempel bepalen waarvoor de JavaScript-functie setTimeout() wordt vastgezet</translation>
@@ -8047,6 +8065,11 @@ Dit beleid is beëindigd vanaf M124.</translation>
 <translation id="602318745029752898">Stemmen voor verbeterde tekst-naar-spraak via netwerk toestaan in Selecteer om voor te lezen.</translation>
 <translation id="6026722971789064331">Gebruik van de File System API voor schrijven beheren</translation>
 <translation id="602728333950205286">Instant-URL voor standaardzoekprovider</translation>
+<translation id="6029494776986262071">Met dit beleid wordt netwerkvoorspelling in <ph name="PRODUCT_NAME" /> beheerd. Hiermee worden DNS-prefetching, het vooraf verbinden met TCP en SSL en het vooraf renderen van webpagina's beheerd.
+
+      Als je het beleid instelt, kunnen gebruikers het niet wijzigen. Als je het beleid niet instelt, wordt netwerkvoorspelling aangezet, maar kan de gebruiker dit wijzigen.
+
+      Op <ph name="IOS_NAME" /> bepaalt dit beleid of webpagina's vooraf worden geladen in <ph name="PRODUCT_NAME" />. Als je het beleid instelt op 1, worden webpagina's alleen vooraf geladen via wifi-verbindingen. Als je het beleid niet instelt, worden webpagina's standaard alleen vooraf geladen via wifi en kan de gebruiker dit wijzigen.</translation>
 <translation id="603410445099326293">Parameters voor suggestie-URL die POST gebruikt</translation>
 <translation id="6034341625190551415">Beheert accounttypen voor openbare sessies en kiosken.</translation>
 <translation id="6035597431797865964">Toestaan dat beheerde gastsessies weergave-eigenschappen bewaren</translation>
@@ -11822,6 +11845,13 @@ Als je dit beleid niet instelt, wordt de algemene standaardwaarde gebruikt voor 
 
       Als je dit beleid niet instelt, is de standaardsnelheid van 15 minuten van toepassing.</translation>
 <translation id="8420426128163801949">Gebruikers toestaan bluetooth aan of uit te zetten</translation>
+<translation id="8420679458381299852">Hiermee kun je een lijst met URL-patronen instellen om aan te geven op welke sites Gemini-app-integraties rechtstreeks acties kunnen uitvoeren op webpagina's.
+
+URL's die niet overeenkomen met de toelatingslijst of de blokkeerlijst, gebruiken <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Als een URL overeenkomt met zowel de toelatingslijst als de blokkeerlijst, bepaalt het meest specifieke filter of de URL wordt toegestaan of geblokkeerd. Als even specifieke filters uit beide lijsten overeenkomen, heeft de toelatingslijst voorrang.
+
+Ga naar https://support.google.com/chrome/a?p=url_blocklist_filter_format voor uitgebreide informatie over geldige URL-patronen.</translation>
 <translation id="8421202694245456861"><ph name="CLASS_TOOLS_NAME" />-functie voor ondertiteling instellen</translation>
 <translation id="8422658829373743789">Het nieuwe gedrag beheren voor de verzending van gebeurtenissen voor uitgezette bedieningselementen op formulieren</translation>
 <translation id="8423237137411858515">Lokale bestanden in de modus Alleen lezen houden</translation>
