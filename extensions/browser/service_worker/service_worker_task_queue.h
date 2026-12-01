@@ -5,17 +5,21 @@
 #ifndef EXTENSIONS_BROWSER_SERVICE_WORKER_SERVICE_WORKER_TASK_QUEUE_H_
 #define EXTENSIONS_BROWSER_SERVICE_WORKER_SERVICE_WORKER_TASK_QUEUE_H_
 
+#include <cstddef>
 #include <map>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_multi_source_observation.h"
+#include "base/scoped_observation.h"
+#include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "base/version.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -23,6 +27,8 @@
 #include "content/public/common/child_process_id.h"
 #include "extensions/browser/lazy_context_id.h"
 #include "extensions/browser/lazy_context_task_queue.h"
+#include "extensions/browser/process_manager.h"
+#include "extensions/browser/process_manager_observer.h"
 #include "extensions/browser/service_worker/sequenced_context_id.h"
 #include "extensions/browser/service_worker/service_worker_state.h"
 #include "extensions/browser/service_worker/worker_id.h"
@@ -33,9 +39,10 @@
 
 namespace content {
 class BrowserContext;
+class RenderFrameHost;
 class ServiceWorkerContext;
 struct ServiceWorkerRunningInfo;
-}
+}  // namespace content
 
 namespace extensions {
 class Extension;
@@ -154,7 +161,8 @@ class ServiceWorkerTaskQueue
     : public KeyedService,
       public LazyContextTaskQueue,
       public content::ServiceWorkerContextObserverSynchronous,
-      public ServiceWorkerState::Observer {
+      public ServiceWorkerState::Observer,
+      public ProcessManagerObserver {
  public:
   explicit ServiceWorkerTaskQueue(content::BrowserContext* browser_context);
 
@@ -383,6 +391,8 @@ class ServiceWorkerTaskQueue
   }
 
  private:
+  friend class ServiceWorkerTaskQueueTest;
+
   enum class RegistrationReason {
     REGISTER_ON_EXTENSION_LOAD,
     RE_REGISTER_ON_STATE_MISMATCH,
@@ -511,9 +521,34 @@ class ServiceWorkerTaskQueue
   // Whether there are any pending tasks to run for the activated extension.
   bool HasPendingTasks(const SequencedContextId& context_id);
 
-  // Starts service worker, unless it's already in the process of starting.
+  // ProcessManagerObserver:
+  void OnExtensionFrameRegistered(
+      const ExtensionId& extension_id,
+      content::RenderFrameHost* render_frame_host) override;
+  void OnProcessManagerShutdown(ProcessManager* manager) override;
+
+  // Subscribes to `RegisterOnServiceWorkerStartupDeferralComplete()` if initial
+  // browser startup deferral is active and not yet observed in this context.
+  void EnsureObservingStartupDeferral();
+
+  // Returns true if starting `worker_state` for `context_id` should be
+  // deferred until initial browser startup deferral completes (or an extension
+  // page opens for the extension).
+  bool ShouldDeferWorkerStart(const ServiceWorkerState* worker_state,
+                              const SequencedContextId& context_id) const;
+
+  // Starts the service worker unless it is already starting or eligible for
+  // initial browser startup deferral.
   void MaybeStartWorker(ServiceWorkerState* worker_state,
                         const SequencedContextId& context_id);
+
+  // Starts `context_id`'s worker if it is registered, not yet ready, not
+  // waiting on a start-retry timer, and still has pending tasks.
+  void MaybeStartPendingWorkerForDeferral(const SequencedContextId& context_id);
+
+  // Starts any registered workers in `pending_tasks_map_` that still have
+  // queued tasks once initial browser startup deferral completes.
+  void FlushDeferredWorkerStarts();
 
   // Attempts to register the worker again after a previous failure.
   void RetryRegisterServiceWorker(const SequencedContextId& context_id,
@@ -524,6 +559,13 @@ class ServiceWorkerTaskQueue
 
   using RetryMap =
       std::map<base::UnguessableToken, std::unique_ptr<RetryState>>;
+
+  // Returns true if `token` has an active start-retry timer pending.
+  bool HasPendingStartRetry(const base::UnguessableToken& token) const;
+
+  // Returns the scheduled delay for an active start-retry timer, if any.
+  std::optional<base::TimeDelta> GetPendingStartRetryDelayForTesting(
+      const base::UnguessableToken& token) const;
 
   // Schedules a retry attempt in `retry_map`, saving `failure_status` on the
   // first attempt so it can be logged when the retry sequence ends. Pass
@@ -601,6 +643,21 @@ class ServiceWorkerTaskQueue
   // New requests to register a service worker for the same extension will get
   // retried to allow the unregistration to complete first.
   std::set<ExtensionId> pending_unregistrations_;
+
+  // First deferral timestamp for each worker deferred during initial browser
+  // startup, and total count of distinct workers deferred in this context.
+  base::flat_map<SequencedContextId, base::TimeTicks>
+      deferred_worker_start_times_;
+  size_t deferred_worker_count_ = 0;
+
+  // Subscription notified when initial browser startup deferral completes so
+  // queued non-blocking extension service workers can be started.
+  base::CallbackListSubscription service_worker_startup_deferral_subscription_;
+
+  // Observes `ProcessManager` while startup deferral is active so any deferred
+  // worker wakes immediately if an extension frame opens for it.
+  base::ScopedObservation<ProcessManager, ProcessManagerObserver>
+      process_manager_deferral_observation_{this};
 
   base::WeakPtrFactory<ServiceWorkerTaskQueue> weak_factory_{this};
 };

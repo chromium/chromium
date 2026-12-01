@@ -4266,6 +4266,31 @@ This is emitted for two scenarios when a worker may be unregistered:
   </summary>
 </histogram>
 
+<histogram name="Extensions.ServiceWorkerBackground.StartupDeferralWaitTime"
+    units="ms" expires_after="2027-05-16">
+  <owner>elkurin@chromium.org</owner>
+  <owner>extensions-core@chromium.org</owner>
+  <summary>
+    Records how long an extension background service worker waited from its
+    first deferred start request during initial browser startup until
+    ServiceWorkerTaskQueue initiated starting it (either when startup deferral
+    completed or earlier when an extension frame was registered).
+  </summary>
+</histogram>
+
+<histogram name="Extensions.ServiceWorkerBackground.StartupDeferredWorkerCount"
+    units="workers" expires_after="2027-05-16">
+  <owner>elkurin@chromium.org</owner>
+  <owner>extensions-core@chromium.org</owner>
+  <summary>
+    Records the number of distinct extension background service workers whose
+    startup was deferred in a BrowserContext during initial browser startup.
+    Logged once per BrowserContext when startup deferral completes if at least
+    one service-worker-based extension was activated during startup deferral
+    (including 0 if none of those workers were deferred).
+  </summary>
+</histogram>
+
 <histogram name="Extensions.ServiceWorkerBackground.StartWorker_FailStatus"
     enum="ServiceWorkerStatusCode" expires_after="never">
 <!-- expires-never: Monitors core extension system health. -->

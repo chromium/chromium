@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/types/expected.h"
@@ -744,6 +745,22 @@ class ExtensionsBrowserClient {
   // Returns true if lazy keyed service instantiation is enabled for ChromeOS
   // extension API resource manager and dispatcher services.
   virtual bool IsLazyChromeOSResourceKeyedServiceInstantiationEnabled() const;
+
+  // Returns true while the embedder is deferring non-blocking extension
+  // service worker starts during initial browser startup. Any embedder that
+  // returns true must eventually complete the deferral (transitioning this to
+  // false) and run callbacks registered via
+  // `RegisterOnServiceWorkerStartupDeferralComplete()` unless shutting down.
+  virtual bool IsDeferringServiceWorkerStartup() const;
+
+  // Registers `callback` to run on the UI thread once initial extension
+  // service worker startup deferral completes. Must only be called while
+  // `IsDeferringServiceWorkerStartup()` is true, and must be overridden by any
+  // embedder that returns true from `IsDeferringServiceWorkerStartup()` so
+  // registered callbacks eventually run when deferral ends (unless shutting
+  // down).
+  [[nodiscard]] virtual base::CallbackListSubscription
+  RegisterOnServiceWorkerStartupDeferralComplete(base::OnceClosure callback);
 
  protected:
   std::unique_ptr<ExtensionAssetsManager> assets_manager_;

@@ -13,6 +13,7 @@
 #include "base/logging.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/notreached.h"
 #include "base/path_service.h"
 #include "base/values.h"
 #include "components/safe_browsing/core/browser/db/sb_protocol_config.h"
@@ -441,6 +442,18 @@ bool ExtensionsBrowserClient::
 bool ExtensionsBrowserClient::
     IsLazyChromeOSResourceKeyedServiceInstantiationEnabled() const {
   return false;
+}
+
+bool ExtensionsBrowserClient::IsDeferringServiceWorkerStartup() const {
+  return false;
+}
+
+base::CallbackListSubscription
+ExtensionsBrowserClient::RegisterOnServiceWorkerStartupDeferralComplete(
+    base::OnceClosure callback) {
+  // Embedders returning true from `IsDeferringServiceWorkerStartup()` must
+  // override this method.
+  NOTREACHED();
 }
 
 }  // namespace extensions

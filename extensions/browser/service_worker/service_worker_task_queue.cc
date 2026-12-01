@@ -12,6 +12,7 @@
 
 #include "base/check.h"
 #include "base/containers/map_util.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
@@ -42,12 +43,16 @@
 #include "extensions/browser/service_worker/service_worker_task_queue_factory.h"
 #include "extensions/browser/service_worker/worker_id.h"
 #include "extensions/common/constants.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/file_util.h"
+#include "extensions/common/manifest.h"
 #include "extensions/common/manifest_constants.h"
 #include "extensions/common/manifest_handlers/background_info.h"
 #include "extensions/common/manifest_handlers/incognito_info.h"
+#include "extensions/common/mojom/api_permission_id.mojom-shared.h"
+#include "extensions/common/permissions/permissions_data.h"
 #include "net/base/backoff_entry.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
@@ -91,6 +96,28 @@ constexpr std::string_view kRegistrationRetryHistogramPrefix =
     "Extensions.ServiceWorkerBackground.RegistrationRetry";
 
 ServiceWorkerTaskQueue::TestObserver* g_test_observer = nullptr;
+
+// Returns true if starting `extension`'s service worker can be deferred
+// during initial browser startup.
+bool ShouldDeferStartupForExtension(const Extension& extension,
+                                    ProcessManager& process_manager) {
+  if (Manifest::IsComponentLocation(extension.location()) ||
+      Manifest::IsPolicyLocation(extension.location())) {
+    return false;
+  }
+  // Extension pages open during startup (such as restored extension tabs or
+  // `chrome_url_overrides` pages) may depend on their worker to render.
+  if (!process_manager.GetRenderFrameHostsForExtension(extension.id())
+           .empty()) {
+    return false;
+  }
+  // In-flight network or auth requests pause waiting on the worker's listener.
+  const PermissionsData* permissions = extension.permissions_data();
+  return !permissions->HasAPIPermission(
+             mojom::APIPermissionID::kWebRequestBlocking) &&
+         !permissions->HasAPIPermission(
+             mojom::APIPermissionID::kWebRequestAuthProvider);
+}
 
 }  // namespace
 
@@ -416,6 +443,7 @@ void ServiceWorkerTaskQueue::ActivateExtension(const Extension* extension) {
     worker_state_observations_.AddObservation(worker_state);
   }
   pending_tasks_map_.try_emplace(context_id);
+  EnsureObservingStartupDeferral();
 
   // Note: version.IsValid() = false implies we didn't have any prefs stored.
   base::Version version = RetrieveRegisteredServiceWorkerVersion(extension_id);
@@ -449,6 +477,10 @@ void ServiceWorkerTaskQueue::VerifyRegistration(
 
 void ServiceWorkerTaskQueue::Shutdown() {
   browser_context_shutting_down_ = true;
+  service_worker_startup_deferral_subscription_ = {};
+  process_manager_deferral_observation_.Reset();
+  deferred_worker_start_times_.clear();
+  deferred_worker_count_ = 0;
 
   // Drop all registration phases for this context on shutdown.
   if (EventRouter* event_router = EventRouter::Get(browser_context_)) {
@@ -682,6 +714,7 @@ void ServiceWorkerTaskQueue::DeactivateExtension(const Extension* extension) {
   worker_state_observations_.RemoveObservation(worker_state);
   worker_state_map_.erase(context_id);
   pending_tasks_map_.erase(context_id);
+  deferred_worker_start_times_.erase(context_id);
   // If an extension/worker is unloaded/disabled before the registration
   // callback then we might still have this record to delete.
   worker_registration_retries_.erase(context_id.token);
@@ -747,6 +780,61 @@ bool ServiceWorkerTaskQueue::HasPendingTasks(
   return tasks && !tasks->empty();
 }
 
+void ServiceWorkerTaskQueue::OnExtensionFrameRegistered(
+    const ExtensionId& extension_id,
+    content::RenderFrameHost* render_frame_host) {
+  std::optional<base::UnguessableToken> token =
+      GetCurrentActivationToken(extension_id);
+  if (!token) {
+    return;
+  }
+  MaybeStartPendingWorkerForDeferral(
+      {extension_id, browser_context_->UniqueToken(), *token});
+}
+
+void ServiceWorkerTaskQueue::OnProcessManagerShutdown(ProcessManager* manager) {
+  process_manager_deferral_observation_.Reset();
+}
+
+void ServiceWorkerTaskQueue::EnsureObservingStartupDeferral() {
+  if (browser_context_shutting_down_ ||
+      service_worker_startup_deferral_subscription_ ||
+      !base::FeatureList::IsEnabled(
+          extensions_features::kDeferExtensionServiceWorkerStartup)) {
+    return;
+  }
+  ExtensionsBrowserClient* browser_client = ExtensionsBrowserClient::Get();
+  if (!browser_client->IsShuttingDown() &&
+      browser_client->IsDeferringServiceWorkerStartup()) {
+    service_worker_startup_deferral_subscription_ =
+        browser_client->RegisterOnServiceWorkerStartupDeferralComplete(
+            base::BindOnce(&ServiceWorkerTaskQueue::FlushDeferredWorkerStarts,
+                           weak_factory_.GetWeakPtr()));
+  }
+}
+
+bool ServiceWorkerTaskQueue::ShouldDeferWorkerStart(
+    const ServiceWorkerState* worker_state,
+    const SequencedContextId& context_id) const {
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kDeferExtensionServiceWorkerStartup) ||
+      browser_context_shutting_down_ ||
+      worker_state->renderer_state() !=
+          ServiceWorkerState::RendererState::kNotActive) {
+    return false;
+  }
+  ExtensionsBrowserClient* browser_client = ExtensionsBrowserClient::Get();
+  if (browser_client->IsShuttingDown() ||
+      !browser_client->IsDeferringServiceWorkerStartup()) {
+    return false;
+  }
+  const Extension* extension = ExtensionRegistry::Get(browser_context_)
+                                   ->enabled_extensions()
+                                   .GetByID(context_id.extension_id);
+  return extension && ShouldDeferStartupForExtension(
+                          *extension, *ProcessManager::Get(browser_context_));
+}
+
 void ServiceWorkerTaskQueue::MaybeStartWorker(
     ServiceWorkerState* worker_state,
     const SequencedContextId& context_id) {
@@ -754,11 +842,81 @@ void ServiceWorkerTaskQueue::MaybeStartWorker(
     return;
   }
 
+  if (ShouldDeferWorkerStart(worker_state, context_id)) {
+    EnsureObservingStartupDeferral();
+    if (deferred_worker_start_times_
+            .try_emplace(context_id, base::TimeTicks::Now())
+            .second) {
+      ++deferred_worker_count_;
+    }
+    if (!process_manager_deferral_observation_.IsObserving()) {
+      process_manager_deferral_observation_.Observe(
+          ProcessManager::Get(browser_context_));
+    }
+    return;
+  }
+
+  if (auto it = deferred_worker_start_times_.find(context_id);
+      it != deferred_worker_start_times_.end()) {
+    base::UmaHistogramTimes(
+        "Extensions.ServiceWorkerBackground.StartupDeferralWaitTime",
+        base::TimeTicks::Now() - it->second);
+    deferred_worker_start_times_.erase(it);
+  }
+
   EmitWorkerWillBeStartedHistograms(context_id.extension_id);
   worker_state->StartWorker(context_id);
   if (g_test_observer) {
     g_test_observer->RequestedWorkerStart(context_id.extension_id);
   }
+}
+
+void ServiceWorkerTaskQueue::MaybeStartPendingWorkerForDeferral(
+    const SequencedContextId& context_id) {
+  if (HasPendingStartRetry(context_id.token) || !HasPendingTasks(context_id)) {
+    return;
+  }
+  ServiceWorkerState* worker_state = GetWorkerState(context_id);
+  CHECK(worker_state);
+  if (!worker_state->IsRegistered() || worker_state->IsReady()) {
+    return;
+  }
+  MaybeStartWorker(worker_state, context_id);
+}
+
+void ServiceWorkerTaskQueue::FlushDeferredWorkerStarts() {
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  service_worker_startup_deferral_subscription_ = {};
+  process_manager_deferral_observation_.Reset();
+  ExtensionsBrowserClient* browser_client = ExtensionsBrowserClient::Get();
+  CHECK(!browser_client->IsDeferringServiceWorkerStartup());
+  if (browser_context_shutting_down_ || browser_client->IsShuttingDown()) {
+    deferred_worker_start_times_.clear();
+    deferred_worker_count_ = 0;
+    return;
+  }
+
+  base::UmaHistogramCounts100(
+      "Extensions.ServiceWorkerBackground.StartupDeferredWorkerCount",
+      std::exchange(deferred_worker_count_, 0));
+
+  std::vector<SequencedContextId> pending_contexts;
+  pending_contexts.reserve(pending_tasks_map_.size());
+  for (const auto& [context_id, tasks] : pending_tasks_map_) {
+    if (!tasks.empty()) {
+      pending_contexts.push_back(context_id);
+    }
+  }
+
+  ExtensionRegistry* registry = ExtensionRegistry::Get(browser_context_);
+  for (const SequencedContextId& context_id : pending_contexts) {
+    if (!IsCurrentActivation(context_id.extension_id, context_id.token) ||
+        !registry->enabled_extensions().GetByID(context_id.extension_id)) {
+      continue;
+    }
+    MaybeStartPendingWorkerForDeferral(context_id);
+  }
+  deferred_worker_start_times_.clear();
 }
 
 void ServiceWorkerTaskQueue::RetryRegisterServiceWorker(
@@ -923,6 +1081,24 @@ bool ServiceWorkerTaskQueue::IsStartFailureRetryable(
     case blink::ServiceWorkerStatusCode::kErrorStorageDataCorrupted:
       return false;  // Do not retry.
   }
+}
+
+bool ServiceWorkerTaskQueue::HasPendingStartRetry(
+    const base::UnguessableToken& token) const {
+  const RetryState* retry_state =
+      base::FindPtrOrNull(worker_start_retries_, token);
+  return retry_state && retry_state->timer.IsRunning();
+}
+
+std::optional<base::TimeDelta>
+ServiceWorkerTaskQueue::GetPendingStartRetryDelayForTesting(
+    const base::UnguessableToken& token) const {
+  const RetryState* retry_state =
+      base::FindPtrOrNull(worker_start_retries_, token);
+  if (!retry_state || !retry_state->timer.IsRunning()) {
+    return std::nullopt;
+  }
+  return retry_state->timer.GetCurrentDelay();
 }
 
 bool ServiceWorkerTaskQueue::ScheduleRetry(
