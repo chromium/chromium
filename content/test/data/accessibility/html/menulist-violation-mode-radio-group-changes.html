@@ -1,0 +1,63 @@
+<!--
+@BLINK-ALLOW:radioGroupIds=*
+@BLINK-ALLOW:setSize*
+@BLINK-ALLOW:posInSet*
+@AURALINUX-ALLOW:setsize*
+@AURALINUX-ALLOW:posinset*
+@EXECUTE-AND-WAIT-FOR:violate()
+@EXECUTE-AND-WAIT-FOR:hideA2()
+@EXECUTE-AND-WAIT-FOR:recastB2()
+@EXECUTE-AND-WAIT-FOR:removeC2()
+-->
+<!DOCTYPE html>
+<!-- The menu starts out valid. After it violates its content model, hiding,
+     recasting or removing a radio updates the set size of the other radios
+     in its fieldset. -->
+<menulist id="menu">
+  <fieldset>
+    <menuitemradio>A1</menuitemradio>
+    <menuitemradio id="a2">A2</menuitemradio>
+    <menuitemradio>A3</menuitemradio>
+  </fieldset>
+  <fieldset>
+    <menuitemradio>B1</menuitemradio>
+    <menuitemradio id="b2">B2</menuitemradio>
+    <menuitemradio>B3</menuitemradio>
+  </fieldset>
+  <fieldset>
+    <menuitemradio>C1</menuitemradio>
+    <menuitemradio id="c2">C2</menuitemradio>
+    <menuitemradio>C3</menuitemradio>
+  </fieldset>
+</menulist>
+
+<script>
+  window.addEventListener('load', () => {
+    menu.showPopover();
+  });
+
+  function step(name) {
+    document.title = name;
+    return name;
+  }
+
+  function violate() {
+    menu.prepend(document.createElement('button'));
+    return step('violated');
+  }
+
+  function hideA2() {
+    a2.setAttribute('aria-hidden', 'true');
+    return step('hidden');
+  }
+
+  function recastB2() {
+    b2.setAttribute('role', 'checkbox');
+    return step('recast');
+  }
+
+  function removeC2() {
+    c2.remove();
+    return step('removed');
+  }
+</script>

@@ -1,65 +1,68 @@
 rootWebArea
 ++genericContainer ignored
 ++++genericContainer
-++++++list setSize=3
-++++++++listItem setSize=3 posInSet=1
+++++++group setSize=0
+++++++++button name='File'
 ++++++++++staticText name='File'
 ++++++++++++inlineTextBox name='File'
-++++++++listItem setSize=3 posInSet=2
+++++++++button name='Edit'
 ++++++++++staticText name='Edit'
 ++++++++++++inlineTextBox name='Edit'
-++++++++button name='Invalid' setSize=3 posInSet=3
+++++++++button name='Invalid'
 ++++++++++staticText name='Invalid'
 ++++++++++++inlineTextBox name='Invalid'
 ++++++popUpButton name='Show Menu'
 ++++++++staticText name='Show Menu'
 ++++++++++inlineTextBox name='Show Menu'
-++++++list name='Show Menu' setSize=6 ispopup=auto
-++++++++listItem setSize=6 posInSet=1
+++++++group name='Show Menu' setSize=1 ispopup=auto
+++++++++button name='Copy'
 ++++++++++staticText name='Copy'
 ++++++++++++inlineTextBox name='Copy'
-++++++++button name='Invalid' setSize=6 posInSet=2
+++++++++button name='Invalid'
 ++++++++++staticText name='Invalid'
 ++++++++++++inlineTextBox name='Invalid'
-++++++++listItem setSize=6 posInSet=3
+++++++++button name='Paste'
 ++++++++++staticText name='Paste'
 ++++++++++++inlineTextBox name='Paste'
 ++++++++group
-++++++++++checkBox name='HTML Checkbox' setSize=6 posInSet=4 checkedState=false
+++++++++++checkBox name='HTML Checkbox' checkedState=false
 ++++++++++++staticText name='HTML Checkbox'
 ++++++++++++++inlineTextBox name='HTML Checkbox'
 ++++++++group
-++++++++++radioButton name='HTML Radio' setSize=6 posInSet=5 checkedState=false
+++++++++++radioButton name='HTML Radio' setSize=2 posInSet=1 checkedState=false
 ++++++++++++staticText name='HTML Radio'
 ++++++++++++++inlineTextBox name='HTML Radio'
-++++++++menuItemRadio name='ARIA Radio' setSize=6 posInSet=6 checkedState=false
+++++++++++radioButton name='HTML Radio 2' setSize=2 posInSet=2 checkedState=false
+++++++++++++staticText name='HTML Radio 2'
+++++++++++++++inlineTextBox name='HTML Radio 2'
+++++++++menuItemRadio name='ARIA Radio' setSize=1 posInSet=1 checkedState=false
 ++++++++++staticText name='ARIA Radio'
 ++++++++++++inlineTextBox name='ARIA Radio'
-++++++list setSize=3
-++++++++listItem setSize=3 posInSet=1
+++++++group setSize=0
+++++++++popUpButton name='Open Submenu'
 ++++++++++staticText name='Open Submenu'
 ++++++++++++inlineTextBox name='Open Submenu'
-++++++++list name='Open Submenu' setSize=3 ispopup=manual
-++++++++++listItem setSize=3 posInSet=1
+++++++++group name='Open Submenu' ispopup=manual
+++++++++++button name='Sub 1'
 ++++++++++++staticText name='Sub 1'
 ++++++++++++++inlineTextBox name='Sub 1'
-++++++++++button name='Sub Invalid' setSize=3 posInSet=2
+++++++++++button name='Sub Invalid'
 ++++++++++++staticText name='Sub Invalid'
 ++++++++++++++inlineTextBox name='Sub Invalid'
-++++++++++listItem setSize=3 posInSet=3
+++++++++++button name='Sub 2'
 ++++++++++++staticText name='Sub 2'
 ++++++++++++++inlineTextBox name='Sub 2'
-++++++++button name='Invalid 2' setSize=3 posInSet=2
+++++++++button name='Invalid 2'
 ++++++++++staticText name='Invalid 2'
 ++++++++++++inlineTextBox name='Invalid 2'
-++++++++listItem setSize=3 posInSet=3
+++++++++button name='Top Level'
 ++++++++++staticText name='Top Level'
 ++++++++++++inlineTextBox name='Top Level'
-++++++list setSize=2
-++++++++listItem setSize=2 posInSet=1
+++++++group setSize=0
+++++++++button name='Item 1'
 ++++++++++staticText name='Item 1'
 ++++++++++++inlineTextBox name='Item 1'
-++++++++button name='Bare List Invalid' setSize=2 posInSet=2
+++++++++button name='Bare List Invalid'
 ++++++++++staticText name='Bare List Invalid'
 ++++++++++++inlineTextBox name='Bare List Invalid'
 ++++++++list setSize=5

@@ -898,6 +898,7 @@ void AXObjectCacheImpl::Dispose() {
   weak_factory_for_loc_updates_pipeline_.Invalidate();
 
   aria_radiogroups_with_changed_membership_.clear();
+  menu_radio_groups_with_changed_membership_.clear();
   dirty_radio_button_peers_.clear();
 
   lifecycle_.AdvanceTo(AXObjectCacheLifecycle::kDisposed);
@@ -3761,6 +3762,7 @@ bool AXObjectCacheImpl::CommitAXUpdates(Document& document, bool force) {
       CHECK(nodes_with_pending_children_changed_.empty());
       CHECK(queued_children_changed_ancestors_.empty());
       CHECK(aria_radiogroups_with_changed_membership_.empty());
+      CHECK(menu_radio_groups_with_changed_membership_.empty());
       CHECK(dirty_radio_button_peers_.empty());
 
       {
@@ -4223,6 +4225,12 @@ void AXObjectCacheImpl::AriaRadioGroupChildrenChanged(AXObject* obj) {
   if (radiogroup) {
     aria_radiogroups_with_changed_membership_.insert(radiogroup->AXObjectID());
   }
+  if (Element* menu_radio_group =
+          AXNodeObject::MenuRadioGroupForChildrenChanged(*obj)) {
+    if (AXObject* ax_group = Get(menu_radio_group)) {
+      menu_radio_groups_with_changed_membership_.insert(ax_group->AXObjectID());
+    }
+  }
 }
 
 void AXObjectCacheImpl::MarkAriaRadioGroupMembersDirty() {
@@ -4230,6 +4238,7 @@ void AXObjectCacheImpl::MarkAriaRadioGroupMembersDirty() {
   // Collecting the radios can update children, which can record more
   // radiogroups, so process until none remain.
   while (!aria_radiogroups_with_changed_membership_.empty() ||
+         !menu_radio_groups_with_changed_membership_.empty() ||
          !dirty_radio_button_peers_.empty()) {
     while (!dirty_radio_button_peers_.empty()) {
       HashSet<AXID> peer_ids;
@@ -4251,6 +4260,18 @@ void AXObjectCacheImpl::MarkAriaRadioGroupMembersDirty() {
       }
       for (AXObject* radio :
            AXNodeObject::CollectAriaRadioButtonsInGroup(radiogroup)) {
+        MarkAXObjectDirtyWithCleanLayout(radio);
+      }
+    }
+    HashSet<AXID> menu_radio_group_ids;
+    menu_radio_group_ids.swap(menu_radio_groups_with_changed_membership_);
+    for (AXID group_id : menu_radio_group_ids) {
+      AXObject* ax_group = ObjectFromAXID(group_id);
+      if (!ax_group || ax_group->IsDetached() || !ax_group->GetElement()) {
+        continue;
+      }
+      for (AXObject* radio : AXNodeObject::CollectMenuRadioButtonsInGroup(
+               *this, *ax_group->GetElement())) {
         MarkAXObjectDirtyWithCleanLayout(radio);
       }
     }

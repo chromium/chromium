@@ -1,0 +1,24 @@
+<!--
+@BLINK-ALLOW:radioGroupIds=*
+@BLINK-ALLOW:setSize*
+@BLINK-ALLOW:posInSet*
+@AURALINUX-ALLOW:setsize*
+@AURALINUX-ALLOW:posinset*
+-->
+<!DOCTYPE html>
+<!-- The menu does not violate its content model, so each
+     <menuitemradio role=radio> is grouped by its ARIA radiogroup, not by
+     the <menulist>. -->
+<menulist id="menu">
+  <menuitemradio role="radio">Outside</menuitemradio>
+  <div role="radiogroup">
+    <menuitemradio role="radio">Inside A</menuitemradio>
+    <menuitemradio role="radio">Inside B</menuitemradio>
+  </div>
+</menulist>
+
+<script>
+  window.addEventListener('load', () => {
+    menu.showPopover();
+  });
+</script>

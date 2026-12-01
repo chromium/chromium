@@ -4,11 +4,11 @@ rootWebArea
 ++++++popUpButton name='Show Menu'
 ++++++++staticText name='Show Menu'
 ++++++++++inlineTextBox name='Show Menu'
-++++++list name='Show Menu' setSize=2 ispopup=auto
-++++++++button name='Invalid' setSize=2 posInSet=1
+++++++group name='Show Menu' setSize=0 ispopup=auto
+++++++++button name='Invalid'
 ++++++++++staticText name='Invalid'
 ++++++++++++inlineTextBox name='Invalid'
 ++++++++group
-++++++++++listItem setSize=2 posInSet=2
+++++++++++button name='Plain'
 ++++++++++++staticText name='Plain'
 ++++++++++++++inlineTextBox name='Plain'

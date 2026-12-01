@@ -847,9 +847,19 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   HeapVector<Member<AXObject>> GetOrComputeAriaRadioButtonGroupMembers(
       AXObject* radiogroup);
 
+  // Whether a <menuitemradio> has been exposed as a radio button because its
+  // menu violates its content model. See `has_menu_radio_in_violation_mode_`.
+  void SetHasMenuRadioInViolationMode() {
+    has_menu_radio_in_violation_mode_ = true;
+  }
+  bool HasMenuRadioInViolationMode() const {
+    return has_menu_radio_in_violation_mode_;
+  }
+
   // Called when the children of `obj` changed. If `obj` is within an ARIA
   // radiogroup, records the radiogroup so that all of its radios are marked
   // dirty (their radioGroupIds may have changed) before the tree is finalized.
+  // Does the same for the radio group of <menuitemradio>s exposed as radios.
   void AriaRadioGroupChildrenChanged(AXObject* obj);
 
   bool HasCachedDataForNodesOnLine() const {
@@ -1379,6 +1389,21 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // serialization. Populated by AriaRadioGroupChildrenChanged() and processed
   // by MarkAriaRadioGroupMembersDirty() before the tree is finalized.
   HashSet<AXID> aria_radiogroups_with_changed_membership_;
+
+  // Radio group elements of <menuitemradio>s (<fieldset>, <menulist>, or
+  // <menubar>) in a menu that violates its content model, whose membership may
+  // have changed since the last serialization. Populated by
+  // AriaRadioGroupChildrenChanged() and processed by
+  // MarkAriaRadioGroupMembersDirty() before the tree is finalized.
+  HashSet<AXID> menu_radio_groups_with_changed_membership_;
+
+  // Set when a <menuitemradio>'s role is computed as a radio button because
+  // its menu violates its content model, and never cleared. When false,
+  // AXNodeObject::MenuRadioGroupForChildrenChanged() skips its DOM walk, so
+  // pages without such radios don't pay for it. It is set from role
+  // computation rather than when the menu enters violation mode, so that it is
+  // also set when the cache is created after the menu is already violated.
+  bool has_menu_radio_in_violation_mode_ = false;
 
   // HTML radio button peers whose group had a member removed during immediate
   // tree updates. Deferred to `MarkAriaRadioGroupMembersDirty()` so peer

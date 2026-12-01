@@ -1,0 +1,7 @@
+[document web]
+++[section]
+++++[menu] setsize:0
+++++++[radio button] name='Outside' checkable checkable:true posinset:1 setsize:1
+++++++[panel] setsize:2
+++++++++[radio button] name='Inside A' checkable checkable:true posinset:1 setsize:2
+++++++++[radio button] name='Inside B' checkable checkable:true posinset:2 setsize:2

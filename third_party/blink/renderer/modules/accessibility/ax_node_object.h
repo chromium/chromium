@@ -194,6 +194,20 @@ class MODULES_EXPORT AXNodeObject : public AXObject {
   // into nested radiogroups.
   static HeapVector<Member<AXObject>> CollectAriaRadioButtonsInGroup(
       AXObject* radiogroup);
+  // Collects the radio buttons of the <menuitemradio>s whose radio group
+  // ancestor is `group`. A <menuitemradio> is exposed as a radio button when
+  // its menu violates its content model.
+  static HeapVector<Member<AXObject>> CollectMenuRadioButtonsInGroup(
+      AXObjectCacheImpl& cache,
+      Element& group);
+  // When the children of `obj` change, returns the radio group element that a
+  // <menuitemradio> child of `obj` would belong to, if that radio group is in
+  // a menu that violates its content model. Otherwise returns nullptr.
+  static Element* MenuRadioGroupForChildrenChanged(const AXObject& obj);
+  // Returns true if `group`, the radio group element of a <menuitemradio>, is
+  // in a menu that violates its content model. Only then is a <menuitemradio>
+  // grouped by its radio group element rather than by an ARIA radiogroup.
+  static bool IsMenuRadioGroupInViolationMode(const Element& group);
 
   ax::mojom::blink::WritingDirection GetTextDirection() const final;
   ax::mojom::blink::TextPosition GetTextPosition() const final;

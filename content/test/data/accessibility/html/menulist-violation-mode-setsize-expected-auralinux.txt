@@ -1,39 +1,31 @@
 [document web]
 ++[section]
-++++[list] setsize:3
-++++++[list item] posinset:1 setsize:3
-++++++++[static] name='File'
-++++++[list item] posinset:2 setsize:3
-++++++++[static] name='Edit'
-++++++[push button] name='Invalid' posinset:3 setsize:3
-++++[push button] name='Show Menu' label-for=[list]
-++++[list] name='Show Menu' labelled-by=[push button] setsize:6
-++++++[list item] posinset:1 setsize:6
-++++++++[static] name='Copy'
-++++++[push button] name='Invalid' posinset:2 setsize:6
-++++++[list item] posinset:3 setsize:6
-++++++++[static] name='Paste'
+++++[panel] setsize:0
+++++++[push button] name='File'
+++++++[push button] name='Edit'
+++++++[push button] name='Invalid'
+++++[push button] name='Show Menu' label-for=[panel]
+++++[panel] name='Show Menu' labelled-by=[push button] setsize:1
+++++++[push button] name='Copy'
+++++++[push button] name='Invalid'
+++++++[push button] name='Paste'
 ++++++[panel]
-++++++++[check box] name='HTML Checkbox' checkable checkable:true posinset:4 setsize:6
+++++++++[check box] name='HTML Checkbox' checkable checkable:true
 ++++++[panel]
-++++++++[radio button] name='HTML Radio' checkable checkable:true posinset:5 setsize:6
-++++++[radio menu item] name='ARIA Radio' checkable checkable:true posinset:6 setsize:6
-++++[list] setsize:3
-++++++[list item] label-for=[list] posinset:1 setsize:3
-++++++++[static] name='Open Submenu'
-++++++[list] name='Open Submenu' labelled-by=[list item] setsize:3
-++++++++[list item] posinset:1 setsize:3
-++++++++++[static] name='Sub 1'
-++++++++[push button] name='Sub Invalid' posinset:2 setsize:3
-++++++++[list item] posinset:3 setsize:3
-++++++++++[static] name='Sub 2'
-++++++[push button] name='Invalid 2' posinset:2 setsize:3
-++++++[list item] posinset:3 setsize:3
-++++++++[static] name='Top Level'
-++++[list] setsize:2
-++++++[list item] posinset:1 setsize:2
-++++++++[static] name='Item 1'
-++++++[push button] name='Bare List Invalid' posinset:2 setsize:2
+++++++++[radio button] name='HTML Radio' checkable checkable:true posinset:1 setsize:2
+++++++++[radio button] name='HTML Radio 2' checkable checkable:true posinset:2 setsize:2
+++++++[radio menu item] name='ARIA Radio' checkable checkable:true posinset:1 setsize:1
+++++[panel] setsize:0
+++++++[push button] name='Open Submenu' label-for=[panel]
+++++++[panel] name='Open Submenu' labelled-by=[push button]
+++++++++[push button] name='Sub 1'
+++++++++[push button] name='Sub Invalid'
+++++++++[push button] name='Sub 2'
+++++++[push button] name='Invalid 2'
+++++++[push button] name='Top Level'
+++++[panel] setsize:0
+++++++[push button] name='Item 1'
+++++++[push button] name='Bare List Invalid'
 ++++++[list] setsize:5
 ++++++++[list item] posinset:1 setsize:5
 ++++++++++[static] name='1. '

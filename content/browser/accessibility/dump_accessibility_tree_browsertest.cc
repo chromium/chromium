@@ -1650,6 +1650,21 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunHtmlTest(FILE_PATH_LITERAL("menulist-aria-label-overrides-implicit.html"));
 }
 
+// In a menu that does not violate its content model, a <menuitemradio
+// role=radio> is grouped by its ARIA radiogroup, not by its <menulist>.
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
+                       AccessibilityMenuListValidAriaRadioGroup) {
+  RunHtmlTest(FILE_PATH_LITERAL("menulist-valid-aria-radio-group.html"));
+}
+
+// After a menu starts violating its content model, hiding, recasting or
+// removing a radio updates the other radios in its radio group.
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
+                       AccessibilityMenuListViolationModeRadioGroupChanges) {
+  RunHtmlTest(
+      FILE_PATH_LITERAL("menulist-violation-mode-radio-group-changes.html"));
+}
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityMenuListViolationModeSetsize) {
   RunHtmlTest(FILE_PATH_LITERAL("menulist-violation-mode-setsize.html"));

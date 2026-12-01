@@ -1,0 +1,14 @@
+rootWebArea
+++genericContainer ignored
+++++genericContainer
+++++++menu setSize=0 ispopup=auto
+++++++++radioButton name='Outside' setSize=1 posInSet=1 checkedState=false
+++++++++++staticText name='Outside'
+++++++++++++inlineTextBox name='Outside'
+++++++++radioGroup setSize=2
+++++++++++radioButton name='Inside A' setSize=2 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='Inside A'
+++++++++++++++inlineTextBox name='Inside A'
+++++++++++radioButton name='Inside B' setSize=2 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='Inside B'
+++++++++++++++inlineTextBox name='Inside B'

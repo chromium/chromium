@@ -1,0 +1,172 @@
+rootWebArea
+++genericContainer ignored
+++++genericContainer
+++++++menu setSize=9 ispopup=auto
+++++++++group
+++++++++++menuItemRadio name='A1' setSize=9 posInSet=1 checkedState=false
+++++++++++++staticText name='A1'
+++++++++++++++inlineTextBox name='A1'
+++++++++++menuItemRadio name='A2' setSize=9 posInSet=2 checkedState=false
+++++++++++++staticText name='A2'
+++++++++++++++inlineTextBox name='A2'
+++++++++++menuItemRadio name='A3' setSize=9 posInSet=3 checkedState=false
+++++++++++++staticText name='A3'
+++++++++++++++inlineTextBox name='A3'
+++++++++group
+++++++++++menuItemRadio name='B1' setSize=9 posInSet=4 checkedState=false
+++++++++++++staticText name='B1'
+++++++++++++++inlineTextBox name='B1'
+++++++++++menuItemRadio name='B2' setSize=9 posInSet=5 checkedState=false
+++++++++++++staticText name='B2'
+++++++++++++++inlineTextBox name='B2'
+++++++++++menuItemRadio name='B3' setSize=9 posInSet=6 checkedState=false
+++++++++++++staticText name='B3'
+++++++++++++++inlineTextBox name='B3'
+++++++++group
+++++++++++menuItemRadio name='C1' setSize=9 posInSet=7 checkedState=false
+++++++++++++staticText name='C1'
+++++++++++++++inlineTextBox name='C1'
+++++++++++menuItemRadio name='C2' setSize=9 posInSet=8 checkedState=false
+++++++++++++staticText name='C2'
+++++++++++++++inlineTextBox name='C2'
+++++++++++menuItemRadio name='C3' setSize=9 posInSet=9 checkedState=false
+++++++++++++staticText name='C3'
+++++++++++++++inlineTextBox name='C3'
+=== Start Continuation ===
+rootWebArea name='violated'
+++genericContainer ignored
+++++genericContainer
+++++++group setSize=0 ispopup=auto
+++++++++button
+++++++++group
+++++++++++radioButton name='A1' setSize=3 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='A1'
+++++++++++++++inlineTextBox name='A1'
+++++++++++radioButton name='A2' setSize=3 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='A2'
+++++++++++++++inlineTextBox name='A2'
+++++++++++radioButton name='A3' setSize=3 posInSet=3 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='A3'
+++++++++++++++inlineTextBox name='A3'
+++++++++group
+++++++++++radioButton name='B1' setSize=3 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='B1'
+++++++++++++++inlineTextBox name='B1'
+++++++++++radioButton name='B2' setSize=3 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='B2'
+++++++++++++++inlineTextBox name='B2'
+++++++++++radioButton name='B3' setSize=3 posInSet=3 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='B3'
+++++++++++++++inlineTextBox name='B3'
+++++++++group
+++++++++++radioButton name='C1' setSize=3 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='C1'
+++++++++++++++inlineTextBox name='C1'
+++++++++++radioButton name='C2' setSize=3 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='C2'
+++++++++++++++inlineTextBox name='C2'
+++++++++++radioButton name='C3' setSize=3 posInSet=3 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='C3'
+++++++++++++++inlineTextBox name='C3'
+=== Start Continuation ===
+rootWebArea name='hidden'
+++genericContainer ignored
+++++genericContainer
+++++++group setSize=0 ispopup=auto
+++++++++button
+++++++++group
+++++++++++radioButton name='A1' setSize=2 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='A1'
+++++++++++++++inlineTextBox name='A1'
+++++++++++radioButton ignored invisible checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText ignored invisible
+++++++++++radioButton name='A3' setSize=2 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='A3'
+++++++++++++++inlineTextBox name='A3'
+++++++++group
+++++++++++radioButton name='B1' setSize=3 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='B1'
+++++++++++++++inlineTextBox name='B1'
+++++++++++radioButton name='B2' setSize=3 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='B2'
+++++++++++++++inlineTextBox name='B2'
+++++++++++radioButton name='B3' setSize=3 posInSet=3 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='B3'
+++++++++++++++inlineTextBox name='B3'
+++++++++group
+++++++++++radioButton name='C1' setSize=3 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='C1'
+++++++++++++++inlineTextBox name='C1'
+++++++++++radioButton name='C2' setSize=3 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='C2'
+++++++++++++++inlineTextBox name='C2'
+++++++++++radioButton name='C3' setSize=3 posInSet=3 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='C3'
+++++++++++++++inlineTextBox name='C3'
+=== Start Continuation ===
+rootWebArea name='recast'
+++genericContainer ignored
+++++genericContainer
+++++++group setSize=0 ispopup=auto
+++++++++button
+++++++++group
+++++++++++radioButton name='A1' setSize=2 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='A1'
+++++++++++++++inlineTextBox name='A1'
+++++++++++radioButton ignored invisible checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText ignored invisible
+++++++++++radioButton name='A3' setSize=2 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='A3'
+++++++++++++++inlineTextBox name='A3'
+++++++++group
+++++++++++radioButton name='B1' setSize=2 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='B1'
+++++++++++++++inlineTextBox name='B1'
+++++++++++checkBox name='B2' checkedState=false
+++++++++++++staticText name='B2'
+++++++++++++++inlineTextBox name='B2'
+++++++++++radioButton name='B3' setSize=2 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='B3'
+++++++++++++++inlineTextBox name='B3'
+++++++++group
+++++++++++radioButton name='C1' setSize=3 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='C1'
+++++++++++++++inlineTextBox name='C1'
+++++++++++radioButton name='C2' setSize=3 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='C2'
+++++++++++++++inlineTextBox name='C2'
+++++++++++radioButton name='C3' setSize=3 posInSet=3 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
+++++++++++++staticText name='C3'
+++++++++++++++inlineTextBox name='C3'
+=== Start Continuation ===
+rootWebArea name='removed'
+++genericContainer ignored
+++++genericContainer
+++++++group setSize=0 ispopup=auto
+++++++++button
+++++++++group
+++++++++++radioButton name='A1' setSize=2 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='A1'
+++++++++++++++inlineTextBox name='A1'
+++++++++++radioButton ignored invisible checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText ignored invisible
+++++++++++radioButton name='A3' setSize=2 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='A3'
+++++++++++++++inlineTextBox name='A3'
+++++++++group
+++++++++++radioButton name='B1' setSize=2 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='B1'
+++++++++++++++inlineTextBox name='B1'
+++++++++++checkBox name='B2' checkedState=false
+++++++++++++staticText name='B2'
+++++++++++++++inlineTextBox name='B2'
+++++++++++radioButton name='B3' setSize=2 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='B3'
+++++++++++++++inlineTextBox name='B3'
+++++++++group
+++++++++++radioButton name='C1' setSize=2 posInSet=1 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='C1'
+++++++++++++++inlineTextBox name='C1'
+++++++++++radioButton name='C3' setSize=2 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton
+++++++++++++staticText name='C3'
+++++++++++++++inlineTextBox name='C3'

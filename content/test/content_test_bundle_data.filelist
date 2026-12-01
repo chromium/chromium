@@ -6056,6 +6056,12 @@ data/accessibility/html/menulist-multiple-invokers.html
 data/accessibility/html/menulist-popover-expected-auralinux.txt
 data/accessibility/html/menulist-popover-expected-blink.txt
 data/accessibility/html/menulist-popover.html
+data/accessibility/html/menulist-valid-aria-radio-group-expected-auralinux.txt
+data/accessibility/html/menulist-valid-aria-radio-group-expected-blink.txt
+data/accessibility/html/menulist-valid-aria-radio-group.html
+data/accessibility/html/menulist-violation-mode-radio-group-changes-expected-auralinux.txt
+data/accessibility/html/menulist-violation-mode-radio-group-changes-expected-blink.txt
+data/accessibility/html/menulist-violation-mode-radio-group-changes.html
 data/accessibility/html/menulist-violation-mode-setsize-expected-auralinux.txt
 data/accessibility/html/menulist-violation-mode-setsize-expected-blink.txt
 data/accessibility/html/menulist-violation-mode-setsize-no-direct-menuitem-expected-auralinux.txt
