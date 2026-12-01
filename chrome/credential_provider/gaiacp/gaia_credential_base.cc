@@ -2478,9 +2478,8 @@ HRESULT CGaiaCredentialBase::OnUserAuthenticated(BSTR authentication_info,
 
   // Convert the string to a base::Dictionary and add the calculated username
   // to it to be passed to the PerformPostSigninActions process.
-  std::string json_string;
-  base::WideToUTF8(authentication_info, ::SysStringLen(authentication_info),
-                   &json_string);
+  std::string json_string = base::WideToUTF8(std::wstring_view(
+      authentication_info, ::SysStringLen(authentication_info)));
 
   std::optional<base::DictValue> properties =
       base::JSONReader::ReadDict(json_string, base::JSON_ALLOW_TRAILING_COMMAS);

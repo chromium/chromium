@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/files/file_path.h"
@@ -74,7 +75,8 @@ base::expected<std::wstring, HRESULT> WebView2ProgressWnd::LoadProgressPage() {
     return base::unexpected(HRESULT_FROM_WIN32(ERROR_RESOURCE_DATA_NOT_FOUND));
   }
   std::wstring page;
-  if (!base::UTF8ToWide(static_cast<const char*>(data), size, &page)) {
+  if (!base::UTF8ToWide(std::string_view(static_cast<const char*>(data), size),
+                        &page)) {
     LOG(ERROR) << "Invalid UTF-8 in WebView2 progress page";
     return base::unexpected(HRESULT_FROM_WIN32(ERROR_NO_UNICODE_TRANSLATION));
   }

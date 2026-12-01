@@ -47,7 +47,7 @@ std::optional<base::win::RegKey> ClientStateAppKeyCreate(
     const std::string& app_id,
     REGSAM regsam) {
   std::wstring subkey;
-  if (!base::UTF8ToWide(app_id.c_str(), app_id.size(), &subkey)) {
+  if (!base::UTF8ToWide(app_id, &subkey)) {
     return std::nullopt;
   }
   base::win::RegKey key(UpdaterScopeToHKeyRoot(updater_scope), CLIENT_STATE_KEY,
@@ -168,14 +168,14 @@ std::optional<InstallerOutcome> GetLastInstallerOutcome(
     if (key->ReadValue(kRegValueLastInstallerResultUIString, &val) ==
         ERROR_SUCCESS) {
       std::string installer_text;
-      if (base::WideToUTF8(val.c_str(), val.size(), &installer_text)) {
+      if (base::WideToUTF8(val, &installer_text)) {
         installer_outcome.installer_text = installer_text;
       }
     }
     if (key->ReadValue(kRegValueLastInstallerSuccessLaunchCmdLine, &val) ==
         ERROR_SUCCESS) {
       std::string installer_cmd_line;
-      if (base::WideToUTF8(val.c_str(), val.size(), &installer_cmd_line)) {
+      if (base::WideToUTF8(val, &installer_cmd_line)) {
         installer_outcome.installer_cmd_line = installer_cmd_line;
       }
     }
@@ -191,7 +191,7 @@ std::optional<base::win::RegKey> ClientStateAppKeyOpen(
     const std::string& app_id,
     REGSAM regsam) {
   std::wstring subkey;
-  if (!base::UTF8ToWide(app_id.c_str(), app_id.size(), &subkey)) {
+  if (!base::UTF8ToWide(app_id, &subkey)) {
     return std::nullopt;
   }
   base::win::RegKey key(UpdaterScopeToHKeyRoot(updater_scope), CLIENT_STATE_KEY,
@@ -206,7 +206,7 @@ std::optional<base::win::RegKey> ClientStateAppKeyOpen(
 bool ClientStateAppKeyDelete(UpdaterScope updater_scope,
                              const std::string& app_id) {
   std::wstring subkey;
-  if (!base::UTF8ToWide(app_id.c_str(), app_id.size(), &subkey)) {
+  if (!base::UTF8ToWide(app_id, &subkey)) {
     return false;
   }
   return base::win::RegKey(UpdaterScopeToHKeyRoot(updater_scope),
@@ -305,7 +305,7 @@ std::optional<InstallerOutcome> GetInstallerOutcome(UpdaterScope updater_scope,
     if (key->ReadValue(kRegValueInstallerResultUIString, &val) ==
         ERROR_SUCCESS) {
       std::string installer_text;
-      if (base::WideToUTF8(val.c_str(), val.size(), &installer_text)) {
+      if (base::WideToUTF8(val, &installer_text)) {
         installer_outcome.installer_text = installer_text;
         VLOG_IF(1, !installer_outcome.installer_result)
             << "No `InstallerResult` found in the registry. "
@@ -316,7 +316,7 @@ std::optional<InstallerOutcome> GetInstallerOutcome(UpdaterScope updater_scope,
     if (key->ReadValue(kRegValueInstallerSuccessLaunchCmdLine, &val) ==
         ERROR_SUCCESS) {
       std::string installer_cmd_line;
-      if (base::WideToUTF8(val.c_str(), val.size(), &installer_cmd_line)) {
+      if (base::WideToUTF8(val, &installer_cmd_line)) {
         installer_outcome.installer_cmd_line = installer_cmd_line;
         VLOG_IF(1, !installer_outcome.installer_result)
             << "No `InstallerResult` found in the registry. "

@@ -107,7 +107,7 @@ std::optional<std::string> DecodeDOMStorageValue(
       std::u16string u16_str(payload.size() / sizeof(char16_t), u'\0');
       base::as_writable_byte_span(u16_str).copy_from(payload);
       std::string utf8_str;
-      if (!base::UTF16ToUTF8(u16_str.data(), u16_str.size(), &utf8_str)) {
+      if (!base::UTF16ToUTF8(u16_str, &utf8_str)) {
         return std::nullopt;
       }
       return utf8_str;

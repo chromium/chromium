@@ -531,7 +531,7 @@ void BaseSearchProviderTest::QueryForInputAndWaitForFetcherResponses(
   QueryForInput(text, false, in_keyword_mode);
 
   std::string text8;
-  ASSERT_TRUE(base::UTF16ToUTF8(text.data(), text.size(), &text8));
+  ASSERT_TRUE(base::UTF16ToUTF8(text, &text8));
 
   if (!default_fetcher_response.empty()) {
     test_url_loader_factory_.AddResponse(
@@ -600,7 +600,7 @@ bool BaseSearchProviderTest::FindMatchWithDestination(
 void BaseSearchProviderTest::FinishDefaultSuggestQuery(
     const std::u16string& query_text) {
   std::string text8;
-  ASSERT_TRUE(base::UTF16ToUTF8(query_text.data(), query_text.size(), &text8));
+  ASSERT_TRUE(base::UTF16ToUTF8(query_text, &text8));
   std::string url =
       base::StrCat({"https://defaultturl2/", base::EscapePath(text8)});
 

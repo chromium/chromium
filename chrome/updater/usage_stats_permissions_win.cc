@@ -43,7 +43,7 @@ std::vector<std::string> GetInstalledAppIds(
     for (base::win::RegistryKeyIterator it(hive, path.c_str(), KEY_WOW64_32KEY);
          it.Valid(); ++it) {
       std::string app_id;
-      if (!base::WideToUTF8(it.Name(), wcslen(it.Name()), &app_id)) {
+      if (!base::WideToUTF8(it.Name(), &app_id)) {
         VLOG(1) << "AppId " << it.Name() << " from registry is not UTF-8";
         continue;
       }

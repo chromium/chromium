@@ -34,7 +34,7 @@ namespace {
 bool SyncToBookmark(const ReadingListEntry& entry, BookmarkNode* bookmark) {
   CHECK(bookmark, base::NotFatalUntil::M162);
   std::u16string title;
-  if (!base::UTF8ToUTF16(entry.Title().c_str(), entry.Title().size(), &title)) {
+  if (!base::UTF8ToUTF16(entry.Title(), &title)) {
     LOG(ERROR) << "Failed to convert the following title to string16:"
                << entry.Title();
     return false;
@@ -243,7 +243,7 @@ void ReadingListManagerImpl::SetTitle(const GURL& url,
     return;
 
   std::string str_title;
-  if (!base::UTF16ToUTF8(title.c_str(), title.size(), &str_title)) {
+  if (!base::UTF16ToUTF8(title, &str_title)) {
     LOG(ERROR) << "Failed to convert the following title to string16:" << title;
     return;
   }

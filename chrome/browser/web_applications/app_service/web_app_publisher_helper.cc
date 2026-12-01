@@ -2081,8 +2081,7 @@ void WebAppPublisherHelper::LaunchAppWithFilesCheckingUserPermission(
 #if BUILDFLAG(IS_WIN)
         std::string converted_extension_utf8;
         std::wstring file_extension = file.Extension();
-        if (base::WideToUTF8(file_extension.c_str(), file_extension.size(),
-                             &converted_extension_utf8)) {
+        if (base::WideToUTF8(file_extension, &converted_extension_utf8)) {
           file_extension_string = converted_extension_utf8;
         } else {
           file_extension_string = std::nullopt;

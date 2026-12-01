@@ -129,8 +129,9 @@ std::string BrowserDMTokenStorageWin::InitClientId() {
     return std::string();
 
   std::string client_id;
-  if (!base::WideToUTF8(value.c_str(), value.length(), &client_id))
+  if (!base::WideToUTF8(value, &client_id)) {
     return std::string();
+  }
   return client_id;
 }
 

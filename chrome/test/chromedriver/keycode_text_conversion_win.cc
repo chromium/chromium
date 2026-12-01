@@ -12,6 +12,8 @@
 #include <versionhelpers.h>
 
 #include <memory>
+#include <string_view>
+#include <tuple>
 
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/test/chromedriver/chrome/ui_events.h"
@@ -38,7 +40,8 @@ bool ConvertKeyCodeToText(
        absl::ascii_iscntrl(static_cast<unsigned char>(chars[0])))) {
     *text = std::string();
   } else {
-    base::WideToUTF8(chars, code, text);
+    std::ignore = base::WideToUTF8(
+        std::wstring_view(chars, static_cast<size_t>(code)), text);
   }
   return true;
 }

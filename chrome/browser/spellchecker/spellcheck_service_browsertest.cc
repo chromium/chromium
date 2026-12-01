@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "base/command_line.h"
@@ -305,7 +306,7 @@ class SpellcheckServiceHostBrowserTest : public SpellcheckServiceBrowserTest {
     RequestSpellCheckHost(&interface);
 
     const bool misspelt = true;
-    base::UTF8ToUTF16("hallo", 5, &word_);
+    std::ignore = base::UTF8ToUTF16("hallo", &word_);
     interface->NotifyChecked(word_, misspelt);
     base::RunLoop().RunUntilIdle();
   }
@@ -314,7 +315,7 @@ class SpellcheckServiceHostBrowserTest : public SpellcheckServiceBrowserTest {
     mojo::Remote<spellcheck::mojom::SpellCheckHost> interface;
     RequestSpellCheckHost(&interface);
 
-    base::UTF8ToUTF16("hello", 5, &word_);
+    std::ignore = base::UTF8ToUTF16("hello", &word_);
     interface->CallSpellingService(
         word_,
         base::BindOnce(&SpellcheckServiceHostBrowserTest::SpellingServiceDone,

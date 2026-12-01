@@ -257,7 +257,7 @@ LocalizedError::PageState NetErrorHelper::UpdateErrorPage(
   std::string js = "if (window.updateForDnsProbe) "
                    "updateForDnsProbe(" + json + ");";
   std::u16string js16;
-  if (base::UTF8ToUTF16(js.c_str(), js.length(), &js16)) {
+  if (base::UTF8ToUTF16(js, &js16)) {
     render_frame()->ExecuteJavaScript(js16);
   } else {
     NOTREACHED();
@@ -271,7 +271,7 @@ void NetErrorHelper::InitializeErrorPageEasterEggHighScore(int high_score) {
       "initializeEasterEggHighScore(%i);",
       high_score);
   std::u16string js16;
-  if (!base::UTF8ToUTF16(js.c_str(), js.length(), &js16)) {
+  if (!base::UTF8ToUTF16(js, &js16)) {
     NOTREACHED();
   }
 

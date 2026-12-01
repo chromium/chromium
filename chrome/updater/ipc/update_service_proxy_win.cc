@@ -649,27 +649,23 @@ class UpdateServiceProxyImplImpl
     std::wstring existence_checker_path_w;
     std::wstring install_id_w;
     if (![&] {
-          if (!base::UTF8ToWide(request.app_id.c_str(), request.app_id.size(),
-                                &app_id_w)) {
+          if (!base::UTF8ToWide(request.app_id, &app_id_w)) {
             return false;
           }
-          if (!base::UTF8ToWide(request.brand_code.c_str(),
-                                request.brand_code.size(), &brand_code_w)) {
+          if (!base::UTF8ToWide(request.brand_code, &brand_code_w)) {
             return false;
           }
           brand_path_w = request.brand_path.value();
-          if (!base::UTF8ToWide(request.ap.c_str(), request.ap.size(), &ap_w)) {
+          if (!base::UTF8ToWide(request.ap, &ap_w)) {
             return false;
           }
           std::string version_str = request.version;
-          if (!base::UTF8ToWide(version_str.c_str(), version_str.size(),
-                                &version_w)) {
+          if (!base::UTF8ToWide(version_str, &version_w)) {
             return false;
           }
           existence_checker_path_w = request.existence_checker_path.value();
           if (request.install_id) {
-            if (!base::UTF8ToWide(request.install_id->c_str(),
-                                  request.install_id->size(), &install_id_w)) {
+            if (!base::UTF8ToWide(*request.install_id, &install_id_w)) {
               return false;
             }
           }
@@ -755,13 +751,13 @@ class UpdateServiceProxyImplImpl
       return;
     }
     std::wstring app_id_w;
-    if (!base::UTF8ToWide(app_id.c_str(), app_id.size(), &app_id_w)) {
+    if (!base::UTF8ToWide(app_id, &app_id_w)) {
       std::move(callback).Run(UpdateService::Result::kServiceFailed);
       return;
     }
 
     std::wstring language_w;
-    if (!base::UTF8ToWide(language.c_str(), language.size(), &language_w)) {
+    if (!base::UTF8ToWide(language, &language_w)) {
       std::move(callback).Run(UpdateService::Result::kServiceFailed);
       return;
     }
@@ -814,16 +810,13 @@ class UpdateServiceProxyImplImpl
     std::wstring install_data_index_w;
     std::wstring language_w;
     if (![&] {
-          if (!base::UTF8ToWide(app_id.c_str(), app_id.size(), &app_id_w)) {
+          if (!base::UTF8ToWide(app_id, &app_id_w)) {
             return false;
           }
-          if (!base::UTF8ToWide(install_data_index.c_str(),
-                                install_data_index.size(),
-                                &install_data_index_w)) {
+          if (!base::UTF8ToWide(install_data_index, &install_data_index_w)) {
             return false;
           }
-          if (!base::UTF8ToWide(language.c_str(), language.size(),
-                                &language_w)) {
+          if (!base::UTF8ToWide(language, &language_w)) {
             return false;
           }
 
@@ -907,42 +900,33 @@ class UpdateServiceProxyImplImpl
     std::wstring install_id_w;
     std::wstring language_w;
     if (![&] {
-          if (!base::UTF8ToWide(request.app_id.c_str(), request.app_id.size(),
-                                &app_id_w)) {
+          if (!base::UTF8ToWide(request.app_id, &app_id_w)) {
             return false;
           }
-          if (!base::UTF8ToWide(request.brand_code.c_str(),
-                                request.brand_code.size(), &brand_code_w)) {
+          if (!base::UTF8ToWide(request.brand_code, &brand_code_w)) {
             return false;
           }
           brand_path_w = request.brand_path.value();
-          if (!base::UTF8ToWide(request.ap.c_str(), request.ap.size(), &ap_w)) {
+          if (!base::UTF8ToWide(request.ap, &ap_w)) {
             return false;
           }
           std::string version_str = request.version;
-          if (!base::UTF8ToWide(version_str.c_str(), version_str.size(),
-                                &version_w)) {
+          if (!base::UTF8ToWide(version_str, &version_w)) {
             return false;
           }
           existence_checker_path_w = request.existence_checker_path.value();
-          if (!base::UTF8ToWide(client_install_data.c_str(),
-                                client_install_data.size(),
-                                &client_install_data_w)) {
+          if (!base::UTF8ToWide(client_install_data, &client_install_data_w)) {
             return false;
           }
-          if (!base::UTF8ToWide(install_data_index.c_str(),
-                                install_data_index.size(),
-                                &install_data_index_w)) {
+          if (!base::UTF8ToWide(install_data_index, &install_data_index_w)) {
             return false;
           }
           if (request.install_id) {
-            if (!base::UTF8ToWide(request.install_id->c_str(),
-                                  request.install_id->size(), &install_id_w)) {
+            if (!base::UTF8ToWide(*request.install_id, &install_id_w)) {
               return false;
             }
           }
-          if (!base::UTF8ToWide(language.c_str(), language.size(),
-                                &language_w)) {
+          if (!base::UTF8ToWide(language, &language_w)) {
             return false;
           }
           return true;
@@ -1013,23 +997,19 @@ class UpdateServiceProxyImplImpl
     std::wstring install_settings_w;
     std::wstring language_w;
     if (![&] {
-          if (!base::UTF8ToWide(app_id.c_str(), app_id.size(), &app_id_w)) {
+          if (!base::UTF8ToWide(app_id, &app_id_w)) {
             return false;
           }
-          if (!base::UTF8ToWide(install_args.c_str(), install_args.size(),
-                                &install_args_w)) {
+          if (!base::UTF8ToWide(install_args, &install_args_w)) {
             return false;
           }
-          if (!base::UTF8ToWide(install_data.c_str(), install_data.size(),
-                                &install_data_w)) {
+          if (!base::UTF8ToWide(install_data, &install_data_w)) {
             return false;
           }
-          if (!base::UTF8ToWide(install_settings.c_str(),
-                                install_settings.size(), &install_settings_w)) {
+          if (!base::UTF8ToWide(install_settings, &install_settings_w)) {
             return false;
           }
-          if (!base::UTF8ToWide(language.c_str(), language.size(),
-                                &language_w)) {
+          if (!base::UTF8ToWide(language, &language_w)) {
             return false;
           }
           return true;
