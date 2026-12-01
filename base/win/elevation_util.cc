@@ -32,16 +32,7 @@
 
 namespace base::win {
 
-ProcessId GetExplorerPid() {
-  const HWND hwnd = ::GetShellWindow();
-  ProcessId pid = 0;
-  return hwnd && ::GetWindowThreadProcessId(hwnd, &pid) ? pid : kNullProcessId;
-}
-
-bool IsProcessRunningAtMediumOrLower(ProcessId process_id) {
-  IntegrityLevel level = GetProcessIntegrityLevel(process_id);
-  return level != INTEGRITY_UNKNOWN && level <= MEDIUM_INTEGRITY;
-}
+namespace {
 
 bool IsProcessRunningSplitToken(ProcessId process_id) {
   auto process =
@@ -62,6 +53,19 @@ expected<Process, DWORD> LaunchProcessDirectly(
     return ok(std::move(process));
   }
   return unexpected(::GetLastError());
+}
+
+}  // namespace
+
+ProcessId GetExplorerPid() {
+  const HWND hwnd = ::GetShellWindow();
+  ProcessId pid = 0;
+  return hwnd && ::GetWindowThreadProcessId(hwnd, &pid) ? pid : kNullProcessId;
+}
+
+bool IsProcessRunningAtMediumOrLower(ProcessId process_id) {
+  IntegrityLevel level = GetProcessIntegrityLevel(process_id);
+  return level != INTEGRITY_UNKNOWN && level <= MEDIUM_INTEGRITY;
 }
 
 // Based on
