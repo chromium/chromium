@@ -5,6 +5,7 @@
 #ifndef CRYPTO_PROCESS_BOUND_STRING_H_
 #define CRYPTO_PROCESS_BOUND_STRING_H_
 
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -30,15 +31,28 @@ CRYPTO_EXPORT bool MaybeEncryptBuffer(base::span<uint8_t> buffer);
 // Maybe decrypt a buffer, in place. Returns true if the buffer was successfully
 // decrypted or false if unsupported by the platform or failed to decrypt.
 CRYPTO_EXPORT bool MaybeDecryptBuffer(base::span<uint8_t> buffer);
+
+struct NoOpDeallocateObserver {
+  void operator()(base::span<const uint8_t>) const noexcept {}
+};
+
 }  // namespace internal
 
 // SecureAllocator is used by the SecureString variants below to clear the
 // memory when the string moves out of scope.
-template <typename T>
-struct CRYPTO_EXPORT SecureAllocator {
+template <typename T,
+          typename DeallocateObserver = internal::NoOpDeallocateObserver>
+struct SecureAllocator {
   using value_type = T;
 
   SecureAllocator() noexcept = default;
+
+  template <typename U>
+  constexpr SecureAllocator(
+      const SecureAllocator<U, DeallocateObserver>&) noexcept {}
+
+  friend constexpr bool operator==(const SecureAllocator&,
+                                   const SecureAllocator&) noexcept = default;
 
   T* allocate(std::size_t n) { return std::allocator<T>().allocate(n); }
 
@@ -46,8 +60,10 @@ struct CRYPTO_EXPORT SecureAllocator {
     if (p) {
       // SAFETY: deallocate() has a fixed prototype from the std library, and
       // passes an unsafe buffer, so convert it to a base::span here.
-      SecureZeroBuffer(UNSAFE_BUFFERS(
-          base::span<uint8_t>(reinterpret_cast<uint8_t*>(p), n * sizeof(T))));
+      auto bytes = UNSAFE_BUFFERS(
+          base::span<uint8_t>(reinterpret_cast<uint8_t*>(p), n * sizeof(T)));
+      SecureZeroBuffer(bytes);
+      DeallocateObserver{}(bytes);
       std::allocator<T>().deallocate(p, n);
     }
   }

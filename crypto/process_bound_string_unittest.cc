@@ -5,9 +5,13 @@
 #include "crypto/process_bound_string.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "base/containers/span.h"
+#include "base/no_destructor.h"
 #include "base/test/scoped_feature_list.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -15,6 +19,22 @@
 namespace crypto {
 
 namespace {
+
+std::vector<uint8_t>& LastDeallocatedBytes() {
+  static base::NoDestructor<std::vector<uint8_t>> bytes;
+  return *bytes;
+}
+
+struct RecordDeallocatedBytes {
+  void operator()(base::span<const uint8_t> bytes) const noexcept {
+    LastDeallocatedBytes().assign(bytes.begin(), bytes.end());
+  }
+};
+
+using TrackedSecureString =
+    std::basic_string<char,
+                      std::char_traits<char>,
+                      SecureAllocator<char, RecordDeallocatedBytes>>;
 
 MATCHER_P(ContainsSubsequence, subsequence, "contains subsequence") {
   return std::search(arg.begin(), arg.end(), subsequence.begin(),
@@ -163,30 +183,28 @@ using ProcessBoundEncryptionTest = ::testing::Test;
 // never encrypted anyway.
 #if BUILDFLAG(IS_WIN)
 
-// Reading into freed memory upsets sanitizers.
-#if !defined(ADDRESS_SANITIZER) && !defined(THREAD_SANITIZER) && \
-    !defined(MEMORY_SANITIZER)
 TEST_F(ProcessBoundEncryptionTest, Encryption) {
-  [[maybe_unused]] const char* data;
+  auto& last_deallocated = LastDeallocatedBytes();
+  last_deallocated.clear();
+  last_deallocated.reserve(128);
+
   {
     crypto::ProcessBound<std::string> process_bound(std::string("hello"));
-    crypto::SecureString secure = process_bound.secure_value();
     constexpr std::array<uint8_t, 5> kPlainText = {'h', 'e', 'l', 'l', 'o'};
     EXPECT_TRUE(process_bound.is_encrypted());
     EXPECT_THAT(process_bound.maybe_encrypted_data_,
                 ::testing::Not(ContainsSubsequence(kPlainText)));
+
+    crypto::SecureString secure = process_bound.secure_value();
     EXPECT_STREQ(secure.c_str(), "hello");
-    data = secure.data();
-    ASSERT_NE(data, nullptr);
+
+    auto tracked_secure = process_bound.DecryptData<TrackedSecureString>();
+    EXPECT_STREQ(tracked_secure.c_str(), "hello");
   }
-// In debug builds, frees are poisoned after the SecureString allocator has
-// zeroed it, so this check can only take place for release builds.
-#if defined(NDEBUG)
-  EXPECT_EQ(data[0], '\x00');
-#endif  // defined(NDEBUG)
+
+  ASSERT_FALSE(last_deallocated.empty());
+  EXPECT_THAT(last_deallocated, ::testing::Each(0u));
 }
-#endif  // !defined(ADDRESS_SANITIZER) && !defined(THREAD_SANITIZER) &&
-        // !defined(MEMORY_SANITIZER)
 
 TEST_F(ProcessBoundEncryptionTest, EmptyString) {
   crypto::ProcessBound<std::string> process_bound("");
@@ -215,6 +233,20 @@ TEST_F(ProcessBoundEncryptionTest, Unencrypted) {
   EXPECT_THAT(process_bound.maybe_encrypted_data_,
               ::testing::ElementsAreArray(kPlainText));
   EXPECT_STREQ(process_bound.secure_value().c_str(), "hello");
+}
+
+TEST(SecureAllocatorTest, ZeroesMemoryBeforeDeallocate) {
+  auto& last_deallocated = LastDeallocatedBytes();
+  last_deallocated.clear();
+  last_deallocated.reserve(128);
+
+  {
+    TrackedSecureString secret(64, 's');
+    EXPECT_EQ(secret[0], 's');
+  }
+
+  ASSERT_GE(last_deallocated.size(), 64u);
+  EXPECT_THAT(last_deallocated, ::testing::Each(0u));
 }
 
 }  // namespace crypto
