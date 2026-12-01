@@ -377,6 +377,7 @@ copy("common_packaging_files") {
     "common/apt.include",
     "common/default-app-block.template",
     "common/default-app.template",
+    "common/defaults_list.include",
     "common/desktop.template",
     "common/key.include",
     "common/metainfo.xml.template",

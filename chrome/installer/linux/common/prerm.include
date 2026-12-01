@@ -12,6 +12,17 @@ done
 # Update cache of .desktop file MIME types. Non-fatal since it's just a cache.
 update-desktop-database > /dev/null 2>&1 || true
 
+@@include@@defaults_list.include
+
+# Remove the entries that update_defaults_list() in postinst.include added to
+# defaults.list. Lines that only list this package are deleted; otherwise just
+# this package is removed from the list. Non-fatal.
+if [ -f "${DEFAULTS_LIST}" ]; then
+  sed -i --follow-symlinks -e ':a' -e '/^[^=]*=@@PACKAGE\.desktop;\{0,1\}$/d' \
+    -e 's/\([=;]\)@@PACKAGE\.desktop;/\1/' -e 'ta' \
+    -e 's/;@@PACKAGE\.desktop$//' "${DEFAULTS_LIST}" || true
+fi
+
 # Unload AppArmor profile
 # "remove" is for Debian/Ubuntu, "0" is for RPM distributions.
 if [ "$1" = "remove" ] || [ "$1" = "0" ]; then
