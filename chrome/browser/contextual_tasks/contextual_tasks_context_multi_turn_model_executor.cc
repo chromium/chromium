@@ -5,8 +5,9 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_context_multi_turn_model_executor.h"
 
 #include <string>
+#include <utility>
 
-#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/task_utils.h"
+#include "components/optimization_guide/core/inference/tflite_tensor_conversions.h"
 
 namespace contextual_tasks {
 
@@ -24,13 +25,16 @@ bool ContextualTasksContextMultiTurnModelExecutor::Preprocess(
     }
     std::string name(tensor->name);
     const std::vector<float>* data = nullptr;
-    if (name.find("conversation_history_query_embeddings") != std::string::npos) {
+    if (name.find("conversation_history_query_embeddings") !=
+        std::string::npos) {
       data = &input.conversation_thread_queries_embeddings;
-    } else if (name.find("conversation_history_title_embeddings") != std::string::npos) {
+    } else if (name.find("conversation_history_title_embeddings") !=
+               std::string::npos) {
       data = &input.conversation_thread_titles_embeddings;
     } else if (name.find("active_passages_embeddings") != std::string::npos) {
       data = &input.active_passages_embeddings;
-    } else if (name.find("candidate_passages_embeddings") != std::string::npos) {
+    } else if (name.find("candidate_passages_embeddings") !=
+               std::string::npos) {
       data = &input.candidate_tab_passages_embeddings;
     } else if (name.find("active_title_embedding") != std::string::npos) {
       data = &input.active_title_embedding;
@@ -52,7 +56,7 @@ bool ContextualTasksContextMultiTurnModelExecutor::Preprocess(
       return false;
     }
 
-    if (!tflite::task::core::PopulateTensor<float>(*data, tensor).ok()) {
+    if (!optimization_guide::WriteToTensor<float>(*data, tensor)) {
       return false;
     }
   }
@@ -62,24 +66,25 @@ bool ContextualTasksContextMultiTurnModelExecutor::Preprocess(
 std::optional<MultiTurnModelOutput>
 ContextualTasksContextMultiTurnModelExecutor::Postprocess(
     const std::vector<const TfLiteTensor*>& output_tensors) {
-  if (output_tensors.size() < 2 || !output_tensors[0] || !output_tensors[1]) {
+  if (output_tensors.size() < 2) {
     return std::nullopt;
   }
 
   MultiTurnModelOutput output;
 
-  std::vector<float> score_vector;
-  if (!tflite::task::core::PopulateVector<float>(output_tensors[1],
-                                                 &score_vector).ok() ||
-      score_vector.empty()) {
+  std::optional<float> score =
+      optimization_guide::ValueFromTensor<float>(output_tensors[1]);
+  if (!score) {
     return std::nullopt;
   }
-  output.score = score_vector[0];
+  output.score = *score;
 
-  if (!tflite::task::core::PopulateVector<float>(output_tensors[0],
-                                                 &output.cosine_similarities).ok()) {
+  std::optional<std::vector<float>> similarities =
+      optimization_guide::VectorFromTensor<float>(output_tensors[0]);
+  if (!similarities) {
     return std::nullopt;
   }
+  output.cosine_similarities = std::move(*similarities);
 
   return output;
 }

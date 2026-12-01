@@ -216,6 +216,7 @@ source_set("impl") {
     "//components/omnibox/common:features",
     "//components/optimization_guide/content/browser:page_context_eligibility",
     "//components/optimization_guide/core:model_execution",
+    "//components/optimization_guide/core/inference:tflite_tensor_conversions",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/page_content_annotations/core",
     "//components/search",

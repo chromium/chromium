@@ -10,8 +10,8 @@
 #include "base/check_op.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
+#include "components/optimization_guide/core/inference/tflite_tensor_conversions.h"
 #include "third_party/tflite/src/tensorflow/lite/c/common.h"
-#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/task_utils.h"
 
 AutocompleteScoringModelExecutor::AutocompleteScoringModelExecutor() = default;
 AutocompleteScoringModelExecutor::~AutocompleteScoringModelExecutor() = default;
@@ -28,10 +28,7 @@ bool AutocompleteScoringModelExecutor::Preprocess(
   }
   DCHECK_EQ(kTfLiteFloat32, input_tensors[0]->type);
   for (size_t i = 0; i < input.size(); ++i) {
-    std::vector<float> data = {input[i]};
-    absl::Status status =
-        tflite::task::core::PopulateTensor<float>(data, input_tensors[i]);
-    if (!status.ok()) {
+    if (!optimization_guide::WriteToTensor<float>(input[i], input_tensors[i])) {
       return false;
     }
   }
@@ -42,15 +39,12 @@ std::optional<AutocompleteScoringModelExecutor::ModelOutput>
 AutocompleteScoringModelExecutor::Postprocess(
     const std::vector<const TfLiteTensor*>& output_tensors) {
   DCHECK_EQ(1u, output_tensors.size());
-  DCHECK_EQ(kTfLiteFloat32, output_tensors[0]->type);
-  DCHECK_EQ(1u, output_tensors[0]->bytes / sizeof(output_tensors[0]->type));
 
-  ModelOutput output;
-  absl::Status status =
-      tflite::task::core::PopulateVector<float>(output_tensors[0], &output);
-  if (!status.ok()) {
+  std::optional<ModelOutput> output =
+      optimization_guide::VectorFromTensor<float>(output_tensors[0]);
+  if (!output) {
     NOTREACHED();
   }
-  DCHECK_EQ(1u, output.size());
+  DCHECK_EQ(1u, output->size());
   return output;
 }
