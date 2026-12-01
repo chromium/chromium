@@ -5,8 +5,8 @@
 #include "media/gpu/windows/d3d12_video_encode_h264_delegate.h"
 
 #include <algorithm>
+#include <bit>
 
-#include "base/bits.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/span.h"
 #include "base/numerics/safe_conversions.h"
@@ -766,7 +766,7 @@ EncoderStatus D3D12VideoEncodeH264Delegate::InitializeVideoEncoder(
     gop_length = kMaxGopLength;
   }
   UCHAR log2_max_frame_num_minus4 =
-      std::max(base::bits::Log2Ceiling(gop_length) - 4, 0);
+      gop_length > 0 ? std::max(std::bit_width(gop_length - 1) - 4, 0) : 0;
   gop_structure_ = {
       .GOPLength = gop_length,
       .PPicturePeriod = 1,

@@ -8,6 +8,7 @@
 #include <va/va_enc_h264.h>
 
 #include <array>
+#include <bit>
 #include <climits>
 #include <utility>
 
@@ -796,11 +797,10 @@ void H264VaapiVideoEncoderDelegate::UpdateSPS() {
   current_sps_.seq_parameter_set_id = 0;
   current_sps_.chroma_format_idc = kChromaFormatIDC;
 
-  current_sps_.log2_max_frame_num_minus4 =
-      base::bits::Log2Ceiling(kIDRPeriod) - 4;
+  current_sps_.log2_max_frame_num_minus4 = std::bit_width(kIDRPeriod - 1) - 4;
   current_sps_.pic_order_cnt_type = 0;
   current_sps_.log2_max_pic_order_cnt_lsb_minus4 =
-      base::bits::Log2Ceiling(kIDRPeriod * 2) - 4;
+      std::bit_width(kIDRPeriod * 2 - 1) - 4;
   current_sps_.max_num_ref_frames = curr_params_.max_num_ref_frames;
 
   current_sps_.frame_mbs_only_flag = true;

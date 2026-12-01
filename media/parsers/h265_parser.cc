@@ -7,10 +7,11 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 
-#include "base/bits.h"
+#include "base/check_op.h"
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "base/numerics/checked_math.h"
@@ -774,6 +775,7 @@ H265Parser::Result H265Parser::ParseSPS(int* sps_id) {
   if (!pic_size_in_ctbs_y.IsValid())
     return kInvalidStream;
   sps->pic_size_in_ctbs_y = pic_size_in_ctbs_y.ValueOrDefault(0);
+  TRUE_OR_RETURN(sps->pic_size_in_ctbs_y > 0);
 
   TRUE_OR_RETURN(sps->pic_width_in_luma_samples % min_cb_size_y == 0);
   TRUE_OR_RETURN(sps->pic_height_in_luma_samples % min_cb_size_y == 0);
@@ -1193,8 +1195,10 @@ H265Parser::Result H265Parser::ParseSliceHeader(const H265NALU& nalu,
     }
     if (pps->dependent_slice_segments_enabled_flag)
       READ_BOOL_OR_RETURN(&shdr->dependent_slice_segment_flag);
-    READ_BITS_OR_RETURN(base::bits::Log2Ceiling(sps->pic_size_in_ctbs_y),
-                        &shdr->slice_segment_address);
+    CHECK_GT(sps->pic_size_in_ctbs_y, 0);
+    READ_BITS_OR_RETURN(
+        std::bit_width(static_cast<uint32_t>(sps->pic_size_in_ctbs_y - 1)),
+        &shdr->slice_segment_address);
     IN_RANGE_OR_RETURN(shdr->slice_segment_address, 0,
                        sps->pic_size_in_ctbs_y - 1);
   }
@@ -1276,9 +1280,9 @@ H265Parser::Result H265Parser::ParseSliceHeader(const H265NALU& nalu,
             (bits_left_prior - br_.NumBitsLeft()) -
             8 * (br_.NumEmulationPreventionBytesRead() - num_epb_prior);
       } else if (sps->num_short_term_ref_pic_sets > 1) {
-        READ_BITS_OR_RETURN(
-            base::bits::Log2Ceiling(sps->num_short_term_ref_pic_sets),
-            &shdr->short_term_ref_pic_set_idx);
+        READ_BITS_OR_RETURN(std::bit_width(static_cast<uint32_t>(
+                                sps->num_short_term_ref_pic_sets - 1)),
+                            &shdr->short_term_ref_pic_set_idx);
         IN_RANGE_OR_RETURN(shdr->short_term_ref_pic_set_idx, 0,
                            sps->num_short_term_ref_pic_sets - 1);
       }
@@ -1310,9 +1314,9 @@ H265Parser::Result H265Parser::ParseSliceHeader(const H265NALU& nalu,
           if (i < shdr->num_long_term_sps) {
             int lt_idx_sps = 0;
             if (sps->num_long_term_ref_pics_sps > 1) {
-              READ_BITS_OR_RETURN(
-                  base::bits::Log2Ceiling(sps->num_long_term_ref_pics_sps),
-                  &lt_idx_sps);
+              READ_BITS_OR_RETURN(std::bit_width(static_cast<uint32_t>(
+                                      sps->num_long_term_ref_pics_sps - 1)),
+                                  &lt_idx_sps);
               IN_RANGE_OR_RETURN(lt_idx_sps, 0,
                                  sps->num_long_term_ref_pics_sps - 1);
             }
@@ -2109,11 +2113,13 @@ H265Parser::Result H265Parser::ParseAndIgnoreSubLayerHrdParameters(
 H265Parser::Result H265Parser::ParseRefPicListsModifications(
     const H265SliceHeader& shdr,
     H265RefPicListsModifications* rpl_mod) {
+  CHECK_GT(shdr.num_pic_total_curr, 1);
+  const int num_bits =
+      std::bit_width(static_cast<uint32_t>(shdr.num_pic_total_curr - 1));
   READ_BOOL_OR_RETURN(&rpl_mod->ref_pic_list_modification_flag_l0);
   if (rpl_mod->ref_pic_list_modification_flag_l0) {
     for (int i = 0; i <= shdr.num_ref_idx_l0_active_minus1; ++i) {
-      READ_BITS_OR_RETURN(base::bits::Log2Ceiling(shdr.num_pic_total_curr),
-                          &rpl_mod->list_entry_l0[i]);
+      READ_BITS_OR_RETURN(num_bits, &rpl_mod->list_entry_l0[i]);
       IN_RANGE_OR_RETURN(rpl_mod->list_entry_l0[i], 0,
                          shdr.num_pic_total_curr - 1);
     }
@@ -2122,8 +2128,7 @@ H265Parser::Result H265Parser::ParseRefPicListsModifications(
     READ_BOOL_OR_RETURN(&rpl_mod->ref_pic_list_modification_flag_l1);
     if (rpl_mod->ref_pic_list_modification_flag_l1) {
       for (int i = 0; i <= shdr.num_ref_idx_l1_active_minus1; ++i) {
-        READ_BITS_OR_RETURN(base::bits::Log2Ceiling(shdr.num_pic_total_curr),
-                            &rpl_mod->list_entry_l1[i]);
+        READ_BITS_OR_RETURN(num_bits, &rpl_mod->list_entry_l1[i]);
         IN_RANGE_OR_RETURN(rpl_mod->list_entry_l1[i], 0,
                            shdr.num_pic_total_curr - 1);
       }
