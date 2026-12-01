@@ -139,10 +139,6 @@ class PredictionModelDownloadManagerTest : public testing::Test {
     return mock_download_service_.get();
   }
 
-  TestingPrefServiceSimple* local_state_prefs() {
-    return local_state_prefs_.get();
-  }
-
   base::FilePath models_dir() const { return temp_models_dir_.GetPath(); }
 
  protected:
@@ -174,6 +170,10 @@ class PredictionModelDownloadManagerTest : public testing::Test {
   void SetDownloadFailed(const std::string& guid) {
     download_manager()->OnDownloadFailed(
         proto::OptimizationTarget::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD, guid);
+  }
+
+  void SetComponentUpdatesEnabled(bool enabled) {
+    local_state_prefs_->SetBoolean(::prefs::kComponentUpdatesEnabled, enabled);
   }
 
   void RunUntilIdle() { task_environment_.RunUntilIdle(); }
@@ -463,9 +463,9 @@ TEST_F(PredictionModelDownloadManagerTest, IsAvailableForDownloads) {
 
 TEST_F(PredictionModelDownloadManagerTest,
        ShouldFetchModelsRequiresGoogleChromeApiKey) {
-  // Enable component updates explicitly because Chrome for Testing disables
-  // them by default.
-  local_state_prefs()->SetBoolean(::prefs::kComponentUpdatesEnabled, true);
+  // `ShouldFetchModels()` also requires component updates, which Chrome for
+  // Testing disables by default.
+  SetComponentUpdatesEnabled(true);
 
   base::test::ScopedCommandLine scoped_command_line;
   scoped_command_line.GetProcessCommandLine()->RemoveSwitch(
@@ -504,6 +504,24 @@ TEST_F(PredictionModelDownloadManagerTest,
     EXPECT_TRUE(google_apis::IsGoogleChromeAPIKeyUsed());
     EXPECT_TRUE(download_manager()->ShouldFetchModels());
   }
+}
+
+TEST_F(PredictionModelDownloadManagerTest,
+       ShouldFetchModelsRequiresComponentUpdatesEnabled) {
+  google_apis::DefaultApiKeys default_keys =
+      GetDefaultApiKeysFromDefinedValues();
+  default_keys.allow_unset_values = true;
+  default_keys.google_api_key = "official_api_key";
+  default_keys.is_using_google_chrome_keys = true;
+  google_apis::ApiKeyCache api_key_cache(default_keys);
+  auto scoped_override =
+      google_apis::SetScopedApiKeyCacheForTesting(&api_key_cache);
+
+  SetComponentUpdatesEnabled(true);
+  EXPECT_TRUE(download_manager()->ShouldFetchModels());
+
+  SetComponentUpdatesEnabled(false);
+  EXPECT_FALSE(download_manager()->ShouldFetchModels());
 }
 
 TEST_F(PredictionModelDownloadManagerTest,

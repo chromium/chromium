@@ -13,6 +13,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/version_info/channel.h"
+#include "build/branding_buildflags.h"
 #include "components/activity_reporter/constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
@@ -68,5 +69,11 @@ TEST_F(ActivityReporterConfiguratorTest, WritesDateLastActiveOfRequestedApp) {
   ASSERT_TRUE(done.Wait());
   EXPECT_EQ(persisted_data()->GetDateLastActive(kOtherAppId), 7100);
 }
+
+#if BUILDFLAG(CHROME_FOR_TESTING)
+TEST_F(ActivityReporterConfiguratorTest, RequiresNoComponents) {
+  EXPECT_TRUE(configurator_->GetRequiredComponents().empty());
+}
+#endif
 
 }  // namespace activity_reporter

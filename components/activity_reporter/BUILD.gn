@@ -134,6 +134,7 @@ source_set("unit_tests") {
       ":buildflags",
       ":impl",
       "//base/version_info",
+      "//build:branding_buildflags",
       "//components/prefs:test_support",
       "//components/update_client",
       "//testing/gmock",
