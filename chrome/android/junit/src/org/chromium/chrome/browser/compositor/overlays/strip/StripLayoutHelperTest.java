@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.notNull;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
@@ -159,7 +160,12 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.widget.ActionConfirmationResult;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.collaboration.ServiceStatus;
+import org.chromium.components.collaboration.messaging.MessageAttribution;
 import org.chromium.components.collaboration.messaging.MessagingBackendService;
+import org.chromium.components.collaboration.messaging.PersistentMessage;
+import org.chromium.components.collaboration.messaging.PersistentNotificationType;
+import org.chromium.components.collaboration.messaging.TabGroupMessageMetadata;
+import org.chromium.components.collaboration.messaging.TabMessageMetadata;
 import org.chromium.components.data_sharing.DataSharingService;
 import org.chromium.components.data_sharing.DataSharingUIDelegate;
 import org.chromium.components.data_sharing.SharedGroupTestHelper;
@@ -3875,28 +3881,39 @@ public class StripLayoutHelperTest {
                         /* multipleCollaborators= */ true,
                         /* duringStripBuild= */ false,
                         /* start= */ 0,
-                        /* end= */ 1,
+                        /* end= */ 2,
                         TAB_GROUP_ID_1);
         mStripLayoutHelper.collapseTabGroupForTesting(groupTitle, /* isCollapsed= */ true);
 
         int tabId = mModel.getTabAt(0).getId();
+        int secondTabId = mModel.getTabAt(1).getId();
 
-        // Update the root tab.
-        Set<Integer> tabIds = new HashSet<>(Collections.singleton(tabId));
+        // Update both tabs in the collapsed group.
+        Set<Integer> tabIds = new HashSet<>(Arrays.asList(tabId, secondTabId));
         mStripLayoutHelper.updateTabStripNotificationBubble(tabIds, /* hasUpdate= */ true);
 
-        // Verify group title and tab bubble should show.
+        // Verify group title and tab bubbles should show.
         assertTrue(
                 "Notification bubble on group title should show.",
                 groupTitle.getNotificationBubbleShown());
         verify(mLayerTitleCache).updateTabBubble(tabId, /* showBubble= */ true);
+        verify(mLayerTitleCache).updateTabBubble(secondTabId, /* showBubble= */ true);
 
-        // Verify tab bubble should hide when update is removed.
-        mStripLayoutHelper.updateTabStripNotificationBubble(tabIds, /* hasUpdate= */ false);
+        // Hiding only one dirty tab should keep the collapsed group notification bubble visible.
+        mStripLayoutHelper.updateTabStripNotificationBubble(
+                Collections.singleton(tabId), /* hasUpdate= */ false);
+        assertTrue(
+                "Notification bubble on group title should stay shown while another tab is dirty.",
+                groupTitle.getNotificationBubbleShown());
+        verify(mLayerTitleCache).updateTabBubble(tabId, /* showBubble= */ false);
+
+        // Hiding the last dirty tab should hide the collapsed group notification bubble.
+        mStripLayoutHelper.updateTabStripNotificationBubble(
+                Collections.singleton(secondTabId), /* hasUpdate= */ false);
         assertFalse(
                 "Notification bubble on group title should hide.",
                 groupTitle.getNotificationBubbleShown());
-        verify(mLayerTitleCache).updateTabBubble(tabId, /* showBubble= */ false);
+        verify(mLayerTitleCache).updateTabBubble(secondTabId, /* showBubble= */ false);
     }
 
     @Test
@@ -3929,6 +3946,157 @@ public class StripLayoutHelperTest {
                 "Notification bubble on group title should hide.",
                 groupTitle.getNotificationBubbleShown());
         verify(mLayerTitleCache).updateTabBubble(tabId, /* showBubble= */ false);
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.DATA_SHARING})
+    public void testSharedGroupNotificationBubble_ShownViaTabBubbler() {
+        int tabId = 0;
+        mockDirtyTabMessage(tabId, TAB_GROUP_ID_1);
+
+        StripLayoutGroupTitle groupTitle =
+                createCollaborationGroup(
+                        /* multipleCollaborators= */ true,
+                        /* duringStripBuild= */ false,
+                        /* start= */ 0,
+                        /* end= */ 1,
+                        TAB_GROUP_ID_1);
+        assertEquals(tabId, mModel.getTabAt(0).getId());
+
+        verify(mMessagingBackendService)
+                .getMessagesForGroup(any(), eq(PersistentNotificationType.DIRTY_TAB));
+        verify(mLayerTitleCache).updateTabBubble(tabId, /* showBubble= */ true);
+        verify(mUpdateHost, atLeastOnce()).requestUpdate();
+
+        // Subsequent updateLayout() / updateStrip() frames should not invoke TabBubbler.showAll()
+        // or re-trigger requestUpdate().
+        clearInvocations(mMessagingBackendService, mLayerTitleCache);
+        mStripLayoutHelper.updateLayout(TIMESTAMP);
+        verify(mMessagingBackendService, never()).getMessagesForGroup(any(), anyInt());
+
+        clearInvocations(mUpdateHost, mLayerTitleCache, mMessagingBackendService);
+        mStripLayoutHelper.updateLayout(TIMESTAMP);
+        verify(mMessagingBackendService, never()).getMessagesForGroup(any(), anyInt());
+        verify(mUpdateHost, never()).requestUpdate();
+        verify(mLayerTitleCache, never()).updateTabBubble(anyInt(), anyBoolean());
+
+        // Rebuilding strip views refreshes bubbles without re-triggering requestUpdate() on no-ops.
+        clearInvocations(mUpdateHost, mLayerTitleCache, mMessagingBackendService);
+        mStripLayoutHelper.rebuildStripViews();
+        verify(mMessagingBackendService)
+                .getMessagesForGroup(any(), eq(PersistentNotificationType.DIRTY_TAB));
+        verify(mUpdateHost, never()).requestUpdate();
+        verify(mLayerTitleCache, never()).updateTabBubble(anyInt(), anyBoolean());
+
+        // Collapsing an expanded group with a dirty tab should show the group notification bubble,
+        // and expanding should clear it.
+        mStripLayoutHelper
+                .getTabGroupObserverForTesting()
+                .didChangeTabGroupCollapsed(
+                        TAB_GROUP_ID_1, /* isCollapsed= */ true, /* animate= */ false);
+        assertTrue(
+                "Group notification bubble should show when collapsing with a dirty tab.",
+                groupTitle.getNotificationBubbleShown());
+        mStripLayoutHelper
+                .getTabGroupObserverForTesting()
+                .didChangeTabGroupCollapsed(
+                        TAB_GROUP_ID_1, /* isCollapsed= */ false, /* animate= */ false);
+        assertFalse(
+                "Group notification bubble should clear when expanding.",
+                groupTitle.getNotificationBubbleShown());
+
+        // Collapsing with animate=true should preserve the tab resize animation rather than
+        // snapping live tab widths before animating.
+        CompositorAnimationHandler.setTestingMode(/* enabled= */ false);
+        StripLayoutTab ungroupedTab = mStripLayoutHelper.getStripLayoutTabsForTesting()[1];
+        float widthBeforeCollapse = ungroupedTab.getWidth();
+        mStripLayoutHelper
+                .getTabGroupObserverForTesting()
+                .didChangeTabGroupCollapsed(
+                        TAB_GROUP_ID_1, /* isCollapsed= */ true, /* animate= */ true);
+        assertTrue(
+                "Group notification bubble should show when collapsing with a dirty tab.",
+                groupTitle.getNotificationBubbleShown());
+        assertNotNull(
+                "Collapse resize animation should be running.",
+                mStripLayoutHelper.getRunningAnimatorForTesting());
+        assertEquals(
+                "Ungrouped tab width should not snap before collapse animation runs.",
+                widthBeforeCollapse,
+                ungroupedTab.getWidth(),
+                EPSILON);
+        mStripLayoutHelper.finishAnimations();
+        float widthAfterCollapse = ungroupedTab.getWidth();
+        assertTrue(
+                "Ungrouped tab width should expand after collapse animation finishes.",
+                widthAfterCollapse > widthBeforeCollapse);
+
+        // Expanding with animate=true should clear the group bubble without snapping live tab
+        // widths before animating.
+        mStripLayoutHelper
+                .getTabGroupObserverForTesting()
+                .didChangeTabGroupCollapsed(
+                        TAB_GROUP_ID_1, /* isCollapsed= */ false, /* animate= */ true);
+        assertFalse(
+                "Group notification bubble should clear when expanding.",
+                groupTitle.getNotificationBubbleShown());
+        assertNotNull(
+                "Expand resize animation should be running.",
+                mStripLayoutHelper.getRunningAnimatorForTesting());
+        assertEquals(
+                "Ungrouped tab width should not snap before expand animation runs.",
+                widthAfterCollapse,
+                ungroupedTab.getWidth(),
+                EPSILON);
+        mStripLayoutHelper.finishAnimations();
+        assertTrue(
+                "Ungrouped tab width should shrink after expand animation finishes.",
+                ungroupedTab.getWidth() < widthAfterCollapse);
+
+        // Teardown should destroy and clear TabBubbler on strip group titles.
+        mStripLayoutHelper.destroy();
+        assertNull(
+                "Notification bubbler should be cleared on strip teardown.",
+                groupTitle.getTabBubbler());
+        verify(mMessagingBackendService).removePersistentMessageObserver(any());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.DATA_SHARING})
+    public void testSharedGroupNotificationBubble_LateLayerTitleCacheAndCloseAllTabs() {
+        when(mServiceStatus.isAllowedToJoin()).thenReturn(true);
+        mStripLayoutHelper = createStripLayoutHelper(/* rtl= */ false, /* incognito= */ false);
+        mModel.addTab("Tab 0");
+        mModel.addTab("Tab 1");
+        mModel.setIndex(1);
+        groupTabs(0, 2, TAB_GROUP_ID_1);
+        SavedTabGroup savedTabGroup = setupTabGroupSync(TabGroupId.fromRawToken(TAB_GROUP_ID_1));
+        savedTabGroup.collaborationId = COLLABORATION_ID1;
+        mSharedGroupTestHelper.mockGetGroupData(COLLABORATION_ID1, GROUP_MEMBER1, GROUP_MEMBER2);
+
+        int tabId = mModel.getTabAt(0).getId();
+        mockDirtyTabMessage(tabId, TAB_GROUP_ID_1);
+
+        // setTabModel() + onTabStateInitialized() before setLayerTitleCache() should still sync
+        // tab bubbles once LayerTitleCache is set.
+        mStripLayoutHelper.setTabModel(mModel, mTabCreator, /* tabStateInitialized= */ false);
+        mStripLayoutHelper.onTabStateInitialized();
+        verify(mLayerTitleCache, never()).updateTabBubble(anyInt(), anyBoolean());
+        mStripLayoutHelper.setLayerTitleCache(mLayerTitleCache);
+        verify(mLayerTitleCache).updateTabBubble(tabId, /* showBubble= */ true);
+
+        // Closing all tabs should destroy TabBubbler and clear group titles.
+        StripLayoutGroupTitle groupTitle = mStripLayoutHelper.findGroupTitle(TAB_GROUP_ID_1);
+        assertNotNull(groupTitle);
+        assertNotNull(groupTitle.getTabBubbler());
+        mModel.closeTabs(TabClosureParams.closeAllTabs().build());
+        mStripLayoutHelper.willCloseAllTabs();
+        assertNull(
+                "Notification bubbler should be cleared when all tabs close.",
+                groupTitle.getTabBubbler());
+        assertEquals(0, mStripLayoutHelper.getStripLayoutViewsForTesting().length);
+        assertNull(mStripLayoutHelper.findGroupTitle(TAB_GROUP_ID_1));
+        verify(mMessagingBackendService).removePersistentMessageObserver(any());
     }
 
     @Test
@@ -4052,11 +4220,29 @@ public class StripLayoutHelperTest {
         // Verify group shared state is updated and avatar resource is initialized.
         verifySharedGroupState(groupTitle, true);
 
+        // Show active tab and collapsed group notification bubbles before unsharing.
+        int tabId = mModel.getTabAt(0).getId();
+        mStripLayoutHelper.collapseTabGroupForTesting(groupTitle, /* isCollapsed= */ true);
+        mStripLayoutHelper.updateTabStripNotificationBubble(
+                Collections.singleton(tabId), /* hasUpdate= */ true);
+        StripLayoutTab stripTab = mStripLayoutHelper.findTabById(tabId);
+        assertNotNull(stripTab);
+        assertTrue(groupTitle.getNotificationBubbleShown());
+        assertTrue(stripTab.getNotificationBubbleShown());
+
         // Group removed.
         mSharingObserverCaptor.getValue().onGroupRemoved(COLLABORATION_ID1);
 
-        // Verify group unshared and avatar resources cleared when only one collaborator.
+        // Verify group unshared, avatar resources, and notification bubbles are cleared.
         verifySharedGroupState(groupTitle, false);
+        assertFalse(
+                "Group notification bubble should clear on unshare.",
+                groupTitle.getNotificationBubbleShown());
+        assertFalse(
+                "Tab notification bubble should clear on unshare.",
+                stripTab.getNotificationBubbleShown());
+        verify(mLayerTitleCache).updateTabBubble(tabId, /* showBubble= */ false);
+        verify(mMessagingBackendService).removePersistentMessageObserver(any());
     }
 
     @Test
@@ -4084,6 +4270,20 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.onTabStateInitialized();
         verify(mStripLayoutHelper, times(2))
                 .tabSelected(anyLong(), eq(tabId), eq(Tab.INVALID_TAB_ID));
+    }
+
+    private void mockDirtyTabMessage(int tabId, Token tabGroupId) {
+        PersistentMessage message = new PersistentMessage();
+        message.type = PersistentNotificationType.DIRTY_TAB;
+        message.attribution = new MessageAttribution();
+        message.attribution.tabMetadata = new TabMessageMetadata();
+        message.attribution.tabMetadata.localTabId = tabId;
+        message.attribution.tabGroupMetadata = new TabGroupMessageMetadata();
+        message.attribution.tabGroupMetadata.localTabGroupId =
+                new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+        when(mMessagingBackendService.getMessagesForGroup(
+                        any(), eq(PersistentNotificationType.DIRTY_TAB)))
+                .thenReturn(List.of(message));
     }
 
     private SavedTabGroup setupTabGroupSync(TabGroupId tabGroupId) {
@@ -4194,6 +4394,9 @@ public class StripLayoutHelperTest {
             assertNull(
                     "Avatar resource for shared group should be cleared",
                     groupTitle.getAvatarResourceForTesting());
+            assertNull(
+                    "Notification bubbler for shared group should be cleared",
+                    groupTitle.getTabBubbler());
         }
     }
 
