@@ -234,9 +234,9 @@ std::vector<mojom::BrokerPropertyInfoPtr> ManifestMonitor::GetBrokerProperties()
   std::string disk_space_retain_string = "N/A";
   if (free_space_.has_value()) {
     base::ByteSize disk_space_install_required =
-        GetDiskSpaceRequiredForOnDeviceModelInstall();
+        kDiskSpaceRequiredForOnDeviceModelInstall;
     base::ByteSize disk_space_retain_required =
-        GetDiskSpaceRequiredForOnDeviceModelRetain();
+        kDiskSpaceRequiredForOnDeviceModelRetain;
     base::ByteSize disk_space_available = *free_space_;
 
     bool is_install_available =

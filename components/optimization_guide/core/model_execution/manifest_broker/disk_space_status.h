@@ -22,28 +22,26 @@ namespace optimization_guide {
 // build execution caches.
 BASE_DECLARE_FEATURE(kOnDeviceModelCachesDiskSpaceCheck);
 
-// Return the disk space required for on-device model install.
-inline constexpr base::ByteSize GetDiskSpaceRequiredForOnDeviceModelInstall() {
-  return base::GiB(20);
-}
+// The disk space required for on-device model install.
+inline constexpr base::ByteSize kDiskSpaceRequiredForOnDeviceModelInstall =
+    base::GiB(20);
 
-// Return the disk space required to retain the on-device model.
-inline constexpr base::ByteSize GetDiskSpaceRequiredForOnDeviceModelRetain() {
-  return base::GiB(5);
-}
+// The disk space required to retain the on-device model.
+inline constexpr base::ByteSize kDiskSpaceRequiredForOnDeviceModelRetain =
+    base::GiB(5);
 
 // Whether there is enough free disk space to allow on-device model
 // installation.
 inline constexpr bool IsFreeDiskSpaceSufficientForOnDeviceModelInstall(
     base::ByteSize free_disk_space_bytes) {
-  return GetDiskSpaceRequiredForOnDeviceModelInstall() <= free_disk_space_bytes;
+  return kDiskSpaceRequiredForOnDeviceModelInstall <= free_disk_space_bytes;
 }
 
 // Whether there is too little disk space to retain the on-device model
 // installation.
 inline constexpr bool IsFreeDiskSpaceTooLowForOnDeviceModelInstall(
     base::ByteSize free_disk_space_bytes) {
-  return GetDiskSpaceRequiredForOnDeviceModelRetain() >= free_disk_space_bytes;
+  return kDiskSpaceRequiredForOnDeviceModelRetain >= free_disk_space_bytes;
 }
 
 // Whether there is too little disk space to build caches for the
