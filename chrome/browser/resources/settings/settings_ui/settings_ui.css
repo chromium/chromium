@@ -27,7 +27,7 @@
 
 :host-context([settings-refresh-2026]) {
   --settings-menu-label-fade-collapse-time: 50ms;
-  --settings-menu-width: 250px;
+  --settings-menu-width: 260px;
   --settings-menu-width-collapse-time: 100ms;
 }
 
@@ -43,11 +43,13 @@
 }
 
 :host-context([settings-refresh-2026]) #left settings-menu {
-  transition: width var(--settings-menu-width-collapse-time) ease;
+  transition: padding-inline-end var(--settings-menu-width-collapse-time) ease,
+      width var(--settings-menu-width-collapse-time) ease;
 }
 
 :host-context([settings-refresh-2026]) #left[collapsed] settings-menu {
   transition-delay: var(--settings-menu-label-fade-collapse-time);
+  width: 72px;
 }
 
 cr-toolbar {
@@ -104,10 +106,6 @@ settings-search-dropdown {
   overflow: auto;
   overscroll-behavior: contain;
   width: var(--settings-menu-width);
-}
-
-#left[collapsed] settings-menu {
-  width: 55px;
 }
 
 #main {

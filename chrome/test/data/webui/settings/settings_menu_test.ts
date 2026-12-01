@@ -542,7 +542,7 @@ suite('SettingsMenuRefresh2026', () => {
 
     document.documentElement.toggleAttribute('settings-refresh-2026', true);
     try {
-      settingsMenu.style.width = '55px';
+      settingsMenu.style.width = '72px';
       settingsMenu.style.overflow = 'auto';
       settingsMenu.collapsed = true;
       await microtasksFinished();

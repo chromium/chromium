@@ -19,15 +19,30 @@
   padding-top: 8px;
 }
 
+:host-context([settings-refresh-2026]) {
+  padding-inline-start: 12px;
+  padding-top: 12px;
+}
+
+:host-context([settings-refresh-2026]):host([collapsed]) {
+  padding-inline-end: 12px;
+}
+
 :host-context([settings-refresh-2026]) .menu-item {
   --menu-item-icon-size: 20px;
   align-items: center;
   display: flex;
-  margin-inline-end: 2px;
-  margin-inline-start: 1px;
+  margin-inline: 0;
   padding-block: 14px;
   padding-inline-end: 24px;
   padding-inline-start: 16px;
+  transition:
+      padding-inline-start var(--settings-menu-width-collapse-time) ease;
+}
+
+:host-context([settings-refresh-2026]):host([collapsed]) .menu-item {
+  padding-inline-start: 14px;
+  transition-delay: var(--settings-menu-label-fade-collapse-time);
 }
 
 :host-context([settings-refresh-2026]) .menu-item cr-icon {
