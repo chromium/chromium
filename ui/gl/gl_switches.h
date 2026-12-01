@@ -154,7 +154,6 @@ extern const GL_EXPORT base::FeatureParam<DCLayerTree2Mode>
     kDCLayerTree2ModeParam;
 #endif
 GL_EXPORT BASE_DECLARE_FEATURE(kEGLDualGPURendering);
-GL_EXPORT BASE_DECLARE_FEATURE(kIntelVpSuperResolution);
 GL_EXPORT BASE_DECLARE_FEATURE(kDefaultANGLEVulkan);
 GL_EXPORT BASE_DECLARE_FEATURE(kTrackCurrentShaders);
 GL_EXPORT BASE_DECLARE_FEATURE(kVulkanFromANGLE);

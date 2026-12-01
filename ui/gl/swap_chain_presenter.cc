@@ -8,7 +8,6 @@
 
 #include "base/feature_list.h"
 #include "base/logging.h"
-#include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/power_monitor/power_monitor.h"
@@ -116,79 +115,6 @@ UINT BufferCount(bool force_triple_buffer) {
              : 2u;
 }
 
-const GUID GUID_INTEL_VPE_INTERFACE = {
-    0xedd1d4b9,
-    0x8659,
-    0x4cbc,
-    {0xa4, 0xd6, 0x98, 0x31, 0xa2, 0x16, 0x3a, 0xc3}};
-
-enum : UINT {
-  kIntelVpeFnVersion = 0x01,
-  kIntelVpeFnMode = 0x20,
-  kIntelVpeFnScaling = 0x37,
-};
-
-enum : UINT {
-  kIntelVpeVersion3 = 0x0003,
-};
-
-enum : UINT {
-  kIntelVpeModeNone = 0x0,
-  kIntelVpeModePreproc = 0x01,
-};
-
-enum : UINT {
-  kIntelVpeScalingDefault = 0x0,
-  kIntelVpeScalingSuperResolution = 0x2,
-};
-
-struct IntelVpeExt {
-  UINT function;
-  raw_ptr<void> param;
-};
-
-HRESULT ToggleIntelVpSuperResolution(ID3D11VideoContext* video_context,
-                                     ID3D11VideoProcessor* video_processor,
-                                     bool enable) {
-  TRACE_EVENT1("gpu", "ToggleIntelVpSuperResolution", "on", enable);
-
-  IntelVpeExt ext = {};
-  UINT param = 0;
-  ext.param = &param;
-
-  ext.function = kIntelVpeFnVersion;
-  param = kIntelVpeVersion3;
-  HRESULT hr = video_context->VideoProcessorSetOutputExtension(
-      video_processor, &GUID_INTEL_VPE_INTERFACE, sizeof(ext), &ext);
-  if (FAILED(hr)) {
-    DLOG(ERROR) << "VideoProcessorSetOutputExtension failed: "
-                << logging::SystemErrorCodeToString(hr);
-    return hr;
-  }
-
-  ext.function = kIntelVpeFnMode;
-  param = enable ? kIntelVpeModePreproc : kIntelVpeModeNone;
-  hr = video_context->VideoProcessorSetOutputExtension(
-      video_processor, &GUID_INTEL_VPE_INTERFACE, sizeof(ext), &ext);
-  if (FAILED(hr)) {
-    DLOG(ERROR) << "VideoProcessorSetOutputExtension failed: "
-                << logging::SystemErrorCodeToString(hr);
-    return hr;
-  }
-
-  ext.function = kIntelVpeFnScaling;
-  param = enable ? kIntelVpeScalingSuperResolution : kIntelVpeScalingDefault;
-
-  hr = video_context->VideoProcessorSetStreamExtension(
-      video_processor, 0, &GUID_INTEL_VPE_INTERFACE, sizeof(ext), &ext);
-  if (FAILED(hr)) {
-    DLOG(ERROR) << "VideoProcessorSetStreamExtension failed: "
-                << logging::SystemErrorCodeToString(hr);
-  }
-
-  return hr;
-}
-
 HRESULT ToggleNvidiaVpSuperResolution(ID3D11VideoContext* video_context,
                                       ID3D11VideoProcessor* video_processor,
                                       bool enable) {
@@ -226,11 +152,6 @@ HRESULT ToggleVpSuperResolution(UINT gpu_vendor_id,
                                 ID3D11VideoContext* video_context,
                                 ID3D11VideoProcessor* video_processor,
                                 bool enable) {
-  if (gpu_vendor_id == 0x8086 &&
-      base::FeatureList::IsEnabled(features::kIntelVpSuperResolution)) {
-    return ToggleIntelVpSuperResolution(video_context, video_processor, enable);
-  }
-
   if (gpu_vendor_id == 0x10de) {
     return ToggleNvidiaVpSuperResolution(video_context, video_processor,
                                          enable);

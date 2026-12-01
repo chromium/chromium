@@ -1863,22 +1863,11 @@
     {
       "id": 394,
       "cr_bugs": [1318380],
-      "description": "Only enable video processor super resolution on Intel Gen10+ GPUs and NVIDIA GPUs with 530+ drivers",
+      "description": "Only enable video processor super resolution on NVIDIA GPUs with 530+ drivers",
       "os": {
         "type" : "win"
       },
       "exceptions": [
-        {
-          "vendor_id": "0x8086",
-          "intel_gpu_generation": {
-            "op": ">",
-            "value": "9"
-          },
-          "driver_version": {
-            "op": ">",
-            "value": "27.20.100.8681"
-          }
-        },
         {
           "vendor_id": "0x10de",
           "os": {
