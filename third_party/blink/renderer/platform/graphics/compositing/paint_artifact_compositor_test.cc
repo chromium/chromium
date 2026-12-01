@@ -19,6 +19,7 @@
 #include "cc/layers/layer.h"
 #include "cc/layers/layer_impl.h"
 #include "cc/layers/painted_scrollbar_layer.h"
+#include "cc/paint/paint_color.h"
 #include "cc/test/fake_impl_task_runner_provider.h"
 #include "cc/test/fake_layer_tree_frame_sink.h"
 #include "cc/test/fake_layer_tree_host_delegate.h"
@@ -5961,6 +5962,136 @@ TEST_P(PaintArtifactCompositorTest,
               cc_filter_effect.render_surface_reason);
     EXPECT_TRUE(cc_filter_effect.mask_filter_info.IsEmpty());
   }
+}
+
+TEST_P(PaintArtifactCompositorTest, GetDeferredPropertyKeys) {
+  // Plain colors have no deferred property keys.
+  Update(TestPaintArtifact()
+             .Chunk(t0(), c0(), e0())
+             .RectDrawing(gfx::Rect(0, 0, 50, 50), Color::kWhite)
+             .Build());
+  EXPECT_TRUE(GetPaintArtifactCompositor().GetDeferredPropertyKeys().empty());
+
+  // A deferred color is recorded with needs_main_thread_repaint unset.
+  constexpr cc::DeferredPropertyKey kKey{
+      cc::ElementId(10), cc::DeferredPropertyType::kBackgroundColor};
+  const PaintArtifact& deferred =
+      TestPaintArtifact()
+          .Chunk(t0(), c0(), e0())
+          .RectDrawing(gfx::Rect(0, 0, 50, 50),
+                       cc::PaintColor(SkColors::kRed, kKey))
+          .Build();
+  Update(deferred);
+  const PaintedDeferredPropertyKeys& keys =
+      GetPaintArtifactCompositor().GetDeferredPropertyKeys();
+  ASSERT_EQ(1u, keys.size());
+  EXPECT_FALSE(keys.at(kKey).needs_main_thread_repaint);
+
+  // A no-op fast-path update keeps the stored keys, and frame removal clears
+  // them.
+  ASSERT_EQ(PaintArtifactCompositor::UpdateType::kNone,
+            GetPaintArtifactCompositor().NeedsUpdate());
+  EXPECT_TRUE(GetPaintArtifactCompositor().TryFastPathUpdate(deferred));
+  EXPECT_EQ(1u, GetPaintArtifactCompositor().GetDeferredPropertyKeys().size());
+  WillBeRemovedFromFrame();
+  EXPECT_TRUE(GetPaintArtifactCompositor().GetDeferredPropertyKeys().empty());
+}
+
+TEST_P(PaintArtifactCompositorTest,
+       GetDeferredPropertyKeysMergesMainThreadRepaint) {
+  constexpr cc::DeferredPropertyKey kKey{
+      cc::ElementId(20), cc::DeferredPropertyType::kBackgroundColor};
+  auto* t1 =
+      CreateTransform(t0(), MakeTranslationMatrix(10, 20), gfx::Point3F(),
+                      {CompositingReason::kWillChangeTransform});
+
+  // Paint `kKey` on two layers, with only the second needing repaint.
+  TestPaintArtifact artifact;
+  artifact.Chunk(t0(), c0(), e0())
+      .RectDrawing(gfx::Rect(0, 0, 50, 50),
+                   cc::PaintColor(SkColors::kGreen, kKey));
+  artifact.Chunk(*t1, c0(), e0())
+      .RectDrawing(gfx::Rect(0, 0, 50, 50),
+                   cc::PaintColor(SkColors::kGreen, kKey,
+                                  /*needs_main_thread_repaint=*/true));
+  Update(artifact.Build());
+
+  ASSERT_EQ(2u, LayerCount());
+  // A key needs main-thread repaint if any layer that paints it does.
+  const PaintedDeferredPropertyKeys& keys =
+      GetPaintArtifactCompositor().GetDeferredPropertyKeys();
+  ASSERT_EQ(1u, keys.size());
+  EXPECT_TRUE(keys.at(kKey).needs_main_thread_repaint);
+}
+
+TEST_P(PaintArtifactCompositorTest, GetDeferredPropertyKeysUpdatedOnRepaint) {
+  constexpr cc::DeferredPropertyKey kKey{
+      cc::ElementId(10), cc::DeferredPropertyType::kBackgroundColor};
+
+  // Start with a plain transparent color so subsequent updates take the
+  // repaint-only path.
+  const PaintArtifact& plain =
+      TestPaintArtifact()
+          .Chunk(0)
+          .RectDrawing(gfx::Rect(0, 0, 50, 50), Color::kTransparent)
+          .Build();
+  Update(plain);
+  EXPECT_TRUE(GetPaintArtifactCompositor().GetDeferredPropertyKeys().empty());
+
+  // Repainting with a deferred color updates the stored keys.
+  const PaintArtifact& deferred =
+      TestPaintArtifact()
+          .Chunk(0)
+          .RectDrawing(gfx::Rect(0, 0, 50, 50),
+                       cc::PaintColor(SkColors::kRed, kKey))
+          .Build();
+  GetPaintArtifactCompositor().SetNeedsUpdateAfterRepaint(plain, deferred);
+  ASSERT_EQ(PaintArtifactCompositor::UpdateType::kRepaint,
+            GetPaintArtifactCompositor().NeedsUpdate());
+  EXPECT_TRUE(GetPaintArtifactCompositor().TryFastPathUpdate(deferred));
+  const PaintedDeferredPropertyKeys& keys =
+      GetPaintArtifactCompositor().GetDeferredPropertyKeys();
+  ASSERT_EQ(1u, keys.size());
+  EXPECT_FALSE(keys.at(kKey).needs_main_thread_repaint);
+
+  // Repainting back to a plain color clears the deferred keys.
+  const PaintArtifact& cleared =
+      TestPaintArtifact()
+          .Chunk(0)
+          .RectDrawing(gfx::Rect(0, 0, 50, 50), Color::kTransparent)
+          .Build();
+  GetPaintArtifactCompositor().SetNeedsUpdateAfterRepaint(deferred, cleared);
+  ASSERT_EQ(PaintArtifactCompositor::UpdateType::kRepaint,
+            GetPaintArtifactCompositor().NeedsUpdate());
+  EXPECT_TRUE(GetPaintArtifactCompositor().TryFastPathUpdate(cleared));
+  EXPECT_TRUE(GetPaintArtifactCompositor().GetDeferredPropertyKeys().empty());
+}
+
+TEST_P(PaintArtifactCompositorTest, GetDeferredPropertyKeysCanvasDrawable) {
+  auto* drawable =
+      MakeGarbageCollected<EffectPaintPropertyNode::CanvasDrawableState>();
+  drawable->id = 1;
+  drawable->content_effect = &e0();
+  drawable->content_clip = &c0();
+  drawable->content_transform = &t0();
+  auto* effect = EffectPaintPropertyNode::Create(
+      e0(), {.local_transform_space = &t0(),
+             .direct_compositing_reasons =
+                 {CompositingReason::kCanvasDrawableElement},
+             .canvas_drawable_state = drawable});
+
+  // Keys painted into a canvas drawable layer need main-thread repaint.
+  constexpr cc::DeferredPropertyKey kKey{
+      cc::ElementId(30), cc::DeferredPropertyType::kBackgroundColor};
+  Update(TestPaintArtifact()
+             .Chunk(t0(), c0(), *effect)
+             .RectDrawing(gfx::Rect(0, 0, 50, 50),
+                          cc::PaintColor(SkColors::kBlue, kKey))
+             .Build());
+  EXPECT_TRUE(GetPaintArtifactCompositor()
+                  .GetDeferredPropertyKeys()
+                  .at(kKey)
+                  .needs_main_thread_repaint);
 }
 
 }  // namespace

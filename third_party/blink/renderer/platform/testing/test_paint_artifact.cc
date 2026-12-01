@@ -66,6 +66,11 @@ TestPaintArtifact& TestPaintArtifact::RectDrawing(const gfx::Rect& bounds,
   return RectDrawing(NewClient(), bounds, color);
 }
 
+TestPaintArtifact& TestPaintArtifact::RectDrawing(const gfx::Rect& bounds,
+                                                  const cc::PaintColor& color) {
+  return RectDrawing(NewClient(), bounds, color);
+}
+
 TestPaintArtifact& TestPaintArtifact::ForeignLayerChunk(
     scoped_refptr<cc::Layer> layer,
     const gfx::Point& origin,
@@ -86,24 +91,32 @@ TestPaintArtifact& TestPaintArtifact::RectDrawing(
     const DisplayItemClient& client,
     const gfx::Rect& bounds,
     Color color) {
+  return RectDrawing(client, bounds, cc::PaintColor(color.toSkColor4f()));
+}
+
+TestPaintArtifact& TestPaintArtifact::RectDrawing(
+    const DisplayItemClient& client,
+    const gfx::Rect& bounds,
+    const cc::PaintColor& color) {
   PaintRecorder recorder;
   cc::PaintCanvas* canvas = recorder.beginRecording();
   if (!bounds.IsEmpty()) {
     cc::PaintFlags flags;
-    flags.setColor(color.toSkColor4f());
+    flags.setPaintColor(color);
     canvas->drawRect(gfx::RectToSkRect(bounds), flags);
   }
-  paint_artifact_->GetDisplayItemList()
-      .AllocateAndConstruct<DrawingDisplayItem>(
-          client.Id(), DisplayItem::kDrawingFirst, bounds,
-          recorder.finishRecordingAsPicture(),
-          client.VisualRectOutsetForRasterEffects(),
-          client.GetPaintInvalidationReason());
+  const auto& item = paint_artifact_->GetDisplayItemList()
+                         .AllocateAndConstruct<DrawingDisplayItem>(
+                             client.Id(), DisplayItem::kDrawingFirst, bounds,
+                             recorder.finishRecordingAsPicture(),
+                             client.VisualRectOutsetForRasterEffects(),
+                             client.GetPaintInvalidationReason());
   paint_artifact_->RecordDebugInfo(client.Id(), client.DebugName(),
                                    client.OwnerNodeId(false));
   auto& chunk = paint_artifact_->GetPaintChunks().back();
-  chunk.background_color.color = color.toSkColor4f();
-  chunk.background_color.area = bounds.size().GetArea();
+  const auto background_color = item.BackgroundColor();
+  chunk.background_color.color = background_color.color;
+  chunk.background_color.area = background_color.area;
   // is_solid_color should be set explicitly with IsSolidColor().
   chunk.background_color.is_solid_color = false;
   DidAddDisplayItem();

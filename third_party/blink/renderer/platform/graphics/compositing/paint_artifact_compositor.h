@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/containers/flat_map.h"
 #include "base/dcheck_is_on.h"
 #include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
@@ -14,6 +15,7 @@
 #include "cc/layers/content_layer_client.h"
 #include "cc/layers/layer_collections.h"
 #include "cc/layers/picture_layer.h"
+#include "cc/paint/deferred_property_key.h"
 #include "cc/trees/property_tree.h"
 #include "third_party/blink/renderer/platform/graphics/compositing/layers_as_json.h"
 #include "third_party/blink/renderer/platform/graphics/compositing/pending_layer.h"
@@ -101,6 +103,18 @@ class SynthesizedClip : public cc::ContentLayerClient {
   std::optional<Path> path_;
   bool rrect_is_local_ = false;
 };
+
+// What paint recorded for a deferred property key.
+struct PaintedDeferredPropertyKeyInfo {
+  DISALLOW_NEW();
+
+  // True if any painted use of the key needs a main-thread repaint.
+  bool needs_main_thread_repaint = false;
+};
+
+// Maps each painted deferred property key to what paint recorded for it.
+using PaintedDeferredPropertyKeys =
+    base::flat_map<cc::DeferredPropertyKey, PaintedDeferredPropertyKeyInfo>;
 
 // Responsible for managing compositing in terms of a PaintArtifact.
 //
@@ -255,6 +269,9 @@ class PLATFORM_EXPORT PaintArtifactCompositor final
   // on any of the PropertyTrees constructed by |Update|.
   bool HasComposited(CompositorElementId element_id) const;
 
+  // Returns the deferred property keys that layers painted.
+  const PaintedDeferredPropertyKeys& GetDeferredPropertyKeys() const;
+
   void SetLayerDebugInfoEnabled(bool);
 
   Vector<cc::Layer*> SynthesizedClipLayersForTesting() const;
@@ -331,6 +348,8 @@ class PLATFORM_EXPORT PaintArtifactCompositor final
 
   void UpdateDebugInfo() const;
 
+  void MergeDeferredPropertyKeys(const PendingLayer&);
+
   // For notifying blink of composited scrolling.
   base::WeakPtr<CompositorScrollCallbacks> scroll_callbacks_;
 
@@ -351,6 +370,7 @@ class PLATFORM_EXPORT PaintArtifactCompositor final
   class OldPendingLayerMatcher;
   PendingLayers pending_layers_;
   HashMap<DOMNodeId, wtf_size_t> canvas_drawable_layer_map_;
+  PaintedDeferredPropertyKeys deferred_property_keys_;
   GetCanvasSnapshotCallback get_canvas_snapshot_callback_;
 
   class Layerizer;
