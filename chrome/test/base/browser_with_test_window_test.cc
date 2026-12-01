@@ -32,6 +32,7 @@
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "ash/session/test_session_controller_client.h"
 #include "chrome/browser/ash/app_mode/kiosk_cryptohome_remover.h"
 #include "chrome/browser/ash/profiles/profile_helper.h"
 #include "chrome/browser/browser_process.h"

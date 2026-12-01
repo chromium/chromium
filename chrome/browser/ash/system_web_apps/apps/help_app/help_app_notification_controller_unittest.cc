@@ -21,6 +21,7 @@
 #include "components/account_id/account_id.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/pref_registry/pref_registry_syncable.h"
+#include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_store.h"
 #include "components/version_info/version_info.h"
 #include "google_apis/gaia/gaia_id.h"

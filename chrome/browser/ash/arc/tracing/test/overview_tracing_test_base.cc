@@ -8,6 +8,7 @@
 #include <time.h>
 
 #include "ash/constants/ash_switches.h"
+#include "base/command_line.h"
 #include "base/test/test_file_util.h"
 #include "chrome/browser/ash/arc/tracing/test/overview_tracing_test_handler.h"
 #include "chrome/test/base/testing_profile.h"

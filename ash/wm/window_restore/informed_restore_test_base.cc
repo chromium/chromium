@@ -5,6 +5,7 @@
 #include "ash/wm/window_restore/informed_restore_test_base.h"
 
 #include "ash/constants/ash_pref_names.h"
+#include "ash/session/test_pref_service_provider.h"
 #include "ash/session/test_session_controller_client.h"
 #include "components/account_id/account_id.h"
 

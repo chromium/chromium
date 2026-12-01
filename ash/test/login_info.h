@@ -5,13 +5,11 @@
 #ifndef ASH_TEST_LOGIN_INFO_H_
 #define ASH_TEST_LOGIN_INFO_H_
 
-#include <memory>
 #include <optional>
 #include <string_view>
 
 #include "base/values.h"
 #include "components/account_id/account_id.h"
-#include "components/prefs/pref_service.h"
 #include "components/user_manager/user_type.h"
 
 namespace ash {

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "ash/system/mahi/test/mock_mahi_media_app_events_proxy.h"
+#include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"

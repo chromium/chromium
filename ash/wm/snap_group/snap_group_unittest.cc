@@ -96,6 +96,7 @@
 #include "ash/wm/workspace/workspace_window_resizer_test_api.h"
 #include "ash/wm/workspace_controller_test_api.h"
 #include "base/check_op.h"
+#include "base/command_line.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"

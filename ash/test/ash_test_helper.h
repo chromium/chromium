@@ -7,29 +7,18 @@
 
 #include <stdint.h>
 
+#include <concepts>
 #include <memory>
-#include <optional>
-#include <utility>
 #include <vector>
 
-#include "ash/public/cpp/test/test_system_tray_client.h"
-#include "ash/quick_pair/common/quick_pair_browser_delegate.h"
-#include "ash/quick_pair/keyed_service/quick_pair_mediator.h"
-#include "ash/session/test_pref_service_provider.h"
-#include "ash/session/test_session_controller_client.h"
 #include "ash/shell_delegate.h"
 #include "ash/test/login_info.h"
 #include "base/check_deref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
-#include "base/test/scoped_command_line.h"
 #include "base/types/pass_key.h"
-#include "chromeos/ash/components/system/fake_statistics_provider.h"
-#include "chromeos/ash/services/bluetooth_config/scoped_bluetooth_config_test_helper.h"
-#include "components/session_manager/core/session_manager.h"
 #include "components/session_manager/test/user_session_test_environment.h"
 #include "ui/aura/test/aura_test_helper.h"
-#include "ui/base/ime/ash/scoped_input_method_manager_for_testing.h"
 
 class BrowserWithTestWindowTest;
 class PrefService;
@@ -40,11 +29,18 @@ class Window;
 
 namespace base {
 class SystemMonitor;
+namespace test {
+class ScopedCommandLine;
+}  // namespace test
 }  // namespace base
 
 namespace display {
 class Display;
 }  // namespace display
+
+namespace session_manager {
+class SessionManager;
+}  // namespace session_manager
 
 namespace ui {
 class ContextFactory;
@@ -56,17 +52,24 @@ class TestViewsDelegate;
 
 namespace ash {
 
-class AppListTestHelper;
 class AmbientAshTestHelper;
+class AppListTestHelper;
+class AshTestBase;
 class FakeDlcserviceClient;
+class FakeFaviconServiceProvider;
 class FakeFwupdDownloadClient;
+class FakeSyncServiceProvider;
 class SavedDeskTestHelper;
 class TestKeyboardControllerObserver;
 class TestNewWindowDelegate;
-class FakeFaviconServiceProvider;
-class FakeSyncServiceProvider;
+class TestPrefServiceProvider;
+class TestSessionControllerClient;
+class TestSystemTrayClient;
 class TestWallpaperControllerClient;
-class AshTestBase;
+
+namespace bluetooth_config {
+class ScopedBluetoothConfigTestHelper;
+}  // namespace bluetooth_config
 
 namespace floating_workspace {
 class FloatingWorkspaceServiceTest;
@@ -79,6 +82,14 @@ class CrosHotspotConfigTestHelper;
 namespace input_method {
 class MockInputMethodManagerImpl;
 }  // namespace input_method
+
+namespace quick_pair {
+class QuickPairBrowserDelegate;
+}  // namespace quick_pair
+
+namespace system {
+class ScopedFakeStatisticsProvider;
+}  // namespace system
 
 // A helper class that does common initialization required for Ash. Creates a
 // root window and an ash::Shell instance with a test delegate.
@@ -204,9 +215,7 @@ class AshTestHelper : public aura::test::AuraTestHelper {
 
   bluetooth_config::ScopedBluetoothConfigTestHelper*
   bluetooth_config_test_helper() {
-    return scoped_bluetooth_config_test_helper_.has_value()
-               ? &scoped_bluetooth_config_test_helper_.value()
-               : nullptr;
+    return scoped_bluetooth_config_test_helper_.get();
   }
 
   SavedDeskTestHelper* saved_desk_test_helper() {
@@ -248,6 +257,7 @@ class AshTestHelper : public aura::test::AuraTestHelper {
   class BluezDBusManagerInitializer;
   class FlossDBusManagerInitializer;
   class PowerPolicyControllerInitializer;
+  class ScopedInputMethodManagerHolder;
 
   // Must be constructed so that `base::SystemMonitor::Get()` returns a valid
   // instance.
@@ -285,19 +295,16 @@ class AshTestHelper : public aura::test::AuraTestHelper {
   std::unique_ptr<FakeSyncServiceProvider> sync_service_provider_;
   std::unique_ptr<SavedDeskTestHelper> saved_desk_test_helper_;
   std::unique_ptr<FakeFwupdDownloadClient> fwupd_download_client_;
-  std::unique_ptr<quick_pair::Mediator::Factory> quick_pair_mediator_factory_;
   std::unique_ptr<quick_pair::QuickPairBrowserDelegate>
       quick_pair_browser_delegate_;
   std::unique_ptr<hotspot_config::CrosHotspotConfigTestHelper>
       cros_hotspot_config_test_helper_;
-  std::optional<bluetooth_config::ScopedBluetoothConfigTestHelper>
+  std::unique_ptr<bluetooth_config::ScopedBluetoothConfigTestHelper>
       scoped_bluetooth_config_test_helper_;
 
   // Owns the global InputMethodManager, but only if SetUp() installed it.
   // Empty if the test installed its own instance before SetUp().
-  std::optional<input_method::ScopedInputMethodManagerForTesting<
-      input_method::MockInputMethodManagerImpl>>
-      scoped_input_method_manager_;
+  std::unique_ptr<ScopedInputMethodManagerHolder> scoped_input_method_manager_;
 
   // True if a fake global `CrasAudioHandler` should be created.
   bool create_global_cras_audio_handler_ = true;

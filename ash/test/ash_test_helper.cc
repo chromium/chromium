@@ -19,9 +19,10 @@
 #include "ash/keyboard/test_keyboard_ui.h"
 #include "ash/public/cpp/test/test_keyboard_controller_observer.h"
 #include "ash/public/cpp/test/test_new_window_delegate.h"
+#include "ash/public/cpp/test/test_system_tray_client.h"
 #include "ash/quick_pair/common/fake_quick_pair_browser_delegate.h"
 #include "ash/quick_pair/keyed_service/fake_quick_pair_mediator_factory.h"
-#include "ash/quick_pair/keyed_service/quick_pair_mediator.h"
+#include "ash/session/test_pref_service_provider.h"
 #include "ash/session/test_session_controller_client.h"
 #include "ash/shelf/shelf_test_util.h"
 #include "ash/shell.h"
@@ -47,6 +48,7 @@
 #include "base/run_loop.h"
 #include "base/system/sys_info.h"
 #include "base/system/system_monitor.h"
+#include "base/test/scoped_command_line.h"
 #include "chromeos/ash/components/audio/cras_audio_handler.h"
 #include "chromeos/ash/components/dbus/audio/cras_audio_client.h"
 #include "chromeos/ash/components/dbus/dlcservice/dlcservice_client.h"
@@ -60,12 +62,16 @@
 #include "chromeos/ash/components/geolocation/location_fetcher.h"
 #include "chromeos/ash/components/login/login_state/login_state.h"
 #include "chromeos/ash/components/sync/fake_sync_service_provider.h"
+#include "chromeos/ash/components/system/fake_statistics_provider.h"
 #include "chromeos/ash/services/bluetooth_config/in_process_instance.h"
+#include "chromeos/ash/services/bluetooth_config/scoped_bluetooth_config_test_helper.h"
 #include "chromeos/ash/services/hotspot_config/public/cpp/cros_hotspot_config_test_helper.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "chromeos/dbus/power/power_policy_controller.h"
 #include "chromeos/ui/frame/multitask_menu/multitask_menu_nudge_controller.h"
+#include "components/account_id/account_id.h"
 #include "components/session_manager/core/fake_session_manager_delegate.h"
+#include "components/session_manager/core/session_manager.h"
 #include "components/session_manager/test/user_session_test_environment.h"
 #include "device/bluetooth/bluetooth_adapter_factory.h"
 #include "device/bluetooth/dbus/bluez_dbus_manager.h"
@@ -133,6 +139,16 @@ class AshTestHelper::PowerPolicyControllerInitializer {
   ~PowerPolicyControllerInitializer() {
     chromeos::PowerPolicyController::Shutdown();
   }
+};
+
+class AshTestHelper::ScopedInputMethodManagerHolder {
+ public:
+  input_method::MockInputMethodManagerImpl* get() { return manager_.get(); }
+
+ private:
+  input_method::ScopedInputMethodManagerForTesting<
+      input_method::MockInputMethodManagerImpl>
+      manager_;
 };
 
 AshTestHelper::AshTestHelper(ui::ContextFactory* context_factory)
@@ -451,7 +467,8 @@ void AshTestHelper::SetUp(InitParams init_params) {
   // This block of objects are conditionally initialized here rather than in the
   // constructor to make it easier for test classes to override them.
   if (!input_method::InputMethodManager::Get()) {
-    scoped_input_method_manager_.emplace();
+    scoped_input_method_manager_ =
+        std::make_unique<ScopedInputMethodManagerHolder>();
   }
   if (floss::features::IsFlossEnabled()) {
     if (!floss::FlossDBusManager::IsInitialized()) {
@@ -494,7 +511,8 @@ void AshTestHelper::SetUp(InitParams init_params) {
       std::make_unique<hotspot_config::CrosHotspotConfigTestHelper>(
           /*use_fake_implementation=*/true);
 
-  scoped_bluetooth_config_test_helper_.emplace();
+  scoped_bluetooth_config_test_helper_ =
+      std::make_unique<bluetooth_config::ScopedBluetoothConfigTestHelper>();
 
   LoginState::Initialize();
 
