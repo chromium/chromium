@@ -4,18 +4,19 @@
 
 package org.chromium.chrome.browser.customtabs;
 
-import android.annotation.SuppressLint;
 import android.content.SharedPreferences;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
 import android.util.SparseArray;
 
-import org.chromium.base.ContextUtils;
+import org.chromium.base.shared_preferences.KeyPrefix;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -47,12 +48,13 @@ class RequestThrottler {
     private static final String PREFERENCES_NAME = "customtabs_client_bans";
     private static final String SCORE = "score_";
     private static final String LAST_REQUEST = "last_request_";
+    private static final KeyPrefix LAST_REQUEST_PREFIX = new KeyPrefix(LAST_REQUEST + "*");
     private static final String BANNED_UNTIL = "banned_until_";
 
     private static final AtomicBoolean sAccessedSharedPreferences = new AtomicBoolean();
     private static @Nullable SparseArray<RequestThrottler> sUidToThrottler;
 
-    private final SharedPreferences mSharedPreferences;
+    private final SharedPreferencesManager mSharedPreferences;
     private final int mUid;
     private float mScore;
     private long mLastPrerenderRequestMs;
@@ -97,7 +99,7 @@ class RequestThrottler {
         long now = System.currentTimeMillis();
         mScore = Math.min(MAX_SCORE, mScore - 1 + ALPHA * (now - mLastPrerenderRequestMs));
         mLastPrerenderRequestMs = now;
-        SharedPreferences.Editor editor = mSharedPreferences.edit();
+        SharedPreferences.Editor editor = mSharedPreferences.getEditor();
         editor.putLong(LAST_REQUEST + mUid, mLastPrerenderRequestMs);
         updateBan(editor);
         editor.apply();
@@ -122,7 +124,7 @@ class RequestThrottler {
             mUrl = null;
         }
         mScore = Math.min(MAX_SCORE, mScore + bonus);
-        SharedPreferences.Editor editor = mSharedPreferences.edit();
+        SharedPreferences.Editor editor = mSharedPreferences.getEditor();
         updateBan(editor);
         editor.apply();
     }
@@ -165,19 +167,22 @@ class RequestThrottler {
     }
 
     private RequestThrottler(int uid) {
-        mSharedPreferences =
-                ContextUtils.getApplicationContext().getSharedPreferences(PREFERENCES_NAME, 0);
+        mSharedPreferences = getSharedPreferences();
         mUid = uid;
-        mScore = mSharedPreferences.getFloat(SCORE + uid, MAX_SCORE);
-        mLastPrerenderRequestMs = mSharedPreferences.getLong(LAST_REQUEST + uid, 0);
-        mBannedUntilMs = mSharedPreferences.getLong(BANNED_UNTIL + uid, 0);
+        mScore = mSharedPreferences.readFloat(SCORE + uid, MAX_SCORE);
+        mLastPrerenderRequestMs = mSharedPreferences.readLong(LAST_REQUEST + uid, 0);
+        mBannedUntilMs = mSharedPreferences.readLong(BANNED_UNTIL + uid, 0);
+    }
+
+    private static SharedPreferencesManager getSharedPreferences() {
+        return ChromeSharedPreferences.getSideStore(PREFERENCES_NAME);
     }
 
     /** Resets the banning state. */
     void reset() {
         if (sUidToThrottler != null) sUidToThrottler.remove(mUid);
         mSharedPreferences
-                .edit()
+                .getEditor()
                 .remove(SCORE + mUid)
                 .remove(LAST_REQUEST + mUid)
                 .remove(BANNED_UNTIL + mUid)
@@ -187,7 +192,7 @@ class RequestThrottler {
     /** Bans from prerendering. Used for testing. */
     void ban() {
         mScore = -1;
-        SharedPreferences.Editor editor = mSharedPreferences.edit();
+        SharedPreferences.Editor editor = mSharedPreferences.getEditor();
         updateBan(editor);
         editor.apply();
     }
@@ -201,34 +206,22 @@ class RequestThrottler {
      * happens once the preferences are loaded).
      */
     // TODO(crbug.com/40479664): Fix this properly.
-    @SuppressLint("CommitPrefEdits")
     static void loadInBackground() {
         boolean alreadyDone = !sAccessedSharedPreferences.compareAndSet(false, true);
         if (alreadyDone) return;
         PostTask.postTask(
-                TaskTraits.BEST_EFFORT_MAY_BLOCK,
-                () ->
-                        ContextUtils.getApplicationContext()
-                                .getSharedPreferences(PREFERENCES_NAME, 0)
-                                .edit());
+                TaskTraits.BEST_EFFORT_MAY_BLOCK, () -> getSharedPreferences().getEditor());
     }
 
     /** Removes all the UIDs that haven't been seen since at least {@link FORGET_AFTER_MS}. */
     private static void purgeOldEntries() {
-        SharedPreferences sharedPreferences =
-                ContextUtils.getApplicationContext().getSharedPreferences(PREFERENCES_NAME, 0);
-        SharedPreferences.Editor editor = sharedPreferences.edit();
+        SharedPreferencesManager sharedPreferences = getSharedPreferences();
+        SharedPreferences.Editor editor = sharedPreferences.getEditor();
         long now = System.currentTimeMillis();
-        for (Map.Entry<String, ?> entry : sharedPreferences.getAll().entrySet()) {
-            if (entry == null) continue;
+        for (Map.Entry<String, Long> entry :
+                sharedPreferences.readLongsWithPrefix(LAST_REQUEST_PREFIX).entrySet()) {
             String key = entry.getKey();
-            if (key == null || !key.startsWith(LAST_REQUEST)) continue;
-            long lastRequestMs;
-            try {
-                lastRequestMs = (Long) entry.getValue();
-            } catch (NumberFormatException e) {
-                continue;
-            }
+            long lastRequestMs = entry.getValue();
             if (now - lastRequestMs >= FORGET_AFTER_MS) {
                 String uid = key.substring(LAST_REQUEST.length());
                 editor.remove(SCORE + uid).remove(LAST_REQUEST + uid).remove(BANNED_UNTIL + uid);
@@ -238,9 +231,7 @@ class RequestThrottler {
     }
 
     static void purgeAllEntriesForTesting() {
-        SharedPreferences sharedPreferences =
-                ContextUtils.getApplicationContext().getSharedPreferences(PREFERENCES_NAME, 0);
-        sharedPreferences.edit().clear().apply();
+        getSharedPreferences().getEditor().clear().apply();
         if (sUidToThrottler != null) sUidToThrottler.clear();
     }
 }
