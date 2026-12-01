@@ -200,8 +200,11 @@
               <img class="spark-icon" src="geic_spark.png" alt=""
                   aria-hidden="true">
               <p class="headline" id="providerChangeHeadline">$i18n{relaunchRequiredGeminiToGeicNoticeHeader}</p>
-              <div class="relaunch-body">
-                <p class="notice-message" id="providerChangeBody">$i18n{relaunchRequiredGeminiToGeicNotice}</p>
+              <div class="relaunch-body" id="providerChangeBody">
+                <p class="notice-message" id="providerChangeBody1">
+                  $i18n{relaunchRequiredGeminiToGeicNotice}
+                </p>
+                <p class="notice-message" id="providerChangeBody2" hidden></p>
               </div>
               <cr-button class="tonal-button" id="relaunchButton" role="button">$i18n{relaunchRequiredNoticeActionButton}</cr-button>
               <cr-button class="tonal-button" id="continueButton" role="button" hidden>$i18n{providerSwitchNoticeActionButton}</cr-button>

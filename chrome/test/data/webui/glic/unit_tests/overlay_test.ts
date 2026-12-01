@@ -171,22 +171,28 @@ suite('GlicOverlayTest', () => {
   });
 
   test('ShowProviderSwitchNoticeCopy', async () => {
-    const cases: Array<{type: ErrorPanelType, header: string, body: string}> =
+    const cases: Array<{type: ErrorPanelType, header: string, body: string[]}> =
         [
           {
             type: ErrorPanelType.kProviderSwitchNoticeGeminiToGeic,
             header: 'providerSwitchNoticeGeminiToGeicHeader',
-            body: 'providerSwitchNoticeGeminiToGeic',
+            body: [
+              'providerSwitchNoticeGeminiToGeic1',
+              'providerSwitchNoticeGeminiToGeic2',
+            ],
           },
           {
             type: ErrorPanelType.kProviderSwitchNoticeGeicToGemini,
             header: 'providerSwitchNoticeGeicToGeminiHeader',
-            body: 'providerSwitchNoticeGeicToGemini',
+            body: [
+              'providerSwitchNoticeGeicToGemini1',
+              'providerSwitchNoticeGeicToGemini2',
+            ],
           },
           {
             type: ErrorPanelType.kProviderSwitchNoticeGeicToOtherGeic,
             header: 'providerSwitchNoticeGeicToOtherGeicHeader',
-            body: 'providerSwitchNoticeGeicToOtherGeic',
+            body: ['providerSwitchNoticeGeicToOtherGeic'],
           },
         ];
 
@@ -198,12 +204,16 @@ suite('GlicOverlayTest', () => {
       assertEquals(
           loadTimeData.getString(header),
           getElement('providerChangeHeadline').textContent);
-      assertEquals(
-          loadTimeData.getString(body),
-          getElement('providerChangeBody1').textContent);
-      assertFalse(getElement('providerChangeBody1').hidden);
-      assertTrue(getElement('providerChangeBody2').hidden);
-      assertTrue(getElement('providerChangeBody3').hidden);
+      for (let i = 0; i < 3; i++) {
+        const paragraph = getElement(`providerChangeBody${i + 1}`);
+        const key = body[i];
+        if (key) {
+          assertFalse(paragraph.hidden);
+          assertEquals(loadTimeData.getString(key), paragraph.textContent);
+        } else {
+          assertTrue(paragraph.hidden);
+        }
+      }
       assertTrue(getElement('relaunchButton').hidden);
       assertFalse(getElement('continueButton').hidden);
     }

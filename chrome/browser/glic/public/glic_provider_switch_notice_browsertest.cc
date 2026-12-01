@@ -36,6 +36,7 @@
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
@@ -52,6 +53,7 @@
 #include "content/public/test/test_launcher.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/l10n/l10n_util.h"
 
 namespace glic {
 namespace {
@@ -472,9 +474,27 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeWebviewBrowserTest,
   ASSERT_OK(
       WaitForWebUiState(mojom::WebUiState::kProviderSwitchNoticeGeicToGemini));
 
-  ASSERT_TRUE(
-      content::ExecJs(instance->host().webui_contents(),
-                      "document.getElementById('continueButton').click()"));
+  content::WebContents* webui = instance->host().webui_contents();
+  ASSERT_TRUE(webui);
+  EXPECT_EQ(false, content::EvalJs(webui, R"js(
+    document.getElementById('providerChangeBody1').hidden
+  )js"));
+  EXPECT_EQ(l10n_util::GetStringUTF8(
+                IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEIC_TO_GEMINI_BODY_1),
+            content::EvalJs(webui, R"js(
+        document.getElementById('providerChangeBody1').textContent
+      )js"));
+  EXPECT_EQ(false, content::EvalJs(webui, R"js(
+    document.getElementById('providerChangeBody2').hidden
+  )js"));
+  EXPECT_EQ(l10n_util::GetStringUTF8(
+                IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEIC_TO_GEMINI_BODY_2),
+            content::EvalJs(webui, R"js(
+        document.getElementById('providerChangeBody2').textContent
+      )js"));
+
+  ASSERT_TRUE(content::ExecJs(
+      webui, "document.getElementById('continueButton').click()"));
 
   EXPECT_OK(WaitForWebUiState(mojom::WebUiState::kReady));
   EXPECT_EQ(KnownProviderKey(), GlicProviderKey::Gemini());
@@ -508,6 +528,53 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeWebviewBrowserTest,
 
   EXPECT_OK(WaitForGlicClient(first));
   EXPECT_EQ(first->host().provider_switch_notice(), GlicProviderChange::kNone);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeWebviewBrowserTest,
+                       PRE_NoticeToPendingProviderChangeHidesSecondParagraph) {
+  OnboardToGeic();
+}
+
+// Transitioning from the two-paragraph provider switch notice to the
+// single-paragraph relaunch notice on the same WebUI page hides and clears the
+// second paragraph slot.
+IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeWebviewBrowserTest,
+                       NoticeToPendingProviderChangeHidesSecondParagraph) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(
+      WaitForWebUiState(mojom::WebUiState::kProviderSwitchNoticeGeicToGemini));
+
+  content::WebContents* webui = instance->host().webui_contents();
+  ASSERT_TRUE(webui);
+  ASSERT_EQ(false, content::EvalJs(webui, R"js(
+    document.getElementById('providerChangeBody2').hidden
+  )js"));
+  ASSERT_EQ(l10n_util::GetStringUTF8(
+                IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEIC_TO_GEMINI_BODY_2),
+            content::EvalJs(webui, R"js(
+        document.getElementById('providerChangeBody2').textContent
+      )js"));
+
+  ASSERT_TRUE(content::ExecJs(webui, R"js(
+    window.appRouter.showPendingProviderChange_();
+  )js"));
+  EXPECT_OK(
+      WaitForWebUiState(mojom::WebUiState::kPendingProviderChangeGeminiToGeic));
+
+  EXPECT_EQ(false, content::EvalJs(webui, R"js(
+    document.getElementById('providerChangeBody1').hidden
+  )js"));
+  EXPECT_EQ(
+      l10n_util::GetStringUTF8(IDS_GLIC_RELAUNCH_REQUIRED_GEMINI_TO_GEIC_BODY),
+      content::EvalJs(webui, R"js(
+        document.getElementById('providerChangeBody1').textContent
+      )js"));
+  EXPECT_EQ(true, content::EvalJs(webui, R"js(
+    document.getElementById('providerChangeBody2').hidden
+  )js"));
+  EXPECT_EQ("", content::EvalJs(webui, R"js(
+    document.getElementById('providerChangeBody2').textContent
+  )js"));
 }
 
 }  // namespace

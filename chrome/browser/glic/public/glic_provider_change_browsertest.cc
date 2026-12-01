@@ -28,6 +28,7 @@
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/grit/generated_resources.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
@@ -40,6 +41,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
@@ -437,6 +439,20 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeWebviewBrowserTest,
           document.activeElement === panel &&
           getComputedStyle(panel).outlineStyle === 'none';
     })()
+  )js"));
+  EXPECT_EQ(false, content::EvalJs(webui, R"js(
+    document.getElementById('providerChangeBody1').hidden
+  )js"));
+  EXPECT_EQ(
+      l10n_util::GetStringUTF8(IDS_GLIC_RELAUNCH_REQUIRED_GEMINI_TO_GEIC_BODY),
+      content::EvalJs(webui, R"js(
+        document.getElementById('providerChangeBody1').textContent
+      )js"));
+  EXPECT_EQ(true, content::EvalJs(webui, R"js(
+    document.getElementById('providerChangeBody2').hidden
+  )js"));
+  EXPECT_EQ("", content::EvalJs(webui, R"js(
+    document.getElementById('providerChangeBody2').textContent
   )js"));
 }
 

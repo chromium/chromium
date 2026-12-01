@@ -61,12 +61,18 @@ const PROVIDER_CHANGE_PANELS:
       },
       [ErrorPanelType.kProviderSwitchNoticeGeminiToGeic]: {
         header: 'providerSwitchNoticeGeminiToGeicHeader',
-        body: ['providerSwitchNoticeGeminiToGeic'],
+        body: [
+          'providerSwitchNoticeGeminiToGeic1',
+          'providerSwitchNoticeGeminiToGeic2',
+        ],
         showContinueButton: true,
       },
       [ErrorPanelType.kProviderSwitchNoticeGeicToGemini]: {
         header: 'providerSwitchNoticeGeicToGeminiHeader',
-        body: ['providerSwitchNoticeGeicToGemini'],
+        body: [
+          'providerSwitchNoticeGeicToGemini1',
+          'providerSwitchNoticeGeicToGemini2',
+        ],
         showContinueButton: true,
       },
       [ErrorPanelType.kProviderSwitchNoticeGeicToOtherGeic]: {

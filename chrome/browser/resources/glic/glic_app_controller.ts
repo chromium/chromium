@@ -54,7 +54,8 @@ interface PageElementTypes {
   ineligibleAccountPanel: HTMLElement;
   providerChangePanel: HTMLElement;
   providerChangeHeadline: HTMLElement;
-  providerChangeBody: HTMLElement;
+  providerChangeBody1: HTMLElement;
+  providerChangeBody2: HTMLElement;
   relaunchButton: HTMLButtonElement;
   continueButton: HTMLButtonElement;
 }
@@ -75,7 +76,9 @@ type ProviderChangeState =
 
 interface ProviderChangePanel {
   header: string;
-  body: string;
+  // Each entry is shown as a separate paragraph. glic.html has two paragraph
+  // elements (providerChangeBody1-2), so a body has at most two.
+  body: string[];
   // Whether to show the continue button instead of the relaunch button.
   showContinueButton: boolean;
 }
@@ -84,12 +87,15 @@ const PROVIDER_CHANGE_PANELS:
     Record<ProviderChangeState, ProviderChangePanel> = {
       [WebUiState.kPendingProviderChangeGeminiToGeic]: {
         header: 'relaunchRequiredGeminiToGeicNoticeHeader',
-        body: 'relaunchRequiredGeminiToGeicNotice',
+        body: ['relaunchRequiredGeminiToGeicNotice'],
         showContinueButton: false,
       },
       [WebUiState.kProviderSwitchNoticeGeicToGemini]: {
         header: 'providerSwitchNoticeGeicToGeminiHeader',
-        body: 'providerSwitchNoticeGeicToGemini',
+        body: [
+          'providerSwitchNoticeGeicToGemini1',
+          'providerSwitchNoticeGeicToGemini2',
+        ],
         showContinueButton: true,
       },
     };
@@ -1174,7 +1180,15 @@ export class GlicAppController implements WebviewDelegate {
   private showProviderChangePanel(state: ProviderChangeState): void {
     const {header, body, showContinueButton} = PROVIDER_CHANGE_PANELS[state];
     $.providerChangeHeadline.textContent = loadTimeData.getString(header);
-    $.providerChangeBody.textContent = loadTimeData.getString(body);
+    const paragraphs = [
+      $.providerChangeBody1,
+      $.providerChangeBody2,
+    ];
+    paragraphs.forEach((paragraph, i) => {
+      const key = body[i];
+      paragraph.textContent = key ? loadTimeData.getString(key) : '';
+      paragraph.hidden = !key;
+    });
     $.relaunchButton.hidden = showContinueButton;
     $.continueButton.hidden = !showContinueButton;
     this.showPanel('providerChangePanel');
