@@ -4,7 +4,12 @@
 
 #include "ui/gl/hdr_metadata_helper_win.h"
 
+#include <utility>
+
+#include "base/check.h"
 #include "base/compiler_specific.h"
+#include "base/functional/bind.h"
+#include "base/logging.h"
 #include "third_party/skia/include/private/SkHdrMetadata.h"
 
 namespace {
@@ -14,13 +19,25 @@ namespace {
 static constexpr int kPrimariesFixedPoint = 50000;
 static constexpr int kMinLuminanceFixedPoint = 10000;
 
+Microsoft::WRL::ComPtr<IDXGIFactory1> CreateDefaultDXGIFactory() {
+  Microsoft::WRL::ComPtr<IDXGIFactory1> dxgi_factory;
+  HRESULT hr = CreateDXGIFactory1(IID_PPV_ARGS(&dxgi_factory));
+  if (FAILED(hr)) {
+    LOG(ERROR) << "CreateDXGIFactory1 failed: "
+               << logging::SystemErrorCodeToString(hr);
+    return nullptr;
+  }
+  return dxgi_factory;
+}
+
 }  // namespace
 
 namespace gl {
 
 HDRMetadataHelperWin::HDRMetadataHelperWin(
-    Microsoft::WRL::ComPtr<IDXGIFactory> factory)
-    : dxgi_factory_(std::move(factory)) {
+    CreateDXGIFactoryCallback create_dxgi_factory_cb)
+    : create_dxgi_factory_cb_(std::move(create_dxgi_factory_cb)) {
+  CHECK(create_dxgi_factory_cb_);
   UpdateDisplayMetadata();
   DirectCompositionOverlayCapsMonitor::GetInstance()->AddObserver(this);
 }
@@ -30,10 +47,8 @@ HDRMetadataHelperWin::~HDRMetadataHelperWin() {
 }
 
 std::unique_ptr<HDRMetadataHelperWin> HDRMetadataHelperWin::Create() {
-  Microsoft::WRL::ComPtr<IDXGIFactory> dxgi_factory;
-  HRESULT hr = CreateDXGIFactory1(IID_PPV_ARGS(&dxgi_factory));
-  CHECK_EQ(hr, S_OK);
-  return std::make_unique<HDRMetadataHelperWin>(std::move(dxgi_factory));
+  return std::make_unique<HDRMetadataHelperWin>(
+      base::BindRepeating(&CreateDefaultDXGIFactory));
 }
 
 std::optional<DXGI_HDR_METADATA_HDR10>
@@ -62,6 +77,16 @@ void HDRMetadataHelperWin::UpdateDisplayMetadata() {
   brightest_monitor_ = nullptr;
   hdr_metadatas_.clear();
 
+  // Recreate the DXGI factory if it has become stale (e.g., after display
+  // metric or HDR setting changes), otherwise GetDesc1() may return outdated
+  // display metadata.
+  if (!dxgi_factory_ || !dxgi_factory_->IsCurrent()) {
+    dxgi_factory_ = create_dxgi_factory_cb_.Run();
+    if (!dxgi_factory_) {
+      return;
+    }
+  }
+
   FLOAT max_luminance = 0;
   HMONITOR brightest_monitor = nullptr;
   std::unordered_map<HMONITOR, DXGI_HDR_METADATA_HDR10> hdr_metadatas;
@@ -75,12 +100,14 @@ void HDRMetadataHelperWin::UpdateDisplayMetadata() {
     for (unsigned int u = 0;
          adapter->EnumOutputs(u, &output) != DXGI_ERROR_NOT_FOUND; u++) {
       Microsoft::WRL::ComPtr<IDXGIOutput6> output6;
-      if (FAILED(output.As(&output6)))
+      if (FAILED(output.As(&output6))) {
         continue;
+      }
 
       DXGI_OUTPUT_DESC1 desc1{};
-      if (FAILED(output6->GetDesc1(&desc1)))
+      if (FAILED(output6->GetDesc1(&desc1))) {
         continue;
+      }
 
       if (max_luminance < desc1.MaxLuminance) {
         max_luminance = desc1.MaxLuminance;

@@ -8,9 +8,11 @@
 #include <dxgi1_6.h>
 #include <wrl/client.h>
 
+#include <memory>
 #include <optional>
 #include <unordered_map>
 
+#include "base/functional/callback.h"
 #include "ui/gfx/hdr_metadata.h"
 #include "ui/gl/direct_composition_support.h"
 #include "ui/gl/gl_export.h"
@@ -20,8 +22,12 @@ namespace gl {
 class GL_EXPORT HDRMetadataHelperWin
     : public DirectCompositionOverlayCapsObserver {
  public:
+  using CreateDXGIFactoryCallback =
+      base::RepeatingCallback<Microsoft::WRL::ComPtr<IDXGIFactory1>()>;
+
   HDRMetadataHelperWin() = delete;
-  explicit HDRMetadataHelperWin(Microsoft::WRL::ComPtr<IDXGIFactory> factory);
+  explicit HDRMetadataHelperWin(
+      CreateDXGIFactoryCallback create_dxgi_factory_cb);
 
   HDRMetadataHelperWin(const HDRMetadataHelperWin&) = delete;
   HDRMetadataHelperWin& operator=(const HDRMetadataHelperWin&) = delete;
@@ -55,7 +61,8 @@ class GL_EXPORT HDRMetadataHelperWin
   void OnOverlayCapsChanged() override;
 
  private:
-  Microsoft::WRL::ComPtr<IDXGIFactory> dxgi_factory_;
+  CreateDXGIFactoryCallback create_dxgi_factory_cb_;
+  Microsoft::WRL::ComPtr<IDXGIFactory1> dxgi_factory_;
   HMONITOR brightest_monitor_ = nullptr;
   std::unordered_map<HMONITOR, DXGI_HDR_METADATA_HDR10> hdr_metadatas_;
 };
