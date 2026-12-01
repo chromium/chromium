@@ -7621,6 +7621,21 @@
             ]
         }
     ],
+    "DeviceTrustAppBoundEncryptionStateSignal": [
+        {
+            "platforms": [
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "DeviceTrustAppBoundEncryptionStateSignal"
+                    ]
+                }
+            ]
+        }
+    ],
     "DiacriticsOnPhysicalKeyboardLongpressOnByDefault": [
         {
             "platforms": [
@@ -17709,6 +17724,21 @@
                     },
                     "enable_features": [
                         "RendererProcessLimitOnAndroid"
+                    ]
+                }
+            ]
+        }
+    ],
+    "ReportAppBoundEncryptionState": [
+        {
+            "platforms": [
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "ReportAppBoundEncryptionState"
                     ]
                 }
             ]
