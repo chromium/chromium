@@ -12,11 +12,11 @@
 
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
-#include "base/hash/sha1.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "build/build_config.h"
 #include "crypto/hash.h"
+#include "crypto/obsolete/sha1.h"
 #include "third_party/abseil-cpp/absl/strings/ascii.h"
 
 namespace {
@@ -69,7 +69,7 @@ std::string GenerateIdForPath(const base::FilePath& path) {
 }
 
 std::string HashedIdInHex(std::string_view id) {
-  return base::HexEncode(base::SHA1Hash(base::as_byte_span(id)));
+  return base::HexEncode(crypto::obsolete::Sha1::Hash(id));
 }
 
 std::string HashedIdInHexSha256(std::string_view id) {

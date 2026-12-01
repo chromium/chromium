@@ -58,6 +58,10 @@ COMPONENT_EXPORT(CONTENT)
 std::string GetHashedUrlPath(std::string_view url_path_value);
 }  // namespace content
 
+namespace crx_file::id_util {
+std::string HashedIdInHex(std::string_view id);
+}  // namespace crx_file::id_util
+
 namespace image_fetcher {
 std::string HashUrlToKeyForImageCache(std::string_view input);
 }  // namespace image_fetcher
@@ -140,6 +144,7 @@ class CRYPTO_EXPORT Sha1 {
       std::string_view authentication_token);
   friend uint64_t autofill::StrToHash64Bit(std::string_view str);
   friend std::string component_updater::HashUsername(std::string_view username);
+  friend std::string crx_file::id_util::HashedIdInHex(std::string_view id);
   friend std::string image_fetcher::HashUrlToKeyForImageCache(
       std::string_view input);
   friend std::string net::ComputeSecWebSocketAccept(std::string_view key);
