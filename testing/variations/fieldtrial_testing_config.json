@@ -20750,21 +20750,6 @@
             ]
         }
     ],
-    "UseStrongRefToSharedImageInterface": [
-        {
-            "platforms": [
-                "chromeos"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "UseStrongRefToSharedImageInterface"
-                    ]
-                }
-            ]
-        }
-    ],
     "UseWebUiNtp3PDseAndroid": [
         {
             "platforms": [
