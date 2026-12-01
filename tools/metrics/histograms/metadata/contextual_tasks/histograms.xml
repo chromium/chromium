@@ -912,8 +912,11 @@ chromium-metrics-reviews@google.com.
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
     Recorded when the user clicks on a permission request chip or activity
-    indicator chip in the Contextual Tasks side panel toolbar (and the click is
-    accepted as current). Records the type of permission chip clicked.
+    indicator chip in the Contextual Tasks side panel toolbar, the click is
+    accepted as current, and the chip has an active click handler. Clicks on
+    post-decision confirmation chips or chips without a click callback are not
+    recorded. Records the type of permission chip clicked (request chips are
+    classified by prompt style rather than collapse theme).
   </summary>
 </histogram>
 
@@ -924,12 +927,15 @@ chromium-metrics-reviews@google.com.
   <summary>
     Recorded when a coalesced permission dashboard state push for an open
     Contextual Tasks side panel has a newly visible permission request chip or
-    activity indicator chip (or changes its displayed chip type). State updates
-    within the same task turn are coalesced (so a chip shown and hidden between
-    two pushes is not recorded), and impression tracking resets when switching
-    the active task WebContents or when the side panel is closed (so a chip
-    visible on the newly active task is recorded). Records the type of
-    permission chip shown.
+    activity indicator chip (or changes its displayed chip type). Request chips
+    are classified by prompt style rather than collapse theme, and post-decision
+    confirmation chips are excluded so a single permission prompt does not
+    record a second impression on collapse or confirmation. State updates within
+    the same task turn are coalesced (so a chip shown and hidden between two
+    pushes is not recorded), and impression tracking resets when switching the
+    active task WebContents or when the side panel is closed (so a chip visible
+    on the newly active task is recorded). Records the type of permission chip
+    shown.
   </summary>
 </histogram>
 
