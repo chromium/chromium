@@ -98,6 +98,8 @@ class GtkColorMixersTest : public testing::Test {
       ExpectReadable(provider, ui::kColorSecondaryForeground, surface);
       ExpectReadable(provider, ui::kColorButtonForeground, surface);
       ExpectReadable(provider, ui::kColorLabelForeground, surface);
+      // chrome://settings links use kColorLinkForegroundDefault.
+      ExpectReadable(provider, ui::kColorLinkForegroundDefault, surface);
     }
     ExpectReadable(provider, ui::kColorDialogForeground,
                    ui::kColorDialogBackground);

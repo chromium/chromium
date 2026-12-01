@@ -153,11 +153,14 @@ void AddGtkNativeColorMixer(ui::ColorProvider* provider,
   mixer[ui::kColorHelpIconActive] = {GetFgColor("button.image-button:hover")};
   mixer[ui::kColorIcon] = {GetFgColor("button.flat.scale image")};
   mixer[ui::kColorHelpIconInactive] = {GetFgColor("button.image-button")};
-  mixer[ui::kColorLinkForegroundDefault] = {GetFgColor("label.link:link")};
+  // Some themes' link colors are not readable on their own window background
+  // (e.g. Adwaita-dark's #3584e4), so nudge them like the label colors.
+  mixer[ui::kColorLinkForegroundDefault] = ui::BlendForMinContrast(
+      GetFgColor("label.link:link"), ui::kColorPrimaryBackground);
   mixer[ui::kColorLinkForegroundDisabled] = {
       GetFgColor("label.link:link:disabled")};
-  mixer[ui::kColorLinkForegroundPressedDefault] = {
-      GetFgColor("label.link:link:hover:active")};
+  mixer[ui::kColorLinkForegroundPressedDefault] = ui::BlendForMinContrast(
+      GetFgColor("label.link:link:hover:active"), ui::kColorPrimaryBackground);
   mixer[ui::kColorMenuBackground] = {GetBgColor(GtkCssMenu())};
   mixer[ui::kColorMenuBorder] = {GetBorderColor(GtkCssMenu())};
   mixer[ui::kColorMenuDropmarker] = {ui::kColorMenuItemForeground};
