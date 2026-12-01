@@ -102,6 +102,7 @@
 #include "content/public/browser/android/message_payload.h"
 #include "content/public/browser/android/message_port_helper.h"
 #include "content/public/browser/android/synchronous_compositor.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/browsing_data_remover.h"
@@ -940,15 +941,22 @@ void AwContents::ClearMatches(JNIEnv* env) {
 
 void AwContents::ClearCache(JNIEnv* env, bool include_disk_files) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  AwRenderProcess* aw_render_process =
-      AwRenderProcess::GetInstanceForRenderProcessHost(
-          web_contents_->GetPrimaryMainFrame()->GetProcess());
 
-  aw_render_process->ClearCache();
+  content::BrowserContext* browser_context = web_contents_->GetBrowserContext();
+
+  for (auto rph_iter = content::RenderProcessHost::AllHostsIterator();
+       !rph_iter.IsAtEnd(); rph_iter.Advance()) {
+    content::RenderProcessHost* const rph = rph_iter.GetCurrentValue();
+    if (rph->IsInitializedAndNotDead()) {
+      AwRenderProcess* aw_render_process =
+          AwRenderProcess::GetInstanceForRenderProcessHost(rph);
+      aw_render_process->ClearCache();
+    }
+  }
 
   if (include_disk_files) {
     content::BrowsingDataRemover* remover =
-        web_contents_->GetBrowserContext()->GetBrowsingDataRemover();
+        browser_context->GetBrowsingDataRemover();
     remover->Remove(
         base::Time(), base::Time::Max(),
         content::BrowsingDataRemover::DATA_TYPE_CACHE,
