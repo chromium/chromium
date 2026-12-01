@@ -10,21 +10,12 @@ include_rules = [
   # Files residing in certain directories (e.g., //chrome/browser) are listed
   # individually. Other dependencies within //chrome are listed on a per-
   # directory basis. See //tools/chromeos/gen_deps.sh for details.
-  "+chrome/browser/ash/attestation",
-  "+chrome/browser/ash/certificate_provider",
-  "+chrome/browser/ash/floating_sso",
   "+chrome/browser/ash/login",
-  "+chrome/browser/ash/net",
-  "+chrome/browser/ash/policy/affiliation",
   "+chrome/browser/ash/policy/core",
   "+chrome/browser/ash/profiles",
   "+chrome/browser/ash/settings",
   "+chrome/browser/profiles",
-  "+chrome/browser/ui/ash/login",
   "+chrome/browser/ui/webui/ash/in_session_password_change",
-  "+chrome/browser/ui/webui/ash/lock_screen_reauth",
-  "+chrome/browser/ui/webui/ash/login",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
@@ -32,12 +23,31 @@ specific_include_rules = {
   "(fake_saml_idp_mixin|test_client_cert_saml_idp_mixin)\\.cc": [
     "+chrome/common/chrome_paths.h",
   ],
+  "(fake_saml_idp_mixin|test_client_cert_saml_idp_mixin)\\.(cc|h)": [
+    "+chrome/test/base",
+  ],
   "saml_browsertest\\.cc": [
     "+chrome/browser/content_settings",
   ],
   # Only tests need //chrome/browser/policy.
   "security_token_saml_test\\.(cc|h)": [
+    "+chrome/browser/ash/certificate_provider",
+    "+chrome/browser/ash/net",
     "+chrome/browser/policy/extension_force_install_mixin.h",
+    "+chrome/browser/ui/ash/login",
+    "+chrome/browser/ui/webui/ash/login",
+  ],
+  "lockscreen_reauth_dialog_test_helper\\.cc": [
+    "+chrome/browser/ui/webui/ash/lock_screen_reauth",
+  ],
+  ".*browsertest\\.cc": [
+    "+chrome/browser/ash/attestation",
+    "+chrome/browser/ash/floating_sso",
+    "+chrome/browser/ash/net",
+    "+chrome/browser/ash/policy/affiliation",
+    "+chrome/browser/ui/ash/login",
+    "+chrome/browser/ui/webui/ash/lock_screen_reauth",
+    "+chrome/browser/ui/webui/ash/login",
   ],
   "(lockscreen_reauth_dialog_test_helper\\.cc|saml_browsertest\\.cc)": [
     "+chrome/browser/ui/webui/signin",
