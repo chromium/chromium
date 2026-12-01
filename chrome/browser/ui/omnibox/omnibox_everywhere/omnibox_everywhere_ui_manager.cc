@@ -1486,38 +1486,41 @@ void OmniboxEverywhereUIManager::ShowRegionSelectOverlay(
       widget_ ? widget_->GetNativeWindow() : gfx::NativeWindow();
   region_select_overlay_ = OmniboxEverywhereRegionSelectOverlay::Create(
       screenshot, source,
-      base::BindOnce(&OmniboxEverywhereUIManager::OnRegionSelectOverlayClosed,
-                     weak_factory_.GetWeakPtr(), std::move(callback)),
+      base::BindOnce(
+          &OmniboxEverywhereUIManager::OnRegionSelectOverlayClosed<SkBitmap>,
+          weak_factory_.GetWeakPtr(), std::move(callback)),
       context);
   UpdateModalInteractionState();
 }
 
 void OmniboxEverywhereUIManager::ShowRegionSelectOverlayForDisplays(
-    RegionSelectDisplaysParams params,
-    RegionSelectedCallback callback) {
+    const RegionSelectDisplaysParams& params,
+    RegionSelectDisplaysCallback callback) {
   CHECK(callback);
   region_select_overlay_.reset();
   gfx::NativeWindow context =
       widget_ ? widget_->GetNativeWindow() : gfx::NativeWindow();
   region_select_overlay_ =
       OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
-          params.screenshots,
+          params,
           base::BindOnce(
-              &OmniboxEverywhereUIManager::OnRegionSelectOverlayClosed,
+              &OmniboxEverywhereUIManager::OnRegionSelectOverlayClosed<
+                  RegionSelectDisplaysResult>,
               weak_factory_.GetWeakPtr(), std::move(callback)),
           context);
   UpdateModalInteractionState();
 }
 
+template <typename Result>
 void OmniboxEverywhereUIManager::OnRegionSelectOverlayClosed(
-    RegionSelectedCallback callback,
-    const SkBitmap& result_bitmap) {
+    base::OnceCallback<void(const Result&)> callback,
+    const Result& result) {
   if (region_select_overlay_) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(
         FROM_HERE, std::move(region_select_overlay_));
   }
   UpdateModalInteractionState();
-  std::move(callback).Run(result_bitmap);
+  std::move(callback).Run(result);
 }
 
 void OmniboxEverywhereUIManager::SetModalOpen(Modal modal, bool open) {

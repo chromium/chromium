@@ -125,9 +125,9 @@ BASE_FEATURE(kOmniboxEverywhereNativeScreenPicker,
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 void ContextualSearchboxScreenshareController::Delegate::
-    ShowRegionSelectOverlayForDisplays(RegionSelectDisplaysParams params,
-                                       RegionSelectedCallback callback) {
-  std::move(callback).Run(SkBitmap());
+    ShowRegionSelectOverlayForDisplays(const RegionSelectDisplaysParams& params,
+                                       RegionSelectDisplaysCallback callback) {
+  std::move(callback).Run({});
 }
 
 ContextualSearchboxScreenshareController::

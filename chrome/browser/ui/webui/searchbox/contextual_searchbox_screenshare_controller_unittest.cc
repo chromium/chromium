@@ -289,11 +289,16 @@ TEST(ContextualSearchboxScreenshareControllerDelegateTest,
      ShowRegionSelectOverlayForDisplays_CancelsByDefault) {
   ContextualSearchboxScreenshareController::Delegate delegate;
 
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const ContextualSearchboxScreenshareController::
+                             Delegate::RegionSelectDisplaysResult&>
+      future;
   delegate.ShowRegionSelectOverlayForDisplays({}, future.GetCallback());
 
   ASSERT_TRUE(future.IsReady());
-  EXPECT_TRUE(future.Get().empty());
+  EXPECT_EQ(future.Get().outcome,
+            ContextualSearchboxScreenshareController::Delegate::
+                RegionSelectDisplaysResult::Outcome::kCancelled);
+  EXPECT_TRUE(future.Get().bitmap.empty());
 }
 
 TEST_F(ContextualSearchboxScreenshareControllerTest, StartScreenshare_Success) {

@@ -267,14 +267,13 @@ void OmniboxEverywhereService::ShowRegionSelectOverlay(
 }
 
 void OmniboxEverywhereService::ShowRegionSelectOverlayForDisplays(
-    RegionSelectDisplaysParams params,
-    RegionSelectedCallback callback) {
+    const RegionSelectDisplaysParams& params,
+    RegionSelectDisplaysCallback callback) {
   if (auto* manager = ui_manager()) {
-    manager->ShowRegionSelectOverlayForDisplays(std::move(params),
-                                                std::move(callback));
+    manager->ShowRegionSelectOverlayForDisplays(params, std::move(callback));
     return;
   }
-  std::move(callback).Run(SkBitmap());
+  std::move(callback).Run({});
 }
 
 void OmniboxEverywhereService::OnFileChooserOpened() {

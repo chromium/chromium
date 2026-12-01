@@ -224,6 +224,9 @@ class OmniboxEverywhereUIManager
   void OnDragEntered();
   void OnDragExited();
 
+  // TODO(crbug.com/591837497): Extract screenshare, disclosure dialog, and
+  // region-select overlay handling out of `OmniboxEverywhereUIManager` into its
+  // own controller.
   using RegionCaptureSource = OmniboxEverywhereService::RegionCaptureSource;
 
   void OnScreensharePickerOpened();
@@ -240,12 +243,18 @@ class OmniboxEverywhereUIManager
                                RegionSelectedCallback callback);
   using RegionSelectDisplaysParams =
       OmniboxEverywhereService::RegionSelectDisplaysParams;
+  using RegionSelectDisplaysResult =
+      OmniboxEverywhereService::RegionSelectDisplaysResult;
+  using RegionSelectDisplaysCallback =
+      OmniboxEverywhereService::RegionSelectDisplaysCallback;
   // Like `ShowRegionSelectOverlay()`, but takes one screenshot per display
-  // rather than one screenshot that spans the displays. `callback` must be
-  // non-null and is always invoked once (synchronously or asynchronously) with
-  // either the selected region or an empty `SkBitmap` if cancelled.
-  void ShowRegionSelectOverlayForDisplays(RegionSelectDisplaysParams params,
-                                          RegionSelectedCallback callback);
+  // rather than one screenshot that spans the displays, and shows a
+  // share-screen bubble on connected displays without a screenshot (when at
+  // least one display has a screenshot). `callback` must be non-null and is
+  // always invoked once (synchronously or asynchronously).
+  void ShowRegionSelectOverlayForDisplays(
+      const RegionSelectDisplaysParams& params,
+      RegionSelectDisplaysCallback callback);
 
   // BrowserCollectionObserver:
   void OnBrowserCreated(BrowserWindowInterface* browser) override {}
@@ -396,8 +405,10 @@ class OmniboxEverywhereUIManager
   void OnScreenshotDisclosureClosed(base::OnceClosure on_accepted,
                                     base::OnceClosure on_cancelled,
                                     views::Widget::ClosedReason reason);
-  void OnRegionSelectOverlayClosed(RegionSelectedCallback callback,
-                                   const SkBitmap& result_bitmap);
+  template <typename Result>
+  void OnRegionSelectOverlayClosed(
+      base::OnceCallback<void(const Result&)> callback,
+      const Result& result);
   void SetModalOpen(Modal modal, bool open);
   void UpdateModalInteractionState();
 

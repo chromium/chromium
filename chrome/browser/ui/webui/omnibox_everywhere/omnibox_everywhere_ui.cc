@@ -591,15 +591,14 @@ void OmniboxEverywhereUI::ShowRegionSelectOverlay(
 }
 
 void OmniboxEverywhereUI::ShowRegionSelectOverlayForDisplays(
-    RegionSelectDisplaysParams params,
-    RegionSelectedCallback callback) {
+    const RegionSelectDisplaysParams& params,
+    RegionSelectDisplaysCallback callback) {
   if (auto* service =
           OmniboxEverywhereServiceFactory::GetForProfile(profile_)) {
-    service->ShowRegionSelectOverlayForDisplays(std::move(params),
-                                                std::move(callback));
+    service->ShowRegionSelectOverlayForDisplays(params, std::move(callback));
     return;
   }
-  std::move(callback).Run(SkBitmap());
+  std::move(callback).Run({});
 }
 
 bool OmniboxEverywhereUI::CancelChromeDefaultPicker() {
