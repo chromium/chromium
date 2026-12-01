@@ -19,6 +19,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.View;
 import android.view.View.MeasureSpec;
@@ -36,6 +37,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.base.Callback;
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.SysUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.task.PostTask;
@@ -64,6 +66,7 @@ import org.chromium.ui.widget.FlyoutPopupSpecCalculator;
 import org.chromium.ui.widget.RectProvider;
 import org.chromium.ui.widget.UiWidgetFactory;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -300,6 +303,7 @@ class AppMenu implements OnKeyListener {
     private final HierarchicalMenuController<AppMenuPopup> mHierarchicalMenuController;
     private @Nullable ValueAnimator mHeightAnimator;
     private boolean mShouldHideShortcutHints;
+    private final List<AnchoredPopupWindow> mFlyoutPopups = new ArrayList<>();
 
     /**
      * Creates and sets up the App Menu.
@@ -413,6 +417,7 @@ class AppMenu implements OnKeyListener {
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         // Make sure that the popup window will be closed when touch outside of it.
         popup.setOutsideTouchable(true);
+        maybeInterceptOutsideTouchesOnFlyouts(popup);
 
         if (!isByPermanentButton) {
             popup.setAnimationStyle(
@@ -694,9 +699,68 @@ class AppMenu implements OnKeyListener {
                                     dismissRunnable.run();
                                 })
                         .build();
+        maybeTrackFlyoutPopup(popup);
 
         popup.show();
         return new AppMenuPopup(popup);
+    }
+
+    /**
+     * Returns whether {@code event} is an outside touch on the main popup that landed on an open
+     * flyout popup. Such touches are consumed so that they don't dismiss the menu.
+     *
+     * @param mainPopupView The root view of the main popup window that received the event.
+     * @param event The touch event received by the main popup window.
+     */
+    @VisibleForTesting
+    boolean isOutsideTouchOnFlyout(View mainPopupView, MotionEvent event) {
+        if (event.getActionMasked() != MotionEvent.ACTION_OUTSIDE || mFlyoutPopups.isEmpty()) {
+            return false;
+        }
+        mainPopupView.getLocationOnScreen(mTempLocation);
+        float screenX = mTempLocation[0] + event.getX();
+        float screenY = mTempLocation[1] + event.getY();
+        for (AnchoredPopupWindow flyout : mFlyoutPopups) {
+            View contentView = flyout.getContentView();
+            if (!flyout.isShowing() || contentView == null) continue;
+            contentView.getLocationOnScreen(mTempLocation);
+            if (screenX >= mTempLocation[0]
+                    && screenX < mTempLocation[0] + contentView.getWidth()
+                    && screenY >= mTempLocation[1]
+                    && screenY < mTempLocation[1] + contentView.getHeight()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Makes {@code mainPopup} ignore outside touches that land on an open flyout, on Android XR
+     * only.
+     *
+     * <p>A tap on an open flyout is outside of the main popup. Android XR delivers that outside
+     * touch to the main popup, and the default handling dismisses the whole menu, including the
+     * flyout, before the flyout item receives the tap.
+     *
+     * @param mainPopup The main popup window of the menu.
+     */
+    @VisibleForTesting
+    void maybeInterceptOutsideTouchesOnFlyouts(PopupWindow mainPopup) {
+        if (!DeviceInfo.isXr()) return;
+        mainPopup.setTouchInterceptor(this::isOutsideTouchOnFlyout);
+    }
+
+    /**
+     * Tracks {@code flyoutPopup} until it is dismissed, so that {@link #isOutsideTouchOnFlyout} can
+     * find it. Only needed on Android XR, see {@link #maybeInterceptOutsideTouchesOnFlyouts}.
+     *
+     * @param flyoutPopup The flyout popup window that was just created.
+     */
+    @VisibleForTesting
+    void maybeTrackFlyoutPopup(AnchoredPopupWindow flyoutPopup) {
+        if (!DeviceInfo.isXr()) return;
+        mFlyoutPopups.add(flyoutPopup);
+        flyoutPopup.addOnDismissListener(() -> mFlyoutPopups.remove(flyoutPopup));
     }
 
     void setContentDescription(@Nullable String desc) {

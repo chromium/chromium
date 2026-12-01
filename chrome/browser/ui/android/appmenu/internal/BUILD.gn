@@ -136,7 +136,9 @@ robolectric_library("junit") {
   resources_package = "org.chromium.chrome.browser.ui.appmenu"
   sources = [
     "java/src/org/chromium/chrome/browser/ui/appmenu/AppMenuItemViewBinderTest.java",
+    "java/src/org/chromium/chrome/browser/ui/appmenu/AppMenuOutsideTouchTest.java",
     "java/src/org/chromium/chrome/browser/ui/appmenu/AppMenuPopupPositionTest.java",
+    "java/src/org/chromium/chrome/browser/ui/appmenu/AppMenuUnitTest.java",
   ]
   deps = [
     ":java",
