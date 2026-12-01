@@ -623,6 +623,9 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
   }
   bool HasFlatTreeMovedNodes() const { return !flat_tree_moved_nodes_.empty(); }
   void DetachDisplayLockedFlatTreeMovedNodesIfNeeded();
+  // Repairs `style_recalc_root_` if DetachLayoutTree() cleared dirty bits on
+  // the current recalc root while ancestors still have ChildNeedsStyleRecalc().
+  void UpdateStyleRecalcRootAfterDetach();
   void PseudoElementRemoved(Element& originating_element) {
     layout_tree_rebuild_root_.SubtreeModified(originating_element);
   }
