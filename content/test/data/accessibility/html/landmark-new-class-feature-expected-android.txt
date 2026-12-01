@@ -1,5 +1,5 @@
 android.webkit.WebView focusable focused
-++android.view.View role_description='banner' interesting name='This is a header element.'
+++android.accessibility.role.Banner interesting name='This is a header element.'
 ++android.view.View role_description='complementary' interesting name='This is an aside element.'
 ++android.view.View interesting name='This is an address element.'
 ++android.view.View role_description='footer' interesting name='This is a footer element.'

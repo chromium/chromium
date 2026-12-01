@@ -2909,6 +2909,13 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityHeader) {
   RunHtmlTest(FILE_PATH_LITERAL("header.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityHeader) {
+  RunNewClassTest<kHtml>(FILE_PATH_LITERAL("header.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityHGroup) {
   RunHtmlTest(FILE_PATH_LITERAL("hgroup.html"));
 }
@@ -5473,6 +5480,17 @@ IN_PROC_BROWSER_TEST_P(
   RunApgPatternThirdPartyTest(FILE_PATH_LITERAL(
       "disclosure/examples/disclosure-navigation-hybrid.html"));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(
+    NewClassNamesDumpAccessibilityTreeTest,
+    AccessibilityApgPatternThirdPartyDisclosureNavigationHybrid) {
+  RunApgPatternThirdPartyTest(
+      FILE_PATH_LITERAL(
+          "disclosure/examples/disclosure-navigation-hybrid.html"),
+      FILE_PATH_LITERAL("new-class-feature"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 // TODO(crbug.com/545647752): disabled due to flakiness
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,

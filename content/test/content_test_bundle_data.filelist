@@ -967,6 +967,8 @@ data/accessibility/aria/apg-patterns-thirdparty/disclosure-navigation-hybrid-exp
 data/accessibility/aria/apg-patterns-thirdparty/disclosure-navigation-hybrid-expected-blink.txt
 data/accessibility/aria/apg-patterns-thirdparty/disclosure-navigation-hybrid-expected-mac.txt
 data/accessibility/aria/apg-patterns-thirdparty/disclosure-navigation-hybrid-expected-win.txt
+data/accessibility/aria/apg-patterns-thirdparty/disclosure-navigation-hybrid-new-class-feature-expected-android-external.txt
+data/accessibility/aria/apg-patterns-thirdparty/disclosure-navigation-hybrid-new-class-feature-expected-android.txt
 data/accessibility/aria/apg-patterns-thirdparty/feed-display-expected-android-external.txt
 data/accessibility/aria/apg-patterns-thirdparty/feed-display-expected-android.txt
 data/accessibility/aria/apg-patterns-thirdparty/feed-display-expected-blink.txt
@@ -5085,6 +5087,8 @@ data/accessibility/html/header-inside-other-section-expected-mac.txt
 data/accessibility/html/header-inside-other-section-expected-uia-win.txt
 data/accessibility/html/header-inside-other-section-expected-win.txt
 data/accessibility/html/header-inside-other-section.html
+data/accessibility/html/header-new-class-feature-expected-android-external.txt
+data/accessibility/html/header-new-class-feature-expected-android.txt
 data/accessibility/html/header.html
 data/accessibility/html/heading-expected-android-assist-data.txt
 data/accessibility/html/heading-expected-android-external.txt

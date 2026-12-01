@@ -1595,8 +1595,18 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
     public void test_ariaApgPatternThirdPartyDisclosureNavigationHybrid() {
         performApgPatternThirdPartyTest("disclosure/examples/disclosure-navigation-hybrid.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    public void test_ariaApgPatternThirdPartyDisclosureNavigationHybrid_newClass() {
+        performApgPatternThirdPartyTest(
+                "disclosure/examples/disclosure-navigation-hybrid.html",
+                "disclosure-navigation-hybrid-new-class-feature");
     }
 
     // TODO(crbug.com/545647752): disabled due to flakiness
@@ -2511,8 +2521,16 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
     public void test_header() {
         performHtmlTest("header.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    public void test_header_newClass() {
+        performHtmlTest("header.html", "header-new-class-feature");
     }
 
     @Test
