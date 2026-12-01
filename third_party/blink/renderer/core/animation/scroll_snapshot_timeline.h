@@ -84,6 +84,12 @@ class CORE_EXPORT ScrollSnapshotTimeline : public AnimationTimeline,
 
   std::optional<ScrollOffsets> GetResolvedScrollLimits() const;
 
+  // Return the latest resolved scroll offset in the timeline's axis. This will
+  // be empty when timeline is inactive.
+  std::optional<double> GetResolvedCurrentOffset() const {
+    return timeline_state_snapshotted_.current_offset;
+  }
+
   float GetResolvedZoom() const { return timeline_state_snapshotted_.zoom; }
 
   // Mark every effect target of every Animation attached to this timeline
@@ -150,6 +156,9 @@ class CORE_EXPORT ScrollSnapshotTimeline : public AnimationTimeline,
     std::optional<PhysicalDirection> scroll_direction;
 
     std::optional<base::TimeDelta> current_time;
+    // The scroll offset in the timeline's axis that |current_time| is computed
+    // from.
+    std::optional<double> current_offset;
     // Offsets corresponding to the entire scroll range of the scroll
     // container backing the timeline in the axis of the timeline.
     std::optional<ScrollOffsets> scroll_limits;
@@ -182,6 +191,7 @@ class CORE_EXPORT ScrollSnapshotTimeline : public AnimationTimeline,
 
     bool operator==(const TimelineState& other) const {
       return current_time == other.current_time &&
+             current_offset == other.current_offset &&
              scroll_direction == other.scroll_direction &&
              scroll_offsets == other.scroll_offsets && zoom == other.zoom &&
              view_offsets == other.view_offsets &&

@@ -298,8 +298,11 @@ std::optional<TimelineTriggerRange::TriggerBoundaries>
 TimelineTriggerRange::ComputeTriggerBoundaries(double current_offset,
                                                Element& timeline_source,
                                                const ScrollTimeline& timeline) {
-  const auto timeline_state = timeline.ComputeTimelineState();
-  if (!timeline_state.scroll_offsets) {
+  // Use the timeline's snapshot, so that the boundaries agree with the
+  // timeline's current time.
+  const std::optional<ScrollSnapshotTimeline::ScrollOffsets> scroll_offsets =
+      timeline.GetResolvedScrollOffsets();
+  if (!scroll_offsets) {
     return std::nullopt;
   }
 
@@ -320,38 +323,38 @@ TimelineTriggerRange::ComputeTriggerBoundaries(double current_offset,
   // For a ViewTimeline, these correspond to the cover 0% and cover 100%
   // respectively.
   const double default_start_position = AdjustForAbsoluteZoom::AdjustScroll(
-      timeline_state.scroll_offsets->start, *timeline_source.GetLayoutBox());
+      scroll_offsets->start, *timeline_source.GetLayoutBox());
   const double default_end_position = AdjustForAbsoluteZoom::AdjustScroll(
-      timeline_state.scroll_offsets->end, *timeline_source.GetLayoutBox());
+      scroll_offsets->end, *timeline_source.GetLayoutBox());
 
   boundaries.activation_start =
       ComputeTriggerBoundary(activation_start, default_start_position, timeline,
-                             *timeline_state.scroll_offsets, timeline_source);
+                             *scroll_offsets, timeline_source);
   boundaries.activation_end =
       ComputeTriggerBoundary(activation_end, default_end_position, timeline,
-                             *timeline_state.scroll_offsets, timeline_source);
+                             *scroll_offsets, timeline_source);
 
   if (active_start.IsAuto()) {
     // auto behavior: match the trigger range.
     boundaries.active_start = boundaries.activation_start;
   } else {
     // Note: a nullopt |offset| implies normal, which corresponds to the start
-    // of the timeline's range: |timeline_state.scroll_offsets->start|.
+    // of the timeline's range: |scroll_offsets->start|.
     std::optional<TimelineOffset> offset = active_start.GetTimelineOffset();
-    double default_active_start_offset = timeline_state.scroll_offsets->start;
+    double default_active_start_offset = scroll_offsets->start;
     boundaries.active_start =
         ComputeTriggerBoundary(offset, default_active_start_offset, timeline,
-                               *timeline_state.scroll_offsets, timeline_source);
+                               *scroll_offsets, timeline_source);
   }
 
   if (active_end.IsAuto()) {
     boundaries.active_end = boundaries.activation_end;
   } else {
     std::optional<TimelineOffset> offset = active_end.GetTimelineOffset();
-    double default_active_end_offset = timeline_state.scroll_offsets->end;
+    double default_active_end_offset = scroll_offsets->end;
     boundaries.active_end =
         ComputeTriggerBoundary(offset, default_active_end_offset, timeline,
-                               *timeline_state.scroll_offsets, timeline_source);
+                               *scroll_offsets, timeline_source);
   }
 
   boundaries.current_offset = current_offset;
@@ -378,7 +381,9 @@ TimelineTriggerRange::ComputeState() {
       return std::nullopt;
     }
 
-    std::optional<double> current_offset = timeline->GetCurrentScrollPosition();
+    // Like the boundaries, the scroll offset comes from the timeline's
+    // snapshot, so that the trigger sees the same scroll state as the timeline.
+    std::optional<double> current_offset = timeline->GetResolvedCurrentOffset();
     if (!current_offset) {
       return std::nullopt;
     }

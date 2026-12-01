@@ -88,8 +88,6 @@ class CORE_EXPORT ScrollTimeline : public ScrollSnapshotTimeline {
   void AnimationAttached(Animation*) override;
   void AnimationDetached(Animation*) override;
 
-  std::optional<double> GetCurrentScrollPosition() const;
-
   static PhysicalAxis ResolvePhysicalAxis(ScrollAxis, WritingDirectionMode);
 
   Node* ComputeResolvedSource() const;

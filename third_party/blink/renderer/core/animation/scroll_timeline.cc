@@ -171,6 +171,7 @@ ScrollTimeline::TimelineState ScrollTimeline::ComputeTimelineState() const {
         duration_in_microseconds / 1000));
     state.current_time =
         base::Microseconds(offset * kScrollTimelineMicrosecondsPerPixel);
+    state.current_offset = current_offset;
   }
   return state;
 }
@@ -340,26 +341,6 @@ bool ScrollTimeline::Matches(ReferenceType reference_type,
 
 ScrollAxis ScrollTimeline::GetAxis() const {
   return axis_;
-}
-
-std::optional<double> ScrollTimeline::GetCurrentScrollPosition() const {
-  std::optional<PhysicalDirection> direction = GetResolvedScrollDirection();
-  LayoutBox* scroll_container =
-      direction ? ScrollContainer(ToPhysicalAxis(*direction)) : nullptr;
-  if (!scroll_container) {
-    return std::nullopt;
-  }
-
-  PaintLayerScrollableArea* scrollable_area =
-      scroll_container->GetScrollableArea();
-  if (!scrollable_area) {
-    return std::nullopt;
-  }
-
-  ScrollOffset scroll_offset = scrollable_area->GetScrollOffset();
-  return ToPhysicalAxis(*direction) == PhysicalAxis::kHorizontal
-             ? scroll_offset.x()
-             : scroll_offset.y();
 }
 
 void ScrollTimeline::AddTrigger(TimelineTrigger* trigger) {

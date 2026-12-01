@@ -11,13 +11,21 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_cssnumericvalue_double.h"
 #include "third_party/blink/renderer/core/animation/animation.h"
 #include "third_party/blink/renderer/core/animation/css/css_animation.h"
+#include "third_party/blink/renderer/core/animation/document_timeline.h"
 #include "third_party/blink/renderer/core/animation/element_animations.h"
+#include "third_party/blink/renderer/core/animation/keyframe_effect.h"
+#include "third_party/blink/renderer/core/animation/keyframe_effect_model.h"
 #include "third_party/blink/renderer/core/animation/scroll_timeline.h"
+#include "third_party/blink/renderer/core/animation/timeline_trigger_range.h"
+#include "third_party/blink/renderer/core/animation/timeline_trigger_range_list.h"
 #include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
+#include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
+#include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/page/page_animator.h"
+#include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 #include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 
@@ -549,6 +557,76 @@ TEST_F(TimelineTriggerTest, ScrollAndTimeDrivenAnimationReplay) {
   sda_current_time_ms = sda->CurrentTimeInternal()->InMillisecondsF();
   EXPECT_NEAR(50.0, (sda_current_time_ms / sda_duration_ms) * 100.0, 0.1);
   EXPECT_EQ(tda->CurrentTimeInternal().value(), AnimationTimeDelta());
+}
+
+// Regression test for crbug.com/590007257: a trigger must act on the scroll
+// state that its timeline reports, which excludes an autofill preview.
+TEST_F(TimelineTriggerTest, AutofillPreviewDoesNotTripTrigger) {
+  // Sizing the textarea by rows lets the preview scroll further than the value.
+  SetBodyInnerHTML(R"HTML(
+    <textarea id='textarea' rows='2'></textarea>
+    <div id='target'></div>
+  )HTML");
+
+  auto* textarea = To<HTMLTextAreaElement>(GetElementById("textarea"));
+  textarea->SetValue("one\ntwo\nthree\nfour");
+  UpdateAllLifecyclePhasesForTest();
+  ScrollTimeline* timeline = ScrollTimeline::Create(
+      &GetDocument(), textarea, ScrollTimeline::ScrollAxis::kY);
+  ASSERT_TRUE(timeline->IsActive());
+  PaintLayerScrollableArea* scrollable_area =
+      textarea->GetLayoutBox()->GetScrollableArea();
+  const float value_max_scroll = scrollable_area->MaximumScrollOffset().y();
+
+  // Scroll to the end of the preview.
+  textarea->SetSuggestedValue(
+      "a\nmuch\nlonger\nsuggested\nvalue\nthat\ngoes\non\nand\non\nand\non");
+  UpdateAllLifecyclePhasesForTest();
+  textarea->setScrollTop(10000);
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_GT(scrollable_area->GetScrollOffset().y(), value_max_scroll);
+
+  // The scroll offset in the preview is within the activation range, but the
+  // timeline still reports the scroll offset from before the preview.
+  HeapVector<Member<TimelineTriggerRange>> ranges;
+  ranges.push_back(MakeGarbageCollected<TimelineTriggerRange>(
+      timeline, MakeRangeOffsetBoundary(std::nullopt, 50),
+      MakeRangeOffsetBoundary(std::nullopt, 100),
+      MakeRangeOffsetBoundary(std::nullopt, 50),
+      MakeRangeOffsetBoundary(std::nullopt, 100)));
+  auto* trigger = MakeGarbageCollected<TimelineTrigger>(
+      MakeGarbageCollected<TimelineTriggerRangeList>(ranges));
+
+  Timing timing;
+  timing.iteration_duration = ANIMATION_TIME_DELTA_FROM_SECONDS(1);
+  Animation* animation =
+      Animation::Create(MakeGarbageCollected<KeyframeEffect>(
+                            GetElementById("target"),
+                            MakeGarbageCollected<StringKeyframeEffectModel>(
+                                StringKeyframeVector()),
+                            timing),
+                        &GetDocument().Timeline(), ASSERT_NO_EXCEPTION);
+  trigger->addAnimation(
+      animation,
+      V8AnimationTriggerBehavior(V8AnimationTriggerBehavior::Enum::kPlay),
+      V8AnimationTriggerBehavior(V8AnimationTriggerBehavior::Enum::kPause),
+      ASSERT_NO_EXCEPTION);
+  EXPECT_EQ(trigger->GetState(), TimelineTrigger::State::kIdle);
+  EXPECT_EQ(animation->CalculateAnimationPlayState(),
+            V8AnimationPlayState::Enum::kPaused);
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(trigger->GetState(), TimelineTrigger::State::kIdle);
+  EXPECT_EQ(animation->CalculateAnimationPlayState(),
+            V8AnimationPlayState::Enum::kPaused);
+
+  // Clearing the preview clamps the scroll offset to the end of the value,
+  // which the timeline reports and which is within the activation range.
+  textarea->SetSuggestedValue(String());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(trigger->GetState(), TimelineTrigger::State::kPrimary);
+  EXPECT_EQ(animation->CalculateAnimationPlayState(),
+            V8AnimationPlayState::Enum::kRunning);
 }
 
 }  // namespace blink
