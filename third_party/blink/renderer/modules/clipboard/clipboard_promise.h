@@ -152,9 +152,6 @@ class MODULES_EXPORT ClipboardPromise final
   // `format_names`: The available format names on the clipboard
   void OnReadAvailableFormatNames(const Vector<String>& format_names);
 
-  // Resolves the read promise.
-  void ResolveRead();
-
   // Resolves a `read()` promise directly from synthetic paste text without
   // accessing the system clipboard.
   void ResolveSyntheticRead(const String& text);
@@ -212,7 +209,6 @@ class MODULES_EXPORT ClipboardPromise final
   Vector<String> write_custom_format_types_;
   // Stores the types provided by the web authors.
   Vector<String> write_clipboard_item_types_;
-  HeapVector<String> item_mime_types_;
   // Sequence number snapshotted before format enumeration so the lazy-read
   // path can detect a clipboard change during the async IPC.
   // See crbug.com/498411773.

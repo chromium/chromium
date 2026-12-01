@@ -329,25 +329,6 @@ void ClipboardPromise::HandleReadWithPermission(
 #endif  // BUILDFLAG(IS_MAC)
 }
 
-void ClipboardPromise::ResolveRead() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(GetExecutionContext());
-
-  ScriptState* script_state = GetScriptState();
-  if (!script_state->ContextIsValid()) {
-    return;
-  }
-  ScriptState::Scope scope(script_state);
-  HeapVector<Member<ClipboardItem>> clipboard_items = {
-      MakeGarbageCollected<ClipboardItem>(
-          item_mime_types_, sequence_number_at_read_start_,
-          GetExecutionContext(),
-          /*sanitize_html_for_lazy_read=*/!will_read_unprocessed_html_,
-          ClipboardItem::AccessMode::kLazy)};
-  script_promise_resolver_->DowncastTo<IDLSequence<ClipboardItem>>()->Resolve(
-      clipboard_items);
-}
-
 void ClipboardPromise::ResolveSyntheticRead(const String& text) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(GetExecutionContext());
@@ -378,13 +359,27 @@ void ClipboardPromise::OnReadAvailableFormatNames(
     return;
   }
 
-  item_mime_types_.ReserveInitialCapacity(format_names.size());
+  HeapVector<String> item_mime_types;
+  item_mime_types.ReserveInitialCapacity(format_names.size());
   for (const String& format_name : format_names) {
     if (ClipboardItem::supports(GetExecutionContext(), format_name)) {
-      item_mime_types_.emplace_back(format_name);
+      item_mime_types.emplace_back(format_name);
     }
   }
-  ResolveRead();
+
+  ScriptState* script_state = GetScriptState();
+  if (!script_state->ContextIsValid()) {
+    return;
+  }
+  ScriptState::Scope scope(script_state);
+  HeapVector<Member<ClipboardItem>> clipboard_items = {
+      MakeGarbageCollected<ClipboardItem>(
+          item_mime_types, sequence_number_at_read_start_,
+          GetExecutionContext(),
+          /*sanitize_html_for_lazy_read=*/!will_read_unprocessed_html_,
+          ClipboardItem::AccessMode::kLazy)};
+  script_promise_resolver_->DowncastTo<IDLSequence<ClipboardItem>>()->Resolve(
+      clipboard_items);
 }
 
 void ClipboardPromise::OnReadPlainText(const String& text) {
@@ -869,7 +864,6 @@ void ClipboardPromise::Trace(Visitor* visitor) const {
   visitor->Trace(clipboard_writer_);
   visitor->Trace(permission_service_);
   visitor->Trace(clipboard_item_data_);
-  visitor->Trace(item_mime_types_);
   visitor->Trace(clipboard_item_data_with_promises_);
   ExecutionContextLifecycleObserver::Trace(visitor);
 }
