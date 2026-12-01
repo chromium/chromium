@@ -1,4 +1,4 @@
-# TODO(https://crbug.com/493612000): Tests are flaky on linux-arm64-wayland-rel-fyi.
+# TODO(https://crbug.com/493612000): Tests are flaky on linux-arm64-wayland-rel.
 -WebAppInteractiveUiTest.FindBarFocusEvents
 -NotificationsApiTest.TestShouldDisplayPopupNotification
 -NotificationsApiTest.TestShouldDisplayFullscreen

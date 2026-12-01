@@ -1,5 +1,5 @@
 {
-  "linux-arm64-wayland-rel-fyi": {
+  "linux-arm64-wayland-rel": {
     "gtest_tests": [
       {
         "args": [
@@ -7,7 +7,7 @@
           "--use-mutter",
           "--ozone-platform=wayland",
           "--mutter-display=1280x800",
-          "--test-launcher-filter-file=../../testing/buildbot/filters/ozone-linux.browser_tests_mutter.filter;../../testing/buildbot/filters/linux-arm64-wayland-rel-fyi.browser_tests.filter"
+          "--test-launcher-filter-file=../../testing/buildbot/filters/ozone-linux.browser_tests_mutter.filter;../../testing/buildbot/filters/linux-arm64-wayland-rel.browser_tests.filter"
         ],
         "merge": {
           "script": "//testing/merge_scripts/standard_gtest_merge.py"
@@ -21,7 +21,6 @@
             "gce": "1",
             "os": "Ubuntu-22.04"
           },
-          "expiration": 43200,
           "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com",
           "shards": 20
         },
@@ -33,7 +32,7 @@
           "--no-xvfb",
           "--use-mutter",
           "--ozone-platform=wayland",
-          "--test-launcher-filter-file=../../testing/buildbot/filters/linux-arm64-wayland-rel-fyi.content_browsertests.filter"
+          "--test-launcher-filter-file=../../testing/buildbot/filters/linux-arm64-wayland-rel.content_browsertests.filter"
         ],
         "merge": {
           "script": "//testing/merge_scripts/standard_gtest_merge.py"
@@ -47,7 +46,6 @@
             "gce": "1",
             "os": "Ubuntu-22.04"
           },
-          "expiration": 43200,
           "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com",
           "shards": 8
         },
@@ -59,7 +57,7 @@
           "--no-xvfb",
           "--use-mutter",
           "--ozone-platform=wayland",
-          "--test-launcher-filter-file=../../testing/buildbot/filters/ozone-linux.interactive_ui_tests_mutter.filter;../../testing/buildbot/filters/linux-arm64-wayland-rel-fyi.interactive_ui_tests.filter"
+          "--test-launcher-filter-file=../../testing/buildbot/filters/ozone-linux.interactive_ui_tests_mutter.filter;../../testing/buildbot/filters/linux-arm64-wayland-rel.interactive_ui_tests.filter"
         ],
         "merge": {
           "script": "//testing/merge_scripts/standard_gtest_merge.py"
@@ -73,7 +71,6 @@
             "gce": "1",
             "os": "Ubuntu-22.04"
           },
-          "expiration": 43200,
           "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com",
           "shards": 24
         },

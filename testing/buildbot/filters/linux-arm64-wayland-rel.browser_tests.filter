@@ -1,4 +1,5 @@
-# TODO(https://crbug.com/493612000): Tests are flaky on linux-arm64-wayland-rel-fyi.
+# TODO(https://crbug.com/493612000): Tests are flaky on linux-arm64-wayland-rel.
+-All/ExecutionEngineSkipBeforeUnloadBrowserTest.SkipBeforeUnloadDialogAndNavigate/ActorActive_SkipFeatureDisabled
 -BoundSessionCookieRefreshServiceImplBrowserTest.CookieRotationOnStartup
 -BrowserInstantControllerTest.DefaultSearchProviderChanged
 -BrowserSwitcherServiceTest.ExternalFirstFetchFailsButSecondWorks

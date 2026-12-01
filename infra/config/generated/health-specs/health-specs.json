@@ -9612,7 +9612,7 @@
           }
         ]
       },
-      "linux-arm64-wayland-rel-fyi": {
+      "linux-arm64-wayland-rel": {
         "contact_team_email": "chrome-linux-engprod@google.com",
         "problem_specs": [
           {
