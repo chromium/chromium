@@ -38,6 +38,7 @@
 #import "components/infobars/core/infobar.h"
 #import "components/infobars/core/infobar_manager.h"
 #import "components/optimization_guide/core/delivery/test_optimization_guide_model_provider.h"
+#import "components/optimization_guide/core/feature_registry/feature_registration.h"
 #import "components/optimization_guide/core/model_execution/remote_model_executor.h"
 #import "components/optimization_guide/core/model_quality/model_quality_log_entry.h"
 #import "components/optimization_guide/core/optimization_guide_proto_util.h"
@@ -61,6 +62,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_cap_tracker_service_factory.h"
+#import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_prefs.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/features.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/on_device_category_classifier/in_process_category_classification_service.h"
@@ -1499,6 +1501,87 @@ TEST_F(ContextualCueingTabHelperTest,
   histogram_tester.ExpectBucketCount(kContextualCueingDecisionHistogram,
                                      ContextualCueingDecision::kUserIneligible,
                                      1);
+}
+
+// Tests that an otherwise eligible user is not shown cues when the
+// `ChromeSuggestionsSettings` enterprise policy disables suggestions.
+TEST_F(ContextualCueingTabHelperTest,
+       ChromeSuggestionsPolicyDisabledBlocksClassification) {
+  base::HistogramTester histogram_tester;
+  web_state_->SetCurrentURL(GURL("https://example.com/store/item123"));
+  profile_->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kChromeSuggestionsSettings,
+      static_cast<int>(optimization_guide::prefs::
+                           ChromeSuggestionsSettingsPolicyState::kDisabled));
+
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  tab_helper->PageLoaded(web_state_.get(),
+                         web::PageLoadCompletionStatus::SUCCESS);
+
+  EXPECT_FALSE(
+      fake_page_classification_service_->last_classified_web_state_id_.valid());
+  histogram_tester.ExpectUniqueSample(
+      kContextualCueingDecisionHistogram,
+      ContextualCueingDecision::kDisabledByEnterprisePolicy, 1);
+}
+
+// Tests that the `ChromeSuggestionsSettings` enterprise policy is still
+// enforced when thresholds are ignored for testing.
+TEST_F(ContextualCueingTabHelperTest,
+       ChromeSuggestionsPolicyEnforcedWhenThresholdsIgnored) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{kGeminiContextualSuggestionsCues,
+        {{kGeminiContextualSuggestionsCuesIgnoreThresholdsParam, "true"}}}},
+      {});
+  base::HistogramTester histogram_tester;
+  web_state_->SetCurrentURL(GURL("https://example.com/store/item123"));
+  profile_->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kChromeSuggestionsSettings,
+      static_cast<int>(optimization_guide::prefs::
+                           ChromeSuggestionsSettingsPolicyState::kDisabled));
+
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  tab_helper->PageLoaded(web_state_.get(),
+                         web::PageLoadCompletionStatus::SUCCESS);
+
+  EXPECT_FALSE(tab_helper->GetCategories().has_value());
+  EXPECT_FALSE(
+      fake_page_classification_service_->last_classified_web_state_id_.valid());
+  histogram_tester.ExpectUniqueSample(
+      kContextualCueingDecisionHistogram,
+      ContextualCueingDecision::kDisabledByEnterprisePolicy, 1);
+}
+
+// Tests that disabling suggestions through the `ChromeSuggestionsSettings`
+// enterprise policy while the browser is running cancels in-flight
+// classification.
+TEST_F(ContextualCueingTabHelperTest,
+       ChromeSuggestionsPolicyDisabledCancelsClassification) {
+  fake_page_classification_service_->set_auto_respond(false);
+  web_state_->SetCurrentURL(GURL("https://example.com/store/item123"));
+
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  tab_helper->PageLoaded(web_state_.get(),
+                         web::PageLoadCompletionStatus::SUCCESS);
+  ASSERT_EQ(fake_page_classification_service_->last_classified_web_state_id_,
+            web_state_->GetUniqueIdentifier());
+  ASSERT_TRUE(
+      fake_page_classification_service_->cancelled_web_state_ids_.empty());
+
+  profile_->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kChromeSuggestionsSettings,
+      static_cast<int>(optimization_guide::prefs::
+                           ChromeSuggestionsSettingsPolicyState::kDisabled));
+
+  EXPECT_FALSE(tab_helper->GetCategories().has_value());
+  ASSERT_EQ(fake_page_classification_service_->cancelled_web_state_ids_.size(),
+            1u);
+  EXPECT_EQ(fake_page_classification_service_->cancelled_web_state_ids_[0],
+            web_state_->GetUniqueIdentifier());
 }
 
 // Tests that clearing the Gemini consent (e.g. on sign-out) cancels in-flight
@@ -3272,6 +3355,58 @@ TEST_F(ContextualCueingTabHelperTest,
       profile.get()));
 }
 
+// Tests that `InProcessCategoryClassificationService` is not warmed up on
+// creation when the `ChromeSuggestionsSettings` enterprise policy disables
+// suggestions, even for an otherwise eligible user.
+TEST_F(ContextualCueingTabHelperTest,
+       DoesNotWarmUpOnDeviceClassifierWhenChromeSuggestionsDisabledByPolicy) {
+  std::unique_ptr<TestProfileIOS> profile = BuildLazyClassifierTestProfile(
+      /*consented=*/true, /*history_sync_enabled=*/true);
+  profile->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kChromeSuggestionsSettings,
+      static_cast<int>(optimization_guide::prefs::
+                           ChromeSuggestionsSettingsPolicyState::kDisabled));
+
+  web::FakeWebState web_state;
+  web_state.SetBrowserState(profile.get());
+  web_state.SetCurrentURL(GURL("chrome://newtab/"));
+  ContextualCueingTabHelper::CreateForWebState(&web_state);
+
+  EXPECT_FALSE(
+      InProcessCategoryClassificationServiceFactory::GetForProfileIfExists(
+          profile.get()));
+}
+
+// Tests that `InProcessCategoryClassificationService` warms up when the
+// `ChromeSuggestionsSettings` enterprise policy is changed back to enabled
+// while the browser is running.
+TEST_F(ContextualCueingTabHelperTest,
+       WarmsUpOnDeviceClassifierWhenChromeSuggestionsReenabledByPolicy) {
+  std::unique_ptr<TestProfileIOS> profile = BuildLazyClassifierTestProfile(
+      /*consented=*/true, /*history_sync_enabled=*/true);
+  profile->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kChromeSuggestionsSettings,
+      static_cast<int>(optimization_guide::prefs::
+                           ChromeSuggestionsSettingsPolicyState::kDisabled));
+
+  web::FakeWebState web_state;
+  web_state.SetBrowserState(profile.get());
+  web_state.SetCurrentURL(GURL("chrome://newtab/"));
+  ContextualCueingTabHelper::CreateForWebState(&web_state);
+  ASSERT_FALSE(
+      InProcessCategoryClassificationServiceFactory::GetForProfileIfExists(
+          profile.get()));
+
+  profile->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kChromeSuggestionsSettings,
+      static_cast<int>(optimization_guide::prefs::
+                           ChromeSuggestionsSettingsPolicyState::kEnabled));
+
+  EXPECT_TRUE(
+      InProcessCategoryClassificationServiceFactory::GetForProfileIfExists(
+          profile.get()));
+}
+
 // Tests that `InProcessCategoryClassificationService` is not instantiated for
 // unconsented users, and warms up immediately when the user grants Helios
 // consent (`prefs::kIOSBwgConsent`) and enables History Sync.
@@ -3326,6 +3461,39 @@ TEST_F(ContextualCueingTabHelperTest,
   EXPECT_TRUE(
       InProcessCategoryClassificationServiceFactory::GetForProfileIfExists(
           profile.get()));
+}
+
+// Tests that disabling suggestions through the `ChromeSuggestionsSettings`
+// enterprise policy mid-session invalidates a presented cue and removes its
+// infobar.
+TEST_F(ContextualCueingTabHelperTest,
+       ChromeSuggestionsPolicyDisabledDismissesPresentedCue) {
+  web_state_->SetCurrentURL(GURL("https://example.com/store/item123"));
+  web_state_->SetNavigationManager(
+      std::make_unique<web::FakeNavigationManager>());
+  InfoBarManagerImpl::CreateForWebState(web_state_.get());
+  infobars::InfoBarManager* infobar_manager =
+      InfoBarManagerImpl::FromWebState(web_state_.get());
+
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  TestCueingObserver observer;
+  tab_helper->AddObserver(&observer);
+
+  NotifyContextualCueReceived(tab_helper, CreatePresentableCue());
+  ASSERT_EQ(infobar_manager->infobars().size(), 1u);
+  ASSERT_EQ(observer.invalidated_call_count_, 0);
+
+  profile_->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kChromeSuggestionsSettings,
+      static_cast<int>(optimization_guide::prefs::
+                           ChromeSuggestionsSettingsPolicyState::kDisabled));
+
+  EXPECT_FALSE(tab_helper->GetContextualCue().has_value());
+  EXPECT_EQ(infobar_manager->infobars().size(), 0u);
+  EXPECT_EQ(observer.invalidated_call_count_, 1);
+
+  tab_helper->RemoveObserver(&observer);
 }
 
 // Tests that disabling History Sync mid-session invalidates an active cue and

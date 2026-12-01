@@ -17,6 +17,7 @@
 //ios/chrome/test/data/policy/pref_mapping/BrowserSignin.json
 //ios/chrome/test/data/policy/pref_mapping/BrowserThemeColor.json
 //ios/chrome/test/data/policy/pref_mapping/ChromeDataRegionSetting.json
+//ios/chrome/test/data/policy/pref_mapping/ChromeSuggestionsSettings.json
 //ios/chrome/test/data/policy/pref_mapping/ChromeVariations.json
 //ios/chrome/test/data/policy/pref_mapping/CloudManagementEnrollmentToken.json
 //ios/chrome/test/data/policy/pref_mapping/CloudPolicyOverridesPlatformPolicy.json

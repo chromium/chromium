@@ -48,6 +48,18 @@ enum class GeminiSettingsPolicyState {
 
   kMaxValue = kDisabled
 };
+
+// Values for the `kChromeSuggestionsSettings` pref. Integer pref that
+// determines whether Chrome suggestions are enabled for this user profile.
+// This is controlled by enterprise policy.
+enum class ChromeSuggestionsSettingsPolicyState {
+  kMinValue = 0,
+
+  kEnabled = kMinValue,
+  kDisabled = 1,
+
+  kMaxValue = kDisabled
+};
 }  // namespace prefs
 
 namespace features {

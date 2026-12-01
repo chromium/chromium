@@ -11,6 +11,17 @@ source_set("features") {
   public_deps = [ "//base" ]
 }
 
+source_set("prefs") {
+  sources = [
+    "contextual_cueing_prefs.h",
+    "contextual_cueing_prefs.mm",
+  ]
+  deps = [
+    "//components/optimization_guide/core:features",
+    "//components/prefs",
+  ]
+}
+
 source_set("contextual_cue_log_event_builder") {
   sources = [
     "contextual_cue_log_event_builder.h",
@@ -51,11 +62,13 @@ source_set("contextual_cueing") {
   ]
   deps = [
     ":contextual_cue_log_event_builder",
+    ":prefs",
     "//components/feature_engagement/public",
     "//components/history/core/browser",
     "//components/infobars/core",
     "//components/keyed_service/core",
     "//components/keyed_service/ios",
+    "//components/optimization_guide/core:features",
     "//components/prefs",
     "//ios/chrome/browser/feature_engagement/model",
     "//ios/chrome/browser/history/model",
@@ -113,6 +126,7 @@ source_set("unit_tests") {
     "contextual_cueing_browser_agent_unittest.mm",
     "contextual_cueing_cap_tracker_service_unittest.mm",
     "contextual_cueing_evaluator_unittest.mm",
+    "contextual_cueing_prefs_unittest.mm",
     "contextual_cueing_tab_helper_unittest.mm",
     "features_unittest.mm",
   ]
@@ -120,6 +134,7 @@ source_set("unit_tests") {
     ":contextual_cue_log_event_builder",
     ":contextual_cueing",
     ":features",
+    ":prefs",
     "//base",
     "//base/test:test_support",
     "//components/application_locale_storage",
@@ -129,6 +144,7 @@ source_set("unit_tests") {
     "//components/history/core/browser",
     "//components/infobars/core",
     "//components/optimization_guide/core",
+    "//components/optimization_guide/core:features",
     "//components/optimization_guide/core:test_support",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/page_content_annotations/core",

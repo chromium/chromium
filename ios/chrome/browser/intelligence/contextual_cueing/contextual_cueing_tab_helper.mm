@@ -22,6 +22,7 @@
 #import "components/feature_engagement/public/tracker.h"
 #import "components/history/core/browser/history_service.h"
 #import "components/history/core/browser/history_types.h"
+#import "components/optimization_guide/core/feature_registry/feature_registration.h"
 #import "components/optimization_guide/core/model_execution/remote_model_executor.h"
 #import "components/optimization_guide/core/model_quality/model_quality_log_entry.h"
 #import "components/optimization_guide/core/optimization_guide_util.h"
@@ -44,6 +45,7 @@
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cue_log_event_builder.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_cap_tracker_service.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_cap_tracker_service_factory.h"
+#import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_prefs.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/features.h"
 #import "ios/chrome/browser/intelligence/on_device_category_classifier/in_process_category_classification_service_factory.h"
 #import "ios/chrome/browser/intelligence/on_device_category_classifier/on_device_page_classification_service.h"
@@ -131,6 +133,13 @@ ContextualCueingTabHelper::ContextualCueingTabHelper(web::WebState* web_state)
         // sign-out and set when the user accepts the Gemini FRE.
         pref_change_registrar_.Add(
             prefs::kIOSBwgConsent,
+            base::BindRepeating(
+                &ContextualCueingTabHelper::OnSuggestionsPreferenceChanged,
+                base::Unretained(this)));
+        // The `ChromeSuggestionsSettings` policy can be refreshed while the
+        // browser is running.
+        pref_change_registrar_.Add(
+            optimization_guide::prefs::kChromeSuggestionsSettings,
             base::BindRepeating(
                 &ContextualCueingTabHelper::OnSuggestionsPreferenceChanged,
                 base::Unretained(this)));
@@ -513,6 +522,14 @@ void ContextualCueingTabHelper::StartClassification() {
 
   CHECK(IsGeminiSuggestionsSettingEnabled());
 
+  // Unlike the user eligibility checks below, the enterprise policy is
+  // enforced even when thresholds are ignored for testing.
+  if (!ChromeSuggestionsAllowedByPolicy(profile->GetPrefs())) {
+    RecordContextualCueingDecision(
+        ContextualCueingDecision::kDisabledByEnterprisePolicy);
+    return;
+  }
+
   if (!IsIgnoreContextualCueingThresholdsEnabled()) {
     if (!IsUserEligibleForContextualCues(profile)) {
       RecordContextualCueingDecision(ContextualCueingDecision::kUserIneligible);
@@ -646,6 +663,11 @@ void ContextualCueingTabHelper::ProcessClassificationResult(
   CHECK(profile);
   if (!IsGeminiSuggestionsSettingEnabled()) {
     RecordContextualCueingDecision(ContextualCueingDecision::kUserOptedOut);
+    return;
+  }
+  if (!ChromeSuggestionsAllowedByPolicy(profile->GetPrefs())) {
+    RecordContextualCueingDecision(
+        ContextualCueingDecision::kDisabledByEnterprisePolicy);
     return;
   }
   if (!IsIgnoreContextualCueingThresholdsEnabled() &&
@@ -1063,6 +1085,7 @@ void ContextualCueingTabHelper::OnSuggestionsPreferenceChanged() {
 
   bool is_eligible =
       IsGeminiSuggestionsSettingEnabled() &&
+      ChromeSuggestionsAllowedByPolicy(profile->GetPrefs()) &&
       (IsIgnoreContextualCueingThresholdsEnabled() ||
        (IsUserEligibleForContextualCues(profile) &&
         (!IsUserSignedIn(profile) || IsHistorySyncEnabled(profile))));
@@ -1091,7 +1114,8 @@ void ContextualCueingTabHelper::MaybeWarmUpOnDeviceClassifier() {
   if (!profile || profile->IsOffTheRecord() ||
       InProcessCategoryClassificationServiceFactory::GetForProfileIfExists(
           profile) ||
-      !IsGeminiSuggestionsSettingEnabled()) {
+      !IsGeminiSuggestionsSettingEnabled() ||
+      !ChromeSuggestionsAllowedByPolicy(profile->GetPrefs())) {
     return;
   }
 
