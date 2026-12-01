@@ -354,8 +354,11 @@ TAG_SMOKE_TEST(TabGridTestCase, testEnteringAndLeavingTabGrid);
   [[EarlGrey selectElementWithMatcher:chrome_test_util::TabGridDoneButton()]
       assertWithMatcher:grey_sufficientlyVisible()];
   [ChromeEarlGrey simulatePhysicalKeyboardEvent:kEscapeKey flags:0];
-  [[EarlGrey selectElementWithMatcher:chrome_test_util::ShowTabsButton()]
-      assertWithMatcher:grey_sufficientlyVisible()];
+  // The simulated key press is enqueued as a HID event and handled
+  // asynchronously, outside of EarlGrey's synchronization, so wait for the tab
+  // grid dismissal instead of asserting immediately.
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      chrome_test_util::ShowTabsButton()];
 }
 
 // Tests that pressing a TabGrid keyboard shortcut (such as Cmd+1 to switch to
