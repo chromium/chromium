@@ -4,20 +4,19 @@
 
 package org.chromium.components.cached_flags;
 
-import android.content.Context;
 import android.content.SharedPreferences;
 
 import androidx.annotation.AnyThread;
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.TriState;
 import org.chromium.base.cached_flags.ValuesReturned;
 import org.chromium.base.metrics.RecordHistogram;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.task.AsyncTask;
 import org.chromium.base.version_info.VersionInfo;
 import org.chromium.build.BuildConfig;
@@ -93,7 +92,7 @@ public class CachedFlagsSafeMode {
             if (mBehavior.get() != Behavior.UNKNOWN) return;
             if (shouldEnterSafeMode()) {
                 String cachedVersion =
-                        getSafeValuePreferences().getString(PREF_SAFE_VALUES_VERSION, "");
+                        getSafeValuePreferences().readString(PREF_SAFE_VALUES_VERSION, "");
                 int behavior;
                 if (cachedVersion.isEmpty()) {
                     behavior = Behavior.ENGAGED_WITHOUT_SAFE_VALUES;
@@ -255,14 +254,13 @@ public class CachedFlagsSafeMode {
     }
 
     @VisibleForTesting
-    static SharedPreferences getSafeValuePreferences() {
-        return ContextUtils.getApplicationContext()
-                .getSharedPreferences(SAFE_VALUES_FILE, Context.MODE_PRIVATE);
+    static SharedPreferencesManager getSafeValuePreferences() {
+        return SharedPreferencesManager.getSideStore(SAFE_VALUES_FILE);
     }
 
     private void writeSafeValues() {
         TraceEvent.begin("writeSafeValues");
-        SharedPreferences.Editor editor = getSafeValuePreferences().edit();
+        SharedPreferences.Editor editor = getSafeValuePreferences().getEditor();
 
         // Remove values from other versions, since leftover values from previous version are not
         // safe for the current one. Most will get overwritten, but there is no guarantee that all
@@ -280,11 +278,11 @@ public class CachedFlagsSafeMode {
             case Behavior.NOT_ENGAGED_BELOW_THRESHOLD:
                 return null;
             case Behavior.ENGAGED_WITH_SAFE_VALUES:
-                SharedPreferences prefs = getSafeValuePreferences();
+                SharedPreferencesManager prefs = getSafeValuePreferences();
                 if (!prefs.contains(preferenceName)) {
                     return null;
                 }
-                return prefs.getBoolean(preferenceName, false);
+                return prefs.readBoolean(preferenceName, false);
             case Behavior.ENGAGED_IGNORING_OUTDATED_SAFE_VALUES:
             case Behavior.ENGAGED_WITHOUT_SAFE_VALUES:
                 return defaultValue;
@@ -299,11 +297,11 @@ public class CachedFlagsSafeMode {
             case Behavior.NOT_ENGAGED_BELOW_THRESHOLD:
                 return null;
             case Behavior.ENGAGED_WITH_SAFE_VALUES:
-                SharedPreferences prefs = getSafeValuePreferences();
+                SharedPreferencesManager prefs = getSafeValuePreferences();
                 if (!prefs.contains(preferenceName)) {
                     return null;
                 }
-                return prefs.getBoolean(preferenceName, false);
+                return prefs.readBoolean(preferenceName, false);
             case Behavior.ENGAGED_IGNORING_OUTDATED_SAFE_VALUES:
             case Behavior.ENGAGED_WITHOUT_SAFE_VALUES:
                 return defaultValue;
@@ -318,11 +316,11 @@ public class CachedFlagsSafeMode {
             case Behavior.NOT_ENGAGED_BELOW_THRESHOLD:
                 return null;
             case Behavior.ENGAGED_WITH_SAFE_VALUES:
-                SharedPreferences prefs = getSafeValuePreferences();
+                SharedPreferencesManager prefs = getSafeValuePreferences();
                 if (!prefs.contains(preferenceName)) {
                     return null;
                 }
-                return prefs.getInt(preferenceName, 0);
+                return prefs.readInt(preferenceName, 0);
             case Behavior.ENGAGED_IGNORING_OUTDATED_SAFE_VALUES:
             case Behavior.ENGAGED_WITHOUT_SAFE_VALUES:
                 return defaultValue;
@@ -337,11 +335,11 @@ public class CachedFlagsSafeMode {
             case Behavior.NOT_ENGAGED_BELOW_THRESHOLD:
                 return null;
             case Behavior.ENGAGED_WITH_SAFE_VALUES:
-                SharedPreferences prefs = getSafeValuePreferences();
+                SharedPreferencesManager prefs = getSafeValuePreferences();
                 if (!prefs.contains(preferenceName)) {
                     return null;
                 }
-                long ieee754LongValue = prefs.getLong(preferenceName, 0L);
+                long ieee754LongValue = prefs.readLong(preferenceName, 0L);
                 return Double.longBitsToDouble(ieee754LongValue);
             case Behavior.ENGAGED_IGNORING_OUTDATED_SAFE_VALUES:
             case Behavior.ENGAGED_WITHOUT_SAFE_VALUES:
@@ -357,11 +355,11 @@ public class CachedFlagsSafeMode {
             case Behavior.NOT_ENGAGED_BELOW_THRESHOLD:
                 return null;
             case Behavior.ENGAGED_WITH_SAFE_VALUES:
-                SharedPreferences prefs = getSafeValuePreferences();
+                SharedPreferencesManager prefs = getSafeValuePreferences();
                 if (!prefs.contains(preferenceName)) {
                     return null;
                 }
-                return prefs.getString(preferenceName, null);
+                return prefs.readString(preferenceName, null);
             case Behavior.ENGAGED_IGNORING_OUTDATED_SAFE_VALUES:
             case Behavior.ENGAGED_WITHOUT_SAFE_VALUES:
                 return defaultValue;

@@ -551,9 +551,7 @@ public class CachedFeatureFlagsSafeModeUnitTest {
 
         // Pretend safe values are from an older version
         CachedFlagsSafeMode.getSafeValuePreferences()
-                .edit()
-                .putString(CachedFlagsSafeMode.PREF_SAFE_VALUES_VERSION, "1.0.0.0")
-                .apply();
+                .writeString(CachedFlagsSafeMode.PREF_SAFE_VALUES_VERSION, "1.0.0.0");
 
         startRun();
         // Crash streak is 0. Do not engage Safe Mode.
