@@ -76,7 +76,11 @@ inline constexpr page_load_metrics::NavigationInitiator kNewTabPageRealbox{
     200, "NewTabPageRealbox"};
 
 }  // namespace chrome_navigation_initiator
-// LINT.ThenChange(//tools/metrics/histograms/metadata/navigation/enums.xml:NavigationInitiatorType)
+// LINT.ThenChange(
+//     //tools/metrics/histograms/metadata/navigation/enums.xml:NavigationInitiatorType,
+//     //tools/metrics/histograms/metadata/preloading/histograms.xml:ChromeInitiatorLocation,
+//     //tools/metrics/histograms/metadata/preloading/histograms.xml:InitiatorLocation
+// )
 
 // Records that `navigation_handle` was served by DSEv1 search prefetch, which
 // is out of the `content::PreloadServingMetrics` pipeline.

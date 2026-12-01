@@ -20,6 +20,8 @@ chromium-metrics-reviews@google.com.
 
 <histograms>
 
+<!-- LINT.IfChange(ChromeInitiatorLocation) -->
+
 <variants name="ChromeInitiatorLocation">
   <variant name="Backward" summary="Initiated by a back navigation"/>
   <variant name="BookmarkBar" summary="Initiated from BookmarkBar"/>
@@ -40,6 +42,8 @@ chromium-metrics-reviews@google.com.
   <variant name="Reload" summary="Initiated by a reload navigation"/>
 </variants>
 
+<!-- LINT.ThenChange(//components/page_load_metrics/browser/navigation_initiator.h:PageLoadMetricsNavigationInitiator|//chrome/browser/page_load_metrics/chrome_navigation_initiator.h:ChromeNavigationInitiator) -->
+
 <variants name="ExperimentalPreloadingPrediction">
   <variant name="OnPointerHoverWithMotionEstimator"
       summary="Predictor based on pointer hover, except if the pointer
@@ -52,6 +56,8 @@ chromium-metrics-reviews@google.com.
   <variant name="Negative" summary=""/>
   <variant name="Positive" summary=""/>
 </variants>
+
+<!-- LINT.IfChange(InitiatorLocation) -->
 
 <variants name="InitiatorLocation">
   <variant name="All"
@@ -74,6 +80,8 @@ chromium-metrics-reviews@google.com.
   <variant name="Other" summary="Initiated from other"/>
   <variant name="Reload" summary="Initiated by a reload navigation"/>
 </variants>
+
+<!-- LINT.ThenChange(//components/page_load_metrics/browser/navigation_initiator.h:PageLoadMetricsNavigationInitiator|//chrome/browser/page_load_metrics/chrome_navigation_initiator.h:ChromeNavigationInitiator) -->
 
 <variants name="NavigationDestinationSuffix">
   <variant name="All" summary="All navigations"/>
