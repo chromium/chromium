@@ -2365,7 +2365,7 @@ void ContextHubService::GroupTabs(std::vector<TabData> tabs,
 void ContextHubService::ExecuteSmartSearch(const std::string& query,
                                            SmartSearchCallback callback) {
   personal_context::proto::SmartSearchRequest request_metadata;
-  request_metadata.set_input_query(query);
+  request_metadata.mutable_natural_language_query()->set_input_query(query);
 
   personal_context::ContextMemoryRequestOptions options;
   options.request_timeout = features::kSmartSearchTimeout.Get();
@@ -2391,9 +2391,15 @@ void ContextHubService::OnSmartSearchFetched(
     return;
   }
 
+  if (!response.has_natural_language_query()) {
+    std::move(callback).Run({});
+    return;
+  }
+
+  auto* nlq_response = response.mutable_natural_language_query();
   std::vector<personal_context::proto::SmartSearchItem> results;
-  results.reserve(response.items_size());
-  for (auto& item : *response.mutable_items()) {
+  results.reserve(nlq_response->items_size());
+  for (auto& item : *nlq_response->mutable_items()) {
     personal_context::proto::SmartSearchItem sanitized_item;
     sanitized_item.set_description(item.description());
     for (auto& ref : *item.mutable_source_references()) {

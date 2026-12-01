@@ -3903,7 +3903,7 @@ TEST_F(ContextHubPageHandlerTest, ExecuteSmartSearch_Success) {
   personal_context::proto::SmartSearchResponse expected_response;
 
   personal_context::proto::SmartSearchItem* item =
-      expected_response.add_items();
+      expected_response.mutable_natural_language_query()->add_items();
   item->set_description("Document discussing project plan.");
   personal_context::proto::SourceReference* ref = item->add_source_references();
   ref->mutable_drive()->set_name("Project Plan 2026");
@@ -3916,8 +3916,25 @@ TEST_F(ContextHubPageHandlerTest, ExecuteSmartSearch_Success) {
       *GetMockService(),
       FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_SMART_SEARCH,
                    _, _, _))
-      .WillOnce(RunOnceCallback<3>(
-          personal_context::FetchContextResult(base::ok(any_response))));
+      .WillOnce(
+          [&](personal_context::proto::ContextMemoryFeature feature,
+              const google::protobuf::MessageLite& request_metadata,
+              const personal_context::ContextMemoryRequestOptions& options,
+              personal_context::FetchContextCallback callback) {
+            ASSERT_EQ(
+                request_metadata.GetTypeName(),
+                personal_context::proto::SmartSearchRequest::default_instance()
+                    .GetTypeName());
+            const auto& smart_search_request =
+                static_cast<const personal_context::proto::SmartSearchRequest&>(
+                    request_metadata);
+            EXPECT_TRUE(smart_search_request.has_natural_language_query());
+            EXPECT_EQ(
+                "project",
+                smart_search_request.natural_language_query().input_query());
+            std::move(callback).Run(personal_context::FetchContextResult(
+                base::ok(std::move(any_response))));
+          });
 
   base::test::TestFuture<
       const std::vector<personal_context::proto::SmartSearchItem>&>
@@ -3958,6 +3975,7 @@ TEST_F(ContextHubPageHandlerTest, ExecuteSmartSearch_Failure) {
 
 TEST_F(ContextHubPageHandlerTest, ExecuteSmartSearch_EmptyResults) {
   personal_context::proto::SmartSearchResponse expected_response;
+  expected_response.mutable_natural_language_query();
   personal_context::proto::Any any_response;
   expected_response.SerializeToString(any_response.mutable_value());
 

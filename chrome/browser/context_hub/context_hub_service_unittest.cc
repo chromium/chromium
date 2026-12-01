@@ -69,6 +69,7 @@
 #include "components/personal_context/core/context_memory_error.h"
 #include "components/personal_context/core/mock_personal_context_service.h"
 #include "components/personal_context/proto/features/auto_todos.pb.h"
+#include "components/personal_context/proto/features/smart_search.pb.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -5508,6 +5509,136 @@ TEST_F(ContextHubServiceTest,
   EXPECT_TRUE(entries[0].tags.empty());
   EXPECT_FALSE(entries[0].note.has_value());
   EXPECT_FALSE(entries[0].collection.has_value());
+}
+
+TEST_F(ContextHubServiceTest,
+       ExecuteSmartSearch_PopulatesNaturalLanguageQueryAndSanitizesResults) {
+  personal_context::proto::SmartSearchResponse expected_response;
+  auto* item = expected_response.mutable_natural_language_query()->add_items();
+  item->set_description("Quarterly roadmap discussion.");
+
+  auto* drive_ref = item->add_source_references();
+  drive_ref->mutable_drive()->set_name("Q4 Roadmap");
+  drive_ref->mutable_drive()->set_url("https://docs.google.com/document/d/1");
+
+  auto* gmail_ref = item->add_source_references();
+  gmail_ref->mutable_gmail()->set_subject("Roadmap review");
+
+  auto* photos_ref = item->add_source_references();
+  photos_ref->mutable_photos()->set_photos_url(
+      "https://photos.google.com/photo/1");
+
+  auto* history_ref = item->add_source_references();
+  history_ref->mutable_chrome_history_entry()->set_url("https://example.com");
+
+  personal_context::proto::Any any_response;
+  expected_response.SerializeToString(any_response.mutable_value());
+
+  EXPECT_CALL(
+      mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_SMART_SEARCH,
+                   _, _, _))
+      .WillOnce(
+          [&](personal_context::proto::ContextMemoryFeature feature,
+              const google::protobuf::MessageLite& request_metadata,
+              const personal_context::ContextMemoryRequestOptions& options,
+              personal_context::FetchContextCallback callback) {
+            ASSERT_EQ(
+                request_metadata.GetTypeName(),
+                personal_context::proto::SmartSearchRequest::default_instance()
+                    .GetTypeName());
+            const auto& request =
+                static_cast<const personal_context::proto::SmartSearchRequest&>(
+                    request_metadata);
+            EXPECT_TRUE(request.has_natural_language_query());
+            EXPECT_EQ(request.natural_language_query().input_query(),
+                      "quarterly roadmap");
+            EXPECT_EQ(options.request_timeout,
+                      features::kSmartSearchTimeout.Get());
+            std::move(callback).Run(personal_context::FetchContextResult(
+                base::ok(std::move(any_response))));
+          });
+
+  base::test::TestFuture<
+      const std::vector<personal_context::proto::SmartSearchItem>&>
+      future;
+  service_.ExecuteSmartSearch("quarterly roadmap", future.GetCallback());
+
+  const auto& results = future.Get();
+  ASSERT_EQ(results.size(), 1u);
+  EXPECT_EQ(results[0].description(), "Quarterly roadmap discussion.");
+  ASSERT_EQ(results[0].source_references_size(), 3);
+  EXPECT_TRUE(results[0].source_references(0).has_drive());
+  EXPECT_EQ(results[0].source_references(0).drive().name(), "Q4 Roadmap");
+  EXPECT_EQ(results[0].source_references(0).drive().url(),
+            "https://docs.google.com/document/d/1");
+  EXPECT_TRUE(results[0].source_references(1).has_gmail());
+  EXPECT_EQ(results[0].source_references(1).gmail().subject(),
+            "Roadmap review");
+  EXPECT_TRUE(results[0].source_references(2).has_photos());
+  EXPECT_EQ(results[0].source_references(2).photos().photos_url(),
+            "https://photos.google.com/photo/1");
+}
+
+TEST_F(ContextHubServiceTest,
+       ExecuteSmartSearch_ReturnsEmptyWhenNaturalLanguageQueryUnset) {
+  personal_context::proto::SmartSearchResponse expected_response;
+  personal_context::proto::Any any_response;
+  expected_response.SerializeToString(any_response.mutable_value());
+
+  EXPECT_CALL(
+      mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_SMART_SEARCH,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(std::move(any_response)))));
+
+  base::test::TestFuture<
+      const std::vector<personal_context::proto::SmartSearchItem>&>
+      future;
+  service_.ExecuteSmartSearch("roadmap", future.GetCallback());
+
+  EXPECT_TRUE(future.Get().empty());
+}
+
+TEST_F(ContextHubServiceTest, ExecuteSmartSearch_ReturnsEmptyOnFetchFailure) {
+  EXPECT_CALL(
+      mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_SMART_SEARCH,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(
+          personal_context::FetchContextResult(base::unexpected(
+              personal_context::ContextMemoryError::FromExecutionError(
+                  personal_context::ContextMemoryError::ExecutionError::
+                      kUnknown)))));
+
+  base::test::TestFuture<
+      const std::vector<personal_context::proto::SmartSearchItem>&>
+      future;
+  service_.ExecuteSmartSearch("roadmap", future.GetCallback());
+
+  EXPECT_TRUE(future.Get().empty());
+}
+
+TEST_F(ContextHubServiceTest, ExecuteSmartSearch_ReturnsEmptyOnParseFailure) {
+  personal_context::proto::Any any_response;
+  any_response.set_value(
+      "\x0a\x05"
+      "abc");
+
+  EXPECT_CALL(
+      mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_SMART_SEARCH,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(std::move(any_response)))));
+
+  base::test::TestFuture<
+      const std::vector<personal_context::proto::SmartSearchItem>&>
+      future;
+  service_.ExecuteSmartSearch("roadmap", future.GetCallback());
+
+  EXPECT_TRUE(future.Get().empty());
 }
 
 }  // namespace
