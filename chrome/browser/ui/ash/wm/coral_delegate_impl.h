@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_ASH_WM_CORAL_DELEGATE_IMPL_H_
 
 #include "ash/public/cpp/coral_delegate.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ref.h"
 
 class ApplicationLocaleStorage;
@@ -36,7 +37,7 @@ class CoralDelegateImpl : public ash::CoralDelegate {
                           ash::ScannerDelegate::SendFeedbackCallback
                               send_feedback_callback) override;
   bool GetGenAILocationAvailability() override;
-  std::string GetSystemLanguage() override;
+  base::i18n::LanguageTag GetSystemLanguage() override;
 
  private:
   const raw_ref<const ApplicationLocaleStorage> application_locale_storage_;

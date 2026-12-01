@@ -37,6 +37,7 @@
 #include "base/command_line.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
@@ -236,14 +237,25 @@ PrefService* GetPrefService() {
 }
 
 // Checks if the given `language` is supported by Coral.
-bool IsLanguageSupported(std::string_view language) {
+bool IsLanguageSupported(const base::i18n::LanguageTag& language) {
   static constexpr auto kSupportedLanguages =
-      base::MakeFixedFlatSet<std::string_view>({"en", "ja", "fr", "de", "da",
-                                                "es", "fi", "it", "nl", "no",
-                                                "pt", "sv"});
+      base::MakeFixedFlatSet<base::i18n::LanguageTag>({
+          base::i18n::GetKnownLanguageTag("en"),
+          base::i18n::GetKnownLanguageTag("ja"),
+          base::i18n::GetKnownLanguageTag("fr"),
+          base::i18n::GetKnownLanguageTag("de"),
+          base::i18n::GetKnownLanguageTag("da"),
+          base::i18n::GetKnownLanguageTag("es"),
+          base::i18n::GetKnownLanguageTag("fi"),
+          base::i18n::GetKnownLanguageTag("it"),
+          base::i18n::GetKnownLanguageTag("nl"),
+          base::i18n::GetKnownLanguageTag("no"),
+          base::i18n::GetKnownLanguageTag("pt"),
+          base::i18n::GetKnownLanguageTag("sv"),
+      });
   if (!base::FeatureList::IsEnabled(
           ash::features::kCoralFeatureMultiLanguage)) {
-    return language == "en";
+    return language == base::i18n::GetKnownLanguageTag("en");
   }
   return kSupportedLanguages.contains(language);
 }
@@ -635,7 +647,7 @@ bool BirchCoralProvider::GetAndCheckLanguageAvailability() {
   auto* current_process = base::CommandLine::ForCurrentProcess();
   if (current_process->HasSwitch(switches::kForceBirchFakeCoralBackend) ||
       current_process->HasSwitch(switches::kForceBirchFakeCoralGroup)) {
-    system_language_ = "en";
+    system_language_ = base::i18n::GetKnownLanguageTag("en");
     return true;
   }
 

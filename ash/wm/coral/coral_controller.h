@@ -5,12 +5,14 @@
 #ifndef ASH_WM_CORAL_CORAL_CONTROLLER_H_
 #define ASH_WM_CORAL_CORAL_CONTROLLER_H_
 
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "ash/ash_export.h"
 #include "ash/birch/coral_constants.h"
 #include "ash/public/cpp/scanner/scanner_feedback_info.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/weak_ptr.h"
 #include "base/token.h"
 #include "chromeos/ash/services/coral/public/mojom/coral_service.mojom.h"
@@ -52,9 +54,13 @@ class ASH_EXPORT CoralRequest {
     return suppression_context_;
   }
 
-  void set_language(const std::string& language) { language_ = language; }
+  void set_language(const base::i18n::LanguageTag& language) {
+    language_ = language;
+  }
 
-  std::string language() const { return language_; }
+  const std::optional<base::i18n::LanguageTag>& language() const {
+    return language_;
+  }
 
   std::string ToString() const;
 
@@ -67,8 +73,8 @@ class ASH_EXPORT CoralRequest {
   // Original tab/app content of the workspace.
   std::vector<ContentItem> suppression_context_;
 
-  // The language code, e.g., "en" for English.
-  std::string language_;
+  // The language tag, e.g., "en" for English.
+  std::optional<base::i18n::LanguageTag> language_;
 };
 
 // `CoralResponse` contains 0-2 groups in order of relevance.
@@ -107,7 +113,7 @@ class ASH_EXPORT CoralController {
   // `GenerateContentGroups` and `CacheEmbeddings` requests. This should be
   // run before other methods to ensure models are ready, and set up the
   // language.
-  void Initialize(std::string language);
+  void Initialize(const base::i18n::LanguageTag& language);
 
   // GenerateContentGroups clusters the input ContentItems (which includes web
   // tabs, apps, etc.) into suitable groups based on their topics, and gives
@@ -147,7 +153,8 @@ class ASH_EXPORT CoralController {
 
   // Requests coral processor from service manager and returns the pointer of
   // the processor instance.
-  CoralProcessor* EnsureCoralProcessor(std::string language);
+  CoralProcessor* EnsureCoralProcessor(
+      const std::optional<base::i18n::LanguageTag>& language);
 
   // Used as the callback of mojom::CoralProcessor::Group.
   void HandleGroupResult(CoralSource source,

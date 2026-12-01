@@ -35,7 +35,6 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
-#include "base/i18n/legacy_language_tag_helpers.h"
 #include "base/lazy_instance.h"
 #include "base/linux_util.h"
 #include "base/logging.h"
@@ -1213,8 +1212,10 @@ void ChromeBrowserMainPartsAsh::PreProfileInit() {
   // be initialized after it.
   if (features::IsCoralFeatureEnabled()) {
     Shell::Get()->coral_controller()->Initialize(
-        base::i18n::GetLanguageSubtagUsingLanguageTag(
-            g_browser_process->GetApplicationLocale()));
+        g_browser_process->GetFeatures()
+            ->application_locale_storage()
+            ->GetTag()
+            .WithLanguageSubtagOnly());
   }
 
   metrics::structured::ChromeStructuredMetricsDelegate::Get()->Initialize();

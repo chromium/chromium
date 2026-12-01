@@ -600,6 +600,7 @@ source_set("test_support") {
     ":cpp",
     "//ash/public/mojom",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//chromeos/ash/services/nearby/public/mojom",
     "//components/access_code_cast/common:metrics",

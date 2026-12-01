@@ -118,7 +118,7 @@ std::string CoralRequest::ToString() const {
                     coral_util::EntitiesToListValue(content_));
   request_value.Set("suppression context",
                     coral_util::EntitiesToListValue(suppression_context_));
-  request_value.Set("language", language_);
+  request_value.Set("language", language_ ? language_->tag_string() : "");
   auto root = base::DictValue().Set("Coral request", std::move(request_value));
   return root.DebugString();
 }
@@ -131,8 +131,8 @@ CoralController::CoralController() = default;
 
 CoralController::~CoralController() = default;
 
-void CoralController::Initialize(std::string language) {
-  CoralProcessor* coral_processor = EnsureCoralProcessor(std::move(language));
+void CoralController::Initialize(const base::i18n::LanguageTag& language) {
+  CoralProcessor* coral_processor = EnsureCoralProcessor(language);
   if (!coral_processor) {
     LOG(ERROR) << "Failed to connect to coral processor.";
   }
@@ -165,7 +165,9 @@ void CoralController::GenerateContentGroups(
   group_request->clustering_options->max_clusters = kMaxGroupsToGenerate;
   group_request->title_generation_options =
       coral::mojom::TitleGenerationOptions::New();
-  group_request->title_generation_options->language_code = request.language();
+  group_request->title_generation_options->language_code =
+      request.language() ? std::string(request.language()->tag_string())
+                         : std::string();
   const size_t items_in_request =
       std::min(request.content().size(), kMaxItemsInRequest);
   for (size_t i = 0; i < items_in_request; i++) {
@@ -308,7 +310,7 @@ void CoralController::OpenFeedbackDialog(const std::string& group_description) {
 }
 
 CoralController::CoralProcessor* CoralController::EnsureCoralProcessor(
-    std::string language) {
+    const std::optional<base::i18n::LanguageTag>& language) {
   // Generate a fake processor if --force-birch-fake-coral-backend is enabled.
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kForceBirchFakeCoralBackend)) {
@@ -337,9 +339,9 @@ CoralController::CoralProcessor* CoralController::EnsureCoralProcessor(
     chromeos::machine_learning::ServiceConnection::GetInstance()
         ->BindMachineLearningService(
             ml_service.InitWithNewPipeAndPassReceiver());
-    coral_service_->Initialize(std::move(ml_service),
-                               coral_processor_.BindNewPipeAndPassReceiver(),
-                               language);
+    coral_service_->Initialize(
+        std::move(ml_service), coral_processor_.BindNewPipeAndPassReceiver(),
+        language ? std::string(language->tag_string()) : std::string());
     coral_processor_.reset_on_disconnect();
   }
 

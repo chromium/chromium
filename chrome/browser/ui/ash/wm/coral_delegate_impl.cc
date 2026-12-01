@@ -305,6 +305,6 @@ bool CoralDelegateImpl::GetGenAILocationAvailability() {
       variations_service_->GetLatestCountry());
 }
 
-std::string CoralDelegateImpl::GetSystemLanguage() {
-  return std::string(application_locale_storage_->GetTag().language_subtag());
+base::i18n::LanguageTag CoralDelegateImpl::GetSystemLanguage() {
+  return application_locale_storage_->GetTag().WithLanguageSubtagOnly();
 }
