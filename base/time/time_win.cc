@@ -43,6 +43,7 @@
 #include <ostream>
 
 #include "base/bit_cast.h"
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/cpu.h"
 #include "base/notreached.h"
@@ -167,10 +168,11 @@ int64_t QPCNowRaw() {
 // Returns the performance frequency.
 int64_t QPFRaw() {
   LARGE_INTEGER perf_counter_frequency = {};
-  // According to the MSDN documentation for QueryPerformanceFrequency(), this
-  // will never fail on systems that run XP or later.
+  // `QueryPerformanceFrequency` always succeeds and sets its out parameter to a
+  // nonzero value on Windows versions more recent than Windows XP:
   // https://learn.microsoft.com/en-us/windows/win32/api/profileapi/nf-profileapi-queryperformancefrequency
-  ::QueryPerformanceFrequency(&perf_counter_frequency);
+  CHECK(::QueryPerformanceFrequency(&perf_counter_frequency));
+  CHECK_GT(perf_counter_frequency.QuadPart, 0);
   return perf_counter_frequency.QuadPart;
 }
 #endif
