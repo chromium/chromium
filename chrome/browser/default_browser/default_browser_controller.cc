@@ -8,33 +8,25 @@
 #include <utility>
 
 #include "base/check_op.h"
-#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/time/time.h"
-#include "chrome/browser/browser_process.h"
+#include "base/types/pass_key.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
 #include "chrome/browser/default_browser/default_browser_manager.h"
 #include "chrome/browser/default_browser/default_browser_metrics.h"
 #include "chrome/browser/default_browser/default_browser_setter.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_features.h"
-#include "chrome/common/webui_url_constants.h"
-#include "components/tabs/public/tab_interface.h"
-#include "content/public/browser/web_contents.h"
-#include "content/public/common/url_constants.h"
 
 namespace default_browser {
 
 DefaultBrowserController::DefaultBrowserController(
-    std::unique_ptr<DefaultBrowserSetter> setter,
+    DefaultBrowserManager& manager,
+    DefaultBrowserSetterType setter_type,
     DefaultBrowserEntrypointType ui_entrypoint)
-    : setter_(std::move(setter)), ui_entrypoint_(ui_entrypoint) {}
+    : manager_(manager),
+      setter_type_(setter_type),
+      ui_entrypoint_(ui_entrypoint) {}
 
 DefaultBrowserController::~DefaultBrowserController() = default;
-
-DefaultBrowserSetterType DefaultBrowserController::GetSetterType() const {
-  return setter_->GetType();
-}
 
 void DefaultBrowserController::OnShown() {
   IncrementShownMetric();
@@ -44,12 +36,8 @@ void DefaultBrowserController::OnAccepted(
     DefaultBrowserControllerCompletionCallback completion_callback,
     const DefaultBrowserSetter::ExecuteParams& params) {
   RecordInteractionMetric(DefaultBrowserInteractionType::kAccepted);
-
-  setter_->Execute(
-      base::BindOnce(&DefaultBrowserController::OnSetterExecutionComplete,
-                     weak_ptr_factory_.GetWeakPtr(),
-                     std::move(completion_callback), base::TimeTicks::Now()),
-      std::move(params));
+  manager_->RunSetter(base::PassKey<DefaultBrowserController>(), setter_type_,
+                      ui_entrypoint_, params, std::move(completion_callback));
 }
 
 void DefaultBrowserController::OnIgnored() {
@@ -77,29 +65,15 @@ void DefaultBrowserController::RecordRetryCount(
       retry_count, /*exclusive_max=*/kMaxRecordedRetryCount + 1);
 }
 
-void DefaultBrowserController::OnSetterExecutionComplete(
-    DefaultBrowserControllerCompletionCallback completion_callback,
-    base::TimeTicks setter_execution_start_time,
-    DefaultBrowserState default_browser_state) {
-  if (auto* manager = DefaultBrowserManager::From(g_browser_process)) {
-    manager->HandleSetterResult(
-        ui_entrypoint_, GetSetterType(),
-        base::TimeTicks::Now() - setter_execution_start_time,
-        default_browser_state);
-  }
-  std::move(completion_callback).Run(default_browser_state);
-}
-
 void DefaultBrowserController::IncrementShownMetric() {
   base::UmaHistogramCounts100(
-      GetEntrypointHistogramName(ui_entrypoint_, GetSetterType(), "Shown"), 1);
+      GetEntrypointHistogramName(ui_entrypoint_, setter_type(), "Shown"), 1);
 }
 
 void DefaultBrowserController::RecordInteractionMetric(
     DefaultBrowserInteractionType interaction) {
   base::UmaHistogramEnumeration(
-      GetEntrypointHistogramName(ui_entrypoint_, GetSetterType(),
-                                 "Interaction"),
+      GetEntrypointHistogramName(ui_entrypoint_, setter_type(), "Interaction"),
       interaction);
 }
 

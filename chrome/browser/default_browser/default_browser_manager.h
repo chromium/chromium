@@ -6,12 +6,14 @@
 #define CHROME_BROWSER_DEFAULT_BROWSER_DEFAULT_BROWSER_MANAGER_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "base/types/pass_key.h"
 #include "build/buildflag.h"
 #include "chrome/browser/default_browser/default_browser_controller.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
@@ -37,8 +39,8 @@ using ProfileProviderCallback = base::RepeatingCallback<Profile*()>;
 
 // DefaultBrowserManager is the long-lived central coordinator and the public
 // API for the default browser framework. It is responsible for selecting the
-// correct setter and creating a controller, and provide general APIs for
-// default-browser utilities.
+// correct setter, creating a controller and running the setter a user accepted,
+// and provide general APIs for default-browser utilities.
 class DefaultBrowserManager {
  public:
   DECLARE_USER_DATA(DefaultBrowserManager);
@@ -89,6 +91,15 @@ class DefaultBrowserManager {
   std::unique_ptr<DefaultBrowserController> CreateControllerFor(
       DefaultBrowserEntrypointType ui_entrypoint);
 
+  // Runs a setter of `setter_type` for a user who accepted `ui_entrypoint`,
+  // records its result, then runs `callback`. Only one setter runs at a time:
+  // starting a run ends the previous one as a failure and drops its callback.
+  void RunSetter(base::PassKey<DefaultBrowserController>,
+                 DefaultBrowserSetterType setter_type,
+                 DefaultBrowserEntrypointType ui_entrypoint,
+                 const DefaultBrowserSetter::ExecuteParams& params,
+                 DefaultBrowserControllerCompletionCallback callback);
+
   Profile& GetProfile();
 
   // Utility method to check the current default browser state asynchronously.
@@ -103,6 +114,14 @@ class DefaultBrowserManager {
   // For now, only Windows platform will notify when a change occur.
   base::CallbackListSubscription RegisterDefaultBrowserChanged(
       DefaultBrowserChangedCallback callback);
+
+ private:
+  struct ActiveSetterRun {
+    std::unique_ptr<DefaultBrowserSetter> setter;
+    DefaultBrowserEntrypointType ui_entrypoint;
+    base::TimeTicks start_time;
+    DefaultBrowserControllerCompletionCallback callback;
+  };
 
   // Records the result of a setter run started from `ui_entrypoint`, then shows
   // the success toast, or starts the failure tracker and survey.
@@ -120,9 +139,10 @@ class DefaultBrowserManager {
   void MaybeLaunchHatsSurvey(DefaultBrowserEntrypointType entrypoint,
                              DefaultBrowserSetterType setter);
 
- private:
   std::unique_ptr<DefaultBrowserSetter> CreateSetter(
       DefaultBrowserSetterType setter_type);
+
+  void OnSetterComplete(DefaultBrowserState state);
 
   void OnDefaultBrowserStateChangedForTracker(DefaultBrowserState state);
 
@@ -167,6 +187,9 @@ class DefaultBrowserManager {
   base::CallbackListSubscription tracker_subscription_;
 
   SetterFactory setter_factory_;
+
+  // The setter run currently in flight, if any.
+  std::optional<ActiveSetterRun> current_run_;
 
   base::WeakPtrFactory<DefaultBrowserManager> weak_ptr_factory_{this};
 };

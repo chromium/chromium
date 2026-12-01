@@ -8,6 +8,7 @@
 
 #include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -72,14 +73,9 @@ class DefaultBrowserHandlerTest : public testing::Test {
                       [&]() { return static_cast<Profile*>(profile_.get()); }),
                   std::make_unique<
                       default_browser::FakeDefaultBrowserMonitor>(),
-                  base::BindRepeating(
-                      [](default_browser::DefaultBrowserSetterType type)
-                          -> std::unique_ptr<
-                              default_browser::DefaultBrowserSetter> {
-                        return std::make_unique<
-                            default_browser::FakeDefaultBrowserSetter>(
-                            default_browser::DefaultBrowserState::IS_DEFAULT,
-                            type);
+                  base::BindLambdaForTesting(
+                      [&](default_browser::DefaultBrowserSetterType type) {
+                        return setter_factory_.Run(type);
                       }));
             }));
     TestingBrowserProcess::GetGlobal()->SetUpGlobalFeaturesForTesting(
@@ -99,8 +95,8 @@ class DefaultBrowserHandlerTest : public testing::Test {
   }
 
   void TearDown() override {
-    TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
     handler_.reset();
+    TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
     test_web_ui_.reset();
     test_web_contents_.reset();
     profile_.reset();
@@ -176,11 +172,25 @@ class DefaultBrowserHandlerTest : public testing::Test {
 
   content::TestWebUI* test_web_ui() { return test_web_ui_.get(); }
 
+  // Sets what the manager's setter factory returns for later accepts.
+  void SetSetterFactory(
+      default_browser::DefaultBrowserManager::SetterFactory setter_factory) {
+    setter_factory_ = std::move(setter_factory);
+  }
+  TestingDefaultBrowserHandler* handler() { return handler_.get(); }
+
   TestingPrefServiceSimple* local_state() {
     return TestingBrowserProcess::GetGlobal()->GetTestingLocalState();
   }
 
  private:
+  default_browser::DefaultBrowserManager::SetterFactory setter_factory_ =
+      base::BindRepeating(
+          [](default_browser::DefaultBrowserSetterType type)
+              -> std::unique_ptr<default_browser::DefaultBrowserSetter> {
+            return std::make_unique<default_browser::FakeDefaultBrowserSetter>(
+                default_browser::DefaultBrowserState::IS_DEFAULT, type);
+          });
   base::test::ScopedFeatureList feature_list_;
   content::BrowserTaskEnvironment task_environment_;
 
@@ -212,6 +222,28 @@ TEST_F(DefaultBrowserHandlerTest, SetDefaultBrowser) {
   histogram_tester.ExpectUniqueSample(
       "DefaultBrowser.SettingsPage.ShellIntegration.Interaction",
       default_browser::DefaultBrowserInteractionType::kAccepted, 1);
+}
+
+TEST_F(DefaultBrowserHandlerTest, RecordsOutcomeWhenPageClosesBeforeSetter) {
+  base::HistogramTester histogram_tester;
+  base::WeakPtr<default_browser::DeferredDefaultBrowserSetter> setter;
+  SetSetterFactory(base::BindLambdaForTesting(
+      [&setter](default_browser::DefaultBrowserSetterType) {
+        auto new_setter =
+            std::make_unique<default_browser::DeferredDefaultBrowserSetter>();
+        setter = new_setter->GetWeakPtr();
+        return std::unique_ptr<default_browser::DefaultBrowserSetter>(
+            std::move(new_setter));
+      }));
+
+  test_web_ui()->HandleReceivedMessage("setAsDefaultBrowser",
+                                       base::ListValue());
+  handler()->DisallowJavascript();
+  ASSERT_TRUE(setter);
+  setter->Complete(default_browser::DefaultBrowserState::IS_DEFAULT);
+
+  histogram_tester.ExpectUniqueSample(
+      "DefaultBrowser.SettingsPage.ShellIntegration.OutcomeV2", true, 1);
 }
 
 // Check that changing the default browser policy triggers an event.

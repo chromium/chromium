@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -16,6 +17,7 @@
 #include "chrome/browser/default_browser/default_browser_controller.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
 #include "chrome/browser/default_browser/default_browser_notification_observer.h"
+#include "chrome/browser/default_browser/test_support/fake_default_browser_monitor.h"
 #include "chrome/browser/default_browser/test_support/fake_default_browser_setter.h"
 #include "chrome/browser/default_browser/test_support/fake_shell_delegate.h"
 #include "chrome/browser/global_features.h"
@@ -473,11 +475,33 @@ IN_PROC_BROWSER_TEST_F(DefaultBrowserManagerWinBrowserTest,
 
 #endif  // BUILDFLAG(IS_WIN)
 
-using DefaultBrowserManagerBrowserTest = InProcessBrowserTest;
+// Runs fake setters instead of opening Windows Settings.
+class DefaultBrowserManagerBrowserTest : public InProcessBrowserTest {
+ protected:
+  void SetUpInProcessBrowserTestFixture() override {
+    InProcessBrowserTest::SetUpInProcessBrowserTestFixture();
+    global_feature_override_ =
+        GlobalFeatures::GetUserDataFactoryForTesting().AddOverrideForTesting(
+            base::BindLambdaForTesting([&](BrowserProcess& browser_process) {
+              return std::make_unique<DefaultBrowserManager>(
+                  &browser_process, std::make_unique<FakeShellDelegate>(),
+                  base::BindLambdaForTesting([&]() { return GetProfile(); }),
+                  std::make_unique<FakeDefaultBrowserMonitor>(),
+                  base::BindRepeating([](DefaultBrowserSetterType) {
+                    return std::unique_ptr<DefaultBrowserSetter>(
+                        std::make_unique<FakeDefaultBrowserSetter>());
+                  }));
+            }));
+  }
+
+ private:
+  ui::UserDataFactory::ScopedOverride global_feature_override_;
+};
 
 IN_PROC_BROWSER_TEST_F(DefaultBrowserManagerBrowserTest, OnAcceptedShowsToast) {
   DefaultBrowserController controller(
-      std::make_unique<FakeDefaultBrowserSetter>(),
+      *DefaultBrowserManager::From(g_browser_process),
+      DefaultBrowserSetterType::kShellIntegration,
       DefaultBrowserEntrypointType::kSettingsPage);
 
   base::test::TestFuture<DefaultBrowserState> future;

@@ -8,17 +8,23 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/functional/callback.h"
-#include "base/memory/raw_ptr.h"
+#include "base/functional/callback_helpers.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
-#include "chrome/browser/default_browser/default_browser_features.h"
+#include "chrome/browser/default_browser/default_browser_manager.h"
 #include "chrome/browser/default_browser/default_browser_setter.h"
-#include "chrome/browser/default_browser/test_support/scoped_fake_default_browser_manager.h"
+#include "chrome/browser/default_browser/test_support/fake_default_browser_monitor.h"
+#include "chrome/browser/default_browser/test_support/fake_shell_delegate.h"
+#include "chrome/browser/global_features.h"
+#include "chrome/test/base/testing_browser_process.h"
+#include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/unowned_user_data/user_data_factory.h"
 
 namespace default_browser {
 
@@ -44,24 +50,56 @@ using StrictlyMockedDefaultBrowserSetter =
 class DefaultBrowserControllerTest : public testing::Test {
  protected:
   void SetUp() override {
-    auto setter = std::make_unique<StrictlyMockedDefaultBrowserSetter>();
-    setter_ = setter.get();
+    scoped_override_ =
+        GlobalFeatures::GetUserDataFactoryForTesting().AddOverrideForTesting(
+            base::BindLambdaForTesting([&](BrowserProcess& browser_process) {
+              return std::make_unique<DefaultBrowserManager>(
+                  &browser_process, std::make_unique<FakeShellDelegate>(),
+                  base::BindLambdaForTesting(
+                      [&]() { return static_cast<Profile*>(profile_.get()); }),
+                  std::make_unique<FakeDefaultBrowserMonitor>(),
+                  // Hands out the setters queued by `AddSetter()`, one per run.
+                  base::BindLambdaForTesting([&](DefaultBrowserSetterType) {
+                    CHECK(!pending_setters_.empty());
+                    std::unique_ptr<DefaultBrowserSetter> setter =
+                        std::move(pending_setters_.front());
+                    pending_setters_.erase(pending_setters_.begin());
+                    return setter;
+                  }));
+            }));
+    TestingBrowserProcess::GetGlobal()->SetUpGlobalFeaturesForTesting(
+        /*profile_manager=*/false);
+    profile_ = std::make_unique<TestingProfile>();
 
     controller_ = std::make_unique<DefaultBrowserController>(
-        std::move(setter), DefaultBrowserEntrypointType::kSettingsPage);
-
-    EXPECT_CALL(*setter_, GetType)
-        .WillRepeatedly(
-            testing::Return(DefaultBrowserSetterType::kShellIntegration));
+        manager(), DefaultBrowserSetterType::kShellIntegration,
+        DefaultBrowserEntrypointType::kSettingsPage);
   }
 
-  void TearDown() override { setter_ = nullptr; }
+  void TearDown() override {
+    controller_.reset();
+    TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
+    profile_.reset();
+  }
+
+  DefaultBrowserManager& manager() {
+    return *DefaultBrowserManager::From(TestingBrowserProcess::GetGlobal());
+  }
+
+  StrictlyMockedDefaultBrowserSetter* AddSetter() {
+    auto setter = std::make_unique<StrictlyMockedDefaultBrowserSetter>();
+    StrictlyMockedDefaultBrowserSetter* setter_ptr = setter.get();
+    EXPECT_CALL(*setter_ptr, GetType())
+        .WillRepeatedly(
+            testing::Return(DefaultBrowserSetterType::kShellIntegration));
+    pending_setters_.push_back(std::move(setter));
+    return setter_ptr;
+  }
 
   content::BrowserTaskEnvironment task_environment_;
-  // The controller hands setter results to the manager.
-  ScopedFakeDefaultBrowserManager default_browser_manager_;
-
-  raw_ptr<StrictlyMockedDefaultBrowserSetter> setter_;
+  std::unique_ptr<TestingProfile> profile_;
+  ui::UserDataFactory::ScopedOverride scoped_override_;
+  std::vector<std::unique_ptr<DefaultBrowserSetter>> pending_setters_;
   std::unique_ptr<DefaultBrowserController> controller_;
 };
 
@@ -105,7 +143,7 @@ TEST_F(DefaultBrowserControllerTest, OnAcceptedSuccess) {
   base::test::TestFuture<DefaultBrowserState> future;
   DefaultBrowserState state = DefaultBrowserState::IS_DEFAULT;
 
-  EXPECT_CALL(*setter_, Execute(testing::_, testing::_))
+  EXPECT_CALL(*AddSetter(), Execute(testing::_, testing::_))
       .WillOnce([state](DefaultBrowserSetterCompletionCallback callback,
                         const DefaultBrowserSetter::ExecuteParams& params) {
         std::move(callback).Run(state);
@@ -132,7 +170,7 @@ TEST_F(DefaultBrowserControllerTest, OnAcceptedFailure) {
   base::test::TestFuture<DefaultBrowserState> future;
   DefaultBrowserState state = DefaultBrowserState::NOT_DEFAULT;
 
-  EXPECT_CALL(*setter_, Execute(testing::_, testing::_))
+  EXPECT_CALL(*AddSetter(), Execute(testing::_, testing::_))
       .WillOnce([state](DefaultBrowserSetterCompletionCallback callback,
                         const DefaultBrowserSetter::ExecuteParams& params) {
         std::move(callback).Run(state);
@@ -158,20 +196,16 @@ TEST_F(DefaultBrowserControllerTest, OutcomeV2ModalDialogNonSticky) {
   base::HistogramTester histogram_tester;
   base::test::TestFuture<DefaultBrowserState> future;
 
-  auto setter = std::make_unique<StrictlyMockedDefaultBrowserSetter>();
-  EXPECT_CALL(*setter, GetType)
-      .WillRepeatedly(
-          testing::Return(DefaultBrowserSetterType::kShellIntegration));
-  EXPECT_CALL(*setter, Execute(testing::_, testing::_))
+  EXPECT_CALL(*AddSetter(), Execute(testing::_, testing::_))
       .WillOnce([](DefaultBrowserSetterCompletionCallback callback,
                    const DefaultBrowserSetter::ExecuteParams&) {
         std::move(callback).Run(DefaultBrowserState::IS_DEFAULT);
       });
 
-  auto controller = std::make_unique<DefaultBrowserController>(
-      std::move(setter),
+  DefaultBrowserController controller(
+      manager(), DefaultBrowserSetterType::kShellIntegration,
       DefaultBrowserEntrypointType::kModalDialogWithoutSettingsIllustration);
-  controller->OnAccepted(future.GetCallback());
+  controller.OnAccepted(future.GetCallback());
 
   EXPECT_EQ(future.Get(), DefaultBrowserState::IS_DEFAULT);
   histogram_tester.ExpectUniqueSample(
@@ -184,20 +218,17 @@ TEST_F(DefaultBrowserControllerTest, OutcomeV2ModalDialogSticky) {
   base::HistogramTester histogram_tester;
   base::test::TestFuture<DefaultBrowserState> future;
 
-  auto setter = std::make_unique<StrictlyMockedDefaultBrowserSetter>();
-  EXPECT_CALL(*setter, GetType)
-      .WillRepeatedly(
-          testing::Return(DefaultBrowserSetterType::kShellIntegration));
-  EXPECT_CALL(*setter, Execute(testing::_, testing::_))
+  EXPECT_CALL(*AddSetter(), Execute(testing::_, testing::_))
       .WillOnce([](DefaultBrowserSetterCompletionCallback callback,
                    const DefaultBrowserSetter::ExecuteParams&) {
         std::move(callback).Run(DefaultBrowserState::IS_DEFAULT);
       });
 
-  auto controller = std::make_unique<DefaultBrowserController>(
-      std::move(setter), DefaultBrowserEntrypointType::
-                             kStickyModalDialogWithoutSettingsIllustration);
-  controller->OnAccepted(future.GetCallback());
+  DefaultBrowserController controller(
+      manager(), DefaultBrowserSetterType::kShellIntegration,
+      DefaultBrowserEntrypointType::
+          kStickyModalDialogWithoutSettingsIllustration);
+  controller.OnAccepted(future.GetCallback());
 
   EXPECT_EQ(future.Get(), DefaultBrowserState::IS_DEFAULT);
   histogram_tester.ExpectUniqueSample(
@@ -206,30 +237,36 @@ TEST_F(DefaultBrowserControllerTest, OutcomeV2ModalDialogSticky) {
       true, 1);
 }
 
-// Checks that there is no crash when OnAccepted is called second time before
-// the first execution have finished.
-TEST_F(DefaultBrowserControllerTest, ConcurrentOnAcceptedCompletesBoth) {
-  base::test::TestFuture<DefaultBrowserState> first_future;
-  base::test::TestFuture<DefaultBrowserState> second_future;
+// The setter's result is still recorded when its UI goes away first.
+TEST_F(DefaultBrowserControllerTest, RecordsResultAfterControllerDestroyed) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<DefaultBrowserState> future;
 
-  std::vector<DefaultBrowserSetterCompletionCallback> captured_callbacks;
-  EXPECT_CALL(*setter_, Execute(testing::_, testing::_))
-      .Times(2)
-      .WillRepeatedly(
-          [&captured_callbacks](DefaultBrowserSetterCompletionCallback cb,
-                                const DefaultBrowserSetter::ExecuteParams&) {
-            captured_callbacks.push_back(std::move(cb));
-          });
+  DefaultBrowserSetterCompletionCallback on_complete;
+  EXPECT_CALL(*AddSetter(), Execute(testing::_, testing::_))
+      .WillOnce([&on_complete](DefaultBrowserSetterCompletionCallback callback,
+                               const DefaultBrowserSetter::ExecuteParams&) {
+        on_complete = std::move(callback);
+      });
 
-  controller_->OnAccepted(first_future.GetCallback());
-  controller_->OnAccepted(second_future.GetCallback());
+  controller_->OnAccepted(future.GetCallback());
+  controller_.reset();
+  std::move(on_complete).Run(DefaultBrowserState::IS_DEFAULT);
 
-  ASSERT_EQ(captured_callbacks.size(), 2u);
-  std::move(captured_callbacks[0]).Run(DefaultBrowserState::IS_DEFAULT);
-  std::move(captured_callbacks[1]).Run(DefaultBrowserState::NOT_DEFAULT);
+  EXPECT_EQ(future.Get(), DefaultBrowserState::IS_DEFAULT);
+  histogram_tester.ExpectUniqueSample(
+      "DefaultBrowser.SettingsPage.ShellIntegration.OutcomeV2", true, 1);
+}
 
-  EXPECT_EQ(first_future.Get(), DefaultBrowserState::IS_DEFAULT);
-  EXPECT_EQ(second_future.Get(), DefaultBrowserState::NOT_DEFAULT);
+TEST_F(DefaultBrowserControllerTest, OnAcceptedForwardsParams) {
+  EXPECT_CALL(
+      *AddSetter(),
+      Execute(
+          testing::_,
+          testing::Field(
+              &DefaultBrowserSetter::ExecuteParams::can_pin_to_taskbar, true)));
+
+  controller_->OnAccepted(base::DoNothing(), {.can_pin_to_taskbar = true});
 }
 
 }  // namespace default_browser

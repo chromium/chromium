@@ -10,11 +10,13 @@
 #include <string>
 #include <utility>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
@@ -23,6 +25,7 @@
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
+#include "base/types/pass_key.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
 #include "chrome/browser/default_browser/default_browser_metrics.h"
@@ -218,7 +221,33 @@ std::unique_ptr<DefaultBrowserController>
 DefaultBrowserManager::CreateControllerFor(
     DefaultBrowserEntrypointType entrypoint) {
   return std::make_unique<DefaultBrowserController>(
-      setter_factory_.Run(GetDefaultBrowserSetterType()), entrypoint);
+      *this, GetDefaultBrowserSetterType(), entrypoint);
+}
+
+void DefaultBrowserManager::RunSetter(
+    base::PassKey<DefaultBrowserController>,
+    DefaultBrowserSetterType setter_type,
+    DefaultBrowserEntrypointType ui_entrypoint,
+    const DefaultBrowserSetter::ExecuteParams& params,
+    DefaultBrowserControllerCompletionCallback callback) {
+  CHECK(callback);
+  if (current_run_) {
+    // The user accepted again before the previous run finished.
+    auto previous_run = std::exchange(current_run_, std::nullopt);
+    RecordSetterResult(previous_run->ui_entrypoint,
+                       previous_run->setter->GetType(), /*success=*/false,
+                       base::TimeDelta());
+  }
+
+  std::unique_ptr<DefaultBrowserSetter> setter =
+      setter_factory_.Run(setter_type);
+  CHECK(setter);
+  DefaultBrowserSetter* setter_ptr = setter.get();
+  current_run_.emplace(std::move(setter), ui_entrypoint, base::TimeTicks::Now(),
+                       std::move(callback));
+  setter_ptr->Execute(base::BindOnce(&DefaultBrowserManager::OnSetterComplete,
+                                     weak_ptr_factory_.GetWeakPtr()),
+                      params);
 }
 
 std::unique_ptr<DefaultBrowserSetter> DefaultBrowserManager::CreateSetter(
@@ -232,6 +261,21 @@ std::unique_ptr<DefaultBrowserSetter> DefaultBrowserManager::CreateSetter(
       return std::make_unique<DefaultBrowserAnnotatedShellIntegrationSetter>();
   }
   NOTREACHED();
+}
+
+void DefaultBrowserManager::OnSetterComplete(DefaultBrowserState state) {
+  CHECK(current_run_);
+  const DefaultBrowserEntrypointType ui_entrypoint =
+      current_run_->ui_entrypoint;
+  const DefaultBrowserSetterType setter_type = current_run_->setter->GetType();
+  const base::TimeDelta elapsed =
+      base::TimeTicks::Now() - current_run_->start_time;
+  DefaultBrowserControllerCompletionCallback callback =
+      std::move(current_run_->callback);
+  current_run_.reset();
+
+  HandleSetterResult(ui_entrypoint, setter_type, elapsed, state);
+  std::move(callback).Run(state);
 }
 
 Profile& DefaultBrowserManager::GetProfile() {

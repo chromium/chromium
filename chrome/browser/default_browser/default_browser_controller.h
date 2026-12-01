@@ -5,15 +5,14 @@
 #ifndef CHROME_BROWSER_DEFAULT_BROWSER_DEFAULT_BROWSER_CONTROLLER_H_
 #define CHROME_BROWSER_DEFAULT_BROWSER_DEFAULT_BROWSER_CONTROLLER_H_
 
-#include <memory>
-
 #include "base/functional/callback_forward.h"
-#include "base/memory/weak_ptr.h"
-#include "base/time/time.h"
+#include "base/memory/raw_ref.h"
 #include "chrome/browser/default_browser/default_browser_setter.h"
 #include "chrome/browser/shell_integration.h"
 
 namespace default_browser {
+
+class DefaultBrowserManager;
 
 using DefaultBrowserControllerCompletionCallback =
     base::OnceCallback<void(DefaultBrowserState)>;
@@ -63,22 +62,23 @@ enum class DefaultBrowserInteractionType {
 // the `RetryCount` histogram.
 inline constexpr int kMaxRecordedRetryCount = 3;
 
-
 // DefaultBrowserController acts a bridge between UI and the setter, is
-// responsible for managing the setter based on user input, and recording
-// metrics.
+// responsible for starting the setter based on user input, and recording
+// metrics. It must not outlive DefaultBrowserManager.
 class DefaultBrowserController {
  public:
-  DefaultBrowserController(std::unique_ptr<DefaultBrowserSetter> setter,
+  DefaultBrowserController(DefaultBrowserManager& manager,
+                           DefaultBrowserSetterType setter_type,
                            DefaultBrowserEntrypointType ui_entrypoint);
   ~DefaultBrowserController();
 
   DefaultBrowserController(const DefaultBrowserController&) = delete;
   DefaultBrowserController& operator=(const DefaultBrowserController&) = delete;
 
-  DefaultBrowserSetterType GetSetterType() const;
+  DefaultBrowserSetterType setter_type() const { return setter_type_; }
 
-  // Called by UI based on user interactions.
+  // Called by UI based on user interactions. `OnAccepted()` doesn't run
+  // `on_setter_completion_callback` if a newer accept replaces its run.
   void OnShown();
   void OnAccepted(
       DefaultBrowserControllerCompletionCallback on_setter_completion_callback,
@@ -91,20 +91,15 @@ class DefaultBrowserController {
                                int retry_count);
 
  private:
-  void OnSetterExecutionComplete(
-      DefaultBrowserControllerCompletionCallback completion_callback,
-      base::TimeTicks setter_execution_start_time,
-      DefaultBrowserState default_browser_state);
-
   void IncrementShownMetric();
   void RecordInteractionMetric(DefaultBrowserInteractionType interaction);
 
-  std::unique_ptr<DefaultBrowserSetter> setter_;
+  const raw_ref<DefaultBrowserManager> manager_;
+
+  const DefaultBrowserSetterType setter_type_;
 
   // Stores the UI entrypoint type that requested this controller.
   const DefaultBrowserEntrypointType ui_entrypoint_;
-
-  base::WeakPtrFactory<DefaultBrowserController> weak_ptr_factory_{this};
 };
 
 }  // namespace default_browser

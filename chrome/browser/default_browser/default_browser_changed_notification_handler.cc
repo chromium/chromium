@@ -130,9 +130,7 @@ void DefaultBrowserChangedNotificationHandler::OnClick(
   if (std::unique_ptr<DefaultBrowserController> controller =
           CreateController()) {
     if (!action_index.has_value() || action_index.value() == 0) {
-      auto* controller_ptr = controller.get();
-      controller_ptr->OnAccepted(
-          base::DoNothingWithBoundArgs(std::move(controller)));
+      controller->OnAccepted(base::DoNothing());
     } else if (action_index.value() == 1) {
       controller->OnDismissed();
     } else {

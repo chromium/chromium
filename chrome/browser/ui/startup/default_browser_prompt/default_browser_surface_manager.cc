@@ -188,8 +188,8 @@ void DefaultBrowserSurfaceManager::HandleAccept() {
 #endif  // BUILDFLAG(IS_WIN)
   }
 
-  controller_->OnAccepted(base::DoNothingWithBoundArgs(std::move(controller_)),
-                          std::move(execute_params));
+  auto controller = std::exchange(controller_, nullptr);
+  controller->OnAccepted(base::DoNothing(), execute_params);
 }
 
 void DefaultBrowserSurfaceManager::HandleRetry() {

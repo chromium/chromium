@@ -7,8 +7,12 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -98,7 +102,11 @@ class DefaultBrowserManagerTest : public testing::Test {
                   std::move(fake_shell_delegate),
                   base::BindLambdaForTesting(
                       [&]() { return static_cast<Profile*>(profile_.get()); }),
-                  std::move(fake_monitor));
+                  std::move(fake_monitor),
+                  base::BindLambdaForTesting(
+                      [&](DefaultBrowserSetterType type) {
+                        return setter_factory_.Run(type);
+                      }));
             }));
 
     TestingBrowserProcess::GetGlobal()->SetUpGlobalFeaturesForTesting(
@@ -119,6 +127,23 @@ class DefaultBrowserManagerTest : public testing::Test {
     return *DefaultBrowserManager::From(TestingBrowserProcess::GetGlobal());
   }
 
+  // Accepts `entrypoint` with a `setter_type` setter that fails right away.
+  void AcceptWithFailingSetter(DefaultBrowserEntrypointType entrypoint,
+                               DefaultBrowserSetterType setter_type) {
+    SetSetterFactory(base::BindRepeating([](DefaultBrowserSetterType type) {
+      return std::unique_ptr<DefaultBrowserSetter>(
+          std::make_unique<FakeDefaultBrowserSetter>(
+              DefaultBrowserState::NOT_DEFAULT, type));
+    }));
+    DefaultBrowserController(default_browser_manager(), setter_type, entrypoint)
+        .OnAccepted(base::DoNothing());
+  }
+
+  // Sets what the manager's setter factory returns.
+  void SetSetterFactory(DefaultBrowserManager::SetterFactory setter_factory) {
+    setter_factory_ = std::move(setter_factory);
+  }
+
   FakeShellDelegate& shell_delegate() { return *fake_shell_delegate_ptr_; }
 
   FakeDefaultBrowserMonitor& fake_monitor() { return *fake_monitor_ptr_; }
@@ -137,6 +162,7 @@ class DefaultBrowserManagerTest : public testing::Test {
   raw_ptr<FakeShellDelegate> fake_shell_delegate_ptr_;
   raw_ptr<FakeDefaultBrowserMonitor> fake_monitor_ptr_;
   std::unique_ptr<TestingProfile> profile_;
+  DefaultBrowserManager::SetterFactory setter_factory_;
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -163,9 +189,8 @@ TEST_F(DefaultBrowserManagerTest, TrackTimeAfterSetterFailureSuccess) {
   base::HistogramTester histogram_tester;
   shell_delegate().set_default_state(shell_integration::IS_DEFAULT);
 
-  default_browser_manager().TrackTimeAfterSetterFailure(
-      DefaultBrowserEntrypointType::kSettingsPage,
-      DefaultBrowserSetterType::kShellIntegration);
+  AcceptWithFailingSetter(DefaultBrowserEntrypointType::kSettingsPage,
+                          DefaultBrowserSetterType::kShellIntegration);
 
   histogram_tester.ExpectUniqueSample(
       "DefaultBrowser.SettingsPage.ShellIntegration."
@@ -179,9 +204,8 @@ TEST_F(DefaultBrowserManagerTest, TrackTimeAfterSetterFailureSuperceded) {
   base::HistogramTester histogram_tester;
   shell_delegate().set_default_state(shell_integration::NOT_DEFAULT);
 
-  default_browser_manager().TrackTimeAfterSetterFailure(
-      DefaultBrowserEntrypointType::kSettingsPage,
-      DefaultBrowserSetterType::kShellIntegration);
+  AcceptWithFailingSetter(DefaultBrowserEntrypointType::kSettingsPage,
+                          DefaultBrowserSetterType::kShellIntegration);
 
   task_environment_.FastForwardBy(base::Minutes(2));
   histogram_tester.ExpectTotalCount(
@@ -190,9 +214,8 @@ TEST_F(DefaultBrowserManagerTest, TrackTimeAfterSetterFailureSuperceded) {
       0);
 
   // Start a new flow (superceding the first one).
-  default_browser_manager().TrackTimeAfterSetterFailure(
-      DefaultBrowserEntrypointType::kSettingsPage,
-      DefaultBrowserSetterType::kShellIntegration);
+  AcceptWithFailingSetter(DefaultBrowserEntrypointType::kSettingsPage,
+                          DefaultBrowserSetterType::kShellIntegration);
 
   // The first flow should have recorded false now.
   histogram_tester.ExpectBucketCount(
@@ -205,9 +228,8 @@ TEST_F(DefaultBrowserManagerTest, TrackTimeAfterSetterFailureChangeDetected) {
   base::HistogramTester histogram_tester;
   shell_delegate().set_default_state(shell_integration::NOT_DEFAULT);
 
-  default_browser_manager().TrackTimeAfterSetterFailure(
-      DefaultBrowserEntrypointType::kSettingsPage,
-      DefaultBrowserSetterType::kShellIntegration);
+  AcceptWithFailingSetter(DefaultBrowserEntrypointType::kSettingsPage,
+                          DefaultBrowserSetterType::kShellIntegration);
 
   histogram_tester.ExpectTotalCount(
       "DefaultBrowser.SettingsPage.ShellIntegration."
@@ -232,9 +254,8 @@ TEST_F(DefaultBrowserManagerTest, TrackTimeAfterSetterFailureDestruction) {
   base::HistogramTester histogram_tester;
   shell_delegate().set_default_state(shell_integration::NOT_DEFAULT);
 
-  default_browser_manager().TrackTimeAfterSetterFailure(
-      DefaultBrowserEntrypointType::kSettingsPage,
-      DefaultBrowserSetterType::kShellIntegration);
+  AcceptWithFailingSetter(DefaultBrowserEntrypointType::kSettingsPage,
+                          DefaultBrowserSetterType::kShellIntegration);
 
   histogram_tester.ExpectTotalCount(
       "DefaultBrowser.SettingsPage.ShellIntegration."
@@ -262,7 +283,7 @@ TEST_F(DefaultBrowserManagerTest, CreateControllerForSettingsPage) {
       DefaultBrowserEntrypointType::kSettingsPage);
 
   ASSERT_NE(controller, nullptr);
-  EXPECT_EQ(controller->GetSetterType(),
+  EXPECT_EQ(controller->setter_type(),
             DefaultBrowserSetterType::kShellIntegration);
 }
 
@@ -271,7 +292,7 @@ TEST_F(DefaultBrowserManagerTest, CreateControllerForStartupInfobar) {
       DefaultBrowserEntrypointType::kStartupInfobar);
 
   ASSERT_NE(controller, nullptr);
-  EXPECT_EQ(controller->GetSetterType(),
+  EXPECT_EQ(controller->setter_type(),
             DefaultBrowserSetterType::kShellIntegration);
 }
 
@@ -294,7 +315,7 @@ TEST_F(DefaultBrowserManagerTest, MaybeLaunchHatsSurveyPassesExpectedPsd) {
                    testing::_, testing::_))
       .WillOnce(testing::Return(HatsService::LaunchError::kNone));
 
-  default_browser_manager().MaybeLaunchHatsSurvey(
+  AcceptWithFailingSetter(
       DefaultBrowserEntrypointType::kModalDialogWithSettingsIllustration,
       DefaultBrowserSetterType::kVisualGuide);
 }
@@ -307,13 +328,22 @@ TEST_F(DefaultBrowserManagerTest, ControllerLaunchesHatsSurveyOnlyOnFailure) {
   MockHatsService& mock_hats_service = SetUpMockHatsService();
 
   EXPECT_CALL(mock_hats_service, LaunchSurvey).Times(0);
+  SetSetterFactory(base::BindRepeating([](DefaultBrowserSetterType) {
+    return std::unique_ptr<DefaultBrowserSetter>(
+        std::make_unique<FakeDefaultBrowserSetter>());
+  }));
   DefaultBrowserController succeeding_controller(
-      std::make_unique<FakeDefaultBrowserSetter>(),
+      default_browser_manager(), DefaultBrowserSetterType::kShellIntegration,
       DefaultBrowserEntrypointType::
           kStickyModalDialogWithoutSettingsIllustration);
   succeeding_controller.OnAccepted(base::DoNothing());
   testing::Mock::VerifyAndClearExpectations(&mock_hats_service);
 
+  SetSetterFactory(base::BindRepeating([](DefaultBrowserSetterType) {
+    return std::unique_ptr<DefaultBrowserSetter>(
+        std::make_unique<FakeDefaultBrowserSetter>(
+            DefaultBrowserState::NOT_DEFAULT));
+  }));
   for (DefaultBrowserEntrypointType entrypoint :
        {DefaultBrowserEntrypointType::kSettingsPage,
         DefaultBrowserEntrypointType::kStartupInfobar,
@@ -337,8 +367,7 @@ TEST_F(DefaultBrowserManagerTest, ControllerLaunchesHatsSurveyOnlyOnFailure) {
         .WillOnce(testing::Return(HatsService::LaunchError::kNone));
 
     DefaultBrowserController failing_controller(
-        std::make_unique<FakeDefaultBrowserSetter>(
-            DefaultBrowserState::NOT_DEFAULT),
+        default_browser_manager(), DefaultBrowserSetterType::kShellIntegration,
         entrypoint);
     failing_controller.OnAccepted(base::DoNothing());
     testing::Mock::VerifyAndClearExpectations(&mock_hats_service);
@@ -469,6 +498,93 @@ TEST_F(DefaultBrowserManagerTest,
 }
 
 #endif  // BUILDFLAG(IS_WIN)
+
+TEST_F(DefaultBrowserManagerTest, ReplacedRunRecordsFailure) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      features::kHappinessTrackingSurveysForDesktopDefaultBrowser);
+  EXPECT_CALL(SetUpMockHatsService(), LaunchSurvey).Times(0);
+  base::HistogramTester histogram_tester;
+  std::vector<DefaultBrowserSetterType> requested_types;
+  std::vector<base::WeakPtr<DeferredDefaultBrowserSetter>> setters;
+  SetSetterFactory(
+      base::BindLambdaForTesting([&](DefaultBrowserSetterType setter_type) {
+        requested_types.push_back(setter_type);
+        auto setter =
+            std::make_unique<DeferredDefaultBrowserSetter>(setter_type);
+        setters.push_back(setter->GetWeakPtr());
+        return std::unique_ptr<DefaultBrowserSetter>(std::move(setter));
+      }));
+  DefaultBrowserController infobar(
+      default_browser_manager(), DefaultBrowserSetterType::kVisualGuide,
+      DefaultBrowserEntrypointType::kStartupInfobar);
+  DefaultBrowserController settings(
+      default_browser_manager(), DefaultBrowserSetterType::kShellIntegration,
+      DefaultBrowserEntrypointType::kSettingsPage);
+  base::test::TestFuture<DefaultBrowserState> first_future;
+  base::test::TestFuture<DefaultBrowserState> second_future;
+
+  infobar.OnAccepted(first_future.GetCallback());
+  task_environment_.FastForwardBy(base::Seconds(10));
+  settings.OnAccepted(second_future.GetCallback());
+
+  // The first run counts as one failure, its callback is dropped, and it
+  // doesn't start the failure tracker or a survey.
+  EXPECT_THAT(
+      requested_types,
+      testing::ElementsAre(DefaultBrowserSetterType::kVisualGuide,
+                           DefaultBrowserSetterType::kShellIntegration));
+  ASSERT_EQ(setters.size(), 2u);
+  EXPECT_FALSE(setters[0]);
+  EXPECT_FALSE(first_future.IsReady());
+  histogram_tester.ExpectUniqueSample(
+      "DefaultBrowser.InfoBar.VisualGuide.OutcomeV2", false, 1);
+  histogram_tester.ExpectUniqueSample("DefaultBrowser.VisualGuide.Result",
+                                      false, 1);
+  shell_delegate().set_default_state(shell_integration::IS_DEFAULT);
+  fake_monitor().TriggerChange();
+  histogram_tester.ExpectTotalCount(
+      "DefaultBrowser.InfoBar.VisualGuide.DefaultSetAfterSetterFailure", 0);
+
+  task_environment_.FastForwardBy(base::Seconds(3));
+  setters[1]->Complete(DefaultBrowserState::IS_DEFAULT);
+
+  // The finished setter is gone.
+  EXPECT_FALSE(setters[1]);
+  EXPECT_EQ(second_future.Get(), DefaultBrowserState::IS_DEFAULT);
+  histogram_tester.ExpectUniqueSample(
+      "DefaultBrowser.SettingsPage.ShellIntegration.OutcomeV2", true, 1);
+  histogram_tester.ExpectUniqueSample("DefaultBrowser.ShellIntegration.Result",
+                                      true, 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "DefaultBrowser.ShellIntegration.SuccessDuration", base::Seconds(3), 1);
+}
+
+TEST_F(DefaultBrowserManagerTest, DestroyingManagerEndsRunWithoutReporting) {
+  base::HistogramTester histogram_tester;
+  base::WeakPtr<DeferredDefaultBrowserSetter> setter;
+  SetSetterFactory(base::BindLambdaForTesting([&](DefaultBrowserSetterType) {
+    auto new_setter = std::make_unique<DeferredDefaultBrowserSetter>();
+    setter = new_setter->GetWeakPtr();
+    return std::unique_ptr<DefaultBrowserSetter>(std::move(new_setter));
+  }));
+  base::test::TestFuture<DefaultBrowserState> future;
+  DefaultBrowserController(default_browser_manager(),
+                           DefaultBrowserSetterType::kShellIntegration,
+                           DefaultBrowserEntrypointType::kSettingsPage)
+      .OnAccepted(future.GetCallback());
+
+  fake_shell_delegate_ptr_ = nullptr;
+  fake_monitor_ptr_ = nullptr;
+  TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
+
+  EXPECT_FALSE(setter);
+  EXPECT_FALSE(future.IsReady());
+  histogram_tester.ExpectTotalCount("DefaultBrowser.ShellIntegration.Result",
+                                    0);
+  histogram_tester.ExpectTotalCount(
+      "DefaultBrowser.SettingsPage.ShellIntegration.OutcomeV2", 0);
+}
 
 // The notification handler belongs to a profile service, which outlives the
 // manager at shutdown.
