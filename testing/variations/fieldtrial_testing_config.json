@@ -13460,6 +13460,9 @@
             "experiments": [
                 {
                     "name": "Enabled",
+                    "params": {
+                        "MenuSimplificationGlicSearchAboveSaveAndPrint": "false"
+                    },
                     "enable_features": [
                         "MenuSimplification"
                     ]
