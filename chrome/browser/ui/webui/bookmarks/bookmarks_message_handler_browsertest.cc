@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/webui/bookmarks/bookmarks_message_handler.h"
-
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
@@ -17,6 +15,7 @@
 #include "chrome/browser/sync/local_or_syncable_bookmark_sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/bookmarks/bookmark_test_utils.h"
+#include "chrome/browser/ui/webui/bookmarks/bookmarks_message_handler_desktop.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
@@ -100,7 +99,7 @@ class BookmarkMessageHandlerTest : public InProcessBrowserTest {
         content::WebContents::CreateParams(profile));
     web_ui_.set_web_contents(webui_contents_.get());
 
-    auto handler_owner = std::make_unique<BookmarksMessageHandler>();
+    auto handler_owner = std::make_unique<BookmarksMessageHandlerDesktop>();
     handler_ = handler_owner.get();
     web_ui_.AddMessageHandler(std::move(handler_owner));
   }
@@ -111,7 +110,7 @@ class BookmarkMessageHandlerTest : public InProcessBrowserTest {
 
   content::TestWebUI web_ui_;
   std::unique_ptr<content::WebContents> webui_contents_;
-  raw_ptr<BookmarksMessageHandler> handler_;
+  raw_ptr<BookmarksMessageHandlerDesktop> handler_;
 };
 
 IN_PROC_BROWSER_TEST_F(BookmarkMessageHandlerTest,

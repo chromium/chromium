@@ -9,21 +9,14 @@
 #include <string>
 #include <utility>
 
-#include "base/feature_list.h"
 #include "chrome/browser/enterprise/isolated_mode/isolated_mode_settings_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/bookmarks/bookmarks_service_feature.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_features.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/webui/bookmarks/bookmarks_message_handler.h"
+#include "chrome/browser/ui/webui/bookmarks/bookmarks_ui_platform_delegate.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
-#include "chrome/browser/ui/webui/managed_ui_handler.h"
 #include "chrome/browser/ui/webui/metrics_handler.h"
-#include "chrome/browser/ui/webui/page_not_available_for_guest/page_not_available_for_guest_ui.h"
 #include "chrome/browser/ui/webui/plural_string_handler.h"
 #include "chrome/browser/ui/webui/theme_source.h"
-#include "chrome/common/channel_info.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/grit/bookmarks_resources.h"
 #include "chrome/grit/bookmarks_resources_map.h"
@@ -31,9 +24,9 @@
 #include "chrome/grit/theme_resources.h"
 #include "components/favicon_base/favicon_url_parser.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_ui.h"
+#include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -124,7 +117,6 @@ content::WebUIDataSource* CreateAndAddBookmarksUIHTMLSource(Profile* profile) {
       {"menuRename", IDS_BOOKMARK_MANAGER_MENU_RENAME},
       {"menuShowInFolder", IDS_BOOKMARK_MANAGER_MENU_SHOW_IN_FOLDER},
       {"menuSort", IDS_BOOKMARK_MANAGER_MENU_SORT},
-      {"uploadBookmarkButtonTitle", IDS_BOOKMARK_MOVE_TO_ACCOUNT_ICON_TOOLTIP},
       {"moreActionsButtonTitle", IDS_BOOKMARK_MANAGER_MORE_ACTIONS},
       {"moreActionsButtonAxLabel", IDS_BOOKMARK_MANAGER_MORE_ACTIONS_AX_LABEL},
       {"moreActionsMultiButtonAxLabel",
@@ -180,20 +172,22 @@ BookmarksUIConfig::~BookmarksUIConfig() = default;
 std::unique_ptr<content::WebUIController>
 BookmarksUIConfig::CreateWebUIController(content::WebUI* web_ui,
                                          const GURL& url) {
-  Profile* profile = Profile::FromWebUI(web_ui);
-  if (profile->IsGuestSession()) {
-    return std::make_unique<PageNotAvailableForGuestUI>(
-        web_ui, chrome::kChromeUIBookmarksHost);
-  }
-  return std::make_unique<BookmarksUI>(web_ui);
+  return BookmarksUIPlatformDelegate::CreateWebUIController(web_ui, url);
+}
+
+bool BookmarksUIConfig::IsWebUIEnabled(
+    content::BrowserContext* browser_context) {
+  return BookmarksUIPlatformDelegate::IsWebUIEnabled(browser_context);
 }
 
 BookmarksUI::BookmarksUI(content::WebUI* web_ui)
-    : ui::MojoWebUIController(web_ui, /*enable_chrome_send=*/true) {
+    : ui::MojoWebUIController(web_ui, /*enable_chrome_send=*/true),
+      platform_delegate_(BookmarksUIPlatformDelegate::Create(web_ui)) {
   // Set up the chrome://bookmarks/ source.
   Profile* profile = Profile::FromWebUI(web_ui);
   auto* source = CreateAndAddBookmarksUIHTMLSource(profile);
-  ManagedUIHandler::Initialize(web_ui, source);
+  platform_delegate_->PopulateDataSource(source);
+  platform_delegate_->InitializeHandlers(source);
 
   content::URLDataSource::Add(
       profile, std::make_unique<FaviconSource>(
@@ -209,7 +203,6 @@ BookmarksUI::BookmarksUI(content::WebUI* web_ui)
       "toastItemsCopied", IDS_BOOKMARK_MANAGER_TOAST_ITEMS_COPIED);
   web_ui->AddMessageHandler(std::move(plural_string_handler));
 
-  web_ui->AddMessageHandler(std::make_unique<BookmarksMessageHandler>());
   web_ui->AddMessageHandler(std::make_unique<MetricsHandler>());
 }
 
@@ -224,16 +217,7 @@ BookmarksUI::~BookmarksUI() = default;
 
 void BookmarksUI::BindInterface(
     mojo::PendingReceiver<bookmarks_api::mojom::BookmarksService> receiver) {
-  auto* tab = tabs::TabInterface::GetFromContents(web_ui()->GetWebContents());
-  if (tab) {
-    auto* browser_window = tab->GetBrowserWindowInterface();
-    if (browser_window) {
-      auto* feature = BookmarksServiceFeature::From(browser_window);
-      if (feature) {
-        feature->Accept(std::move(receiver));
-      }
-    }
-  }
+  platform_delegate_->BindBookmarksService(std::move(receiver));
 }
 
 WEB_UI_CONTROLLER_TYPE_IMPL(BookmarksUI)
