@@ -12,7 +12,7 @@ rust_static_library("test_cxx_circular") {
   cxx_bindings = [ crate_root ]
   allow_unsafe = true
 
-  deps = [ ":test_cxx_circular_shim" ]
+  cxx_deps = [ ":test_cxx_circular_shim" ]
   allow_circular_includes_from = [ ":test_cxx_circular_shim" ]
 }
 

@@ -569,7 +569,9 @@ template("rust_target") {
                              "*",
                              TESTONLY_AND_VISIBILITY + [
                                    "aliased_deps",
+                                   "allow_circular_includes_from",
                                    "configs",
+                                   "cxx_deps",
                                    "deps",
                                    "features",
                                    "inputs",
@@ -668,6 +670,8 @@ template("rust_target") {
         export_symbols = is_component_build
       }
     } else {
+      assert(!defined(invoker.allow_circular_includes_from),
+             "`allow_circular_includes_from` requires `cxx_bindings`")
       not_needed([ "_cxx_deps" ])
     }
 

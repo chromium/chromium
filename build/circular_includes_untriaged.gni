@@ -8,7 +8,6 @@
 allow_circular_includes_from_untriaged = [
   "//ash:ash",
   "//base:base",
-  "//build/rust/tests/test_cxx_circular:test_cxx_circular",
   "//build/rust/tests/test_cxx_circular:test_cxx_circular_cxx_generated",
   "//chrome/browser/android:android",
   "//chrome/browser/apps/app_preload_service:app_preload_service",
@@ -208,7 +207,6 @@ allow_circular_includes_from_untriaged = [
   "//ios/chrome/browser/variations/model:store",
   "//ios/web/public/test:test",
   "//media/formats:formats",
-  "//mojo/public/rust/system/test_util:test_util",
   "//mojo/public/rust/system/test_util:test_util_cxx_generated",
   "//net/dns:dns",
   "//net/dns:host_resolver",
