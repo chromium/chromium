@@ -8,6 +8,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.content.res.AssetManager;
 import android.content.res.Resources;
 import android.os.Bundle;
 import android.os.Handler;
@@ -344,6 +345,14 @@ public class SplitChromeApplication extends SplitCompatApplication {
             return mResources;
         }
         return getBaseContext().getResources();
+    }
+
+    @Override
+    public AssetManager getAssets() {
+        // Keep asset access consistent with the active Resources, including with isolated splits.
+        // For example, WebView adds provider assets through getAssets() and resolves their package
+        // ID through getResources(), which fails if they use different AssetManagers.
+        return getResources().getAssets();
     }
 
     /** Waits for the specified split to finish preloading if necessary. */
