@@ -1460,7 +1460,6 @@ source_set("multi_contents_view_drop_target_controller") {
   ]
   deps = [
     "//base:i18n",
-    "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/tabs:features",
     "//chrome/browser/ui/views/tabs/dragging",
@@ -2191,7 +2190,6 @@ source_set("unit_tests") {
     ":web_contents_close_handler_delegate",
     "//base/i18n:test_support",
     "//base/test:test_support",
-    "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/tabs:tab_model",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs:test_support",

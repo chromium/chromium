@@ -35,10 +35,11 @@ class MultiContentsViewDropTargetController final
       public MultiContentsDropTargetView::DragDelegate,
       public TabStripModelObserver {
  public:
-  static constexpr base::TimeDelta kShowDropTargetForLinkDelay =
-      base::Milliseconds(500);
-  static constexpr base::TimeDelta kShowDropTargetForLinkAfterHideDelay =
-      base::Milliseconds(3000);
+  static constexpr base::TimeDelta kShowDropTargetDelay =
+      base::Milliseconds(1000);
+  // Maximum distance (in DIPs) the drag can move without resetting the show
+  // drop target timer.
+  static constexpr int kShowDropTargetDistanceThreshold = 20;
   static constexpr double kNudgeShowRatio = 0.4;
   static constexpr int kNudgeShownLimit = 6;
   static constexpr int kNudgeUsedLimit = 1;
@@ -133,7 +134,6 @@ class MultiContentsViewDropTargetController final
   // Starts or updates a running timer to show `target_to_show`.
   void StartOrUpdateDropTargetTimer(
       const gfx::Point& point_in_view,
-      int drop_entry_point_size,
       MultiContentsDropTargetView::DropSide drop_side,
       MultiContentsDropTargetView::DragType drag_type);
   void ResetDropTargetTimers();
@@ -176,10 +176,6 @@ class MultiContentsViewDropTargetController final
   base::OneShotTimer hide_drop_target_timer_;
 
   std::optional<DropTargetShowTimer> show_nudge_timer_;
-
-  // Stores the most recent time the drop target was hidden. Used to calculate
-  // the show timer for link drags.
-  base::Time drop_target_last_hidden_;
 
   // The view that is displayed when drags hover over the "drop" region of
   // the content area.

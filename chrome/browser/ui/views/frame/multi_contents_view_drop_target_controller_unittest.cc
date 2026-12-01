@@ -10,13 +10,11 @@
 #include "base/i18n/rtl.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/test/metrics/user_action_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/multi_contents_drop_target_view.h"
 #include "chrome/browser/ui/views/tabs/dragging/drag_session_data.h"
 #include "chrome/browser/ui/views/tabs/dragging/test/mock_tab_drag_context.h"
@@ -72,7 +70,6 @@ constexpr gfx::Point kDragPointForBottomNudgeHide(
     kMultiContentsViewSize.height() * 0.59);
 constexpr gfx::Point kDragPointForHiddenTargets(250, 250);
 
-// Increase to cover the increased delay for subsequent drags.
 constexpr base::TimeDelta kHideDropTargetDelay = base::Milliseconds(100);
 constexpr base::TimeDelta kDropTargetAnimationDuration =
     base::Milliseconds(450);
@@ -253,8 +250,7 @@ class MultiContentsViewDropTargetControllerTest : public ChromeViewsTestBase {
     // side.
     DragURLTo(DragPointForDropTargetShow(DropSide::START, rtl));
     EXPECT_FALSE(drop_target_view().GetVisible());
-    FastForward(MultiContentsViewDropTargetController::
-                    kShowDropTargetForLinkAfterHideDelay);
+    FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
     EXPECT_TRUE(drop_target_view().GetVisible());
     EXPECT_EQ(drop_target_view().side().value(), DropSide::START);
     EXPECT_EQ(drop_target_view().state().value(),
@@ -269,8 +265,7 @@ class MultiContentsViewDropTargetControllerTest : public ChromeViewsTestBase {
     EXPECT_TRUE(drop_target_view().IsClosing());
     FastForward(kDropTargetAnimationDuration);
     EXPECT_FALSE(drop_target_view().GetVisible());
-    FastForward(MultiContentsViewDropTargetController::
-                    kShowDropTargetForLinkAfterHideDelay -
+    FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay -
                 kDropTargetAnimationDuration);
     EXPECT_TRUE(drop_target_view().GetVisible());
     EXPECT_EQ(drop_target_view().side().value(), DropSide::END);
@@ -287,7 +282,7 @@ class MultiContentsViewDropTargetControllerTest : public ChromeViewsTestBase {
     // side.
     DragTabTo(DragPointForDropTargetShow(DropSide::START, rtl));
     EXPECT_FALSE(drop_target_view().GetVisible());
-    FastForward(features::kShowDropTargetForTabDelay.Get());
+    FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
     EXPECT_TRUE(drop_target_view().GetVisible());
     EXPECT_EQ(drop_target_view().side().value(), DropSide::START);
     EXPECT_EQ(drop_target_view().state().value(),
@@ -302,7 +297,7 @@ class MultiContentsViewDropTargetControllerTest : public ChromeViewsTestBase {
     EXPECT_TRUE(drop_target_view().IsClosing());
     FastForward(kDropTargetAnimationDuration);
     EXPECT_FALSE(drop_target_view().GetVisible());
-    FastForward(features::kShowDropTargetForTabDelay.Get() -
+    FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay -
                 kDropTargetAnimationDuration);
     EXPECT_TRUE(drop_target_view().GetVisible());
     EXPECT_EQ(drop_target_view().side().value(), DropSide::BOTTOM);
@@ -318,7 +313,7 @@ class MultiContentsViewDropTargetControllerTest : public ChromeViewsTestBase {
     EXPECT_TRUE(drop_target_view().IsClosing());
     FastForward(kDropTargetAnimationDuration);
     EXPECT_FALSE(drop_target_view().GetVisible());
-    FastForward(features::kShowDropTargetForTabDelay.Get() -
+    FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay -
                 kDropTargetAnimationDuration);
     EXPECT_TRUE(drop_target_view().GetVisible());
     EXPECT_EQ(drop_target_view().side().value(), DropSide::END);
@@ -422,8 +417,7 @@ class MultiContentsViewDropTargetControllerParamTest
          MultiContentsViewDropTargetController::kNudgeShownLimit;
          ++expected_count) {
       DragURLTo(DragPointForDropTargetShow());
-      FastForward(MultiContentsViewDropTargetController::
-                      kShowDropTargetForLinkAfterHideDelay);
+      FastForward(kShowNudgeDelay);
       EXPECT_TRUE(drop_target_view().GetVisible());
       EXPECT_EQ(drop_target_view().state().value(),
                 MultiContentsDropTargetView::DropTargetState::kNudge);
@@ -431,8 +425,7 @@ class MultiContentsViewDropTargetControllerParamTest
                 user_action_tester.GetActionCount(kNudgeShownUserActionName));
 
       reset_nudge();
-      FastForward(MultiContentsViewDropTargetController::
-                      kShowDropTargetForLinkAfterHideDelay);
+      FastForward(kHideDropTargetDelay + kDropTargetAnimationDuration);
       EXPECT_FALSE(drop_target_view().GetVisible());
       EXPECT_EQ(
           expected_count,
@@ -441,8 +434,7 @@ class MultiContentsViewDropTargetControllerParamTest
 
     // Afterwards, the nudge should not be shown.
     DragURLTo(DragPointForDropTargetShow());
-    FastForward(MultiContentsViewDropTargetController::
-                    kShowDropTargetForLinkAfterHideDelay);
+    FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
     EXPECT_TRUE(drop_target_view().GetVisible());
     EXPECT_EQ(drop_target_view().state().value(),
               MultiContentsDropTargetView::DropTargetState::kFull);
@@ -450,8 +442,7 @@ class MultiContentsViewDropTargetControllerParamTest
               user_action_tester.GetActionCount(kNudgeShownUserActionName));
 
     reset_nudge();
-    FastForward(MultiContentsViewDropTargetController::
-                    kShowDropTargetForLinkAfterHideDelay);
+    FastForward(kHideDropTargetDelay + kDropTargetAnimationDuration);
     EXPECT_FALSE(drop_target_view().GetVisible());
     EXPECT_EQ(MultiContentsViewDropTargetController::kNudgeShownLimit,
               prefs()->GetInteger(prefs::kSplitViewDragAndDropNudgeShownCount));
@@ -473,7 +464,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
        HidesTargetWhenActiveTabChanges) {
   // Show the drop target first.
   DragTabTo(DragPointForDropTargetShow());
-  FastForward(features::kShowDropTargetForTabDelay.Get());
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
 
   TestTabStripModelDelegate delegate;
@@ -509,7 +500,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
 
   // Simulate showing the drop target first.
   DragTabTo(DragPointForDropTargetShow());
-  FastForward(features::kShowDropTargetForTabDelay.Get());
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
 
   // Dragging multiple tabs should immediately hide it.
@@ -536,7 +527,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
 
   // Simulate showing the drop target first.
   DragTabTo(DragPointForDropTargetShow());
-  FastForward(features::kShowDropTargetForTabDelay.Get());
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
 
   // Dragging the group tabs should immediately hide it.
@@ -564,7 +555,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
 
   controller().OnTabDragUpdated(mock_tab_drag_controller,
                                 DragPointForDropTargetShow());
-  FastForward(features::kShowDropTargetForTabDelay.Get());
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
   EXPECT_EQ(drop_target_view().side().value(), GetParam().side);
 
@@ -579,7 +570,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
 TEST_P(MultiContentsViewDropTargetControllerParamTest, OnTabDragExited) {
   // First, show the drop target.
   DragTabTo(DragPointForDropTargetShow());
-  FastForward(features::kShowDropTargetForTabDelay.Get());
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
 
   // Exiting the drag should hide it.
@@ -592,7 +583,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest, OnTabDragExited) {
 TEST_P(MultiContentsViewDropTargetControllerParamTest, OnTabDragEnded) {
   // First, show the drop target.
   DragTabTo(DragPointForDropTargetShow());
-  FastForward(features::kShowDropTargetForTabDelay.Get());
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
 
   // Ending the drag should hide it.
@@ -618,7 +609,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
 
   controller().OnTabDragUpdated(mock_tab_drag_controller,
                                 DragPointForDropTargetShow());
-  FastForward(features::kShowDropTargetForTabDelay.Get());
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
 
   controller().OnTabDragUpdated(mock_tab_drag_controller,
@@ -634,7 +625,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest, CanDropTab) {
 
   // Show the drop target by simulating a tab drag.
   DragTabTo(DragPointForDropTargetShow());
-  FastForward(features::kShowDropTargetForTabDelay.Get());
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
 
   // Now, CanDropTab should be true.
@@ -663,12 +654,13 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest, ShowAndHideNudge) {
   // Drag to the start of the screen should show the nudge on the start side.
   DragURLTo(DragPointForDropTargetShow());
   EXPECT_FALSE(drop_target_view().GetVisible());
-  FastForward(MultiContentsViewDropTargetController::
-                  kShowDropTargetForLinkAfterHideDelay);
+  FastForward(kShowNudgeDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
   EXPECT_EQ(drop_target_view().side().value(), GetParam().side);
   EXPECT_EQ(drop_target_view().state().value(),
             MultiContentsDropTargetView::DropTargetState::kNudge);
+
+  FastForward(kDropTargetAnimationDuration);
 
   // Dragging within 40% of the edge should not hide the target.
   DragURLTo(DragPointForNudgeShow());
@@ -691,23 +683,21 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest, ShowAndHideNudge) {
 TEST_F(MultiContentsViewDropTargetControllerTest, LinkDragScrolling) {
   DragURLTo(gfx::Point(kMultiContentsViewSize.width() * 0.5,
                        kMultiContentsViewSize.height() - 1));
-  FastForward(MultiContentsViewDropTargetController::
-                  kShowDropTargetForLinkAfterHideDelay);
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_FALSE(drop_target_view().GetVisible());
 }
 
 // Tests that the bottom drop target is enabled for tab dragging.
 TEST_F(MultiContentsViewDropTargetControllerTest, BottomDropTargetTab) {
   DragTabTo(DragPointForDropTargetShow(DropSide::BOTTOM, false));
-  FastForward(features::kShowDropTargetForTabDelay.Get());
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
 }
 
 // Tests that link dragging does not show a bottom drop target.
 TEST_F(MultiContentsViewDropTargetControllerTest, BottomDropTargetLink) {
   DragURLTo(DragPointForDropTargetShow(DropSide::BOTTOM, false));
-  FastForward(MultiContentsViewDropTargetController::
-                  kShowDropTargetForLinkAfterHideDelay);
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_FALSE(drop_target_view().GetVisible());
 }
 
@@ -776,8 +766,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest, NudgeUsedLimit) {
        expected_count <= MultiContentsViewDropTargetController::kNudgeUsedLimit;
        ++expected_count) {
     DragURLTo(DragPointForDropTargetShow());
-    FastForward(MultiContentsViewDropTargetController::
-                    kShowDropTargetForLinkAfterHideDelay);
+    FastForward(kShowNudgeDelay);
     EXPECT_TRUE(drop_target_view().GetVisible());
     EXPECT_EQ(drop_target_view().state().value(),
               MultiContentsDropTargetView::DropTargetState::kNudge);
@@ -800,8 +789,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest, NudgeUsedLimit) {
 
   // Afterwards, the nudge should not be shown during a drag.
   DragURLTo(DragPointForDropTargetShow());
-  FastForward(MultiContentsViewDropTargetController::
-                  kShowDropTargetForLinkAfterHideDelay);
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
   EXPECT_EQ(drop_target_view().state().value(),
             MultiContentsDropTargetView::DropTargetState::kFull);
@@ -829,8 +817,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest, NudgeToFull) {
 
   // Drag to the start of the screen should show the nudge on the start side.
   DragURLTo(DragPointForDropTargetShow());
-  FastForward(MultiContentsViewDropTargetController::
-                  kShowDropTargetForLinkAfterHideDelay);
+  FastForward(kShowNudgeDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
   EXPECT_EQ(drop_target_view().state().value(),
             MultiContentsDropTargetView::DropTargetState::kNudge);
@@ -852,8 +839,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest, NudgeToFullToHidden) {
 
   // Drag to the start of the screen should show the nudge on the start side.
   DragURLTo(DragPointForDropTargetShow());
-  FastForward(MultiContentsViewDropTargetController::
-                  kShowDropTargetForLinkAfterHideDelay);
+  FastForward(kShowNudgeDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
 
   // Fire the drag entered event to expand the nudge.
@@ -893,7 +879,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest, HandleTabDrop) {
 
   controller().OnTabDragUpdated(mock_tab_drag_controller,
                                 DragPointForDropTargetShow());
-  FastForward(features::kShowDropTargetForTabDelay.Get());
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
   ASSERT_EQ(drop_target_view().side().value(), GetParam().side);
 
@@ -960,7 +946,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
 
   // Drag to the start of the screen.
   DragTabTo(DragPointForDropTargetShow());
-  FastForward(features::kShowDropTargetForTabDelay.Get());
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
 
   EXPECT_TRUE(drop_target_view().GetVisible());
   EXPECT_EQ(drop_target_view().state().value(),
@@ -976,8 +962,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
 
   // Drag to the start of the screen should show the nudge on the start side.
   DragURLTo(DragPointForDropTargetShow());
-  FastForward(MultiContentsViewDropTargetController::
-                  kShowDropTargetForLinkAfterHideDelay);
+  FastForward(kShowNudgeDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
   EXPECT_EQ(drop_target_view().state().value(),
             MultiContentsDropTargetView::DropTargetState::kNudge);
@@ -992,8 +977,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
 
   // Dragging to the nudge area should not transition back to nudge.
   DragURLTo(DragPointForDropTargetShow());
-  FastForward(MultiContentsViewDropTargetController::
-                  kShowDropTargetForLinkAfterHideDelay);
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
   EXPECT_EQ(drop_target_view().state().value(),
             MultiContentsDropTargetView::DropTargetState::kNudgeToFull);
@@ -1009,8 +993,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
   }
 
   DragURLTo(DragPointForDropTargetShow());
-  FastForward(MultiContentsViewDropTargetController::
-                  kShowDropTargetForLinkAfterHideDelay);
+  FastForward(kShowNudgeDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
   ASSERT_TRUE(drop_target_view().drag_type().has_value());
   EXPECT_EQ(drop_target_view().drag_type().value(),
@@ -1034,8 +1017,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
 
   controller().OnTabDragUpdated(mock_tab_drag_controller,
                                 DragPointForDropTargetShow());
-  FastForward(MultiContentsViewDropTargetController::
-                  kShowDropTargetForLinkAfterHideDelay);
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
   EXPECT_TRUE(drop_target_view().GetVisible());
   ASSERT_TRUE(drop_target_view().drag_type().has_value());
   EXPECT_EQ(drop_target_view().drag_type().value(),
@@ -1043,132 +1025,40 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
 }
 
 TEST_F(MultiContentsViewDropTargetControllerTest,
-       SplitViewDragAndDropVelocityMinDelayScaling) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      features::kSplitViewDragAndDropVelocity,
-      {{"min_delay", "500ms"},
-       {"max_delay", "1500ms"},
-       {"min_distance_threshold", "1000"},
-       {"max_distance_threshold", "1000"}});
-
-  constexpr int kWidthForForMinDropTargetSize =
-      (MultiContentsDropTargetView::kDropTargetMinSize * 100.0f) /
-      MultiContentsDropTargetView::kDropTargetTargetSizePercentage;
-  views::View* parent = drop_target_view().parent();
-  parent->SetSize(gfx::Size(kWidthForForMinDropTargetSize, 500));
-
-  DragTabTo(gfx::Point(1, 250));
-  FastForward(base::Milliseconds(499));
-  EXPECT_FALSE(drop_target_view().GetVisible());
-  FastForward(base::Milliseconds(1));
-  EXPECT_TRUE(drop_target_view().GetVisible());
-}
-
-TEST_F(MultiContentsViewDropTargetControllerTest,
-       SplitViewDragAndDropVelocityMaxDelayScaling) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      features::kSplitViewDragAndDropVelocity,
-      {{"min_delay", "500ms"},
-       {"max_delay", "1500ms"},
-       {"min_distance_threshold", "1000"},
-       {"max_distance_threshold", "1000"}});
-
-  constexpr int kWidthForForMaxDropTargetSize =
-      (MultiContentsDropTargetView::kDropTargetMaxSize * 100.0f) /
-      MultiContentsDropTargetView::kDropTargetTargetSizePercentage;
-
-  views::View* parent = drop_target_view().parent();
-  parent->SetSize(gfx::Size(kWidthForForMaxDropTargetSize, 500));
-
-  DragTabTo(gfx::Point(1, 250));
-  FastForward(base::Milliseconds(1499));
-  EXPECT_FALSE(drop_target_view().GetVisible());
-  FastForward(base::Milliseconds(1));
-  EXPECT_TRUE(drop_target_view().GetVisible());
-}
-
-TEST_F(MultiContentsViewDropTargetControllerTest,
-       SplitViewDragAndDropVelocityMovementResetTimer) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      features::kSplitViewDragAndDropVelocity,
-      {{"min_delay", "1000ms"},
-       {"max_delay", "1000ms"},
-       {"min_distance_threshold", "10"},
-       {"max_distance_threshold", "10"}});
-
-  // Set size to ensure we know the width and thus the delay.
-  // With min=max=1000, delay will be 1000 regardless of width.
-  views::View* parent = drop_target_view().parent();
-  parent->SetSize(gfx::Size(400, 500));
-
+       MovementExceedingThresholdResetsTimer) {
   DragTabTo(gfx::Point(1, 250));
   FastForward(base::Milliseconds(500));
   EXPECT_FALSE(drop_target_view().GetVisible());
 
-  // Move mouse more than 10 pixels.
-  DragTabTo(gfx::Point(1, 261));
+  // Move mouse more than the distance threshold.
+  DragTabTo(gfx::Point(1, 250 +
+                              MultiContentsViewDropTargetController::
+                                  kShowDropTargetDistanceThreshold +
+                              1));
 
-  // Should have restarted the 1000ms timer.
-  FastForward(base::Milliseconds(999));
+  // Should have restarted the show timer.
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay -
+              base::Milliseconds(1));
   EXPECT_FALSE(drop_target_view().GetVisible());
   FastForward(base::Milliseconds(1));
   EXPECT_TRUE(drop_target_view().GetVisible());
 }
 
 TEST_F(MultiContentsViewDropTargetControllerTest,
-       SplitViewDragAndDropVelocityDistanceMinThresholdScaling) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      features::kSplitViewDragAndDropVelocity,
-      {{"min_delay", "1000ms"},
-       {"max_delay", "1000ms"},
-       {"min_distance_threshold", "10"},
-       {"max_distance_threshold", "30"}});
-
-  views::View* parent = drop_target_view().parent();
-
-  constexpr int kWidthForForMinDropTargetSize =
-      (MultiContentsDropTargetView::kDropTargetMinSize * 100.0f) /
-      MultiContentsDropTargetView::kDropTargetTargetSizePercentage;
-
-  parent->SetSize(gfx::Size(kWidthForForMinDropTargetSize, 500));
+       MovementWithinThresholdDoesNotResetTimer) {
   DragTabTo(gfx::Point(1, 250));
-  FastForward(base::Milliseconds(500));
-
-  // Move 11 pixels (more than 10). Should restart timer.
-  DragTabTo(gfx::Point(1, 261));
-  FastForward(base::Milliseconds(999));
+  const base::TimeDelta elapsed = base::Milliseconds(500);
+  FastForward(elapsed);
   EXPECT_FALSE(drop_target_view().GetVisible());
-  FastForward(base::Milliseconds(1));
-  EXPECT_TRUE(drop_target_view().GetVisible());
-}
 
-TEST_F(MultiContentsViewDropTargetControllerTest,
-       SplitViewDragAndDropVelocityDistanceMaxThresholdScaling) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      features::kSplitViewDragAndDropVelocity,
-      {{"min_delay", "1000ms"},
-       {"max_delay", "1000ms"},
-       {"min_distance_threshold", "10"},
-       {"max_distance_threshold", "30"}});
+  // Move mouse within the distance threshold.
+  DragTabTo(gfx::Point(1, 250 + MultiContentsViewDropTargetController::
+                                    kShowDropTargetDistanceThreshold));
 
-  views::View* parent = drop_target_view().parent();
-
-  constexpr int kWidthForForMaxDropTargetSize =
-      (MultiContentsDropTargetView::kDropTargetMaxSize * 100.0f) /
-      MultiContentsDropTargetView::kDropTargetTargetSizePercentage;
-
-  parent->SetSize(gfx::Size(kWidthForForMaxDropTargetSize, 500));
-  DragTabTo(gfx::Point(1, 250));
-  FastForward(base::Milliseconds(500));
-
-  // Move 25 pixels (less than 30). Should NOT restart timer.
-  DragTabTo(gfx::Point(1, 275));
-  FastForward(base::Milliseconds(499));
+  // Should NOT have restarted the show timer.
+  const base::TimeDelta remaining =
+      MultiContentsViewDropTargetController::kShowDropTargetDelay - elapsed;
+  FastForward(remaining - base::Milliseconds(1));
   EXPECT_FALSE(drop_target_view().GetVisible());
   FastForward(base::Milliseconds(1));
   EXPECT_TRUE(drop_target_view().GetVisible());

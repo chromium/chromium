@@ -229,18 +229,6 @@ BASE_DECLARE_FEATURE(kOmniboxEverywhereVirtualFocusNavigation);
 BASE_DECLARE_FEATURE(kOmniboxPopupDesktopWidget);
 BASE_DECLARE_FEATURE(kWebuiBrowserVirtualFocusNavigation);
 
-BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kShowDropTargetForTabDelay);
-
-// Overrides the `kSplitViewTabDraggingUpdates` feature flag if set.
-// The drop target is only shown if the mouse hasn't moved a certain distance
-// over a period of time. The timer and distance used scales linearly with the
-// size of the drop target.
-BASE_DECLARE_FEATURE(kSplitViewDragAndDropVelocity);
-BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kSplitViewDragAndDropMinDelay);
-BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kSplitViewDragAndDropMaxDelay);
-BASE_DECLARE_FEATURE_PARAM(int, kSplitViewDragAndDropMinDistanceThreshold);
-BASE_DECLARE_FEATURE_PARAM(int, kSplitViewDragAndDropMaxDistanceThreshold);
-
 BASE_DECLARE_FEATURE(kTabCopyLinks);
 
 BASE_DECLARE_FEATURE(kCollapseTabGroupDuringDrag);

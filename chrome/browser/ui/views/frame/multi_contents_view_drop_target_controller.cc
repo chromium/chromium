@@ -14,7 +14,6 @@
 #include "base/metrics/user_metrics.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/multi_contents_drop_target_view.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
 #include "chrome/common/pref_names.h"
@@ -26,22 +25,8 @@
 #include "ui/views/view_class_properties.h"
 
 namespace {
-static constexpr base::TimeDelta kShowDropTargetForLinkAfterHideLookbackWindow =
-    base::Seconds(30);
 static constexpr base::TimeDelta kHideDropTargetDelay = base::Milliseconds(100);
 static constexpr base::TimeDelta kShowNudgeDelay = base::Milliseconds(1000);
-
-// Returns a value between `min_value` and `max_value`, scaled linearly
-// according to `current_size`.
-int GetValueScaledToSize(int current_size, int min_value, int max_value) {
-  static const float kMinSize = MultiContentsDropTargetView::kDropTargetMinSize;
-  static const float kMaxSize = MultiContentsDropTargetView::kDropTargetMaxSize;
-
-  // Scale linearly between min and max delay based on the size.
-  const float size_ratio =
-      std::clamp((current_size - kMinSize) / (kMaxSize - kMinSize), 0.0f, 1.0f);
-  return min_value + (size_ratio * (max_value - min_value));
-}
 
 // Returns whether the point is within the bounds of the view.
 bool IsPointEligibleForDrag(gfx::Point point_in_view,
@@ -389,18 +374,12 @@ void MultiContentsViewDropTargetController::HandleDragUpdate(
       StartNudgeShowTimer(drop_side);
     }
   } else {
-    StartOrUpdateDropTargetTimer(
-        point_in_view,
-        drop_side == MultiContentsDropTargetView::DropSide::BOTTOM
-            ? drop_entry_point_height
-            : drop_entry_point_width,
-        drop_side, drag_type);
+    StartOrUpdateDropTargetTimer(point_in_view, drop_side, drag_type);
   }
 }
 
 void MultiContentsViewDropTargetController::StartOrUpdateDropTargetTimer(
     const gfx::Point& point_in_view,
-    int drop_entry_point_size,
     MultiContentsDropTargetView::DropSide drop_side,
     MultiContentsDropTargetView::DragType drag_type) {
   if (drop_target_view_->IsVisibleAndNotClosing()) {
@@ -412,21 +391,13 @@ void MultiContentsViewDropTargetController::StartOrUpdateDropTargetTimer(
     show_drop_target_timer_->drop_side = drop_side;
     show_drop_target_timer_->drag_type = drag_type;
 
-    if (base::FeatureList::IsEnabled(features::kSplitViewDragAndDropVelocity)) {
-      // Restart the timer if the latest point in the view exceeded the
-      // movement threshold.
-      const int min_distance =
-          features::kSplitViewDragAndDropMinDistanceThreshold.Get();
-      const int max_distance =
-          features::kSplitViewDragAndDropMaxDistanceThreshold.Get();
-      const int distance_threshold = GetValueScaledToSize(
-          drop_entry_point_size, min_distance, max_distance);
-      const float distance =
-          (point_in_view - drag_point_at_timer_start_).Length();
-      if (distance > distance_threshold) {
-        show_drop_target_timer_->timer.Reset();
-        drag_point_at_timer_start_ = point_in_view;
-      }
+    // Restart the timer if the latest point in the view exceeded the movement
+    // threshold.
+    const float distance =
+        (point_in_view - drag_point_at_timer_start_).Length();
+    if (distance > kShowDropTargetDistanceThreshold) {
+      show_drop_target_timer_->timer.Reset();
+      drag_point_at_timer_start_ = point_in_view;
     }
     return;
   }
@@ -434,28 +405,8 @@ void MultiContentsViewDropTargetController::StartOrUpdateDropTargetTimer(
   show_drop_target_timer_.emplace(drop_side, drag_type);
   drag_point_at_timer_start_ = point_in_view;
 
-  base::TimeDelta show_delay;
-  if (base::FeatureList::IsEnabled(features::kSplitViewDragAndDropVelocity)) {
-    const base::TimeDelta min_delay =
-        features::kSplitViewDragAndDropMinDelay.Get();
-    const base::TimeDelta max_delay =
-        features::kSplitViewDragAndDropMaxDelay.Get();
-    show_delay = base::Milliseconds(
-        GetValueScaledToSize(drop_entry_point_size, min_delay.InMilliseconds(),
-                             max_delay.InMilliseconds()));
-  } else if (drag_type == MultiContentsDropTargetView::DragType::kTab) {
-    show_delay = features::kShowDropTargetForTabDelay.Get();
-  } else if (base::Time::Now() - drop_target_last_hidden_ <
-             kShowDropTargetForLinkAfterHideLookbackWindow) {
-    // If a drop target was recently closed for a link drag, use a longer delay
-    // to avoid blocking elements on the page.
-    show_delay = kShowDropTargetForLinkAfterHideDelay;
-  } else {
-    show_delay = kShowDropTargetForLinkDelay;
-  }
-
   show_drop_target_timer_->timer.Start(
-      FROM_HERE, show_delay, this,
+      FROM_HERE, kShowDropTargetDelay, this,
       &MultiContentsViewDropTargetController::ShowTimerDelayedDropTarget);
 }
 
@@ -484,7 +435,6 @@ void MultiContentsViewDropTargetController::HideDropTarget(
     bool suppress_animation) {
   if (drop_target_view_->IsVisibleAndNotClosing()) {
     drop_target_view_->Hide(suppress_animation);
-    drop_target_last_hidden_ = base::Time::Now();
   }
 }
 
