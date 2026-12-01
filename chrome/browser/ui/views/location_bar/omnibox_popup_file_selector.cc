@@ -52,6 +52,7 @@
 #include "ui/gfx/native_ui_types.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/selected_file_info.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -133,9 +134,10 @@ void OmniboxPopupFileSelector::OpenFileUploadDialog(
 
   file_types.include_all_files = true;
 
+  const GURL upload_destination(lens::features::GetLensComposeboxEndpointUrl());
   file_dialog_->SelectFile(dialog_type, /*title=*/u"", base::FilePath(),
                            &file_types, 0, base::FilePath::StringType(),
-                           owning_window_);
+                           owning_window_, &upload_destination);
 }
 
 void OmniboxPopupFileSelector::CancelFileSelection() {

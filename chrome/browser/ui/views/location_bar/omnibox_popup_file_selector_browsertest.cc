@@ -37,9 +37,12 @@
 #include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/file_system_chooser_test_helpers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/shell_dialogs/fake_select_file_dialog.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/selected_file_info.h"
+#include "url/gurl.h"
 
 class OmniboxPopupFileSelectorBrowserTest : public InProcessBrowserTest {
  public:
@@ -105,6 +108,33 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupFileSelectorBrowserTest,
 
   EXPECT_CALL(mock_edit_model, OpenAiMode(testing::_)).Times(0);
   file_selector.FileSelectionCanceled();
+}
+
+IN_PROC_BROWSER_TEST_F(OmniboxPopupFileSelectorBrowserTest,
+                       OpenFileUploadDialogPassesUploadDestinationCaller) {
+  content::SelectFileDialogParams dialog_params;
+  ui::ScopedSetSelectFileDialogFactory scoped_factory(
+      std::make_unique<content::CancellingSelectFileDialogFactory>(
+          &dialog_params));
+
+  auto* omnibox_controller = BrowserWindow::FromBrowser(browser())
+                                 ->GetLocationBar()
+                                 ->GetOmniboxController();
+  MockOmniboxEditModel mock_edit_model(omnibox_controller);
+
+  OmniboxPopupFileSelector file_selector(
+      browser()->GetWindow()->GetNativeWindow());
+
+  file_selector.OpenFileUploadDialog(
+      browser()->GetTabStripModel()->GetActiveWebContents(),
+      /*is_image=*/false, &mock_edit_model, std::nullopt,
+      /*was_ai_mode_open=*/false);
+
+  EXPECT_EQ(dialog_params.type, ui::SelectFileDialog::SELECT_OPEN_MULTI_FILE);
+  ASSERT_TRUE(dialog_params.caller.has_value());
+  EXPECT_TRUE(dialog_params.caller->is_valid());
+  EXPECT_EQ(*dialog_params.caller,
+            GURL(lens::features::GetLensComposeboxEndpointUrl()));
 }
 
 IN_PROC_BROWSER_TEST_F(OmniboxPopupFileSelectorBrowserTest,
