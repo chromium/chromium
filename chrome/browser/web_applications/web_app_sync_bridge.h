@@ -57,7 +57,6 @@ class ScopedRegistryUpdate;
 class WebApp;
 class WebAppProvider;
 class WebAppRegistryUpdate;
-enum class ApiApprovalState;
 struct RegistryUpdateData;
 
 // These errors cause the sync entity to no longer be parsable, and results in
@@ -201,11 +200,6 @@ class WebAppSyncBridge : public syncer::DataTypeSyncBridge {
   // TODO(crbug.com/41490924): Remove this and use a command instead.
   void SetUserLaunchOrdinal(const webapps::AppId& app_id,
                             syncer::StringOrdinal user_launch_ordinal);
-
-  // Stores the user's preference for the app's use of the File Handling API.
-  // TODO(crbug.com/41490924): Remove this and use a command instead.
-  void SetAppFileHandlerApprovalState(const webapps::AppId& app_id,
-                                      ApiApprovalState state);
 
 #if BUILDFLAG(IS_MAC)
   // TODO(crbug.com/41490924): Remove this and use a command instead.

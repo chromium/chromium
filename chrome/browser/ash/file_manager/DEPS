@@ -54,9 +54,8 @@ specific_include_rules = {
   ".*(unittest|browsertest)\\.cc": [
     "+chrome/browser/extensions/scoped_test_mv2_enabler.h",
     "+chrome/browser/ui/web_applications",
+    "+chrome/browser/web_applications/web_app_command_scheduler.h",
     "+chrome/browser/web_applications/web_app_provider.h",
-    "+chrome/browser/web_applications/web_app_registry_update.h",
-    "+chrome/browser/web_applications/web_app_sync_bridge.h",
   ],
   ".*test.*\\..*": [
     "+chrome/browser/ash/login/test",

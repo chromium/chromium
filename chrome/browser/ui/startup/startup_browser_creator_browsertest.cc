@@ -171,8 +171,6 @@
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/web_app_filter.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
-#include "chrome/browser/web_applications/web_app_registry_update.h"
-#include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "components/services/app_service/public/cpp/file_handler.h"
 #include "components/services/app_service/public/cpp/protocol_handler_info.h"
 #include "third_party/blink/public/common/features.h"
@@ -3733,8 +3731,10 @@ IN_PROC_BROWSER_TEST_F(StartupBrowserWebAppProtocolAndFileHandlingTest,
       InstallWebAppWithProtocolHandlers({protocol_handler}, {file_handler});
 
   // Skip the file handler dialog by simulating prior user approval of the API.
-  provider()->sync_bridge_unsafe().SetAppFileHandlerApprovalState(
-      app_id, web_app::ApiApprovalState::kAllowed);
+  base::test::TestFuture<void> approval;
+  provider()->scheduler().PersistFileHandlersUserChoice(
+      app_id, /*allowed=*/true, approval.GetCallback());
+  ASSERT_TRUE(approval.Wait());
 
   // Pass a file:// url on the command line.
   SetUpCommandlineAndStart("file:///C:/test.txt", app_id);

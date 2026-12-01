@@ -36,7 +36,6 @@
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_chromeos_data.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
-#include "chrome/browser/web_applications/web_app_constants.h"
 #include "chrome/browser/web_applications/web_app_database.h"
 #include "chrome/browser/web_applications/web_app_filter.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
@@ -376,16 +375,6 @@ void WebAppSyncBridge::SetAlwaysShowToolbarInFullscreen(
   registrar_->NotifyAlwaysShowToolbarInFullscreenChanged(app_id, show);
 }
 #endif
-
-void WebAppSyncBridge::SetAppFileHandlerApprovalState(
-    const webapps::AppId& app_id,
-    ApiApprovalState state) {
-  {
-    ScopedRegistryUpdate update = BeginUpdate();
-    update->UpdateApp(app_id)->SetFileHandlerApprovalState(state);
-  }
-  registrar_->NotifyWebAppFileHandlerApprovalStateChanged(app_id);
-}
 
 void WebAppSyncBridge::CommitUpdate(
     CommitCallback callback,

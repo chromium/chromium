@@ -11,15 +11,27 @@
 #include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test.h"
+#include "chrome/browser/web_applications/test/web_app_test_observers.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_constants.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
 namespace web_app {
 namespace {
+
+class MockFileHandlerObserver : public WebAppTestRegistryObserverAdapter {
+ public:
+  using WebAppTestRegistryObserverAdapter::WebAppTestRegistryObserverAdapter;
+
+  MOCK_METHOD(void,
+              OnWebAppFileHandlerApprovalStateChanged,
+              (const webapps::AppId& app_id),
+              (override));
+};
 
 class UpdateFileHandlerCommandTest : public WebAppTest {
  public:
@@ -76,6 +88,15 @@ TEST_F(UpdateFileHandlerCommandTest, UserChoiceAllowPersisted) {
       provider()->registrar_unsafe().GetAppFileHandlerUserApprovalState(app_id),
       ApiApprovalState::kRequiresPrompt);
 
+  MockFileHandlerObserver observer(profile());
+  EXPECT_CALL(observer, OnWebAppFileHandlerApprovalStateChanged(app_id))
+      .WillOnce([this](const webapps::AppId& changed_id) {
+        EXPECT_EQ(
+            provider()->registrar_unsafe().GetAppFileHandlerUserApprovalState(
+                changed_id),
+            ApiApprovalState::kAllowed);
+      });
+
   base::RunLoop run_loop;
   provider()->scheduler().PersistFileHandlersUserChoice(
       app_id, /*allowed=*/true, run_loop.QuitClosure());
@@ -95,6 +116,15 @@ TEST_F(UpdateFileHandlerCommandTest, UserChoiceDisallowPersisted) {
   EXPECT_EQ(
       provider()->registrar_unsafe().GetAppFileHandlerUserApprovalState(app_id),
       ApiApprovalState::kRequiresPrompt);
+
+  MockFileHandlerObserver observer(profile());
+  EXPECT_CALL(observer, OnWebAppFileHandlerApprovalStateChanged(app_id))
+      .WillOnce([this](const webapps::AppId& changed_id) {
+        EXPECT_EQ(
+            provider()->registrar_unsafe().GetAppFileHandlerUserApprovalState(
+                changed_id),
+            ApiApprovalState::kDisallowed);
+      });
 
   base::RunLoop run_loop;
   provider()->scheduler().PersistFileHandlersUserChoice(

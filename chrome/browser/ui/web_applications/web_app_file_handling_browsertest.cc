@@ -34,8 +34,6 @@
 #include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
-#include "chrome/browser/web_applications/web_app_registry_update.h"
-#include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
 #include "chrome/common/chrome_features.h"
 #include "components/embedder_support/switches.h"
@@ -432,8 +430,10 @@ IN_PROC_BROWSER_TEST_F(WebAppFileHandlingBrowserTest,
 
   EXPECT_EQ(ApiApprovalState::kRequiresPrompt,
             registrar().GetAppFileHandlerUserApprovalState(app_id()));
-  provider()->sync_bridge_unsafe().SetAppFileHandlerApprovalState(
-      app_id(), ApiApprovalState::kAllowed);
+  base::test::TestFuture<void> approval;
+  provider()->scheduler().PersistFileHandlersUserChoice(
+      app_id(), /*allowed=*/true, approval.GetCallback());
+  ASSERT_TRUE(approval.Wait());
 
   auto [file_associations, association_count] =
       GetFileTypeAssociationsHandledByWebAppForDisplay(profile(), app_id());

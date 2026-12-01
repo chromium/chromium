@@ -81,9 +81,8 @@
 #include "chrome/browser/ui/webui/ash/office_fallback/office_fallback_ui.h"
 #include "chrome/browser/web_applications/test/profile_test_helper.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
+#include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
-#include "chrome/browser/web_applications/web_app_registry_update.h"
-#include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/mixin_based_in_process_browser_test.h"
 #include "chrome/test/base/testing_profile.h"
@@ -608,10 +607,12 @@ IN_PROC_BROWSER_TEST_P(FileTasksBrowserTest, ExecuteWebApp) {
   TaskDescriptor task_descriptor(app_id, TaskType::TASK_TYPE_WEB_APP,
                                  "https://www.example.com/handle_file");
   // Skip past the permission dialog.
+  base::test::TestFuture<void> approval;
   web_app::WebAppProvider::GetForTest(profile)
-      ->sync_bridge_unsafe()
-      .SetAppFileHandlerApprovalState(app_id,
-                                      web_app::ApiApprovalState::kAllowed);
+      ->scheduler()
+      .PersistFileHandlersUserChoice(app_id, /*allowed=*/true,
+                                     approval.GetCallback());
+  ASSERT_TRUE(approval.Wait());
 
   base::RunLoop run_loop;
   web_app::WebAppLaunchProcess::SetOpenApplicationCallbackForTesting(

@@ -14,9 +14,11 @@
 #include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/os_integration/os_integration_manager.h"
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
+#include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_constants.h"
 #include "chrome/browser/web_applications/web_app_filter.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
+#include "chrome/browser/web_applications/web_app_registry_update.h"
 #include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "components/webapps/common/web_app_id.h"
 
@@ -58,9 +60,13 @@ void UpdateFileHandlerCommand::StartWithLock(std::unique_ptr<AppLock> lock) {
     return;
   }
 
-  lock_->sync_bridge().SetAppFileHandlerApprovalState(
-      app_id_, user_choice_to_remember_ ? ApiApprovalState::kAllowed
-                                        : ApiApprovalState::kDisallowed);
+  {
+    ScopedRegistryUpdate update = lock_->sync_bridge().BeginUpdate();
+    update->UpdateApp(app_id_)->SetFileHandlerApprovalState(
+        user_choice_to_remember_ ? ApiApprovalState::kAllowed
+                                 : ApiApprovalState::kDisallowed);
+  }
+  lock_->registrar().NotifyWebAppFileHandlerApprovalStateChanged(app_id_);
 
   // File handling could have been disabled via origin trial as well as user
   // choice, so check both here.

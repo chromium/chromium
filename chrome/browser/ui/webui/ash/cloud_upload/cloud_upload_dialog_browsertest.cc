@@ -54,9 +54,9 @@
 #include "chrome/browser/ui/webui/ash/cloud_upload/cloud_upload_dialog.h"
 #include "chrome/browser/ui/webui/ash/cloud_upload/cloud_upload_util.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
+#include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
-#include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chromeos/ash/components/browser_delegate/browser_delegate.h"
@@ -132,10 +132,12 @@ void CreateFakeWebApps(
     std::string app_id =
         web_app::test::InstallWebApp(profile, std::move(web_app_info));
     // Skip past the permission dialog.
+    base::test::TestFuture<void> approval;
     web_app::WebAppProvider::GetForTest(profile)
-        ->sync_bridge_unsafe()
-        .SetAppFileHandlerApprovalState(app_id,
-                                        web_app::ApiApprovalState::kAllowed);
+        ->scheduler()
+        .PersistFileHandlersUserChoice(app_id, /*allowed=*/true,
+                                       approval.GetCallback());
+    ASSERT_TRUE(approval.Wait());
 
     file_manager::file_tasks::TaskDescriptor task_descriptor(
         app_id, file_manager::file_tasks::TaskType::TASK_TYPE_WEB_APP, url);
