@@ -2,7 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-source_set("tld_cleanup") {
+source_set("tld_cleanup_util") {
   sources = [
     "tld_cleanup_util.cc",
     "tld_cleanup_util.h",
@@ -12,4 +12,24 @@ source_set("tld_cleanup") {
     "//net/base:constants",
     "//url",
   ]
+}
+
+if (!is_ios && !is_android) {
+  import("//third_party/icu/config.gni")
+
+  executable("tld_cleanup") {
+    sources = [ "tld_cleanup.cc" ]
+    deps = [
+      ":tld_cleanup_util",
+      "//base",
+      "//base:i18n",
+      "//build/win:default_exe_manifest",
+    ]
+    if (icu_use_data_file && icu_copy_icudata_to_root_build_dir) {
+      # Expose icudtl.dat so compiled_action callers running tld_cleanup can
+      # list it in inputs for remote execution without adding a direct dep on
+      # //third_party/icu.
+      public_deps = [ "//third_party/icu:copy_icudata" ]
+    }
+  }
 }

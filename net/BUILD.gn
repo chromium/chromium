@@ -2558,7 +2558,7 @@ static_library("test_support") {
     "//crypto",
     "//net",
     "//net/dns:test_support",
-    "//net/tools/tld_cleanup",
+    "//net/tools/tld_cleanup:tld_cleanup_util",
     "//net/traffic_annotation:test_support",
     "//testing/gmock",
     "//testing/gtest",
@@ -2733,15 +2733,8 @@ if (!is_ios && !is_android) {
     ]
   }
 
-  executable("tld_cleanup") {
-    sources = [ "tools/tld_cleanup/tld_cleanup.cc" ]
-
-    deps = [
-      "//base",
-      "//base:i18n",
-      "//build/win:default_exe_manifest",
-      "//net/tools/tld_cleanup",
-    ]
+  group("tld_cleanup") {
+    public_deps = [ "//net/tools/tld_cleanup" ]
   }
 }
 
@@ -3006,7 +2999,11 @@ if (!is_cronet_build) {
   }
 }
 
-if (is_cronet_build) {
+# cronet_test_templates.gni (which defines cronet_test) is only imported when
+# is_android is true. Guard here so evaluating //net/BUILD.gn in $host_toolchain
+# during an Android Cronet build (e.g. via //net/tools/tld_cleanup) does not
+# reference an undefined template.
+if (is_cronet_build && is_android) {
   _test_target_type = "cronet_test"
 } else {
   _test_target_type = "test"

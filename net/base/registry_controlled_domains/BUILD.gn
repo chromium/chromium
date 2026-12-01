@@ -2,6 +2,43 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/compiled_action.gni")
+import("//build/config/cronet/config.gni")
+import("//build/config/host_byteorder.gni")
+import("//third_party/icu/config.gni")
+
+if (!is_cronet_for_aosp_build) {
+  compiled_action("generate_effective_tld_names_gperf") {
+    # compiled_action resolves tool in $host_toolchain, where !is_ios &&
+    # !is_android holds even for Android/iOS target builds.
+    tool = "//net/tools/tld_cleanup"
+
+    _input_file = "effective_tld_names.dat"
+    _output_file = "$target_gen_dir/effective_tld_names.gperf"
+
+    inputs = [ _input_file ]
+    if (icu_use_data_file && icu_copy_icudata_to_root_build_dir) {
+      # Stage the host toolchain's ICU data file as an explicit input for
+      # remote execution (e.g. Siso). tld_cleanup($host_toolchain) exposes
+      # //third_party/icu:copy_icudata via public_deps, so no direct dep on
+      # //third_party/icu is needed here.
+      if (host_byteorder == "big") {
+        _icudata_file = "icudtb.dat"
+      } else {
+        _icudata_file = "icudtl.dat"
+      }
+      inputs += [ get_label_info("//net/tools/tld_cleanup($host_toolchain)",
+                                 "root_out_dir") + "/$_icudata_file" ]
+    }
+
+    outputs = [ _output_file ]
+    args = [
+      rebase_path(_input_file, root_build_dir),
+      rebase_path(_output_file, root_build_dir),
+    ]
+  }
+}
+
 _gperf_files = [
   {
     source = "effective_tld_names.gperf"

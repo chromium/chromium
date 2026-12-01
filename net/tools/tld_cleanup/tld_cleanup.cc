@@ -3,15 +3,14 @@
 // found in the LICENSE file.
 
 // This command-line program converts an effective-TLD data file in UTF-8 from
-// the format provided by Mozilla to the format expected by Chrome.  This
-// program generates an intermediate file which is then used by gperf to
-// generate a perfect hash map.  The benefit of this approach is that no time is
-// spent on program initialization to generate the map of this data.
+// the format provided by Mozilla to the format expected by Chrome. This program
+// generates an intermediate gperf-formatted file which is then consumed by
+// make_dafsa.py to generate a compact lookup table, avoiding initialization
+// overhead at runtime.
 //
-// Running this program finds "effective_tld_names.dat" in the expected location
-// in the source checkout and generates "effective_tld_names.gperf" next to it.
+// Usage: tld_cleanup <input_dat_file> <output_gperf_file>
 //
-// Any errors or warnings from this program are recorded in tld_cleanup.log.
+// Any errors or warnings from this program are logged to stderr.
 //
 // In particular, it
 //  * Strips blank lines and comments, as well as notes for individual rules.
@@ -27,61 +26,56 @@
 #include <iostream>
 
 #include "base/at_exit.h"
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/i18n/icu_util.h"
 #include "base/logging.h"
 #include "base/logging/logging_settings.h"
-#include "base/path_service.h"
 #include "base/process/memory.h"
 #include "net/tools/tld_cleanup/tld_cleanup_util.h"
 
 int main(int argc, const char* argv[]) {
   base::EnableTerminationOnHeapCorruption();
-  if (argc != 1) {
-    std::cerr << "Normalizes and verifies UTF-8 TLD data files\n";
-    std::cerr << "Usage: " << argv[0] << "\n";
-    return 1;
-  }
 
   // Manages the destruction of singletons.
   base::AtExitManager exit_manager;
 
-  // Only use OutputDebugString in debug mode.
-#ifdef NDEBUG
-  logging::LoggingDestination destination = logging::LOG_TO_FILE;
-#else
-  logging::LoggingDestination destination =
-      logging::LOG_TO_ALL;
-#endif
-
   base::CommandLine::Init(argc, argv);
+  const base::CommandLine::StringVector args =
+      base::CommandLine::ForCurrentProcess()->GetArgs();
+  if (args.size() != 2) {
+    std::cerr << "Normalizes and verifies UTF-8 TLD data files\n";
+    std::cerr << "Usage: " << argv[0]
+              << " <input_dat_file> <output_gperf_file>\n";
+    return 1;
+  }
 
   logging::LoggingSettings settings;
-  settings.logging_dest = destination;
-  settings.log_file_path = base::PathService::CheckedGet(base::DIR_EXE)
-                               .AppendASCII("tld_cleanup.log")
-                               .value();
-  settings.delete_old = logging::DELETE_OLD_LOG_FILE;
+  settings.logging_dest =
+      logging::LOG_TO_SYSTEM_DEBUG_LOG | logging::LOG_TO_STDERR;
   logging::InitLogging(settings);
 
-  base::i18n::InitializeICU();
+  CHECK(base::i18n::InitializeICU());
 
-  base::FilePath src_root =
-      base::PathService::CheckedGet(base::DIR_SRC_TEST_DATA_ROOT);
-  base::FilePath input_file = src_root.AppendASCII("net")
-                                  .AppendASCII("base")
-                                  .AppendASCII("registry_controlled_domains")
-                                  .AppendASCII("effective_tld_names.dat");
-  base::FilePath output_file = src_root.AppendASCII("net")
-                                   .AppendASCII("base")
-                                   .AppendASCII("registry_controlled_domains")
-                                   .AppendASCII("effective_tld_names.gperf");
+  // Resolve relative paths (e.g. "../../net/..." from root_build_dir) since
+  // base::ReadFileToString rejects paths with ".." components.
+  const base::FilePath input_file =
+      base::MakeAbsoluteFilePath(base::FilePath(args[0]));
+  if (input_file.empty()) {
+    LOG(ERROR) << "Failed to resolve input file: " << args[0];
+    return 1;
+  }
+  base::FilePath output_file(args[1]);
+  CHECK(base::CreateDirectory(output_file.DirName()));
+  output_file = base::MakeAbsoluteFilePath(output_file.DirName())
+                    .Append(output_file.BaseName());
+
   net::tld_cleanup::NormalizeResult result =
       net::tld_cleanup::NormalizeFile(input_file, output_file);
   if (result != net::tld_cleanup::NormalizeResult::kSuccess) {
-    std::cerr << "Errors or warnings processing file.  See log in "
-              << settings.log_file_path << "." << std::endl;
+    std::cerr << "Errors or warnings processing file.\n";
   }
 
   if (result == net::tld_cleanup::NormalizeResult::kError)
