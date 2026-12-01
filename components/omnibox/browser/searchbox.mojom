@@ -318,18 +318,22 @@ struct SelectedFileInfo {
 
 // Indicates whether a suggestion group is in the primary or the secondary
 // column of suggestions. See //third_party/omnibox_proto/groups.proto.
+// LINT.IfChange(SideType)
 enum SideType {
   kDefaultPrimary = 0,
   kSecondary = 1,
 };
+// LINT.ThenChange(//third_party/omnibox_proto/groups.proto:SideType)
 
 // Indicates whether a suggestion group should be rendered vertically or
 // horizontally. See //third_party/omnibox_proto/groups.proto.
+// LINT.IfChange(RenderType)
 enum RenderType {
   kDefaultVertical = 0,
   kHorizontal = 1,
   kGrid = 2,
 };
+// LINT.ThenChange(//third_party/omnibox_proto/groups.proto:RenderType)
 
 struct SuggestionGroup {
   mojo_base.mojom.String16 header;  // Header for suggestion group.

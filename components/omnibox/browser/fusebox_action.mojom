@@ -38,6 +38,7 @@ enum QueryActionOverride {
 // LINT.ThenChange(//third_party/omnibox_proto/suggest_template_info.proto:QueryActionOverride)
 
 // Maps to //third_party/omnibox_proto/input_source.proto.
+// LINT.IfChange(InputSource)
 enum InputSource {
   kInputSourceUnspecified = 0,
   kInputSourceGallery = 1,
@@ -47,20 +48,25 @@ enum InputSource {
   kInputSourceTabPicker = 5,
   kInputSourceVoice = 6,
 };
+// LINT.ThenChange(//third_party/omnibox_proto/input_source.proto:InputSource)
 
+// LINT.IfChange(SearchboxOverride)
 enum SearchboxOverride {
   // Requests that no searchbox be opened.
   kUnspecified = 0,
   kRealbox = 1,
   kComposebox = 2,
 };
+// LINT.ThenChange(//third_party/omnibox_proto/suggest_template_info.proto:SearchboxOverride)
 
 // Maps to //third_party/omnibox_proto/searchbox_tutorial.proto.
+// LINT.IfChange(SearchboxTutorial)
 enum SearchboxTutorial {
   kUnspecified = 0,
   // Glow animation on the plus button to educate users.
   kGlowPlusButton = 1,
 };
+// LINT.ThenChange(//third_party/omnibox_proto/searchbox_tutorial.proto:SearchboxTutorial)
 
 // Actions for the Fusebox (a fusion of "Composebox" and "Searchbox"), which can
 // be either the Composebox (for AI queries) or the Searchbox (for non-AI
