@@ -6,24 +6,20 @@
 #define CHROMEOS_ASH_COMPONENTS_GEOLOCATION_SYSTEM_LOCATION_PROVIDER_H_
 
 #include <memory>
-#include <vector>
 
 #include "ash/constants/geolocation_access_level.h"
-#include "base/check_is_test.h"
 #include "base/component_export.h"
 #include "base/containers/flat_map.h"
 #include "base/gtest_prod_util.h"
-#include "base/memory/raw_ptr.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "base/threading/thread_checker.h"
 #include "base/time/time.h"
 #include "chromeos/ash/components/geolocation/location_provider.h"
-#include "chromeos/ash/components/geolocation/simple_geolocation_request.h"
-#include "services/network/public/cpp/shared_url_loader_factory.h"
 
 namespace ash {
+
+class SimpleGeolocationRequest;
 
 // Serves as the central authority and access point for all geolocation-related
 // matters for ChromeOS system services
