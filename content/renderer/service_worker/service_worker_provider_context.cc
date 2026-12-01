@@ -41,6 +41,9 @@
 
 namespace content {
 
+BASE_FEATURE(kServiceWorkerOptimizeSubresourceLoadingWithoutFetchHandler,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 namespace {
 
 const char kLostConnectionErrorMessage[] =
@@ -390,6 +393,26 @@ ServiceWorkerProviderContext::CloneRemoteContainerHost() {
 blink::mojom::ControllerServiceWorkerMode
 ServiceWorkerProviderContext::GetControllerServiceWorkerMode() const {
   CHECK(main_thread_task_runner_->RunsTasksInCurrentSequence());
+  // TODO(crbug.com/590889661): Revisit this approach before shipping.
+  // Reporting `kNoController` from `GetControllerServiceWorkerMode()` while a
+  // controller is attached is acceptable for the experiment, but conflates
+  // controller presence with subresource interception. Replace this with an
+  // explicit subresource-interception query (or distinct mode handling at
+  // Blink call sites) before enabling by default.
+  //
+  // Check the enum and router flag before `FeatureList::IsEnabled` so
+  // uncontrolled and `kControlled` pages avoid extra feature lookups. A
+  // `kNoFetchEventHandler` controller with `need_router_evaluate_ == true`
+  // (e.g. static router `source: "cache"`) still intercepts subresources via
+  // `ServiceWorkerSubresourceLoaderFactory` and must not collapse to
+  // `kNoController`.
+  if (controller_mode_ ==
+          blink::mojom::ControllerServiceWorkerMode::kNoFetchEventHandler &&
+      !need_router_evaluate_ &&
+      base::FeatureList::IsEnabled(
+          kServiceWorkerOptimizeSubresourceLoadingWithoutFetchHandler)) {
+    return blink::mojom::ControllerServiceWorkerMode::kNoController;
+  }
   return controller_mode_;
 }
 
@@ -525,10 +548,13 @@ void ServiceWorkerProviderContext::SetController(
              controller_->version_id);
   }
   // Propagate controller changes, including loss of control, to related
-  // workers.
+  // workers using the effective mode so dynamic updates match the initial mode
+  // read via `GetControllerServiceWorkerMode()`.
+  const blink::mojom::ControllerServiceWorkerMode effective_controller_mode =
+      GetControllerServiceWorkerMode();
   for (const auto& worker : worker_clients_) {
     // This is a Mojo interface call to the (dedicated or shared) worker thread.
-    worker->OnControllerChanged(controller_mode_);
+    worker->OnControllerChanged(effective_controller_mode);
   }
   for (blink::mojom::WebFeature feature : controller_info->used_features) {
     used_features_.insert(feature);
