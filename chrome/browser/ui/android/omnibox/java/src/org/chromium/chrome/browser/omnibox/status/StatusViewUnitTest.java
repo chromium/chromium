@@ -6,12 +6,16 @@ package org.chromium.chrome.browser.omnibox.status;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.animation.Animator;
 import android.app.Activity;
+import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewGroup;
@@ -37,6 +41,7 @@ import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.components.browser_ui.widget.ChromeTransitionDrawable;
 import org.chromium.components.browser_ui.widget.CompositeTouchDelegate;
+import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
@@ -235,5 +240,29 @@ public class StatusViewUnitTest {
                         R.drawable.ic_search_24dp, R.color.default_icon_color_tint_list));
         assertNotNull(
                 mResourceProvider.getDrawableCacheForTesting().get(R.drawable.ic_search_24dp));
+    }
+
+    @Test
+    public void testStatusIconResource_searchEngineIcon() {
+        Bitmap bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        StatusIconResource bitmapRes =
+                new StatusIconResource(SearchEngineIcon.fromBitmap(bitmap), Resources.ID_NULL);
+        StatusIconResource tintedRes =
+                new StatusIconResource(
+                        SearchEngineIcon.fromDrawableRes(
+                                R.drawable.ic_search_24dp, /* isMonochrome= */ true),
+                        R.color.default_icon_color_accent1_tint_list);
+
+        Drawable bitmapDrawable = bitmapRes.getDrawable(mActivity, mResourceProvider);
+        assertTrue(bitmapDrawable instanceof BitmapDrawable);
+        assertEquals(bitmap, ((BitmapDrawable) bitmapDrawable).getBitmap());
+        assertNull(mResourceProvider.getDrawableCacheForTesting().get(R.drawable.ic_search_24dp));
+        assertNotNull(tintedRes.getDrawable(mActivity, mResourceProvider));
+        assertNotNull(
+                mResourceProvider.getDrawableCacheForTesting().get(R.drawable.ic_search_24dp));
+        assertEquals(
+                bitmapRes,
+                new StatusIconResource(SearchEngineIcon.fromBitmap(bitmap), Resources.ID_NULL));
+        assertNotEquals(bitmapRes, tintedRes);
     }
 }

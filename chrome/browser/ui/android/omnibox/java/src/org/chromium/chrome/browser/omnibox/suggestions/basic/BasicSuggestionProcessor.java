@@ -38,7 +38,7 @@ import org.chromium.components.omnibox.OmniboxSuggestionType;
 import org.chromium.components.omnibox.SuggestTemplateInfoProto.SuggestTemplateInfo;
 import org.chromium.components.omnibox.SuggestTemplateInfoProtoIntDef.IconType;
 import org.chromium.components.omnibox.suggestions.OmniboxSuggestionUiType;
-import org.chromium.components.search_engines.StarterPackId;
+import org.chromium.components.search_engines.SearchEngineAssets;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.url.GURL;
 
@@ -185,16 +185,7 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
             icon = getDocumentIcon(suggestion.getDocumentType());
             allowTint = false;
         } else if (suggestion.getType() == OmniboxSuggestionType.STARTER_PACK) {
-            int starterPackId = suggestion.getStarterPackId();
-            if (starterPackId == StarterPackId.BOOKMARKS) {
-                icon = R.drawable.ic_star_24dp;
-            } else if (starterPackId == StarterPackId.HISTORY) {
-                icon = R.drawable.ic_history_24dp;
-            } else if (starterPackId == StarterPackId.TABS) {
-                icon = R.drawable.switch_to_tab;
-            } else if (starterPackId == StarterPackId.GEMINI) {
-                icon = R.drawable.ic_spark_24dp;
-            }
+            icon = SearchEngineAssets.getStarterPackDrawableRes(suggestion.getStarterPackId());
         } else if (suggestion.getTakeoverAction() != null) {
             var action = suggestion.getTakeoverAction();
             if (action.icon.chipIconRes != 0) {

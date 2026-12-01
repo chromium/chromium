@@ -102,25 +102,71 @@ public class SearchEngineAssets implements Destroyable {
         }
     }
 
+    /**
+     * Strategy for fetching a local favicon {@link Bitmap} for a search engine's origin URL.
+     *
+     * <p>By default, {@link SearchEngineAssets} uses {@link LargeIconBridge}, which only matches
+     * the exact origin URL. Callers that need host-level fallback can provide a custom fetcher.
+     */
+    @FunctionalInterface
+    public interface FaviconFetcher extends Destroyable {
+        /**
+         * Fetches a favicon {@link Bitmap} for {@code originUrl}.
+         *
+         * @param originUrl The origin URL of the search engine.
+         * @param desiredSizePx The desired size of the icon in pixels.
+         * @param callback Invoked asynchronously with the fetched {@link Bitmap}, or {@code null}
+         *     if unavailable. Not invoked if this method returns {@code false}.
+         * @return {@code true} if {@code callback} will be invoked.
+         */
+        boolean fetch(GURL originUrl, @Px int desiredSizePx, Callback<@Nullable Bitmap> callback);
+
+        @Override
+        default void destroy() {}
+    }
+
     private static @Nullable Boolean sIsChromeBrandedForTesting;
 
-    private final LargeIconBridge mLargeIconBridge;
+    private final FaviconFetcher mFaviconFetcher;
     private final Map<String, SearchEngineIcon> mBuiltInIconCache = new HashMap<>();
     private boolean mIsDestroyed;
 
     public SearchEngineAssets(BrowserContextHandle browserContext) {
-        mLargeIconBridge = new LargeIconBridge(browserContext);
+        this(new LargeIconBridge(browserContext));
+    }
+
+    public SearchEngineAssets(FaviconFetcher faviconFetcher) {
+        mFaviconFetcher = faviconFetcher;
     }
 
     @VisibleForTesting
     public SearchEngineAssets(LargeIconBridge bridge) {
-        mLargeIconBridge = bridge;
+        this(
+                new FaviconFetcher() {
+                    @Override
+                    public boolean fetch(
+                            GURL originUrl,
+                            @Px int desiredSizePx,
+                            Callback<@Nullable Bitmap> callback) {
+                        return bridge.getLargeIconForUrl(
+                                originUrl,
+                                /* minSizePx= */ 1,
+                                desiredSizePx,
+                                (image, fallbackColor, isFallbackColorDefault, iconType) ->
+                                        callback.onResult(image));
+                    }
+
+                    @Override
+                    public void destroy() {
+                        bridge.destroy();
+                    }
+                });
     }
 
     @Override
     public void destroy() {
         mIsDestroyed = true;
-        mLargeIconBridge.destroy();
+        mFaviconFetcher.destroy();
         mBuiltInIconCache.clear();
     }
 
@@ -242,11 +288,11 @@ public class SearchEngineAssets implements Destroyable {
             Callback<@Nullable SearchEngineIcon> callback) {
         var originUrl = new GURL(templateUrl.getURL()).getOrigin();
         boolean willCall =
-                mLargeIconBridge.getLargeIconForUrl(
+                mFaviconFetcher.fetch(
                         originUrl,
-                        /* minSizePx= */ 1,
                         desiredSizePx,
-                        (image, fallbackColor, isFallbackColorDefault, iconType) -> {
+                        image -> {
+                            if (mIsDestroyed) return;
                             callback.onResult(
                                     image == null ? null : SearchEngineIcon.fromBitmap(image));
                         });

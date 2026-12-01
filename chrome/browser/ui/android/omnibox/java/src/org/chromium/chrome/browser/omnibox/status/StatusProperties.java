@@ -28,6 +28,7 @@ import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.status.StatusView.IconTransitionType;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
+import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
 import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.modelutil.PropertyKey;
@@ -47,6 +48,7 @@ public class StatusProperties {
         private @Nullable String mIconIdentifier;
         private @Nullable Bitmap mBitmap;
         private @Nullable Drawable mDrawable;
+        private @Nullable SearchEngineIcon mSearchEngineIcon;
         private @IconTransitionType int mIconTransitionType = IconTransitionType.CROSSFADE;
         private @Nullable Runnable mCallback;
 
@@ -66,6 +68,12 @@ public class StatusProperties {
         /** Constructor for an Android resource. */
         public StatusIconResource(@DrawableRes int iconRes, @ColorRes int tint) {
             mIconRes = iconRes;
+            mTint = tint;
+        }
+
+        /** Constructor for a {@link SearchEngineIcon}. */
+        public StatusIconResource(SearchEngineIcon searchEngineIcon, @ColorRes int tint) {
+            mSearchEngineIcon = searchEngineIcon;
             mTint = tint;
         }
 
@@ -120,6 +128,21 @@ public class StatusProperties {
                     return AppCompatResources.getDrawable(context, mIconRes);
                 }
                 return UiUtils.getTintedDrawable(context, mIconRes, mTint);
+            } else if (mSearchEngineIcon != null) {
+                Drawable drawable =
+                        resourceProvider != null
+                                ? mSearchEngineIcon.toDrawable(
+                                        context, resourceProvider::getDrawable)
+                                : mSearchEngineIcon.toDrawable(context);
+                if (mTint != 0) {
+                    ColorStateList tint =
+                            resourceProvider != null
+                                    ? resourceProvider.getColorStateList(mTint)
+                                    : context.getColorStateList(mTint);
+                    drawable = drawable.mutate();
+                    drawable.setTintList(tint);
+                }
+                return drawable;
             } else if (mDrawable != null) {
                 return mDrawable;
             } else {
@@ -136,6 +159,9 @@ public class StatusProperties {
             if (!ObjectsCompat.equals(mIconRes, otherResource.mIconRes)) return false;
             if (mBitmap != otherResource.mBitmap) return false;
             if (mDrawable != otherResource.mDrawable) return false;
+            if (!ObjectsCompat.equals(mSearchEngineIcon, otherResource.mSearchEngineIcon)) {
+                return false;
+            }
 
             return true;
         }

@@ -8,14 +8,20 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.widget.ImageView;
 
+import androidx.annotation.Px;
+import androidx.annotation.VisibleForTesting;
+
 import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.R;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.chrome.browser.ui.favicon.FaviconUtils;
 import org.chromium.components.favicon.LargeIconBridge;
 import org.chromium.components.favicon.LargeIconBridge.GoogleFaviconServerCallback;
 import org.chromium.components.favicon.LargeIconBridge.LargeIconCallback;
+import org.chromium.components.search_engines.SearchEngineAssets.FaviconFetcher;
 import org.chromium.net.NetworkTrafficAnnotationTag;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModel.WritableObjectPropertyKey;
@@ -58,6 +64,40 @@ public class SearchEngineIconUtils {
                         setting: 'This feature cannot be disabled by settings.'
                     }\
                     """);
+
+    /**
+     * Creates a {@link FaviconFetcher} backed by {@link FaviconHelper} with host-level fallback for
+     * local favicon lookups.
+     */
+    public static FaviconFetcher createFaviconFetcher(Profile profile) {
+        return createFaviconFetcher(profile, new FaviconHelper());
+    }
+
+    /**
+     * Creates a {@link FaviconFetcher} backed by the supplied {@link FaviconHelper} with host-level
+     * fallback for local favicon lookups.
+     */
+    @VisibleForTesting
+    public static FaviconFetcher createFaviconFetcher(
+            Profile profile, FaviconHelper faviconHelper) {
+        return new FaviconFetcher() {
+            @Override
+            public boolean fetch(
+                    GURL originUrl, @Px int desiredSizePx, Callback<@Nullable Bitmap> callback) {
+                return faviconHelper.getLocalFaviconImageForURL(
+                        profile,
+                        originUrl,
+                        desiredSizePx,
+                        /* fallbackToHost= */ true,
+                        (image, iconUrl) -> callback.onResult(image));
+            }
+
+            @Override
+            public void destroy() {
+                faviconHelper.destroy();
+            }
+        };
+    }
 
     /**
      * Updates the provided ImageView with the Search Engine icon. It checks the cache (if exists),

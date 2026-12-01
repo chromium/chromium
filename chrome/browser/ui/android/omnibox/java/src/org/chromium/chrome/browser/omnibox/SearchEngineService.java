@@ -6,8 +6,6 @@ package org.chromium.chrome.browser.omnibox;
 
 import android.content.Context;
 import android.content.res.Resources;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.text.TextUtils;
 
 import androidx.annotation.ColorRes;
@@ -32,9 +30,6 @@ import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
-import org.chromium.base.task.PostTask;
-import org.chromium.base.task.TaskTraits;
-import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.locale.LocaleManager;
@@ -44,7 +39,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
 import org.chromium.chrome.browser.search_engines.SearchEngineType;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
-import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.search_engines.settings.SearchEngineIconUtils;
 import org.chromium.components.browser_ui.util.GlobalDiscardableReferencePool;
 import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.components.image_fetcher.ImageFetcherConfig;
@@ -52,6 +47,8 @@ import org.chromium.components.image_fetcher.ImageFetcherFactory;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.OmniboxFeatures;
 import org.chromium.components.search_engines.AiModeButtonUiConfig;
+import org.chromium.components.search_engines.SearchEngineAssets;
+import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
 import org.chromium.components.search_engines.StarterPackId;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
@@ -59,8 +56,6 @@ import org.chromium.components.search_engines.TemplateUrlService.TemplateUrlServ
 import org.chromium.net.NetworkTrafficAnnotationTag;
 import org.chromium.url.GURL;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -111,7 +106,6 @@ public class SearchEngineService implements Destroyable, TemplateUrlServiceObser
             ProfileKeyedMap.createMapOfDestroyables();
 
     private static @Nullable SearchEngineService sInstanceForTesting;
-    private static @Nullable Boolean sIsChromeBrandedForTesting;
 
     private static class DseIconKey {
         private final String mKeyword;
@@ -150,17 +144,15 @@ public class SearchEngineService implements Destroyable, TemplateUrlServiceObser
     }
 
     private final Context mContext;
-    private final Profile mProfile;
     private final boolean mIsOffTheRecord;
     private final TemplateUrlService mTemplateUrlService;
-    private final FaviconHelper mFaviconHelper;
+    private final SearchEngineAssets mSearchEngineAssets;
     private final ImageFetcher mImageFetcher;
     private final int mSearchEngineLogoTargetSizePixels;
     private final ObserverList<SearchEngineNameObserver> mSearchEngineNameObservers =
             new ObserverList<>();
     private final ObserverList<SearchEngineIconObserver> mSearchEngineIconObservers =
             new ObserverList<>();
-    private final Map<String, StatusIconResource> mBuiltInIconCache = new HashMap<>();
 
     /**
      * Configuration of the AI Mode entry point offered by the current default search engine. {@code
@@ -211,10 +203,10 @@ public class SearchEngineService implements Destroyable, TemplateUrlServiceObser
     }
 
     @VisibleForTesting
-    SearchEngineService(Profile profile, FaviconHelper faviconHelper, ImageFetcher imageFetcher) {
-        mProfile = profile;
+    SearchEngineService(
+            Profile profile, SearchEngineAssets searchEngineAssets, ImageFetcher imageFetcher) {
         mIsOffTheRecord = profile.isOffTheRecord();
-        mFaviconHelper = faviconHelper;
+        mSearchEngineAssets = searchEngineAssets;
         mImageFetcher = imageFetcher;
         mContext = ContextUtils.getApplicationContext();
 
@@ -256,7 +248,7 @@ public class SearchEngineService implements Destroyable, TemplateUrlServiceObser
     private static SearchEngineService buildForProfile(Profile profile) {
         return new SearchEngineService(
                 profile,
-                new FaviconHelper(),
+                new SearchEngineAssets(SearchEngineIconUtils.createFaviconFetcher(profile)),
                 ImageFetcherFactory.createImageFetcher(
                         ImageFetcherConfig.IN_MEMORY_WITH_DISK_CACHE,
                         profile.getProfileKey(),
@@ -272,9 +264,8 @@ public class SearchEngineService implements Destroyable, TemplateUrlServiceObser
             mNativeSearchEngineServiceAndroid = null;
         }
         mTemplateUrlService.removeObserver(this);
-        mFaviconHelper.destroy();
+        mSearchEngineAssets.destroy();
         mImageFetcher.destroy();
-        mBuiltInIconCache.clear();
         mSearchEngineIconObservers.clear();
         mSearchEngineNameObservers.clear();
     }
@@ -443,126 +434,30 @@ public class SearchEngineService implements Destroyable, TemplateUrlServiceObser
      */
     public void retrieveFavicon(
             TemplateUrl templateUrl, Callback<@Nullable StatusIconResource> callback) {
-        retrieveFaviconFromBrandedResources(templateUrl, callback);
+        mSearchEngineAssets.retrieveFavicon(
+                mTemplateUrlService,
+                templateUrl,
+                mSearchEngineLogoTargetSizePixels,
+                icon -> callback.onResult(toStatusIconResource(icon)));
     }
 
-    private void retrieveFaviconFromBrandedResources(
-            TemplateUrl templateUrl, Callback<@Nullable StatusIconResource> callback) {
-        // Branded resources are only available on Chrome branded builds.
-        if (isChromeBranded()) {
-            String faviconUrlSpec = templateUrl.getFaviconURL().getSpec();
-            if (!TextUtils.isEmpty(faviconUrlSpec)) {
-                StatusIconResource cachedIcon = mBuiltInIconCache.get(faviconUrlSpec);
-                if (cachedIcon != null) {
-                    callback.onResult(cachedIcon);
-                    return;
-                }
-            }
-
-            byte @Nullable [] pngData = templateUrl.getBuiltInSearchEngineIconPngBytes();
-            if (pngData != null) {
-                decodeBrandedIconAsync(pngData, faviconUrlSpec, callback);
-                return;
-            }
+    private static @Nullable StatusIconResource toStatusIconResource(
+            @Nullable SearchEngineIcon icon) {
+        if (icon == null) return null;
+        // Preserve the resource ID on StatusIconResource so callers like SearchBoxMediator that
+        // inspect getIconRes() for R.drawable.ic_logo_googleg_20dp keep working.
+        if (SearchEngineIcon.fromDrawableRes(
+                        R.drawable.ic_logo_googleg_20dp, /* isMonochrome= */ false)
+                .equals(icon)) {
+            return new StatusIconResource(R.drawable.ic_logo_googleg_20dp, Resources.ID_NULL);
         }
 
-        retrieveFaviconForStarterPack(templateUrl, callback);
-    }
-
-    private void decodeBrandedIconAsync(
-            byte[] pngData,
-            String faviconUrlSpec,
-            Callback<@Nullable StatusIconResource> callback) {
-        PostTask.postTask(
-                TaskTraits.USER_VISIBLE,
-                () -> {
-                    Bitmap bm = BitmapFactory.decodeByteArray(pngData, 0, pngData.length);
-                    PostTask.postTask(
-                            TaskTraits.UI_DEFAULT,
-                            () -> onBrandedIconDecoded(bm, faviconUrlSpec, callback));
-                });
-    }
-
-    private void onBrandedIconDecoded(
-            @Nullable Bitmap bm,
-            String faviconUrlSpec,
-            Callback<@Nullable StatusIconResource> callback) {
-        if (mIsDestroyed) return;
-        if (bm == null) {
-            callback.onResult(null);
-            return;
-        }
-        StatusIconResource resource = new StatusIconResource(faviconUrlSpec, bm, Resources.ID_NULL);
-        if (!TextUtils.isEmpty(faviconUrlSpec)) {
-            mBuiltInIconCache.put(faviconUrlSpec, resource);
-        }
-        callback.onResult(resource);
-    }
-
-    private static boolean isChromeBranded() {
-        return sIsChromeBrandedForTesting != null
-                ? sIsChromeBrandedForTesting
-                : BuildConfig.IS_CHROME_BRANDED;
-    }
-
-    private void retrieveFaviconForStarterPack(
-            TemplateUrl templateUrl, Callback<@Nullable StatusIconResource> callback) {
-        @ColorRes int tint = R.color.default_icon_color_accent1_tint_list;
-        @Nullable StatusIconResource icon =
-                switch (templateUrl.getStarterPackId()) {
-                    case StarterPackId.BOOKMARKS ->
-                            new StatusIconResource(R.drawable.ic_star_24dp, tint);
-                    case StarterPackId.HISTORY ->
-                            new StatusIconResource(R.drawable.ic_history_24dp, tint);
-                    case StarterPackId.TABS ->
-                            new StatusIconResource(R.drawable.switch_to_tab, tint);
-                    case StarterPackId.GEMINI ->
-                            new StatusIconResource(R.drawable.ic_spark_24dp, tint);
-                    default -> null;
-                };
-        if (icon != null) {
-            callback.onResult(icon);
-            return;
-        }
-        retrieveFaviconFromDefaultResources(templateUrl, callback);
-    }
-
-    @VisibleForTesting
-    void retrieveFaviconFromDefaultResources(
-            TemplateUrl templateUrl, Callback<@Nullable StatusIconResource> callback) {
-        if (mTemplateUrlService.getSearchEngineTypeFromTemplateUrl(templateUrl.getKeyword())
-                != SearchEngineType.SEARCH_ENGINE_GOOGLE) {
-            // Fall back to next source.
-            retrieveFaviconFromOriginUrl(templateUrl, callback);
-            return;
-        }
-
-        callback.onResult(
-                new StatusIconResource(R.drawable.ic_logo_googleg_20dp, Resources.ID_NULL));
-    }
-
-    private void retrieveFaviconFromOriginUrl(
-            TemplateUrl templateUrl, Callback<@Nullable StatusIconResource> callback) {
-        var originUrl = new GURL(templateUrl.getURL()).getOrigin();
-        boolean willCall =
-                mFaviconHelper.getLocalFaviconImageForURL(
-                        mProfile,
-                        originUrl,
-                        mSearchEngineLogoTargetSizePixels,
-                        /* fallbackToHost= */ true,
-                        (image, iconUrl) -> {
-                            if (image == null) {
-                                callback.onResult(null);
-                            } else {
-                                callback.onResult(
-                                        new StatusIconResource(
-                                                originUrl.getSpec(), image, Resources.ID_NULL));
-                            }
-                        });
-
-        if (!willCall) {
-            callback.onResult(null);
-        }
+        @ColorRes
+        int tint =
+                icon.isMonochrome()
+                        ? R.color.default_icon_color_accent1_tint_list
+                        : Resources.ID_NULL;
+        return new StatusIconResource(icon, tint);
     }
 
     private void resetFavicon() {
@@ -675,12 +570,6 @@ public class SearchEngineService implements Destroyable, TemplateUrlServiceObser
                     mIsAiModeButtonUiConfigOverriddenForTesting = false;
                     mAiModeButtonUiConfigSupplier.set(oldConfig);
                 });
-    }
-
-    /** Overrides {@link BuildConfig#IS_CHROME_BRANDED} for testing. */
-    public static void setIsChromeBrandedForTesting(boolean isChromeBranded) {
-        sIsChromeBrandedForTesting = isChromeBranded;
-        ResettersForTesting.register(() -> sIsChromeBrandedForTesting = null);
     }
 
     /** Set the instance for testing. */

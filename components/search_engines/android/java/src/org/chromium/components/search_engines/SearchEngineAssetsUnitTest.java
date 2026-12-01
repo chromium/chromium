@@ -46,6 +46,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.search_engines.SearchEngineType;
 import org.chromium.components.favicon.LargeIconBridge;
 import org.chromium.components.favicon.LargeIconBridge.LargeIconCallback;
+import org.chromium.components.search_engines.SearchEngineAssets.FaviconFetcher;
 import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
 import org.chromium.url.GURL;
 
@@ -60,6 +61,7 @@ public class SearchEngineAssetsUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private LargeIconBridge mLargeIconBridge;
+    @Mock private FaviconFetcher mFaviconFetcher;
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private Callback<@Nullable SearchEngineIcon> mCallback;
     @Mock private TemplateUrl mTemplateUrl;
@@ -68,6 +70,7 @@ public class SearchEngineAssetsUnitTest {
     @Mock private IntFunction<Drawable> mDrawableLoader;
 
     @Captor private ArgumentCaptor<LargeIconCallback> mLargeIconCallbackCaptor;
+    @Captor private ArgumentCaptor<Callback<@Nullable Bitmap>> mBitmapCallbackCaptor;
     @Captor private ArgumentCaptor<@Nullable SearchEngineIcon> mIconCaptor;
 
     private Context mContext;
@@ -291,6 +294,80 @@ public class SearchEngineAssetsUnitTest {
     public void testDestroy() {
         mSearchEngineAssets.destroy();
         verify(mLargeIconBridge).destroy();
+    }
+
+    @Test
+    public void testRetrieveFavicon_CustomFaviconFetcherSuccess() {
+        var assets = new SearchEngineAssets(mFaviconFetcher);
+        doReturn(SearchEngineType.SEARCH_ENGINE_OTHER)
+                .when(mTemplateUrlService)
+                .getSearchEngineTypeFromTemplateUrl("example.com");
+        doReturn(true)
+                .when(mFaviconFetcher)
+                .fetch(
+                        eq(new GURL("http://example.com/")),
+                        eq(DESIRED_SIZE_PX),
+                        mBitmapCallbackCaptor.capture());
+
+        assets.retrieveFavicon(mTemplateUrlService, mTemplateUrl, DESIRED_SIZE_PX, mCallback);
+
+        mBitmapCallbackCaptor.getValue().onResult(mBitmap);
+        verify(mCallback).onResult(SearchEngineIcon.fromBitmap(mBitmap));
+    }
+
+    @Test
+    public void testRetrieveFavicon_CustomFaviconFetcherReturnsNull() {
+        var assets = new SearchEngineAssets(mFaviconFetcher);
+        doReturn(SearchEngineType.SEARCH_ENGINE_OTHER)
+                .when(mTemplateUrlService)
+                .getSearchEngineTypeFromTemplateUrl("example.com");
+        doReturn(true)
+                .when(mFaviconFetcher)
+                .fetch(
+                        eq(new GURL("http://example.com/")),
+                        eq(DESIRED_SIZE_PX),
+                        mBitmapCallbackCaptor.capture());
+
+        assets.retrieveFavicon(mTemplateUrlService, mTemplateUrl, DESIRED_SIZE_PX, mCallback);
+
+        mBitmapCallbackCaptor.getValue().onResult(null);
+        verify(mCallback).onResult(null);
+    }
+
+    @Test
+    public void testRetrieveFavicon_CustomFaviconFetcherWillNotCall() {
+        var assets = new SearchEngineAssets(mFaviconFetcher);
+        doReturn(SearchEngineType.SEARCH_ENGINE_OTHER)
+                .when(mTemplateUrlService)
+                .getSearchEngineTypeFromTemplateUrl("example.com");
+        doReturn(false)
+                .when(mFaviconFetcher)
+                .fetch(eq(new GURL("http://example.com/")), eq(DESIRED_SIZE_PX), any());
+
+        assets.retrieveFavicon(mTemplateUrlService, mTemplateUrl, DESIRED_SIZE_PX, mCallback);
+
+        verify(mCallback).onResult(null);
+    }
+
+    @Test
+    public void testRetrieveFavicon_CustomFaviconFetcherIgnoredAfterDestroy() {
+        var assets = new SearchEngineAssets(mFaviconFetcher);
+        doReturn(SearchEngineType.SEARCH_ENGINE_OTHER)
+                .when(mTemplateUrlService)
+                .getSearchEngineTypeFromTemplateUrl("example.com");
+        doReturn(true)
+                .when(mFaviconFetcher)
+                .fetch(
+                        eq(new GURL("http://example.com/")),
+                        eq(DESIRED_SIZE_PX),
+                        mBitmapCallbackCaptor.capture());
+
+        assets.retrieveFavicon(mTemplateUrlService, mTemplateUrl, DESIRED_SIZE_PX, mCallback);
+        assets.destroy();
+        mBitmapCallbackCaptor.getValue().onResult(mBitmap);
+
+        verify(mFaviconFetcher).destroy();
+        verify(mCallback, never()).onResult(any());
     }
 
     private void verifyStarterPackFavicon(
