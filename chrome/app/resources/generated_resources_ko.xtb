@@ -14,6 +14,7 @@
 <translation id="1006873397406093306">이 확장 프로그램은 사이트에서 내 데이터를 읽고 변경할 수 있습니다. 사용자는 확장 프로그램에서 액세스할 수 있는 사이트를 제어할 수 있습니다.</translation>
 <translation id="1008186147501209563">북마크 내보내기</translation>
 <translation id="1008261151167010035"><ph name="BRAND" />에서는 내가 로그인한 방식을 기억하고 가능한 경우 자동으로 로그인합니다. 이 기능이 사용 중지되어 있는 경우 매번 확인 요청 메시지가 표시됩니다.</translation>
+<translation id="1008557486741366299">나중에 하기</translation>
 <translation id="100881991356161927">사이트 이름</translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{응답 없는 페이지}other{응답 없는 페이지}}</translation>
 <translation id="1011431628606634753">Google 비밀번호 관리자의 복구 PIN을 변경하세요</translation>
@@ -541,6 +542,7 @@
 <translation id="1594703455918849716">진단 페이지로 이동합니다.</translation>
 <translation id="1596286373007273895">사용 가능</translation>
 <translation id="1596780725094407793">- 하위 도메인 포함</translation>
+<translation id="1597359766734075461">휴대전화에서 북마크 가져오기</translation>
 <translation id="1598163867407640634"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />의 계정으로 <ph name="SITE_ETLD_PLUS_ONE" /> 사이트를 사용하세요</translation>
 <translation id="1598233202702788831">관리자가 업데이트를 사용 중지했습니다.</translation>
 <translation id="1598293830962835699">필요할 때 빠르게 분할 뷰를 만들 수 있습니다.</translation>
@@ -3237,6 +3239,7 @@
 <translation id="4490798467014431984">이 사이트에서 확장 프로그램이 허용되지 않습니다.</translation>
 <translation id="4492265221907525667">이 새로운 실험용 기능을 사용하려면 로그인하세요.</translation>
 <translation id="449232563137139956">사이트에서는 일반적으로 이미지를 표시하여 온라인 상점 또는 뉴스 기사의 사진과 같은 삽화를 제공합니다.</translation>
+<translation id="4492544090316143330">휴대전화에서 비밀번호 가져오기</translation>
 <translation id="4493167769966437077">번역을 제공하지 않을 언어에서 <ph name="LANGUAGE_NAME" /> 삭제</translation>
 <translation id="4495002167047709180"><ph name="SITE" />에서 이 확장 프로그램을 허용하시겠습니까?</translation>
 <translation id="4500055235123625757">Gemini가 <ph name="LINK_BEGIN" />일부 웹사이트<ph name="LINK_END" />에서 사용자가 재생한 동영상 또는 오디오에 관한 질문에 답변할 수 있습니다.</translation>

@@ -14,6 +14,7 @@
 <translation id="1006873397406093306">یہ ایکسٹینشن سائٹس پر آپ کا ڈیٹا پڑھ اور اسے تبدیل کر سکتی ہے۔ آپ کنٹرول کر سکتے ہیں کہ ایکسٹینشن کن سائٹس تک رسائی حاصل کر سکتی ہے۔</translation>
 <translation id="1008186147501209563">بُک مارکس برآمد کریں</translation>
 <translation id="1008261151167010035"><ph name="BRAND" /> آپ کے سائن ان کرنے کے طریقے کو یاد رکھتا ہے اور ممکن ہونے پر آپ کو خودکار طور پر سائن ان کرتا ہے۔ آف ہونے پر، آپ سے ہر بار توثیق کرنے کیلئے کہا جائے گا۔</translation>
+<translation id="1008557486741366299">ابھی نہیں</translation>
 <translation id="100881991356161927">سائٹ کا نام</translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{صفحہ غیر اثرپذیر ہے}other{صفحات غیر اثرپذیر ہیں}}</translation>
 <translation id="1011431628606634753">‏‫Google پاس ورڈ مینیجر کے لیے اپنا بازیابی PIN تبدیل کریں</translation>
@@ -540,6 +541,7 @@
 <translation id="1594703455918849716">چیک اپ کے صفحے پر جائیں</translation>
 <translation id="1596286373007273895">دستیاب</translation>
 <translation id="1596780725094407793">- ذیلی ڈومینز شامل ہیں</translation>
+<translation id="1597359766734075461">اپنے فون پر بُک مارکس حاصل کریں</translation>
 <translation id="1598163867407640634"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> کے ساتھ <ph name="SITE_ETLD_PLUS_ONE" /> کا استعمال کریں</translation>
 <translation id="1598233202702788831">آپ کے منتظم نے اپ ڈیٹس کو غیر فعال کر دیا ہے۔</translation>
 <translation id="1598293830962835699">ضرورت پڑنے پر فوری طور پر اسپلٹ ویو بنائیں</translation>
@@ -2582,6 +2584,7 @@
 <translation id="3771721161825963003">ٹیبز کو عمودی طور پر دکھائیں</translation>
 <translation id="3771851622616482156">اوپن ٹیبز سمیت، آپ اس سائٹ سے سائن آؤٹ ہو جائیں گے</translation>
 <translation id="3772951945682043324">حال ہی میں بند کردہ کوئی ٹیب نہیں ہے</translation>
+<translation id="3775389358290351377">فراہم کنندہ کو سوئچ کریں (ٹیب)</translation>
 <translation id="3775432569830822555">‏SSL سرور سرٹیفکیٹ</translation>
 <translation id="3776508619697147021">سائٹس خودکار طور پر متعدد فائلز ڈاؤن لوڈ کرنے کیلئے پوچھ سکتی ہیں</translation>
 <translation id="3776796446459804932">‏اس ایکسٹینشن سے Chrome ویب اسٹور کی پالیسی کی خلاف ورزی ہوتی ہے۔</translation>
@@ -3047,6 +3050,7 @@
 <translation id="429530814437327574">اسٹیک کردہ دکھائیں</translation>
 <translation id="4296632172536745000">اس سائٹ کے لیے آپ کا اصلی پاس ورڈ عوامی ڈیٹا کی خلاف ورزی میں ملا۔ <ph name="DATE" /> کو آپ نے <ph name="BRAND" /> سے کہا کہ وہ خودکار طور پر آپ کے لیے آپ کا پاس ورڈ تبدیل کرے۔</translation>
 <translation id="42981349822642051">پھیلائیں</translation>
+<translation id="4298381759837744019">ترتیبات میں "<ph name="QUERY" />" تلاش کریں</translation>
 <translation id="4298660926525614540">ہٹانے کے قابل اسٹوریج کے نام</translation>
 <translation id="4299022904780065004">نئی &amp;پوشیدگی ونڈو</translation>
 <translation id="4301231341924904092">میرے لیے اسے تبدیل کریں</translation>
@@ -3222,6 +3226,7 @@
 <translation id="4490798467014431984">اس سائٹ پر ایکسٹینشنز کی اجات نہیں ہے</translation>
 <translation id="4492265221907525667">اس نئی تجرباتی خصوصیت کو استعمال کرنے کے لیے، براہ کرم سائن ان کریں۔</translation>
 <translation id="449232563137139956">سائٹس عام طور پر آن لائن اسٹورز یا نیوز کے مضامین کے لیے تصاویر جیسے خاکے فراہم کرنے کے لیے تصاویر دکھاتی ہیں</translation>
+<translation id="4492544090316143330">اپنے فون پر پاس ورڈز حاصل کریں</translation>
 <translation id="4493167769966437077"><ph name="LANGUAGE_NAME" /> کو ان زبانوں سے ہٹا دیں جو کبھی بھی ترجمے کی پیشکش نہیں کرتی ہیں</translation>
 <translation id="4495002167047709180">اس ایکسٹینشن کو <ph name="SITE" /> پر اجازت دیں؟</translation>
 <translation id="4500055235123625757">‏‫Gemini اس ویڈیو یا آڈیو کے بارے میں سوالات کے جوابات دے سکتا ہے جسے آپ نے <ph name="LINK_BEGIN" />کچھ ویب سائٹس<ph name="LINK_END" /> پر چلایا ہے۔</translation>
@@ -4283,6 +4288,7 @@
 <translation id="5689516760719285838">مقام</translation>
 <translation id="568984110402742489">تاثرات نہیں بھیجے جا سکتے ہیں</translation>
 <translation id="5691772641933328258">فنگر پرنٹ کی شناخت نہیں ہو سکی</translation>
+<translation id="5693100627879528952">سرچ انجن اور سائٹ کی تلاش کی ترتیبات کے بارے میں مزید جانیں</translation>
 <translation id="5693255400847650006">مائیکروفون استعمال میں ہے</translation>
 <translation id="5693806089748511108">آپ کی مہارتیں</translation>
 <translation id="5694689722959820210">ٹیب گروپ تخلیق کریں</translation>

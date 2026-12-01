@@ -14,6 +14,7 @@
 <translation id="1006873397406093306">這項擴充功能可讀取及變更已造訪網站的相關資料。你可以設定擴充功能可存取的網站。</translation>
 <translation id="1008186147501209563">匯出書籤</translation>
 <translation id="1008261151167010035"><ph name="BRAND" />會記住你的登入資訊，並在情況允許時讓你自動登入。如關閉這項功能，系統每次都會詢問你是否要登入</translation>
+<translation id="1008557486741366299">現在不要</translation>
 <translation id="100881991356161927">網站名稱</translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{一個網頁無回應}other{多個網頁無回應}}</translation>
 <translation id="1011431628606634753">變更 Google 密碼管理工具的備援 PIN 碼</translation>

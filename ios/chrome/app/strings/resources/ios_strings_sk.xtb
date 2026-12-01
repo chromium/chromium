@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Klepnite na položku Ochrana súkromia a zabezpečenie.</translation>
 <translation id="1411386976162024013">Vizuálne vyhľadávanie pomocou funkcie Lens</translation>
 <translation id="1414315029670184034">Nepovoliť webom používať fotoaparát</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> chce stiahnuť súbor a otvoriť ho vo vašej Peňaženke.</translation>
 <translation id="1426410128494586442">Áno</translation>
 <translation id="1430915738399379752">Tlačiť</translation>
 <translation id="1433478348197382180">Režim čítania</translation>
@@ -973,7 +974,6 @@
 <translation id="4004204301268239848">Heslá sa ukladajú do účtu Google, takže ich môžete používať v ľubovoľnom zariadení.</translation>
 <translation id="4007463141047732631">Upraviť skupinu</translation>
 <translation id="4011489366247192265">Z jazyka</translation>
-<translation id="4014099645251211155">Spýtajte sa Gemini v Chrome na čokoľvek na stránke</translation>
 <translation id="4017599800655151880">Miniatúra</translation>
 <translation id="4018440314314549819">Automatické dopĺňajte uložené heslá</translation>
 <translation id="4021447724486050609">Aktualizujte si prehliadač</translation>
@@ -1123,7 +1123,6 @@
 <translation id="4509345063551561634">Umiestnenie:</translation>
 <translation id="4517684186578051919">Informácie zo zariadení</translation>
 <translation id="4520798012560649652">Ďalšie informácie o režime inkognito</translation>
-<translation id="4524737913322680818">Nakupujte, plánujte a zvládnite viac s Gemini v Chrome</translation>
 <translation id="452503091941773389">{count,plural, =1{{count} záložka}few{{count} záložky}many{{count} bookmarks}other{{count} záložiek}}</translation>
 <translation id="4525629404718770519">Zobraziť ukážky odkazov</translation>
 <translation id="452750746583162491">Skontrolovať synchronizované údaje</translation>
@@ -2596,6 +2595,7 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="8909459547399237818">Vyberte Správcu hesiel a potom klepnite na Pridať miniaplikáciu</translation>
 <translation id="891282356902782456">Toto heslo je uložené iba v tomto zariadení. Ak ho chcete používať v ďalších zariadeniach, uložte si ho do účtu Google <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Zavrieť všetko</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> chce stiahnuť súbor a pridať ho do vášho kalendára.</translation>
 <translation id="892185197271200809">Všetci okamžite stratia prístup ku skupine kariet <ph name="GROUP_NAME" />, ktorá bude odstránená zo všetkých zariadení</translation>
 <translation id="8923178205567790913">Heslá</translation>
 <translation id="8926498511977337209">Prehliadanie v režime inkognito</translation>

@@ -526,6 +526,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="6600016381025017075">Nach beliebigen Inhalten auf dieser Seite suchen</translation>
 <translation id="6613594504749178791">Deine Änderungen werden beim nächsten Neustart von Chromium wirksam.</translation>
 <translation id="6614182654067789793">{NUM_TABS,plural, =1{Tab mit der Google Suche teilen}other{# Tabs mit der Google Suche teilen}}</translation>
+<translation id="6637855549677695722">Wenn du Chromium das nächste Mal auf deinem <ph name="DEVICE_TYPE" /> öffnest, erscheint ein Hinweis, wie du die besten Sicherheitsfunktionen von Chromium nutzen kannst.</translation>
 <translation id="6637908313088374648">Chromium wird jetzt beim Starten von Windows geöffnet, damit du sofort mit dem Surfen beginnen kannst. Dies lässt sich in den Einstellungen deaktivieren.</translation>
 <translation id="6644846457769259194">Gerät wird aktualisiert (<ph name="PROGRESS_PERCENT" />)</translation>
 <translation id="665732753414869868">Chromium benötigt die Kameraberechtigung, um eine 3D-Karte deiner Umgebung zu erstellen</translation>

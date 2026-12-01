@@ -14,6 +14,7 @@
 <translation id="1006873397406093306">This extension can read and change your data on sites. You can control which sites the extension can access.</translation>
 <translation id="1008186147501209563">Export bookmarks</translation>
 <translation id="1008261151167010035"><ph name="BRAND" /> remembers how you signed in and automatically signs you in when possible. When off, you'll be asked for confirmation every time.</translation>
+<translation id="1008557486741366299">Not Now</translation>
 <translation id="100881991356161927">Site name</translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{Page Unresponsive}other{Pages Unresponsive}}</translation>
 <translation id="1011431628606634753">Change your recovery PIN for Google Password Manager</translation>
@@ -541,6 +542,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1594703455918849716">Go to Checkup page</translation>
 <translation id="1596286373007273895">Available</translation>
 <translation id="1596780725094407793">- includes subdomains</translation>
+<translation id="1597359766734075461">Get bookmarks on your phone</translation>
 <translation id="1598163867407640634">Use <ph name="SITE_ETLD_PLUS_ONE" /> with <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1598233202702788831">Updates are disabled by your administrator.</translation>
 <translation id="1598293830962835699">Quickly create a split view when you need it</translation>
@@ -3239,6 +3241,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4490798467014431984">Extensions are not allowed on this site</translation>
 <translation id="4492265221907525667">To use this new experimental feature, please sign in.</translation>
 <translation id="449232563137139956">Sites usually show images to provide illustration, like photos for online stores or news articles</translation>
+<translation id="4492544090316143330">Get passwords on your phone</translation>
 <translation id="4493167769966437077">Remove <ph name="LANGUAGE_NAME" /> from never offer translation languages</translation>
 <translation id="4495002167047709180">Allow this extension on <ph name="SITE" />?</translation>
 <translation id="4500055235123625757">Gemini can answer questions about the video or audio that you've played on <ph name="LINK_BEGIN" />some websites<ph name="LINK_END" />.</translation>
@@ -6682,7 +6685,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8323317289166663449">Read and change all your data on your computer and all websites</translation>
 <translation id="8323518750352551353">Separate browsing?</translation>
 <translation id="8323744572398547859">To get your tabs from your other devices, sign in and sync history. You'll also get your passwords and more on all your devices. You can stop syncing at any time in settings. Google may personalise Search and other services based on your history.</translation>
-<translation id="8324035203198677529">Your organisation turned off Gemini Enterprise in Chrome. You can continue using Gemini in Chrome, but it will no longer find or reference information managed by your organisation. Your chat history may not carry over.</translation>
 <translation id="8325413836429495820">Not allowed to see your clipboard</translation>
 <translation id="8326478304147373412">PKCS #7, certificate chain</translation>
 <translation id="8327386430364625757">Mathematical font</translation>
@@ -6982,7 +6984,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8651806635673244884">You can move your tabs back to the top by right-clicking any tab and selecting 'Show tabs horizontally'</translation>
 <translation id="8652400352452647993">Pack extension error</translation>
 <translation id="8654151524613148204">The file is too large for your computer to handle. Sorry.</translation>
-<translation id="8654872240409864765">Your organisation set up Gemini Enterprise in Chrome. Ask Gemini about anything as you browse, and get answers grounded in files and services across your organisation.</translation>
 <translation id="8657393004602556571">Do you want to discard the feedback?</translation>
 <translation id="865857184419171576">Translate captions to</translation>
 <translation id="865936634714975126">Add a query param in the URL to select types on page load. Example: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7186,7 +7187,6 @@ This can include information about installed software, files, your browser, the 
 <translation id="8863753581171631212">Open link in new <ph name="APP" /></translation>
 <translation id="8864055848767439877">Sharing <ph name="TAB_NAME" /> to <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Your password is saved</translation>
-<translation id="8865924457197342642">Gemini Enterprise is no longer available</translation>
 <translation id="8866424952450451412">Manage your custom workflows powered by</translation>
 <translation id="8867102760244540173">Search tabs…</translation>
 <translation id="8867568208303837180">Sending...</translation>

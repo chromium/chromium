@@ -76,6 +76,7 @@
 <translation id="1820835682567584003">Chromium <ph name="AUTHENTICATION_PURPOSE" /> କରିବାକୁ ଚେଷ୍ଟା କରୁଛି</translation>
 <translation id="1828328511398219809"><ph name="EXISTING_USER" /> ପୂର୍ବରୁ ସାଇନ ଇନ କରିଛନ୍ତି। ଆପଣଙ୍କ ବ୍ରାଉଜିଂକୁ ଅଲଗା ରଖିବା ପାଇଁ <ph name="USER_EMAIL_ADDRESS" /> ଭାବେ ଆପଣଙ୍କ ନିଜ ପ୍ରୋଫାଇଲରେ Chromiumରେ ସାଇନ ଇନ କରନ୍ତୁ। ଆପଣ <ph name="DEVICE" />ରୁ ଆପଣଙ୍କ ଏକ୍ସଟେନସନ ଏବଂ ଆହୁରି ଅନେକ କିଛି ମଧ୍ୟ ପାଇବେ।</translation>
 <translation id="183031085822326697">ଆଗାମୀ ଥର ଆପଣଙ୍କ <ph name="DEVICE_TYPE" />ରେ ଆପଣ Chromium ଖୋଲିଲେ, Google Password Manager ବ୍ୟବହାର କରିବାକୁ ଆପଣ ଏକ ପ୍ରମ୍ପ୍ଟ ଦେଖିବେ।</translation>
+<translation id="1833464938462854539">ଆପଣ ବୁକମାର୍କ କରିଥିବା ସାଇଟଗୁଡ଼ିକୁ ସର୍ବଦା ଫେରିବା ପାଇଁ Chromiumରେ ସାଇନ ଇନ କରିବାକୁ ଆପଣଙ୍କ ଫୋନର କେମେରା ମାଧ୍ୟମରେ QR କୋଡକୁ ସ୍କାନ କରନ୍ତୁ।</translation>
 <translation id="1838374766361614909">ସର୍ଚ୍ଚ ଖାଲି କରନ୍ତୁ</translation>
 <translation id="18552579716432081">ଆପଣଙ୍କ Google ଆକାଉଣ୍ଟରେ ବ୍ରାଉଜିଂ ଡାଟା ରଖି କେବଳ ଏହି ଡିଭାଇସରୁ ସେହି ଡାଟା ଡିଲିଟ କରିବାକୁ <ph name="BEGIN_LINK" />Chromiumରୁ ସାଇନ ଆଉଟ କରନ୍ତୁ<ph name="END_LINK" />।</translation>
 <translation id="1857749206890802997">ଅନ ଦି ଗୋରେ ନୂଆ ଟାବ ଗ୍ରୁପଗୁଡ଼ିକ ଖୋଲିବା କିମ୍ବା ତିଆରି କରିବା ପାଇଁ ଆପଣଙ୍କ ଫୋନରେ Chromium ଡାଉନଲୋଡ କରନ୍ତୁ।</translation>
@@ -143,6 +144,7 @@
 <translation id="2425157128016763890">ଏକ କ୍ଵିକ ଓଭରଭ୍ୟୁ ପାଇବା ଏବଂ ଫଲୋ-ଅପ ପ୍ରଶ୍ନଗୁଡ଼ିକ ପଚାରିବା ପାଇଁ Chromiumରେ Gemini ସହ ଏହି ଡକ୍ୟୁମେଣ୍ଟ ସେୟାର କରିବାକୁ ସାରାଂଶ ବଟନରେ କ୍ଲିକ କରନ୍ତୁ</translation>
 <translation id="2440750600860946460"><ph name="BEGIN_LINK" />Chromiumରୁ ଟୁଲଗୁଡ଼ିକ<ph name="END_LINK" /> ମାଧ୍ୟମରେ ଆପଣ ସୁରକ୍ଷିତ ଭାବେ ବ୍ରାଉଜ କରିପାରିବେ ଏବଂ ନିୟନ୍ତ୍ରଣରେ ରହିପାରିବେ</translation>
 <translation id="2449487342837813167"><ph name="EXISTING_USER" /> ପୂର୍ବରୁ ସାଇନ ଇନ କରିଛନ୍ତି। ଆପଣଙ୍କ ବ୍ରାଉଜିଂକୁ ଅଲଗା ରଖିବା ପାଇଁ <ph name="USER_EMAIL_ADDRESS" /> ଭାବେ ଆପଣଙ୍କ ନିଜ ପ୍ରୋଫାଇଲରେ Chromiumରେ ସାଇନ ଇନ କରନ୍ତୁ। ଆପଣ ଆପଣଙ୍କର ସମସ୍ତ ଡିଭାଇସରେ ଆପଣଙ୍କ ପାସୱାର୍ଡ ଏବଂ ଆହୁରି ଅନେକ କିଛି ମଧ୍ୟ ପାଇବେ।</translation>
+<translation id="2450352156071813659">ସମଗ୍ର ଡିଭାଇସରେ ଆପଣଙ୍କର ସେଭ କରାଯାଇଥିବା ପାସୱାର୍ଡଗୁଡ଼ିକୁ ବ୍ୟବହାର କରିବା ପାଇଁ Chromiumରେ ସାଇନ ଇନ କରିବାକୁ ଆପଣଙ୍କ ଫୋନର କେମେରା ମାଧ୍ୟମରେ QR କୋଡକୁ ସ୍କାନ କରନ୍ତୁ।</translation>
 <translation id="2451727308784734061">Password Managerକୁ ଶୀଘ୍ର ଯିବା ପାଇଁ ଆପଣଙ୍କ ସର୍ଟକଟ ବ୍ୟବହର କରନ୍ତୁ। ଆପଣ ଆପଣଙ୍କ ସର୍ଟକଟକୁ କମ୍ପ୍ୟୁଟରର ହୋମ ସ୍କ୍ରିନ କିମ୍ବା ଆପ ଲଞ୍ଚରକୁ ମୁଭ କରିପାରିବେ।</translation>
 <translation id="2478295928299953161">Chromium ଶୀଘ୍ର ବନ୍ଦ ହେବ</translation>
 <translation id="2483889755041906834">Chromiumରେ</translation>

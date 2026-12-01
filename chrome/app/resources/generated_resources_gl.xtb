@@ -14,6 +14,7 @@
 <translation id="1006873397406093306">Esta extensión pode ler e cambiar os teus datos nos sitios. Podes controlar os sitios aos que pode acceder a extensión.</translation>
 <translation id="1008186147501209563">Exportar marcadores</translation>
 <translation id="1008261151167010035">O <ph name="BRAND" /> lembrará a forma na que accedes e iniciará a túa sesión automaticamente cando sexa posible. Se esta opción está desactivada, pediráseche sempre unha confirmación.</translation>
+<translation id="1008557486741366299">Agora non</translation>
 <translation id="100881991356161927">Nome do sitio</translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{Páxina que non responde}other{Páxinas que non responden}}</translation>
 <translation id="1011431628606634753">Cambia o PIN de recuperación do xestor de contrasinais de Google</translation>
@@ -540,6 +541,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1594703455918849716">Ir á páxina de revisión</translation>
 <translation id="1596286373007273895">Dispoñible</translation>
 <translation id="1596780725094407793">(inclúe subdominios)</translation>
+<translation id="1597359766734075461">Acceder aos marcadores no teléfono</translation>
 <translation id="1598163867407640634">Usa <ph name="SITE_ETLD_PLUS_ONE" /> con <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1598233202702788831">O teu administrador desactivou as actualizacións.</translation>
 <translation id="1598293830962835699">Crea rapidamente unha vista dividida cando a necesites</translation>
@@ -3226,6 +3228,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4490798467014431984">As extensións non están permitidas neste sitio</translation>
 <translation id="4492265221907525667">Para poder usar esta nova función experimental, debes iniciar sesión.</translation>
 <translation id="449232563137139956">Os sitios adoitan mostrar imaxes (por exemplo, fotos de tendas en liña ou de artigos de noticias)</translation>
+<translation id="4492544090316143330">Acceder aos contrasinais no teléfono</translation>
 <translation id="4493167769966437077">Quitar <ph name="LANGUAGE_NAME" /> dos idiomas para os que nunca se ofrecen traducións</translation>
 <translation id="4495002167047709180">Queres permitir que esta extensión se execute en <ph name="SITE" />?</translation>
 <translation id="4500055235123625757">Gemini pode responder preguntas sobre o vídeo ou audio que reproduciches <ph name="LINK_BEGIN" />nalgúns sitios web<ph name="LINK_END" />.</translation>

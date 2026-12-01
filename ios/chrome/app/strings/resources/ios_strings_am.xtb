@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">«ግላዊነት እና ደህንነት» ላይ መታ ያድርጉ።</translation>
 <translation id="1411386976162024013">የሌንስ ምስላዊ ፍለጋ</translation>
 <translation id="1414315029670184034">ጣቢያዎች ካሜራዎን እንዲጠቀሙ አይፍቀዱ</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> አንድን ፋይል ማውረድ እና በWalletዎ ውስጥ መክፈት ይፈልጋል።</translation>
 <translation id="1426410128494586442">አዎ</translation>
 <translation id="1430915738399379752">አትም</translation>
 <translation id="1433478348197382180">የንባብ ሁነታ</translation>
@@ -973,7 +974,6 @@
 <translation id="4004204301268239848">በማንኛውም መሣሪያ ላይ እርስዎ ሊጠቀሙባቸው እንዲችሉ የይለፍ ቃላት በGoogle መለያዎ ላይ ይቀመጣሉ።</translation>
 <translation id="4007463141047732631">ቡድኑን አርትዕ</translation>
 <translation id="4011489366247192265">ከ</translation>
-<translation id="4014099645251211155">በገጽዎ ላይ ስላለው ማንኛውም ነገር በGemini በChrome ውስጥ ይጠይቁ</translation>
 <translation id="4017599800655151880">ጥፍር አከል</translation>
 <translation id="4018440314314549819">የይለፍ ቃላትን ራስ-ይሙሉ</translation>
 <translation id="4021447724486050609">አሳሽዎን ያዘምኑ</translation>
@@ -1123,7 +1123,6 @@
 <translation id="4509345063551561634">አካባቢ፦</translation>
 <translation id="4517684186578051919">የመሣሪያ መረጃ</translation>
 <translation id="4520798012560649652">ስለማንነት የማያሳውቅ ሁነታ የበለጠ ይወቁ</translation>
-<translation id="4524737913322680818">በGemini በChrome ውስጥ ይሸምቱ፣ ያቅዱ እና ተጨማሪ ያድርጉ</translation>
 <translation id="452503091941773389">{count,plural, =1{{count} ዕልባት}one{{count} ዕልባት}other{{count} ዕልባቶች}}</translation>
 <translation id="4525629404718770519">የአገናኝ ቅድመ-ዕይታዎችን አሳይ</translation>
 <translation id="452750746583162491">የሰመረ ውሂብዎን ይገምግሙ</translation>
@@ -2596,6 +2595,7 @@ Handoff እንዲሁም በSettings ውስጥ ባለው የGeneral ክፍል ላ
 <translation id="8909459547399237818">የሚስጥር ቁልፍ አስተዳዳሪን ይምረጡ፣ ከዚያም ምግብር አክል ላይ መታ ያድርጉ</translation>
 <translation id="891282356902782456">ይህ የይለፍ ቃል የተቀመጠው በዚሀ መሣሪያ ላይ ብቻ ነው። እሱን በሌላ መሣሪያዎቸዎ ላይ ለመጠቀም በGoogle መለያዎ <ph name="EMAIL" /> ውስጥ ያስቀምጡት።</translation>
 <translation id="8915916167043355778">ሁሉንም ዝጋ</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> አንድ ፋይል አውርዶ ወደ የቀን መቁጠሪያዎ ማከል ይፈልጋል።</translation>
 <translation id="892185197271200809">ሁሉም ሰው ወዲያውኑ ለ«<ph name="GROUP_NAME" />» የትር ቡድን መዳረሻ ያጣል እና ከሁሉም መሣሪያዎች ይሰረዛል</translation>
 <translation id="8923178205567790913">የይለፍ ቃላት</translation>
 <translation id="8926498511977337209">ማንነት የማያሳውቅ ውስጥ ያስሱ</translation>

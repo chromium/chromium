@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="iw">
+<translation id="1006344083777662909">‏הכרטיסייה הזו משותפת עם חיפוש Google</translation>
 <translation id="1026101648481255140">המשך בהתקנה</translation>
 <translation id="1029669172902658969">‏הפעלה מחדש לצורך עדכון ‎&amp;ChromiumOS</translation>
 <translation id="1040916596585577953">‏לפי המלצת Chromium, כדאי לבדוק את התוסף הזה</translation>
@@ -84,6 +85,7 @@
 <translation id="1880495786739455486">‏כדי לשאול שאלות בזמן הגלישה, אפשר לפתוח מחדש את "חיפוש Google בחלונית הצד"</translation>
 <translation id="1880677175115548835">בחירת טקסט</translation>
 <translation id="188102464690227119">‏לכפתור "חיפוש Google בחלונית הצד" בסרגל הכלים יש סמל חדש. כדי לשאול שאלות בזמן הגלישה, צריך ללחוץ עליו.</translation>
+<translation id="1888946382735994145">‏‫<ph name="WINDOW_TITLE" /> – הכרטיסייה הזו משותפת עם חיפוש Google</translation>
 <translation id="1896836275755235458">‏‫Chromium חוסך בחיי הסוללה על ידי הגבלת הפעילות ברקע והאפקטים החזותיים, כמו גלילה חלקה וקצב פריימים של סרטונים. <ph name="BEGIN_LINK" />מידע נוסף על מצב חיסכון באנרגיה<ph name="END_LINK" /></translation>
 <translation id="1900969832270057921">‏שירות לעדכון של Chromium</translation>
 <translation id="1929939181775079593">‏Chromium אינו מגיב. להפעיל מחדש עכשיו?</translation>
@@ -103,6 +105,7 @@
 <translation id="2086476982681781442">‏Chromium חסם את ההורדה הזאת כי הקובץ מטעה ועשוי לבצע שינויים לא צפויים במכשיר שלך</translation>
 <translation id="208726765006323911">‏בפעם הבאה ש-Chromium ייפתח ב-iOS, תופיע הנחיה לנסות את <ph name="FEATURE_NAME" />.</translation>
 <translation id="2099452623287920103">‏הסיסמאות ונתונים אחרים מ-Chromium ששמרת בחשבון שלך ב-Google יוסרו מהמכשיר הזה. כדי להשתמש בהם שוב ב-Chromium, צריך להיכנס בחזרה לחשבון.</translation>
+<translation id="2104346008417283366">‏יש לך אפשרות לעבור ל-Gemini שמשויך במקור לחשבון שלך ב-Google, ולא מנוהל על ידי <ph name="DOMAIN" />. כדי לעבור אליו, צריך להפעיל מחדש את Chromium.</translation>
 <translation id="2120965832000301375">{COUNT,plural, =1{‏נתוני הגלישה נמחקים באופן אוטומטי על ידי הארגון כשלא נעשה שימוש ב-Chromium במשך דקה. בין הנתונים שיימחקו: היסטוריה, מילוי אוטומטי והורדות. הכרטיסיות יישארו פתוחות.}one{‏נתוני הגלישה נמחקים באופן אוטומטי על ידי הארגון כשלא נעשה שימוש ב-Chromium במשך # דקות. בין הנתונים שיימחקו: היסטוריה, מילוי אוטומטי והורדות. הכרטיסיות יישארו פתוחות.}two{‏נתוני הגלישה נמחקים באופן אוטומטי על ידי הארגון כשלא נעשה שימוש ב-Chromium במשך # דקות. בין הנתונים שיימחקו: היסטוריה, מילוי אוטומטי והורדות. הכרטיסיות יישארו פתוחות.}other{‏נתוני הגלישה נמחקים באופן אוטומטי על ידי הארגון כשלא נעשה שימוש ב-Chromium במשך # דקות. בין הנתונים שיימחקו: היסטוריה, מילוי אוטומטי והורדות. הכרטיסיות יישארו פתוחות.}}</translation>
 <translation id="2126108037660393668">נכשל האימות של הקובץ שהורד.</translation>
 <translation id="2135919691573380097">דיווח על האתר הזה</translation>
@@ -268,6 +271,7 @@
 <translation id="3941890832296813527">שגיאת התקנה: שם הקובץ של מנהל ההתקנה לא תקין או לא נתמך.</translation>
 <translation id="3945058413678539331">‏Chromium מנסה להעתיק את הסיסמאות. כדי לאפשר למערכת לעשות זאת, יש להזין את הסיסמה שלך ל-Windows.</translation>
 <translation id="3950481960271781644">‏כדי לקבל גישה למידע השמור ולנתונים נוספים בכל המכשירים, צריך להתחבר ל-Chromium</translation>
+<translation id="3956384805063254165">‏הדפדפן המנוהל הזה יכול להשתמש ב-Gemini שהוגדר לעבודה על ידי <ph name="DOMAIN" />. הוא יכול למצוא מידע ולתת תשובות שמעוגנות בקבצים ובשירותים של הארגון. כדי לעבור אליו, צריך להפעיל מחדש את Chromium.</translation>
 <translation id="395904275706073188">לא ניתן לקרוא דפים מוגנים. כדאי לנסות דף אחר.</translation>
 <translation id="3962647064319009959">‏איך מערכת Chromium שומרת על האבטחה שלך</translation>
 <translation id="3967822245660637423">ההורדה הושלמה</translation>
@@ -360,6 +364,7 @@
 <translation id="494490797786467921">‏אפשר ללחוץ כדי לסגור את תיבת הדו-שיח של הכניסה ל-Chromium</translation>
 <translation id="4950660488495335294">‏באמצעות פרופילים ב-Chromium, אפשר להפריד את כל הפריטים ב-Chromium. אפשר ליצור פרופילים שמיועדים לחברים ולבני משפחה או פרופילים נפרדים לעבודה ולבילויים בשעות הפנאי.</translation>
 <translation id="4992938037305302429">‏החשבון שלך ב-Chromium</translation>
+<translation id="5088350632679445418">‏שרשור חדש עם חיפוש Google</translation>
 <translation id="5123973130450702873">‏צריך לתת ל-Chromium הרשאה כדי לעקוב אחרי תנועות הידיים</translation>
 <translation id="5141988424377517949">‏לא נכנסת לאתר הזה בזמן האחרון. ההרשאות "<ph name="PERMISSION_1" />", "<ph name="PERMISSION_2" />" ו"<ph name="PERMISSION_3" />" הוסרו על ידי Chromium.</translation>
 <translation id="5171868502429358653">‏כניסה אל Chromium</translation>
@@ -398,6 +403,7 @@
 <translation id="5473971139929175403">‏יכול להיות ש-Chromium לא יפעל כראוי כי הוא כבר לא נתמך בגרסה הזו של Linux</translation>
 <translation id="5475924890392386523">‏‫Chromium חסם את ההורדה הזו כי הקובץ יכול לפגוע בחשבונות האישיים ובחשבונות שלך ברשתות החברתיות</translation>
 <translation id="5496810170689441661">‏Chromium מנסה לערוך את הסיסמאות. כדי לאפשר זאת, יש להזין את הסיסמה שלך ל-Windows.</translation>
+<translation id="550687958592841318">{NUM_TABS,plural, =1{‏ביטול השיתוף של הכרטיסייה עם חיפוש Google}one{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}two{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}other{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}}</translation>
 <translation id="5524890928877629608">‏הפינה השמאלית העליונה של אזור החיפוש: ‎<ph name="LEFT" />%‎ משמאל, ‎<ph name="TOP" />%‎ מלמעלה</translation>
 <translation id="5527463683072221100">‏פתיחה של קובצי PDF ב-Chromium</translation>
 <translation id="5557035028197464376">‏"חיפוש Google ב-Chrome" הוצמד לסרגל הכלים.</translation>
@@ -408,8 +414,10 @@
 <translation id="5576587363991567745">‏הדפדפן כבר מחובר לחשבון של <ph name="EXISTING_USER" />. כדי להפריד בין נתוני הגלישה של החשבונות, עליך להיכנס לפרופיל שלך ב-Chromium בתור <ph name="USER_EMAIL_ADDRESS" />. המידע השמור ופריטים נוספים יופיעו במכשיר <ph name="DEVICE" />.</translation>
 <translation id="5579324208890605088">שגיאת הפעלה: יש להפעיל את מנהל ההתקנה כמשתמש רגיל ולא כאדמין.</translation>
 <translation id="5580770360767802657">‏שימוש ב-Chromium כברירת מחדל והצמדה שלו</translation>
+<translation id="5595526984151073167">{NUM_TABS,plural, =1{‏שיתוף של הכרטיסייה עם חיפוש Google}one{‏שיתוף של # הכרטיסיות עם חיפוש Google}two{‏שיתוף של # הכרטיסיות עם חיפוש Google}other{‏שיתוף של # הכרטיסיות עם חיפוש Google}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{‏האדמין דורש להפעיל מחדש את Chromium כדי להחיל עדכון. החלון המבודד לא ייפתח מחדש.}one{‏האדמין דורש להפעיל מחדש את Chromium כדי להחיל עדכון. ‫# החלונות המבודדים לא ייפתחו מחדש.}two{‏האדמין דורש להפעיל מחדש את Chromium כדי להחיל עדכון. ‫# החלונות המבודדים לא ייפתחו מחדש.}other{‏האדמין דורש להפעיל מחדש את Chromium כדי להחיל עדכון. ‫# החלונות המבודדים לא ייפתחו מחדש.}}</translation>
 <translation id="5596627076506792578">אפשרויות נוספות</translation>
+<translation id="5608863008645990586">‏שימוש ב-Gemini Enterprise שמנוהל על ידי <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823">‏‫<ph name="IMPORTANT_UPDATE" /> מוכן. אפשר להפעיל עכשיו את Chromium מחדש, או להגדיר אותו כך שיתעדכן בפעם הבאה שהמסך יישאר דולק ולא יהיה בשימוש במשך <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{‏יש עדכון ל-Chromium}=1{‏יש עדכון ל-Chromium}one{‏עדכון של Chromium זמין כבר # ימים}two{‏עדכון של Chromium זמין כבר # ימים}other{‏עדכון של Chromium זמין כבר # ימים}}</translation>
 <translation id="5643865575100044307">‏מחיקת נתונים מאתרים מהמכשיר בכל פעם שסוגרים את Chromium</translation>
@@ -503,6 +511,7 @@
 <translation id="6455857529632101747">‏ברוך בואך לפרופילים של Chromium</translation>
 <translation id="6460614424172581323">‏בפתיחה הבאה של Chromium במכשיר <ph name="DEVICE_TYPE" />, תופיע הנחיה להשתמש בקבוצות של כרטיסיות.</translation>
 <translation id="6466344609055215035">‏הסרת החשבון מ-Chromium</translation>
+<translation id="6475125381371849386">‏שרשור חדש עם חיפוש Google</translation>
 <translation id="6475912303565314141">‏הגדרה זו גם קובעת איזה דף מוצג כשמפעילים את Chromium.</translation>
 <translation id="6510925080656968729">‏הסרה של התקנת Chromium</translation>
 <translation id="651535675648445253">‏קיצורי הדרך נפתחים ב-Chromium</translation>
@@ -517,6 +526,7 @@
 <translation id="6598877126913850652">‏מעבר אל הגדרות ההודעות של Chromium</translation>
 <translation id="6600016381025017075">אפשר לחפש משהו בדף הזה</translation>
 <translation id="6613594504749178791">‏השינויים שביצעת ייכנסו לתוקף בפעם הבאה שתפעיל מחדש את Chromium‏.</translation>
+<translation id="6614182654067789793">{NUM_TABS,plural, =1{‏שיתוף של הכרטיסייה עם חיפוש Google}one{‏שיתוף של # הכרטיסיות עם חיפוש Google}two{‏שיתוף של # הכרטיסיות עם חיפוש Google}other{‏שיתוף של # הכרטיסיות עם חיפוש Google}}</translation>
 <translation id="6637855549677695722">‏בפעם הבאה ש-Chromium ייפתח ב<ph name="DEVICE_TYPE" /> שלך, תופיע הנחיה להפעיל את תכונות הבטיחות הכי טובות של Chromium.</translation>
 <translation id="6637908313088374648">‏‫Chromium מופעל עכשיו יחד עם Windows, כך שאפשר להתחיל לגלוש מיד. ניתן להשבית זאת בהגדרות.</translation>
 <translation id="6644846457769259194">עדכון המכשיר שלך מתבצע (<ph name="PROGRESS_PERCENT" />)</translation>
@@ -531,6 +541,7 @@
 ייתכן שחלק מהתכונות לא יהיו זמינות. יש לציין ספריית פרופיל אחרת או להשתמש בגרסה חדשה יותר של Chromium.</translation>
 <translation id="6729124504294600478">‏כדי להשתמש בהתאמה אישית ובתכונות אחרות, צריך לכלול את Chromium ב'פעילות באינטרנט ובאפליקציות' ובשירותי Google המקושרים</translation>
 <translation id="6734291798041940871">‏Chromium כבר מותקן במחשב ונגיש לכל המשתמשים.</translation>
+<translation id="6737759643107005803">‏חזרה ל-Gemini שלא מנוהל על ידי <ph name="DOMAIN" /></translation>
 <translation id="6742093177587589736">‏כדי לקבל גישה לסימניות ולנתונים נוספים בכל המכשירים, צריך להיכנס ל-Chromium. לאחר הכניסה, הסימנייה הזו תישמר בחשבון Google.</translation>
 <translation id="674891594898436429">סגירת החיפוש הפעיל בכרטיסייה הזו</translation>
 <translation id="6751374565094704799">‏אפשר להאיץ ביצועים של אתרים באמצעות מנוע V8 של Chromium, אבל Chromium יהיה קצת פחות עמיד בפני מתקפות. ההגדרה הזו פועלת.</translation>
@@ -726,6 +737,7 @@ Chromium לא יכול לשחזר את ההגדרות שלך.</translation>
 <translation id="8556055872671007529">‏חלק מהתכונות והתוספים של Chromium מגיעים עם מקשי קיצור. אפשר להפעיל אותם מחדש.</translation>
 <translation id="8556420416730706394">אפשר להצמיד את התכונה 'חיפוש תמונות' כדי לאפשר גישה נוחה: פשוט לוחצים על הכפתור 'הצמדה' בחלק העליון של החלונית הצדדית</translation>
 <translation id="856656450041460113">רשימת שפות לחיפוש</translation>
+<translation id="8570178520132427425">{NUM_TABS,plural, =1{‏ביטול השיתוף של הכרטיסייה עם חיפוש Google}one{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}two{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}other{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}}</translation>
 <translation id="8576826849825683917">‏מספר ארגונים מנהלים את Chromium</translation>
 <translation id="8586442755830160949">‏Copyright <ph name="YEAR" /> The Chromium Authors. כל הזכויות שמורות.</translation>
 <translation id="8619360774459241877">‏הפעלת Chromium מתבצעת...</translation>

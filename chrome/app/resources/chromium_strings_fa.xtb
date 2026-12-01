@@ -75,6 +75,7 @@
 <translation id="1820835682567584003">‏Chromium در تلاش است <ph name="AUTHENTICATION_PURPOSE" /></translation>
 <translation id="1828328511398219809">‏‫<ph name="EXISTING_USER" /> از قبل به سیستم وارد شده است. برای جدا نگه داشتن مرورتان، در نمایه خود با حساب <ph name="USER_EMAIL_ADDRESS" /> به سیستم Chromium وارد شوید. همچنین افزونه‌ها و سایر موارد را از <ph name="DEVICE" /> دریافت خواهید کرد.</translation>
 <translation id="183031085822326697">‏دفعه بعد که Chromium را در <ph name="DEVICE_TYPE" /> باز می‌کنید، پیام‌واره‌ای برای استفاده از «مدیر گذرواژه Google» خواهید دید.</translation>
+<translation id="1833464938462854539">‏برای اینکه همیشه بتوانید به سایت‌هایی که نشانک‌گذاری کرده‌اید برگردید، رمزینه پاسخ‌سریع را با دوربین تلفنتان اسکن کنید تا به سیستم Chromium وارد شوید.</translation>
 <translation id="1838374766361614909">پاک کردن جستجو</translation>
 <translation id="18552579716432081">‏برای حذف کردن داده‌های مرور فقط از این دستگاه و نگهداری آن در «حساب Google»، <ph name="BEGIN_LINK" />از سیستم Chromium خارج شوید<ph name="END_LINK" />.</translation>
 <translation id="1857749206890802997">‏با بارگیری Chromium در تلفنتان، درحال حرکت گروه‌های زبانه جدید باز کنید یا بسازید.</translation>
@@ -142,6 +143,7 @@
 <translation id="2425157128016763890">‏برای هم‌رسانی این سند با Gemini در Chromium و دریافت مرور کوتاه و پرسیدن سؤالات تعقیبی، روی دکمه «خلاصه کردن» کلیک کنید</translation>
 <translation id="2440750600860946460">‏با <ph name="BEGIN_LINK" />ابزارهای Chromium<ph name="END_LINK" />، می‌توانید به‌طور ایمن مرور کنید و کنترل را دردست بگیرید</translation>
 <translation id="2449487342837813167">‏‫<ph name="EXISTING_USER" /> از قبل به سیستم وارد شده است. برای جدا نگه داشتن مرورتان، در نمایه خود با حساب <ph name="USER_EMAIL_ADDRESS" /> به سیستم Chromium وارد شوید. همچنین گذرواژه‌هایتان و اطلاعات دیگر را در همه دستگاه‌هایتان دریافت خواهید کرد.</translation>
+<translation id="2450352156071813659">‏برای استفاده از گذرواژه‌های ذخیره‌شده در همه دستگاه‌ها، رمزینه پاسخ‌سریع را با دوربین تلفنتان اسکن کنید تا به سیستم Chromium وارد شوید.</translation>
 <translation id="2451727308784734061">از میان‌بر برای دسترسی سریع به «مدیر گذرواژه» استفاده کنید. می‌توانید میان‌برتان را به صفحه اصلی رایانه یا راه‌انداز برنامه منتقل کنید.</translation>
 <translation id="2478295928299953161">‏Chromium به‌زودی بسته می‌شود</translation>
 <translation id="2483889755041906834">‏در Chromium</translation>

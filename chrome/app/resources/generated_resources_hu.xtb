@@ -14,6 +14,7 @@
 <translation id="1006873397406093306">Ez a bővítmény olvashatja és módosíthatja az Ön adatait az egyes webhelyeken. Ön vezérli, hogy mely webhelyekhez férhet hozzá a bővítmény.</translation>
 <translation id="1008186147501209563">Könyvjelzők exportálása</translation>
 <translation id="1008261151167010035">A <ph name="BRAND" /> megjegyzi, hogy Ön hogyan jelentkezett be, és amikor csak lehetséges, automatikusan bejelentkezteti Önt. Ha a funkció ki van kapcsolva, akkor a rendszer minden alkalommal megerősítést kér Öntől.</translation>
+<translation id="1008557486741366299">Ne most</translation>
 <translation id="100881991356161927">Webhely neve</translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{Az oldal nem válaszol}other{Több oldal nem válaszol}}</translation>
 <translation id="1011431628606634753">A Google Jelszókezelő helyreállítási PIN-kódjának módosítása</translation>
@@ -541,6 +542,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1594703455918849716">Ugrás az Ellenőrzés oldalra</translation>
 <translation id="1596286373007273895">Rendelkezésre áll</translation>
 <translation id="1596780725094407793">– aldomaineket tartalmaz</translation>
+<translation id="1597359766734075461">Könyvjelzők lekérése telefonon</translation>
 <translation id="1598163867407640634">Használja a(z) <ph name="SITE_ETLD_PLUS_ONE" /> webhelyet a következővel: <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1598233202702788831">A frissítéseket a rendszergazda letiltotta.</translation>
 <translation id="1598293830962835699">Gyorsan létrehozhat osztott nézetet, amikor szüksége van rá.</translation>
@@ -2595,6 +2597,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3771721161825963003">Lapok megjelenítése függőlegesen</translation>
 <translation id="3771851622616482156">A rendszer kijelentkezteti erről a webhelyről (a megnyitott lapok esetében is)</translation>
 <translation id="3772951945682043324">Nincsenek nemrég bezárt lapok</translation>
+<translation id="3775389358290351377">Szolgáltatóváltás (Tab)</translation>
 <translation id="3775432569830822555">SSL-szerver tanúsítvány</translation>
 <translation id="3776508619697147021">A webhelyek engedélyt kérhetnek arra, hogy automatikus töltsenek le több fájlt</translation>
 <translation id="3776796446459804932">A bővítmény sérti a Chrome Webáruház irányelvét.</translation>
@@ -3059,6 +3062,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="429530814437327574">Megjelenítés halmozva</translation>
 <translation id="4296632172536745000">A webhelyhez tartozó eredeti jelszava nyilvános adatvédelmi incidensben volt érintett. <ph name="DATE" /> dátummal arra kérte a(z) <ph name="BRAND" /> alkalmazást, hogy automatikusan módosítsa a jelszavát.</translation>
 <translation id="42981349822642051">Kibontás</translation>
+<translation id="4298381759837744019">Keresés a beállításokban erre: „<ph name="QUERY" />”</translation>
 <translation id="4298660926525614540">Cserélhető tárhely nevei</translation>
 <translation id="4299022904780065004">Új &amp;inkognitó ablak</translation>
 <translation id="4301231341924904092">Módosítsa helyettem</translation>
@@ -3234,6 +3238,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4490798467014431984">A bővítmények nincsenek engedélyezve ezen a webhelyen</translation>
 <translation id="4492265221907525667">Jelentkezzen be, hogy használhassa ezt az új kísérleti funkciót.</translation>
 <translation id="449232563137139956">A webhelyek illusztráció biztosítása érdekében általában képeket (például online áruházakról vagy újságcikkekről készült fotókat) jelenítenek meg</translation>
+<translation id="4492544090316143330">Jelszavak lekérése telefonon</translation>
 <translation id="4493167769966437077"><ph name="LANGUAGE_NAME" /> nyelv eltávolítása a soha nem fordítandó nyelvek közül</translation>
 <translation id="4495002167047709180">Engedélyezi ezt a bővítményt a következő webhelyen: <ph name="SITE" />?</translation>
 <translation id="4500055235123625757">A Gemini válaszolni tud a <ph name="LINK_BEGIN" />bizonyos webhelyeken<ph name="LINK_END" /> lejátszott videókkal vagy hanganyagokkal kapcsolatos kérdésekre.</translation>
@@ -4298,6 +4303,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="5689516760719285838">Tartózkodási hely</translation>
 <translation id="568984110402742489">Nem sikerült elküldeni a visszajelzést</translation>
 <translation id="5691772641933328258">Ujjlenyomat felismerése sikertelen</translation>
+<translation id="5693100627879528952">További információ a keresőmotor és a webhelyről indított keresés beállításairól</translation>
 <translation id="5693255400847650006">A mikrofon használatban van</translation>
 <translation id="5693806089748511108">Saját készségek</translation>
 <translation id="5694689722959820210">Lapcsoport létrehozása</translation>

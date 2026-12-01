@@ -489,6 +489,15 @@ PromptInTab に設定した場合は、ユーザーの認証が期限切れに�
 <translation id="1386369130542976774">ChromeOS デバイスを使用できない週単位の期間を指定する</translation>
 <translation id="138847842893090358">OS の更新ステータスをレポートします</translation>
 <translation id="1389138080311956934">最大限にメモリを節約する。</translation>
+<translation id="1389862042962362405"><ph name="YOUTUBE_PRODUCT_NAME" /> の Cookie の手動での削除を制限します。
+
+このポリシーは、ユーザーがサイト設定ページから <ph name="YOUTUBE_PRODUCT_NAME" /> の Cookie を手動で削除した後に、未承認の <ph name="YOUTUBE_PRODUCT_NAME" /> にアクセスするのを防ぐことを目的としています。
+
+このポリシーを有効に設定した場合、<ph name="YOUTUBE_PRODUCT_NAME" /> の Cookie は手動で削除できなくなります。
+
+このポリシーを無効に設定するか未設定のままにした場合、<ph name="YOUTUBE_PRODUCT_NAME" /> の Cookie は通常どおり削除できます。
+
+注: このポリシーは、サイト設定の UI を使用した手動での削除のみを制限するものです。<ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> ポリシーまたは <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" /> ポリシーによる自動削除を制限することはできません。ユーザーは、このポリシーに関係なく、[閲覧履歴データの削除] ダイアログですべての Cookie を削除できます。</translation>
 <translation id="1390529781843037070">このポリシーを有効に設定するか未設定のままにした場合、ユーザーは <ph name="PRODUCT_NAME" /> の印刷ダイアログから <ph name="CLOUD_PRINT_NAME" /> で印刷できます。<ph name="PRODUCT_NAME" /> で、ドキュメントを <ph name="CLOUD_PRINT_NAME" /> に送信して印刷できます。なお、ユーザーがウェブサイトで印刷ジョブを送信できなくなるわけではありません。
 
       このポリシーを無効に設定した場合、ユーザーは <ph name="PRODUCT_NAME" /> の印刷ダイアログから <ph name="CLOUD_PRINT_NAME" /> で印刷できません。
@@ -3571,6 +3580,13 @@ ClearCrossSiteCrossBrowsingContextGroupWindowName バリエーションでは、
 
       設定したウェブサイトは、<ph name="PRODUCT_NAME" /> ではなく別のブラウザで自動的に表示されるようになります。</translation>
 <translation id="3252724033247471310">指定オリジンによる同じオリジンのタブキャプチャを許可する</translation>
+<translation id="3253165262360868986">ウェブページ上で Gemini アプリの統合の直接実行をブロックするサイトの URL パターンのリストを指定できます。
+
+許可リストとブロックリストのどちらにも一致しない URL には、<ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" /> が使用されます。
+
+URL が許可リストとブロックリストの両方に一致する場合は、最も具体的なフィルタによって許可するかブロックするかが決定されます。両方のリストの同程度に具体的なフィルタに一致する場合は、許可リストが優先されます。
+
+有効な URL パターンについて詳しくは、https://support.google.com/chrome/a?p=url_blocklist_filter_format をご覧ください。</translation>
 <translation id="325374928725737694">このポリシーを無効に設定した場合、キオスク ウェブアプリはオフラインで動作しません。デバイスがオフラインの場合に限り、キオスク セッションの開始時にネットワーク プロンプトが表示されます。このプロンプトにより、デバイスがオンラインであることを確認してからアプリを正常に起動できます。
 
 アプリが自動起動に設定され、<ph name="PROMPT_POLICY_NAME" />（<ph name="PROMPT_POLICY_URL" />）が無効になっている場合、このネットワーク プロンプトは表示されない可能性があります。
@@ -4451,6 +4467,8 @@ Protected Audience API のサポート終了により、このポリシーは <p
 
 <ph name="MAC_OS_NAME" /> では、MDM を介して管理されるインスタンス、MCX を介してドメインに追加されたインスタンス、または <ph name="CHROME_ENTERPRISE_CORE_NAME" /> に登録されているインスタンスでのみこのポリシーを使用できます。</translation>
 <translation id="3845318141474759319">AI モデルの改善は行わずに生成 AI 壁紙を許可する</translation>
+<translation id="3847544623017056918">モバイル以外のネットワークでネットワーク動作を予測します。
+          （<ph name="IOS_NAME" /> 以外のプラットフォームでは、50 で非推奨となり、52 で削除されました。<ph name="IOS_NAME" /> では、値 1 を設定した場合、ウェブページのプリロードが Wi-Fi 接続時に制限され、他のプラットフォームでは、52 以降、「0 - ネットワーク接続でネットワーク動作を予測する」として扱われます。）</translation>
 <translation id="3848302969721895938">ServiceWorkerAutoPreload を無効にする</translation>
 <translation id="3849923496599301707">キオスクモードで Chrome アプリを強制的に許可する</translation>
 <translation id="3851443303439635700">JavaScript の setTimeout() 関数のクランプを開始するネストのしきい値を管理します</translation>
@@ -6766,6 +6784,15 @@ Attribution Reporting API のサポート終了により、このポリシーは
 <translation id="532848608876725157">DNS-over-HTTPS を有効にする（安全でないフォールバックあり）</translation>
 <translation id="5328965694451556034">ログイン / ログアウトを報告する</translation>
 <translation id="5329018127554115226">高効率モードを無効にする。</translation>
+<translation id="5329329053077644873">このポリシーでは、デフォルトで、独立したウェブアプリ（IWA）がサブアプリを追加できるようにするかどうかを制御します。
+
+このポリシーを 1 に設定した場合、IWA のオリジンによるサブアプリの追加が許可され、ユーザーによる操作または確認は求められません。
+
+このポリシーを 2 に設定した場合、IWA のオリジンによるサブアプリの追加がブロックされます。
+
+このポリシーを 3 に設定するか未設定のままにした場合、独立したウェブアプリのオリジンによるサブアプリの追加は、ユーザーが確認した場合に許可されます。
+
+<ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME" /> ポリシーと <ph name="SUB_APPS_WITHOUT_PROMPTS_BLOCKED_FOR_ORIGINS_POLICY_NAME" /> ポリシーを使用して、特定の独立したウェブアプリについて、このポリシーをオーバーライドできます。</translation>
 <translation id="5331342092479819688">TLS ハンドシェイクで安全でないハッシュを許可する</translation>
 <translation id="5331746669335642668"><ph name="PRODUCT_NAME" /> のクラウド ポリシーはプラットフォーム ポリシーに優先します。</translation>
 <translation id="533287753294126753">タブ比較と AI モデルの改善を許可する。</translation>
@@ -7815,6 +7842,11 @@ URL が <ph name="AUTOMATIC_DOWNLOADS_ALLOWED_FOR_URLS_POLICY_NAME" /> と <ph n
 <translation id="602318745029752898">「選択して読み上げ」で Enhanced Network のテキスト読み上げ音声を許可する</translation>
 <translation id="6026722971789064331">書き込みを目的とする File System API の使用を管理する</translation>
 <translation id="602728333950205286">デフォルトの検索プロバイダのインスタント検索 URL</translation>
+<translation id="6029494776986262071">このポリシーでは、<ph name="PRODUCT_NAME" /> でのネットワーク予測を制御します。DNS のプリフェッチ、TCP、SSL の事前接続、ウェブページの事前レンダリングを制御できます。
+
+      このポリシーを設定した場合、ユーザーはこの設定を変更できません。未設定のままにした場合、ネットワーク予測は有効になりますが、ユーザーはこの設定を変更できます。
+
+      <ph name="IOS_NAME" /> では、このポリシーで <ph name="PRODUCT_NAME" /> でのウェブページのプリロードを制御します。1 に設定した場合、ウェブページのプリロードは Wi-Fi 接続時に制限されます。このポリシーを未設定のままにした場合、ウェブページのプリロードはデフォルトで Wi-Fi 接続時のみに制限され、ユーザーはこの設定を変更できます。</translation>
 <translation id="603410445099326293">POST を使用するキーワード候補による検索 URL のパラメータ</translation>
 <translation id="6034341625190551415">公開セッションとキオスク アカウントを制御します。</translation>
 <translation id="6035597431797865964">管理対象のゲスト セッションで設定されたディスプレイ プロパティの保存を許可します</translation>
@@ -11139,24 +11171,6 @@ false に設定した場合、管理対象のネットワークに接続され�
 <translation id="8244525275280476362">ポリシーの失効から取得までの最大時間</translation>
 <translation id="8247143534027746614">認証中にアクセスをブロックする URL パターンのリストを指定する</translation>
 <translation id="824818544897669723">ブラウザとダウンロードの履歴の削除を無効にする</translation>
-<translation id="8249289413721808395">このポリシーを 0（デフォルト）に設定した場合、<ph name="CHROME_DEVTOOLS_NAME" /> と JavaScript コンソールにアクセスできますが、企業ポリシーによりインストールされた拡張機能または M114 以降、および管理対象ユーザーの場合はブラウザに組み込まれた拡張機能では、アクセスは許可されません。このポリシーを 1 に設定した場合、あらゆる状況で <ph name="CHROME_DEVTOOLS_NAME" /> と JavaScript コンソールにアクセスできます。企業ポリシーによってインストールされた拡張機能でのアクセスも許可されます。このポリシーを 2 に設定した場合、<ph name="CHROME_DEVTOOLS_NAME" /> にアクセスできず、ウェブサイト要素も検査できなくなります。
-
-この設定では、<ph name="CHROME_DEVTOOLS_NAME" /> や JavaScript コンソールを開くためのキーボード ショートカット、メニューのエントリ、コンテキスト メニューのエントリも無効になります。
-
-<ph name="PRODUCT_NAME" /> バージョン 99 ではさらに、この設定により「ページのソースを表示」機能のエントリ ポイントも制御されます。このポリシーを「DeveloperToolsDisallowed」（値 2）に設定した場合、ユーザーはキーボード ショートカットまたはコンテキスト メニューを介してソースを表示することはできません。なお、ソースの表示を完全にブロックするには、<ph name="URL_BLOCKLIST_POLICY_NAME" /> ポリシーに「view-source:*」を追加することも必要です。
-
-<ph name="PRODUCT_NAME" /> バージョン 119 以降では、この設定により、独立したウェブアプリのデベロッパー モードを有効にして使用できるかどうかも制御されます。
-
-<ph name="PRODUCT_NAME" /> バージョン 128 以降では、<ph name="EXTENSION_DEVELOPER_MODE_SETTINGS_POLICY_NAME" /> ポリシーが設定されている場合、この設定により拡張機能ページのデベロッパー モードは制御されません。
-
-このポリシーは、<ph name="CHROME_DEVTOOLS_NAME" />、Chrome DevTools Protocol（CDP）への直接アクセス（--remote-debugging-port または --remote-debugging-pipe を指定して起動した場合など）、chrome.debugger API を介した Chrome DevTools Protocol（CDP）へのアクセスに影響します。このポリシーと <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> ポリシーの両方が適用されます。<ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> はリモート デバッグを開始できるかどうかを制御し、このポリシーはリモート デバッグの実行中でも個々のターゲットを検査できるかどうかを制限します。
-
-<ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> ポリシーと <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> ポリシーは、このポリシーより優先されます。<ph name="CHROME_DEVTOOLS_NAME" /> の使用の可否は、次の優先順位で決まります。
-
-1. URL が <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> ポリシーのパターンに一致する場合、<ph name="CHROME_DEVTOOLS_NAME" /> の使用が許可されます。
-2. <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> を設定し、<ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> を未設定のままにした場合、許可リストで指定されていない URL はブロックされます。
-3. URL が <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> ポリシーのパターンに一致する場合、<ph name="CHROME_DEVTOOLS_NAME" /> の使用がブロックされます。
-4. どちらのポリシーも設定されていない場合、または URL がどちらのリストにも一致しない場合は、このポリシー（<ph name="DEVELOPER_TOOLS_AVAILABILITY_POLICY_NAME" />）がフォールバック メカニズムとして使用されます。</translation>
 <translation id="8250048892729838843">このポリシーはサポートを終了しました。このポリシーを有効に設定するか未設定のままにした場合、デバイスで詳細なレポート コントロールを受けることができます。このポリシーを無効に設定した場合、登録済みデバイスは詳細なレポート コントロールを受けません。</translation>
 <translation id="82501412047133986">このポリシーは M88 でサポートが終了しています。Flash は Chrome でご利用いただけなくなりました。このポリシーでは、<ph name="FLASH_PLUGIN_NAME" /> プラグインの実行を許可しないサイトの URL パターンリストを指定できます。
       このポリシーを未設定のままにした場合、<ph name="DEFAULT_PLUGINS_SETTING_POLICY_NAME" /> が設定されていればその設定がすべてのサイトで使用され、設定されていなければユーザーの個人設定が適用されます。
@@ -11432,6 +11446,13 @@ M159 までは、この機能により、アプリやウェブページなどの
 
       設定しない場合は、デフォルトの 15 分が適用されます。</translation>
 <translation id="8420426128163801949">ユーザーによる Bluetooth のオンとオフの切り替えを許可する</translation>
+<translation id="8420679458381299852">ウェブページ上で Gemini アプリの統合の直接実行を許可するサイトの URL パターンのリストを指定できます。
+
+許可リストとブロックリストのどちらにも一致しない URL には、<ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" /> が使用されます。
+
+URL が許可リストとブロックリストの両方に一致する場合は、最も具体的なフィルタによって許可するかブロックするかが決定されます。両方のリストの同程度に具体的なフィルタに一致する場合は、許可リストが優先されます。
+
+有効な URL パターンについて詳しくは、https://support.google.com/chrome/a?p=url_blocklist_filter_format をご覧ください。</translation>
 <translation id="8421202694245456861"><ph name="CLASS_TOOLS_NAME" /> の文字起こし機能の設定</translation>
 <translation id="8422658829373743789">無効化されたフォーム コントロールでのイベントのディスパッチに関する新しい動作を管理する</translation>
 <translation id="8423237137411858515">ローカル ファイルを読み取り専用モードのままにする</translation>

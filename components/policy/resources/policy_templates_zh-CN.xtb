@@ -6935,6 +6935,15 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 <translation id="532848608876725157">启用 DNS-over-HTTPS，且允许改用不安全的查询</translation>
 <translation id="5328965694451556034">报告登录/退出</translation>
 <translation id="5329018127554115226">将停用高效模式。</translation>
+<translation id="5329329053077644873">此政策用于控制独立式 Web 应用 (IWA) 是否默认能够添加子应用。
+
+如果此政策设为 1，系统会允许 IWA 源添加子应用，并绕过用户手势或用户确认要求。
+
+如果此政策设为 2，系统会禁止 IWA 源添加子应用。
+
+如果此政策设为 3 或未设置，系统会允许 IWA 源在用户确认后添加子应用。
+
+您可通过在 <ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME" /> 和 <ph name="SUB_APPS_WITHOUT_PROMPTS_BLOCKED_FOR_ORIGINS_POLICY_NAME" /> 政策中设置特定 IWA 源来覆盖此政策。</translation>
 <translation id="5331342092479819688">允许在 TLS 握手时使用不安全哈希</translation>
 <translation id="5331746669335642668"><ph name="PRODUCT_NAME" /> 云政策会替换平台政策。</translation>
 <translation id="533287753294126753">允许使用“标签页比较”工具并改进 AI 模型。</translation>
@@ -11479,21 +11488,6 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 <translation id="8244525275280476362">政策失效后的最大提取延迟</translation>
 <translation id="8247143534027746614">禁止用户在验证身份期间访问一系列网址格式</translation>
 <translation id="824818544897669723">禁止删除浏览器历史记录和下载记录</translation>
-<translation id="8249289413721808395">如果此政策设为 0（默认值），您可以访问 <ph name="CHROME_DEVTOOLS_NAME" />和 JavaScript 控制台，但无法在由企业政策安装的扩展程序中访问它们；自 114 版起，若是受管理的用户，也无法在浏览器内置的扩展程序中访问它们。如果此政策设为 1，无论在什么情境下（包括在由企业政策安装的扩展程序中），您都可以访问 <ph name="CHROME_DEVTOOLS_NAME" />和 JavaScript 控制台。如果此政策设为 2，您既无法访问 <ph name="CHROME_DEVTOOLS_NAME" />，也无法检查网站元素。
-
-此设置还会关闭用于打开 <ph name="CHROME_DEVTOOLS_NAME" />或 JavaScript 控制台的键盘快捷键及菜单/上下文菜单条目。自 <ph name="PRODUCT_NAME" /> 99 版起，此设置还可控制“查看网页源代码”功能的入口点。如果此政策设为“DeveloperToolsDisallowed”（值为 2），用户将无法通过键盘快捷键或上下文菜单查看源代码。若要完全阻止查看源代码，您还必须将“view-source:*”添加到 <ph name="URL_BLOCKLIST_POLICY_NAME" /> 政策中。
-
-自 <ph name="PRODUCT_NAME" /> 119 版起，此设置还可控制是否可以对独立式 Web 应用 (IWA) 启用和使用开发者模式。
-
-自 <ph name="PRODUCT_NAME" /> 128 版起，如果设置了 <ph name="EXTENSION_DEVELOPER_MODE_SETTINGS_POLICY_NAME" /> 政策，此设置将不会控制扩展程序页面上的开发者模式。
-
-此政策会影响 <ph name="CHROME_DEVTOOLS_NAME" />、Chrome DevTools Protocol (CDP) 直接访问权限（例如，使用 --remote-debugging-port 或 --remote-debugging-pipe 启动时）以及通过 chrome.debugger API 获得的 Chrome DevTools Protocol (CDP) 访问权限。此政策和 <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> 政策均适用：<ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> 用于控制是否可以启动远程调试，而此政策则用于限制在远程调试运行期间是否可以检查单个目标。
-
-<ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> 和 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> 政策优先于此政策。<ph name="CHROME_DEVTOOLS_NAME" />的可用性按以下优先顺序确定：
-1. 如果网址与 <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> 政策中的格式匹配，则允许使用 <ph name="CHROME_DEVTOOLS_NAME" />。
-2. 如果已设置 <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" />，但未设置 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" />，则所有不在许可清单上的网址都会被屏蔽。
-3. 如果网址与 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> 政策中的格式匹配，则 <ph name="CHROME_DEVTOOLS_NAME" />会被屏蔽。
-4. 如果未设置任何政策，或者网址与这两个列表都不匹配，则此政策 (<ph name="DEVELOPER_TOOLS_AVAILABILITY_POLICY_NAME" />) 将用作备用机制。</translation>
 <translation id="8250048892729838843">此政策已被弃用。如果此政策已启用或未设置，系统便会允许设备接收精细报告控件的报告。
       如果此政策已停用，已注册的设备将不会接收精细报告控件的报告。</translation>
 <translation id="82501412047133986">此政策已在 M88 中弃用，并且 Chrome 已不再支持 Flash。通过设置此政策，您可以设置一个网址格式列表，用于指定哪些网站无法运行 <ph name="FLASH_PLUGIN_NAME" /> 插件。

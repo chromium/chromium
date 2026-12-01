@@ -14,6 +14,7 @@
 <translation id="1006873397406093306">התוסף הזה יכול לקרוא ולשנות את הנתונים שלך באתרים. אפשר לקבוע לאילו אתרים התוסף יכול לגשת.</translation>
 <translation id="1008186147501209563">ייצוא סימניות</translation>
 <translation id="1008261151167010035">דרך הכניסה לחשבון נשמרת ב<ph name="BRAND" />, והכניסה מתבצעת באופן אוטומטי מתי שאפשר. כשהאפשרות הזו מושבתת, מוצגת בקשה לאישור בכל פעם.</translation>
+<translation id="1008557486741366299">לא עכשיו</translation>
 <translation id="100881991356161927">שם האתר</translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{הדף אינו מגיב}one{הדפים אינם מגיבים}two{הדפים אינם מגיבים}other{הדפים אינם מגיבים}}</translation>
 <translation id="1011431628606634753">‏עליך לשנות את קוד האימות לשחזור של מנהל הסיסמאות של Google</translation>
@@ -519,6 +520,7 @@
 <translation id="1570990174567554976">נוצרה תיקיית הסימניות '<ph name="BOOKMARK_TITLE" />'.</translation>
 <translation id="1571041387761170095">אין סיסמאות חלשות או סיסמאות בשימוש חוזר</translation>
 <translation id="1571304935088121812">העתקת שם משתמש</translation>
+<translation id="1571371559291327711">&amp;חיפוש, עריכה וכלים נוספים</translation>
 <translation id="1571738973904005196">הצגת הכרטיסייה: <ph name="TAB_ORIGIN" /></translation>
 <translation id="1572139610531470719"><ph name="WINDOW_TITLE" /> (אורח)</translation>
 <translation id="1573127087832371028">תיאור הבעיה</translation>
@@ -965,6 +967,7 @@
 <translation id="204914487372604757">יצירת קיצור דרך</translation>
 <translation id="2050339315714019657">לאורך</translation>
 <translation id="2051669996101374349">‏יש להשתמש ב-HTTPS כשאפשר, ולקבל אזהרה לפני שטוענים אתרים שלא תומכים ב-HTTPS. לא ניתן לשנות את ההגדרה הזו כי ההגנה המתקדמת מופעלת.</translation>
+<translation id="2052353138844549871">‏לא מומלץ להשתמש ב-Gemini Enterprise עם פרופיל לא מנוהל</translation>
 <translation id="2052723746739622752">‏ביטול ההצמדה של Gemini</translation>
 <translation id="2061366302742593739">אין מה להציג</translation>
 <translation id="2061589908388230480">‏אם Chromium מוצא שאחת מהסיסמאות שלך נכללת במידע שדלף בפרצה באבטחת מידע, מנהל הסיסמאות של Google יכול להציע לשנות אותה בשבילך אם החשבון מחובר. <ph name="BEGIN_LINK" />מידע נוסף על התהליך האוטומטי לשינוי סיסמאות<ph name="END_LINK" /></translation>
@@ -1233,6 +1236,7 @@
 <translation id="2348729153658512593">‏<ph name="WINDOW_TITLE" /> – נשלחה בקשת הרשאה, יש ללחוץ על Ctrl + 'קדימה' כדי להשיב</translation>
 <translation id="2349610121459545414">לאשר – האתר ימשיך לקבל גישה למיקום שלך</translation>
 <translation id="2350133097354918058">נטען מחדש</translation>
+<translation id="2351165193188463938">‏עכשיו הגלישה שלך היא עם Gemini Enterprise</translation>
 <translation id="2352662711729498748">‏&lt; MB‏ 1</translation>
 <translation id="2353297238722298836">ניתן להשתמש בדף זה במצלמה ובמיקרופון</translation>
 <translation id="2353682139907904963">הצמדת תוספים חדשים לסרגל הכלים</translation>
@@ -1280,6 +1284,7 @@
 <translation id="2408955596600435184">יש להזין את קוד האימות</translation>
 <translation id="2409709393952490731">שימוש בטלפון או בטאבלט</translation>
 <translation id="2410940059315936967">‏לאתרים שמבקרים בהם יש אפשרות להטמיע תוכן מאתרים אחרים, למשל תמונות, מודעות וטקסט. קובצי cookie שהוגדרו על ידי האתרים האלה נקראים 'קובצי cookie של צד שלישי'.</translation>
+<translation id="2412885537108786454">{NUM_TABS,plural, =1{כרטיסייה אחת נמצאת במיקוד}one{‫# כרטיסיות נמצאות במיקוד}two{‫# כרטיסיות נמצאות במיקוד}other{‫# כרטיסיות נמצאות במיקוד}}</translation>
 <translation id="2413009156320833859">‏אפשר להתאים אישית את הדפדפן עוד יותר באמצעות תוספים מ<ph name="BEGIN_LINK1" />חנות האינטרנט של Chrome<ph name="END_LINK1" />.</translation>
 <translation id="2414159296888870200">המשך הגלישה אל <ph name="MODULE_TITLE" /></translation>
 <translation id="2414886740292270097">כהה</translation>
@@ -1689,6 +1694,7 @@
 <translation id="2849926636739429924">אפשרויות נוספות בשביל <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">סגורה</translation>
 <translation id="2851291081585704741">אין חיבור לאינטרנט</translation>
+<translation id="2851527955600412545">‏הארגון שלך עדכן את כללי המדיניות לגבי Gemini Enterprise ב-Chrome. יכול להיות שהיסטוריית השיחות לא תועבר.</translation>
 <translation id="285237063405807022">(בטעינה)</translation>
 <translation id="2853121255651601031">הסיסמה נשמרה</translation>
 <translation id="2855243985454069333">מחיקת ההיסטוריה בכל המכשירים המסונכרנים</translation>
@@ -2639,6 +2645,7 @@
 <translation id="3810593934879994994">ל-<ph name="ORIGIN" /> יש הרשאה להציג קבצים בתיקיות הבאות</translation>
 <translation id="3810770279996899697">‏למנהל הסיסמאות נדרשת גישה אל 'צרור מפתחות של macOS'</translation>
 <translation id="3810973564298564668">ניהול</translation>
+<translation id="3811424142236602772">‏עכשיו אפשר לגלוש עם Gemini, שהוגדר על ידי <ph name="DOMAIN" /> לצורכי עבודה. בזמן הגלישה יש אפשרות לשאול שאלות ולשתף כרטיסיות כהקשר. התשובות יהיו מעוגנות בנתונים מהקבצים ומהשירותים של הארגון שלך.</translation>
 <translation id="3812525830114410218">אישור פגום</translation>
 <translation id="3813296892522778813">‏אם לא מצאת את מה שחיפשת, יש לעבור אל <ph name="BEGIN_LINK_CHROMIUM" />מרכז העזרה של Google Chrome<ph name="END_LINK_CHROMIUM" /></translation>
 <translation id="3815509884387832993">‏אפשר להאזין לדף הזה כמו לפודקאסט באמצעות הפעלה מבוססת-AI, על ידי לחיצה על הכפתור "הפעלת AI" בסרגל הכלים של מצב הקריאה</translation>
@@ -3238,6 +3245,7 @@
 <translation id="4500055235123625757">‏‫Gemini יכול לענות על שאלות לגבי הסרטון או האודיו שהפעלת <ph name="LINK_BEGIN" />באתרים מסוימים<ph name="LINK_END" />.</translation>
 <translation id="4500647907053779331">&amp;תרגום הטקסט שנבחר ל<ph name="LANGUAGE" /></translation>
 <translation id="4502477450742595012">לוחצים לחיצה ימנית על הכרטיסייה ובוחרים באפשרות 'הוספת כרטיסייה לקבוצה חדשה'</translation>
+<translation id="450300557121092531">כרטיסיות לפי מכשיר</translation>
 <translation id="4503362512377701151">‏כדי להקל עליך להמשיך מהמקום שבו הפסקת, קבוצות הכרטיסיות שהשתמשת בהן לאחרונה מופיעות כאן.
         <ph name="BREAK" />
         <ph name="BREAK" />
@@ -3290,6 +3298,7 @@
 <translation id="4562155266774382038">ביטול ההצעה</translation>
 <translation id="4563883094055457792">ש&amp;חזור התצוגה המפוצלת</translation>
 <translation id="456449593072900590">מחיקה ביציאה</translation>
+<translation id="4564636746145660922">כדאי לבדוק את החיבור ולנסות שוב.</translation>
 <translation id="4565377596337484307">הסתרת סיסמה</translation>
 <translation id="4565465014351935093">הצגה רק בדף "כרטיסייה חדשה"</translation>
 <translation id="4566417217121906555">השתקת המיקרופון</translation>
@@ -3463,6 +3472,7 @@
 <translation id="475088594373173692">משתמש ראשון</translation>
 <translation id="4751925628341802838">‏כדי להעביר את ההיסטוריה מהמכשירים האחרים שלך, צריך להיכנס לחשבון <ph name="EMAIL" /> ולסנכרן אליו את ההיסטוריה והכרטיסיות. גם התוספים ופריטים נוספים יופיעו בכל המכשירים שלך. תמיד אפשר להיכנס להגדרות ולהפסיק את הסנכרון. יכול להיות ש-Google תתאים לך אישית את החיפוש ושירותים נוספים על סמך ההיסטוריה שלך.</translation>
 <translation id="4754590344707355551">משפרים את פעילות הדפדפן עם תוספים</translation>
+<translation id="4754903312643763797">יכול להיות שתנאי פרטיות הנתונים יהיו שונים</translation>
 <translation id="4756130875344525429">‏כדי להעביר את ההיסטוריה מ<ph name="DEVICE" />, צריך להיכנס לחשבון <ph name="EMAIL" /> ולסנכרן אליו את ההיסטוריה והכרטיסיות. גם המידע השמור ופריטים נוספים יופיעו בכל המכשירים שלך. תמיד אפשר להיכנס להגדרות ולהפסיק את הסנכרון. יכול להיות ש-Google תתאים לך אישית את החיפוש ושירותים נוספים על סמך ההיסטוריה שלך.</translation>
 <translation id="4756378406049221019">עצירה/טעינה מחדש</translation>
 <translation id="4756388243121344051">&amp;היסטוריה</translation>
@@ -4145,6 +4155,7 @@
 <translation id="5509914365760201064">מנפיק: <ph name="CERTIFICATE_AUTHORITY" /></translation>
 <translation id="5510775624736435856">‏קבלת תיאורי תמונות מ-Google</translation>
 <translation id="5512739112435045339">אפשר לנסות לפנות מקום במכשיר. לאחר מכן, אפשר לנסות שוב להוריד אותו.</translation>
+<translation id="5513121759801003159">היסטוריית השיחות לא תועבר בין החשבונות</translation>
 <translation id="5514315914873062345">‏מקש Tab</translation>
 <translation id="5515048886012998157">אפשרויות נוספות לתוסף <ph name="EXTENSION_NAME" /></translation>
 <translation id="5521078259930077036">האם זהו דף הבית שציפית לראות?</translation>
@@ -4954,6 +4965,7 @@
 <translation id="6451861213630784801">לא נכנסת לחשבון</translation>
 <translation id="6453191633103419909">איכות הקרנה של כרטיסייה/מסך</translation>
 <translation id="6453306703004115497">תורגם ל<ph name="LANGUAGE" /></translation>
+<translation id="6454212815056355439">‏חיפוש מודלים של AI במכשיר</translation>
 <translation id="645433497989692531">הפעולה הזו תמחק באופן סופי את נתוני הגלישה שלך במכשיר הזה. כדי לשחזר את הנתונים, צריך להיכנס לחשבון בתור</translation>
 <translation id="6455264371803474013">באתרים ספציפיים</translation>
 <translation id="6455521402703088376">כבוי • הפרסום של התוסף הזה בוטל על ידי המפתח שלו</translation>
@@ -5128,6 +5140,7 @@
 <translation id="663569763553406962">הצגת התוספים שיש להם הרשאה לקרוא או לשנות אתר</translation>
 <translation id="6636258750460740634">היסטוריה</translation>
 <translation id="6636623428211296678">אפשר לעיין למטה בהגדרות נוספות או לסיים עכשיו.</translation>
+<translation id="6638255874883623697">Gemini Enterprise</translation>
 <translation id="6639405694338292402">‏התכונה "מיומנויות" מושבתת עכשיו. כדי להתחיל, צריך לעדכן את ההגדרות של Chrome.</translation>
 <translation id="6639554308659482635">‏זיכרון SQLite </translation>
 <translation id="6640268266988685324">כרטיסייה פתוחה</translation>
@@ -5261,6 +5274,7 @@
 <translation id="6785779729084003225">‏כדי לפתוח את Gemini ב-Chrome, אפשר ללחוץ על <ph name="FOCUS_TOGGLE_HOTKEY" /></translation>
 <translation id="67862343314499040">סגול סיגלית</translation>
 <translation id="6786480815699355166">אפשר לתרגם כתוביות מיידיות רק לשפות נתמכות</translation>
+<translation id="6786498102134843646">התשובות לא יהיו מעוגנות בנתונים מקבצים או משירותים שמנוהלים על ידי <ph name="DOMAIN" /></translation>
 <translation id="6786747875388722282">תוספים</translation>
 <translation id="6786804673213172567">רמה 3: גבוהה</translation>
 <translation id="6787531944787756058">שם המשתמש <ph name="USER_EMAIL" /> שמור רק במכשיר הזה. לפרטים</translation>
@@ -5423,6 +5437,7 @@
 <translation id="6941514251635934269">יש לך שאלה לגבי המסמך הזה?</translation>
 <translation id="694168622559714949">מנהל המערכת הגדיר שפה בברירת מחדל שלא ניתן לשנות.</translation>
 <translation id="6941953303876950920">‏כדי להמשיך לגלוש עם Gemini, צריך להפעיל מחדש את Chrome</translation>
+<translation id="6943803108751887058">‏לחיצה על Escape תסגור את החלונית</translation>
 <translation id="6944854424004126054">שחזור חלון</translation>
 <translation id="6945221475159498467">בחירה</translation>
 <translation id="694592694773692225">הפניה לכתובת אתר אחרת נחסמה בדף הזה.</translation>
@@ -5749,6 +5764,7 @@
 <translation id="7293774463163321848">‏אפשר למחוק את היסטוריית החיפושים, ההיסטוריה ב-Gemini ואת הסיסמאות בהגדרות הניהול שלהן</translation>
 <translation id="7296503797589217366">בחירת התיקייה <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">‏שמירת מידע ב-Google Wallet מדפים שצפית בהם</translation>
+<translation id="7297535265731442945">‏‫Gemini Enterprise עודכן</translation>
 <translation id="7297726121602187087">ירוק כהה</translation>
 <translation id="7298195798382681320">מומלצים</translation>
 <translation id="7299515639584427954">לשנות את האפליקציה המשמשת כברירת מחדל לקישורים הנתמכים?</translation>
@@ -5770,6 +5786,7 @@
 <translation id="731827437403763009">‏חידושים מבוססי-AI</translation>
 <translation id="7319983568955948908">הפסקת השיתוף</translation>
 <translation id="7321545336522791733">השרת אינו נגיש</translation>
+<translation id="7321838786611890851">‏יכול להיות שהשימוש שלך ב-Gemini לא יכלול את אמצעי ההגנה שהוגדרו על ידי <ph name="DOMAIN" />, ותנאי פרטיות הנתונים יהיו שונים</translation>
 <translation id="7322515217754205362">הרשאות לאתרים</translation>
 <translation id="7324020307732396723">פתיחת הגדרות השפה</translation>
 <translation id="7325209047678309347">נייר נתקע</translation>
@@ -6066,6 +6083,7 @@
 <translation id="7653354650639364202">{0,plural, =1{סגירת החלון המבודד}one{סגירת (#) חלונות מבודדים}two{סגירת (#) חלונות מבודדים}other{סגירת (#) חלונות מבודדים}}</translation>
 <translation id="7654941827281939388">החשבון כבר נמצא בשימוש במחשב הזה.</translation>
 <translation id="7655411746932645568">אתרים יכולים לבקש הרשאה להתחבר ליציאות טוריות</translation>
+<translation id="7656674791025857763">כדי להשתמש ב-<ph name="ASSISTANT_NAME" />, צריך להיכנס לחשבון</translation>
 <translation id="7657090467145778067">חיסכון של נפח קטן</translation>
 <translation id="7657218410916651670">‏<ph name="BEGIN_LINK_GOOGLE" />סוגי פעילות אחרים<ph name="END_LINK_GOOGLE" /> יכולים להישמר בחשבון Google אחרי שנכנסים. אפשר למחוק אותם בכל שלב.</translation>
 <translation id="7658239707568436148">ביטול</translation>
@@ -6277,6 +6295,7 @@
 <translation id="7904492297081735975">&amp;פתיחת ניהול הסימניות</translation>
 <translation id="7907312522152480478">‏כדי לקבל את הכרטיסיות מהמכשירים האחרים שלך, עליך לאמת את הזהות ולסנכרן את ההיסטוריה ואת הכרטיסיות. בהגדרות אפשר תמיד להפסיק את הסנכרון. ‫Google עשויה להתאים אישית את החיפוש ושירותים נוספים על סמך ההיסטוריה שלך.</translation>
 <translation id="7907837847548254634">הדגשה מהירה של אובייקטים שמתמקדים בהם</translation>
+<translation id="7908205867885088429">מידע נוסף על שחזור ההגדרות לברירת המחדל</translation>
 <translation id="7908835530772972485">כשכל החלונות נסגרים, הנתונים נמחקים</translation>
 <translation id="7909324225945368569">שינוי שם הפרופיל</translation>
 <translation id="7909969815743704077">ההורדה בוצעה במצב אנונימי</translation>
@@ -6668,6 +6687,7 @@
 <translation id="8323317289166663449">קריאה ושינוי של כל הנתונים שלך במחשב ובכל האתרים</translation>
 <translation id="8323518750352551353">להפריד את הגלישה?</translation>
 <translation id="8323744572398547859">‏כדי לקבל את הכרטיסיות מהמכשירים האחרים שלך, צריך להיכנס לחשבון ולסנכרן את ההיסטוריה. סיסמאות ונתונים נוספים יופיעו בכל המכשירים שלך. בהגדרות אפשר תמיד להפסיק את הסנכרון. ‫Google עשויה להתאים אישית את החיפוש ושירותים נוספים על סמך ההיסטוריה שלך.</translation>
+<translation id="8324035203198677529">‏הארגון שלך השבית את Gemini Enterprise ב-Chrome. אפשר להמשיך להשתמש ב-Gemini ב-Chrome, אבל הוא כבר לא ימצא מידע שמנוהל על ידי הארגון ולא ישתמש בו כמקור. יכול להיות שהיסטוריית השיחות לא תועבר.</translation>
 <translation id="8325413836429495820">לא מורשים לראות את הלוח</translation>
 <translation id="8326478304147373412">‏PKCS #7, שרשרת אישורים</translation>
 <translation id="8327386430364625757">גופן מתמטי</translation>
@@ -6874,6 +6894,7 @@
 <translation id="8551388862522347954">רישיונות</translation>
 <translation id="8552102814346875916">שמירה ברשימה 'יש להשאיר תמיד את האתרים האלה פעילים'</translation>
 <translation id="8552947739661397736">‏השתלטות על המשימה, Gemini שולט כרגע</translation>
+<translation id="8555042096950728024">שינוי הסדר בגרירה או עם מקשי החיצים</translation>
 <translation id="8555069853078399592">‫<ph name="ACTION_TOOLTIP" /> – תוכן מורחב מוצג</translation>
 <translation id="8557022314818157177">צריך להמשיך לגעת במפתח האבטחה עד לתיעוד טביעת האצבע</translation>
 <translation id="8557100046150195444">‏צריך לגעת בחיישן Touch ID כדי להמשיך</translation>
@@ -6966,6 +6987,7 @@
 <translation id="8651806635673244884">כדי להחזיר את הכרטיסיות לחלק העליון, אפשר ללחוץ לחיצה ימנית על כרטיסייה כלשהי ולבחור באפשרות "הצגת הכרטיסיות לרוחב"</translation>
 <translation id="8652400352452647993">שגיאת 'ארוז תוסף'</translation>
 <translation id="8654151524613148204">הקובץ גדול מכדי שהמחשב שלך יוכל לטפל בו. מצטערים.</translation>
+<translation id="8654872240409864765">‏הארגון שלך הגדיר את Gemini Enterprise ב-Chrome. בזמן הגלישה אפשר לשאול את Gemini כל שאלה, ולקבל תשובות שמעוגנות בקבצים ובשירותים של הארגון.</translation>
 <translation id="8657393004602556571">רוצה למחוק את המשוב?</translation>
 <translation id="865857184419171576">תרגום הכתוביות לשפה</translation>
 <translation id="865936634714975126">‏צריך להוסיף פרמטר שאילתה בכתובת ה-URL כדי לבחור סוגים של טעינת דף. לדוגמה: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7129,6 +7151,7 @@
 <translation id="8813937837706331325">חיסכון של נפח בינוני</translation>
 <translation id="8815742860876889867">פתיחת הקישור בחלון &amp;נפרד</translation>
 <translation id="881799181680267069">הסתרת אחרים</translation>
+<translation id="8820301999480837183">קבוצת הכרטיסיות <ph name="GROUP_NAME" /> נמצאת במיקוד</translation>
 <translation id="8820817407110198400">סימניות</translation>
 <translation id="8821206216942230957">‏לחשבון שלך אין גישה ל-Gemini ב-Chrome</translation>
 <translation id="8823514049557262177">העתקת ט&amp;קסט קישור</translation>
@@ -7168,6 +7191,7 @@
 <translation id="8863753581171631212">פתיחת הקישור ב-<ph name="APP" /></translation>
 <translation id="8864055848767439877">המערכת משתפת את <ph name="TAB_NAME" /> עם <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">הסיסמה נשמרה</translation>
+<translation id="8865924457197342642">‏אין יותר גישה ל-Gemini Enterprise</translation>
 <translation id="8866424952450451412">עריכת תהליכי עבודה מותאמים אישית בעזרת</translation>
 <translation id="8867102760244540173">חיפוש כרטיסיות…</translation>
 <translation id="8867568208303837180">ההודעה נשלחת...</translation>
@@ -7380,6 +7404,7 @@
 <translation id="9096776523567481218">לא הותקנה באופן מקומי</translation>
 <translation id="9099383880226822604">יער גשם</translation>
 <translation id="9100765901046053179">הגדרות מתקדמות</translation>
+<translation id="9100928301185810363">קבוצה בלי שם נמצאת במיקוד – <ph name="GROUP_CONTENTS" /></translation>
 <translation id="9103341231213089378">‏כדי להפעיל Cast, צריך לתת ל-Chrome גישה דרך: <ph name="IDS_MEDIA_ROUTER_LOCAL_DISCOVERY_PERMISSION_REJECTED_LINK" /> &gt; רשת מקומית &gt; Chrome</translation>
 <translation id="9103868373786083162">יש ללחוץ כדי לחזור אחורה, תפריט הקשר להצגת ההיסטוריה</translation>
 <translation id="9107096627210171112">Translate…</translation>

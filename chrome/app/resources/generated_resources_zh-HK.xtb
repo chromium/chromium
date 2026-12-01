@@ -14,6 +14,7 @@
 <translation id="1006873397406093306">此擴充程式可讀取及變更您在網站上的資料。您可控制擴充程式可以存取的網站。</translation>
 <translation id="1008186147501209563">匯出書籤</translation>
 <translation id="1008261151167010035">「<ph name="BRAND" />」會記住您的登入方式，並盡可能自動登入。停用此功能後，系統每次都會詢問您是否要登入。</translation>
+<translation id="1008557486741366299">暫時不要</translation>
 <translation id="100881991356161927">網站名稱</translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{網頁沒有回應}other{網頁沒有回應}}</translation>
 <translation id="1011431628606634753">變更「Google 密碼管理工具」的復原 PIN</translation>

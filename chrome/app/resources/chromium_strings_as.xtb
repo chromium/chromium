@@ -77,6 +77,7 @@
 <translation id="1820835682567584003">Chromiumএ <ph name="AUTHENTICATION_PURPOSE" /> চেষ্টা কৰি আছে</translation>
 <translation id="1828328511398219809"><ph name="EXISTING_USER" /> ইতিমধ্যে ছাইন ইন হৈ আছে। আপোনাৰ ব্ৰাউজিং পৃথক কৰি ৰাখিবলৈ, আপোনাৰ নিজৰ প্ৰ’ফাইলত <ph name="USER_EMAIL_ADDRESS" /> হিচাপে Chromiumত ছাইন ইন কৰক। আপুনি লগতে <ph name="DEVICE" />ৰ পৰা আপোনাৰ এক্সটেনশ্বন আৰু অধিক বস্তু পাব।</translation>
 <translation id="183031085822326697">পৰৱৰ্তী সময়ত আপুনি নিজৰ <ph name="DEVICE_TYPE" />ত Chromium খুলিলে, আপুনি Google Password Manager ব্যৱহাৰ কৰিবলৈ এটা প্ৰম্প্‌ট দেখা পাব।</translation>
+<translation id="1833464938462854539">যিকোনো সময়তে আপুনি বুকমাৰ্ক কৰা ছাইটসমূহলৈ উভতি যাবলৈ, Chromiumত ছাইন ইন কৰিবৰ বাবে আপোনাৰ ফ’নৰ কেমেৰাৰে কিউআৰ ক’ডটো স্কেন কৰক।</translation>
 <translation id="1838374766361614909">সন্ধান কৰা বস্তুবোৰ মচক</translation>
 <translation id="18552579716432081">আপোনাৰ Google একাউণ্টত ব্ৰাউজিঙৰ ডেটা ৰাখি কেৱল এই ডিভাইচৰ পৰা সেই ডেটা মচিবলৈ <ph name="BEGIN_LINK" />Chromiumৰ পৰা ছাইন আউট কৰক<ph name="END_LINK" />।</translation>
 <translation id="1857749206890802997">অন্য কামৰ মাজতো নতুন টেবৰ গোট খুলিবলৈ বা সৃষ্টি কৰিবলৈ আপোনাৰ ফ’নত Chromium ডাউনল’ড কৰক।</translation>
@@ -144,6 +145,7 @@
 <translation id="2425157128016763890">এটা ক্ষিপ্ৰ ৰূপৰেখা পাবলৈ আৰু ফ’ল’-আপ প্ৰশ্ন সুধিবলৈ এই নথিখন Chromiumত Geminiৰ সৈতে শ্বেয়াৰ কৰিবলৈ সাৰাংশ প্ৰস্তুত কৰক বুটামটোত ক্লিক কৰক</translation>
 <translation id="2440750600860946460"><ph name="BEGIN_LINK" />Chromiumৰ সঁজুলি<ph name="END_LINK" />ৰ জৰিয়তে, আপুনি সুৰক্ষিতভাৱে ব্ৰাউজ কৰি নিয়ন্ত্ৰণত থাকিব পাৰে</translation>
 <translation id="2449487342837813167"><ph name="EXISTING_USER" /> ইতিমধ্যে ছাইন ইন হৈ আছে। আপোনাৰ ব্ৰাউজিং পৃথক কৰি ৰাখিবলৈ, আপোনাৰ নিজৰ প্ৰ’ফাইলত <ph name="USER_EMAIL_ADDRESS" /> হিচাপে Chromiumত ছাইন ইন কৰক। আপুনি লগতে আপোনাৰ আটাইবোৰ ডিভাইচত পাছৱৰ্ড আৰু অধিক পাব।</translation>
+<translation id="2450352156071813659">সমগ্ৰ ডিভাইচত আপোনাৰ ছেভ কৰা পাছৱৰ্ডসমূহ ব্যৱহাৰ কৰিবলৈ, Chromiumত ছাইন ইন কৰিবলৈ আপোনাৰ ফ’নৰ কেমেৰাৰে কিউআৰ ক’ডটো স্কেন কৰক।</translation>
 <translation id="2451727308784734061">দ্ৰুতভাৱে Password Managerলৈ যাবলৈ আপোনাৰ শ্বৰ্টকাট ব্যৱহাৰ কৰক। আপুনি আপোনাৰ শ্বৰ্টকাটটো আপোনাৰ কম্পিউটাৰৰ গৃহ স্ক্ৰীন অথবা এপ্‌ লঞ্চাৰলৈ স্থানান্তৰ কৰিব পাৰে।</translation>
 <translation id="2478295928299953161">Chromium শীঘ্ৰেই বন্ধ হ’ব</translation>
 <translation id="2483889755041906834">Chromiumত</translation>

@@ -4121,7 +4121,6 @@
 <translation id="7844689747373518809">{COUNT,plural, =0{هیچ‌کدام}=1{۱ برنامه (<ph name="EXAMPLE_APP_1" />)}=2{۲ برنامه (<ph name="EXAMPLE_APP_1" />،‏ <ph name="EXAMPLE_APP_2" />)}one{# برنامه (<ph name="EXAMPLE_APP_1" />،‏ <ph name="EXAMPLE_APP_2" />،‏ <ph name="AND_MORE" />)}other{# برنامه (<ph name="EXAMPLE_APP_1" />،‏ <ph name="EXAMPLE_APP_2" />،‏ <ph name="AND_MORE" />)}}</translation>
 <translation id="7846161022626028328">خطایی وجود داشت. دوباره امتحان کنید.</translation>
 <translation id="784623644169604270">فعالیت اخیری وجود ندارد</translation>
-<translation id="7848926355794727168">مرور خودکار</translation>
 <translation id="7851768487828137624">قناری</translation>
 <translation id="7853222852810008596">«بعداً پرداخت شود» با این ارز دردسترس نیست</translation>
 <translation id="7855695075675558090"><ph name="TOTAL_LABEL" /> <ph name="CURRENCY_CODE" /> <ph name="FORMATTED_TOTAL_AMOUNT" /></translation>
@@ -4161,7 +4160,7 @@
 <translation id="7916162853251942238">پایه فلکسو</translation>
 <translation id="7916802424606434188">باز کردن پنجره <ph name="WINDOW_INDEX" />‏ (<ph name="NUM_TABS" /> زبانه) در پنجره جدید</translation>
 <translation id="791698251820376781">سازمانتان به شما اجازه نمی‌دهد به سیستم وارد شوید</translation>
-<translation id="7918936720558783139">پیشنهاد ویژه ذخیره‌شده شما هنگام تسویه‌حساب با استفاده از تکمیل خودکار دردسترس خواهد بود. <ph name="BEGIN_LINK" />مدیریت پیشنهادها<ph name="END_LINK" /></translation>
+<translation id="7918936720558783139">پیشنهاد ذخیره‌شده شما هنگام تسویه‌حساب با استفاده از تکمیل خودکار در دسترس خواهد بود. <ph name="BEGIN_LINK" />مدیریت پیشنهادها<ph name="END_LINK" /></translation>
 <translation id="7927046851848613453">‏بلیت‌ها، رویدادها، و سایر اطلاعات از صفحه‌هایی که بازدید می‌کنید — نه فقط اطلاعات فرم‌هایی که پر می‌کنید — را ذخیره کنید. سپس می‌توانید به مجوزهایتان، مثل بلیت‌های رویداد و کارت‌های وفاداری، دسترسی سریع داشته باشید. اطلاعات ذخیره‌شده شما می‌توانند در دستگاه‌هایتان و در همه محصولات Google نشان داده شود.</translation>
 <translation id="7930282586031445870">صفحه شرایط خدمات «الآن خریدن، پراخت بعداً» بسته شد.</translation>
 <translation id="7932035970207573919">نشانی محل کار، <ph name="ADDRESS" /></translation>

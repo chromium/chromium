@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Нууцлал болон аюулгүй байдлыг товшино уу.</translation>
 <translation id="1411386976162024013">Lens-н визуал хайлт</translation>
 <translation id="1414315029670184034">Сайтуудад таны камерыг ашиглахыг бүү зөвшөөр</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> файл татаж аваад, таны Wallet-д нээхийг хүсэж байна.</translation>
 <translation id="1426410128494586442">Тийм</translation>
 <translation id="1430915738399379752">Хэвлэх</translation>
 <translation id="1433478348197382180">Уншлагын горим</translation>
@@ -973,7 +974,6 @@
 <translation id="4004204301268239848">Нууц үгнүүдийr таны Google Бүртгэлд хадгалсан тул тэдгээрийг та дурын төхөөрөмжид ашиглаж болно.</translation>
 <translation id="4007463141047732631">Бүлгийг засах</translation>
 <translation id="4011489366247192265">Эх хэл</translation>
-<translation id="4014099645251211155">Chrome дахь Gemini-р хуудасныхаа аливаа зүйлийн талаар асуугаарай</translation>
 <translation id="4017599800655151880">Өнгөц зураг</translation>
 <translation id="4018440314314549819">Хадгалсан нууц үгийг автоматаар бөглөх</translation>
 <translation id="4021447724486050609">Хөтчөө шинэчлэх</translation>
@@ -1123,7 +1123,6 @@
 <translation id="4509345063551561634">Байршил:</translation>
 <translation id="4517684186578051919">Төхөөрөмжийн мэдээлэл</translation>
 <translation id="4520798012560649652">Нууцлалын горимын талаар нэмэлт мэдээлэл авах</translation>
-<translation id="4524737913322680818">Chrome дахь Gemini-р худалдан авалт хийж, төлөвлөж, илүү ихийг хийгээрэй</translation>
 <translation id="452503091941773389">{count,plural, =1{{count} хавчуурга}other{{count} хавчуурга}}</translation>
 <translation id="4525629404718770519">Холбоосны урьдчилан үзэлтийг харуулах</translation>
 <translation id="452750746583162491">Синк хийсэн өгөгдлөө шалгах</translation>
@@ -2596,6 +2595,7 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="8909459547399237818">Нууц үгний менежерийг сонгож, дараа нь виджет нэмэхийг товшино уу</translation>
 <translation id="891282356902782456">Энэ нууц үгийг зөвхөн энэ төхөөрөмжид хадгалсан. Үүнийг бусад төхөөрөмж дээрээ ашиглахын тулд <ph name="EMAIL" /> Google Бүртгэлдээ хадгална уу.</translation>
 <translation id="8915916167043355778">Бүгдийг хаах</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> файл татаж аваад, таны календарьд нэмэхийг хүсэж байна.</translation>
 <translation id="892185197271200809">Хүн бүр “<ph name="GROUP_NAME" />“ табын бүлэгт хандах эрхээ тэр даруй алдах бөгөөд үүнийг бүх төхөөрөмжөөс устгана</translation>
 <translation id="8923178205567790913">Нууц үгнүүд</translation>
 <translation id="8926498511977337209">Нууцлалтай горимд үзэх</translation>

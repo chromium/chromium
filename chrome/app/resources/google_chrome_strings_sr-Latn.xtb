@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="sr-Latn">
 <translation id="1001534784610492198">Arhiva programa za instalaciju je oštećena ili nevažeća. Preuzmite Google Chrome ponovo.</translation>
+<translation id="1003032879891166432">Da biste sačuvane lozinke koristili na različitim uređajima, prijavite se u Chrome tako što ćete kamerom telefona skenirati QR kôd.</translation>
 <translation id="1006034097353797313">Nastavite tamo gde ste stali: Chrome vraća kartice svaki put kada ga restartujete. Da biste to isključili, idite u</translation>
 <translation id="1018937009655463387">Da biste delili prozor, dozvolite snimanje ekrana za Chrome u podešavanjima sistema.</translation>
 <translation id="1026101648481255140">Nastavi instalaciju</translation>
@@ -493,6 +494,7 @@ Google Chrome ne može da vrati podešavanja.</translation>
 <translation id="5947104538377036631">Chrome prečica</translation>
 <translation id="5960071705175224773">Nepoznata aplikacija je promenila podešavanja</translation>
 <translation id="5980111191913430208">Dodaci, aplikacije i teme iz nepoznatih izvora mogu da naškode uređaju. Chrome preporučuje da ih instalirate samo iz: <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /></translation>
+<translation id="5985355560468572884">Da biste uvek mogli da se vratite na sajtove koje ste obeležili, prijavite se u Chrome tako što ćete kamerom telefona skenirati QR kôd.</translation>
 <translation id="6004427865367382148">{COUNT,plural, =1{Administrator zahteva da ponovo pokrenete Chrome da biste primenili ažuriranje. Otvoren je prozor bez arhiviranja ili izolovani prozor. Neće se ponovo otvoriti pri ponovnom pokretanju.}one{Administrator zahteva da ponovo pokrenete Chrome da biste primenili ažuriranje. Otvoren je # prozor bez arhiviranja i izolovani prozor na različitim profilima. Neće se ponovo otvoriti pri ponovnom pokretanju.}few{Administrator zahteva da ponovo pokrenete Chrome da biste primenili ažuriranje. Otvorena su # prozora bez arhiviranja i izolovana prozora na različitim profilima. Neće se ponovo otvoriti pri ponovnom pokretanju.}other{Administrator zahteva da ponovo pokrenete Chrome da biste primenili ažuriranje. Otvoreno je # prozora bez arhiviranja i izolovanih prozora na različitim profilima. Neće se ponovo otvoriti pri ponovnom pokretanju.}}</translation>
 <translation id="6009821354356307391">Postavite dodatni upit</translation>
 <translation id="6014316319780893079">Pomoću <ph name="BEGIN_LINK" />Chrome alatki<ph name="END_LINK" /> možete bezbedno da pregledate i zadržite kontrolu</translation>

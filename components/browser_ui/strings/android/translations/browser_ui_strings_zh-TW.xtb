@@ -31,6 +31,7 @@
 <translation id="1321110954513621549">允許 • 概略位置</translation>
 <translation id="1323433172918577554">顯示完整清單</translation>
 <translation id="1333965224356556482">禁止網站查看你的位置資訊</translation>
+<translation id="1352358548984352201">加入分頁、圖片等內容做為背景資訊，提升搜尋體驗</translation>
 <translation id="1369915414381695676">已新增 <ph name="SITE_NAME" /> 網站</translation>
 <translation id="1371239764779356792">允許特定網站將資料儲存到裝置</translation>
 <translation id="1383876407941801731">搜尋</translation>
@@ -87,6 +88,7 @@
 <translation id="1848033246551405023">字型：Sans Serif</translation>
 <translation id="1861244985839668297">開啟後，網站可以要求使用 HID 裝置；關閉時，網站將無法使用 HID 裝置。</translation>
 <translation id="1861262398884155592">這個資料夾是空的</translation>
+<translation id="1871213582159462941">詢問網頁或相片相關問題</translation>
 <translation id="1881806992065048905">新分頁外觀底部功能表</translation>
 <translation id="1887786770086287077">這部裝置的位置資訊存取權已關閉。請在 <ph name="BEGIN_LINK" />Android 設定<ph name="END_LINK" />中予以開啟。</translation>
 <translation id="1906181697255754968">網站通常會存取裝置上的檔案和資料夾，以提供自動儲存等功能</translation>

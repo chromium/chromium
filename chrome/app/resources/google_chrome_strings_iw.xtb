@@ -73,6 +73,7 @@
 <translation id="1640672724030957280">מוריד...</translation>
 <translation id="1651617469580841801">‏כשמשתמשים ב-Google Lens, כותרת הדף, כתובת ה-URL והתוכן, כולל קובצי PDF, נשלחים אל Google. <ph name="LEARN_MORE" /></translation>
 <translation id="1674870198290878346">‏פתיחת הקישור בחלון &amp;אנונימי של Chrome</translation>
+<translation id="167594665289110631">‏‫<ph name="WINDOW_TITLE" /> – הכרטיסייה הזו משותפת עם חיפוש Google</translation>
 <translation id="1682634494516646069">‏Google Chrome אינו יכול לקרוא ולכתוב בספריית הנתונים שלו: <ph name="USER_DATA_DIRECTORY" /></translation>
 <translation id="1688214853608504530">‏כשמקלידים טקסט בסרגל הכתובות או בתיבת החיפוש, Chrome שולח את הטקסט הזה לכלי החיפוש, הבינה המלאכותית והסוכנים של הארגון כדי לקבל הצעות.</translation>
 <translation id="1698376642261615901">‏Google Chrome הוא דפדפן אינטרנט המפעיל דפי אינטרנט ואפליקציות במהירות הבזק. זהו דפדפן מהיר, יציב וקל לשימוש. הגלישה באינטרנט בטוחה יותר הודות להגנה מפני תוכנות זדוניות ופישינג, המובנית ב-Google Chrome.</translation>
@@ -254,6 +255,7 @@
 <translation id="3380249972812870825">‏כדי לפתוח את Gemini ב-Chrome, צריך ללחוץ על <ph name="GLOBAL_HOTKEY" /></translation>
 <translation id="3392127217442962664">‏‫Chrome הוסיף יכולות AI שפועלות במכשיר שלך. אתרי אינטרנט ו-Chrome יכולים להשתמש בהן לתכונות כמו:</translation>
 <translation id="3396977131400919238">‏במהלך ההתקנה אירעה שגיאה של מערכת ההפעלה. יש להוריד שוב את Google Chrome.</translation>
+<translation id="3404531968986217414">‏שרשור חדש עם חיפוש Google</translation>
 <translation id="3428747202529429621">‏מגן עליך ב-Chrome וייתכן שייעשה בו שימוש לשיפור האבטחה באפליקציות אחרות של Google שבהן נכנסת לחשבון</translation>
 <translation id="3438681572027105609">‏כדי לקבל גישה לסיסמאות ולנתונים נוספים בכל המכשירים שלך, כדאי להיכנס ל-Chrome</translation>
 <translation id="3450887623636316740">‏הקובץ הזה עלול להיות מסוכן<ph name="LINE_BREAK" />דפדפן Chrome יכול לבדוק את ההורדה הזו אם מזינים את הסיסמה. מידע על הקובץ נשלח אל התכונה 'גלישה בטוחה של Google', אבל הסיסמה והתוכן של הקובץ נשארים במכשיר.</translation>
@@ -396,6 +398,7 @@
 <translation id="5003967926796347400">‏לוחצים על 'מנהל הסיסמאות של Google'</translation>
 <translation id="5043786843026425788">‏מידע נוסף על חיפוש באמצעות Google Lens ב-Chrome</translation>
 <translation id="504867494566807945">‏אפשר לפתוח קישורים ב-Chrome מכל אפליקציה. בנוסף Chrome מוצמד לשורת המשימות לגישה נוחה.</translation>
+<translation id="507983337152787026">‏שרשור חדש עם חיפוש Google</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{‏ההגנה המתקדמת מחייבת אותך להפעיל מחדש את Chrome כדי שהעדכון ייכנס לתוקף. יש חלון פרטי או חלון מבודד פתוח. הוא לא ייפתח שוב אחרי שהדפדפן יופעל מחדש.}one{‏ההגנה המתקדמת מחייבת אותך להפעיל מחדש את Chrome כדי שהעדכון ייכנס לתוקף. יש # חלונות פרטיים וחלונות מבודדים פתוחים בפרופילים שונים. הם לא ייפתחו שוב אחרי שהדפדפן יופעל מחדש.}two{‏ההגנה המתקדמת מחייבת אותך להפעיל מחדש את Chrome כדי שהעדכון ייכנס לתוקף. יש # חלונות פרטיים וחלונות מבודדים פתוחים בפרופילים שונים. הם לא ייפתחו שוב אחרי שהדפדפן יופעל מחדש.}other{‏ההגנה המתקדמת מחייבת אותך להפעיל מחדש את Chrome כדי שהעדכון ייכנס לתוקף. יש # חלונות פרטיים וחלונות מבודדים פתוחים בפרופילים שונים. הם לא ייפתחו שוב אחרי שהדפדפן יופעל מחדש.}}</translation>
 <translation id="5105120510934353742">‏כדי לקבל עדכונים של Google Chrome בעתיד, צריך macOS מגרסה 13 ואילך. במחשב הזה פועלת גרסה 12 של macOS.</translation>
 <translation id="5114340746415930644">‏כדי להשתמש בנתונים של Chrome ולשמור אותם בחשבון <ph name="USER_EMAIL" />, צריך להזין את ביטוי הסיסמה</translation>
@@ -420,6 +423,7 @@
 <translation id="524751727772074981">‏עם Gemini ב-Chrome אפשר לשאול כל דבר, מכל מקום</translation>
 <translation id="5247617065091903691">‏כדי לשאול שאלות במהלך הגלישה, עליך להצמיד את חלונית הצד של חיפוש Google</translation>
 <translation id="5271833978500241046">‏משתמשים בהן עם פיצ'רים אחרים של Gemini ב-Chrome</translation>
+<translation id="528611299569739095">‏הדפדפן המנוהל הזה יכול להשתמש ב-Gemini שהוגדר לעבודה על ידי <ph name="DOMAIN" />. הוא יכול למצוא מידע ולתת תשובות שמעוגנות בקבצים ובשירותים של הארגון. כדי לעבור אליו, צריך להפעיל מחדש את Chrome.</translation>
 <translation id="5320351714793324716">‏אם מאפשרים שימוש בקובצי cookie, יכול להיות שמערכת Chrome תשתמש בהם במהלך טעינה מראש.</translation>
 <translation id="5321325624576443340">‏טכנולוגיית Google Lens לא זמינה. יש לנסות שוב מאוחר יותר.</translation>
 <translation id="5346389065299425353">כדי להעמיק את החיפוש, אפשר להוסיף כמה כרטיסיות, קבצים וכלים</translation>
@@ -442,7 +446,9 @@
 <translation id="5596627076506792578">אפשרויות נוספות</translation>
 <translation id="5600352656975192682">‏אפשר להצמיד את Chrome לסרגל האפליקציות כדי לגשת אליו במהירות מתי שרוצים</translation>
 <translation id="5602351063754773347">‏ההמלצה של Chrome היא להסיר אותו. <ph name="BEGIN_LINK" />מידע נוסף על תוספים נתמכים<ph name="END_LINK" /></translation>
+<translation id="5608863008645990586">‏שימוש ב-Gemini Enterprise שמנוהל על ידי <ph name="DOMAIN" /></translation>
 <translation id="5610759359710387751">‏Chrome שלך</translation>
+<translation id="564257059644081091">{NUM_TABS,plural, =1{‏ביטול השיתוף של הכרטיסייה עם חיפוש Google}one{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}two{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}other{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}}</translation>
 <translation id="5649156266046089790">‏פרופילים ב-Chrome עוזרים להפריד בין פריטי המידע ששומרים ב-Chrome. אפשר ליצור פרופילים שמיועדים לחברים ולבני משפחה או פרופילים נפרדים לעבודה ולבילויים בשעות הפנאי.</translation>
 <translation id="565744775970812598">‏<ph name="FILE_NAME" /> עלול להיות מסוכן, ולכן Chrome חסם אותו.</translation>
 <translation id="566568153320186256">‏‫Chrome חוסך בחיי הסוללה על ידי הגבלת הפעילות ברקע והאפקטים החזותיים, כמו גלילה חלקה וקצב פריימים של סרטונים. <ph name="BEGIN_LINK" />מידע נוסף על מצב חיסכון באנרגיה<ph name="END_LINK" /></translation>
@@ -536,6 +542,7 @@
 <translation id="6417690341895039567">{COUNT,plural, =1{‏לפי הגדרת הארגון, Chrome נסגר אוטומטית כשלא משתמשים בו במשך דקה. נתוני הגלישה נמחקים. בין הנתונים שיימחקו: היסטוריה, מילוי אוטומטי והורדות.}one{‏לפי הגדרת הארגון, Chrome נסגר אוטומטית כשלא משתמשים בו במשך # דקות. נתוני הגלישה נמחקים. בין הנתונים שיימחקו: היסטוריה, מילוי אוטומטי והורדות.}two{‏לפי הגדרת הארגון, Chrome נסגר אוטומטית כשלא משתמשים בו במשך # דקות. נתוני הגלישה נמחקים. בין הנתונים שיימחקו: היסטוריה, מילוי אוטומטי והורדות.}other{‏לפי הגדרת הארגון, Chrome נסגר אוטומטית כשלא משתמשים בו במשך # דקות. נתוני הגלישה נמחקים. בין הנתונים שיימחקו: היסטוריה, מילוי אוטומטי והורדות.}}</translation>
 <translation id="6418662306461808273">‏לעבור לפרופיל Chrome קיים?</translation>
 <translation id="6426623519983252346">‏בפעם הבאה ש-Chrome ייפתח ב-iOS, תופיע הנחיה לנסות את <ph name="FEATURE_NAME" />.</translation>
+<translation id="6431496891888891615">‏יש לך אפשרות לעבור ל-Gemini שמשויך במקור לחשבון שלך ב-Google ולא מנוהל על ידי <ph name="DOMAIN" />. כדי לעבור אליו, צריך להפעיל מחדש את Chrome.</translation>
 <translation id="6434035853014503219">‏תודה שבחרת ב-Chrome כדפדפן ברירת המחדל שלך!</translation>
 <translation id="6438015621983209660">‏רוצה להרחיב את הגרסה המשופרת של גלישה בטוחה ב-Chrome בטלפון?</translation>
 <translation id="6442774133615368941">‏אפשר לקנות, לתרגם ולזהות דברים שרואים במצלמה באפליקציית Chrome ל-iOS</translation>
@@ -572,6 +579,7 @@
 <translation id="6712881677154121168">שגיאה בהורדה: <ph name="DOWNLOAD_ERROR" />.</translation>
 <translation id="6718739135284199302">‏שיפור המהירות ב-Chrome</translation>
 <translation id="6734827584173583205">‏לא נכנסת לאתר הזה בזמן האחרון. ההרשאות "<ph name="PERMISSION_1" />", "<ph name="PERMISSION_2" />" ועוד <ph name="COUNT" /> הרשאות הוסרו על ידי Chrome</translation>
+<translation id="6737759643107005803">‏חזרה ל-Gemini שלא מנוהל על ידי <ph name="DOMAIN" /></translation>
 <translation id="674891594898436429">סגירת החיפוש הפעיל בכרטיסייה הזו</translation>
 <translation id="6750954913813541382">‏כדי לתקן שגיאות כתיב, הטקסט שהוקלד על ידך בדפדפן נשלח אל Google על ידי Chrome</translation>
 <translation id="6760235774835597023">‏אפשר להאיץ ביצועים של אתרים באמצעות מנוע V8 של Chrome, אבל Chrome יהיה קצת פחות עמיד בפני מתקפות. ההגדרה הזו פועלת.</translation>
@@ -650,6 +658,7 @@
 <translation id="7481213027396403996">‏רוצה להשיג את רמת האבטחה הגבוהה ביותר של Chrome?</translation>
 <translation id="749228101751499733">‏כשמחוברים לחשבון, אפשר להשתמש בסיסמאות ובפרטים נוספים מחשבון Google ב-Chrome. אפשר לשנות את ההגדרות של שירותי Google באמצעות קיצור הדרך <ph name="SHORTCUT" />.</translation>
 <translation id="7496017508659652909">‏‫Chrome טוען מראש דפים וכך ניתן לגלוש ולחפש מהר יותר. <ph name="BEGIN_LINK" />מידע נוסף על טעינה מראש של דפים<ph name="END_LINK" /></translation>
+<translation id="7512102939658787283">‏הכרטיסייה הזו משותפת עם חיפוש Google</translation>
 <translation id="7514258452813684157">‏שירות העדכון של Google</translation>
 <translation id="7515191208480168435">‏אפשר להצמיד את Google Lens כדי לאפשר גישה נוחה</translation>
 <translation id="7535429826459677826">‏גרסת הפיתוח של Google Chrome</translation>
@@ -737,6 +746,7 @@
 <translation id="8286862437124483331">‏Google Chrome מנסה להציג סיסמאות. יש להקליד את הסיסמה שלך ל-Windows כדי לאפשר זאת.</translation>
 <translation id="8291415872436043161">‏להורדת Chrome</translation>
 <translation id="829923460755755423">‏ניתן להוסיף קיצור דרך למנהל הסיסמאות של Google</translation>
+<translation id="8302613214059692501">{NUM_TABS,plural, =1{‏שיתוף של הכרטיסייה עם חיפוש Google}one{‏שיתוף של # הכרטיסיות עם חיפוש Google}two{‏שיתוף של # הכרטיסיות עם חיפוש Google}other{‏שיתוף של # הכרטיסיות עם חיפוש Google}}</translation>
 <translation id="8313851650939857356">שגיאת הפעלה: <ph name="STARTUP_ERROR" />.</translation>
 <translation id="8321058241987390452">‏הצלחת! עכשיו יש לך אפשרות לשאול שאלות בקלות במהלך הגלישה בחלונית של חיפוש Google</translation>
 <translation id="8336463659890584292">‏כשאתר מבקש לטעון מראש קישורים בדף שלו באופן פרטי, Chrome משתמש בשרתי Google. כך מוסתרת הזהות שלך מהאתר שנטען מראש, אבל Google יכולה לדעת אילו אתרים נטענים מראש.</translation>
@@ -791,6 +801,7 @@
 <translation id="8712767363896337380">‏העדכון כמעט הושלם. כדי להשלים את העדכון, עליך להפעיל את Chrome מחדש.</translation>
 <translation id="8717554232729236539">‏החשבון של <ph name="EXISTING_USER" /> כבר מחובר. כדי לשמור על סביבת גלישה נפרדת, אפשר להיכנס ל-Chrome בפרופיל נפרד בתור <ph name="USER_EMAIL_ADDRESS" />. אפשר לקבל גם את רשימת הקריאה ופריטים נוספים ממכשיר <ph name="DEVICE" />.</translation>
 <translation id="8718062187489036808">‏צא מ-Chrome:</translation>
+<translation id="872566061310308038">{NUM_TABS,plural, =1{‏שיתוף של הכרטיסייה עם חיפוש Google}one{‏שיתוף של # הכרטיסיות עם חיפוש Google}two{‏שיתוף של # הכרטיסיות עם חיפוש Google}other{‏שיתוף של # הכרטיסיות עם חיפוש Google}}</translation>
 <translation id="873133009373065397">‏Google Chrome אינו יכול לקבוע או להגדיר את דפדפן ברירת המחדל</translation>
 <translation id="8747073452963259673">‏הפינה השמאלית התחתונה של אזור החיפוש: ‎<ph name="LEFT" />%‎ משמאל, ‎<ph name="BOTTOM" />%‎ מלמטה</translation>
 <translation id="8748735421235723888">‏‫Chrome מפנה מקום בזיכרון שמוקצה לכרטיסיות לא פעילות. כך, לכרטיסיות הפעילות ולאפליקציות אחרות יש יותר משאבים מהמחשב ו-Chrome פועל מהר. כשחוזרים לכרטיסיות הלא פעילות, הן מופעלות מחדש באופן אוטומטי. <ph name="BEGIN_LINK" />מידע נוסף על מצב חיסכון בזיכרון<ph name="END_LINK" /></translation>
@@ -842,6 +853,7 @@
 <translation id="9210313013767007472">‏‫<ph name="USER_NAME_OR_EMAIL" />. מינוי לשירות של Google.</translation>
 <translation id="922152298093051471">‏התאמה אישית של Chrome</translation>
 <translation id="93760716455950538">‏הפעלה מחדש של ChromeOS Flex</translation>
+<translation id="942523836246905265">{NUM_TABS,plural, =1{‏ביטול השיתוף של הכרטיסייה עם חיפוש Google}one{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}two{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}other{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}}</translation>
 <translation id="945522503751344254"> שליחת משוב</translation>
 <translation id="983803489796659991">‏ההתקנה נכשלה כי שרת העדכון לא מכיל נתוני גיבוב (hash) של האפליקציה.</translation>
 <translation id="989816563149873169">‏ניתן לעבור בין פרופילים של Chrome באמצעות <ph name="SHORTCUT" /></translation>

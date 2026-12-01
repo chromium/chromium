@@ -11305,24 +11305,6 @@ Topics API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NAME" /> 144 �
 <translation id="8244525275280476362">政策失效後的最大擷取延遲</translation>
 <translation id="8247143534027746614">禁止在驗證期間存取網址模式清單</translation>
 <translation id="824818544897669723">禁止刪除瀏覽器和下載記錄</translation>
-<translation id="8249289413721808395">如果將這項政策設為 0 (預設值)，就能存取 <ph name="CHROME_DEVTOOLS_NAME" />和 JavaScript 控制台，但無法用於企業政策安裝的擴充功能。自 114 版起，受管理使用者也無法在瀏覽器內建的擴充功能中存取。如果設為 1，在所有情況下都能存取 <ph name="CHROME_DEVTOOLS_NAME" />和 JavaScript 控制台，包括在企業政策安裝的擴充功能中使用。如果設為 2，就無法存取 <ph name="CHROME_DEVTOOLS_NAME" />，也無法檢查網站元素。
-
-這項設定也會一併停用開啟 <ph name="CHROME_DEVTOOLS_NAME" />或 JavaScript 控制台的鍵盤快速鍵、一般選單項目或內容選單項目。
-
-自 <ph name="PRODUCT_NAME" /> 99 版起，這項設定還可控制「查看網頁原始碼」功能的開啟方式。如果將這項政策設為「DeveloperToolsDisallowed」(值 2)，使用者就無法透過鍵盤快速鍵或內容選單存取原始碼檢視畫面。如要完全禁止查看原始碼，還必須將「view-source:*」加入 <ph name="URL_BLOCKLIST_POLICY_NAME" /> 政策。
-
-自 <ph name="PRODUCT_NAME" /> 119 版起，這項設定也會控管隔離網頁應用程式開發人員模式的使用權限。
-
-自 <ph name="PRODUCT_NAME" /> 128 版起，如果已設定 <ph name="EXTENSION_DEVELOPER_MODE_SETTINGS_POLICY_NAME" /> 政策，這項設定就不會控管擴充功能頁面的開發人員模式。
-
-這項政策會影響 <ph name="CHROME_DEVTOOLS_NAME" />、直接存取 Chrome 開發人員工具通訊協定 (CDP) 的行為 (例如使用 --remote-debugging-port 或 --remote-debugging-pipe 啟動)，以及透過 chrome.debugger API 存取 Chrome 開發人員工具通訊協定 (CDP) 的行為。這項政策和 <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> 政策都會套用：<ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> 可控管能否啟動遠端偵錯，而這項政策會限制遠端偵錯執行時，能否檢查個別目標。
-
-<ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> 和 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> 政策的優先順序高於這項政策。<ph name="CHROME_DEVTOOLS_NAME" />能否使用，取決於下列優先順序：
-
-1. 如果網址符合 <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> 政策中的模式，就允許使用 <ph name="CHROME_DEVTOOLS_NAME" />。
-2. 如果已設定 <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> 但未設定 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" />，系統會封鎖不在許可清單中的網址。
-3. 如果網址符合 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> 政策中的模式，系統將封鎖 <ph name="CHROME_DEVTOOLS_NAME" />。
-4. 如果未設定任何政策，或網址不符合任何清單，系統會將這項政策 (<ph name="DEVELOPER_TOOLS_AVAILABILITY_POLICY_NAME" />) 做為備用機制。</translation>
 <translation id="8250048892729838843">這項政策已淘汰。如果將這項政策設為 Enabled 或不設定，裝置就能取得精細回報控制項。
       如果將這項政策設為 Disabled，表示已註冊的裝置不會取得精細回報控制項。</translation>
 <translation id="82501412047133986">這項政策已在 M88 版中淘汰，Chrome 已不再支援 Flash。設定這項政策後，你可以使用網址模式清單，指定不得執行 <ph name="FLASH_PLUGIN_NAME" /> 外掛程式的網站。
