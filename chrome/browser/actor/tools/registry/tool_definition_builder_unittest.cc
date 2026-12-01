@@ -47,7 +47,14 @@ TEST(ToolDefinitionBuilderTest, BuildWithoutParametersProducesEmptySchema) {
       ToolDefinitionBuilder(kTestToolId, "test_tool", "Test tool description.")
           .Build()
           .parameters_json_schema,
-      ToolSchemaBuilder().Build());
+      ToolSchemaBuilder().Build().parameters_json_schema);
+}
+
+TEST(ToolDefinitionBuilderTest, BuildWithoutResolvedArgumentsProducesEmptyMap) {
+  EXPECT_TRUE(
+      ToolDefinitionBuilder(kTestToolId, "test_tool", "Test tool description.")
+          .Build()
+          .resolved_arguments.empty());
 }
 
 TEST(ToolDefinitionBuilderTest,
@@ -58,7 +65,10 @@ TEST(ToolDefinitionBuilderTest,
               ToolSchemaBuilder().AddStringProperty("query", "Search query."))
           .Build()
           .parameters_json_schema,
-      ToolSchemaBuilder().AddStringProperty("query", "Search query.").Build());
+      ToolSchemaBuilder()
+          .AddStringProperty("query", "Search query.")
+          .Build()
+          .parameters_json_schema);
 }
 
 TEST(ToolDefinitionBuilderTest, SetToolParameterSchemaAcceptsDictValue) {
@@ -85,6 +95,22 @@ TEST(ToolDefinitionBuilderTest,
   const base::ListValue* required = schema.FindList("required");
   ASSERT_TRUE(required);
   EXPECT_THAT(*required, testing::ElementsAre("query", "limit"));
+}
+
+TEST(ToolDefinitionBuilderTest,
+     SetToolParameterSchemaPopulatesResolvedArguments) {
+  ToolDefinition def =
+      ToolDefinitionBuilder(kTestToolId, "test_tool", "Test tool description.")
+          .SetToolParameterSchema(
+              ToolSchemaBuilder()
+                  .AddDomNodeIdProperty("from_dom_node_id", "Source node.")
+                  .AddDomNodeIdProperty("to_dom_node_id", "Target node."))
+          .Build();
+  EXPECT_THAT(
+      def.resolved_arguments,
+      testing::UnorderedElementsAre(
+          testing::Pair("from_dom_node_id", ArgumentResolution::kDomNode),
+          testing::Pair("to_dom_node_id", ArgumentResolution::kDomNode)));
 }
 
 TEST(ToolDefinitionBuilderDeathTest, EmptyNameCrashes) {

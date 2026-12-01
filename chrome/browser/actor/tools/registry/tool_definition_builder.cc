@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -22,21 +23,24 @@ ToolDefinitionBuilder::~ToolDefinitionBuilder() = default;
 
 ToolDefinitionBuilder& ToolDefinitionBuilder::SetToolParameterSchema(
     ToolSchemaBuilder& schema_builder) {
-  parameters_json_schema_ = schema_builder.Build();
+  schema_result_ = schema_builder.Build();
   return *this;
 }
 
 ToolDefinitionBuilder& ToolDefinitionBuilder::SetToolParameterSchema(
     base::DictValue schema) {
-  parameters_json_schema_ = std::move(schema);
+  schema_result_.emplace();
+  schema_result_->parameters_json_schema = std::move(schema);
   return *this;
 }
 
 ToolDefinition ToolDefinitionBuilder::Build() {
+  ToolSchemaBuilder::Result result = schema_result_.has_value()
+                                         ? std::move(*schema_result_)
+                                         : ToolSchemaBuilder().Build();
   return ToolDefinition(id_, std::move(name_), std::move(description_),
-                        parameters_json_schema_.has_value()
-                            ? std::move(*parameters_json_schema_)
-                            : ToolSchemaBuilder().Build());
+                        std::move(result.parameters_json_schema),
+                        std::move(result.resolved_arguments));
 }
 
 }  // namespace actor

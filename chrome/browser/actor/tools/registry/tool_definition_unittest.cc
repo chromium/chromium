@@ -11,6 +11,7 @@
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/registry/tool_schema_builder.h"
 #include "components/optimization_guide/proto/features/wire/tool_declaration.pb.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace actor {
@@ -59,6 +60,16 @@ TEST(ToolDefinitionTest, ClonePreservesParametersJsonSchema) {
   EXPECT_EQ(def.Clone().parameters_json_schema, def.parameters_json_schema);
 }
 
+TEST(ToolDefinitionTest, ClonePreservesResolvedArguments) {
+  ToolDefinition def =
+      ToolDefinitionBuilder(kUnrecognizedToolId, "test_tool",
+                            "Sample tool description.")
+          .SetToolParameterSchema(ToolSchemaBuilder().AddDomNodeIdProperty(
+              "dom_node_id", "Target node."))
+          .Build();
+  EXPECT_EQ(def.Clone().resolved_arguments, def.resolved_arguments);
+}
+
 TEST(ToolDefinitionTest, ToProtoSetsName) {
   ToolDefinition def = ToolDefinitionBuilder(kUnrecognizedToolId, "test_tool",
                                              "Sample tool description.")
@@ -101,6 +112,25 @@ TEST(ToolDefinitionTest,
           .SetToolParameterSchema(base::DictValue().Set("type", "object"))
           .Build();
   EXPECT_FALSE(def.ToProto().has_parameters_json_schema());
+}
+
+TEST(ToolDefinitionTest, ToProtoPopulatesResolvedArguments) {
+  ToolDefinition def =
+      ToolDefinitionBuilder(kUnrecognizedToolId, "test_tool",
+                            "Sample tool description.")
+          .SetToolParameterSchema(
+              ToolSchemaBuilder()
+                  .AddDomNodeIdProperty("from_dom_node_id", "Source node.")
+                  .AddDomNodeIdProperty("to_dom_node_id", "Target node."))
+          .Build();
+  EXPECT_THAT(def.ToProto().resolved_arguments(),
+              testing::UnorderedElementsAre(
+                  testing::Pair("from_dom_node_id",
+                                optimization_guide::proto::ToolDeclaration::
+                                    ARGUMENT_RESOLUTION_DOM_NODE),
+                  testing::Pair("to_dom_node_id",
+                                optimization_guide::proto::ToolDeclaration::
+                                    ARGUMENT_RESOLUTION_DOM_NODE)));
 }
 
 }  // namespace

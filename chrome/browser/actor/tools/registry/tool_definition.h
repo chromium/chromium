@@ -7,6 +7,7 @@
 
 #include <string>
 
+#include "base/containers/flat_map.h"
 #include "base/values.h"
 
 namespace optimization_guide::proto {
@@ -112,13 +113,23 @@ enum class ToolId {
   kGetPointer = 42,
   kMaxValue = kGetPointer,
 };
+
+// How the server should resolve an argument before sending a tool call to
+// the client.
+enum class ArgumentResolution {
+  // Converts a node ID into a `{document_id, dom_node_id}` object.
+  kDomNode,
+};
+
 // In-memory metadata and parameter schema for a shared browser tool. Prefer
 // building instances with `ToolDefinitionBuilder`.
 struct ToolDefinition {
-  ToolDefinition(ToolId id,
-                 std::string name,
-                 std::string description,
-                 base::DictValue parameters_json_schema);
+  ToolDefinition(
+      ToolId id,
+      std::string name,
+      std::string description,
+      base::DictValue parameters_json_schema,
+      base::flat_map<std::string, ArgumentResolution> resolved_arguments);
   ~ToolDefinition();
 
   ToolDefinition(const ToolDefinition&) = delete;
@@ -132,7 +143,8 @@ struct ToolDefinition {
 
   // Converts this definition to a `ToolDeclaration` wire proto. Serializes
   // `parameters_json_schema` as compact JSON when it declares at least one
-  // parameter under `"properties"`; omits it for parameterless tools.
+  // parameter under `"properties"` (omitting it for parameterless tools) and
+  // populates `resolved_arguments`.
   optimization_guide::proto::ToolDeclaration ToProto() const;
 
   // Chrome-internal identifier for this tool.
@@ -146,6 +158,10 @@ struct ToolDefinition {
 
   // JSON Schema object dictionary describing the tool's input parameters.
   base::DictValue parameters_json_schema;
+
+  // Maps parameter names in `parameters_json_schema` to the resolution the
+  // server must perform before sending a tool call to the client.
+  base::flat_map<std::string, ArgumentResolution> resolved_arguments;
 };
 
 }  // namespace actor

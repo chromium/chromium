@@ -1254,5 +1254,20 @@ TEST(ToolRegistryCompletenessTest, AllRegisteredToolsConvertToProto) {
   }
 }
 
+TEST(ToolRegistryCompletenessTest,
+     AllRegisteredToolsHaveMatchingResolvedArgumentSchemas) {
+  ToolRegistry registry;
+  for (const ToolDefinition& tool : registry.GetAllTools()) {
+    SCOPED_TRACE(tool.name);
+    for (const auto& [param, resolution] : tool.resolved_arguments) {
+      switch (resolution) {
+        case ArgumentResolution::kDomNode:
+          EXPECT_THAT(tool, HasParamOfType(param, "integer"));
+          break;
+      }
+    }
+  }
+}
+
 }  // namespace
 }  // namespace actor

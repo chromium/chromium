@@ -34,8 +34,9 @@ class ToolDefinitionBuilder {
   ToolDefinitionBuilder(const ToolDefinitionBuilder&) = delete;
   ToolDefinitionBuilder& operator=(const ToolDefinitionBuilder&) = delete;
 
-  // Sets the tool's JSON Schema parameter object definition. If not called,
-  // defaults to an empty object schema (no parameters).
+  // Sets the tool's JSON Schema parameter object definition (and any resolved
+  // arguments declared on `schema_builder`). If not called, defaults to an
+  // empty object schema with no resolved arguments.
   ToolDefinitionBuilder& SetToolParameterSchema(
       ToolSchemaBuilder& schema_builder);
   ToolDefinitionBuilder& SetToolParameterSchema(base::DictValue schema);
@@ -48,7 +49,7 @@ class ToolDefinitionBuilder {
   const ToolId id_;
   std::string name_;
   std::string description_;
-  std::optional<base::DictValue> parameters_json_schema_;
+  std::optional<ToolSchemaBuilder::Result> schema_result_;
 };
 
 }  // namespace actor

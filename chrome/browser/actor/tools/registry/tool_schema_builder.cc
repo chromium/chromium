@@ -55,6 +55,12 @@ std::string_view ArrayItemTypeToString(
 
 }  // namespace
 
+ToolSchemaBuilder::Result::Result() = default;
+ToolSchemaBuilder::Result::~Result() = default;
+ToolSchemaBuilder::Result::Result(Result&&) = default;
+ToolSchemaBuilder::Result& ToolSchemaBuilder::Result::operator=(Result&&) =
+    default;
+
 ToolSchemaBuilder::ToolSchemaBuilder() = default;
 ToolSchemaBuilder::~ToolSchemaBuilder() = default;
 
@@ -93,6 +99,14 @@ ToolSchemaBuilder& ToolSchemaBuilder::AddIntegerProperty(
   return *this;
 }
 
+ToolSchemaBuilder& ToolSchemaBuilder::AddDomNodeIdProperty(
+    std::string_view name,
+    std::string_view description) {
+  AddPropertyImpl(name, CreateProperty(kTypeInteger, description),
+                  ArgumentResolution::kDomNode);
+  return *this;
+}
+
 ToolSchemaBuilder& ToolSchemaBuilder::AddNumberProperty(
     std::string_view name,
     std::string_view description) {
@@ -118,22 +132,28 @@ ToolSchemaBuilder& ToolSchemaBuilder::AddArrayProperty(
   return *this;
 }
 
-base::DictValue ToolSchemaBuilder::Build() {
-  base::DictValue schema;
-  schema.Set(kKeyType, kTypeObject);
-  schema.Set(kKeyProperties, std::move(properties_));
+ToolSchemaBuilder::Result ToolSchemaBuilder::Build() {
+  Result result;
+  result.parameters_json_schema.Set(kKeyType, kTypeObject);
+  result.parameters_json_schema.Set(kKeyProperties, std::move(properties_));
   if (!required_.empty()) {
-    schema.Set(kKeyRequired, std::move(required_));
+    result.parameters_json_schema.Set(kKeyRequired, std::move(required_));
   }
-  schema.Set(kKeyAdditionalProperties, false);
-  return schema;
+  result.parameters_json_schema.Set(kKeyAdditionalProperties, false);
+  result.resolved_arguments = std::move(resolved_arguments_);
+  return result;
 }
 
-void ToolSchemaBuilder::AddPropertyImpl(std::string_view name,
-                                        base::DictValue prop_schema) {
+void ToolSchemaBuilder::AddPropertyImpl(
+    std::string_view name,
+    base::DictValue prop_schema,
+    std::optional<ArgumentResolution> resolution) {
   CHECK(!properties_.contains(name)) << "Duplicate parameter: " << name;
   properties_.Set(name, std::move(prop_schema));
   required_.Append(name);
+  if (resolution.has_value()) {
+    resolved_arguments_.emplace(name, *resolution);
+  }
 }
 
 }  // namespace actor
