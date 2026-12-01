@@ -28,5 +28,6 @@ supported_on:
 - chrome.linux:30-
 - chrome.win:30-
 - chrome.mac:109-
+- android:160-
 tags: []
 type: main
