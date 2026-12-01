@@ -5,6 +5,7 @@
 #include "chrome/browser/signin/signin_promo.h"
 
 #include <memory>
+#include <string_view>
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
@@ -50,7 +51,6 @@
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync/base/command_line_switches.h"
 #include "components/sync/base/data_type.h"
-#include "components/sync/base/features.h"
 #include "components/sync/base/pref_names.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/test/mock_sync_service.h"
@@ -489,6 +489,10 @@ class ShowPromoTest : public testing::Test {
   ShowPromoTest() {
     TestingProfile::Builder profile_builder;
     profile_builder.AddTestingFactory(
+        ChromeSigninClientFactory::GetInstance(),
+        base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
+                            &url_loader_factory_));
+    profile_builder.AddTestingFactory(
         SyncServiceFactory::GetInstance(),
         base::BindRepeating([](content::BrowserContext* context) {
           return static_cast<std::unique_ptr<KeyedService>>(
@@ -499,6 +503,7 @@ class ShowPromoTest : public testing::Test {
 
     identity_test_env_adaptor_ =
         std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile_.get());
+    identity_test_env()->SetTestURLLoaderFactory(&url_loader_factory_);
   }
 
   void SetUp() override {
@@ -511,8 +516,20 @@ class ShowPromoTest : public testing::Test {
         SyncServiceFactory::GetForProfile(profile()));
   }
 
+  IdentityTestEnvironment* identity_test_env() {
+    return identity_test_env_adaptor_->identity_test_env();
+  }
+
   IdentityManager* identity_manager() {
-    return identity_test_env_adaptor_->identity_test_env()->identity_manager();
+    return identity_test_env()->identity_manager();
+  }
+
+  AccountInfo MakeAccountAvailableWithCookies(std::string_view email) {
+    return identity_test_env()->MakeAccountAvailable(
+        identity_test_env()
+            ->CreateAccountAvailabilityOptionsBuilder()
+            .WithCookie(true)
+            .Build(email));
   }
 
   TestingProfile* profile() { return profile_.get(); }
@@ -546,6 +563,7 @@ class ShowPromoTest : public testing::Test {
 
  private:
   content::BrowserTaskEnvironment task_environment_;
+  network::TestURLLoaderFactory url_loader_factory_;
   std::unique_ptr<TestingProfile> profile_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_adaptor_;
@@ -578,57 +596,34 @@ TEST_F(ShowPromoTest, ShouldShowSigninPromoSyncEnabled) {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-class ShowSigninPromoTestWithFeatureFlags : public ShowPromoTest {
- public:
-  void SetUp() override {
-    ShowPromoTest::SetUp();
-    feature_list_.InitWithFeatures(
-        /*enabled_features=*/
-        {syncer::kUnoPhase2FollowUp},
-        /*disabled_features=*/{});
-  }
-
-  GaiaId gaia_id() {
-    return identity_manager()
-        ->GetPrimaryAccountInfo(ConsentLevel::kSignin)
-        .gaia;
-  }
-
- protected:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-TEST_F(ShowSigninPromoTestWithFeatureFlags, ShowPromoWithNoAccount) {
-  EXPECT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
-}
-
-TEST_F(ShowSigninPromoTestWithFeatureFlags, ShowPromoWithWebSignedInAccount) {
+TEST_F(ShowPromoTest, ShowPromoWithWebSignedInAccount) {
   MakeAccountAvailable(identity_manager(), "test@email.com");
   EXPECT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags, ShowPromoWithSignInPendingAccount) {
-  AccountInfo info = MakePrimaryAccountAvailable(
-      identity_manager(), "test@email.com", ConsentLevel::kSignin);
+TEST_F(ShowPromoTest, ShowPromoWithSignInPendingAccount) {
+  MakePrimaryAccountAvailable(identity_manager(), "test@email.com",
+                              ConsentLevel::kSignin);
   signin::SetInvalidRefreshTokenForPrimaryAccount(identity_manager());
   EXPECT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
+  EXPECT_TRUE(ShouldShowAddressSignInPromo(*profile(), CreateAddress()));
+  EXPECT_TRUE(ShouldShowBookmarkSignInPromo(*profile()));
+  EXPECT_TRUE(ShouldShowExtensionSignInPromo(*profile(), *CreateExtension()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowPromoWithAlreadySignedInAccount) {
+TEST_F(ShowPromoTest, DoNotShowPromoWithAlreadySignedInAccount) {
   MakePrimaryAccountAvailable(identity_manager(), "test@email.com",
                               ConsentLevel::kSignin);
   EXPECT_FALSE(ShouldShowPasswordSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowPromoWithAlreadySyncingAccount) {
+TEST_F(ShowPromoTest, DoNotShowPromoWithAlreadySyncingAccount) {
   MakePrimaryAccountAvailable(identity_manager(), "test@email.com",
                               ConsentLevel::kSync);
   EXPECT_FALSE(ShouldShowPasswordSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags, DoNotShowPromoWithNoSyncService) {
+TEST_F(ShowPromoTest, DoNotShowPromoWithNoSyncService) {
   TestingProfile::Builder profile_builder;
   profile_builder.AddTestingFactory(
       SyncServiceFactory::GetInstance(),
@@ -644,14 +639,12 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags, DoNotShowPromoWithNoSyncService) {
   EXPECT_FALSE(ShouldShowPasswordSignInPromo(*profile));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowPromoWithOffTheRecordProfile) {
+TEST_F(ShowPromoTest, DoNotShowPromoWithOffTheRecordProfile) {
   EXPECT_FALSE(ShouldShowPasswordSignInPromo(
       *profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true)));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowPromoWithLocalSyncEnabled) {
+TEST_F(ShowPromoTest, DoNotShowPromoWithLocalSyncEnabled) {
   ASSERT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
 
   profile()->GetTestingPrefService()->SetManagedPref(
@@ -660,16 +653,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_FALSE(ShouldShowPasswordSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags, DoNotShowPromoWithoutSyncAllowed) {
-  ASSERT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
-
-  DisableSync();
-
-  EXPECT_FALSE(ShouldShowPasswordSignInPromo(*profile()));
-}
-
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowPromoWithTypeManagedByPolicy) {
+TEST_F(ShowPromoTest, DoNotShowPromoWithTypeManagedByPolicy) {
   ASSERT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
 
   ON_CALL(*sync_service()->GetMockUserSettings(),
@@ -679,8 +663,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_FALSE(ShouldShowPasswordSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowPromoWithoutTransportOnlyDataType) {
+TEST_F(ShowPromoTest, DoNotShowPromoWithoutTransportOnlyDataType) {
   ASSERT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
 
   ON_CALL(*sync_service(), GetDataTypesForTransportOnlyMode())
@@ -689,21 +672,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_FALSE(ShouldShowPasswordSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags, ShowExtensionsPromoWithNoAccount) {
-  EXPECT_TRUE(ShouldShowExtensionSignInPromo(*profile(), *CreateExtension()));
-}
-
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       ShowExtensionsPromoWithSignInPendingAccount) {
-  MakePrimaryAccountAvailable(identity_manager(), "test@email.com",
-                              ConsentLevel::kSignin);
-  signin::SetInvalidRefreshTokenForPrimaryAccount(identity_manager());
-
-  EXPECT_TRUE(ShouldShowExtensionSignInPromo(*profile(), *CreateExtension()));
-}
-
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowExtensionPromoWithUnpackedExtension) {
+TEST_F(ShowPromoTest, DoNotShowExtensionPromoWithUnpackedExtension) {
   const extensions::Extension* unpacked_extension =
       CreateExtension(extensions::mojom::ManifestLocation::kUnpacked);
 
@@ -714,8 +683,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_FALSE(ShouldShowExtensionSignInPromo(*profile(), *unpacked_extension));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowPasswordPromoAfterFiveTimesShown) {
+TEST_F(ShowPromoTest, DoNotShowPasswordPromoAfterFiveTimesShown) {
   ASSERT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
 
   profile()->GetPrefs()->SetInteger(
@@ -725,8 +693,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_TRUE(ShouldShowAddressSignInPromo(*profile(), CreateAddress()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowAddressPromoAfterFiveTimesShown) {
+TEST_F(ShowPromoTest, DoNotShowAddressPromoAfterFiveTimesShown) {
   ASSERT_TRUE(ShouldShowAddressSignInPromo(*profile(), CreateAddress()));
 
   profile()->GetPrefs()->SetInteger(
@@ -736,9 +703,8 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowBookmarkPromoAfterFiveTimesShown) {
-  ASSERT_TRUE(ShouldShowAddressSignInPromo(*profile(), CreateAddress()));
+TEST_F(ShowPromoTest, DoNotShowBookmarkPromoAfterFiveTimesShown) {
+  ASSERT_TRUE(ShouldShowBookmarkSignInPromo(*profile()));
 
   profile()->GetPrefs()->SetInteger(
       prefs::kBookmarkSignInPromoShownCountPerProfile, 5);
@@ -747,8 +713,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowSearchAIModePromoAfterFiveTimesShown) {
+TEST_F(ShowPromoTest, DoNotShowSearchAIModePromoAfterFiveTimesShown) {
   ASSERT_TRUE(ShouldShowSearchAIModeSignInPromo(*profile()));
 
   profile()->GetPrefs()->SetInteger(
@@ -758,8 +723,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowPromoAfterTwoTimesDismissed) {
+TEST_F(ShowPromoTest, DoNotShowPromoAfterTwoTimesDismissed) {
   ASSERT_TRUE(ShouldShowAddressSignInPromo(*profile(), CreateAddress()));
 
   profile()->GetPrefs()->SetInteger(
@@ -770,8 +734,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_FALSE(ShouldShowBookmarkSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowSearchAIModePromoAfterTwoTimesDismissed) {
+TEST_F(ShowPromoTest, DoNotShowSearchAIModePromoAfterTwoTimesDismissed) {
   ASSERT_TRUE(ShouldShowSearchAIModeSignInPromo(*profile()));
 
   profile()->GetPrefs()->SetInteger(
@@ -783,8 +746,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowSearchAIModePromoShownTooRecently) {
+TEST_F(ShowPromoTest, DoNotShowSearchAIModePromoShownTooRecently) {
   ASSERT_TRUE(ShouldShowSearchAIModeSignInPromo(*profile()));
 
   profile()->GetPrefs()->SetTime(
@@ -794,7 +756,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_FALSE(ShouldShowSearchAIModeSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags, ShowSearchAIModePromoAfterTimeGap) {
+TEST_F(ShowPromoTest, ShowSearchAIModePromoAfterTimeGap) {
   // Start without any impressions.
   ASSERT_TRUE(ShouldShowSearchAIModeSignInPromo(*profile()));
   // There should be a 14-day gap between impressions.
@@ -805,14 +767,12 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags, ShowSearchAIModePromoAfterTimeGap) {
   EXPECT_TRUE(ShouldShowSearchAIModeSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       ShowSearchAIModePromoOnFirstAttempt) {
+TEST_F(ShowPromoTest, ShowSearchAIModePromoOnFirstAttempt) {
   // A clean profile with no recorded impressions should show the promo.
   EXPECT_TRUE(ShouldShowSearchAIModeSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       ShowPromoAfterTwoTimesDismissedByDifferentAccounts) {
+TEST_F(ShowPromoTest, ShowPromoAfterTwoTimesDismissedByDifferentAccounts) {
   profile()->GetPrefs()->SetInteger(
       prefs::kAutofillSignInPromoDismissCountPerProfile, 1);
   SigninPrefs prefs(*profile()->GetPrefs());
@@ -822,8 +782,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_TRUE(ShouldShowAddressSignInPromo(*profile(), CreateAddress()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       DoNotShowAddressIfProfileMigrationBlocked) {
+TEST_F(ShowPromoTest, DoNotShowAddressIfProfileMigrationBlocked) {
   autofill::AutofillProfile address = autofill::test::StandardProfile();
   autofill::PersonalDataManagerFactory::GetForBrowserContext(profile())
       ->address_data_manager()
@@ -831,30 +790,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_FALSE(ShouldShowAddressSignInPromo(*profile(), address));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       ShowBookmarkPromoInSignInPendingState) {
-  MakePrimaryAccountAvailable(identity_manager(), "test@email.com",
-                              ConsentLevel::kSignin);
-  signin::SetInvalidRefreshTokenForPrimaryAccount(identity_manager());
-
-  // Promo is showing in sign in pending with account storage enabled.
-  ON_CALL(*sync_service()->GetMockUserSettings(), GetSelectedTypes())
-      .WillByDefault(testing::Return(syncer::UserSelectableTypeSet(
-          {syncer::UserSelectableType::kBookmarks})));
-  EXPECT_TRUE(ShouldShowBookmarkSignInPromo(*profile()));
-
-  // Promo is showing in sign in pending with account storage disabled.
-  ON_CALL(*sync_service()->GetMockUserSettings(), GetSelectedTypes())
-      .WillByDefault(testing::Return(syncer::UserSelectableTypeSet()));
-  EXPECT_TRUE(ShouldShowBookmarkSignInPromo(*profile()));
-
-  // Promo is showing when not in sign in pending with account storage disabled.
-  ClearPrimaryAccount(identity_manager());
-  EXPECT_TRUE(ShouldShowBookmarkSignInPromo(*profile()));
-}
-
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       RecordSignInPromoShownWithoutAccount) {
+TEST_F(ShowPromoTest, RecordSignInPromoShownWithoutAccount) {
   // Add an account without cookies. The per-profile pref will be recorded.
   AccountInfo account =
       MakeAccountAvailable(identity_manager(), "test@email.com");
@@ -884,8 +820,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_TRUE(ShouldShowBookmarkSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       RecordSearchAIModeSignInPromoShownWithoutAccount) {
+TEST_F(ShowPromoTest, RecordSearchAIModeSignInPromoShownWithoutAccount) {
   RecordSignInPromoShown(signin_metrics::AccessPoint::kSearchAIModeBubble,
                          profile());
 
@@ -901,7 +836,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_FALSE(ShouldShowSearchAIModeSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
+TEST_F(ShowPromoTest,
        RecordSignInPromoShownWithoutAccount_PromoShouldShowForDifferentType) {
   // Add an account without cookies. The per-profile pref will be recorded.
   AccountInfo account =
@@ -924,236 +859,69 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_TRUE(ShouldShowBookmarkSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags, RecordSignInPromoShownWithAccount) {
-  // Test setup for adding an account with cookies.
-  network::TestURLLoaderFactory url_loader_factory =
-      network::TestURLLoaderFactory();
-
-  TestingProfile::Builder builder;
-  builder.AddTestingFactories(
-      IdentityTestEnvironmentProfileAdaptor::
-          GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
-              {TestingProfile::TestingFactory{
-                  ChromeSigninClientFactory::GetInstance(),
-                  base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
-                                      &url_loader_factory)}}));
-
-  std::unique_ptr<TestingProfile> profile = builder.Build();
-  auto identity_test_env_adaptor =
-      std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile.get());
-  auto* identity_test_env = identity_test_env_adaptor->identity_test_env();
-  identity_test_env->SetTestURLLoaderFactory(&url_loader_factory);
-
+TEST_F(ShowPromoTest, RecordSignInPromoShownWithAccount) {
   // Add an account with cookies, which will record the per-account prefs.
-  AccountInfo account = identity_test_env->MakeAccountAvailable(
-      identity_test_env->CreateAccountAvailabilityOptionsBuilder()
-          .WithCookie(true)
-          .Build("test@email.com"));
+  AccountInfo account = MakeAccountAvailableWithCookies("test@email.com");
 
   RecordSignInPromoShown(signin_metrics::AccessPoint::kPasswordBubble,
-                         profile.get());
+                         profile());
   RecordSignInPromoShown(signin_metrics::AccessPoint::kAddressBubble,
-                         profile.get());
+                         profile());
   RecordSignInPromoShown(signin_metrics::AccessPoint::kBookmarkBubble,
-                         profile.get());
+                         profile());
 
-  EXPECT_EQ(0, profile.get()->GetPrefs()->GetInteger(
+  EXPECT_EQ(0, profile()->GetPrefs()->GetInteger(
                    prefs::kPasswordSignInPromoShownCountPerProfile));
-  EXPECT_EQ(0, profile.get()->GetPrefs()->GetInteger(
+  EXPECT_EQ(0, profile()->GetPrefs()->GetInteger(
                    prefs::kAddressSignInPromoShownCountPerProfile));
-  EXPECT_EQ(0, profile.get()->GetPrefs()->GetInteger(
+  EXPECT_EQ(0, profile()->GetPrefs()->GetInteger(
                    prefs::kBookmarkSignInPromoShownCountPerProfile));
-  EXPECT_EQ(1, SigninPrefs(*profile.get()->GetPrefs())
+  EXPECT_EQ(1, SigninPrefs(*profile()->GetPrefs())
                    .GetPasswordSigninPromoImpressionCount(account.GetGaiaId()));
-  EXPECT_EQ(1, SigninPrefs(*profile.get()->GetPrefs())
+  EXPECT_EQ(1, SigninPrefs(*profile()->GetPrefs())
                    .GetAddressSigninPromoImpressionCount(account.GetGaiaId()));
-  EXPECT_EQ(1, SigninPrefs(*profile.get()->GetPrefs())
+  EXPECT_EQ(1, SigninPrefs(*profile()->GetPrefs())
                    .GetBookmarkSigninPromoImpressionCount(account.GetGaiaId()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
+TEST_F(ShowPromoTest,
        RecordSignInPromoShownWithAccount_PromoShouldShowForDifferentType) {
-  // Test setup for adding an account with cookies.
-  network::TestURLLoaderFactory url_loader_factory =
-      network::TestURLLoaderFactory();
-
-  TestingProfile::Builder builder;
-  builder.AddTestingFactories(
-      IdentityTestEnvironmentProfileAdaptor::
-          GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
-              {TestingProfile::TestingFactory{
-                   ChromeSigninClientFactory::GetInstance(),
-                   base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
-                                       &url_loader_factory)},
-               TestingProfile::TestingFactory{
-                   SyncServiceFactory::GetInstance(),
-                   base::BindRepeating([](content::BrowserContext* context) {
-                     return static_cast<std::unique_ptr<KeyedService>>(
-                         std::make_unique<syncer::MockSyncService>());
-                   })}}));
-
-  std::unique_ptr<TestingProfile> profile = builder.Build();
-  auto identity_test_env_adaptor =
-      std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile.get());
-  auto* identity_test_env = identity_test_env_adaptor->identity_test_env();
-  identity_test_env->SetTestURLLoaderFactory(&url_loader_factory);
-
-  ON_CALL(*static_cast<syncer::MockSyncService*>(
-              SyncServiceFactory::GetForProfile(profile.get())),
-          GetDataTypesForTransportOnlyMode())
-      .WillByDefault(testing::Return(syncer::DataTypeSet::All()));
-
   // Add an account with cookies, which will record the per-account prefs.
-  AccountInfo account = identity_test_env->MakeAccountAvailable(
-      identity_test_env->CreateAccountAvailabilityOptionsBuilder()
-          .WithCookie(true)
-          .Build("test@email.com"));
+  AccountInfo account = MakeAccountAvailableWithCookies("test@email.com");
 
-  // Show the address promo five times. This does not influence whether the
-  // password promo should be shown.
+  // Show the address promo five times. This does not influence whether other
+  // promos should be shown.
   for (int i = 0; i < 5; i++) {
     RecordSignInPromoShown(signin_metrics::AccessPoint::kAddressBubble,
-                           profile.get());
+                           profile());
   }
 
-  EXPECT_EQ(0, profile->GetPrefs()->GetInteger(
+  EXPECT_EQ(0, profile()->GetPrefs()->GetInteger(
                    prefs::kAddressSignInPromoShownCountPerProfile));
-  EXPECT_EQ(5, SigninPrefs(*profile.get()->GetPrefs())
+  EXPECT_EQ(5, SigninPrefs(*profile()->GetPrefs())
                    .GetAddressSigninPromoImpressionCount(account.GetGaiaId()));
 
-  EXPECT_FALSE(ShouldShowAddressSignInPromo(*profile.get(), CreateAddress()));
-  EXPECT_TRUE(ShouldShowPasswordSignInPromo(*profile.get()));
-  EXPECT_TRUE(ShouldShowBookmarkSignInPromo(*profile.get()));
-}
+  EXPECT_FALSE(ShouldShowAddressSignInPromo(*profile(), CreateAddress()));
+  EXPECT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
+  EXPECT_TRUE(ShouldShowBookmarkSignInPromo(*profile()));
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       RecordSignInPromoShownWithAccount_BookmarkPromoNotAlwaysShown) {
-  // Test setup for adding an account with cookies.
-  network::TestURLLoaderFactory url_loader_factory =
-      network::TestURLLoaderFactory();
-
-  TestingProfile::Builder builder;
-  builder.AddTestingFactories(
-      IdentityTestEnvironmentProfileAdaptor::
-          GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
-              {TestingProfile::TestingFactory{
-                   ChromeSigninClientFactory::GetInstance(),
-                   base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
-                                       &url_loader_factory)},
-               TestingProfile::TestingFactory{
-                   SyncServiceFactory::GetInstance(),
-                   base::BindRepeating([](content::BrowserContext* context) {
-                     return static_cast<std::unique_ptr<KeyedService>>(
-                         std::make_unique<syncer::MockSyncService>());
-                   })}}));
-
-  std::unique_ptr<TestingProfile> profile = builder.Build();
-  auto identity_test_env_adaptor =
-      std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile.get());
-  auto* identity_test_env = identity_test_env_adaptor->identity_test_env();
-  identity_test_env->SetTestURLLoaderFactory(&url_loader_factory);
-
-  ON_CALL(*static_cast<syncer::MockSyncService*>(
-              SyncServiceFactory::GetForProfile(profile.get())),
-          GetDataTypesForTransportOnlyMode())
-      .WillByDefault(testing::Return(syncer::DataTypeSet::All()));
-
-  // Add an account with cookies, which will record the per-account prefs.
-  identity_test_env->MakeAccountAvailable(
-      identity_test_env->CreateAccountAvailabilityOptionsBuilder()
-          .WithCookie(true)
-          .Build("test@email.com"));
-  ASSERT_TRUE(ShouldShowBookmarkSignInPromo(*profile.get()));
-
-  // Show the bookmark promo five times. After this, the bookmark promo will not
-  // be shown again.
-  for (int i = 0; i < 5; i++) {
-    RecordSignInPromoShown(signin_metrics::AccessPoint::kBookmarkBubble,
-                           profile.get());
-  }
-
-  EXPECT_FALSE(ShouldShowBookmarkSignInPromo(*profile.get()));
-}
-class ShowSigninPromoTestWithoutPhase2FollowUp
-    : public ShowSigninPromoTestWithFeatureFlags {
- public:
-  void SetUp() override {
-    feature_list_.InitWithFeatures(
-        /*enabled_features=*/
-        {},
-        /*disabled_features=*/{syncer::kUnoPhase2FollowUp});
-    ON_CALL(*sync_service(), GetDataTypesForTransportOnlyMode())
-        .WillByDefault(testing::Return(syncer::DataTypeSet::All()));
-  }
-};
-
-TEST_F(ShowSigninPromoTestWithoutPhase2FollowUp,
-       RecordSignInPromoShownWithoutAccount_BookmarkPromoAlwaysShown) {
-  // Add an account without cookies. The per-profile pref will be recorded.
-  MakeAccountAvailable(identity_manager(), "test@email.com");
-  ASSERT_TRUE(ShouldShowBookmarkSignInPromo(*profile()));
-
-  // Show the bookmark promo five times. This does not influence whether it is
-  // shown again or not.
+  // Showing the bookmark promo five times similarly caps the bookmark promo
+  // without affecting the password promo.
   for (int i = 0; i < 5; i++) {
     RecordSignInPromoShown(signin_metrics::AccessPoint::kBookmarkBubble,
                            profile());
   }
 
-  EXPECT_TRUE(ShouldShowBookmarkSignInPromo(*profile()));
+  EXPECT_EQ(0, profile()->GetPrefs()->GetInteger(
+                   prefs::kBookmarkSignInPromoShownCountPerProfile));
+  EXPECT_EQ(5, SigninPrefs(*profile()->GetPrefs())
+                   .GetBookmarkSigninPromoImpressionCount(account.GetGaiaId()));
+
+  EXPECT_FALSE(ShouldShowBookmarkSignInPromo(*profile()));
+  EXPECT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithoutPhase2FollowUp,
-       RecordSignInPromoShownWithAccount_BookmarkPromoAlwaysShown) {
-  // Test setup for adding an account with cookies.
-  network::TestURLLoaderFactory url_loader_factory =
-      network::TestURLLoaderFactory();
-
-  TestingProfile::Builder builder;
-  builder.AddTestingFactories(
-      IdentityTestEnvironmentProfileAdaptor::
-          GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
-              {TestingProfile::TestingFactory{
-                   ChromeSigninClientFactory::GetInstance(),
-                   base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
-                                       &url_loader_factory)},
-               TestingProfile::TestingFactory{
-                   SyncServiceFactory::GetInstance(),
-                   base::BindRepeating([](content::BrowserContext* context) {
-                     return static_cast<std::unique_ptr<KeyedService>>(
-                         std::make_unique<syncer::MockSyncService>());
-                   })}}));
-
-  std::unique_ptr<TestingProfile> profile = builder.Build();
-  auto identity_test_env_adaptor =
-      std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile.get());
-  auto* identity_test_env = identity_test_env_adaptor->identity_test_env();
-  identity_test_env->SetTestURLLoaderFactory(&url_loader_factory);
-
-  ON_CALL(*static_cast<syncer::MockSyncService*>(
-              SyncServiceFactory::GetForProfile(profile.get())),
-          GetDataTypesForTransportOnlyMode())
-      .WillByDefault(testing::Return(syncer::DataTypeSet::All()));
-
-  // Add an account with cookies, which will record the per-account prefs.
-  identity_test_env->MakeAccountAvailable(
-      identity_test_env->CreateAccountAvailabilityOptionsBuilder()
-          .WithCookie(true)
-          .Build("test@email.com"));
-  ASSERT_TRUE(ShouldShowBookmarkSignInPromo(*profile.get()));
-
-  // Show the bookmark promo five times. This does not influence whether it is
-  // shown again or not.
-  for (int i = 0; i < 5; i++) {
-    RecordSignInPromoShown(signin_metrics::AccessPoint::kBookmarkBubble,
-                           profile.get());
-  }
-
-  EXPECT_TRUE(ShouldShowBookmarkSignInPromo(*profile.get()));
-}
-
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       SearchAIModePromoIgnoresOtherPromoThresholds) {
+TEST_F(ShowPromoTest, SearchAIModePromoIgnoresOtherPromoThresholds) {
   ASSERT_TRUE(ShouldShowSearchAIModeSignInPromo(*profile()));
   ASSERT_TRUE(ShouldShowBookmarkSignInPromo(*profile()));
 
@@ -1172,8 +940,7 @@ TEST_F(ShowSigninPromoTestWithFeatureFlags,
   EXPECT_TRUE(ShouldShowSearchAIModeSignInPromo(*profile()));
 }
 
-TEST_F(ShowSigninPromoTestWithFeatureFlags,
-       SearchAIModePromoLimitsDoNotAffectOtherPromos) {
+TEST_F(ShowPromoTest, SearchAIModePromoLimitsDoNotAffectOtherPromos) {
   ASSERT_TRUE(ShouldShowSearchAIModeSignInPromo(*profile()));
   ASSERT_TRUE(ShouldShowBookmarkSignInPromo(*profile()));
 

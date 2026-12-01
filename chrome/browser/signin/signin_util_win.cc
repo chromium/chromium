@@ -16,7 +16,6 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/debug/dump_without_crashing.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/strings/string_util.h"
@@ -47,7 +46,6 @@
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
-#include "components/sync/base/features.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_id.h"
 
@@ -149,11 +147,9 @@ void ImportCredentialsFromProvider(Profile* profile,
         account_id, signin::ConsentLevel::kSignin,
         kCredentialsProviderAccessPointWin);
 
-    if (base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp)) {
-      // Show the History Sync promo once a browser window is available.
-      RunOnBrowserReady(
-          profile, base::BindOnce(&ShowHistorySyncPromo, account_id, profile));
-    }
+    // Show the History Sync promo once a browser window is available.
+    RunOnBrowserReady(
+        profile, base::BindOnce(&ShowHistorySyncPromo, account_id, profile));
   }
 
   // Mark this profile as having been signed in with the credential provider.

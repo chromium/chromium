@@ -33,7 +33,6 @@
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
-#include "components/sync/base/features.h"
 #include "components/sync_bookmarks/switches.h"
 #include "extensions/buildflags/buildflags.h"
 #include "google_apis/gaia/core_account_id.h"
@@ -51,6 +50,7 @@
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "base/feature_list.h"
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/signin_ui_util.h"
@@ -536,9 +536,7 @@ bool ShouldShowPromoBasedOnImpressionOrDismissalCount(Profile& profile,
   // Footer sign in promos are always shown.
   if (type == signin::SignInPromoType::kExtension ||
       type == signin::SignInPromoType::kSendTabToSelf ||
-      type == signin::SignInPromoType::kComposeboxDriveContextMenuOption ||
-      (type == signin::SignInPromoType::kBookmark &&
-       !base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp))) {
+      type == signin::SignInPromoType::kComposeboxDriveContextMenuOption) {
     return true;
   }
 
@@ -558,9 +556,6 @@ bool ShouldShowPromoBasedOnImpressionOrDismissalCount(Profile& profile,
       show_count = GetSearchAIModePromoShownCount(profile, account.GetGaiaId());
       break;
     case SignInPromoType::kBookmark:
-      if (!base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp)) {
-        NOTREACHED();
-      }
       show_count = GetBookmarkPromoShownCount(profile, account.GetGaiaId());
       break;
     case SignInPromoType::kExtension:
@@ -577,9 +572,10 @@ bool ShouldShowPromoBasedOnImpressionOrDismissalCount(Profile& profile,
 
   // Don't show the promo again if:
   // - it has already been shown `kSigninPromoShownThreshold` times for its
-  // autofill bubble promo type.
-  // - it has already been dismissed `kSigninPromoDismissedThreshold` times,
-  // regardless of autofill bubble promo type.
+  // bubble promo type.
+  // - it has already been dismissed `kSigninPromoDismissedThreshold` times
+  // (shared across autofill and bookmark bubble promos, separate for Search AI
+  // Mode).
   // - the promo type has a minimum required frequency between impressions
   // which is currently not met.
   return show_count < kSigninPromoShownThreshold &&
@@ -693,23 +689,6 @@ bool ShouldShowExtensionSignInPromo(Profile& profile,
     return false;
   }
 
-  if (!base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp)) {
-    // `ShouldShowSignInPromoCommon()` does not check if extensions are syncing
-    // in transport mode. That's why `IsSyncingExtensionsEnabled()` is added so
-    // the sign in promo is not shown in that case.
-    if (extensions::sync_util::IsSyncingExtensionsEnabled(&profile)) {
-      return false;
-    }
-
-    if (const signin::IdentityManager* identity_manager =
-            IdentityManagerFactory::GetForProfile(&profile);
-        identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
-      // The promo is not shown to users that have explicitly signed in through
-      // the browser (even if extensions are not syncing).
-      return false;
-    }
-  }
-
   return ShouldShowSignInPromoCommon(profile, SignInPromoType::kExtension);
 #else
   return false;
@@ -753,26 +732,7 @@ bool ShouldShowSearchAIModeSignInPromo(Profile& profile) {
 
 bool ShouldShowBookmarkSignInPromo(Profile& profile) {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  if (!ShouldShowSignInPromoCommon(profile, SignInPromoType::kBookmark)) {
-    return false;
-  }
-
-  // At this point, both the identity manager and sync service should not be
-  // null.
-  IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(&profile);
-  syncer::SyncService* sync_service =
-      SyncServiceFactory::GetForProfile(&profile);
-  CHECK(identity_manager);
-  CHECK(sync_service);
-
-  // If the user is in sign in pending state, the promo should only be shown if
-  // they already have account storage for bookmarks enabled.
-  // Uno Phase 2 Follow up: Always display the promotion.
-  return base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp) ||
-         !signin_util::IsSigninPending(identity_manager) ||
-         sync_service->GetUserSettings()->GetSelectedTypes().Has(
-             syncer::UserSelectableType::kBookmarks);
+  return ShouldShowSignInPromoCommon(profile, SignInPromoType::kBookmark);
 #else
   return false;
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
@@ -791,28 +751,21 @@ bool IsBubbleSigninPromo(signin_metrics::AccessPoint access_point) {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
   return access_point == signin_metrics::AccessPoint::kPasswordBubble ||
          access_point == signin_metrics::AccessPoint::kAddressBubble ||
+         access_point == signin_metrics::AccessPoint::kBookmarkBubble ||
          (base::FeatureList::IsEnabled(
               switches::kEnableSearchAIModeSigninPromo) &&
           access_point == signin_metrics::AccessPoint::kSearchAIModeBubble) ||
          (base::FeatureList::IsEnabled(
               omnibox::kComposeboxDriveContextMenuOptionSigninPromo) &&
           access_point == signin_metrics::AccessPoint::
-                              kComposeboxDriveContextMenuOptionBubble) ||
-         (base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp) &&
-          access_point == signin_metrics::AccessPoint::kBookmarkBubble);
+                              kComposeboxDriveContextMenuOptionBubble);
 #else
   return false;
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
 
 bool IsSignInPromo(signin_metrics::AccessPoint access_point) {
-  if (
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-      // Remove this condition when `syncer::kUnoPhase2FollowUp` is launched as
-      // it is already checked in `IsBubbleSigninPromo()`.
-      access_point == signin_metrics::AccessPoint::kBookmarkBubble ||
-#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
-      IsBubbleSigninPromo(access_point)) {
+  if (IsBubbleSigninPromo(access_point)) {
     return true;
   }
 
@@ -879,9 +832,6 @@ void RecordSignInPromoShown(signin_metrics::AccessPoint access_point,
             base::Time::Now());
         break;
       case SignInPromoType::kBookmark:
-        if (!base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp)) {
-          return;
-        }
         pref_name = prefs::kBookmarkSignInPromoShownCountPerProfile;
         break;
       case SignInPromoType::kExtension:
@@ -914,10 +864,8 @@ void RecordSignInPromoShown(signin_metrics::AccessPoint access_point,
                                                         base::Time::Now());
       return;
     case SignInPromoType::kBookmark:
-      if (base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp)) {
-        SigninPrefs(*profile->GetPrefs())
-            .IncrementBookmarkSigninPromoImpressionCount(account.GetGaiaId());
-      }
+      SigninPrefs(*profile->GetPrefs())
+          .IncrementBookmarkSigninPromoImpressionCount(account.GetGaiaId());
       return;
     case SignInPromoType::kExtension:
     case SignInPromoType::kSendTabToSelf:
