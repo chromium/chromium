@@ -4,8 +4,12 @@
 
 #include "chrome/browser/bookmarks/bookmark_merged_surface_ordering_storage.h"
 
+#include <array>
 #include <memory>
+#include <string_view>
+#include <utility>
 
+#include "base/containers/fixed_flat_map.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/json/json_file_value_serializer.h"
@@ -100,15 +104,18 @@ void BookmarkMergedSurfaceOrderingStorage::Loader::OnLoadedComplete(
   base::DictValue& result = result_or_error.value().GetDict();
   LoadResult loaded_results;
 
-  for (const auto [name_key, type] :
-       base::flat_map<std::string_view,
-                      BookmarkParentFolder::PermanentFolderType>{
-           {kBookmarkBarFolderNameKey,
-            BookmarkParentFolder::PermanentFolderType::kBookmarkBarNode},
-           {kOtherBookmarkFolderNameKey,
-            BookmarkParentFolder::PermanentFolderType::kOtherNode},
-           {kMobileFolderNameKey,
-            BookmarkParentFolder::PermanentFolderType::kMobileNode}}) {
+  static constexpr auto kFolderKeyToType =
+      base::MakeFixedFlatMap<std::string_view,
+                             BookmarkParentFolder::PermanentFolderType>({
+          {kBookmarkBarFolderNameKey,
+           BookmarkParentFolder::PermanentFolderType::kBookmarkBarNode},
+          {kOtherBookmarkFolderNameKey,
+           BookmarkParentFolder::PermanentFolderType::kOtherNode},
+          {kMobileFolderNameKey,
+           BookmarkParentFolder::PermanentFolderType::kMobileNode},
+      });
+
+  for (const auto& [name_key, type] : kFolderKeyToType) {
     if (auto* list = result.FindList(name_key); list) {
       loaded_results.emplace(type, DecodeNodeIds(*list));
     }
@@ -163,14 +170,15 @@ void BookmarkMergedSurfaceOrderingStorage::SaveNowIfScheduled() {
 
 base::DictValue BookmarkMergedSurfaceOrderingStorage::EncodeOrderingToDict()
     const {
-  const std::vector<std::pair<BookmarkParentFolder, std::string_view>>
-      permanent_folders{
-          {BookmarkParentFolder::BookmarkBarFolder(),
-           kBookmarkBarFolderNameKey},
-          {BookmarkParentFolder::OtherFolder(), kOtherBookmarkFolderNameKey},
-          {BookmarkParentFolder::MobileFolder(), kMobileFolderNameKey}};
+  static constexpr auto kPermanentFolders =
+      std::to_array<std::pair<BookmarkParentFolder (*)(), std::string_view>>({
+          {&BookmarkParentFolder::BookmarkBarFolder, kBookmarkBarFolderNameKey},
+          {&BookmarkParentFolder::OtherFolder, kOtherBookmarkFolderNameKey},
+          {&BookmarkParentFolder::MobileFolder, kMobileFolderNameKey},
+      });
   base::DictValue main;
-  for (const auto& [folder, key] : permanent_folders) {
+  for (const auto& [get_folder, key] : kPermanentFolders) {
+    BookmarkParentFolder folder = get_folder();
     if (!service_->IsNonDefaultOrderingTracked(folder)) {
       continue;
     }
@@ -185,6 +193,7 @@ base::DictValue BookmarkMergedSurfaceOrderingStorage::EncodeOrderingToDict()
 base::ListValue BookmarkMergedSurfaceOrderingStorage::EncodeChildren(
     const BookmarkParentFolderChildren& children) {
   base::ListValue child_values;
+  child_values.reserve(children.size());
   for (const bookmarks::BookmarkNode* child : children) {
     child_values.Append(base::NumberToString(child->id()));
   }
