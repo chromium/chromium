@@ -111,7 +111,8 @@ base::DictValue ProvisioningDomainProxyConfigToDict(
 // add the bare domain, the rule matches both `<host>` and its subdomains. See
 // crbug.com/567512841.
 std::optional<ProvisioningDomainProxyConfig::RoutingRule> ParseRoutingRule(
-    const base::DictValue& match_dict);
+    const base::DictValue& match_dict,
+    std::string_view pvd_id = {});
 
 // Returns true if Secure Gateway is enabled and its privacy disclosure
 // should be displayed (currently applicable on Android and iOS).

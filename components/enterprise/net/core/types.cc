@@ -6,6 +6,8 @@
 
 #include <utility>
 
+#include "net/proxy_resolution/proxy_host_matching_rules.h"
+
 namespace enterprise_net {
 
 // ProxyExtraHeader
@@ -97,8 +99,18 @@ ProvisioningDomainProxyConfig::ToDynamicRoutingConfig() const {
   net::ProxyConfig::DynamicRoutingConfig config;
   config.routing_rules.reserve(routing_rules.size());
   for (const auto& rule : routing_rules) {
-    net::ProxyConfig::DynamicRoutingRule dynamic_rule;
-    dynamic_rule.destination_matchers = rule.destination_matchers;
+    bool has_positive_matcher = false;
+    for (const auto& matcher_rule : rule.destination_matchers.rules()) {
+      if (matcher_rule->ToString() !=
+          net::ProxyHostMatchingRules::kSubtractImplicitBypasses) {
+        has_positive_matcher = true;
+        break;
+      }
+    }
+    if (!has_positive_matcher) {
+      continue;
+    }
+
     net::ProxyList proxy_list;
     for (const std::string& proxy_id : rule.proxies) {
       if (proxy_id == "DIRECT") {
@@ -110,6 +122,12 @@ ProvisioningDomainProxyConfig::ToDynamicRoutingConfig() const {
         }
       }
     }
+    if (proxy_list.IsEmpty()) {
+      continue;
+    }
+
+    net::ProxyConfig::DynamicRoutingRule dynamic_rule;
+    dynamic_rule.destination_matchers = rule.destination_matchers;
     dynamic_rule.proxy_list = std::move(proxy_list);
     config.routing_rules.push_back(std::move(dynamic_rule));
   }
