@@ -61,7 +61,7 @@ std::optional<ToolDefinition> FileUploadToolRequest::GetToolDefinition() {
                                kFileUploadToolDescription)
       .SetToolParameterSchema(
           ToolSchemaBuilder()
-              .AddIntegerProperty(kDomNodeIdParam, kDomNodeIdParamDescription)
+              .AddDomNodeIdProperty(kDomNodeIdParam, kDomNodeIdParamDescription)
               .AddArrayProperty(kFileUrlsParam, kFileUrlsParamDescription,
                                 ToolSchemaBuilder::ArrayItemType::kString))
       .Build();

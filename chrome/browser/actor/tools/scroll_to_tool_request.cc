@@ -27,7 +27,6 @@ constexpr std::string_view kDomNodeIdParamDescription =
 
 }  // namespace
 
-
 ScrollToToolRequest::ScrollToToolRequest(
     ActorSurfaceHandle actor_surface_handle,
     const PageTarget& target)
@@ -39,7 +38,7 @@ ScrollToToolRequest::~ScrollToToolRequest() = default;
 std::optional<ToolDefinition> ScrollToToolRequest::GetToolDefinition() {
   return ToolDefinitionBuilder(ToolId::kScrollTo, kModelFacingName,
                                kScrollToToolDescription)
-      .SetToolParameterSchema(ToolSchemaBuilder().AddIntegerProperty(
+      .SetToolParameterSchema(ToolSchemaBuilder().AddDomNodeIdProperty(
           kDomNodeIdParam, kDomNodeIdParamDescription))
       .Build();
 }

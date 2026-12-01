@@ -70,7 +70,6 @@ blink::mojom::ScrollDirectionPhysical ToMojoDirection(
 
 }  // namespace
 
-
 ScrollToolRequest::ScrollToolRequest(ActorSurfaceHandle actor_surface_handle,
                                      const PageTarget& target,
                                      Direction direction,
@@ -91,7 +90,8 @@ std::optional<ToolDefinition> ScrollToolRequest::GetToolDefinition() {
                                      kDirectionParamDescription,
                                      kDirectionParamValues)
               .AddNumberProperty(kDistanceParam, kDistanceParamDescription)
-              .AddIntegerProperty(kDomNodeIdParam, kDomNodeIdParamDescription))
+              .AddDomNodeIdProperty(kDomNodeIdParam,
+                                    kDomNodeIdParamDescription))
       .Build();
 }
 
@@ -141,7 +141,8 @@ std::optional<ToolDefinition> ScrollPageToolRequest::GetToolDefinition() {
               .AddStringEnumProperty(kDirectionParam,
                                      kDirectionParamDescription,
                                      kDirectionParamValues)
-              .AddIntegerProperty(kDomNodeIdParam, kDomNodeIdParamDescription))
+              .AddDomNodeIdProperty(kDomNodeIdParam,
+                                    kDomNodeIdParamDescription))
       .Build();
 }
 

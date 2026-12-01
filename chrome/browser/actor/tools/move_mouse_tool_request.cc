@@ -28,7 +28,6 @@ constexpr std::string_view kDomNodeIdParamDescription =
 
 }  // namespace
 
-
 MoveMouseToolRequest::MoveMouseToolRequest(
     ActorSurfaceHandle actor_surface_handle,
     const PageTarget& target)
@@ -40,7 +39,7 @@ MoveMouseToolRequest::~MoveMouseToolRequest() = default;
 std::optional<ToolDefinition> MoveMouseToolRequest::GetToolDefinition() {
   return ToolDefinitionBuilder(ToolId::kMoveMouse, kModelFacingName,
                                kMoveMouseToolDescription)
-      .SetToolParameterSchema(ToolSchemaBuilder().AddIntegerProperty(
+      .SetToolParameterSchema(ToolSchemaBuilder().AddDomNodeIdProperty(
           kDomNodeIdParam, kDomNodeIdParamDescription))
       .Build();
 }

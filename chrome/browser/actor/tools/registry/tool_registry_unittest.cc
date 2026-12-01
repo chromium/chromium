@@ -89,6 +89,10 @@ TEST(ToolRegistryTest, ClickToolDefinition) {
   EXPECT_THAT(*definition,
               HasParamOfType(ClickToolRequest::kDomNodeIdParam, "integer"));
   EXPECT_THAT(*definition, RequiresParam(ClickToolRequest::kDomNodeIdParam));
+  EXPECT_THAT(
+      definition->resolved_arguments,
+      testing::UnorderedElementsAre(testing::Pair(
+          ClickToolRequest::kDomNodeIdParam, ArgumentResolution::kDomNode)));
 }
 
 TEST(ToolRegistryTest, SwitchTabToolDefinition) {
@@ -117,6 +121,10 @@ TEST(ToolRegistryTest, ScrollToolDefinition) {
   EXPECT_THAT(*definition,
               HasParamOfType(ScrollToolRequest::kDomNodeIdParam, "integer"));
   EXPECT_THAT(*definition, RequiresParam(ScrollToolRequest::kDomNodeIdParam));
+  EXPECT_THAT(
+      definition->resolved_arguments,
+      testing::UnorderedElementsAre(testing::Pair(
+          ScrollToolRequest::kDomNodeIdParam, ArgumentResolution::kDomNode)));
 }
 TEST(ToolRegistryTest, SelectOptionToolDefinition) {
   const std::optional<ToolDefinition> definition =
@@ -130,6 +138,10 @@ TEST(ToolRegistryTest, SelectOptionToolDefinition) {
   EXPECT_THAT(*definition,
               HasParamOfType(SelectToolRequest::kValueParam, "string"));
   EXPECT_THAT(*definition, RequiresParam(SelectToolRequest::kValueParam));
+  EXPECT_THAT(
+      definition->resolved_arguments,
+      testing::UnorderedElementsAre(testing::Pair(
+          SelectToolRequest::kDomNodeIdParam, ArgumentResolution::kDomNode)));
 }
 
 TEST(ToolRegistryTest, TypeToolDefinition) {
@@ -147,6 +159,10 @@ TEST(ToolRegistryTest, TypeToolDefinition) {
   EXPECT_THAT(*definition,
               HasParamOfType(TypeToolRequest::kFollowByEnterParam, "boolean"));
   EXPECT_THAT(*definition, RequiresParam(TypeToolRequest::kFollowByEnterParam));
+  EXPECT_THAT(
+      definition->resolved_arguments,
+      testing::UnorderedElementsAre(testing::Pair(
+          TypeToolRequest::kDomNodeIdParam, ArgumentResolution::kDomNode)));
 }
 
 TEST(ToolRegistryTest, TranslatePageToolDefinition) {
@@ -274,6 +290,10 @@ TEST(ToolRegistryTest, AttemptFormFillingToolDefinition) {
   EXPECT_THAT(actual_enum,
               testing::ElementsAreArray(
                   AttemptFormFillingToolRequest::kRequestedDataValues));
+  EXPECT_THAT(definition->resolved_arguments,
+              testing::UnorderedElementsAre(
+                  testing::Pair(AttemptFormFillingToolRequest::kDomNodeIdParam,
+                                ArgumentResolution::kDomNode)));
 }
 
 TEST(ToolRegistryTest, AttemptLoginToolDefinition) {
@@ -432,6 +452,10 @@ TEST(ToolRegistryTest, FileUploadToolDefinition) {
               HasParamOfType(FileUploadToolRequest::kFileUrlsParam, "array"));
   EXPECT_THAT(*definition,
               RequiresParam(FileUploadToolRequest::kFileUrlsParam));
+  EXPECT_THAT(definition->resolved_arguments,
+              testing::UnorderedElementsAre(
+                  testing::Pair(FileUploadToolRequest::kDomNodeIdParam,
+                                ArgumentResolution::kDomNode)));
 }
 
 TEST(ToolRegistryTest, ScrollToToolDefinition) {
@@ -443,6 +467,10 @@ TEST(ToolRegistryTest, ScrollToToolDefinition) {
   EXPECT_THAT(*definition,
               HasParamOfType(ScrollToToolRequest::kDomNodeIdParam, "integer"));
   EXPECT_THAT(*definition, RequiresParam(ScrollToToolRequest::kDomNodeIdParam));
+  EXPECT_THAT(
+      definition->resolved_arguments,
+      testing::UnorderedElementsAre(testing::Pair(
+          ScrollToToolRequest::kDomNodeIdParam, ArgumentResolution::kDomNode)));
 }
 
 TEST(ToolRegistryTest, AddBookmarkToolDefinition) {
@@ -490,6 +518,10 @@ TEST(ToolRegistryTest, ScrollPageToolDefinition) {
       HasParamOfType(ScrollPageToolRequest::kDomNodeIdParam, "integer"));
   EXPECT_THAT(*definition,
               RequiresParam(ScrollPageToolRequest::kDomNodeIdParam));
+  EXPECT_THAT(definition->resolved_arguments,
+              testing::UnorderedElementsAre(
+                  testing::Pair(ScrollPageToolRequest::kDomNodeIdParam,
+                                ArgumentResolution::kDomNode)));
 }
 
 TEST(ToolRegistryTest, MoveMouseToolDefinition) {
@@ -502,6 +534,10 @@ TEST(ToolRegistryTest, MoveMouseToolDefinition) {
               HasParamOfType(MoveMouseToolRequest::kDomNodeIdParam, "integer"));
   EXPECT_THAT(*definition,
               RequiresParam(MoveMouseToolRequest::kDomNodeIdParam));
+  EXPECT_THAT(definition->resolved_arguments,
+              testing::UnorderedElementsAre(
+                  testing::Pair(MoveMouseToolRequest::kDomNodeIdParam,
+                                ArgumentResolution::kDomNode)));
 }
 TEST(ToolRegistryTest, DragAndReleaseToolDefinition) {
   const std::optional<ToolDefinition> definition =
@@ -519,6 +555,12 @@ TEST(ToolRegistryTest, DragAndReleaseToolDefinition) {
       HasParamOfType(DragAndReleaseToolRequest::kToDomNodeIdParam, "integer"));
   EXPECT_THAT(*definition,
               RequiresParam(DragAndReleaseToolRequest::kToDomNodeIdParam));
+  EXPECT_THAT(definition->resolved_arguments,
+              testing::UnorderedElementsAre(
+                  testing::Pair(DragAndReleaseToolRequest::kFromDomNodeIdParam,
+                                ArgumentResolution::kDomNode),
+                  testing::Pair(DragAndReleaseToolRequest::kToDomNodeIdParam,
+                                ArgumentResolution::kDomNode)));
 }
 TEST(ToolRegistryTest, WaitToolDefinition) {
   const std::optional<ToolDefinition> definition =

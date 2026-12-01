@@ -74,7 +74,7 @@ AttemptFormFillingToolRequest::GetToolDefinition() {
                                kAttemptFormFillingToolDescription)
       .SetToolParameterSchema(
           ToolSchemaBuilder()
-              .AddIntegerProperty(kDomNodeIdParam, kDomNodeIdParamDescription)
+              .AddDomNodeIdProperty(kDomNodeIdParam, kDomNodeIdParamDescription)
               .AddStringEnumProperty(kRequestedDataParam,
                                      kRequestedDataParamDescription,
                                      kRequestedDataValues))

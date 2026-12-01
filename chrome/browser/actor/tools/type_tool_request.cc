@@ -43,7 +43,6 @@ constexpr std::string_view kFollowByEnterParamDescription =
 
 }  // namespace
 
-
 TypeToolRequest::TypeToolRequest(ActorSurfaceHandle actor_surface_handle,
                                  const PageTarget& target,
                                  std::string_view text,
@@ -62,7 +61,7 @@ std::optional<ToolDefinition> TypeToolRequest::GetToolDefinition() {
                                kTypeToolDescription)
       .SetToolParameterSchema(
           ToolSchemaBuilder()
-              .AddIntegerProperty(kDomNodeIdParam, kDomNodeIdParamDescription)
+              .AddDomNodeIdProperty(kDomNodeIdParam, kDomNodeIdParamDescription)
               .AddStringProperty(kTextParam, kTextParamDescription)
               .AddBooleanProperty(kFollowByEnterParam,
                                   kFollowByEnterParamDescription))

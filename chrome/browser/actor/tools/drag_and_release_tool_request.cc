@@ -38,7 +38,6 @@ constexpr std::string_view kToDomNodeIdParamDescription =
 
 }  // namespace
 
-
 DragAndReleaseToolRequest::DragAndReleaseToolRequest(
     ActorSurfaceHandle actor_surface_handle,
     const PageTarget& from_target,
@@ -58,10 +57,10 @@ std::optional<ToolDefinition> DragAndReleaseToolRequest::GetToolDefinition() {
                                kDragAndReleaseToolDescription)
       .SetToolParameterSchema(
           ToolSchemaBuilder()
-              .AddIntegerProperty(kFromDomNodeIdParam,
-                                  kFromDomNodeIdParamDescription)
-              .AddIntegerProperty(kToDomNodeIdParam,
-                                  kToDomNodeIdParamDescription))
+              .AddDomNodeIdProperty(kFromDomNodeIdParam,
+                                    kFromDomNodeIdParamDescription)
+              .AddDomNodeIdProperty(kToDomNodeIdParam,
+                                    kToDomNodeIdParamDescription))
       .Build();
 }
 

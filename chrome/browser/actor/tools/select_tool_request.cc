@@ -49,7 +49,7 @@ std::optional<ToolDefinition> SelectToolRequest::GetToolDefinition() {
                                kSelectOptionToolDescription)
       .SetToolParameterSchema(
           ToolSchemaBuilder()
-              .AddIntegerProperty(kDomNodeIdParam, kDomNodeIdParamDescription)
+              .AddDomNodeIdProperty(kDomNodeIdParam, kDomNodeIdParamDescription)
               .AddStringProperty(kValueParam, kValueParamDescription))
       .Build();
 }

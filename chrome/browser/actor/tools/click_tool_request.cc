@@ -30,7 +30,6 @@ constexpr std::string_view kDomNodeIdParamDescription =
 
 }  // namespace
 
-
 ClickToolRequest::ClickToolRequest(
     ActorSurfaceHandle actor_surface_handle,
     const PageTarget& target,
@@ -51,7 +50,7 @@ ClickToolRequest::~ClickToolRequest() = default;
 std::optional<ToolDefinition> ClickToolRequest::GetToolDefinition() {
   return ToolDefinitionBuilder(ToolId::kClick, kModelFacingName,
                                kClickToolDescription)
-      .SetToolParameterSchema(ToolSchemaBuilder().AddIntegerProperty(
+      .SetToolParameterSchema(ToolSchemaBuilder().AddDomNodeIdProperty(
           kDomNodeIdParam, kDomNodeIdParamDescription))
       .Build();
 }
