@@ -154,6 +154,8 @@ struct ASH_EXPORT QuickInsertClipboardResult {
   std::u16string display_text;
   std::optional<ui::ImageModel> display_image;
   bool is_recent;
+  // The number of links held by the clipboard item. 0 for non-link items.
+  size_t link_count;
 
   explicit QuickInsertClipboardResult(
       base::UnguessableToken item_id,
@@ -161,7 +163,8 @@ struct ASH_EXPORT QuickInsertClipboardResult {
       size_t file_count,
       std::u16string display_text,
       std::optional<ui::ImageModel> display_image,
-      bool is_recent);
+      bool is_recent,
+      size_t link_count = 0u);
   QuickInsertClipboardResult(const QuickInsertClipboardResult&);
   QuickInsertClipboardResult& operator=(const QuickInsertClipboardResult&);
   QuickInsertClipboardResult(QuickInsertClipboardResult&&);

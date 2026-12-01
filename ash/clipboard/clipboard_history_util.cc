@@ -284,6 +284,14 @@ std::u16string GetBookmarkDisplayText(const ui::ClipboardUrlInfo& url_info) {
              : base::UTF8ToUTF16(url_info.url.possibly_invalid_spec());
 }
 
+std::u16string GetMoreLinksText(size_t link_count) {
+  if (link_count <= 1u) {
+    return std::u16string();
+  }
+  return l10n_util::GetPluralStringFUTF16(IDS_ASH_CLIPBOARD_HISTORY_MORE_LINKS,
+                                          link_count - 1);
+}
+
 ui::ImageModel GetHtmlPreviewPlaceholder() {
   static base::NoDestructor<ui::ImageModel> model(
       ui::ImageModel::FromVectorIcon(
@@ -294,8 +302,12 @@ ui::ImageModel GetHtmlPreviewPlaceholder() {
 
 chromeos::clipboard_history::ItemDescriptor ItemToDescriptor(
     const ClipboardHistoryItem& item) {
-  return chromeos::clipboard_history::ItemDescriptor(
-      item.id(), item.display_format(), item.display_text(), item.file_count());
+  return {.item_id = item.id(),
+          .display_format = item.display_format(),
+          .display_text = item.display_text(),
+          .file_count = item.file_count(),
+          .link_count = item.link_count(),
+          .secondary_label = GetMoreLinksText(item.link_count())};
 }
 
 int GetPreferredItemViewWidth() {

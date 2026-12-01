@@ -88,7 +88,8 @@ void QuickInsertClipboardHistoryProvider::OnFetchHistory(
       results.push_back(QuickInsertClipboardResult(
           item.id(), *display_format, item.file_count(), item.display_text(),
           item.display_image(),
-          (clock_->Now() - item.time_copied()) < kRecencyThreshold));
+          (clock_->Now() - item.time_copied()) < kRecencyThreshold,
+          item.link_count()));
     }
   }
   std::move(callback).Run(std::move(results));

@@ -53,6 +53,7 @@
 #include "ui/base/clipboard/custom_data_helper.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/models/menu_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/events/event_constants.h"
@@ -937,6 +938,52 @@ TEST_F(ClipboardHistoryControllerWithTextfieldTest,
 
   EXPECT_EQ(u"https://a.com/title1.html\nhttps://b.com/title2.html",
             textfield_->GetText());
+}
+
+TEST_F(ClipboardHistoryControllerWithTextfieldTest,
+       TextServicesSubMenuMultiLinkItem) {
+  WriteTextToClipboardAndConfirm(u"plain");
+  {
+    ui::ScopedClipboardWriter scw(ui::ClipboardBuffer::kCopyPaste);
+    scw.WriteURLs(
+        {{.url = GURL("https://single.test/"), .title = u"Single Link"}});
+  }
+  WaitForOperationConfirmed();
+  {
+    ui::ScopedClipboardWriter scw(ui::ClipboardBuffer::kCopyPaste);
+    scw.WriteURLs({{.url = GURL("https://a.test/"), .title = u"Title 1"},
+                   {.url = GURL("https://b.test/"), .title = u"Title 2"},
+                   {.url = GURL("https://c.test/"), .title = u"Title 3"}});
+  }
+  WaitForOperationConfirmed();
+
+  ShowTextfieldContextMenu(*textfield_);
+
+  views::TextfieldTestApi api(textfield_);
+  ui::MenuModel* target_command_parent_model = api.context_menu_contents();
+  ASSERT_TRUE(target_command_parent_model);
+  size_t target_command_index = 0u;
+  ASSERT_TRUE(ui::MenuModel::GetModelAndIndexForCommandId(
+      IDS_APP_PASTE_FROM_CLIPBOARD, &target_command_parent_model,
+      &target_command_index));
+  ui::MenuModel* const submenu_model =
+      target_command_parent_model->GetSubmenuModelAt(target_command_index);
+  ASSERT_TRUE(submenu_model);
+  ASSERT_EQ(submenu_model->GetItemCount(), 4u);
+
+  // The multi-link item shows "+N more links" and the multi-item icon.
+  EXPECT_EQ(submenu_model->GetLabelAt(0), u"Title 1");
+  EXPECT_EQ(submenu_model->GetSecondaryLabelAt(0), u"+2 more links");
+  EXPECT_EQ(submenu_model->GetIconAt(0).GetVectorIcon().vector_icon(),
+            ::features::IsRoundedIconsEnabled()
+                ? &vector_icons::kContentCopyIcon
+                : &vector_icons::kContentCopyOldIcon);
+
+  // Single-link and plain-text items are unaffected.
+  EXPECT_EQ(submenu_model->GetSecondaryLabelAt(1), u"");
+  EXPECT_EQ(submenu_model->GetIconAt(1).GetVectorIcon().vector_icon(),
+            &chromeos::kTextIcon);
+  EXPECT_EQ(submenu_model->GetSecondaryLabelAt(2), u"");
 }
 
 // Regression test for crbug.com/541925193: verifies that clicking an unselected

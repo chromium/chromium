@@ -191,6 +191,10 @@ ASH_EXPORT ui::ImageModel GetIconForItemCount(size_t count);
 ASH_EXPORT std::u16string GetBookmarkDisplayText(
     const ui::ClipboardUrlInfo& url_info);
 
+// Returns the secondary label (e.g. "+2 more links") for a clipboard history
+// item that holds `link_count` links, or an empty string if `link_count` <= 1.
+std::u16string GetMoreLinksText(size_t link_count);
+
 // Returns a placeholder image to display for HTML items while their previews
 // render.
 ASH_EXPORT ui::ImageModel GetHtmlPreviewPlaceholder();

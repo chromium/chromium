@@ -434,7 +434,7 @@ TEST_F(QuickInsertSuggestionsControllerTest,
   EXPECT_THAT(future.Take(),
               ElementsAre(VariantWith<QuickInsertClipboardResult>(
                   FieldsAre(_, QuickInsertClipboardResult::DisplayFormat::kText,
-                            _, u"abc", _, _))));
+                            _, u"abc", _, _, _))));
 }
 
 }  // namespace

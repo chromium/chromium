@@ -969,7 +969,8 @@ TEST_F(QuickInsertSearchRequestTest, ShowsResultsFromClipboardSearch) {
       Call(QuickInsertSearchSource::kClipboard,
            ElementsAre(VariantWith<QuickInsertClipboardResult>(
                FieldsAre(_, QuickInsertClipboardResult::DisplayFormat::kText,
-                         /*file_count=*/0, u"cat", std::nullopt, true))),
+                         /*file_count=*/0, u"cat", std::nullopt, true,
+                         /*link_count=*/0u))),
            /*has_more_results=*/false))
       .Times(1);
 

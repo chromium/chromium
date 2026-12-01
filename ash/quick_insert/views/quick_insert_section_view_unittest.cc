@@ -292,6 +292,47 @@ TEST_F(QuickInsertSectionViewTest,
 }
 
 TEST_F(QuickInsertSectionViewTest,
+       MultiLinkClipboardHistoryResultsShowMoreLinksAndCopyIcon) {
+  MockQuickInsertAssetFetcher asset_fetcher;
+  QuickInsertPreviewBubbleController preview_controller;
+  QuickInsertSubmenuController submenu_controller;
+  QuickInsertSectionView section_view(kDefaultSectionWidth, &asset_fetcher,
+                                      &submenu_controller);
+
+  section_view.AddResult(QuickInsertClipboardResult(
+                             base::UnguessableToken(),
+                             QuickInsertClipboardResult::DisplayFormat::kText,
+                             /*file_count=*/0,
+                             /*display_text=*/u"Title 1",
+                             /*display_image=*/{},
+                             /*is_recent=*/false,
+                             /*link_count=*/3u),
+                         &preview_controller,
+                         QuickInsertSectionView::LocalFileResultStyle::kList,
+                         base::DoNothing());
+
+  base::span<const raw_ptr<QuickInsertItemView>> items =
+      section_view.item_views_for_testing();
+  ASSERT_THAT(items, SizeIs(1));
+  QuickInsertListItemView* list_item =
+      views::AsViewClass<QuickInsertListItemView>(items[0]);
+  ASSERT_NE(list_item, nullptr);
+  EXPECT_EQ(list_item->GetPrimaryTextForTesting(), u"Title 1");
+  EXPECT_EQ(list_item->GetSecondaryTextForTesting(), u"+2 more links");
+  EXPECT_EQ(list_item->GetAccessibleName(), u"Title 1, +2 more links");
+  const gfx::VectorIcon* vector_icon =
+      list_item->leading_icon_view_for_testing()
+          .GetImageModel()
+          .GetVectorIcon()
+          .vector_icon();
+  ASSERT_NE(vector_icon, nullptr);
+  EXPECT_THAT(vector_icon->name,
+              StrEq(::features::IsRoundedIconsEnabled()
+                        ? vector_icons::kContentCopyIcon.name
+                        : vector_icons::kContentCopyOldIcon.name));
+}
+
+TEST_F(QuickInsertSectionViewTest,
        SingleFileClipboardHistoryResultsUseIconForFiletype) {
   MockQuickInsertAssetFetcher asset_fetcher;
   QuickInsertPreviewBubbleController preview_controller;

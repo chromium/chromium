@@ -11,12 +11,10 @@
 #include "ash/clipboard/clipboard_history_util.h"
 #include "ash/clipboard/views/clipboard_history_label.h"
 #include "ash/clipboard/views/clipboard_history_view_constants.h"
-#include "ash/strings/grit/ash_strings.h"
 #include "ash/style/typography.h"
 #include "base/functional/bind.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
-#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/gfx/geometry/skia_conversions.h"
@@ -85,9 +83,7 @@ class ClipboardHistoryTextItemView::TextContentsView
           views::Builder<views::Label>(
               bubble_utils::CreateLabel(
                   TypographyToken::kCrosAnnotation1,
-                  l10n_util::GetPluralStringFUTF16(
-                      IDS_ASH_CLIPBOARD_HISTORY_MORE_LINKS,
-                      item->link_count() - 1),
+                  clipboard_history_util::GetMoreLinksText(item->link_count()),
                   cros_tokens::kCrosSysSecondary))
               .SetID(clipboard_history_util::kMoreLinksLabelID)
               .SetHorizontalAlignment(gfx::ALIGN_LEFT)

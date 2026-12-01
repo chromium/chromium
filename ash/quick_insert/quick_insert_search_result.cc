@@ -134,13 +134,15 @@ QuickInsertClipboardResult::QuickInsertClipboardResult(
     size_t file_count,
     std::u16string display_text,
     std::optional<ui::ImageModel> display_image,
-    bool is_recent)
+    bool is_recent,
+    size_t link_count)
     : item_id(item_id),
       display_format(display_format),
       file_count(file_count),
       display_text(std::move(display_text)),
       display_image(std::move(display_image)),
-      is_recent(is_recent) {}
+      is_recent(is_recent),
+      link_count(link_count) {}
 
 QuickInsertClipboardResult::QuickInsertClipboardResult(
     const QuickInsertClipboardResult&) = default;

@@ -79,6 +79,12 @@ ui::ImageModel GetIconForDescriptor(const ItemDescriptor& descriptor) {
   const gfx::VectorIcon* icon = nullptr;
   switch (descriptor.display_format) {
     case DisplayFormat::kText:
+      if (descriptor.link_count > 1u) {
+        icon = &(::features::IsRoundedIconsEnabled()
+                     ? vector_icons::kContentCopyIcon
+                     : vector_icons::kContentCopyOldIcon);
+        break;
+      }
       // TODO(http://b/275629173): Consider a new display format for URLs.
       icon = IsUrl(descriptor.display_text)
                  ? &(::features::IsRoundedIconsEnabled()

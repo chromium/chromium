@@ -21,9 +21,11 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/clipboard/clipboard_data.h"
+#include "ui/base/clipboard/clipboard_url_info.h"
 #include "ui/base/clipboard/file_info.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/test/views_test_base.h"
+#include "url/gurl.h"
 
 namespace ash {
 namespace {
@@ -63,7 +65,37 @@ TEST_F(QuickInsertClipboardHistoryProviderTest, FetchesTextResult) {
       future.Get(),
       ElementsAre(VariantWith<QuickInsertClipboardResult>(FieldsAre(
           expected_item_id, QuickInsertClipboardResult::DisplayFormat::kText, 0,
-          u"xyz", std::nullopt, true))));
+          u"xyz", std::nullopt, true, 0u))));
+}
+
+TEST_F(QuickInsertClipboardHistoryProviderTest, FetchesMultiLinkTextResult) {
+  base::UnguessableToken expected_item_id;
+  testing::StrictMock<MockClipboardHistoryController> mock_clipboard;
+  EXPECT_CALL(mock_clipboard, GetHistoryValues)
+      .WillOnce(
+          [&](ClipboardHistoryController::GetHistoryValuesCallback callback) {
+            ui::ClipboardData data;
+            data.set_bookmarks(
+                {{.url = GURL("https://a.test/"), .title = u"Title 1"},
+                 {.url = GURL("https://b.test/"), .title = u"Title 2"},
+                 {.url = GURL("https://c.test/"), .title = u"Title 3"}});
+            ClipboardHistoryItem item(std::move(data));
+            expected_item_id = item.id();
+            std::move(callback).Run({item});
+          });
+
+  base::SimpleTestClock clock;
+  QuickInsertClipboardHistoryProvider provider(&clock);
+  clock.SetNow(base::Time::Now());
+
+  base::test::TestFuture<std::vector<QuickInsertSearchResult>> future;
+  provider.FetchResults(future.GetCallback());
+
+  EXPECT_THAT(
+      future.Get(),
+      ElementsAre(VariantWith<QuickInsertClipboardResult>(FieldsAre(
+          expected_item_id, QuickInsertClipboardResult::DisplayFormat::kText, 0,
+          u"Title 1", std::nullopt, true, 3u))));
 }
 
 TEST_F(QuickInsertClipboardHistoryProviderTest, FetchesImageResult) {
@@ -95,7 +127,7 @@ TEST_F(QuickInsertClipboardHistoryProviderTest, FetchesImageResult) {
       future.Get(),
       ElementsAre(VariantWith<QuickInsertClipboardResult>(FieldsAre(
           expected_item_id, QuickInsertClipboardResult::DisplayFormat::kImage,
-          0, _, expected_display_image, true))));
+          0, _, expected_display_image, true, 0u))));
 }
 
 TEST_F(QuickInsertClipboardHistoryProviderTest, FetchesSingleFileResult) {
@@ -125,7 +157,7 @@ TEST_F(QuickInsertClipboardHistoryProviderTest, FetchesSingleFileResult) {
       future.Get(),
       ElementsAre(VariantWith<QuickInsertClipboardResult>(FieldsAre(
           expected_item_id, QuickInsertClipboardResult::DisplayFormat::kFile, 1,
-          u"filename", std::nullopt, true))));
+          u"filename", std::nullopt, true, 0u))));
 }
 
 TEST_F(QuickInsertClipboardHistoryProviderTest, FetchesMultipleFileResults) {
@@ -158,7 +190,7 @@ TEST_F(QuickInsertClipboardHistoryProviderTest, FetchesMultipleFileResults) {
       future.Get(),
       ElementsAre(VariantWith<QuickInsertClipboardResult>(FieldsAre(
           expected_item_id, QuickInsertClipboardResult::DisplayFormat::kFile, 2,
-          u"2 files", std::nullopt, true))));
+          u"2 files", std::nullopt, true, 0u))));
 }
 
 TEST_F(QuickInsertClipboardHistoryProviderTest, SetsIsRecentFieldFalse) {
@@ -188,7 +220,7 @@ TEST_F(QuickInsertClipboardHistoryProviderTest, SetsIsRecentFieldFalse) {
       future.Get(),
       ElementsAre(VariantWith<QuickInsertClipboardResult>(FieldsAre(
           expected_item_id, QuickInsertClipboardResult::DisplayFormat::kText, 0,
-          u"xyz", std::nullopt, false))));
+          u"xyz", std::nullopt, false, 0u))));
 }
 
 TEST_F(QuickInsertClipboardHistoryProviderTest, FiletersResultByQuery) {
@@ -216,7 +248,7 @@ TEST_F(QuickInsertClipboardHistoryProviderTest, FiletersResultByQuery) {
   EXPECT_THAT(future.Get(),
               ElementsAre(VariantWith<QuickInsertClipboardResult>(
                   FieldsAre(_, QuickInsertClipboardResult::DisplayFormat::kText,
-                            0, u"12345", std::nullopt, true))));
+                            0, u"12345", std::nullopt, true, 0u))));
 }
 
 TEST_F(QuickInsertClipboardHistoryProviderTest, FiltersOutHtmlResults) {

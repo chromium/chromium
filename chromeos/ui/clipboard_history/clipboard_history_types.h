@@ -5,6 +5,8 @@
 #ifndef CHROMEOS_UI_CLIPBOARD_HISTORY_CLIPBOARD_HISTORY_TYPES_H_
 #define CHROMEOS_UI_CLIPBOARD_HISTORY_CLIPBOARD_HISTORY_TYPES_H_
 
+#include <stddef.h>
+
 #include <string>
 
 #include "base/unguessable_token.h"
@@ -57,26 +59,23 @@ enum class DisplayFormat {
 // clipboard data is indicated by the `display_text` and `display_format`
 // fields.
 struct ItemDescriptor {
-  ItemDescriptor(const base::UnguessableToken& item_id,
-                 DisplayFormat display_format,
-                 std::u16string display_text,
-                 size_t file_count)
-      : item_id(item_id),
-        display_format(display_format),
-        display_text(std::move(display_text)),
-        file_count(file_count) {}
-
   // The unique identifier for the clipboard history item.
   base::UnguessableToken item_id;
 
   // The format of the clipboard data.
-  DisplayFormat display_format;
+  DisplayFormat display_format = DisplayFormat::kUnknown;
 
   // The text that is displayed in the clipboard history menu.
   std::u16string display_text;
 
   // The number of files in the corresponding clipboard history item.
-  size_t file_count;
+  size_t file_count = 0u;
+
+  // The number of links in the corresponding clipboard history item.
+  size_t link_count = 0u;
+
+  // Secondary text displayed below `display_text`, if any.
+  std::u16string secondary_label;
 };
 
 }  // namespace chromeos::clipboard_history

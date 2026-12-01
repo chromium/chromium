@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "ash/bubble/bubble_utils.h"
+#include "ash/clipboard/clipboard_history_util.h"
 #include "ash/quick_insert/quick_insert_asset_fetcher.h"
 #include "ash/quick_insert/quick_insert_category.h"
 #include "ash/quick_insert/quick_insert_search_result.h"
@@ -169,6 +170,11 @@ const gfx::VectorIcon& GetIconForClipboardData(
     const QuickInsertClipboardResult& data) {
   switch (data.display_format) {
     case QuickInsertClipboardResult::DisplayFormat::kText:
+      if (data.link_count > 1u) {
+        return ::features::IsRoundedIconsEnabled()
+                   ? vector_icons::kContentCopyIcon
+                   : vector_icons::kContentCopyOldIcon;
+      }
       return GURL(data.display_text).is_valid()
                  ? ::features::IsRoundedIconsEnabled()
                        ? vector_icons::kLinkIcon
@@ -254,6 +260,8 @@ QuickInsertSectionView::CreateItemFromResult(
               case QuickInsertClipboardResult::DisplayFormat::kFile:
               case QuickInsertClipboardResult::DisplayFormat::kText:
                 item_view->SetPrimaryText(data.display_text);
+                item_view->SetSecondaryText(
+                    clipboard_history_util::GetMoreLinksText(data.link_count));
                 break;
               case QuickInsertClipboardResult::DisplayFormat::kImage:
                 if (!data.display_image.has_value()) {

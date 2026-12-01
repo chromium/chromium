@@ -87,6 +87,9 @@ ClipboardHistorySubmenuModel::ClipboardHistorySubmenuModel(
         gfx::TruncateString(item_descriptors[index].display_text,
                             kMaxDescriptorTextLength, gfx::CHARACTER_BREAK),
         GetIconForDescriptor(item_descriptors[index]));
+    if (!item_descriptors[index].secondary_label.empty()) {
+      SetSecondaryLabel(index, item_descriptors[index].secondary_label);
+    }
     item_ids_by_command_ids_.emplace(command_id,
                                      item_descriptors[index].item_id);
   }
