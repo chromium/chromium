@@ -15,9 +15,9 @@ rust_static_library("read_only_file_checks") {
   cxx_bindings = [ "read_only_file_checks.rs" ]
   allow_unsafe = true
 
-  deps = [
+  deps = [ "//base:file" ]
+  cxx_deps = [
     "//base",
-    "//base:file",
     "//mojo/public/cpp/base:shared_typemap_traits",
   ]
 

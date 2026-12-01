@@ -105,10 +105,10 @@ rust_static_library("filename_util") {
     "//base:file_path",
     "//url:url_rust",
   ]
-  deps = [
+  deps = [ "//third_party/rust/cxx/v1:lib" ]
+  cxx_deps = [
     ":filename_util_shim",
     "//net",
-    "//third_party/rust/cxx/v1:lib",
   ]
   cxx_bindings = [ "filename_util.rs" ]
 }

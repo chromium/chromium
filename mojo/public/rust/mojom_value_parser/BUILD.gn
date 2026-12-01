@@ -113,7 +113,8 @@ rust_static_library("validation_parser") {
   sources = [ "test_util/cxx.rs" ]
   cxx_bindings = [ "test_util/cxx.rs" ]
 
-  deps = [ "//mojo/public/cpp/bindings/tests:mojo_public_bindings_test_utils" ]
+  cxx_deps =
+      [ "//mojo/public/cpp/bindings/tests:mojo_public_bindings_test_utils" ]
 
   visibility = [ ":*" ]
 }

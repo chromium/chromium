@@ -18,10 +18,12 @@ if (safe_browsing_mode != 0) {
     allow_unsafe = true
 
     deps = [
-      "//base",
       "//base:file",
-      "//components/safe_browsing/content/renderer/phishing_classifier:scorer_rust_shim",
       "//third_party/rust/cxx/v1:lib",
+    ]
+    cxx_deps = [
+      "//base",
+      "//components/safe_browsing/content/renderer/phishing_classifier:scorer_rust_shim",
     ]
   }
 
@@ -41,11 +43,13 @@ if (safe_browsing_mode != 0) {
 
     deps = [
       ":phishing_model_setter",
-      "//base",
       "//components/safe_browsing/content/common:interfaces_rust",
       "//mojo/public/rust/bindings",
-      "//mojo/public/rust/bindings:cpp_router_handle_cc",
       "//third_party/rust/cxx/v1:lib",
+    ]
+    cxx_deps = [
+      "//base",
+      "//mojo/public/rust/bindings:cpp_router_handle_cc",
     ]
   }
 

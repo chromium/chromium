@@ -46,11 +46,11 @@ rust_static_library("bridge_rust_side") {
   sources = skia_ports_fontations_bridge_rust_side_sources
   cxx_bindings = [ skia_fontations_bridge_root ]
   deps = [
-    ":path_bridge",
     "//third_party/rust/font_types/v0_12:lib",
     "//third_party/rust/read_fonts/v0_47:lib",
     "//third_party/rust/skrifa/v0_50:lib",
   ]
+  cxx_deps = [ ":path_bridge" ]
   configs -= [ "//build/config/compiler:chromium_code" ]
   configs += [
     ":skia_config",

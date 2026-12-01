@@ -135,7 +135,7 @@ if (use_crashpad_annotation) {
     sources = [ crate_root ]
     cxx_bindings = [ crate_root ]
     allow_unsafe = true
-    deps = [ ":crash_key_rust_shim" ]
+    cxx_deps = [ ":crash_key_rust_shim" ]
   }
 
   # Rust API for crash keys. See crash_key.rs.
@@ -176,9 +176,9 @@ if (use_crashpad_annotation) {
     allow_unsafe = true
     deps = [
       ":crash_key_rust_for_testing",
-      ":crash_key_rust_test_shim",
       "//testing/rust_gtest_interop",
     ]
+    cxx_deps = [ ":crash_key_rust_test_shim" ]
   }
 }
 

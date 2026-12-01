@@ -1205,8 +1205,8 @@ rust_static_library("rust_test_service_ffi") {
   deps = [
     ":rust_test_mojom_rust",
     ":rust_test_service",
-    "//base",
     "//mojo/public/rust/bindings",
     "//mojo/public/rust/system",
   ]
+  cxx_deps = [ "//base" ]
 }

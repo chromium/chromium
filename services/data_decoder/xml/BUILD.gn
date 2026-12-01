@@ -19,10 +19,12 @@ rust_static_library("xml_parser_rs") {
   cxx_bindings = [ "cxx.rs" ]
   allow_unsafe = true
   deps = [
-    ":xml_parser_ffi_helpers",
-    "//base",
     "//third_party/rust/cxx/v1:lib",
     "//third_party/rust/xml/v1:lib",
+  ]
+  cxx_deps = [
+    ":xml_parser_ffi_helpers",
+    "//base",
   ]
 }
 

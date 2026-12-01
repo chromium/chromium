@@ -16,7 +16,6 @@ rust_static_library("interop_tests") {
   allow_unsafe = true
 
   deps = [
-    ":interop_test_cpp",
     ":interop_test_mojom_rust",
     "../../bindings",
     "../../mojom_value_parser:parser_unittests_rust",
@@ -25,9 +24,12 @@ rust_static_library("interop_tests") {
     "//base:sequenced_task_runner",
     "//base:sequenced_task_runner_test_bridge",
     "//base/test:test_support_rust",
-    "//mojo/public/cpp/bindings",
     "//testing/rust_gtest_interop",
     "//third_party/rust/ordered_float/v5:lib",
+  ]
+  cxx_deps = [
+    ":interop_test_cpp",
+    "//mojo/public/cpp/bindings",
   ]
 }
 

@@ -2745,10 +2745,10 @@ rust_static_library("file_path") {
   crate_root = "files/file_path.rs"
   sources = [ "files/file_path.rs" ]
   allow_unsafe = true
-  deps = [
+  deps = [ "//third_party/rust/cxx/v1:lib" ]
+  cxx_deps = [
     ":file_path_shim",
     "//base",
-    "//third_party/rust/cxx/v1:lib",
   ]
   cxx_bindings = [ "files/file_path.rs" ]
 }
@@ -2804,7 +2804,7 @@ rust_static_library("run_loop") {
   crate_root = "run_loop.rs"
   cxx_bindings = [ "run_loop.rs" ]
   allow_unsafe = true
-  deps = [
+  cxx_deps = [
     ":run_loop_shim",
     "//base",
   ]
@@ -2823,10 +2823,10 @@ rust_static_library("file") {
   crate_root = "files/file.rs"
   cxx_bindings = [ "files/file.rs" ]
   allow_unsafe = true
-  deps = [
+  deps = [ "//third_party/rust/anyhow/v1:lib" ]
+  cxx_deps = [
     ":file_shim",
     "//base",
-    "//third_party/rust/anyhow/v1:lib",
   ]
 }
 
@@ -2843,7 +2843,7 @@ rust_static_library("command_line") {
   crate_root = "command_line.rs"
   cxx_bindings = [ "command_line.rs" ]
   allow_unsafe = true
-  deps = [
+  cxx_deps = [
     ":command_line_shim",
     "//base",
   ]
@@ -2862,9 +2862,9 @@ rust_static_library("dump_without_crashing") {
   crate_root = "debug/dump_without_crashing.rs"
   cxx_bindings = [ "debug/dump_without_crashing.rs" ]
   allow_unsafe = true
-  deps = [
+  deps = [ ":location" ]
+  cxx_deps = [
     ":dump_without_crashing_shim",
-    ":location",
     "//base",
   ]
 }
@@ -2874,7 +2874,7 @@ rust_static_library("feature") {
   crate_root = "feature.rs"
   cxx_bindings = [ "feature.rs" ]
   allow_unsafe = true
-  deps = [
+  cxx_deps = [
     ":feature_shim",
     "//base",
   ]
@@ -2896,10 +2896,8 @@ rust_static_library("unguessable_token") {
   crate_root = "unguessable_token.rs"
   cxx_bindings = [ "unguessable_token.rs" ]
   allow_unsafe = true
-  deps = [
-    "//base",
-    "//third_party/rust/subtle/v2:lib",
-  ]
+  deps = [ "//third_party/rust/subtle/v2:lib" ]
+  cxx_deps = [ "//base" ]
 }
 
 rust_static_library("location") {
@@ -2907,7 +2905,7 @@ rust_static_library("location") {
   crate_root = "location.rs"
   cxx_bindings = [ "location.rs" ]
   allow_unsafe = true
-  deps = [ "//base" ]
+  cxx_deps = [ "//base" ]
 }
 
 rust_static_library("histogram") {
@@ -2915,8 +2913,8 @@ rust_static_library("histogram") {
   crate_root = "metrics/histogram.rs"
   cxx_bindings = [ "metrics/histogram.rs" ]
   allow_unsafe = true
-  deps = [
-    ":histogram_enum_macro",
+  deps = [ ":histogram_enum_macro" ]
+  cxx_deps = [
     ":histogram_shim",
     "//base",
   ]
@@ -2952,7 +2950,7 @@ rust_static_library("sequenced") {
   crate_root = "task/sequenced.rs"
   cxx_bindings = [ "task/thread_lock.rs" ]
   allow_unsafe = true
-  deps = [ "//base" ]
+  cxx_deps = [ "//base" ]
 }
 
 rust_static_library("sequenced_task_runner") {
@@ -2964,6 +2962,8 @@ rust_static_library("sequenced_task_runner") {
     ":callback",
     ":run_loop",
     ":scoped_refptr",
+  ]
+  cxx_deps = [
     ":sequenced_task_runner_shim",
     "//base",
   ]
@@ -2978,6 +2978,8 @@ rust_static_library("sequenced_task_runner_test_bridge") {
   deps = [
     ":base_rust",
     ":scoped_refptr",
+  ]
+  cxx_deps = [
     ":sequenced_task_runner_test_util",
     "//base",
   ]

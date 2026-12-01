@@ -33,15 +33,17 @@ rust_static_library("bindings") {
   visibility = [ "*" ]
 
   deps = [
-    ":cpp_router_handle_cc",
     ":helper_functions_cxx",
     "../mojom_value_parser",
     "../system",
-    "//base",
     "//base:scoped_refptr",
     "//base:sequenced_task_runner",
     "//third_party/rust/anyhow/v1:lib",
     "//third_party/rust/bitflags/v2:lib",
+  ]
+  cxx_deps = [
+    ":cpp_router_handle_cc",
+    "//base",
   ]
 }
 
@@ -80,7 +82,7 @@ rust_static_library("helper_functions_cxx") {
   sources = [ "cxx.rs" ]
   cxx_bindings = [ "cxx.rs" ]
 
-  deps = [
+  cxx_deps = [
     ":cxx_shim",
     "//base",
   ]
