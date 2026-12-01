@@ -70,8 +70,8 @@
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/grit/cros_styles_resources.h"  // nogncheck crbug.com/40143654
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
+#include "ui/chromeos/styles/grit/cros_styles_resources.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace {

@@ -70,7 +70,7 @@ grit("cros_styles_resources") {
 
   deps = [ ":build_grd" ]
 
-  output_dir = "$root_gen_dir/chrome"
+  output_dir = "$root_gen_dir/ui/chromeos/styles"
 
   # TODO(crbug.com/584115494): Remove once grit() adds this dependency.
   public_deps = [ "//ui/base:webui_resource_path" ]
