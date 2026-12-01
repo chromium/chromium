@@ -11,16 +11,21 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/values_util.h"
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "chrome/browser/metrics/profile_metrics_service_factory.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_reconcilor_factory.h"
 #include "chrome/browser/signin/account_switching_manager_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
@@ -36,6 +41,7 @@
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_client.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
@@ -45,6 +51,7 @@
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/signin/public/identity_manager/signin_constants.h"
 #include "components/signin/public/identity_manager/tribool.h"
@@ -220,6 +227,29 @@ class AccountSwitchingManagerTest : public testing::Test {
     ASSERT_TRUE(manager_->IsPromoActiveForTesting());
     ResolvePendingPromo(result);
     ASSERT_FALSE(manager_->IsPromoActiveForTesting());
+  }
+
+  void InitNewProfileArm(base::test::ScopedFeatureList& feature_list,
+                         bool skip_cooldown = false) {
+    base::FieldTrialParams params = {
+        {switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+         "new_profile"}};
+    if (skip_cooldown) {
+      params[switches::kEnableAccountPreviewSwitchingAccountSkipCooldown.name] =
+          "true";
+    }
+    feature_list.InitAndEnableFeatureWithParameters(
+        switches::kEnableAccountPreviewSwitchingAccount, params);
+  }
+
+  std::unique_ptr<AccountSwitchingManager> CreateStandaloneManager() {
+    return std::make_unique<AccountSwitchingManager>(
+        profile_->GetPrefs(), TestingBrowserProcess::GetGlobal()->local_state(),
+        ChromeSigninClientFactory::GetForProfile(profile_),
+        IdentityManagerFactory::GetForProfile(profile_),
+        AccountPreviewDataServiceFactory::GetForProfile(profile_),
+        AccountReconcilorFactory::GetForProfile(profile_),
+        ProfileMetricsServiceFactory::GetForProfile(profile_));
   }
 
   void ShowAcceptAndCompleteSwitch(bool success) {
@@ -469,6 +499,9 @@ TEST_F(AccountSwitchingManagerTest, SymmetricPairSuppression) {
 
 TEST_F(AccountSwitchingManagerTest,
        ActivePromoAndSwitchBlockOverlapAndSuppressOnCompletion) {
+  base::test::ScopedFeatureList arm_features;
+  InitNewProfileArm(arm_features);
+
   ASSERT_TRUE(manager_->CanShowPromo());
   ASSERT_TRUE(manager_->ShowPromo(&browser_window_));
   EXPECT_TRUE(manager_->IsPromoActiveForTesting());
@@ -508,6 +541,9 @@ TEST_F(AccountSwitchingManagerTest,
 
 TEST_F(AccountSwitchingManagerTest,
        SuccessfulSwitchSuppressesPairBidirectionally) {
+  base::test::ScopedFeatureList arm_features;
+  InitNewProfileArm(arm_features);
+
   const SigninPrefs signin_prefs(*profile_->GetPrefs());
   ASSERT_FALSE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
       primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
@@ -539,6 +575,9 @@ TEST_F(AccountSwitchingManagerTest,
 }
 
 TEST_F(AccountSwitchingManagerTest, AbortedSwitchDoesNotSuppressPair) {
+  base::test::ScopedFeatureList arm_features;
+  InitNewProfileArm(arm_features);
+
   const SigninPrefs signin_prefs(*profile_->GetPrefs());
 
   ShowAcceptAndCompleteSwitch(/*success=*/false);
@@ -553,10 +592,7 @@ TEST_F(AccountSwitchingManagerTest, AbortedSwitchDoesNotSuppressPair) {
 TEST_F(AccountSwitchingManagerTest,
        PrefObserverStartingNextSwitchOnCompletionIsSafe) {
   base::test::ScopedFeatureList skip_cooldown_features;
-  skip_cooldown_features.InitAndEnableFeatureWithParameters(
-      switches::kEnableAccountPreviewSwitchingAccount,
-      {{switches::kEnableAccountPreviewSwitchingAccountSkipCooldown.name,
-        "true"}});
+  InitNewProfileArm(skip_cooldown_features, /*skip_cooldown=*/true);
 
   bool started_second_switch = false;
   PrefChangeRegistrar registrar;
@@ -591,14 +627,13 @@ TEST_F(AccountSwitchingManagerTest,
 
 TEST_F(AccountSwitchingManagerTest,
        ShutdownAndDestructionSafeAcrossActivePromoOrSwitch) {
+  base::test::ScopedFeatureList arm_features;
+  InitNewProfileArm(arm_features);
+
   // Verify `Shutdown()` closes an active promo bubble and drops any late
   // callback without recording ignores, dismissals, or suppression.
   {
-    auto standalone_manager = std::make_unique<AccountSwitchingManager>(
-        profile_->GetPrefs(),
-        ChromeSigninClientFactory::GetForProfile(profile_),
-        IdentityManagerFactory::GetForProfile(profile_),
-        AccountPreviewDataServiceFactory::GetForProfile(profile_));
+    auto standalone_manager = CreateStandaloneManager();
     const int initial_close_count = promo_close_handle_count_;
     ASSERT_TRUE(standalone_manager->ShowPromo(&browser_window_));
     ASSERT_TRUE(standalone_manager->IsPromoActiveForTesting());
@@ -614,11 +649,7 @@ TEST_F(AccountSwitchingManagerTest,
   // Verify `Shutdown()` cancels an in-progress switch without suppressing the
   // pair.
   {
-    auto standalone_manager = std::make_unique<AccountSwitchingManager>(
-        profile_->GetPrefs(),
-        ChromeSigninClientFactory::GetForProfile(profile_),
-        IdentityManagerFactory::GetForProfile(profile_),
-        AccountPreviewDataServiceFactory::GetForProfile(profile_));
+    auto standalone_manager = CreateStandaloneManager();
     ASSERT_TRUE(standalone_manager->ShowPromo(&browser_window_));
     ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
     ASSERT_TRUE(standalone_manager->IsSwitchInProgressForTesting());
@@ -633,11 +664,7 @@ TEST_F(AccountSwitchingManagerTest,
   // Verify destroying the manager directly while a switch is active also leaves
   // the pair unsuppressed.
   {
-    auto standalone_manager = std::make_unique<AccountSwitchingManager>(
-        profile_->GetPrefs(),
-        ChromeSigninClientFactory::GetForProfile(profile_),
-        IdentityManagerFactory::GetForProfile(profile_),
-        AccountPreviewDataServiceFactory::GetForProfile(profile_));
+    auto standalone_manager = CreateStandaloneManager();
     ASSERT_TRUE(standalone_manager->ShowPromo(&browser_window_));
     ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
     ASSERT_TRUE(standalone_manager->IsSwitchInProgressForTesting());
@@ -660,7 +687,7 @@ TEST_F(AccountSwitchingManagerTest,
 
 TEST_F(AccountSwitchingManagerTest,
        AcceptingOpenPromoRevalidatesEligibilityForShownPair) {
-  // Open promo for `(primary_account_, secondary_account_)`.
+  // Open promo for `(primary_account_, secondary_account_)` in default Arm 1.
   ASSERT_TRUE(manager_->ShowPromo(&browser_window_));
 
   // Promo throttling/cooldown updates while the promo is open do not block
@@ -671,18 +698,21 @@ TEST_F(AccountSwitchingManagerTest,
     update->Set("last_ignored_time", base::TimeToValue(base::Time::Now()));
   }
   ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
-  EXPECT_TRUE(manager_->IsSwitchInProgressForTesting());
-  manager_->CompleteSwitchForTesting(/*success=*/true);
+  EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
+  EXPECT_EQ(identity_test_env()->identity_manager()->GetPrimaryAccountId(
+                ConsentLevel::kSignin),
+            secondary_account_.GetAccountId());
 
   const SigninPrefs signin_prefs(*profile_->GetPrefs());
   EXPECT_TRUE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
       primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
 
-  // Clear ignore cooldown and verify changing `AccountPreviewDataService` to a
-  // different candidate while `(primary_account_, third_account_)` is open
-  // rejects `kAccepted` without starting a switch.
-  task_environment_.AdvanceClock(
-      AccountSwitchingManager::kGlobalIgnoreCooldown);
+  // Restore `primary_account_` and advance past cooldowns, then verify changing
+  // `AccountPreviewDataService` to a different candidate while
+  // `(primary_account_, third_account_)` is open rejects `kAccepted` without
+  // executing a switch.
+  SwitchPrimaryAccountInProfile(primary_account_);
+  task_environment_.AdvanceClock(AccountSwitchingManager::kPostSwitchCooldown);
   SetCandidate(third_account_.GetGaiaId());
   ASSERT_TRUE(manager_->ShowPromo(&browser_window_));
   SetCandidate(fourth_account_.GetGaiaId());
@@ -859,10 +889,7 @@ TEST_F(AccountSwitchingManagerTest, SwitchBackWindowPlaceholder) {
 TEST_F(AccountSwitchingManagerTest,
        SkipCooldownBypassesThrottlingButNotStructuralGuards) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      switches::kEnableAccountPreviewSwitchingAccount,
-      {{switches::kEnableAccountPreviewSwitchingAccountSkipCooldown.name,
-        "true"}});
+  InitNewProfileArm(feature_list, /*skip_cooldown=*/true);
 
   // Trigger every throttling / cooldown / pair-suppression rule and switch to
   // an account without `ChromeLastSigninTime`.
@@ -1185,6 +1212,9 @@ TEST_F(AccountSwitchingManagerTest, SigninDisallowedBlocksPromo) {
 
 TEST_F(AccountSwitchingManagerTest,
        PostSwitchCooldownBlocksOtherPairsForSevenDays) {
+  base::test::ScopedFeatureList arm_features;
+  InitNewProfileArm(arm_features);
+
   // Complete switch `{A, B}` while `A` stays primary in the profile.
   ShowAcceptAndCompleteSwitch(/*success=*/true);
 
@@ -1200,12 +1230,8 @@ TEST_F(AccountSwitchingManagerTest,
 
   // Cooldown persists across manager re-creation.
   {
-    AccountSwitchingManager recreated_manager(
-        profile_->GetPrefs(),
-        ChromeSigninClientFactory::GetForProfile(profile_),
-        IdentityManagerFactory::GetForProfile(profile_),
-        AccountPreviewDataServiceFactory::GetForProfile(profile_));
-    EXPECT_FALSE(recreated_manager.CanShowPromo());
+    auto recreated_manager = CreateStandaloneManager();
+    EXPECT_FALSE(recreated_manager->CanShowPromo());
   }
 
   task_environment_.AdvanceClock(base::Seconds(1));
@@ -1223,6 +1249,9 @@ TEST_F(AccountSwitchingManagerTest,
 
 TEST_F(AccountSwitchingManagerTest,
        SuppressedPairDoesNotFallBackUntilAnotherBecomesPreferred) {
+  base::test::ScopedFeatureList arm_features;
+  InitNewProfileArm(arm_features);
+
   // Suppress `{A, B}` via two explicit dismissals while `C` (`third_account_`)
   // is already an eligible secondary account in the profile.
   ShowAndResolvePromo(AccountSwitchingPromoResult::kDeclined);
@@ -1260,6 +1289,208 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_FALSE(manager_->ShowPromo(&browser_window_));
   EXPECT_FALSE(manager_->IsPromoActiveForTesting());
   EXPECT_TRUE(manager_->CanShowPromo());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       Arm1AcceptedPromoSwitchesPrimaryAccountWithinProfile) {
+  ASSERT_EQ(
+      switches::kAccountPreviewSwitchingAccountDesktopArm.Get(),
+      switches::AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch);
+
+  SigninPrefs signin_prefs(*profile_->GetPrefs());
+  const std::optional<base::Time> original_primary_signin_time =
+      signin_prefs.GetChromeLastSigninTime(primary_account_.GetGaiaId());
+  ASSERT_TRUE(original_primary_signin_time.has_value());
+  signin_prefs.SetChromeSigninInterceptionUserChoice(
+      primary_account_.GetGaiaId(), ChromeSigninUserChoice::kAlwaysAsk);
+
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+
+  // In-profile switch completes synchronously and clears `active_switch_`.
+  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
+
+  // Primary account transitioned to `secondary_account_` at `kSignin` via
+  // `AccessPoint::kAccountSwitchingPromo`.
+  IdentityManager* identity_manager = identity_test_env()->identity_manager();
+  EXPECT_EQ(identity_manager->GetPrimaryAccountId(ConsentLevel::kSignin),
+            secondary_account_.GetAccountId());
+  EXPECT_TRUE(profile_->GetPrefs()->GetBoolean(prefs::kExplicitBrowserSignin));
+
+  histogram_tester.ExpectUniqueSample(
+      "Signin.SignoutProfile",
+      signin_metrics::ProfileSignout::kSignoutForAccountSwitching, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.SignOut.Completed",
+      signin_metrics::ProfileSignout::kSignoutForAccountSwitching, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.SignIn.Started",
+      signin_metrics::AccessPoint::kAccountSwitchingPromo, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.SignIn.Completed",
+      signin_metrics::AccessPoint::kAccountSwitchingPromo, 1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "Signin_Signin_FromAccountSwitchingPromo"),
+            1);
+
+  // Previous primary account stays signed in on the web with its refresh token
+  // and `SigninPrefs` preserved.
+  EXPECT_TRUE(identity_manager->HasAccountWithRefreshToken(
+      primary_account_.GetAccountId()));
+  EXPECT_FALSE(
+      identity_manager->HasAccountWithRefreshTokenInPersistentErrorState(
+          primary_account_.GetAccountId()));
+  EXPECT_EQ(signin_prefs.GetChromeLastSigninTime(primary_account_.GetGaiaId()),
+            original_primary_signin_time);
+  EXPECT_EQ(signin_prefs.GetChromeSigninInterceptionUserChoice(
+                primary_account_.GetGaiaId()),
+            ChromeSigninUserChoice::kAlwaysAsk);
+
+  // `OnSwitchFinished(true)` records bi-directional pair suppression and
+  // `last_switch_time`, while `SetPrimaryAccount` starts a fresh 28-day grace
+  // period on `secondary_account_`.
+  EXPECT_TRUE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
+      primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+  EXPECT_TRUE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
+      secondary_account_.GetGaiaId(), primary_account_.GetGaiaId()));
+  EXPECT_EQ(base::ValueToTime(profile_->GetPrefs()
+                                  ->GetDict(prefs::kAccountSwitchingPromoState)
+                                  .Find("last_switch_time")),
+            base::Time::Now());
+  EXPECT_EQ(
+      signin_prefs.GetChromeLastSigninTime(secondary_account_.GetGaiaId()),
+      base::Time::Now());
+
+  // Other pairs wait out the fresh 28-day primary-account grace period on
+  // `secondary_account_`, while `{B, A}` stays permanently suppressed.
+  SetCandidate(third_account_.GetGaiaId());
+  task_environment_.AdvanceClock(AccountSwitchingManager::kPostSwitchCooldown);
+  EXPECT_FALSE(manager_->CanShowPromo());
+  task_environment_.AdvanceClock(
+      AccountSwitchingManager::kPrimaryAccountSigninGracePeriod -
+      AccountSwitchingManager::kPostSwitchCooldown);
+  EXPECT_TRUE(manager_->CanShowPromo());
+
+  SetCandidate(primary_account_.GetGaiaId());
+  task_environment_.AdvanceClock(base::Days(365));
+  EXPECT_FALSE(manager_->CanShowPromo());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       Arm1SwitchFailureCallsOnSwitchFinishedFalseWithoutWedging) {
+  const SigninPrefs signin_prefs(*profile_->GetPrefs());
+  IdentityManager* identity_manager = identity_test_env()->identity_manager();
+
+  // 1. Real `SwitchPrimaryAccountWithinProfile()` failure (username pattern
+  // restriction in `local_state`) maps non-`kSuccess` to
+  // `OnSwitchFinished(false)`.
+  {
+    PrefService* local_state =
+        TestingBrowserProcess::GetGlobal()->local_state();
+    ASSERT_NE(local_state, nullptr);
+    base::ScopedClosureRunner clear_pattern(
+        base::BindLambdaForTesting([local_state]() {
+          local_state->ClearPref(prefs::kGoogleServicesUsernamePattern);
+        }));
+    local_state->SetString(prefs::kGoogleServicesUsernamePattern,
+                           "primary@gmail.com");
+
+    base::HistogramTester histogram_tester;
+    ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+
+    EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
+    EXPECT_EQ(identity_manager->GetPrimaryAccountId(ConsentLevel::kSignin),
+              primary_account_.GetAccountId());
+    EXPECT_FALSE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
+        primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+    EXPECT_EQ(profile_->GetPrefs()
+                  ->GetDict(prefs::kAccountSwitchingPromoState)
+                  .Find("last_switch_time"),
+              nullptr);
+    histogram_tester.ExpectTotalCount("Signin.SignIn.Completed", 0);
+  }
+  EXPECT_TRUE(manager_->CanShowPromo());
+
+  // 2. Real `SwitchPrimaryAccountWithinProfile()` failure (`kSignoutDisallowed`
+  // via `ChromeSigninClient`) also cleans up `active_switch_` without recording
+  // suppression or cooldowns.
+  {
+    SigninClient* signin_client =
+        ChromeSigninClientFactory::GetForProfile(profile_);
+    ASSERT_NE(signin_client, nullptr);
+    base::ScopedClosureRunner reset_signout(base::BindLambdaForTesting([&]() {
+      signin_client->set_is_clear_primary_account_allowed_for_testing(
+          SigninClient::SignoutDecision::ALLOW);
+    }));
+    signin_client->set_is_clear_primary_account_allowed_for_testing(
+        SigninClient::SignoutDecision::CLEAR_PRIMARY_ACCOUNT_DISALLOWED);
+
+    base::HistogramTester histogram_tester;
+    ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+
+    EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
+    EXPECT_EQ(identity_manager->GetPrimaryAccountId(ConsentLevel::kSignin),
+              primary_account_.GetAccountId());
+    EXPECT_FALSE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
+        primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+    EXPECT_EQ(profile_->GetPrefs()
+                  ->GetDict(prefs::kAccountSwitchingPromoState)
+                  .Find("last_switch_time"),
+              nullptr);
+    histogram_tester.ExpectTotalCount("Signin.SignIn.Completed", 0);
+  }
+  EXPECT_TRUE(manager_->CanShowPromo());
+}
+
+class OnClearedPrimaryAccountObserver : public IdentityManager::Observer {
+ public:
+  OnClearedPrimaryAccountObserver(IdentityManager* identity_manager,
+                                  base::RepeatingClosure on_cleared)
+      : on_cleared_(std::move(on_cleared)) {
+    observation_.Observe(identity_manager);
+  }
+
+  void OnPrimaryAccountChanged(
+      const PrimaryAccountChangeEvent& event) override {
+    if (event.GetEventTypeFor(ConsentLevel::kSignin) ==
+        PrimaryAccountChangeEvent::Type::kCleared) {
+      on_cleared_.Run();
+    }
+  }
+
+ private:
+  base::RepeatingClosure on_cleared_;
+  base::ScopedObservation<IdentityManager, IdentityManager::Observer>
+      observation_{this};
+};
+
+TEST_F(AccountSwitchingManagerTest, Arm1SwitchExecutionBlocksReentrantPromo) {
+  IdentityManager* identity_manager = identity_test_env()->identity_manager();
+  bool observed_during_switch = false;
+  {
+    OnClearedPrimaryAccountObserver observer(
+        identity_manager, base::BindLambdaForTesting([&]() {
+          observed_during_switch = true;
+          // Re-entrant promo attempts while the switch is executing are
+          // blocked.
+          EXPECT_TRUE(manager_->IsSwitchInProgressForTesting());
+          EXPECT_FALSE(manager_->CanShowPromo());
+          EXPECT_FALSE(manager_->ShowPromo(&browser_window_));
+        }));
+
+    ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  }
+  EXPECT_TRUE(observed_during_switch);
+  EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
+  EXPECT_EQ(identity_manager->GetPrimaryAccountId(ConsentLevel::kSignin),
+            secondary_account_.GetAccountId());
+  EXPECT_TRUE(
+      SigninPrefs(*profile_->GetPrefs())
+          .IsAccountSwitchingPromoSuppressedBySwitch(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
 }
 
 TEST(AccountSwitchingManagerStandaloneTest, ReturnsFalseWithoutPreviewService) {

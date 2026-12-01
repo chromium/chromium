@@ -22,10 +22,15 @@
 
 static_assert(BUILDFLAG(ENABLE_DICE_SUPPORT));
 
+class AccountReconcilor;
 class BrowserWindowInterface;
 class PrefRegistrySimple;
 class PrefService;
 class SigninClient;
+
+namespace metrics {
+class ProfileMetricsService;
+}
 
 namespace signin {
 
@@ -78,15 +83,19 @@ class AccountSwitchingManager : public KeyedService {
   static base::AutoReset<ShowBubbleCallback*> SetShowBubbleCallbackForTesting(
       ShowBubbleCallback* callback);
 
-  // `prefs`, `signin_client`, and `identity_manager` must be non-null and
-  // outlive `this`. `account_preview_data_service` may be null (e.g. in tests
-  // where `AccountPreviewDataServiceFactory` is not instantiated) and must
-  // outlive `this` if non-null.
+  // `prefs`, `signin_client`, `identity_manager`, `account_reconcilor`, and
+  // `profile_metrics_service` must be non-null and outlive `this`.
+  // `local_state` and `account_preview_data_service` may be null (e.g. in
+  // tests where those services are not instantiated) and must outlive `this`
+  // if non-null.
   AccountSwitchingManager(
       PrefService* prefs,
+      const PrefService* local_state,
       SigninClient* signin_client,
       IdentityManager* identity_manager,
-      AccountPreviewDataService* account_preview_data_service);
+      AccountPreviewDataService* account_preview_data_service,
+      AccountReconcilor* account_reconcilor,
+      metrics::ProfileMetricsService* profile_metrics_service);
 
   AccountSwitchingManager(const AccountSwitchingManager&) = delete;
   AccountSwitchingManager& operator=(const AccountSwitchingManager&) = delete;
@@ -138,9 +147,12 @@ class AccountSwitchingManager : public KeyedService {
   void OnSwitchFinished(bool success);
 
   const raw_ref<PrefService> prefs_;
+  const raw_ptr<const PrefService> local_state_;
   const raw_ref<SigninClient> signin_client_;
   const raw_ref<IdentityManager> identity_manager_;
   const raw_ptr<AccountPreviewDataService> account_preview_data_service_;
+  const raw_ref<AccountReconcilor> account_reconcilor_;
+  const raw_ref<metrics::ProfileMetricsService> profile_metrics_service_;
 
   std::optional<AccountPair> active_promo_;
   std::optional<AccountPair> active_switch_;

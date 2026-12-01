@@ -12,19 +12,24 @@
 #include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/values_util.h"
 #include "base/numerics/clamped_math.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
+#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
+#include "components/metrics/profile_metrics_service.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/signin/core/browser/account_reconcilor.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_client.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -32,6 +37,7 @@
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/tribool.h"
+#include "google_apis/gaia/core_account_id.h"
 
 namespace signin {
 
@@ -95,13 +101,19 @@ void AccountSwitchingManager::RegisterProfilePrefs(
 
 AccountSwitchingManager::AccountSwitchingManager(
     PrefService* prefs,
+    const PrefService* local_state,
     SigninClient* signin_client,
     IdentityManager* identity_manager,
-    AccountPreviewDataService* account_preview_data_service)
+    AccountPreviewDataService* account_preview_data_service,
+    AccountReconcilor* account_reconcilor,
+    metrics::ProfileMetricsService* profile_metrics_service)
     : prefs_(CHECK_DEREF(prefs)),
+      local_state_(local_state),
       signin_client_(CHECK_DEREF(signin_client)),
       identity_manager_(CHECK_DEREF(identity_manager)),
-      account_preview_data_service_(account_preview_data_service) {}
+      account_preview_data_service_(account_preview_data_service),
+      account_reconcilor_(CHECK_DEREF(account_reconcilor)),
+      profile_metrics_service_(CHECK_DEREF(profile_metrics_service)) {}
 
 AccountSwitchingManager::~AccountSwitchingManager() = default;
 
@@ -378,12 +390,29 @@ bool AccountSwitchingManager::StartSwitching(AccountPair pair) {
 
   active_switch_ = std::move(pair);
 
-  // TODO(crbug.com/585131182, crbug.com/585132335): Execute the in-profile
-  // primary-account switch (which also starts a fresh 28-day grace period and
-  // activates the 7-day switch-back window) or async new-profile creation
-  // here, calling `OnSwitchFinished(success)` when the switch completes or
-  // aborts.
-  return true;
+  switch (switches::kAccountPreviewSwitchingAccountDesktopArm.Get()) {
+    case switches::AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch: {
+      const CoreAccountId target_account_id =
+          identity_manager_
+              ->FindExtendedAccountInfoByGaiaId(active_switch_->target_gaia_id)
+              .GetAccountId();
+      const bool success =
+          signin_util::SwitchPrimaryAccountWithinProfile(
+              &prefs_.get(), local_state_, &signin_client_.get(),
+              &identity_manager_.get(), &account_reconcilor_.get(),
+              &profile_metrics_service_.get(), target_account_id,
+              signin_metrics::AccessPoint::kAccountSwitchingPromo) ==
+          signin_util::SwitchPrimaryAccountWithinProfileResult::kSuccess;
+      // TODO(crbug.com/585132769): Activate the 7-day Profile Menu switch-back
+      // window when `success` is true.
+      OnSwitchFinished(success);
+      return success;
+    }
+    case switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile:
+      // TODO(crbug.com/585132335): Execute async new-profile creation here,
+      // calling `OnSwitchFinished(success)` when creation completes or aborts.
+      return true;
+  }
 }
 
 void AccountSwitchingManager::OnSwitchFinished(bool success) {

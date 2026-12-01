@@ -6,9 +6,12 @@
 
 #include <memory>
 
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/metrics/profile_metrics_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_reconcilor_factory.h"
 #include "chrome/browser/signin/account_switching_manager.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -36,6 +39,8 @@ AccountSwitchingManagerFactory::AccountSwitchingManagerFactory()
   DependsOn(ChromeSigninClientFactory::GetInstance());
   DependsOn(IdentityManagerFactory::GetInstance());
   DependsOn(AccountPreviewDataServiceFactory::GetInstance());
+  DependsOn(AccountReconcilorFactory::GetInstance());
+  DependsOn(ProfileMetricsServiceFactory::GetInstance());
 }
 
 AccountSwitchingManagerFactory::~AccountSwitchingManagerFactory() = default;
@@ -49,9 +54,13 @@ AccountSwitchingManagerFactory::BuildServiceInstanceForBrowserContext(
 
   Profile* profile = Profile::FromBrowserContext(context);
   return std::make_unique<signin::AccountSwitchingManager>(
-      profile->GetPrefs(), ChromeSigninClientFactory::GetForProfile(profile),
+      profile->GetPrefs(),
+      g_browser_process ? g_browser_process->local_state() : nullptr,
+      ChromeSigninClientFactory::GetForProfile(profile),
       IdentityManagerFactory::GetForProfile(profile),
-      AccountPreviewDataServiceFactory::GetForProfile(profile));
+      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      AccountReconcilorFactory::GetForProfile(profile),
+      ProfileMetricsServiceFactory::GetForProfile(profile));
 }
 
 void AccountSwitchingManagerFactory::RegisterProfilePrefs(

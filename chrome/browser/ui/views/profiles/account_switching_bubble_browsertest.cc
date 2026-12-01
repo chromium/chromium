@@ -11,6 +11,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -281,13 +282,12 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleNewProfileArmBrowserTest,
   ExpectAvatarPillExpanded(false);
 }
 
-IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
-                       AcceptButtonStartsSwitchInManager) {
+IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleNewProfileArmBrowserTest,
+                       AcceptButtonStartsAsyncSwitchInManager) {
   SetUpEligibleAccounts();
 
   views::Widget* bubble_widget = ShowPromoViaManagerAndWaitForBubble();
   ASSERT_TRUE(bubble_widget);
-  ASSERT_TRUE(GetAccountSwitchingManager()->IsPromoActiveForTesting());
   ExpectAvatarPillExpanded(true);
 
   ui::ElementContext context =
@@ -304,6 +304,47 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
   ExpectAvatarPillExpanded(false);
   EXPECT_FALSE(GetAccountSwitchingManager()->IsPromoActiveForTesting());
   EXPECT_TRUE(GetAccountSwitchingManager()->IsSwitchInProgressForTesting());
+  EXPECT_EQ(
+      identity_manager()->GetPrimaryAccountId(signin::ConsentLevel::kSignin),
+      primary_account_.GetAccountId());
+}
+
+IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
+                       AcceptButtonStartsSwitchInManager) {
+  SetUpEligibleAccounts();
+
+  views::Widget* bubble_widget = ShowPromoViaManagerAndWaitForBubble();
+  ASSERT_TRUE(bubble_widget);
+  ASSERT_TRUE(GetAccountSwitchingManager()->IsPromoActiveForTesting());
+  ExpectAvatarPillExpanded(true);
+
+  ui::ElementContext context =
+      views::ElementTrackerViews::GetContextForWidget(bubble_widget);
+  auto* accept_button = views::AsViewClass<views::LabelButton>(
+      views::ElementTrackerViews::GetInstance()->GetUniqueView(
+          kAccountSwitchingBubbleAcceptButtonElementId, context));
+  ASSERT_TRUE(accept_button);
+
+  base::HistogramTester histogram_tester;
+  views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+  views::test::ButtonTestApi(accept_button).NotifyClick(ui::test::TestEvent());
+  destroyed_waiter.Wait();
+
+  ExpectAvatarPillExpanded(false, /*expect_empty_when_collapsed=*/false);
+  EXPECT_FALSE(GetAccountSwitchingManager()->IsPromoActiveForTesting());
+  EXPECT_FALSE(GetAccountSwitchingManager()->IsSwitchInProgressForTesting());
+  EXPECT_EQ(
+      identity_manager()->GetPrimaryAccountId(signin::ConsentLevel::kSignin),
+      target_account_.GetAccountId());
+  EXPECT_TRUE(identity_manager()->HasAccountWithRefreshToken(
+      primary_account_.GetAccountId()));
+  EXPECT_TRUE(
+      SigninPrefs(*GetProfile()->GetPrefs())
+          .IsAccountSwitchingPromoSuppressedBySwitch(
+              primary_account_.GetGaiaId(), target_account_.GetGaiaId()));
+  histogram_tester.ExpectUniqueSample(
+      "Signin.SignIn.Completed",
+      signin_metrics::AccessPoint::kAccountSwitchingPromo, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
