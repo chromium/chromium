@@ -1086,6 +1086,14 @@ bool FrameSchedulerImpl::IsOrdinary() const {
 ThrottlingType FrameSchedulerImpl::ComputeThrottlingType() {
   DCHECK(parent_page_scheduler_);
 
+  // Throttling and pausing virtual time both control the fences of throttleable
+  // task queues, so they can't be applied at the same time. Virtual time is
+  // meant to make execution deterministic anyway, so don't throttle while it is
+  // enabled. See crbug.com/583203332.
+  if (main_thread_scheduler_->IsVirtualTimeEnabled()) {
+    return ThrottlingType::kNone;
+  }
+
   const bool page_can_be_throttled_intensively =
       !parent_page_scheduler_->IsAudioPlaying() &&
       !parent_page_scheduler_->IsPageVisible();

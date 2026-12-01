@@ -1,0 +1,12 @@
+Tests pausing virtual time with a hidden cross-origin frame.
+Request to http://a.test.com/index.html, type: Document
+Request to http://b.test.com/frame.html, type: Document
+frame tick 1 at 300ms
+frame tick 2 at 600ms
+frame tick 3 at 900ms
+Virtual time budget expired
+frame tick 4 at 1200ms
+frame tick 5 at 1500ms
+frame tick 6 at 1800ms
+Virtual time budget expired
+Virtual time paused

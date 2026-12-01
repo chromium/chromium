@@ -1044,6 +1044,74 @@ TEST_F(PageSchedulerImplTestWithVirtualTime,
   EXPECT_THAT(run_order, ElementsAre(1));
 }
 
+// A hidden cross-origin frame would normally be throttled. Throttling and
+// pausing virtual time both control the queue's fence, so frames must not be
+// throttled while virtual time is enabled. Regression test for
+// crbug.com/583203332.
+TEST_F(PageSchedulerImplTestWithVirtualTime,
+       HiddenCrossOriginFrameNotThrottledWhenVirtualTimeIsPaused) {
+  Vector<int> run_order;
+
+  std::unique_ptr<FrameSchedulerImpl> frame_scheduler =
+      CreateFrameScheduler(page_scheduler_.get(), nullptr,
+                           /*is_in_embedded_frame_tree=*/false,
+                           FrameScheduler::FrameType::kSubframe);
+  frame_scheduler->SetCrossOriginToNearestMainFrame(true);
+  frame_scheduler->SetFrameVisible(false);
+  scoped_refptr<MainThreadTaskQueue> task_queue =
+      ThrottleableTaskQueueForScheduler(frame_scheduler.get());
+  EXPECT_TRUE(task_queue->IsThrottled());
+
+  VirtualTimeController* vtc = page_scheduler_->GetVirtualTimeController();
+  vtc->EnableVirtualTime(base::Time());
+  EXPECT_FALSE(task_queue->IsThrottled());
+
+  vtc->SetVirtualTimePolicy(VirtualTimePolicy::kPause);
+  task_queue->GetTaskRunnerWithDefaultTaskType()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&RunOrderTask, 1, base::Unretained(&run_order)));
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(run_order.empty());
+
+  vtc->SetVirtualTimePolicy(VirtualTimePolicy::kAdvance);
+  task_environment_.RunUntilIdle();
+  EXPECT_THAT(run_order, ElementsAre(1));
+}
+
+// A frame that becomes hidden and cross-origin while virtual time is paused
+// must not be throttled: throttling would replace the virtual time fence and
+// let tasks run while virtual time is paused.
+TEST_F(PageSchedulerImplTestWithVirtualTime,
+       FrameHiddenWhileVirtualTimeIsPausedIsNotThrottled) {
+  Vector<int> run_order;
+
+  std::unique_ptr<FrameSchedulerImpl> frame_scheduler =
+      CreateFrameScheduler(page_scheduler_.get(), nullptr,
+                           /*is_in_embedded_frame_tree=*/false,
+                           FrameScheduler::FrameType::kSubframe);
+  scoped_refptr<MainThreadTaskQueue> task_queue =
+      ThrottleableTaskQueueForScheduler(frame_scheduler.get());
+
+  VirtualTimeController* vtc = page_scheduler_->GetVirtualTimeController();
+  vtc->EnableVirtualTime(base::Time());
+  vtc->SetVirtualTimePolicy(VirtualTimePolicy::kPause);
+
+  task_queue->GetTaskRunnerWithDefaultTaskType()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&RunOrderTask, 1, base::Unretained(&run_order)));
+
+  frame_scheduler->SetCrossOriginToNearestMainFrame(true);
+  frame_scheduler->SetFrameVisible(false);
+  EXPECT_FALSE(task_queue->IsThrottled());
+
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(run_order.empty());
+
+  vtc->SetVirtualTimePolicy(VirtualTimePolicy::kAdvance);
+  task_environment_.RunUntilIdle();
+  EXPECT_THAT(run_order, ElementsAre(1));
+}
+
 TEST_F(PageSchedulerImplTestWithVirtualTime,
        VirtualTimeBudgetExhaustedCallback) {
   Vector<base::TimeTicks> real_times;

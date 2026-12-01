@@ -249,6 +249,8 @@ HEADLESS_PROTOCOL_TEST(VirtualTimeHistoryNavigation,
 HEADLESS_PROTOCOL_TEST(VirtualTimeHistoryNavigationSameDoc,
                        "emulation/virtual-time-history-navigation-same-doc.js")
 HEADLESS_PROTOCOL_TEST(VirtualTimeSVG, "emulation/virtual-time-svg.js")
+HEADLESS_PROTOCOL_TEST(VirtualTimeHiddenCrossOriginFrame,
+                       "emulation/virtual-time-hidden-cross-origin-frame.js")
 
 // Flaky on Mac. TODO(crbug.com/352304682): Re-enable.
 #if BUILDFLAG(IS_MAC)
