@@ -8,8 +8,10 @@
 
 #include "base/token.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_service_impl.h"
@@ -20,6 +22,11 @@
 #include "content/public/test/test_web_ui_data_source.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/supervised_user/core/browser/supervised_user_test_environment.h"
+#endif
 
 class TestManagedUIHandler : public ManagedUIHandler {
  public:
@@ -37,6 +44,8 @@ class ManagedUIHandlerTest : public testing::Test {
     TestingProfile::Builder builder;
     builder.SetPolicyService(
         std::make_unique<policy::PolicyServiceImpl>(std::move(providers)));
+    builder.AddTestingFactories(IdentityTestEnvironmentProfileAdaptor::
+                                    GetIdentityTestEnvironmentFactories());
     profile_ = builder.Build();
 
     // `source_` has been created with a random name, so calling
@@ -111,7 +120,8 @@ TEST_F(ManagedUIHandlerTest, ManagedUIBecomesEnabledByProfile) {
 #if BUILDFLAG(IS_CHROMEOS)
 TEST_F(ManagedUIHandlerTest, ManagedUIDisabledForChildAccount) {
   profile_policy_connector()->OverrideIsManagedForTesting(true);
-  profile()->SetIsSupervisedProfile();
+  supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
+      IdentityManagerFactory::GetForProfile(profile()));
 
   InitializeHandler();
 
