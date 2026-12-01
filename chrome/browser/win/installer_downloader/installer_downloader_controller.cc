@@ -487,9 +487,13 @@ void InstallerDownloaderController::OnDownloadRequestAccepted(
     return;
   }
 
-  // Keep the profile alive until the download completes.
-  auto keep_alive = std::make_unique<ScopedProfileKeepAlive>(
-      profile, ProfileKeepAliveOrigin::kDownloadInProgress);
+  // Keep the profile alive until the download completes. Use DeleteOnUIThread
+  // because the completion callback is owned by DownloadUrlParameters and may
+  // be destroyed on the IO thread if the download aborts before starting.
+  std::unique_ptr<ScopedProfileKeepAlive,
+                  content::BrowserThread::DeleteOnUIThread>
+      keep_alive(new ScopedProfileKeepAlive(
+          profile, ProfileKeepAliveOrigin::kDownloadInProgress));
 
   model_->StartDownload(
       installer_url.value(),
@@ -500,7 +504,8 @@ void InstallerDownloaderController::OnDownloadRequestAccepted(
 }
 
 void InstallerDownloaderController::OnDownloadCompleted(
-    std::unique_ptr<ScopedProfileKeepAlive> keep_alive,
+    std::unique_ptr<ScopedProfileKeepAlive,
+                    content::BrowserThread::DeleteOnUIThread> keep_alive,
     bool success) {
   base::UmaHistogramBoolean("Windows.InstallerDownloader.DownloadSucceed",
                             success);

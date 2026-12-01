@@ -14,6 +14,7 @@
 #include "base/functional/callback.h"
 #include "chrome/browser/win/installer_downloader/installer_downloader_active_browser_window_tracker.h"
 #include "components/infobars/core/infobar_manager.h"
+#include "content/public/browser/browser_thread.h"
 
 class BrowserWindowInterface;
 class Profile;
@@ -117,8 +118,10 @@ class InstallerDownloaderController final
   content::WebContents* GetActiveWebContents();
 
   void OnEligibilityReady(std::optional<base::FilePath> destination);
-  void OnDownloadCompleted(std::unique_ptr<ScopedProfileKeepAlive> keep_alive,
-                           bool success);
+  void OnDownloadCompleted(
+      std::unique_ptr<ScopedProfileKeepAlive,
+                      content::BrowserThread::DeleteOnUIThread> keep_alive,
+      bool success);
 
   void RegisterInfoBar();
   void RegisterBrowserWindowEvents();
