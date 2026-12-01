@@ -65,3 +65,7 @@ src:*/third_party/webrtc/*
 src:*/third_party/webrtc_overrides/test/*
 # TODO(crbug.com/439492886): This suppression must be fixed internally.
 src:*/chrome/browser/platform_experience/*
+
+[lifetime-safety]
+# TODO(crbug.com/570169685): Remove once trace_processor/shell is fixed upstream.
+src:*/third_party/perfetto/src/trace_processor/shell/*
