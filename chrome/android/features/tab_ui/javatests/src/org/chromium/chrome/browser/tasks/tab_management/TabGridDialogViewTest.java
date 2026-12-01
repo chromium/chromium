@@ -190,21 +190,26 @@ public class TabGridDialogViewTest {
         int appHeaderHeight = 10;
         mTabGridDialogView.setAppHeaderHeight(appHeaderHeight);
 
-        // Setup the initial orientation and assert the margins are correct.
-        sActivity.getResources().getConfiguration().orientation =
-                Configuration.ORIENTATION_PORTRAIT;
-        mTabGridDialogView.updateDialogWithOrientation(Configuration.ORIENTATION_PORTRAIT);
-        assertThat(mContainerParams.topMargin).isAtLeast(mMinMargin);
-        assertThat(mContainerParams.topMargin).isAtMost(mMaxMargin);
-        assertEquals(mContainerParams.leftMargin, mMinMargin);
+        int originalOrientation = sActivity.getResources().getConfiguration().orientation;
+        try {
+            // Setup the initial orientation and assert the margins are correct.
+            sActivity.getResources().getConfiguration().orientation =
+                    Configuration.ORIENTATION_PORTRAIT;
+            mTabGridDialogView.updateDialogWithOrientation(Configuration.ORIENTATION_PORTRAIT);
+            assertThat(mContainerParams.topMargin).isAtLeast(mMinMargin);
+            assertThat(mContainerParams.topMargin).isAtMost(mMaxMargin);
+            assertEquals(mContainerParams.leftMargin, mMinMargin);
 
-        // Update the orientation and assert the margins are updated.
-        sActivity.getResources().getConfiguration().orientation =
-                Configuration.ORIENTATION_LANDSCAPE;
-        mTabGridDialogView.updateDialogWithOrientation(Configuration.ORIENTATION_LANDSCAPE);
-        assertThat(mContainerParams.leftMargin).isAtLeast(mMinMargin);
-        assertThat(mContainerParams.leftMargin).isAtMost(mMaxMargin);
-        assertEquals(mContainerParams.topMargin, mMinMargin + appHeaderHeight);
+            // Update the orientation and assert the margins are updated.
+            sActivity.getResources().getConfiguration().orientation =
+                    Configuration.ORIENTATION_LANDSCAPE;
+            mTabGridDialogView.updateDialogWithOrientation(Configuration.ORIENTATION_LANDSCAPE);
+            assertThat(mContainerParams.leftMargin).isAtLeast(mMinMargin);
+            assertThat(mContainerParams.leftMargin).isAtMost(mMaxMargin);
+            assertEquals(mContainerParams.topMargin, mMinMargin + appHeaderHeight);
+        } finally {
+            sActivity.getResources().getConfiguration().orientation = originalOrientation;
+        }
     }
 
     @Test
