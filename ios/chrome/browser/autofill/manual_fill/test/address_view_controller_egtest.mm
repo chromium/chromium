@@ -17,6 +17,7 @@
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/earl_grey/chrome_actions.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
+#import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
 #import "ios/chrome/test/scoped_eg_synchronization_disabler.h"
@@ -381,11 +382,8 @@ void OpenAddressManualFillViewWithNoSavedAddresses() {
   OpenAddressManualFillView();
 
   // Tap on a point outside of the popover.
-  // The way EarlGrey taps doesn't go through the window hierarchy. Because of
-  // this, the tap needs to be done in the same window as the popover.
-  [[EarlGrey
-      selectElementWithMatcher:manual_fill::ProfileTableViewWindowMatcher()]
-      performAction:grey_tapAtPoint(CGPointMake(0, 0))];
+  [ChromeEarlGreyUI
+      tapOutsideElementWithMatcher:manual_fill::ProfilesTableViewMatcher()];
 
   // Verify the address controller table view and the address icon is NOT
   // visible.
