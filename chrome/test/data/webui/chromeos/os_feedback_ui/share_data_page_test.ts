@@ -132,8 +132,10 @@ suite('shareDataPageTestSuite', () => {
     assertTrue(page.i18nExists('attachScreenshotCheckboxAriaLabel'));
     assertEquals('Attach screenshot', screenshotCheckbox.ariaDescription);
 
-    assertTrue(page.i18nExists('attachScreenshotLabel'));
-    assertEquals('Screenshot', getElementContent('#screenshotCheckLabel'));
+    assertTrue(page.i18nExists('attachScreenshotAndTabDomainsLabel'));
+    assertEquals(
+        'Screenshot and domains of Chrome tabs',
+        getElementContent('#screenshotCheckLabel'));
 
     assertTrue(
         !!strictQuery('#screenshotImage', page.shadowRoot, HTMLImageElement));

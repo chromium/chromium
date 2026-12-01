@@ -204,6 +204,18 @@ suite('FeedbackFlowTestSuite', () => {
     assertEquals('Send', buttonSend.textContent.trim());
   });
 
+  // Test that the screenshot checkbox label mentions the tab domains.
+  test('ScreenshotCheckboxLabelMentionsTabDomains', async () => {
+    await initializePage();
+    page.setCurrentStateForTesting(FeedbackFlowState.SHARE_DATA);
+
+    const activePage = getActivePage<ShareDataPageElement>();
+    assertEquals('shareDataPage', activePage.id);
+    assertEquals(
+        'Screenshot and domains of Chrome tabs',
+        strictQuery('#screenshotCheckLabel', activePage.shadowRoot, HTMLElement)
+            .textContent.trim());
+  });
 
   // Test that the confirmation page is shown.
   test('ConfirmationPageIsShown', async () => {

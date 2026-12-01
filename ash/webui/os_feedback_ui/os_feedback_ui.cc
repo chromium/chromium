@@ -77,6 +77,8 @@ void AddLocalizedStrings(content::WebUIDataSource* source) {
       {"attachFilesLabelLoggedOut",
        IDS_FEEDBACK_TOOL_ATTACH_FILES_LABEL_LOGGED_OUT},
       {"attachScreenshotLabel", IDS_FEEDBACK_TOOL_SCREENSHOT_LABEL},
+      {"attachScreenshotAndTabDomainsLabel",
+       IDS_FEEDBACK_TOOL_SCREENSHOT_AND_TAB_DOMAINS_LABEL},
       {"previewScreenshotDialogLabel",
        IDS_FEEDBACK_TOOL_PREVIEW_SCREENSHOT_DIALOG_LABEL},
       {"attachScreenshotCheckboxAriaLabel",

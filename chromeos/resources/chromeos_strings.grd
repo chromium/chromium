@@ -6093,6 +6093,9 @@
       <message name="IDS_FEEDBACK_TOOL_SCREENSHOT_LABEL" desc="Label for the screenshot field">
         Screenshot
       </message>
+      <message name="IDS_FEEDBACK_TOOL_SCREENSHOT_AND_TAB_DOMAINS_LABEL" desc="Label for the checkbox that attaches the screenshot to the feedback report. Checking it also attaches the domains (for example, google.com) of the user's Chrome browser tabs, so the label must disclose this.">
+        Screenshot and domains of Chrome tabs
+      </message>
       <message name="IDS_FEEDBACK_TOOL_PREVIEW_SCREENSHOT_DIALOG_LABEL" desc="Label when opening the preview screenshot dialog.">
         Preview Screenshot
       </message>

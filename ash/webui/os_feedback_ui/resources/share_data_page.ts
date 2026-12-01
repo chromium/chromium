@@ -87,12 +87,10 @@ export class ShareDataPageElement extends ShareDataPageElementBase {
     // checked and unchecked.
     strictQuery('#screenshotCheckbox', this.shadowRoot, CrCheckboxElement)
         .ariaDescription = this.i18n('attachScreenshotCheckboxAriaLabel');
+    // The button only previews the image, so don't reuse the checkbox label,
+    // which also mentions Chrome tabs.
     strictQuery('#imageButton', this.shadowRoot, HTMLButtonElement).ariaLabel =
-        this.i18n(
-            'previewImageAriaLabel',
-            strictQuery('#screenshotCheckLabel', this.shadowRoot, HTMLElement)
-                    .textContent ??
-                '');
+        this.i18n('previewImageAriaLabel', this.i18n('attachScreenshotLabel'));
 
     // Set up event listener for email change to retarget |this| to be the
     // ShareDataPageElement's context.

@@ -84,8 +84,8 @@
   #screenshotContainer {
     align-items: center;
     box-sizing: border-box;
-    height: 48px;
     margin-inline-end: 12px;
+    min-height: 48px;
     width: 50%;
   }
 
@@ -108,8 +108,8 @@
   #addFileContainer {
     align-items: center;
     box-sizing: border-box;
-    height: 48px;
     margin-inline-start: 12px;
+    min-height: 48px;
     width: 50%;
   }
 
@@ -151,10 +151,14 @@
     color: var(--cros-text-color-disabled);
   }
 
+  /* Keep the box centered on the label, which can wrap to more lines. Resets
+   * the first-line alignment used by the other checkboxes on this page. */
   #screenshotCheckbox {
+    align-items: center;
+    flex: 1;
     margin-inline-end: 10px;
     margin-inline-start: 12px;
-    width: 156px;
+    padding-top: 0;
   }
 
   #screenshotCheckLabel {
@@ -162,6 +166,7 @@
     font-weight: 400;
     line-height: 20px;
     margin-inline-end: 12px;
+    margin-top: 0;
   }
 
   #imageButton {
@@ -241,7 +246,7 @@
         <div id="screenshotContainer" class="card-frame">
           <cr-checkbox id="screenshotCheckbox"
               disabled="[[!hasScreenshot(screenshotUrl)]]">
-            <div id="screenshotCheckLabel" class="checkbox-label">[[i18n('attachScreenshotLabel')]]</div>
+            <div id="screenshotCheckLabel" class="checkbox-label">[[i18n('attachScreenshotAndTabDomainsLabel')]]</div>
           </cr-checkbox>
           <button id="imageButton" class="focusable" on-click="handleScreenshotClick">
             <img id="screenshotImage" src="[[screenshotUrl]]">
