@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 
 #include "base/check_op.h"
@@ -189,13 +190,18 @@ double LinearTimingFunction::GetValue(double input_progress,
   if (IsTrivial()) {
     return input_progress;
   }
+  if (std::isnan(input_progress)) {
+    return input_progress;
+  }
   // https://w3c.github.io/csswg-drafts/css-easing/#linear-easing-function-output
   // 1. Let points be linearEasingFunction’s points.
   // 2. Let pointAIndex be index of the last item in points with an input
   // less than or equal to inputProgress, or 0 if there is no match.
+  // Compare in fractional progress units (converting point percentage inputs
+  // rather than multiplying |input_progress| by 100) to avoid overflow.
   auto it = std::upper_bound(points_.cbegin(), points_.cend(), input_progress,
                              [](double progress, const auto& point) {
-                               return 100 * progress < point.input;
+                               return progress < point.InputAsFraction();
                              });
   it = it == points_.cend() ? std::prev(it) : it;
   auto point_a = it == points_.cbegin() ? it : std::prev(it);
@@ -205,26 +211,40 @@ double LinearTimingFunction::GetValue(double input_progress,
   // 4. Let pointA be points[pointAIndex].
   // 5. Let pointB be points[pointAIndex + 1].
   const auto& point_b = std::next(point_a);
+  const double input_a = point_a->InputAsFraction();
+  const double input_b = point_b->InputAsFraction();
   // 6. If pointA’s input is equal to pointB’s input, return pointB’s output.
-  if (point_a->input == point_b->input) {
+  if (input_a == input_b) {
+    return point_b->output;
+  }
+  // Short-circuit constant segments and exact endpoints to avoid 0 * inf = NaN
+  // when inputs or outputs are extreme or non-finite.
+  if (point_a->output == point_b->output) {
+    return point_a->output;
+  }
+  if (input_progress == input_a) {
+    return point_a->output;
+  }
+  if (input_progress == input_b) {
     return point_b->output;
   }
   // 7. Let progressFromPointA be inputProgress minus pointA’s input.
-  const double progress_from_point_a = input_progress - point_a->input / 100;
+  const double progress_from_point_a = input_progress - input_a;
   // 8. Let pointInputRange be pointB’s input minus pointA’s input.
-  const double point_input_range = (point_b->input - point_a->input) / 100;
+  const double point_input_range = input_b - input_a;
   // 9. Let progressBetweenPoints be progressFromPointA divided by
   // pointInputRange.
   const double progress_between_points =
       progress_from_point_a / point_input_range;
-  // 10. Let pointOutputRange be pointB’s output minus pointA’s output.
-  const double point_output_range = point_b->output - point_a->output;
-  // 11. Let outputFromLastPoint be progressBetweenPoints multiplied by
-  // pointOutputRange.
-  const double output_from_last_point =
-      progress_between_points * point_output_range;
-  // 12. Return pointA’s output plus outputFromLastPoint.
-  return point_a->output + output_from_last_point;
+  if (std::isinf(progress_between_points)) {
+    const bool positive =
+        (progress_between_points > 0) == (point_b->output > point_a->output);
+    return positive ? std::numeric_limits<double>::infinity()
+                    : -std::numeric_limits<double>::infinity();
+  }
+  // 10-12. Linearly interpolate between pointA's output and pointB's output
+  // without overflowing (pointB.output - pointA.output).
+  return std::lerp(point_a->output, point_b->output, progress_between_points);
 }
 
 }  // namespace gfx

@@ -30,8 +30,11 @@
 
 #include "third_party/blink/renderer/platform/animation/timing_function.h"
 
+#include <cmath>
+#include <limits>
 #include <sstream>
 #include <string>
+
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
@@ -318,6 +321,83 @@ TEST_F(TimingFunctionTest, InvertedLinearRange) {
   linear_timing_complex->Range(&start, &end);
   EXPECT_NEAR(-1, start, 0.01);
   EXPECT_NEAR(2, end, 0.01);
+}
+
+TEST_F(TimingFunctionTest, LinearRangeWithNoInteriorPoints) {
+  std::vector<gfx::LinearEasingPoint> points{{0, 0}, {50, 1}, {100, 0}};
+  scoped_refptr<TimingFunction> linear =
+      LinearTimingFunction::Create(std::move(points));
+  double start = 0.1;
+  double end = 0.2;
+  linear->Range(&start, &end);
+  EXPECT_NEAR(0.2, start, 0.01);
+  EXPECT_NEAR(0.4, end, 0.01);
+
+  // Interval completely past the last control point.
+  start = 1.5;
+  end = 2.0;
+  linear->Range(&start, &end);
+  EXPECT_NEAR(-2.0, start, 0.01);
+  EXPECT_NEAR(-1.0, end, 0.01);
+}
+
+// Regression test for crbug.com/587542721.
+TEST_F(TimingFunctionTest, LinearExtremeAndNonFiniteValues) {
+  constexpr double kMax = std::numeric_limits<double>::max();
+  constexpr double kInf = std::numeric_limits<double>::infinity();
+  constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
+
+  // Extreme outputs where (point_b.output - point_a.output) overflows double.
+  {
+    std::vector<gfx::LinearEasingPoint> points{
+        {0, -kMax}, {1, kMax}, {50, 0.5}, {100, 1}};
+    scoped_refptr<LinearTimingFunction> linear =
+        LinearTimingFunction::Create(std::move(points));
+    EXPECT_EQ(-kMax, linear->Evaluate(0.0));
+    EXPECT_EQ(0.0, linear->Evaluate(0.005));
+    EXPECT_EQ(kMax, linear->Evaluate(0.01));
+
+    double start = 0.0;
+    double end = 1.0;
+    linear->Range(&start, &end);
+    EXPECT_EQ(-kMax, start);
+    EXPECT_EQ(kMax, end);
+  }
+
+  // NaN / infinite inputs must not invert iterator bounds or produce NaN on
+  // constant segments.
+  {
+    std::vector<gfx::LinearEasingPoint> points{{0, 0}, {150, 0}, {200, 1}};
+    scoped_refptr<LinearTimingFunction> linear =
+        LinearTimingFunction::Create(std::move(points));
+    double start = kNaN;
+    double end = 1.0;
+    linear->Range(&start, &end);
+    EXPECT_TRUE(std::isnan(start));
+    EXPECT_TRUE(std::isnan(end));
+
+    EXPECT_EQ(0.0, linear->Evaluate(-kInf));
+    EXPECT_EQ(kInf, linear->Evaluate(kInf));
+    start = -kInf;
+    end = kInf;
+    linear->Range(&start, &end);
+    EXPECT_EQ(0.0, start);
+    EXPECT_EQ(kInf, end);
+  }
+}
+
+TEST_F(TimingFunctionTest, CubicBezierNonFiniteInputs) {
+  constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
+  scoped_refptr<CubicBezierTimingFunction> ease =
+      CubicBezierTimingFunction::Preset(
+          CubicBezierTimingFunction::EaseType::EASE);
+  EXPECT_TRUE(std::isnan(ease->Evaluate(kNaN)));
+
+  double start = kNaN;
+  double end = 1.0;
+  ease->Range(&start, &end);
+  EXPECT_TRUE(std::isnan(start));
+  EXPECT_TRUE(std::isnan(end));
 }
 
 TEST_F(TimingFunctionTest, StepRange) {

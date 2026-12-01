@@ -5,6 +5,8 @@
 #include "third_party/blink/renderer/platform/animation/timing_function.h"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 
 #include "base/no_destructor.h"
 #include "base/notreached.h"
@@ -44,7 +46,13 @@ void LinearTimingFunction::Range(double* min_value, double* max_value) const {
     return;
   }
 
-  if (*max_value <= *min_value) {
+  if (std::isnan(*min_value) || std::isnan(*max_value)) {
+    *min_value = std::numeric_limits<double>::quiet_NaN();
+    *max_value = std::numeric_limits<double>::quiet_NaN();
+    return;
+  }
+
+  if (*max_value < *min_value) {
     std::swap(*min_value, *max_value);
   }
 
@@ -58,28 +66,43 @@ void LinearTimingFunction::Range(double* min_value, double* max_value) const {
   // % - max_value.
   // # - min_it is first of points with same input (and input >= min_value).
   // ^ - max_it.
-  // for min_comp we want the first of points in case of input equality.
+  // LinearEasingPoint::input is stored as a percentage while |min_value| and
+  // |max_value| are fractional progress values. Compare in fraction units
+  // (converting point inputs rather than multiplying the bounds by 100) to
+  // avoid overflowing extreme double values.
+  //
+  // For min_comp we want the first point in case of input equality
   // (e.g. begin of range).
-  const auto min_comp = [](double value, const auto& point) {
-    return value <= point.input;
+  const auto min_comp = [](double fraction, const auto& point) {
+    return fraction <= point.InputAsFraction();
   };
-  // for max_comp we want the last of points in case of input equality.
+  // For max_comp we want the last point in case of input equality
   // (e.g. end of range).
-  const auto max_comp = [](double value, const auto& point) {
-    return value < point.input;
+  const auto max_comp = [](double fraction, const auto& point) {
+    return fraction < point.InputAsFraction();
   };
-  auto min_it = std::upper_bound(Points().cbegin(), Points().cend(),
-                                 100 * *min_value, min_comp);
-  min_it = min_it == Points().cend() ? std::prev(min_it) : min_it;
-  auto max_it = std::upper_bound(Points().cbegin(), Points().cend(),
-                                 100 * *max_value, max_comp);
-  const auto [min, max] = std::minmax_element(
-      min_it, max_it,
-      [](const auto& a, const auto& b) { return a.output < b.output; });
+  auto min_it = std::upper_bound(Points().cbegin(), Points().cend(), *min_value,
+                                 min_comp);
+  auto max_it = std::upper_bound(Points().cbegin(), Points().cend(), *max_value,
+                                 max_comp);
   double min_val = Evaluate(*min_value);
   double max_val = Evaluate(*max_value);
-  *min_value = std::min({min_val, max_val, min->output});
-  *max_value = std::max({min_val, max_val, max->output});
+  if (std::isnan(min_val) || std::isnan(max_val)) {
+    *min_value = std::numeric_limits<double>::quiet_NaN();
+    *max_value = std::numeric_limits<double>::quiet_NaN();
+    return;
+  }
+  double out_min = std::min(min_val, max_val);
+  double out_max = std::max(min_val, max_val);
+  if (min_it < max_it) {
+    const auto [min, max] = std::minmax_element(
+        min_it, max_it,
+        [](const auto& a, const auto& b) { return a.output < b.output; });
+    out_min = std::min(out_min, min->output);
+    out_max = std::max(out_max, max->output);
+  }
+  *min_value = out_min;
+  *max_value = out_max;
 }
 
 std::unique_ptr<gfx::TimingFunction> LinearTimingFunction::CloneToCC() const {
@@ -136,11 +159,19 @@ String CubicBezierTimingFunction::ToString() const {
 double CubicBezierTimingFunction::Evaluate(
     double fraction,
     TimingFunction::LimitDirection limit_direction) const {
+  if (std::isnan(fraction)) {
+    return fraction;
+  }
   return bezier_->bezier().Solve(fraction);
 }
 
 void CubicBezierTimingFunction::Range(double* min_value,
                                       double* max_value) const {
+  if (std::isnan(*min_value) || std::isnan(*max_value)) {
+    *min_value = std::numeric_limits<double>::quiet_NaN();
+    *max_value = std::numeric_limits<double>::quiet_NaN();
+    return;
+  }
   const double solution1 = bezier_->bezier().range_min();
   const double solution2 = bezier_->bezier().range_max();
 
