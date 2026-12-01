@@ -57,9 +57,9 @@ class UI_ANDROID_EXPORT AcceleratorManagerAndroid {
   void UnregisterAccelerator(const Accelerator& accelerator,
                              AcceleratorTarget* target);
 
-  bool HasPriorityHandler(const Accelerator& accelerator) const;
-
-  bool ProcessAccelerator(const Accelerator& accelerator);
+  bool ProcessAccelerator(const Accelerator& accelerator,
+                          std::optional<AcceleratorManager::HandlerPriority>
+                              priority_filter = std::nullopt);
 
   // Functions to be called by JNI only.
 

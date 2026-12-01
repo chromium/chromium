@@ -76,14 +76,10 @@ void AcceleratorManagerAndroid::UnregisterAccelerator(
   }
 }
 
-bool AcceleratorManagerAndroid::HasPriorityHandler(
-    const Accelerator& accelerator) const {
-  return accelerator_manager_.HasPriorityHandler(accelerator);
-}
-
 bool AcceleratorManagerAndroid::ProcessAccelerator(
-    const Accelerator& accelerator) {
-  return accelerator_manager_.Process(accelerator);
+    const Accelerator& accelerator,
+    std::optional<AcceleratorManager::HandlerPriority> priority_filter) {
+  return accelerator_manager_.Process(accelerator, priority_filter);
 }
 
 bool AcceleratorManagerAndroid::ProcessKeyEvent(

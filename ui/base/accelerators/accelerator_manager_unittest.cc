@@ -168,6 +168,53 @@ TEST_F(AcceleratorManagerTest, Process) {
   }
 }
 
+TEST_F(AcceleratorManagerTest, ProcessWithPriorityFilter) {
+  const Accelerator accelerator(VKEY_D, EF_CONTROL_DOWN);
+  TestAcceleratorTarget normal_target;
+  manager_.Register({accelerator}, AcceleratorManager::kNormalPriority,
+                    &normal_target);
+
+  EXPECT_FALSE(
+      manager_.Process(accelerator, AcceleratorManager::kHighPriority));
+  EXPECT_EQ(0, normal_target.accelerator_count());
+  EXPECT_TRUE(
+      manager_.Process(accelerator, AcceleratorManager::kNormalPriority));
+  EXPECT_EQ(1, normal_target.accelerator_count());
+
+  TestAcceleratorTarget declining_high_target(
+      /*accelerator_pressed_result=*/false);
+  manager_.Register({accelerator}, AcceleratorManager::kHighPriority,
+                    &declining_high_target);
+  EXPECT_FALSE(
+      manager_.Process(accelerator, AcceleratorManager::kHighPriority));
+  EXPECT_EQ(1, declining_high_target.accelerator_count());
+  EXPECT_EQ(1, normal_target.accelerator_count());
+
+  EXPECT_TRUE(
+      manager_.Process(accelerator, AcceleratorManager::kNormalPriority));
+  EXPECT_EQ(1, declining_high_target.accelerator_count());
+  EXPECT_EQ(2, normal_target.accelerator_count());
+  manager_.Unregister(accelerator, &declining_high_target);
+
+  TestAcceleratorTarget consuming_high_target;
+  manager_.Register({accelerator}, AcceleratorManager::kHighPriority,
+                    &consuming_high_target);
+  EXPECT_TRUE(manager_.Process(accelerator, AcceleratorManager::kHighPriority));
+  EXPECT_EQ(1, consuming_high_target.accelerator_count());
+  EXPECT_EQ(2, normal_target.accelerator_count());
+
+  consuming_high_target.set_can_handle_accelerators(false);
+  EXPECT_FALSE(
+      manager_.Process(accelerator, AcceleratorManager::kHighPriority));
+  EXPECT_EQ(2, normal_target.accelerator_count());
+
+  consuming_high_target.set_can_handle_accelerators(true);
+  manager_.Unregister(accelerator, &normal_target);
+  EXPECT_FALSE(
+      manager_.Process(accelerator, AcceleratorManager::kNormalPriority));
+  EXPECT_EQ(1, consuming_high_target.accelerator_count());
+}
+
 #if BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(AcceleratorManagerTest, PositionalShortcuts_AllEqual) {

@@ -72,11 +72,9 @@ int32_t BrowserShortcutManagerAndroid::PreHandleKeyEvent(
     return static_cast<int32_t>(ui::KeyEventPreHandleResult::kNotHandled);
   }
 
-  if (accelerator_manager_->HasPriorityHandler(*accelerator)) {
-    return static_cast<int32_t>(
-        accelerator_manager_->ProcessAccelerator(*accelerator)
-            ? ui::KeyEventPreHandleResult::kHandled
-            : ui::KeyEventPreHandleResult::kNotHandled);
+  if (accelerator_manager_->ProcessAccelerator(
+          *accelerator, ui::AcceleratorManager::kHighPriority)) {
+    return static_cast<int32_t>(ui::KeyEventPreHandleResult::kHandled);
   }
 
   // In non-tabbed windows (Custom Tabs and Webapps), do not intercept shortcuts
@@ -92,7 +90,8 @@ int32_t BrowserShortcutManagerAndroid::PreHandleKeyEvent(
   if (it == accelerator_table_.end() ||
       command_delegate_->IsReservedCommand(it->second)) {
     return static_cast<int32_t>(
-        accelerator_manager_->ProcessAccelerator(*accelerator)
+        accelerator_manager_->ProcessAccelerator(
+            *accelerator, ui::AcceleratorManager::kNormalPriority)
             ? ui::KeyEventPreHandleResult::kHandled
             : ui::KeyEventPreHandleResult::kNotHandled);
   }

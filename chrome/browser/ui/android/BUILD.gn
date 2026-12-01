@@ -99,7 +99,10 @@ if (is_desktop_android) {
   source_set("browser_tests") {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-    sources = [ "browser_navigator_android_browsertest.cc" ]
+    sources = [
+      "browser_navigator_android_browsertest.cc",
+      "browser_shortcut_manager_android_browsertest.cc",
+    ]
     deps = [
       "//base",
       "//chrome/browser",
@@ -115,11 +118,18 @@ if (is_desktop_android) {
       "//chrome/browser/ui/navigator",
       "//chrome/test:test_support_ui_android",
       "//chrome/test/base:browser_test_waiters",
+      "//chrome/test/base:chrome_test_utils",
       "//components/content_settings/core/browser",
       "//components/content_settings/core/common",
+      "//components/input",
       "//content/public/browser",
       "//content/test:test_support",
       "//net:test_support",
+      "//third_party/blink/public/common:headers",
+      "//ui/android",
+      "//ui/base",
+      "//ui/events",
+      "//ui/events:platform_event_android",
     ]
   }
 }
