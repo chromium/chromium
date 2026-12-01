@@ -29,6 +29,8 @@ namespace features {
 BASE_DECLARE_FEATURE(kGlicExperimentalTriggering);
 inline constexpr char kGlicExperimentalTriggeringOptInUrlParam[] =
     "glic-experimental-triggering-opt-in-url";
+inline constexpr char kGlicExperimentalTriggeringLoadTimeoutParam[] =
+    "glic-experimental-triggering-load-timeout";
 glic::GlicExperimentalTriggeringFeatureParams
 PopulateExperimentalTriggeringFeatureParams(const base::Feature& feature);
 

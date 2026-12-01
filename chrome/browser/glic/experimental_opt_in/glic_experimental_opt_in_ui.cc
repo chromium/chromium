@@ -6,6 +6,8 @@
 
 #include "base/command_line.h"
 #include "base/feature_list.h"
+#include "base/numerics/safe_conversions.h"
+#include "base/time/time.h"
 #include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_metrics.h"
 #include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_page_handler.h"
 #include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_util.h"
@@ -147,6 +149,15 @@ GlicExperimentalOptInUI::GlicExperimentalOptInUI(content::WebUI* web_ui)
   source->AddString(
       "glicExperimentalTriggeringOptInURL",
       GetExperimentalTriggeringOptInURL(profile, required_state_).spec());
+  const base::TimeDelta load_timeout =
+      GetGlicProviderSpec(profile)
+          .GetExperimentalTriggeringFeatureParams()
+          .load_timeout;
+  source->AddInteger(
+      "glicExperimentalOptInLoadTimeoutMs",
+      base::saturated_cast<int>(
+          (load_timeout.is_positive() ? load_timeout : base::Seconds(10))
+              .InMilliseconds()));
   source->AddBoolean(
       "glicDevEnabled",
       base::CommandLine::ForCurrentProcess()->HasSwitch(::switches::kGlicDev));

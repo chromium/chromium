@@ -5,6 +5,7 @@
 #include "base/command_line.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/statistics_recorder.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
@@ -25,6 +26,7 @@
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
+#include "chrome/browser/glic/test_support/glic_histogram_tester.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -59,6 +61,7 @@
 #include "extensions/browser/api/extensions_api_client.h"
 #include "net/base/url_util.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/default_handlers.h"
 #include "services/network/public/cpp/network_switches.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_mode.h"
@@ -123,12 +126,13 @@ class GlicExperimentalOptInTest
     embedded_https_test_server().SetSSLConfig(cert_config);
     opt_in_test_server_.ServeFilesFromSourceDirectory(
         "chrome/test/data/webui/glic/");
+    net::test_server::RegisterDefaultHandlers(&opt_in_test_server_);
     ASSERT_TRUE(opt_in_test_server_.InitializeAndListen());
     GURL test_url;
     if (!opt_in_url_.is_empty()) {
       test_url = opt_in_url_;
     } else {
-      test_url = opt_in_test_server_.GetURL("a.test", "/test_data/page.html");
+      test_url = opt_in_test_server_.GetURL("a.test", opt_in_relative_path_);
     }
 
     std::vector<base::test::FeatureRefAndParams> enabled_features;
@@ -136,6 +140,10 @@ class GlicExperimentalOptInTest
     base::FieldTrialParams params;
     params[features::kGlicExperimentalTriggeringOptInUrlParam] =
         test_url.spec();
+    if (!load_timeout_param_.empty()) {
+      params[features::kGlicExperimentalTriggeringLoadTimeoutParam] =
+          load_timeout_param_;
+    }
     enabled_features.push_back({features::kGlicExperimentalTriggering, params});
 
     base::FieldTrialParams tab_focus_params;
@@ -287,6 +295,10 @@ function isHidden(e) { return !!(e && e.hidden); }
   FakeGaiaMixin& fake_gaia() { return fake_gaia_; }
 
  protected:
+  net::EmbeddedTestServer& opt_in_test_server() { return opt_in_test_server_; }
+
+  std::string opt_in_relative_path_ = "/test_data/page.html";
+  std::string load_timeout_param_;
   std::vector<base::test::FeatureRef> disabled_features_;
 
  private:
@@ -1112,6 +1124,147 @@ IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInTest,
   ASSERT_TRUE(ExecJs(guest_contents, "window.location.hash = '#continue';"));
   waiter.Wait();
   EXPECT_TRUE(opt_in_result.Get());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInTest,
+                       RecordsWebViewLoadDurationOnSuccess) {
+  service()->enabling().SetCompletedFre(glic::prefs::FreStatus::kIncomplete);
+  GlicHistogramTester histogram_tester;
+  base::test::TestFuture<bool> opt_in_result;
+  views::Widget* widget =
+      ShowDialogAndWait(nullptr, opt_in_result.GetCallback());
+  ASSERT_TRUE(widget);
+
+  content::WebContents* guest_contents = WaitForGuestContents();
+  ASSERT_TRUE(guest_contents);
+
+  ASSERT_OK(histogram_tester.WaitForTotalCount(
+      "Glic.ExperimentalTriggering.OptIn.WebViewLoadDuration", 1));
+
+  views::test::WidgetDestroyedWaiter waiter(widget);
+  ASSERT_TRUE(ExecJs(guest_contents, "window.location.hash = '#continue';"));
+  waiter.Wait();
+  EXPECT_TRUE(opt_in_result.Get());
+  histogram_tester.ExpectTotalCount(
+      "Glic.ExperimentalTriggering.OptIn.WebViewLoadDuration", 1);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInOfflineTest,
+                       DoesNotRecordWebViewLoadDurationOnFailure) {
+  GlicHistogramTester histogram_tester;
+  views::Widget* widget = ShowDialogAndWait();
+  ASSERT_TRUE(widget);
+
+  content::WebContents* dialog_contents = GetDialogWebContents();
+  ASSERT_TRUE(dialog_contents);
+  EXPECT_TRUE(content::WaitForLoadStop(dialog_contents));
+
+  ASSERT_TRUE(base::test::RunUntil([this, dialog_contents]() {
+    return EvalJs(dialog_contents, "isVisible(getErrorPanel())").ExtractBool();
+  }));
+  ASSERT_TRUE(WaitForGuestContents(/*expect_success=*/false));
+  // Wait for the renderer's ErrorShown sample to confirm child-process
+  // histograms have been collected before asserting zero latency samples.
+  ASSERT_OK(histogram_tester.WaitForBucketCount(
+      "Glic.ExperimentalTriggering.OptIn.ErrorShown", /*sample=*/1, 1));
+  histogram_tester.ExpectTotalCount(
+      "Glic.ExperimentalTriggering.OptIn.WebViewLoadDuration", 0);
+
+  service()->opt_in_controller().CloseDialog(false);
+}
+
+class GlicExperimentalOptInTimeoutTest : public GlicExperimentalOptInTest {
+ public:
+  GlicExperimentalOptInTimeoutTest() {
+    opt_in_relative_path_ = "/hung";
+    load_timeout_param_ = "50ms";
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInTimeoutTest,
+                       RecordsTimeoutErrorWithoutOfflineOrLatency) {
+  GlicHistogramTester histogram_tester;
+  views::Widget* widget = ShowDialogAndWait();
+  ASSERT_TRUE(widget);
+
+  content::WebContents* dialog_contents = GetDialogWebContents();
+  ASSERT_TRUE(dialog_contents);
+  EXPECT_TRUE(content::WaitForLoadStop(dialog_contents));
+
+  ASSERT_TRUE(base::test::RunUntil([this, dialog_contents]() {
+    return EvalJs(dialog_contents, "isVisible(getErrorPanel())").ExtractBool();
+  }));
+  ASSERT_TRUE(WaitForGuestContents(/*expect_success=*/false));
+
+  // Expect a single TIMEOUT (3) sample and no duplicate OFFLINE (1) sample from
+  // `webview_.stop()`, and no load latency sample.
+  ASSERT_OK(histogram_tester.WaitForBucketCount(
+      "Glic.ExperimentalTriggering.OptIn.ErrorShown", /*sample=*/3, 1));
+  histogram_tester.ExpectBucketCount(
+      "Glic.ExperimentalTriggering.OptIn.ErrorShown", /*sample=*/1, 0);
+  histogram_tester.ExpectTotalCount(
+      "Glic.ExperimentalTriggering.OptIn.WebViewLoadDuration", 0);
+
+  views::test::WidgetDestroyedWaiter waiter(widget);
+  service()->opt_in_controller().CloseDialog(false);
+  waiter.Wait();
+}
+
+class GlicExperimentalOptInRedirectToAccountsTest
+    : public GlicExperimentalOptInTest {
+ public:
+  GlicExperimentalOptInRedirectToAccountsTest() {
+    opt_in_relative_path_ =
+        "/server-redirect-302?https://accounts.google.com/FakeSAMLContinue?";
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInRedirectToAccountsTest,
+                       DoesNotRecordWebViewLoadDurationOnNonOptInCommit) {
+  service()->enabling().SetCompletedFre(glic::prefs::FreStatus::kIncomplete);
+  GlicHistogramTester histogram_tester;
+  base::test::TestFuture<bool> opt_in_result;
+  views::Widget* widget =
+      ShowDialogAndWait(nullptr, opt_in_result.GetCallback());
+  ASSERT_TRUE(widget);
+
+  content::WebContents* dialog_contents = GetDialogWebContents();
+  ASSERT_TRUE(dialog_contents);
+  content::WebContents* guest_contents = WaitForGuestContents();
+  ASSERT_TRUE(guest_contents);
+  EXPECT_EQ(guest_contents->GetLastCommittedURL().host(),
+            "accounts.google.com");
+
+  // Wait for the accounts.google.com document to finish contentload.
+  ASSERT_TRUE(base::test::RunUntil([this, dialog_contents]() {
+    return EvalJs(dialog_contents, "getWebview().classList.contains('visible')")
+        .ExtractBool();
+  }));
+
+  // Navigate to the opt-in origin afterward; the cleared start timestamp must
+  // prevent emitting a skewed latency sample on this later contentload.
+  GURL opt_in_url =
+      opt_in_test_server().GetURL("a.test", "/test_data/page.html");
+  {
+    content::TestNavigationObserver nav_observer(guest_contents);
+    ASSERT_TRUE(ExecJs(
+        guest_contents,
+        content::JsReplace("window.location.href = $1;", opt_in_url.spec())));
+    nav_observer.Wait();
+    EXPECT_TRUE(nav_observer.last_navigation_succeeded());
+  }
+  // Check while the dialog renderer is still alive so child-process histograms
+  // are guaranteed to be collected after `a.test` finishes loading.
+  histogram_tester.ExpectTotalCount(
+      "Glic.ExperimentalTriggering.OptIn.WebViewLoadDuration", 0);
+
+  views::test::WidgetDestroyedWaiter waiter(widget);
+  ASSERT_TRUE(ExecJs(guest_contents, "window.location.hash = '#continue';"));
+  waiter.Wait();
+  EXPECT_TRUE(opt_in_result.Get());
+
+  histogram_tester.ExpectTotalCount(
+      "Glic.ExperimentalTriggering.OptIn.WebViewLoadDuration", 0);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInOfflineTest,

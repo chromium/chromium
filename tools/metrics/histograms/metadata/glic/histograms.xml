@@ -909,6 +909,21 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   </summary>
 </histogram>
 
+<histogram name="Glic.ExperimentalTriggering.OptIn.WebViewLoadDuration"
+    units="ms" expires_after="2027-05-18">
+<!-- Allowed unsplittable: Recorded in WebUI JS matching existing Glic.ExperimentalTriggering.OptIn.* metrics, which are not split by provider. -->
+
+  <owner>vsergio@google.com</owner>
+  <owner>sauski@google.com</owner>
+  <summary>
+    Measures the time from initiating the opt-in webview navigation (after
+    cookie synchronization completes) until the configured opt-in origin
+    document fires contentload in chrome://glic-experimental-opt-in on Desktop
+    and Android. Recorded once per successful load of the opt-in origin; not
+    recorded on load errors, timeouts, or non-opt-in origin commits.
+  </summary>
+</histogram>
+
 <histogram name="Glic.ExperimentalTriggering.OptInDialog.ShowDuration"
     units="ms" expires_after="2027-05-19">
   <owner>sauski@google.com</owner>

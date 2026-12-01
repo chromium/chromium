@@ -39,6 +39,7 @@ struct GeicProviderInitOptions {
 
 struct GlicExperimentalTriggeringFeatureParams {
   std::string opt_in_url = "https://gemini.google.com/glic/intro?";
+  base::TimeDelta load_timeout = base::Seconds(10);
 };
 
 struct GlicPdfAutoOpenFeatureParams {

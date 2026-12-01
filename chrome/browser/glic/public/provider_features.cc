@@ -23,6 +23,9 @@ PopulateExperimentalTriggeringFeatureParams(const base::Feature& feature) {
   glic::GlicExperimentalTriggeringFeatureParams params;
   params.opt_in_url = base::GetFieldTrialParamByFeatureAsString(
       feature, kGlicExperimentalTriggeringOptInUrlParam, params.opt_in_url);
+  params.load_timeout = base::GetFieldTrialParamByFeatureAsTimeDelta(
+      feature, kGlicExperimentalTriggeringLoadTimeoutParam,
+      params.load_timeout);
   return params;
 }
 
