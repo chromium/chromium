@@ -40,7 +40,7 @@ HRESULT DCompositionGetStatistics(COMPOSITION_FRAME_ID frameId,
 // Initialize direct composition with the given d3d11 device, d3d12 command
 // queue, and factory used to create a `SolidColorPoolBase` matching the
 // active GPU backend. The command queue can be null.
-GL_EXPORT void InitializeDirectComposition(
+GL_EXPORT void TryInitializeDirectComposition(
     Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device,
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> d3d12_command_queue,
     SolidColorPoolFactory solid_color_content_provider_factory);
@@ -48,25 +48,26 @@ GL_EXPORT void InitializeDirectComposition(
 GL_EXPORT void ShutdownDirectComposition();
 
 // Returns a copy of the SolidColorPoolFactory passed to
-// `InitializeDirectComposition`.
+// `TryInitializeDirectComposition`.
 GL_EXPORT SolidColorPoolFactory GetDirectCompositionSolidColorPoolFactory();
 
-// Retrieves the global direct composition device. InitializeDirectComposition
-// must be called on GPU process startup before the device is retrieved, and
-// ShutdownDirectComposition must be called at process shutdown.
+// Retrieves the global direct composition device.
+// TryInitializeDirectComposition must be called on GPU process startup before
+// the device is retrieved, and ShutdownDirectComposition must be called at
+// process shutdown.
 GL_EXPORT IDCompositionDevice3* GetDirectCompositionDevice();
 
 // Retrieves the global d3d11 device used by direct composition.
-// InitializeDirectComposition must be called on GPU process startup before the
-// device is retrieved, and ShutdownDirectComposition must be called at process
-// shutdown.
+// TryInitializeDirectComposition must be called on GPU process startup before
+// the device is retrieved, and ShutdownDirectComposition must be called at
+// process shutdown.
 GL_EXPORT ID3D11Device* GetDirectCompositionD3D11Device();
 
 // Retrieves the global d3d12 command queue created by Chromium's Dawn instance
 // and used by SharedImage code to queue work when it runs in D3D12 mode.
-// InitializeDirectComposition must be called on GPU process startup before the
-// command queue is retrieved, and ShutdownDirectComposition must be called at
-// process shutdown.
+// TryInitializeDirectComposition must be called on GPU process startup before
+// the command queue is retrieved, and ShutdownDirectComposition must be called
+// at process shutdown.
 GL_EXPORT ID3D12CommandQueue* GetDirectCompositionD3D12CommandQueue();
 
 // Returns true if direct composition is supported.  We prefer to use direct

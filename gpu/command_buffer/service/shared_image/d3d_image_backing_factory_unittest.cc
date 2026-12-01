@@ -215,7 +215,7 @@ class D3DImageBackingFactoryTest
     auto d3d12_command_queue = context_state_->GetD3D12CommandQueue();
     ASSERT_TRUE(d3d11_device);
 
-    gl::InitializeDirectComposition(
+    gl::TryInitializeDirectComposition(
         d3d11_device, d3d12_command_queue,
         gl::CreateDCSurfaceSolidColorPoolFactory(d3d11_device));
     if (context_state_->IsGraphiteDawnD3D12()) {

@@ -30,7 +30,7 @@ bool EnableWarpIfNeeded(base::CommandLine* command_line,
                         bool blocklist_needs_more_info);
 bool PreloadDLLs(const base::CommandLine* command_line,
                  const GpuPreferences& gpu_preferences);
-void InitializeDirectComposition(DawnContextProvider* dawn_context_provider);
+void TryInitializeDirectComposition(DawnContextProvider* dawn_context_provider);
 void InitializeOverlaySettings(GPUInfo* gpu_info,
                                const GpuFeatureInfo& gpu_feature_info);
 void SetupGLDisplayManagerEGL(const GPUInfo& gpu_info,

@@ -506,7 +506,8 @@ bool GpuInit2::InitializeAndStartSandbox(
   }
 
 #if BUILDFLAG(IS_WIN)
-  gpu_init_internal::InitializeDirectComposition(dawn_context_provider_.get());
+  gpu_init_internal::TryInitializeDirectComposition(
+      dawn_context_provider_.get());
 #endif  // BUILDFLAG(IS_WIN)
 
   InitializePlatformOverlaySettings(&gpu_info_, gpu_feature_info_);

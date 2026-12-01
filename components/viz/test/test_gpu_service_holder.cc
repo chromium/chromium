@@ -314,9 +314,10 @@ void TestGpuServiceHolder::InitializeDirectComposition() {
             if (auto d3d11_device = gl::QueryD3D11DeviceObjectFromANGLE()) {
               auto solid_color_factory =
                   gl::CreateDCSurfaceSolidColorPoolFactory(d3d11_device);
-              gl::InitializeDirectComposition(d3d11_device,
-                                              /*d3d12_command_queue=*/nullptr,
-                                              std::move(solid_color_factory));
+              gl::TryInitializeDirectComposition(
+                  d3d11_device,
+                  /*d3d12_command_queue=*/nullptr,
+                  std::move(solid_color_factory));
             }
             completion->Signal();
           },

@@ -15,6 +15,7 @@
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/native_library.h"
 #include "base/synchronization/lock.h"
 #include "base/win/windows_version.h"
 #include "third_party/microsoft_dxheaders/src/include/experimental-composition/experimental-dcomp.h"
@@ -652,8 +653,8 @@ void QueryVideoProcessorCustomExtForHDR() {
 }  // namespace
 
 // Pointers to DirectComposition functions, dcomp.dll loaded at runtime in
-// InitializeDirectComposition when compositor clock vsync interval is enabled.
-// DcompositionWaitForCompositorClock function pointer
+// TryInitializeDirectComposition when compositor clock vsync interval is
+// enabled. DcompositionWaitForCompositorClock function pointer
 using PFN_DCOMPOSITION_WAIT = HRESULT(WINAPI*)(UINT count,
                                                const HANDLE* handles,
                                                DWORD timeoutInMs);
@@ -697,52 +698,45 @@ HRESULT DCompositionGetStatistics(COMPOSITION_FRAME_ID frameId,
                                    targetIds, actualTargetIdCount);
 }
 
-void InitializeDirectComposition(
+void TryInitializeDirectComposition(
     Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device,
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> d3d12_command_queue,
     SolidColorPoolFactory solid_color_content_provider_factory) {
   CHECK(!g_dcomp_device);
   CHECK(!GetSolidColorPoolFactoryRef());
 
+  // A D3D11 device may be unavailable if ANGLE is not initialized or the
+  // selected graphics backend does not expose one. This can occur in headless
+  // or software-fallback configurations. Skip DirectComposition initialization
+  // when no device is available.
   if (!d3d11_device) {
     return;
   }
 
+  // To forgoe DirectComposition, the browser must create a redirection surface
+  // for content to render into, otherwise no content will appear.
+  // kDisableDirectComposition is left for debugging purposes and is also
+  // checked by the browser process to ensure a redirection surface is created.
+  // See features::ShouldRemoveRedirectionBitmap.
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kDisableDirectComposition)) {
     return;
   }
 
-  // Blocklist direct composition if MCTU.dll or MCTUX.dll are injected. These
-  // are user mode drivers for display adapters from Magic Control Technology
-  // Corporation.
-  if (GetModuleHandle(TEXT("MCTU.dll")) || GetModuleHandle(TEXT("MCTUX.dll"))) {
-    LOG(ERROR) << "Blocklisted due to third party modules";
-    return;
-  }
-
-  // Load DLL at runtime since older Windows versions don't have dcomp and dxgi.
-  HMODULE dxgi_module = ::GetModuleHandle(L"dxgi.dll");
-  if (!dxgi_module) {
-    LOG(ERROR) << "Failed to load dxgi.dll";
-    return;
-  }
-
-  HMODULE dcomp_module = ::GetModuleHandle(L"dcomp.dll");
-  if (!dcomp_module) {
-    LOG(ERROR) << "Failed to load dcomp.dll";
-    return;
-  }
+  // To prevent DLL sideloading attacks, load dcomp.dll from the System32
+  // directory. On Windows versions Chromium supports, dxgi.dll, dcomp.dll,
+  // DCompositionCreateDevice3, IDCompositionDesktopDevice and
+  // IDCompositionDevice3 will always be present.
+  static const HMODULE dcomp_module = base::LoadSystemLibrary(L"dcomp.dll");
+  CHECK(dcomp_module) << "Failed to load dcomp.dll";
 
   using PFN_DCOMPOSITION_CREATE_DEVICE3 = HRESULT(WINAPI*)(
       IUnknown * renderingDevice, REFIID iid, void** dcompositionDevice);
-  PFN_DCOMPOSITION_CREATE_DEVICE3 create_device3_function =
+  const PFN_DCOMPOSITION_CREATE_DEVICE3 create_device3_function =
       reinterpret_cast<PFN_DCOMPOSITION_CREATE_DEVICE3>(
           ::GetProcAddress(dcomp_module, "DCompositionCreateDevice3"));
-  if (!create_device3_function) {
-    LOG(ERROR) << "GetProcAddress failed for DCompositionCreateDevice3";
-    return;
-  }
+  CHECK(create_device3_function)
+      << "GetProcAddress failed for DCompositionCreateDevice3";
 
   Microsoft::WRL::ComPtr<IDXGIDevice> dxgi_device;
   HRESULT hr = d3d11_device.As(&dxgi_device);
@@ -753,19 +747,13 @@ void InitializeDirectComposition(
   Microsoft::WRL::ComPtr<IDCompositionDesktopDevice> desktop_device;
   hr =
       create_device3_function(dxgi_device.Get(), IID_PPV_ARGS(&desktop_device));
-  if (FAILED(hr)) {
-    LOG(ERROR) << "DCompositionCreateDevice3 failed: "
-               << logging::SystemErrorCodeToString(hr);
-    return;
-  }
+  CHECK_EQ(hr, S_OK) << "DCompositionCreateDevice3 failed: "
+                     << logging::SystemErrorCodeToString(hr);
 
   Microsoft::WRL::ComPtr<IDCompositionDevice3> dcomp_device;
   hr = desktop_device.As(&dcomp_device);
-  if (FAILED(hr)) {
-    LOG(ERROR) << "Failed to retrieve IDCompositionDevice3: "
-               << logging::SystemErrorCodeToString(hr);
-    return;
-  }
+  CHECK_EQ(hr, S_OK) << "Failed to retrieve IDCompositionDevice3: "
+                     << logging::SystemErrorCodeToString(hr);
 
   g_dcomp_device = dcomp_device.Detach();
   DCHECK(g_dcomp_device);
@@ -786,8 +774,11 @@ void InitializeDirectComposition(
   }
 
   if (features::UseCompositorClockVSyncInterval()) {
+    static const HMODULE dxgi_module = base::LoadSystemLibrary(L"dxgi.dll");
+    CHECK(dxgi_module) << "Failed to load dxgi.dll";
+
     using PFN_DXGI_DISABLE_VBLANK_VIRTUALIZATION = HRESULT(WINAPI*)();
-    PFN_DXGI_DISABLE_VBLANK_VIRTUALIZATION dxgi_disable_vblank_virtualization =
+    const auto dxgi_disable_vblank_virtualization =
         reinterpret_cast<PFN_DXGI_DISABLE_VBLANK_VIRTUALIZATION>(
             ::GetProcAddress(dxgi_module, "DXGIDisableVBlankVirtualization"));
     CHECK(dxgi_disable_vblank_virtualization);
@@ -1225,7 +1216,7 @@ bool DirectCompositionTextureSupported() {
 
   // Set the result to false early in case any of the following conditions fail.
   // We don't set this earlier in case this function is called before
-  // |InitializeDirectComposition|.
+  // |TryInitializeDirectComposition|.
   g_direct_composition_texture_supported = false;
 
   if (!gfx::D3DSharedFence::IsSupported(d3d11_device.Get())) {

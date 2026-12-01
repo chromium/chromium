@@ -388,7 +388,7 @@ class DCompPresenterTestBase
     // All bots run on non-blocklisted hardware that supports DComp (>Win7)
     Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device =
         QueryD3D11DeviceObjectFromANGLE();
-    InitializeDirectComposition(
+    TryInitializeDirectComposition(
         d3d11_device,
         /*d3d12_command_queue=*/nullptr,
         CreateDCSurfaceSolidColorPoolFactory(d3d11_device));

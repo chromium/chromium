@@ -154,7 +154,7 @@ void DCLayerTree::Initialize(
   SolidColorPoolFactory factory = GetDirectCompositionSolidColorPoolFactory();
   CHECK(factory) << "DCLayerTree requires a solid-color content provider "
                     "factory; one must be registered via "
-                    "InitializeDirectComposition.";
+                    "TryInitializeDirectComposition.";
   Microsoft::WRL::ComPtr<IDCompositionDesktopDevice> desktop_device;
   dcomp_device_.As(&desktop_device);
   DCHECK(desktop_device);

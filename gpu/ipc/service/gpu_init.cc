@@ -1025,9 +1025,9 @@ bool GpuInitLegacy::InitializeAndStartSandbox(
       solid_color_factory =
           gl::CreateDCSurfaceSolidColorPoolFactory(d3d11_device);
     }
-    gl::InitializeDirectComposition(std::move(d3d11_device),
-                                    std::move(d3d12_command_queue),
-                                    std::move(solid_color_factory));
+    gl::TryInitializeDirectComposition(std::move(d3d11_device),
+                                       std::move(d3d12_command_queue),
+                                       std::move(solid_color_factory));
   }
 #endif  // BUILDFLAG(IS_WIN)
 

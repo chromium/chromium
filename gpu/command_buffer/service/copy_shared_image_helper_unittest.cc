@@ -241,7 +241,7 @@ class CopySharedImageHelperTest
 
     // Needed for the SCANOUT usage of the test images, see
     // GetDisplayReadUsage().
-    gl::InitializeDirectComposition(
+    gl::TryInitializeDirectComposition(
         d3d11_device, context_state_->GetD3D12CommandQueue(),
         gl::CreateDCSurfaceSolidColorPoolFactory(d3d11_device));
     if (context_state_->IsGraphiteDawnD3D12() &&

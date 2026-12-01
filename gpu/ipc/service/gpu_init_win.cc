@@ -149,7 +149,8 @@ bool PreloadDLLs(const base::CommandLine* command_line,
   return true;
 }
 
-void InitializeDirectComposition(DawnContextProvider* dawn_context_provider) {
+void TryInitializeDirectComposition(
+    DawnContextProvider* dawn_context_provider) {
   Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device;
   Microsoft::WRL::ComPtr<ID3D12CommandQueue> d3d12_command_queue;
   gl::SolidColorPoolFactory solid_color_factory;
@@ -174,9 +175,9 @@ void InitializeDirectComposition(DawnContextProvider* dawn_context_provider) {
     solid_color_factory =
         gl::CreateDCSurfaceSolidColorPoolFactory(d3d11_device);
   }
-  gl::InitializeDirectComposition(std::move(d3d11_device),
-                                  std::move(d3d12_command_queue),
-                                  std::move(solid_color_factory));
+  gl::TryInitializeDirectComposition(std::move(d3d11_device),
+                                     std::move(d3d12_command_queue),
+                                     std::move(solid_color_factory));
 }
 
 void InitializeOverlaySettings(GPUInfo* gpu_info,

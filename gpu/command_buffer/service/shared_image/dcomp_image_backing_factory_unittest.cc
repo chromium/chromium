@@ -81,7 +81,7 @@ class DCompImageBackingFactoryTest : public testing::Test {
                                  GpuFeatureInfo());
 
     d3d11_device_ = gl::QueryD3D11DeviceObjectFromANGLE();
-    gl::InitializeDirectComposition(
+    gl::TryInitializeDirectComposition(
         d3d11_device_,
         /*d3d12_command_queue=*/nullptr,
         gl::CreateDCSurfaceSolidColorPoolFactory(d3d11_device_));
