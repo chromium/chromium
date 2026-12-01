@@ -58,7 +58,6 @@
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #import "components/search_engines/enterprise/default_search_policy_handler.h"
 #import "components/security_interstitials/core/https_only_mode_policy_handler.h"
-#import "components/security_interstitials/core/pref_names.h"
 #import "components/signin/public/base/signin_pref_names.h"
 #import "components/sync/service/sync_policy_handler.h"
 #import "components/themes/theme_color_policy_handler.h"
@@ -181,9 +180,6 @@ constexpr auto kSimplePolicyMap = std::to_array<PolicyToPreferenceMapEntry>({
   { policy::key::kInsecureFormsWarningsEnabled,
     prefs::kInsecureFormWarningsEnabled,
     base::Value::Type::BOOLEAN },
-  { policy::key::kLookalikeWarningAllowlistDomains,
-    prefs::kLookalikeWarningAllowlistDomains,
-    base::Value::Type::LIST },
   { policy::key::kDownloadManagerSaveToDriveSettings,
     prefs::kIosSaveToDriveDownloadManagerPolicySettings,
     base::Value::Type::INTEGER },

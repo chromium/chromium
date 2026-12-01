@@ -23,21 +23,6 @@
 // Tear down lookalike policy decider. Used for testing.
 + (void)tearDownLookalikeUrlDeciderForWebState;
 
-// Installs a blank Safety Tips allowlist configuration for testing so real
-// lookalike heuristics run without failing open.
-+ (void)setUpBlankSafetyTipConfig;
-
-// Clears the Safety Tips configuration installed for testing.
-+ (void)resetSafetyTipConfig;
-
-// Routes `WKWebsiteDataStore` loads for `host` through a local HTTP CONNECT
-// proxy on `port`.
-+ (void)routeHost:(NSString*)host throughHTTPProxyAtPort:(int)port;
-
-// Clears any proxy configurations set on the original profile's
-// `WKWebsiteDataStore`.
-+ (void)clearProxyConfiguration;
-
 @end
 
 #endif  // IOS_CHROME_BROWSER_WEB_MODEL_LOOKALIKE_URL_APP_INTERFACE_H_

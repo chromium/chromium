@@ -4,25 +4,14 @@
 
 #import "ios/chrome/browser/web/model/lookalike_url_app_interface.h"
 
-#import <Network/Network.h>
-#import <WebKit/WebKit.h>
-
-#import <string>
-
 #import "base/memory/raw_ptr.h"
-#import "base/strings/string_number_conversions.h"
-#import "base/strings/sys_string_conversions.h"
 #import "components/lookalikes/core/lookalike_url_util.h"
-#import "components/lookalikes/core/safety_tip_test_utils.h"
-#import "components/lookalikes/core/safety_tips_config.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/web/model/lookalike_url_constants.h"
 #import "ios/chrome/test/app/chrome_test_util.h"
 #import "ios/chrome/test/app/tab_test_util.h"
 #import "ios/components/security_interstitials/lookalikes/lookalike_url_container.h"
 #import "ios/components/security_interstitials/lookalikes/lookalike_url_error.h"
 #import "ios/components/security_interstitials/lookalikes/lookalike_url_tab_allow_list.h"
-#import "ios/web/public/browser_state_utils.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/web_state_user_data.h"
 #import "net/base/apple/url_conversions.h"
@@ -90,32 +79,6 @@ class LookalikeUrlDecider : public web::WebStatePolicyDecider,
 + (void)tearDownLookalikeUrlDeciderForWebState {
   LookalikeUrlDecider::RemoveFromWebState(
       chrome_test_util::GetCurrentWebState());
-}
-
-+ (void)setUpBlankSafetyTipConfig {
-  lookalikes::InitializeBlankLookalikeAllowlistForTesting();
-}
-
-+ (void)resetSafetyTipConfig {
-  lookalikes::SetSafetyTipsRemoteConfigProto(nullptr);
-}
-
-+ (void)routeHost:(NSString*)host throughHTTPProxyAtPort:(int)port {
-  nw_endpoint_t endpoint =
-      nw_endpoint_create_host("127.0.0.1", base::NumberToString(port).c_str());
-  nw_proxy_config_t config =
-      nw_proxy_config_create_http_connect(endpoint, /*tls_options=*/nil);
-  nw_proxy_config_add_match_domain(config,
-                                   base::SysNSStringToUTF8(host).c_str());
-  WKWebsiteDataStore* dataStore =
-      web::GetDataStoreForBrowserState(chrome_test_util::GetOriginalProfile());
-  dataStore.proxyConfigurations = @[ config ];
-}
-
-+ (void)clearProxyConfiguration {
-  WKWebsiteDataStore* dataStore =
-      web::GetDataStoreForBrowserState(chrome_test_util::GetOriginalProfile());
-  dataStore.proxyConfigurations = @[];
 }
 
 @end

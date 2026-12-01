@@ -1232,10 +1232,7 @@ class WebViewHolder : public web::WebStateUserData<WebViewHolder> {
   // Lookalike URLs should only be intercepted if handled by the delegate.
   if ([_navigationDelegate respondsToSelector:@selector
                            (webView:handleLookalikeURLWithHandler:)]) {
-    // ChromeWebView has no enterprise policy stack, so the lookalike allowlist
-    // pref is not registered.
-    LookalikeUrlTabHelper::CreateForWebState(_webState.get(),
-                                             /*pref_service=*/nullptr);
+    LookalikeUrlTabHelper::CreateForWebState(_webState.get());
     LookalikeUrlTabAllowList::CreateForWebState(_webState.get());
     LookalikeUrlContainer::CreateForWebState(_webState.get());
   } else {
