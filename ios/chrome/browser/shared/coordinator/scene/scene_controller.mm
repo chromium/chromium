@@ -26,6 +26,7 @@
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/password_manager/core/browser/ui/password_check_referrer.h"
+#import "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_metrics.h"
@@ -2789,9 +2790,15 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
 }
 
 // Validates preconditions and presents the Remote Actor credential bottom sheet
-// for a decrypted `request`.
+// for a decrypted `request`. Ignores add-password requests when
+// `kRemoteActorCredentialSharingSaveNewCredential` is disabled.
 - (void)processDecryptedRemoteActorRequest:
     (const remote_actor::proto::RemoteActorPasswordUploadRequest&)request {
+  if (request.has_new_credential_options() &&
+      !password_manager::features::
+          RemoteActorCredentialSharingSaveNewCredentialEnabled()) {
+    return;
+  }
   if (!self.currentInterface.browser) {
     RecordRemoteActorPresentationFailed();
     OpenGeminiCallbackURL(request.task_id(), RemoteActorCallbackStatus::kFailed,

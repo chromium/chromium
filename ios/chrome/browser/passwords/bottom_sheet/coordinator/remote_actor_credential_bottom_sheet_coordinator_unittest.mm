@@ -429,3 +429,37 @@ TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
   EXPECT_EQ(result_future_.Get(),
             RemoteActorCredentialSharingResult::kUserCancelledDialog);
 }
+
+// Tests that when `kRemoteActorCredentialSharingUploadNewCredential` is
+// disabled, starting the coordinator with `new_credential_options` saves the
+// credential to the password store without presenting UI or calling
+// `SharePassword`.
+TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
+       SavesWithoutSharingWhenUploadNewCredentialFlagDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      password_manager::features::
+          kRemoteActorCredentialSharingUploadNewCredential);
+
+  remote_actor::proto::RemoteActorPasswordUploadRequest request = MakeRequest();
+  request.mutable_new_credential_options()->set_username(kProvidedUsername);
+  request.mutable_new_credential_options()->set_password(kProvidedPassword);
+  StartCoordinator(std::move(request));
+
+  ASSERT_TRUE(result_future_.Wait());
+  EXPECT_EQ(result_future_.Get(), RemoteActorCredentialSharingResult::kSuccess);
+  EXPECT_EQ(base_view_controller_.presentedViewController, nil);
+  EXPECT_FALSE(fake_sharing_service_->HasPendingShare());
+  EXPECT_FALSE(fake_sharing_service_->last_params().has_value());
+
+  password_manager::TestPasswordStore::PasswordMap account_logins =
+      password_manager::GetAllLoginsSync(GetAccountStore().get());
+  ASSERT_EQ(account_logins.size(), 1u);
+  ASSERT_TRUE(account_logins.contains(kRequestSignonRealm));
+  const std::vector<password_manager::PasswordForm>& forms =
+      account_logins.at(kRequestSignonRealm);
+  ASSERT_EQ(forms.size(), 1u);
+  EXPECT_EQ(base::UTF16ToUTF8(forms[0].username_value), kProvidedUsername);
+  EXPECT_EQ(base::UTF16ToUTF8(forms[0].password_value.value()),
+            kProvidedPassword);
+}
