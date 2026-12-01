@@ -580,7 +580,7 @@ void DisassemblerElfArm<Traits>::ParseExecSection(
 
 template <class Traits>
 void DisassemblerElfArm<Traits>::PostProcessRel32() {
-  for (int type = 0; type < AArch32Rel32Translator::NUM_ADDR_TYPE; ++type) {
+  for (int type = 0; type < Traits::Rel32Translator::NUM_ADDR_TYPE; ++type) {
     std::sort(rel32_locations_table_[type].begin(),
               rel32_locations_table_[type].end());
     rel32_locations_table_[type].shrink_to_fit();
@@ -611,6 +611,9 @@ template <class ADDR_TRAITS>
 std::unique_ptr<ReferenceReader> DisassemblerElfArm<TRAITS>::MakeReadRel32(
     offset_t lower,
     offset_t upper) {
+  static_assert(ADDR_TRAITS::addr_type < TRAITS::Rel32Translator::NUM_ADDR_TYPE,
+                "ADDR_TRAITS::addr_type must be backed by "
+                "rel32_locations_table_.");
   return std::make_unique<Rel32ReaderArm<ADDR_TRAITS>>(
       this->translator_, this->image_,
       this->rel32_locations_table_[ADDR_TRAITS::addr_type], lower, upper);
@@ -754,7 +757,7 @@ std::vector<ReferenceGroup> DisassemblerElfAArch64::MakeReferenceGroups()
            AArch64Rel32Translator::AddrTraits_Immd14>,
        &DisassemblerElfAArch64::MakeWriteRel32<
            AArch64Rel32Translator::AddrTraits_Immd14>,
-       &DisassemblerElfAArch32::MakeMixRel32<
+       &DisassemblerElfAArch64::MakeMixRel32<
            AArch64Rel32Translator::AddrTraits_Immd14>},
       {ReferenceTypeTraits{4, TypeTag(AArch64ReferenceType::kRel32_Immd19),
                            PoolTag(ArmReferencePool::kPoolRel32)},
@@ -762,7 +765,7 @@ std::vector<ReferenceGroup> DisassemblerElfAArch64::MakeReferenceGroups()
            AArch64Rel32Translator::AddrTraits_Immd19>,
        &DisassemblerElfAArch64::MakeWriteRel32<
            AArch64Rel32Translator::AddrTraits_Immd19>,
-       &DisassemblerElfAArch32::MakeMixRel32<
+       &DisassemblerElfAArch64::MakeMixRel32<
            AArch64Rel32Translator::AddrTraits_Immd19>},
       {ReferenceTypeTraits{4, TypeTag(AArch64ReferenceType::kRel32_Immd26),
                            PoolTag(ArmReferencePool::kPoolRel32)},
@@ -770,7 +773,7 @@ std::vector<ReferenceGroup> DisassemblerElfAArch64::MakeReferenceGroups()
            AArch64Rel32Translator::AddrTraits_Immd26>,
        &DisassemblerElfAArch64::MakeWriteRel32<
            AArch64Rel32Translator::AddrTraits_Immd26>,
-       &DisassemblerElfAArch32::MakeMixRel32<
+       &DisassemblerElfAArch64::MakeMixRel32<
            AArch64Rel32Translator::AddrTraits_Immd26>},
   };
 }

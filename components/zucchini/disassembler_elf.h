@@ -17,6 +17,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_span.h"
 #include "components/zucchini/address_translator.h"
+#include "components/zucchini/arm_utils.h"
 #include "components/zucchini/buffer_view.h"
 #include "components/zucchini/disassembler.h"
 #include "components/zucchini/image_utils.h"
@@ -93,7 +94,7 @@ struct ElfAArch32Traits : public Elf32Traits {
   static constexpr elf::MachineArchitecture kMachineValue = elf::EM_ARM;
   static constexpr uint32_t kRelType = elf::R_ARM_RELATIVE;
   enum : uint32_t { kVAWidth = 4 };
-  using ArmReferenceType = AArch32ReferenceType;
+  using Rel32Translator = AArch32Rel32Translator;
   using Rel32FinderUse = Rel32FinderAArch32;
 };
 
@@ -126,7 +127,7 @@ struct ElfAArch64Traits : public Elf64Traits {
   // used.
   static constexpr uint32_t kRelType = elf::R_AARCH64_RELATIVE;
   enum : uint32_t { kVAWidth = 8 };
-  using ArmReferenceType = AArch64ReferenceType;
+  using Rel32Translator = AArch64Rel32Translator;
   using Rel32FinderUse = Rel32FinderAArch64;
 };
 
@@ -310,7 +311,7 @@ class DisassemblerElfArm : public DisassemblerElf<TRAITS> {
 
  protected:
   // Sorted file offsets of rel32 locations for each rel32 address type.
-  std::array<std::deque<offset_t>, Traits::ArmReferenceType::kTypeCount>
+  std::array<std::deque<offset_t>, Traits::Rel32Translator::NUM_ADDR_TYPE>
       rel32_locations_table_;
 };
 
