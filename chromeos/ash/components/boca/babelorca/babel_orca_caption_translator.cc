@@ -41,7 +41,7 @@ void BabelOrcaCaptionTranslator::Translate(
     const media::SpeechRecognitionResult& recognition_result,
     OnTranslationCallback callback,
     const std::string& source_language,
-    const std::string& target_language) {
+    const LanguageTag& target_language) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // no callback = noop
@@ -52,11 +52,9 @@ void BabelOrcaCaptionTranslator::Translate(
 
   std::optional<LanguageTag> source_language_tag =
       LanguageTagConverter::GetInstance().FromString(source_language);
-  std::optional<LanguageTag> target_language_tag =
-      LanguageTagConverter::GetInstance().FromString(target_language);
 
-  if (!source_language_tag.has_value() || !target_language_tag.has_value()) {
-    VLOG(1) << "Invalid source or target language syntax.  Will not translate";
+  if (!source_language_tag.has_value()) {
+    VLOG(1) << "Invalid source language syntax.  Will not translate";
     std::move(callback).Run(recognition_result);
     return;
   }
@@ -64,7 +62,7 @@ void BabelOrcaCaptionTranslator::Translate(
   // If the languages are the same then immediately
   // pass the recognition_result to the callback.
   if (source_language_tag->language_subtag() ==
-      target_language_tag->language_subtag()) {
+      target_language.language_subtag()) {
     std::move(callback).Run(recognition_result);
     return;
   }
@@ -74,24 +72,25 @@ void BabelOrcaCaptionTranslator::Translate(
   if ((current_source_language_.has_value() &&
        current_source_language_ != source_language_tag) ||
       (current_target_language_.has_value() &&
-       current_target_language_ != target_language_tag)) {
+       current_target_language_ != target_language)) {
     boca::RecordBabelOrcaTranslationLanguageSwitched();
   }
 
   // If the target language changed record it here.
   if (current_target_language_.has_value() &&
-      current_target_language_ != target_language_tag) {
-    boca::RecordBabelOrcaTranslationLanguage(target_language);
+      current_target_language_ != target_language) {
+    boca::RecordBabelOrcaTranslationLanguage(
+        std::string(target_language.tag_string()));
   }
   current_source_language_ = source_language_tag;
-  current_target_language_ = target_language_tag;
+  current_target_language_ = target_language;
 
   // Enqueue the dispatch, we might have to wait until a pending translation is
   // completed before dispatching the current one.
-  dispatch_queue_.push(
-      base::BindOnce(&BabelOrcaCaptionTranslator::DispatchTranslationRequest,
-                     weak_ptr_factory_.GetWeakPtr(), recognition_result,
-                     source_language, target_language, std::move(callback)));
+  dispatch_queue_.push(base::BindOnce(
+      &BabelOrcaCaptionTranslator::DispatchTranslationRequest,
+      weak_ptr_factory_.GetWeakPtr(), recognition_result, source_language,
+      std::string(target_language.tag_string()), std::move(callback)));
 
   // If there isn't a segment pending then we will dispatch immediately.
   if (!pending_is_final_) {

@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "ash/constants/ash_features.h"
+#include "base/i18n/language_tag.h"
 #include "chromeos/ash/components/boca/babelorca/caption_bubble_settings_impl.h"
 #include "chromeos/ash/components/boca/babelorca/translation_view_wrapper_impl.h"
 #include "components/live_caption/caption_bubble_context.h"
@@ -64,10 +65,9 @@ bool CaptionController::IsTranslateAllowedAndEnabled() {
   return caption_bubble_settings_->GetLiveTranslateEnabled();
 }
 
-std::string CaptionController::GetLiveTranslateTargetLanguageCode() {
-  return std::string(
-      caption_bubble_settings_->GetLiveTranslateTargetLanguageCode()
-          .tag_string());
+base::i18n::LanguageTag
+CaptionController::GetLiveTranslateTargetLanguageCode() {
+  return caption_bubble_settings_->GetLiveTranslateTargetLanguageCode();
 }
 
 bool CaptionController::DispatchTranscription(

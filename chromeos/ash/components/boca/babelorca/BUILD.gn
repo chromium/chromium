@@ -65,6 +65,8 @@ static_library("babelorca") {
     "translation_view_wrapper_impl.h",
   ]
 
+  public_deps = [ "//base/i18n:language_tag" ]
+
   deps = [
     ":soda_installer",
     "//ash/constants",
@@ -205,6 +207,7 @@ source_set("unit_tests") {
     ":test_support",
     "//ash/constants",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//chromeos/ash/components/boca",
     "//chromeos/ash/components/boca/babelorca/proto",

@@ -35,7 +35,7 @@ class BabelOrcaCaptionTranslator {
   void Translate(const media::SpeechRecognitionResult& recognition_result,
                  OnTranslationCallback callback,
                  const std::string& source_language,
-                 const std::string& target_language);
+                 const base::i18n::LanguageTag& target_language);
 
   // Methods used for setting the current source and target
   // languages in tests.
