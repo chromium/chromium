@@ -1164,7 +1164,7 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
   //
   // Always returns a non-null value.
   //
-  // TODO(crbug.com/40939539): Consider replacing this with
+  // TODO(crbug.com/40287334): Consider replacing this with
   // GuestViewBase::GetTopLevelWebContents, since that is now the only case
   // where this would return a contents other than |this|.
   virtual WebContents* GetResponsibleWebContents() = 0;
