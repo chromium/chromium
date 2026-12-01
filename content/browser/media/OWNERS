@@ -1,5 +1,4 @@
 file://media/OWNERS
-eladalon@chromium.org
 olka@chromium.org
 mfoltz@chromium.org
 tovep@chromium.org
@@ -15,3 +14,6 @@ per-file media_keys_listener_manager*=file://services/media_session/OWNERS
 per-file *cdm*=file://media/cdm/OWNERS
 per-file key_system*=file://media/cdm/OWNERS
 per-file encrypted*=file://media/cdm/OWNERS
+
+# Backup
+eladalon@chromium.org #{LAST_RESORT_SUGGESTION}
