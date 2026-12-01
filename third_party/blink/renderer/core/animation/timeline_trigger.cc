@@ -187,6 +187,15 @@ bool TimelineTrigger::IsTimelineTrigger() const {
   return true;
 }
 
+bool TimelineTrigger::CanUseCompositorTrigger() const {
+  // Only scroll-based timelines drive compositor triggers. The compositor
+  // samples the live scroll offset, which a timeline that blocks its snapshot
+  // updates must not report.
+  const auto* timeline = DynamicTo<ScrollSnapshotTimeline>(Timeline());
+  return timeline && AnimationTrigger::CanUseCompositorTrigger() &&
+         !timeline->BlockSnapshotUpdate(timeline->ResolvedSource());
+}
+
 void TimelineTrigger::CreateCompositorTrigger() {
   if (compositor_trigger_) {
     return;

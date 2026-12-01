@@ -54,7 +54,9 @@ class CORE_EXPORT AnimationTrigger : public ScriptWrappable,
   virtual bool IsTimelineTrigger() const;
   virtual bool IsEventTrigger() const;
 
-  AnimationBehaviorMap& BehaviorMap() { return animation_behavior_map_; }
+  const AnimationBehaviorMap& BehaviorMap() const {
+    return animation_behavior_map_;
+  }
   void UpdateBehaviorMap(Animation& animation,
                          Behavior activate_behavior,
                          Behavior deactivate_behavior);
@@ -70,6 +72,9 @@ class CORE_EXPORT AnimationTrigger : public ScriptWrappable,
       const PaintArtifactCompositor* paint_artifact_compositor);
   virtual void CreateCompositorTrigger() {}
   virtual void DestroyCompositorTrigger();
+  // Returns whether a compositor trigger may drive this trigger. If not,
+  // UpdateCompositorTrigger() destroys the compositor trigger.
+  virtual bool CanUseCompositorTrigger() const;
   cc::AnimationTrigger* CompositorTrigger() {
     return compositor_trigger_.get();
   }

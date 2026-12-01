@@ -7,12 +7,16 @@
 #include "cc/animation/animation_timeline.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_timeline_trigger_options.h"
 #include "third_party/blink/renderer/core/animation/animation_timeline.h"
 #include "third_party/blink/renderer/core/animation/document_timeline.h"
+#include "third_party/blink/renderer/core/animation/scroll_timeline.h"
 #include "third_party/blink/renderer/core/animation/timeline_trigger.h"
+#include "third_party/blink/renderer/core/animation/timeline_trigger_range_list.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 
 using ::testing::_;
@@ -44,12 +48,27 @@ class MockAnimationTimeline : public AnimationTimeline {
   MOCK_METHOD0(CurrentTimeInternal, std::optional<base::TimeDelta>());
 };
 
+// A trigger on a scroll timeline, so that it can use a compositor trigger.
 class MockTimelineTrigger : public TimelineTrigger {
  public:
-  MockTimelineTrigger() : TimelineTrigger(/*ranges=*/nullptr) {}
+  explicit MockTimelineTrigger(Document& document)
+      : TimelineTrigger(CreateScrollTimelineRanges(document)) {}
 
   MOCK_METHOD(void, CreateCompositorTrigger, (), (override));
   MOCK_METHOD(void, ExecutePendingCompositorNotifications, (), (override));
+
+ private:
+  static TimelineTriggerRangeList* CreateScrollTimelineRanges(
+      Document& document) {
+    TimelineTriggerOptions* options = TimelineTriggerOptions::Create();
+    options->setTimeline(
+        ScrollTimeline::Create(&document, document.ScrollingElementNoLayout(),
+                               ScrollTimeline::ScrollAxis::kBlock));
+    HeapVector<Member<TimelineTriggerOptions>> options_list;
+    options_list.push_back(options);
+    return TimelineTriggerRangeList::Create(document.GetExecutionContext(),
+                                            options_list, ASSERT_NO_EXCEPTION);
+  }
 };
 
 class DocumentAnimationsTest : public RenderingTest {
@@ -186,10 +205,10 @@ TEST_F(DocumentAnimationsTest,
   // triggers for triggers that have animations.
   Animation* animation = document->Timeline().Play(nullptr);
   auto add_trigger = [&]() {
-    auto* trigger = MakeGarbageCollected<MockTimelineTrigger>();
+    // Constructing a trigger adds it to the document's triggers.
+    auto* trigger = MakeGarbageCollected<MockTimelineTrigger>(*document);
     trigger->UpdateBehaviorMap(*animation, AnimationTrigger::Behavior::kPlay,
                                AnimationTrigger::Behavior::kPause);
-    document_animations.AddAnimationTrigger(*trigger);
     return trigger;
   };
   MockTimelineTrigger* trigger1 = add_trigger();
@@ -217,9 +236,8 @@ TEST_F(DocumentAnimationsTest,
        ExecutePendingCompositorTriggerNotificationsAllowsTriggerAddition) {
   DocumentAnimations& document_animations = document->GetDocumentAnimations();
   auto add_trigger = [&]() {
-    auto* trigger = MakeGarbageCollected<MockTimelineTrigger>();
-    document_animations.AddAnimationTrigger(*trigger);
-    return trigger;
+    // Constructing a trigger adds it to the document's triggers.
+    return MakeGarbageCollected<MockTimelineTrigger>(*document);
   };
   MockTimelineTrigger* trigger1 = add_trigger();
   MockTimelineTrigger* trigger2 = add_trigger();

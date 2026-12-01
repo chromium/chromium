@@ -97,6 +97,7 @@ class CORE_EXPORT TimelineTrigger : public AnimationTrigger {
   void Trace(Visitor* visitor) const override;
 
   void CreateCompositorTrigger() override;
+  bool CanUseCompositorTrigger() const override;
 
   // TODO(crbug.com/473568234): Support multiple timelines.
   std::optional<CcBoundaries> ComputeCcBoundaries(

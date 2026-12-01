@@ -82,6 +82,7 @@
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/geometry/dom_rect.h"
+#include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/paint/object_paint_properties.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
@@ -6602,6 +6603,58 @@ TEST_P(AnimationCompositorAnimationsTest,
   EXPECT_TRUE(CheckCanStartEffectOnCompositor(timing_, *target, transform_anim,
                                               *transform_model) &
               CompositorAnimations::kUnsupportedCSSProperty);
+}
+
+// Regression test for crbug.com/590007257: the compositor samples the live
+// scroll offset, so it must not drive a trigger while the trigger's timeline
+// source shows an autofill preview.
+TEST_F(CompositorAnimationTriggerTest, AutofillPreviewDetachesTrigger) {
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      @keyframes anim {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+      #textarea {
+        width: 100px;
+        height: 50px;
+        animation: anim 1s both;
+        timeline-trigger: --trigger scroll(self);
+        animation-trigger: --trigger play;
+      }
+    </style>
+    <textarea id='textarea'>one
+two
+three
+four
+five
+six
+seven
+eight</textarea>
+  )HTML");
+
+  Compositor().BeginFrame();
+
+  auto* textarea = To<HTMLTextAreaElement>(GetElement("textarea"));
+  ASSERT_NE(textarea->NamedTriggers(), nullptr);
+  ASSERT_FALSE(textarea->NamedTriggers()->empty());
+  auto* trigger = DynamicTo<TimelineTrigger>(
+      textarea->NamedTriggers()->begin()->value.Get());
+  ASSERT_NE(trigger, nullptr);
+  EXPECT_TRUE(trigger->Timeline()->IsActive());
+  EXPECT_NE(trigger->CompositorTrigger(), nullptr);
+
+  textarea->SetSuggestedValue("a\nmuch\nlonger\nsuggested\nvalue\ngoes\nhere");
+  Compositor().BeginFrame();
+  EXPECT_EQ(trigger->CompositorTrigger(), nullptr);
+
+  // Clearing the preview lets the compositor drive the trigger again.
+  textarea->SetSuggestedValue(String());
+  Compositor().BeginFrame();
+  EXPECT_NE(trigger->CompositorTrigger(), nullptr);
 }
 
 }  // namespace blink
