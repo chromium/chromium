@@ -2,12 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/location_bar/cookie_controls/cookie_controls_bubble_coordinator.h"
@@ -28,6 +30,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "ui/base/window_open_disposition.h"
 #include "ui/views/test/widget_test.h"
 
 class CookieControlsBubbleViewBrowserTest : public InProcessBrowserTest {
@@ -196,11 +199,121 @@ IN_PROC_BROWSER_TEST_F(CookieControlsBubbleViewBrowserTest, PageReload) {
   testing::NiceMock<content::MockWebContentsObserver> observer(
       active_web_contents());
 
-  EXPECT_CALL(observer, DidStartNavigation(testing::Truly(
-                            [&](content::NavigationHandle* navigation_handle) {
-                              return navigation_handle->GetURL() ==
-                                     third_party_cookie_page_url();
-                            })));
+  EXPECT_CALL(observer, DidStartNavigation(testing::_))
+      .Times(testing::AnyNumber());
+  EXPECT_CALL(
+      observer,
+      DidStartNavigation(
+          testing::Truly([&](content::NavigationHandle* navigation_handle) {
+            return navigation_handle->IsInPrimaryMainFrame() &&
+                   navigation_handle->GetURL() == third_party_cookie_page_url();
+          })));
+
+  SimulateTogglePress(true);
+
+  content::TestNavigationObserver navigation_observer(active_web_contents());
+  bubble_view()->GetWidget()->CloseWithReason(
+      views::Widget::ClosedReason::kLostFocus);
+  EXPECT_TRUE(bubble_view()->GetReloadingView()->GetVisible());
+
+  navigation_observer.Wait();
+  WaitForBubbleClose();
+}
+
+IN_PROC_BROWSER_TEST_F(CookieControlsBubbleViewBrowserTest,
+                       PageReloadDeferredOnFocusLoss) {
+  ShowBubble();
+  ASSERT_NE(bubble_view(), nullptr);
+
+  bool did_start_navigation = false;
+  testing::NiceMock<content::MockWebContentsObserver> observer(
+      active_web_contents());
+  ON_CALL(observer, DidStartNavigation(testing::_))
+      .WillByDefault([&](content::NavigationHandle* navigation_handle) {
+        if (navigation_handle->IsInPrimaryMainFrame() &&
+            navigation_handle->GetURL() == third_party_cookie_page_url()) {
+          did_start_navigation = true;
+        }
+      });
+  content::TestNavigationObserver reload_observer(active_web_contents());
+  views::test::WidgetDestroyedWaiter bubble_closed_waiter(
+      bubble_view()->GetWidget());
+
+  SimulateTogglePress(true);
+
+  bubble_view()->GetWidget()->CloseWithReason(
+      views::Widget::ClosedReason::kLostFocus);
+  // Reload must be deferred out of synchronous widget deactivation handling,
+  // while the reloading UI state becomes visible immediately.
+  EXPECT_FALSE(did_start_navigation);
+  EXPECT_TRUE(bubble_view()->GetReloadingView()->GetVisible());
+
+  reload_observer.Wait();
+  EXPECT_TRUE(did_start_navigation);
+  EXPECT_TRUE(reload_observer.last_navigation_succeeded());
+  EXPECT_EQ(active_web_contents()->GetLastCommittedURL(),
+            third_party_cookie_page_url());
+  CheckCookiesException(third_party_cookie_page_url(), /*should_exist=*/true);
+
+  bubble_closed_waiter.Wait();
+  EXPECT_EQ(coordinator()->GetBubble(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(CookieControlsBubbleViewBrowserTest,
+                       PageReloadPersistsWhenBubbleClosedBeforeReloadTask) {
+  ShowBubble();
+  ASSERT_NE(bubble_view(), nullptr);
+
+  bool did_start_navigation = false;
+  testing::NiceMock<content::MockWebContentsObserver> observer(
+      active_web_contents());
+  ON_CALL(observer, DidStartNavigation(testing::_))
+      .WillByDefault([&](content::NavigationHandle* navigation_handle) {
+        if (navigation_handle->IsInPrimaryMainFrame() &&
+            navigation_handle->GetURL() == third_party_cookie_page_url()) {
+          did_start_navigation = true;
+        }
+      });
+  content::TestNavigationObserver reload_observer(active_web_contents());
+  views::test::WidgetDestroyedWaiter bubble_closed_waiter(
+      bubble_view()->GetWidget());
+
+  SimulateTogglePress(true);
+
+  bubble_view()->GetWidget()->CloseWithReason(
+      views::Widget::ClosedReason::kLostFocus);
+  EXPECT_FALSE(did_start_navigation);
+  EXPECT_TRUE(bubble_view()->GetReloadingView()->GetVisible());
+
+  // Closing the bubble synchronously in the same turn (e.g. during tab
+  // deactivation) must not drop the pending reload for that WebContents.
+  ASSERT_NE(view_controller(), nullptr);
+  view_controller()->OnBubbleCloseTriggered();
+
+  reload_observer.Wait();
+  EXPECT_TRUE(did_start_navigation);
+  EXPECT_TRUE(reload_observer.last_navigation_succeeded());
+
+  bubble_closed_waiter.Wait();
+  EXPECT_EQ(coordinator()->GetBubble(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(CookieControlsBubbleViewBrowserTest,
+                       PageReloadSkippedWhenTabClosedBeforeReloadTask) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), third_party_cookie_page_url(),
+      WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  ASSERT_EQ(browser()->GetTabStripModel()->count(), 2);
+
+  ShowBubble();
+  ASSERT_NE(bubble_view(), nullptr);
+
+  testing::NiceMock<content::MockWebContentsObserver> observer(
+      active_web_contents());
+  EXPECT_CALL(observer, DidStartNavigation(testing::_)).Times(0);
+  views::test::WidgetDestroyedWaiter bubble_closed_waiter(
+      bubble_view()->GetWidget());
 
   SimulateTogglePress(true);
 
@@ -208,7 +321,13 @@ IN_PROC_BROWSER_TEST_F(CookieControlsBubbleViewBrowserTest, PageReload) {
       views::Widget::ClosedReason::kLostFocus);
   EXPECT_TRUE(bubble_view()->GetReloadingView()->GetVisible());
 
-  WaitForBubbleClose();
+  browser()->GetTabStripModel()->CloseWebContentsAt(1,
+                                                    TabCloseTypes::CLOSE_NONE);
+  ASSERT_EQ(browser()->GetTabStripModel()->count(), 1);
+
+  bubble_closed_waiter.Wait();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(coordinator()->GetBubble(), nullptr);
 }
 
 IN_PROC_BROWSER_TEST_F(CookieControlsBubbleViewBrowserTest,
@@ -242,6 +361,7 @@ IN_PROC_BROWSER_TEST_F(CookieControlsBubbleViewBrowserTest,
       views::Widget::ClosedReason::kLostFocus);
 
   WaitForBubbleClose();
+  base::RunLoop().RunUntilIdle();
 }
 
 IN_PROC_BROWSER_TEST_F(CookieControlsBubbleViewBrowserTest,
@@ -261,4 +381,5 @@ IN_PROC_BROWSER_TEST_F(CookieControlsBubbleViewBrowserTest,
       views::Widget::ClosedReason::kUnspecified);
 
   WaitForBubbleClose();
+  base::RunLoop().RunUntilIdle();
 }
