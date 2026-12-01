@@ -328,6 +328,9 @@ class WEB_ENGINE_EXPORT FrameImpl : public fuchsia::web::Frame,
   std::unique_ptr<content::AudioStreamBrokerFactory>
   CreateAudioStreamBrokerFactory(content::WebContents* web_contents) override;
   bool CanOverscrollContent() override;
+  content::PreloadingEligibility IsPrerender2Supported(
+      content::WebContents& web_contents,
+      content::PreloadingTriggerType trigger_type) override;
 
   // content::WebContentsObserver implementation.
   void ReadyToCommitNavigation(

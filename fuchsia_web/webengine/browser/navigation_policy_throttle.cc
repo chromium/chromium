@@ -4,6 +4,8 @@
 
 #include "fuchsia_web/webengine/browser/navigation_policy_throttle.h"
 
+#include "base/check_op.h"
+#include "content/public/browser/frame_type.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "fuchsia_web/webengine/browser/navigation_controller_impl.h"
@@ -13,11 +15,13 @@ namespace {
 
 fuchsia::web::RequestedNavigation ToRequestedNavigation(
     content::NavigationHandle* handle,
-    fuchsia::web::NavigationPhase phase) {
+    fuchsia::web::NavigationPhase phase,
+    bool is_main_frame) {
+  CHECK_EQ(is_main_frame, handle->IsInPrimaryMainFrame());
   fuchsia::web::RequestedNavigation event;
   event.set_id(static_cast<uint64_t>(handle->GetNavigationId()));
   event.set_phase(phase);
-  event.set_is_main_frame(handle->IsInMainFrame());
+  event.set_is_main_frame(is_main_frame);
   event.set_is_same_document(handle->IsSameDocument());
   event.set_is_http_post(handle->IsPost());
   event.set_url(handle->GetURL().spec());
@@ -118,13 +122,31 @@ NavigationPolicyThrottle::HandleNavigationPhase(
         content::NavigationThrottle::CANCEL);
   }
 
-  if (!policy_handler_->ShouldEvaluateNavigation(navigation_handle(), phase)) {
+  bool is_main_frame = false;
+  switch (navigation_handle()->GetNavigatingFrameType()) {
+    case content::FrameType::kPrimaryMainFrame:
+      is_main_frame = true;
+      break;
+    case content::FrameType::kSubframe:
+    case content::FrameType::kFencedFrameRoot:
+      is_main_frame = false;
+      break;
+    case content::FrameType::kPrerenderMainFrame:
+    case content::FrameType::kGuestMainFrame:
+      // Cancel navigations in non-primary outer frame trees rather than
+      // forwarding speculative or isolated navigations to the policy provider,
+      // or letting prerendered pages bypass policy on activation (when
+      // NavigationThrottles do not run).
+      return content::NavigationThrottle::CANCEL;
+  }
+
+  if (!policy_handler_->ShouldEvaluateNavigation(is_main_frame, phase)) {
     return content::NavigationThrottle::ThrottleCheckResult(
         content::NavigationThrottle::PROCEED);
   }
 
   policy_handler_->EvaluateRequestedNavigation(
-      ToRequestedNavigation(navigation_handle(), phase),
+      ToRequestedNavigation(navigation_handle(), phase, is_main_frame),
       [weak_this = weak_factory_.GetWeakPtr()](auto decision) {
         if (weak_this) {
           weak_this->OnRequestedNavigationEvaluated(std::move(decision));

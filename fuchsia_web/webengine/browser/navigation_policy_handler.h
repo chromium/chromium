@@ -12,10 +12,6 @@
 
 class NavigationPolicyThrottle;
 
-namespace content {
-class NavigationHandle;
-}  // namespace content
-
 class WEB_ENGINE_EXPORT NavigationPolicyHandler {
  public:
   NavigationPolicyHandler(
@@ -39,9 +35,11 @@ class WEB_ENGINE_EXPORT NavigationPolicyHandler {
       fuchsia::web::NavigationPolicyProvider::
           EvaluateRequestedNavigationCallback callback);
 
-  // Determines whether or not the client is interested in evaluating |handle|.
-  bool ShouldEvaluateNavigation(content::NavigationHandle* handle,
-                                fuchsia::web::NavigationPhase phase);
+  // Returns whether the client configured evaluation for a navigation in
+  // `phase` (`is_main_frame` distinguishes the primary main frame from
+  // subframes).
+  bool ShouldEvaluateNavigation(bool is_main_frame,
+                                fuchsia::web::NavigationPhase phase) const;
 
  private:
   void OnNavigationPolicyProviderDisconnected(zx_status_t status);

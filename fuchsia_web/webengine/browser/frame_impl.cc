@@ -49,6 +49,8 @@
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/permission_result.h"
+#include "content/public/browser/preloading.h"
+#include "content/public/browser/preloading_trigger_type.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host.h"
@@ -1588,6 +1590,16 @@ bool FrameImpl::CanOverscrollContent() {
   // swipe forward).
   // TODO(crbug.com/40748448): Add overscroll toggle to Frame API.
   return false;
+}
+
+content::PreloadingEligibility FrameImpl::IsPrerender2Supported(
+    content::WebContents& web_contents,
+    content::PreloadingTriggerType trigger_type) {
+  // Prerendering is not supported by WebEngine: speculative main-frame
+  // navigations cannot be represented in fuchsia.web.NavigationPolicyProvider,
+  // and prerender activations bypass NavigationThrottles. Stated explicitly
+  // rather than relying on the WebContentsDelegate base default.
+  return content::PreloadingEligibility::kPreloadingUnsupportedByWebContents;
 }
 
 void FrameImpl::ReadyToCommitNavigation(

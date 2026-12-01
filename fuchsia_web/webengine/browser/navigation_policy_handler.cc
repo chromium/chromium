@@ -7,7 +7,6 @@
 #include <lib/fidl/cpp/binding.h>
 
 #include "base/fuchsia/fuchsia_logging.h"
-#include "content/public/browser/navigation_handle.h"
 #include "fuchsia_web/webengine/browser/navigation_policy_throttle.h"
 
 NavigationPolicyHandler::NavigationPolicyHandler(
@@ -45,13 +44,11 @@ void NavigationPolicyHandler::EvaluateRequestedNavigation(
 }
 
 bool NavigationPolicyHandler::ShouldEvaluateNavigation(
-    content::NavigationHandle* handle,
-    fuchsia::web::NavigationPhase phase) {
-  if (handle->IsInMainFrame()) {
-    return (phase & params_.main_frame_phases()) == phase;
-  }
-
-  return (phase & params_.subframe_phases()) == phase;
+    bool is_main_frame,
+    fuchsia::web::NavigationPhase phase) const {
+  const fuchsia::web::NavigationPhase configured_phases =
+      is_main_frame ? params_.main_frame_phases() : params_.subframe_phases();
+  return (phase & configured_phases) == phase;
 }
 
 bool NavigationPolicyHandler::is_provider_connected() {

@@ -7,6 +7,10 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "content/public/browser/preloading.h"
+#include "content/public/browser/preloading_trigger_type.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/browser_test.h"
 #include "fuchsia_web/common/test/frame_for_test.h"
 #include "fuchsia_web/common/test/frame_test_util.h"
@@ -109,4 +113,14 @@ IN_PROC_BROWSER_TEST_F(NavigationPolicyTest, Deferred) {
   EXPECT_EQ(current_state->page_type(), fuchsia::web::PageType::NORMAL);
 
   EXPECT_EQ(page_url.spec(), policy_provider_.requested_navigation()->url());
+}
+
+IN_PROC_BROWSER_TEST_F(NavigationPolicyTest, Prerender2NotSupported) {
+  content::WebContents* web_contents = frame_impl_->web_contents_for_test();
+  ASSERT_TRUE(web_contents);
+  ASSERT_TRUE(web_contents->GetDelegate());
+  EXPECT_EQ(
+      web_contents->GetDelegate()->IsPrerender2Supported(
+          *web_contents, content::PreloadingTriggerType::kSpeculationRule),
+      content::PreloadingEligibility::kPreloadingUnsupportedByWebContents);
 }
