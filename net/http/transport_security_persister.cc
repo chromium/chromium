@@ -37,9 +37,9 @@ BASE_FEATURE(kTransportSecurityFileWriterSchedule,
 
 namespace {
 
-// From kDefaultCommitInterval in base/files/important_file_writer.cc.
 // kTransportSecurityFileWriterScheduleCommitInterval won't set the commit
-// interval to less than this, for performance.
+// interval to less than this, for performance. Matches the non-Android
+// kDefaultCommitInterval in base/files/important_file_writer.cc.
 constexpr base::TimeDelta kMinCommitInterval = base::Seconds(10);
 
 // Max safe commit interval for the ImportantFileWriter.

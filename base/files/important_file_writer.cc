@@ -46,7 +46,9 @@ namespace base {
 
 namespace {
 
-constexpr auto kDefaultCommitInterval = Seconds(10);
+// Android kills background processes without warning, so batch writes for less
+// time than on desktop. SharedPreferences.apply() does not batch at all.
+constexpr auto kDefaultCommitInterval = Seconds(BUILDFLAG(IS_ANDROID) ? 1 : 10);
 
 #if BUILDFLAG(IS_WIN)
 // This is how many times we will retry ReplaceFile on Windows.

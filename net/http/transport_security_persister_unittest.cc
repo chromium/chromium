@@ -293,9 +293,9 @@ INSTANTIATE_TEST_SUITE_P(
     All,
     TransportSecurityPersisterCommitTest,
     ::testing::Values(
-        // The ImportantFileWriter default.
+        // The minimum (kMinCommitInterval).
         "10s",
-        // Anything less should use the default.
+        // Anything less should use the minimum.
         "9s",
         "0",
         "-10s",
