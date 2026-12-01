@@ -40,6 +40,13 @@ constexpr char kOriginURL[] = "https://example.com";
 @property(nonatomic, readonly) std::u16string firstUsername;
 // Origin received in the most recent delegate call.
 @property(nonatomic, readonly) url::Origin receivedOrigin;
+// Number of times `didStartAutoSharingCredential:origin:` was called.
+@property(nonatomic, readonly) int autoShareCalledCount;
+// Username of the credential received in
+// `didStartAutoSharingCredential:origin:`.
+@property(nonatomic, readonly) std::u16string autoSharedUsername;
+// Origin received in `didStartAutoSharingCredential:origin:`.
+@property(nonatomic, readonly) url::Origin autoSharedOrigin;
 
 // Runs the stored credential selection callback with `form`.
 - (void)invokeCredentialCallbackWithForm:
@@ -74,6 +81,14 @@ constexpr char kOriginURL[] = "https://example.com";
   if (_credentialCallback) {
     std::move(_credentialCallback).Run(form);
   }
+}
+
+- (void)didStartAutoSharingCredential:
+            (const password_manager::PasswordForm&)credential
+                               origin:(const url::Origin&)origin {
+  ++_autoShareCalledCount;
+  _autoSharedUsername = credential.username_value;
+  _autoSharedOrigin = origin;
 }
 
 @end
@@ -136,4 +151,34 @@ TEST_F(RemoteActorCredentialSharingDelegateBridgeTest,
   ASSERT_FALSE(future.Get().has_value());
   EXPECT_EQ(password_manager::RemoteActorCredentialSharingResult::kOtherError,
             future.Get().error());
+}
+
+// Tests that `OnAutoSharingCredential` forwards the credential and origin to
+// the Objective-C delegate.
+TEST_F(RemoteActorCredentialSharingDelegateBridgeTest,
+       TestOnAutoSharingCredentialForwardsToDelegate) {
+  password_manager::PasswordForm form;
+  form.username_value = kUsername;
+  url::Origin origin = url::Origin::Create(GURL(kOriginURL));
+
+  bridge_->OnAutoSharingCredential(form, origin);
+
+  EXPECT_EQ(1, delegate_.autoShareCalledCount);
+  EXPECT_EQ(kUsername, delegate_.autoSharedUsername);
+  EXPECT_EQ(origin, delegate_.autoSharedOrigin);
+}
+
+// Tests that `OnAutoSharingCredential` is a safe no-op after the Objective-C
+// delegate is deallocated.
+TEST_F(RemoteActorCredentialSharingDelegateBridgeTest,
+       TestOnAutoSharingCredentialDeallocatedDelegateIsNoOp) {
+  __weak FakeRemoteActorCredentialSharingDelegate* weak_delegate = delegate_;
+  delegate_ = nil;
+  ASSERT_FALSE(weak_delegate);
+
+  password_manager::PasswordForm form;
+  form.username_value = kUsername;
+  url::Origin origin = url::Origin::Create(GURL(kOriginURL));
+
+  bridge_->OnAutoSharingCredential(form, origin);
 }

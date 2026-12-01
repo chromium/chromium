@@ -7,6 +7,7 @@
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/check_op.h"
+#import "base/not_fatal_until.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/autofill/ios/browser/form_suggestion.h"
@@ -166,6 +167,9 @@ std::u16string GetActorName() {
   // Whether the sheet shows that there are no saved passwords for `_domain`.
   BOOL _noPasswordsFound;
 
+  // Whether the sheet is auto-sharing a single already-consented credential.
+  BOOL _autoSharing;
+
   // Subtitle text view, kept to update the subtitle after the view has loaded.
   __weak UITextView* _subtitleTextView;
 }
@@ -217,6 +221,9 @@ std::u16string GetActorName() {
     // Set the subtitle string if the empty state was triggered before load.
     self.subtitleString = l10n_util::GetNSStringF(
         IDS_IOS_REMOTE_ACTOR_NO_PASSWORD_DIALOG_SUBTITLE, GetActorName());
+  } else if (_autoSharing) {
+    // Hide the consent subtitle and link when auto-sharing.
+    self.subtitleString = nil;
   } else {
     StringWithTags subtitle = ParseStringWithLinks(
         l10n_util::GetNSStringF(IDS_REMOTE_ACTOR_SHARING_DIALOG_SUBTITLE,
@@ -226,6 +233,11 @@ std::u16string GetActorName() {
   }
 
   [super viewDidLoad];
+
+  // Keep the cancel button enabled if loading began before the view loaded,
+  // and sync the primary button accessibility label with the current state.
+  self.secondaryActionButton.enabled = !self.configuration.confirmed;
+  [self updatePrimaryActionAccessibilityLabel];
 
   // Styles the no saved passwords subtitle the same way as when the empty
   // state is shown after the view loaded.
@@ -275,11 +287,11 @@ std::u16string GetActorName() {
   self.configuration.primaryButtonStyle = ChromeButtonStylePrimary;
   [self setConfirmed:YES];
   [self reloadConfiguration];
+  [self updatePrimaryActionAccessibilityLabel];
 
-  // The checkmark replaces the button title, so VoiceOver needs a label.
+  // Announce the confirmation to VoiceOver.
   NSString* sharedLabel =
       l10n_util::GetNSString(IDS_IOS_PASSWORD_SHARING_SUCCESS_TITLE);
-  self.primaryActionButton.accessibilityLabel = sharedLabel;
   UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification,
                                   sharedLabel);
 }
@@ -307,6 +319,27 @@ std::u16string GetActorName() {
   }
 }
 
+- (void)showAutoSharingState {
+  CHECK(!_noPasswordsFound, base::NotFatalUntil::M163);
+  if (_noPasswordsFound) {
+    return;
+  }
+  _autoSharing = YES;
+  [self updateTitle];
+  self.subtitleString = nil;
+  _subtitleLinkRange = NSMakeRange(NSNotFound, 0);
+  _subtitleTextView.attributedText = nil;
+  _subtitleTextView.text = nil;
+  _subtitleTextView.hidden = YES;
+  _subtitleTextView.selectable = NO;
+  _subtitleTextView.delegate = nil;
+  // VoiceOver would otherwise keep reading the previous content.
+  if (self.viewLoaded) {
+    UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification,
+                                    self.titleLabel);
+  }
+}
+
 #pragma mark - ButtonStackConsumer
 
 - (void)setLoading:(BOOL)loading {
@@ -317,12 +350,7 @@ std::u16string GetActorName() {
       loading ? ChromeButtonStylePrimary : ChromeButtonStyleTertiary;
   [super setLoading:loading];
   [self reloadConfiguration];
-
-  // The spinner replaces the button title, so VoiceOver needs a label.
-  self.primaryActionButton.accessibilityLabel =
-      loading ? l10n_util::GetNSString(
-                    IDS_IOS_PASSWORD_SHARING_STATUS_PROGRESS_TITLE)
-              : nil;
+  [self updatePrimaryActionAccessibilityLabel];
 }
 
 - (void)reloadConfiguration {
@@ -423,13 +451,18 @@ std::u16string GetActorName() {
 // Sets the title for `_domain` matching the current state, updating the title
 // label if the view has already loaded.
 - (void)updateTitle {
-  std::u16string domain = base::SysNSStringToUTF16(_domain);
-  self.titleString =
-      _noPasswordsFound
-          ? l10n_util::GetNSStringF(
-                IDS_IOS_REMOTE_ACTOR_NO_PASSWORD_DIALOG_TITLE, domain)
-          : l10n_util::GetNSStringF(IDS_REMOTE_ACTOR_SHARING_DIALOG_TITLE,
-                                    GetActorName(), domain);
+  if (_autoSharing) {
+    self.titleString =
+        l10n_util::GetNSString(IDS_IOS_PASSWORD_SHARING_STATUS_PROGRESS_TITLE);
+  } else {
+    std::u16string domain = base::SysNSStringToUTF16(_domain);
+    self.titleString =
+        _noPasswordsFound
+            ? l10n_util::GetNSStringF(
+                  IDS_IOS_REMOTE_ACTOR_NO_PASSWORD_DIALOG_TITLE, domain)
+            : l10n_util::GetNSStringF(IDS_REMOTE_ACTOR_SHARING_DIALOG_TITLE,
+                                      GetActorName(), domain);
+  }
   self.titleLabel.text = self.titleString;
 }
 
@@ -510,6 +543,20 @@ std::u16string GetActorName() {
   cell.backgroundColor = [UIColor colorNamed:kSecondaryBackgroundColor];
 
   return cell;
+}
+
+// Updates the primary button's accessibility label when a spinner or checkmark
+// replaces its title.
+- (void)updatePrimaryActionAccessibilityLabel {
+  if (self.configuration.confirmed) {
+    self.primaryActionButton.accessibilityLabel =
+        l10n_util::GetNSString(IDS_IOS_PASSWORD_SHARING_SUCCESS_TITLE);
+  } else if (self.configuration.loading) {
+    self.primaryActionButton.accessibilityLabel =
+        l10n_util::GetNSString(IDS_IOS_PASSWORD_SHARING_STATUS_PROGRESS_TITLE);
+  } else {
+    self.primaryActionButton.accessibilityLabel = nil;
+  }
 }
 
 @end

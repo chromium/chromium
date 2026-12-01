@@ -527,3 +527,108 @@ TEST_F(RemoteActorCredentialBottomSheetViewControllerTest,
   OCMExpect([mutator_ didCancel]);
   [view_controller_.actionHandler confirmationAlertPrimaryAction];
 }
+// Tests that entering the loading state before `viewDidLoad` preserves the
+// primary button accessibility label and keeps the cancel button enabled.
+TEST_F(RemoteActorCredentialBottomSheetViewControllerTest,
+       TestLoadingBeforeViewLoadedPreservesAccessibilityLabelAndCancelEnabled) {
+  [view_controller_ setDomain:base::SysUTF16ToNSString(kTestDomain)];
+  [view_controller_ setSuggestions:@[ PasswordSuggestion(@"user") ]];
+  [view_controller_ setLoading:YES];
+
+  [view_controller_ loadViewIfNeeded];
+
+  ChromeButton* primary_button = chrome_test_util::FindViewById<ChromeButton>(
+      view_controller_.view, kButtonStackPrimaryActionAccessibilityIdentifier);
+  ChromeButton* secondary_button = chrome_test_util::FindViewById<ChromeButton>(
+      view_controller_.view,
+      kButtonStackSecondaryActionAccessibilityIdentifier);
+  ASSERT_TRUE(primary_button);
+  ASSERT_TRUE(secondary_button);
+  EXPECT_FALSE(primary_button.enabled);
+  EXPECT_TRUE(secondary_button.enabled);
+  EXPECT_EQ(ChromeButtonStylePrimary, primary_button.style);
+  EXPECT_EQ(PrimaryButtonImageSpinner, primary_button.primaryButtonImage);
+  EXPECT_NSEQ(
+      l10n_util::GetNSString(IDS_IOS_PASSWORD_SHARING_STATUS_PROGRESS_TITLE),
+      primary_button.accessibilityLabel);
+}
+
+// Tests that entering the confirmation state before `viewDidLoad` sets the
+// primary button accessibility label and disables the cancel button.
+TEST_F(
+    RemoteActorCredentialBottomSheetViewControllerTest,
+    TestShowConfirmationStateBeforeViewLoadedSetsAccessibilityLabelAndDisablesCancel) {
+  [view_controller_ setDomain:base::SysUTF16ToNSString(kTestDomain)];
+  [view_controller_ setSuggestions:@[ PasswordSuggestion(@"user") ]];
+  [view_controller_ showConfirmationState];
+
+  [view_controller_ loadViewIfNeeded];
+
+  ChromeButton* primary_button = chrome_test_util::FindViewById<ChromeButton>(
+      view_controller_.view, kButtonStackPrimaryActionAccessibilityIdentifier);
+  ChromeButton* secondary_button = chrome_test_util::FindViewById<ChromeButton>(
+      view_controller_.view,
+      kButtonStackSecondaryActionAccessibilityIdentifier);
+  ASSERT_TRUE(primary_button);
+  ASSERT_TRUE(secondary_button);
+  EXPECT_FALSE(primary_button.enabled);
+  EXPECT_FALSE(secondary_button.enabled);
+  EXPECT_EQ(ChromeButtonStylePrimary, primary_button.style);
+  EXPECT_EQ(PrimaryButtonImageCheckmark, primary_button.primaryButtonImage);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_PASSWORD_SHARING_SUCCESS_TITLE),
+              primary_button.accessibilityLabel);
+}
+
+// Tests that enabling auto-sharing before loading the view displays the
+// progress title and omits the subtitle even if the domain arrives afterward.
+TEST_F(RemoteActorCredentialBottomSheetViewControllerTest,
+       TestShowAutoSharingStateBeforeLoadUpdatesTitleAndHidesSubtitle) {
+  [view_controller_ showAutoSharingState];
+  [view_controller_ setDomain:@"example.com"];
+  [view_controller_
+      setSuggestions:@[ PasswordSuggestion(@"saved_user@example.com") ]];
+  [view_controller_ loadViewIfNeeded];
+
+  EXPECT_NSEQ(
+      view_controller_.titleLabel.text,
+      l10n_util::GetNSString(IDS_IOS_PASSWORD_SHARING_STATUS_PROGRESS_TITLE));
+  EXPECT_FALSE(view_controller_.subtitleString);
+  EXPECT_FALSE(SubtitleTextView(view_controller_.view));
+}
+
+// Tests that enabling auto-sharing after loading the view replaces the consent
+// title with the progress title and hides the subtitle.
+TEST_F(RemoteActorCredentialBottomSheetViewControllerTest,
+       TestShowAutoSharingStateAfterLoadUpdatesTitleAndHidesSubtitle) {
+  LoadViewWithSuggestions(@[ PasswordSuggestion(@"saved_user@example.com") ]);
+  UITextView* subtitle_view = SubtitleTextView(view_controller_.view);
+  ASSERT_TRUE(subtitle_view);
+  EXPECT_FALSE(subtitle_view.hidden);
+
+  [view_controller_ showAutoSharingState];
+  [view_controller_ setLoading:YES];
+
+  EXPECT_NSEQ(
+      view_controller_.titleLabel.text,
+      l10n_util::GetNSString(IDS_IOS_PASSWORD_SHARING_STATUS_PROGRESS_TITLE));
+  EXPECT_FALSE(view_controller_.subtitleString);
+  EXPECT_TRUE(subtitle_view.hidden);
+  EXPECT_FALSE(subtitle_view.selectable);
+  EXPECT_EQ(subtitle_view.delegate, nil);
+}
+
+// Tests that entering loading state manually without auto-sharing keeps the
+// consent title and visible subtitle.
+TEST_F(RemoteActorCredentialBottomSheetViewControllerTest,
+       TestManualLoadingKeepsConsentTitleAndSubtitle) {
+  LoadViewWithSuggestions(@[ PasswordSuggestion(@"saved_user@example.com") ]);
+  UITextView* subtitle_view = SubtitleTextView(view_controller_.view);
+  ASSERT_TRUE(subtitle_view);
+
+  [view_controller_ setLoading:YES];
+
+  EXPECT_NSEQ(view_controller_.titleLabel.text, ExpectedTitle(kTestDomain));
+  EXPECT_NSEQ(view_controller_.subtitleString, ExpectedSubtitle());
+  EXPECT_FALSE(subtitle_view.hidden);
+  EXPECT_TRUE(subtitle_view.selectable);
+}

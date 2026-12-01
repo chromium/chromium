@@ -33,3 +33,9 @@ void RemoteActorCredentialSharingDelegateBridge::ShowCredentialSelection(
                                              origin:origin
                                            callback:std::move(callback)];
 }
+
+void RemoteActorCredentialSharingDelegateBridge::OnAutoSharingCredential(
+    const password_manager::PasswordForm& credential,
+    const url::Origin& origin) {
+  [delegate_ didStartAutoSharingCredential:credential origin:origin];
+}
