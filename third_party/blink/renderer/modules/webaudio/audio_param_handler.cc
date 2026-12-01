@@ -149,6 +149,12 @@ float LinearRampAtTime(double t,
                        double time1,
                        float value2,
                        double time2) {
+  if (t >= time2) {
+    return value2;
+  }
+  if (t <= time1) {
+    return value1;
+  }
   return value1 + (value2 - value1) * (t - time1) / (time2 - time1);
 }
 
@@ -162,10 +168,14 @@ float ExponentialRampAtTime(double t,
   DCHECK(!std::isnan(value1) && std::isfinite(value1));
   DCHECK(!std::isnan(value2) && std::isfinite(value2));
 
-  return (value1 == 0.0f || std::signbit(value1) != std::signbit(value2))
-             ? value1
-             : value1 *
-                   fdlibm::pow(value2 / value1, (t - time1) / (time2 - time1));
+  if (t >= time2) {
+    return value2;
+  }
+  if (t <= time1 || value1 == 0.0f || value2 == 0.0f ||
+      std::signbit(value1) != std::signbit(value2)) {
+    return value1;
+  }
+  return value1 * fdlibm::pow(value2 / value1, (t - time1) / (time2 - time1));
 }
 
 // Compute the value of a set curve event at time t with the given event
@@ -1147,9 +1157,9 @@ void AudioParamHandler::CancelAndHoldAtTime(double cancel_time,
     return;
   }
 
-  cancel_time = ClampedToCurrentTime(cancel_time);
-
   base::AutoLock locker(events_lock_);
+
+  cancel_time = ClampedToCurrentTime(cancel_time);
 
   wtf_size_t i;
   // Find the first event at or just past `cancel_time`.
@@ -1185,19 +1195,37 @@ void AudioParamHandler::CancelAndHoldAtTime(double cancel_time,
 
   switch (event_type) {
     case ParamEvent::Type::kLinearRampToValue:
-    case ParamEvent::Type::kExponentialRampToValue: {
-      // For these events we need to remember the parameters of the event
-      // for a CancelValues event so that we can properly cancel the event
-      // and hold the value.
-      std::unique_ptr<ParamEvent> saved_event = ParamEvent::CreateGeneralEvent(
-          event_type, cancelled_event->Value(), cancelled_event->Time(),
-          cancelled_event->InitialValue(), cancelled_event->CallTime(),
-          cancelled_event->TimeConstant(), cancelled_event->Duration(),
-          cancelled_event->Curve(), cancelled_event->CurvePointsPerSecond(),
-          cancelled_event->CurveEndValue(), nullptr);
+    case ParamEvent::Type::kExponentialRampToValue:
+    case ParamEvent::Type::kCancelValues: {
+      ParamEvent* source_event = (event_type == ParamEvent::Type::kCancelValues)
+                                     ? cancelled_event->SavedEvent()
+                                     : cancelled_event;
+      if (source_event) {
+        // For these events we need to remember the parameters of the event
+        // for a CancelValues event so that we can properly cancel the event
+        // and hold the value. If cancelling a kCancelValues event whose
+        // cancelled value has already been resolved by the audio thread,
+        // preserve that resolved (value, time) endpoint rather than the
+        // original ramp target so subsequent events or clamping cannot re-aim
+        // or extrapolate past the earlier cancellation point.
+        const bool has_resolved_cancel =
+            event_type == ParamEvent::Type::kCancelValues &&
+            cancelled_event->HasDefaultCancelledValue();
+        const float saved_value = has_resolved_cancel ? cancelled_event->Value()
+                                                      : source_event->Value();
+        const double saved_time = has_resolved_cancel ? cancelled_event->Time()
+                                                      : source_event->Time();
+        std::unique_ptr<ParamEvent> saved_event =
+            ParamEvent::CreateGeneralEvent(
+                source_event->GetType(), saved_value, saved_time,
+                source_event->InitialValue(), source_event->CallTime(),
+                source_event->TimeConstant(), source_event->Duration(),
+                source_event->Curve(), source_event->CurvePointsPerSecond(),
+                source_event->CurveEndValue(), nullptr);
 
-      new_event = ParamEvent::CreateCancelValuesEvent(cancel_time,
-                                                      std::move(saved_event));
+        new_event = ParamEvent::CreateCancelValuesEvent(cancel_time,
+                                                        std::move(saved_event));
+      }
     } break;
     case ParamEvent::Type::kSetTarget: {
       if (cancelled_event->Time() < cancel_time) {
@@ -1247,8 +1275,7 @@ void AudioParamHandler::CancelAndHoldAtTime(double cancel_time,
     } break;
     case ParamEvent::Type::kSetValue:
     case ParamEvent::Type::kSetValueCurveEnd:
-    case ParamEvent::Type::kCancelValues:
-      // Nothing needs to be done for a SetValue or CancelValues event.
+      // Nothing needs to be done for a SetValue or SetValueCurveEnd event.
       break;
     case ParamEvent::Type::kLastType:
       NOTREACHED();
@@ -1770,8 +1797,10 @@ AudioParamHandler::HandleCancelValues(const ParamEvent* current_event,
         } else {
           // If the next event would have been a LinearRamp or
           // ExponentialRamp, we need to compute a new end value for
-          // the event so that the curve works continues as if it were
-          // not cancelled.
+          // the event so that the curve continues as if it were
+          // not cancelled. If `next_event` was clamped past
+          // `saved_event->Time()`, LinearRampAtTime()/ExponentialRampAtTime()
+          // clamp to `saved_event->Value()` rather than extrapolating.
           switch (saved_event->GetType()) {
             case ParamEvent::Type::kLinearRampToValue:
               value2 =

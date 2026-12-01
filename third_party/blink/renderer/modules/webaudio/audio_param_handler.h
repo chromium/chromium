@@ -352,6 +352,11 @@ class MODULES_EXPORT AudioParamHandler final
                            SetTargetFollowedByRampAfterEventAtSameTime);
   FRIEND_TEST_ALL_PREFIXES(AudioParamHandlerTest,
                            SetTargetFollowedByRampAtSameTime);
+  FRIEND_TEST_ALL_PREFIXES(AudioParamHandlerTest,
+                           CancelAndHoldAfterRenderPreservesResolvedEndpoint);
+  FRIEND_TEST_ALL_PREFIXES(
+      AudioParamHandlerTest,
+      CancelAndHoldRealtimeRaceDoesNotExtrapolatePastAppliedCancel);
 
   AudioParamHandler(BaseAudioContext& context,
                     AudioParamType param_type,
