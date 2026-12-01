@@ -15,14 +15,6 @@ namespace media_capture_devices_dispatcher_android {
 // state.
 void NotifyStopped(content::WebContents* web_contents);
 
-// Blocks or unblocks media capture requests on `web_contents` (e.g. while its
-// host activity is finishing).
-void SetMediaCaptureBlocked(content::WebContents* web_contents, bool blocked);
-
-// Returns true if media capture is blocked on `web_contents` (e.g. while its
-// host activity is finishing).
-bool IsMediaCaptureBlocked(content::WebContents* web_contents);
-
 }  // namespace media_capture_devices_dispatcher_android
 
 #endif  // CHROME_BROWSER_ANDROID_MEDIA_MEDIA_CAPTURE_DEVICES_DISPATCHER_ANDROID_H_
