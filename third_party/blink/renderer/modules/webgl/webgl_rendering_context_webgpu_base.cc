@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
+#include "third_party/blink/renderer/core/typed_arrays/dom_typed_array.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_active_info.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_buffer.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_context_attribute_helpers.h"
@@ -362,6 +363,18 @@ std::string_view GetErrorString(GLenum error) {
     default:
       return "UNKNOWN";
   }
+}
+
+template <typename ArrayType, typename T, size_t N>
+ScriptValue ToUniformScriptValue(ScriptState* script_state,
+                                 const std::array<T, N>& values,
+                                 GLsizei length) {
+  if (length == 1) {
+    return WebGLAny(script_state, values[0]);
+  }
+  return WebGLAny(
+      script_state,
+      ArrayType::Create(base::span(values).first(static_cast<size_t>(length))));
 }
 
 // A partial implementation of GLES2Interface with only the calls used by WebGL
@@ -2018,11 +2031,164 @@ ScriptValue WebGLRenderingContextWebGPUBase::getTexParameter(
 }
 
 ScriptValue WebGLRenderingContextWebGPUBase::getUniform(
-    ScriptState*,
-    WebGLProgram*,
-    const WebGLUniformLocation*) {
-  NOTIMPLEMENTED();
-  return {};
+    ScriptState* script_state,
+    WebGLProgram* program,
+    const WebGLUniformLocation* uniform_location) {
+  if (IsLost()) {
+    return ScriptValue::CreateNull(script_state->GetIsolate());
+  }
+  if (!ValidateProgramOrShader("getUniform", program)) {
+    return ScriptValue::CreateNull(script_state->GetIsolate());
+  }
+  // Program() is null if the program was relinked since the location was
+  // queried.
+  if (uniform_location->Program() != program) {
+    InsertGLError(GL_INVALID_OPERATION, "getUniform",
+                  "location is not from the given program");
+    return ScriptValue::CreateNull(script_state->GetIsolate());
+  }
+  const GLuint program_id = program->Object();
+  const GLint location = uniform_location->Location();
+
+  // GLES has no query for the type of the uniform at a location, so scan the
+  // active uniforms to find the one owning this location.
+  // TODO(crbug.com/413078308): Add an ANGLE extension (e.g. in WebGL
+  // compatibility mode) to query the uniform type for a program/location
+  // directly instead of scanning active uniforms.
+  GLint max_name_length = 0;
+  GLint active_uniforms = 0;
+  RETURN_IF_GL_ERROR(
+      GLFN(driver_, glGetProgramiv)(program_id, GL_ACTIVE_UNIFORM_MAX_LENGTH,
+                                    &max_name_length),
+      ScriptValue::CreateNull(script_state->GetIsolate()));
+  GLFN(driver_, glGetProgramiv)(program_id, GL_ACTIVE_UNIFORMS,
+                                &active_uniforms);
+  std::optional<GLenum> uniform_type;
+  Vector<char> name_buffer(base::checked_cast<wtf_size_t>(max_name_length));
+  for (GLint i = 0; i < active_uniforms && !uniform_type; ++i) {
+    GLsizei name_length = 0;
+    GLint size = 0;
+    GLenum type = 0;
+    GLFN(driver_, glGetActiveUniform)(program_id, i, max_name_length,
+                                      &name_length, &size, &type,
+                                      name_buffer.data());
+    String name =
+        String::FromUtf8(base::as_byte_span(name_buffer)
+                             .first(static_cast<size_t>(name_length)));
+    // Arrays are reported as "name[0]". Check every element.
+    if (size > 1 && name.ends_with("[0]")) {
+      name = name.substr(0, name.length() - 3);
+    }
+    for (GLint index = 0; index < size; ++index) {
+      String element_name =
+          (size > 1) ? StrCat({name, "[", String::Number(index), "]"}) : name;
+      if (GLFN(driver_, glGetUniformLocation)(
+              program_id, element_name.Utf8().c_str()) == location) {
+        uniform_type = type;
+        break;
+      }
+    }
+  }
+  if (!uniform_type) {
+    InsertGLError(GL_INVALID_VALUE, "getUniform", "invalid location");
+    return ScriptValue::CreateNull(script_state->GetIsolate());
+  }
+
+  auto get_float = [&](GLsizei length) {
+    std::array<GLfloat, 16> values = {};
+    DCHECK_LE(static_cast<size_t>(length), values.size());
+    RETURN_IF_GL_ERROR(
+        GLFN(driver_, glGetUniformfvRobustANGLE)(
+            program_id, location, static_cast<GLsizei>(sizeof(values)), nullptr,
+            values.data()),
+        ScriptValue::CreateNull(script_state->GetIsolate()));
+    return ToUniformScriptValue<DOMFloat32Array>(script_state, values, length);
+  };
+  auto get_int = [&](GLsizei length) {
+    std::array<GLint, 4> values = {};
+    DCHECK_LE(static_cast<size_t>(length), values.size());
+    RETURN_IF_GL_ERROR(
+        GLFN(driver_, glGetUniformivRobustANGLE)(
+            program_id, location, static_cast<GLsizei>(sizeof(values)), nullptr,
+            values.data()),
+        ScriptValue::CreateNull(script_state->GetIsolate()));
+    return ToUniformScriptValue<DOMInt32Array>(script_state, values, length);
+  };
+  auto get_uint = [&](GLsizei length) {
+    std::array<GLuint, 4> values = {};
+    DCHECK_LE(static_cast<size_t>(length), values.size());
+    RETURN_IF_GL_ERROR(
+        GLFN(driver_, glGetUniformuivRobustANGLE)(
+            program_id, location, static_cast<GLsizei>(sizeof(values)), nullptr,
+            values.data()),
+        ScriptValue::CreateNull(script_state->GetIsolate()));
+    return ToUniformScriptValue<DOMUint32Array>(script_state, values, length);
+  };
+  auto get_bool = [&](GLsizei length) {
+    std::array<GLint, 4> values = {};
+    DCHECK_LE(static_cast<size_t>(length), values.size());
+    RETURN_IF_GL_ERROR(
+        GLFN(driver_, glGetUniformivRobustANGLE)(
+            program_id, location, static_cast<GLsizei>(sizeof(values)), nullptr,
+            values.data()),
+        ScriptValue::CreateNull(script_state->GetIsolate()));
+    if (length == 1) {
+      return WebGLAny(script_state, static_cast<bool>(values[0]));
+    }
+    std::array<bool, 4> bool_values = {};
+    for (size_t i = 0; i < static_cast<size_t>(length); ++i) {
+      bool_values[i] = values[i] != 0;
+    }
+    return WebGLAny(
+        script_state,
+        base::span<const bool>(bool_values).first(static_cast<size_t>(length)));
+  };
+
+  // clang-format off
+  switch (*uniform_type) {
+    case GL_FLOAT:                          return get_float(1);
+    case GL_FLOAT_VEC2:                     return get_float(2);
+    case GL_FLOAT_VEC3:                     return get_float(3);
+    case GL_FLOAT_VEC4:                     return get_float(4);
+    case GL_FLOAT_MAT2:                     return get_float(4);
+    case GL_FLOAT_MAT2x3:                   return get_float(6);
+    case GL_FLOAT_MAT3x2:                   return get_float(6);
+    case GL_FLOAT_MAT2x4:                   return get_float(8);
+    case GL_FLOAT_MAT4x2:                   return get_float(8);
+    case GL_FLOAT_MAT3:                     return get_float(9);
+    case GL_FLOAT_MAT3x4:                   return get_float(12);
+    case GL_FLOAT_MAT4x3:                   return get_float(12);
+    case GL_FLOAT_MAT4:                     return get_float(16);
+    case GL_INT:                            return get_int(1);
+    case GL_INT_VEC2:                       return get_int(2);
+    case GL_INT_VEC3:                       return get_int(3);
+    case GL_INT_VEC4:                       return get_int(4);
+    case GL_UNSIGNED_INT:                   return get_uint(1);
+    case GL_UNSIGNED_INT_VEC2:              return get_uint(2);
+    case GL_UNSIGNED_INT_VEC3:              return get_uint(3);
+    case GL_UNSIGNED_INT_VEC4:              return get_uint(4);
+    case GL_BOOL:                           return get_bool(1);
+    case GL_BOOL_VEC2:                      return get_bool(2);
+    case GL_BOOL_VEC3:                      return get_bool(3);
+    case GL_BOOL_VEC4:                      return get_bool(4);
+    case GL_SAMPLER_2D:                     return get_int(1);
+    case GL_SAMPLER_CUBE:                   return get_int(1);
+    case GL_SAMPLER_3D:                     return get_int(1);
+    case GL_SAMPLER_2D_ARRAY:               return get_int(1);
+    case GL_SAMPLER_2D_SHADOW:              return get_int(1);
+    case GL_SAMPLER_CUBE_SHADOW:            return get_int(1);
+    case GL_SAMPLER_2D_ARRAY_SHADOW:        return get_int(1);
+    case GL_INT_SAMPLER_2D:                 return get_int(1);
+    case GL_INT_SAMPLER_CUBE:               return get_int(1);
+    case GL_INT_SAMPLER_3D:                 return get_int(1);
+    case GL_INT_SAMPLER_2D_ARRAY:           return get_int(1);
+    case GL_UNSIGNED_INT_SAMPLER_2D:        return get_int(1);
+    case GL_UNSIGNED_INT_SAMPLER_CUBE:      return get_int(1);
+    case GL_UNSIGNED_INT_SAMPLER_3D:        return get_int(1);
+    case GL_UNSIGNED_INT_SAMPLER_2D_ARRAY:  return get_int(1);
+    default:                                NOTREACHED();
+  }
+  // clang-format on
 }
 
 WebGLUniformLocation* WebGLRenderingContextWebGPUBase::getUniformLocation(
