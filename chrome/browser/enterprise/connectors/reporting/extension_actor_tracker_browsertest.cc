@@ -10,6 +10,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/enterprise/connectors/reporting/download_extension_actor_data.h"
 #include "chrome/browser/extensions/api/tabs/tabs_api.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
@@ -187,8 +188,17 @@ IN_PROC_BROWSER_TEST_F(ExtensionActorTrackerBrowserTest,
 // The injected script can also click a link that has the `download` attribute.
 // The renderer then requests the download itself instead of navigating to the
 // file, and the extension is saved on that download too.
+// TODO(crbug.com/592003446): Failing on M160 ChromeOS (fixed on main by
+// crrev.com/c/8890185 after branch point).
+#if BUILDFLAG(IS_CHROMEOS)
+#define MAYBE_ExecuteScriptAnchorDownloadIsTagged \
+  DISABLED_ExecuteScriptAnchorDownloadIsTagged
+#else
+#define MAYBE_ExecuteScriptAnchorDownloadIsTagged \
+  ExecuteScriptAnchorDownloadIsTagged
+#endif
 IN_PROC_BROWSER_TEST_F(ExtensionActorTrackerBrowserTest,
-                       ExecuteScriptAnchorDownloadIsTagged) {
+                       MAYBE_ExecuteScriptAnchorDownloadIsTagged) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/title1.html")));
 
