@@ -713,6 +713,14 @@ suite('ExtensionItemTest', function() {
         renderViewId: 0,
         incognito: false,
         isIframe: false,
+        type: chrome.developerPrivate.ViewType.OFFSCREEN_DOCUMENT,
+        url: getUrl('offscreen.html'),
+      },
+      {
+        renderProcessId: 0,
+        renderViewId: 0,
+        incognito: false,
+        isIframe: false,
         type: chrome.developerPrivate.ViewType.EXTENSION_POPUP,
         url: getUrl('popup.html'),
       },
@@ -739,12 +747,18 @@ suite('ExtensionItemTest', function() {
     await microtasksFinished();
 
     // Check that when multiple views are available, the service worker is
-    // sorted first.
+    // sorted first and the remaining views are counted.
     assertEquals(
         'service worker,',
         item.shadowRoot
             .querySelector<HTMLElement>(
                 '#inspect-views a:first-of-type')!.textContent.trim());
+    assertEquals(
+        '3 more…',
+        item.shadowRoot
+            .querySelector<HTMLElement>(
+                '#inspect-views a[is="action-link"]:nth-of-type(2)')!
+            .textContent.trim());
   });
 
   test('CanUploadAsAccountExtension', async () => {

@@ -726,6 +726,14 @@ suite('ExtensionDetailViewTest', function() {
           incognito: false,
           isIframe: false,
         },
+        {
+          type: chrome.developerPrivate.ViewType.OFFSCREEN_DOCUMENT,
+          url: getUrl('offscreen.html'),
+          renderProcessId: 0,
+          renderViewId: 0,
+          incognito: false,
+          isIframe: false,
+        },
       ],
     });
     item.inDevMode = true;
@@ -738,7 +746,8 @@ suite('ExtensionDetailViewTest', function() {
             .map(e => e.textContent.trim());
 
     assertDeepEquals(
-        ['service worker', 'background page', 'popup.html'], orderedListItems);
+        ['service worker', 'background page', 'popup.html', 'offscreen.html'],
+        orderedListItems);
   });
 
   test('ShowAccessRequestsInToolbar', async function() {
