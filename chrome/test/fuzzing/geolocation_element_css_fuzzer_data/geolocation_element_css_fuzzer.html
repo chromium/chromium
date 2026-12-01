@@ -50,7 +50,12 @@
               style: {
                 color: styles.color,
                 backgroundColor: styles.backgroundColor
-              }
+              },
+              // Whether the icon is in the element's user-agent shadow root.
+              // `internals` is injected by the in-process fuzzer.
+              iconInDom: typeof internals === 'undefined' ||
+                  !!internals.shadowRoot(element).querySelector(
+                      '#permission-icon svg')
             });
           } else if (Date.now() - startTime > timeout) {
             console.error('Element did not become valid within 2 seconds');

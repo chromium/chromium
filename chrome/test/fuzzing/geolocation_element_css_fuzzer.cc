@@ -245,6 +245,12 @@ int GeolocationElementCssFuzzer::Fuzz(const FuzzCase& fuzz_case) {
 
   gfx::Rect element_bounds(*x, *y, *width, *height);
 
+  // TODO(crbug.com/590064400): Remove once we understand why the island counts
+  // are intermittently wrong on ClusterFuzz.
+  if (!dict.FindBool("iconInDom").value_or(true)) {
+    LOG(ERROR) << "Element is valid but its icon is not in the DOM";
+  }
+
   const base::DictValue* style_dict = dict.FindDict("style");
   if (!style_dict) {
     NOTREACHED() << "Style dictionary is not present in response";
