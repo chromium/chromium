@@ -40,6 +40,7 @@
 #include "v8/include/v8-local-handle.h"
 #include "v8/include/v8-persistent-handle.h"
 #include "v8/include/v8-primitive.h"
+#include "v8/include/v8-promise.h"
 #include "v8/include/v8-value.h"
 
 namespace {
@@ -79,22 +80,47 @@ class FakeRemoteActorCredentialSharing
     }
   }
 
+  void SaveAgentPassword(chrome::mojom::SaveAgentPasswordOptionsPtr options,
+                         SaveAgentPasswordCallback callback) override {
+    ++save_count_;
+    last_save_options_ = std::move(options);
+    if (hold_save_callback_) {
+      pending_save_callback_ = std::move(callback);
+    } else {
+      std::move(callback).Run(next_save_result_);
+    }
+  }
+
   void set_next_result(bool result) { next_result_ = result; }
   void set_hold_callback(bool hold) { hold_callback_ = hold; }
+  void set_next_save_result(chrome::mojom::SaveAgentPasswordResult result) {
+    next_save_result_ = result;
+  }
+  void set_hold_save_callback(bool hold) { hold_save_callback_ = hold; }
 
   void CompletePendingCallback(bool result) {
     ASSERT_TRUE(pending_callback_);
     std::move(pending_callback_).Run(result);
   }
 
+  void CompletePendingSaveCallback(
+      chrome::mojom::SaveAgentPasswordResult result) {
+    ASSERT_TRUE(pending_save_callback_);
+    std::move(pending_save_callback_).Run(result);
+  }
+
   int bind_count() const { return bind_count_; }
   int disconnect_count() const { return disconnect_count_; }
   int request_count() const { return request_count_; }
+  int save_count() const { return save_count_; }
   const std::string& last_gaia_id() const { return last_gaia_id_; }
   const std::string& last_domain() const { return last_domain_; }
   const std::string& last_task_id() const { return last_task_id_; }
   bool last_user_has_already_consented() const {
     return last_user_has_already_consented_;
+  }
+  const chrome::mojom::SaveAgentPasswordOptions* last_save_options() const {
+    return last_save_options_.get();
   }
 
  private:
@@ -105,20 +131,27 @@ class FakeRemoteActorCredentialSharing
   int bind_count_ = 0;
   int disconnect_count_ = 0;
   int request_count_ = 0;
+  int save_count_ = 0;
   bool next_result_ = true;
   bool hold_callback_ = false;
+  chrome::mojom::SaveAgentPasswordResult next_save_result_ =
+      chrome::mojom::SaveAgentPasswordResult::kSuccess;
+  bool hold_save_callback_ = false;
   std::string last_gaia_id_;
   std::string last_domain_;
   std::string last_task_id_;
   bool last_user_has_already_consented_ = false;
+  chrome::mojom::SaveAgentPasswordOptionsPtr last_save_options_;
   RequestAgentAuthenticationCallback pending_callback_;
+  SaveAgentPasswordCallback pending_save_callback_;
 };
 
 class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
  protected:
   explicit RemoteActorCredentialSharingExtensionTest(
       bool enable_already_consented = true,
-      bool require_user_activation = true) {
+      bool require_user_activation = true,
+      bool enable_save_new_credential = true) {
     feature_list_.InitWithFeatureStates({
         {password_manager::features::kRemoteActorCredentialSharing, true},
         {password_manager::features::
@@ -127,6 +160,9 @@ class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
         {password_manager::features::
              kRemoteActorCredentialSharingRequireUserActivation,
          require_user_activation},
+        {password_manager::features::
+             kRemoteActorCredentialSharingSaveNewCredential,
+         enable_save_new_credential},
     });
   }
   // ChromeRenderViewTest:
@@ -148,6 +184,60 @@ class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
       return std::nullopt;
     }
     return exposed == 1;
+  }
+
+  std::optional<bool> IsSaveApiExposedInMainWorld() {
+    int exposed = 0;
+    if (!ExecuteJavaScriptAndReturnIntValue(
+            u"typeof chrome !== 'undefined' && "
+            u"typeof chrome.saveAgentPassword === 'function' ? 1 : 0;",
+            &exposed)) {
+      return std::nullopt;
+    }
+    return exposed == 1;
+  }
+
+  // Calls `chrome.saveAgentPassword(...)` with arbitrary JS argument expression
+  // `args_js` and returns `"OK:<true|false>:<failureReason_or_NONE>"` if
+  // resolved, `"REJECT:<ErrorName>:<message>"` if rejected, or
+  // `"SYNC_THROW:<ErrorName>"` if the call threw synchronously instead of
+  // returning a Promise.
+  std::string CallSaveAgentPasswordJs(std::string_view args_js) {
+    ExecuteJavaScriptForTests(base::StrCat({
+        "window.saveOutcome = 'PENDING';"
+        "try {"
+        "  const p = chrome.saveAgentPassword(",
+        args_js,
+        ");"
+        "  if (!(p instanceof Promise)) {"
+        "    window.saveOutcome = 'NOT_A_PROMISE';"
+        "  } else {"
+        "    p.then("
+        "      (res) => {"
+        "        const hasReason = Object.prototype.hasOwnProperty.call("
+        "            res, 'failureReason');"
+        "        window.saveOutcome = 'OK:' + String(res.success) + ':' + "
+        "            (hasReason ? res.failureReason : 'NONE');"
+        "      },"
+        "      (err) => {"
+        "        window.saveOutcome = 'REJECT:' + err.name + ':' + err.message;"
+        "      });"
+        "  }"
+        "} catch (e) {"
+        "  window.saveOutcome = 'SYNC_THROW:' + e.name;"
+        "}",
+    }));
+    base::RunLoop().RunUntilIdle();
+
+    v8::Isolate* isolate = Isolate();
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Value> val = GetMainFrame()->ExecuteScriptAndReturnValue(
+        blink::WebScriptSource("window.saveOutcome"));
+    if (val.IsEmpty() || !val->IsString()) {
+      return "<non-string>";
+    }
+    v8::String::Utf8Value utf8(isolate, val);
+    return std::string(*utf8, utf8.length());
   }
 
   std::optional<bool> CallRequestAgentAuthentication(
@@ -217,6 +307,24 @@ TEST_F(RemoteActorCredentialSharingExtensionTest,
 
   LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
   EXPECT_EQ(IsApiExposedInMainWorld(), true);
+  EXPECT_EQ(IsSaveApiExposedInMainWorld(), true);
+}
+
+class RemoteActorCredentialSharingExtensionSaveNewCredentialDisabledTest
+    : public RemoteActorCredentialSharingExtensionTest {
+ protected:
+  RemoteActorCredentialSharingExtensionSaveNewCredentialDisabledTest()
+      : RemoteActorCredentialSharingExtensionTest(
+            /*enable_already_consented=*/true,
+            /*require_user_activation=*/true,
+            /*enable_save_new_credential=*/false) {}
+};
+
+TEST_F(RemoteActorCredentialSharingExtensionSaveNewCredentialDisabledTest,
+       NotExposedWhenSaveNewCredentialDisabled) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  EXPECT_EQ(IsApiExposedInMainWorld(), true);
+  EXPECT_EQ(IsSaveApiExposedInMainWorld(), false);
 }
 
 TEST_F(RemoteActorCredentialSharingExtensionTest,
@@ -695,6 +803,492 @@ TEST_F(RemoteActorCredentialSharingExtensionRequireUserActivationTrialTest,
   EXPECT_EQ(CallRequestAgentAuthentication("gaia_2", "example.com", "task_2"),
             true);
   EXPECT_EQ(fake_service_.request_count(), 2);
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(kTrialName));
+}
+
+class RemoteActorCredentialSharingExtensionSavePasswordTest
+    : public RemoteActorCredentialSharingExtensionTest {
+ protected:
+  explicit RemoteActorCredentialSharingExtensionSavePasswordTest(
+      bool require_user_activation = true)
+      : RemoteActorCredentialSharingExtensionTest(
+            /*enable_already_consented=*/true,
+            require_user_activation,
+            /*enable_save_new_credential=*/true) {}
+};
+
+TEST_F(RemoteActorCredentialSharingExtensionSavePasswordTest,
+       ExposedOnlyOnGeminiSiteLockedMainFrame) {
+  base::test::ScopedFeatureList search_feature_list(
+      password_manager::features::kRemoteActorCredentialSharingSearch);
+
+  // Disallowed origin does not expose `saveAgentPassword`.
+  LoadHTMLWithUrlOverride("<html><body></body></html>", "https://example.com/");
+  EXPECT_EQ(IsSaveApiExposedInMainWorld(), false);
+
+  // Search origin exposes `requestAgentAuthentication` but NOT
+  // `saveAgentPassword` (Gemini-only).
+  LoadHTMLWithUrlOverride("<html><body></body></html>",
+                          "https://search.google.com/");
+  EXPECT_EQ(IsApiExposedInMainWorld(), true);
+  EXPECT_EQ(IsSaveApiExposedInMainWorld(), false);
+
+  // Allowed Gemini origin exposes `saveAgentPassword` only in main frame main
+  // world.
+  LoadHTMLWithUrlOverride(
+      "<html><body><iframe id='child'></iframe></body></html>", kAllowedUrl);
+  EXPECT_EQ(IsSaveApiExposedInMainWorld(), true);
+
+  v8::Isolate* isolate = Isolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Value> isolated_result =
+      GetMainFrame()->ExecuteScriptInIsolatedWorldAndReturnValue(
+          ISOLATED_WORLD_ID_EXTENSIONS,
+          blink::WebScriptSource(
+              "typeof chrome !== 'undefined' && "
+              "typeof chrome.saveAgentPassword === 'function'"),
+          blink::BackForwardCacheAware::kAllow);
+  ASSERT_FALSE(isolated_result.IsEmpty());
+  ASSERT_TRUE(isolated_result->IsBoolean());
+  EXPECT_FALSE(isolated_result->BooleanValue(isolate));
+
+  blink::WebFrame* child_frame = GetMainFrame()->FirstChild();
+  ASSERT_NE(child_frame, nullptr);
+  ASSERT_TRUE(child_frame->IsWebLocalFrame());
+  v8::Local<v8::Value> subframe_result =
+      child_frame->ToWebLocalFrame()->ExecuteScriptAndReturnValue(
+          blink::WebScriptSource(
+              "typeof chrome !== 'undefined' && "
+              "typeof chrome.saveAgentPassword === 'function'"));
+  ASSERT_FALSE(subframe_result.IsEmpty());
+  ASSERT_TRUE(subframe_result->IsBoolean());
+  EXPECT_FALSE(subframe_result->BooleanValue(isolate));
+
+  // Unlocked process does not expose `saveAgentPassword`.
+  site_lock_override_.reset();
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  EXPECT_EQ(IsSaveApiExposedInMainWorld(), false);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionSavePasswordTest,
+       ResolvesPromiseAndConsumesUserActivation) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsSaveApiExposedInMainWorld(), true);
+
+  // Without user activation, resolves with `{success: false, failureReason:
+  // 'save_failed'}` and 0 Mojo calls.
+  ASSERT_FALSE(GetMainFrame()->HasTransientUserActivation());
+  EXPECT_EQ(CallSaveAgentPasswordJs("{gaiaId: 'gaia_1', domain: 'example.com',"
+                                    " username: 'alice', password: 'secret123',"
+                                    " saveToGpm: true}"),
+            "OK:false:save_failed");
+  EXPECT_EQ(fake_service_.save_count(), 0);
+
+  // Default targets (`saveToGpm` defaults to `true`, `saveToPassbox` defaults
+  // to `false`): forwards UTF-8 gaia/domain and UTF-16 username/password
+  // (including non-ASCII), omits `task_id` over IPC, and consumes transient
+  // activation.
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  ASSERT_TRUE(GetMainFrame()->HasTransientUserActivation());
+  EXPECT_EQ(CallSaveAgentPasswordJs(
+                "{gaiaId: 'gaia_1', domain: 'example.com',"
+                " username: 'üser\\u{1F511}', password: 'p@ss\\u00E9',"
+                " taskId: 'ignored_when_not_passbox'}"),
+            "OK:true:NONE");
+  EXPECT_EQ(fake_service_.save_count(), 1);
+  ASSERT_NE(fake_service_.last_save_options(), nullptr);
+  EXPECT_EQ(fake_service_.last_save_options()->gaia_id, "gaia_1");
+  EXPECT_EQ(fake_service_.last_save_options()->domain, "example.com");
+  EXPECT_EQ(fake_service_.last_save_options()->username, u"üser\xD83D\xDD11");
+  EXPECT_EQ(fake_service_.last_save_options()->password, u"p@ss\u00E9");
+  EXPECT_FALSE(fake_service_.last_save_options()->save_to_passbox);
+  EXPECT_TRUE(fake_service_.last_save_options()->save_to_gpm);
+  EXPECT_EQ(fake_service_.last_save_options()->task_id, std::nullopt);
+  EXPECT_FALSE(GetMainFrame()->HasTransientUserActivation());
+
+  // Second immediate call without a fresh gesture must fail without calling
+  // Mojo.
+  EXPECT_EQ(CallSaveAgentPasswordJs("{gaiaId: 'gaia_1', domain: 'example.com',"
+                                    " username: 'alice', password: 'secret123',"
+                                    " saveToGpm: true}"),
+            "OK:false:save_failed");
+  EXPECT_EQ(fake_service_.save_count(), 1);
+
+  // `saveToPassbox` only (explicit `saveToGpm: false`) with empty username and
+  // required `taskId`.
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallSaveAgentPasswordJs("{gaiaId: 'gaia_1', domain: 'example.com',"
+                                    " username: '', password: 'secret123',"
+                                    " saveToPassbox: true, saveToGpm: false,"
+                                    " taskId: 'task_42'}"),
+            "OK:true:NONE");
+  EXPECT_EQ(fake_service_.save_count(), 2);
+  EXPECT_TRUE(fake_service_.last_save_options()->username.empty());
+  EXPECT_TRUE(fake_service_.last_save_options()->save_to_passbox);
+  EXPECT_FALSE(fake_service_.last_save_options()->save_to_gpm);
+  EXPECT_EQ(fake_service_.last_save_options()->task_id, "task_42");
+
+  // Both `saveToPassbox` and `saveToGpm` with inclusive max-length boundary
+  // arguments (255, 255, 1024, 1024, 255).
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallSaveAgentPasswordJs(
+                "{gaiaId: 'g'.repeat(255), domain: 'd'.repeat(255),"
+                " username: 'u'.repeat(1024), password: 'p'.repeat(1024),"
+                " saveToPassbox: true, saveToGpm: true,"
+                " taskId: 't'.repeat(255)}"),
+            "OK:true:NONE");
+  EXPECT_EQ(fake_service_.save_count(), 3);
+  EXPECT_EQ(fake_service_.last_save_options()->gaia_id.size(), 255u);
+  EXPECT_EQ(fake_service_.last_save_options()->domain.size(), 255u);
+  EXPECT_EQ(fake_service_.last_save_options()->username.size(), 1024u);
+  EXPECT_EQ(fake_service_.last_save_options()->password.size(), 1024u);
+  EXPECT_TRUE(fake_service_.last_save_options()->save_to_passbox);
+  EXPECT_TRUE(fake_service_.last_save_options()->save_to_gpm);
+  ASSERT_TRUE(fake_service_.last_save_options()->task_id.has_value());
+  EXPECT_EQ(fake_service_.last_save_options()->task_id->size(), 255u);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionSavePasswordTest,
+       MapsAllMojoResultValuesAndResistsPrototypePollution) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsSaveApiExposedInMainWorld(), true);
+
+  // Poison `Object.prototype.success` and `Object.prototype.failureReason` with
+  // throwing setters; `CreateDataProperty` must bypass them cleanly.
+  ExecuteJavaScriptForTests(
+      "Object.defineProperty(Object.prototype, 'success', {"
+      "  configurable: true,"
+      "  set() { throw new Error('success setter hijacked'); }"
+      "});"
+      "Object.defineProperty(Object.prototype, 'failureReason', {"
+      "  configurable: true,"
+      "  set() { throw new Error('failureReason setter hijacked'); }"
+      "});");
+
+  struct ResultMapping {
+    chrome::mojom::SaveAgentPasswordResult mojo_result;
+    std::string_view expected_outcome;
+  };
+  constexpr std::array<ResultMapping, 4> kMappings = {{
+      {chrome::mojom::SaveAgentPasswordResult::kSuccess, "OK:true:NONE"},
+      {chrome::mojom::SaveAgentPasswordResult::kNotSignedIn,
+       "OK:false:not_signed_in"},
+      {chrome::mojom::SaveAgentPasswordResult::kVaultLocked,
+       "OK:false:vault_locked"},
+      {chrome::mojom::SaveAgentPasswordResult::kSaveFailed,
+       "OK:false:save_failed"},
+  }};
+
+  for (const auto& mapping : kMappings) {
+    SCOPED_TRACE(mapping.expected_outcome);
+    fake_service_.set_next_save_result(mapping.mojo_result);
+    GetMainFrame()->NotifyUserActivation(
+        blink::mojom::UserActivationNotificationType::kTest);
+    EXPECT_EQ(CallSaveAgentPasswordJs(
+                  "{gaiaId: 'gaia', domain: 'example.com', username: 'alice',"
+                  " password: 'secret123', saveToGpm: true}"),
+              mapping.expected_outcome);
+  }
+  EXPECT_EQ(fake_service_.save_count(), static_cast<int>(kMappings.size()));
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionSavePasswordTest,
+       RejectsMalformedCallsWithoutThrowingOrConsumingActivation) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsSaveApiExposedInMainWorld(), true);
+
+  struct InvalidCase {
+    std::string_view args_js;
+    std::string_view expected_rejection;
+  };
+  const std::array<InvalidCase, 30> kInvalidCases = {{
+      {"", "REJECT:TypeError:Invalid number of arguments."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u', password: 'p',"
+       " saveToGpm: true}, 'extra'",
+       "REJECT:TypeError:Invalid number of arguments."},
+      {"null", "REJECT:TypeError:options must be an object."},
+      {"undefined", "REJECT:TypeError:options must be an object."},
+      {"[]", "REJECT:TypeError:options must be an object."},
+      {"() => {}", "REJECT:TypeError:options must be an object."},
+      {"'not_an_object'", "REJECT:TypeError:options must be an object."},
+      {"{gaiaId: 123, domain: 'example.com', username: 'u', password: 'p',"
+       " saveToGpm: true}",
+       "REJECT:TypeError:gaiaId, domain, username, and password must be "
+       "strings."},
+      {"{gaiaId: 'g', domain: null, username: 'u', password: 'p',"
+       " saveToGpm: true}",
+       "REJECT:TypeError:gaiaId, domain, username, and password must be "
+       "strings."},
+      {"{gaiaId: 'g', domain: 'example.com', username: undefined,"
+       " password: 'p', saveToGpm: true}",
+       "REJECT:TypeError:gaiaId, domain, username, and password must be "
+       "strings."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u', password: {},"
+       " saveToGpm: true}",
+       "REJECT:TypeError:gaiaId, domain, username, and password must be "
+       "strings."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u', password: 'p',"
+       " saveToPassbox: 'yes', taskId: 't'}",
+       "REJECT:TypeError:options.saveToPassbox must be a boolean."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u', password: 'p',"
+       " saveToGpm: 1}",
+       "REJECT:TypeError:options.saveToGpm must be a boolean."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u', password: 'p',"
+       " saveToPassbox: true, taskId: 123}",
+       "REJECT:TypeError:options.taskId must be a string."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u', password: 'p',"
+       " saveToGpm: false}",
+       "REJECT:TypeError:At least one of options.saveToPassbox or "
+       "options.saveToGpm must be true."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u', password: 'p',"
+       " saveToPassbox: false, saveToGpm: false}",
+       "REJECT:TypeError:At least one of options.saveToPassbox or "
+       "options.saveToGpm must be true."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u', password: 'p',"
+       " saveToPassbox: true}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u', password: 'p',"
+       " saveToPassbox: true, taskId: ''}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{gaiaId: '', domain: 'example.com', username: 'u', password: 'p',"
+       " saveToGpm: true}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{gaiaId: 'g', domain: '', username: 'u', password: 'p',"
+       " saveToGpm: true}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u', password: '',"
+       " saveToGpm: true}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{gaiaId: 'a'.repeat(256), domain: 'example.com', username: 'u',"
+       " password: 'p', saveToGpm: true}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{gaiaId: 'g', domain: 'a'.repeat(256), username: 'u', password: 'p',"
+       " saveToGpm: true}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u'.repeat(1025),"
+       " password: 'p', saveToGpm: true}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u',"
+       " password: 'p'.repeat(1025), saveToGpm: true}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u', password: 'p',"
+       " saveToPassbox: true, taskId: 't'.repeat(256)}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{gaiaId: 'g', domain: 'example.com', username: 'u', password: 'p',"
+       " taskId: 't'.repeat(256)}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{gaiaId: 'g\\n1', domain: 'example.com', username: 'u',"
+       " password: 'p'}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{gaiaId: 'g\\u00001', domain: 'example.com', username: 'u',"
+       " password: 'p', saveToGpm: true}",
+       "REJECT:TypeError:Invalid argument value."},
+      {"{get gaiaId() { throw new RangeError('getter boom'); }}",
+       "REJECT:RangeError:getter boom"},
+  }};
+
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  ASSERT_TRUE(GetMainFrame()->HasTransientUserActivation());
+
+  for (const auto& test_case : kInvalidCases) {
+    SCOPED_TRACE(test_case.args_js);
+    EXPECT_EQ(CallSaveAgentPasswordJs(test_case.args_js),
+              test_case.expected_rejection);
+    // Validation failures must not consume transient user activation.
+    EXPECT_TRUE(GetMainFrame()->HasTransientUserActivation());
+  }
+  // NUL characters in remaining fields (domain, username, password, taskId).
+  for (std::string_view nul_case : {
+           "{gaiaId: 'g', domain: 'example\\u0000.com', username: 'u',"
+           " password: 'p', saveToGpm: true}",
+           "{gaiaId: 'g', domain: 'example.com', username: 'u\\u00001',"
+           " password: 'p', saveToGpm: true}",
+           "{gaiaId: 'g', domain: 'example.com', username: 'u',"
+           " password: 'p\\u00001', saveToGpm: true}",
+           "{gaiaId: 'g', domain: 'example.com', username: 'u',"
+           " password: 'p', saveToPassbox: true, taskId: 't\\u00001'}",
+       }) {
+    SCOPED_TRACE(nul_case);
+    EXPECT_EQ(CallSaveAgentPasswordJs(nul_case),
+              "REJECT:TypeError:Invalid argument value.");
+    EXPECT_TRUE(GetMainFrame()->HasTransientUserActivation());
+  }
+  EXPECT_EQ(fake_service_.bind_count(), 0);
+  EXPECT_EQ(fake_service_.save_count(), 0);
+
+  // The unconsumed activation still allows a valid call to succeed.
+  EXPECT_EQ(CallSaveAgentPasswordJs(
+                "{gaiaId: 'gaia', domain: 'example.com', username: 'alice',"
+                " password: 'secret123', saveToGpm: true}"),
+            "OK:true:NONE");
+  EXPECT_EQ(fake_service_.save_count(), 1);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionSavePasswordTest,
+       RejectsStaleContextWithoutCallingMojo) {
+  LoadHTMLWithUrlOverride("<html><body>doc 1</body></html>", kAllowedUrl);
+  ASSERT_EQ(IsSaveApiExposedInMainWorld(), true);
+
+  v8::Isolate* isolate = Isolate();
+  v8::Global<v8::Context> old_context;
+  v8::Global<v8::Function> stale_fn;
+  {
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Context> ctx = GetMainFrame()->MainWorldScriptContext();
+    ASSERT_FALSE(ctx.IsEmpty());
+    old_context.Reset(isolate, ctx);
+
+    v8::Local<v8::Value> fn_val = GetMainFrame()->ExecuteScriptAndReturnValue(
+        blink::WebScriptSource("chrome.saveAgentPassword"));
+    ASSERT_FALSE(fn_val.IsEmpty());
+    ASSERT_TRUE(fn_val->IsFunction());
+    stale_fn.Reset(isolate, fn_val.As<v8::Function>());
+  }
+
+  LoadHTMLWithUrlOverride("<html><body>doc 2</body></html>", kAllowedUrl);
+  ASSERT_EQ(IsSaveApiExposedInMainWorld(), true);
+
+  {
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Context> ctx = old_context.Get(isolate);
+    v8::Context::Scope context_scope(ctx);
+    v8::Local<v8::Object> options = v8::Object::New(isolate);
+    std::array<v8::Local<v8::Value>, 1> argv = {options};
+
+    v8::TryCatch try_catch(isolate);
+    v8::Local<v8::Value> ret;
+    ASSERT_TRUE(stale_fn.Get(isolate)
+                    ->Call(ctx, ctx->Global(), argv.size(), argv.data())
+                    .ToLocal(&ret));
+    EXPECT_FALSE(try_catch.HasCaught());
+    ASSERT_TRUE(ret->IsPromise());
+    v8::Local<v8::Promise> promise = ret.As<v8::Promise>();
+    EXPECT_EQ(promise->State(), v8::Promise::kRejected);
+    v8::String::Utf8Value reason_str(isolate, promise->Result());
+    EXPECT_EQ(std::string_view(*reason_str, reason_str.length()),
+              "TypeError: Invalid execution context.");
+  }
+
+  EXPECT_EQ(fake_service_.bind_count(), 0);
+  EXPECT_EQ(fake_service_.save_count(), 0);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionSavePasswordTest,
+       DropsPendingSaveReplyAfterNavigation) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsSaveApiExposedInMainWorld(), true);
+
+  fake_service_.set_hold_save_callback(true);
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  ExecuteJavaScriptForTests(
+      "chrome.saveAgentPassword({gaiaId: 'gaia', domain: 'example.com',"
+      " username: 'alice', password: 'secret', saveToGpm: true});");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(fake_service_.save_count(), 1);
+  EXPECT_EQ(fake_service_.disconnect_count(), 0);
+
+  LoadHTMLWithUrlOverride("<html><body>navigated</body></html>", kAllowedUrl);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(fake_service_.disconnect_count(), 1);
+
+  fake_service_.CompletePendingSaveCallback(
+      chrome::mojom::SaveAgentPasswordResult::kSuccess);
+  base::RunLoop().RunUntilIdle();
+}
+
+class RemoteActorCredentialSharingExtensionSavePasswordRelaxActivationTest
+    : public RemoteActorCredentialSharingExtensionSavePasswordTest {
+ protected:
+  RemoteActorCredentialSharingExtensionSavePasswordRelaxActivationTest()
+      : RemoteActorCredentialSharingExtensionSavePasswordTest(
+            /*require_user_activation=*/false) {}
+};
+
+TEST_F(RemoteActorCredentialSharingExtensionSavePasswordRelaxActivationTest,
+       AllowsSaveAgentPasswordWithoutUserGesture) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsSaveApiExposedInMainWorld(), true);
+  ASSERT_FALSE(GetMainFrame()->HasTransientUserActivation());
+
+  // When `kRemoteActorCredentialSharingRequireUserActivation` is disabled,
+  // `saveAgentPassword` proceeds without transient user activation.
+  EXPECT_EQ(CallSaveAgentPasswordJs(
+                "{gaiaId: 'gaia', domain: 'example.com', username: 'alice',"
+                " password: 'secret123', saveToGpm: true}"),
+            "OK:true:NONE");
+  EXPECT_EQ(fake_service_.save_count(), 1);
+
+  // Subsequent gestureless calls continue to reach Mojo.
+  ASSERT_FALSE(GetMainFrame()->HasTransientUserActivation());
+  EXPECT_EQ(CallSaveAgentPasswordJs(
+                "{gaiaId: 'gaia_2', domain: 'example.com', username: 'bob',"
+                " password: 'secret456'}"),
+            "OK:true:NONE");
+  EXPECT_EQ(fake_service_.save_count(), 2);
+}
+
+class RemoteActorCredentialSharingExtensionSavePasswordActivationTrialTest
+    : public RemoteActorCredentialSharingExtensionTest {
+ protected:
+  static constexpr char kTrialName[] =
+      "RequireUserActivationSavePasswordRendererTestTrial";
+
+  RemoteActorCredentialSharingExtensionSavePasswordActivationTrialTest() {
+    scoped_refptr<base::FieldTrial> trial =
+        base::FieldTrialList::CreateFieldTrial(kTrialName, "Disabled");
+    CHECK(trial);
+
+    auto feature_list = std::make_unique<base::FeatureList>();
+    feature_list->InitFromCommandLine(
+        base::StrCat(
+            {password_manager::features::kRemoteActorCredentialSharing.name,
+             ",",
+             password_manager::features::
+                 kRemoteActorCredentialSharingSaveNewCredential.name}),
+        /*disable_features=*/"");
+    feature_list->RegisterFieldTrialOverride(
+        password_manager::features::
+            kRemoteActorCredentialSharingRequireUserActivation.name,
+        base::FeatureList::OVERRIDE_DISABLE_FEATURE, trial.get());
+    trial_feature_list_.InitWithFeatureList(std::move(feature_list));
+  }
+
+ private:
+  base::test::ScopedFeatureList trial_feature_list_;
+};
+
+TEST_F(RemoteActorCredentialSharingExtensionSavePasswordActivationTrialTest,
+       ActivatesFieldTrialOnlyOnFallback) {
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  // 1. A user-activated `saveAgentPassword()` call consumes transient
+  //    activation and reaches Mojo without querying
+  //    `kRemoteActorCredentialSharingRequireUserActivation` or activating the
+  //    field trial.
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsSaveApiExposedInMainWorld(), true);
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallSaveAgentPasswordJs(
+                "{gaiaId: 'gaia_1', domain: 'example.com', username: 'alice',"
+                " password: 'secret123'}"),
+            "OK:true:NONE");
+  EXPECT_EQ(fake_service_.save_count(), 1);
+  EXPECT_FALSE(GetMainFrame()->HasTransientUserActivation());
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  // 2. A subsequent gestureless call falls back to querying the feature,
+  //    activating the field trial and allowing the request to reach Mojo.
+  EXPECT_EQ(CallSaveAgentPasswordJs(
+                "{gaiaId: 'gaia_2', domain: 'example.com', username: 'bob',"
+                " password: 'secret456'}"),
+            "OK:true:NONE");
+  EXPECT_EQ(fake_service_.save_count(), 2);
   EXPECT_TRUE(base::FieldTrialList::IsTrialActive(kTrialName));
 }
 

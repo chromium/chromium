@@ -6,8 +6,10 @@
 #define COMPONENTS_PASSWORD_MANAGER_CORE_COMMON_REMOTE_ACTOR_REMOTE_ACTOR_CREDENTIAL_SHARING_POLICY_H_
 
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace url {
 class Origin;
@@ -45,6 +47,24 @@ std::optional<RemoteActorType> GetRemoteActorTypeForOrigin(
 
 // Returns true if remote actor credential sharing is allowed for `origin`.
 bool IsRemoteActorCredentialSharingAllowedForOrigin(const url::Origin& origin);
+
+// Inclusive length limits for `SaveAgentPassword()` arguments.
+inline constexpr size_t kMaxSaveAgentPasswordIdentifierLength = 255;
+inline constexpr size_t kMaxSaveAgentPasswordCredentialFieldLength = 1024;
+
+// Validates bounds, target flags, and character restrictions (printable ASCII
+// for `gaia_id`/`domain`/`task_id`; no embedded NUL for `username`/`password`)
+// for `SaveAgentPassword()` arguments. Shared between the renderer JS binding
+// (which rejects with a `TypeError`) and the browser Mojo receiver (which
+// reports a bad message) so both layers enforce identical limits.
+bool AreSaveAgentPasswordArgumentsValid(
+    std::string_view gaia_id,
+    std::string_view domain,
+    std::u16string_view username,
+    std::u16string_view password,
+    bool save_to_passbox,
+    bool save_to_gpm,
+    std::optional<std::string_view> task_id);
 
 }  // namespace password_manager
 

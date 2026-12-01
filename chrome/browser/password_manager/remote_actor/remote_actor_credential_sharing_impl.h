@@ -67,6 +67,8 @@ class RemoteActorCredentialSharingImpl
       const std::string& task_id,
       chrome::mojom::RequestAgentAuthenticationOptionsPtr options,
       RequestAgentAuthenticationCallback callback) override;
+  void SaveAgentPassword(chrome::mojom::SaveAgentPasswordOptionsPtr options,
+                         SaveAgentPasswordCallback callback) override;
 
  private:
   static DialogFactory CreateDefaultFactory();
@@ -84,11 +86,21 @@ class RemoteActorCredentialSharingImpl
                                     const std::string& domain,
                                     const std::string& task_id);
 
+  // Validates Mojo preconditions for `SaveAgentPassword()`, reporting a Mojo
+  // bad message if a compromised renderer violates IPC invariants.
+  bool ValidateSavePreconditions(
+      const chrome::mojom::SaveAgentPasswordOptionsPtr& options);
+
   // Returns true if the request is allowed via transient user activation on
   // `render_frame_host()`, a one-time fallback for a popup with a same-site
   // opener whose navigation was initiated by a user gesture, or because
   // `kRemoteActorCredentialSharingRequireUserActivation` is disabled.
   bool HasValidUserActivation();
+
+  // Consumes transient user activation on `render_frame_host()` or the one-time
+  // same-site popup fallback, falling back to checking whether
+  // `kRemoteActorCredentialSharingRequireUserActivation` is disabled.
+  bool ConsumeValidUserActivation();
 
   // Returns true (and consumes the one-time fallback) if this document is a
   // popup with a same-site opener whose navigation was initiated by a user
@@ -112,6 +124,10 @@ class RemoteActorCredentialSharingImpl
 
   // Asynchronously posts a failure response to the Mojo callback.
   void RespondWithError(RequestAgentAuthenticationCallback callback);
+
+  // Asynchronously posts a save result to the Mojo callback.
+  void RespondWithSaveResult(SaveAgentPasswordCallback callback,
+                             chrome::mojom::SaveAgentPasswordResult result);
 
   mojo::AssociatedReceiver<chrome::mojom::RemoteActorCredentialSharing>
       receiver_;

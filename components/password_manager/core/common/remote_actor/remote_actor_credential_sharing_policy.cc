@@ -4,6 +4,7 @@
 
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -147,6 +148,10 @@ std::optional<RemoteActorType> GetConfiguredActorTypeForOrigin(
   return FindActorTypeForOrigin(*cached_actor_by_origin, origin);
 }
 
+bool IsPrintableAsciiIdentifier(std::string_view value) {
+  return std::ranges::all_of(value, &base::IsAsciiPrintable<char>);
+}
+
 }  // namespace
 
 std::string GetRemoteActorConfigJson(RemoteActorType actor_type) {
@@ -195,6 +200,37 @@ std::optional<RemoteActorType> GetRemoteActorTypeForOrigin(
 
 bool IsRemoteActorCredentialSharingAllowedForOrigin(const url::Origin& origin) {
   return GetRemoteActorTypeForOrigin(origin).has_value();
+}
+
+bool AreSaveAgentPasswordArgumentsValid(
+    std::string_view gaia_id,
+    std::string_view domain,
+    std::u16string_view username,
+    std::u16string_view password,
+    bool save_to_passbox,
+    bool save_to_gpm,
+    std::optional<std::string_view> task_id) {
+  if (!save_to_passbox && !save_to_gpm) {
+    return false;
+  }
+  if (save_to_passbox && (!task_id.has_value() || task_id->empty())) {
+    return false;
+  }
+  if (task_id.has_value() &&
+      (task_id->size() > kMaxSaveAgentPasswordIdentifierLength ||
+       !IsPrintableAsciiIdentifier(*task_id))) {
+    return false;
+  }
+  return !gaia_id.empty() &&
+         gaia_id.size() <= kMaxSaveAgentPasswordIdentifierLength &&
+         !domain.empty() &&
+         domain.size() <= kMaxSaveAgentPasswordIdentifierLength &&
+         username.size() <= kMaxSaveAgentPasswordCredentialFieldLength &&
+         !password.empty() &&
+         password.size() <= kMaxSaveAgentPasswordCredentialFieldLength &&
+         IsPrintableAsciiIdentifier(gaia_id) &&
+         IsPrintableAsciiIdentifier(domain) && !username.contains(u'\0') &&
+         !password.contains(u'\0');
 }
 
 }  // namespace password_manager
