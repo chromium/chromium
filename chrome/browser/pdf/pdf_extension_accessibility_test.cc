@@ -78,14 +78,17 @@
 #define PDF_SEARCHIFY_INTEGRATION_TEST_ENABLED
 #endif
 
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+#include "components/strings/grit/components_strings.h"
+#include "ui/base/l10n/l10n_util.h"
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+
 #if defined(PDF_SEARCHIFY_INTEGRATION_TEST_ENABLED)
 #include "base/scoped_observation.h"
 #include "chrome/browser/screen_ai/ocr_service_handler.h"
 #include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
-#include "components/strings/grit/components_strings.h"
 #include "services/screen_ai/public/cpp/utilities.h"
-#include "ui/base/l10n/l10n_util.h"
 #endif  // defined(PDF_SEARCHIFY_INTEGRATION_TEST_ENABLED)
 
 namespace {
@@ -1797,3 +1800,32 @@ INSTANTIATE_TEST_SUITE_P(All,
                          PdfSearchifyIntegrationTestParamToString());
 
 #endif  // defined(PDF_SEARCHIFY_INTEGRATION_TEST_ENABLED)
+
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+
+// Pages with text are never searchified, whether or not OCR is available, so a
+// PDF where every page has text must not be announced as inaccessible, even if
+// it has images.
+IN_PROC_BROWSER_TEST_F(PDFExtensionAccessibilityTest,
+                       NoOcrFeatureNotificationOnTextPdfWithImages) {
+  content::ScopedAccessibilityModeOverride mode_override(ui::kAXModeComplete);
+  ASSERT_TRUE(LoadPdf(embedded_test_server()->GetURL(
+      "/pdf/accessibility/text-image-link.pdf")));
+
+  // The final status message is set in the same update that adds the last
+  // page.
+  WebContents* contents = GetActiveWebContents();
+  WaitForAccessibilityTreeToContainNodeWithName(contents, "Page 2");
+
+  ui::AXTreeUpdate ax_tree = GetAccessibilityTreeSnapshotForPdf(contents);
+  std::string ax_tree_dump =
+      DumpPdfAccessibilityTree(ax_tree, /*skip_status_subtree=*/false);
+  EXPECT_TRUE(ax_tree_dump.contains("Second Page")) << ax_tree_dump;
+  EXPECT_TRUE(ax_tree_dump.contains("image 'Image 1'")) << ax_tree_dump;
+  EXPECT_TRUE(ax_tree_dump.contains("\n  banner\n    status")) << ax_tree_dump;
+  EXPECT_FALSE(ax_tree_dump.contains(
+      l10n_util::GetStringUTF8(IDS_PDF_OCR_FEATURE_ALERT)))
+      << ax_tree_dump;
+}
+
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)

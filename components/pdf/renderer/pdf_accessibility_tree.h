@@ -336,6 +336,11 @@ class PdfAccessibilityTree : public ui::AXTreeSource<const ui::AXNode*,
 
   // Flag indicating that searchify (OCR) ran on some pages.
   bool did_searchify_run_ = false;
+
+  // Flag indicating that some page had images but no text. Only such pages
+  // are searchified, so if searchify did not run while this is true, it could
+  // not run (e.g. the OCR library is unavailable).
+  bool had_image_only_page_ = false;
 #endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
   mojo::AssociatedReceiver<mojom::PdfAccessibilityImageProvider>

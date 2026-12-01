@@ -681,6 +681,11 @@ void PdfAccessibilityTree::DoSetAccessibilityPageInfo(
 
   bool has_image = !page_objects.images.empty();
   did_have_an_image_ |= has_image;
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+  // Mirrors the heuristic in `PDFiumEngine::ScheduleSearchifyIfNeeded()`,
+  // which only searchifies pages that have images and no text.
+  had_image_only_page_ |= has_image && text_runs.empty();
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
   if (page_index == page_count_ - 1) {
     SetFinalStatusMessage();
@@ -713,9 +718,11 @@ void PdfAccessibilityTree::SetFinalStatusMessage() {
                                                     : IDS_PDF_OCR_NO_RESULT);
     return;
   }
-  // Show promotion if the PDF had images and searchify did not run. Promotion
-  // is not needed when searchify run but did not find any results.
-  if (!did_searchify_run_ && did_have_an_image_) {
+  // Show promotion if the PDF had a page that would have been searchified
+  // (images but no text), but searchify did not run. Pages with text are never
+  // searchified, so images on them do not indicate that searchify failed.
+  // Promotion is not needed when searchify ran but did not find any results.
+  if (had_image_only_page_) {
     SetStatusMessage(IDS_PDF_OCR_FEATURE_ALERT);
     return;
   }
@@ -1007,6 +1014,13 @@ void PdfAccessibilityTree::ClearAccessibilityNodes() {
   node_id_to_page_char_index_.clear();
   node_id_to_annotation_info_.clear();
   node_id_to_image_info_.clear();
+  had_accessible_text_ = false;
+  did_have_an_image_ = false;
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+  was_text_converted_from_image_ = false;
+  did_searchify_run_ = false;
+  had_image_only_page_ = false;
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 }
 
 std::optional<blink::WebAXObject>

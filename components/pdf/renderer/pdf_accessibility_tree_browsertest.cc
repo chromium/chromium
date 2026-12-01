@@ -13921,7 +13921,93 @@ TEST_F(PdfAccessibilityTreeTest, GetImageForNode) {
 }
 
 #if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-using PdfOcrTest = PdfAccessibilityTreeTest;
+class PdfOcrTest : public PdfAccessibilityTreeTest {
+ protected:
+  void SendViewportAndDocInfo() {
+    pdf_accessibility_tree_->SetAccessibilityViewportInfo(viewport_info_);
+    pdf_accessibility_tree_->SetAccessibilityDocInfo(
+        CreateAccessibilityDocInfo());
+  }
+
+  // Sets up page `page_index` with two text runs and an image.
+  void SetUpTextAndImagePage(uint32_t page_index) {
+    ResetPageData(page_index);
+    text_runs_.emplace_back(FirstTextRun());
+    text_runs_.emplace_back(SecondTextRun());
+    chars_.insert(chars_.end(), std::begin(kDummyCharsData),
+                  std::end(kDummyCharsData));
+    page_objects_.images.push_back(
+        CreateMockImage(/*text_run_index=*/text_runs_.size()));
+    page_info_.text_run_count = text_runs_.size();
+    page_info_.char_count = chars_.size();
+  }
+
+  // Sets up page `page_index` with an image and no text.
+  void SetUpImageOnlyPage(uint32_t page_index) {
+    ResetPageData(page_index);
+    page_objects_.images.push_back(CreateMockImage(/*text_run_index=*/0));
+  }
+
+  void SendPage() {
+    pdf_accessibility_tree_->SetAccessibilityPageInfo(page_info_, text_runs_,
+                                                      chars_, page_objects_);
+  }
+
+  const ui::AXNode* GetStatusNode() const {
+    const ui::AXNode* root_node = pdf_accessibility_tree_->GetRoot();
+    if (!root_node) {
+      return nullptr;
+    }
+    const ui::AXNode* status_wrapper_node = root_node->GetChildAtIndex(0);
+    if (!status_wrapper_node) {
+      return nullptr;
+    }
+    return status_wrapper_node->GetChildAtIndex(0);
+  }
+
+  // Checks that `page_node` is a page with the content from
+  // `SetUpTextAndImagePage()` or, if `expect_text` is false,
+  // `SetUpImageOnlyPage()`.
+  static void CheckPageNode(const ui::AXNode* page_node, bool expect_text) {
+    ASSERT_TRUE(page_node);
+    EXPECT_EQ(ax::mojom::Role::kRegion, page_node->GetRole());
+    EXPECT_EQ(expect_text,
+              SubtreeHasRole(page_node, ax::mojom::Role::kStaticText));
+    EXPECT_TRUE(SubtreeHasRole(page_node, ax::mojom::Role::kImage));
+  }
+
+ private:
+  void ResetPageData(uint32_t page_index) {
+    text_runs_.clear();
+    chars_.clear();
+    page_objects_ = chrome_pdf::AccessibilityPageObjects();
+    page_info_.page_index = page_index;
+    page_info_.text_run_count = 0;
+    page_info_.char_count = 0;
+    page_info_.is_searchified = false;
+  }
+
+  // Unlike `CreateMockInaccessibleImage()`, the image is large enough not to
+  // be filtered out as decorative by the heuristic enhancements (< 5x5).
+  chrome_pdf::AccessibilityImageInfo CreateMockImage(uint32_t text_run_index) {
+    chrome_pdf::AccessibilityImageInfo image = CreateMockInaccessibleImage();
+    image.bounds = gfx::RectF(0.0f, 0.0f, 10.0f, 10.0f);
+    image.text_run_index = text_run_index;
+    return image;
+  }
+
+  static bool SubtreeHasRole(const ui::AXNode* node, ax::mojom::Role role) {
+    if (node->GetRole() == role) {
+      return true;
+    }
+    for (const ui::AXNode* child : node->children()) {
+      if (SubtreeHasRole(child, role)) {
+        return true;
+      }
+    }
+    return false;
+  }
+};
 
 TEST_F(PdfOcrTest, CheckLiveRegionPoliteStatus) {
   CreatePdfAccessibilityTree();
@@ -14136,6 +14222,119 @@ TEST_F(PdfOcrTest, NoFeatureNotificationOnAccessiblePdf) {
   ASSERT_TRUE(static_text_node);
   EXPECT_EQ(ax::mojom::Role::kStaticText, static_text_node->GetRole());
   ASSERT_EQ(1u, static_text_node->GetChildCount());
+}
+
+// Pages with text are never searchified, so an image on a page with text must
+// not trigger the PDF OCR feature notification.
+TEST_F(PdfOcrTest, NoFeatureNotificationOnAccessiblePdfWithImage) {
+  CreatePdfAccessibilityTree();
+  SendViewportAndDocInfo();
+  SetUpTextAndImagePage(/*page_index=*/0);
+  SendPage();
+  WaitForThreadTasks();
+
+  const ui::AXNode* root_node = pdf_accessibility_tree_->GetRoot();
+  ASSERT_TRUE(root_node);
+  ASSERT_NO_FATAL_FAILURE(
+      CheckRootAndStatusNodes(root_node, page_count_,
+                              /*is_pdf_ocr_test=*/false,
+                              /*is_ocr_completed=*/false,
+                              /*create_empty_ocr_results=*/false));
+  ASSERT_NO_FATAL_FAILURE(
+      CheckPageNode(root_node->GetChildAtIndex(1), /*expect_text=*/true));
+
+  const ui::AXNode* status_node = GetStatusNode();
+  EXPECT_EQ(l10n_util::GetStringUTF8(IDS_PDF_LOADED_TO_A11Y_TREE),
+            status_node->GetStringAttribute(ax::mojom::StringAttribute::kName));
+
+  // Wait for the delayed `PdfAccessibilityTree::ResetStatusNodeAttributes()`
+  // task to clear the "loaded" status message.
+  WaitForThreadDelayedTasks();
+  EXPECT_FALSE(
+      status_node->HasStringAttribute(ax::mojom::StringAttribute::kName));
+}
+
+// A page with images and no text would have been searchified, so the
+// notification is still expected when another page has text. The image-only
+// page comes first, so a later page cannot reset the result.
+TEST_F(PdfOcrTest, FeatureNotificationOnPartiallyInaccessiblePdf) {
+  page_count_ = 2;
+  CreatePdfAccessibilityTree();
+  SendViewportAndDocInfo();
+  SetUpImageOnlyPage(/*page_index=*/0);
+  SendPage();
+  SetUpTextAndImagePage(/*page_index=*/1);
+  SendPage();
+  WaitForThreadTasks();
+
+  const ui::AXNode* root_node = pdf_accessibility_tree_->GetRoot();
+  ASSERT_TRUE(root_node);
+  ASSERT_NO_FATAL_FAILURE(
+      CheckPageNode(root_node->GetChildAtIndex(1), /*expect_text=*/false));
+  ASSERT_NO_FATAL_FAILURE(
+      CheckPageNode(root_node->GetChildAtIndex(2), /*expect_text=*/true));
+
+  // Advance past the status-reset delay to verify the OCR alert stays set.
+  WaitForThreadDelayedTasks();
+  ASSERT_NO_FATAL_FAILURE(
+      CheckRootAndStatusNodes(root_node, page_count_,
+                              /*is_pdf_ocr_test=*/true,
+                              /*is_ocr_completed=*/false,
+                              /*create_empty_ocr_results=*/false));
+}
+
+// When Searchify ran on the image-only page, its result is announced instead
+// of the OCR feature notification.
+TEST_F(PdfOcrTest, SearchifyResultOnPartiallyInaccessiblePdf) {
+  page_count_ = 2;
+  CreatePdfAccessibilityTree();
+  SendViewportAndDocInfo();
+  // Searchify ran on page 0 but found no text.
+  SetUpImageOnlyPage(/*page_index=*/0);
+  page_info_.is_searchified = true;
+  SendPage();
+  SetUpTextAndImagePage(/*page_index=*/1);
+  SendPage();
+  WaitForThreadTasks();
+
+  ASSERT_NO_FATAL_FAILURE(
+      CheckRootAndStatusNodes(pdf_accessibility_tree_->GetRoot(), page_count_,
+                              /*is_pdf_ocr_test=*/true,
+                              /*is_ocr_completed=*/true,
+                              /*create_empty_ocr_results=*/true));
+}
+
+// Reloading the tree must not keep the image-only page state of the previous
+// load.
+TEST_F(PdfOcrTest, NoFeatureNotificationAfterReloadWithAccessiblePage) {
+  CreatePdfAccessibilityTree();
+  SendViewportAndDocInfo();
+  SetUpImageOnlyPage(/*page_index=*/0);
+  SendPage();
+  WaitForThreadTasks();
+  ASSERT_NO_FATAL_FAILURE(
+      CheckRootAndStatusNodes(pdf_accessibility_tree_->GetRoot(), page_count_,
+                              /*is_pdf_ocr_test=*/true,
+                              /*is_ocr_completed=*/false,
+                              /*create_empty_ocr_results=*/false));
+
+  SendViewportAndDocInfo();
+  SetUpTextAndImagePage(/*page_index=*/0);
+  SendPage();
+  WaitForThreadTasks();
+
+  const ui::AXNode* root_node = pdf_accessibility_tree_->GetRoot();
+  ASSERT_TRUE(root_node);
+  ASSERT_NO_FATAL_FAILURE(
+      CheckRootAndStatusNodes(root_node, page_count_,
+                              /*is_pdf_ocr_test=*/false,
+                              /*is_ocr_completed=*/false,
+                              /*create_empty_ocr_results=*/false));
+  ASSERT_NO_FATAL_FAILURE(
+      CheckPageNode(root_node->GetChildAtIndex(1), /*expect_text=*/true));
+  EXPECT_EQ(
+      l10n_util::GetStringUTF8(IDS_PDF_LOADED_TO_A11Y_TREE),
+      GetStatusNode()->GetStringAttribute(ax::mojom::StringAttribute::kName));
 }
 
 #endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
