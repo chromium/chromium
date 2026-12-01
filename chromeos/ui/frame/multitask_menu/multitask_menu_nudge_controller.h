@@ -6,16 +6,19 @@
 #define CHROMEOS_UI_FRAME_MULTITASK_MENU_MULTITASK_MENU_NUDGE_CONTROLLER_H_
 
 #include <memory>
+#include <optional>
 
+#include "base/component_export.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/time/clock.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "ui/aura/window_observer.h"
-#include "ui/compositor/layer_solid_color.h"
 #include "ui/display/display_observer.h"
 #include "ui/views/view.h"
-#include "ui/views/widget/unique_widget_ptr.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
 
@@ -25,6 +28,10 @@ namespace ash {
 class MultitaskMenuNudgeControllerTest;
 class MultitaskMenuNudgeTest;
 }  // namespace ash
+
+namespace ui {
+class LayerSolidColor;
+}  // namespace ui
 
 namespace chromeos {
 

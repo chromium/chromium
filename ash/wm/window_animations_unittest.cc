@@ -38,6 +38,7 @@
 #include "ui/compositor/test/test_utils.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/views/widget/unique_widget_ptr.h"
 #include "ui/views/widget/widget.h"
 #include "ui/wm/core/window_util.h"
 
