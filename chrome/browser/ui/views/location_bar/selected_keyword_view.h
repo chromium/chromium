@@ -55,7 +55,6 @@ class SelectedKeywordView : public IconLabelBubbleView {
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
   gfx::Size GetMinimumSize() const override;
-  void OnThemeChanged() override;
   SkColor GetForegroundColor() const override;
 
   // The current keyword, or an empty string if no keyword is displayed.

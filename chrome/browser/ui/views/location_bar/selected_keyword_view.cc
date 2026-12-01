@@ -21,7 +21,6 @@
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
-#include "ui/base/theme_provider.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/font_list.h"
 #include "ui/gfx/geometry/rect.h"
@@ -29,7 +28,6 @@
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
-#include "ui/gfx/paint_vector_icon.h"
 #include "ui/gfx/text_constants.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/property_effects.h"
@@ -161,11 +159,6 @@ gfx::Size SelectedKeywordView::CalculatePreferredSize(
 gfx::Size SelectedKeywordView::GetMinimumSize() const {
   // Height will be ignored by the LocationBarView.
   return GetSizeForLabelWidth(0);
-}
-
-void SelectedKeywordView::OnThemeChanged() {
-  IconLabelBubbleView::OnThemeChanged();
-  UpdateIcon();
 }
 
 void SelectedKeywordView::SetKeyword(const std::u16string& keyword) {
