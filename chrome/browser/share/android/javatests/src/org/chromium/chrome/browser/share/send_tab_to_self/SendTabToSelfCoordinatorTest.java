@@ -74,7 +74,6 @@ import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
 import org.chromium.chrome.browser.sync.SyncTestRule;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
@@ -167,8 +166,7 @@ public class SendTabToSelfCoordinatorTest {
         CriteriaHelper.pollUiThread(
                 () ->
                         SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        HTTP_URL.getSpec())
+                                        mCtaTestRule.getProfile(false), HTTP_URL.getSpec())
                                 .equals(EntryPointDisplayReason.OFFER_FEATURE));
         buildAndShowCoordinator();
     }
@@ -212,8 +210,7 @@ public class SendTabToSelfCoordinatorTest {
         CriteriaHelper.pollUiThread(
                 () ->
                         SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        HTTP_URL.getSpec())
+                                        mCtaTestRule.getProfile(false), HTTP_URL.getSpec())
                                 .equals(EntryPointDisplayReason.OFFER_FEATURE));
 
         buildAndShowCoordinator();
@@ -230,8 +227,7 @@ public class SendTabToSelfCoordinatorTest {
         CriteriaHelper.pollUiThread(
                 () ->
                         SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        HTTP_URL.getSpec())
+                                        mCtaTestRule.getProfile(false), HTTP_URL.getSpec())
                                 .equals(EntryPointDisplayReason.OFFER_FEATURE));
 
         var histogramWatcher =
@@ -314,8 +310,7 @@ public class SendTabToSelfCoordinatorTest {
         CriteriaHelper.pollUiThread(
                 () ->
                         SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        HTTP_URL.getSpec())
+                                        mCtaTestRule.getProfile(false), HTTP_URL.getSpec())
                                 .equals(EntryPointDisplayReason.OFFER_FEATURE));
 
         buildAndShowCoordinator();
@@ -351,8 +346,7 @@ public class SendTabToSelfCoordinatorTest {
         CriteriaHelper.pollUiThread(
                 () ->
                         SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        HTTP_URL.getSpec())
+                                        mCtaTestRule.getProfile(false), HTTP_URL.getSpec())
                                 .equals(EntryPointDisplayReason.OFFER_FEATURE));
 
         var histogramWatcher =
@@ -489,8 +483,7 @@ public class SendTabToSelfCoordinatorTest {
         CriteriaHelper.pollUiThread(
                 () ->
                         SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        HTTP_URL.getSpec())
+                                        mCtaTestRule.getProfile(false), HTTP_URL.getSpec())
                                 .equals(EntryPointDisplayReason.OFFER_FEATURE));
 
         buildAndShowCoordinator();
@@ -549,8 +542,7 @@ public class SendTabToSelfCoordinatorTest {
         CriteriaHelper.pollUiThread(
                 () ->
                         SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        HTTP_URL.getSpec())
+                                        mCtaTestRule.getProfile(false), HTTP_URL.getSpec())
                                 .equals(EntryPointDisplayReason.OFFER_FEATURE));
 
         buildAndShowCoordinator();
@@ -596,7 +588,7 @@ public class SendTabToSelfCoordinatorTest {
                                     HTTP_URL.getSpec(),
                                     "Page",
                                     BottomSheetControllerProvider.from(windowAndroid),
-                                    ProfileManager.getLastUsedRegularProfile(),
+                                    mCtaTestRule.getProfile(false),
                                     mDeviceLockActivityLauncher,
                                     activity::getActivityTab,
                                     activity,
@@ -662,8 +654,7 @@ public class SendTabToSelfCoordinatorTest {
         CriteriaHelper.pollUiThread(
                 () ->
                         SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        HTTP_URL.getSpec())
+                                        mCtaTestRule.getProfile(false), HTTP_URL.getSpec())
                                 .equals(EntryPointDisplayReason.OFFER_FEATURE));
 
         buildAndShowCoordinator();
@@ -713,8 +704,7 @@ public class SendTabToSelfCoordinatorTest {
         CriteriaHelper.pollUiThread(
                 () ->
                         SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        HTTP_URL.getSpec())
+                                        mCtaTestRule.getProfile(false), HTTP_URL.getSpec())
                                 .equals(EntryPointDisplayReason.OFFER_FEATURE));
 
         // Trigger sendTabToDevice directly with null WebContents. This simulates the case where the
@@ -722,7 +712,7 @@ public class SendTabToSelfCoordinatorTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     SendTabToSelfAndroidBridge.sendTabToDevice(
-                            ProfileManager.getLastUsedRegularProfile(),
+                            mCtaTestRule.getProfile(false),
                             null,
                             "CacheGuid",
                             "Device",
@@ -762,8 +752,7 @@ public class SendTabToSelfCoordinatorTest {
         CriteriaHelper.pollUiThread(
                 () ->
                         SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
-                                        ProfileManager.getLastUsedRegularProfile(),
-                                        HTTP_URL.getSpec())
+                                        mCtaTestRule.getProfile(false), HTTP_URL.getSpec())
                                 .equals(EntryPointDisplayReason.OFFER_FEATURE));
 
         // Start BlankUiTestActivity to take focus. It does not implement SnackbarManageable. This
@@ -802,7 +791,7 @@ public class SendTabToSelfCoordinatorTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     SendTabToSelfAndroidBridge.sendTabToDevice(
-                            ProfileManager.getLastUsedRegularProfile(),
+                            mCtaTestRule.getProfile(false),
                             null,
                             "CacheGuid",
                             "Device",
@@ -835,7 +824,7 @@ public class SendTabToSelfCoordinatorTest {
                 () -> {
                     assertNull(
                             SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
-                                    ProfileManager.getLastUsedRegularProfile(), "chrome://flags"));
+                                    mCtaTestRule.getProfile(false), "chrome://flags"));
                     SendTabToSelfCoordinator coordinator =
                             new SendTabToSelfCoordinator(
                                     activity,
@@ -843,7 +832,7 @@ public class SendTabToSelfCoordinatorTest {
                                     "chrome://flags",
                                     "Flags",
                                     BottomSheetControllerProvider.from(windowAndroid),
-                                    ProfileManager.getLastUsedRegularProfile(),
+                                    mCtaTestRule.getProfile(false),
                                     mDeviceLockActivityLauncher,
                                     activity::getActivityTab,
                                     activity,
