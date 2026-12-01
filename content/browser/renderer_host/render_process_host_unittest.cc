@@ -157,6 +157,7 @@ TEST_F(RenderProcessHostUnitTest, RendererProcessLimitOverride) {
 class RenderProcessHostShardTest : public RenderProcessHostUnitTest {
  public:
   RenderProcessHostShardTest() {
+    SiteIsolationPolicy::DisableFlagCachingForTesting();
     feature_list_.InitAndDisableFeature(features::kDefaultSiteInstanceGroups);
     scoped_command_line_.GetProcessCommandLine()->AppendSwitch(
         switches::kDisableSiteIsolation);
