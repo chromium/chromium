@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/webapps/common/web_app_id.h"
@@ -170,6 +171,8 @@ class BadgeManager : public KeyedService, public blink::mojom::BadgeService {
   void UpdateBadge(const webapps::AppId& app_id,
                    std::optional<BadgeValue> value);
 
+  void OnBadgingTimeRecorded(const webapps::AppId& app_id, base::Time time);
+
   // blink::mojom::BadgeService:
   // Note: These are private to stop them being called outside of mojo as they
   // require a mojo binding context.
@@ -192,6 +195,9 @@ class BadgeManager : public KeyedService, public blink::mojom::BadgeService {
 
   // Maps app_id to badge contents.
   std::map<webapps::AppId, BadgeValue> badged_apps_;
+  // Badge delegates can query recent usage before the registry write runs.
+  std::map<webapps::AppId, base::Time> pending_badging_times_;
+  base::WeakPtrFactory<BadgeManager> weak_ptr_factory_{this};
 };
 
 // Determines the text to put on the badge based on some badge_content.

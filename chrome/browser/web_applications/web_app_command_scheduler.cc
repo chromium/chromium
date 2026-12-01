@@ -414,6 +414,81 @@ void WebAppCommandScheduler::UpdateProtocolHandlerUserApproval(
       location);
 }
 
+void WebAppCommandScheduler::RecordAppLaunch(const webapps::AppId& app_id,
+                                             base::Time time,
+                                             base::OnceClosure callback,
+                                             const base::Location& location) {
+  CHECK(!time.is_null());
+  ++pending_launches_[app_id];
+  RecordAppActivity(app_id, time, Activity::kLaunch,
+                    base::BindOnce(&WebAppCommandScheduler::OnAppLaunchRecorded,
+                                   weak_ptr_factory_.GetWeakPtr(), app_id)
+                        .Then(std::move(callback)),
+                    location);
+}
+
+void WebAppCommandScheduler::RecordAppBadging(const webapps::AppId& app_id,
+                                              base::Time time,
+                                              base::OnceClosure callback,
+                                              const base::Location& location) {
+  RecordAppActivity(app_id, time, Activity::kBadging, std::move(callback),
+                    location);
+}
+
+void WebAppCommandScheduler::RecordAppActivity(const webapps::AppId& app_id,
+                                               base::Time time,
+                                               Activity activity,
+                                               base::OnceClosure done,
+                                               const base::Location& location) {
+  if (IsShuttingDown() || !provider_->is_registry_ready()) {
+    std::move(done).Run();
+    return;
+  }
+  ScheduleCallback(
+      activity == Activity::kLaunch ? "RecordAppLaunch" : "RecordAppBadging",
+      AppLockDescription(app_id),
+      base::BindOnce(
+          [](const webapps::AppId& app_id, base::Time time, Activity activity,
+             AppLock& lock, base::DictValue& debug_value) {
+            debug_value.Set("app_id", app_id);
+            if (!lock.registrar().AppMatches(
+                    app_id, activity == Activity::kLaunch
+                                ? WebAppFilter::IsAppSurfaceableToUser()
+                                : WebAppFilter::DisplaysBadgeOnOs())) {
+              return;
+            }
+            {
+              ScopedRegistryUpdate update = lock.sync_bridge().BeginUpdate();
+              WebApp* app = update->UpdateApp(app_id);
+              if (activity == Activity::kLaunch) {
+                app->SetLastLaunchTime(time);
+              } else {
+                app->SetLastBadgingTime(time);
+              }
+            }
+            if (activity == Activity::kLaunch) {
+              lock.registrar().NotifyWebAppLastLaunchTimeChanged(app_id, time);
+            } else {
+              lock.registrar().NotifyWebAppLastBadgingTimeChanged(app_id, time);
+            }
+          },
+          app_id, time, activity),
+      std::move(done), location);
+}
+
+bool WebAppCommandScheduler::HasPendingLaunch(
+    const webapps::AppId& app_id) const {
+  return pending_launches_.contains(app_id);
+}
+
+void WebAppCommandScheduler::OnAppLaunchRecorded(const webapps::AppId& app_id) {
+  auto it = pending_launches_.find(app_id);
+  CHECK(it != pending_launches_.end());
+  if (--it->second == 0) {
+    pending_launches_.erase(it);
+  }
+}
+
 void WebAppCommandScheduler::ClearWebAppBrowsingData(
     const base::Time& begin_time,
     const base::Time& end_time,

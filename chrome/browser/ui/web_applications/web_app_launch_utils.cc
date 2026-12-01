@@ -63,7 +63,6 @@
 #include "chrome/browser/ui/web_applications/web_app_launch_process.h"
 #include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
 #include "chrome/browser/web_applications/link_capturing_features.h"
-#include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/mojom/user_display_mode.mojom-shared.h"
 #include "chrome/browser/web_applications/os_integration/os_integration_manager.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
@@ -73,7 +72,6 @@
 #include "chrome/browser/web_applications/web_app_install_utils.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
-#include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/browser/web_applications/web_app_tab_helper.h"
 #include "chrome/browser/web_applications/web_app_ui_manager.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
@@ -857,8 +855,8 @@ void UpdateLaunchMetricsAndStats(const webapps::AppId& app_id,
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
 
   WebAppProvider::GetForLocalAppsUnchecked(profile)
-      ->sync_bridge_unsafe()
-      .SetAppLastLaunchTime(app_id, base::Time::Now());
+      ->scheduler()
+      .RecordAppLaunch(app_id, base::Time::Now());
 
 #if BUILDFLAG(IS_CHROMEOS)
   if (ash::GetSystemWebAppTypeForAppId(profile, app_id)) {

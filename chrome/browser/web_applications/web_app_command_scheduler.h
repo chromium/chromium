@@ -5,12 +5,14 @@
 #ifndef CHROME_BROWSER_WEB_APPLICATIONS_WEB_APP_COMMAND_SCHEDULER_H_
 #define CHROME_BROWSER_WEB_APPLICATIONS_WEB_APP_COMMAND_SCHEDULER_H_
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <type_traits>
 #include <utility>
 
 #include "base/files/file_path.h"
+#include "base/functional/callback_helpers.h"
 #include "chrome/browser/web_applications/commands/fetch_manifest_and_update_result.h"
 #include "chrome/browser/web_applications/commands/internal/callback_command.h"
 #include "chrome/browser/web_applications/model/migration_behavior.h"
@@ -331,6 +333,23 @@ class WebAppCommandScheduler {
       ApiApprovalState approval_state,
       base::OnceClosure callback,
       const base::Location& location = FROM_HERE);
+
+  // Records a launch at the given non-null time if the app is still eligible.
+  // Runs the callback when the command finishes, or synchronously if the write
+  // is skipped during shutdown or before the registry is ready.
+  void RecordAppLaunch(const webapps::AppId& app_id,
+                       base::Time time,
+                       base::OnceClosure callback = base::DoNothing(),
+                       const base::Location& location = FROM_HERE);
+  // Records badge activity for apps that display OS badges. Runs the callback
+  // when the command finishes, or synchronously if the write is skipped during
+  // shutdown or before the registry is ready.
+  void RecordAppBadging(const webapps::AppId& app_id,
+                        base::Time time,
+                        base::OnceClosure callback,
+                        const base::Location& location = FROM_HERE);
+  // Includes launches still waiting to acquire the app lock.
+  bool HasPendingLaunch(const webapps::AppId& app_id) const;
 
   // Sets the app to disabled. This is ChromeOS-specific and a no-op on other
   // platforms.
@@ -659,11 +678,20 @@ class WebAppCommandScheduler {
       std::unique_ptr<ScopedKeepAlive> browser_keep_alive,
       const base::Location& location);
 
+  enum class Activity { kLaunch, kBadging };
+  void RecordAppActivity(const webapps::AppId& app_id,
+                         base::Time time,
+                         Activity activity,
+                         base::OnceClosure done,
+                         const base::Location& location);
+  void OnAppLaunchRecorded(const webapps::AppId& app_id);
   bool IsShuttingDown() const;
 
   const raw_ref<Profile> profile_;
   raw_ptr<WebAppProvider> provider_ = nullptr;
 
+  // Window creation can query first-launch state while its app lock is busy.
+  std::map<webapps::AppId, size_t> pending_launches_;
   bool is_in_shutdown_ = false;
 
   // Track how many times ScheduleDedupeInstallUrls() is invoked for metrics to

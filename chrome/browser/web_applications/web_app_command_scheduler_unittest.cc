@@ -11,11 +11,13 @@
 
 #include "base/command_line.h"
 #include "base/functional/callback_helpers.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/policy/web_app_policy_manager.h"
 #include "chrome/browser/web_applications/scheduler/update_validated_origin_associations_result.h"
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
@@ -24,6 +26,7 @@
 #include "chrome/browser/web_applications/test/web_app_test.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
+#include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chrome/browser/web_applications/web_app_ui_manager.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
@@ -99,6 +102,53 @@ TEST_F(WebAppCommandSchedulerTest, PersistFileHandlersUserChoice) {
       "app id", /*allowed=*/true, after_shutdown.GetCallback());
   EXPECT_EQ(fake_provider().command_manager().GetCommandCountForTesting(), 0u);
   ASSERT_TRUE(after_shutdown.Wait());
+}
+
+TEST_F(WebAppCommandSchedulerTest, OverlappingLaunchesWhileAppLockIsHeld) {
+  test::AwaitStartWebAppProviderAndSubsystems(profile());
+  const webapps::AppId app_id =
+      test::InstallDummyWebApp(profile(), "App", GURL("https://app.example/"));
+  auto& scheduler = fake_provider().scheduler();
+  auto& manager = fake_provider().command_manager();
+  auto lock = std::make_unique<AppLock>();
+  base::test::TestFuture<void> acquired;
+  manager.lock_manager().AcquireLock(AppLockDescription(app_id), *lock,
+                                     acquired.GetCallback(), FROM_HERE);
+  ASSERT_TRUE(acquired.Wait());
+  const base::Time first = base::Time::Now();
+  const base::Time second = first + base::Seconds(1);
+  bool first_saw_pending = false;
+  scheduler.RecordAppLaunch(app_id, first, base::BindLambdaForTesting([&] {
+                              first_saw_pending =
+                                  scheduler.HasPendingLaunch(app_id);
+                            }));
+  base::test::TestFuture<void> finished;
+  scheduler.RecordAppLaunch(app_id, second, finished.GetCallback());
+  EXPECT_TRUE(scheduler.HasPendingLaunch(app_id));
+  EXPECT_FALSE(finished.IsReady());
+  lock.reset();
+  ASSERT_TRUE(finished.Wait());
+  EXPECT_TRUE(first_saw_pending);
+  EXPECT_FALSE(scheduler.HasPendingLaunch(app_id));
+  EXPECT_EQ(second,
+            fake_provider().registrar_unsafe().GetAppLastLaunchTime(app_id));
+}
+
+TEST_F(WebAppCommandSchedulerTest, PendingLaunchClearedOnShutdown) {
+  test::AwaitStartWebAppProviderAndSubsystems(profile());
+  auto& scheduler = fake_provider().scheduler();
+  const webapps::AppId app_id = "app";
+  AppLock lock;
+  base::test::TestFuture<void> acquired;
+  fake_provider().command_manager().lock_manager().AcquireLock(
+      AppLockDescription(app_id), lock, acquired.GetCallback(), FROM_HERE);
+  ASSERT_TRUE(acquired.Wait());
+  base::test::TestFuture<void> finished;
+  scheduler.RecordAppLaunch(app_id, base::Time::Now(), finished.GetCallback());
+  EXPECT_TRUE(scheduler.HasPendingLaunch(app_id));
+  fake_provider().Shutdown();
+  ASSERT_TRUE(finished.Wait());
+  EXPECT_FALSE(scheduler.HasPendingLaunch(app_id));
 }
 
 TEST_F(WebAppCommandSchedulerTest, LaunchAppIgnoresProcessCommandLine) {

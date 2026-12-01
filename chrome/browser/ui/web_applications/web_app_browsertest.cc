@@ -867,7 +867,9 @@ IN_PROC_BROWSER_TEST_P(WebAppBrowserTest, AppLastLaunchTime) {
       provider->registrar_unsafe().GetAppLastLaunchTime(app_id).has_value());
 
   auto before_launch = base::Time::Now();
-  LaunchWebAppBrowser(app_id);
+  auto* browser = LaunchWebAppBrowser(app_id);
+  EXPECT_FALSE(
+      AppBrowserController::From(browser)->IsFirstLaunchAfterInstall());
 
   EXPECT_GE(provider->registrar_unsafe().GetAppLastLaunchTime(app_id),
             before_launch);
@@ -2408,6 +2410,7 @@ IN_PROC_BROWSER_TEST_P(WebAppBrowserTest, ReparentDisplayBrowserApp) {
             mojom::UserDisplayMode::kStandalone);
   EXPECT_EQ(provider->registrar_unsafe().GetAppEffectiveDisplayMode(app_id),
             DisplayMode::kMinimalUi);
+  provider->command_manager().AwaitAllCommandsCompleteForTesting();
   EXPECT_TRUE(
       provider->registrar_unsafe().GetAppLastLaunchTime(app_id).has_value());
   tester.ExpectUniqueSample("WebApp.LaunchContainer",

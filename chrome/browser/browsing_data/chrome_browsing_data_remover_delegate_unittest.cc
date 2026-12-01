@@ -277,7 +277,7 @@
 #include "chrome/browser/web_applications/test/web_app_test_utils.h"
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
-#include "chrome/browser/web_applications/web_app_sync_bridge.h"
+#include "chrome/browser/web_applications/web_app_registrar.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -1617,14 +1617,18 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, ClearWebAppData) {
   auto web_app_id = web_app::test::InstallDummyWebApp(GetProfile(), "Web App",
                                                       GURL("http://some.url"));
   auto last_launch_time = base::Time() + base::Seconds(10);
-  provider->sync_bridge_unsafe().SetAppLastLaunchTime(web_app_id,
-                                                      last_launch_time);
+  auto last_badging_time = base::Time() + base::Seconds(20);
+  base::test::TestFuture<void> badging_recorded;
+  base::test::TestFuture<void> launch_recorded;
+  provider->scheduler().RecordAppLaunch(web_app_id, last_launch_time,
+                                        launch_recorded.GetCallback());
+  ASSERT_TRUE(launch_recorded.Wait());
+  provider->scheduler().RecordAppBadging(web_app_id, last_badging_time,
+                                         badging_recorded.GetCallback());
+  ASSERT_TRUE(badging_recorded.Wait());
   EXPECT_EQ(
       provider->registrar_unsafe().GetAppById(web_app_id)->last_launch_time(),
       last_launch_time);
-  auto last_badging_time = base::Time() + base::Seconds(20);
-  provider->sync_bridge_unsafe().SetAppLastBadgingTime(web_app_id,
-                                                       last_badging_time);
   EXPECT_EQ(
       provider->registrar_unsafe().GetAppById(web_app_id)->last_badging_time(),
       last_badging_time);

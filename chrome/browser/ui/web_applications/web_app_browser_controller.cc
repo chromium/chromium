@@ -780,7 +780,8 @@ bool WebAppBrowserController::IsInstalled() const {
 }
 
 bool WebAppBrowserController::IsFirstLaunchAfterInstall() const {
-  return !registrar().GetAppLastLaunchTime(app_id()).has_value();
+  return !provider_->scheduler().HasPendingLaunch(app_id()) &&
+         !registrar().GetAppLastLaunchTime(app_id()).has_value();
 }
 
 void WebAppBrowserController::SetIconLoadCallbackForTesting(
