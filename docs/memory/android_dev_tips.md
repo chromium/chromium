@@ -52,7 +52,7 @@ in `about://version`.
 
 ## What is `chrome_public_apk`?
 
-This seems to be the Android moral equivalent of the the `chrome` target on
+This seems to be the Android moral equivalent of the `chrome` target on
 desktop. It builds the APK that you want to install on your phone to run your
 version of chromium.
 
