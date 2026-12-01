@@ -630,6 +630,8 @@ BASE_FEATURE(kAutofillDisallowMoreHyphenLikeLabels,
 
 // When enabled, Email Verification Protocol (EVP) verification is triggered
 // when the user manually types an email address and the field loses focus.
+// TODO(crbug.com/574638312): Address script-modified field values after user
+// edits before starting the rollout of this feature.
 // TODO(crbug.com/585632611): Clean up or enable once triggering EVP via typing
 // is ready to launch.
 BASE_FEATURE(kAutofillEmailVerificationOnTyping,
