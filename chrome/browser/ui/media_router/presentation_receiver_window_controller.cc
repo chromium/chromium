@@ -41,7 +41,9 @@ PresentationReceiverWindowController::CreateFromOriginalProfile(
     base::OnceClosure termination_callback,
     TitleChangeCallback title_change_callback) {
   CHECK(profile, base::NotFatalUntil::M162);
-  CHECK(!profile->IsOffTheRecord(), base::NotFatalUntil::M162);
+  // TODO(crbug.com/588535176): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!profile->IsOffTheRecord());
   CHECK(termination_callback, base::NotFatalUntil::M162);
   return base::WrapUnique(new PresentationReceiverWindowController(
       profile, bounds, std::move(termination_callback),
