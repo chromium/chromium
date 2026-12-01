@@ -9,7 +9,7 @@ namespace sharing {
 
 #if !BUILDFLAG(IS_ANDROID)
 std::vector<std::string> DefaultRankingForLocaleAndType(
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     const std::string& type) {
   return {};
 }

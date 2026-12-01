@@ -25,6 +25,7 @@ source_set("share") {
 
   public_deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//chrome/browser/share/proto",
     "//components/leveldb_proto",
     "//ui/base",
@@ -42,6 +43,7 @@ source_set("impl") {
 
   deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//chrome/browser/favicon",
     "//chrome/browser/profiles",
     "//chrome/browser/share/proto",

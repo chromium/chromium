@@ -8,8 +8,8 @@
 #include <string_view>
 
 #include "base/containers/span.h"
+#include "base/i18n/language_tag.h"
 #include "base/strings/strcat.h"
-#include "base/strings/string_util.h"
 
 namespace sharing {
 
@@ -452,9 +452,8 @@ bool IsImageType(const std::string& type) {
   return type == "image";
 }
 
-bool IsEnUsLocale(const std::string& locale) {
-  // TODO(ellyjones): This seems very unprincipled.
-  return base::StartsWith(locale, "en_US");
+bool IsEnUsLocale(const base::i18n::LanguageTag& locale) {
+  return locale.language_subtag() == "en" && locale.region_subtag() == "US";
 }
 
 std::vector<std::string> FlattenComponents(
@@ -473,7 +472,7 @@ std::vector<std::string> FlattenComponents(
 }  // namespace
 
 std::vector<std::string> DefaultRankingForLocaleAndType(
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     const std::string& type) {
   if (IsEnUsLocale(locale)) {
     if (IsImageType(type)) {

@@ -10,6 +10,7 @@
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
@@ -33,6 +34,8 @@
 #include "chrome/browser/share/jni_headers/ShareRankingBridge_jni.h"
 
 using base::android::JavaRef;
+#else
+#include "base/i18n/tag_converters.h"
 #endif
 
 namespace sharing {
@@ -541,10 +544,12 @@ ShareRanking::Ranking ShareRanking::GetDefaultInitialRankingForType(
   // blocking disk IO (!) while it checks whether we have a string pack for the
   // various eligible locales. We don't care about strings here, so just go with
   // what the system is set to, and don't block on the UI thread.
-  std::string locale =
-      std::string(base::i18n::GetAndroidDefaultLocale().tag_string());
+  base::i18n::LanguageTag locale = base::i18n::GetAndroidDefaultLocale();
 #else
-  std::string locale = l10n_util::GetApplicationLocale("", false);
+  base::i18n::LanguageTag locale =
+      base::i18n::GetLanguageTagFromString(
+          l10n_util::GetApplicationLocale("", false))
+          .value_or(base::i18n::GetKnownLanguageTag("und"));
 #endif
   return initial_ranking_for_test_.value_or(
       DefaultRankingForLocaleAndType(locale, type));

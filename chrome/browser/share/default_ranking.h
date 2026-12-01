@@ -8,10 +8,12 @@
 #include <string>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
+
 namespace sharing {
 
 std::vector<std::string> DefaultRankingForLocaleAndType(
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     const std::string& type);
 
 }  // namespace sharing
