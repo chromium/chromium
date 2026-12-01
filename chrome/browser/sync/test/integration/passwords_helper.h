@@ -18,6 +18,10 @@
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
 
+namespace fake_server {
+class FakeServer;
+}  // namespace fake_server
+
 namespace syncer {
 class Cryptographer;
 class KeyDerivationParams;
@@ -169,7 +173,9 @@ class PasswordFormsChecker : public SingleClientStatusChangeChecker {
 class ServerPasswordsEqualityChecker
     : public fake_server::FakeServerMatchStatusChecker {
  public:
+  // `fake_server` must not be null and must outlive `this`.
   ServerPasswordsEqualityChecker(
+      fake_server::FakeServer* fake_server,
       const std::vector<password_manager::PasswordForm>& expected_forms,
       const std::string& encryption_passphrase,
       const syncer::KeyDerivationParams& key_derivation_params);

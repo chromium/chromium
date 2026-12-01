@@ -207,9 +207,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientPasswordsSyncTest,
 IN_PROC_BROWSER_TEST_P(SingleClientPasswordsSyncTest,
                        ReencryptsDataWhenPassphraseIsSet) {
   ASSERT_TRUE(SetupSync());
-  ASSERT_TRUE(
-      ServerPassphraseTypeChecker(syncer::PassphraseType::kKeystorePassphrase)
-          .Wait());
+  ASSERT_TRUE(ServerPassphraseTypeChecker(
+                  GetFakeServer(), syncer::PassphraseType::kKeystorePassphrase)
+                  .Wait());
 
   PasswordForm form = CreateTestPasswordForm(0, GetStoreType());
   GetPasswordStoreInterface()->AddLogin(
@@ -234,9 +234,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientPasswordsSyncTest,
   ASSERT_FALSE(prior_encryption_key_name.empty());
 
   GetSyncService(0)->GetUserSettings()->SetEncryptionPassphrase("hunter2");
-  ASSERT_TRUE(
-      ServerPassphraseTypeChecker(syncer::PassphraseType::kCustomPassphrase)
-          .Wait());
+  ASSERT_TRUE(ServerPassphraseTypeChecker(
+                  GetFakeServer(), syncer::PassphraseType::kCustomPassphrase)
+                  .Wait());
   ASSERT_TRUE(CommittedAllNudgedChangesChecker(GetSyncService(0)).Wait());
 
   const std::vector<sync_pb::SyncEntity> entities =
@@ -573,7 +573,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientPasswordsWithAccountStorageSyncTest,
 
   // `form1` was updated on the server.
   EXPECT_TRUE(ServerPasswordsEqualityChecker(
-                  {form1},
+                  GetFakeServer(), {form1},
                   base::Base64Encode(GetFakeServer()->GetKeystoreKeys().back()),
                   syncer::KeyDerivationParams::CreateForPbkdf2())
                   .Wait());
@@ -947,7 +947,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientPasswordsSyncTest, Delete) {
 
   // Wait until there are no passwords in the FakeServer.
   EXPECT_TRUE(ServerPasswordsEqualityChecker(
-                  {}, "", syncer::KeyDerivationParams::CreateForPbkdf2())
+                  GetFakeServer(), {}, "",
+                  syncer::KeyDerivationParams::CreateForPbkdf2())
                   .Wait());
 
   EXPECT_THAT(

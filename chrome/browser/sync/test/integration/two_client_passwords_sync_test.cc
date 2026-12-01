@@ -323,9 +323,9 @@ IN_PROC_BROWSER_TEST_P(TwoClientPasswordsSyncTest,
       kValidPassphrase);
   ASSERT_TRUE(PassphraseAcceptedChecker(GetSyncService(0)).Wait());
   // Wait for the client to commit the updates.
-  ASSERT_TRUE(
-      ServerPassphraseTypeChecker(syncer::PassphraseType::kCustomPassphrase)
-          .Wait());
+  ASSERT_TRUE(ServerPassphraseTypeChecker(
+                  GetFakeServer(), syncer::PassphraseType::kCustomPassphrase)
+                  .Wait());
 
   // When client 1 hits a passphrase required state, we can infer that
   // client 0's passphrase has been committed. to the server.

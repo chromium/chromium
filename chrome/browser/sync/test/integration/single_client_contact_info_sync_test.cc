@@ -342,9 +342,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoPassphraseSyncTest,
   ASSERT_TRUE(
       GetSyncService(0)->GetActiveDataTypes().Has(syncer::CONTACT_INFO));
   GetSyncService(0)->GetUserSettings()->SetEncryptionPassphrase("123456");
-  ASSERT_TRUE(
-      ServerPassphraseTypeChecker(syncer::PassphraseType::kCustomPassphrase)
-          .Wait());
+  ASSERT_TRUE(ServerPassphraseTypeChecker(
+                  GetFakeServer(), syncer::PassphraseType::kCustomPassphrase)
+                  .Wait());
   EXPECT_TRUE(ContactInfoActiveChecker(
                   GetSyncService(0),
                   /*expect_active=*/EnabledForPassphraseUsersTestParam())

@@ -678,10 +678,11 @@ IN_PROC_BROWSER_TEST_P(
   // Verify client and server side state (|password_form1| is lost, while
   // |password_form2| is retained and committed to the server).
   EXPECT_TRUE(WaitForPasswordForms({password_form2}));
-  EXPECT_TRUE(ServerPasswordsEqualityChecker(
-                  {password_form2}, kKeystoreKeyParams.password,
-                  kKeystoreKeyParams.derivation_params)
-                  .Wait());
+  EXPECT_TRUE(
+      ServerPasswordsEqualityChecker(GetFakeServer(), {password_form2},
+                                     kKeystoreKeyParams.password,
+                                     kKeystoreKeyParams.derivation_params)
+          .Wait());
 }
 
 IN_PROC_BROWSER_TEST_P(
@@ -755,19 +756,20 @@ IN_PROC_BROWSER_TEST_P(
         passwords_helper::CreateTestPasswordForm(3, GetPasswordStoreType());
     GetPasswordStore()->AddLogin(
         password_manager::FromPasswordForm(password_form3));
-    EXPECT_TRUE(ServerPasswordsEqualityChecker(
-                    {password_form3}, kKeystoreKeyParams.password,
-                    kKeystoreKeyParams.derivation_params)
-                    .Wait());
+    EXPECT_TRUE(
+        ServerPasswordsEqualityChecker(GetFakeServer(), {password_form3},
+                                       kKeystoreKeyParams.password,
+                                       kKeystoreKeyParams.derivation_params)
+            .Wait());
   } else {
     // With sync the feature enabled, both passwords should be stored and
     // encrypted with keystore passphrase.
     EXPECT_TRUE(WaitForPasswordForms({password_form1, password_form2}));
-    EXPECT_TRUE(
-        ServerPasswordsEqualityChecker({password_form1, password_form2},
-                                       kKeystoreKeyParams.password,
-                                       kKeystoreKeyParams.derivation_params)
-            .Wait());
+    EXPECT_TRUE(ServerPasswordsEqualityChecker(
+                    GetFakeServer(), {password_form1, password_form2},
+                    kKeystoreKeyParams.password,
+                    kKeystoreKeyParams.derivation_params)
+                    .Wait());
   }
 }
 
@@ -863,7 +865,7 @@ IN_PROC_BROWSER_TEST_P(
                   .Wait());
   // The password should have been re-encrypted.
   EXPECT_TRUE(ServerPasswordsEqualityChecker(
-                  {password_form}, kKeystoreKeyParams.password,
+                  GetFakeServer(), {password_form}, kKeystoreKeyParams.password,
                   kKeystoreKeyParams.derivation_params)
                   .Wait());
 }
@@ -912,7 +914,7 @@ IN_PROC_BROWSER_TEST_P(
   GetPasswordStore()->AddLogin(
       password_manager::FromPasswordForm(password_form));
   EXPECT_TRUE(ServerPasswordsEqualityChecker(
-                  {password_form}, kKeystoreKeyParams.password,
+                  GetFakeServer(), {password_form}, kKeystoreKeyParams.password,
                   kKeystoreKeyParams.derivation_params)
                   .Wait());
 }
@@ -1108,7 +1110,8 @@ IN_PROC_BROWSER_TEST_P(
     SingleClientNigoriCrossUserSharingPublicPrivateKeyPairSyncTest,
     ShouldRecreateKeyPairUponClientServerInconsistency) {
   ASSERT_TRUE(SetupClients());
-  EXPECT_TRUE(ServerCrossUserSharingPublicKeyChangedChecker().Wait());
+  EXPECT_TRUE(
+      ServerCrossUserSharingPublicKeyChangedChecker(GetFakeServer()).Wait());
 }
 
 IN_PROC_BROWSER_TEST_P(
@@ -1145,8 +1148,9 @@ IN_PROC_BROWSER_TEST_P(
   ASSERT_TRUE(SetupClients());
   ASSERT_TRUE(GetClient(0)->AwaitSyncTransportActive());
 
-  EXPECT_TRUE(
-      ServerCrossUserSharingPublicKeyChangedChecker(old_public_key).Wait());
+  EXPECT_TRUE(ServerCrossUserSharingPublicKeyChangedChecker(GetFakeServer(),
+                                                            old_public_key)
+                  .Wait());
 
   // Add a new invitation encrypted using the new generated public key. The
   // client should be able to decrypt this invitation.
@@ -1187,9 +1191,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientNigoriSyncTestWithNotAwaitQuiescence,
               Eq(sync_pb::NigoriSpecifics::IMPLICIT_PASSPHRASE));
 
   ASSERT_TRUE(SetupClients());
-  EXPECT_TRUE(
-      ServerPassphraseTypeChecker(syncer::PassphraseType::kKeystorePassphrase)
-          .Wait());
+  EXPECT_TRUE(ServerPassphraseTypeChecker(
+                  GetFakeServer(), syncer::PassphraseType::kKeystorePassphrase)
+                  .Wait());
 }
 
 class SingleClientNigoriWithWebApiTest : public SingleClientNigoriSyncTest {
@@ -2527,9 +2531,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientNigoriImplicitPassphraseMigrationSyncTest,
 IN_PROC_BROWSER_TEST_P(SingleClientNigoriImplicitPassphraseMigrationSyncTest,
                        ShouldMigrateFromImplicitPassphraseToKeystore) {
   ASSERT_TRUE(SetupClients());
-  EXPECT_TRUE(
-      ServerPassphraseTypeChecker(syncer::PassphraseType::kKeystorePassphrase)
-          .Wait());
+  EXPECT_TRUE(ServerPassphraseTypeChecker(
+                  GetFakeServer(), syncer::PassphraseType::kKeystorePassphrase)
+                  .Wait());
   EXPECT_TRUE(PassphraseTypeChecker(GetSyncService(0),
                                     syncer::PassphraseType::kKeystorePassphrase)
                   .Wait());
@@ -2565,9 +2569,9 @@ IN_PROC_BROWSER_TEST_P(
 IN_PROC_BROWSER_TEST_P(SingleClientNigoriImplicitPassphraseMigrationSyncTest,
                        ShouldMigrateFromImplicitPassphraseToCustomPassphrase) {
   ASSERT_TRUE(SetupClients());
-  EXPECT_TRUE(
-      ServerPassphraseTypeChecker(syncer::PassphraseType::kCustomPassphrase)
-          .Wait());
+  EXPECT_TRUE(ServerPassphraseTypeChecker(
+                  GetFakeServer(), syncer::PassphraseType::kCustomPassphrase)
+                  .Wait());
   EXPECT_TRUE(PassphraseTypeChecker(GetSyncService(0),
                                     syncer::PassphraseType::kCustomPassphrase)
                   .Wait());

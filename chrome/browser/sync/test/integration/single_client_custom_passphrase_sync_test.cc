@@ -137,7 +137,9 @@ class SingleClientCustomPassphraseSyncTest
   }
 
   bool WaitForNigori(PassphraseType expected_passphrase_type) {
-    return ServerPassphraseTypeChecker(expected_passphrase_type).Wait();
+    return ServerPassphraseTypeChecker(GetFakeServer(),
+                                       expected_passphrase_type)
+        .Wait();
   }
 
   bool WaitForPassphraseRequired() {

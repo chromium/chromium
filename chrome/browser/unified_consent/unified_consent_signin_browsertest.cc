@@ -70,7 +70,9 @@ class UnifiedConsentSigninBrowserTest : public SyncTest {
   }
 
   bool WaitForNigoriOnServer(syncer::PassphraseType expected_passphrase_type) {
-    return ServerPassphraseTypeChecker(expected_passphrase_type).Wait();
+    return ServerPassphraseTypeChecker(GetFakeServer(),
+                                       expected_passphrase_type)
+        .Wait();
   }
 };
 

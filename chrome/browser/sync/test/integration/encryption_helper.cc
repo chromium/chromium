@@ -103,8 +103,10 @@ void SetupFakeTrustedVaultPages(
 }  // namespace encryption_helper
 
 ServerPassphraseTypeChecker::ServerPassphraseTypeChecker(
+    fake_server::FakeServer* fake_server,
     syncer::PassphraseType expected_passphrase_type)
-    : expected_passphrase_type_(expected_passphrase_type) {}
+    : FakeServerMatchStatusChecker(fake_server),
+      expected_passphrase_type_(expected_passphrase_type) {}
 
 bool ServerPassphraseTypeChecker::IsExitConditionSatisfied(std::ostream* os) {
   *os << "Waiting for a Nigori node with the proper passphrase type to become "
@@ -121,8 +123,10 @@ bool ServerPassphraseTypeChecker::IsExitConditionSatisfied(std::ostream* os) {
 
 ServerCrossUserSharingPublicKeyChangedChecker::
     ServerCrossUserSharingPublicKeyChangedChecker(
+        fake_server::FakeServer* fake_server,
         const std::string& previous_public_key)
-    : previous_public_key_(previous_public_key) {}
+    : FakeServerMatchStatusChecker(fake_server),
+      previous_public_key_(previous_public_key) {}
 
 bool ServerCrossUserSharingPublicKeyChangedChecker::IsExitConditionSatisfied(
     std::ostream* os) {
@@ -138,24 +142,6 @@ bool ServerCrossUserSharingPublicKeyChangedChecker::IsExitConditionSatisfied(
                  .nigori()
                  .cross_user_sharing_public_key()
                  .x25519_public_key() != previous_public_key_;
-}
-
-ServerNigoriKeyNameChecker::ServerNigoriKeyNameChecker(
-    const std::string& expected_key_name)
-    : expected_key_name_(expected_key_name) {}
-
-bool ServerNigoriKeyNameChecker::IsExitConditionSatisfied(std::ostream* os) {
-  std::vector<sync_pb::SyncEntity> nigori_entities =
-      fake_server()->GetPermanentSyncEntitiesByDataType(syncer::NIGORI);
-  CHECK_EQ(nigori_entities.size(), 1U, base::NotFatalUntil::M163);
-
-  const std::string given_key_name =
-      nigori_entities[0].specifics().nigori().encryption_keybag().key_name();
-
-  *os << "Waiting for a Nigori node with proper key bag encryption key name ("
-      << expected_key_name_ << ") to become available on the server."
-      << "The server key bag encryption key name is " << given_key_name << ".";
-  return given_key_name == expected_key_name_;
 }
 
 PassphraseRequiredChecker::PassphraseRequiredChecker(

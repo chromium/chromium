@@ -384,10 +384,12 @@ bool PasswordFormsChecker::IsExitConditionSatisfiedImpl(std::ostream* os) {
 }
 
 ServerPasswordsEqualityChecker::ServerPasswordsEqualityChecker(
+    fake_server::FakeServer* fake_server,
     const std::vector<password_manager::PasswordForm>& expected_forms,
     const std::string& encryption_passphrase,
     const syncer::KeyDerivationParams& key_derivation_params)
-    : cryptographer_(syncer::CryptographerImpl::FromSingleKeyForTesting(
+    : FakeServerMatchStatusChecker(fake_server),
+      cryptographer_(syncer::CryptographerImpl::FromSingleKeyForTesting(
           encryption_passphrase,
           key_derivation_params)) {
   for (const password_manager::PasswordForm& password_form : expected_forms) {

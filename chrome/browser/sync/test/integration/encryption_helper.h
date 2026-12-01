@@ -43,8 +43,9 @@ void SetupFakeTrustedVaultPages(
 class ServerPassphraseTypeChecker
     : public fake_server::FakeServerMatchStatusChecker {
  public:
-  explicit ServerPassphraseTypeChecker(
-      syncer::PassphraseType expected_passphrase_type);
+  // `fake_server` must not be null and must outlive `this`.
+  ServerPassphraseTypeChecker(fake_server::FakeServer* fake_server,
+                              syncer::PassphraseType expected_passphrase_type);
 
   bool IsExitConditionSatisfied(std::ostream* os) override;
 
@@ -58,7 +59,9 @@ class ServerPassphraseTypeChecker
 class ServerCrossUserSharingPublicKeyChangedChecker
     : public fake_server::FakeServerMatchStatusChecker {
  public:
-  ServerCrossUserSharingPublicKeyChangedChecker(
+  // `fake_server` must not be null and must outlive `this`.
+  explicit ServerCrossUserSharingPublicKeyChangedChecker(
+      fake_server::FakeServer* fake_server,
       const std::string& previous_public_key = "");
 
   // fake_server::FakeServerMatchStatusChecker implementation.
@@ -66,19 +69,6 @@ class ServerCrossUserSharingPublicKeyChangedChecker
 
  private:
   const std::string previous_public_key_;
-};
-
-// Checker used to block until a Nigori with a given keybag encryption key name
-// is available on the server.
-class ServerNigoriKeyNameChecker
-    : public fake_server::FakeServerMatchStatusChecker {
- public:
-  explicit ServerNigoriKeyNameChecker(const std::string& expected_key_name);
-
-  bool IsExitConditionSatisfied(std::ostream* os) override;
-
- private:
-  const std::string expected_key_name_;
 };
 
 // Checker to block until service is waiting for a passphrase.
