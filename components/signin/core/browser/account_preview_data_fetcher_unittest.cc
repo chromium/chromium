@@ -25,11 +25,14 @@
 #include "net/base/request_priority.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace signin {
 
 namespace {
+using ::testing::ElementsAre;
+using ::testing::Field;
 constexpr char kFetchStateHistogram[] = "Signin.AccountPreviewData.FetchState";
 constexpr char kFetchHit429Histogram[] =
     "Signin.AccountPreviewData.FetchHit429";
@@ -808,13 +811,16 @@ TEST_F(AccountPreviewDataFetcherTest, PreviewsInvalidFormFactorOrOsType) {
             result_data->devices[0].form_factor);
 }
 
+// Verifies that `AccountPreviewDataFetcher` retains Chrome devices (both with
+// and without `syncUserAgent`) while filtering out `iGSA` and Google Play
+// Services entities.
 TEST_F(AccountPreviewDataFetcherTest, FiltersNonChromeDevices) {
   AccountInfo account_info =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
 
   MockSuccessfulStatsFetch(&test_url_loader_factory_, {.password_count = 5});
 
-  std::string response_json = R"({
+  std::string response_json = R"json({
     "entitiesPreviews": [
       {
         "specificsPreview": {
@@ -825,6 +831,21 @@ TEST_F(AccountPreviewDataFetcherTest, FiltersNonChromeDevices) {
             "deviceFormFactor": 1,
             "chromeVersionInfo": {
               "versionNumber": "126.0.0.0"
+            }
+          }
+        }
+      },
+      {
+        "specificsPreview": {
+          "deviceInfoPreview": {
+            "cacheGuid": "chrome_ios_device",
+            "lastUpdatedTimestamp": "123456789",
+            "osType": 6,
+            "deviceFormFactor": 2,
+            "syncUserAgent":
+                "Chrome IOS-PHONE 158.0.8127.86 (0000000000000000-stable)",
+            "chromeVersionInfo": {
+              "versionNumber": "158.0.8127.86"
             }
           }
         }
@@ -857,7 +878,7 @@ TEST_F(AccountPreviewDataFetcherTest, FiltersNonChromeDevices) {
         }
       }
     ]
-  })";
+  })json";
 
   test_url_loader_factory_.AddResponse(GetTestPreviewsUrl(), response_json);
 
@@ -875,8 +896,10 @@ TEST_F(AccountPreviewDataFetcherTest, FiltersNonChromeDevices) {
   EXPECT_EQ(account_info.GetGaiaId(), gaia_id);
   EXPECT_FALSE(hit_429);
   ASSERT_TRUE(result_data.has_value());
-  ASSERT_EQ(1U, result_data->devices.size());
-  EXPECT_EQ("chrome_device", result_data->devices[0].cache_guid);
+  EXPECT_THAT(
+      result_data->devices,
+      ElementsAre(Field(&DevicePreview::cache_guid, "chrome_device"),
+                  Field(&DevicePreview::cache_guid, "chrome_ios_device")));
 }
 
 TEST_F(AccountPreviewDataFetcherTest, FiltersCurrentDevice) {

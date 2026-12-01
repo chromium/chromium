@@ -21,6 +21,7 @@
 #include "components/signin/public/identity_manager/access_token_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync/base/data_type.h"
+#include "components/sync/base/sync_util.h"
 #include "components/sync/base/time.h"
 #include "google_apis/gaia/gaia_constants.h"
 #include "net/base/request_priority.h"
@@ -171,7 +172,7 @@ bool ParsePreviewsResponse(
         device_info_preview->FindString("syncUserAgent");
     // Filter out non-Chrome devices (e.g. Google Play Services or iGSA).
     if (!device_info_preview->FindDict("chromeVersionInfo") ||
-        (sync_user_agent && sync_user_agent->starts_with("iGSA"))) {
+        (sync_user_agent && syncer::IsIgsaSyncUserAgent(*sync_user_agent))) {
       continue;
     }
 

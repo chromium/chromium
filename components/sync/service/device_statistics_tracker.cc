@@ -14,6 +14,7 @@
 #include "build/build_config.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync/base/data_type.h"
+#include "components/sync/base/sync_util.h"
 #include "components/sync/base/time.h"
 #include "components/sync/engine/net/url_translator.h"
 #include "components/sync/protocol/device_info_specifics.pb.h"
@@ -770,7 +771,7 @@ DeviceStatisticsTracker::DeduplicateEntities(
         entity.specifics().device_info();
     // Only consider Chrome devices (not Google Play Services or iGSA).
     if (!device.has_chrome_version_info() ||
-        device.sync_user_agent().starts_with("iGSA")) {
+        IsIgsaSyncUserAgent(device.sync_user_agent())) {
       continue;
     }
 
