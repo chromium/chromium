@@ -13,12 +13,16 @@
 
 namespace blink {
 
+class EmptyNetworkManagerTest;
 class FilteringNetworkManagerTest;
 class IpcNetworkManager;
 
 // A NetworkManager implementation which handles the case where local address
 // enumeration is not requested and just returns empty network lists. This class
-// is not thread safe and should only be used by WebRTC's network thread.
+// is not thread safe and should only be used by WebRTC's network thread. The
+// only exception is destruction: an instance on which StartUpdating() was never
+// called may be destroyed on another thread (e.g. the signaling thread, when
+// PeerConnection creation fails), and then does not touch the wrapped manager.
 class EmptyNetworkManager : public webrtc::NetworkManagerBase {
  public:
   // This class is created on the main thread but used by WebRTC's worker thread
@@ -37,6 +41,7 @@ class EmptyNetworkManager : public webrtc::NetworkManagerBase {
                               webrtc::IPAddress* ipaddress) const override;
 
  private:
+  friend class EmptyNetworkManagerTest;
   friend class FilteringNetworkManagerTest;
   // We can't dereference the wrapped network manager from the construction
   // thread, as that would cause it to bind to the wrong sequence. We also can't

@@ -2449,6 +2449,7 @@ source_set("blink_platform_unittests_sources") {
     "mojo/kurl_security_origin_test.cc",
     "mojo/multi_token_hash_traits_test.cc",
     "mojo/string16_mojom_traits_test.cc",
+    "p2p/empty_network_manager_test.cc",
     "p2p/filtering_network_manager_test.cc",
     "p2p/ipc_network_manager_test.cc",
     "p2p/ipc_socket_factory_test.cc",

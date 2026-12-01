@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/platform/p2p/empty_network_manager.h"
 
+#include <utility>
+
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -22,7 +24,7 @@ EmptyNetworkManager::EmptyNetworkManager(
     webrtc::NetworkManager* network_manager,
     base::WeakPtr<webrtc::NetworkManager> network_manager_for_signaling_thread)
     : network_manager_for_signaling_thread_(
-          network_manager_for_signaling_thread) {
+          std::move(network_manager_for_signaling_thread)) {
   DCHECK(network_manager);
   DETACH_FROM_THREAD(thread_checker_);
   set_enumeration_permission(ENUMERATION_BLOCKED);
@@ -30,8 +32,10 @@ EmptyNetworkManager::EmptyNetworkManager(
 
 EmptyNetworkManager::~EmptyNetworkManager() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  if (network_manager_for_signaling_thread_ != nullptr &&
-      subscribe_networks_changed_called_) {
+  // May run off the network thread if StartUpdating() was never called.
+  // Check the flag first so the WeakPtr is not touched in that case.
+  if (subscribe_networks_changed_called_ &&
+      network_manager_for_signaling_thread_) {
     network_manager_for_signaling_thread_->UnsubscribeNetworksChanged(this);
   }
 }
@@ -43,7 +47,11 @@ void EmptyNetworkManager::StartUpdating() {
   if (!subscribe_networks_changed_called_) {
     subscribe_networks_changed_called_ = true;
     network_manager_for_signaling_thread_->SubscribeNetworksChanged(
-        this, [this]() { OnNetworksChanged(); });
+        this, [weak_this = weak_ptr_factory_.GetWeakPtr()]() {
+          if (weak_this) {
+            weak_this->OnNetworksChanged();
+          }
+        });
   }
 
   ++start_count_;
