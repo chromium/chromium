@@ -10,8 +10,11 @@
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "mojo/public/cpp/base/big_buffer_mojom_traits.h"
+#include "third_party/blink/public/common/features.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_impl.h"
 
 namespace mojo {
 
@@ -82,8 +85,12 @@ bool StructTraits<mojo_base::mojom::BigString16DataView, blink::String>::Read(
   if (!size) {
     *out = blink::g_empty_string;
   } else {
-    *out = blink::String(UNSAFE_TODO(
-        base::span(reinterpret_cast<const UChar*>(buffer.data()), size)));
+    auto span = UNSAFE_TODO(
+        base::span(reinterpret_cast<const UChar*>(buffer.data()), size));
+    *out = base::FeatureList::IsEnabled(
+               blink::features::kBigString16Use8BitIfPossible)
+               ? blink::String(blink::StringImpl::Create8BitIfPossible(span))
+               : blink::String(span);
   }
 
   return true;

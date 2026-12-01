@@ -247,6 +247,10 @@ BASE_FEATURE_PARAM(std::string,
                    "allow_list",
                    "");
 
+// Enables storing incoming large 16-bit strings in Blink using 1 byte per
+// character when all characters fit in 8 bits.
+BASE_FEATURE(kBigString16Use8BitIfPossible, base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Boost the priority of certain loading tasks (https://crbug.com/1470003).
 BASE_FEATURE(kBoostImageSetLoadingTaskPriority,
              base::FEATURE_ENABLED_BY_DEFAULT);
