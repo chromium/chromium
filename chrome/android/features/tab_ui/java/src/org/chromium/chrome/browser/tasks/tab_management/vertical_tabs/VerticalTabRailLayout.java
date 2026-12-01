@@ -490,7 +490,9 @@ public class VerticalTabRailLayout extends ConstraintLayout {
                 showSingleRowHeader
                         ? 0
                         : res.getDimensionPixelOffset(
-                                R.dimen.vertical_tabs_header_padding_vertical);
+                                VerticalTabUtils.isTablet(context)
+                                        ? R.dimen.vertical_tabs_header_button_gap_tablet
+                                        : R.dimen.vertical_tabs_header_padding_vertical);
         if (previousCollapseState == RailCollapseState.UNKNOWN
                 || (previousCollapseState == RailCollapseState.EXPANDED) != isManuallyExpanded) {
             mCollapseButton.setImageResource(

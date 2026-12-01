@@ -209,6 +209,13 @@ Note: This is a jinja2 template, processed at build time into the final resource
         <!-- Close button dimensions. -->
         <item name="closeButtonWidth">@dimen/close_button_width</item>
         <item name="closeButtonHeight">@dimen/close_button_height</item>
+
+        <!-- Chrome-only (tab_ui): tab search overlay header dimensions and close button style. -->
+        <item name="tabSearchOverlayHeaderHeight">@dimen/tab_search_overlay_header_height</item>
+        <item name="tabSearchCloseButtonWidth">@dimen/tab_search_close_button_width</item>
+        <item name="tabSearchCloseButtonHeight">@dimen/tab_search_close_button_height</item>
+        <item name="tabSearchCloseButtonMarginEnd">0dp</item>
+        <item name="tabSearchCloseButtonStyle">@style/TabSearchCloseButton</item>
         {% endmacro %}
         {{ adaptive_density_attributes() }}
 
@@ -402,6 +409,13 @@ Note: This is a jinja2 template, processed at build time into the final resource
         <!-- Fusebox attributes -->
         <item name="fuseboxPlusButtonStartMargin">@dimen/fusebox_popover_plus_button_start_margin</item>
         <item name="fuseboxPlusButtonBottomMargin">@dimen/fusebox_popover_plus_button_bottom_margin</item>
+
+        <!-- Chrome-only (tab_ui): tab search overlay header dimensions and close button style. -->
+        <item name="tabSearchOverlayHeaderHeight">@dimen/tab_search_overlay_header_height_desktop</item>
+        <item name="tabSearchCloseButtonWidth">@dimen/tab_search_close_button_size_desktop</item>
+        <item name="tabSearchCloseButtonHeight">@dimen/tab_search_close_button_size_desktop</item>
+        <item name="tabSearchCloseButtonMarginEnd">@dimen/tab_search_close_button_margin_end</item>
+        <item name="tabSearchCloseButtonStyle">@style/TabSearchCloseButton.DesktopDensity</item>
     </style>
 
     <style name="ThemeOverlay.BrowserUI.DesktopDensity.TabStrip" parent="">

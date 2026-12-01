@@ -29,21 +29,21 @@ found in the LICENSE file.
         android:clickable="true"
         android:focusable="false">
 
+        <!-- Header with the close button. Sized and styled via theme attributes overridden by
+             ThemeOverlay.BrowserUI.DesktopDensity on desktop density. -->
         <FrameLayout
             android:id="@+id/tab_search_overlay_header"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/tab_search_overlay_header_height">
+            android:layout_height="?attr/tabSearchOverlayHeaderHeight">
 
             <ImageButton
                 android:id="@+id/tab_search_close_button"
-                android:layout_width="@dimen/tab_search_close_button_size"
-                android:layout_height="@dimen/tab_search_close_button_size"
+                style="?attr/tabSearchCloseButtonStyle"
+                android:layout_width="?attr/tabSearchCloseButtonWidth"
+                android:layout_height="?attr/tabSearchCloseButtonHeight"
                 android:layout_gravity="end|center_vertical"
-                android:layout_marginEnd="@dimen/tab_search_close_button_margin_end"
-                android:src="@drawable/ic_tab_close_tabstrip_24dp"
+                android:layout_marginEnd="?attr/tabSearchCloseButtonMarginEnd"
                 android:padding="0dp"
-                android:scaleType="fitCenter"
-                android:background="@drawable/tab_close_button_bg_24dp"
                 android:contentDescription="@string/close"
                 android:focusable="true"
                 android:clickable="true"

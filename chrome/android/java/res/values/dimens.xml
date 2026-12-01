@@ -103,6 +103,7 @@ found in the LICENSE file.
          folio tab title y-offset = 2 + (38 - 32)/2 - 2 = 3dp -->
     <dimen name="tab_strip_button_y_offset">3dp</dimen>
     <dimen name="tab_strip_button_bg_size">32dp</dimen>
+    <dimen name="tab_search_button_bg_width_tablet">40dp</dimen>
     <item name="tab_strip_button_bg_hover_alpha" format="float" type="dimen">0.08</item>
     <item name="tab_strip_button_bg_peripheral_pressed_alpha" format="float" type="dimen">0.12</item>
     <item name="tab_strip_button_bg_pressed_alpha" format="float" type="dimen">0.2</item>

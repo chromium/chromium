@@ -1571,10 +1571,15 @@ public class StripLayoutHelperTest {
         assertNotNull("Tab Search button should be initialized", button);
         assertTrue("Tab Search button should be visible", button.isVisible());
         assertEquals(
-                "Tab Search button width should be 32dp",
-                32.f,
-                mStripLayoutHelper.getTabSearchButton().getWidth(),
+                "Tab Search button width should be 40dp on tablet",
+                40.f,
+                button.getWidth(),
                 EPSILON);
+        assertEquals("Tab Search button height should be 32dp", 32.f, button.getHeight(), EPSILON);
+        assertEquals(
+                "Tab Search button should use tablet background drawable",
+                R.drawable.bg_square_rounded_tab_strip_button_tablet,
+                button.getBackgroundResourceId());
     }
 
     @Test
@@ -1730,10 +1735,11 @@ public class StripLayoutHelperTest {
         initializeTest(rtl, /* incognito= */ false, /* tabIndex= */ 0, /* numTabs= */ 5);
         resizeStripAndUpdateLayout(STRIP_WIDTH);
 
-        // Verify mReservedStartMargin is 38.f (buttonTouchTargetSize (48) - 10.f)
+        // Verify mReservedStartMargin is 34.f: the drawn button ends at 44dp, and the first tab's
+        // container starts 16dp (folio foot) after the tab, 6dp from the button.
         assertEquals(
-                "Reserved start margin should be 38.f",
-                38.f,
+                "Reserved start margin should be 34.f",
+                34.f,
                 mStripLayoutHelper.getReservedStartMarginForTesting(),
                 EPSILON);
 
@@ -1745,6 +1751,120 @@ public class StripLayoutHelperTest {
                         ? mStripLayoutHelper.getRightFadeOpaqueWidth()
                         : mStripLayoutHelper.getLeftFadeOpaqueWidth(),
                 EPSILON);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP)
+    public void testTabSearchButtonSizingAndTouchTarget_Tablet_Ltr() {
+        doTestTabSearchButtonSizingAndTouchTarget(/* rtl= */ false, /* desktop= */ false);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP)
+    public void testTabSearchButtonSizingAndTouchTarget_Tablet_Rtl() {
+        doTestTabSearchButtonSizingAndTouchTarget(/* rtl= */ true, /* desktop= */ false);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP)
+    public void testTabSearchButtonSizingAndTouchTarget_Desktop_Ltr() {
+        doTestTabSearchButtonSizingAndTouchTarget(/* rtl= */ false, /* desktop= */ true);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP)
+    public void testTabSearchButtonSizingAndTouchTarget_Desktop_Rtl() {
+        doTestTabSearchButtonSizingAndTouchTarget(/* rtl= */ true, /* desktop= */ true);
+    }
+
+    /**
+     * On tablets the 40dp x 32dp button is centered in a 48dp slot at the start of the strip and
+     * its touch target is the whole slot, the full strip height. On desktop the 32dp x 32dp button
+     * is flush with the start of the strip and is its own touch target, as before. The first tab
+     * follows the button with the same gap on both densities.
+     */
+    private void doTestTabSearchButtonSizingAndTouchTarget(boolean rtl, boolean desktop) {
+        if (desktop) {
+            DeviceInfo.setIsDesktopForTesting(true);
+            mActivity.getTheme().applyStyle(R.style.ThemeOverlay_BrowserUI_DesktopDensity, true);
+            mActivity
+                    .getTheme()
+                    .applyStyle(R.style.ThemeOverlay_BrowserUI_DesktopDensity_TabStrip, true);
+        }
+        initializeTest(rtl, /* incognito= */ false, /* tabIndex= */ 0, /* numTabs= */ 5);
+        resizeStripAndUpdateLayout(STRIP_WIDTH);
+
+        float buttonWidth = desktop ? 32.f : 40.f;
+        float slotWidth = desktop ? 32.f : 48.f;
+        float slotStart = rtl ? STRIP_WIDTH - PADDING_RIGHT - slotWidth : PADDING_LEFT;
+        TintedCompositorButton button = mStripLayoutHelper.getTabSearchButton();
+        assertEquals(slotStart + (slotWidth - buttonWidth) / 2.f, button.getDrawX(), EPSILON);
+        assertEquals(2.f, button.getDrawY(), EPSILON);
+        assertEquals(buttonWidth, button.getWidth(), EPSILON);
+        assertEquals(32.f, button.getHeight(), EPSILON);
+        assertEquals(
+                desktop
+                        ? R.drawable.bg_square_rounded_tab_strip_button
+                        : R.drawable.bg_square_rounded_tab_strip_button_tablet,
+                button.getBackgroundResourceId());
+
+        RectF target = new RectF();
+        button.getTouchTarget(target);
+        assertEquals(
+                desktop
+                        ? new RectF(slotStart, 2.f, slotStart + 32.f, 34.f)
+                        : new RectF(slotStart, 0.f, slotStart + 48.f, 40.f),
+                target);
+        assertTrue(button.checkClickedOrHovered(target.left, target.top));
+        assertTrue(button.checkClickedOrHovered(target.right - 0.1f, target.bottom - 0.1f));
+        assertFalse(button.checkClickedOrHovered(target.left - 0.1f, target.centerY()));
+        assertFalse(button.checkClickedOrHovered(target.right + 0.1f, target.centerY()));
+
+        // The first tab's container starts 6dp after the drawn button. Its touch target, which
+        // starts with its container, does not overlap the button's: on tablets the button's target
+        // extends 4dp past the drawn button, leaving 2dp; on desktop it is the drawn button, so
+        // 6dp.
+        assertEquals(
+                desktop ? 22.f : 34.f,
+                mStripLayoutHelper.getReservedStartMarginForTesting(),
+                EPSILON);
+        RectF firstTabTarget =
+                mStripLayoutHelper.getStripLayoutTabsForTesting()[0].getTouchTargetBounds();
+        float touchGap = desktop ? 6.f : 2.f;
+        if (rtl) {
+            assertEquals(target.left - touchGap, firstTabTarget.right, EPSILON);
+        } else {
+            assertEquals(target.right + touchGap, firstTabTarget.left, EPSILON);
+        }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP)
+    public void testTabSearchButtonSizingAndTouchTarget_Tablet_WithPadding() {
+        initializeTest(
+                /* rtl= */ false, /* incognito= */ false, /* tabIndex= */ 0, /* numTabs= */ 5);
+        float leftPadding = 10.f;
+        float topPadding = 12.f;
+        // As in StripLayoutHelperManager, the height is the scrollable strip's, excluding the top
+        // padding.
+        mStripLayoutHelper.onSizeChanged(
+                STRIP_WIDTH,
+                STRIP_HEIGHT,
+                /* orientationChanged= */ false,
+                TIMESTAMP,
+                leftPadding,
+                /* rightPadding= */ 0.f,
+                topPadding);
+
+        TintedCompositorButton button = mStripLayoutHelper.getTabSearchButton();
+        assertEquals(leftPadding + 4.f, button.getDrawX(), EPSILON);
+
+        RectF touchTarget = new RectF();
+        button.getTouchTarget(touchTarget);
+        assertEquals(leftPadding, touchTarget.left, EPSILON);
+        assertEquals(topPadding, touchTarget.top, EPSILON);
+        assertEquals(leftPadding + 48.f, touchTarget.right, EPSILON);
+        assertEquals(topPadding + 40.f, touchTarget.bottom, EPSILON);
     }
 
     @Test

@@ -742,6 +742,20 @@ public class VerticalTabRailLayoutUnitTest {
         assertEquals(44, expectedCollapsedFooterWidth);
         assertEquals(40, expectedCollapsedFooterHeight);
 
+        // The stacked header buttons are spaced to a 44dp pitch.
+        int expectedHeaderButtonGap =
+                mActivity
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.vertical_tabs_header_button_gap_tablet);
+        assertEquals(8, expectedHeaderButtonGap);
+        assertEquals(
+                expectedHeaderButtonGap,
+                ((ViewGroup.MarginLayoutParams) collapseButton.getLayoutParams()).bottomMargin);
+        mRailLayout.setCollapseState(RailCollapseState.EXPANDED);
+        assertEquals(
+                0, ((ViewGroup.MarginLayoutParams) collapseButton.getLayoutParams()).bottomMargin);
+        mRailLayout.setCollapseState(RailCollapseState.COLLAPSED);
+
         assertEquals(expectedTouchButtonWidth, collapseButton.getLayoutParams().width);
         assertEquals(expectedTouchButtonHeight, collapseButton.getLayoutParams().height);
         assertEquals(expectedTouchButtonWidth, searchButton.getLayoutParams().width);
@@ -919,6 +933,10 @@ public class VerticalTabRailLayoutUnitTest {
                 R.drawable.ic_manage_search_20dp,
                 shadowOf(desktopSearchButton.getDrawable()).getCreatedFromResId());
         desktopLayout.setCollapseState(RailCollapseState.COLLAPSED);
+        assertEquals(
+                0,
+                ((ViewGroup.MarginLayoutParams) desktopCollapseButton.getLayoutParams())
+                        .bottomMargin);
         assertEquals(
                 R.drawable.vertical_tabs_menu_expand,
                 shadowOf(desktopCollapseButton.getDrawable()).getCreatedFromResId());

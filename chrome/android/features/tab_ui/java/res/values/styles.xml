@@ -38,4 +38,16 @@ found in the LICENSE file.
         <item name="materialSizeOverlay">?attr/colorButtonSizeOverlay</item>
         <item name="containerShapeChecked">?attr/shapeAppearanceCornerMedium</item>
     </style>
+
+    <style name="TabSearchCloseButton">
+        <item name="android:src">@drawable/ic_tab_close_tabstrip_24dp</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:background">@drawable/tab_search_close_button_bg</item>
+    </style>
+
+    <style name="TabSearchCloseButton.DesktopDensity">
+        <item name="android:src">@drawable/ic_tab_close_tabstrip_20dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:background">@drawable/tab_close_button_bg_20dp</item>
+    </style>
 </resources>

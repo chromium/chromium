@@ -60,7 +60,6 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
-import org.chromium.base.DeviceInfo;
 import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
@@ -1308,20 +1307,40 @@ public class TabSearchOverlayCoordinatorUnitTest {
 
     @Test
     public void testCloseButtonSizing_NonDesktopDensity() {
+        View header = mPanelContainer.findViewById(R.id.tab_search_overlay_header);
         ImageButton closeButton = mPanelContainer.findViewById(R.id.tab_search_close_button);
+        assertNotNull(header);
         assertNotNull(closeButton);
 
-        int expectedSize =
-                mActivity
-                        .getResources()
-                        .getDimensionPixelSize(R.dimen.tab_search_close_button_size);
-        assertEquals(expectedSize, closeButton.getLayoutParams().width);
-        assertEquals(expectedSize, closeButton.getLayoutParams().height);
+        var res = mActivity.getResources();
+        assertEquals(
+                res.getDimensionPixelSize(R.dimen.tab_search_overlay_header_height),
+                header.getLayoutParams().height);
+        assertEquals(
+                res.getDimensionPixelSize(R.dimen.tab_search_close_button_width),
+                closeButton.getLayoutParams().width);
+        assertEquals(
+                res.getDimensionPixelSize(R.dimen.tab_search_close_button_height),
+                closeButton.getLayoutParams().height);
+        assertEquals(
+                0, ((ViewGroup.MarginLayoutParams) closeButton.getLayoutParams()).getMarginEnd());
+        // The icon is centered in the touch target without padding.
+        assertEquals(ImageView.ScaleType.CENTER, closeButton.getScaleType());
+        assertEquals(0, closeButton.getPaddingStart());
+        assertEquals(0, closeButton.getPaddingEnd());
+        assertEquals(0, closeButton.getPaddingTop());
+        assertEquals(0, closeButton.getPaddingBottom());
+        assertEquals(
+                R.drawable.tab_search_close_button_bg,
+                Shadows.shadowOf(closeButton.getBackground()).getCreatedFromResId());
+        assertEquals(
+                R.drawable.ic_tab_close_tabstrip_24dp,
+                Shadows.shadowOf(closeButton.getDrawable()).getCreatedFromResId());
     }
 
     @Test
     public void testCloseButtonSizing_DesktopDensity() {
-        DeviceInfo.setIsDesktopForTesting(true);
+        mActivity.getTheme().applyStyle(R.style.ThemeOverlay_BrowserUI_DesktopDensity, true);
 
         // Re-create the coordinator under desktop density condition
         mCoordinator.destroy();
@@ -1347,15 +1366,32 @@ public class TabSearchOverlayCoordinatorUnitTest {
 
         View panelContainer = mCoordinator.getPanelContainerForTesting();
         assertNotNull(panelContainer);
+        View header = panelContainer.findViewById(R.id.tab_search_overlay_header);
         ImageButton closeButton = panelContainer.findViewById(R.id.tab_search_close_button);
+        assertNotNull(header);
         assertNotNull(closeButton);
 
-        int expectedSize =
-                mActivity
-                        .getResources()
-                        .getDimensionPixelSize(R.dimen.tab_search_close_button_size_desktop);
+        var res = mActivity.getResources();
+        assertEquals(
+                res.getDimensionPixelSize(R.dimen.tab_search_overlay_header_height_desktop),
+                header.getLayoutParams().height);
+        int expectedSize = res.getDimensionPixelSize(R.dimen.tab_search_close_button_size_desktop);
         assertEquals(expectedSize, closeButton.getLayoutParams().width);
         assertEquals(expectedSize, closeButton.getLayoutParams().height);
+        assertEquals(
+                res.getDimensionPixelSize(R.dimen.tab_search_close_button_margin_end),
+                ((ViewGroup.MarginLayoutParams) closeButton.getLayoutParams()).getMarginEnd());
+        assertEquals(ImageView.ScaleType.FIT_CENTER, closeButton.getScaleType());
+        assertEquals(0, closeButton.getPaddingStart());
+        assertEquals(0, closeButton.getPaddingEnd());
+        assertEquals(0, closeButton.getPaddingTop());
+        assertEquals(0, closeButton.getPaddingBottom());
+        assertEquals(
+                R.drawable.tab_close_button_bg_20dp,
+                Shadows.shadowOf(closeButton.getBackground()).getCreatedFromResId());
+        assertEquals(
+                R.drawable.ic_tab_close_tabstrip_20dp,
+                Shadows.shadowOf(closeButton.getDrawable()).getCreatedFromResId());
     }
 
     @Test

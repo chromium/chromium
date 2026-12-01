@@ -34,4 +34,10 @@ found in the LICENSE file.
 
   <attr name="fuseboxPlusButtonStartMargin" format="dimension" />
   <attr name="fuseboxPlusButtonBottomMargin" format="dimension" />
+
+  <attr name="tabSearchOverlayHeaderHeight" format="dimension" />
+  <attr name="tabSearchCloseButtonWidth" format="dimension" />
+  <attr name="tabSearchCloseButtonHeight" format="dimension" />
+  <attr name="tabSearchCloseButtonMarginEnd" format="dimension" />
+  <attr name="tabSearchCloseButtonStyle" format="reference" />
 </resources>
