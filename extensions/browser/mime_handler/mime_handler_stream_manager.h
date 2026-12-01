@@ -56,11 +56,11 @@ namespace mime_handler {
 // 4. Observing for content navigations and dispatching the content-frame
 //    handling to the stream delegate.
 // 5. Observing extension unload, so that streams never outlive their handler
-//    extension, and so that the main frame of a top-level stream reloads its
-//    document for the next handler of the MIME type: the one a new load of
-//    the document would pick, such as another handler extension or the native
-//    handler. A top-level stream is for a document shown in a whole tab, such
-//    as `http://site.test/file.pdf`.
+//    extension, and so that the embedder frame of every stream of the handler
+//    reloads its document for the next handler of the MIME type: the one a
+//    new load of the document would pick, such as another handler extension
+//    or the native handler. The embedder frame shows the document in a whole
+//    tab, such as `http://site.test/file.pdf`, or in a frame of another page.
 // `MimeHandlerStreamManager` is scoped to the `content::WebContents` it tracks,
 // but it may also delete itself if all streams are no longer used.
 // `StreamContainer` objects are stored from
@@ -443,23 +443,25 @@ class MimeHandlerStreamManager
                              base::WeakPtr<StreamContainer> stream,
                              mojo::ScopedDataPipeConsumerHandle body);
 
-  // Re-navigates the embedder frame to `original_url` and registers the
-  // navigation as the frame's fallback. `response` is the kept body the
-  // navigation replays; without one the navigation loads from the network.
-  // Drops the frame's registration instead if the frame left `original_url`,
-  // is no longer active, or the navigation does not start.
-  // `allowed_handlers` says which handlers may take the document. Callers
-  // must hold a `ScopedDeferSelfDelete`.
+  // Re-navigates the embedder frame to its current URL, `original_url` up to
+  // the fragment, and registers the navigation as the frame's fallback.
+  // `response` is the kept body the navigation replays; without one the
+  // navigation loads from the network. Drops the frame's registration instead
+  // if the frame left `original_url`, is no longer active, or the navigation
+  // does not start. `allowed_handlers` says which handlers may take the
+  // document. Callers must hold a `ScopedDeferSelfDelete`.
   void StartFallbackNavigation(EmbedderHostInfo embedder_info,
                                const GURL& original_url,
                                std::optional<CachedFallbackBody> response,
                                AllowedHandlers allowed_handlers);
 
   // Returns whether the embedder frame `embedder_host` should reload when the
-  // handler extension `extension_id` of its stream unloads for `reason`.
+  // handler extension `extension_id` of its stream unloads. The frame must
+  // still show `original_url`.
+  // `embedder_host` is null while no frame has claimed the stream.
   bool ShouldReloadEmbedderOnUnload(content::RenderFrameHost* embedder_host,
                                     const ExtensionId& extension_id,
-                                    UnloadedExtensionReason reason) const;
+                                    const GURL& original_url) const;
 
   // Called when a RenderFrameHost in the observed WebContents is replaced or
   // deleted. If `old_host` is an extension host, deletes the associated stream.
@@ -505,15 +507,15 @@ class MimeHandlerStreamManager
   // same URL are distinguished, and so the registration survives cross-process
   // RFH swaps during the scoped re-navigation (the FTN persists across
   // same-frame navigation; only RFHs within it are replaced). The reload of
-  // the main frame of a top-level stream whose handler unloaded is registered
-  // here too, with `AllowedHandlers::kAny`, so that the manager stays until the
+  // the embedder frame of a stream whose handler unloaded is registered here
+  // too, with `AllowedHandlers::kAny`, so that the manager stays until the
   // reload ends.
   base::flat_map<content::FrameTreeNodeId, PendingNativeFallback>
       pending_native_fallback_frames_;
 
   // Observes extension unload so that streams never outlive their handler
-  // extension, and so that the main frame of a top-level stream reloads its
-  // document for the next handler.
+  // extension, and so that the embedder frames of the handler's streams reload
+  // their documents for the next handler.
   base::ScopedObservation<ExtensionRegistry, ExtensionRegistryObserver>
       registry_observation_{this};
 

@@ -9,6 +9,7 @@
 #include <memory>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -165,6 +166,13 @@ MimeHandlerStreamManager::CachedFallbackBody MakeCachedFallbackBody(
   response.pipe = std::move(body);
   return response;
 }
+
+// An embedder frame that reloads when the handler extension of its stream
+// unloads.
+struct PendingReload {
+  MimeHandlerStreamManager::EmbedderHostInfo embedder_info;
+  GURL original_url;
+};
 
 }  // namespace
 
@@ -917,12 +925,14 @@ void MimeHandlerStreamManager::StartFallbackNavigation(
   // If the page moved this frame elsewhere while the body was buffering, the
   // user is no longer looking at the document the handler gave up, and the
   // fallback navigation would drag them back to it. The controller of
-  // `web_contents()` can only navigate active frames.
+  // `embedder_host` can only navigate active frames.
   content::RenderFrameHost* embedder_host =
       content::RenderFrameHost::FromID(embedder_info.global_id);
   if (!embedder_host || !embedder_host->IsActive() ||
       !embedder_host->GetLastCommittedURL().EqualsIgnoringRef(original_url)) {
-    pending_native_fallback_frames_.erase(embedder_ftn);
+    if (allowed_handlers == AllowedHandlers::kNativeOnly) {
+      pending_native_fallback_frames_.erase(embedder_ftn);
+    }
     return;
   }
 
@@ -938,7 +948,8 @@ void MimeHandlerStreamManager::StartFallbackNavigation(
   // main frame. For a primary-main-frame embedder this is equivalent to
   // a main-frame reload. FTN is stable across the scoped navigation, so
   // the throttle's FTN-keyed peek matches the registration made here.
-  content::NavigationController::LoadURLParams params(original_url);
+  content::NavigationController::LoadURLParams params(
+      embedder_host->GetLastCommittedURL());
   params.frame_tree_node_id = embedder_ftn;
   params.transition_type = ui::PAGE_TRANSITION_CLIENT_REDIRECT;
   // The embedder is already committed on this URL. Without a reload
@@ -952,7 +963,7 @@ void MimeHandlerStreamManager::StartFallbackNavigation(
                            ? content::ReloadType::BYPASSING_CACHE
                            : content::ReloadType::NORMAL;
   base::WeakPtr<content::NavigationHandle> fallback_navigation =
-      web_contents()->GetController().LoadURLWithParams(params);
+      embedder_host->GetController().LoadURLWithParams(params);
   if (!fallback_navigation) {
     pending_native_fallback_frames_.erase(embedder_ftn);
     return;
@@ -972,21 +983,23 @@ void MimeHandlerStreamManager::StartFallbackNavigation(
 bool MimeHandlerStreamManager::ShouldReloadEmbedderOnUnload(
     content::RenderFrameHost* embedder_host,
     const ExtensionId& extension_id,
-    UnloadedExtensionReason reason) const {
-  // The frame of a crashed handler is not reloaded, like other pages of a
-  // crashed extension.
-  if (reason == UnloadedExtensionReason::TERMINATE) {
+    const GURL& original_url) const {
+  // An unclaimed stream has no frame yet.
+  if (!embedder_host || !embedder_host->IsActive() ||
+      !embedder_host->GetLastCommittedURL().EqualsIgnoringRef(original_url)) {
     return false;
   }
-  // A document of the unloaded extension itself, such as
-  // `chrome-extension://<id>/file.pdf`, can no longer load. It goes away with
-  // the other pages of the extension.
-  const url::SchemeHostPort& embedder_tuple =
-      embedder_host->GetLastCommittedOrigin()
-          .GetTupleOrPrecursorTupleIfOpaque();
-  if (embedder_tuple.scheme() == kExtensionScheme &&
-      embedder_tuple.host() == extension_id) {
-    return false;
+  // A document of the unloaded extension, such as
+  // `chrome-extension://<id>/file.pdf`, can no longer load. A frame inside such
+  // a document is not reloaded either: the document stops working with the
+  // extension.
+  for (content::RenderFrameHost* frame = embedder_host; frame;
+       frame = frame->GetParentOrOuterDocument()) {
+    const url::SchemeHostPort& tuple =
+        frame->GetLastCommittedOrigin().GetTupleOrPrecursorTupleIfOpaque();
+    if (tuple.scheme() == kExtensionScheme && tuple.host() == extension_id) {
+      return false;
+    }
   }
   // A native fallback navigation that has already started reloads the frame
   // by itself. One that has not started yet never will: it waits for the body
@@ -1012,27 +1025,30 @@ void MimeHandlerStreamManager::OnExtensionUnloaded(
   // against the enabled set.
   ScopedDeferSelfDelete defer_self_delete(*this);
   const ExtensionId& extension_id = extension->id();
-  std::optional<GURL> url_to_reload;
-  content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
-  // Decide before the loop below erases the main frame's stream.
-  if (GetTopLevelHandlerExtensionId() == extension_id &&
-      ShouldReloadEmbedderOnUnload(main_frame, extension_id, reason)) {
-    // Keeps a fragment the page moved to, for example `#page=3`.
-    url_to_reload = main_frame->GetLastCommittedURL();
-  }
+  // The embedder frame of every stream of the handler, top-level or embedded,
+  // reloads so that the next handler can show the document. Each frame is
+  // recorded before its stream is erased.
+  std::vector<PendingReload> pending_reloads;
   for (auto iter = stream_infos_.begin(); iter != stream_infos_.end();) {
     StreamContainer* stream = iter->second->stream();
-    if (stream && stream->extension_id() == extension_id) {
-      iter = EraseStreamInfo(iter);
-    } else {
+    if (!stream || stream->extension_id() != extension_id) {
       ++iter;
+      continue;
     }
+    // The frame of a crashed handler is not reloaded, like other pages of a
+    // crashed extension.
+    if (reason != UnloadedExtensionReason::TERMINATE &&
+        ShouldReloadEmbedderOnUnload(
+            content::RenderFrameHost::FromID(iter->first.global_id),
+            extension_id, stream->original_url())) {
+      pending_reloads.push_back({.embedder_info = iter->first,
+                                 .original_url = stream->original_url()});
+    }
+    iter = EraseStreamInfo(iter);
   }
 
-  // Reload the document so that the next handler can show it in the same tab.
-  if (url_to_reload.has_value()) {
-    StartFallbackNavigation(GetEmbedderHostInfo(main_frame),
-                            url_to_reload.value(),
+  for (const PendingReload& reload : pending_reloads) {
+    StartFallbackNavigation(reload.embedder_info, reload.original_url,
                             /*response=*/std::nullopt, AllowedHandlers::kAny);
   }
 }

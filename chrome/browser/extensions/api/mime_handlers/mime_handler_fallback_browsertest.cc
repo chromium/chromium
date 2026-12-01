@@ -37,6 +37,7 @@
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/features/feature_channel.h"
+#include "extensions/test/result_catcher.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/http_request.h"
@@ -53,6 +54,7 @@ constexpr char kFallbackSubDir[] = "fallback";
 constexpr char kFallbackPdfPath[] = "/test.pdf";
 constexpr char kEmbedHostPath[] = "/embed_host.html";
 constexpr char kIframeHostPath[] = "/iframe_host.html";
+constexpr char kObjectHostPath[] = "/object_host.html";
 constexpr char kTwoIframesSameUrlPath[] = "/two_iframes_same_url.html";
 constexpr char kServiceWorkerFetchHeader[] = "X-Fallback-Service-Worker";
 
@@ -137,6 +139,59 @@ class MimeHandlerFallbackBrowserTest : public ExtensionApiTest {
         PdfExtensionIndexUrl());
     observer->WatchExistingWebContents();
     return observer;
+  }
+
+  // Loads the generic MIME handler and opens `host_path` in the active tab.
+  // Returns once the page's `viewer_count` embedded viewers are done with their
+  // streams.
+  void OpenEmbeddedViewers(const char* host_path, size_t viewer_count) {
+    const Extension* handler =
+        LoadExtension(test_data_dir_.AppendASCII("generic_mime_handler"));
+    ASSERT_TRUE(handler);
+    handler_extension_id_ = handler->id();
+    // Each viewer's handler.js calls chrome.test.succeed() once it is done
+    // with the stream.
+    ResultCatcher catcher;
+    ASSERT_TRUE(content::NavigateToURL(
+        browser()->GetTabStripModel()->GetActiveWebContents(),
+        embedded_test_server()->GetURL(host_path)));
+    for (size_t i = 0; i < viewer_count; ++i) {
+      ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
+    }
+  }
+
+  // Uninstalls the handler and waits until the `viewer_count` embedded viewers
+  // in the active tab show the document again with the next handler. Each
+  // viewer is expected to reload in its own frame: the host page keeps its URL,
+  // its document and its history.
+  void UninstallAndExpectEmbeddedViewersReloaded(size_t viewer_count) {
+    content::WebContents* web_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    const GURL host_url = web_contents->GetLastCommittedURL();
+    // If the main frame is reloaded, this value is lost.
+    ASSERT_TRUE(content::ExecJs(web_contents->GetPrimaryMainFrame(),
+                                "window.mainFrameSentinel = 'set_before';"));
+    const int entry_count = web_contents->GetController().GetEntryCount();
+
+    UninstallExtension(handler_extension_id_);
+
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return pdf_extension_test_util::GetPdfPluginFrames(web_contents).size() ==
+             viewer_count;
+    }));
+    EXPECT_EQ(host_url, web_contents->GetLastCommittedURL());
+    EXPECT_EQ("set_before", content::EvalJs(web_contents->GetPrimaryMainFrame(),
+                                            "window.mainFrameSentinel"));
+    pdf_extension_test_util::EnsurePDFHasLoadedOptions options;
+    options.wait_for_hit_test_data = false;
+    for (size_t i = 0; i < viewer_count; ++i) {
+      content::RenderFrameHost* embedder_frame =
+          content::ChildFrameAt(web_contents->GetPrimaryMainFrame(), i);
+      ASSERT_TRUE(embedder_frame);
+      EXPECT_TRUE(pdf_extension_test_util::EnsurePDFHasLoadedWithOptions(
+          embedder_frame, options));
+    }
+    EXPECT_EQ(entry_count, web_contents->GetController().GetEntryCount());
   }
 
  private:
@@ -587,6 +642,41 @@ IN_PROC_BROWSER_TEST_F(MimeHandlerFallbackBrowserTest,
                                    testing::Pair("GET", "")));
   EXPECT_FALSE(
       web_contents->GetController().GetLastCommittedEntry()->GetHasPostData());
+}
+
+// Uninstalling the handler of a viewer in an iframe should reload the viewer
+// in its own frame, so that the next handler can show the document, without
+// touching the host page.
+IN_PROC_BROWSER_TEST_F(MimeHandlerFallbackBrowserTest,
+                       UninstallingHandlerReloadsIframeViewer) {
+  ASSERT_NO_FATAL_FAILURE(
+      OpenEmbeddedViewers(kIframeHostPath, /*viewer_count=*/1));
+  UninstallAndExpectEmbeddedViewersReloaded(/*viewer_count=*/1);
+}
+
+// Same as above for a viewer in an <embed> element.
+IN_PROC_BROWSER_TEST_F(MimeHandlerFallbackBrowserTest,
+                       UninstallingHandlerReloadsEmbedViewer) {
+  ASSERT_NO_FATAL_FAILURE(
+      OpenEmbeddedViewers(kEmbedHostPath, /*viewer_count=*/1));
+  UninstallAndExpectEmbeddedViewersReloaded(/*viewer_count=*/1);
+}
+
+// Same as above for a viewer in an <object> element.
+IN_PROC_BROWSER_TEST_F(MimeHandlerFallbackBrowserTest,
+                       UninstallingHandlerReloadsObjectViewer) {
+  ASSERT_NO_FATAL_FAILURE(
+      OpenEmbeddedViewers(kObjectHostPath, /*viewer_count=*/1));
+  UninstallAndExpectEmbeddedViewersReloaded(/*viewer_count=*/1);
+}
+
+// Two viewers of the same document in sibling iframes should each reload in
+// its own frame.
+IN_PROC_BROWSER_TEST_F(MimeHandlerFallbackBrowserTest,
+                       UninstallingHandlerReloadsTwoIframeViewers) {
+  ASSERT_NO_FATAL_FAILURE(
+      OpenEmbeddedViewers(kTwoIframesSameUrlPath, /*viewer_count=*/2));
+  UninstallAndExpectEmbeddedViewersReloaded(/*viewer_count=*/2);
 }
 
 }  // namespace extensions
