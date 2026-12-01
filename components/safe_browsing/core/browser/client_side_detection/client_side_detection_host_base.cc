@@ -4,6 +4,7 @@
 
 #include "components/safe_browsing/core/browser/client_side_detection/client_side_detection_host_base.h"
 
+#include <algorithm>
 #include <string_view>
 #include <utility>
 
@@ -14,6 +15,7 @@
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/metrics/field_trial.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/rand_util.h"
@@ -47,6 +49,60 @@
 namespace safe_browsing {
 
 namespace {
+
+bool ShouldRecordFinchActiveGroup(std::string_view group) {
+  const bool is_experimental =
+      group.contains("Enabled") || group.contains("Control");
+  const bool is_excluded =
+      group.contains("Preperiod") || group.contains("Launch");
+  return is_experimental && !is_excluded;
+}
+
+bool HasSafeBrowsingPrefix(std::string_view name) {
+  return name.starts_with("ClientSideDetection") ||
+         name.starts_with("SafeBrowsing");
+}
+
+// Populates `population`'s `finch_active_groups` from active non-low-anonymity
+// field trials whose trial name or associated feature name(s) start with
+// `ClientSideDetection` or `SafeBrowsing`.
+void AddCsdFinchActiveGroups(ChromeUserPopulation* population) {
+  const base::FieldTrial* second_force_request_trial =
+      base::FeatureList::GetFieldTrial(
+          kClientSideDetectionSecondForceRequestWithDelay);
+  const base::FieldTrial* keyboard_lock_delay_trial =
+      base::FeatureList::GetFieldTrial(
+          kClientSideDetectionKeyboardLockUniformPageDelay);
+
+  base::FieldTrial::ActiveGroups active_groups;
+  base::FieldTrialList::GetActiveFieldTrialGroups(&active_groups);
+  base::FeatureList* feature_list = base::FeatureList::GetInstance();
+  for (const auto& active : active_groups) {
+    // Skip trials which have their own more detailed custom per-ping
+    // tags added in `AddMiscellaneousMetadataToClientPhishingRequest`.
+    if ((second_force_request_trial &&
+         active.trial_name == second_force_request_trial->trial_name()) ||
+        (keyboard_lock_delay_trial &&
+         active.trial_name == keyboard_lock_delay_trial->trial_name()) ||
+        !ShouldRecordFinchActiveGroup(active.group_name)) {
+      continue;
+    }
+    const bool matches =
+        HasSafeBrowsingPrefix(active.trial_name) ||
+        (feature_list &&
+         std::ranges::any_of(feature_list->GetFeaturesAssociatedWithTrial(
+                                 {.trial_name = active.trial_name}),
+                             HasSafeBrowsingPrefix));
+    if (!matches) {
+      continue;
+    }
+    std::string entry =
+        base::StrCat({active.trial_name, ".", active.group_name});
+    if (!std::ranges::contains(population->finch_active_groups(), entry)) {
+      population->add_finch_active_groups(std::move(entry));
+    }
+  }
+}
 
 PhishingDetectorResult ToPhishingDetectorResult(
     PhishingClassifier::Result result) {
@@ -1351,22 +1407,10 @@ void ClientSideDetectionHostBase::
         bool is_invalid_ip) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   *verdict->mutable_population() = GetUserPopulation();
-  verdict->mutable_population()->add_finch_active_groups(
-      base::FeatureList::IsEnabled(kConditionalImageResize)
-          ? "ConditionalImageResize.Enabled"
-          : "ConditionalImageResize.Control");
+  AddCsdFinchActiveGroups(verdict->mutable_population());
 
-  verdict->mutable_population()->add_finch_active_groups(
-      base::FeatureList::IsEnabled(
-          kClientSideDetectionScamDetectionRequestWithUrl)
-          ? "ClientSideDetectionScamDetectionRequestWithUrl.Enabled"
-          : "ClientSideDetectionScamDetectionRequestWithUrl.Control");
-
-  verdict->mutable_population()->add_finch_active_groups(
-      base::FeatureList::IsEnabled(kClientSideDetectionIncludeTitleInInnerText)
-          ? "ClientSideDetectionIncludeTitleInInnerText.Enabled"
-          : "ClientSideDetectionIncludeTitleInInnerText.Control");
-
+  // Add non-conforming per-ping runtime tags that encode state beyond Finch
+  // group membership (e.g. ping order or uniform-image retry outcome).
   if (verdict->client_side_detection_type() ==
       ClientSideDetectionType::FORCE_REQUEST) {
     if (base::FeatureList::IsEnabled(
@@ -1385,16 +1429,6 @@ void ClientSideDetectionHostBase::
           "ClientSideDetectionSecondForceRequestWithDelay.Control");
     }
   }
-
-  verdict->mutable_population()->add_finch_active_groups(
-      base::FeatureList::IsEnabled(kClientSideDetectionServerModelMultimodal)
-          ? "ClientSideDetectionServerModelMultimodal.Enabled"
-          : "ClientSideDetectionServerModelMultimodal.Control");
-
-  verdict->mutable_population()->add_finch_active_groups(
-      base::FeatureList::IsEnabled(kClientSideDetectionIframeInnerText)
-          ? "ClientSideDetectionIframeInnerText.Enabled"
-          : "ClientSideDetectionIframeInnerText.Control");
 
   if (verdict->client_side_detection_type() ==
       ClientSideDetectionType::KEYBOARD_LOCK_REQUESTED) {
@@ -1426,30 +1460,6 @@ void ClientSideDetectionHostBase::
           "ClientSideDetectionKeyboardLockUniformPageDelay.Control");
     }
   }
-
-  if (base::FeatureList::IsEnabled(kClientSideDetectionNewObservers)) {
-    verdict->mutable_population()->add_finch_active_groups(
-        "ClientSideDetectionNewObservers.Enabled." +
-        base::NumberToString(kCsdClassificationDelay.Get()));
-  } else {
-    verdict->mutable_population()->add_finch_active_groups(
-        "ClientSideDetectionNewObservers.Control");
-  }
-
-  if (base::FeatureList::IsEnabled(kClientSideDetectionLocalResourceCheckFix)) {
-    if (is_invalid_ip) {
-      verdict->mutable_population()->add_finch_active_groups(
-          "ClientSideDetectionLocalResourceCheckFix.Enabled");
-    }
-  } else {
-    verdict->mutable_population()->add_finch_active_groups(
-        "ClientSideDetectionLocalResourceCheckFix.Control");
-  }
-
-  verdict->mutable_population()->add_finch_active_groups(
-      base::FeatureList::IsEnabled(kClientSideDetectionCopyFromSurface)
-          ? "ClientSideDetectionCopyFromSurface.Enabled"
-          : "ClientSideDetectionCopyFromSurface.Control");
 
   if (cache_manager_) {
     ChromeUserPopulation::PageLoadToken token =

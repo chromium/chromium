@@ -5113,14 +5113,6 @@ class ClientSideDetectionHostScamDetectionTest
           } else {
             EXPECT_FALSE(request->intelligent_scan_info().has_scam_score());
           }
-          EXPECT_THAT(
-              request->population().finch_active_groups(),
-              testing::Contains(
-                  base::FeatureList::IsEnabled(
-                      kClientSideDetectionScamDetectionRequestWithUrl)
-                      ? "ClientSideDetectionScamDetectionRequestWithUrl.Enabled"
-                      : "ClientSideDetectionScamDetectionRequestWithUrl."
-                        "Control"));
           if (request->client_side_detection_type() ==
               ClientSideDetectionType::FORCE_REQUEST) {
             EXPECT_THAT(
@@ -5147,13 +5139,6 @@ class ClientSideDetectionHostScamDetectionTest
                         : "ClientSideDetectionSecondForceRequestWithDelay"
                           ".Control")));
           }
-          EXPECT_THAT(
-              request->population().finch_active_groups(),
-              testing::Contains(
-                  base::FeatureList::IsEnabled(
-                      kClientSideDetectionServerModelMultimodal)
-                      ? "ClientSideDetectionServerModelMultimodal.Enabled"
-                      : "ClientSideDetectionServerModelMultimodal.Control"));
           std::move(callback).Run(example_url_, returned_is_phishing,
                                   net::HTTP_OK,
                                   returned_intelligent_scan_verdict);
@@ -8145,8 +8130,6 @@ TEST_F(ClientSideDetectionHostCopyFromSurfaceTest,
   ASSERT_TRUE(sent_verdict);
   EXPECT_EQ(sent_verdict->image_feature_embedding().embedding_value_size(), 1);
   EXPECT_TRUE(sent_verdict->visual_features().has_image());
-  EXPECT_THAT(sent_verdict->population().finch_active_groups(),
-              testing::Contains("ClientSideDetectionCopyFromSurface.Enabled"));
   Mock::VerifyAndClearExpectations(scorer_);
 }
 

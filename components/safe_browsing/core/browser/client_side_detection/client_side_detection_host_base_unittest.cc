@@ -11,6 +11,7 @@
 
 #include "base/base_switches.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/field_trial.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
@@ -551,12 +552,58 @@ TEST_F(ClientSideDetectionHostBaseTest, OnTextCopiedToClipboard) {
 
 TEST_F(ClientSideDetectionHostBaseTest,
        AddMiscellaneousMetadataToClientPhishingRequest) {
+  base::test::ScopedFeatureList isolated_trials;
+  isolated_trials.InitWithEmptyFeatureAndFieldTrialLists();
+
+  base::FieldTrialList::CreateFieldTrial("ClientSideDetectionTestTrial",
+                                         "Enabled_20261130");
+  base::FieldTrialList::CreateFieldTrial("SafeBrowsingTestTrial", "Control");
+  base::FieldTrialList::CreateFieldTrial("SafeBrowsingDedupTrial", "Enabled");
+  base::FieldTrialList::CreateFieldTrial("ExternalStudyForCsdFeature",
+                                         "Enabled");
+  base::FieldTrialList::CreateFieldTrial("UnrelatedTrial", "Enabled");
+  base::FieldTrialList::CreateFieldTrial("ClientSideDetectionInactiveTrial",
+                                         "Enabled");
+  base::FieldTrialList::CreateFieldTrial("ClientSideDetectionLaunchTrial",
+                                         "EnabledLaunch");
+  base::FieldTrialList::CreateFieldTrial("ClientSideDetectionControlLaunch",
+                                         "ControlLaunch");
+  base::FieldTrialList::CreateFieldTrial("ClientSideDetectionPreperiodTrial",
+                                         "Preperiod_Enabled");
+  base::FieldTrialList::CreateFieldTrial("ClientSideDetectionDefaultTrial",
+                                         "Default");
+  base::FieldTrialList::CreateFieldTrial(
+      "ClientSideDetectionSecondForceRequestWithDelay", "Enabled");
+  base::FieldTrialList::CreateFieldTrial(
+      "ClientSideDetectionKeyboardLockUniformPageDelay", "Enabled_500ms");
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitFromCommandLine(
+      "ClientSideDetectionExternalFeature<ExternalStudyForCsdFeature.Enabled,"
+      "ClientSideDetectionSecondForceRequestWithDelay<"
+      "ClientSideDetectionSecondForceRequestWithDelay.Enabled,"
+      "ClientSideDetectionKeyboardLockUniformPageDelay<"
+      "ClientSideDetectionKeyboardLockUniformPageDelay.Enabled_500ms",
+      "");
+
+  for (const char* trial :
+       {"ClientSideDetectionTestTrial", "SafeBrowsingTestTrial",
+        "SafeBrowsingDedupTrial", "ExternalStudyForCsdFeature",
+        "UnrelatedTrial", "ClientSideDetectionLaunchTrial",
+        "ClientSideDetectionControlLaunch", "ClientSideDetectionPreperiodTrial",
+        "ClientSideDetectionDefaultTrial",
+        "ClientSideDetectionSecondForceRequestWithDelay",
+        "ClientSideDetectionKeyboardLockUniformPageDelay"}) {
+    base::FieldTrialList::FindFullName(trial);
+  }
+
   GURL url("https://example.com/some-page");
   host_->set_current_url(url);
   host_->set_last_request_type(TRIGGER_MODELS);
 
   ChromeUserPopulation population;
   population.set_user_population(ChromeUserPopulation::ENHANCED_PROTECTION);
+  population.add_finch_active_groups("SafeBrowsingDedupTrial.Enabled");
   EXPECT_CALL(*host_, GetUserPopulation()).WillRepeatedly(Return(population));
 
   ClientPhishingRequest request;
@@ -570,12 +617,12 @@ TEST_F(ClientSideDetectionHostBaseTest,
   EXPECT_EQ(request.client_side_detection_type(), TRIGGER_MODELS);
   EXPECT_EQ(request.population().user_population(),
             ChromeUserPopulation::ENHANCED_PROTECTION);
-  EXPECT_THAT(request.population().finch_active_groups(),
-              ::testing::Not(::testing::Contains(::testing::HasSubstr(
-                  "ClientSideDetectionKeyboardLockUniformPageDelay"))));
   EXPECT_THAT(
       request.population().finch_active_groups(),
-      ::testing::Contains("ClientSideDetectionCopyFromSurface.Control"));
+      ::testing::ElementsAre("SafeBrowsingDedupTrial.Enabled",
+                             "ClientSideDetectionTestTrial.Enabled_20261130",
+                             "ExternalStudyForCsdFeature.Enabled",
+                             "SafeBrowsingTestTrial.Control"));
 }
 
 TEST_F(ClientSideDetectionHostBaseTest, PhishingDetectionDoneMetricsAndCache) {
