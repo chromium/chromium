@@ -163,6 +163,8 @@ int QuicHttpStream::SendRequest(const HttpRequestHeaders& request_headers,
     // The request body buffer is empty at first.
     request_body_buf_ =
         base::MakeRefCounted<DrainableIOBuffer>(raw_request_body_buf_, 0);
+    stream_->SetStopSendingCallback(base::BindOnce(
+        &QuicHttpStream::OnUploadStopped, weak_factory_.GetWeakPtr()));
   }
 
   // Store the response info.
@@ -434,6 +436,26 @@ void QuicHttpStream::OnReadTrailingHeadersComplete(int rv) {
   }
 }
 
+void QuicHttpStream::CancelRequestBody() {
+  request_body_stream_->Reset();
+  request_body_stream_ = nullptr;
+  request_body_buf_ = nullptr;
+  raw_request_body_buf_ = nullptr;
+}
+
+void QuicHttpStream::OnUploadStopped(int rv) {
+  if (callback_.is_null() || (next_state_ != STATE_READ_REQUEST_BODY_COMPLETE &&
+                              next_state_ != STATE_SEND_BODY_COMPLETE)) {
+    return;
+  }
+  CancelRequestBody();
+  next_state_ = rv == OK ? STATE_OPEN : STATE_NONE;
+  // Complete SendRequest() with OK for STOP_SENDING so HttpNetworkTransaction
+  // reads the response without retrying the request. A full stream close
+  // still reports its error.
+  DoCallback(rv);
+}
+
 void QuicHttpStream::OnIOComplete(int rv) {
   rv = DoLoop(rv);
 
@@ -589,6 +611,11 @@ int QuicHttpStream::DoSendHeadersComplete(int rv) {
 }
 
 int QuicHttpStream::DoReadRequestBody() {
+  if (stream_->stop_sending_received()) {
+    CancelRequestBody();
+    next_state_ = STATE_OPEN;
+    return OK;
+  }
   next_state_ = STATE_READ_REQUEST_BODY_COMPLETE;
   return request_body_stream_->Read(
       raw_request_body_buf_.get(), raw_request_body_buf_->size(),
@@ -597,6 +624,11 @@ int QuicHttpStream::DoReadRequestBody() {
 }
 
 int QuicHttpStream::DoReadRequestBodyComplete(int rv) {
+  if (stream_->stop_sending_received()) {
+    CancelRequestBody();
+    next_state_ = STATE_OPEN;
+    return OK;
+  }
   // |rv| is the result of read from the request body from the last call to
   // DoSendBody().
   if (rv < 0) {

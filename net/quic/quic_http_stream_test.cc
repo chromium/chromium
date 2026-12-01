@@ -98,6 +98,7 @@
 #include "net/third_party/quiche/src/quiche/quic/test_tools/quic_connection_peer.h"
 #include "net/third_party/quiche/src/quiche/quic/test_tools/quic_session_peer.h"
 #include "net/third_party/quiche/src/quiche/quic/test_tools/quic_spdy_session_peer.h"
+#include "net/third_party/quiche/src/quiche/quic/test_tools/quic_stream_peer.h"
 #include "net/third_party/quiche/src/quiche/quic/test_tools/quic_test_utils.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -2306,6 +2307,199 @@ TEST_P(QuicHttpStreamTest, SendChunkedPostRequestAbortedByResetStream) {
   EXPECT_THAT(stream_->ReadResponseHeaders(callback_.callback()), IsOk());
   ASSERT_TRUE(response_.headers.get());
   EXPECT_EQ(200, response_.headers->response_code());
+  EXPECT_TRUE(response_.headers->HasHeaderValue("Content-Type", "text/plain"));
+  ASSERT_EQ(static_cast<int>(strlen(kResponseBody)),
+            stream_->ReadResponseBody(read_buffer_.get(), read_buffer_->size(),
+                                      callback_.callback()));
+  EXPECT_TRUE(stream_->IsResponseBodyComplete());
+  EXPECT_TRUE(AtEof());
+
+  // QuicHttpStream::GetTotalSent/ReceivedBytes currently only includes the
+  // headers and payload.
+  EXPECT_EQ(
+      spdy_request_headers_frame_length + strlen(kUploadData) + header.length(),
+      stream_->GetTotalSentBytes().InBytes());
+  EXPECT_EQ(spdy_response_headers_frame_length + strlen(kResponseBody) +
+                header2.length(),
+            stream_->GetTotalReceivedBytes().InBytes());
+}
+
+// A server can send a complete response and STOP_SENDING while a chunked
+// upload waits for more data. SendRequest() must complete without that data
+// so the caller can read the response.
+TEST_P(QuicHttpStreamTest, StopSendingWhileUploadReadPending) {
+  SetRequest("POST", "/", DEFAULT_PRIORITY);
+  size_t chunk_size = strlen(kUploadData);
+  size_t spdy_request_headers_frame_length;
+  int packet_number = 1;
+
+  AddWrite(ConstructInitialSettingsPacket(packet_number++));
+
+  std::string header = ConstructDataHeader(chunk_size);
+  AddWrite(ConstructRequestHeadersAndDataFramesPacket(
+      packet_number++, GetNthClientInitiatedBidirectionalStreamId(0), !kFin,
+      DEFAULT_PRIORITY, &spdy_request_headers_frame_length,
+      {header, kUploadData}));
+  AddWrite(ConstructClientAckPacket(packet_number++, 3, 1));
+  AddWrite(client_maker_.Packet(packet_number++)
+               .AddAckFrame(/*first_received=*/1, /*largest_received=*/4,
+                            /*smallest_received=*/1)
+               .AddRstStreamFrame(stream_id_, quic::QUIC_STREAM_NO_ERROR)
+               .Build());
+
+  Initialize();
+
+  upload_data_stream_ = std::make_unique<ChunkedUploadDataStream>(0);
+  auto* chunked_upload_stream =
+      static_cast<ChunkedUploadDataStream*>(upload_data_stream_.get());
+  chunked_upload_stream->AppendData(base::byte_span_from_cstring(kUploadData),
+                                    false);
+
+  request_.method = "POST";
+  request_.url = GURL("https://www.example.org/");
+  request_.upload_data_stream = upload_data_stream_.get();
+  ASSERT_THAT(request_.upload_data_stream->Init(
+                  TestCompletionCallback().callback(), NetLogWithSource()),
+              IsOk());
+  stream_->RegisterRequest(&request_);
+  ASSERT_THAT(
+      stream_->InitializeStream(false, DEFAULT_PRIORITY, net_log_with_source_,
+                                callback_.callback()),
+      IsOk());
+  ASSERT_THAT(stream_->SendRequest(headers_, &response_, callback_.callback()),
+              IsError(ERR_IO_PENDING));
+
+  // Ack both packets in the request.
+  ProcessPacket(ConstructServerAckPacket(1, 1, 1, 1));
+
+  // Send the response headers (but not the body).
+  SetResponse("500", string());
+  size_t spdy_response_headers_frame_length;
+  ProcessPacket(ConstructResponseHeadersPacket(
+      2, !kFin, &spdy_response_headers_frame_length));
+
+  // Send the response body.
+  const char kResponseBody[] = "Hello world!";
+  std::string header2 = ConstructDataHeader(strlen(kResponseBody));
+  ProcessPacket(ConstructServerDataPacket(3, kFin, header2 + kResponseBody));
+
+  // The server uses a STOP_SENDING frame to notify the client that it does not
+  // need any further data to fully process the request.
+  ProcessPacket(server_maker_.Packet(4)
+                    .AddStopSendingFrame(stream_id_, quic::QUIC_STREAM_NO_ERROR)
+                    .Build());
+
+  // Do not append a final chunk. STOP_SENDING must cancel the pending read.
+  EXPECT_THAT(callback_.WaitForResult(), IsOk());
+
+  // Verify response.
+  EXPECT_THAT(stream_->ReadResponseHeaders(callback_.callback()), IsOk());
+  ASSERT_TRUE(response_.headers.get());
+  EXPECT_EQ(500, response_.headers->response_code());
+  EXPECT_TRUE(response_.headers->HasHeaderValue("Content-Type", "text/plain"));
+  ASSERT_EQ(static_cast<int>(strlen(kResponseBody)),
+            stream_->ReadResponseBody(read_buffer_.get(), read_buffer_->size(),
+                                      callback_.callback()));
+  EXPECT_TRUE(stream_->IsResponseBodyComplete());
+  EXPECT_TRUE(AtEof());
+
+  // QuicHttpStream::GetTotalSent/ReceivedBytes currently only includes the
+  // headers and payload.
+  EXPECT_EQ(
+      spdy_request_headers_frame_length + strlen(kUploadData) + header.length(),
+      stream_->GetTotalSentBytes().InBytes());
+  EXPECT_EQ(spdy_response_headers_frame_length + strlen(kResponseBody) +
+                header2.length(),
+            stream_->GetTotalReceivedBytes().InBytes());
+}
+
+// STOP_SENDING must complete SendRequest() when flow control blocks a body
+// write, without waiting for a larger send window or losing the response.
+TEST_P(QuicHttpStreamTest, StopSendingWhileUploadWritePending) {
+  SetRequest("POST", "/", DEFAULT_PRIORITY);
+  size_t chunk_size = strlen(kUploadData);
+  size_t spdy_request_headers_frame_length;
+  int packet_number = 1;
+
+  AddWrite(ConstructInitialSettingsPacket(packet_number++));
+
+  std::string header = ConstructDataHeader(chunk_size);
+  AddWrite(ConstructRequestHeadersAndDataFramesPacket(
+      packet_number++, GetNthClientInitiatedBidirectionalStreamId(0), !kFin,
+      DEFAULT_PRIORITY, &spdy_request_headers_frame_length,
+      {header, kUploadData}));
+  const auto blocked_offset =
+      spdy_request_headers_frame_length + header.size() + strlen(kUploadData);
+  AddWrite(client_maker_.Packet(packet_number++)
+               .AddFrame(quic::QuicFrame(quic::QuicBlockedFrame(
+                   quic::kInvalidControlFrameId, stream_id_, blocked_offset)))
+               .Build());
+  AddWrite(ConstructClientAckPacket(packet_number++, 3, 1));
+  AddWrite(client_maker_.Packet(packet_number++)
+               .AddAckFrame(/*first_received=*/1, /*largest_received=*/4,
+                            /*smallest_received=*/1)
+               .AddRstStreamFrame(stream_id_, quic::QUIC_STREAM_NO_ERROR)
+               .Build());
+
+  Initialize();
+
+  upload_data_stream_ = std::make_unique<ChunkedUploadDataStream>(0);
+  auto* chunked_upload_stream =
+      static_cast<ChunkedUploadDataStream*>(upload_data_stream_.get());
+  chunked_upload_stream->AppendData(base::byte_span_from_cstring(kUploadData),
+                                    false);
+
+  request_.method = "POST";
+  request_.url = GURL("https://www.example.org/");
+  request_.upload_data_stream = upload_data_stream_.get();
+  ASSERT_THAT(request_.upload_data_stream->Init(
+                  TestCompletionCallback().callback(), NetLogWithSource()),
+              IsOk());
+  stream_->RegisterRequest(&request_);
+  ASSERT_THAT(
+      stream_->InitializeStream(false, DEFAULT_PRIORITY, net_log_with_source_,
+                                callback_.callback()),
+      IsOk());
+  ASSERT_THAT(stream_->SendRequest(headers_, &response_, callback_.callback()),
+              IsError(ERR_IO_PENDING));
+
+  auto* quic_stream = static_cast<QuicChromiumClientStream*>(
+      quic::test::QuicSessionPeer::GetStream(session_.get(), stream_id_));
+  ASSERT_TRUE(quic_stream);
+  ASSERT_EQ(blocked_offset, quic_stream->stream_bytes_written());
+  quic::test::QuicStreamPeer::SetSendWindowOffset(quic_stream, blocked_offset);
+  chunked_upload_stream->AppendData(base::byte_span_from_cstring(kUploadData),
+                                    true);
+  ASSERT_TRUE(quic_stream->HasBufferedData());
+  EXPECT_FALSE(callback_.have_result());
+
+  // Ack both packets in the request.
+  ProcessPacket(ConstructServerAckPacket(1, 1, 1, 1));
+
+  // Send the response headers (but not the body).
+  SetResponse("500", string());
+  size_t spdy_response_headers_frame_length;
+  ProcessPacket(ConstructResponseHeadersPacket(
+      2, !kFin, &spdy_response_headers_frame_length));
+
+  // Send the response body.
+  const char kResponseBody[] = "Hello world!";
+  std::string header2 = ConstructDataHeader(strlen(kResponseBody));
+  ProcessPacket(ConstructServerDataPacket(3, kFin, header2 + kResponseBody));
+
+  // The server uses a STOP_SENDING frame to notify the client that it does not
+  // need any further data to fully process the request.
+  ProcessPacket(server_maker_.Packet(4)
+                    .AddStopSendingFrame(stream_id_, quic::QUIC_STREAM_NO_ERROR)
+                    .Build());
+
+  // STOP_SENDING must finish the send without a flow-control window update.
+  EXPECT_THAT(callback_.WaitForResult(), IsOk());
+
+  // Verify response.
+  EXPECT_THAT(stream_->ReadResponseHeaders(callback_.callback()), IsOk());
+  ASSERT_TRUE(response_.headers.get());
+  EXPECT_EQ(500, response_.headers->response_code());
   EXPECT_TRUE(response_.headers->HasHeaderValue("Content-Type", "text/plain"));
   ASSERT_EQ(static_cast<int>(strlen(kResponseBody)),
             stream_->ReadResponseBody(read_buffer_.get(), read_buffer_->size(),

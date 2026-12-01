@@ -51,6 +51,16 @@ class NET_EXPORT_PRIVATE QuicChromiumClientStream
     // Returns true if the stream is still connected.
     bool IsOpen() { return stream_ != nullptr; }
 
+    // Sets `callback` to run asynchronously when the peer sends STOP_SENDING
+    // or the stream closes. It runs with OK if the stream is still open, or
+    // with the stream error if it has closed before notification. Before
+    // invoking `callback`, any pending write callback is discarded. The caller
+    // must complete its send operation and cancel any pending request body
+    // read.
+    void SetStopSendingCallback(CompletionOnceCallback callback);
+    // Returns true once STOP_SENDING has reset the stream's write side.
+    bool stop_sending_received() const { return stop_sending_received_; }
+
     // Reads initial or 103 Early Hints headers into |header_block| and returns
     // the length of the HEADERS frame which contained them. If headers are not
     // available, returns ERR_IO_PENDING and will invoke |callback|
@@ -188,6 +198,8 @@ class NET_EXPORT_PRIVATE QuicChromiumClientStream
     void OnTrailingHeadersAvailable();
     void OnDataAvailable();
     void OnCanWrite();
+    void OnStopSending();
+    void NotifyStopSending();
     void OnClose();
     void OnError(int error);
 
@@ -221,6 +233,11 @@ class NET_EXPORT_PRIVATE QuicChromiumClientStream
     // Callback to be invoked when WriteStreamData or WritevStreamData completes
     // asynchronously.
     CompletionOnceCallback write_callback_;
+    // See SetStopSendingCallback() for the write callback cancellation
+    // contract.
+    CompletionOnceCallback stop_sending_callback_;
+    // True once STOP_SENDING has reset the stream's write side.
+    bool stop_sending_received_ = false;
 
     quic::QuicStreamId id_;
     quic::QuicErrorCode connection_error_;
@@ -278,6 +295,7 @@ class NET_EXPORT_PRIVATE QuicChromiumClientStream
   void OnBodyAvailable() override;
   void OnClose() override;
   void OnCanWrite() override;
+  bool OnStopSending(quic::QuicResetStreamError error) override;
   size_t WriteHeaders(
       quiche::HttpHeaderBlock header_block,
       bool fin,

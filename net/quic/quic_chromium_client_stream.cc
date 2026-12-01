@@ -128,6 +128,40 @@ void QuicChromiumClientStream::Handle::OnDataAvailable() {
   ResetAndRun(std::move(read_body_callback_), rv);
 }
 
+void QuicChromiumClientStream::Handle::SetStopSendingCallback(
+    CompletionOnceCallback callback) {
+  stop_sending_callback_ = std::move(callback);
+  if (stop_sending_received_ || !stream_) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&QuicChromiumClientStream::Handle::NotifyStopSending,
+                       weak_factory_.GetWeakPtr()));
+  }
+}
+
+void QuicChromiumClientStream::Handle::OnStopSending() {
+  stop_sending_received_ = true;
+  if (!stop_sending_callback_) {
+    return;
+  }
+  write_callback_.Reset();
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&QuicChromiumClientStream::Handle::NotifyStopSending,
+                     weak_factory_.GetWeakPtr()));
+}
+
+void QuicChromiumClientStream::Handle::NotifyStopSending() {
+  if (!stop_sending_callback_) {
+    return;
+  }
+  // QuicHttpStream completes SendRequest() and cancels its pending
+  // UploadDataStream::Read() from this callback. Discard the buffered write
+  // callback so it cannot complete the same send operation again.
+  write_callback_.Reset();
+  ResetAndRun(std::move(stop_sending_callback_), stream_ ? OK : net_error_);
+}
+
 void QuicChromiumClientStream::Handle::OnCanWrite() {
   if (!write_callback_)
     return;
@@ -185,6 +219,16 @@ void QuicChromiumClientStream::Handle::InvokeCallbacksOnClose(int error) {
                          stream_error_ == quic::QUIC_STREAM_NO_ERROR &&
                          connection_error_ == quic::QUIC_NO_ERROR;
   auto guard(weak_factory_.GetWeakPtr());
+  if (stop_sending_callback_) {
+    // QuicHttpStream cancels its pending UploadDataStream::Read() and completes
+    // SendRequest() with this error. Suppress the buffered write callback to
+    // avoid a second completion.
+    write_callback_.Reset();
+    ResetAndRun(std::move(stop_sending_callback_), error);
+    if (!guard) {
+      return;
+    }
+  }
   for (auto* callback :
        {&read_headers_callback_, &read_body_callback_, &write_callback_}) {
     if (*callback) {
@@ -691,6 +735,16 @@ void QuicChromiumClientStream::OnClose() {
     handle_ = nullptr;
   }
   quic::QuicStream::OnClose();
+}
+
+bool QuicChromiumClientStream::OnStopSending(quic::QuicResetStreamError error) {
+  // Sending RESET_STREAM in the base class can close the stream.
+  auto weak_this = weak_factory_.GetWeakPtr();
+  const bool stopped = QuicChromiumClientStreamBase::OnStopSending(error);
+  if (stopped && weak_this && weak_this->handle_) {
+    weak_this->handle_->OnStopSending();
+  }
+  return stopped;
 }
 
 void QuicChromiumClientStream::OnCanWrite() {

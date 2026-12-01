@@ -13,6 +13,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
@@ -757,6 +758,182 @@ TEST_P(QuicChromiumClientStreamTest, WriteStreamDataAsync) {
   stream_->OnCanWrite();
   ASSERT_TRUE(callback.have_result());
   EXPECT_THAT(callback.WaitForResult(), IsOk());
+}
+
+// Callers without a stop callback retain the existing write result after
+// STOP_SENDING and can still read the response headers.
+TEST_P(QuicChromiumClientStreamTest, WriteAfterStopSendingWithoutCallback) {
+  session_.OnStopSendingFrame(quic::QuicStopSendingFrame(
+      quic::kInvalidControlFrameId, stream_->id(), quic::QUIC_STREAM_NO_ERROR));
+  ASSERT_TRUE(stream_->write_side_closed());
+  ASSERT_FALSE(stream_->HasBufferedData());
+
+  // QUICHE drops these writes. The handle keeps reporting them as complete
+  // for callers that have not registered a stop callback.
+  TestCompletionCallback callback;
+  EXPECT_THAT(handle_->WriteStreamData("body", false, callback.callback()),
+              IsOk());
+  auto buffer = base::MakeRefCounted<StringIOBuffer>("body");
+  EXPECT_THAT(handle_->WritevStreamData({buffer}, {buffer->size()}, false,
+                                        callback.callback()),
+              IsOk());
+  EXPECT_FALSE(callback.have_result());
+  EXPECT_TRUE(handle_->IsOpen());
+  ProcessHeadersFull(CreateResponseHeaders("500"));
+}
+
+// Without a stop callback, a buffered write must still report the close
+// error after STOP_SENDING resets the write side.
+TEST_P(QuicChromiumClientStreamTest,
+       StopSendingWithBufferedWriteWithoutCallback) {
+  EXPECT_CALL(session_,
+              WritevData(stream_->id(), _, _, _, quic::NOT_RETRANSMISSION, _))
+      .WillOnce(Return(quic::QuicConsumedData(0, false)));
+  TestCompletionCallback write_callback;
+  EXPECT_THAT(
+      handle_->WriteStreamData("body", false, write_callback.callback()),
+      IsError(ERR_IO_PENDING));
+  ASSERT_TRUE(stream_->HasBufferedData());
+
+  const auto stream_id = stream_->id();
+  session_.OnStopSendingFrame(quic::QuicStopSendingFrame(
+      quic::kInvalidControlFrameId, stream_id, quic::QUIC_STREAM_NO_ERROR));
+  EXPECT_FALSE(write_callback.have_result());
+  stream_->OnStreamReset(quic::QuicRstStreamFrame(
+      quic::kInvalidControlFrameId, stream_id, quic::QUIC_STREAM_CANCELLED, 0));
+
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  ASSERT_TRUE(write_callback.have_result());
+  EXPECT_THAT(write_callback.WaitForResult(), IsError(ERR_QUIC_PROTOCOL_ERROR));
+}
+
+TEST_P(QuicChromiumClientStreamTest, StopSendingWithBufferedUpload) {
+  const std::string data = "synthetic upload body";
+  EXPECT_CALL(session_,
+              WritevData(stream_->id(), _, _, _, quic::NOT_RETRANSMISSION, _))
+      .WillOnce(Return(quic::QuicConsumedData(0, false)));
+  TestCompletionCallback write_callback;
+  EXPECT_EQ(ERR_IO_PENDING,
+            handle_->WriteStreamData(data, false, write_callback.callback()));
+  ASSERT_TRUE(stream_->HasBufferedData());
+
+  TestCompletionCallback stop_callback;
+  handle_->SetStopSendingCallback(stop_callback.callback());
+  session_.OnStopSendingFrame(quic::QuicStopSendingFrame(
+      quic::kInvalidControlFrameId, stream_->id(), quic::QUIC_STREAM_NO_ERROR));
+  EXPECT_FALSE(stop_callback.have_result());
+  EXPECT_THAT(stop_callback.WaitForResult(), IsOk());
+  EXPECT_FALSE(write_callback.have_result());
+  EXPECT_TRUE(handle_->IsOpen());
+  EXPECT_TRUE(handle_->stop_sending_received());
+
+  // STOP_SENDING closes the write side but leaves the response readable.
+  auto headers = CreateResponseHeaders("500");
+  ProcessHeadersFull(headers);
+}
+
+TEST_P(QuicChromiumClientStreamTest, StopSendingBeforeCallback) {
+  EXPECT_CALL(session_,
+              WritevData(stream_->id(), _, _, _, quic::NOT_RETRANSMISSION, _))
+      .WillOnce(Return(quic::QuicConsumedData(0, false)));
+  TestCompletionCallback write_callback;
+  EXPECT_THAT(
+      handle_->WriteStreamData("body", false, write_callback.callback()),
+      IsError(ERR_IO_PENDING));
+  ASSERT_TRUE(stream_->HasBufferedData());
+
+  session_.OnStopSendingFrame(quic::QuicStopSendingFrame(
+      quic::kInvalidControlFrameId, stream_->id(), quic::QUIC_STREAM_NO_ERROR));
+  EXPECT_TRUE(handle_->stop_sending_received());
+  TestCompletionCallback callback;
+  handle_->SetStopSendingCallback(callback.callback());
+  EXPECT_FALSE(callback.have_result());
+  EXPECT_THAT(callback.WaitForResult(), IsOk());
+  EXPECT_FALSE(write_callback.have_result());
+}
+
+TEST_P(QuicChromiumClientStreamTest, StopSendingCallbackOnConnectionClose) {
+  TestCompletionCallback callback;
+  handle_->SetStopSendingCallback(callback.callback());
+  quic::test::QuicConnectionPeer::TearDownLocalConnectionState(
+      session_.connection());
+  quic::QuicConnectionCloseFrame frame;
+  frame.quic_error_code = quic::QUIC_INVALID_FRAME_DATA;
+  stream_->OnConnectionClosed(frame, quic::ConnectionCloseSource::FROM_PEER);
+
+  EXPECT_FALSE(callback.have_result());
+  EXPECT_THAT(callback.WaitForResult(), IsError(ERR_QUIC_PROTOCOL_ERROR));
+}
+
+TEST_P(QuicChromiumClientStreamTest, StopSendingThenResetWithBufferedUpload) {
+  EXPECT_CALL(session_,
+              WritevData(stream_->id(), _, _, _, quic::NOT_RETRANSMISSION, _))
+      .WillOnce(Return(quic::QuicConsumedData(0, false)));
+  TestCompletionCallback write_callback;
+  EXPECT_THAT(
+      handle_->WriteStreamData("body", false, write_callback.callback()),
+      IsError(ERR_IO_PENDING));
+  ASSERT_TRUE(stream_->HasBufferedData());
+
+  TestCompletionCallback stop_callback;
+  handle_->SetStopSendingCallback(stop_callback.callback());
+  const auto stream_id = stream_->id();
+  session_.OnStopSendingFrame(quic::QuicStopSendingFrame(
+      quic::kInvalidControlFrameId, stream_id, quic::QUIC_STREAM_NO_ERROR));
+  stream_->OnStreamReset(quic::QuicRstStreamFrame(
+      quic::kInvalidControlFrameId, stream_id, quic::QUIC_STREAM_CANCELLED, 0));
+
+  EXPECT_THAT(stop_callback.WaitForResult(), IsError(ERR_QUIC_PROTOCOL_ERROR));
+  EXPECT_FALSE(write_callback.have_result());
+}
+
+TEST_P(QuicChromiumClientStreamTest, StopSendingCallbackDestroysHandle) {
+  EXPECT_CALL(session_,
+              WritevData(stream_->id(), _, _, _, quic::NOT_RETRANSMISSION, _))
+      .WillOnce(Return(quic::QuicConsumedData(0, false)));
+  TestCompletionCallback write_callback;
+  EXPECT_THAT(
+      handle_->WriteStreamData("body", false, write_callback.callback()),
+      IsError(ERR_IO_PENDING));
+  int callback_count = 0;
+  handle_->SetStopSendingCallback(base::BindOnce(
+      [](std::unique_ptr<QuicChromiumClientStream::Handle>* handle,
+         int* callback_count, int rv) {
+        EXPECT_THAT(rv, IsOk());
+        ++*callback_count;
+        handle->reset();
+      },
+      &handle_, &callback_count));
+  const auto stream_id = stream_->id();
+  session_.OnStopSendingFrame(quic::QuicStopSendingFrame(
+      quic::kInvalidControlFrameId, stream_id, quic::QUIC_STREAM_NO_ERROR));
+  session_.OnStopSendingFrame(quic::QuicStopSendingFrame(
+      quic::kInvalidControlFrameId, stream_id, quic::QUIC_STREAM_NO_ERROR));
+
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_EQ(1, callback_count);
+  EXPECT_FALSE(handle_);
+  EXPECT_FALSE(write_callback.have_result());
+}
+
+TEST_P(QuicChromiumClientStreamTest, DestroyHandleBeforeStopSendingCallback) {
+  TestCompletionCallback callback;
+  handle_->SetStopSendingCallback(callback.callback());
+  session_.OnStopSendingFrame(quic::QuicStopSendingFrame(
+      quic::kInvalidControlFrameId, stream_->id(), quic::QUIC_STREAM_NO_ERROR));
+  handle_.reset();
+
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(callback.have_result());
 }
 
 TEST_P(QuicChromiumClientStreamTest, WritevStreamData) {

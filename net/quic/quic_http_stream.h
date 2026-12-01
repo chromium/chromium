@@ -103,6 +103,8 @@ class NET_EXPORT_PRIVATE QuicHttpStream : public MultiplexedHttpStream {
   };
 
   void OnIOComplete(int rv);
+  void OnUploadStopped(int rv);
+  void CancelRequestBody();
   void DoCallback(int rv);
 
   int DoLoop(int rv);
