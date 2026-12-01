@@ -29,10 +29,17 @@ NavigationState* NavigationState::Create(Document& document,
                                          const KURL& old_url,
                                          const KURL& new_url,
                                          Element* source_element) {
+  Element* previous_source = nullptr;
+  if (NavigationState* previous_state = Get(&document)) {
+    previous_source = previous_state->GetSourceElement();
+  }
   auto* navigation_state = MakeGarbageCollected<NavigationState>(
       document, old_url, new_url, source_element);
   Supplement<Document>::ProvideTo<NavigationState>(document, navigation_state);
-  if (source_element) {
+  if (previous_source && previous_source != source_element) {
+    previous_source->PseudoStateChanged(CSSSelector::kPseudoNavigationSource);
+  }
+  if (source_element && source_element != previous_source) {
     source_element->PseudoStateChanged(CSSSelector::kPseudoNavigationSource);
   }
   return navigation_state;
