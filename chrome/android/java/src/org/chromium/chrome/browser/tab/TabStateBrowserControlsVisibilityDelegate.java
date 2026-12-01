@@ -324,10 +324,12 @@ public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVi
     }
 
     /**
-     * Returns whether a navigation can skip the load lock (ClankOmniboxMinimization Exp A). A
-     * fallback delay of 0 ms or less shows the controls at once, so the navigation takes the lock.
+     * Returns whether a navigation can skip the load lock ({@code ClankOmniboxMinimization} {@code
+     * hide_on_same_origin_nav} arm). A fallback delay of 0 ms or less shows the controls at once,
+     * so the navigation takes the lock.
      *
-     * @param fallbackShowAfterMs The slow-load fallback delay, which is 0 if Exp A is off.
+     * @param fallbackShowAfterMs The slow-load fallback delay, which is 0 when {@link
+     *     BrowserControlsUtils#isHideOmniboxOnSameOriginNavEnabled()} is false.
      */
     private boolean shouldKeepControlsHiddenOnStart(
             NavigationHandle navigation, int fallbackShowAfterMs) {
@@ -395,7 +397,8 @@ public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVi
             return false;
         }
         BrowserControlsStateProvider provider = getBrowserControlsStateProvider();
-        // Exp A covers only the top toolbar. With a bottom toolbar, navigations keep the load lock.
+        // Keeping the Omnibox hidden across navigations covers only the top toolbar. With a bottom
+        // toolbar, navigations keep the load lock.
         return provider != null && provider.getControlsPosition() == ControlsPosition.TOP;
     }
 

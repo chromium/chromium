@@ -6012,9 +6012,9 @@ inline constexpr char kChromeFindsInternalsDescription[] =
 inline constexpr char kClankOmniboxMinimizationName[] =
     "Clank Omnibox Minimization";
 inline constexpr char kClankOmniboxMinimizationDescription[] =
-    "Enables Omnibox minimization experiments: suppressing expansion during "
-    "same-origin navigations when scrolled down (Experiment A) or using a "
-    "compact mini-Omnibox toolbar (Experiment B).";
+    "Enables Omnibox minimization: keeping the Omnibox hidden during "
+    "same-origin navigations when scrolled down, or using a compact "
+    "mini-Omnibox toolbar.";
 
 inline constexpr char kClankStartupTabOptimizationsName[] =
     "Clank startup and tab creation optimizations";

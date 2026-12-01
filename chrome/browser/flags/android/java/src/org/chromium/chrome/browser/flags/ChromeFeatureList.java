@@ -2352,24 +2352,29 @@ public abstract class ChromeFeatureList {
                     CCT_RESIZABLE_FOR_THIRD_PARTIES, "default_policy", "use-denylist");
 
     /**
-     * Experiment arm selector for {@link #CLANK_OMNIBOX_MINIMIZATION}: "hide_on_same_origin_nav"
-     * (Experiment A) or "minimize_omnibox" (Experiment B).
+     * Arm selector for {@link #CLANK_OMNIBOX_MINIMIZATION}: "hide_on_same_origin_nav" or
+     * "minimize_omnibox".
      */
     public static final StringCachedFeatureParam sClankOmniboxMinimizationArm =
             newStringCachedFeatureParam(
                     CLANK_OMNIBOX_MINIMIZATION, "arm", "hide_on_same_origin_nav");
 
-    /** Delay in ms before revealing the Omnibox on slow loads in Experiment A. */
+    /**
+     * Delay in ms before revealing the Omnibox on slow loads for the "hide_on_same_origin_nav" arm.
+     */
     public static final IntCachedFeatureParam sClankOmniboxMinimizationFallbackShowAfterMs =
             newIntCachedFeatureParam(CLANK_OMNIBOX_MINIMIZATION, "fallback_show_after_ms", 1000);
 
-    /** Whether to suppress pull-to-refresh until the Omnibox is fully revealed in Experiment A. */
+    /**
+     * Whether to suppress pull-to-refresh until the Omnibox is fully revealed for the
+     * "hide_on_same_origin_nav" arm.
+     */
     public static final BooleanCachedFeatureParam
             sClankOmniboxMinimizationSuppressPullToRefreshReveal =
                     newBooleanCachedFeatureParam(
                             CLANK_OMNIBOX_MINIMIZATION, "suppress_pull_to_refresh_reveal", true);
 
-    /** Compact toolbar height in dp for Experiment B (Mini-Omnibox). */
+    /** Compact toolbar height in dp for the "minimize_omnibox" arm. */
     public static final IntCachedFeatureParam sClankOmniboxMinimizationMiniToolbarHeightDp =
             newIntCachedFeatureParam(CLANK_OMNIBOX_MINIMIZATION, "mini_toolbar_height_dp", 44);
 
