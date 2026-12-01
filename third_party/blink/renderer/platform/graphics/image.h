@@ -256,7 +256,7 @@ class PLATFORM_EXPORT Image : public ThreadSafeRefCounted<Image> {
 
   // Typically the ImageResourceContent that owns us.
   ImageObserver* GetImageObserver() const {
-    return image_observer_disabled_ ? nullptr : image_observer_;
+    return image_observer_disabled_ ? nullptr : image_observer_.Get();
   }
   void ClearImageObserver() { image_observer_ = nullptr; }
   // To avoid interleaved accesses to |m_imageObserverDisabled|, do not call
