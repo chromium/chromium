@@ -2782,6 +2782,7 @@
                            'shuyng+watch-android-side-panel@google.com'],
     'android_split_view': ['aishwaryarj+watch-android-split-view@google.com',
                            'linyuh+watch-android-split-view@google.com',
+                           'nemco+watch-android-split-view@google.com',
                            'shuyng+watch-android-split-view@google.com'],
     'android_startup_metrics': ['pasko+watch@chromium.org'],
     'android_studio': ['wnwen+watch@chromium.org',
