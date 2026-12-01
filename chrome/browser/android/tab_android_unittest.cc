@@ -28,6 +28,7 @@
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/actor/ui/test_support/mock_actor_ui_tab_controller.h"
+#include "chrome/browser/android/media/media_capture_devices_dispatcher_android.h"
 #include "chrome/browser/android/tab_features.h"
 #include "chrome/browser/android/tab_group_android.h"
 #include "chrome/browser/android/tab_web_contents_delegate_android.h"
@@ -1211,6 +1212,28 @@ TEST_F(TabAndroidMediaAccessTest,
   EXPECT_EQ(last_result_, Result::FAILED_DUE_TO_SHUTDOWN_OTHER);
   task_environment_.FastForwardBy(base::Seconds(2));
   EXPECT_TRUE(watcher.IsDestroyed());
+}
+
+TEST_F(TabAndroidMediaAccessTest, SetMediaCaptureBlockedRejectsMediaAccess) {
+  EXPECT_FALSE(media_capture_devices_dispatcher_android::IsMediaCaptureBlocked(
+      web_contents_.get()));
+  EXPECT_TRUE(CheckAudio(web_contents_.get()));
+
+  media_capture_devices_dispatcher_android::SetMediaCaptureBlocked(
+      web_contents_.get(), true);
+  EXPECT_TRUE(media_capture_devices_dispatcher_android::IsMediaCaptureBlocked(
+      web_contents_.get()));
+  EXPECT_FALSE(TabAndroid::IsWebContentsClosing(web_contents_.get()));
+  EXPECT_FALSE(CheckAudio(web_contents_.get()));
+  RequestAudio(web_contents_.get());
+  EXPECT_EQ(last_result_, Result::FAILED_DUE_TO_SHUTDOWN_OTHER);
+
+  media_capture_devices_dispatcher_android::SetMediaCaptureBlocked(
+      web_contents_.get(), false);
+  EXPECT_FALSE(media_capture_devices_dispatcher_android::IsMediaCaptureBlocked(
+      web_contents_.get()));
+  EXPECT_FALSE(TabAndroid::IsWebContentsClosing(web_contents_.get()));
+  EXPECT_TRUE(CheckAudio(web_contents_.get()));
 }
 
 DEFINE_JNI(TabAndroidTestHelper)

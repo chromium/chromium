@@ -62,6 +62,8 @@ import org.chromium.chrome.browser.customtabs.features.minimizedcustomtab.Custom
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
+import org.chromium.chrome.browser.media.MediaCaptureDevicesDispatcherAndroid;
+import org.chromium.chrome.browser.media.MediaCaptureDevicesDispatcherAndroidJni;
 import org.chromium.chrome.browser.preloading.PreloadingDataBridge;
 import org.chromium.chrome.browser.preloading.PreloadingDataBridgeJni;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -129,6 +131,7 @@ public class CustomTabActivityContentTestEnvironment extends TestWatcher {
     @Mock public CurrentPageVerifier currentPageVerifier;
     @Mock PreloadingDataBridge.Natives mPreloadingDataBridgeMock;
     @Mock WebAppLaunchHandler.Natives mWebAppLaunchHandlerJniMock;
+    @Mock MediaCaptureDevicesDispatcherAndroid.Natives mMediaCaptureJniMock;
 
     private final ActivityTabProvider mActivityTabProvider = new ActivityTabProvider();
 
@@ -167,6 +170,7 @@ public class CustomTabActivityContentTestEnvironment extends TestWatcher {
         WebContentsFactoryJni.setInstanceForTesting(mWebContentsFactoryJni);
         PreloadingDataBridgeJni.setInstanceForTesting(mPreloadingDataBridgeMock);
         WebAppLaunchHandlerJni.setInstanceForTesting(mWebAppLaunchHandlerJniMock);
+        MediaCaptureDevicesDispatcherAndroidJni.setInstanceForTesting(mMediaCaptureJniMock);
 
         tabFromFactory = prepareTab();
 

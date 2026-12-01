@@ -59,6 +59,7 @@ public class MediaCapturePickerInvokerTest {
 
     @Mock private Delegate mDelegate;
     @Mock private WebContents mTabWebContents;
+    @Mock private MediaCaptureDevicesDispatcherAndroid.Natives mMediaCaptureJni;
 
     private Activity mActivity;
     private FakeMediaCapturePickerDelegate mPickerDelegate;
@@ -152,6 +153,7 @@ public class MediaCapturePickerInvokerTest {
         ServiceLoaderUtil.setInstanceForTesting(MediaCapturePickerDelegate.class, mPickerDelegate);
         MediaCapturePickerManager.setBringTabToFrontCallbackForTesting(
                 CallbackUtils.emptyCallback());
+        MediaCaptureDevicesDispatcherAndroidJni.setInstanceForTesting(mMediaCaptureJni);
     }
 
     @After
@@ -212,6 +214,35 @@ public class MediaCapturePickerInvokerTest {
         verify(tab).loadIfNeeded(/* forceBackingSize= */ true);
         assertEquals(params.webContents, mPickerDelegate.getStartedWebContents());
         verify(mDelegate).onPickTab(mTabWebContents, false);
+    }
+
+    @Test
+    public void testShow_pickedTabClosingCancelled() {
+        Tab tab = mock(Tab.class);
+        doReturn(true).when(tab).isClosing();
+        mPickerDelegate.setIntent(new Intent());
+        mPickerDelegate.setPickedTab(tab);
+        Params params = mediaCaptureParams();
+        MediaCapturePickerInvoker.show(mActivity, params, mDelegate);
+        pendingDelegate()
+                .onPicked(
+                        CaptureAction.CAPTURE_WINDOW,
+                        new ActivityResult(Activity.RESULT_OK, new Intent()));
+        verify(mDelegate).onCancel();
+        verify(tab, never()).loadIfNeeded(anyBoolean());
+        assertEquals(params.webContents, mPickerDelegate.getFinishedWebContents());
+    }
+
+    @Test
+    public void testShow_blockedCancelsBeforePrompt() {
+        mPickerDelegate.setIntent(new Intent());
+        Params params = mediaCaptureParams();
+        doReturn(true).when(mMediaCaptureJni).isMediaCaptureBlocked(params.webContents);
+
+        MediaCapturePickerInvoker.show(mActivity, params, mDelegate);
+
+        verify(mDelegate).onCancel();
+        assertNull(pendingDelegate());
     }
 
     /** A picked tab that this request's filter excludes is not shared. */
@@ -454,5 +485,27 @@ public class MediaCapturePickerInvokerTest {
                         CaptureAction.CAPTURE_WINDOW,
                         new ActivityResult(Activity.RESULT_OK, new Intent()));
         verify(mDelegate).onPickWindow();
+    }
+
+    @Test
+    public void testShow_requestingWebContentsBlockedCancelled() {
+        var resultWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Media.MediaCapture.UI.Android.Picker.Result",
+                        MediaCapturePickerManager.Result.CANCELLED);
+        mPickerDelegate.setIntent(new Intent());
+        Params params = mediaCaptureParams();
+        MediaCapturePickerInvoker.show(mActivity, params, mDelegate);
+
+        doReturn(true).when(mMediaCaptureJni).isMediaCaptureBlocked(params.webContents);
+        pendingDelegate()
+                .onPicked(
+                        CaptureAction.CAPTURE_WINDOW,
+                        new ActivityResult(Activity.RESULT_OK, new Intent()));
+
+        verify(mDelegate).onCancel();
+        verify(mDelegate, never()).onPickWindow();
+        assertEquals(params.webContents, mPickerDelegate.getFinishedWebContents());
+        resultWatcher.assertExpected();
     }
 }

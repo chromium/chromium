@@ -176,6 +176,21 @@ public class MediaCaptureDevicesDispatcherAndroid {
         }
     }
 
+    public static void setMediaCaptureBlocked(@Nullable WebContents webContents, boolean blocked) {
+        if (webContents == null) return;
+        MediaCaptureDevicesDispatcherAndroidJni.get().setMediaCaptureBlocked(webContents, blocked);
+    }
+
+    /**
+     * Returns true if media capture is blocked for {@code webContents} (e.g. while its tab or host
+     * activity is closing or being destroyed).
+     */
+    public static boolean isMediaCaptureBlocked(@Nullable WebContents webContents) {
+        if (webContents == null) return false;
+        if (webContents.isDestroyed()) return true;
+        return MediaCaptureDevicesDispatcherAndroidJni.get().isMediaCaptureBlocked(webContents);
+    }
+
     public static boolean shouldFilterWebContents(
             @Nullable WebContents capturer, @Nullable WebContents target) {
         if (capturer == null || target == null) return true;
@@ -199,6 +214,11 @@ public class MediaCaptureDevicesDispatcherAndroid {
         void notifyStopped(@JniType("content::WebContents*") WebContents webContents);
 
         void notifyDisplayMediaStopped(@JniType("content::WebContents*") WebContents webContents);
+
+        void setMediaCaptureBlocked(
+                @JniType("content::WebContents*") WebContents webContents, boolean blocked);
+
+        boolean isMediaCaptureBlocked(@JniType("content::WebContents*") WebContents webContents);
 
         boolean shouldFilterWebContents(
                 @JniType("content::WebContents*") WebContents capturer,

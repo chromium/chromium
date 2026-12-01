@@ -52,8 +52,13 @@ import org.chromium.chrome.browser.externalnav.ExternalNavigationDelegateImpl;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.url.GURL;
+
+import java.util.List;
 
 /**
  * Unit tests for {@link CustomTabActivityNavigationController}.
@@ -526,5 +531,44 @@ public class CustomTabActivityNavigationControllerTest {
 
         verify(mTabController).closeAndForgetTab();
         verify(mTabController, never()).retainTabsOnFinish();
+    }
+
+    @Test
+    public void finish_StopsMediaCaptureExceptOnReparenting() {
+        Tab secondaryTab = mock(Tab.class);
+        WebContents secondaryWebContents = mock(WebContents.class);
+        when(secondaryTab.getWebContents()).thenReturn(secondaryWebContents);
+        TabModel regularModel = mock(TabModel.class);
+        TabModel incognitoModel = mock(TabModel.class);
+        when(regularModel.iterator())
+                .thenAnswer(inv -> List.of(env.tabProvider.getTab(), secondaryTab).iterator());
+        when(incognitoModel.iterator()).thenAnswer(inv -> List.<Tab>of().iterator());
+        TabModelSelector selector = mock(TabModelSelector.class);
+        when(selector.getModels()).thenReturn(List.of(regularModel, incognitoModel));
+        when(mTabController.getTabModelSelectorIfInitialized()).thenReturn(selector);
+
+        mNavigationController.finish(FinishReason.REPARENTING);
+        verify(env.mMediaCaptureJniMock, never()).notifyStopped(any());
+        verify(env.mMediaCaptureJniMock, never()).setMediaCaptureBlocked(any(), anyBoolean());
+
+        mNavigationController.onStartWithNative();
+        verify(env.mMediaCaptureJniMock).setMediaCaptureBlocked(env.webContents, false);
+        verify(env.mMediaCaptureJniMock).setMediaCaptureBlocked(secondaryWebContents, false);
+
+        mNavigationController.finish(FinishReason.USER_NAVIGATION);
+        verify(env.mMediaCaptureJniMock).setMediaCaptureBlocked(env.webContents, true);
+        verify(env.mMediaCaptureJniMock).setMediaCaptureBlocked(secondaryWebContents, true);
+        verify(env.mMediaCaptureJniMock).notifyStopped(env.webContents);
+        verify(env.mMediaCaptureJniMock).notifyStopped(secondaryWebContents);
+    }
+
+    @Test
+    public void onStopWithNative_ActivityFinishingDirectly_StopsMediaCapture() {
+        env.activity.finish();
+        mNavigationController.onStopWithNative();
+
+        verify(env.mMediaCaptureJniMock).setMediaCaptureBlocked(env.webContents, true);
+        verify(env.mMediaCaptureJniMock).notifyStopped(env.webContents);
+        verify(mTabController).saveState();
     }
 }

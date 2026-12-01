@@ -251,6 +251,10 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
         return mTabFactory.getTabModelSelector();
     }
 
+    public @Nullable TabModelSelector getTabModelSelectorIfInitialized() {
+        return mTabFactory.getTabModelSelectorIfInitialized();
+    }
+
     public void setUpInitialTab(@Nullable Tab hiddenTab) {
         if ((mSavedInstanceStateSupplier.get() == null
                         && CustomTabsConnection.getInstance().hasWarmUpBeenFinished())

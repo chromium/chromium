@@ -617,7 +617,9 @@ void MediaStreamCaptureIndicator::WebContentsDeviceUsage::StopCallbacks(
   for (auto it = stop_callbacks.begin(), it_next = it;
        it != stop_callbacks.end(); it = it_next) {
     ++it_next;
-    std::move(it->second).Run();
+    if (it->second) {
+      std::move(it->second).Run();
+    }
   }
   stop_callbacks.clear();
 }
