@@ -27,7 +27,9 @@ No external hardware or additional user actions are required; navigating to the 
   first FCM wake-up message. Each downstream message is recorded before the
   upstream replies it triggers.
 - Not available in Incognito / off-the-record profiles.
-- Payload bodies show as base64 for now.
+- Known payload protos are unpacked into structured JSON inside
+  `proto_payload.value`, falling back to raw Base64 when a payload cannot be
+  decoded.
 
 When loaded, `chrome://browser-actuator-internals` queries the
 backend via Mojo (`BrowserActuatorInternalsUI.GetSessionHistory`)

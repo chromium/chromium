@@ -23,8 +23,11 @@
 #include "components/sharing_message/proto/actuator_downstream_message.pb.h"
 #include "components/stream_transport/internal/probe_payload.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
+#include "components/stream_transport/internal/transport_handler_factory_registry_impl.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/payload_type_mapping.h"
+#include "components/stream_transport/public/transport_handler.h"
+#include "components/stream_transport/public/transport_handler_factory.h"
 #include "components/stream_transport/public/transport_session.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -714,8 +717,9 @@ TEST(SessionStreamRecorderFactoryTest, ExportIncludesAllProtoFields) {
   ASSERT_NE(dumped_proto_payload, nullptr);
   EXPECT_EQ(*dumped_proto_payload->FindString("type_url"),
             "type.googleapis.com/browser_actuator.ControlCommand");
-  EXPECT_EQ(*dumped_proto_payload->FindString("value"),
-            base::Base64Encode(serialized_command));
+  const base::DictValue* dumped_value = dumped_proto_payload->FindDict("value");
+  ASSERT_NE(dumped_value, nullptr);
+  EXPECT_NE(dumped_value->FindDict("close_session"), nullptr);
 }
 
 TEST(SessionStreamRecorderFactoryTest, RoutesUpstreamMessageBySessionId) {
@@ -1274,7 +1278,7 @@ TEST(SessionStreamRecorderFactoryTest,
       downstream_json->FindList("typed_payloads")
           ->front()
           .GetDict()
-          .FindDictByDottedPath("decoded_transport_probe.request");
+          .FindDictByDottedPath("proto_payload.value.request");
   ASSERT_NE(req_dict, nullptr);
   EXPECT_EQ(*req_dict->FindString("probe_id"), "mem-probe");
   const std::string* scrubbed_req_payload = req_dict->FindString("payload");
@@ -1295,7 +1299,7 @@ TEST(SessionStreamRecorderFactoryTest,
       upstream_json->FindList("typed_payloads")
           ->front()
           .GetDict()
-          .FindDictByDottedPath("decoded_transport_probe.response");
+          .FindDictByDottedPath("proto_payload.value.response");
   ASSERT_NE(resp_dict, nullptr);
   EXPECT_EQ(*resp_dict->FindString("probe_id"), "mem-probe");
   EXPECT_EQ(resp_dict->FindInt("response_index"), 0);
@@ -1306,8 +1310,8 @@ TEST(SessionStreamRecorderFactoryTest,
               ::testing::StartsWith(
                   "[<1000000 synthetic bytes elided; head=PROBE:mem-probe:"));
 
-  // Move the session to `retained_recorders_` and verify JSON export retains
-  // both `proto_payload.value` and `decoded_transport_probe`.
+  // Move the session to `retained_recorders_` and verify JSON export unpacks
+  // `proto_payload.value` into structured JSON.
   factory.OnSessionRemoved(session.GetSessionId());
   base::DictValue exported = factory.ExportAllSessionsAsValue();
   const base::ListValue* exported_sessions = exported.FindList("sessions");
@@ -1324,9 +1328,8 @@ TEST(SessionStreamRecorderFactoryTest,
                                                 ->FindList("typed_payloads")
                                                 ->front()
                                                 .GetDict();
-  EXPECT_NE(exported_payload.FindByDottedPath("proto_payload.value"), nullptr);
   EXPECT_NE(
-      exported_payload.FindByDottedPath("decoded_transport_probe.request"),
+      exported_payload.FindDictByDottedPath("proto_payload.value.request"),
       nullptr);
 }
 
@@ -1413,10 +1416,10 @@ TEST(SessionStreamRecorderFactoryTest,
   ASSERT_NE(down_payloads, nullptr);
   ASSERT_EQ(down_payloads->size(), 2u);
   EXPECT_NE((*down_payloads)[0].GetDict().FindDictByDottedPath(
-                "decoded_control_command.start_session"),
+                "proto_payload.value.start_session"),
             nullptr);
   EXPECT_EQ(*(*down_payloads)[1].GetDict().FindStringByDottedPath(
-                "decoded_transport_probe.request.payload"),
+                "proto_payload.value.request.payload"),
             expected_req_payload);
 
   std::optional<base::DictValue> up_json = base::JSONReader::ReadDict(
@@ -1426,10 +1429,10 @@ TEST(SessionStreamRecorderFactoryTest,
   ASSERT_NE(up_payloads, nullptr);
   ASSERT_EQ(up_payloads->size(), 2u);
   EXPECT_NE((*up_payloads)[0].GetDict().FindDictByDottedPath(
-                "decoded_control_command.start_session_ack"),
+                "proto_payload.value.start_session_ack"),
             nullptr);
   EXPECT_EQ(*(*up_payloads)[1].GetDict().FindStringByDottedPath(
-                "decoded_transport_probe.response.payload"),
+                "proto_payload.value.response.payload"),
             *expected_resp_payload);
 }
 
@@ -1483,13 +1486,15 @@ TEST(SessionStreamRecorderFactoryTest,
                                                 ->FindList("typed_payloads")
                                                 ->front()
                                                 .GetDict();
-  EXPECT_EQ(exported_payload.Find("decoded_control_command"), nullptr);
-  EXPECT_EQ(exported_payload.Find("decoded_transport_probe"), nullptr);
+  EXPECT_EQ(exported_payload.FindDictByDottedPath("proto_payload.value"),
+            nullptr);
+  EXPECT_THAT(
+      exported_payload.FindStringByDottedPath("proto_payload.value"),
+      testing::Pointee(testing::Eq(base::Base64Encode(raw_serialized))));
 
   // Also verify that malformed serialized wire bytes ("\xff", a truncated
   // varint tag) with a valid/empty `type_url` for both `kControl` and `kProbe`
-  // record the raw entry while omitting `decoded_control_command` and
-  // `decoded_transport_probe`.
+  // record the raw entry and fall back to Base64 in `proto_payload.value`.
   browser_actuator::ActuatorDownstreamMessage malformed;
   malformed.set_session_id("session_mismatch");
   browser_actuator::ActuatorDownstreamTypedPayload* malformed_control =
@@ -1518,10 +1523,12 @@ TEST(SessionStreamRecorderFactoryTest,
           ->FindList("typed_payloads");
   ASSERT_NE(malformed_payloads, nullptr);
   ASSERT_EQ(malformed_payloads->size(), 2u);
-  EXPECT_EQ((*malformed_payloads)[0].GetDict().Find("decoded_control_command"),
-            nullptr);
-  EXPECT_EQ((*malformed_payloads)[1].GetDict().Find("decoded_transport_probe"),
-            nullptr);
+  EXPECT_THAT((*malformed_payloads)[0].GetDict().FindStringByDottedPath(
+                  "proto_payload.value"),
+              testing::Pointee(testing::Eq(base::Base64Encode("\xff"))));
+  EXPECT_THAT((*malformed_payloads)[1].GetDict().FindStringByDottedPath(
+                  "proto_payload.value"),
+              testing::Pointee(testing::Eq(base::Base64Encode("\xff"))));
 }
 
 TEST(
@@ -1599,7 +1606,7 @@ TEST(
       down_json->FindList("typed_payloads")
           ->front()
           .GetDict()
-          .FindStringByDottedPath("decoded_transport_probe.request.payload");
+          .FindStringByDottedPath("proto_payload.value.request.payload");
   ASSERT_NE(down_scrubbed, nullptr);
   EXPECT_EQ(*down_scrubbed, expected_scrubbed);
 
@@ -1610,33 +1617,498 @@ TEST(
       up_json->FindList("typed_payloads")
           ->front()
           .GetDict()
-          .FindStringByDottedPath("decoded_transport_probe.response.payload");
+          .FindStringByDottedPath("proto_payload.value.response.payload");
   ASSERT_NE(up_scrubbed, nullptr);
   EXPECT_EQ(*up_scrubbed, expected_scrubbed);
 
   std::optional<base::DictValue> malformed_json = base::JSONReader::ReadDict(
       sessions[0].events[2].message, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(malformed_json.has_value());
-  EXPECT_EQ(malformed_json->FindList("typed_payloads")
-                ->front()
-                .GetDict()
-                .Find("decoded_transport_probe"),
-            nullptr);
+  EXPECT_THAT(malformed_json->FindList("typed_payloads")
+                  ->front()
+                  .GetDict()
+                  .FindStringByDottedPath("proto_payload.value"),
+              testing::Pointee(testing::Eq(
+                  base::Base64Encode(std::string("\xFF\xFF\xFF", 3)))));
 
   base::DictValue exported = factory.ExportAllSessionsAsValue();
   const base::ListValue* exported_events =
       exported.FindList("sessions")->front().GetDict().FindList("events");
   ASSERT_NE(exported_events, nullptr);
   ASSERT_EQ(exported_events->size(), 3u);
-  EXPECT_EQ(
-      *(*exported_events)[0]
-           .GetDict()
-           .FindDict("message")
-           ->FindList("typed_payloads")
-           ->front()
-           .GetDict()
-           .FindStringByDottedPath("decoded_transport_probe.request.payload"),
-      expected_scrubbed);
+  EXPECT_EQ(*(*exported_events)[0]
+                 .GetDict()
+                 .FindDict("message")
+                 ->FindList("typed_payloads")
+                 ->front()
+                 .GetDict()
+                 .FindStringByDottedPath("proto_payload.value.request.payload"),
+            expected_scrubbed);
+}
+
+const base::ListValue* FindFirstSessionEvents(const base::DictValue& dump) {
+  const base::ListValue* sessions = dump.FindList("sessions");
+  if (!sessions || sessions->empty()) {
+    return nullptr;
+  }
+  const base::DictValue* session_dict = (*sessions)[0].GetIfDict();
+  return session_dict ? session_dict->FindList("events") : nullptr;
+}
+
+const base::ListValue* FindEventTypedPayloads(const base::ListValue& events,
+                                              size_t event_index) {
+  if (event_index >= events.size()) {
+    return nullptr;
+  }
+  const base::DictValue* event = events[event_index].GetIfDict();
+  return event ? event->FindListByDottedPath("message.typed_payloads")
+               : nullptr;
+}
+
+const base::DictValue* FindTypedPayloadAt(const base::ListValue* payloads,
+                                          size_t payload_index) {
+  if (!payloads || payload_index >= payloads->size()) {
+    return nullptr;
+  }
+  return (*payloads)[payload_index].GetIfDict();
+}
+
+TEST(SessionStreamRecorderFactoryTest,
+     HandlesEmptyMissingUnspecifiedAndMixedPayloads) {
+  SessionStreamRecorderFactory factory;
+  FakeTransportSession session("session_1");
+  factory.OnSessionRegistered(&session);
+
+  browser_actuator::ControlCommand start_cmd;
+  start_cmd.mutable_start_session();
+  const std::string valid_bytes = start_cmd.SerializeAsString();
+
+  browser_actuator::ActuatorDownstreamMessage msg;
+  msg.set_session_id("session_1");
+  msg.set_sequence_number(1);
+
+  // 0: Missing proto_payload entirely.
+  auto* no_any = msg.add_typed_payloads();
+  no_any->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_CONTROL_COMMAND);
+
+  // 1: Present proto_payload with empty value (must not unpack into `{}`).
+  auto* empty_value = msg.add_typed_payloads();
+  empty_value->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_CONTROL_COMMAND);
+  empty_value->mutable_proto_payload()->set_type_url(
+      "type.googleapis.com/browser_actuator.ControlCommand");
+
+  // 2: UNSPECIFIED payload_type with valid bytes (must keep Base64).
+  auto* unspecified = msg.add_typed_payloads();
+  unspecified->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_UNSPECIFIED);
+  unspecified->mutable_proto_payload()->set_value(valid_bytes);
+
+  // 3: Missing `type.googleapis.com/` prefix on `type_url` (must keep Base64).
+  auto* missing_prefix = msg.add_typed_payloads();
+  missing_prefix->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_CONTROL_COMMAND);
+  missing_prefix->mutable_proto_payload()->set_type_url(
+      "browser_actuator.ControlCommand");
+  missing_prefix->mutable_proto_payload()->set_value(valid_bytes);
+
+  // 4: Valid ControlCommand with omitted `type_url` (must unpack in place).
+  auto* valid = msg.add_typed_payloads();
+  valid->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_CONTROL_COMMAND);
+  valid->mutable_proto_payload()->set_value(valid_bytes);
+
+  factory.OnDownstreamMessage("session_1", msg,
+                              DownstreamDeliveryStatus::kSuccess);
+
+  base::DictValue dump = factory.ExportAllSessionsAsValue();
+  const base::ListValue* events = FindFirstSessionEvents(dump);
+  ASSERT_NE(events, nullptr);
+  const base::ListValue* payloads = FindEventTypedPayloads(*events, 0);
+  ASSERT_NE(payloads, nullptr);
+  ASSERT_EQ(payloads->size(), 5u);
+
+  const base::DictValue* tp0 = FindTypedPayloadAt(payloads, 0);
+  ASSERT_NE(tp0, nullptr);
+  EXPECT_EQ(tp0->FindDict("proto_payload"), nullptr);
+
+  const base::DictValue* tp1 = FindTypedPayloadAt(payloads, 1);
+  ASSERT_NE(tp1, nullptr);
+  const base::DictValue* tp1_any = tp1->FindDict("proto_payload");
+  ASSERT_NE(tp1_any, nullptr);
+  EXPECT_EQ(tp1_any->FindDict("value"), nullptr);
+
+  const base::DictValue* tp2 = FindTypedPayloadAt(payloads, 2);
+  ASSERT_NE(tp2, nullptr);
+  EXPECT_THAT(tp2->FindStringByDottedPath("proto_payload.value"),
+              testing::Pointee(testing::Eq(base::Base64Encode(valid_bytes))));
+
+  const base::DictValue* tp3 = FindTypedPayloadAt(payloads, 3);
+  ASSERT_NE(tp3, nullptr);
+  EXPECT_THAT(tp3->FindStringByDottedPath("proto_payload.value"),
+              testing::Pointee(testing::Eq(base::Base64Encode(valid_bytes))));
+
+  const base::DictValue* tp4 = FindTypedPayloadAt(payloads, 4);
+  ASSERT_NE(tp4, nullptr);
+  EXPECT_NE(tp4->FindDictByDottedPath("proto_payload.value.start_session"),
+            nullptr);
+}
+
+class DefaultNoOpHandlerFactory : public TransportHandlerFactory {
+ public:
+  FactoryId GetFactoryId() const override {
+    return FactoryId::kExperimentalTriggering;
+  }
+  std::vector<PayloadType> GetSupportedPayloadTypes() const override {
+    return {PayloadType::kActuation};
+  }
+  std::unique_ptr<TransportHandler> OnNewSession(
+      TransportSession* session) override {
+    return nullptr;
+  }
+};
+
+class FakeDecodingHandlerFactory : public TransportHandlerFactory {
+ public:
+  FactoryId GetFactoryId() const override { return FactoryId::kActuation; }
+  std::vector<PayloadType> GetSupportedPayloadTypes() const override {
+    return {PayloadType::kActuation};
+  }
+  std::unique_ptr<TransportHandler> OnNewSession(
+      TransportSession* session) override {
+    return nullptr;
+  }
+  std::optional<base::DictValue> DecodePayloadForDiagnostics(
+      PayloadType payload_type,
+      MessageDirection direction,
+      std::string_view type_url,
+      std::string_view serialized_payload) const override {
+    ++decode_calls_;
+    if (payload_type != PayloadType::kActuation ||
+        serialized_payload == "bad") {
+      return std::nullopt;
+    }
+    if (serialized_payload == "too_deep") {
+      // Alternate `base::DictValue` and `base::ListValue` wrappers (matching
+      // how `proto_extras` serializes repeated message fields) so both
+      // container branches are traversed and the `ListValue` depth-limit branch
+      // triggers at `kMaxDecodedValueDepth` (180).
+      base::DictValue leaf;
+      leaf.Set("leaf", "x");
+      for (int i = 0; i < 95; ++i) {
+        base::ListValue list_wrapper;
+        list_wrapper.Append(std::move(leaf));
+        base::DictValue dict_wrapper;
+        dict_wrapper.Set("n", std::move(list_wrapper));
+        leaf = std::move(dict_wrapper);
+      }
+      base::DictValue root;
+      root.Set("root", std::move(leaf));
+      return root;
+    }
+    if (serialized_payload == "blob") {
+      base::DictValue with_blob;
+      with_blob.Set("bin", base::Value(base::Value::BlobStorage{1, 2, 3}));
+      return with_blob;
+    }
+    base::DictValue decoded;
+    decoded.Set("direction_tag",
+                direction == MessageDirection::kDownstream ? "down" : "up");
+    decoded.Set("payload_size", static_cast<int>(serialized_payload.size()));
+    decoded.Set("raw", std::string(serialized_payload));
+    decoded.Set("type_url", std::string(type_url));
+    return decoded;
+  }
+
+  int decode_calls() const { return decode_calls_; }
+
+ private:
+  mutable int decode_calls_ = 0;
+};
+
+TEST(SessionStreamRecorderFactoryTest,
+     UsesRegisteredFactoryToDecodeFeaturePayloads) {
+  DefaultNoOpHandlerFactory default_factory;
+  FakeDecodingHandlerFactory decoding_factory;
+  auto registry = std::make_unique<TransportHandlerFactoryRegistryImpl>();
+  // Register a factory using the default `DecodePayloadForDiagnostics`
+  // (returns nullopt) before the decoding factory to verify fallback across
+  // multiple factories.
+  registry->RegisterFactory(&default_factory);
+  registry->RegisterFactory(&decoding_factory);
+
+  SessionStreamRecorderFactory factory(registry.get());
+  FakeTransportSession session("session_1");
+  factory.OnSessionRegistered(&session);
+
+  browser_actuator::ActuatorDownstreamMessage downstream;
+  downstream.set_session_id("session_1");
+  auto* dp = downstream.add_typed_payloads();
+  dp->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_ACTUATION);
+  dp->mutable_proto_payload()->set_value("hello_down");
+  auto* dp_bad = downstream.add_typed_payloads();
+  dp_bad->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_ACTUATION);
+  dp_bad->mutable_proto_payload()->set_value("bad");
+  factory.OnDownstreamMessage("session_1", downstream,
+                              DownstreamDeliveryStatus::kSuccess);
+
+  constexpr char kUpstreamActuationTypeUrl[] =
+      "type.googleapis.com/actor.proto.BrowserToServerPayload";
+  browser_actuator::ActuatorUpstreamMessage upstream;
+  upstream.set_session_id("session_1");
+  auto* up = upstream.add_typed_payloads();
+  up->set_payload_type(
+      browser_actuator::ACTUATOR_UPSTREAM_PAYLOAD_TYPE_ACTUATION);
+  up->mutable_proto_payload()->set_type_url(kUpstreamActuationTypeUrl);
+  up->mutable_proto_payload()->set_value("hello_up");
+  factory.OnUpstreamMessage("session_1", upstream, /*http_response_code=*/0);
+  // Second-phase HTTP response update must not re-decode the message.
+  factory.OnUpstreamMessage("session_1", upstream, /*http_response_code=*/200);
+
+  // Payloads are decoded once at record time (hello_down, bad, hello_up).
+  EXPECT_EQ(decoding_factory.decode_calls(), 3);
+
+  base::DictValue dump = factory.ExportAllSessionsAsValue();
+  const base::ListValue* events = FindFirstSessionEvents(dump);
+  ASSERT_NE(events, nullptr);
+  ASSERT_EQ(events->size(), 2u);
+
+  const base::ListValue* down_payloads = FindEventTypedPayloads(*events, 0);
+  ASSERT_NE(down_payloads, nullptr);
+  ASSERT_EQ(down_payloads->size(), 2u);
+  const base::DictValue* down_tp0 = FindTypedPayloadAt(down_payloads, 0);
+  ASSERT_NE(down_tp0, nullptr);
+  const base::DictValue* down_value =
+      down_tp0->FindDictByDottedPath("proto_payload.value");
+  ASSERT_NE(down_value, nullptr);
+  EXPECT_THAT(down_value->FindString("direction_tag"),
+              testing::Pointee(testing::Eq("down")));
+  EXPECT_THAT(down_value->FindString("raw"),
+              testing::Pointee(testing::Eq("hello_down")));
+  EXPECT_THAT(
+      down_value->FindString("type_url"),
+      testing::Pointee(testing::Eq(ExpectedTypeUrl(PayloadType::kActuation))));
+
+  // Factory returning `std::nullopt` retains Base64 fallback.
+  const base::DictValue* down_tp1 = FindTypedPayloadAt(down_payloads, 1);
+  ASSERT_NE(down_tp1, nullptr);
+  EXPECT_THAT(down_tp1->FindStringByDottedPath("proto_payload.value"),
+              testing::Pointee(testing::Eq(base::Base64Encode("bad"))));
+
+  const base::DictValue* up_tp =
+      FindTypedPayloadAt(FindEventTypedPayloads(*events, 1), 0);
+  ASSERT_NE(up_tp, nullptr);
+  const base::DictValue* up_value =
+      up_tp->FindDictByDottedPath("proto_payload.value");
+  ASSERT_NE(up_value, nullptr);
+  EXPECT_THAT(up_value->FindString("direction_tag"),
+              testing::Pointee(testing::Eq("up")));
+  EXPECT_THAT(up_value->FindString("raw"),
+              testing::Pointee(testing::Eq("hello_up")));
+  EXPECT_THAT(up_value->FindString("type_url"),
+              testing::Pointee(testing::Eq(kUpstreamActuationTypeUrl)));
+
+  // Also verify feature decoding through the live WebUI `GetAllSessions()`
+  // snapshot path for both directions without re-invoking the decoder.
+  std::vector<SessionSnapshot> sessions =
+      factory.GetAllSessions(/*max_events=*/10, /*max_message_bytes=*/4096);
+  EXPECT_EQ(decoding_factory.decode_calls(), 3);
+  ASSERT_EQ(sessions.size(), 1u);
+  ASSERT_EQ(sessions[0].events.size(), 2u);
+  std::optional<base::DictValue> down_snapshot = base::JSONReader::ReadDict(
+      sessions[0].events[0].message, base::JSON_PARSE_RFC);
+  ASSERT_TRUE(down_snapshot.has_value());
+  const base::DictValue* down_snapshot_tp0 =
+      FindTypedPayloadAt(down_snapshot->FindList("typed_payloads"), 0);
+  ASSERT_NE(down_snapshot_tp0, nullptr);
+  EXPECT_THAT(down_snapshot_tp0->FindStringByDottedPath(
+                  "proto_payload.value.direction_tag"),
+              testing::Pointee(testing::Eq("down")));
+  EXPECT_THAT(
+      down_snapshot_tp0->FindStringByDottedPath("proto_payload.value.raw"),
+      testing::Pointee(testing::Eq("hello_down")));
+  std::optional<base::DictValue> up_snapshot = base::JSONReader::ReadDict(
+      sessions[0].events[1].message, base::JSON_PARSE_RFC);
+  ASSERT_TRUE(up_snapshot.has_value());
+  const base::DictValue* up_snapshot_tp0 =
+      FindTypedPayloadAt(up_snapshot->FindList("typed_payloads"), 0);
+  ASSERT_NE(up_snapshot_tp0, nullptr);
+  EXPECT_THAT(up_snapshot_tp0->FindStringByDottedPath(
+                  "proto_payload.value.direction_tag"),
+              testing::Pointee(testing::Eq("up")));
+
+  // Clearing and destroying the registry preserves already-decoded messages
+  // while causing subsequent messages to fall back to Base64.
+  factory.SetHandlerFactoryRegistry(nullptr);
+  registry.reset();
+  browser_actuator::ActuatorDownstreamMessage after_clear;
+  after_clear.set_session_id("session_1");
+  auto* after_clear_tp = after_clear.add_typed_payloads();
+  after_clear_tp->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_ACTUATION);
+  after_clear_tp->mutable_proto_payload()->set_value("after_clear");
+  factory.OnDownstreamMessage("session_1", after_clear,
+                              DownstreamDeliveryStatus::kSuccess);
+
+  base::DictValue dump_after_destroy = factory.ExportAllSessionsAsValue();
+  const base::ListValue* events_after_destroy =
+      FindFirstSessionEvents(dump_after_destroy);
+  ASSERT_NE(events_after_destroy, nullptr);
+  ASSERT_EQ(events_after_destroy->size(), 3u);
+  const base::DictValue* prior_tp =
+      FindTypedPayloadAt(FindEventTypedPayloads(*events_after_destroy, 0), 0);
+  ASSERT_NE(prior_tp, nullptr);
+  EXPECT_THAT(prior_tp->FindStringByDottedPath("proto_payload.value.raw"),
+              testing::Pointee(testing::Eq("hello_down")));
+  const base::DictValue* new_tp =
+      FindTypedPayloadAt(FindEventTypedPayloads(*events_after_destroy, 2), 0);
+  ASSERT_NE(new_tp, nullptr);
+  EXPECT_THAT(new_tp->FindStringByDottedPath("proto_payload.value"),
+              testing::Pointee(testing::Eq(base::Base64Encode("after_clear"))));
+}
+
+TEST(SessionStreamRecorderFactoryTest,
+     FallsBackToBase64OnOversizedOrExcessivelyDeepDecodedPayloads) {
+  FakeDecodingHandlerFactory decoding_factory;
+  TransportHandlerFactoryRegistryImpl registry;
+  registry.RegisterFactory(&decoding_factory);
+
+  SessionStreamRecorderFactory factory(&registry);
+  FakeTransportSession session("session_1");
+  factory.OnSessionRegistered(&session);
+
+  // Oversized payload (> 1 MiB) bypasses decoder entirely and keeps Base64.
+  const std::string oversized(1024 * 1024 + 1, 'a');
+  browser_actuator::ActuatorDownstreamMessage msg;
+  msg.set_session_id("session_1");
+  auto* oversized_tp = msg.add_typed_payloads();
+  oversized_tp->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_ACTUATION);
+  oversized_tp->mutable_proto_payload()->set_value(oversized);
+
+  // Excessively nested decoded dict (> 180 levels) keeps Base64 so
+  // `ExportAllSessionsAsJson()` never fails on `kAbsoluteMaxDepth`.
+  auto* deep_tp = msg.add_typed_payloads();
+  deep_tp->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_ACTUATION);
+  deep_tp->mutable_proto_payload()->set_value("too_deep");
+
+  // Decoded dict containing a `base::Value::Type::BINARY` blob also keeps
+  // Base64 so `ExportAllSessionsAsJson()` never fails in `JSONWriter`.
+  auto* blob_tp = msg.add_typed_payloads();
+  blob_tp->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_ACTUATION);
+  blob_tp->mutable_proto_payload()->set_value("blob");
+  factory.OnDownstreamMessage("session_1", msg,
+                              DownstreamDeliveryStatus::kSuccess);
+
+  base::DictValue dump = factory.ExportAllSessionsAsValue();
+  // Only `too_deep` and `blob` should have reached the decoder; `oversized`
+  // was skipped.
+  EXPECT_EQ(decoding_factory.decode_calls(), 2);
+
+  const base::ListValue* events = FindFirstSessionEvents(dump);
+  ASSERT_NE(events, nullptr);
+  const base::ListValue* payloads = FindEventTypedPayloads(*events, 0);
+  ASSERT_NE(payloads, nullptr);
+  ASSERT_EQ(payloads->size(), 3u);
+
+  const base::DictValue* tp0 = FindTypedPayloadAt(payloads, 0);
+  ASSERT_NE(tp0, nullptr);
+  EXPECT_THAT(tp0->FindStringByDottedPath("proto_payload.value"),
+              testing::Pointee(testing::Eq(base::Base64Encode(oversized))));
+
+  const base::DictValue* tp1 = FindTypedPayloadAt(payloads, 1);
+  ASSERT_NE(tp1, nullptr);
+  EXPECT_THAT(tp1->FindStringByDottedPath("proto_payload.value"),
+              testing::Pointee(testing::Eq(base::Base64Encode("too_deep"))));
+
+  const base::DictValue* tp2 = FindTypedPayloadAt(payloads, 2);
+  ASSERT_NE(tp2, nullptr);
+  EXPECT_THAT(tp2->FindStringByDottedPath("proto_payload.value"),
+              testing::Pointee(testing::Eq(base::Base64Encode("blob"))));
+
+  // JSON export succeeds instead of returning an empty string.
+  EXPECT_FALSE(factory.ExportAllSessionsAsJson().empty());
+}
+
+TEST(SessionStreamRecorderFactoryTest,
+     GetAllSessionsDecodesPayloadExceedingMaxMessageBytesBeforeTruncating) {
+  FakeDecodingHandlerFactory decoding_factory;
+  TransportHandlerFactoryRegistryImpl registry;
+  registry.RegisterFactory(&decoding_factory);
+
+  SessionStreamRecorderFactory factory(&registry);
+  FakeTransportSession session("session_1");
+  factory.OnSessionRegistered(&session);
+
+  constexpr size_t kMaxMessageBytes = 360;
+
+  // 1: Decodable payload larger than `kMaxMessageBytes` but within the 1 MiB
+  // decode cap is decoded from its untruncated bytes first, then the resulting
+  // JSON snapshot is truncated to `kMaxMessageBytes`.
+  const std::string medium_payload(600, 'z');
+  browser_actuator::ActuatorDownstreamMessage medium_msg;
+  medium_msg.set_session_id("session_1");
+  auto* medium_tp = medium_msg.add_typed_payloads();
+  medium_tp->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_ACTUATION);
+  medium_tp->mutable_proto_payload()->set_value(medium_payload);
+  factory.OnDownstreamMessage("session_1", medium_msg,
+                              DownstreamDeliveryStatus::kSuccess);
+
+  // 2: Mixed-size envelope carrying a small decodable sibling, an entry with no
+  // `proto_payload`, and a >1 MiB payload. The small sibling must decode, the
+  // entry without `proto_payload` must not synthesize `"proto_payload":{}`, and
+  // the >1 MiB payload is skipped by the decoder and pre-truncated before
+  // Base64 serialization.
+  const std::string oversized_payload(1024 * 1024 + 1, 'a');
+  browser_actuator::ActuatorDownstreamMessage oversized_msg;
+  oversized_msg.set_session_id("session_1");
+  auto* sibling_tp = oversized_msg.add_typed_payloads();
+  sibling_tp->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_ACTUATION);
+  sibling_tp->mutable_proto_payload()->set_value("sibling");
+  auto* empty_tp = oversized_msg.add_typed_payloads();
+  empty_tp->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_ACTUATION);
+  auto* oversized_tp = oversized_msg.add_typed_payloads();
+  oversized_tp->set_payload_type(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_ACTUATION);
+  oversized_tp->mutable_proto_payload()->set_value(oversized_payload);
+  factory.OnDownstreamMessage("session_1", oversized_msg,
+                              DownstreamDeliveryStatus::kSuccess);
+
+  std::vector<SessionSnapshot> sessions = factory.GetAllSessions(
+      /*max_events=*/10, /*max_message_bytes=*/kMaxMessageBytes);
+  ASSERT_EQ(sessions.size(), 1u);
+  ASSERT_EQ(sessions[0].events.size(), 2u);
+
+  // Only the 600-byte payload and the small sibling should have reached the
+  // decoder; the entry without `proto_payload` and the >1 MiB payload must have
+  // been skipped.
+  EXPECT_EQ(decoding_factory.decode_calls(), 2);
+
+  EXPECT_TRUE(sessions[0].events[0].message_truncated);
+  EXPECT_LE(sessions[0].events[0].message.size(), kMaxMessageBytes);
+  EXPECT_THAT(sessions[0].events[0].message,
+              testing::HasSubstr("\"direction_tag\":\"down\""));
+  EXPECT_THAT(sessions[0].events[0].message,
+              testing::HasSubstr("\"payload_size\":600"));
+
+  EXPECT_TRUE(sessions[0].events[1].message_truncated);
+  EXPECT_LE(sessions[0].events[1].message.size(), kMaxMessageBytes);
+  EXPECT_THAT(sessions[0].events[1].message,
+              testing::HasSubstr("\"payload_size\":7"));
+  EXPECT_THAT(sessions[0].events[1].message,
+              testing::HasSubstr("\"raw\":\"sibling\""));
+  EXPECT_THAT(sessions[0].events[1].message,
+              testing::Not(testing::HasSubstr("\"proto_payload\":{}")));
+  EXPECT_THAT(sessions[0].events[1].message,
+              testing::Not(testing::HasSubstr("\"payload_size\":1048577")));
 }
 
 }  // namespace

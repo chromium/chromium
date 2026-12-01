@@ -6,8 +6,11 @@
 #define COMPONENTS_STREAM_TRANSPORT_PUBLIC_TRANSPORT_HANDLER_FACTORY_H_
 
 #include <memory>
+#include <optional>
+#include <string_view>
 #include <vector>
 
+#include "base/values.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_handler.h"
 
@@ -32,6 +35,17 @@ class TransportHandlerFactory {
   // The returned unique_ptr is owned by the session.
   virtual std::unique_ptr<TransportHandler> OnNewSession(
       TransportSession* session) = 0;
+
+  // Unpacks and serializes a single `google.protobuf.Any` inner payload for
+  // diagnostic display (e.g. chrome://browser-actuator-internals).
+  // `type_url` may be empty if omitted by the sender. Returns std::nullopt if
+  // this factory does not decode the payload, `type_url` does not match, or
+  // parsing fails; diagnostics then fall back to raw Base64 bytes.
+  virtual std::optional<base::DictValue> DecodePayloadForDiagnostics(
+      PayloadType payload_type,
+      MessageDirection direction,
+      std::string_view type_url,
+      std::string_view serialized_payload) const;
 };
 
 }  // namespace stream_transport

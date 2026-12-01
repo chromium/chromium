@@ -44,5 +44,14 @@ TEST(StreamTransportCommonTest, StartClientSessionErrorFromHttpStatus) {
             StartClientSessionError::kPermanentError);
 }
 
+TEST(StreamTransportCommonTest, MatchesTypeUrl) {
+  EXPECT_TRUE(MatchesTypeUrl(/*type_url=*/"", "example.Proto"));
+  EXPECT_TRUE(
+      MatchesTypeUrl("type.googleapis.com/example.Proto", "example.Proto"));
+  EXPECT_FALSE(MatchesTypeUrl("example.Proto", "example.Proto"));
+  EXPECT_FALSE(
+      MatchesTypeUrl("type.googleapis.com/other.Proto", "example.Proto"));
+}
+
 }  // namespace
 }  // namespace stream_transport

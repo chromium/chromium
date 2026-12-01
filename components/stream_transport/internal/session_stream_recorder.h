@@ -17,22 +17,21 @@
 
 #include "base/containers/circular_deque.h"
 #include "base/containers/span.h"
+#include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "components/sharing_message/proto/actuator_downstream_message.pb.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
 #include "components/stream_transport/internal/transport_message_observer.h"
 #include "components/stream_transport/public/transport_session_registry.h"
 
-namespace base {
-class DictValue;
-}  // namespace base
-
 namespace stream_transport {
 
+class TransportHandlerFactoryRegistry;
 class TransportSession;
 
 // Metadata for an active or closed transport session.
@@ -111,19 +110,31 @@ class SessionStreamRecorder {
  public:
   static constexpr size_t kMaxEntriesPerSession = 256;
 
-  // Stored entry pairing timestamp with canonical protobuf message.
+  // Stored entry pairing timestamp with canonical protobuf message and any
+  // inner `proto_payload` dicts decoded at record time.
   struct Entry {
+    Entry();
+    Entry(Entry&&);
+    Entry& operator=(Entry&&);
+    ~Entry();
+
     base::TimeTicks timestamp;
     std::variant<browser_actuator::ActuatorDownstreamMessage,
                  browser_actuator::ActuatorUpstreamMessage>
         message;
+    // Pre-decoded inner `proto_payload` dicts (indexed by `typed_payloads`),
+    // populated at record time when a decoder succeeds and passes JSON
+    // validation. Empty when no payloads in `message` were decoded;
+    // `std::nullopt` elements retain their Base64 wire bytes.
+    std::vector<std::optional<base::DictValue>> decoded_payloads;
     int http_response_code = 0;
     DownstreamDeliveryStatus downstream_status =
         DownstreamDeliveryStatus::kUnknown;
 
     // Serializes this entry for diagnostic dumps. The message body is
     // serialized by the generated `ToValue()` from //components/proto_extras,
-    // so new proto fields are picked up automatically.
+    // so new proto fields are picked up automatically, with pre-decoded inner
+    // `proto_payload` values substituted in place.
     base::DictValue ToValue() const;
   };
 
@@ -149,14 +160,17 @@ class SessionStreamRecorder {
   // Direct recording methods:
   void RecordDownstreamMessage(
       browser_actuator::ActuatorDownstreamMessage message,
-      DownstreamDeliveryStatus status);
+      DownstreamDeliveryStatus status,
+      const TransportHandlerFactoryRegistry* handler_registry = nullptr);
 
   // Records an upstream message. Operates in two phases: initially called with
   // `http_response_code = 0` when the message is dispatched to the transport
   // client, followed by an in-place update with the response status code upon
   // completion.
-  void RecordUpstreamMessage(browser_actuator::ActuatorUpstreamMessage message,
-                             int http_response_code);
+  void RecordUpstreamMessage(
+      browser_actuator::ActuatorUpstreamMessage message,
+      int http_response_code,
+      const TransportHandlerFactoryRegistry* handler_registry = nullptr);
 
   // Updates the HTTP response code of a previously recorded pending upstream
   // entry matching `client_sequence_number`. Returns true if a matching
@@ -198,12 +212,19 @@ class SessionStreamRecorderFactory : public TransportSessionRegistry::Observer,
   // short sessions cannot grow memory without bound.
   static constexpr size_t kMaxRetainedSessions = 100;
 
-  SessionStreamRecorderFactory();
+  explicit SessionStreamRecorderFactory(
+      const TransportHandlerFactoryRegistry* handler_registry = nullptr);
   ~SessionStreamRecorderFactory() override;
 
   SessionStreamRecorderFactory(const SessionStreamRecorderFactory&) = delete;
   SessionStreamRecorderFactory& operator=(const SessionStreamRecorderFactory&) =
       delete;
+
+  // Updates the optional registry queried to decode feature-specific
+  // `proto_payload` bytes at message-record time. Must be cleared to `nullptr`
+  // before the pointed-to registry is destroyed.
+  void SetHandlerFactoryRegistry(
+      const TransportHandlerFactoryRegistry* handler_registry);
 
   // TransportSessionRegistry::Observer implementation:
   void OnSessionRegistered(TransportSession* session) override;
@@ -279,6 +300,12 @@ class SessionStreamRecorderFactory : public TransportSessionRegistry::Observer,
   // dumps. Capped at `kMaxRetainedSessions`.
   std::vector<std::unique_ptr<SessionStreamRecorder>> retained_recorders_
       GUARDED_BY_CONTEXT(sequence_checker_);
+
+  // Optional registry used to decode feature-specific `proto_payload` bytes
+  // when messages are recorded. Must be cleared via
+  // `SetHandlerFactoryRegistry(nullptr)` before the registry is destroyed.
+  raw_ptr<const TransportHandlerFactoryRegistry> handler_registry_
+      GUARDED_BY_CONTEXT(sequence_checker_) = nullptr;
 };
 
 }  // namespace stream_transport

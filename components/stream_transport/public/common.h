@@ -5,9 +5,23 @@
 #ifndef COMPONENTS_STREAM_TRANSPORT_PUBLIC_COMMON_H_
 #define COMPONENTS_STREAM_TRANSPORT_PUBLIC_COMMON_H_
 
+#include <string_view>
+
 #include "base/check.h"
+#include "base/strings/string_util.h"
 
 namespace stream_transport {
+
+// Prefix used on `google.protobuf.Any.type_url` values in transport envelopes.
+inline constexpr std::string_view kTypeUrlPrefix = "type.googleapis.com/";
+
+// Returns true if `type_url` is empty (omitted by the server) or equals
+// `kTypeUrlPrefix` followed by `proto_type_name`.
+inline bool MatchesTypeUrl(std::string_view type_url,
+                           std::string_view proto_type_name) {
+  return type_url.empty() ||
+         base::RemovePrefix(type_url, kTypeUrlPrefix) == proto_type_name;
+}
 
 // Identifies feature payload targets, matching the server
 // DownstreamMessage.PayloadType.
@@ -39,6 +53,12 @@ enum class FactoryId {
   kActuation = 4,
   kTaskIngress = 5,
   kProbe = 6,
+};
+
+// Direction of a transport message, relative to Chrome.
+enum class MessageDirection {
+  kDownstream,  // Server -> Chrome.
+  kUpstream,    // Chrome -> Server.
 };
 
 enum class SendUpstreamMessageError {

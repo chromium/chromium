@@ -19,6 +19,7 @@
 #include "base/check_op.h"
 #include "base/containers/adapters.h"
 #include "base/containers/circular_deque.h"
+#include "base/containers/span.h"
 #include "base/json/json_writer.h"
 #include "base/json/values_util.h"
 #include "base/numerics/safe_conversions.h"
@@ -35,6 +36,8 @@
 #include "components/stream_transport/internal/proto/transport_messages.to_value.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/payload_type_mapping.h"
+#include "components/stream_transport/public/transport_handler_factory.h"
+#include "components/stream_transport/public/transport_handler_factory_registry.h"
 #include "components/stream_transport/public/transport_session.h"
 
 namespace stream_transport {
@@ -188,66 +191,165 @@ void ScrubLargeProbePayloads(
   ScrubEnvelopeProbePayloads(message, &FromUpstreamProtoPayloadType);
 }
 
+// Maximum raw payload byte size to attempt decoding for diagnostics. Larger
+// payloads (such as screenshots or full page snapshots) keep their Base64
+// representation to bound browser-process CPU and memory usage.
+constexpr size_t kMaxDecodablePayloadBytes = 1024 * 1024;
+
+// Maximum `base::Value` container nesting depth allowed for a decoded inner
+// payload. `base::WriteJson` enforces `base::json_internal::kAbsoluteMaxDepth`
+// (200); capping inner payloads at 180 leaves headroom for the surrounding
+// export and envelope wrappers.
+constexpr int kMaxDecodedValueDepth = 180;
+
+// Returns true if `root` cannot be serialized by `base::WriteJson` within
+// `max_depth` (either because container nesting exceeds `max_depth` or because
+// a node holds a `base::Value::Type::BINARY` blob).
+bool HasInvalidJsonValue(const base::DictValue& root, int max_depth) {
+  if (max_depth <= 0) {
+    return true;
+  }
+  std::vector<std::pair<const base::Value*, int>> stack;
+  for (const auto [key, child] : root) {
+    stack.emplace_back(&child, 1);
+  }
+  while (!stack.empty()) {
+    const auto [value, depth] = stack.back();
+    stack.pop_back();
+    if (value->is_blob()) {
+      return true;
+    }
+    if (const base::DictValue* dict = value->GetIfDict()) {
+      if (depth >= max_depth) {
+        return true;
+      }
+      for (const auto [key, child] : *dict) {
+        stack.emplace_back(&child, depth + 1);
+      }
+    } else if (const base::ListValue* list = value->GetIfList()) {
+      if (depth >= max_depth) {
+        return true;
+      }
+      for (const base::Value& child : *list) {
+        stack.emplace_back(&child, depth + 1);
+      }
+    }
+  }
+  return false;
+}
+
+std::optional<base::DictValue> DecodeInnerPayload(
+    PayloadType payload_type,
+    MessageDirection direction,
+    std::string_view type_url,
+    std::string_view serialized_payload,
+    const TransportHandlerFactoryRegistry* handler_registry) {
+  if (serialized_payload.size() > kMaxDecodablePayloadBytes) {
+    return std::nullopt;
+  }
+  if (payload_type == PayloadType::kControl) {
+    if (!HasExpectedPayloadTypeUrl(type_url, PayloadType::kControl)) {
+      return std::nullopt;
+    }
+    browser_actuator::ControlCommand parsed_command;
+    if (!parsed_command.ParseFromString(serialized_payload)) {
+      return std::nullopt;
+    }
+    return browser_actuator::ToValue(parsed_command).TakeDict();
+  }
+  if (payload_type == PayloadType::kProbe) {
+    if (!HasExpectedPayloadTypeUrl(type_url, PayloadType::kProbe)) {
+      return std::nullopt;
+    }
+    browser_actuator::TransportProbe parsed_probe;
+    if (!parsed_probe.ParseFromString(serialized_payload)) {
+      return std::nullopt;
+    }
+    return browser_actuator::ToValue(parsed_probe).TakeDict();
+  }
+  if (!handler_registry) {
+    return std::nullopt;
+  }
+  for (const TransportHandlerFactory* factory :
+       handler_registry->GetFactories(payload_type)) {
+    if (!factory) {
+      continue;
+    }
+    if (std::optional<base::DictValue> decoded =
+            factory->DecodePayloadForDiagnostics(payload_type, direction,
+                                                 type_url, serialized_payload);
+        decoded.has_value()) {
+      return decoded;
+    }
+  }
+  return std::nullopt;
+}
+
 template <typename EnvelopeProto, typename ToPayloadTypeFn>
+std::vector<std::optional<base::DictValue>> DecodeEnvelopePayloads(
+    const EnvelopeProto& envelope,
+    MessageDirection direction,
+    ToPayloadTypeFn to_payload_type,
+    const TransportHandlerFactoryRegistry* handler_registry) {
+  std::vector<std::optional<base::DictValue>> decoded_payloads;
+  if (envelope.typed_payloads_size() == 0) {
+    return decoded_payloads;
+  }
+  decoded_payloads.reserve(static_cast<size_t>(envelope.typed_payloads_size()));
+  bool any_decoded = false;
+  for (const auto& typed_payload : envelope.typed_payloads()) {
+    std::optional<base::DictValue> decoded;
+    if (typed_payload.has_proto_payload() &&
+        !typed_payload.proto_payload().value().empty()) {
+      if (const std::optional<PayloadType> payload_type =
+              to_payload_type(typed_payload.payload_type());
+          payload_type.has_value()) {
+        decoded = DecodeInnerPayload(
+            *payload_type, direction, typed_payload.proto_payload().type_url(),
+            typed_payload.proto_payload().value(), handler_registry);
+        if (decoded.has_value() &&
+            HasInvalidJsonValue(*decoded, kMaxDecodedValueDepth)) {
+          decoded.reset();
+        }
+      }
+    }
+    if (decoded.has_value()) {
+      any_decoded = true;
+    }
+    decoded_payloads.push_back(std::move(decoded));
+  }
+  if (!any_decoded) {
+    decoded_payloads.clear();
+  }
+  return decoded_payloads;
+}
+
+template <typename EnvelopeProto>
 base::DictValue SerializeEnvelopeWithDecodedPayloads(
     const EnvelopeProto& envelope,
-    ToPayloadTypeFn to_payload_type) {
+    base::span<const std::optional<base::DictValue>> decoded_payloads) {
   base::DictValue dict = browser_actuator::ToValue(envelope).TakeDict();
+  if (decoded_payloads.empty()) {
+    return dict;
+  }
   base::ListValue* payloads_list = dict.FindList("typed_payloads");
   if (!payloads_list) {
     return dict;
   }
-  const size_t count =
-      std::min(payloads_list->size(),
-               static_cast<size_t>(envelope.typed_payloads_size()));
+  const size_t count = std::min(payloads_list->size(), decoded_payloads.size());
   for (size_t i = 0; i < count; ++i) {
-    const auto& typed_payload = envelope.typed_payloads(static_cast<int>(i));
-    if (!typed_payload.has_proto_payload() ||
-        typed_payload.proto_payload().value().empty()) {
-      continue;
-    }
-    const std::optional<PayloadType> payload_type =
-        to_payload_type(typed_payload.payload_type());
-    if (!payload_type.has_value() || (*payload_type != PayloadType::kControl &&
-                                      *payload_type != PayloadType::kProbe)) {
-      continue;
-    }
-    if (!HasExpectedPayloadTypeUrl(typed_payload.proto_payload().type_url(),
-                                   *payload_type)) {
+    if (!decoded_payloads[i].has_value()) {
       continue;
     }
     base::DictValue* payload_dict = (*payloads_list)[i].GetIfDict();
     if (!payload_dict) {
       continue;
     }
-    if (*payload_type == PayloadType::kControl) {
-      browser_actuator::ControlCommand parsed_command;
-      if (parsed_command.ParseFromString(
-              typed_payload.proto_payload().value())) {
-        payload_dict->Set("decoded_control_command",
-                          browser_actuator::ToValue(parsed_command));
-      }
-    } else if (*payload_type == PayloadType::kProbe) {
-      browser_actuator::TransportProbe parsed_probe;
-      if (parsed_probe.ParseFromString(typed_payload.proto_payload().value())) {
-        payload_dict->Set("decoded_transport_probe",
-                          browser_actuator::ToValue(parsed_probe));
-      }
+    if (base::DictValue* dumped_any = payload_dict->FindDict("proto_payload")) {
+      dumped_any->Set("value", decoded_payloads[i]->Clone());
     }
   }
   return dict;
-}
-
-base::DictValue SerializeMessageForDiagnostics(
-    const browser_actuator::ActuatorDownstreamMessage& message) {
-  return SerializeEnvelopeWithDecodedPayloads(message,
-                                              &FromDownstreamProtoPayloadType);
-}
-
-base::DictValue SerializeMessageForDiagnostics(
-    const browser_actuator::ActuatorUpstreamMessage& message) {
-  return SerializeEnvelopeWithDecodedPayloads(message,
-                                              &FromUpstreamProtoPayloadType);
 }
 
 SessionEventSnapshot BuildEventSnapshot(
@@ -263,30 +365,50 @@ SessionEventSnapshot BuildEventSnapshot(
   event.downstream_status = entry.downstream_status;
 
   std::visit(
-      [&event, max_message_bytes](const auto& msg) {
-        bool has_oversized_payload = false;
-        for (const auto& payload : msg.typed_payloads()) {
+      [&event, &entry, max_message_bytes](const auto& msg) {
+        // Inner payloads up to `kMaxDecodablePayloadBytes` are decoded at
+        // record time in `entry.decoded_payloads`. Only undecoded payloads
+        // larger than `max_message_bytes` (e.g., >1 MiB blobs or failed
+        // decodes) are pre-truncated before `ToValue()` to avoid
+        // Base64-encoding multi-MB blobs.
+        bool has_oversized_undecoded_payload = false;
+        for (int i = 0; i < msg.typed_payloads_size(); ++i) {
+          const auto& payload = msg.typed_payloads(i);
           event.payload_types.emplace_back(
               PayloadTypeName(payload.payload_type()));
-          if (payload.proto_payload().value().size() > max_message_bytes) {
-            has_oversized_payload = true;
+          const bool has_decoded =
+              static_cast<size_t>(i) < entry.decoded_payloads.size() &&
+              entry.decoded_payloads[static_cast<size_t>(i)].has_value();
+          if (!has_decoded && payload.has_proto_payload() &&
+              payload.proto_payload().value().size() > max_message_bytes) {
+            has_oversized_undecoded_payload = true;
           }
         }
-        if (has_oversized_payload) {
+        if (has_oversized_undecoded_payload) {
           auto truncated_msg = msg;
-          for (auto& payload : *truncated_msg.mutable_typed_payloads()) {
-            if (payload.proto_payload().value().size() > max_message_bytes) {
-              payload.mutable_proto_payload()->mutable_value()->resize(
-                  max_message_bytes);
+          for (int i = 0; i < truncated_msg.typed_payloads_size(); ++i) {
+            const bool has_decoded =
+                static_cast<size_t>(i) < entry.decoded_payloads.size() &&
+                entry.decoded_payloads[static_cast<size_t>(i)].has_value();
+            if (!has_decoded &&
+                truncated_msg.typed_payloads(i).has_proto_payload() &&
+                truncated_msg.typed_payloads(i).proto_payload().value().size() >
+                    max_message_bytes) {
+              truncated_msg.mutable_typed_payloads(i)
+                  ->mutable_proto_payload()
+                  ->mutable_value()
+                  ->resize(max_message_bytes);
               event.message_truncated = true;
             }
           }
           event.message =
-              base::WriteJson(SerializeMessageForDiagnostics(truncated_msg))
+              base::WriteJson(SerializeEnvelopeWithDecodedPayloads(
+                                  truncated_msg, entry.decoded_payloads))
                   .value_or("");
         } else {
-          event.message =
-              base::WriteJson(SerializeMessageForDiagnostics(msg)).value_or("");
+          event.message = base::WriteJson(SerializeEnvelopeWithDecodedPayloads(
+                                              msg, entry.decoded_payloads))
+                              .value_or("");
         }
       },
       entry.message);
@@ -357,13 +479,20 @@ void SessionStreamRecorder::Observer::OnUpstreamMessage(
     const browser_actuator::ActuatorUpstreamMessage& message,
     int http_response_code) {}
 
+SessionStreamRecorder::Entry::Entry() = default;
+SessionStreamRecorder::Entry::Entry(Entry&&) = default;
+SessionStreamRecorder::Entry& SessionStreamRecorder::Entry::operator=(Entry&&) =
+    default;
+SessionStreamRecorder::Entry::~Entry() = default;
+
 base::DictValue SessionStreamRecorder::Entry::ToValue() const {
   base::DictValue dict;
   dict.Set("timestamp_ticks", timestamp.since_origin().InMicrosecondsF());
   if (const auto* downstream =
           std::get_if<browser_actuator::ActuatorDownstreamMessage>(&message)) {
     dict.Set("direction", "Downstream");
-    dict.Set("message", SerializeMessageForDiagnostics(*downstream));
+    dict.Set("message", SerializeEnvelopeWithDecodedPayloads(*downstream,
+                                                             decoded_payloads));
     switch (downstream_status) {
       case DownstreamDeliveryStatus::kSuccess:
         dict.Set("downstream_status", "Success");
@@ -379,8 +508,9 @@ base::DictValue SessionStreamRecorder::Entry::ToValue() const {
   } else {
     dict.Set("direction", "Upstream");
     dict.Set("message",
-             SerializeMessageForDiagnostics(
-                 std::get<browser_actuator::ActuatorUpstreamMessage>(message)));
+             SerializeEnvelopeWithDecodedPayloads(
+                 std::get<browser_actuator::ActuatorUpstreamMessage>(message),
+                 decoded_payloads));
     dict.Set("http_response_code", http_response_code);
   }
   return dict;
@@ -403,7 +533,8 @@ SessionStreamRecorder::~SessionStreamRecorder() {
 
 void SessionStreamRecorder::RecordDownstreamMessage(
     browser_actuator::ActuatorDownstreamMessage message,
-    DownstreamDeliveryStatus status) {
+    DownstreamDeliveryStatus status,
+    const TransportHandlerFactoryRegistry* handler_registry) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ScrubLargeProbePayloads(message);
   metadata_.total_downstream_messages++;
@@ -418,15 +549,19 @@ void SessionStreamRecorder::RecordDownstreamMessage(
       }
     }
   }
+  std::vector<std::optional<base::DictValue>> decoded_payloads =
+      DecodeEnvelopePayloads(message, MessageDirection::kDownstream,
+                             &FromDownstreamProtoPayloadType, handler_registry);
   if (entries_.size() >= kMaxEntriesPerSession) {
     entries_.pop_front();
   }
   base::TimeTicks now = base::TimeTicks::Now();
-  entries_.push_back(Entry{
-      .timestamp = now,
-      .message = std::move(message),
-      .downstream_status = status,
-  });
+  Entry entry;
+  entry.timestamp = now;
+  entry.message = std::move(message);
+  entry.decoded_payloads = std::move(decoded_payloads);
+  entry.downstream_status = status;
+  entries_.push_back(std::move(entry));
   const auto& recorded_message =
       std::get<browser_actuator::ActuatorDownstreamMessage>(
           entries_.back().message);
@@ -460,19 +595,24 @@ bool SessionStreamRecorder::UpdateUpstreamResponseCode(
 
 void SessionStreamRecorder::RecordUpstreamMessage(
     browser_actuator::ActuatorUpstreamMessage message,
-    int http_response_code) {
+    int http_response_code,
+    const TransportHandlerFactoryRegistry* handler_registry) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ScrubLargeProbePayloads(message);
   metadata_.total_upstream_messages++;
+  std::vector<std::optional<base::DictValue>> decoded_payloads =
+      DecodeEnvelopePayloads(message, MessageDirection::kUpstream,
+                             &FromUpstreamProtoPayloadType, handler_registry);
   if (entries_.size() >= kMaxEntriesPerSession) {
     entries_.pop_front();
   }
   base::TimeTicks now = base::TimeTicks::Now();
-  entries_.push_back(Entry{
-      .timestamp = now,
-      .message = std::move(message),
-      .http_response_code = http_response_code,
-  });
+  Entry entry;
+  entry.timestamp = now;
+  entry.message = std::move(message);
+  entry.decoded_payloads = std::move(decoded_payloads);
+  entry.http_response_code = http_response_code;
+  entries_.push_back(std::move(entry));
   const auto& recorded_message =
       std::get<browser_actuator::ActuatorUpstreamMessage>(
           entries_.back().message);
@@ -515,10 +655,18 @@ void SessionStreamRecorder::MarkSessionClosed() {
   }
 }
 
-SessionStreamRecorderFactory::SessionStreamRecorderFactory() = default;
+SessionStreamRecorderFactory::SessionStreamRecorderFactory(
+    const TransportHandlerFactoryRegistry* handler_registry)
+    : handler_registry_(handler_registry) {}
 
 SessionStreamRecorderFactory::~SessionStreamRecorderFactory() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+}
+
+void SessionStreamRecorderFactory::SetHandlerFactoryRegistry(
+    const TransportHandlerFactoryRegistry* handler_registry) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  handler_registry_ = handler_registry;
 }
 
 void SessionStreamRecorderFactory::OnSessionRegistered(
@@ -547,7 +695,7 @@ void SessionStreamRecorderFactory::OnDownstreamMessage(
     DownstreamDeliveryStatus status) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (SessionStreamRecorder* recorder = FindActiveRecorder(session_id)) {
-    recorder->RecordDownstreamMessage(message, status);
+    recorder->RecordDownstreamMessage(message, status, handler_registry_.get());
   }
   // No active recorder for this session (unknown or already closed). Drop it.
 }
@@ -572,7 +720,8 @@ void SessionStreamRecorderFactory::OnUpstreamMessage(
     return;
   }
   if (SessionStreamRecorder* recorder = FindActiveRecorder(session_id)) {
-    recorder->RecordUpstreamMessage(message, /*http_response_code=*/0);
+    recorder->RecordUpstreamMessage(message, /*http_response_code=*/0,
+                                    handler_registry_.get());
   }
   // No active recorder for this session (unknown or already closed). Drop it.
 }

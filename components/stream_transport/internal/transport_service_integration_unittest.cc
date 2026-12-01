@@ -3,12 +3,12 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-#include "base/base64.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -167,6 +167,26 @@ class EchoExperimentalTriggeringFactory : public TransportHandlerFactory {
       TransportSession* session) override {
     return std::make_unique<EchoExperimentalTriggeringHandler>(
         session, received_messages_, send_upstream_reply_);
+  }
+
+  std::optional<base::DictValue> DecodePayloadForDiagnostics(
+      PayloadType payload_type,
+      MessageDirection direction,
+      std::string_view type_url,
+      std::string_view serialized_payload) const override {
+    if (payload_type != PayloadType::kExperimentalTriggering) {
+      return std::nullopt;
+    }
+    components_sharing_message::GlicExperimentalTriggering parsed;
+    if (!parsed.ParseFromString(serialized_payload)) {
+      return std::nullopt;
+    }
+    base::DictValue dict;
+    dict.Set("direction", direction == MessageDirection::kDownstream
+                              ? "downstream"
+                              : "upstream");
+    dict.Set("context_id", parsed.context_id());
+    return dict;
   }
 
  private:
@@ -372,6 +392,49 @@ TEST_F(
   ASSERT_TRUE(upstream_reply.ParseFromString(
       upstream_msg.typed_payloads(0).proto_payload().value()));
   EXPECT_EQ(upstream_reply.context_id(), "ack:navigate:https://example.com");
+
+  // Verify `TransportServiceImpl` wired the handler factory registry into
+  // `SessionStreamRecorderFactory` so feature payloads decode for both
+  // directions.
+  SessionStreamRecorderFactory* recorder_factory =
+      service_->GetStreamRecorderFactory();
+  ASSERT_NE(recorder_factory, nullptr);
+  base::DictValue dump = recorder_factory->ExportAllSessionsAsValue();
+  const base::ListValue* sessions = dump.FindList("sessions");
+  ASSERT_NE(sessions, nullptr);
+  ASSERT_EQ(sessions->size(), 1u);
+  const base::DictValue* session_dict = (*sessions)[0].GetIfDict();
+  ASSERT_NE(session_dict, nullptr);
+  const base::ListValue* events = session_dict->FindList("events");
+  ASSERT_NE(events, nullptr);
+  ASSERT_EQ(events->size(), 2u);
+
+  auto find_decoded_value = [events](size_t index) -> const base::DictValue* {
+    const base::DictValue* event = (*events)[index].GetIfDict();
+    const base::ListValue* payloads =
+        event ? event->FindListByDottedPath("message.typed_payloads") : nullptr;
+    if (!payloads || payloads->size() != 1u) {
+      return nullptr;
+    }
+    const base::DictValue* payload = (*payloads)[0].GetIfDict();
+    return payload ? payload->FindDictByDottedPath("proto_payload.value")
+                   : nullptr;
+  };
+
+  const base::DictValue* down_value = find_decoded_value(0);
+  ASSERT_NE(down_value, nullptr);
+  EXPECT_THAT(down_value->FindString("direction"),
+              testing::Pointee(testing::Eq("downstream")));
+  EXPECT_THAT(down_value->FindString("context_id"),
+              testing::Pointee(testing::Eq("navigate:https://example.com")));
+
+  const base::DictValue* up_value = find_decoded_value(1);
+  ASSERT_NE(up_value, nullptr);
+  EXPECT_THAT(up_value->FindString("direction"),
+              testing::Pointee(testing::Eq("upstream")));
+  EXPECT_THAT(
+      up_value->FindString("context_id"),
+      testing::Pointee(testing::Eq("ack:navigate:https://example.com")));
 }
 
 TEST_F(TransportServiceIntegrationTest, DownstreamCloseSessionDestroysSession) {
@@ -459,7 +522,7 @@ TEST_F(TransportServiceIntegrationTest,
   ASSERT_NE(e0, nullptr);
   EXPECT_EQ(*e0->FindString("direction"), "Upstream");
 
-  // The recorded event is that same `CloseSession` command, byte for byte.
+  // The recorded event carries the decoded `CloseSession` command.
   const base::ListValue* recorded_payloads =
       e0->FindListByDottedPath("message.typed_payloads");
   ASSERT_NE(recorded_payloads, nullptr);
@@ -471,15 +534,10 @@ TEST_F(TransportServiceIntegrationTest,
   ASSERT_NE(recorded_proto_payload, nullptr);
   EXPECT_EQ(*recorded_proto_payload->FindString("type_url"),
             ExpectedTypeUrl(PayloadType::kControl));
-  const std::string* recorded_value =
-      recorded_proto_payload->FindString("value");
+  const base::DictValue* recorded_value =
+      recorded_proto_payload->FindDict("value");
   ASSERT_NE(recorded_value, nullptr);
-  EXPECT_EQ(*recorded_value, base::Base64Encode(sent_payload));
-  std::string decoded;
-  ASSERT_TRUE(base::Base64Decode(*recorded_value, &decoded));
-  browser_actuator::ControlCommand recorded_cmd;
-  ASSERT_TRUE(recorded_cmd.ParseFromString(decoded));
-  EXPECT_TRUE(recorded_cmd.has_close_session());
+  EXPECT_NE(recorded_value->FindDict("close_session"), nullptr);
 }
 
 TEST_F(TransportServiceIntegrationTest,
