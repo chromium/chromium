@@ -6,6 +6,7 @@
 #define IOS_CHROME_BROWSER_SEND_TAB_TO_SELF_MODEL_SEND_TAB_TO_SELF_UTIL_H_
 
 #include "components/send_tab_to_self/page_context.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 @class OpenNewTabCommand;
@@ -35,9 +36,11 @@ OpenNewTabCommand* CreateOpenNewTabCommand(const SendTabToSelfEntry* entry);
 OpenNewTabCommand* CreateOpenNewBackgroundTabCommand(
     const SendTabToSelfEntry* entry);
 
-// Creates a PageContext for the given `web_state` by extracting form data
-// from all frames.
-PageContext ExtractFormFieldsFromWebState(web::WebState* web_state);
+// Creates a `PageContext` for `web_state` by extracting form data across all
+// active frames when `shared_url` matches the primary main frame's last
+// committed URL.
+PageContext ExtractFormFieldsFromWebState(web::WebState* web_state,
+                                          const GURL& shared_url);
 
 // Fills the forms in the given `web_state` with the data from `page_context` if
 // its origin matches `origin`.

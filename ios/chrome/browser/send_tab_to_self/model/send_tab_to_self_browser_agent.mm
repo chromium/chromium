@@ -541,7 +541,7 @@ void SendTabToSelfBrowserAgent::SendTabToTargetDevice(
   }
 
   send_tab_to_self::PageContext page_context =
-      send_tab_to_self::ExtractFormFieldsFromWebState(web_state);
+      send_tab_to_self::ExtractFormFieldsFromWebState(web_state, url);
 
   base::TimeTicks start_time = base::TimeTicks::Now();
   SendTabToSelfTextFragmentSelectorGenerator::GetInstance()->GetTextFragment(

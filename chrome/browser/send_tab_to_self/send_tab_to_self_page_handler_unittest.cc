@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
@@ -16,9 +17,18 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "chrome/browser/send_tab_to_self/send_tab_to_self_util.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/autofill/content/browser/content_autofill_driver.h"
+#include "components/autofill/content/browser/test_autofill_client_injector.h"
+#include "components/autofill/content/browser/test_content_autofill_client.h"
+#include "components/autofill/core/browser/autofill_field.h"
+#include "components/autofill/core/browser/form_structure.h"
+#include "components/autofill/core/browser/foundations/autofill_manager_test_api.h"
+#include "components/autofill/core/browser/test_utils/autofill_form_test_util.h"
+#include "components/autofill/core/common/autofill_test_util.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/send_tab_to_self/fake_send_tab_to_self_model.h"
 #include "components/send_tab_to_self/features.h"
@@ -26,6 +36,7 @@
 #include "components/send_tab_to_self/send_tab_to_self_model.h"
 #include "components/send_tab_to_self/send_tab_to_self_sync_service.h"
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
+#include "components/send_tab_to_self/test_matchers.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -42,6 +53,7 @@
 #include "third_party/blink/public/mojom/link_to_text/link_to_text.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace send_tab_to_self {
 
@@ -58,6 +70,7 @@ using base::HistogramTester;
 using base::test::ScopedFeatureList;
 using base::test::TestFuture;
 using testing::_;
+using testing::ElementsAre;
 using testing::Eq;
 using testing::Invoke;
 using testing::IsEmpty;
@@ -557,6 +570,101 @@ TEST_F(SendTabToSelfPageHandlerTest, ShouldNotCrashWhenRenderFrameIsNotLive) {
   EXPECT_TRUE(future.Get()
                   ->GetPageContext()
                   .scroll_position.text_fragment.text_start.empty());
+}
+
+class SendTabToSelfPageHandlerFormFieldsTest
+    : public SendTabToSelfPageHandlerTest {
+ protected:
+  void AddUserEditedMainFrameField(const GURL& page_url,
+                                   std::u16string id_attribute,
+                                   std::u16string value) {
+    autofill::TestContentAutofillClient* client =
+        autofill_client_injector_[web_contents()];
+    CHECK(client);
+    client->set_last_committed_primary_main_frame_url(page_url);
+
+    autofill::ContentAutofillDriver* driver =
+        autofill::ContentAutofillDriver::GetForRenderFrameHost(
+            web_contents()->GetPrimaryMainFrame());
+    CHECK(driver);
+
+    const url::Origin origin = url::Origin::Create(page_url);
+    auto form_structure = std::make_unique<autofill::FormStructure>(
+        autofill::test::GetFormData({.fields = {{.id_attribute = id_attribute,
+                                                 .value = value,
+                                                 .origin = origin}},
+                                     .url = page_url.spec()}));
+    form_structure->field(0)->AddFieldModifier(autofill::FieldModifier::kUser);
+    autofill::test_api(driver->GetAutofillManager())
+        .AddSeenFormStructure(std::move(form_structure));
+  }
+
+ private:
+  autofill::test::AutofillUnitTestEnvironment autofill_test_environment_;
+  autofill::TestAutofillClientInjector<autofill::TestContentAutofillClient>
+      autofill_client_injector_;
+};
+
+// Tests that `SendTabToDevice()` extracts user-edited form fields when the
+// shared URL matches the active `WebContents`'s last committed URL.
+TEST_F(SendTabToSelfPageHandlerFormFieldsTest,
+       ShouldExtractFormFieldsWhenSharingCurrentUrl) {
+  const GURL kCommittedUrl(kExampleUrl);
+  AddUserEditedMainFrameField(kCommittedUrl, u"custname", u"Alice");
+
+  SendTabToSelfPageHandler* handler =
+      SendTabToSelfPageHandler::GetOrCreateForWebContents(web_contents());
+
+  TestFuture<const SendTabToSelfEntry*> entry_future;
+  model()->SetSendEntryCallback(entry_future.GetRepeatingCallback());
+
+  TestFuture<SendTabToSelfResult> result_future;
+  handler->SendTabToDevice("device_id", kCommittedUrl, "Title",
+                           result_future.GetCallback(),
+                           ShareEntryPoint::kShareSheet);
+
+  mock_receiver_.WaitForRequestSelector();
+  mock_receiver_.RespondToSelectorRequest("");
+
+  EXPECT_EQ(SendTabToSelfResult::kSuccess, result_future.Get());
+  EXPECT_THAT(
+      entry_future.Get()->GetPageContext().form_field_info.fields,
+      ElementsAre(MatchesFormField(Eq(u"custname"), _, _, Eq(u"Alice"), _, _)));
+}
+
+// Tests that neither `ExtractFormFieldsFromWebContents()` nor
+// `SendTabToDevice()` attaches form fields from the active tab when sharing a
+// different same-origin path or a cross-origin URL.
+TEST_F(SendTabToSelfPageHandlerFormFieldsTest,
+       ShouldNotExtractFormFieldsWhenSharingMismatchedUrl) {
+  const GURL kCommittedUrl(kExampleUrl);
+  const GURL kSameOriginOtherUrl("https://www.example.com/other");
+  const GURL kCrossOriginUrl("https://www.other.com/form");
+  AddUserEditedMainFrameField(kCommittedUrl, u"custname", u"Alice");
+
+  EXPECT_THAT(
+      ExtractFormFieldsFromWebContents(web_contents(), kSameOriginOtherUrl)
+          .fields,
+      IsEmpty());
+  EXPECT_THAT(
+      ExtractFormFieldsFromWebContents(web_contents(), kCrossOriginUrl).fields,
+      IsEmpty());
+
+  SendTabToSelfPageHandler* handler =
+      SendTabToSelfPageHandler::GetOrCreateForWebContents(web_contents());
+
+  TestFuture<const SendTabToSelfEntry*> entry_future;
+  model()->SetSendEntryCallback(entry_future.GetRepeatingCallback());
+
+  TestFuture<SendTabToSelfResult> result_future;
+  handler->SendTabToDevice("device_id", kCrossOriginUrl, "Title",
+                           result_future.GetCallback(),
+                           ShareEntryPoint::kContentMenu);
+
+  EXPECT_EQ(SendTabToSelfResult::kSuccess, result_future.Get());
+  const SendTabToSelfEntry* sent_entry = entry_future.Get();
+  EXPECT_EQ(kCrossOriginUrl, sent_entry->GetURL());
+  EXPECT_THAT(sent_entry->GetPageContext().form_field_info.fields, IsEmpty());
 }
 
 }  // namespace

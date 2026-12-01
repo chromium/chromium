@@ -51,7 +51,7 @@ void SendTabToSelfPageHandler::SendTabToDevice(
   }
 
   request.page_context.form_field_info =
-      ExtractFormFieldsFromWebContents(web_contents());
+      ExtractFormFieldsFromWebContents(web_contents(), request.url);
   MaybeExtractNavigationHistory(request);
 
   // Generate a token for the request and request the scroll position selector

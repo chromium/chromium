@@ -9,27 +9,27 @@
 
 #include "components/send_tab_to_self/page_context.h"
 
-namespace autofill {
-class AutofillManager;
-}  // namespace autofill
+class GURL;
 
-namespace url {
-class Origin;
-}  // namespace url
+namespace autofill {
+class AutofillClient;
+}  // namespace autofill
 
 namespace send_tab_to_self {
 
-// Helper function to extract form field values from an AutofillManager
-// into a FormFieldInfo, restricted to a specific `origin`.
+// Extracts user-interacted form field values across all active non-embedded
+// frames managed by `client` into a `FormFieldInfo` when `shared_url` matches
+// the primary main frame's last committed URL. Returns an empty `FormFieldInfo`
+// otherwise.
 PageContext::FormFieldInfo ExtractOutgoingTabFormFields(
-    autofill::AutofillManager& manager,
-    const url::Origin& origin);
+    autofill::AutofillClient& client,
+    const GURL& shared_url);
 
-// Similar to ExtractOutgoingTabFormFields, but allows injecting an ostream for
-// detailed insights of the extraction process.
+// Similar to `ExtractOutgoingTabFormFields`, but allows injecting an ostream
+// for detailed insights into the extraction process.
 PageContext::FormFieldInfo ExtractOutgoingTabFormFieldsForTesting(
-    autofill::AutofillManager& manager,
-    const url::Origin& origin,
+    autofill::AutofillClient& client,
+    const GURL& shared_url,
     std::ostream& os);
 
 }  // namespace send_tab_to_self

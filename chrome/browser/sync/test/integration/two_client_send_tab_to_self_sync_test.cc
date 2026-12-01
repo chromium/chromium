@@ -235,6 +235,8 @@ IN_PROC_BROWSER_TEST_P(TwoClientSendTabToSelfSyncTest,
           .Wait());
 }
 
+// Tests that user-populated form fields extracted from the sending client's
+// active tab are synced and filled on the receiving client.
 IN_PROC_BROWSER_TEST_P(TwoClientSendTabToSelfSyncTest,
                        ShouldPropagateFormFields) {
   const std::string kName = "John";
@@ -266,8 +268,8 @@ IN_PROC_BROWSER_TEST_P(TwoClientSendTabToSelfSyncTest,
   // Trigger sending.
   const std::string target_guid = GetCacheGuid(1);
   send_tab_to_self::PageContext context;
-  context.form_field_info =
-      send_tab_to_self::ExtractFormFieldsFromWebContents(sender_web_contents);
+  context.form_field_info = send_tab_to_self::ExtractFormFieldsFromWebContents(
+      sender_web_contents, kUrl);
   SendTabToSelfSyncServiceFactory::GetForProfile(GetProfile(0))
       ->GetSendTabToSelfModel()
       ->SendEntry(kUrl, "example", target_guid, context,

@@ -36,15 +36,18 @@ std::optional<EntryPointDisplayReason> GetEntryPointDisplayReason(
 bool ShouldDisplayEntryPoint(content::WebContents* web_contents,
                              const std::optional<GURL>& url = std::nullopt);
 
-// Creates a PageContext::FormFieldInfo for the given `web_contents` by
-// extracting form data from all frames.
+// Creates a `PageContext::FormFieldInfo` for `web_contents` by extracting form
+// data across all active frames when `shared_url` matches the primary main
+// frame's last committed URL.
 PageContext::FormFieldInfo ExtractFormFieldsFromWebContents(
-    content::WebContents* web_contents);
+    content::WebContents* web_contents,
+    const GURL& shared_url);
 
-// Similar to ExtractFormFieldsFromWebContents, but allows injecting an ostream
-// for detailed insights of the extraction process.
+// Similar to `ExtractFormFieldsFromWebContents`, but allows injecting an
+// ostream for detailed insights into the extraction process.
 PageContext::FormFieldInfo ExtractFormFieldsFromWebContentsForTesting(
     content::WebContents* web_contents,
+    const GURL& shared_url,
     std::ostream& os);
 
 // Fills form fields in `web_contents` from `page_context` if the field's origin
