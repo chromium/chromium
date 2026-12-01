@@ -16,7 +16,7 @@ export function getHtml(this: PinnedToolbarActionElement) {
     ?has-circle-highlight="${this.showCircleHighlight_()}"
     .tooltip="${this.getTooltip_()}"
     .ariaLabel="${this.state.accessibilityText || this.state.tooltip}"
-    .ariaPressed="${
+    .ariaDescription="${''}" .ariaPressed="${
         this.state.highlighted || this.trackedHighlighted ? 'true' : 'false'}"
     draggable="${this.isDraggable()}" @dragstart="${this.onDragstart}"
     @dragend="${this.onDragend}" @keydown="${this.onKeydown}"

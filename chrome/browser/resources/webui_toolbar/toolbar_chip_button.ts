@@ -91,8 +91,13 @@ export class ToolbarChipButtonElement extends CrLitElement {
   /** Accessibility label for the inner button. */
   override accessor ariaLabel: string = '';
 
-  /** Accessibility description for the inner button. */
-  override accessor ariaDescription: string = '';
+  /**
+   * Accessibility description for the inner button. When null (default), the
+   * `aria-description` attribute is omitted so Blink can fall back to `title`
+   * unless `tooltip` matches `ariaLabel`. Pass an explicit empty string (`''`)
+   * to suppress `title` fallback.
+   */
+  override accessor ariaDescription: string|null = null;
 
   /** Tooltip text to show on hover. */
   accessor tooltip: string = '';
@@ -144,6 +149,19 @@ export class ToolbarChipButtonElement extends CrLitElement {
       this.$.button.blur();
     }
     this.$.button.focus(options);
+  }
+
+  protected getAriaDescription_(): string|null {
+    if (this.ariaDescription !== null) {
+      return this.ariaDescription;
+    }
+    // Match Views ViewAccessibility::OnTooltipTextChanged(): suppress Blink's
+    // `title` fallback when the tooltip matches `aria-label` so screen readers
+    // do not announce the same string twice.
+    if (this.tooltip && this.tooltip === this.ariaLabel) {
+      return '';
+    }
+    return null;
   }
 
   protected onPrefixIconSlotchange_(e: Event) {

@@ -10,7 +10,7 @@ export function getHtml(this: ToolbarChipButtonElement) {
   return html`<!--_html_template_start_-->
 <button id="button" tabindex="${this.buttonTabIndex}"
     ?disabled="${this.disabled}" aria-label="${this.ariaLabel}"
-    aria-description="${this.ariaDescription}"
+    aria-description="${this.getAriaDescription_() ?? nothing}"
     aria-haspopup="${this.ariaHasPopup || nothing}"
     aria-expanded="${this.ariaExpanded || nothing}"
     aria-pressed="${this.ariaPressed || nothing}"

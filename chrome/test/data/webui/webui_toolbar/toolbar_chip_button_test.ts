@@ -51,6 +51,52 @@ suite('ToolbarChipButtonTest', function() {
     assertEquals('new-aria-label', button.getAttribute('aria-label'));
   });
 
+  test('ForwardAriaDescription', async function() {
+    const button = element.$.button;
+
+    // Default is null (attribute omitted so Blink can fall back to `title`).
+    assertFalse(button.hasAttribute('aria-description'));
+
+    // Set non-empty description.
+    element.ariaDescription = 'new-aria-description';
+    await microtasksFinished();
+    assertEquals(
+        'new-aria-description', button.getAttribute('aria-description'));
+
+    // Explicitly empty string renders `aria-description=""` to suppress
+    // `title` fallback.
+    element.ariaDescription = '';
+    await microtasksFinished();
+    assertTrue(button.hasAttribute('aria-description'));
+    assertEquals('', button.getAttribute('aria-description'));
+
+    // Reset to null removes the attribute.
+    element.ariaDescription = null;
+    await microtasksFinished();
+    assertFalse(button.hasAttribute('aria-description'));
+
+    // When `ariaDescription` is null and `tooltip` matches `ariaLabel`,
+    // `aria-description=""` is rendered to suppress Blink's `title` fallback
+    // and avoid duplicate screen-reader announcements.
+    element.ariaLabel = 'Same text';
+    element.tooltip = 'Same text';
+    await microtasksFinished();
+    assertTrue(button.hasAttribute('aria-description'));
+    assertEquals('', button.getAttribute('aria-description'));
+
+    // When `tooltip` differs from `ariaLabel`, the attribute is omitted so
+    // Blink falls back to `title`.
+    element.tooltip = 'Different tooltip';
+    await microtasksFinished();
+    assertFalse(button.hasAttribute('aria-description'));
+
+    // Explicit `ariaDescription` overrides the duplicate-tooltip suppression.
+    element.tooltip = 'Same text';
+    element.ariaDescription = 'Custom description';
+    await microtasksFinished();
+    assertEquals('Custom description', button.getAttribute('aria-description'));
+  });
+
   test('ForwardAriaHasPopup', async function() {
     const button = element.$.button;
 
