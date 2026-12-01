@@ -1,0 +1,127 @@
+Tests framework black-boxing on event listener breakpoints.
+
+Running: testSteppingThroughEventListenerBreakpoint
+Executing StepOver...
+Call stack:
+    0) addListenerAndClick (frameworks-dom-xhr-event-breakpoints-2.js:13)
+    1) (anonymous) ((anonymous):1)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+    1) (anonymous) ((anonymous):1)
+
+Executing StepOver...
+Call stack:
+    0) addListenerAndClick (frameworks-dom-xhr-event-breakpoints-2.js:14)
+    1) (anonymous) ((anonymous):1)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+    1) (anonymous) ((anonymous):1)
+
+Executing StepOver...
+Executing StepOver...
+Executing StepOver...
+Call stack:
+    0) testElementClicked (frameworks-dom-xhr-event-breakpoints-2.js:6)
+  * 1) Framework_bound (framework.js:55)
+  * 2) Framework_eventListener (framework.js:36)
+    3) addListenerAndClick (frameworks-dom-xhr-event-breakpoints-2.js:17)
+    4) (anonymous) ((anonymous):1)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+    1) (anonymous) ((anonymous):1)
+
+Executing StepOut...
+Executing StepOver...
+Executing StepOver...
+Executing StepOver...
+Executing StepOver...
+Call stack:
+    0) testElementClicked (frameworks-dom-xhr-event-breakpoints-2.js:6)
+  * 1) Framework_bound (framework.js:55)
+  * 2) Framework_eventListener (framework.js:36)
+    3) addListenerAndClick (frameworks-dom-xhr-event-breakpoints-2.js:23)
+    4) (anonymous) ((anonymous):1)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+    1) (anonymous) ((anonymous):1)
+
+Executing StepOver...
+Executing StepOver...
+Executing StepOver...
+Call stack:
+    0) addListenerAndClick (frameworks-dom-xhr-event-breakpoints-2.js:25)
+    1) (anonymous) ((anonymous):1)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+    1) (anonymous) ((anonymous):1)
+
+Executing Resume...
+
+Running: testSteppingOutOnEventListenerBreakpoint
+Executing StepOut...
+Call stack:
+    0) testElementClicked (frameworks-dom-xhr-event-breakpoints-2.js:6)
+  * 1) Framework_bound (framework.js:55)
+  * 2) Framework_eventListener (framework.js:36)
+    3) addListenerAndClick (frameworks-dom-xhr-event-breakpoints-2.js:17)
+    4) (anonymous) ((anonymous):1)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+    1) (anonymous) ((anonymous):1)
+
+Executing StepOut...
+Executing StepOut...
+Call stack:
+    0) testElementClicked (frameworks-dom-xhr-event-breakpoints-2.js:6)
+  * 1) Framework_bound (framework.js:55)
+  * 2) Framework_eventListener (framework.js:36)
+    3) addListenerAndClick (frameworks-dom-xhr-event-breakpoints-2.js:23)
+    4) (anonymous) ((anonymous):1)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+    1) (anonymous) ((anonymous):1)
+
+Executing StepOut...
+Call stack:
+    0) addListenerAndClick (frameworks-dom-xhr-event-breakpoints-2.js:24)
+    1) (anonymous) ((anonymous):1)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+    1) (anonymous) ((anonymous):1)
+
+Executing Resume...
+
+Running: testSteppingOutOnEventListenerBreakpointAllBlackboxedButOne
+Executing StepOut...
+Call stack:
+    0) testElementClicked (frameworks-dom-xhr-event-breakpoints-2.js:32)
+  * 1) Framework.safeRun (framework.js:7)
+  * 2) Framework.safeRun (framework.js:9)
+  * 3) Framework_bound (framework.js:55)
+  * 4) Framework_eventListener (framework.js:36)
+    5) inner (frameworks-dom-xhr-event-breakpoints-2.js:44)
+    6) addFewBlackboxedListenersAndClick (frameworks-dom-xhr-event-breakpoints-2.js:50)
+    7) (anonymous) ((anonymous):1)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+    1) (anonymous) ((anonymous):1)
+
+Executing StepOut...
+Call stack:
+    0) inner (frameworks-dom-xhr-event-breakpoints-2.js:45)
+    1) addFewBlackboxedListenersAndClick (frameworks-dom-xhr-event-breakpoints-2.js:50)
+    2) (anonymous) ((anonymous):1)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+    1) (anonymous) ((anonymous):1)
+
+Executing StepOut...
+Call stack:
+    0) addFewBlackboxedListenersAndClick (frameworks-dom-xhr-event-breakpoints-2.js:50)
+    1) (anonymous) ((anonymous):1)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+    1) (anonymous) ((anonymous):1)
+
+Executing Resume...
+
