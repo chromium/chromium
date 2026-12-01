@@ -8,12 +8,14 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ash/app_restore/app_launch_handler.h"
 
 class Profile;
 
 namespace apps {
+class AppService;
 enum class AppTypeName;
 }  // namespace apps
 
@@ -36,7 +38,11 @@ class DesksTemplatesAppLaunchHandler : public ash::AppLaunchHandler {
     kCoral,
   };
 
-  DesksTemplatesAppLaunchHandler(Profile* profile, Type type);
+  // `app_service` must not be null, and must outlive `this`. It must be the
+  // AppService for the user of `profile`.
+  DesksTemplatesAppLaunchHandler(Profile* profile,
+                                 apps::AppService* app_service,
+                                 Type type);
   DesksTemplatesAppLaunchHandler(const DesksTemplatesAppLaunchHandler&) =
       delete;
   DesksTemplatesAppLaunchHandler& operator=(
@@ -77,6 +83,9 @@ class DesksTemplatesAppLaunchHandler : public ash::AppLaunchHandler {
 
   // Checks to see if the browser app with `app_name` is installed.
   bool IsBrowserAppInstalled(const std::string& app_name);
+
+  // AppService for the user of the profile. Used to query the app registry.
+  const raw_ref<apps::AppService> app_service_;
 
   const Type type_;
 

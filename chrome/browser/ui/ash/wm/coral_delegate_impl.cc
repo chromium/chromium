@@ -29,6 +29,7 @@
 #include "components/app_constants/constants.h"
 #include "components/app_restore/restore_data.h"
 #include "components/application_locale_storage/application_locale_storage.h"
+#include "components/services/app_service/public/cpp/app_service_registry.h"
 #include "components/session_manager/core/session.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/tabs/public/tab_interface.h"
@@ -237,9 +238,14 @@ void CoralDelegateImpl::LaunchPostLoginGroup(coral::mojom::GroupPtr group) {
     return;
   }
 
+  // `active_profile` is the Profile of the active user, so the AppService for
+  // the user must be available.
   app_launch_handlers_[group_id] =
       std::make_unique<DesksTemplatesAppLaunchHandler>(
-          active_profile, DesksTemplatesAppLaunchHandler::Type::kCoral);
+          active_profile,
+          apps::AppServiceRegistry::Get()->Find(
+              CHECK_DEREF(GetActiveAccountId())),
+          DesksTemplatesAppLaunchHandler::Type::kCoral);
   app_launch_handlers_[group_id]->LaunchCoralGroup(
       CoralGroupToRestoreData(std::move(group), active_profile),
       DesksTemplatesAppLaunchHandler::GetNextLaunchId());

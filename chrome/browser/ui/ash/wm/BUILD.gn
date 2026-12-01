@@ -31,6 +31,7 @@ static_library("wm") {
     "//components/account_id",
     "//components/app_constants",
     "//components/application_locale_storage",
+    "//components/services/app_service",
     "//components/session_manager/core",
     "//components/variations/service",
     "//content/public/browser",

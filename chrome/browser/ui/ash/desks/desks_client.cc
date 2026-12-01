@@ -512,8 +512,12 @@ void DesksClient::LaunchAppsFromTemplate(
   // Some tests reach into this class and install a handler ahead of time. In
   // all other cases, we create a handler for the launch here.
   if (!handler) {
+    // `active_account_id_` is for the regular user's Profile (see
+    // IsSupportedProfile()), so AppService must be available.
     handler = std::make_unique<DesksTemplatesAppLaunchHandler>(
-        active_profile_, DesksTemplatesAppLaunchHandler::Type::kTemplate);
+        active_profile_,
+        apps::AppServiceRegistry::Get()->Find(active_account_id_),
+        DesksTemplatesAppLaunchHandler::Type::kTemplate);
   }
 
   handler->LaunchTemplate(*desk_template, launch_id);

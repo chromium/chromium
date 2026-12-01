@@ -403,6 +403,7 @@ class MockDesksTemplatesAppLaunchHandler
   explicit MockDesksTemplatesAppLaunchHandler(Profile* profile)
       : DesksTemplatesAppLaunchHandler(
             profile,
+            apps::AppServiceProxyFactory::GetForProfile(profile),
             DesksTemplatesAppLaunchHandler::Type::kTemplate) {}
   MockDesksTemplatesAppLaunchHandler(
       const MockDesksTemplatesAppLaunchHandler&) = delete;

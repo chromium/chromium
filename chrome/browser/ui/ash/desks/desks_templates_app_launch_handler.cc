@@ -8,10 +8,9 @@
 
 #include "ash/public/cpp/desk_template.h"
 #include "ash/wm/desks/desks_controller.h"
+#include "base/check_deref.h"
 #include "base/notimplemented.h"
 #include "base/numerics/safe_conversions.h"
-#include "chrome/browser/apps/app_service/app_service_proxy.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/ash/app_restore/app_launch_handler.h"
 #include "chrome/browser/ash/app_restore/app_restore_arc_task_handler.h"
 #include "chrome/browser/ash/app_restore/app_restore_arc_task_handler_factory.h"
@@ -33,7 +32,10 @@
 #include "components/app_restore/desk_template_read_handler.h"
 #include "components/app_restore/restore_data.h"
 #include "components/app_restore/window_info.h"
+#include "components/services/app_service/public/cpp/app_registry_cache.h"
+#include "components/services/app_service/public/cpp/app_service.h"
 #include "components/services/app_service/public/cpp/app_types.h"
+#include "components/services/app_service/public/cpp/app_update.h"
 #include "components/services/app_service/public/cpp/types_util.h"
 #include "components/tab_groups/tab_group_info.h"
 #include "extensions/common/extension.h"
@@ -64,9 +66,12 @@ std::string GetBrowserAppName(
 
 }  // namespace
 
-DesksTemplatesAppLaunchHandler::DesksTemplatesAppLaunchHandler(Profile* profile,
-                                                               Type type)
+DesksTemplatesAppLaunchHandler::DesksTemplatesAppLaunchHandler(
+    Profile* profile,
+    apps::AppService* app_service,
+    Type type)
     : ash::AppLaunchHandler(profile),
+      app_service_(CHECK_DEREF(app_service)),
       type_(type),
       read_handler_(app_restore::DeskTemplateReadHandler::Get()) {}
 
@@ -154,9 +159,8 @@ bool DesksTemplatesAppLaunchHandler::ShouldLaunchSystemWebAppOrChromeApp(
 
   // Check the app registry cache to see if the app is a system web app.
   bool is_system_web_app = false;
-  apps::AppServiceProxyFactory::GetForProfile(profile())
-      ->AppRegistryCache()
-      .ForOneApp(app_id, [&is_system_web_app](const apps::AppUpdate& update) {
+  app_service_->AppRegistryCache().ForOneApp(
+      app_id, [&is_system_web_app](const apps::AppUpdate& update) {
         if (update.AppType() == apps::AppType::kWeb ||
             update.AppType() == apps::AppType::kSystemWeb) {
           is_system_web_app = true;
@@ -313,9 +317,7 @@ void DesksTemplatesAppLaunchHandler::LaunchBrowsers() {
 }
 
 void DesksTemplatesAppLaunchHandler::MaybeLaunchArcApps() {
-  apps::AppRegistryCache& cache =
-      apps::AppServiceProxyFactory::GetForProfile(profile())
-          ->AppRegistryCache();
+  apps::AppRegistryCache& cache = app_service_->AppRegistryCache();
 
   const auto& app_id_to_launch_list = restore_data()->app_id_to_launch_list();
 
@@ -372,9 +374,7 @@ void DesksTemplatesAppLaunchHandler::NotifyMovedSingleInstanceApp(
 
 bool DesksTemplatesAppLaunchHandler::IsBrowserAppInstalled(
     const std::string& app_name) {
-  apps::AppRegistryCache& cache =
-      apps::AppServiceProxyFactory::GetForProfile(profile())
-          ->AppRegistryCache();
+  apps::AppRegistryCache& cache = app_service_->AppRegistryCache();
 
   std::string app_id = app_restore::GetAppIdFromAppName(app_name);
   bool result = false;
