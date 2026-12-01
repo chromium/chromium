@@ -187,7 +187,13 @@ void VerifySaveNewEntityFlow() {
 
   if (![self isPrivatePassCapabilityTest]) {
     // Enhanced Autofill only works for signed in users.
-    [SigninEarlGrey signinWithFakeIdentity:[FakeSystemIdentity fakeIdentity1]];
+    FakeSystemIdentity* fakeIdentity = [FakeSystemIdentity fakeIdentity1];
+    [SigninEarlGrey signinWithFakeIdentity:fakeIdentity];
+    [SigninEarlGrey setCapabilities:@{
+      @(kMustShowEquallyWeightedButtonsForPrivatePassesInAutofillCapabilityName) :
+          @NO,
+    }
+                        forIdentity:fakeIdentity];
   }
 }
 
