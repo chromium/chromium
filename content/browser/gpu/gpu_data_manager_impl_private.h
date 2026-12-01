@@ -122,6 +122,7 @@ class CONTENT_EXPORT GpuDataManagerImplPrivate {
   void ProcessCrashed();
 
   base::ListValue GetLogMessages() const;
+  std::vector<std::string> GetLogMessagesAsStrings() const;
 
   void BlockDomainsFrom3DAPIs(const std::set<GURL>& urls,
                               gpu::DomainGuilt guilt);

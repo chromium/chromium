@@ -148,6 +148,7 @@ import org.chromium.window.WindowApiCheck;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -500,7 +501,7 @@ public class ProcessInitializationHandler {
         // extraction might fail. This is ok; in that case, the minidump will be found and uploaded
         // upon the next browser launch.
         ChildProcessCrashObserver.registerCrashCallback(
-                pid -> {
+                (pid, extraLogs) -> {
                     CrashFileManager crashFileManager =
                             new CrashFileManager(
                                     ContextUtils.getApplicationContext().getCacheDir());
@@ -508,7 +509,7 @@ public class ProcessInitializationHandler {
                     File minidump = crashFileManager.getMinidumpSansLogcatForPid(pid);
                     if (minidump != null) {
                         AsyncTask.THREAD_POOL_EXECUTOR.execute(
-                                new LogcatExtractionRunnable(minidump));
+                                new LogcatExtractionRunnable(minidump, extraLogs));
                     } else {
                         Log.e(TAG, "Missing dump for child %d", pid);
                     }
@@ -863,7 +864,8 @@ public class ProcessInitializationHandler {
                     // succeeds, and there were also other pending minidumps found above. This is
                     // fine; the job scheduler is robust to such duplicate calls.
                     AsyncTask.THREAD_POOL_EXECUTOR.execute(
-                            new LogcatExtractionRunnable(minidumpMissingLogcat));
+                            new LogcatExtractionRunnable(
+                                    minidumpMissingLogcat, Collections.emptyList()));
                 }
             }
 

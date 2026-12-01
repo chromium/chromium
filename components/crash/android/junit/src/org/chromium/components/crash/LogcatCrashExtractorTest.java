@@ -18,6 +18,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /** junit tests for {@link LogcatCrashExtractor}. */
@@ -183,7 +184,8 @@ public class LogcatCrashExtractorTest {
     private void assertLogcatLists(List<String> expected, List<String> original) {
         // trimLogcat() expects a modifiable list as input.
         List<String> rawLogcat = new ArrayList<String>(original);
-        List<String> actualLogcat = LogcatCrashExtractor.trimLogcat(rawLogcat, MAX_LINES);
+        List<String> actualLogcat =
+                LogcatCrashExtractor.trimLogcat(rawLogcat, Collections.emptyList(), MAX_LINES);
         assertArrayEquals(expected.toArray(), actualLogcat.toArray());
     }
 }

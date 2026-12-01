@@ -33,7 +33,9 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /** Unittests for {@link LogcatExtractionRunnable}. */
@@ -47,11 +49,13 @@ public class LogcatExtractionRunnableTest {
     private static final String MINIDUMP_CONTENTS = "important minidump contents";
     private static final List<String> LOGCAT =
             Arrays.asList("some random log content", "some more deterministic log content");
+    private static final List<String> EXTRA_LOGS =
+            Arrays.asList("some extra log line", "another extra log line");
 
     private static class TestLogcatCrashExtractor extends LogcatCrashExtractor {
         @Override
-        protected List<String> getLogcat() {
-            return LOGCAT;
+        protected List<String> readLogcat() {
+            return new ArrayList<>(LOGCAT);
         }
     }
 
@@ -177,9 +181,43 @@ public class LogcatExtractionRunnableTest {
         Context testContext = new TestContext(ApplicationProvider.getApplicationContext());
 
         LogcatExtractionRunnable runnable =
-                new LogcatExtractionRunnable(minidump, new TestLogcatCrashExtractor());
+                new LogcatExtractionRunnable(
+                        minidump, Collections.emptyList(), new TestLogcatCrashExtractor());
         runnable.run();
 
         verifyMinidumpWithLogcat("test.dmp.try0");
+    }
+
+    @Test
+    @MediumTest
+    public void testExtractionWithExtraLogs() throws IOException {
+        final File minidump = createMinidump("test_extra_logs.dmp");
+
+        LogcatExtractionRunnable runnable =
+                new LogcatExtractionRunnable(minidump, EXTRA_LOGS, new TestLogcatCrashExtractor());
+        runnable.run();
+
+        File minidumpWithLogs = new File(mCrashDir, "test_extra_logs.dmp.try0");
+        Assert.assertTrue(
+                "Should have created a file containing the logcat, extra logs, and minidump"
+                        + " contents",
+                minidumpWithLogs.exists());
+
+        try (BufferedReader input = new BufferedReader(new FileReader(minidumpWithLogs))) {
+            Assert.assertEquals(BOUNDARY, input.readLine());
+            Assert.assertEquals(
+                    MinidumpLogcatPrepender.LOGCAT_CONTENT_DISPOSITION, input.readLine());
+            Assert.assertEquals(MinidumpLogcatPrepender.LOGCAT_CONTENT_TYPE, input.readLine());
+            Assert.assertEquals("", input.readLine());
+            for (String expected : LOGCAT) {
+                Assert.assertEquals(expected, input.readLine());
+            }
+            for (String expected : EXTRA_LOGS) {
+                Assert.assertEquals(expected, input.readLine());
+            }
+            Assert.assertEquals(BOUNDARY, input.readLine());
+            Assert.assertEquals(MINIDUMP_CONTENTS, input.readLine());
+            Assert.assertNull(input.readLine());
+        }
     }
 }

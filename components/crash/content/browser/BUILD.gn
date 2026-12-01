@@ -58,6 +58,7 @@ source_set("browser") {
     ]
     deps += [
       ":jni_headers",
+      "//gpu/config",
       "//mojo/public/cpp/bindings",
       "//third_party/crashpad/crashpad/client",
     ]

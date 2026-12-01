@@ -341,6 +341,11 @@ base::ListValue GpuDataManagerImpl::GetLogMessages() const {
   return private_->GetLogMessages();
 }
 
+std::vector<std::string> GpuDataManagerImpl::GetLogMessagesAsStrings() const {
+  base::AutoLock auto_lock(lock_);
+  return private_->GetLogMessagesAsStrings();
+}
+
 void GpuDataManagerImpl::BlockDomainsFrom3DAPIs(const std::set<GURL>& urls,
                                                 gpu::DomainGuilt guilt) {
   base::AutoLock auto_lock(lock_);

@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/no_destructor.h"
 #include "base/process/kill.h"
@@ -88,6 +89,7 @@ class CONTENT_EXPORT GpuDataManagerImpl : public GpuDataManager,
   bool IsGpuRasterizationForUIEnabled() override;
   void AppendGpuCommandLine(base::CommandLine* command_line,
                             GpuProcessKind kind) override;
+  std::vector<std::string> GetLogMessagesAsStrings() const override;
   void BlocklistWebGLForTesting() override;
   void SetSkiaGraphiteEnabledForTesting(bool enabled) override;
   void SetInitializedForTesting(bool initialized) override;

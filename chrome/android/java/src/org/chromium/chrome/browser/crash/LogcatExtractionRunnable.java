@@ -13,33 +13,39 @@ import org.chromium.components.crash.LogcatCrashExtractor;
 import org.chromium.components.minidump_uploader.CrashFileManager;
 
 import java.io.File;
+import java.util.List;
 
 /**
  * Extracts the recent logcat output from an Android device, elides PII sensitive info from it,
- * prepends the logcat data to the caller-provided minidump file, and initiates upload for the crash
- * report.
+ * prepends the logcat data (and optional extra logs) to the caller-provided minidump file, and
+ * initiates upload for the crash report.
  */
 @NullMarked
 public class LogcatExtractionRunnable implements Runnable {
     private static final String TAG = "LogcatExtraction";
 
     private final File mMinidumpFile;
+    private final List<String> mExtraLogs;
     private final LogcatCrashExtractor mLogcatExtractor;
 
     /**
      * @param minidump The minidump file that needs logcat output to be attached.
+     * @param extraLogs Optional extra log messages to append to logcat.
      */
-    public LogcatExtractionRunnable(File minidump) {
-        this(minidump, new LogcatCrashExtractor());
+    public LogcatExtractionRunnable(File minidump, List<String> extraLogs) {
+        this(minidump, extraLogs, new LogcatCrashExtractor());
     }
 
     /**
      * @param minidump The minidump file that needs logcat output to be attached.
+     * @param extraLogs Optional extra log messages to append to logcat.
      * @param logcatExtractor to allow injecting extractor for testing.
      */
     @VisibleForTesting
-    protected LogcatExtractionRunnable(File minidump, LogcatCrashExtractor logcatExtractor) {
+    protected LogcatExtractionRunnable(
+            File minidump, List<String> extraLogs, LogcatCrashExtractor logcatExtractor) {
         mMinidumpFile = minidump;
+        mExtraLogs = extraLogs;
         mLogcatExtractor = logcatExtractor;
     }
 
@@ -48,7 +54,8 @@ public class LogcatExtractionRunnable implements Runnable {
         File fileToUpload =
                 mLogcatExtractor.attachLogcatToMinidump(
                         mMinidumpFile,
-                        new CrashFileManager(ContextUtils.getApplicationContext().getCacheDir()));
+                        new CrashFileManager(ContextUtils.getApplicationContext().getCacheDir()),
+                        mExtraLogs);
         uploadMinidump(fileToUpload, false);
     }
 

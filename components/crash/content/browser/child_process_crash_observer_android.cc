@@ -4,12 +4,19 @@
 
 #include "components/crash/content/browser/child_process_crash_observer_android.h"
 
+#include <string>
+#include <vector>
+
 #include "base/android/jni_android.h"
+#include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "components/crash/content/browser/crash_metrics_reporter_android.h"
+#include "content/public/browser/gpu_data_manager.h"
+#include "content/public/common/process_type.h"
+#include "gpu/config/gpu_finch_features.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/crash/content/browser/jni_headers/ChildProcessCrashObserver_jni.h"
@@ -40,11 +47,19 @@ void ChildProcessCrashObserver::OnChildExitImpl(
 
   base::ScopedBlockingCall sbc(FROM_HERE, base::BlockingType::WILL_BLOCK);
 
+  std::vector<std::string> extra_logs;
+  if (info.process_type == content::PROCESS_TYPE_GPU &&
+      features::IsAndroidSandboxedGpuProcessEnabled() &&
+      content::GpuDataManager::Initialized()) {
+    extra_logs =
+        content::GpuDataManager::GetInstance()->GetLogMessagesAsStrings();
+  }
+
   // Hop over to Java to attempt to attach the logcat to the crash. This may
   // fail, which is ok -- if it does, the crash will still be uploaded on the
   // next browser start.
   JNIEnv* env = base::android::AttachCurrentThread();
-  Java_ChildProcessCrashObserver_childCrashed(env, info.pid);
+  ChildProcessCrashObserverJni::childCrashed(env, info.pid, extra_logs);
 }
 
 }  // namespace crash_reporter

@@ -6,6 +6,7 @@
 #define CONTENT_PUBLIC_BROWSER_GPU_DATA_MANAGER_H_
 
 #include <string>
+#include <vector>
 
 #include "base/functional/callback_forward.h"
 #include "base/process/process.h"
@@ -78,6 +79,10 @@ class GpuDataManager {
   // Insert switches into gpu process command line: kUseGL, etc.
   virtual void AppendGpuCommandLine(base::CommandLine* command_line,
                                     GpuProcessKind kind) = 0;
+
+  // Returns the recent GPU log messages as strings, in chronological order
+  // (oldest to newest).
+  virtual std::vector<std::string> GetLogMessagesAsStrings() const = 0;
 
   // This is only called by extensions testing.
   virtual void BlocklistWebGLForTesting() = 0;

@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Extracts the recent logcat output from an Android device, elides PII sensitive info from it,
@@ -32,6 +33,7 @@ import java.util.List;
 public class LogcatCrashExtractor {
     private static final String TAG = "LogcatCrashExtractor";
     private static final long HALF_SECOND = 500;
+    private static final Pattern LINE_BREAK = Pattern.compile("\\r?\\n|\\r");
 
     protected static final int LOGCAT_SIZE = 256; // Number of lines.
 
@@ -45,13 +47,21 @@ public class LogcatCrashExtractor {
     protected static final String SNIPPED_MICRODUMP =
             "-----SNIPPED OUT BREAKPAD MICRODUMP FOR THIS CRASH-----";
 
-    /** @param minidump The minidump file that needs logcat output to be attached. */
-    public File attachLogcatToMinidump(File minidump, CrashFileManager fileManager) {
+    /**
+     * Attaches recent logcat output (and optional extra log messages appended to the end) to the
+     * minidump file.
+     *
+     * @param minidump The minidump file that needs logcat output to be attached.
+     * @param fileManager The crash file manager for the crash directory.
+     * @param extraLogs Optional un-elided extra log messages to append to logcat.
+     */
+    public File attachLogcatToMinidump(
+            File minidump, CrashFileManager fileManager, List<String> extraLogs) {
         Log.i(TAG, "Trying to extract logcat for minidump %s.", minidump.getName());
 
         File fileToUpload = minidump;
         try {
-            List<String> logcat = getElidedLogcat();
+            List<String> logcat = getElidedLogcat(extraLogs);
             fileToUpload = new MinidumpLogcatPrepender(fileManager, minidump, logcat).run();
             Log.i(TAG, "Succeeded extracting logcat to %s.", fileToUpload.getName());
         } catch (IOException | InterruptedException e) {
@@ -60,13 +70,19 @@ public class LogcatCrashExtractor {
         return fileToUpload;
     }
 
-    private List<String> getElidedLogcat() throws IOException, InterruptedException {
-        List<String> rawLogcat = getLogcat();
+    private List<String> getElidedLogcat(List<String> extraLogs)
+            throws IOException, InterruptedException {
+        List<String> rawLogcat = getLogcat(extraLogs);
         return Collections.unmodifiableList(elideLogcat(rawLogcat));
     }
 
+    private List<String> getLogcat(List<String> extraLogs)
+            throws IOException, InterruptedException {
+        return trimLogcat(readLogcat(), extraLogs, LOGCAT_SIZE);
+    }
+
     @VisibleForTesting
-    protected List<String> getLogcat() throws IOException, InterruptedException {
+    protected List<String> readLogcat() throws IOException, InterruptedException {
         // Grab the last lines of the logcat output, with a generous buffer to compensate for any
         // microdumps that might be in the logcat output, since microdumps are stripped in the
         // extraction code. Note that the repeated check of the process exit value is to account for
@@ -103,7 +119,7 @@ public class LogcatCrashExtractor {
             throw new IOException(msg);
         }
 
-        return trimLogcat(new ArrayList<>(rawLogcat), LOGCAT_SIZE);
+        return new ArrayList<>(rawLogcat);
     }
 
     /**
@@ -114,12 +130,13 @@ public class LogcatCrashExtractor {
      *
      * @param rawLogcat The last lines of the raw logcat file, with sufficient history to allow a
      *     sufficient history even after trimming.
+     * @param extraLogs Optional extra log messages to append to the logcat.
      * @param maxLines The maximum number of lines logcat extracts from minidump.
-     *
      * @return Logcat up to specified length as a list of strings.
      */
     @VisibleForTesting
-    protected static List<String> trimLogcat(List<String> rawLogcat, int maxLines) {
+    protected static List<String> trimLogcat(
+            List<String> rawLogcat, List<String> extraLogs, int maxLines) {
         // Trim off the last microdump, and anything after it.
         for (int i = rawLogcat.size() - 1; i >= 0; i--) {
             if (rawLogcat.get(i).contains(BEGIN_MICRODUMP)) {
@@ -127,6 +144,11 @@ public class LogcatCrashExtractor {
                 rawLogcat.add(SNIPPED_MICRODUMP);
                 break;
             }
+        }
+
+        for (String msg : extraLogs) {
+            if (msg.isEmpty()) continue;
+            Collections.addAll(rawLogcat, LINE_BREAK.split(msg));
         }
 
         // Trim down the remainder to only contain the most recent lines. Thus, if the original

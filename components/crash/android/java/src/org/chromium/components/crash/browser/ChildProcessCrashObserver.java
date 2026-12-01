@@ -5,11 +5,14 @@
 package org.chromium.components.crash.browser;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * A Java-side bridge for notifying an observer when a child process has crashed.
@@ -28,7 +31,7 @@ public class ChildProcessCrashObserver {
 
     /** An interface for registering a callback to be executed when a child process crashes. */
     public interface ChildCrashedCallback {
-        void childCrashed(int pid);
+        void childCrashed(int pid, List<String> extraLogs);
     }
 
     /**
@@ -49,13 +52,16 @@ public class ChildProcessCrashObserver {
         sCallback = callback;
     }
 
-    /** Notifies any registered observer that a child process has exited due to an apparent crash. */
+    /**
+     * Notifies any registered observer that a child process has exited due to an apparent crash.
+     */
     @CalledByNative
-    public static void childCrashed(int pid) {
+    public static void childCrashed(
+            int pid, @JniType("std::vector<std::string>") List<String> extraLogs) {
         if (sCallback == null) {
             Log.w(TAG, "Ignoring crash observed before a callback was registered...");
             return;
         }
-        sCallback.childCrashed(pid);
+        sCallback.childCrashed(pid, extraLogs);
     }
 }

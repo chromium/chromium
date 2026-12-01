@@ -35,6 +35,7 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/path_service.h"
 #include "base/rand_util.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/task/bind_post_task.h"
@@ -1437,6 +1438,17 @@ base::ListValue GpuDataManagerImplPrivate::GetLogMessages() const {
     value.Append(std::move(dict));
   }
   return value;
+}
+
+std::vector<std::string> GpuDataManagerImplPrivate::GetLogMessagesAsStrings()
+    const {
+  std::vector<std::string> messages;
+  messages.reserve(log_messages_.size());
+  for (const auto& log_message : log_messages_) {
+    messages.push_back(
+        base::StrCat({log_message.header, ": ", log_message.message}));
+  }
+  return messages;
 }
 
 void GpuDataManagerImplPrivate::OnDisplayAdded(

@@ -27,6 +27,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -221,7 +222,9 @@ public abstract class PureJavaExceptionReporter
             LogcatCrashExtractor logcatExtractor = new LogcatCrashExtractor();
             mMinidumpFile =
                     logcatExtractor.attachLogcatToMinidump(
-                            mMinidumpFile, new CrashFileManager(getCrashFilesDirectory()));
+                            mMinidumpFile,
+                            new CrashFileManager(getCrashFilesDirectory()),
+                            Collections.emptyList());
         }
         uploadMinidump(mMinidumpFile);
     }
