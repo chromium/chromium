@@ -4,6 +4,7 @@
 
 #include "ui/events/devices/x11/device_data_manager_x11.h"
 
+#include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -159,6 +160,10 @@ class DeviceDataManagerX11Test : public testing::Test {
                                },
                        },
                    });
+  }
+
+  void SetButtonMap(std::vector<uint8_t> button_map) {
+    DeviceDataManagerX11::GetInstance()->button_map_ = std::move(button_map);
   }
 
   x11::Event CreateScrollMotionEvent(x11::Input::DeviceId device_id,
@@ -706,6 +711,33 @@ TEST_F(DeviceDataManagerX11Test, ScrollClassValuatorBaselinePreserved) {
       &y_offset);
   EXPECT_DOUBLE_EQ(0.0, x_offset);
   EXPECT_DOUBLE_EQ(-1.0, y_offset);
+}
+
+// Regression test for crbug.com/40771692: swapping the wheel buttons in the
+// core pointer mapping (xmodmap) inverts the scroll valuator direction.
+TEST_F(DeviceDataManagerX11Test, ScrollClassOffsetsHonorButtonMap) {
+  DeviceDataManagerX11* manager = DeviceDataManagerX11::GetInstance();
+  const auto device_id = static_cast<x11::Input::DeviceId>(1);
+  constexpr uint16_t kHorizValuator = 2;
+  constexpr uint16_t kVertValuator = 3;
+  SetUpScrollDevice(device_id, kHorizValuator, /*horizontal_increment=*/1,
+                    /*horizontal_value=*/0, kVertValuator,
+                    /*vertical_increment=*/1, /*vertical_value=*/0);
+
+  // "pointer = 1 2 3 5 4 7 6".
+  SetButtonMap({1, 2, 3, 5, 4, 7, 6});
+  double x_offset = 0.0;
+  double y_offset = 0.0;
+  manager->GetScrollClassOffsets(
+      CreateScrollMotionEvent(device_id, kVertValuator, 1), &x_offset,
+      &y_offset);
+  EXPECT_DOUBLE_EQ(1.0, y_offset);
+  manager->GetScrollClassOffsets(
+      CreateScrollMotionEvent(device_id, kHorizValuator, 1), &x_offset,
+      &y_offset);
+  EXPECT_DOUBLE_EQ(1.0, x_offset);
+
+  manager->UpdateButtonMap();
 }
 
 TEST_F(DeviceDataManagerX11Test,

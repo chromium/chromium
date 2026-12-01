@@ -639,6 +639,16 @@ void DeviceDataManagerX11::GetScrollClassOffsets(const x11::Event& x11_event,
       *y_offset = ExtractAndUpdateScrollOffset(&info->vertical, valuator);
     ++valuators_iter;
   }
+
+  // The X server applies the core pointer button mapping to the emulated wheel
+  // buttons (4-7) but not to scroll valuators. Honor a swapped mapping (e.g.
+  // "xmodmap -e 'pointer = 1 2 3 5 4'") by inverting the scroll axis.
+  if (GetMappedButton(4) == 5 && GetMappedButton(5) == 4) {
+    *y_offset = -*y_offset;
+  }
+  if (GetMappedButton(6) == 7 && GetMappedButton(7) == 6) {
+    *x_offset = -*x_offset;
+  }
 }
 
 void DeviceDataManagerX11::InvalidateScrollClasses(
