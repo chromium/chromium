@@ -182,13 +182,13 @@ class GlicActorTaskIcon : public GlicBaseShim<T> {
   }
 
   // Show the task nudge with the given text.
-  void ShowNudgeLabel(const std::u16string nudge_label) {
+  virtual void ShowNudgeLabel(const std::u16string& nudge_label) {
     SetText(nudge_label);
     this->SetTooltipText(nudge_label);
   }
 
   // Sets the task icon to its default colors, label, and tooltip text.
-  void SetTaskIconToDefault() {
+  virtual void SetTaskIconToDefault() {
     SetText(std::u16string());
     this->SetTooltipText(l10n_util::GetStringUTF16(
         base::FeatureList::IsEnabled(features::kGlicActivityHub)
@@ -197,18 +197,23 @@ class GlicActorTaskIcon : public GlicBaseShim<T> {
     SetDefaultColors();
   }
 
+  // Sets the secondary button's leading vector icon.
+  virtual void SetSecondaryIcon(const gfx::VectorIcon& icon) {
+    this->SetVectorIcon(icon);
+  }
+
   // Applies `state` to this secondary button and notifies `delegate` to show,
   // hide, or trigger/update its nudge label.
   void UpdateSplitButtonUi(const GlicSplitButtonUiState& state,
                            GlicSplitButtonDelegate& delegate) {
     switch (state.secondary_action) {
       case GlicSplitButtonUiState::SecondaryAction::kChevron:
-        this->SetVectorIcon(vector_icons::kKeyboardArrowDownIcon);
+        SetSecondaryIcon(vector_icons::kKeyboardArrowDownIcon);
         SetTaskIconToDefault();
         delegate.ShowGlicSecondaryButton();
         break;
       case GlicSplitButtonUiState::SecondaryAction::kText:
-        this->SetVectorIcon(GetSecondaryVectorIcon(state.secondary_icon));
+        SetSecondaryIcon(GetSecondaryVectorIcon(state.secondary_icon));
         if (state.secondary_label.empty()) {
           SetTaskIconToDefault();
           delegate.ShowGlicSecondaryButton();

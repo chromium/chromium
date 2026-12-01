@@ -4,11 +4,13 @@
 
 #include "chrome/browser/ui/views/tabs/tab_strip_action_container.h"
 
+#include <algorithm>
 #include <memory>
+#include <utility>
 
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/notimplemented.h"
-#include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/actor/ui/actor_ui_metrics.h"
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble.h"
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble_controller.h"
@@ -36,7 +38,6 @@
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/frame_separator.h"
-#include "chrome/browser/ui/views/glic/glic_actor_task_icon.h"
 #include "chrome/browser/ui/views/tabs/glic/glic_and_actor_buttons_container.h"
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_actor_task_icon.h"
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_button.h"
@@ -47,7 +48,6 @@
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
-#include "ui/gfx/animation/tween.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/bubble/bubble_anchor.h"
@@ -58,177 +58,20 @@
 #include "ui/views/mouse_watcher_view_host.h"
 #include "ui/views/view_class_properties.h"
 
-#if !BUILDFLAG(IS_ANDROID)
-#include "base/feature_list.h"
-#include "base/time/time.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 namespace {
 
-constexpr base::TimeDelta kExpansionInDuration = base::Milliseconds(500);
-constexpr base::TimeDelta kExpansionOutDuration = base::Milliseconds(250);
-constexpr base::TimeDelta kOpacityInDuration = base::Milliseconds(300);
-constexpr base::TimeDelta kOpacityOutDuration = base::Milliseconds(100);
-constexpr base::TimeDelta kOpacityDelay = base::Milliseconds(100);
-
-constexpr int kLargeSpaceBetweenButtons = 6;
 constexpr int kInsideBorderAroundGlicButtons = 2;
 constexpr int kOutsideBorderAroundGlicButtons = 11;
 #if !BUILDFLAG(IS_MAC)
 constexpr int kLargeSpaceBetweenSeparatorRight = 8;
 constexpr int kLargeSpaceBetweenSeparatorLeft = 2;
 #endif  // !BUILDFLAG(IS_MAC)
-using TaskIconAnimationMode = glic::AnimationMode;
+using WidthState = glic::TabStripGlicActorTaskIcon::WidthState;
 }  // namespace
-
-TabStripActionContainer::TabStripNudgeAnimationSession::
-    TabStripNudgeAnimationSession(TabStripNudgeButton* button,
-                                  TabStripActionContainer* container,
-                                  AnimationSessionType session_type,
-                                  base::OnceCallback<void()> on_animation_ended,
-                                  bool is_opacity_animated)
-    : button_(button),
-      container_(container),
-      expansion_animation_(container),
-      opacity_animation_(container),
-      session_type_(session_type),
-      on_animation_ended_(std::move(on_animation_ended)),
-      is_opacity_animated_(is_opacity_animated),
-      is_executing_show_or_hide_(false) {
-  if (session_type_ == AnimationSessionType::kHide) {
-    expansion_animation_.Reset(1);
-    if (is_opacity_animated) {
-      opacity_animation_.Reset(1);
-    }
-  }
-}
-
-TabStripActionContainer::TabStripNudgeAnimationSession::
-    ~TabStripNudgeAnimationSession() = default;
-
-void TabStripActionContainer::TabStripNudgeAnimationSession::
-    ApplyAnimationValue(const gfx::Animation* animation) {
-  float value = animation->GetCurrentValue();
-  if (animation == &expansion_animation_) {
-    button_->SetWidthFactor(value);
-  } else if (animation == &opacity_animation_) {
-    button_->SetOpacity(value);
-  }
-}
-
-void TabStripActionContainer::TabStripNudgeAnimationSession::MarkAnimationDone(
-    const gfx::Animation* animation) {
-  if (animation == &expansion_animation_) {
-    expansion_animation_done_ = true;
-  } else {
-    opacity_animation_done_ = true;
-  }
-
-  const bool opacity_animation_not_running =
-      opacity_animation_done_ || !is_opacity_animated_;
-
-  if (expansion_animation_done_ && opacity_animation_not_running) {
-    if (on_animation_ended_) {
-      if (is_executing_show_or_hide_) {
-        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, std::move(on_animation_ended_));
-      } else {
-        std::move(on_animation_ended_).Run();
-      }
-    }
-  }
-}
-
-void TabStripActionContainer::TabStripNudgeAnimationSession::Start() {
-  if (session_type_ ==
-      TabStripNudgeAnimationSession::AnimationSessionType::kShow) {
-    Show();
-  } else {
-    Hide();
-  }
-}
-
-void TabStripActionContainer::TabStripNudgeAnimationSession::
-    ResetExpansionAnimationForTesting(double value) {
-  expansion_animation_.Reset(value);
-}
-
-void TabStripActionContainer::TabStripNudgeAnimationSession::
-    ResetOpacityAnimationForTesting(double value) {
-  if (is_opacity_animated_) {
-    if (opacity_animation_delay_timer_.IsRunning()) {
-      opacity_animation_delay_timer_.FireNow();
-    }
-  }
-
-  if (is_opacity_animated_) {
-    opacity_animation_.Reset(value);
-  }
-}
-
-void TabStripActionContainer::TabStripNudgeAnimationSession::Hide() {
-  base::AutoReset<bool> resetter(&is_executing_show_or_hide_, true);
-  // Animate and hide existing chip.
-  if (session_type_ ==
-      TabStripNudgeAnimationSession::AnimationSessionType::kShow) {
-    if (is_opacity_animated_ && opacity_animation_delay_timer_.IsRunning()) {
-      opacity_animation_delay_timer_.FireNow();
-    }
-    session_type_ = TabStripNudgeAnimationSession::AnimationSessionType::kHide;
-  }
-
-  expansion_animation_.SetTweenType(gfx::Tween::Type::ACCEL_20_DECEL_100);
-
-  expansion_animation_.SetSlideDuration(
-      GetAnimationDuration(kExpansionOutDuration));
-  expansion_animation_.Hide();
-
-  if (is_opacity_animated_) {
-    opacity_animation_.SetTweenType(gfx::Tween::Type::LINEAR);
-    opacity_animation_.SetSlideDuration(
-        GetAnimationDuration(kOpacityOutDuration));
-    opacity_animation_.Hide();
-  }
-}
-
-base::TimeDelta
-TabStripActionContainer::TabStripNudgeAnimationSession::GetAnimationDuration(
-    base::TimeDelta duration) {
-  return gfx::Animation::ShouldRenderRichAnimation() ? duration
-                                                     : base::TimeDelta();
-}
-
-void TabStripActionContainer::TabStripNudgeAnimationSession::
-    ShowOpacityAnimation() {
-  opacity_animation_.Show();
-}
-
-void TabStripActionContainer::TabStripNudgeAnimationSession::Show() {
-  base::AutoReset<bool> resetter(&is_executing_show_or_hide_, true);
-  expansion_animation_.SetTweenType(gfx::Tween::Type::ACCEL_20_DECEL_100);
-  if (is_opacity_animated_) {
-    opacity_animation_.SetTweenType(gfx::Tween::Type::LINEAR);
-  }
-  expansion_animation_.SetSlideDuration(
-      GetAnimationDuration(kExpansionInDuration));
-  expansion_animation_.Show();
-
-  if (is_opacity_animated_) {
-    opacity_animation_.SetSlideDuration(
-        GetAnimationDuration(kOpacityInDuration));
-
-    const base::TimeDelta delay = GetAnimationDuration(kOpacityDelay);
-    opacity_animation_delay_timer_.Start(
-        FROM_HERE, delay, this,
-        &TabStripActionContainer::TabStripNudgeAnimationSession::
-            ShowOpacityAnimation);
-  }
-}
 
 TabStripActionContainer::TabStripActionContainer(
     BrowserWindowInterface* browser_window_interface)
-    : AnimationDelegateViews(this),
-      locked_expansion_view_(this),
+    : locked_expansion_view_(this),
       browser_window_interface_(browser_window_interface) {
   SetProperty(views::kElementIdentifierKey, kTabStripActionContainerElementId);
 
@@ -313,7 +156,7 @@ void TabStripActionContainer::MouseMovedOutOfHost() {
 }
 
 void TabStripActionContainer::OnTriggerGlicNudgeUI(glic::NudgeParams params) {
-  if (GetIsShowingGlicSecondaryNudge()) {
+  if (IsSecondaryButtonInNudgeState()) {
     return;
   }
 
@@ -330,7 +173,8 @@ void TabStripActionContainer::OnTriggerGlicNudgeUI(glic::NudgeParams params) {
 }
 
 void TabStripActionContainer::OnHideGlicNudgeUI() {
-  if (glic_button_) {
+  if (glic_button_ && (glic_button_->GetIsShowingNudge() ||
+                       locked_expansion_button_ == glic_button_)) {
     HideTabStripNudge(glic_button_);
   }
 }
@@ -360,74 +204,46 @@ void TabStripActionContainer::ShowGlicSecondaryButton() {
     return;
   }
 
+  if (locked_expansion_button_ == glic_secondary_button_ &&
+      locked_expansion_mode_ == LockedExpansionMode::kWillShow) {
+    ClearLockedExpansionForSecondaryButton();
+  }
+
   // If the nudge is showing (ex: previous state was CheckTasks), hide the
   // nudge.
-  if (glic_secondary_button_->GetIsShowingNudge()) {
+  if (IsSecondaryButtonInNudgeState()) {
     HideTabStripNudge(glic_secondary_button_);
     return;
   }
-  glic_button_ =
-      glic_actor_button_container_->InsertGlicButton(glic_button_.get());
-  UpdateGlicSecondaryButtonVisibility(true);
-  UpdateGlicButtonVisibility(true);
-  glic_button_->SetSplitButtonCornerStyling();
-  UpdateGlicActorButtonContainerBorders();
-  if (!base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+
+  AttachGlicSecondaryButton();
+  if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+    glic_button_->Expand();
+  } else {
     glic_button_->Collapse();
   }
 
-  // If in entry mode, attempt to animate the icon's appearance. If the tab
-  // strip is blocked (e.g. by another nudge), skip the entrance animation and
-  // jump straight to the nudge state to ensure the icon is visible.
-  if (glic_secondary_button_->GetAnimationMode() ==
-      TaskIconAnimationMode::kEntry) {
-    if (browser_window_interface_->GetTabStripModel()->CanShowModalUI()) {
-      scoped_tab_strip_modal_ui_ =
-          browser_window_interface_->GetTabStripModel()->ShowModalUI();
-
-      animation_session_ = std::make_unique<TabStripNudgeAnimationSession>(
-          glic_secondary_button_, this,
-          TabStripNudgeAnimationSession::AnimationSessionType::kShow,
-          base::BindOnce(&TabStripActionContainer::OnAnimationSessionEnded,
-                         weak_factory_.GetWeakPtr()),
-          /*is_opacity_animated=*/false);
-      animation_session_->Start();
-    } else {
-      glic_secondary_button_->SetAnimationMode(TaskIconAnimationMode::kNudge);
-    }
-  }
+  AnimateSecondaryButton(WidthState::kIcon);
 }
 
 void TabStripActionContainer::HideGlicSecondaryButton() {
+  ClearLockedExpansionForSecondaryButton();
   if (!glic_secondary_button_) {
     return;
   }
-
-  // If it's already hidden, do nothing.
   if (!IsShowingGlicSecondaryButton()) {
+    glic_secondary_button_->AnimateToWidthState(WidthState::kHidden,
+                                                /*animate=*/false);
     return;
   }
-  glic_secondary_button_->SetIsShowingNudge(false);
-  glic_secondary_button_->SetAnimationMode(TaskIconAnimationMode::kEntry);
-  if (browser_window_interface_->GetTabStripModel()->CanShowModalUI()) {
-    scoped_tab_strip_modal_ui_ =
-        browser_window_interface_->GetTabStripModel()->ShowModalUI();
 
-    animation_session_ = std::make_unique<TabStripNudgeAnimationSession>(
-        glic_secondary_button_, this,
-        TabStripNudgeAnimationSession::AnimationSessionType::kHide,
-        base::BindOnce(&TabStripActionContainer::OnAnimationSessionEnded,
-                       weak_factory_.GetWeakPtr()),
-        /*is_opacity_animated=*/false);
-    animation_session_->Start();
-    return;
-  }
-  // If animation isn't possible, snap hide immediately.
-  FinalizeHideGlicSecondaryButton();
+  AnimateSecondaryButton(WidthState::kHidden);
 }
 
 bool TabStripActionContainer::GetIsShowingGlicSecondaryNudge() {
-  return glic_secondary_button_ && glic_secondary_button_->GetIsShowingNudge();
+  return IsSecondaryButtonInNudgeState() &&
+         !(locked_expansion_mode_ == LockedExpansionMode::kWillHide &&
+           locked_expansion_button_ == glic_secondary_button_);
 }
 
 views::FlexLayoutView* TabStripActionContainer::glic_actor_button_container() {
@@ -436,24 +252,11 @@ views::FlexLayoutView* TabStripActionContainer::glic_actor_button_container() {
 
 void TabStripActionContainer::SetGlicSecondaryNudgeLabel(
     const std::u16string& nudge_label) {
-  if (!glic_secondary_button_) {
-    return;
-  }
-  glic_secondary_button_->ShowNudgeLabel(nudge_label);
+  ShowGlicSecondaryNudge(nudge_label);
 }
 
 void TabStripActionContainer::TriggerGlicSecondaryNudge(
     const std::u16string& nudge_label) {
-  if (!glic_button_ || !glic_secondary_button_) {
-    return;
-  }
-
-  if (GetIsShowingGlicNudge()) {
-    // If the glic button is showing, start the hide animation in parallel to
-    // the show secondary nudge animation.
-    HideTabStripNudge(glic_button_);
-    OnGlicButtonAnimationEnded();
-  }
   ShowGlicSecondaryNudge(nudge_label);
 }
 
@@ -506,13 +309,14 @@ bool TabStripActionContainer::IsActivityListBubbleShowing() {
 
 void TabStripActionContainer::ShowGlicSecondaryNudge(
     const std::u16string& nudge_label) {
-  if (!glic_button_ || !glic_secondary_button_) {
+  if (!glic_button_ || !glic_secondary_button_ ||
+      !glic_actor_button_container_) {
     return;
   }
-  ShowGlicSecondaryButton();
-  // Start animation for minimizing the glic button after split borders are
-  // applied so Collapse() snapshots the split preferred width.
-  glic_button_->Collapse();
+  if (locked_expansion_button_ == glic_secondary_button_ &&
+      locked_expansion_mode_ == LockedExpansionMode::kWillHide) {
+    ClearLockedExpansionForSecondaryButton();
+  }
   glic_secondary_button_->ShowNudgeLabel(nudge_label);
   ShowTabStripNudge(glic_secondary_button_);
 }
@@ -548,16 +352,19 @@ void TabStripActionContainer::SetLockedExpansionMode(
     LockedExpansionMode mode,
     TabStripNudgeButton* button) {
   if (mode == LockedExpansionMode::kNone) {
-    if (locked_expansion_mode_ == LockedExpansionMode::kWillShow) {
-      ExecuteShowTabStripNudge(locked_expansion_button_);
-    } else if (locked_expansion_mode_ == LockedExpansionMode::kWillHide) {
-      ExecuteHideTabStripNudge(locked_expansion_button_);
-    }
+    TabStripNudgeButton* locked_button = locked_expansion_button_;
+    const LockedExpansionMode previous_mode = locked_expansion_mode_;
     locked_expansion_button_ = nullptr;
-  } else {
-    locked_expansion_button_ = button;
-    mouse_watcher_->Start(GetWidget()->GetNativeWindow());
+    locked_expansion_mode_ = LockedExpansionMode::kNone;
+    if (previous_mode == LockedExpansionMode::kWillShow) {
+      ExecuteShowTabStripNudge(locked_button);
+    } else if (previous_mode == LockedExpansionMode::kWillHide) {
+      ExecuteHideTabStripNudge(locked_button);
+    }
+    return;
   }
+  locked_expansion_button_ = button;
+  mouse_watcher_->Start(GetWidget()->GetNativeWindow());
   locked_expansion_mode_ = mode;
 }
 
@@ -578,7 +385,7 @@ TabStripActionContainer::CreateGlicButton() {
           browser_window_interface_,
           base::BindRepeating(
               &TabStripActionContainer::OnGlicButtonAnimationEnded,
-              base::Unretained(this)),
+              weak_factory_.GetWeakPtr()),
           tooltip_text,
           base::BindRepeating(&TabStripActionContainer::OnGlicButtonClicked,
                               base::Unretained(this)),
@@ -614,9 +421,9 @@ void TabStripActionContainer::OnGlicButtonDismissed() {
 
 void TabStripActionContainer::OnGlicButtonAnimationEnded() {
   if (!glic_button_->GetIsShowingNudge()) {
-    scoped_tab_strip_modal_ui_.reset();
+    UpdateModalUiLock();
 
-    if (locked_expansion_button_) {
+    if (locked_expansion_button_ == glic_button_) {
       locked_expansion_button_->SetIsShowingNudge(false);
     }
   }
@@ -629,7 +436,10 @@ TabStripActionContainer::CreateGlicSecondaryButton() {
           browser_window_interface_,
           base::BindRepeating(
               &TabStripActionContainer::OnGlicSecondaryButtonClicked,
-              base::Unretained(this)));
+              base::Unretained(this)),
+          base::BindRepeating(
+              &TabStripActionContainer::OnGlicSecondaryButtonAnimationEnded,
+              weak_factory_.GetWeakPtr()));
 
   // Add a MenuButtonController in order to keep the secondary button pressed
   // while the bubble is visible.
@@ -708,10 +518,9 @@ void TabStripActionContainer::UpdateGlicActorButtonContainerBorders() {
   border_insets.set_top_bottom(min_vertical_inset, min_vertical_inset);
 
   // Use `IsShowingGlicSecondaryButton()` rather than `IsDrawn()` because
-  // `FlexLayout` hides the 0-width secondary button at the start of its
-  // `kEntry` animation, `HorizontalTabStripRegionView::Layout()` calls
-  // `UpdateButtonBorders()` before `FlexLayout` updates child visibility, and
-  // pre-show widgets are not yet drawn.
+  // `HorizontalTabStripRegionView::Layout()` calls `UpdateButtonBorders()`
+  // before `FlexLayout` updates child visibility, and pre-show widgets are not
+  // yet drawn.
   if (IsShowingGlicSecondaryButton()) {
     gfx::Insets task_icon_border;
     const gfx::Insets right_icon_border =
@@ -735,200 +544,124 @@ void TabStripActionContainer::UpdateGlicActorButtonContainerBorders() {
   glic_button_->RefreshBackground();
 }
 
-void TabStripActionContainer::OnTabStripNudgeButtonTimeout(
-    TabStripNudgeButton* button) {
-  // Hide the button if not pressed. Use locked expansion mode to avoid
-  // disrupting the user.
-  HideTabStripNudge(button);
-}
-
-void TabStripActionContainer::AnimationCanceled(
-    const gfx::Animation* animation) {
-  AnimationEnded(animation);
-}
-
-void TabStripActionContainer::AnimationEnded(const gfx::Animation* animation) {
-  animation_session_->ApplyAnimationValue(animation);
-  animation_session_->MarkAnimationDone(animation);
-  if (glic_button_) {
-    glic_button_->OnAnimationEnded();
-  }
-}
-
-void TabStripActionContainer::AnimationProgressed(
-    const gfx::Animation* animation) {
-  animation_session_->ApplyAnimationValue(animation);
-}
-
 void TabStripActionContainer::ExecuteShowTabStripNudge(
     TabStripNudgeButton* button) {
-  bool can_show_modal_ui =
-      browser_window_interface_->GetTabStripModel()->CanShowModalUI();
-  // The tab strip might currently be animating a hide for this button. If we
-  // receive a show request during this time, we allow it to interrupt the hide
-  // animation so the button can re-expand immediately.
-  if (!can_show_modal_ui && animation_session_ &&
-      animation_session_->session_type() ==
-          TabStripNudgeAnimationSession::AnimationSessionType::kHide &&
-      animation_session_->button() == button) {
-    can_show_modal_ui = true;
-  }
-  // The glic secondary button might currently be running its entrance
-  // animation. If we receive a nudge request during this time, we allow it to
-  // interrupt the entrance animation so the text can appear immediately
-  // alongside the icon.
-  if (!can_show_modal_ui && animation_session_ &&
-      animation_session_->button() == glic_secondary_button_ &&
-      animation_session_->session_type() ==
-          TabStripNudgeAnimationSession::AnimationSessionType::kShow) {
-    glic_secondary_button_->SetAnimationMode(TaskIconAnimationMode::kNudge);
-    can_show_modal_ui = true;
-  }
-  if (!can_show_modal_ui) {
+  if (button == glic_secondary_button_) {
+    if (GetIsShowingGlicNudge()) {
+      // Hide the primary nudge before evaluating CanAnimateSecondaryButton() so
+      // the primary collapse and secondary nudge expansion run in parallel.
+      ExecuteHideTabStripNudge(glic_button_);
+      OnGlicButtonAnimationEnded();
+    }
+    if (!CanAnimateSecondaryButton()) {
+      // If the secondary button is currently hidden and another modal UI
+      // blocks expanding the nudge, still snap the icon visible so the
+      // indicator remains reachable. If an icon (e.g. the chevron) is already
+      // shown, leave it untouched.
+      if (glic_secondary_button_->target_width_state() == WidthState::kHidden) {
+        ShowGlicSecondaryButton();
+      }
+      return;
+    }
+
+    if (!IsSecondaryButtonInNudgeState()) {
+      AttachGlicSecondaryButton();
+      // Start minimizing the glic button after split borders are applied so
+      // Collapse() snapshots the split preferred width.
+      if (glic_button_) {
+        glic_button_->Collapse();
+      }
+    }
+    AnimateSecondaryButton(WidthState::kNudge);
+    button->SetProperty(views::kMarginsKey, gfx::Insets());
     return;
   }
 
+  if (!browser_window_interface_->GetTabStripModel()->CanShowModalUI()) {
+    return;
+  }
   button->SetIsShowingNudge(true);
-
-  // Only change the margins between the GlicButton and nudges that are NOT
-  // coming from the GlicSecondaryButton.
-  if (glic_button_ && glic_button_->GetVisible() && button != glic_button_ &&
-      button != glic_secondary_button_) {
-    const int space_between_buttons = kLargeSpaceBetweenButtons;
-    gfx::Insets margin;
-    margin.set_right(space_between_buttons);
-    button->SetProperty(views::kMarginsKey, margin);
-  } else {
-    // Reset the margins.
-    button->SetProperty(views::kMarginsKey, gfx::Insets());
-  }
-  scoped_tab_strip_modal_ui_.reset();
-  scoped_tab_strip_modal_ui_ =
-      browser_window_interface_->GetTabStripModel()->ShowModalUI();
-
-  if (!ButtonOwnsAnimation(button)) {
-    animation_session_ = std::make_unique<TabStripNudgeAnimationSession>(
-        button, this,
-        TabStripNudgeAnimationSession::AnimationSessionType::kShow,
-        base::BindOnce(&TabStripActionContainer::OnAnimationSessionEnded,
-                       weak_factory_.GetWeakPtr()),
-        (button != glic_button_ && button != glic_secondary_button_));
-    animation_session_->Start();
-  }
+  UpdateModalUiLock();
+  button->SetProperty(views::kMarginsKey, gfx::Insets());
 }
 
 void TabStripActionContainer::ExecuteHideTabStripNudge(
     TabStripNudgeButton* button) {
-  // Hide the current animation if the shown button is the same button. Do not
-  // create a new animation session.
-  if (animation_session_ &&
-      animation_session_->session_type() ==
-          TabStripNudgeAnimationSession::AnimationSessionType::kShow &&
-      animation_session_->button() == button) {
-    hide_tab_strip_nudge_timer_.Stop();
-    animation_session_->Hide();
-    if (button == glic_secondary_button_ && glic_button_ &&
+  if (button == glic_secondary_button_) {
+    if (!IsShowingGlicSecondaryButton() ||
+        (!glic_secondary_button_->GetIsShowingNudge() &&
+         glic_secondary_button_->target_width_state() != WidthState::kNudge)) {
+      return;
+    }
+    if (glic_button_ &&
         base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
       glic_button_->Expand();
     }
+    AnimateSecondaryButton(WidthState::kIcon);
     return;
   }
 
   if (!button->GetVisible()) {
     return;
   }
-  // Since the glic button is still visible in it's hidden state we need to have
-  // a special case to query if it's in its Hide state.
-  if (button == glic_button_ && button->GetWidthFactor() == 0.0 &&
-      !ButtonOwnsAnimation(button)) {
-    return;
-  }
-  const bool is_secondary_nudge_mode =
-      (button == glic_secondary_button_ &&
-       glic_secondary_button_->GetAnimationMode() ==
-           TaskIconAnimationMode::kNudge);
-  // For secondary button in nudge mode, only animate if the nudge text is
-  // actually showing.
-  if (is_secondary_nudge_mode && !button->GetIsShowingNudge()) {
-    return;
-  }
-  // The secondary button nudge must keep the text for the animation duration so
-  // it slides out visibly.
-  if (!is_secondary_nudge_mode) {
-    button->SetIsShowingNudge(false);
-  }
-
-  // Reset the modal UI lock immediately when hiding starts, so that subsequent
-  // show requests (e.g. from a quick selection change) aren't blocked by
-  // CanAcquireLock checks.
-  scoped_tab_strip_modal_ui_.reset();
-
-  // Stop the timer since the chip might be getting hidden on user actions like
-  // dismissal or click and not timeout.
-  hide_tab_strip_nudge_timer_.Stop();
-  if (button == glic_secondary_button_ && glic_button_ &&
-      base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
-    glic_button_->Expand();
-  }
-  if (!ButtonOwnsAnimation(button)) {
-    animation_session_ = std::make_unique<TabStripNudgeAnimationSession>(
-        button, this,
-        TabStripNudgeAnimationSession::AnimationSessionType::kHide,
-        base::BindOnce(&TabStripActionContainer::OnAnimationSessionEnded,
-                       weak_factory_.GetWeakPtr()),
-        (button != glic_button_ && button != glic_secondary_button_));
-    animation_session_->Start();
-  }
+  button->SetIsShowingNudge(false);
+  UpdateModalUiLock();
 }
 
-void TabStripActionContainer::OnAnimationSessionEnded() {
-  // If the button went from shown -> hidden, unblock the tab strip from
-  // showing other modal UIs.
-  bool should_reset_modal_ui =
-      (animation_session_ &&
-       animation_session_->session_type() ==
-           TabStripNudgeAnimationSession::AnimationSessionType::kHide);
+bool TabStripActionContainer::CanAnimateSecondaryButton() const {
+  return browser_window_interface_->GetTabStripModel()->CanShowModalUI() ||
+         (scoped_tab_strip_modal_ui_ &&
+          !(glic_button_ && glic_button_->GetIsShowingNudge()));
+}
 
-  // Handle state transitions for the secondary button, which uses two distinct
-  // animation modes:
-  // 1. kEntry: The icon animating into existence.
-  // 2. kNudge: The label expanding/collapsing.
-  if (animation_session_ &&
-      animation_session_->button() == glic_secondary_button_) {
-    const bool is_show =
-        animation_session_->session_type() ==
-        TabStripNudgeAnimationSession::AnimationSessionType::kShow;
-    // Case 1: Entry Animation Finished -> Switch to Nudge Mode
-    if (is_show && glic_secondary_button_->GetAnimationMode() ==
-                       TaskIconAnimationMode::kEntry) {
-      glic_secondary_button_->SetAnimationMode(TaskIconAnimationMode::kNudge);
-      should_reset_modal_ui = true;
-    } else if (!is_show && glic_secondary_button_->GetAnimationMode() ==
-                               TaskIconAnimationMode::kNudge) {
-      // Case 2: Nudge Collapse Finished -> Reset Text
-      glic_secondary_button_->SetIsShowingNudge(false);
-      glic_secondary_button_->SetTaskIconToDefault();
-    } else if (!is_show && glic_secondary_button_->GetAnimationMode() ==
-                               TaskIconAnimationMode::kEntry) {
-      // Case 3: Exit Animation Finished (Hide + kEntry) -> Run Cleanup
-      FinalizeHideGlicSecondaryButton();
-      should_reset_modal_ui = true;
-    }
+bool TabStripActionContainer::IsSecondaryButtonInNudgeState() const {
+  return glic_secondary_button_ &&
+         glic_secondary_button_->target_width_state() == WidthState::kNudge;
+}
+
+void TabStripActionContainer::AttachGlicSecondaryButton() {
+  glic_button_ =
+      glic_actor_button_container_->InsertGlicButton(glic_button_.get());
+  UpdateGlicSecondaryButtonVisibility(true);
+  UpdateGlicButtonVisibility(true);
+  glic_button_->SetSplitButtonCornerStyling();
+  UpdateGlicActorButtonContainerBorders();
+}
+
+void TabStripActionContainer::AnimateSecondaryButton(WidthState state) {
+  glic_secondary_button_->AnimateToWidthState(state,
+                                              CanAnimateSecondaryButton());
+  UpdateModalUiLock();
+}
+
+void TabStripActionContainer::OnGlicSecondaryButtonAnimationEnded() {
+  if (glic_secondary_button_ &&
+      glic_secondary_button_->target_width_state() == WidthState::kHidden) {
+    FinalizeHideGlicSecondaryButton();
   }
-  if (should_reset_modal_ui) {
+  UpdateModalUiLock();
+}
+
+void TabStripActionContainer::UpdateModalUiLock() {
+  const bool needs_lock = GetIsShowingGlicNudge() ||
+                          IsSecondaryButtonInNudgeState() ||
+                          (glic_secondary_button_ &&
+                           glic_secondary_button_->IsAnimatingEntryOrExit());
+  if (!needs_lock) {
     scoped_tab_strip_modal_ui_.reset();
-
-    if (locked_expansion_button_) {
-      locked_expansion_button_->SetIsShowingNudge(false);
-    }
+  } else if (!scoped_tab_strip_modal_ui_ &&
+             browser_window_interface_->GetTabStripModel()->CanShowModalUI()) {
+    scoped_tab_strip_modal_ui_ =
+        browser_window_interface_->GetTabStripModel()->ShowModalUI();
   }
-
-  animation_session_.reset();
 }
 
-bool TabStripActionContainer::ButtonOwnsAnimation(
-    const TabStripNudgeButton* button) const {
-  return button == glic_button_;
+void TabStripActionContainer::ClearLockedExpansionForSecondaryButton() {
+  if (locked_expansion_button_ == glic_secondary_button_) {
+    locked_expansion_mode_ = LockedExpansionMode::kNone;
+    locked_expansion_button_ = nullptr;
+    mouse_watcher_->Stop();
+  }
 }
 
 void TabStripActionContainer::FinalizeHideGlicSecondaryButton() {
@@ -936,32 +669,35 @@ void TabStripActionContainer::FinalizeHideGlicSecondaryButton() {
       !glic_actor_button_container_) {
     return;
   }
-  // 1. Reset Nudge State
-  // If snap-hiding interrupts an in-flight animation owned by this icon, cancel
-  // the session and release the modal UI lock it acquired (since
-  // `OnAnimationSessionEnded()` will not run).
-  if (animation_session_ &&
-      animation_session_->button() == glic_secondary_button_) {
-    animation_session_.reset();
-    scoped_tab_strip_modal_ui_.reset();
+  const bool has_pending_show =
+      locked_expansion_button_ == glic_secondary_button_ &&
+      locked_expansion_mode_ == LockedExpansionMode::kWillShow;
+  if (!has_pending_show) {
+    ClearLockedExpansionForSecondaryButton();
   }
   if (glic_secondary_button_->GetIsShowingNudge()) {
     glic_secondary_button_->SetIsShowingNudge(false);
   }
   UpdateGlicSecondaryButtonVisibility(false);
-  glic_secondary_button_->SetTaskIconToDefault();
+  if (!has_pending_show) {
+    glic_secondary_button_->SetTaskIconToDefault();
+  } else {
+    // Preserve staged `pending_nudge_label_` / `pending_icon_` for the
+    // deferred `kWillShow`, while resetting stale visual text and tooltip.
+    glic_secondary_button_
+        ->GlicActorTaskIcon<TabStripNudgeButton>::SetTaskIconToDefault();
+  }
   glic_button_ = AddChildView(std::move(glic_button_));
   glic_actor_button_container_->SetVisible(false);
   glic_button_->Expand();
   glic_button_->ResetSplitButtonCornerStyling();
-  // Reset the animation mode for the next time the icon is shown.
-  glic_secondary_button_->SetAnimationMode(TaskIconAnimationMode::kEntry);
   UpdateGlicActorButtonContainerBorders();
 #if !BUILDFLAG(IS_MAC)
   // Re-add the separator so it's ordered after the GlicButton.
   separator_ = AddChildView(std::move(separator_));
   UpdateSeparatorVisibility();
 #endif  // !BUILDFLAG(IS_MAC)
+  UpdateModalUiLock();
 }
 
 void TabStripActionContainer::UpdateGlicSecondaryButtonVisibility(

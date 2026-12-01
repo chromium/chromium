@@ -11,6 +11,7 @@
 #include <string>
 #include <variant>
 
+#include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/check.h"
 #include "base/memory/raw_ptr.h"
@@ -100,6 +101,7 @@ class GlicButton : public GlicBaseShim<T>,
                              base::RepeatingClosure animation_done_callback)
         : button_(button),
           animation_done_callback_(std::move(animation_done_callback)) {}
+    ~WidthAnimationController() override { is_resetting_ = true; }
 
     void Start(WidthState old_state, WidthState new_state) {
       CHECK(old_state != new_state, base::NotFatalUntil::M162);
@@ -112,7 +114,10 @@ class GlicButton : public GlicBaseShim<T>,
       animation_.SetTweenType(to_or_from_nudge ? kNudgeTween : kCollapseTween);
       animation_.SetSlideDuration(duration);
       button_->SetWidthFactor(0.f);
-      animation_.Reset(0);
+      {
+        base::AutoReset<bool> resetting(&is_resetting_, true);
+        animation_.Reset(0);
+      }
       animation_.Show();
 
       if (to_or_from_nudge) {
@@ -121,21 +126,19 @@ class GlicButton : public GlicBaseShim<T>,
     }
 
     gfx::SlideAnimation* GetAnimationForTesting() { return &animation_; }
+    bool IsAnimating() const { return animation_.is_animating(); }
 
    private:
     static constexpr gfx::Tween::Type kNudgeTween = gfx::Tween::EASE_OUT_3;
     // TODO(crbug.com/460400955): Move this constant to a shared location.
-    // This should mirror the tween used for TabStripNudgeAnimationSession.
+    // This should mirror the tween used for TabStripGlicActorTaskIcon.
     static constexpr gfx::Tween::Type kCollapseTween =
         gfx::Tween::ACCEL_20_DECEL_100;
 
     static base::TimeDelta GetDuration(WidthState old_state,
                                        WidthState new_state) {
-      if (old_state == WidthState::kNormal) {
-        if (new_state == WidthState::kNudge) {
-          return DurationMs(667);
-        }
-        return DurationMs(250);
+      if (old_state == WidthState::kNormal && new_state == WidthState::kNudge) {
+        return DurationMs(667);
       }
       return DurationMs(500);
     }
@@ -172,11 +175,14 @@ class GlicButton : public GlicBaseShim<T>,
     }
 
     void AnimationCanceled(const gfx::Animation* animation) override {
-      AnimationEnded(animation);
+      if (!is_resetting_) {
+        AnimationEnded(animation);
+      }
     }
 
     raw_ref<GlicButton<T>> button_;
     base::RepeatingClosure animation_done_callback_;
+    bool is_resetting_ = false;
     gfx::SlideAnimation animation_{this};
   };
 
@@ -234,9 +240,17 @@ class GlicButton : public GlicBaseShim<T>,
     if (width_state_ == WidthState::kCollapsed) {
       return;
     }
+    if (!normal_width_ && width_state_ == WidthState::kNormal &&
+        !width_animation_controller_->IsAnimating()) {
+      normal_width_ = PreferredSize().width();
+    }
+    const int current_width = width_animation_controller_->IsAnimating()
+                                  ? CalculatePreferredSize({}).width()
+                                  : PreferredSize().width();
     SetWidthState(WidthState::kCollapsed);
+    SetCloseButtonVisible(false);
 
-    start_width_ = PreferredSize().width();
+    start_width_ = current_width;
     end_width_ = kCollapsedWidth;
 
     width_animation_controller_->Start(old_width_state, width_state_);
@@ -254,16 +268,19 @@ class GlicButton : public GlicBaseShim<T>,
     if (width_state_ != WidthState::kCollapsed) {
       return;
     }
+    const int current_width = width_animation_controller_->IsAnimating()
+                                  ? CalculatePreferredSize({}).width()
+                                  : kCollapsedWidth;
     WidthState old_width_state = width_state_;
     SetWidthState(WidthState::kNormal);
 
-    start_width_ = kCollapsedWidth;
+    start_width_ = current_width;
     end_width_ = normal_width_;
     width_animation_controller_->Start(old_width_state, width_state_);
 
     const base::TimeDelta kLabelFadeOutDuration = DurationMs(17);
-    const base::TimeDelta kNudgeFadeInStart = DurationMs(50);
-    const base::TimeDelta kNudgeFadeInDuration = DurationMs(50);
+    const base::TimeDelta kNudgeFadeInStart = DurationMs(240);
+    const base::TimeDelta kNudgeFadeInDuration = DurationMs(100);
     views::AnimationBuilder()
         .OnEnded(base::BindOnce(&GlicButton<T>::ApplyTextAndFadeIn,
                                 weak_ptr_factory_.GetWeakPtr(),
@@ -374,11 +391,13 @@ class GlicButton : public GlicBaseShim<T>,
     T::AddedToWidget();
     // Button starts in WidthState::kNormal. Measure that state's width and set
     // `start_width_` and `end_width_` for CalculatePreferredSize().
-    if (!normal_width_) {
-      normal_width_ = PreferredSize().width();
+    if (width_state_ == WidthState::kNormal) {
+      if (!normal_width_) {
+        normal_width_ = PreferredSize().width();
+      }
+      start_width_ = normal_width_;
+      end_width_ = normal_width_;
     }
-    start_width_ = normal_width_;
-    end_width_ = normal_width_;
 
     window_did_become_active_subscription_ =
         browser_window_interface_->RegisterDidBecomeActive(
@@ -790,6 +809,9 @@ class GlicButton : public GlicBaseShim<T>,
   void ApplyTextAndFadeIn(std::optional<std::u16string> text,
                           base::TimeDelta delay,
                           base::TimeDelta duration) {
+    if (width_state_ == WidthState::kCollapsed && text && !text->empty()) {
+      return;
+    }
     if (width_state_ == WidthState::kNudge && pending_text_) {
       SetText(*pending_text_);
     } else if (text) {

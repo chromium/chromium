@@ -623,6 +623,7 @@ source_set("unit_tests") {
     "//ui/base/dragdrop:types",
     "//ui/base/metadata",
     "//ui/events",
+    "//ui/events:test_support",
     "//ui/gfx",
     "//ui/gfx/animation",
     "//ui/gfx/geometry",

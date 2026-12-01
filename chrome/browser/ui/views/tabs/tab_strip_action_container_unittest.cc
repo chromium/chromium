@@ -48,8 +48,10 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/events/test/event_generator.h"
 #include "ui/gfx/animation/animation_container.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
@@ -58,6 +60,7 @@
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -102,14 +105,32 @@ void UpdateSplitUi(TabStripActionContainer* container,
   container->MouseMovedOutOfHost();
 }
 
-void StepContainerExpansion(TabStripActionContainer* container,
-                            base::TimeDelta delta) {
-  ASSERT_TRUE(container->animation_session_for_testing());
-  scoped_refptr<gfx::AnimationContainer> anim_container(container->container());
-  ASSERT_TRUE(anim_container);
-  gfx::AnimationContainerTestApi api(anim_container.get());
-  api.IncrementTime(delta);
-}
+class SecondaryButtonAnimationStepper {
+ public:
+  SecondaryButtonAnimationStepper(
+      glic::TabStripGlicActorTaskIcon* secondary_button,
+      views::LabelButton* primary_button = nullptr)
+      : secondary_button_(secondary_button),
+        anim_container_(base::MakeRefCounted<gfx::AnimationContainer>()) {
+    secondary_button_->GetExpansionAnimationForTesting()->SetContainer(
+        anim_container_.get());
+    if (auto* nudge_primary =
+            views::AsViewClass<TabStripNudgeButton>(primary_button)) {
+      nudge_primary->GetExpansionAnimationForTesting()->SetContainer(
+          anim_container_.get());
+    }
+  }
+
+  void Step(base::TimeDelta delta) {
+    ASSERT_TRUE(secondary_button_->IsAnimating());
+    gfx::AnimationContainerTestApi api(anim_container_.get());
+    api.IncrementTime(delta);
+  }
+
+ private:
+  raw_ptr<glic::TabStripGlicActorTaskIcon> secondary_button_;
+  scoped_refptr<gfx::AnimationContainer> anim_container_;
+};
 }  // namespace
 
 class TabStripActionContainerTest : public ChromeViewsTestBase {
@@ -552,19 +573,21 @@ TEST_F(TabStripActionContainerActivityHubTest,
   auto* secondary_button = container->glic_secondary_button();
   ASSERT_TRUE(primary_button);
   ASSERT_TRUE(secondary_button);
+  SecondaryButtonAnimationStepper stepper(secondary_button, primary_button);
   EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
 
-  // Transition hidden -> kChevron: FlexLayout hides the 0-width secondary
-  // button, and HorizontalTabStripRegionView calls UpdateButtonBorders() before
-  // LayoutRootViewIfNecessary().
+  // 1. Transition hidden -> kChevron: starts at GetInsets().width() (0 painted
+  // pill width) so the outer right border remains intact from frame 0.
   UpdateSplitUi(container,
                 glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
   EXPECT_EQ(primary_button->GetInsets(), kSplitPrimaryInsets);
   EXPECT_EQ(secondary_button->GetInsets(), kSplitSecondaryInsets);
   widget->LayoutRootViewIfNecessary();
-  EXPECT_FALSE(secondary_button->GetVisible());
+  EXPECT_TRUE(secondary_button->GetVisible());
+  EXPECT_EQ(secondary_button->width(), secondary_button->GetInsets().width());
+  EXPECT_EQ(PaintedPillGap(primary_button, secondary_button), 2);
 
-  StepContainerExpansion(container, base::Milliseconds(250));
+  stepper.Step(base::Milliseconds(250));
   container->UpdateButtonBorders(kTabStripBorderInsets);
   EXPECT_EQ(primary_button->GetInsets(), kSplitPrimaryInsets);
   EXPECT_EQ(secondary_button->GetInsets(), kSplitSecondaryInsets);
@@ -572,31 +595,334 @@ TEST_F(TabStripActionContainerActivityHubTest,
   EXPECT_TRUE(secondary_button->GetVisible());
   EXPECT_EQ(PaintedPillGap(primary_button, secondary_button), 2);
 
-  StepContainerExpansion(container, base::Milliseconds(250));
+  stepper.Step(base::Milliseconds(250));
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  const int icon_width = secondary_button->GetPreferredSize().width();
+  EXPECT_GT(icon_width, 0);
+
   UpdateSplitUi(container,
                 glic::GlicSplitButtonUiState::SecondaryAction::kNone);
-  StepContainerExpansion(container, base::Milliseconds(250));
+  stepper.Step(base::Milliseconds(125));
   container->UpdateButtonBorders(kTabStripBorderInsets);
-  widget->LayoutRootViewIfNecessary();
-  EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
-  EXPECT_FALSE(secondary_button->GetVisible());
-
-  // Transition hidden -> kText ("Check task") -> kNone.
-  UpdateSplitUi(container, glic::GlicSplitButtonUiState::SecondaryAction::kText,
-                u"Check task");
   widget->LayoutRootViewIfNecessary();
   EXPECT_EQ(primary_button->GetInsets(), kSplitPrimaryInsets);
-  EXPECT_EQ(secondary_button->GetInsets(), kSplitSecondaryInsets);
-  EXPECT_EQ(PaintedPillGap(primary_button, secondary_button), 2);
-  StepContainerExpansion(container, base::Milliseconds(500));
 
-  UpdateSplitUi(container,
-                glic::GlicSplitButtonUiState::SecondaryAction::kNone);
-  EXPECT_FALSE(container->animation_session_for_testing());
+  stepper.Step(base::Milliseconds(125));
+  EXPECT_FALSE(secondary_button->IsAnimating());
   container->UpdateButtonBorders(kTabStripBorderInsets);
   widget->LayoutRootViewIfNecessary();
   EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
   EXPECT_FALSE(secondary_button->GetVisible());
+  EXPECT_EQ(primary_button->parent(), container);
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
+
+  // 2. Smooth pixel-width reversal kShow -> kHide must continue from the
+  // current interpolated width without snapping.
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
+  stepper.Step(base::Milliseconds(250));
+  const int mid_show_width = secondary_button->GetPreferredSize().width();
+  EXPECT_GT(mid_show_width, 0);
+  EXPECT_LT(mid_show_width, icon_width);
+
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+  EXPECT_EQ(secondary_button->target_width_state(),
+            glic::TabStripGlicActorTaskIcon::WidthState::kHidden);
+  EXPECT_TRUE(secondary_button->IsAnimating());
+  EXPECT_EQ(secondary_button->GetPreferredSize().width(), mid_show_width);
+  EXPECT_EQ(primary_button->GetInsets(), kSplitPrimaryInsets);
+
+  stepper.Step(base::Milliseconds(250));
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
+  EXPECT_FALSE(secondary_button->GetVisible());
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
+
+  // 3. Hover-locked kWillShow cancelled by kNone must not collapse the primary
+  // button, set secondary text, or fire after mouse exit.
+  ui::test::EventGenerator event_generator(GetContext(),
+                                           widget->GetNativeWindow());
+  event_generator.MoveMouseTo(container->GetBoundsInScreen().CenterPoint());
+  ASSERT_TRUE(container->IsMouseHovered());
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kText;
+    state.secondary_label = u"Check task";
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  EXPECT_FALSE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  EXPECT_FALSE(secondary_button->GetVisible());
+  EXPECT_TRUE(secondary_button->GetText().empty());
+  EXPECT_FALSE(primary_button->GetText().empty());
+
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kNone;
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  event_generator.MoveMouseTo(widget->GetWindowBoundsInScreen().bottom_right() +
+                              gfx::Vector2d(10, 10));
+  container->MouseMovedOutOfHost();
+  EXPECT_FALSE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_FALSE(secondary_button->GetVisible());
+  EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
+
+  // 4. External modal UI lock snaps icon show/hide without animation and blocks
+  // secondary nudge expansion and primary button collapse.
+  {
+    std::unique_ptr<ScopedTabStripModalUI> external_lock =
+        tab_strip_model_->ShowModalUI();
+    ASSERT_FALSE(tab_strip_model_->CanShowModalUI());
+
+    UpdateSplitUi(container,
+                  glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
+    EXPECT_FALSE(secondary_button->IsAnimating());
+    EXPECT_EQ(primary_button->GetInsets(), kSplitPrimaryInsets);
+    EXPECT_EQ(secondary_button->GetInsets(), kSplitSecondaryInsets);
+    widget->LayoutRootViewIfNecessary();
+    EXPECT_TRUE(secondary_button->GetVisible());
+    EXPECT_EQ(PaintedPillGap(primary_button, secondary_button), 2);
+
+    UpdateSplitUi(container,
+                  glic::GlicSplitButtonUiState::SecondaryAction::kText,
+                  u"Blocked nudge");
+    EXPECT_FALSE(container->GetIsShowingGlicSecondaryNudge());
+    EXPECT_FALSE(secondary_button->IsAnimating());
+    EXPECT_TRUE(secondary_button->GetText().empty());
+    EXPECT_EQ(GetButtonVectorIcon(secondary_button),
+              &vector_icons::kKeyboardArrowDownIcon);
+    EXPECT_FALSE(primary_button->GetText().empty());
+
+    UpdateSplitUi(container,
+                  glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+    EXPECT_FALSE(secondary_button->IsAnimating());
+    EXPECT_FALSE(secondary_button->GetVisible());
+    EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
+  }
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
+
+  // 5. Transition hidden -> kText ("Check task"), collapse mid-slide via
+  // UpdateSplitButtonUi(kChevron), then re-trigger kText ("Response ready")
+  // mid-collapse. Verify label opacity fade, deferred icon swap, and smooth
+  // primary button width reversal without snapping.
+  const int full_primary_width = primary_button->GetPreferredSize().width();
+  UpdateSplitUi(container, glic::GlicSplitButtonUiState::SecondaryAction::kText,
+                u"Check task");
+  EXPECT_EQ(primary_button->GetInsets(), kSplitPrimaryInsets);
+  EXPECT_EQ(secondary_button->GetInsets(), kSplitSecondaryInsets);
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(secondary_button->GetVisible());
+  EXPECT_EQ(secondary_button->width(), secondary_button->GetInsets().width());
+  EXPECT_FLOAT_EQ(secondary_button->GetLabelOpacityForTesting(), 0.0f);
+
+  stepper.Step(base::Milliseconds(500));
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(secondary_button->GetVisible());
+  EXPECT_TRUE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_EQ(secondary_button->GetText(), u"Check task");
+  EXPECT_FLOAT_EQ(secondary_button->GetLabelOpacityForTesting(), 1.0f);
+  const std::optional<ui::ImageModel> nudge_icon_model =
+      secondary_button->GetImageModel(views::Button::STATE_NORMAL);
+  const int collapsed_primary_width =
+      primary_button->GetPreferredSize().width();
+  EXPECT_LT(collapsed_primary_width, full_primary_width);
+  EXPECT_EQ(PaintedPillGap(primary_button, secondary_button), 2);
+  const int nudge_width = secondary_button->GetPreferredSize().width();
+  EXPECT_GT(nudge_width, icon_width);
+
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
+  EXPECT_EQ(secondary_button->target_width_state(),
+            glic::TabStripGlicActorTaskIcon::WidthState::kIcon);
+  EXPECT_TRUE(secondary_button->IsAnimating());
+  EXPECT_FALSE(container->GetIsShowingGlicSecondaryNudge());
+  // Leading icon stays on the nudge icon while collapsing to kIcon.
+  EXPECT_EQ(secondary_button->GetImageModel(views::Button::STATE_NORMAL),
+            nudge_icon_model);
+  stepper.Step(base::Milliseconds(100));
+  EXPECT_TRUE(secondary_button->IsAnimating());
+  EXPECT_FLOAT_EQ(secondary_button->GetLabelOpacityForTesting(), 0.0f);
+  EXPECT_EQ(secondary_button->GetImageModel(views::Button::STATE_NORMAL),
+            nudge_icon_model);
+  const int mid_collapse_width = secondary_button->GetPreferredSize().width();
+  EXPECT_GT(mid_collapse_width, icon_width);
+  EXPECT_LT(mid_collapse_width, nudge_width);
+  const int mid_expand_primary_width =
+      primary_button->GetPreferredSize().width();
+  EXPECT_GT(mid_expand_primary_width, collapsed_primary_width);
+  EXPECT_LT(mid_expand_primary_width, full_primary_width);
+
+  UpdateSplitUi(container, glic::GlicSplitButtonUiState::SecondaryAction::kText,
+                u"Response ready");
+  EXPECT_EQ(secondary_button->GetPreferredSize().width(), mid_collapse_width);
+  EXPECT_EQ(primary_button->GetPreferredSize().width(),
+            mid_expand_primary_width);
+  EXPECT_TRUE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_TRUE(primary_button->GetText().empty());
+  EXPECT_EQ(secondary_button->GetText(), u"Response ready");
+  EXPECT_EQ(primary_button->GetInsets(), kSplitPrimaryInsets);
+  EXPECT_EQ(secondary_button->GetInsets(), kSplitSecondaryInsets);
+
+  stepper.Step(base::Milliseconds(500));
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_EQ(secondary_button->GetText(), u"Response ready");
+  EXPECT_FLOAT_EQ(secondary_button->GetLabelOpacityForTesting(), 1.0f);
+  EXPECT_EQ(PaintedPillGap(primary_button, secondary_button), 2);
+
+  // Full kText -> kChevron collapse applies the chevron icon upon completion.
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
+  stepper.Step(base::Milliseconds(500));
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button),
+            &vector_icons::kKeyboardArrowDownIcon);
+
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+  stepper.Step(base::Milliseconds(250));
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
+  EXPECT_FALSE(secondary_button->GetVisible());
+  EXPECT_EQ(primary_button->parent(), container);
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
+
+  // 6. Hiding right after kChevron starts at 0 painted width finalizes
+  // synchronously.
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(secondary_button->GetVisible());
+  EXPECT_EQ(secondary_button->width(), secondary_button->GetInsets().width());
+  EXPECT_EQ(primary_button->parent(), container->glic_actor_button_container());
+
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  EXPECT_EQ(primary_button->parent(), container);
+  EXPECT_FALSE(container->glic_actor_button_container()->GetVisible());
+  EXPECT_FALSE(secondary_button->GetVisible());
+  EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
+
+  // 7. Smooth pixel-width reversal kHide -> kShow preserves current width.
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
+  stepper.Step(base::Milliseconds(500));
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+  stepper.Step(base::Milliseconds(125));
+  const int mid_hide_width = secondary_button->GetPreferredSize().width();
+  EXPECT_GT(mid_hide_width, 0);
+  EXPECT_LT(mid_hide_width, icon_width);
+
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
+  EXPECT_EQ(secondary_button->target_width_state(),
+            glic::TabStripGlicActorTaskIcon::WidthState::kIcon);
+  EXPECT_TRUE(secondary_button->IsAnimating());
+  EXPECT_EQ(secondary_button->GetPreferredSize().width(), mid_hide_width);
+  EXPECT_EQ(primary_button->GetInsets(), kSplitPrimaryInsets);
+
+  stepper.Step(base::Milliseconds(500));
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_EQ(PaintedPillGap(primary_button, secondary_button), 2);
+
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+  stepper.Step(base::Milliseconds(250));
+  EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
+
+  // 8. Mid-kShow kText -> kChevron -> kText ("Updated label") transitions
+  // cleanly without leaking the modal UI lock.
+  UpdateSplitUi(container, glic::GlicSplitButtonUiState::SecondaryAction::kText,
+                u"Check task");
+  stepper.Step(base::Milliseconds(100));
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
+  UpdateSplitUi(container, glic::GlicSplitButtonUiState::SecondaryAction::kText,
+                u"Updated label");
+  EXPECT_TRUE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_EQ(secondary_button->GetText(), u"Updated label");
+  EXPECT_EQ(primary_button->GetInsets(), kSplitPrimaryInsets);
+  EXPECT_EQ(secondary_button->GetInsets(), kSplitSecondaryInsets);
+
+  stepper.Step(base::Milliseconds(500));
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_EQ(PaintedPillGap(primary_button, secondary_button), 2);
+
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+  stepper.Step(base::Milliseconds(250));
+  EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
+  EXPECT_FALSE(secondary_button->GetVisible());
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
+
+  // 9. Interrupting an active primary nudge with secondary kText under normal
+  // animations hides primary close_button immediately.
+  auto* nudge_primary = views::AsViewClass<TabStripNudgeButton>(primary_button);
+  ASSERT_TRUE(nudge_primary);
+  glic_nudge_controller()->UpdateNudgeLabel(
+      web_contents(), "Summarize", /*prompt_suggestion=*/"Summarize",
+      /*activity=*/std::nullopt, base::NullCallback());
+  ASSERT_TRUE(nudge_primary->close_button_for_testing()->GetVisible());
+  UpdateSplitUi(container, glic::GlicSplitButtonUiState::SecondaryAction::kText,
+                u"Check task");
+  EXPECT_FALSE(nudge_primary->close_button_for_testing()->GetVisible());
+  stepper.Step(base::Milliseconds(500));
+
+  // 10. Staging kWillShow while hovered during a kNudge -> kIcon collapse
+  // preserves the staged nudge label and icon after collapse finishes.
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
+  stepper.Step(base::Milliseconds(100));
+  event_generator.MoveMouseTo(container->GetBoundsInScreen().CenterPoint());
+  ASSERT_TRUE(container->IsMouseHovered());
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kText;
+    state.secondary_label = u"Deferred nudge";
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  stepper.Step(base::Milliseconds(400));
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  EXPECT_TRUE(secondary_button->GetText().empty());
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button),
+            &vector_icons::kKeyboardArrowDownIcon);
+
+  event_generator.MoveMouseTo(widget->GetWindowBoundsInScreen().bottom_right() +
+                              gfx::Vector2d(10, 10));
+  container->MouseMovedOutOfHost();
+  EXPECT_TRUE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_EQ(secondary_button->GetText(), u"Deferred nudge");
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button), &kCursorSparkIcon);
+  stepper.Step(base::Milliseconds(500));
+
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+  stepper.Step(base::Milliseconds(250));
+  EXPECT_FALSE(secondary_button->GetVisible());
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
 }
 
 TEST_F(TabStripActionContainerActivityHubTest,
@@ -622,40 +948,55 @@ TEST_F(TabStripActionContainerActivityHubTest,
   UpdateSplitUi(container,
                 glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
   EXPECT_FALSE(secondary_button->IsDrawn());
+  EXPECT_FALSE(secondary_button->IsAnimating());
   EXPECT_EQ(primary_button->GetInsets(), kSplitPrimaryInsets);
   EXPECT_EQ(secondary_button->GetInsets(), kSplitSecondaryInsets);
 
   widget->GetRootView()->SetVisible(true);
   widget->Show();
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return container->animation_session_for_testing() == nullptr; }));
   container->UpdateButtonBorders(kTabStripBorderInsets);
   widget->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(container->IsDrawn());
+  EXPECT_TRUE(secondary_button->GetVisible());
   EXPECT_EQ(PaintedPillGap(primary_button, secondary_button), 2);
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
 
   UpdateSplitUi(container,
                 glic::GlicSplitButtonUiState::SecondaryAction::kNone);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return container->animation_session_for_testing() == nullptr; }));
+  EXPECT_FALSE(secondary_button->IsAnimating());
   container->UpdateButtonBorders(kTabStripBorderInsets);
   widget->LayoutRootViewIfNecessary();
+  EXPECT_FALSE(secondary_button->GetVisible());
   EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
 
+  // Same-turn kText -> kChevron -> kText completes synchronously and leaves the
+  // replacement nudge displayed with 2dp split borders.
+  UpdateSplitUi(container, glic::GlicSplitButtonUiState::SecondaryAction::kText,
+                u"Check task");
+  EXPECT_EQ(secondary_button->GetText(), u"Check task");
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
   UpdateSplitUi(container, glic::GlicSplitButtonUiState::SecondaryAction::kText,
                 u"Response ready");
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return container->animation_session_for_testing() == nullptr; }));
+  EXPECT_FALSE(secondary_button->IsAnimating());
   container->UpdateButtonBorders(kTabStripBorderInsets);
   widget->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(secondary_button->GetVisible());
+  EXPECT_TRUE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_EQ(secondary_button->GetText(), u"Response ready");
+  EXPECT_EQ(primary_button->GetInsets(), kSplitPrimaryInsets);
+  EXPECT_EQ(secondary_button->GetInsets(), kSplitSecondaryInsets);
   EXPECT_EQ(PaintedPillGap(primary_button, secondary_button), 2);
 
   UpdateSplitUi(container,
                 glic::GlicSplitButtonUiState::SecondaryAction::kNone);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return container->animation_session_for_testing() == nullptr; }));
+  EXPECT_FALSE(secondary_button->IsAnimating());
   container->UpdateButtonBorders(kTabStripBorderInsets);
   widget->LayoutRootViewIfNecessary();
+  EXPECT_FALSE(secondary_button->GetVisible());
   EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
 }
 
 TEST_F(TabStripActionContainerTest, SplitButtonBordersWithoutActivityHub) {
@@ -675,6 +1016,7 @@ TEST_F(TabStripActionContainerTest, SplitButtonBordersWithoutActivityHub) {
   auto* secondary_button = container->glic_secondary_button();
   ASSERT_TRUE(primary_button);
   ASSERT_TRUE(secondary_button);
+  SecondaryButtonAnimationStepper stepper(secondary_button);
   EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
 
   container->ShowGlicSecondaryButton();
@@ -682,19 +1024,389 @@ TEST_F(TabStripActionContainerTest, SplitButtonBordersWithoutActivityHub) {
   EXPECT_EQ(primary_button->GetInsets(), kSplitPrimaryInsets);
   EXPECT_EQ(secondary_button->GetInsets(), kSplitSecondaryInsets);
 
-  StepContainerExpansion(container, base::Milliseconds(250));
+  stepper.Step(base::Milliseconds(250));
   container->UpdateButtonBorders(kTabStripBorderInsets);
   widget->LayoutRootViewIfNecessary();
   EXPECT_EQ(PaintedPillGap(primary_button, secondary_button), 2);
 
-  StepContainerExpansion(container, base::Milliseconds(250));
+  stepper.Step(base::Milliseconds(250));
   container->HideGlicSecondaryButton();
-  StepContainerExpansion(container, base::Milliseconds(250));
+  stepper.Step(base::Milliseconds(250));
   container->UpdateButtonBorders(kTabStripBorderInsets);
   widget->LayoutRootViewIfNecessary();
   EXPECT_EQ(primary_button->GetInsets(), kUnsplitInsets);
   EXPECT_FALSE(secondary_button->GetVisible());
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
 }
+
+TEST_F(TabStripActionContainerActivityHubTest,
+       SecondaryNudgeHoverAndModalUiLockPreserveVisualState) {
+  gfx::ScopedAnimationDurationScaleMode normal_animations(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+
+  auto* primary_button = container->GetGlicButtonForTesting();
+  auto* secondary_button = container->glic_secondary_button();
+  ASSERT_TRUE(primary_button);
+  ASSERT_TRUE(secondary_button);
+  SecondaryButtonAnimationStepper stepper(secondary_button);
+  ui::test::EventGenerator event_generator(GetContext(),
+                                           widget->GetNativeWindow());
+
+  // 1. Already showing kChevron: triggering kText while hover-locked preserves
+  // the chevron icon and does not expand until the mouse leaves.
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kChevron);
+  stepper.Step(base::Milliseconds(500));
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button),
+            &vector_icons::kKeyboardArrowDownIcon);
+
+  event_generator.MoveMouseTo(container->GetBoundsInScreen().CenterPoint());
+  ASSERT_TRUE(container->IsMouseHovered());
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kText;
+    state.secondary_icon =
+        glic::GlicSplitButtonUiState::SecondaryIcon::kChatSpark;
+    state.secondary_label = u"Response ready";
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  EXPECT_FALSE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_TRUE(secondary_button->GetText().empty());
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button),
+            &vector_icons::kKeyboardArrowDownIcon);
+  EXPECT_FALSE(primary_button->GetText().empty());
+
+  event_generator.MoveMouseTo(widget->GetWindowBoundsInScreen().bottom_right() +
+                              gfx::Vector2d(10, 10));
+  container->MouseMovedOutOfHost();
+  stepper.Step(base::Milliseconds(500));
+  EXPECT_TRUE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_EQ(secondary_button->GetText(), u"Response ready");
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button),
+            &vector_icons::kChatSparkIcon);
+
+  // 2. Already in kNudge while hover-locked: updating to a new kText label
+  // (SetGlicSecondaryNudgeLabel) defers label, icon, and width changes.
+  const int initial_nudge_width = secondary_button->GetPreferredSize().width();
+  event_generator.MoveMouseTo(container->GetBoundsInScreen().CenterPoint());
+  ASSERT_TRUE(container->IsMouseHovered());
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kText;
+    state.secondary_icon =
+        glic::GlicSplitButtonUiState::SecondaryIcon::kTaskSpark;
+    state.secondary_label = u"2 tasks done";
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  EXPECT_EQ(secondary_button->GetText(), u"Response ready");
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button),
+            &vector_icons::kChatSparkIcon);
+  EXPECT_EQ(secondary_button->GetPreferredSize().width(), initial_nudge_width);
+
+  event_generator.MoveMouseTo(widget->GetWindowBoundsInScreen().bottom_right() +
+                              gfx::Vector2d(10, 10));
+  container->MouseMovedOutOfHost();
+  EXPECT_EQ(secondary_button->GetText(), u"2 tasks done");
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button), &kTaskSparkIcon);
+
+  // 3. Already in kNudge with hover-locked kWillHide: modal UI lock stays held,
+  // tooltip stays synced to the visible nudge, primary nudges stay blocked, and
+  // re-triggering kText (ShowGlicSecondaryNudge) still defers label, icon,
+  // tooltip, and width changes until mouse exit.
+  const int second_nudge_width = secondary_button->GetPreferredSize().width();
+  event_generator.MoveMouseTo(container->GetBoundsInScreen().CenterPoint());
+  ASSERT_TRUE(container->IsMouseHovered());
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kChevron;
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  EXPECT_FALSE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_FALSE(tab_strip_model_->CanShowModalUI());
+  EXPECT_EQ(secondary_button->GetTooltipText(), u"2 tasks done");
+  glic_nudge_controller()->UpdateNudgeLabel(
+      web_contents(), "Blocked primary", /*prompt_suggestion=*/std::nullopt,
+      /*activity=*/std::nullopt, base::NullCallback());
+  EXPECT_FALSE(container->GetIsShowingGlicNudge());
+  // Unrelated primary nudge hide must not clobber the secondary hover lock.
+  container->OnHideGlicNudgeUI();
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kText;
+    state.secondary_icon =
+        glic::GlicSplitButtonUiState::SecondaryIcon::kCursorSpark;
+    state.secondary_label = u"Check your task";
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  EXPECT_EQ(secondary_button->GetText(), u"2 tasks done");
+  EXPECT_EQ(secondary_button->GetTooltipText(), u"2 tasks done");
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button), &kTaskSparkIcon);
+  EXPECT_EQ(secondary_button->GetPreferredSize().width(), second_nudge_width);
+
+  event_generator.MoveMouseTo(widget->GetWindowBoundsInScreen().bottom_right() +
+                              gfx::Vector2d(10, 10));
+  container->MouseMovedOutOfHost();
+  EXPECT_TRUE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_EQ(secondary_button->GetText(), u"Check your task");
+  EXPECT_EQ(secondary_button->GetTooltipText(), u"Check your task");
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button), &kCursorSparkIcon);
+
+  // 3b. In kNudge with hover-locked kWillShow, moving the mouse out before
+  // MouseWatcher fires MouseMovedOutOfHost() and receiving kChevron collapses
+  // immediately instead of stranding the chevron with stale nudge text.
+  event_generator.MoveMouseTo(container->GetBoundsInScreen().CenterPoint());
+  ASSERT_TRUE(container->IsMouseHovered());
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kText;
+    state.secondary_icon =
+        glic::GlicSplitButtonUiState::SecondaryIcon::kChatSpark;
+    state.secondary_label = u"Response ready";
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  event_generator.MoveMouseTo(widget->GetWindowBoundsInScreen().bottom_right() +
+                              gfx::Vector2d(10, 10));
+  ASSERT_FALSE(container->IsMouseHovered());
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kChevron;
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  container->MouseMovedOutOfHost();
+  stepper.Step(base::Milliseconds(500));
+  EXPECT_FALSE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_TRUE(secondary_button->GetText().empty());
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button),
+            &vector_icons::kKeyboardArrowDownIcon);
+  EXPECT_EQ(secondary_button->GetTooltipText(),
+            l10n_util::GetStringUTF16(IDS_GLIC_ACTIVITY_INDICATOR_TOOLTIP));
+  EXPECT_TRUE(tab_strip_model_->CanShowModalUI());
+
+  // 3c. Staging kWillHide while kNudge expansion is still animating keeps the
+  // modal UI lock held even after the expansion animation completes.
+  UpdateSplitUi(container, glic::GlicSplitButtonUiState::SecondaryAction::kText,
+                u"Old nudge");
+  stepper.Step(base::Milliseconds(100));
+  event_generator.MoveMouseTo(container->GetBoundsInScreen().CenterPoint());
+  ASSERT_TRUE(container->IsMouseHovered());
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kChevron;
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  stepper.Step(base::Milliseconds(400));
+  EXPECT_FALSE(secondary_button->IsAnimating());
+  EXPECT_FALSE(tab_strip_model_->CanShowModalUI());
+  EXPECT_EQ(secondary_button->GetText(), u"Old nudge");
+  event_generator.MoveMouseTo(widget->GetWindowBoundsInScreen().bottom_right() +
+                              gfx::Vector2d(10, 10));
+
+  // 4. Mid-exit (kHidden animating) while hovered: staging kText preserves the
+  // deferred nudge after exit finalization, resets stale tooltip while hidden,
+  // and shows the deferred nudge on mouse exit.
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+  stepper.Step(base::Milliseconds(100));
+  event_generator.MoveMouseTo(container->GetBoundsInScreen().CenterPoint());
+  ASSERT_TRUE(container->IsMouseHovered());
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kText;
+    state.secondary_icon =
+        glic::GlicSplitButtonUiState::SecondaryIcon::kChatSpark;
+    state.secondary_label = u"Mid-exit nudge";
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  stepper.Step(base::Milliseconds(200));
+  EXPECT_FALSE(secondary_button->GetVisible());
+  EXPECT_EQ(secondary_button->GetTooltipText(),
+            l10n_util::GetStringUTF16(IDS_GLIC_ACTIVITY_INDICATOR_TOOLTIP));
+
+  event_generator.MoveMouseTo(widget->GetWindowBoundsInScreen().bottom_right() +
+                              gfx::Vector2d(10, 10));
+  container->MouseMovedOutOfHost();
+  stepper.Step(base::Milliseconds(500));
+  EXPECT_TRUE(secondary_button->GetVisible());
+  EXPECT_TRUE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_EQ(secondary_button->GetText(), u"Mid-exit nudge");
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button),
+            &vector_icons::kChatSparkIcon);
+
+  // 4b. Active primary nudge + hovered secondary kText defers primary dismissal
+  // until mouse exit, then hides the primary nudge and expands secondary kText.
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+  stepper.Step(base::Milliseconds(250));
+  glic_nudge_controller()->UpdateNudgeLabel(
+      web_contents(), "Summarize", /*prompt_suggestion=*/"Summarize",
+      /*activity=*/std::nullopt, base::NullCallback());
+  ASSERT_TRUE(container->GetIsShowingGlicNudge());
+  event_generator.MoveMouseTo(container->GetBoundsInScreen().CenterPoint());
+  ASSERT_TRUE(container->IsMouseHovered());
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kText;
+    state.secondary_icon =
+        glic::GlicSplitButtonUiState::SecondaryIcon::kCursorSpark;
+    state.secondary_label = u"Check task";
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  EXPECT_TRUE(container->GetIsShowingGlicNudge());
+  EXPECT_FALSE(container->GetIsShowingGlicSecondaryNudge());
+
+  event_generator.MoveMouseTo(widget->GetWindowBoundsInScreen().bottom_right() +
+                              gfx::Vector2d(10, 10));
+  container->MouseMovedOutOfHost();
+  EXPECT_FALSE(container->GetIsShowingGlicNudge());
+  EXPECT_TRUE(container->GetIsShowingGlicSecondaryNudge());
+  EXPECT_EQ(secondary_button->GetText(), u"Check task");
+  stepper.Step(base::Milliseconds(500));
+
+  // 5. Fully hidden while hovered: staging kText then receiving kNone cancels
+  // the pending show so mouse exit leaves the button hidden.
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+  stepper.Step(base::Milliseconds(250));
+  ASSERT_FALSE(secondary_button->GetVisible());
+
+  event_generator.MoveMouseTo(container->GetBoundsInScreen().CenterPoint());
+  ASSERT_TRUE(container->IsMouseHovered());
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kText;
+    state.secondary_icon =
+        glic::GlicSplitButtonUiState::SecondaryIcon::kChatSpark;
+    state.secondary_label = u"Canceled nudge";
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  EXPECT_FALSE(secondary_button->GetVisible());
+  {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kNone;
+    container->UpdateGlicSplitButtonUi(state);
+  }
+  event_generator.MoveMouseTo(widget->GetWindowBoundsInScreen().bottom_right() +
+                              gfx::Vector2d(10, 10));
+  container->MouseMovedOutOfHost();
+  EXPECT_FALSE(secondary_button->GetVisible());
+  EXPECT_FALSE(container->GetIsShowingGlicSecondaryNudge());
+
+  // 6. Fully hidden under an external modal UI lock: kText still snaps the
+  // indicator icon visible without expanding text.
+  {
+    std::unique_ptr<ScopedTabStripModalUI> external_lock =
+        tab_strip_model_->ShowModalUI();
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kText;
+    state.secondary_icon =
+        glic::GlicSplitButtonUiState::SecondaryIcon::kChatSpark;
+    state.secondary_label = u"Blocked";
+    container->UpdateGlicSplitButtonUi(state);
+    EXPECT_TRUE(secondary_button->GetVisible());
+    EXPECT_FALSE(container->GetIsShowingGlicSecondaryNudge());
+    EXPECT_TRUE(secondary_button->GetText().empty());
+    EXPECT_EQ(GetButtonVectorIcon(secondary_button),
+              &vector_icons::kChatSparkIcon);
+    UpdateSplitUi(container,
+                  glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+    EXPECT_FALSE(secondary_button->GetVisible());
+  }
+}
+
+TEST_F(TabStripActionContainerActivityHubTest, HideClearsPendingSecondaryIcon) {
+  gfx::ScopedAnimationDurationScaleMode normal_animations(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+
+  auto* secondary_button = container->glic_secondary_button();
+  ASSERT_TRUE(secondary_button);
+  SecondaryButtonAnimationStepper stepper(secondary_button);
+
+  glic::GlicSplitButtonUiState state;
+  state.secondary_action = glic::GlicSplitButtonUiState::SecondaryAction::kText;
+  state.secondary_icon =
+      glic::GlicSplitButtonUiState::SecondaryIcon::kChatSpark;
+  state.secondary_label = u"Response ready";
+  container->UpdateGlicSplitButtonUi(state);
+  container->MouseMovedOutOfHost();
+  stepper.Step(base::Milliseconds(500));
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button),
+            &vector_icons::kChatSparkIcon);
+
+  // Hiding clears pending_icon_ so a subsequent SetTaskIconToDefault() and
+  // direct ShowGlicSecondaryButton() does not resurrect the old nudge icon.
+  UpdateSplitUi(container,
+                glic::GlicSplitButtonUiState::SecondaryAction::kNone);
+  stepper.Step(base::Milliseconds(250));
+  EXPECT_FALSE(secondary_button->GetVisible());
+
+  secondary_button->SetVectorIcon(vector_icons::kKeyboardArrowDownIcon);
+  secondary_button->SetTaskIconToDefault();
+  container->ShowGlicSecondaryButton();
+  stepper.Step(base::Milliseconds(500));
+  EXPECT_EQ(GetButtonVectorIcon(secondary_button),
+            &vector_icons::kKeyboardArrowDownIcon);
+}
+
+TEST_F(TabStripActionContainerActivityHubTest,
+       DestroyContainerDuringPrimaryButtonAnimation) {
+  gfx::ScopedAnimationDurationScaleMode normal_animations(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+
+  auto* primary_button = views::AsViewClass<TabStripNudgeButton>(
+      container->GetGlicButtonForTesting());
+  auto* secondary_button = container->glic_secondary_button();
+  ASSERT_TRUE(primary_button);
+  ASSERT_TRUE(secondary_button);
+
+  UpdateSplitUi(container, glic::GlicSplitButtonUiState::SecondaryAction::kText,
+                u"Check task");
+  ASSERT_TRUE(
+      primary_button->GetExpansionAnimationForTesting()->is_animating());
+  ASSERT_TRUE(secondary_button->IsAnimating());
+  // Destroy the widget while GlicButton's Collapse() animation and the
+  // secondary button's width animation are both running.
+  widget.reset();
+}
+
 TEST_F(TabStripActionContainerTest, MAYBE(GlicButtonUpdateLabel)) {
   BuildGlicContainer(/*use_otr_profile=*/false);
   glic_nudge_controller()->UpdateNudgeLabel(

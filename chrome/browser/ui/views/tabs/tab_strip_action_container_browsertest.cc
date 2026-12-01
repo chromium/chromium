@@ -124,17 +124,8 @@ class TabStripActionContainerBrowserTest : public InProcessBrowserTest {
     tab_strip_action_container()->HideTabStripNudge(button);
   }
 
-  void OnTabStripNudgeButtonTimeout(TabStripNudgeButton* button) {
-    tab_strip_action_container()->OnTabStripNudgeButtonTimeout(button);
-  }
-
   gfx::SlideAnimation* GetExpansionAnimation(TabStripNudgeButton* button) {
-    if (tab_strip_action_container()->ButtonOwnsAnimation(button)) {
-      return button->GetExpansionAnimationForTesting();
-    }
-    return tab_strip_action_container()
-        ->animation_session_for_testing()
-        ->expansion_animation();
+    return button->GetExpansionAnimationForTesting();
   }
 
   void SetLockedExpansionMode(LockedExpansionMode mode,
@@ -157,15 +148,9 @@ class TabStripActionContainerBrowserTest : public InProcessBrowserTest {
   void ResetPrewarming() { glic::SetPrewarmingEnabledForTesting(true); }
 
   void ResetAnimation(int value) {
-    if (tab_strip_action_container()->animation_session_for_testing()) {
-      tab_strip_action_container()
-          ->animation_session_for_testing()
-          ->ResetOpacityAnimationForTesting(value);
-      if (tab_strip_action_container()->animation_session_for_testing()) {
-        tab_strip_action_container()
-            ->animation_session_for_testing()
-            ->ResetExpansionAnimationForTesting(value);
-      }
+    if (GlicSecondaryButton() &&
+        GlicSecondaryButton()->GetExpansionAnimationForTesting()) {
+      GlicSecondaryButton()->GetExpansionAnimationForTesting()->Reset(value);
     }
   }
 
@@ -314,7 +299,7 @@ IN_PROC_BROWSER_TEST_F(TabStripActionContainerBrowserTest,
 IN_PROC_BROWSER_TEST_F(TabStripActionContainerBrowserTest,
                        ShowAndHideGlicActorCheckTasksNudge) {
   EXPECT_EQ(GlicSecondaryButton()->GetText(), std::u16string());
-  ASSERT_FALSE(tab_strip_action_container()->animation_session_for_testing());
+  ASSERT_FALSE(GlicSecondaryButton()->IsAnimating());
   EXPECT_FALSE(GlicActorButtonContainer()->GetVisible());
 
   actor::TaskId task_id = CreateTask();
@@ -371,7 +356,7 @@ IN_PROC_BROWSER_TEST_F(
     TabStripActionContainerBrowserTest,
     GlicActorNudgeDoesNotRetriggerOnSingleTaskNeedsAttentionToMultipleTextChange) {
   EXPECT_EQ(GlicSecondaryButton()->GetText(), std::u16string());
-  ASSERT_FALSE(tab_strip_action_container()->animation_session_for_testing());
+  ASSERT_FALSE(GlicSecondaryButton()->IsAnimating());
   EXPECT_FALSE(GlicActorButtonContainer()->GetVisible());
 
   actor::TaskId task_id = CreateTask();
@@ -404,7 +389,7 @@ IN_PROC_BROWSER_TEST_F(TabStripActionContainerBrowserTest,
                        GlicActorCompleteShowsNudge) {
   base::HistogramTester histogram_tester;
   EXPECT_EQ(GlicSecondaryButton()->GetText(), std::u16string());
-  ASSERT_FALSE(tab_strip_action_container()->animation_session_for_testing());
+  ASSERT_FALSE(GlicSecondaryButton()->IsAnimating());
   EXPECT_FALSE(GlicActorButtonContainer()->GetVisible());
 
   auto* actor_service = actor::ActorKeyedService::Get(browser()->GetProfile());

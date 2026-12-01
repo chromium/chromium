@@ -12,9 +12,6 @@
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_actor_task_icon.h"
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_button.h"
 #include "chrome/common/buildflags.h"
-#include "ui/gfx/animation/animation.h"
-#include "ui/gfx/animation/slide_animation.h"
-#include "ui/views/animation/animation_delegate_views.h"
 #include "ui/views/controls/separator.h"
 #include "ui/views/layout/flex_layout_view.h"
 #include "ui/views/mouse_watcher.h"
@@ -39,70 +36,16 @@ enum class LockedExpansionMode {
 };
 
 class TabStripActionContainer : public views::View,
-                                public views::AnimationDelegateViews,
                                 public views::MouseWatcherListener,
                                 public glic::GlicSplitButtonDelegate {
   METADATA_HEADER(TabStripActionContainer, views::View)
 
  public:
-  class TabStripNudgeAnimationSession {
-   public:
-    enum class AnimationSessionType { kShow, kHide };
-
-    TabStripNudgeAnimationSession(TabStripNudgeButton* button,
-                                  TabStripActionContainer* container,
-                                  AnimationSessionType session_type,
-                                  base::OnceCallback<void()> on_animation_ended,
-                                  bool animate_opacity = true);
-    ~TabStripNudgeAnimationSession();
-    void ApplyAnimationValue(const gfx::Animation* animation);
-    void MarkAnimationDone(const gfx::Animation* animation);
-    void Start();
-    AnimationSessionType session_type() { return session_type_; }
-
-    gfx::SlideAnimation* expansion_animation() { return &expansion_animation_; }
-    void ResetExpansionAnimationForTesting(double value);
-    void ResetOpacityAnimationForTesting(double value);
-
-    void Hide();
-    TabStripNudgeButton* button() { return button_; }
-
-   private:
-    base::TimeDelta GetAnimationDuration(base::TimeDelta duration);
-    void ShowOpacityAnimation();
-    void Show();
-    raw_ptr<TabStripNudgeButton> button_ = nullptr;
-    raw_ptr<TabStripActionContainer> container_ = nullptr;
-
-    gfx::SlideAnimation expansion_animation_;
-    gfx::SlideAnimation opacity_animation_;
-
-    bool expansion_animation_done_ = false;
-    bool opacity_animation_done_ = false;
-    AnimationSessionType session_type_;
-
-    // Timer for initiating the opacity animation during show.
-    base::OneShotTimer opacity_animation_delay_timer_;
-
-    // Callback to container after animation has ended.
-    base::OnceCallback<void()> on_animation_ended_;
-
-    // Adding boolean since the glic nudge is always opaque.
-    bool is_opacity_animated_;
-
-    // track animations to delay posting calls that might delete this class.
-    bool is_executing_show_or_hide_ = false;
-  };
-
   explicit TabStripActionContainer(
       BrowserWindowInterface* browser_window_interface);
   TabStripActionContainer(const TabStripActionContainer&) = delete;
   TabStripActionContainer& operator=(const TabStripActionContainer&) = delete;
   ~TabStripActionContainer() override;
-
-  TabStripNudgeAnimationSession* animation_session_for_testing() {
-    return animation_session_.get();
-  }
 
   views::LabelButton* GetGlicButtonForTesting() { return glic_button_; }
   views::Separator* GetSeparatorForTesting() { return separator_; }
@@ -158,6 +101,7 @@ class TabStripActionContainer : public views::View,
 
   std::unique_ptr<glic::TabStripGlicActorTaskIcon> CreateGlicSecondaryButton();
   void OnGlicSecondaryButtonClicked();
+  void OnGlicSecondaryButtonAnimationEnded();
 
   // TODO(crbug.com/431015299): Clean up when GlicButton and GlicActorTaskIcon
   // have been combined.
@@ -170,8 +114,6 @@ class TabStripActionContainer : public views::View,
   // task icon container.
   void UpdateGlicActorButtonContainerBorders();
 
-  void OnTabStripNudgeButtonTimeout(TabStripNudgeButton* button);
-
   // View where, if the mouse is currently over its bounds, the expansion state
   // will not change. Changes will be staged until after the mouse exits the
   // bounds of this View.
@@ -181,17 +123,16 @@ class TabStripActionContainer : public views::View,
   // container.
   std::unique_ptr<views::MouseWatcher> mouse_watcher_;
 
-  // views::AnimationDelegateViews
-  void AnimationCanceled(const gfx::Animation* animation) override;
-  void AnimationEnded(const gfx::Animation* animation) override;
-  void AnimationProgressed(const gfx::Animation* animation) override;
-
   void ExecuteShowTabStripNudge(TabStripNudgeButton* button);
   void ExecuteHideTabStripNudge(TabStripNudgeButton* button);
 
-  void OnAnimationSessionEnded();
-
-  bool ButtonOwnsAnimation(const TabStripNudgeButton* button) const;
+  bool CanAnimateSecondaryButton() const;
+  bool IsSecondaryButtonInNudgeState() const;
+  void AttachGlicSecondaryButton();
+  void AnimateSecondaryButton(
+      glic::TabStripGlicActorTaskIcon::WidthState state);
+  void UpdateModalUiLock();
+  void ClearLockedExpansionForSecondaryButton();
 
   // Helper to handles teardown logic when the secondary button is fully gone.
   void FinalizeHideGlicSecondaryButton();
@@ -221,9 +162,6 @@ class TabStripActionContainer : public views::View,
   const raw_ptr<BrowserWindowInterface> browser_window_interface_ = nullptr;
   base::WeakPtr<glic::GlicSplitButtonController> glic_split_button_controller_;
 
-  // Timer for hiding tab_strip_nudge_button_ after show.
-  base::OneShotTimer hide_tab_strip_nudge_timer_;
-
   // When locked, the container is unable to change its expanded state.
   // Changes will be staged until after this is unlocked.
   LockedExpansionMode locked_expansion_mode_ = LockedExpansionMode::kNone;
@@ -231,7 +169,6 @@ class TabStripActionContainer : public views::View,
   // Prevents other features from showing tabstrip-modal UI.
   std::unique_ptr<ScopedTabStripModalUI> scoped_tab_strip_modal_ui_;
 
-  std::unique_ptr<TabStripNudgeAnimationSession> animation_session_;
   std::unique_ptr<glic::GlicActivityListBubble> activity_list_bubble_;
 
   // Border insets as passed down from the HorizontalTabStripRegionView, used to

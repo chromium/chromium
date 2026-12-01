@@ -28,6 +28,7 @@ source_set("glic") {
       "//chrome/browser/ui/views/tabs/dragging:tab_drag_target",
       "//components/tabs:impl",
       "//ui/base/metadata",
+      "//ui/gfx/animation",
       "//ui/gfx/geometry",
       "//ui/views",
     ]
@@ -65,7 +66,9 @@ if (!is_android) {
       "//chrome/common:chrome_features",
       "//ui/base",
       "//ui/base/metadata",
+      "//ui/compositor",
       "//ui/gfx",
+      "//ui/gfx/animation",
       "//ui/gfx/geometry",
       "//ui/views",
     ]
