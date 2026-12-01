@@ -216,7 +216,7 @@ public class AndroidShareSheetControllerUnitTest {
     public void shareWithCustomAction() {
         ShareParams params =
                 new ShareParams.Builder(mWindow, "", JUnitTestGURLs.EXAMPLE_URL.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setFileContentType("text/plain")
                         .build();
         ChromeShareExtras chromeShareExtras =
@@ -250,7 +250,7 @@ public class AndroidShareSheetControllerUnitTest {
     public void shareWithoutCustomAction() {
         ShareParams params =
                 new ShareParams.Builder(mWindow, "", "")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras = new ChromeShareExtras.Builder().build();
         mController.showThirdPartyShareSheet(params, chromeShareExtras, 1L);
@@ -284,7 +284,7 @@ public class AndroidShareSheetControllerUnitTest {
                 new ShareParams.Builder(mWindow, "", JUnitTestGURLs.EXAMPLE_URL.getSpec())
                         .setFileContentType("text/plain")
                         .setCallback(callback)
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder().setIsUrlOfVisiblePage(true).build();
@@ -317,7 +317,7 @@ public class AndroidShareSheetControllerUnitTest {
                 new ShareParams.Builder(mWindow, "", "")
                         .setFileContentType("image/png")
                         .setSingleImageUri(testImageUri)
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder()
@@ -342,7 +342,7 @@ public class AndroidShareSheetControllerUnitTest {
                 new ShareParams.Builder(mWindow, "", JUnitTestGURLs.EXAMPLE_URL.getSpec())
                         .setFileContentType("image/png")
                         .setSingleImageUri(testImageUri)
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder()
@@ -367,7 +367,7 @@ public class AndroidShareSheetControllerUnitTest {
                 new ShareParams.Builder(mWindow, "", "")
                         .setFileContentType("image/png")
                         .setSingleImageUri(testImageUri)
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder()
@@ -392,7 +392,7 @@ public class AndroidShareSheetControllerUnitTest {
                 new ShareParams.Builder(mWindow, "", "")
                         .setFileContentType("image/png")
                         .setSingleImageUri(testImageUri)
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder()
@@ -444,7 +444,7 @@ public class AndroidShareSheetControllerUnitTest {
 
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.EXAMPLE_URL.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setPreviewImageBitmap(testBitmap)
                         .build();
         ChromeShareExtras chromeShareExtras = new ChromeShareExtras.Builder().build();
@@ -467,7 +467,7 @@ public class AndroidShareSheetControllerUnitTest {
 
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.EXAMPLE_URL.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setPreviewImageBitmap(testBitmap)
                         .setPreviewImageUri(testUri)
                         .build();
@@ -488,7 +488,7 @@ public class AndroidShareSheetControllerUnitTest {
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.EXAMPLE_URL.getSpec())
                         .setFileContentType("text/plain")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras = new ChromeShareExtras.Builder().build();
         mController.showShareSheet(params, chromeShareExtras, 1L);
@@ -510,7 +510,7 @@ public class AndroidShareSheetControllerUnitTest {
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.EXAMPLE_URL.getSpec())
                         .setFileContentType("text/plain")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras = new ChromeShareExtras.Builder().build();
         mController.showShareSheet(params, chromeShareExtras, 1L);
@@ -529,7 +529,7 @@ public class AndroidShareSheetControllerUnitTest {
                 new ShareParams.Builder(mWindow, "", "")
                         .setFileContentType("text/plain")
                         .setText("text")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras = new ChromeShareExtras.Builder().build();
         mController.showShareSheet(params, chromeShareExtras, 1L);
@@ -545,7 +545,7 @@ public class AndroidShareSheetControllerUnitTest {
                 new ShareParams.Builder(mWindow, "", JUnitTestGURLs.EXAMPLE_URL.getSpec())
                         .setFileContentType("text/plain")
                         .setText("highlight")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder()
@@ -599,7 +599,7 @@ public class AndroidShareSheetControllerUnitTest {
                 new ShareParams.Builder(mWindow, "", "")
                         .setFileContentType("text/plain")
                         .setText("highlight")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder()
@@ -637,7 +637,7 @@ public class AndroidShareSheetControllerUnitTest {
                 new ShareParams.Builder(mWindow, "", JUnitTestGURLs.EXAMPLE_URL.getSpec())
                         .setFileContentType("text/plain")
                         .setText("highlight")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder()
@@ -679,7 +679,7 @@ public class AndroidShareSheetControllerUnitTest {
                 new ShareParams.Builder(mWindow, "", "")
                         .setFileContentType("image/png")
                         .setSingleImageUri(testImageUri)
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder()
@@ -710,7 +710,7 @@ public class AndroidShareSheetControllerUnitTest {
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.EXAMPLE_URL.getSpec())
                         .setText("text")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setSingleImageUri(testImageUri)
                         .setFileContentType("image/png")
                         .build();
@@ -745,7 +745,7 @@ public class AndroidShareSheetControllerUnitTest {
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", "")
                         .setText("")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setSingleImageUri(testImageUri)
                         .setFileContentType("image/png")
                         .build();
@@ -770,7 +770,7 @@ public class AndroidShareSheetControllerUnitTest {
 
         ShareParams params =
                 new ShareParams.Builder(mWindow, "", JUnitTestGURLs.EXAMPLE_URL.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setFileContentType("text/plain")
                         .build();
         ChromeShareExtras chromeShareExtras =

@@ -34,8 +34,8 @@ import org.chromium.ui.test.util.BlankUiTestActivity;
 
 import java.lang.ref.WeakReference;
 
-/** Tests sharing URLs in reader mode (DOM distiller) */
-// TODO(crbug.com/40256418): Remove this test when share no longer depends on DOM distiller.
+/** Tests sharing URLs in reader mode (Web Distiller) */
+// TODO(crbug.com/40256418): Remove this test when share no longer depends on Web Distiller.
 @RunWith(BaseJUnit4ClassRunner.class)
 @Batch(Batch.UNIT_TESTS)
 public class ShareUrlTest {

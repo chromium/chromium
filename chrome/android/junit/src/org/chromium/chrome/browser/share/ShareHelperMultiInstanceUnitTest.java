@@ -304,7 +304,7 @@ public class ShareHelperMultiInstanceUnitTest {
             return new ShareParams.Builder(mWindow, "title", "")
                     .setText("text")
                     .setCallback(mCallback)
-                    .setBypassFixingDomDistillerUrl(true)
+                    .setBypassFixingWebDistillerUrl(true)
                     .build();
         }
     }

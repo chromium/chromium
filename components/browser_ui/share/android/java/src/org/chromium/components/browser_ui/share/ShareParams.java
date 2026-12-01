@@ -282,8 +282,8 @@ public class ShareParams {
         private @Nullable String mPreviewText;
         private @Nullable String mPreviewTextFormat;
         private int mOrigin;
-        // TODO(https://crbug/1415082): Remove when DomDistillerUrlUtil is removed from below.
-        private boolean mBypassFixingDomDistillerUrl;
+        // TODO(crbug.com/40256418): Remove when WebDistillerUrlUtils is removed from below.
+        private boolean mBypassFixingWebDistillerUrl;
 
         public Builder(WindowAndroid window, String title, String url) {
             mWindow = window;
@@ -367,10 +367,10 @@ public class ShareParams {
             return this;
         }
 
-        /** Sets whether the URL should be fixed to its original URL when it is a dom distiller URL. */
+        /** Sets whether to skip restoring the original URL via {@link WebDistillerUrlUtils}. */
         @VisibleForTesting(otherwise = VisibleForTesting.NONE)
-        public Builder setBypassFixingDomDistillerUrl(boolean bypassFixingDomDistillerUrl) {
-            mBypassFixingDomDistillerUrl = bypassFixingDomDistillerUrl;
+        public Builder setBypassFixingWebDistillerUrl(boolean bypassFixingWebDistillerUrl) {
+            mBypassFixingWebDistillerUrl = bypassFixingWebDistillerUrl;
             return this;
         }
 
@@ -387,7 +387,7 @@ public class ShareParams {
          * @return A fully constructed {@link ShareParams} object.
          */
         public ShareParams build() {
-            if (!TextUtils.isEmpty(mUrl) && !mBypassFixingDomDistillerUrl) {
+            if (!TextUtils.isEmpty(mUrl) && !mBypassFixingWebDistillerUrl) {
                 mUrl = WebDistillerUrlUtils.getOriginalUrlFromDistillerUrl(mUrl);
             }
             return new ShareParams(

@@ -343,7 +343,7 @@ public class ShareDelegateImplUnitTest {
 
         ShareParams shareParams =
                 new ShareParams.Builder(mWindowAndroid, "", shareUrl)
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder().setRenderFrameHost(mRenderFrameHost).build();
@@ -361,7 +361,7 @@ public class ShareDelegateImplUnitTest {
 
         ShareParams shareParams =
                 new ShareParams.Builder(mWindowAndroid, "", shareUrl)
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder().setRenderFrameHost(mRenderFrameHost).build();
@@ -501,7 +501,7 @@ public class ShareDelegateImplUnitTest {
 
         ShareParams shareParams =
                 new ShareParams.Builder(mWindowAndroid, "sample_title", shareUrl)
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder()
@@ -522,7 +522,7 @@ public class ShareDelegateImplUnitTest {
 
         ShareParams shareParams =
                 new ShareParams.Builder(mWindowAndroid, "sample_title", shareUrl)
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras chromeShareExtras =
                 new ChromeShareExtras.Builder()
@@ -766,7 +766,7 @@ public class ShareDelegateImplUnitTest {
     public void testGetShareContentType_link() {
         ShareParams params =
                 new ShareParams.Builder(mWindowAndroid, "", JUnitTestGURLs.EXAMPLE_URL.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras extras = new ChromeShareExtras.Builder().build();
         Assert.assertEquals(
@@ -778,7 +778,7 @@ public class ShareDelegateImplUnitTest {
                 new ShareParams.Builder(
                                 mWindowAndroid, "title", JUnitTestGURLs.EXAMPLE_URL.getSpec())
                         .setPreviewImageUri(Uri.parse("content://path/to/preview"))
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         extras = new ChromeShareExtras.Builder().build();
         Assert.assertEquals(
@@ -791,7 +791,7 @@ public class ShareDelegateImplUnitTest {
     public void testGetShareContentType_linkWithText() {
         ShareParams params =
                 new ShareParams.Builder(mWindowAndroid, "", JUnitTestGURLs.EXAMPLE_URL.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setText("text")
                         .build();
         ChromeShareExtras extras = new ChromeShareExtras.Builder().build();
@@ -803,7 +803,7 @@ public class ShareDelegateImplUnitTest {
         params =
                 new ShareParams.Builder(
                                 mWindowAndroid, "", JUnitTestGURLs.TEXT_FRAGMENT_URL.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setText("text")
                         .setLinkToTextSuccessful(TriState.TRUE)
                         .build();
@@ -821,7 +821,7 @@ public class ShareDelegateImplUnitTest {
     public void testGetShareContentType_Image() {
         ShareParams params =
                 new ShareParams.Builder(mWindowAndroid, "", "")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setSingleImageUri(Uri.parse("content://path/to/image1"))
                         .setFileContentType("image/png")
                         .build();
@@ -834,7 +834,7 @@ public class ShareDelegateImplUnitTest {
         // Multiple image should be the same.
         params =
                 new ShareParams.Builder(mWindowAndroid, "", "")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setFileUris(
                                 new ArrayList<>(
                                         List.of(
@@ -857,7 +857,7 @@ public class ShareDelegateImplUnitTest {
     public void testGetShareContentType_imageWithLink() {
         ShareParams params =
                 new ShareParams.Builder(mWindowAndroid, "", JUnitTestGURLs.EXAMPLE_URL.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setSingleImageUri(Uri.parse("content://path/to/image1"))
                         .setFileContentType("image/png")
                         .setText("text") // text is ignored.
@@ -873,7 +873,7 @@ public class ShareDelegateImplUnitTest {
     public void testGetShareContentType_files() {
         ShareParams params =
                 new ShareParams.Builder(mWindowAndroid, "", JUnitTestGURLs.EXAMPLE_URL.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setSingleImageUri(Uri.parse("content://path/to/video1"))
                         .setFileContentType("video/mp4")
                         .setText("text") // text is ignored.
@@ -889,7 +889,7 @@ public class ShareDelegateImplUnitTest {
     public void testGetShareContentType_text() {
         ShareParams params =
                 new ShareParams.Builder(mWindowAndroid, "", "")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setPreviewImageUri(
                                 Uri.parse("content://path/to/preview")) // preview is ignored.
                         .setText("text")
@@ -905,7 +905,7 @@ public class ShareDelegateImplUnitTest {
     public void testGetShareContentType_unknown() {
         ShareParams params =
                 new ShareParams.Builder(mWindowAndroid, "", "")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ChromeShareExtras extras = new ChromeShareExtras.Builder().build();
         Assert.assertEquals(

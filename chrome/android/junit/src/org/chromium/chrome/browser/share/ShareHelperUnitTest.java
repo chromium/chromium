@@ -110,7 +110,7 @@ public class ShareHelperUnitTest {
     public void shareImageWithChooser() throws SendIntentException {
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.BLUE_1.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setSingleImageUri(mImageUri)
                         .build();
         ShareHelper.shareWithSystemShareSheetUi(params, null, true);
@@ -145,7 +145,7 @@ public class ShareHelperUnitTest {
     public void shareImageDirectly() {
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.BLUE_1.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .setSingleImageUri(mImageUri)
                         .build();
         ShareHelper.shareDirectly(params, TEST_COMPONENT_NAME_1, null, false);
@@ -162,7 +162,7 @@ public class ShareHelperUnitTest {
     public void shareWithChooser() throws SendIntentException {
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.EXAMPLE_URL.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ShareHelper.shareWithSystemShareSheetUi(params, null, true);
 
@@ -188,7 +188,7 @@ public class ShareHelperUnitTest {
     public void shareDirectly() {
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.EXAMPLE_URL.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ShareHelper.shareDirectly(params, TEST_COMPONENT_NAME_1, null, false);
 
@@ -218,7 +218,7 @@ public class ShareHelperUnitTest {
         ShareHelper.setLastShareComponentName(null, TEST_COMPONENT_NAME_1);
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.EXAMPLE_URL.getSpec())
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ShareHelper.shareDirectly(params, TEST_COMPONENT_NAME_2, null, true);
 
@@ -326,7 +326,7 @@ public class ShareHelperUnitTest {
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.EXAMPLE_URL.getSpec())
                         .setPreviewImageUri(mImageUri)
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ShareHelper.shareWithSystemShareSheetUi(params, null, true);
 
@@ -350,7 +350,7 @@ public class ShareHelperUnitTest {
                 new ShareParams.Builder(mWindow, "", "")
                         .setFileUris(new ArrayList<>(List.of(mImageUri, mImageUri)))
                         .setFileContentType("image/png")
-                        .setBypassFixingDomDistillerUrl(true)
+                        .setBypassFixingWebDistillerUrl(true)
                         .build();
         ShareHelper.shareWithSystemShareSheetUi(params, null, true);
 
