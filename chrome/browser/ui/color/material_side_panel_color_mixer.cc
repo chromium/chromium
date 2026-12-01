@@ -11,9 +11,11 @@
 #include "ui/color/color_provider.h"
 #include "ui/color/color_recipe.h"
 
-void AddMaterialSidePanelColorMixer(ui::ColorProvider* provider,
-                                    const ui::ColorProviderKey& key) {
-  ui::ColorMixer& mixer = provider->AddMixer();
+namespace {
+
+// Side panel colors applied regardless of whether a custom theme or
+// high-contrast mode is enabled.
+void ApplyAlwaysAppliedMaterialSidePanelColors(ui::ColorMixer& mixer) {
   mixer[kColorSidePanelContentBackground] = {ui::kColorSysBaseContainer};
   mixer[kColorSidePanelComboboxEntryIcon] = {ui::kColorSysPrimary};
   mixer[kColorSidePanelComboboxEntryTitle] = {ui::kColorSysOnSurface};
@@ -133,8 +135,12 @@ void AddMaterialSidePanelColorMixer(ui::ColorProvider* provider,
   mixer[kColorSidePanelCommerceGraphBubbleBackground] = {
       ui::kColorSysTonalContainer};
   mixer[kColorSidePanelCommerceGraphLine] = {ui::kColorLinkForegroundDefault};
+}
 
-  // Note anything below here will only apply if themes aren't being used.
+// Overrides side panel header colors when no custom theme or high-contrast
+// mode is active. Every color defined here must have a fallback above.
+void ApplyMaterialSidePanelColorOverrides(ui::ColorMixer& mixer,
+                                          const ui::ColorProviderKey& key) {
   if (!ShouldApplyChromeMaterialOverrides(key)) {
     return;
   }
@@ -143,4 +149,13 @@ void AddMaterialSidePanelColorMixer(ui::ColorProvider* provider,
   mixer[kColorSidePanelHeaderButtonIcon] = {ui::kColorSysOnSurfaceSubtle};
   mixer[kColorSidePanelHeaderButtonIconDisabled] = {ui::kColorSysStateDisabled};
   mixer[kColorSidePanelResizeAreaHandle] = {ui::kColorSysOnSurfaceSubtle};
+}
+
+}  // namespace
+
+void AddMaterialSidePanelColorMixer(ui::ColorProvider* provider,
+                                    const ui::ColorProviderKey& key) {
+  ui::ColorMixer& mixer = provider->AddMixer();
+  ApplyAlwaysAppliedMaterialSidePanelColors(mixer);
+  ApplyMaterialSidePanelColorOverrides(mixer, key);
 }

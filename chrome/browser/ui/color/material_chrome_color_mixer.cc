@@ -63,27 +63,9 @@ void ApplyChromeSettingsRefresh2026ColorOverrides(ui::ColorMixer& mixer) {
   mixer[kColorSettingsWebuiPageBackground] = {ui::kColorSysSurface2};
 }
 
-}  // namespace
-
-void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
-                                 const ui::ColorProviderKey& key) {
-  // Adds the color recipes for browser UI colors (toolbar, bookmarks bar,
-  // downloads bar etc). While both design systems continue to exist, the
-  // material recipes are intended to leverage the existing chrome color mixers,
-  // overriding when required to do so according to the new material spec.
-  // TODO(crbug.com/40888516): Update color recipes to match UX mocks.
-  ui::ColorMixer& mixer = provider->AddMixer();
-
-  // Apply default color transformations irrespective of whether a custom theme
-  // is enabled. This is a necessary first pass with chrome refresh flag on to
-  // make themes work with the feature.
-  ApplyDefaultChromeRefreshToolbarColors(mixer, key);
-
-  // Some colors in the material design should be applied regardless of whether
-  // a custom theme is enabled.
-  // TODO(tluk): Factor the always-applied material color definitions into a
-  // separate file.
-
+// Colors in the material design applied regardless of whether a custom theme
+// or high-contrast mode is enabled.
+void ApplyAlwaysAppliedMaterialChromeColors(ui::ColorMixer& mixer) {
   // Content settings activity indicators popup dialog colors.
   mixer[kColorActivityIndicatorForeground] = {ui::kColorSysOnSurface};
   mixer[kColorActivityIndicatorSubtitleForeground] = {
@@ -159,8 +141,8 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
   mixer[kColorSettingsInfoCardBackground] = {ui::kColorSysBaseContainer};
 
   // Settings Refresh 2026 colors.
-  // These must stay above `ShouldApplyChromeMaterialOverrides()` so themed
-  // profiles do not fall back to placeholder colors.
+  // Kept unconditional so themed profiles do not fall back to placeholder
+  // colors.
   mixer[kColorSettingsTitleText] = {ui::kColorSysOnSurface};
   mixer[kColorSettingsSectionBackground] = {ui::kColorSysBase};
   mixer[kColorSettingsRowBackgroundHovered] = {ui::GetResultingPaintColor(
@@ -181,9 +163,8 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
   mixer[kColorLensOverlayToastForeground] = {ui::kColorSysInverseOnSurface};
 
   // Glic selection overlay colors.
-  // These must stay above the `ShouldApplyChromeMaterialOverrides()` guard
-  // below, as the selection overlay preselection bubble is shown regardless of
-  // whether a custom theme is installed, see b/562065771.
+  // Kept unconditional so the selection overlay preselection bubble renders
+  // with custom themes, see b/562065771.
   mixer[kColorGlicSelectionOverlayToast] = {ui::kColorSysInverseSurfacePrimary};
   mixer[kColorGlicSelectionOverlayToastCancelButton] = {
       ui::kColorSysInversePrimary};
@@ -401,7 +382,13 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
       ui::kColorSysGradientTertiary};
   mixer[kColorHistoryEmbeddingsImageBackgroundGradientStart] = {
       ui::kColorSysGradientPrimary};
+}
 
+// Overrides browser UI colors with material recipes when no custom theme or
+// high-contrast mode is active. Every color defined here must have a fallback
+// in the base chrome color mixer.
+void ApplyMaterialChromeColorOverrides(ui::ColorMixer& mixer,
+                                       const ui::ColorProviderKey& key) {
   if (!ShouldApplyChromeMaterialOverrides(key)) {
     return;
   }
@@ -586,4 +573,23 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
 
   ApplyChromeRefresh2026ColorOverrides(mixer);
   ApplyChromeSettingsRefresh2026ColorOverrides(mixer);
+}
+
+}  // namespace
+
+void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
+                                 const ui::ColorProviderKey& key) {
+  // Adds the color recipes for browser UI colors (toolbar, bookmarks bar,
+  // downloads bar etc). While both design systems continue to exist, the
+  // material recipes are intended to leverage the existing chrome color mixers,
+  // overriding when required to do so according to the new material spec.
+  // TODO(crbug.com/40888516): Update color recipes to match UX mocks.
+  ui::ColorMixer& mixer = provider->AddMixer();
+
+  // Apply default color transformations irrespective of whether a custom theme
+  // is enabled. This is a necessary first pass with chrome refresh flag on to
+  // make themes work with the feature.
+  ApplyDefaultChromeRefreshToolbarColors(mixer, key);
+  ApplyAlwaysAppliedMaterialChromeColors(mixer);
+  ApplyMaterialChromeColorOverrides(mixer, key);
 }
