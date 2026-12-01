@@ -14,6 +14,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
@@ -54,8 +55,8 @@ class PrefRegistrySyncable;
 
 class AccountInfo;
 class BrowserWindowInterface;
-class DiceSignedInProfileCreator;
 class DiceInterceptedSessionStartupHelper;
+class DiceSignedInProfileCreator;
 class Profile;
 class ProfileAttributesEntry;
 class ProfileAttributesStorage;
@@ -155,12 +156,16 @@ class DiceWebSigninInterceptor : public KeyedService,
       const CoreAccountId& initiator_account_id,
       std::vector<CoreAccountId> secondary_accounts);
 
-  // Called after the new profile was created during a signin interception.
-  // The token has been moved to the new profile, but the account is not yet in
-  // the cookies.
+  // Called after the new profile was created or loaded during a signin
+  // interception. The token has been moved to this profile, but the account is
+  // not yet in the cookies.
   // `intercepted_contents` may be null if the tab was already closed.
   // The intercepted web contents belong to the source profile (which is not the
   // profile attached to this service).
+  // May be called while a session startup is already in progress on this
+  // profile (e.g. when a second profile switch arrives before cookies finish
+  // updating), in which case `bubble_handle` is retained until the pending
+  // startup completes and the duplicate startup request is coalesced.
   void CreateBrowserAfterSigninInterception(
       CoreAccountId account_id,
       content::WebContents* intercepted_contents,
@@ -298,8 +303,10 @@ class DiceWebSigninInterceptor : public KeyedService,
     std::optional<search_engines::ChoiceData> search_engine_choice_data;
   };
 
-  // Cancels any current signin interception and resets the interceptor to its
-  // initial state.
+  // Cancels any current outgoing signin interception and resets `state_` to its
+  // initial state. Any pending incoming session startup in
+  // `session_startup_helper_` / `session_startup_bubble_handles_` is
+  // intentionally preserved.
   void Reset();
 
   // Records an abort `outcome` metric and resets the interceptor. Must not be
@@ -388,10 +395,13 @@ class DiceWebSigninInterceptor : public KeyedService,
                                          SigninInterceptionResult create);
 
   // Called when the new browser is created after interception. Passed as
-  // callback to `session_startup_helper_`. `browser` may be nullptr if
-  // creating a browser window for the profile failed.
-  void OnNewBrowserCreated(bool is_new_profile,
-                           BrowserWindowInterface* browser);
+  // callback to `DiceInterceptedSessionStartupHelper::Startup()`. `browser`
+  // may be nullptr if creating a browser window for the profile failed.
+  void OnNewBrowserCreated(
+      CoreAccountId account_id,
+      bool is_new_profile,
+      WebSigninInterceptor::SigninInterceptionType interception_type,
+      BrowserWindowInterface* browser);
 
   // Returns a 8-bit hash of the email that can be persisted.
   static std::string GetPersistentEmailHash(std::string_view email);
@@ -480,10 +490,6 @@ class DiceWebSigninInterceptor : public KeyedService,
     ResetableState();
     ~ResetableState();
 
-    // Used in the profile that was created after the interception succeeded.
-    std::unique_ptr<DiceInterceptedSessionStartupHelper>
-        session_startup_helper_;
-
     // Members below are related to the interception in progress.
     base::WeakPtr<content::WebContents> web_contents_;
     bool is_interception_in_progress_ = false;
@@ -567,6 +573,16 @@ class DiceWebSigninInterceptor : public KeyedService,
       account_info_update_observation_{this};
 
   std::unique_ptr<ResetableState> state_;
+  // Pending incoming session startup handed off to this profile via
+  // `CreateBrowserAfterSigninInterception()`. Held outside `state_` so
+  // `Reset()` does not cancel it and incoming startups do not interfere with
+  // outgoing interceptions. `session_startup_bubble_handles_` is declared after
+  // `session_startup_helper_` so bubble handles are destroyed (closing the
+  // source bubble UI) before the helper is destroyed; multiple handles may be
+  // attached if another profile switch arrives while startup is in progress.
+  std::unique_ptr<DiceInterceptedSessionStartupHelper> session_startup_helper_;
+  std::vector<std::unique_ptr<ScopedWebSigninInterceptionBubbleHandle>>
+      session_startup_bubble_handles_;
 
   // Value that should be return when trying to the value of the profile
   // separation policies for the intercepted account. This should never be

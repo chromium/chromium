@@ -226,7 +226,7 @@ void DiceInterceptedSessionStartupHelper::Startup(
   // (see kExternalCCResultTimeoutSeconds and
   // https://crbug.com/40532442#comment38).
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, on_cookie_update_timeout_.callback(), base::Seconds(12));
+      FROM_HERE, on_cookie_update_timeout_.callback(), kCookieUpdateTimeout);
 
   accounts_in_cookie_observer_.Observe(identity_manager);
   if (use_multilogin_) {

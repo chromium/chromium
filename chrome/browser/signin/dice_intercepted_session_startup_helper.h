@@ -12,6 +12,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "components/signin/core/browser/account_reconcilor.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -50,6 +51,10 @@ class DiceInterceptedSessionStartupHelper
     : public signin::IdentityManager::Observer,
       public AccountReconcilor::Observer {
  public:
+  // Timeout while waiting for the account to be added to the cookies in the
+  // target profile before moving the tab without cookies.
+  static constexpr base::TimeDelta kCookieUpdateTimeout = base::Seconds(12);
+
   // Outcome of the OAuthMultiLogin call that adds the accounts to the cookies
   // of the new profile.
   //

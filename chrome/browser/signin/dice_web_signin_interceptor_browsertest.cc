@@ -104,9 +104,11 @@
 #include "components/sync/service/sync_user_settings.h"
 #include "components/version_info/version_info.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/network_connection_change_simulator.h"
 #include "content/public/test/test_launcher.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/gaia_urls.h"
+#include "net/base/network_change_notifier.h"
 #include "net/base/url_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "services/network/test/test_url_loader_factory.h"
@@ -213,6 +215,10 @@ class FakeDiceWebSigninInterceptorDelegate
 
   bool intercept_bubble_destroyed() const {
     return weak_bubble_handle_.WasInvalidated();
+  }
+
+  base::WeakPtr<FakeBubbleHandle> last_bubble_handle() const {
+    return weak_bubble_handle_;
   }
 
   void ShowSigninError(content::WebContents* web_contents,
@@ -375,6 +381,21 @@ class DiceWebSigninInterceptorBrowserTest : public SigninBrowserTestBase {
     DCHECK(account_info.IsValid());
     identity_test_env()->UpdateAccountInfoForAccount(account_info);
     return account_info;
+  }
+
+  // Simulates an online connection before updating Gaia cookies so
+  // `WaitForNetworkCallbackHelperChrome::DelayNetworkCall()` does not park
+  // `/ListAccounts` in network-isolated test environments. Scoped to callers
+  // rather than `SetUpOnMainThread()` so tests that rely on
+  // `SetupGaiaResponses()` returning empty `/ListAccounts` are not disrupted by
+  // early reconciliation.
+  void SetCookieAccountsOnline(
+      signin::IdentityManager* identity_manager,
+      const std::vector<signin::CookieParamsForTest>& accounts) {
+    content::NetworkConnectionChangeSimulator().SetConnectionType(
+        net::NetworkChangeNotifier::CONNECTION_ETHERNET);
+    signin::SetCookieAccounts(identity_manager, test_url_loader_factory(),
+                              accounts);
   }
 
   // InProcessBrowserTest:
@@ -2576,6 +2597,108 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest,
   EXPECT_EQ(new_interceptor_delegate->fre_browser(), nullptr);
   EXPECT_TRUE(weak_web_contents);
   EXPECT_EQ(browser()->GetTabStripModel()->count(), 1);
+}
+
+// Regression test for crbug.com/589687052: a second profile switch to the same
+// existing profile while the first session startup is still waiting for cookies
+// must not crash; it coalesces onto the pending startup so both bubble handles
+// stay open until cookies arrive and the first intercepted tab moves once.
+IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest,
+                       ConcurrentProfileSwitchesCoalesceOntoFirstStartup) {
+  AccountInfo account_info = MakeAccountInfoAvailableAndUpdate(
+      "alice@example.com", /*hosted_domain=*/std::string());
+
+  // Create the target profile with an open browser window and the same primary
+  // account, without adding the account to its cookie jar yet so session
+  // startup waits for cookies.
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  const base::FilePath profile_path =
+      profile_manager->GenerateNextProfileDirectoryPath();
+  base::test::TestFuture<BrowserWindowInterface*> other_browser_future;
+  profiles::SwitchToProfile(profile_path, /*always_create=*/true,
+                            other_browser_future.GetCallback());
+  BrowserWindowInterface* const other_browser = other_browser_future.Get();
+  ASSERT_TRUE(other_browser);
+  Profile* other_profile = other_browser->GetProfile();
+  ASSERT_TRUE(other_profile);
+  signin::IdentityManager* other_identity_manager =
+      IdentityManagerFactory::GetForProfile(other_profile);
+  signin::MakePrimaryAccountAvailable(other_identity_manager,
+                                      account_info.GetEmail(),
+                                      signin::ConsentLevel::kSignin);
+
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+  content::WebContents* tab1 = AddTab(url1);
+  content::WebContents* tab2 = AddTab(url2);
+  const int original_tab_count = browser()->GetTabStripModel()->count();
+  const int other_original_tab_count =
+      other_browser->GetTabStripModel()->count();
+
+  FakeDiceWebSigninInterceptorDelegate* source_delegate =
+      GetInterceptorDelegate(GetProfile());
+  source_delegate->set_expected_interception_type(
+      WebSigninInterceptor::SigninInterceptionType::kProfileSwitch);
+  DiceWebSigninInterceptor* source_interceptor =
+      DiceWebSigninInterceptorFactory::GetForProfile(GetProfile());
+
+  // First profile switch hands off to `other_profile` and resets
+  // `source_interceptor`, while `other_profile` waits for cookies.
+  source_interceptor->MaybeInterceptWebSignin(
+      tab1, account_info.GetAccountId(),
+      signin_metrics::AccessPoint::kWebSignin,
+      /*is_new_account=*/true,
+      /*is_chrome_signin=*/false,
+      /*primary_is_connected=*/signin::Tribool::kUnknown);
+  base::WeakPtr<FakeBubbleHandle> first_bubble_handle =
+      source_delegate->last_bubble_handle();
+  ASSERT_TRUE(first_bubble_handle);
+  source_interceptor->OnDiceSigninSessionComplete(account_info.GetAccountId(),
+                                                  {});
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !source_interceptor->is_interception_in_progress(); }));
+  ASSERT_TRUE(first_bubble_handle);
+  ASSERT_EQ(browser()->GetTabStripModel()->count(), original_tab_count);
+
+  // Trigger a second profile switch to `other_profile` while the first session
+  // startup is still pending.
+  account_info = MakeAccountInfoAvailableAndUpdate(
+      "alice@example.com", /*hosted_domain=*/std::string());
+  source_interceptor->MaybeInterceptWebSignin(
+      tab2, account_info.GetAccountId(),
+      signin_metrics::AccessPoint::kWebSignin,
+      /*is_new_account=*/true,
+      /*is_chrome_signin=*/false,
+      /*primary_is_connected=*/signin::Tribool::kUnknown);
+  base::WeakPtr<FakeBubbleHandle> second_bubble_handle =
+      source_delegate->last_bubble_handle();
+  ASSERT_TRUE(second_bubble_handle);
+  source_interceptor->OnDiceSigninSessionComplete(account_info.GetAccountId(),
+                                                  {});
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !source_interceptor->is_interception_in_progress(); }));
+  ASSERT_TRUE(first_bubble_handle);
+  ASSERT_TRUE(second_bubble_handle);
+
+  // Add the account to `other_profile`'s cookies to complete the pending
+  // startup and close both bubble handles.
+  SetCookieAccountsOnline(
+      other_identity_manager,
+      {{std::string(account_info.GetEmail()), account_info.GetGaiaId()}});
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return first_bubble_handle.WasInvalidated() &&
+           second_bubble_handle.WasInvalidated();
+  }));
+
+  EXPECT_EQ(browser()->GetTabStripModel()->count(), original_tab_count - 1);
+  ASSERT_EQ(other_browser->GetTabStripModel()->count(),
+            other_original_tab_count + 1);
+  EXPECT_EQ(other_browser->GetTabStripModel()
+                ->GetWebContentsAt(other_original_tab_count)
+                ->GetVisibleURL(),
+            url1);
+  EXPECT_EQ(GetInterceptorDelegate(other_profile)->fre_browser(), nullptr);
 }
 
 // Tests the complete interception flow including profile and browser creation.

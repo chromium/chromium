@@ -5,9 +5,11 @@
 #include "chrome/browser/signin/dice_web_signin_interceptor.h"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/check.h"
@@ -96,6 +98,7 @@
 #include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/signin/public/identity_manager/tribool.h"
+#include "content/public/browser/web_contents.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -813,28 +816,41 @@ void DiceWebSigninInterceptor::CreateBrowserAfterSigninInterception(
     std::unique_ptr<ScopedWebSigninInterceptionBubbleHandle> bubble_handle,
     bool is_new_profile,
     WebSigninInterceptor::SigninInterceptionType interception_type) {
-  // TODO(crbug.com/589687052): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(!state_->session_startup_helper_);
   CHECK(bubble_handle, base::NotFatalUntil::M162);
-  state_->interception_bubble_handle_ = std::move(bubble_handle);
-  state_->account_id_ = account_id;
-  state_->interception_type_ = interception_type;
-  state_->session_startup_helper_ =
+  if (bubble_handle) {
+    session_startup_bubble_handles_.push_back(std::move(bubble_handle));
+  }
+
+  // If a session startup is already in progress on this profile, coalesce onto
+  // it: `bubble_handle` stays alive until the pending startup finishes without
+  // starting a second helper or dropping a pending new-profile startup's
+  // multilogin or first-run experience. A second call on the same profile is
+  // always an existing-profile switch (`!is_new_profile`), since new-profile
+  // creation always allocates a fresh profile.
+  if (session_startup_helper_) {
+    CHECK(!is_new_profile, base::NotFatalUntil::M162);
+    return;
+  }
+
+  session_startup_helper_ =
       std::make_unique<DiceInterceptedSessionStartupHelper>(
           profile_, is_new_profile, account_id, intercepted_contents);
-  state_->session_startup_helper_->Startup(
-      base::BindOnce(&DiceWebSigninInterceptor::OnNewBrowserCreated,
-                     base::Unretained(this), is_new_profile));
+  // `base::Unretained(this)` is safe because `this` owns
+  // `session_startup_helper_`, which owns this callback.
+  session_startup_helper_->Startup(base::BindOnce(
+      &DiceWebSigninInterceptor::OnNewBrowserCreated, base::Unretained(this),
+      std::move(account_id), is_new_profile, interception_type));
 }
 
 void DiceWebSigninInterceptor::Shutdown() {
   if (state_->is_interception_in_progress_ &&
       !state_->was_interception_ui_displayed_) {
     AbortInterception(SigninInterceptionHeuristicOutcome::kAbortShutdown);
-    return;
+  } else {
+    Reset();
   }
-  Reset();
+  session_startup_bubble_handles_.clear();
+  session_startup_helper_.reset();
 }
 
 void DiceWebSigninInterceptor::OnDiceSigninSessionComplete(
@@ -1940,11 +1956,14 @@ void DiceWebSigninInterceptor::OnEnterpriseProfileCreationResult(
 }
 
 void DiceWebSigninInterceptor::OnNewBrowserCreated(
+    CoreAccountId account_id,
     bool is_new_profile,
+    WebSigninInterceptor::SigninInterceptionType interception_type,
     BrowserWindowInterface* browser) {
-  CHECK(state_->interception_bubble_handle_, base::NotFatalUntil::M162);
-  state_->interception_bubble_handle_.reset();  // Close the bubble now.
-  state_->session_startup_helper_.reset();
+  CHECK(session_startup_helper_);
+  CHECK(!session_startup_bubble_handles_.empty(), base::NotFatalUntil::M162);
+  session_startup_bubble_handles_.clear();  // Close the bubble(s) now.
+  session_startup_helper_.reset();
 
   if (!is_new_profile || profile_->IsGuestSession()) {
     return;
@@ -1956,8 +1975,8 @@ void DiceWebSigninInterceptor::OnNewBrowserCreated(
     // shutting down).
     return;
   }
-  delegate_->ShowFirstRunExperienceInNewProfile(browser, state_->account_id_,
-                                                *state_->interception_type_);
+  delegate_->ShowFirstRunExperienceInNewProfile(browser, account_id,
+                                                interception_type);
 }
 
 // static

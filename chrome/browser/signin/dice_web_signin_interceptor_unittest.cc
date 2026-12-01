@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <tuple>
+#include <utility>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
@@ -16,6 +17,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "build/buildflag.h"
@@ -24,11 +26,13 @@
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
+#include "chrome/browser/signin/dice_intercepted_session_startup_helper.h"
 #include "chrome/browser/signin/dice_web_signin_interceptor_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/signin/web_signin_interceptor.h"
@@ -62,6 +66,8 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "net/base/network_change_notifier.h"
+#include "services/network/test/test_network_connection_tracker.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -194,6 +200,14 @@ class TestScopedWebSigninInterceptionBubbleHandle
     : public ScopedWebSigninInterceptionBubbleHandle {
  public:
   ~TestScopedWebSigninInterceptionBubbleHandle() override = default;
+
+  base::WeakPtr<TestScopedWebSigninInterceptionBubbleHandle> AsWeakPtr() {
+    return weak_factory_.GetWeakPtr();
+  }
+
+ private:
+  base::WeakPtrFactory<TestScopedWebSigninInterceptionBubbleHandle>
+      weak_factory_{this};
 };
 
 }  // namespace
@@ -338,8 +352,13 @@ class DiceWebSigninInterceptorTest : public testing::Test {
   // testing::Test:
   void SetUp() override {
     ASSERT_TRUE(profile_manager_.SetUp());
-    profile_ =
-        profile_manager_.CreateTestingProfile("Default", GetTestingFactories());
+    TestingProfile::Builder profile_builder;
+    profile_builder.SetProfileName("Default");
+    profile_builder.AddTestingFactories(GetTestingFactories());
+    profile_builder.DisallowBrowserWindows();
+    profile_ = profile_manager_.CreateTestingProfile(
+        std::move(profile_builder), u"Default",
+        profiles::GetPlaceholderAvatarIndex());
 
     web_contents_ =
         content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
@@ -4057,4 +4076,173 @@ TEST_P(DiceWebSigninInterceptorTabClosedTest,
       SigninInterceptionHeuristicOutcome::kAbortTabClosed, 1);
   histogram_tester.ExpectTotalCount(
       "Signin.Intercept.EnterprisePolicyDecisionSource", 0);
+}
+
+class DiceWebSigninInterceptorSessionStartupTest
+    : public DiceWebSigninInterceptorTest {
+ public:
+  DiceWebSigninInterceptorSessionStartupTest() {
+    // Ensure `GaiaCookieManagerService` sees an online connection so
+    // `SetCookieAccounts()` is not parked behind `DelayNetworkCall()`.
+    network::TestNetworkConnectionTracker::GetInstance()->SetConnectionType(
+        net::NetworkChangeNotifier::CONNECTION_WIFI);
+  }
+};
+
+// Verifies that a second `CreateBrowserAfterSigninInterception()` call arriving
+// while a session startup is already pending keeps both bubble handles alive
+// until the first startup completes without starting a second timeout timer.
+TEST_F(DiceWebSigninInterceptorSessionStartupTest,
+       CoalescesSecondStartupOntoPendingStartup) {
+  constexpr base::TimeDelta kTimeout =
+      DiceInterceptedSessionStartupHelper::kCookieUpdateTimeout;
+  constexpr base::TimeDelta kSecondCallDelay = kTimeout / 3;
+  static_assert(kSecondCallDelay + base::Seconds(1) < kTimeout);
+
+  const AccountInfo alice = identity_test_env()->MakePrimaryAccountAvailable(
+      "alice@example.com", signin::ConsentLevel::kSignin);
+
+  auto bubble1 =
+      std::make_unique<TestScopedWebSigninInterceptionBubbleHandle>();
+  base::WeakPtr<TestScopedWebSigninInterceptionBubbleHandle> weak_bubble1 =
+      bubble1->AsWeakPtr();
+  auto bubble2 =
+      std::make_unique<TestScopedWebSigninInterceptionBubbleHandle>();
+  base::WeakPtr<TestScopedWebSigninInterceptionBubbleHandle> weak_bubble2 =
+      bubble2->AsWeakPtr();
+
+  interceptor()->CreateBrowserAfterSigninInterception(
+      alice.GetAccountId(), /*intercepted_contents=*/nullptr,
+      std::move(bubble1), /*is_new_profile=*/false,
+      WebSigninInterceptor::SigninInterceptionType::kProfileSwitch);
+  task_environment()->FastForwardBy(kSecondCallDelay);
+  interceptor()->CreateBrowserAfterSigninInterception(
+      alice.GetAccountId(), /*intercepted_contents=*/nullptr,
+      std::move(bubble2), /*is_new_profile=*/false,
+      WebSigninInterceptor::SigninInterceptionType::kProfileSwitch);
+
+  // Before the first startup's timeout expires, both handles stay alive.
+  task_environment()->FastForwardBy(kTimeout - kSecondCallDelay -
+                                    base::Seconds(1));
+  ASSERT_TRUE(weak_bubble1);
+  ASSERT_TRUE(weak_bubble2);
+
+  // Once `kTimeout` elapses, the single pending startup completes and closes
+  // both handles.
+  task_environment()->FastForwardBy(base::Seconds(1));
+  EXPECT_TRUE(weak_bubble1.WasInvalidated());
+  EXPECT_TRUE(weak_bubble2.WasInvalidated());
+
+  // Advancing past `kTimeout + kSecondCallDelay` confirms no second startup
+  // helper was left running.
+  task_environment()->FastForwardBy(kTimeout);
+}
+
+// Verifies that incoming session startups live outside `state_`: an aborted
+// outgoing interception (`Reset()`) does not cancel a pending incoming startup,
+// and an incoming startup does not clobber an active outgoing interception.
+TEST_F(DiceWebSigninInterceptorSessionStartupTest,
+       IncomingStartupIsolatedFromOutgoingInterception) {
+  const AccountInfo primary_account =
+      identity_test_env()->MakePrimaryAccountAvailable(
+          "alice@example.com", signin::ConsentLevel::kSignin);
+  const AccountInfo outgoing_account =
+      identity_test_env()->MakeAccountAvailable("bob@example.com");
+
+  auto bubble1 =
+      std::make_unique<TestScopedWebSigninInterceptionBubbleHandle>();
+  base::WeakPtr<TestScopedWebSigninInterceptionBubbleHandle> weak_bubble1 =
+      bubble1->AsWeakPtr();
+  interceptor()->CreateBrowserAfterSigninInterception(
+      primary_account.GetAccountId(), /*intercepted_contents=*/nullptr,
+      std::move(bubble1), /*is_new_profile=*/false,
+      WebSigninInterceptor::SigninInterceptionType::kProfileSwitch);
+
+  // Trigger an outgoing interception that synchronously aborts (calling
+  // `Reset()`); `bubble1` and the pending startup must remain active.
+  interceptor()->MaybeInterceptWebSignin(
+      web_contents(), primary_account.GetAccountId(),
+      signin_metrics::AccessPoint::kWebSignin, /*is_new_account=*/false,
+      /*is_chrome_signin=*/true,
+      /*primary_is_connected=*/signin::Tribool::kUnknown);
+  ASSERT_FALSE(interceptor()->is_interception_in_progress());
+  ASSERT_TRUE(weak_bubble1);
+
+  // Start an asynchronous outgoing interception waiting for extended account
+  // info, then coalesce a second incoming startup; the outgoing interception
+  // must stay active and keep its intercepted account.
+  MaybeIntercept(outgoing_account.GetAccountId());
+  ASSERT_TRUE(interceptor()->is_interception_in_progress());
+
+  auto bubble2 =
+      std::make_unique<TestScopedWebSigninInterceptionBubbleHandle>();
+  base::WeakPtr<TestScopedWebSigninInterceptionBubbleHandle> weak_bubble2 =
+      bubble2->AsWeakPtr();
+  interceptor()->CreateBrowserAfterSigninInterception(
+      primary_account.GetAccountId(), /*intercepted_contents=*/nullptr,
+      std::move(bubble2), /*is_new_profile=*/false,
+      WebSigninInterceptor::SigninInterceptionType::kProfileSwitch);
+  ASSERT_TRUE(interceptor()->is_interception_in_progress());
+  ASSERT_EQ(interceptor()->intercepted_account_info().GetAccountId(),
+            outgoing_account.GetAccountId());
+
+  // Completing the incoming startup closes both incoming bubbles while leaving
+  // the outgoing interception in progress.
+  identity_test_env()->SetCookieAccounts(
+      {{std::string(primary_account.GetEmail()), primary_account.GetGaiaId()}});
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return weak_bubble1.WasInvalidated() && weak_bubble2.WasInvalidated();
+  }));
+  EXPECT_TRUE(interceptor()->is_interception_in_progress());
+  EXPECT_EQ(interceptor()->intercepted_account_info().GetAccountId(),
+            outgoing_account.GetAccountId());
+}
+
+// Verifies that `Shutdown()` cleans up a pending incoming session startup and
+// all coalesced bubble handles.
+TEST_F(DiceWebSigninInterceptorSessionStartupTest,
+       ShutdownCancelsPendingSessionStartup) {
+  base::HistogramTester histogram_tester;
+  const AccountInfo primary_account =
+      identity_test_env()->MakePrimaryAccountAvailable(
+          "alice@example.com", signin::ConsentLevel::kSignin);
+  const AccountInfo pending_outgoing_account =
+      identity_test_env()->MakeAccountAvailable("bob@example.com");
+
+  MaybeIntercept(pending_outgoing_account.GetAccountId());
+  ASSERT_TRUE(interceptor()->is_interception_in_progress());
+
+  auto bubble1 =
+      std::make_unique<TestScopedWebSigninInterceptionBubbleHandle>();
+  base::WeakPtr<TestScopedWebSigninInterceptionBubbleHandle> weak_bubble1 =
+      bubble1->AsWeakPtr();
+  auto bubble2 =
+      std::make_unique<TestScopedWebSigninInterceptionBubbleHandle>();
+  base::WeakPtr<TestScopedWebSigninInterceptionBubbleHandle> weak_bubble2 =
+      bubble2->AsWeakPtr();
+  interceptor()->CreateBrowserAfterSigninInterception(
+      primary_account.GetAccountId(), /*intercepted_contents=*/nullptr,
+      std::move(bubble1), /*is_new_profile=*/false,
+      WebSigninInterceptor::SigninInterceptionType::kProfileSwitch);
+  interceptor()->CreateBrowserAfterSigninInterception(
+      primary_account.GetAccountId(), /*intercepted_contents=*/nullptr,
+      std::move(bubble2), /*is_new_profile=*/false,
+      WebSigninInterceptor::SigninInterceptionType::kProfileSwitch);
+
+  interceptor()->Shutdown();
+
+  EXPECT_FALSE(interceptor()->is_interception_in_progress());
+  EXPECT_TRUE(weak_bubble1.WasInvalidated());
+  EXPECT_TRUE(weak_bubble2.WasInvalidated());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.Intercept.HeuristicOutcome",
+      SigninInterceptionHeuristicOutcome::kAbortShutdown, 1);
+
+  // Subsequent cookie updates and firing the startup timeout must be no-ops now
+  // that the startup helper has been destroyed.
+  identity_test_env()->SetCookieAccounts(
+      {{std::string(primary_account.GetEmail()), primary_account.GetGaiaId()}});
+  task_environment()->FastForwardBy(
+      DiceInterceptedSessionStartupHelper::kCookieUpdateTimeout +
+      base::Seconds(1));
 }
