@@ -14,6 +14,7 @@
 #import "base/task/thread_pool.h"
 #import "base/types/expected.h"
 #import "base/types/expected_macros.h"
+#import "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #import "ios/chrome/app/actor_request.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/proto/remote_actor_password_upload_request.pb.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_callback_util.h"
@@ -42,10 +43,16 @@ DecryptionResult DecryptRemoteActorPayload(std::string payload,
 }
 
 // Validates the preconditions and presents the Remote Actor credential bottom
-// sheet in `browser` for the decrypted `request`.
+// sheet in `browser` for the decrypted `request`. Ignores add-password requests
+// when `kRemoteActorCredentialSharingSaveNewCredential` is disabled.
 void ProcessDecryptedRemoteActorRequest(
     Browser* browser,
     const remote_actor::proto::RemoteActorPasswordUploadRequest& request) {
+  if (request.has_new_credential_options() &&
+      !password_manager::features::
+          RemoteActorCredentialSharingSaveNewCredentialEnabled()) {
+    return;
+  }
   if (!browser) {
     RecordRemoteActorPresentationFailed();
     OpenGeminiCallbackURL(request.task_id(), RemoteActorCallbackStatus::kFailed,

@@ -32,6 +32,7 @@
 #import "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
 #import "components/password_manager/core/browser/remote_actor/remote_actor_utils.h"
 #import "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
+#import "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #import "components/password_manager/ios/features.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/favicon/model/favicon_loader.h"
@@ -213,7 +214,8 @@ RemoteActorCredentialSharingResult ToSharingResult(
     params.password = password_manager::PasswordString(
         base::UTF8ToUTF16(newCredentialOptions.password()));
     params.save_to_gpm = true;
-    params.save_to_passbox = true;
+    params.save_to_passbox = password_manager::features::
+        RemoteActorCredentialSharingUploadNewCredentialEnabled();
 
     _savingController->Start(
         std::move(params),

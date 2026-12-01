@@ -1053,6 +1053,41 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
   EXPECT_TRUE(password_manager::GetAllLoginsSync(profile_store_.get()).empty());
 }
 
+// Tests that when `kRemoteActorCredentialSharingUploadNewCredential` is
+// disabled, starting the mediator with `new_credential_options` saves the
+// password to the account store and completes with `kSuccess` without calling
+// `SharePassword()`.
+TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
+       TestStartWithNewCredentialUploadFlagDisabledSavesWithoutSharing) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      password_manager::features::
+          kRemoteActorCredentialSharingUploadNewCredential);
+  [mediator_ disconnect];
+  mediator_ = CreateMediatorWithSignedInSyncingUser(
+      &sharing_service_, std::make_pair(kProvidedUsername, kProvidedPassword));
+
+  base::test::TestFuture<void> finished_future;
+  base::RepeatingClosure finished_callback =
+      finished_future.GetRepeatingCallback();
+  OCMExpect(
+      [delegate_ mediator:mediator_
+          didFinishWithResult:RemoteActorCredentialSharingResult::kSuccess])
+      .andDo(^(NSInvocation*) {
+        finished_callback.Run();
+      });
+
+  [mediator_ start];
+  ASSERT_TRUE(finished_future.Wait());
+  EXPECT_OCMOCK_VERIFY(delegate_);
+  EXPECT_FALSE(sharing_service_.HasPendingShare());
+  EXPECT_FALSE(sharing_service_.last_params().has_value());
+  ASSERT_NO_FATAL_FAILURE(ExpectOnlyProvidedCredentialSaved(
+      account_store_.get(),
+      password_manager::PasswordForm::Store::kAccountStore));
+  EXPECT_TRUE(password_manager::GetAllLoginsSync(profile_store_.get()).empty());
+}
+
 // Tests that when `user_has_already_consented` is true,
 // `kRemoteActorCredentialSharingAlreadyConsented` is enabled, and only one
 // credential matches, the mediator pushes the suggestion and loading state

@@ -1875,6 +1875,22 @@ inline constexpr char kRemoteActorCredentialSharingNoPasswordsUIDescription[] =
     "credential bottom sheet when no saved password is found for the requested "
     "site, instead of returning immediately to the actor.";
 
+inline constexpr char kRemoteActorCredentialSharingSaveNewCredentialName[] =
+    "Enable saving new credentials for remote actors";
+inline constexpr char
+    kRemoteActorCredentialSharingSaveNewCredentialDescription[] =
+        "When enabled, remote actors can request saving a newly provided "
+        "credential. When disabled, incoming add-password requests are "
+        "ignored.";
+
+inline constexpr char kRemoteActorCredentialSharingUploadNewCredentialName[] =
+    "Enable uploading new credentials for remote actors";
+inline constexpr char
+    kRemoteActorCredentialSharingUploadNewCredentialDescription[] =
+        "When enabled, newly saved credentials are also shared with the remote "
+        "actor. When disabled, credentials are saved to Google Password "
+        "Manager without sharing them with the remote actor.";
+
 inline constexpr char kRemoveExcessNTPsExperimentName[] =
     "Remove extra New Tab Pages";
 inline constexpr char kRemoveExcessNTPsExperimentDescription[] =

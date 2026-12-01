@@ -40,6 +40,7 @@ source_set("coordinator") {
     "//components/password_manager/core/browser:password_string",
     "//components/password_manager/core/browser/remote_actor",
     "//components/password_manager/core/common/remote_actor",
+    "//components/password_manager/core/common/remote_actor:features",
     "//components/password_manager/ios",
     "//components/password_manager/ios:features",
     "//components/prefs",
