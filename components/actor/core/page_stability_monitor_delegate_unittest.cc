@@ -43,6 +43,7 @@ class FakePageStabilityMetrics : public PageStabilityMetrics {
   void WillMoveToState(PageStabilityState state) override {
     last_state = state;
   }
+  void OnStartDelay(base::TimeDelta delay) override { start_delay = delay; }
   void OnNetworkAndMainThreadIdle() override { idle_called = true; }
   void OnPaintStabilityReached() override { paint_stability_called = true; }
   void OnInteractionContentfulPaint() override {
@@ -51,6 +52,7 @@ class FakePageStabilityMetrics : public PageStabilityMetrics {
   void Flush() override { flush_called = true; }
 
   bool start_called = false;
+  std::optional<base::TimeDelta> start_delay;
   bool idle_called = false;
   bool paint_stability_called = false;
   bool interaction_paint_called = false;
@@ -164,6 +166,9 @@ TEST_F(PageStabilityMonitorDelegateTest,
   FakePageStabilityMonitorDelegate delegate = CreateDelegate(task_id);
 
   delegate.OnEvent(page_content_annotations::PageStabilityMonitorStartEvent{});
+  delegate.OnEvent(
+      page_content_annotations::PageStabilityMonitorStartDelayEvent{
+          .delay = base::Seconds(1)});
   delegate.OnEvent(page_content_annotations::InteractionContentfulPaintEvent{});
   delegate.OnEvent(page_content_annotations::NetworkAndMainThreadIdleEvent{});
   delegate.OnEvent(page_content_annotations::PaintStabilityReachedEvent{});
@@ -186,6 +191,11 @@ TEST_F(PageStabilityMonitorDelegateTest,
 
   delegate.OnEvent(page_content_annotations::PageStabilityMonitorStartEvent{});
   EXPECT_TRUE(raw_metrics->start_called);
+
+  delegate.OnEvent(
+      page_content_annotations::PageStabilityMonitorStartDelayEvent{
+          .delay = base::Seconds(1)});
+  EXPECT_EQ(raw_metrics->start_delay, base::Seconds(1));
 
   delegate.OnEvent(page_content_annotations::InteractionContentfulPaintEvent{});
   EXPECT_TRUE(raw_metrics->interaction_paint_called);

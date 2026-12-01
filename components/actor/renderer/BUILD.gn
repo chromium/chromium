@@ -18,3 +18,17 @@ source_set("renderer") {
     "//components/page_content_annotations/core",
   ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "renderer_page_stability_metrics_unittest.cc" ]
+
+  deps = [
+    ":renderer",
+    "//base",
+    "//base/test:test_support",
+    "//components/actor/core",
+    "//components/page_content_annotations/core",
+    "//testing/gtest",
+  ]
+}

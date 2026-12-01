@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_ACTOR_CORE_PAGE_STABILITY_METRICS_H_
 #define COMPONENTS_ACTOR_CORE_PAGE_STABILITY_METRICS_H_
 
+#include "base/time/time.h"
 #include "components/page_content_annotations/core/page_stability_state.h"
 
 namespace actor {
@@ -24,6 +25,10 @@ class PageStabilityMetrics {
   // Called when moving to a new `PageStabilityState`.
   virtual void WillMoveToState(
       page_content_annotations::PageStabilityState state) = 0;
+
+  // Called when entering the monitoring start delay with the configured
+  // `delay`.
+  virtual void OnStartDelay(base::TimeDelta delay) {}
 
   // Called when the network and main-thread idle condition is reached.
   virtual void OnNetworkAndMainThreadIdle() {}

@@ -24,8 +24,12 @@ enum class PageStabilityOutcome {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:PageStabilityOutcome)
 
+extern const char
+    kActorRendererPageStabilityExitedStartDelayOnFirstPaintMetricName[];
 extern const char kActorRendererPageStabilityOutcomeMetricName[];
 extern const char kActorRendererPageStabilityTotalTimeToStableMetricName[];
+extern const char
+    kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName[];
 extern const char
     kActorRendererPageStabilityTotalTimeToRenderFrameGoingAwayMetricName[];
 extern const char

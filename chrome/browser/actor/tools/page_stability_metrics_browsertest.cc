@@ -23,6 +23,7 @@
 #include "components/actor/core/page_stability_metrics_common.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/page_content_annotations/content/mojom/page_stability.mojom.h"
+#include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -197,22 +198,29 @@ IN_PROC_BROWSER_TEST_F(PageStabilityMetricsTest, NetworkAndMainThreadIdle) {
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToNetworkAndMainThreadIdleMetricName,
       1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityExitedStartDelayOnFirstPaintMetricName, 0);
 
   // Now verify that paint stability metrics were still recorded when paint
   // stability was reached after callback invocation.
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
       0);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName, 0);
 
   ClickAndWaitForFrameReady("btnPaint");
 
   ASSERT_TRUE(EnsureHistogramsRecorded(
       histogram_tester,
       {kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
+       kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName,
        kActorRendererPaintStabilityTimeToFirstInteractionContentfulPaintMetricName}));
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
       1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName, 1);
   histogram_tester.ExpectTotalCount(
       kActorRendererPaintStabilityTimeToFirstInteractionContentfulPaintMetricName,
       1);
@@ -265,6 +273,10 @@ IN_PROC_BROWSER_TEST_F(PageStabilityMetricsTest, Paint) {
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
       1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName, 1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityExitedStartDelayOnFirstPaintMetricName, 0);
 
   // Now verify that network/main thread metric was still recorded when the
   // network/main thread became idle after callback invocation.
@@ -344,6 +356,8 @@ IN_PROC_BROWSER_TEST_F(PageStabilityMetricsTest, Timeout) {
       kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
       0);
   histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName, 0);
+  histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToNetworkAndMainThreadIdleMetricName,
       0);
 
@@ -356,11 +370,14 @@ IN_PROC_BROWSER_TEST_F(PageStabilityMetricsTest, Timeout) {
   ASSERT_TRUE(EnsureHistogramsNotRecorded(
       histogram_tester,
       {kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
+       kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName,
        kActorRendererPageStabilityTimeFromMonitoringToNetworkAndMainThreadIdleMetricName,
        kActorRendererPaintStabilityTimeToFirstInteractionContentfulPaintMetricName}));
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
       0);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName, 0);
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToNetworkAndMainThreadIdleMetricName,
       0);
@@ -419,6 +436,8 @@ IN_PROC_BROWSER_TEST_F(PageStabilityMetricsTest, RenderFrameGoingAway) {
       kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
       0);
   histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName, 0);
+  histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToNetworkAndMainThreadIdleMetricName,
       0);
   histogram_tester.ExpectTotalCount(
@@ -474,11 +493,16 @@ IN_PROC_BROWSER_TEST_F(PageStabilityMetricsTest, MojoDisconnected) {
   ASSERT_TRUE(EnsureHistogramsRecorded(
       histogram_tester,
       {kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
+       kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName,
        kActorRendererPageStabilityTimeFromMonitoringToNetworkAndMainThreadIdleMetricName,
        kActorRendererPaintStabilityTimeToFirstInteractionContentfulPaintMetricName}));
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
       1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName, 1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityExitedStartDelayOnFirstPaintMetricName, 0);
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToNetworkAndMainThreadIdleMetricName,
       1);
@@ -535,11 +559,14 @@ IN_PROC_BROWSER_TEST_F(PageStabilityMetricsTest, MojoDisconnectedAndTimeout) {
   ASSERT_TRUE(EnsureHistogramsNotRecorded(
       histogram_tester,
       {kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
+       kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName,
        kActorRendererPageStabilityTimeFromMonitoringToNetworkAndMainThreadIdleMetricName,
        kActorRendererPaintStabilityTimeToFirstInteractionContentfulPaintMetricName}));
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
       0);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName, 0);
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToNetworkAndMainThreadIdleMetricName,
       0);
@@ -636,6 +663,10 @@ IN_PROC_BROWSER_TEST_F(PageStabilityMetricsMinWaitTest,
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
       1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName, 1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityExitedStartDelayOnFirstPaintMetricName, 0);
 }
 
 IN_PROC_BROWSER_TEST_F(PageStabilityMetricsMinWaitTest, PaintDelayed) {
@@ -666,6 +697,10 @@ IN_PROC_BROWSER_TEST_F(PageStabilityMetricsMinWaitTest, PaintDelayed) {
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
       1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName, 1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityExitedStartDelayOnFirstPaintMetricName, 0);
   ASSERT_FALSE(result.IsReady());
 
   // Verify that the network/main thread metric was still recorded when the
@@ -697,6 +732,146 @@ IN_PROC_BROWSER_TEST_F(PageStabilityMetricsMinWaitTest, PaintDelayed) {
   histogram_tester.ExpectTotalCount(
       kActorRendererPageStabilityTimeFromMonitoringToNetworkAndMainThreadIdleMetricName,
       1);
+}
+
+class PageStabilityMetricsStartDelayTest : public PageStabilityMetricsTestBase {
+ public:
+  PageStabilityMetricsStartDelayTest() {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{::features::kGlicActor, {}},
+         {kActorPageStability,
+          {// Effectively disable the timeout to prevent flakes.
+           {kActorPageStabilityTimeout.name, "30s"},
+           {kActorPageStabilityMinWait.name, "0ms"},
+           {kActorPaintStabilitySubsequentPaintTimeout.name, "100ms"}}},
+         {page_content_annotations::features::
+              kPaintStabilityDeferInitialPaintTimeout,
+          {}},
+         {page_content_annotations::features::
+              kPageStabilityExitStartDelayOnFirstPaint,
+          {}}},
+        {});
+  }
+
+  PageStabilityMetricsStartDelayTest(
+      const PageStabilityMetricsStartDelayTest&) = delete;
+  PageStabilityMetricsStartDelayTest& operator=(
+      const PageStabilityMetricsStartDelayTest&) = delete;
+
+  ~PageStabilityMetricsStartDelayTest() override = default;
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(PageStabilityMetricsStartDelayTest,
+                       ExitedEarlyOnFirstPaint) {
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GetPageStabilityTestURL()));
+  content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(web_contents());
+
+  mojo::Remote<page_content_annotations::mojom::PageStabilityMonitor> monitor =
+      CreatePageStabilityMonitor();
+
+  ASSERT_EQ(GetOutputText(), "INITIAL");
+  InitiateNetworkRequest();
+
+  TestFuture<void> result;
+  monitor->NotifyWhenStable(/*observation_delay=*/base::Seconds(300),
+                            result.GetCallback());
+  monitor.FlushForTesting();
+
+  WaitForFrameReady();
+  ClickAndWaitForFrameReady("btnPaint");
+
+  ASSERT_TRUE(result.Wait());
+  ASSERT_EQ(GetOutputText(), "PAINT 1");
+
+  // Outcome and TotalTimeToStable are recorded at kDone, after the callback
+  // has been invoked, so wait for them instead of merging once.
+  ASSERT_TRUE(EnsureHistogramsRecorded(
+      histogram_tester,
+      {kActorRendererPageStabilityOutcomeMetricName,
+       kActorRendererPageStabilityTotalTimeToStableMetricName}));
+
+  histogram_tester.ExpectUniqueSample(
+      kActorRendererPageStabilityOutcomeMetricName,
+      PageStabilityOutcome::kPaint,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectUniqueSample(
+      kActorRendererPageStabilityExitedStartDelayOnFirstPaintMetricName, true,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName, 1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
+      1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToStableMetricName, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(PageStabilityMetricsStartDelayTest,
+                       FullStartDelayWhenNoPaint) {
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GetPageStabilityTestURL()));
+
+  mojo::Remote<page_content_annotations::mojom::PageStabilityMonitor> monitor =
+      CreatePageStabilityMonitor();
+
+  TestFuture<void> result;
+  monitor->NotifyWhenStable(/*observation_delay=*/base::Milliseconds(200),
+                            result.GetCallback());
+
+  ASSERT_TRUE(result.Wait());
+
+  ASSERT_TRUE(EnsureHistogramsRecorded(
+      histogram_tester, {kActorRendererPageStabilityOutcomeMetricName}));
+
+  histogram_tester.ExpectUniqueSample(
+      kActorRendererPageStabilityExitedStartDelayOnFirstPaintMetricName, false,
+      /*expected_bucket_count=*/1);
+}
+
+IN_PROC_BROWSER_TEST_F(PageStabilityMetricsStartDelayTest,
+                       AbortedDuringStartDelayDoesNotRecordDelayMetrics) {
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GetPageStabilityTestURL()));
+
+  mojo::Remote<page_content_annotations::mojom::PageStabilityMonitor> monitor =
+      CreatePageStabilityMonitor();
+
+  TestFuture<void> result;
+  monitor->NotifyWhenStable(/*observation_delay=*/base::Seconds(300),
+                            result.GetCallback());
+  monitor.FlushForTesting();
+
+  // Navigate away while still inside kMonitorStartDelay.
+  const GURL url =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
+  content::TestNavigationManager manager(web_contents(), url);
+  ASSERT_TRUE(
+      ExecJs(web_contents(), content::JsReplace("window.location = $1", url)));
+  ASSERT_TRUE(manager.WaitForNavigationFinished());
+
+  ASSERT_TRUE(result.Wait());
+
+  ASSERT_TRUE(EnsureHistogramsRecorded(
+      histogram_tester, {kActorRendererPageStabilityOutcomeMetricName}));
+
+  histogram_tester.ExpectUniqueSample(
+      kActorRendererPageStabilityOutcomeMetricName,
+      PageStabilityOutcome::kRenderFrameGoingAway,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityExitedStartDelayOnFirstPaintMetricName, 0);
+  histogram_tester.ExpectTotalCount(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName, 0);
 }
 
 }  // namespace actor

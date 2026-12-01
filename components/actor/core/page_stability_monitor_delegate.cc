@@ -58,6 +58,9 @@ void PageStabilityMonitorDelegate::OnEvent(
           },
           [&](const page_content_annotations::
                   PageStabilityMonitorStartDelayEvent& e) {
+            if (metrics_) {
+              metrics_->OnStartDelay(e.delay);
+            }
             LogEvent(mojom::JournalEntryType::kInstant, "MonitorStartDelay",
                      JournalDetailsBuilder()
                          .Add("delay", e.delay.InMilliseconds())

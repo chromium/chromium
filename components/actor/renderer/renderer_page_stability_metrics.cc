@@ -34,6 +34,17 @@ void RendererPageStabilityMetrics::WillMoveToState(State state) {
     case State::kMonitorStartDelay:
       break;
     case State::kWaitForNavigation:
+      if (!start_delay_start_time_.is_null()) {
+        // The only ways out of a positive start delay into kWaitForNavigation
+        // are its timer firing (never early, so elapsed >= delay) or the first
+        // contentful paint cancelling it (elapsed < delay).
+        const bool exited_early =
+            base::TimeTicks::Now() - start_delay_start_time_ < start_delay_;
+        base::UmaHistogramBoolean(
+            kActorRendererPageStabilityExitedStartDelayOnFirstPaintMetricName,
+            exited_early);
+        start_delay_start_time_ = base::TimeTicks();
+      }
       break;
     case State::kStartMonitoring:
       start_monitoring_time_ = base::TimeTicks::Now();
@@ -80,6 +91,14 @@ void RendererPageStabilityMetrics::WillMoveToState(State state) {
   }
 }
 
+void RendererPageStabilityMetrics::OnStartDelay(base::TimeDelta delay) {
+  if (delay.is_positive()) {
+    CHECK(start_delay_start_time_.is_null());
+    start_delay_start_time_ = base::TimeTicks::Now();
+    start_delay_ = delay;
+  }
+}
+
 void RendererPageStabilityMetrics::OnNetworkAndMainThreadIdle() {
   network_and_main_thread_stability_reached_ = true;
 
@@ -92,10 +111,15 @@ void RendererPageStabilityMetrics::OnNetworkAndMainThreadIdle() {
 void RendererPageStabilityMetrics::OnPaintStabilityReached() {
   paint_stability_reached_ = true;
 
+  CHECK(!start_waiting_time_.is_null());
   CHECK(!start_monitoring_time_.is_null());
+  const base::TimeTicks now = base::TimeTicks::Now();
   base::UmaHistogramTimes(
       kActorRendererPageStabilityTimeFromMonitoringToPaintStabilityMetricName,
-      base::TimeTicks::Now() - start_monitoring_time_);
+      now - start_monitoring_time_);
+  base::UmaHistogramTimes(
+      kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName,
+      now - start_waiting_time_);
 }
 
 void RendererPageStabilityMetrics::RecordTimingMetrics() {

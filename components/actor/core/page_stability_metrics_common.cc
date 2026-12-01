@@ -6,11 +6,17 @@
 
 namespace actor {
 
+const char kActorRendererPageStabilityExitedStartDelayOnFirstPaintMetricName[] =
+    "Actor.RendererPageStability.ExitedStartDelayOnFirstPaint";
+
 const char kActorRendererPageStabilityOutcomeMetricName[] =
     "Actor.RendererPageStability.Outcome";
 
 const char kActorRendererPageStabilityTotalTimeToStableMetricName[] =
     "Actor.RendererPageStability.TotalTimeToStable";
+
+const char kActorRendererPageStabilityTotalTimeToPaintStabilityMetricName[] =
+    "Actor.RendererPageStability.TotalTimeToPaintStability";
 
 const char
     kActorRendererPageStabilityTotalTimeToRenderFrameGoingAwayMetricName[] =

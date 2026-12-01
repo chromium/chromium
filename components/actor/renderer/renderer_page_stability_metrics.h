@@ -25,6 +25,7 @@ class RendererPageStabilityMetrics final : public PageStabilityMetrics {
   void Start() override;
   void WillMoveToState(
       page_content_annotations::PageStabilityState state) override;
+  void OnStartDelay(base::TimeDelta delay) override;
   void OnNetworkAndMainThreadIdle() override;
   void OnPaintStabilityReached() override;
   void OnInteractionContentfulPaint() override;
@@ -41,6 +42,12 @@ class RendererPageStabilityMetrics final : public PageStabilityMetrics {
 
   // The time at which it starts to wait for page stabilization.
   base::TimeTicks start_waiting_time_;
+
+  // Start time and configured length of a positive monitoring start delay in
+  // progress. The start time is null when no positive start delay was
+  // configured, or after it has been recorded.
+  base::TimeTicks start_delay_start_time_;
+  base::TimeDelta start_delay_;
 
   // The time at which it starts to actively monitor page stabilization.
   base::TimeTicks start_monitoring_time_;
