@@ -20,6 +20,7 @@
 #include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/tab_list/tab_list_interface_observer.h"
+#include "chrome/browser/ui/android/tab_model/tab_model.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -2606,4 +2607,68 @@ IN_PROC_BROWSER_TEST_F(
 
   // Original incognito window still has its single initial tab.
   EXPECT_EQ(1, incognito_tab_list->GetTabCount());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    NavigateAndroidBrowserTest,
+    Navigate_NewForegroundTab_AutoToplevel_LaunchTypeAndIndex) {
+  StartAtURL("/title1.html");
+  CreateTabs(2);
+  ASSERT_EQ(3, tab_list_->GetTabCount());
+
+  tabs::TabInterface* source_tab = tab_list_->GetTab(1);
+  tab_list_->ActivateTab(source_tab->GetHandle());
+  ASSERT_EQ(1, tab_list_->GetActiveIndex());
+
+  // Default foreground AUTO_TOPLEVEL without user gesture uses
+  // FROM_AUTO_TOPLEVEL and appends to the end.
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+  NavigateParams params_default(browser_window_, url2,
+                                ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
+  params_default.disposition =
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  params_default.source_contents = source_tab->GetContents();
+  params_default.user_gesture = false;
+
+  base::WeakPtr<content::NavigationHandle> handle_default =
+      Navigate(&params_default);
+  ASSERT_TRUE(handle_default);
+  content::WebContents* contents_default = handle_default->GetWebContents();
+  ASSERT_TRUE(contents_default);
+  content::TestNavigationObserver observer_default(contents_default);
+  observer_default.Wait();
+
+  EXPECT_EQ(4, tab_list_->GetTabCount());
+  EXPECT_EQ(3, tab_list_->GetActiveIndex());
+  TabAndroid* tab_default = TabAndroid::FromWebContents(contents_default);
+  ASSERT_TRUE(tab_default);
+  EXPECT_EQ(static_cast<int>(TabModel::TabLaunchType::FROM_AUTO_TOPLEVEL),
+            tab_default->GetTabLaunchTypeAtCreation());
+
+  // Explicit tabstrip_index with foreground AUTO_TOPLEVEL still uses
+  // FROM_AUTO_TOPLEVEL (even when source_contents + user_gesture=true) and
+  // respects the requested index.
+  const GURL url3 = embedded_test_server()->GetURL("/title3.html");
+  NavigateParams params_indexed(browser_window_, url3,
+                                ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
+  params_indexed.disposition =
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  params_indexed.source_contents = source_tab->GetContents();
+  params_indexed.tabstrip_index = 1;
+
+  base::WeakPtr<content::NavigationHandle> handle_indexed =
+      Navigate(&params_indexed);
+  ASSERT_TRUE(handle_indexed);
+  content::WebContents* contents_indexed = handle_indexed->GetWebContents();
+  ASSERT_TRUE(contents_indexed);
+  content::TestNavigationObserver observer_indexed(contents_indexed);
+  observer_indexed.Wait();
+
+  EXPECT_EQ(5, tab_list_->GetTabCount());
+  EXPECT_EQ(1, tab_list_->GetActiveIndex());
+  TabAndroid* tab_indexed = TabAndroid::FromWebContents(contents_indexed);
+  ASSERT_TRUE(tab_indexed);
+  EXPECT_EQ(tab_indexed, tab_list_->GetActiveTab());
+  EXPECT_EQ(static_cast<int>(TabModel::TabLaunchType::FROM_AUTO_TOPLEVEL),
+            tab_indexed->GetTabLaunchTypeAtCreation());
 }

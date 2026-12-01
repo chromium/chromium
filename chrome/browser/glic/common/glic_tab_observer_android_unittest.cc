@@ -5,8 +5,8 @@
 #include "chrome/browser/glic/common/glic_tab_observer.h"
 
 #include <memory>
+#include <vector>
 
-#include "base/memory/raw_ptr.h"
 #include "base/test/mock_callback.h"
 #include "chrome/browser/glic/common/glic_tab_observer_android.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
@@ -185,4 +185,69 @@ TEST_F(GlicTabObserverAndroidTest, TabModelDestroyedCleansUpObservation) {
   observer->OnTabModelDestroyed(*tab_model);
   tab_model.reset();
   observer.reset();
+}
+
+TEST_F(GlicTabObserverAndroidTest, FromAutoToplevelIsUnknown) {
+  base::MockCallback<GlicTabObserver::EventCallback> mock_callback;
+  OwningTestTabModel tab_model(profile());
+  TabAndroid* existing_tab = tab_model.AddEmptyTab(
+      0, /*select=*/true, TabModel::TabLaunchType::FROM_CHROME_UI);
+  GlicTabObserverAndroid observer(profile(), mock_callback.Get());
+
+  EXPECT_CALL(mock_callback, Run(_))
+      .WillOnce([existing_tab](const GlicTabEvent& event) {
+        ASSERT_TRUE(std::holds_alternative<TabCreationEvent>(event));
+        const auto& creation_event = std::get<TabCreationEvent>(event);
+        EXPECT_NE(nullptr, creation_event.new_tab);
+        EXPECT_EQ(existing_tab, creation_event.old_tab);
+        EXPECT_EQ(TabCreationType::kUnknown, creation_event.creation_type);
+      });
+
+  // Prod (`browser_navigator_android.cc`) adds the tab to TabModel before
+  // starting the navigation, so `DidAddTab()` runs on an empty WebContents.
+  std::unique_ptr<content::WebContents> auto_toplevel_contents =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  tab_model.AddTabFromWebContents(std::move(auto_toplevel_contents), 0, false,
+                                  TabModel::TabLaunchType::FROM_AUTO_TOPLEVEL);
+}
+
+TEST_F(GlicTabObserverAndroidTest,
+       UserInitiatedLaunchTypesAndUndoAreUserInitiated) {
+  base::MockCallback<GlicTabObserver::EventCallback> mock_callback;
+  OwningTestTabModel tab_model(profile());
+  TabAndroid* existing_tab = tab_model.AddEmptyTab(
+      0, /*select=*/true, TabModel::TabLaunchType::FROM_CHROME_UI);
+  GlicTabObserverAndroid observer(profile(), mock_callback.Get());
+
+  EXPECT_CALL(mock_callback, Run(_))
+      .Times(6)
+      .WillRepeatedly([existing_tab](const GlicTabEvent& event) {
+        ASSERT_TRUE(std::holds_alternative<TabCreationEvent>(event));
+        const auto& creation_event = std::get<TabCreationEvent>(event);
+        EXPECT_NE(nullptr, creation_event.new_tab);
+        EXPECT_NE(existing_tab, creation_event.new_tab);
+        EXPECT_EQ(existing_tab, creation_event.old_tab);
+        EXPECT_EQ(TabCreationType::kUserInitiated,
+                  creation_event.creation_type);
+      });
+
+  static constexpr TabModel::TabLaunchType kUserInitiatedTypes[] = {
+      TabModel::TabLaunchType::FROM_CHROME_UI,
+      TabModel::TabLaunchType::FROM_TAB_GROUP_UI,
+      TabModel::TabLaunchType::FROM_UNDO_CLOSURE,
+  };
+  std::vector<TabAndroid*> added_tabs;
+  int index = 0;
+  for (TabModel::TabLaunchType launch_type : kUserInitiatedTypes) {
+    std::unique_ptr<content::WebContents> contents =
+        content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+    added_tabs.push_back(tab_model.AddTabFromWebContents(
+        std::move(contents), index++, false, launch_type));
+  }
+
+  // Undo-closure notifications via TabClosureUndone() and OnTabCloseUndone()
+  // also emit kUserInitiated for tabs distinct from `old_tab`.
+  ASSERT_EQ(3u, added_tabs.size());
+  observer.TabClosureUndone(added_tabs[0]);
+  observer.OnTabCloseUndone({added_tabs[1], added_tabs[2]});
 }

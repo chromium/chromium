@@ -194,6 +194,9 @@ class TabModel : public TabListInterface {
     // Restored by undoing a tab closure: created in the background at the
     // requested index; selection is handled by the restore logic.
     FROM_UNDO_CLOSURE,
+    // Opened via automatic/programmatic top-level navigation (e.g.,
+    // `PAGE_TRANSITION_AUTO_TOPLEVEL` in `browser_navigator_android.cc`).
+    FROM_AUTO_TOPLEVEL,
     // Must be last.
     SIZE
   };

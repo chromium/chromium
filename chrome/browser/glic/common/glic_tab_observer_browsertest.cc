@@ -19,12 +19,14 @@
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/common/glic_navigation.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/sessions/core/session_id.h"
@@ -578,4 +580,28 @@ IN_PROC_BROWSER_TEST_F(GlicTabObserverBrowserTest,
   ASSERT_TRUE(creation.new_tab);
 
   EXPECT_EQ(creation.creation_type, TabCreationType::kFromLink);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicTabObserverBrowserTest,
+                       AutoToplevelNavigateIsUnknown) {
+  GlicTabEventCollector collector(GetProfile());
+  tabs::TabInterface* first_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(first_tab);
+
+  GURL target_url("about:blank");
+  content::TestNavigationObserver navigation_observer(target_url);
+  navigation_observer.StartWatchingNewWebContents();
+
+  auto params = std::make_unique<NavigateParams>(
+      GetProfile(), target_url, ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
+  params->browser = first_tab->GetBrowserWindowInterface();
+  params->disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  params->user_gesture = false;
+  glic::Navigate(std::move(params));
+
+  ASSERT_OK_AND_ASSIGN(auto creation, collector.WaitForCreation());
+  navigation_observer.Wait();
+  ASSERT_TRUE(creation.new_tab);
+  EXPECT_NE(creation.new_tab.get(), first_tab);
+  EXPECT_EQ(creation.creation_type, TabCreationType::kUnknown);
 }

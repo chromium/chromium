@@ -232,7 +232,8 @@ public class LayoutManagerImpl
             boolean willBeSelected = willAddedTabBeSelected(launchType, incognito);
             float lastTapX = LocalizationUtils.isLayoutRtl() ? mHost.getWidth() * mPxToDp : 0.f;
             float lastTapY = 0.f;
-            if (launchType != TabLaunchType.FROM_CHROME_UI) {
+            if (launchType != TabLaunchType.FROM_CHROME_UI
+                    && launchType != TabLaunchType.FROM_AUTO_TOPLEVEL) {
                 lastTapX = mPxToDp * mLastTapX;
                 lastTapY = mPxToDp * mLastTapY;
             }

@@ -134,7 +134,8 @@ public class TabLaunchTypeUtilsUnitTest {
                     Map.entry(
                             TabLaunchType.FROM_TAB_LIST_INTERFACE_BACKGROUND,
                             "TabListInterfaceBackground"),
-                    Map.entry(TabLaunchType.FROM_UNDO_CLOSURE, "UndoClosure"));
+                    Map.entry(TabLaunchType.FROM_UNDO_CLOSURE, "UndoClosure"),
+                    Map.entry(TabLaunchType.FROM_AUTO_TOPLEVEL, "AutoToplevel"));
 
     private static final Set<Integer> OMNIBOX_TRANSITION_TYPES =
             Set.of(TabLaunchType.FROM_OMNIBOX, TabLaunchType.FROM_OMNIBOX_BACKGROUND);
@@ -149,6 +150,7 @@ public class TabLaunchTypeUtilsUnitTest {
     private static final Set<Integer> AUTO_TOPLEVEL_TRANSITION_TYPES =
             Set.of(
                     TabLaunchType.FROM_CHROME_UI,
+                    TabLaunchType.FROM_AUTO_TOPLEVEL,
                     TabLaunchType.FROM_TAB_SWITCHER_UI,
                     TabLaunchType.FROM_RESTORE_TABS_UI,
                     TabLaunchType.FROM_TAB_GROUP_UI,
@@ -217,7 +219,10 @@ public class TabLaunchTypeUtilsUnitTest {
                     TabLaunchType.FROM_RECENT_TABS_FOREGROUND);
 
     private static final Set<Integer> PARENT_DEPENDENT_CLOSE_ON_BACK_PRESS_TYPES =
-            Set.of(TabLaunchType.FROM_CHROME_UI, TabLaunchType.FROM_RESTORE);
+            Set.of(
+                    TabLaunchType.FROM_CHROME_UI,
+                    TabLaunchType.FROM_AUTO_TOPLEVEL,
+                    TabLaunchType.FROM_RESTORE);
 
     private static final Set<Integer> BYPASSES_INSERTION_ORDER_TYPES =
             Set.of(TabLaunchType.FROM_BROWSER_ACTIONS, TabLaunchType.FROM_RECENT_TABS);
@@ -243,8 +248,8 @@ public class TabLaunchTypeUtilsUnitTest {
 
     @Test
     public void testEnumSizeConstant() {
-        assertEquals("TabLaunchType.SIZE is expected to be 38", 38, TabLaunchType.SIZE);
-        assertEquals("Expected 38 histogram key mappings", 38, EXPECTED_HISTOGRAM_KEYS.size());
+        assertEquals("TabLaunchType.SIZE is expected to be 39", 39, TabLaunchType.SIZE);
+        assertEquals("Expected 39 histogram key mappings", 39, EXPECTED_HISTOGRAM_KEYS.size());
     }
 
     @Test

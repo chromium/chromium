@@ -10,7 +10,6 @@
 #include "chrome/browser/ui/android/tab_model/tab_model_list.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
-#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 
 // For desktop, only certain operations are considered user initiated. This
@@ -38,6 +37,7 @@ TabCreationType ToTypeCreationType(TabModel::TabLaunchType type) {
       return TabCreationType::kFromLink;
     case TabModel::TabLaunchType::FROM_BOOKMARK_BAR_BACKGROUND:
       return TabCreationType::kFromBookmark;
+    case TabModel::TabLaunchType::FROM_AUTO_TOPLEVEL:
     default:
       return TabCreationType::kUnknown;
   }

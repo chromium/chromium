@@ -233,6 +233,7 @@ public final class TabLaunchTypeUtils {
             case TabLaunchType.FROM_TIPS_NOTIFICATIONS -> "TipsNotifications";
             case TabLaunchType.FROM_TAB_LIST_INTERFACE_BACKGROUND -> "TabListInterfaceBackground";
             case TabLaunchType.FROM_UNDO_CLOSURE -> "UndoClosure";
+            case TabLaunchType.FROM_AUTO_TOPLEVEL -> "AutoToplevel";
             default -> {
                 assert false : "Unexpected serialization of tabLaunchType: " + tabLaunchType;
                 yield "TypeUnknown";
@@ -263,6 +264,7 @@ public final class TabLaunchTypeUtils {
                     // FROM_API ensures intent handling isn't used.
                     PageTransition.LINK | PageTransition.FROM_API;
             case TabLaunchType.FROM_CHROME_UI,
+                    TabLaunchType.FROM_AUTO_TOPLEVEL,
                     TabLaunchType.FROM_TAB_SWITCHER_UI,
                     TabLaunchType.FROM_RESTORE_TABS_UI,
                     TabLaunchType.FROM_TAB_GROUP_UI,
@@ -401,7 +403,10 @@ public final class TabLaunchTypeUtils {
                     TabLaunchType.FROM_RECENT_TABS,
                     TabLaunchType.FROM_RECENT_TABS_FOREGROUND ->
                     true;
-            case TabLaunchType.FROM_CHROME_UI, TabLaunchType.FROM_RESTORE -> hasParent;
+            case TabLaunchType.FROM_CHROME_UI,
+                    TabLaunchType.FROM_AUTO_TOPLEVEL,
+                    TabLaunchType.FROM_RESTORE ->
+                    hasParent;
             case TabLaunchType.FROM_SYNC_BACKGROUND ->
                     hasParent && ChromeFeatureList.sSendTabToSelfSwitchToParentOnBack.isEnabled();
             default -> false;

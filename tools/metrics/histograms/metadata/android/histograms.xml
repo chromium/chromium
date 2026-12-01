@@ -294,6 +294,8 @@ chromium-metrics-reviews@google.com.
 
 <variants name="TabLaunchType">
   <variant name="AppWidget" summary="tabs opened from an app widget"/>
+  <variant name="AutoToplevel"
+      summary="tabs opened via automatic top-level navigation"/>
   <variant name="BookmarkBarBackground"
       summary="tabs opened from the bookmark bar which are opened in the
                background"/>

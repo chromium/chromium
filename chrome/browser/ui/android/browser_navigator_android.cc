@@ -382,17 +382,13 @@ TabModel::TabLaunchType GetTabLaunchType(const NavigateParams* params) {
                        ui::mojom::WindowOpenDisposition::kNewBackgroundTab;
   bool is_link = ui::PageTransitionCoreTypeIs(params->transition,
                                               ui::PAGE_TRANSITION_LINK);
-  // 1. Explicit Index:
-  // If an explicit index is requested, use FROM_CHROME_UI. This type does NOT
-  // trigger "adjacency" logic in Java, allowing the passed index to be
-  // respected.
-  if (params->tabstrip_index != -1) {
-    return is_background ? TabLaunchType::FROM_SYNC_BACKGROUND
-                         : TabLaunchType::FROM_CHROME_UI;
-  }
-
-  // 2. Background Navigation:
+  // 1. Background Navigation:
   if (is_background) {
+    if (params->tabstrip_index != -1) {
+      // Explicit index in background: skip adjacency logic in Java so the
+      // passed index is respected.
+      return TabLaunchType::FROM_SYNC_BACKGROUND;
+    }
     if (is_link) {
       // Background Link (e.g., Ctrl+Click).
       // Use FROM_LONGPRESS_BACKGROUND to trigger "Group with Parent" logic
@@ -405,7 +401,23 @@ TabModel::TabLaunchType GetTabLaunchType(const NavigateParams* params) {
     return TabLaunchType::FROM_BROWSER_ACTIONS;
   }
 
-  // 3. Foreground Navigation:
+  // 2. Foreground Navigation:
+  if (ui::PageTransitionCoreTypeIs(params->transition,
+                                   ui::PAGE_TRANSITION_AUTO_TOPLEVEL)) {
+    // Automatic/programmatic top-level navigation (e.g., Glic or actor tabs).
+    // Like `FROM_CHROME_UI`, `FROM_AUTO_TOPLEVEL` disables adjacency logic so
+    // any explicit `params->tabstrip_index` is honored, without classifying
+    // programmatic tabs as user-initiated Chrome UI actions.
+    return TabLaunchType::FROM_AUTO_TOPLEVEL;
+  }
+
+  // Explicit index for non-`AUTO_TOPLEVEL` foreground navigations: use
+  // `FROM_CHROME_UI` to disable adjacency logic so the requested index is
+  // respected.
+  if (params->tabstrip_index != -1) {
+    return TabLaunchType::FROM_CHROME_UI;
+  }
+
   if (is_link) {
     // Foreground Link.
     // Use FROM_LINK to trigger "Adjacent to Parent" logic and selection.

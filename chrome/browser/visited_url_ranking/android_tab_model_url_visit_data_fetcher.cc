@@ -78,6 +78,7 @@ TabMetadata::TabOrigin GetTabOriginFromLaunchType(int type) {
     case TabModel::TabLaunchType::FROM_REPARENTING_BACKGROUND:
     case TabModel::TabLaunchType::FROM_TAB_LIST_INTERFACE:
     case TabModel::TabLaunchType::FROM_TAB_LIST_INTERFACE_BACKGROUND:
+    case TabModel::TabLaunchType::FROM_AUTO_TOPLEVEL:
       return TabMetadata::TabOrigin::kOpenedWithoutUserAction;
 
     case TabModel::TabLaunchType::SIZE:

@@ -119,14 +119,9 @@ IN_PROC_BROWSER_TEST_F(GlicGeicApiBrowserTest,
   tabs::TabInterface* auth_tab = tab_list->GetActiveTab();
   ASSERT_TRUE(auth_tab);
   EXPECT_NE(auth_tab->GetHandle(), window_open_handle);
-  // TODO(b/590221698): Enable on Android. `AUTO_TOPLEVEL` still maps to
-  // `FROM_CHROME_UI` -> `MaybeDaisyChainNewTab()` on Desktop Android, so the
-  // auth tab still daisy-chains there.
-#if !BUILDFLAG(IS_ANDROID)
   EXPECT_EQ(GetInstanceForTab(auth_tab), nullptr);
   EXPECT_FALSE(GetOnlyGlicInstance()->GetSharingManager()->IsTabPinned(
       auth_tab->GetHandle()));
-#endif  // !BUILDFLAG(IS_ANDROID)
   EXPECT_EQ(auth_tab->GetContents()->GetVisibleURL(),
             GURL("https://accounts.google.com/signin"));
 
@@ -513,10 +508,6 @@ IN_PROC_BROWSER_TEST_F(GlicGeicPinOnBindApiBrowserTest,
       instance->GetSharingManagerInternal().IsTabPinned(new_tab->GetHandle()));
 }
 
-// TODO(b/590221698): Enable on Android. `AUTO_TOPLEVEL` still maps to
-// `FROM_CHROME_UI` -> `MaybeDaisyChainNewTab()` on Desktop Android, so the
-// auth tab still daisy-chains there.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(GlicGeicPinOnBindApiBrowserTest,
                        testGeicAuthTabDoesNotPin) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
@@ -549,7 +540,6 @@ IN_PROC_BROWSER_TEST_F(GlicGeicPinOnBindApiBrowserTest,
   EXPECT_FALSE(instance->GetSharingManagerInternal().IsTabPinned(
       oauth_tab->GetHandle()));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace glic

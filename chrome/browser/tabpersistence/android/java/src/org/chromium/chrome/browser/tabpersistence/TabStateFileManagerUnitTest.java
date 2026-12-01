@@ -233,12 +233,13 @@ public class TabStateFileManagerUnitTest {
         Assert.assertEquals(35, TabLaunchTypeAtCreation.FROM_SESSION_STARTUP_WITH_URLS_PREF);
         Assert.assertEquals(36, TabLaunchTypeAtCreation.FROM_OMNIBOX_BACKGROUND);
         Assert.assertEquals(37, TabLaunchTypeAtCreation.FROM_UNDO_CLOSURE);
+        Assert.assertEquals(38, TabLaunchTypeAtCreation.FROM_AUTO_TOPLEVEL);
         // Note this should be the total number of TabLaunchTypeAtCreation values including
         // SIZE and UNKNOWN so it should be equal to the last value +3.
         Assert.assertEquals(
                 "Need to increment 1 to expected value each time a LaunchTypeAtCreation "
                         + "is added. Also need to add any new LaunchTypeAtCreation to this test.",
-                40,
+                41,
                 TabLaunchTypeAtCreation.names.length);
     }
 
@@ -249,7 +250,7 @@ public class TabStateFileManagerUnitTest {
                         + " FlatBufferTabStateSerializer#getLaunchTypeFromFlatBuffer,"
                         + " FlatBufferTabStateSerializer#getLaunchTypeToFlatBuffer"
                         + " and this test file.",
-                38,
+                39,
                 TabLaunchType.SIZE);
     }
 
@@ -428,6 +429,10 @@ public class TabStateFileManagerUnitTest {
                 FlatBufferTabStateSerializer.getLaunchTypeFromFlatBuffer(
                         TabLaunchTypeAtCreation.FROM_UNDO_CLOSURE));
         Assert.assertEquals(
+                TabLaunchType.FROM_AUTO_TOPLEVEL,
+                FlatBufferTabStateSerializer.getLaunchTypeFromFlatBuffer(
+                        TabLaunchTypeAtCreation.FROM_AUTO_TOPLEVEL));
+        Assert.assertEquals(
                 TabLaunchType.UNSET,
                 FlatBufferTabStateSerializer.getLaunchTypeFromFlatBuffer(
                         TabLaunchTypeAtCreation.UNKNOWN));
@@ -583,6 +588,10 @@ public class TabStateFileManagerUnitTest {
                 TabLaunchTypeAtCreation.FROM_UNDO_CLOSURE,
                 FlatBufferTabStateSerializer.getLaunchTypeToFlatBuffer(
                         TabLaunchType.FROM_UNDO_CLOSURE));
+        Assert.assertEquals(
+                TabLaunchTypeAtCreation.FROM_AUTO_TOPLEVEL,
+                FlatBufferTabStateSerializer.getLaunchTypeToFlatBuffer(
+                        TabLaunchType.FROM_AUTO_TOPLEVEL));
         Assert.assertEquals(
                 TabLaunchTypeAtCreation.UNSET,
                 FlatBufferTabStateSerializer.getLaunchTypeToFlatBuffer(TabLaunchType.UNSET));
