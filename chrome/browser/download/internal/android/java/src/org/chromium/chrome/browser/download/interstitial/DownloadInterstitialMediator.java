@@ -22,13 +22,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.text.TextUtils;
 
-import androidx.annotation.IntDef;
-import androidx.annotation.VisibleForTesting;
 import androidx.core.util.Pair;
 
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.Log;
-import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.download.home.list.ListProperties;
@@ -53,8 +50,6 @@ import org.chromium.ui.modaldialog.ModalDialogProperties;
 import org.chromium.ui.modaldialog.SimpleModalDialogController;
 import org.chromium.ui.modelutil.PropertyModel;
 
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -119,7 +114,6 @@ class DownloadInterstitialMediator {
 
         mObserver = getOfflineContentProviderObserver();
         mProvider.addObserver(mObserver);
-        UmaHelper.logUiAction(UmaHelper.Action.INITIATED);
     }
 
     void setModalDialogManager(ModalDialogManager modalDialogManager) {
@@ -165,7 +159,6 @@ class DownloadInterstitialMediator {
                         SECONDARY_BUTTON_TEXT, mContextSupplier.get().getString(R.string.delete));
                 mModel.set(SECONDARY_BUTTON_CALLBACK, mModel.get(ListProperties.CALLBACK_REMOVE));
                 mModel.set(SECONDARY_BUTTON_IS_VISIBLE, true);
-                UmaHelper.logUiAction(UmaHelper.Action.COMPLETED);
                 break;
             case State.CANCELLED:
                 mModel.set(TITLE_TEXT, mContextSupplier.get().getString(R.string.menu_download));
@@ -196,30 +189,25 @@ class DownloadInterstitialMediator {
     private void onOpenItem(OfflineItem item) {
         OpenParams openParams = new OpenParams(LaunchLocation.DOWNLOAD_INTERSTITIAL);
         mProvider.openItem(openParams, assumeNonNull(mModel.get(DOWNLOAD_ITEM).id));
-        UmaHelper.logUiAction(UmaHelper.Action.OPENED);
     }
 
     private void onPauseItem(OfflineItem item) {
         mProvider.pauseDownload(assumeNonNull(mModel.get(DOWNLOAD_ITEM).id));
-        UmaHelper.logUiAction(UmaHelper.Action.PAUSED);
     }
 
     private void onResumeItem(OfflineItem item) {
         if (mModel.get(STATE) == State.PAUSED) {
             mProvider.resumeDownload(assumeNonNull(mModel.get(DOWNLOAD_ITEM).id));
-            UmaHelper.logUiAction(UmaHelper.Action.RESUMED);
         } else {
             mModel.set(STATE, State.PENDING);
             mModel.get(DownloadInterstitialProperties.RELOAD_TAB).run();
             mModel.set(DOWNLOAD_ITEM, null);
-            UmaHelper.logUiAction(UmaHelper.Action.REINITIATED);
         }
     }
 
     private void onCancelItem(OfflineItem item) {
         setState(State.CANCELLED);
         mProvider.cancelDownload(assumeNonNull(mModel.get(DOWNLOAD_ITEM).id));
-        UmaHelper.logUiAction(UmaHelper.Action.CANCELLED);
     }
 
     private void onDeleteItem(OfflineItem item) {
@@ -231,7 +219,6 @@ class DownloadInterstitialMediator {
                                 showDeletedSnackbar();
                                 setState(State.CANCELLED);
                                 mProvider.removeItem(assumeNonNull(mModel.get(DOWNLOAD_ITEM).id));
-                                UmaHelper.logUiAction(UmaHelper.Action.DELETED);
                             }
                         });
         PropertyModel properties =
@@ -287,7 +274,6 @@ class DownloadInterstitialMediator {
 
     private void shareItemsInternal(Collection<OfflineItem> items) {
         ShareHelper.recordShareSource(ShareHelper.ShareSourceAndroid.ANDROID_SHARE_SHEET);
-        UmaHelper.logUiAction(UmaHelper.Action.SHARED);
 
         final Collection<Pair<OfflineItem, OfflineItemShareInfo>> shareInfo = new ArrayList<>();
         for (OfflineItem item : items) {
@@ -326,7 +312,6 @@ class DownloadInterstitialMediator {
         RenameDialogManager renameDialogManager =
                 new RenameDialogManager(mContextSupplier.get(), mModalDialogManager);
         renameDialogManager.startRename(name, callback);
-        UmaHelper.logUiAction(UmaHelper.Action.RENAMED);
     }
 
     private OfflineContentProvider.Observer getOfflineContentProviderObserver() {
@@ -385,49 +370,5 @@ class DownloadInterstitialMediator {
                 }
             }
         };
-    }
-
-    @VisibleForTesting
-    static class UmaHelper {
-        /**
-         * Used for logging UMA metrics about what actions the user is taking within the download
-         * interstitial.
-         *
-         * <p>Must stay up to date with DownloadInterstitialUIAction in
-         * tools/metrics/histograms/enums.xml
-         */
-        // TODO(crbug.com/40824284) Remove NUM_ENTRIES from the IntDef.
-        @IntDef({
-            Action.INITIATED,
-            Action.COMPLETED,
-            Action.CANCELLED,
-            Action.PAUSED,
-            Action.RESUMED,
-            Action.OPENED,
-            Action.DELETED,
-            Action.REINITIATED,
-            Action.SHARED,
-            Action.RENAMED,
-            Action.NUM_ENTRIES
-        })
-        @Retention(RetentionPolicy.SOURCE)
-        @interface Action {
-            int INITIATED = 0; // Logged when the download interstitial is opened.
-            int COMPLETED = 1; // Logged when the download completes successfully.
-            int CANCELLED = 2; // Logged when the download is cancelled.
-            int PAUSED = 3; // Logged when the download is paused.
-            int RESUMED = 4; // Logged when the download is resumed after being paused.
-            int OPENED = 5; // Logged when the download is opened.
-            int DELETED = 6; // Logged when the download is deleted.
-            int REINITIATED = 7; // Logged when the download is re-downloaded after cancel/delete.
-            int SHARED = 8; // Logged when the download is shared.
-            int RENAMED = 9; // Logged when the download is renamed.
-            int NUM_ENTRIES = 10;
-        }
-
-        public static void logUiAction(@Action int action) {
-            RecordHistogram.recordEnumeratedHistogram(
-                    "Download.Interstitial.UIAction", action, Action.NUM_ENTRIES);
-        }
     }
 }

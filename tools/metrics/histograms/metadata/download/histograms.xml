@@ -549,16 +549,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Download.Interstitial.UIAction"
-    enum="DownloadInterstitialUIAction" expires_after="2026-12-08">
-  <owner>alexmitra@chromium.org</owner>
-  <owner>clank-downloads@google.com</owner>
-  <summary>
-    Records any user action taken within a download interstitial. Download
-    interstitials are shown only on Android inside CCTs.
-  </summary>
-</histogram>
-
 <histogram name="Download.IOSDownloadAppleWalletOrderFileUI"
     enum="DownloadAppleWalletOrderFileUI" expires_after="2027-07-22">
   <owner>qpubert@google.com</owner>
