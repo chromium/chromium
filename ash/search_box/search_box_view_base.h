@@ -136,7 +136,6 @@ class SearchBoxViewBase : public views::View,
       const views::SizeBounds& available_size) const override;
   void OnGestureEvent(ui::GestureEvent* event) override;
   void OnMouseEvent(ui::MouseEvent* event) override;
-  void OnThemeChanged() override;
 
   // Allows for search box to be notified of gestures occurring outside, without
   // deactivating the searchbox.

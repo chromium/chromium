@@ -364,6 +364,7 @@ SearchBoxViewBase::SearchBoxViewBase()
   search_box_->set_controller(this);
   search_box_->SetTextInputType(ui::TEXT_INPUT_TYPE_SEARCH);
   search_box_->SetTextInputFlags(ui::TEXT_INPUT_FLAG_AUTOCORRECT_OFF);
+  search_box_->SetSelectionBackgroundColorId(kColorAshFocusAuraColor);
   auto font_list = search_box_->GetFontList().DeriveWithSizeDelta(2);
   SetPreferredStyleForSearchboxText(font_list, kSearchTextColor);
   search_box_->SetCursorEnabled(is_search_box_active_);
@@ -650,12 +651,6 @@ void SearchBoxViewBase::OnGestureEvent(ui::GestureEvent* event) {
 
 void SearchBoxViewBase::OnMouseEvent(ui::MouseEvent* event) {
   HandleSearchBoxEvent(event);
-}
-
-void SearchBoxViewBase::OnThemeChanged() {
-  views::View::OnThemeChanged();
-  search_box_->SetSelectionBackgroundColorId(kColorAshFocusAuraColor);
-  UpdatePlaceholderTextStyle();
 }
 
 void SearchBoxViewBase::NotifyGestureEvent() {
