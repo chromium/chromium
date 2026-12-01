@@ -474,9 +474,10 @@ TEST_F(PageContentExtractionTabStripModelObserverTest,
   ASSERT_TRUE(GetCachedContentForTab(window1_tab_id).has_value());
 
   // Register an earlier `BrowserCollectionObserver` that opens a tab and lazily
-  // creates `observer_` during `OnBrowserCreated` (reproducing both `ForEach`
-  // seeing `window1` + `window2` and the ongoing `OnBrowserCreated(window2)`
-  // dispatch reaching the newly appended `observer_`).
+  // creates `observer_` during `OnBrowserCreated`. The constructor's `ForEach`
+  // attaches to both `window1` and `window2`, while `BrowserCollection` using
+  // `ObserverListPolicy::EXISTING_ONLY` prevents the ongoing
+  // `OnBrowserCreated(window2)` dispatch from re-notifying `observer_`.
   int on_browser_created_calls = 0;
   TestBrowserCreatedObserver earlier_observer(
       ProfileBrowserCollection::GetForProfile(&profile_),
@@ -512,9 +513,8 @@ TEST_F(PageContentExtractionTabStripModelObserverTest,
     EXPECT_TRUE(GetCachedContentForTab(window1_tab_id).has_value());
   }
 
-  // Leaving `window2`'s scope destroys its `TabStripModel`, firing
-  // `OnTabStripModelDestroyed` and erasing it from
-  // `observed_tab_strip_models_` without leaving a dangling `raw_ptr`.
+  // Leaving `window2`'s scope destroys its `TabStripModel` and removes it from
+  // `observer_`'s observed models.
   EXPECT_EQ(TabStripModelObserver::CountObservedModels(observer_.get()), 1);
 
   // Opening a subsequent `window3` should attach cleanly and evict on tab
