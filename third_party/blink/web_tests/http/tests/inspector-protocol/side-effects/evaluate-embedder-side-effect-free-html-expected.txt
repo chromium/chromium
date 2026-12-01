@@ -1,0 +1,16 @@
+Tests that evaluating V8-embedder callbacks allows side-effect-free HTML, custom element, and collection methods.
+Expression `customElements.get('x-test')`
+has side effect: false, expected: false
+Expression `customElements.getName(customElements.get('x-test'))`
+has side effect: false, expected: false
+Expression `htmlCollection.namedItem('div-name')`
+has side effect: false, expected: false
+Expression `form.elements.namedItem('field')`
+has side effect: false, expected: false
+Expression `selectEl.item(0)`
+has side effect: false, expected: false
+Expression `selectEl.namedItem('opt')`
+has side effect: false, expected: false
+Expression `selectEl.checkValidity()`
+has side effect: true, expected: true
+

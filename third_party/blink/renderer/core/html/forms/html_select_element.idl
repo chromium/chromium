@@ -39,8 +39,8 @@
     readonly attribute HTMLOptionsCollection options;
     // TODO(foolip): The length setter should never throw.
     [CEReactions, RaisesException=Setter] attribute unsigned long length;
-    getter Element? item(unsigned long index);
-    HTMLOptionElement? namedItem(DOMString name);
+    [Affects=Nothing] getter Element? item(unsigned long index);
+    [Affects=Nothing] HTMLOptionElement? namedItem(DOMString name);
     [CEReactions, RaisesException] void add((HTMLOptionElement or HTMLOptGroupElement) element,
                                optional (HTMLElement or long)? before = null);
     [CEReactions, RaisesException] void remove(); // ChildNode overload

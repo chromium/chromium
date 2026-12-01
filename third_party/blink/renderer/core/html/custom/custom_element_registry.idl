@@ -8,8 +8,8 @@
 interface CustomElementRegistry {
     [CallWith=ScriptState] constructor();
     [CallWith=ScriptState, CEReactions, RaisesException, MeasureAs=CustomElementRegistryDefine] void define(DOMString name, CustomElementConstructor constructor, optional ElementDefinitionOptions options = {});
-    any get(DOMString name);
-    DOMString? getName(CustomElementConstructor constructor);
+    [Affects=Nothing] any get(DOMString name);
+    [Affects=Nothing] DOMString? getName(CustomElementConstructor constructor);
     [CallWith=ScriptState,RaisesException] Promise<CustomElementConstructor> whenDefined(DOMString name);
     [CEReactions] void upgrade(Node root);
 
