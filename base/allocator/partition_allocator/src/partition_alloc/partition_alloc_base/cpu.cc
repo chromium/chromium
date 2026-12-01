@@ -39,6 +39,10 @@
 #endif  // PA_BUILDFLAG(PA_ARCH_CPU_ARM_FAMILY) && (PA_BUILDFLAG(IS_ANDROID) ||
         // PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_CHROMEOS))
 
+#if PA_BUILDFLAG(IS_APPLE) && PA_BUILDFLAG(PA_ARCH_CPU_ARM64)
+#include <os/security_config.h>
+#endif
+
 #if PA_BUILDFLAG(PA_ARCH_CPU_X86_FAMILY)
 #if PA_BUILDFLAG(PA_COMPILER_MSVC)
 #include <immintrin.h>  // For _xgetbv()
@@ -204,6 +208,18 @@ void CPU::Initialize() {
   has_bti_ = hwcap2 & HWCAP2_BTI;
 #endif
 
+#elif PA_BUILDFLAG(IS_APPLE) && PA_BUILDFLAG(PA_ARCH_CPU_ARM64)
+  // On Apple platforms, MTE is enabled per process by XNU, based on the
+  // com.apple.security.hardened-process.checked-allocations entitlement,
+  // rather than being a property of the CPU alone. Report it only when it is
+  // active for this process, as tag storage is unavailable otherwise.
+  // os_security_config_get() reads a value passed in by the kernel, and
+  // __builtin_available() uses the weakly imported
+  // _availability_version_check() on supported OS versions, so neither
+  // allocates. This is called while the allocator is being initialized.
+  if (__builtin_available(anyAppleOS 26.0, *)) {
+    has_mte_ = os_security_config_get() & OS_SECURITY_CONFIG_MTE;
+  }
 #elif PA_BUILDFLAG(IS_WIN)
   // Windows makes high-resolution thread timing information available in
   // user-space.

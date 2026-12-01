@@ -47,6 +47,10 @@
 #include "base/mac/mac_util.h"
 #endif
 
+#if BUILDFLAG(IS_APPLE) && defined(ARCH_CPU_ARM64)
+#include <os/security_config.h>
+#endif
+
 namespace base {
 
 #if defined(ARCH_CPU_X86_FAMILY)
@@ -297,6 +301,13 @@ void CPU::Initialize() {
   unsigned long hwcap2 = getauxval(AT_HWCAP2);
   has_mte_ = hwcap2 & HWCAP2_MTE;
   has_bti_ = hwcap2 & HWCAP2_BTI;
+#elif BUILDFLAG(IS_APPLE) && defined(ARCH_CPU_ARM64)
+  // On Apple platforms, MTE is enabled per process by XNU (see the
+  // com.apple.security.hardened-process.checked-allocations entitlement).
+  // Keep this in sync with partition_alloc::internal::base::CPU.
+  if (__builtin_available(anyAppleOS 26.0, *)) {
+    has_mte_ = os_security_config_get() & OS_SECURITY_CONFIG_MTE;
+  }
 #elif BUILDFLAG(IS_WIN)
   // Windows makes high-resolution thread timing information available in
   // user-space.
