@@ -15,6 +15,7 @@
 #include <type_traits>
 #include <vector>
 
+#include "base/clang_profiling_buildflags.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/containers/flat_map.h"
@@ -3207,16 +3208,19 @@ void WebNNGraphImplFuzzerBase::SetUp() {
     }
     context_properties_ =
         create_context_result->get_success()->context_properties;
-#if defined(ARCH_CPU_32_BITS)
+#if defined(ARCH_CPU_32_BITS) || \
+    (BUILDFLAG(USE_CLANG_COVERAGE) && BUILDFLAG(IS_MAC))
     // On 32-bit builds, limit each tensor to 4 MiB so fuzz runs don't run out
     // of virtual address space. ML Drift WebGPU on SwiftShader promotes float16
     // to float32 (2x) and pads channels to multiples of 4 in BHWC4 layout (up
     // to 4x for C=1), and quantized or coordinate-expansion ops can expand by
     // up to 16x across multiple simultaneously live CPU/GPU/staging buffers.
+    // Also limit on macOS clang coverage to prevent OOMs (crbug.com/587046831).
     constexpr uint64_t kMaxTensorBytes = 4 * 1024 * 1024;
     context_properties_.tensor_byte_length_limit =
         std::min(context_properties_.tensor_byte_length_limit, kMaxTensorBytes);
-#endif  // defined(ARCH_CPU_32_BITS)
+#endif  // defined(ARCH_CPU_32_BITS) ||
+        // (BUILDFLAG(USE_CLANG_COVERAGE) && BUILDFLAG(IS_MAC))
     static bool logged_backend = false;
     if (!logged_backend) {
       logged_backend = true;
