@@ -1877,14 +1877,27 @@ void RenderWidgetHostImpl::ForwardKeyboardEventWithCommands(
   CHECK(WebInputEvent::IsKeyboardEventType(key_event.GetType()));
 
   TRACE_EVENT0("input", "RenderWidgetHostImpl::ForwardKeyboardEvent");
-  if (owner_delegate_ &&
-      !owner_delegate_->MayRenderWidgetForwardKeyboardEvent(key_event)) {
+  // When the delegate itself ignores input (e.g. a tab-modal dialog on this
+  // WebContents), drop the event before browser pre-handling as usual. Still
+  // invoke MayRenderWidgetForwardKeyboardEvent() for its ignored-input side
+  // effect (RenderViewHostImpl notifies delegate_->OnIgnoredUIEvent() on
+  // keydown so modal dialogs can re-focus).
+  // When input is ignored only because the renderer process is blocked (e.g. a
+  // sibling tab sharing this RenderProcessHost opened window.print() or a JS
+  // dialog), defer the forwarding gates below until after
+  // PreHandleKeyboardEvent() so browser-level shortcuts and Esc /
+  // press-and-hold Esc fullscreen exit still run before dropping dispatch to
+  // the renderer.
+  if (!delegate_ || delegate_->ShouldIgnoreWebInputEvents(key_event)) {
+    if (owner_delegate_) {
+      std::ignore =
+          owner_delegate_->MayRenderWidgetForwardKeyboardEvent(key_event);
+    }
     return;
   }
 
-  if (IsIgnoringWebInputEvents(key_event)) {
-    return;
-  }
+  const bool process_blocked =
+      agent_scheduling_group_->GetProcess()->IsBlocked();
 
   if (!GetProcess()->IsInitializedAndNotDead()) {
     return;
@@ -1907,9 +1920,9 @@ void RenderWidgetHostImpl::ForwardKeyboardEventWithCommands(
 
   // First, let keypress listeners take a shot at handling the event.  If a
   // listener handles the event, it should not be propagated to the renderer.
-  if (KeyPressListenersHandleEvent(key_event)) {
-    // Some keypresses that are accepted by the listener may be followed by Char
-    // and KeyUp events, which should be ignored.
+  if (!process_blocked && KeyPressListenersHandleEvent(key_event)) {
+    // Some keypresses that are accepted by the listener may be followed by
+    // Char and KeyUp events, which should be ignored.
     suppress_events_until_keydown_ = true;
     suppressed_keys_.insert(dom_code);
     return;
@@ -1972,10 +1985,28 @@ void RenderWidgetHostImpl::ForwardKeyboardEventWithCommands(
         break;
     }
 
+    if (!weak_this) {
+      return;
+    }
+
     if (key_event.GetType() == WebKeyboardEvent::Type::kRawKeyDown) {
       suppress_events_until_keydown_ = false;
       suppressed_keys_.erase(dom_code);
     }
+  }
+
+  // Check whether forwarding to the renderer is allowed (deferred until after
+  // PreHandleKeyboardEvent() so browser pre-handling still runs while the
+  // renderer process is blocked). Do not forward events that entered while the
+  // process was blocked even if PreHandleKeyboardEvent() unblocked it
+  // re-entrantly, since pre-forwarding gates above were bypassed.
+  if (owner_delegate_ &&
+      !owner_delegate_->MayRenderWidgetForwardKeyboardEvent(key_event)) {
+    return;
+  }
+
+  if (process_blocked || IsIgnoringWebInputEvents(key_event)) {
+    return;
   }
 
   auto* touch_emulator = GetTouchEmulator(/*create_if_necessary=*/false);

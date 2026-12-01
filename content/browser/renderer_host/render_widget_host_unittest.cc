@@ -161,6 +161,11 @@ class RenderWidgetHostProcess : public MockRenderProcessHost {
   ~RenderWidgetHostProcess() override {}
 
   bool IsInitializedAndNotDead() override { return true; }
+  void SetBlocked(bool blocked) override { is_blocked_ = blocked; }
+  bool IsBlocked() override { return is_blocked_; }
+
+ private:
+  bool is_blocked_ = false;
 };
 
 // TestView --------------------------------------------------------------------
@@ -435,6 +440,10 @@ class MockRenderWidgetHostDelegate : public RenderWidgetHostDelegate {
 
   bool prehandle_keyboard_event_called() const {
     return prehandle_keyboard_event_called_;
+  }
+
+  void reset_prehandle_keyboard_event_called() {
+    prehandle_keyboard_event_called_ = false;
   }
 
   WebInputEvent::Type prehandle_keyboard_event_type() const {
@@ -2603,6 +2612,174 @@ TEST_F(RenderWidgetHostTest, IgnoreInputEvent) {
   PressTouchPoint(100, 100);
   SendTouchEvent();
   EXPECT_FALSE(host_->mock_input_router()->send_touch_event_not_cancelled_);
+}
+
+TEST_F(RenderWidgetHostTest,
+       BlockedProcessPreHandlesEscWithoutForwardingToRenderer) {
+  host_->SetupForInputRouterTest();
+
+  // Mirror RenderViewHostImpl::MayRenderWidgetForwardKeyboardEvent, which
+  // blocks forwarding whenever IsIgnoringWebInputEvents() is true.
+  class BlockingOwnerDelegate : public StubRenderWidgetHostOwnerDelegate {
+   public:
+    explicit BlockingOwnerDelegate(RenderWidgetHostImpl* host) : host_(host) {}
+    bool MayRenderWidgetForwardKeyboardEvent(
+        const input::NativeWebKeyboardEvent& key_event) override {
+      ++may_forward_calls_;
+      return !host_->IsIgnoringWebInputEvents(key_event);
+    }
+    int may_forward_calls() const { return may_forward_calls_; }
+    void reset_may_forward_calls() { may_forward_calls_ = 0; }
+
+   private:
+    raw_ptr<RenderWidgetHostImpl> host_;
+    int may_forward_calls_ = 0;
+  };
+
+  BlockingOwnerDelegate blocking_owner_delegate(host_.get());
+  host_->set_owner_delegate(&blocking_owner_delegate);
+  process_->SetBlocked(true);
+
+  bool key_press_listener_called = false;
+  auto listener =
+      base::BindLambdaForTesting([&](const input::NativeWebKeyboardEvent&) {
+        key_press_listener_called = true;
+        return true;
+      });
+  host_->AddKeyPressEventCallback(listener);
+
+  auto send_esc = [&](WebInputEvent::Type type) {
+    input::NativeWebKeyboardEvent esc(type, WebInputEvent::kNoModifiers,
+                                      ui::EventTimeForNow());
+    esc.windows_key_code = ui::VKEY_ESCAPE;
+    host_->ForwardKeyboardEvent(esc);
+  };
+
+  // Unhandled Esc RawKeyDown and KeyUp (e.g. Keyboard Lock hold-Esc path) must
+  // still reach PreHandleKeyboardEvent while never forwarding to the blocked
+  // renderer or invoking page keypress listeners.
+  delegate_->set_prehandle_keyboard_event(false);
+  send_esc(WebInputEvent::Type::kRawKeyDown);
+  EXPECT_FALSE(key_press_listener_called);
+  EXPECT_TRUE(delegate_->prehandle_keyboard_event_called());
+  EXPECT_EQ(WebInputEvent::Type::kRawKeyDown,
+            delegate_->prehandle_keyboard_event_type());
+  EXPECT_EQ(1, blocking_owner_delegate.may_forward_calls());
+  EXPECT_FALSE(host_->mock_input_router()->sent_keyboard_event_);
+
+  delegate_->reset_prehandle_keyboard_event_called();
+  blocking_owner_delegate.reset_may_forward_calls();
+  send_esc(WebInputEvent::Type::kKeyUp);
+  EXPECT_TRUE(delegate_->prehandle_keyboard_event_called());
+  EXPECT_EQ(WebInputEvent::Type::kKeyUp,
+            delegate_->prehandle_keyboard_event_type());
+  EXPECT_EQ(1, blocking_owner_delegate.may_forward_calls());
+  EXPECT_FALSE(host_->mock_input_router()->sent_keyboard_event_);
+
+  // Handled Esc RawKeyDown (e.g. fullscreen/pointer-lock exit) must return
+  // without treating the event as ignored, and a subsequent Esc KeyUp must
+  // still be pre-handled while suppressed.
+  delegate_->set_prehandle_keyboard_event(true);
+  delegate_->reset_prehandle_keyboard_event_called();
+  blocking_owner_delegate.reset_may_forward_calls();
+  send_esc(WebInputEvent::Type::kRawKeyDown);
+  EXPECT_TRUE(delegate_->prehandle_keyboard_event_called());
+  EXPECT_EQ(0, blocking_owner_delegate.may_forward_calls());
+  EXPECT_FALSE(host_->mock_input_router()->sent_keyboard_event_);
+
+  delegate_->reset_prehandle_keyboard_event_called();
+  send_esc(WebInputEvent::Type::kKeyUp);
+  EXPECT_TRUE(delegate_->prehandle_keyboard_event_called());
+  EXPECT_EQ(WebInputEvent::Type::kKeyUp,
+            delegate_->prehandle_keyboard_event_type());
+  EXPECT_FALSE(host_->mock_input_router()->sent_keyboard_event_);
+
+  host_->RemoveKeyPressEventCallback(listener);
+  host_->set_owner_delegate(&mock_owner_delegate_);
+}
+
+TEST_F(RenderWidgetHostTest, BlockedProcessChildFramePreHandlesKeyboardEvent) {
+  host_->SetupForInputRouterTest();
+  host_->set_owner_delegate(nullptr);
+  process_->SetBlocked(true);
+
+  input::NativeWebKeyboardEvent esc(WebInputEvent::Type::kRawKeyDown,
+                                    WebInputEvent::kNoModifiers,
+                                    ui::EventTimeForNow());
+  esc.windows_key_code = ui::VKEY_ESCAPE;
+  host_->ForwardKeyboardEvent(esc);
+
+  EXPECT_TRUE(delegate_->prehandle_keyboard_event_called());
+  EXPECT_FALSE(host_->mock_input_router()->sent_keyboard_event_);
+}
+
+TEST_F(RenderWidgetHostTest, DelegateIgnoreInputSkipsPreHandleKeyboardEvent) {
+  host_->SetupForInputRouterTest();
+
+  class CountingOwnerDelegate : public StubRenderWidgetHostOwnerDelegate {
+   public:
+    bool MayRenderWidgetForwardKeyboardEvent(
+        const input::NativeWebKeyboardEvent&) override {
+      ++calls_;
+      return false;
+    }
+    int calls() const { return calls_; }
+
+   private:
+    int calls_ = 0;
+  };
+
+  CountingOwnerDelegate counting_owner_delegate;
+  host_->set_owner_delegate(&counting_owner_delegate);
+  delegate_->SetIgnoreInputEvents(true);
+
+  input::NativeWebKeyboardEvent esc(WebInputEvent::Type::kRawKeyDown,
+                                    WebInputEvent::kNoModifiers,
+                                    ui::EventTimeForNow());
+  esc.windows_key_code = ui::VKEY_ESCAPE;
+  host_->ForwardKeyboardEvent(esc);
+
+  EXPECT_FALSE(delegate_->prehandle_keyboard_event_called());
+  EXPECT_EQ(1, counting_owner_delegate.calls());
+  EXPECT_FALSE(host_->mock_input_router()->sent_keyboard_event_);
+
+  host_->set_owner_delegate(&mock_owner_delegate_);
+}
+
+TEST_F(RenderWidgetHostTest,
+       BlockedProcessDestructionDuringPreHandleKeyboardEvent) {
+  host_->SetupForInputRouterTest();
+  process_->SetBlocked(true);
+  delegate_->set_prehandle_keyboard_event(false);
+  delegate_->set_prehandle_keyboard_event_closure(
+      base::BindLambdaForTesting([this]() {
+        view_.reset();
+        host_.reset();
+      }));
+
+  input::NativeWebKeyboardEvent esc(WebInputEvent::Type::kRawKeyDown,
+                                    WebInputEvent::kNoModifiers,
+                                    ui::EventTimeForNow());
+  esc.windows_key_code = ui::VKEY_ESCAPE;
+  host_->ForwardKeyboardEvent(esc);
+}
+
+TEST_F(RenderWidgetHostTest,
+       BlockedProcessReentrantUnblockDoesNotForwardKeyboardEvent) {
+  host_->SetupForInputRouterTest();
+  process_->SetBlocked(true);
+  delegate_->set_prehandle_keyboard_event(false);
+  delegate_->set_prehandle_keyboard_event_closure(
+      base::BindLambdaForTesting([this]() { process_->SetBlocked(false); }));
+
+  input::NativeWebKeyboardEvent esc(WebInputEvent::Type::kRawKeyDown,
+                                    WebInputEvent::kNoModifiers,
+                                    ui::EventTimeForNow());
+  esc.windows_key_code = ui::VKEY_ESCAPE;
+  host_->ForwardKeyboardEvent(esc);
+
+  EXPECT_TRUE(delegate_->prehandle_keyboard_event_called());
+  EXPECT_FALSE(host_->mock_input_router()->sent_keyboard_event_);
 }
 
 TEST_F(RenderWidgetHostTest, KeyboardListenerIgnoresEvent) {
