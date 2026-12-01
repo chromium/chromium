@@ -136,6 +136,7 @@
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/layout/pagination_utils.h"
 #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
+#include "third_party/blink/renderer/core/layout/svg/layout_svg_resource_container.h"
 #include "third_party/blink/renderer/core/layout/svg/layout_svg_root.h"
 #include "third_party/blink/renderer/core/layout/traced_layout_object.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
@@ -5132,6 +5133,20 @@ void LocalFrameView::CrossOriginToNearestMainFrameChanged() {
 }
 
 void LocalFrameView::CrossOriginToParentFrameChanged() {
+  if (RuntimeEnabledFeatures::
+          SvgResourceSubtreePreventSvgFilterPaintEnabled()) {
+    // Invalidate any enclosing SVG resources (such as `<feImage>`) across local
+    // frame boundaries so cached SVG filter records are rebuilt with the
+    // updated cross-origin status.
+    LayoutEmbeddedContent* owner = GetFrame().OwnerLayoutObject();
+    while (owner) {
+      LayoutSVGResourceContainer::InvalidateAncestorChainResources(
+          *owner, /*needs_layout=*/false);
+      LocalFrame* frame = owner->GetFrame();
+      owner = frame ? frame->OwnerLayoutObject() : nullptr;
+    }
+  }
+
   auto invalidate_subtree = [](auto& self, LocalFrameView& view) -> void {
     if (auto* owner = view.GetFrame().OwnerLayoutObject()) {
       if (PaintLayer* owner_layer = owner->Layer()) {

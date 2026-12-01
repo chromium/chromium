@@ -7130,6 +7130,13 @@
       status: "experimental",
     },
     {
+      // Kill switch for skipping restricted embedded content (cross-origin
+      // frames, remote frames, and plugins) when painting an SVG resource
+      // subtree (e.g., <feImage> element references).
+      name: "SvgResourceSubtreePreventSvgFilterPaint",
+      status: "stable",
+    },
+    {
       name: "SvgScriptElementAsyncAttribute",
       status: "stable",
     },

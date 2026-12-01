@@ -216,6 +216,13 @@ void PaintPropertyTreeBuilder::SetupContextForFrame(
   // `EmbeddedContentPainter::RemoveSvgFilterPaint` (which also records the
   // deprecation counter for both local and remote frames).
   //
+  // Additionally, when painting an SVG resource subtree (such as `<feImage>`
+  // element references), there is no ancestor filter effect node to strip and
+  // `PaintRecordBuilder` flattens all chunks into a `PaintRecord`, so
+  // restricted embedded content is skipped entirely at paint time via
+  // `PaintFlag::kPaintingResourceSubtree` in
+  // `EmbeddedContentPainter::PaintReplaced`.
+  //
   // Inside a drawable canvas subtree, skip filter stripping for subframes that
   // pass `CanPaintSubframeForReadBack` (e.g., same-origin subframes after a
   // `document.domain` change) so `current_effect` does not escape the drawable

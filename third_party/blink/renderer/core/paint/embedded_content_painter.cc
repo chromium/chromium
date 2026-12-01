@@ -57,6 +57,21 @@ scoped_refptr<cc::ViewTransitionContentLayer> GetSubframeSnapshotLayer(
   return transition->GetScopeSnapshotLayer();
 }
 
+bool IsRestrictedForSvgFilter(
+    const EmbeddedContentView& embedded_content_view) {
+  switch (embedded_content_view.SvgFilterPaintedCounter()) {
+    case mojom::blink::WebFeature::kSvgFilterPaintedOnLocalFrame:
+      return To<LocalFrameView>(embedded_content_view)
+          .GetFrame()
+          .IsCrossOriginToParentOrOuterDocument();
+    case mojom::blink::WebFeature::kSvgFilterPaintedOnRemoteFrame:
+    case mojom::blink::WebFeature::kSvgFilterPaintedOnWebPlugin:
+      return true;
+    default:
+      NOTREACHED();
+  }
+}
+
 }  // namespace
 
 void EmbeddedContentPainter::PaintReplaced(const PaintInfo& paint_info,
@@ -65,6 +80,19 @@ void EmbeddedContentPainter::PaintReplaced(const PaintInfo& paint_info,
       layout_embedded_content_.GetEmbeddedContentView();
   if (!embedded_content_view)
     return;
+
+  // When painting an SVG resource subtree (e.g., `<feImage>` element
+  // references), there is no ancestor filter effect node to strip and
+  // `PaintRecordBuilder` flattens all chunks into a `PaintRecord`, so
+  // restricted embedded content must be skipped entirely.
+  if (paint_info.IsRenderingResourceSubtree() &&
+      RuntimeEnabledFeatures::
+          SvgResourceSubtreePreventSvgFilterPaintEnabled() &&
+      IsRestrictedForSvgFilter(*embedded_content_view)) {
+    layout_embedded_content_.GetDocument().CountDeprecation(
+        mojom::blink::WebFeature::kPreventSvgFilterPaint);
+    return;
+  }
 
   std::optional<ScopedPaintChunkProperties> removed_svg_filter_paint =
       RemoveSvgFilterPaint(layout_embedded_content_, paint_info);
@@ -129,21 +157,19 @@ EmbeddedContentPainter::RemoveSvgFilterPaint(
   // First, we differentiate per-type of embedded content.
   const EmbeddedContentView* embedded_content_view =
       layout_embedded_content.GetEmbeddedContentView();
-  if (!embedded_content_view) {
+  if (!embedded_content_view ||
+      !IsRestrictedForSvgFilter(*embedded_content_view)) {
     return std::nullopt;
   }
   DisplayItem::Type display_item_type = DisplayItem::kUninitializedType;
   switch (embedded_content_view->SvgFilterPaintedCounter()) {
     case mojom::blink::WebFeature::kSvgFilterPaintedOnLocalFrame:
-      // We only care about restricted local frames. Inside read-back allowed
-      // rendering (html-in-canvas), `FramePainter::Paint` already suppresses
-      // subframes that fail `CanPaintSubframeForReadBack`, and
+      // Inside read-back allowed rendering (html-in-canvas),
+      // `FramePainter::Paint` already suppresses subframes that fail
+      // `CanPaintSubframeForReadBack`, and
       // `PaintPropertyTreeBuilder::SetupContextForFrame` skips filter stripping
       // only for subframes that pass `CanPaintSubframeForReadBack`.
-      if (paint_info.IsReadBackAllowedRendering() ||
-          !To<LocalFrameView>(embedded_content_view)
-               ->GetFrame()
-               .IsCrossOriginToParentOrOuterDocument()) {
+      if (paint_info.IsReadBackAllowedRendering()) {
         return std::nullopt;
       }
       // For in-process cross-origin frames (`LocalFrameView`), each descendant

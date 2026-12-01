@@ -31,6 +31,11 @@ class EmbeddedContentPainter {
   // in-process cross-origin `LocalFrameView`s, whose filters are already
   // stripped during PrePaint in
   // `PaintPropertyTreeBuilder::SetupContextForFrame`).
+  //
+  // Note: When painting inside an SVG resource subtree
+  // (`PaintFlag::kPaintingResourceSubtree`, e.g., `<feImage>` element
+  // references), restricted embedded content is skipped entirely in
+  // `PaintReplaced`.
   [[nodiscard]] static std::optional<ScopedPaintChunkProperties>
   RemoveSvgFilterPaint(const LayoutEmbeddedContent& layout_embedded_content,
                        const PaintInfo& paint_info);
