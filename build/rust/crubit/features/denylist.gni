@@ -1,0 +1,53 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# This `.gni` file lists the targets where some of the globally enabled Crubit
+# features (see `features.gni`) are disabled.
+#
+# Notes for Crubit maintainers: Chromium still depends on the old behavior of
+# feature `X` if this file has a `feature = "X"` line.  Please don't remove the
+# old behavior from Crubit until such lines are gone.  Features that are only
+# listed in `features.gni` don't block removing the old behavior (the Chromium
+# CL that rolls such a Crubit change has to remove the feature name from
+# `features.gni` - `check_features.py` reports such names).  Contact:
+# `//build/rust/OWNERS`.
+
+import("//build/rust/crubit/features/features.gni")
+
+# Targets where some of `crubit_globally_enabled_features` should be disabled.
+# This should be needed only temporarily - e.g. when a newly enabled feature
+# breaks some targets, and needs to be rolled out incrementally.  Keeping all
+# such exceptions in this one list makes it easy to see when a feature is
+# enabled everywhere in Chromium (i.e. when upstream Crubit can stop supporting
+# the old behavior).  This mimics Crubit's
+# https://github.com/google/crubit/blob/main/features/denylists/supported_feature_denylists.bzl
+#
+# Each entry is a scope with the following attributes:
+# * `feature`: a feature from `crubit_globally_enabled_features`.
+# * `targets`: a list of patterns (see `gn help file_pattern`) that match
+#   labels (without a toolchain) of `rust_api_from_cpp` targets, or of
+#   `cpp_api_from_rust.target_name` targets.  For example: `"//foo:bar"`
+#   (one target), `"//foo:*"` (all targets in `//foo/BUILD.gn`), or
+#   `"//foo/*"` (all targets in subdirectories of `//foo`).
+# * `bug`: a link to a bug that tracks enabling `feature` in `targets`.
+#
+# Example:
+#
+#   crubit_feature_denylists = [
+#     {
+#       feature = "example_feature"
+#       targets = [ "//foo:bar" ]
+#       bug = "https://crbug.com/123"
+#     },
+#   ]
+crubit_feature_denylists = []
+
+foreach(_denylist, crubit_feature_denylists) {
+  assert(
+      filter_include(crubit_globally_enabled_features, [ _denylist.feature ]) !=
+          [],
+      "`crubit_feature_denylists` refers to `${_denylist.feature}` which is " +
+          "not in `crubit_globally_enabled_features`")
+  assert(_denylist.targets != [] && _denylist.bug != "")
+}

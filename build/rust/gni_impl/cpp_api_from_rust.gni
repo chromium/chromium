@@ -90,6 +90,15 @@ template("cpp_api_from_rust") {
   if (defined(_original_attributes.bindings_deps)) {
     _bindings_deps = _original_attributes.bindings_deps
   }
+
+  # Crubit features for this target (see `crubit_feature_denylists`).
+  _crubit_features = crubit_globally_enabled_features
+  foreach(_denylist, crubit_feature_denylists) {
+    _label = get_label_info(":${target_name}", "label_no_toolchain")
+    if (filter_include([ _label ], _denylist.targets) != []) {
+      _crubit_features -= [ _denylist.feature ]
+    }
+  }
   _is_rust_stdlib_target = _rust_target_dir == "//build/rust/std/rules" ||
                            _rust_target_dir == "//build/rust/std"
   if (!_is_rust_stdlib_target) {
@@ -106,7 +115,7 @@ template("cpp_api_from_rust") {
     forward_variables_from(invoker, [ "testonly" ])
     _gen_dir_relative_h_out = rebase_path(_h_out, root_gen_dir)
     _crate_feature = []
-    foreach(_feature, crubit_globally_enabled_features) {
+    foreach(_feature, _crubit_features) {
       _crate_feature += [ "--crate-feature=${_crate_name}=${_feature}" ]
     }
     metadata = {
@@ -259,7 +268,7 @@ template("cpp_api_from_rust") {
       "--crate-namespace",
       "self=${_cpp_namespace}",
     ]
-    foreach(_feature, crubit_globally_enabled_features) {
+    foreach(_feature, _crubit_features) {
       args += [
         "--crate-feature",
         "self=${_feature}",

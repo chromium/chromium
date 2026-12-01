@@ -30,6 +30,9 @@ crubit_fast_tracked_features = [
 # Crubit features enabled for all `rust_api_from_cpp` and `cpp_api_from_rust`
 # targets.  See also:
 # https://github.com/google/crubit/blob/main/features/README.md
+#
+# Some targets may opt out of some of these features - see
+# `crubit_feature_denylists` in `denylist.gni`.
 crubit_globally_enabled_features = [
   # `always_specialize_generics_in_cpp_api_from_rust` only affects
   # `cpp_api_from_rust`.

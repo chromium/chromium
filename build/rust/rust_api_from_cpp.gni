@@ -130,6 +130,15 @@ template("rust_api_from_cpp") {
          "Must specify the C/C++ target to make bindings for.")
   _bindings_target = invoker.bindings_target
 
+  # Crubit features for this target (see `crubit_feature_denylists`).
+  _crubit_features = crubit_globally_enabled_features
+  foreach(_denylist, crubit_feature_denylists) {
+    _label = get_label_info(":${target_name}", "label_no_toolchain")
+    if (filter_include([ _label ], _denylist.targets) != []) {
+      _crubit_features -= [ _denylist.feature ]
+    }
+  }
+
   # Mandatory/unavoidable parameter: target_name
   _lib_target_name = target_name
   if (defined(invoker.override_target_label)) {
@@ -318,7 +327,7 @@ template("rust_api_from_cpp") {
         {
           t = _current_lib_target_full_label
           h = _rebased_target_headers
-          f = crubit_globally_enabled_features
+          f = _crubit_features
           c = _lib_target_crate_name
         },
       ]

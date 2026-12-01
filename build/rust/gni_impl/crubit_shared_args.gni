@@ -6,7 +6,7 @@
 # `cpp_api_from_rust.gni` and `rust_api_from_cpp.gni`.
 
 import("//build/config/rust.gni")
-import("//build/rust/crubit/features/features.gni")
+import("//build/rust/crubit/features/denylist.gni")
 
 crubit_support_path_format = "\"third_party/crubit/support/{header}\""
 rustfmt_config_path = "//.rustfmt.toml"
