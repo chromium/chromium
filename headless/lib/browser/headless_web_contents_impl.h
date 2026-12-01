@@ -54,7 +54,8 @@ class HEADLESS_EXPORT HeadlessWebContentsImpl : public HeadlessWebContents,
   // Takes ownership of |child_contents|.
   static std::unique_ptr<HeadlessWebContentsImpl> CreateForChildContents(
       HeadlessWebContentsImpl* parent,
-      std::unique_ptr<content::WebContents> child_contents);
+      std::unique_ptr<content::WebContents> child_contents,
+      bool is_always_on_top_popup);
 
   content::WebContents* web_contents() const;
   bool OpenURL(const GURL& url);

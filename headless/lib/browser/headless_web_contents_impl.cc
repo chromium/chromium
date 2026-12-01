@@ -144,9 +144,13 @@ class HeadlessWebContentsImpl::Delegate : public content::WebContentsDelegate {
     DCHECK(new_contents->GetBrowserContext() ==
            headless_web_contents_->browser_context());
 
+    const bool is_always_on_top_popup =
+        disposition == ui::mojom::WindowOpenDisposition::kNewPopup &&
+        window_features.always_on_top;
     std::unique_ptr<HeadlessWebContentsImpl> child_contents =
-        HeadlessWebContentsImpl::CreateForChildContents(
-            headless_web_contents_, std::move(new_contents));
+        HeadlessWebContentsImpl::CreateForChildContents(headless_web_contents_,
+                                                        std::move(new_contents),
+                                                        is_always_on_top_popup);
     HeadlessWebContentsImpl* raw_child_contents = child_contents.get();
     headless_web_contents_->browser_context()->RegisterWebContents(
         std::move(child_contents));
@@ -314,6 +318,12 @@ class HeadlessWebContentsImpl::Delegate : public content::WebContentsDelegate {
     headless_web_contents_->SetBounds(bounds);
   }
 
+  bool GetIsAlwaysOnTopPopup() override { return is_always_on_top_popup_; }
+
+  void set_is_always_on_top_popup(bool is_always_on_top_popup) {
+    is_always_on_top_popup_ = is_always_on_top_popup;
+  }
+
   bool DidAddMessageToConsole(content::WebContents* source,
                               blink::mojom::ConsoleMessageLevel log_level,
                               const std::u16string& message,
@@ -328,6 +338,7 @@ class HeadlessWebContentsImpl::Delegate : public content::WebContentsDelegate {
   HeadlessBrowserImpl* browser() { return headless_web_contents_->browser(); }
 
   raw_ptr<HeadlessWebContentsImpl> headless_web_contents_;  // Not owned.
+  bool is_always_on_top_popup_ = false;
 };
 
 namespace {
@@ -406,9 +417,12 @@ std::unique_ptr<HeadlessWebContentsImpl> HeadlessWebContentsImpl::Create(
 std::unique_ptr<HeadlessWebContentsImpl>
 HeadlessWebContentsImpl::CreateForChildContents(
     HeadlessWebContentsImpl* parent,
-    std::unique_ptr<content::WebContents> child_contents) {
+    std::unique_ptr<content::WebContents> child_contents,
+    bool is_always_on_top_popup) {
   auto child =
       base::WrapUnique(new HeadlessWebContentsImpl(std::move(child_contents)));
+  child->web_contents_delegate_->set_is_always_on_top_popup(
+      is_always_on_top_popup);
 
   // Child contents have their own root window and inherit the BeginFrameControl
   // setting.
