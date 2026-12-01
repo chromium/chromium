@@ -2454,6 +2454,61 @@ TEST_F(DevToolsUIBindingsThemeTest,
   theme_service()->SetUserColor(SK_ColorGREEN);
   theme_service()->UseDefaultTheme();
 }
+#else
+class DevToolsUIBindingsAndroidThemeTest : public testing::Test {
+ public:
+  void SetUp() override {
+    os_settings_provider_.SetPreferredColorScheme(
+        ui::NativeTheme::PreferredColorScheme::kLight);
+    profile_ = std::make_unique<TestingProfile>();
+    web_contents_ = web_contents_factory_.CreateWebContents(profile_.get());
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents_, GURL("devtools://devtools/bundled/devtools_app.html"));
+    bindings_ = std::make_unique<testing::NiceMock<TestDevToolsUIBindings>>(
+        web_contents_);
+  }
+
+  void TearDown() override {
+    bindings_.reset();
+    os_settings_provider_.SetPreferredColorScheme(
+        ui::NativeTheme::PreferredColorScheme::kLight);
+  }
+
+  void ExpectColorThemeChanged(TestDevToolsUIBindings& bindings) {
+    EXPECT_CALL(bindings, CallClientMethodImpl("DevToolsAPI",
+                                               "colorThemeChanged", _, _, _, _))
+        .WillOnce(
+            [](const std::string& object_name, const std::string& method_name,
+               base::Value arg1, base::Value arg2, base::Value arg3,
+               base::OnceCallback<void(base::Value)> completion_callback) {
+              ASSERT_TRUE(arg1.is_string());
+              EXPECT_EQ(arg1.GetString(), "baseline-default");
+              EXPECT_TRUE(arg2.is_none());
+              EXPECT_TRUE(arg3.is_none());
+            });
+  }
+
+ protected:
+  content::BrowserTaskEnvironment task_environment_;
+  ui::MockOsSettingsProvider os_settings_provider_;
+  std::unique_ptr<TestingProfile> profile_;
+  content::TestWebContentsFactory web_contents_factory_;
+  raw_ptr<content::WebContents> web_contents_ = nullptr;
+  std::unique_ptr<testing::NiceMock<TestDevToolsUIBindings>> bindings_;
+};
+
+TEST_F(DevToolsUIBindingsAndroidThemeTest,
+       ColorProviderChangesNotifyColorThemeChanged) {
+  ExpectColorThemeChanged(*bindings_);
+  os_settings_provider_.SetPreferredColorScheme(
+      ui::NativeTheme::PreferredColorScheme::kDark);
+  testing::Mock::VerifyAndClearExpectations(bindings_.get());
+
+  ExpectColorThemeChanged(*bindings_);
+  os_settings_provider_.SetPreferredColorScheme(
+      ui::NativeTheme::PreferredColorScheme::kLight);
+  testing::Mock::VerifyAndClearExpectations(bindings_.get());
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 class DevToolsUIBindingsCaretBlinkTest : public testing::Test {
@@ -2505,6 +2560,16 @@ class DevToolsUIBindingsCaretBlinkTest : public testing::Test {
     return config;
   }
 
+  void AllowAndroidColorThemeChanged(TestDevToolsUIBindings& bindings) {
+#if BUILDFLAG(IS_ANDROID)
+    // On Android without a WindowAndroid ColorProviderSource, NativeTheme
+    // updates also fire WebContentsObserver::OnColorProviderChanged().
+    EXPECT_CALL(bindings, CallClientMethodImpl("DevToolsAPI",
+                                               "colorThemeChanged", _, _, _, _))
+        .Times(testing::AnyNumber());
+#endif
+  }
+
  protected:
   content::BrowserTaskEnvironment task_environment_;
   ui::MockOsSettingsProvider os_settings_provider_;
@@ -2516,6 +2581,7 @@ class DevToolsUIBindingsCaretBlinkTest : public testing::Test {
 
 TEST_F(DevToolsUIBindingsCaretBlinkTest,
        LiveCaretBlinkIntervalChangesNotifyAndDeduplicate) {
+  AllowAndroidColorThemeChanged(*bindings_);
   EXPECT_CALL(*bindings_,
               CallClientMethodImpl("DevToolsAPI", "caretBlinkIntervalChanged",
                                    _, _, _, _))
@@ -2532,6 +2598,7 @@ TEST_F(DevToolsUIBindingsCaretBlinkTest,
   testing::Mock::VerifyAndClearExpectations(bindings_.get());
 
   // Unrelated NativeTheme updates do not re-emit caretBlinkIntervalChanged.
+  AllowAndroidColorThemeChanged(*bindings_);
   EXPECT_CALL(*bindings_,
               CallClientMethodImpl("DevToolsAPI", "caretBlinkIntervalChanged",
                                    _, _, _, _))
@@ -2542,6 +2609,7 @@ TEST_F(DevToolsUIBindingsCaretBlinkTest,
   os_settings_provider_.SetCaretBlinkInterval(base::Milliseconds(-10));
   testing::Mock::VerifyAndClearExpectations(bindings_.get());
 
+  AllowAndroidColorThemeChanged(*bindings_);
   EXPECT_CALL(*bindings_,
               CallClientMethodImpl("DevToolsAPI", "caretBlinkIntervalChanged",
                                    _, _, _, _))
@@ -2569,6 +2637,7 @@ TEST_F(DevToolsUIBindingsCaretBlinkTest,
 
   // Notifications while frontend_host_ is null are dropped without updating
   // last_sent_caret_blink_interval_ms_.
+  AllowAndroidColorThemeChanged(*unready_bindings);
   EXPECT_CALL(*unready_bindings,
               CallClientMethodImpl("DevToolsAPI", "caretBlinkIntervalChanged",
                                    _, _, _, _))
@@ -2582,6 +2651,7 @@ TEST_F(DevToolsUIBindingsCaretBlinkTest,
   base::DictValue config = CallGetHostConfig(*unready_bindings);
   EXPECT_THAT(config.FindInt("caretBlinkInterval"), testing::Optional(0));
 
+  AllowAndroidColorThemeChanged(*unready_bindings);
   EXPECT_CALL(*unready_bindings,
               CallClientMethodImpl("DevToolsAPI", "caretBlinkIntervalChanged",
                                    _, _, _, _))
@@ -2604,6 +2674,7 @@ TEST_F(DevToolsUIBindingsCaretBlinkTest,
       ->SimulateCrash();
   ASSERT_FALSE(
       unnavigated_web_contents->GetPrimaryMainFrame()->IsRenderFrameLive());
+  AllowAndroidColorThemeChanged(*unready_bindings);
   EXPECT_CALL(*unready_bindings,
               CallClientMethodImpl("DevToolsAPI", "caretBlinkIntervalChanged",
                                    _, _, _, _))

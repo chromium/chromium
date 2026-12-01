@@ -399,6 +399,9 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
   void ReadyToCommitNavigation(content::NavigationHandle* navigation_handle);
   void DocumentOnLoadCompletedInPrimaryMainFrame();
   void PrimaryPageChanged();
+#if BUILDFLAG(IS_ANDROID)
+  void OnColorProviderChanged();
+#endif
   void FrontendLoaded();
 
   void DevicesDiscoveryConfigUpdated();
