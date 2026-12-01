@@ -16,9 +16,12 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/test/tracing/trace_test_utils.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "base/tracing/perfetto_platform.h"
@@ -416,6 +419,20 @@ TEST_F(PerfettoTraceProducerTest, SessionErrorInvokesCallback) {
   preempting_session->StopBlocking();
   preempting_session.reset();
   FlushPerfettoTaskRunner();
+}
+
+TEST(PerfettoTraceProducerDeathTest, CrashesWhenStartedOnPlatformTaskRunner) {
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        base::test::TaskEnvironment task_environment;
+        base::test::TracingEnvironment tracing_env(
+            base::SingleThreadTaskRunner::GetCurrentDefault());
+        PerfettoTraceProducer producer;
+        PerfettoTraceConfig config;
+        config.enabled_categories = {kTestCategory};
+        producer.StartTracing(config, base::DoNothing());
+      },
+      "cannot run on PerfettoPlatform's task runner");
 }
 
 TEST(PerfettoTraceProducerUninitializedTest,

@@ -42,7 +42,7 @@ class PerfettoTraceProducer::ActiveSessionImpl {
   base::WeakPtr<ActiveSessionImpl> GetWeakPtr();
 
   // Starts the underlying Perfetto `TracingSession`.
-  bool Start();
+  void Start();
 
   void StopAndFlush();
   void Cancel();
@@ -93,16 +93,13 @@ PerfettoTraceProducer::ActiveSessionImpl::GetWeakPtr() {
   return weak_factory_.GetWeakPtr();
 }
 
-bool PerfettoTraceProducer::ActiveSessionImpl::Start() {
+void PerfettoTraceProducer::ActiveSessionImpl::Start() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto platform_task_runner =
       base::tracing::PerfettoPlatform::Get().task_runner();
-  if (platform_task_runner &&
-      platform_task_runner->RunsTasksInCurrentSequence()) {
-    LOG(ERROR) << "Starting Perfetto trace on the platform sequence is not "
-                  "supported.";
-    return false;
-  }
+  CHECK(!platform_task_runner ||
+        !platform_task_runner->RunsTasksInCurrentSequence())
+      << "StartTracing() cannot run on PerfettoPlatform's task runner.";
 
   tracing_session_ = perfetto::Tracing::NewTrace(perfetto::kInProcessBackend);
   tracing_session_->Setup(config_.ToPerfettoConfig());
@@ -123,7 +120,6 @@ bool PerfettoTraceProducer::ActiveSessionImpl::Start() {
                  base::BindOnce(&ActiveSessionImpl::StopAndFlush,
                                 base::Unretained(this)));
   }
-  return true;
 }
 
 void PerfettoTraceProducer::ActiveSessionImpl::StopAndFlush() {
@@ -357,10 +353,7 @@ PerfettoTraceProducer::StartTracing(const PerfettoTraceConfig& config,
 
   active_session_ =
       std::make_unique<ActiveSessionImpl>(this, config, std::move(callback));
-  if (!active_session_->Start()) {
-    active_session_.reset();
-    return nullptr;
-  }
+  active_session_->Start();
   return std::make_unique<SessionHandle>(active_session_->GetWeakPtr());
 }
 

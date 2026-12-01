@@ -67,11 +67,13 @@ class PerfettoTraceProducer {
   // been initialized, if a session is already active on this producer, or if
   // `config` is invalid.
   //
-  // Precondition: `PerfettoPlatform::Get().task_runner()` must be actively
-  // executing tasks (for example, `base::ThreadPoolInstance` must be started
-  // and not in `ThreadPoolExecutionMode::QUEUED`, and the caller must not block
-  // the sole `ThreadPool` worker), because off-sequence startup blocks on a
-  // Perfetto `WaitableEvent` signaled from that sequence.
+  // Precondition: Must not be called from
+  // `PerfettoPlatform::Get().task_runner()` (enforced via `CHECK`), and that
+  // task runner must be actively executing tasks (for example,
+  // `base::ThreadPoolInstance` must be started and not in
+  // `ThreadPoolExecutionMode::QUEUED`, and the caller must not block the sole
+  // `ThreadPool` worker), because startup blocks on a Perfetto `WaitableEvent`
+  // signaled from that sequence.
   std::unique_ptr<Session> StartTracing(const PerfettoTraceConfig& config,
                                         TraceDataCallback callback);
 
