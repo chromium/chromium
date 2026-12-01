@@ -1,6 +1,6 @@
 # Chrome Extensions Identity API
 
-Freshness: 2026-09-10
+Freshness: 2026-12-01
 
 ## Overview
 
@@ -108,7 +108,7 @@ To avoid frequent round-trips to Gaia and provide fast response times, `Identity
   * **Token Cache Invalidation (Without Account Removal)**: Cached tokens are evicted while keeping the account itself associated with the extension when:
     * A token reaches its TTL expiration (purged lazily on lookup).
     * An extension explicitly calls `removeCachedAuthToken` or `clearAllCachedAuthTokens`.
-    * An account's refresh token enters a persistent authentication error state (for example, when credentials become invalid after a web sign-out or password change). The account remains signed in to Chrome and bound to the extension (`onSignInChanged` is not fired), but its cached tokens are immediately evicted so extensions do not repeatedly receive stale, rejected tokens.
+    * An account's refresh token enters a persistent authentication error state (for example, when credentials become invalid after a web sign-out or password change). Cached tokens are immediately evicted so extensions do not repeatedly receive stale, rejected tokens, and `chrome.identity.onSignInChanged` fires with `signedIn: false` (and fires again with `signedIn: true` once valid credentials are restored), while keeping the account's saved preference bound to the extension.
 * **Request Queueing (`IdentityMintRequestQueue`)**:
   If an extension makes multiple concurrent calls to `getAuthToken` for the same extension, account, and scopes, `IdentityMintRequestQueue` places them into FIFO queues (separate queues for non-interactive and interactive steps). This prevents redundant parallel requests to Gaia and ensures only a single interactive consent dialog is shown at a time; once the first request populates the cache, queued requests behind it reuse the cached token.
 

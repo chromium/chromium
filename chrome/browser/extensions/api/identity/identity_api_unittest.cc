@@ -11,19 +11,24 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/mock_callback.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "chrome/browser/extensions/api/identity/identity_launch_web_auth_flow_function.h"
+#include "chrome/common/extensions/api/identity.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/browser/event_router.h"
+#include "extensions/browser/extension_event_histogram_value.h"
 #include "extensions/browser/test_extension_prefs.h"
 #include "extensions/buildflags/buildflags.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -33,6 +38,20 @@ using testing::Mock;
 constexpr char kTestAccount[] = "test@example.com";
 
 namespace extensions {
+
+namespace {
+
+MATCHER_P2(IsSignInChangedEvent, gaia_id, is_signed_in, "") {
+  api::identity::AccountInfo api_account_info;
+  api_account_info.id = gaia_id.ToString();
+  base::ListValue expected_args =
+      api::identity::OnSignInChanged::Create(api_account_info, is_signed_in);
+  return arg && arg->histogram_value == events::IDENTITY_ON_SIGN_IN_CHANGED &&
+         arg->event_name == api::identity::OnSignInChanged::kEventName &&
+         arg->args() == expected_args;
+}
+
+}  // namespace
 
 class IdentityAPITest : public testing::Test {
  public:
@@ -353,20 +372,123 @@ TEST_F(IdentityAPITest, TokenCacheErasedAfterPersistentAuthError) {
 
   // Updating a valid refresh token triggers
   // OnErrorStateOfRefreshTokenUpdatedForAccount with AuthErrorNone(), which
-  // should not evict the cached token.
-  EXPECT_CALL(mock_on_signin_changed_callback(), Run(_)).Times(1);
+  // should neither evict the cached token nor re-fire onSignInChanged.
+  EXPECT_CALL(mock_on_signin_changed_callback(), Run(_)).Times(0);
   identity_env()->SetRefreshTokenForAccount(account.GetAccountId());
   Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
   EXPECT_EQ(IdentityTokenCacheValue::CACHE_STATUS_TOKEN,
             api()->token_cache().GetToken(key).status());
 
+  EXPECT_CALL(mock_on_signin_changed_callback(),
+              Run(IsSignInChangedEvent(account.GetGaiaId(), false)));
   identity_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
       account.GetAccountId(),
       GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
           GoogleServiceAuthError::InvalidGaiaCredentialsReason::
               CREDENTIALS_REJECTED_BY_SERVER));
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
   EXPECT_EQ(IdentityTokenCacheValue::CACHE_STATUS_NOTFOUND,
             api()->token_cache().GetToken(key).status());
+}
+
+TEST_F(IdentityAPITest, OnSignInChangedOnRefreshTokenInvalidationAndRecovery) {
+  const GaiaId expected_gaia_id = signin::GetTestGaiaIdForEmail(kTestAccount);
+  EXPECT_CALL(mock_on_signin_changed_callback(),
+              Run(IsSignInChangedEvent(expected_gaia_id, true)));
+  AccountInfo account = identity_env()->MakePrimaryAccountAvailable(
+      kTestAccount, signin::ConsentLevel::kSignin);
+  ASSERT_EQ(account.GetGaiaId(), expected_gaia_id);
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
+
+  // Invalidating the primary account's refresh token (e.g. on web sign-out)
+  // must fire onSignInChanged with `signedIn = false`.
+  EXPECT_CALL(mock_on_signin_changed_callback(),
+              Run(IsSignInChangedEvent(account.GetGaiaId(), false)));
+  identity_env()->SetInvalidRefreshTokenForPrimaryAccount();
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
+
+  // Restoring a valid refresh token must fire onSignInChanged with
+  // `signedIn = true`.
+  EXPECT_CALL(mock_on_signin_changed_callback(),
+              Run(IsSignInChangedEvent(account.GetGaiaId(), true)));
+  identity_env()->SetRefreshTokenForPrimaryAccount();
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
+
+  // Entering a persistent auth error state (e.g. server-rejected credentials)
+  // must also fire onSignInChanged with `signedIn = false`.
+  EXPECT_CALL(mock_on_signin_changed_callback(),
+              Run(IsSignInChangedEvent(account.GetGaiaId(), false)));
+  identity_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+      account.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  // Clearing the primary account after it is already signed out for extensions
+  // must not fire a duplicate `signedIn = false` event.
+  EXPECT_CALL(mock_on_signin_changed_callback(), Run(_)).Times(0);
+  identity_env()->ClearPrimaryAccount();
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
+
+  // Setting a primary account whose refresh token is already invalid must not
+  // fire `signedIn = true` until a valid refresh token is provided.
+  AccountInfo invalid_account =
+      identity_env()->MakeAccountAvailable("invalid@example.com");
+  identity_env()->SetInvalidRefreshTokenForAccount(
+      invalid_account.GetAccountId());
+  EXPECT_CALL(mock_on_signin_changed_callback(), Run(_)).Times(0);
+  identity_env()->SetPrimaryAccount(invalid_account.GetEmail(),
+                                    signin::ConsentLevel::kSignin);
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
+
+  EXPECT_CALL(mock_on_signin_changed_callback(),
+              Run(IsSignInChangedEvent(invalid_account.GetGaiaId(), true)));
+  identity_env()->SetRefreshTokenForPrimaryAccount();
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+}
+
+TEST_F(IdentityAPITest, ConstructorSeedsSignedInAccounts) {
+  EXPECT_CALL(mock_on_signin_changed_callback(), Run(_));
+  AccountInfo account = identity_env()->MakePrimaryAccountAvailable(
+      kTestAccount, signin::ConsentLevel::kSignin);
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
+
+  // Recreating `IdentityAPI` while `account` has a valid refresh token seeds
+  // `signed_in_accounts_known_to_extensions_` without firing an event: a
+  // subsequent valid token update does not re-fire `signedIn = true`, and
+  // invalidation fires `signedIn = false`.
+  EXPECT_CALL(mock_on_signin_changed_callback(), Run(_)).Times(0);
+  api()->Shutdown();
+  ResetIdentityAPI(CreateIdentityAPI());
+  identity_env()->SetRefreshTokenForPrimaryAccount();
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
+
+  EXPECT_CALL(mock_on_signin_changed_callback(),
+              Run(IsSignInChangedEvent(account.GetGaiaId(), false)));
+  identity_env()->SetInvalidRefreshTokenForPrimaryAccount();
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
+
+  // Recreating `IdentityAPI` while `account` is in a persistent auth error
+  // state does not seed it as signed in: another persistent error update does
+  // not fire `signedIn = false`, and restoring a valid refresh token fires
+  // `signedIn = true`.
+  EXPECT_CALL(mock_on_signin_changed_callback(), Run(_)).Times(0);
+  api()->Shutdown();
+  ResetIdentityAPI(CreateIdentityAPI());
+  identity_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+      account.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
+
+  EXPECT_CALL(mock_on_signin_changed_callback(),
+              Run(IsSignInChangedEvent(account.GetGaiaId(), true)));
+  identity_env()->SetRefreshTokenForPrimaryAccount();
+  Mock::VerifyAndClearExpectations(&mock_on_signin_changed_callback());
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)

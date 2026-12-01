@@ -5117,7 +5117,7 @@ IN_PROC_BROWSER_TEST_F(OnSignInChangedEventTest,
   CoreAccountId primary_account_id = SignIn("primary@example.com");
 
   AddExpectedEvent(base::MakeRefCounted<EventArgs>(
-      api::identity::OnSignInChanged::Create(account_info, true)));
+      api::identity::OnSignInChanged::Create(account_info, false)));
 
   // Revoke the refresh token and verify that the callback fires.
   SetInvalidRefreshTokenForPrimaryAccount();
@@ -5137,7 +5137,7 @@ IN_PROC_BROWSER_TEST_F(OnSignInChangedEventTest,
   CoreAccountId primary_account_id = SignIn("primary@example.com");
 
   AddExpectedEvent(base::MakeRefCounted<EventArgs>(
-      api::identity::OnSignInChanged::Create(account_info, true)));
+      api::identity::OnSignInChanged::Create(account_info, false)));
   SetInvalidRefreshTokenForPrimaryAccount();
 
   account_info.id = "gaia_id_for_primary_example.com";

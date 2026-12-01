@@ -31,6 +31,7 @@
 #include "chrome/common/extensions/api/identity.h"
 #include "chrome/common/url_constants.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_function_dispatcher.h"
@@ -41,8 +42,10 @@
 #include "extensions/common/manifest_handlers/oauth2_manifest_handler.h"
 #include "extensions/common/permissions/permission_set.h"
 #include "extensions/common/permissions/permissions_data.h"
+#include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/gaia_urls.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
@@ -170,6 +173,38 @@ bool IdentityAPI::HasAccessToChromeAccounts() const {
   return identity_manager_->HasPrimaryAccount(ConsentLevel::kSignin);
 }
 
+bool IdentityAPI::IsAccountSignedInForExtensions(
+    const CoreAccountId& account_id) const {
+  return HasAccessToChromeAccounts() &&
+         identity_manager_->HasAccountWithRefreshToken(account_id) &&
+         !identity_manager_->HasAccountWithRefreshTokenInPersistentErrorState(
+             account_id);
+}
+
+void IdentityAPI::UpdateAccountSignInState(
+    const CoreAccountInfo& account_info) {
+  const bool is_signed_in =
+      IsAccountSignedInForExtensions(account_info.account_id);
+  if (!is_signed_in) {
+    token_cache_.EraseAllTokensForAccount(account_info.account_id);
+  }
+  // Refresh tokens are sometimes made available in contexts where
+  // AccountTrackerService is not tracking the account in question. Bail out in
+  // these cases.
+  if (account_info.gaia.empty()) {
+    return;
+  }
+  if (is_signed_in) {
+    if (signed_in_accounts_known_to_extensions_.insert(account_info.gaia)
+            .second) {
+      FireOnAccountSignInChanged(account_info.gaia, /*is_signed_in=*/true);
+    }
+  } else if (signed_in_accounts_known_to_extensions_.erase(account_info.gaia) >
+             0) {
+    FireOnAccountSignInChanged(account_info.gaia, /*is_signed_in=*/false);
+  }
+}
+
 std::vector<CoreAccountInfo>
 IdentityAPI::GetAccountsWithRefreshTokensForExtensions() {
   if (!HasAccessToChromeAccounts()) {
@@ -248,6 +283,13 @@ IdentityAPI::IdentityAPI(Profile* profile,
       event_router_(event_router) {
   profile_observation_.Observe(profile_);
   identity_manager_observation_.Observe(identity_manager_);
+  for (const CoreAccountInfo& account :
+       GetAccountsWithRefreshTokensForExtensions()) {
+    if (!account.gaia.empty() &&
+        IsAccountSignedInForExtensions(account.account_id)) {
+      signed_in_accounts_known_to_extensions_.insert(account.gaia);
+    }
+  }
   EraseStaleGaiaIdsForAllExtensions();
 }
 
@@ -257,16 +299,16 @@ void IdentityAPI::OnPrimaryAccountChanged(
     case signin::PrimaryAccountChangeEvent::Type::kNone:
       break;
     case signin::PrimaryAccountChangeEvent::Type::kSet:
-      for (auto& account : GetAccountsWithRefreshTokensForExtensions()) {
-        OnRefreshTokenUpdatedForAccount(account);
+      for (const auto& account : GetAccountsWithRefreshTokensForExtensions()) {
+        UpdateAccountSignInState(account);
       }
       break;
     case signin::PrimaryAccountChangeEvent::Type::kCleared:
       token_cache_.EraseAllTokens();
       EraseStaleGaiaIdsForAllExtensions();
       base::flat_set<GaiaId> tracked_accounts;
-      std::swap(tracked_accounts, accounts_known_to_extensions_);
-      for (auto& account_id : tracked_accounts) {
+      std::swap(tracked_accounts, signed_in_accounts_known_to_extensions_);
+      for (const auto& account_id : tracked_accounts) {
         FireOnAccountSignInChanged(account_id, /*is_signed_in=*/false);
       }
       break;
@@ -279,38 +321,21 @@ void IdentityAPI::OnRefreshTokensLoaded() {
 
 void IdentityAPI::OnRefreshTokenUpdatedForAccount(
     const CoreAccountInfo& account_info) {
-  // Refresh tokens are sometimes made available in contexts where
-  // AccountTrackerService is not tracking the account in question. Bail out in
-  // these cases.
-  if (!HasAccessToChromeAccounts() || account_info.gaia.empty()) {
-    return;
-  }
-  accounts_known_to_extensions_.insert(account_info.gaia);
-  FireOnAccountSignInChanged(account_info.gaia, true);
+  UpdateAccountSignInState(account_info);
 }
 
 void IdentityAPI::OnErrorStateOfRefreshTokenUpdatedForAccount(
     const CoreAccountInfo& account_info,
-    const GoogleServiceAuthError& error,
+    const GoogleServiceAuthError& /*error*/,
     signin_metrics::SourceForRefreshTokenOperation /*token_operation_source*/) {
-  if (error.IsPersistentError()) {
-    token_cache_.EraseAllTokensForAccount(account_info.account_id);
-  }
+  UpdateAccountSignInState(account_info);
 }
 
 void IdentityAPI::OnExtendedAccountInfoRemoved(
     const AccountInfo& account_info) {
   CHECK(!account_info.GetGaiaId().empty(), base::NotFatalUntil::M161);
-  token_cache_.EraseAllTokensForAccount(account_info.GetAccountId());
   EraseStaleGaiaIdsForAllExtensions();
-
-  auto it = accounts_known_to_extensions_.find(account_info.GetGaiaId());
-  if (it == accounts_known_to_extensions_.end()) {
-    // Account unknown to Extensions.
-    return;
-  }
-  accounts_known_to_extensions_.erase(it);
-  FireOnAccountSignInChanged(account_info.GetGaiaId(), false);
+  UpdateAccountSignInState(account_info.GetCoreAccountInfo());
 }
 
 void IdentityAPI::FireOnAccountSignInChanged(const GaiaId& gaia_id,
