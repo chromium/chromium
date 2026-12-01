@@ -125,6 +125,9 @@ public final class ChildProcessLauncherHelperImpl {
     // Allocator used for SandboxedGpuProcessService when sandboxed GPU process is enabled.
     private static @Nullable ChildConnectionAllocator sSandboxedGpuChildConnectionAllocator;
 
+    // Number of GPU process launches attempted. Accessed only on LauncherThread.
+    private static int sGpuLaunchCount;
+
     // Used by tests to override the default sandboxed service allocator settings.
     private static ChildConnectionAllocator.@Nullable ConnectionFactory
             sSandboxedServiceFactoryForTesting;
@@ -440,8 +443,13 @@ public final class ChildProcessLauncherHelperImpl {
                 boolean useSandboxedGpuProcess =
                         delegate != null
                                 && delegate.isIsolatedGpuProcessEnabled()
+                                // TODO(crbug.com/583357788): Temporary behavior during testing of
+                                // sandboxed gpu process. Only use sandboxed process for first two
+                                // launches in case of crashes or failures.
+                                && sGpuLaunchCount < 2
                                 && ChildProcessLauncherHelperImplJni.get()
                                         .isSandboxedGpuProcessEnabled();
+                sGpuLaunchCount++;
                 serviceType =
                         useSandboxedGpuProcess ? ServiceType.SANDBOXED_GPU : ServiceType.PRIVILEGED;
                 reducePriorityOnBackground =
