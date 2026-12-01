@@ -10,6 +10,7 @@
 
 #include "base/auto_reset.h"
 #include "base/functional/callback_helpers.h"
+#include "base/gtest_prod_util.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -122,6 +123,9 @@ class WebInstallServiceImpl
   void PrimaryPageChanged(content::Page& page) override;
 
  private:
+  FRIEND_TEST_ALL_PREFIXES(WebInstallServiceImplTest,
+                           MissingLaunchIconAfterRead);
+
   // Internal entry point for the manifest URL install flow. Acquires the
   // install-in-progress guard and wraps the callback so the guard is
   // released on every exit path.
@@ -228,13 +232,22 @@ class WebInstallServiceImpl
       std::unique_ptr<webapps::MlInstallOperationTracker> install_tracker,
       IconMetadataFromDisk icon_metadata);
 
-  // Triggers the launch dialog after any masking has been applied to the icon.
+  // Rechecks eligibility under the app lock after the icon read and masking.
   void OnManifestLaunchIconFinalized(
       InstallFromManifestCallbackWithMetrics callback_with_metrics,
       webapps::AppId app_id,
       std::u16string app_title,
       std::unique_ptr<webapps::MlInstallOperationTracker> install_tracker,
       const SkBitmap icon_to_use);
+
+  void ShowManifestLaunchDialogWithLock(
+      InstallFromManifestCallbackWithMetrics callback_with_metrics,
+      webapps::AppId app_id,
+      std::u16string app_title,
+      std::unique_ptr<webapps::MlInstallOperationTracker> install_tracker,
+      SkBitmap icon,
+      AppLock& lock,
+      base::DictValue& debug_value);
 
   // Used by the launch dialog to report whether the user accepted the launch.
   void OnManifestLaunchDialogClosed(

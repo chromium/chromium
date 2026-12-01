@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/functional/callback_helpers.h"
+#include "base/memory/self_deleting.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -19,7 +20,10 @@
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
+#include "chrome/browser/web_applications/web_app_filter.h"
+#include "chrome/browser/web_applications/web_app_icon_manager.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
+#include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chrome/browser/web_applications/web_contents/web_app_data_retriever.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
@@ -1225,4 +1229,35 @@ TEST_F(WebInstallServiceImplTest, CurrentDocument_PageNavigated_Aborts) {
 }
 
 }  // namespace
+
+TEST_F(WebInstallServiceImplTest, MissingLaunchIconAfterRead) {
+  const webapps::AppId app_id =
+      test::InstallDummyWebApp(profile(), "Test App", GURL(kDocumentUrl));
+  ASSERT_TRUE(fake_provider().registrar_unsafe().AppMatches(
+      app_id, WebAppFilter::LaunchableFromInstallApi()));
+  mojo::Remote<blink::mojom::WebInstallService> remote;
+  auto* service = base::MakeSelfDeleting<WebInstallServiceImpl>(
+      *web_contents()->GetPrimaryMainFrame(),
+      remote.BindNewPipeAndPassReceiver());
+  auto in_progress = service->ReserveInstallInProgress();
+  auto expect_abort = [&](std::u16string title) {
+    base::test::TestFuture<WebInstallServiceResult,
+                           blink::mojom::WebInstallServiceResult>
+        result;
+    service->OnManifestLaunchIconRead(result.GetCallback(), app_id,
+                                      std::move(title), nullptr,
+                                      IconMetadataFromDisk());
+    fake_provider().command_manager().AwaitAllCommandsCompleteForTesting();
+    ASSERT_TRUE(result.IsReady());
+    EXPECT_EQ(WebInstallServiceResult::kUnexpectedFailure, result.Get<0>());
+    EXPECT_EQ(blink::mojom::WebInstallServiceResult::kAbortError,
+              result.Get<1>());
+  };
+
+  expect_abort(u"  ");
+  // The disk read started with a valid title, but the app is now gone.
+  test::UninstallWebApp(profile(), app_id);
+  expect_abort(u"Test App");
+}
+
 }  // namespace web_app

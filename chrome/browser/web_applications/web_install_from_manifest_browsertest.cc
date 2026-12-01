@@ -39,6 +39,7 @@
 #include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/model/app_installed_by.h"
 #include "chrome/browser/web_applications/mojom/user_display_mode.mojom-shared.h"
+#include "chrome/browser/web_applications/os_integration/web_app_shortcut.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test_observers.h"
 #include "chrome/browser/web_applications/web_app.h"
@@ -2184,12 +2185,8 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
             ukm::SourceIdType::APP_ID);
 }
 
-// The already-installed app's icon cannot be read from disk (e.g. its icon
-// data was removed out from under us). The launch flow must fail gracefully
-// with an AbortError instead of crashing, and must neither show the launch
-// dialog nor launch the app.
 IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
-                       AlreadyInstalled_IconReadFails) {
+                       AlreadyInstalled_MissingIconShowsLaunchDialog) {
   // Set up an installed app.
   const GURL install_url = embedded_https_test_server().GetURL(kTestPageWithId);
   const webapps::AppId app_id =
@@ -2215,23 +2212,30 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
   SetPermissionResponse(/*permission_granted=*/true);
   base::HistogramTester histograms;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
-  WebInstallDialogShownWatcher launch_dialog_watcher("WebInstallLaunchDialog");
-  ASSERT_TRUE(TryInstallFromManifest(
+  views::NamedWidgetShownWaiter widget_waiter(
+      views::test::AnyWidgetTestPasskey{}, "WebInstallLaunchDialog");
+  ASSERT_TRUE(FireInstallFromManifestNoResolve(
       embedded_https_test_server().GetURL(kValidManifestWithId)));
 
-  // Verify the install aborts after the failed icon read.
+  views::Widget* widget = widget_waiter.WaitIfNeededAndGet();
+  ASSERT_NE(widget, nullptr);
+  const ui::ImageModel window_icon = widget->widget_delegate()->GetWindowIcon();
+  ASSERT_TRUE(window_icon.IsImage());
+  EXPECT_TRUE(
+      gfx::test::AreBitmapsEqual(*window_icon.GetImage().ToSkBitmap(),
+                                 *CreateDefaultApplicationIcon(32).bitmap()));
+  histograms.ExpectBucketCount("WebApp.LaunchSource", kLaunchSource, 0);
+  views::test::AcceptDialog(widget);
+
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(web_contents(),
-                           "typeof webInstallError !== 'undefined'")
+                           "typeof webInstallResult !== 'undefined'")
         .ExtractBool();
   }));
-
-  EXPECT_FALSE(ResultExists());
-  EXPECT_TRUE(ErrorExists());
-  EXPECT_EQ(GetErrorName(), kAbortError);
-
-  EXPECT_FALSE(launch_dialog_watcher.shown());
-  histograms.ExpectBucketCount("WebApp.LaunchSource", kLaunchSource, 0);
+  EXPECT_FALSE(ErrorExists());
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
+  test::CompletePageLoadForAllWebContents();
+  histograms.ExpectBucketCount("WebApp.LaunchSource", kLaunchSource, 1);
 
   EXPECT_TRUE(provider().registrar_unsafe().AppMatches(
       app_id, WebAppFilter::LaunchableFromInstallApi()));
@@ -2239,21 +2243,22 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
                                WebInstallServiceType::kBackgroundDocument, 1);
   histograms.ExpectBucketCount(kVariantedInstallTypeUma,
                                WebInstallServiceType::kBackgroundDocument, 1);
-  histograms.ExpectBucketCount(kInstallResultUma,
-                               WebInstallServiceResult::kUnexpectedFailure, 1);
-  histograms.ExpectBucketCount(kVariantedInstallResultUma,
-                               WebInstallServiceResult::kUnexpectedFailure, 1);
+  histograms.ExpectBucketCount(
+      kInstallResultUma, WebInstallServiceResult::kSuccessAlreadyInstalled, 1);
+  histograms.ExpectBucketCount(
+      kVariantedInstallResultUma,
+      WebInstallServiceResult::kSuccessAlreadyInstalled, 1);
   auto entries = ukm_recorder.GetEntriesByName(
       ukm::builders::WebApp_WebInstall::kEntryName);
   ASSERT_EQ(2u, entries.size());
   ukm_recorder.ExpectEntryMetric(
       entries[0], kRequestingPageUkm,
-      static_cast<int>(WebInstallServiceResult::kUnexpectedFailure));
+      static_cast<int>(WebInstallServiceResult::kSuccessAlreadyInstalled));
   EXPECT_EQ(ukm::GetSourceIdType(entries[0]->source_id),
             ukm::SourceIdType::NAVIGATION_ID);
   ukm_recorder.ExpectEntryMetric(
       entries[1], kInstalledAppUkm,
-      static_cast<int>(WebInstallServiceResult::kUnexpectedFailure));
+      static_cast<int>(WebInstallServiceResult::kSuccessAlreadyInstalled));
   EXPECT_EQ(ukm::GetSourceIdType(entries[1]->source_id),
             ukm::SourceIdType::APP_ID);
 }

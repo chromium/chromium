@@ -12,6 +12,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
@@ -22,6 +23,7 @@
 #include "chrome/browser/web_applications/model/app_installed_by.h"
 #include "chrome/browser/web_applications/model/parse_manifest_result.h"
 #include "chrome/browser/web_applications/model/web_install_manifest_fetch_error.h"
+#include "chrome/browser/web_applications/os_integration/web_app_shortcut.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_filter.h"
@@ -1238,36 +1240,31 @@ void WebInstallServiceImpl::OnManifestLaunchIconRead(
     std::u16string app_title,
     std::unique_ptr<webapps::MlInstallOperationTracker> install_tracker,
     IconMetadataFromDisk icon_metadata) {
-  auto icon_it = icon_metadata.icons_map.find(kIconSizeForLaunchDialog);
-  if (icon_it == icon_metadata.icons_map.end() ||
-      icon_it->second.drawsNothing()) {
-    // Could not read a usable icon for the already-installed app.
-    // TODO(crbug.com/534399199): Recover from missing icon for launch dialog.
+  if (IsInitiatingPageGoneOrChanged()) {
     std::move(callback_with_metrics)
         .Run(web_app::WebInstallServiceResult::kUnexpectedFailure,
              blink::mojom::WebInstallServiceResult::kAbortError);
     return;
   }
-  SkBitmap icon_bitmap_to_use = icon_it->second;
-
-  base::TrimWhitespace(app_title, base::TRIM_ALL, &app_title);
-
-  // `ReadTrustedIconsWithFallbackToManifestIcons` only reports a MASKABLE
-  // purpose on platforms that prefer maskable icons (Mac/CrOS), so the mask is
-  // applied only where appropriate.
-  if (icon_metadata.purpose != IconPurpose::MASKABLE) {
-    OnManifestLaunchIconFinalized(
-        std::move(callback_with_metrics), app_id, std::move(app_title),
-        std::move(install_tracker), std::move(icon_bitmap_to_use));
+  auto icon_it = icon_metadata.icons_map.find(kIconSizeForLaunchDialog);
+  SkBitmap icon;
+  if (icon_it != icon_metadata.icons_map.end()) {
+    icon = std::move(icon_it->second);
+  }
+  if (!icon.drawsNothing() && icon_metadata.purpose == IconPurpose::MASKABLE) {
+    // The icon manager selects a maskable icon only on Mac and CrOS.
+    web_app::MaskIconOnOs(
+        std::move(icon),
+        base::BindOnce(&WebInstallServiceImpl::OnManifestLaunchIconFinalized,
+                       weak_ptr_factory_.GetWeakPtr(),
+                       std::move(callback_with_metrics), app_id,
+                       std::move(app_title), std::move(install_tracker)));
     return;
   }
 
-  web_app::MaskIconOnOs(
-      std::move(icon_bitmap_to_use),
-      base::BindOnce(&WebInstallServiceImpl::OnManifestLaunchIconFinalized,
-                     weak_ptr_factory_.GetWeakPtr(),
-                     std::move(callback_with_metrics), app_id,
-                     std::move(app_title), std::move(install_tracker)));
+  OnManifestLaunchIconFinalized(std::move(callback_with_metrics), app_id,
+                                std::move(app_title),
+                                std::move(install_tracker), std::move(icon));
 }
 
 void WebInstallServiceImpl::OnManifestLaunchIconFinalized(
@@ -1276,23 +1273,51 @@ void WebInstallServiceImpl::OnManifestLaunchIconFinalized(
     std::u16string app_title,
     std::unique_ptr<webapps::MlInstallOperationTracker> install_tracker,
     const SkBitmap icon_to_use) {
-  // Do not attach the launch dialog if the page is gone.
   if (IsInitiatingPageGoneOrChanged()) {
     std::move(callback_with_metrics)
-        .Run(web_app::WebInstallServiceResult::kUnexpectedFailure,
+        .Run(WebInstallServiceResult::kUnexpectedFailure,
              blink::mojom::WebInstallServiceResult::kAbortError);
     return;
   }
-
   auto* profile =
       Profile::FromBrowserContext(render_frame_host().GetBrowserContext());
   auto* provider = WebAppProvider::GetForWebApps(profile);
   CHECK(provider);
-  auto* web_contents =
-      content::WebContents::FromRenderFrameHost(&render_frame_host());
+  provider->scheduler().ScheduleCallback<AppLock>(
+      "ShowManifestLaunchDialog", AppLockDescription(app_id),
+      base::BindOnce(&WebInstallServiceImpl::ShowManifestLaunchDialogWithLock,
+                     weak_ptr_factory_.GetWeakPtr(),
+                     std::move(callback_with_metrics), app_id,
+                     std::move(app_title), std::move(install_tracker),
+                     icon_to_use),
+      base::DoNothing());
+}
 
-  provider->ui_manager().TriggerLaunchDialogForBackgroundInstall(
-      web_contents, app_id, profile, base::UTF16ToUTF8(app_title), icon_to_use,
+void WebInstallServiceImpl::ShowManifestLaunchDialogWithLock(
+    InstallFromManifestCallbackWithMetrics callback_with_metrics,
+    webapps::AppId app_id,
+    std::u16string app_title,
+    std::unique_ptr<webapps::MlInstallOperationTracker> install_tracker,
+    SkBitmap icon,
+    AppLock& lock,
+    base::DictValue& debug_value) {
+  base::TrimWhitespace(app_title, base::TRIM_ALL, &app_title);
+  if (IsInitiatingPageGoneOrChanged() ||
+      !lock.registrar().AppMatches(app_id,
+                                   WebAppFilter::LaunchableFromInstallApi()) ||
+      (icon.drawsNothing() && app_title.empty())) {
+    std::move(callback_with_metrics)
+        .Run(WebInstallServiceResult::kUnexpectedFailure,
+             blink::mojom::WebInstallServiceResult::kAbortError);
+    return;
+  }
+  if (icon.drawsNothing()) {
+    icon = *CreateDefaultApplicationIcon(kIconSizeForLaunchDialog).bitmap();
+  }
+  auto* profile =
+      Profile::FromBrowserContext(render_frame_host().GetBrowserContext());
+  lock.ui_manager().TriggerLaunchDialogForBackgroundInstall(
+      web_contents(), app_id, profile, base::UTF16ToUTF8(app_title), icon,
       base::BindOnce(&WebInstallServiceImpl::OnManifestLaunchDialogClosed,
                      weak_ptr_factory_.GetWeakPtr(),
                      std::move(callback_with_metrics), app_id,
