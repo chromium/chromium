@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
 
+#include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/gtest_util.h"
@@ -22,6 +23,8 @@
 #include "third_party/blink/public/platform/web_audio_source_provider_impl.h"
 #include "third_party/blink/public/platform/web_media_player.h"
 #include "third_party/blink/public/platform/web_media_player_source.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/css/css_default_style_sheets.h"
 #include "third_party/blink/renderer/core/dom/dom_implementation.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -65,6 +68,8 @@
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "ui/gfx/geometry/size.h"
+#include "v8/include/v8-isolate.h"
+#include "v8/include/v8-promise.h"
 
 using ::testing::_;
 using ::testing::AnyNumber;
@@ -4215,6 +4220,128 @@ TEST_P(HTMLMediaElementTest, MutedAttributeWouldMuteNotCounted) {
   PerformMicrotaskCheckpoint();
   EXPECT_FALSE(document.IsUseCounted(
       WebFeature::kHTMLMediaElementMutedAttributeWouldMute));
+}
+
+namespace {
+
+class ScopedPromiseHookForTest {
+  STACK_ALLOCATED();
+
+ public:
+  using Callback =
+      base::FunctionRef<void(v8::PromiseHookType, v8::Local<v8::Promise>)>;
+
+  ScopedPromiseHookForTest(v8::Isolate* isolate, Callback callback)
+      : isolate_(isolate), callback_(callback) {
+    DCHECK(!current_callback_);
+    current_callback_ = &callback_;
+    isolate_->SetPromiseHook(&OnPromiseHook);
+  }
+
+  ~ScopedPromiseHookForTest() {
+    isolate_->SetPromiseHook(nullptr);
+    current_callback_ = nullptr;
+  }
+
+ private:
+  static void OnPromiseHook(v8::PromiseHookType type,
+                            v8::Local<v8::Promise> promise,
+                            v8::Local<v8::Value>) {
+    if (current_callback_) {
+      (*current_callback_)(type, promise);
+    }
+  }
+
+  v8::Isolate* isolate_;
+  Callback callback_;
+  static Callback* current_callback_;
+};
+
+ScopedPromiseHookForTest::Callback*
+    ScopedPromiseHookForTest::current_callback_ = nullptr;
+
+}  // namespace
+
+TEST_P(HTMLMediaElementTest, RejectPlayPromisesSafeUnderReentrantLoad) {
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(GetDomWindow()->GetFrame());
+  ASSERT_TRUE(script_state);
+  ScriptState::Scope scope(script_state);
+  v8::Isolate* isolate = script_state->GetIsolate();
+
+  Media()->setMuted(true);
+  auto play_silent = [&]() {
+    ScriptPromise<IDLUndefined> promise =
+        Media()->playForBindings(script_state);
+    promise.MarkAsSilent();
+    return promise.V8Promise();
+  };
+
+  v8::Local<v8::Promise> p0 = play_silent();
+  v8::Local<v8::Promise> p1 = play_silent();
+  v8::Local<v8::Promise> p2 = play_silent();
+  v8::Global<v8::Promise> p3;
+
+  bool reentered = false;
+  auto hook = [&](v8::PromiseHookType type, v8::Local<v8::Promise> promise) {
+    if (type == v8::PromiseHookType::kResolve && !reentered && promise == p1) {
+      reentered = true;
+      p3.Reset(isolate, play_silent());
+      Media()->load();
+    }
+  };
+  {
+    ScopedPromiseHookForTest promise_hook(isolate, hook);
+    Media()->load();
+  }
+
+  EXPECT_TRUE(reentered);
+  ASSERT_FALSE(p3.IsEmpty());
+  EXPECT_EQ(p0->State(), v8::Promise::kRejected);
+  EXPECT_EQ(p1->State(), v8::Promise::kRejected);
+  EXPECT_EQ(p2->State(), v8::Promise::kRejected);
+  EXPECT_EQ(p3.Get(isolate)->State(), v8::Promise::kRejected);
+}
+
+TEST_P(HTMLMediaElementTest,
+       ResolveScheduledPlayPromisesSafeUnderReentrantPlay) {
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(GetDomWindow()->GetFrame());
+  ASSERT_TRUE(script_state);
+  ScriptState::Scope scope(script_state);
+  v8::Isolate* isolate = script_state->GetIsolate();
+
+  WaitForPlayer();
+  ASSERT_TRUE(Media()->GetWebMediaPlayer());
+  SetReadyState(HTMLMediaElement::kHaveEnoughData);
+  test::RunPendingTasks();
+
+  v8::Local<v8::Promise> p0 =
+      Media()->playForBindings(script_state).V8Promise();
+  v8::Local<v8::Promise> p1 =
+      Media()->playForBindings(script_state).V8Promise();
+  v8::Local<v8::Promise> p2 =
+      Media()->playForBindings(script_state).V8Promise();
+  v8::Global<v8::Promise> p3;
+
+  bool reentered = false;
+  auto hook = [&](v8::PromiseHookType type, v8::Local<v8::Promise> promise) {
+    if (type == v8::PromiseHookType::kResolve && !reentered && promise == p1) {
+      reentered = true;
+      p3.Reset(isolate, Media()->playForBindings(script_state).V8Promise());
+    }
+  };
+  {
+    ScopedPromiseHookForTest promise_hook(isolate, hook);
+    test::RunPendingTasks();
+  }
+
+  EXPECT_TRUE(reentered);
+  ASSERT_FALSE(p3.IsEmpty());
+  EXPECT_EQ(p0->State(), v8::Promise::kFulfilled);
+  EXPECT_EQ(p1->State(), v8::Promise::kFulfilled);
+  EXPECT_EQ(p2->State(), v8::Promise::kFulfilled);
+  EXPECT_EQ(p3.Get(isolate)->State(), v8::Promise::kFulfilled);
 }
 
 }  // namespace blink

@@ -5094,10 +5094,14 @@ void HTMLMediaElement::ScheduleNotifyPlaying() {
 }
 
 void HTMLMediaElement::ResolveScheduledPlayPromises() {
-  for (auto& resolver : play_promise_resolve_list_)
+  // Swap into a stack-local vector before settling so re-entrant calls (e.g.
+  // during a debugger pause) cannot clear or reallocate the backing store
+  // while iterating.
+  HeapVector<Member<ScriptPromiseResolverBase>> resolvers;
+  play_promise_resolve_list_.swap(resolvers);
+  for (auto& resolver : resolvers) {
     resolver->DowncastTo<IDLUndefined>()->Resolve();
-
-  play_promise_resolve_list_.clear();
+  }
 }
 
 void HTMLMediaElement::RejectScheduledPlayPromises() {
@@ -5170,10 +5174,14 @@ void HTMLMediaElement::RejectPlayPromisesInternal(DOMExceptionCode code,
   DCHECK(code == DOMExceptionCode::kAbortError ||
          code == DOMExceptionCode::kNotSupportedError ||
          code == DOMExceptionCode::kNotAllowedError);
-  for (auto& resolver : play_promise_reject_list_)
+  // Swap into a stack-local vector before settling so re-entrant calls (e.g.
+  // during a debugger pause) cannot clear or reallocate the backing store
+  // while iterating.
+  HeapVector<Member<ScriptPromiseResolverBase>> resolvers;
+  play_promise_reject_list_.swap(resolvers);
+  for (auto& resolver : resolvers) {
     resolver->Reject(MakeGarbageCollected<DOMException>(code, message));
-
-  play_promise_reject_list_.clear();
+  }
 }
 
 void HTMLMediaElement::OnRemovedFromDocumentTimerFired(TimerBase*) {
