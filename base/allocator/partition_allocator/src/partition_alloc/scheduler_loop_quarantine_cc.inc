@@ -2,23 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+// clang-format off
 #include "partition_alloc/scheduler_loop_quarantine.h"
+// clang-format on
 
 #include <algorithm>
 #include <atomic>
 #include <optional>
 
 #include "partition_alloc/buildflags.h"
-#include "partition_alloc/internal/partition_root_internal.h"
-#include "partition_alloc/internal/thread_cache_internal.h"
-#include "partition_alloc/internal_allocator.h"
 #include "partition_alloc/partition_alloc_base/compiler_specific.h"
 #include "partition_alloc/partition_alloc_base/threading/platform_thread.h"
 #include "partition_alloc/partition_alloc_check.h"
+#include "partition_alloc/partition_alloc_constants.h"
 #include "partition_alloc/partition_alloc_public_constants.h"
-#include "partition_alloc/partition_page.h"
-#include "partition_alloc/scheduler_loop_quarantine_support.h"
-#include "partition_alloc/slot_start.h"
 
 namespace partition_alloc::internal {
 
@@ -31,249 +28,59 @@ using ScopedGuardIfNeeded =
 
 // When set to `true`, all the branches stop purging. It helps to reduce
 // shutdown hangs.
+// TODO(crbug.com/501144567): refactor SchedulerLoopQuarantineBranch not to
+// make `g_no_purge` copy per each TU.
 std::atomic_bool g_no_purge = false;
 
 }  // namespace
 
-// Utility class to process batched-free operation.
-template <QuarantineTarget quarantine_target>
-class BatchFreeQueue {
- public:
-  constexpr static size_t kQueueSize = 16;
-
-  PA_ALWAYS_INLINE explicit BatchFreeQueue(PartitionRoot* root) : root_(root) {}
-  PA_ALWAYS_INLINE ~BatchFreeQueue() { Purge(); }
-
-  PA_ALWAYS_INLINE void Queue(UntaggedSlotStart slot_start) {
-    auto* slot_span = SlotSpanMetadata::FromSlotStart(slot_start, root_);
-
-    // Direct-mapped deallocation releases then re-acquires the lock. The caller
-    // may not expect that, but we never call this function on direct-mapped
-    // allocations.
-    PA_DCHECK(!root_->IsDirectMapped(slot_span));
-
-    Entry& entry = queue_[size_];
-    ++size_;
-
-    entry = {
-        .slot_start = slot_start,
-        .slot_span = slot_span,
-    };
-
-    if (size_ == kQueueSize) {
-      Purge();
-    }
-  }
-
-  PA_ALWAYS_INLINE void Purge();
-
- private:
-  struct Entry {
-    UntaggedSlotStart slot_start;
-    SlotSpanMetadata* slot_span;
-  };
-
-  PartitionRoot* const root_;
-  size_t size_ = 0;
-
-  std::array<Entry, kQueueSize> queue_;
-};
-
-template <>
-PA_ALWAYS_INLINE void
-BatchFreeQueue<QuarantineTarget::kMiracleObjects>::Purge() {
-  if (!size_) {
-    return;
-  }
-
-  for (size_t i = 0; i < size_; ++i) {
-    Entry& entry = queue_[i];
-
-    // Make sure that we fault *before* locking. See
-    // `PartitionRoot::RawFree` for detailed performance reasons.
-    auto* object =
-        entry.slot_start.Tag().template ToObject<volatile uintptr_t>();
-    *object = 0;
-
-    // Also we are going to write into |*slot_span|.
-    PA_PREFETCH_FOR_WRITE(entry.slot_span);
-  }
-
-  internal::ScopedGuard guard(internal::PartitionRootLock(root_));
-  do {
-    --size_;
-    Entry& entry = queue_[size_];
-    root_->RawFreeLocked(entry.slot_start, entry.slot_span);
-  } while (size_);
-}
-
-template <>
-PA_ALWAYS_INLINE void
-BatchFreeQueue<QuarantineTarget::kSanitizedObjects>::Purge() {
-  if (!size_) {
-    return;
-  }
-
-  // TODO(crbug.com/501113274): This is a short-term fix to make dequarantined
-  // sanitized objects quarantined as miracle objects.
-  do {
-    --size_;
-    Entry& entry = queue_[size_];
-
-    auto size_details = root_->SlotSpanToBucketSizeDetails(entry.slot_span);
-#if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
-    if (root_->brp_enabled()) {
-      auto* metadata =
-          InSlotMetadata::From({entry.slot_start, size_details.slot_size()});
-      if (metadata->IsAlive()) {
-        // Since `FreeNoHooksImmediateInternal()` checks double-free, see if
-        // the object is still alive.
-        root_->FreeNoHooksImmediateInternal<
-            FreeFlags::kSchedulerLoopQuarantine | FreeFlags::kNoHooks>(
-            entry.slot_start.Tag(), entry.slot_span, size_details);
-      } else {
-        // We will check whether the object's refcount is equal to zero or not.
-        // If the refcount is equal to zero, provide the object for miracle
-        // object's SchedulerLoopQuarantineBranch.
-        if (metadata->HasNonZeroRefs()) {
-          // Set quarantine request bit. `FreeAfterBrpQuarantine()` will
-          // invoke miracle object's `SchedulerLoopQuarantine` for the object.
-          metadata->SetQuarantineRequest();
-        } else {
-          // Directly invoke miracle object's `SchedulerLoopQuarantine` here.
-          root_->SchedulerLoopQuarantine(entry.slot_start.Tag(),
-                                         entry.slot_span, size_details);
-        }
-      }
-    } else {
-      // `metadata` is not available. Invoke miracle object's quarantine here.
-      root_->SchedulerLoopQuarantine(entry.slot_start.Tag(), entry.slot_span,
-                                     size_details);
-    }
-#else
-    root_->SchedulerLoopQuarantine(entry.slot_start.Tag(), entry.slot_span,
-                                   size_details);
-#endif
-  } while (size_);
-}
-
-namespace {
-
-// Wraps a `BatchFreeQueue` and constructs it on first use, as constructing it
-// zero-initializes its storage. It is only needed for the entries that the
-// thread cache doesn't take: all entries of a global branch, and entries larger
-// than the thread cache's size limit for a thread-bound branch.
-template <QuarantineTarget quarantine_target>
-class LazyBatchFreeQueue {
- public:
-  PA_ALWAYS_INLINE explicit LazyBatchFreeQueue(PartitionRoot* root)
-      : root_(root) {}
-
-  PA_ALWAYS_INLINE void Queue(UntaggedSlotStart slot_start) {
-    if (!queue_.has_value()) {
-      queue_.emplace(root_);
-    }
-    queue_->Queue(slot_start);
-  }
-
- private:
-  PartitionRoot* const root_;
-  std::optional<BatchFreeQueue<quarantine_target>> queue_;
-};
-
-// Releases a single dequarantined slot for `PurgeInternal()`: into the thread
-// cache if it takes it, otherwise batched in `queue`.
-//
-// `tcache` is the cache owning this branch, and is null unless `thread_bound`.
 template <bool thread_bound,
           QuarantineTarget quarantine_target,
-          ThreadCache::CacheFillPolicy fill_policy,
-          typename QueueType>
-PA_ALWAYS_INLINE void ReleaseDequarantinedSlot(PartitionRoot* root,
-                                               UntaggedSlotStart slot_start,
-                                               size_t bucket_index,
-                                               size_t slot_size,
-                                               QueueType& queue,
-                                               ThreadCache* tcache) {
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  root->RetagSlotIfNeeded(slot_start, slot_size);
-#endif
-  if constexpr (!thread_bound) {
-    // Assuming that ThreadCache is not available as this is not thread-bound.
-    // Going to `RawFree()` directly.
-    queue.Queue(slot_start);
-    return;
-  } else {
-    // `Quarantine()` already zapped the slot with `kFreedByte` (`0xcd`), so
-    // poisoning the first cacheline again with `0xbadbad00` when inserting
-    // into the `ThreadCache` freelist is redundant.
-    std::optional<size_t> slot_size_opt =
-        tcache->MaybePutInCache<fill_policy, /*poison=*/false>(slot_start,
-                                                               bucket_index);
-
-    if (slot_size_opt.has_value()) [[likely]] {
-      PA_DCHECK(slot_size_opt.value() == slot_size);
-      // This is a fast path, avoid calling GetSlotUsableSize() in Release
-      // builds as it is costlier. Copy its small bucket path instead.
-      const size_t usable_size =
-          root->AdjustSizeForExtrasSubtract(slot_size_opt.value());
-
-#if PA_BUILDFLAG(DCHECKS_ARE_ON)
-      auto* slot_span = SlotSpanMetadata::FromSlotStart(slot_start, root);
-      PA_DCHECK(!slot_span->CanStoreRawSize());
-      PA_DCHECK(usable_size == root->GetSlotUsableSize(slot_span));
-#endif
-      tcache->RecordDeallocation(usable_size);
-      // Now ThreadCache is responsible for freeing the allocation.
-      return;
-    }
-
-    // ThreadCache refused to take ownership of the allocation, hence we free
-    // it.
-    const size_t usable_size = root->AdjustSizeForExtrasSubtract(slot_size);
-    tcache->RecordDeallocation(usable_size);
-    queue.Queue(slot_start);
-  }
-}
-
-}  // namespace
-
-template <bool thread_bound, QuarantineTarget quarantine_target>
-SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::
-    SchedulerLoopQuarantineBranch(PartitionRoot* allocator_root,
-                                  ThreadCache* tcache)
+          typename Traits>
+SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
+    SchedulerLoopQuarantineBranch(Traits::Allocator* allocator_root,
+                                  Traits::AllocatorThreadCache* tcache)
     : allocator_root_(allocator_root),
       tcache_(tcache),
-      thread_id_(tcache ? tcache->thread_id() : base::kInvalidThreadId) {
+      thread_id_(
+          Traits::AllocatorInterface::GetThreadId(allocator_root, tcache)) {
   PA_CHECK(allocator_root);
-  if constexpr (kThreadBound) {
-    PA_CHECK(tcache_);
-  } else {
-    PA_CHECK(!tcache_);
+  if constexpr (Traits::kEnablePartitionRootChecks) {
+    if constexpr (kThreadBound) {
+      PA_CHECK(tcache_);
+    } else {
+      PA_CHECK(!tcache_);
+    }
   }
 }
 
-template <bool thread_bound, QuarantineTarget quarantine_target>
-SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     ~SchedulerLoopQuarantineBranch() {
   Destroy();
 }
 
-template <bool thread_bound, QuarantineTarget quarantine_target>
-void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::Configure(
-    SchedulerLoopQuarantineRoot& root,
-    const SchedulerLoopQuarantineConfig& config) {
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
+    Configure(SchedulerLoopQuarantineRoot<Traits>& root,
+              const SchedulerLoopQuarantineConfig& config) {
   // Note the Quarantine could be paused here because scoped-opt outs are not
   // aware of the feature being enabled or disabled.
-  PA_CHECK(allocator_root_ == &root.allocator_root_);
+  PA_CHECK(allocator_root_ == root.allocator_root_);
   if constexpr (kThreadBound) {
-    // TODO(crbug.com/586707590): Correct this PA_DCHECK for tests that fork and
-    // change tid.
+    if constexpr (Traits::kEnablePartitionRootChecks) {
+      // TODO(crbug.com/586707590): Correct this PA_DCHECK for tests that fork
+      // and change tid.
 #if !PA_BUILDFLAG(IS_POSIX)
-    PA_DCHECK(tcache_->thread_id() ==
-              internal::base::PlatformThread::CurrentId());
+      PA_DCHECK(tcache_->thread_id() ==
+                internal::base::PlatformThread::CurrentId());
 #endif  // !PA_BUILDFLAG(IS_POSIX)
-    PA_CHECK(tcache_->GetRoot() == &root.allocator_root_);
+      PA_CHECK(tcache_->GetRoot() == root.allocator_root_);
+    }
   }
 
   ScopedGuardIfNeeded<kThreadBound> guard(lock_);
@@ -344,25 +151,30 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::Configure(
       BucketIndexLookup::GetIndexForDenserBuckets(config.max_quarantine_size);
   // Ensure that we haven't selected the Sentinel Bucket Index.
   PA_CHECK(largest_bucket_index_ < BucketIndexLookup::kNumBuckets);
-  static_assert(BucketIndexLookup::kNumBuckets <=
-                PartitionRoot::kSentinelBucketIndex);
+  if constexpr (Traits::kEnablePartitionRootChecks) {
+    static_assert(BucketIndexLookup::kNumBuckets <=
+                  PartitionRoot::kSentinelBucketIndex);
+  }
 }
 
-template <bool thread_bound, QuarantineTarget quarantine_target>
-bool SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+bool SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     IsQuarantinedForTesting(void* object) {
   ScopedGuardIfNeeded<kThreadBound> guard(lock_);
-  UntaggedSlotStart slot_start = SlotStart::Unchecked(object).Untag();
   for (const auto& slot : slots_) {
-    if (slot.slot_start.Untag() == slot_start) {
+    if (Traits::AllocatorInterface::CompareSlotWithObject(slot, object)) {
       return true;
     }
   }
   return false;
 }
 
-template <bool thread_bound, QuarantineTarget quarantine_target>
-bool SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+bool SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     IsQuarantineTarget(internal::BucketSizeDetails size_details) const {
   if (!enable_quarantine_ || pause_quarantine_) [[unlikely]] {
     return false;
@@ -379,22 +191,30 @@ bool SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::
   return true;
 }
 
-template <bool thread_bound, QuarantineTarget quarantine_target>
-void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     SetCapacityInBytes(size_t capacity_in_bytes) {
   branch_capacity_in_bytes_.store(capacity_in_bytes, std::memory_order_relaxed);
 }
 
-template <bool thread_bound, QuarantineTarget quarantine_target>
-void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::Purge() {
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
+    Purge() {
   ScopedGuardIfNeeded<kThreadBound> guard(lock_);
   PurgeInternal(0);
   slots_.shrink_to_fit();
   PA_DCHECK(slots_.capacity() == 0);
 }
 
-template <bool thread_bound, QuarantineTarget quarantine_target>
-void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::Destroy() {
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
+    Destroy() {
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
   being_destructed_ = true;
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
@@ -403,31 +223,30 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::Destroy() {
   }
 }
 
-template <bool thread_bound, QuarantineTarget quarantine_target>
-void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::Quarantine(
-    SlotStart slot_start,
-    SlotSpanMetadata* slot_span,
-    internal::BucketSizeDetails size_details) {
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
+    Quarantine(Traits::QuarantineUnit unit) {
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
   PA_DCHECK(!being_destructed_);
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
   if (!enable_quarantine_ || pause_quarantine_) [[unlikely]] {
-    return allocator_root_->RawFreeWithThreadCache(slot_start, size_details,
-                                                   slot_span);
+    return Traits::AllocatorInterface::Free(allocator_root_, unit);
   }
-  if (size_details.slot_size() > BucketIndexLookup::kMaxBucketSize ||
-      largest_bucket_index_ < size_details.bucket_index()) [[unlikely]] {
-    // The allocation is direct-mapped or larger than `largest_bucket_index_`.
-    return allocator_root_->RawFreeWithThreadCache(slot_start, size_details,
-                                                   slot_span);
+  if (unit.slot_size() > BucketIndexLookup::kMaxBucketSize ||
+      largest_bucket_index_ < unit.bucket_index()) [[unlikely]] {
+    return Traits::AllocatorInterface::Free(allocator_root_, unit);
   }
-  PA_DCHECK(!allocator_root_->IsDirectMapped(slot_span));
-  PA_DCHECK(
-      slot_span->bucket >= &allocator_root_->buckets_[0] &&
-      slot_span->bucket <=
-          PA_UNSAFE_TODO(&allocator_root_->buckets_[largest_bucket_index_]));
+  if constexpr (Traits::kEnablePartitionRootChecks) {
+    PA_DCHECK(!allocator_root_->IsDirectMapped(unit.slot_span));
+    PA_DCHECK(
+        unit.slot_span->bucket >= &allocator_root_->buckets_[0] &&
+        unit.slot_span->bucket <=
+            PA_UNSAFE_TODO(&allocator_root_->buckets_[largest_bucket_index_]));
+  }
 
-  const size_t slot_size = size_details.slot_size();
+  const size_t slot_size = unit.slot_size();
   auto update_stats_and_zap = [&]() PA_EXCLUSIVE_LOCKS_REQUIRED(lock_) {
     branch_size_in_bytes_ += slot_size;
     ++unpublished_stats_.quarantined_count;
@@ -437,18 +256,12 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::Quarantine(
       PublishStats();
     }
 
-    internal::SecureMemset(
-        slot_start.ToObject(), internal::kFreedByte,
-        std::min(allocator_root_->GetSlotUsableSize(size_details, slot_span),
-                 zap_max_));
+    Traits::AllocatorInterface::Zap(allocator_root_, unit, zap_max_);
   };
 
   if (capacity_unlimited_) {
     ScopedGuardIfNeeded<kThreadBound> guard(lock_);
-    slots_.push_back({
-        .slot_start = slot_start,
-        .bucket_index = size_details.bucket_index(),
-    });
+    slots_.emplace_back(unit);
     update_stats_and_zap();
     return;
   }
@@ -458,8 +271,7 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::Quarantine(
   if (capacity_in_bytes < slot_size) [[unlikely]] {
     // Even if this branch dequarantines all entries held by it, this entry
     // cannot fit within the capacity.
-    allocator_root_->RawFreeWithThreadCache(slot_start, size_details,
-                                            slot_span);
+    Traits::AllocatorInterface::Free(allocator_root_, unit);
     root_->quarantine_miss_count_.fetch_add(1u, std::memory_order_relaxed);
     return;
   }
@@ -531,18 +343,17 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::Quarantine(
       (static_cast<uint64_t>(random_.RandUint32()) * slots_.size()) >> 32;
   QuarantineSlot& random_slot = slots_[random_index];
   slots_.back() = random_slot;
-  random_slot = {
-      .slot_start = slot_start,
-      .bucket_index = size_details.bucket_index(),
-  };
+  random_slot = QuarantineSlot(unit);
   update_stats_and_zap();
 }
 
-template <bool thread_bound, QuarantineTarget quarantine_target>
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
 PA_ALWAYS_INLINE void
-SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::PurgeInternal(
-    size_t target_size_in_bytes,
-    [[maybe_unused]] bool for_destruction) {
+SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
+    PurgeInternal(size_t target_size_in_bytes,
+                  [[maybe_unused]] bool for_destruction) {
   if (g_no_purge.load(std::memory_order_relaxed)) {
     return;
   }
@@ -568,8 +379,7 @@ SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::PurgeInternal(
   // keeping single-slot/small purges on the lock-free `ThreadCache` path.
   const bool avoid_tcache_overflow =
       kThreadBound && quarantine_target == QuarantineTarget::kMiracleObjects &&
-      target_size_in_bytes == 0 &&
-      slots_.size() >= BatchFreeQueue<quarantine_target>::kQueueSize;
+      target_size_in_bytes == 0 && slots_.size() >= Traits::kBatchFreeQueueSize;
 
   // Releasing a slot typically writes to its first bytes, which may have left
   // the CPU cache during the task. A full purge releases all slots, so it
@@ -577,56 +387,54 @@ SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::PurgeInternal(
   constexpr size_t kPrefetchDistance = 16;
 
   auto dequarantine_loop =
-      [&]<ThreadCache::CacheFillPolicy fill_policy, typename QueueType>(
+      [&]<Traits::CacheFillPolicy fill_policy, typename QueueType>(
           QueueType& queue) PA_EXCLUSIVE_LOCKS_REQUIRED(lock_) {
         while (target_size_in_bytes < branch_size_in_bytes_) {
           PA_DCHECK(!slots_.empty());
 
           // As quarantined entries are shuffled, picking last entry is
           // equivalent to picking random entry.
-          SlotStart slot_start = slots_.back().slot_start;
-          const size_t bucket_index = slots_.back().bucket_index;
-          const size_t slot_size =
-              BucketIndexLookup::GetBucketSize(bucket_index);
+          typename Traits::QuarantineUnit unit(slots_.back());
 
           // Take the entry off the list before releasing it, so that anything
           // the release runs that re-enters `PurgeInternal()` finds neither
           // this entry nor its bytes.
           slots_.pop_back();
+          // TODO(crbug.com/501144567): Refactor the code and use the
+          // PA_PREFETCH_FOR_WRITE via AllocatorInterface.
           if (target_size_in_bytes == 0 && slots_.size() >= kPrefetchDistance) {
             PA_PREFETCH_FOR_WRITE(slots_[slots_.size() - kPrefetchDistance]
                                       .slot_start.ToObject());
           }
           ++freed_count;
-          PA_DCHECK(slot_size > 0);
-          freed_size_in_bytes += slot_size;
-          branch_size_in_bytes_ -= slot_size;
+          PA_DCHECK(unit.slot_size() > 0);
+          freed_size_in_bytes += unit.slot_size();
+          branch_size_in_bytes_ -= unit.slot_size();
 
           if constexpr (kThreadBound) {
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
             // Unless during its destruction, we can assume ThreadCache is
             // valid because this branch is embedded inside ThreadCache.
             PA_DCHECK(being_destructed_ ||
-                      ThreadCache::IsValid(allocator_root_->GetThreadCache()));
-            PA_DCHECK(being_destructed_ ||
-                      allocator_root_->GetThreadCache() == tcache_);
+                      Traits::AllocatorInterface::IsValidThreadCache(
+                          allocator_root_, tcache_));
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
           }
 
-          ReleaseDequarantinedSlot<kThreadBound, quarantine_target,
-                                   fill_policy>(
-              allocator_root_, slot_start.Untag(), bucket_index, slot_size,
-              queue, tcache_);
+          Traits::AllocatorInterface::template ReleaseDequarantinedSlot<
+              kThreadBound, quarantine_target, fill_policy>(
+              allocator_root_, unit, queue, tcache_);
         }
       };
 
-  LazyBatchFreeQueue<quarantine_target> queue(allocator_root_);
+  typename Traits::template BatchFreeQueue<quarantine_target> queue(
+      allocator_root_);
   if (avoid_tcache_overflow) {
-    dequarantine_loop.template
-    operator()<ThreadCache::CacheFillPolicy::kCapAtHalfLimit>(queue);
+    dequarantine_loop
+        .template operator()<Traits::CacheFillPolicy::kCapAtHalfLimit>(queue);
   } else {
-    dequarantine_loop.template
-    operator()<ThreadCache::CacheFillPolicy::kClearOnOverflow>(queue);
+    dequarantine_loop
+        .template operator()<Traits::CacheFillPolicy::kClearOnOverflow>(queue);
   }
 
   unpublished_stats_.dequarantined_count += freed_count;
@@ -636,9 +444,11 @@ SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::PurgeInternal(
   }
 }
 
-template <bool thread_bound, QuarantineTarget quarantine_target>
-void SchedulerLoopQuarantineBranch<thread_bound,
-                                   quarantine_target>::PublishStats() {
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
+    PublishStats() {
   UnpublishedStats& stats = unpublished_stats_;
   if (!stats.quarantined_count && !stats.dequarantined_count) {
     return;
@@ -658,25 +468,32 @@ void SchedulerLoopQuarantineBranch<thread_bound,
   stats = UnpublishedStats();
 }
 
-template <bool thread_bound, QuarantineTarget quarantine_target>
-void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     PublishStatsForTesting() {
   ScopedGuardIfNeeded<kThreadBound> guard(lock_);
   PublishStats();
 }
 
 // static
-template <bool thread_bound, QuarantineTarget quarantine_target>
-void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target>::
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     DangerouslyDisablePurge() {
   g_no_purge.store(true, std::memory_order_relaxed);
 }
 
-template class PA_EXPORT_TEMPLATE_DEFINE(PA_COMPONENT_EXPORT(PARTITION_ALLOC))
-    SchedulerLoopQuarantineBranch<false, QuarantineTarget::kMiracleObjects>;
-template class PA_EXPORT_TEMPLATE_DEFINE(PA_COMPONENT_EXPORT(PARTITION_ALLOC))
-    SchedulerLoopQuarantineBranch<false, QuarantineTarget::kSanitizedObjects>;
-template class PA_EXPORT_TEMPLATE_DEFINE(PA_COMPONENT_EXPORT(PARTITION_ALLOC))
-    SchedulerLoopQuarantineBranch<true, QuarantineTarget::kMiracleObjects>;
+// static
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>*
+SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::Get() {
+  return Traits::AllocatorInterface::template GetBranch<thread_bound,
+                                                        quarantine_target>();
+}
 
 }  // namespace partition_alloc::internal

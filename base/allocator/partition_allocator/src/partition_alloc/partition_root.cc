@@ -1149,12 +1149,12 @@ void PartitionRoot::Init(PartitionOptions opts) {
 PartitionRoot::Settings::Settings() = default;
 
 PartitionRoot::PartitionRoot()
-    : scheduler_loop_quarantine_root_(*this),
+    : scheduler_loop_quarantine_root_(this),
       scheduler_loop_quarantine_(this),
       scheduler_loop_quarantine_for_sanitized_object_(this) {}
 
 PartitionRoot::PartitionRoot(PartitionOptions opts)
-    : scheduler_loop_quarantine_root_(*this),
+    : scheduler_loop_quarantine_root_(this),
       scheduler_loop_quarantine_(this),
       scheduler_loop_quarantine_for_sanitized_object_(this) {
   Init(opts);

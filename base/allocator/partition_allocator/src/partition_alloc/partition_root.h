@@ -54,7 +54,7 @@
 #include "partition_alloc/partition_bucket.h"
 #include "partition_alloc/partition_lock.h"
 #include "partition_alloc/reservation_offset_table.h"
-#include "partition_alloc/scheduler_loop_quarantine.h"
+#include "partition_alloc/scheduler_loop_quarantine_impl.h"
 #include "partition_alloc/slot_address_and_size.h"
 #include "partition_alloc/slot_start.h"
 #include "partition_alloc/thread_cache.h"
@@ -371,7 +371,9 @@ class alignas(internal::kPartitionCachelineSize)
   internal::Lock thread_cache_construction_lock_;
 
   size_t scheduler_loop_quarantine_branch_capacity_in_bytes_ = 0;
-  internal::SchedulerLoopQuarantineRoot scheduler_loop_quarantine_root_;
+  internal::SchedulerLoopQuarantineRoot<
+      internal::PartitionAllocQuarantineTraits>
+      scheduler_loop_quarantine_root_;
   internal::GlobalSchedulerLoopQuarantineBranch scheduler_loop_quarantine_;
   internal::SanitizedObjectSchedulerLoopQuarantineBranch
       scheduler_loop_quarantine_for_sanitized_object_;
@@ -947,7 +949,8 @@ class alignas(internal::kPartitionCachelineSize)
   // Must NOT be used inside (de)allocation code path.
   PA_ALWAYS_INLINE internal::ThreadCache* EnsureThreadCache();
 
-  PA_ALWAYS_INLINE internal::SchedulerLoopQuarantineRoot&
+  PA_ALWAYS_INLINE internal::SchedulerLoopQuarantineRoot<
+      internal::PartitionAllocQuarantineTraits>&
   GetSchedulerLoopQuarantineRoot();
 
   PA_ALWAYS_INLINE void SchedulerLoopQuarantine(
@@ -994,8 +997,9 @@ class alignas(internal::kPartitionCachelineSize)
 #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
   friend class internal::InSlotMetadata;
 #endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
-  template <bool, internal::QuarantineTarget>
+  template <bool, internal::QuarantineTarget, typename Traits>
   friend class internal::SchedulerLoopQuarantineBranch;
+  friend struct internal::PartitionAllocQuarantineTraits::AllocatorInterface;
 };
 
 PA_ALWAYS_INLINE bool PartitionRoot::IsMemoryTaggingEnabled() const {

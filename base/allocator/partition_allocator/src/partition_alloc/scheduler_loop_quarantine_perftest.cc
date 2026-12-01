@@ -25,8 +25,6 @@
 // because zapping writes the whole object: it misses the CPU cache on lines
 // that weren't read, and is cheaper on lines that were.
 
-#include "partition_alloc/scheduler_loop_quarantine.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -45,6 +43,7 @@
 #include "partition_alloc/partition_alloc_for_testing.h"
 #include "partition_alloc/partition_alloc_public_constants.h"
 #include "partition_alloc/partition_root.h"
+#include "partition_alloc/scheduler_loop_quarantine_impl.h"
 #include "partition_alloc/scheduler_loop_quarantine_support.h"
 #include "partition_alloc/thread_cache.h"
 #include "testing/gtest/include/gtest/gtest.h"

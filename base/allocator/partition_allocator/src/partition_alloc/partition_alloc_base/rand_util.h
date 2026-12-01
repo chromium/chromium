@@ -17,7 +17,7 @@ class RandomGenerator;
 
 namespace internal {
 enum class QuarantineTarget;
-template <bool, QuarantineTarget>
+template <bool, QuarantineTarget, typename Traits>
 class SchedulerLoopQuarantineBranch;
 }  // namespace internal
 }  // namespace partition_alloc
@@ -112,7 +112,9 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC_BASE) InsecureRandomGenerator {
   // need a secure PRNG, as it's used for ASLR and zeroing some allocations at
   // free() time.
   friend class ::partition_alloc::RandomGenerator;
-  template <bool, ::partition_alloc::internal::QuarantineTarget>
+  template <bool,
+            ::partition_alloc::internal::QuarantineTarget,
+            typename Traits>
   friend class ::partition_alloc::internal::SchedulerLoopQuarantineBranch;
 };
 

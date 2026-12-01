@@ -29,7 +29,7 @@
 #include "partition_alloc/partition_lock.h"
 #include "partition_alloc/partition_stats.h"
 #include "partition_alloc/partition_tls.h"
-#include "partition_alloc/scheduler_loop_quarantine.h"
+#include "partition_alloc/scheduler_loop_quarantine_impl.h"
 #include "partition_alloc/slot_address_and_size.h"
 #include "partition_alloc/slot_start.h"
 #include "partition_alloc/thread_cache.h"
@@ -47,6 +47,14 @@ class HeapDumper;
 
 namespace internal {
 
+enum class CacheFillPolicy {
+  // Insert up to `limit`, and call `ClearBucket(bucket, limit / 2)` on
+  // overflow (`bucket.count > limit`) to amortize `PartitionRootLock`.
+  kClearOnOverflow,
+  // Refuse insertion once `bucket.count >= (limit + 1) / 2` (the post-clear
+  // target) so synchronous bulk callers avoid `ClearBucket()` freelist walks.
+  kCapAtHalfLimit,
+};
 
 constexpr inline size_t kDefaultRootThreadCacheIndex = 0;
 
@@ -203,15 +211,6 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) ThreadCache {
   ThreadCache(const ThreadCache&) = delete;
   ThreadCache(const ThreadCache&&) = delete;
   ThreadCache& operator=(const ThreadCache&) = delete;
-
-  enum class CacheFillPolicy {
-    // Insert up to `limit`, and call `ClearBucket(bucket, limit / 2)` on
-    // overflow (`bucket.count > limit`) to amortize `PartitionRootLock`.
-    kClearOnOverflow,
-    // Refuse insertion once `bucket.count >= (limit + 1) / 2` (the post-clear
-    // target) so synchronous bulk callers avoid `ClearBucket()` freelist walks.
-    kCapAtHalfLimit,
-  };
 
   // Tries to put a slot at |slot_start| into the cache.
   // The slot comes from the bucket at index |bucket_index| from the partition
@@ -449,7 +448,7 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) ThreadCache {
   friend class tools::ThreadCacheInspector;
 };
 
-template <ThreadCache::CacheFillPolicy fill_policy, bool poison>
+template <CacheFillPolicy fill_policy, bool poison>
 PA_ALWAYS_INLINE std::optional<size_t> ThreadCache::MaybePutInCache(
     UntaggedSlotStart slot_start,
     size_t bucket_index) {

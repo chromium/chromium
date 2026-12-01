@@ -2,7 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "partition_alloc/scheduler_loop_quarantine.h"
+// clang-format off
+#include "partition_alloc/scheduler_loop_quarantine_impl.h"
+// clang-format on
 
 #include <array>
 #include <limits>
@@ -31,7 +33,8 @@ namespace {
 template <bool thread_bound>
 internal::SchedulerLoopQuarantineBranch<
     thread_bound,
-    internal::QuarantineTarget::kMiracleObjects>*
+    internal::QuarantineTarget::kMiracleObjects,
+    internal::PartitionAllocQuarantineTraits>*
 GetBranchFromAllocatorRoot(PartitionRoot* root);
 
 template <>
@@ -51,7 +54,9 @@ GetBranchFromAllocatorRoot<true>(PartitionRoot* root) {
 }
 
 using QuarantineConfig = internal::SchedulerLoopQuarantineConfig;
-using QuarantineRoot = internal::SchedulerLoopQuarantineRoot;
+using QuarantineRoot = internal::SchedulerLoopQuarantineRoot<
+    internal::PartitionAllocQuarantineTraits>;
+using QuarantineUnit = internal::PartitionAllocQuarantineTraits::QuarantineUnit;
 
 template <typename Param>
 class SchedulerLoopQuarantineTest : public testing::Test {
@@ -63,7 +68,7 @@ class SchedulerLoopQuarantineTest : public testing::Test {
   void SetUp() override {
     allocator_ =
         std::make_unique<PartitionAllocatorForTesting>(PartitionOptions{});
-    root_.emplace(*allocator_->root());
+    root_.emplace(allocator_->root());
     if constexpr (QuarantineBranch::kThreadBound) {
       scoped_tcache_swap_.emplace(allocator_->root());
     }
@@ -97,7 +102,8 @@ class SchedulerLoopQuarantineTest : public testing::Test {
         slot_start.Untag(), GetPartitionRoot());
     auto size_details =
         GetPartitionRoot()->SlotSpanToBucketSizeDetails(slot_span);
-    GetQuarantineBranch()->Quarantine(slot_start, slot_span, size_details);
+    GetQuarantineBranch()->Quarantine(
+        QuarantineUnit(slot_start, slot_span, size_details));
   }
 
   size_t GetObjectSize(void* object) {

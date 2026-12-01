@@ -748,7 +748,8 @@ PA_ALWAYS_INLINE void PartitionRoot::FreeNoHooksImmediateInternal(
                            FreeFlags::
                                kSchedulerLoopQuarantineForSanitizedObject)) {
     scheduler_loop_quarantine_for_sanitized_object_.Quarantine(
-        slot_start, slot_span, size_details);
+        internal::PartitionAllocQuarantineTraits::QuarantineUnit(
+            slot_start, slot_span, size_details));
     return;
   }
 
@@ -1925,7 +1926,7 @@ internal::ThreadCache* PartitionRoot::EnsureThreadCache()
   return thread_cache;
 }
 
-internal::SchedulerLoopQuarantineRoot&
+internal::SchedulerLoopQuarantineRoot<internal::PartitionAllocQuarantineTraits>&
 PartitionRoot::GetSchedulerLoopQuarantineRoot() {
   return scheduler_loop_quarantine_root_;
 }
@@ -1948,9 +1949,12 @@ void PartitionRoot::SchedulerLoopQuarantine(
   internal::ThreadCache* thread_cache = GetThreadCache();
   if (internal::ThreadCache::IsValid(thread_cache)) [[likely]] {
     thread_cache->GetSchedulerLoopQuarantineBranch().Quarantine(
-        slot_start, slot_span, size_details);
+        partition_alloc::internal::PartitionAllocQuarantineTraits::
+            QuarantineUnit(slot_start, slot_span, size_details));
   } else {
-    scheduler_loop_quarantine_.Quarantine(slot_start, slot_span, size_details);
+    scheduler_loop_quarantine_.Quarantine(
+        partition_alloc::internal::PartitionAllocQuarantineTraits::
+            QuarantineUnit(slot_start, slot_span, size_details));
   }
 }
 
