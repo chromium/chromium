@@ -3,10 +3,11 @@
 // found in the LICENSE file.
 
 import type {BookmarksFolderNodeElement, SelectFolderAction} from 'chrome://bookmarks/bookmarks.js';
-import {ACCOUNT_HEADING_NODE_ID, LOCAL_HEADING_NODE_ID, PermanentFolderType, ROOT_NODE_ID, selectFolder} from 'chrome://bookmarks/bookmarks.js';
+import {ACCOUNT_HEADING_NODE_ID, BookmarkManagerApiProxyImpl, LOCAL_HEADING_NODE_ID, PermanentFolderType, ROOT_NODE_ID, selectFolder} from 'chrome://bookmarks/bookmarks.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
+import {TestBookmarkManagerApiProxy} from './test_bookmark_manager_api_proxy.js';
 import {TestCommandManager} from './test_command_manager.js';
 import {TestStore} from './test_store.js';
 import {createFolder, createItem, findFolderNode, getAllFoldersOpenState, replaceBody, testTree} from './test_util.js';
@@ -20,6 +21,8 @@ suite('<bookmarks-folder-node>', function() {
   }
 
   setup(function() {
+    BookmarkManagerApiProxyImpl.setInstance(new TestBookmarkManagerApiProxy());
+
     const nodes = testTree(
         createFolder(
             '1',

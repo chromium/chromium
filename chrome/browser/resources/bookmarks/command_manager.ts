@@ -84,6 +84,7 @@ export class BookmarksCommandManagerElement extends
    */
   private accessor menuSource_: MenuSource = MenuSource.NONE;
   private confirmOpenCallback_: (() => void)|null = null;
+  private menuOpenRequestId_: number = 0;
   private accessor canPaste_: boolean = false;
   private accessor isActiveTabInSplit_: boolean = false;
   private accessor globalCanEdit_: boolean = false;
@@ -173,16 +174,8 @@ export class BookmarksCommandManagerElement extends
    */
   openCommandMenuAtPosition(
       x: number, y: number, source: MenuSource, items?: Set<string>) {
-    this.menuSource_ = source;
-    this.menuIds_ = items || this.getState().selection.items;
-
-    // Wait for the changes above to reflect in the DOM before showing the menu.
-    this.updateComplete.then(() => {
-      const dropdown = this.$.dropdown.get();
-      DialogFocusManager.getInstance().showDialog(
-          dropdown.getDialog(), function() {
-            dropdown.showAtPosition({top: y, left: x});
-          });
+    this.openCommandMenu_(source, items, dropdown => {
+      dropdown.showAtPosition({top: y, left: x});
     });
   }
 
@@ -191,20 +184,32 @@ export class BookmarksCommandManagerElement extends
    * element. Commands will execute on the currently selected items.
    */
   openCommandMenuAtElement(target: HTMLElement, source: MenuSource) {
-    this.menuSource_ = source;
-    this.menuIds_ = this.getState().selection.items;
-
-    // Wait for the changes above to reflect in the DOM before showing the menu.
-    this.updateComplete.then(() => {
-      const dropdown = this.$.dropdown.get();
-      DialogFocusManager.getInstance().showDialog(
-          dropdown.getDialog(), function() {
-            dropdown.showAt(target);
-          });
+    this.openCommandMenu_(source, undefined, dropdown => {
+      dropdown.showAt(target);
     });
   }
 
+  private async openCommandMenu_(
+      source: MenuSource, items: Set<string>|undefined,
+      showMenu: (dropdown: CrActionMenuElement) => void) {
+    const requestId = ++this.menuOpenRequestId_;
+    this.menuSource_ = source;
+    this.menuIds_ = items || this.getState().selection.items;
+
+    // Wait for menu state and DOM updates before showing the menu.
+    await this.updateMenuState_(requestId);
+    await this.updateComplete;
+    if (!this.isConnected || requestId !== this.menuOpenRequestId_) {
+      return;
+    }
+
+    const dropdown = this.$.dropdown.get();
+    DialogFocusManager.getInstance().showDialog(
+        dropdown.getDialog(), () => showMenu(dropdown));
+  }
+
   closeCommandMenu() {
+    this.menuOpenRequestId_++;
     this.menuIds_ = new Set();
     this.menuSource_ = MenuSource.NONE;
     this.$.dropdown.get().close();
@@ -347,9 +352,7 @@ export class BookmarksCommandManagerElement extends
           return isRootNode(node.id);
         });
       case Command.PASTE:
-        // Recheck the list since menus opened from the sidebar tree don't
-        // refresh `canPaste_`.
-        return this.canPaste_ && this.canChangeList_();
+        return this.canPaste_;
       case Command.DESELECT_ALL:
       case Command.EXPORT:
       case Command.HELP_CENTER:
@@ -376,14 +379,29 @@ export class BookmarksCommandManagerElement extends
         canReorderChildren(state, state.selectedFolder);
   }
 
-  private async updateCanPaste_(): Promise<void> {
-    // Synthetic headings have no legacy ID and can't accept pasted items.
-    if (!this.canChangeList_()) {
-      this.canPaste_ = false;
+  /**
+   * Refreshes browser state that menu commands depend on, since it can change
+   * between menus (e.g. the clipboard contents).
+   */
+  private async updateMenuState_(requestId: number): Promise<void> {
+    const [isActiveTabInSplit, canPaste] = await Promise.all([
+      BookmarkManagerApiProxyImpl.getInstance().isActiveTabInSplit(),
+      this.computeCanPaste_(),
+    ]);
+    if (!this.isConnected || requestId !== this.menuOpenRequestId_) {
       return;
     }
+    this.isActiveTabInSplit_ = isActiveTabInSplit;
+    this.canPaste_ = canPaste;
+  }
+
+  private async computeCanPaste_(): Promise<boolean> {
+    // Synthetic headings have no legacy ID and can't accept pasted items.
+    if (!this.canChangeList_()) {
+      return false;
+    }
     const state = this.getState();
-    this.canPaste_ = await BookmarkManagerApiProxyImpl.getInstance().canPaste(
+    return BookmarkManagerApiProxyImpl.getInstance().canPaste(
         getLegacyId(state.nodes[state.selectedFolder]));
   }
 
@@ -939,11 +957,7 @@ export class BookmarksCommandManagerElement extends
   ////////////////////////////////////////////////////////////////////////////
   // Event handlers:
 
-  private async onOpenCommandMenu_(
-      e: CustomEvent<OpenCommandMenuDetail>): Promise<void> {
-    this.isActiveTabInSplit_ =
-        await BookmarkManagerApiProxyImpl.getInstance().isActiveTabInSplit();
-    await this.updateCanPaste_();
+  private onOpenCommandMenu_(e: CustomEvent<OpenCommandMenuDetail>) {
     if (e.detail.targetElement) {
       this.openCommandMenuAtElement(e.detail.targetElement, e.detail.source);
     } else {

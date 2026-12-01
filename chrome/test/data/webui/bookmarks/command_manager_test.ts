@@ -7,6 +7,7 @@ import {ACCOUNT_HEADING_NODE_ID, BookmarkManagerApiProxyImpl, BookmarksApiProxyI
 import type {CrToastManagerElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast_manager.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {isMac} from 'chrome://resources/js/platform.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {pressAndReleaseKeyOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import type {ModifiersParam} from 'chrome://webui-test/keyboard_mock_interactions.js';
@@ -285,6 +286,71 @@ suite('<bookmarks-command-manager>', function() {
     document.dispatchEvent(new Event('paste'));
     const lastPaste = await bookmarkManagerProxy.whenCalled('paste');
     assertEquals('1', lastPaste);
+  });
+
+  test('sidebar context menu refreshes menu state', async () => {
+    // Right-clicking a sidebar folder selects it before opening its menu.
+    store.data.selectedFolder = '11';
+    store.notifyObservers();
+    await microtasksFinished();
+
+    bookmarkManagerProxy.setCanPaste(true);
+    commandManager.openCommandMenuAtPosition(
+        0, 0, MenuSource.TREE, new Set(['11']));
+    await microtasksFinished();
+    assertEquals(1, bookmarkManagerProxy.getCallCount('isActiveTabInSplit'));
+    const pasteItem =
+        commandManager.shadowRoot.querySelector<HTMLButtonElement>(
+            `[data-command='${Command.PASTE}']`);
+    assertTrue(!!pasteItem);
+    assertFalse(pasteItem.disabled);
+
+    // Reopening reflects a clipboard that no longer holds bookmarks.
+    commandManager.closeCommandMenu();
+    bookmarkManagerProxy.setCanPaste(false);
+    commandManager.openCommandMenuAtPosition(
+        0, 0, MenuSource.TREE, new Set(['11']));
+    await microtasksFinished();
+    assertTrue(pasteItem.disabled);
+  });
+
+  test('ignores cancelled or superseded menu state refreshes', async () => {
+    const pendingCanPaste = new PromiseResolver<boolean>();
+    bookmarkManagerProxy.canPaste = () => pendingCanPaste.promise;
+
+    // Closing while state refresh is in flight cancels opening the menu.
+    commandManager.openCommandMenuAtPosition(
+        0, 0, MenuSource.TREE, new Set(['11']));
+    commandManager.closeCommandMenu();
+    pendingCanPaste.resolve(true);
+    await microtasksFinished();
+    assertFalse(!!commandManager.$.dropdown.getIfExists()?.open);
+
+    // An in-flight `canPaste()` from an earlier open does not reopen the menu
+    // or overwrite a newer open's synchronous `!canChangeList_()` false state.
+    const staleCanPaste = new PromiseResolver<boolean>();
+    bookmarkManagerProxy.canPaste = () => staleCanPaste.promise;
+    store.data.selectedFolder = '11';
+    commandManager.openCommandMenuAtPosition(
+        0, 0, MenuSource.TREE, new Set(['11']));
+
+    store.data.selectedFolder = '4';
+    commandManager.openCommandMenuAtPosition(
+        0, 0, MenuSource.TREE, new Set(['4']));
+    await microtasksFinished();
+    assertTrue(commandManager.$.dropdown.getIfExists()!.open);
+    testCommandManager.assertMenuOpenForIds(['4']);
+
+    const pasteItem =
+        commandManager.shadowRoot.querySelector<HTMLButtonElement>(
+            `[data-command='${Command.PASTE}']`);
+    assertTrue(!!pasteItem);
+    assertTrue(pasteItem.disabled);
+
+    staleCanPaste.resolve(true);
+    await microtasksFinished();
+    assertTrue(commandManager.$.dropdown.getIfExists()!.open);
+    assertTrue(pasteItem.disabled);
   });
 
   test('paste is disabled while searching', async () => {

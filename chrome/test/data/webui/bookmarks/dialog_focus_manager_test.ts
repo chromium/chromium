@@ -3,12 +3,13 @@
 // found in the LICENSE file.
 
 import type {BookmarksCommandManagerElement, BookmarksItemElement, BookmarksListElement} from 'chrome://bookmarks/bookmarks.js';
-import {Command, DialogFocusManager, MenuSource} from 'chrome://bookmarks/bookmarks.js';
+import {BookmarkManagerApiProxyImpl, Command, DialogFocusManager, MenuSource} from 'chrome://bookmarks/bookmarks.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
+import {TestBookmarkManagerApiProxy} from './test_bookmark_manager_api_proxy.js';
 import {TestCommandManager} from './test_command_manager.js';
 import {TestStore} from './test_store.js';
 import {createFolder, createItem, getAllFoldersOpenState, replaceBody, testTree} from './test_util.js';
@@ -26,6 +27,8 @@ suite('DialogFocusManager', function() {
   }
 
   setup(async function() {
+    BookmarkManagerApiProxyImpl.setInstance(new TestBookmarkManagerApiProxy());
+
     const nodes = testTree(createFolder('1', [
       createItem('2'),
       createItem('3'),
