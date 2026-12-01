@@ -37,7 +37,10 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
+#import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/web_state.h"
+#import "ios/web/public/web_state_id.h"
+#import "url/gurl.h"
 
 @interface ComposeboxCoordinator () <ComposeboxAnimationContext,
                                      ComposeboxDebuggerCoordinatorDelegate,
@@ -63,6 +66,13 @@
   ComposeboxDebuggerCoordinator* _debuggerCoordinator;
   // Parameters used to focus and initialize the composebox.
   ComposeboxFocusParams* _focusParams;
+  // The active WebState and its last committed URL when the composebox was
+  // started, i.e. the initial page. `javascript:` URLs only run if the active
+  // tab is still on the initial page, so that a navigation behind the
+  // composebox can't make them run on another page. They are captured once in
+  // `-start`, so iPad size class re-presentations don't refresh them.
+  web::WebStateID _initialWebStateID;
+  GURL _initialLastCommittedURL;
 }
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
@@ -80,6 +90,12 @@
 }
 
 - (void)start {
+  if (web::WebState* activeWebState =
+          self.browser->GetWebStateList()->GetActiveWebState()) {
+    _initialWebStateID = activeWebState->GetUniqueIdentifier();
+    _initialLastCommittedURL = activeWebState->GetLastCommittedURL();
+  }
+
   ComposeboxTheme* theme = [self createTheme];
   _viewController = [[ComposeboxViewController alloc] initWithTheme:theme];
   _viewController.modalPresentationStyle =
@@ -286,8 +302,12 @@
 
 - (void)navigationMediator:(ComposeboxNavigationMediator*)navigationMediator
     wantsToLoadJavaScriptURL:(const GURL&)URL {
-  LoadJavaScriptURL(URL, self.browser,
-                    self.browser->GetWebStateList()->GetActiveWebState());
+  web::WebState* activeWebState =
+      self.browser->GetWebStateList()->GetActiveWebState();
+  if (![self isOnInitialPage:activeWebState]) {
+    return;
+  }
+  LoadJavaScriptURL(URL, self.browser, activeWebState);
 }
 
 #pragma mark - OmniboxStateProvider
@@ -300,6 +320,23 @@
 }
 
 #pragma mark - Private
+
+// Returns whether `webState` is the WebState that was active when the
+// composebox was started, and is still on the initial page.
+- (BOOL)isOnInitialPage:(web::WebState*)webState {
+  if (!webState || !_initialWebStateID.valid() ||
+      webState->GetUniqueIdentifier() != _initialWebStateID) {
+    return NO;
+  }
+  // The script runs in the last committed page.
+  if (webState->GetLastCommittedURL() != _initialLastCommittedURL) {
+    return NO;
+  }
+  // A pending navigation could commit before the script runs.
+  const web::NavigationManager* navigationManager =
+      webState->GetNavigationManager();
+  return navigationManager && !navigationManager->GetPendingItem();
+}
 
 // Sends the command to get the composebox dismissed. If not `immediately`,
 // stop the prototoype on the next run loop as this might be called while the
