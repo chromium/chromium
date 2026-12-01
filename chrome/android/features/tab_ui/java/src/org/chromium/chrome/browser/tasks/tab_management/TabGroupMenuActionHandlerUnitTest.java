@@ -57,9 +57,9 @@ import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabGroupCreationCallback;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabRemover;
 import org.chromium.chrome.browser.tabmodel.TabUngrouper;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.prefs.PrefService;
@@ -99,6 +99,7 @@ public class TabGroupMenuActionHandlerUnitTest {
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private PrefService mPrefService;
     @Mock private Profile mProfile;
+    @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
     @Mock private SyncService mSyncService;
     @Mock private Tab mTab;
     @Mock private Tab mTab2;
@@ -108,6 +109,7 @@ public class TabGroupMenuActionHandlerUnitTest {
     @Mock private TabGroupSyncFeatures.Natives mTabGroupSyncFeaturesJniMock;
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private TabGroupUiActionHandler mTabGroupUiActionHandler;
+    @Mock private TabWindowManager mTabWindowManager;
     @Mock private UserPrefs.Natives mUserPrefsJni;
 
     private TabGroupMenuActionHandler mHandler;
@@ -138,6 +140,7 @@ public class TabGroupMenuActionHandlerUnitTest {
         when(mTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[0]);
         when(mTabModel.getAllTabGroupIds()).thenReturn(Collections.emptySet());
+        when(mTabWindowManager.forProfile(mProfile)).thenReturn(mProfileTabWindowLookup);
 
         mFactory =
                 (a, b, callback, d, e, f, g, h, i, j) -> {
@@ -203,17 +206,14 @@ public class TabGroupMenuActionHandlerUnitTest {
     @EnableFeatures({ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS})
     public void testHandleAddToGroupAction_crossWindowGroups() {
         Token otherGroupId = Token.createRandom();
-        TabWindowManager tabWindowManager = mock(TabWindowManager.class);
-        TabModelSelector otherSelector = mock(TabModelSelector.class);
         TabModel otherModel = mock(TabModel.class);
-        when(otherSelector.getModel(false)).thenReturn(otherModel);
         when(otherModel.getAllTabGroupIds())
                 .thenReturn(Collections.singleton(TabGroupId.fromRawToken(otherGroupId)));
         when(otherModel.containsTabGroup(TabGroupId.fromOptionalToken(otherGroupId)))
                 .thenReturn(true);
-        when(tabWindowManager.getAllTabModelSelectors()).thenReturn(List.of(otherSelector));
+        when(mProfileTabWindowLookup.getAllTabModels()).thenReturn(List.of(otherModel));
         ThreadUtils.runOnUiThreadBlocking(
-                () -> TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager));
+                () -> TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager));
 
         TabGroupMenuActionHandler localHandler =
                 new TabGroupMenuActionHandler(
@@ -230,9 +230,6 @@ public class TabGroupMenuActionHandlerUnitTest {
 
         verify(mTabModel, never()).createSingleTabGroup(mTab);
         verify(mTabGroupListBottomSheetCoordinator).showBottomSheet(List.of(mTab));
-
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> TabWindowManagerSingleton.setTabWindowManagerForTesting(null));
     }
 
     @Test
@@ -473,10 +470,9 @@ public class TabGroupMenuActionHandlerUnitTest {
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(List.of(groupTab));
 
-        TabWindowManager tabWindowManager = mock(TabWindowManager.class);
-        when(tabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(0);
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
         assertTrue(
                 mHandler.handleOpenGroupInNewWindowAction(

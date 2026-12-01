@@ -7,9 +7,12 @@ package org.chromium.chrome.browser.tasks.tab_management;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
@@ -30,11 +33,12 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
@@ -54,12 +58,13 @@ public class GroupWindowCheckerUnitTest {
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
+    @Mock private Profile mProfile;
     @Mock private TabGroupSyncService mSyncService;
     @Mock private TabModel mTabModel;
     @Spy private TabList mTabList;
     @Mock private Tab mTab1;
     @Mock private TabWindowManager mTabWindowManager;
-    @Mock private TabModelSelector mSelectorWindow2;
+    @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
     @Mock private TabModel mModelWindow2;
     @Mock private Tab mClosingTabInWindow2;
     @Mock private TabList mComprehensiveModelWindow2;
@@ -70,6 +75,8 @@ public class GroupWindowCheckerUnitTest {
     public void setUp() {
         mContext = ContextUtils.getApplicationContext();
         when(mTabModel.getComprehensiveModel()).thenReturn(mTabList);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
+        when(mTabWindowManager.forProfile(mProfile)).thenReturn(mProfileTabWindowLookup);
         when(mTabList.iterator()).thenAnswer(invocation -> Collections.emptyIterator());
         when(mSyncService.getAllGroupIds()).thenReturn(new String[0]);
 
@@ -255,8 +262,7 @@ public class GroupWindowCheckerUnitTest {
 
     @Test
     public void testGetState_HeadlessWindow() {
-        TabWindowManager tabWindowManager = mock(TabWindowManager.class);
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
         Token token = Token.createRandom();
         SavedTabGroup group = createSavedTabGroup(token, "title1");
@@ -265,15 +271,13 @@ public class GroupWindowCheckerUnitTest {
         when(mTabList.iterator()).thenAnswer(invocation -> tabList.iterator());
         when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(new Token(200L, 1L)));
 
-        when(tabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(token)), anyBoolean()))
                 .thenReturn(1);
-        TabModelSelector selector = mock(TabModelSelector.class);
         TabModel headlessModel = mock(TabModel.class);
         when(headlessModel.getTabModelType()).thenReturn(TabModelType.HEADLESS);
         when(headlessModel.containsTabGroup(TabGroupId.fromOptionalToken(token))).thenReturn(true);
-        when(selector.getModel(false)).thenReturn(headlessModel);
-        when(tabWindowManager.getTabModelSelectorById(1)).thenReturn(selector);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(1)).thenReturn(headlessModel);
         mSyncUtils.invalidate();
 
         @GroupWindowState int state = mSyncUtils.getState(group);
@@ -329,23 +333,20 @@ public class GroupWindowCheckerUnitTest {
 
     @Test
     public void testGetState_Token_headlessWindow() {
-        TabWindowManager tabWindowManager = mock(TabWindowManager.class);
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
         Token token = Token.createRandom();
         List<Tab> tabList = List.of(mTab1);
         when(mTabList.iterator()).thenAnswer(invocation -> tabList.iterator());
         when(mTab1.getTabGroupId()).thenReturn(TabGroupId.generateNew());
 
-        when(tabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(token)), anyBoolean()))
                 .thenReturn(1);
-        TabModelSelector selector = mock(TabModelSelector.class);
         TabModel headlessModel = mock(TabModel.class);
         when(headlessModel.getTabModelType()).thenReturn(TabModelType.HEADLESS);
         when(headlessModel.containsTabGroup(TabGroupId.fromOptionalToken(token))).thenReturn(true);
-        when(selector.getModel(false)).thenReturn(headlessModel);
-        when(tabWindowManager.getTabModelSelectorById(1)).thenReturn(selector);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(1)).thenReturn(headlessModel);
         mSyncUtils.invalidate();
 
         @GroupWindowState int state = mSyncUtils.getState(token);
@@ -355,8 +356,7 @@ public class GroupWindowCheckerUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
     public void testGetSortedGroupList_incognitoMultiWindow() {
-        TabWindowManager tabWindowManager = mock(TabWindowManager.class);
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
         when(mTabModel.isIncognito()).thenReturn(true);
         TabGroupId group1 = TabGroupId.generateNew();
@@ -382,11 +382,8 @@ public class GroupWindowCheckerUnitTest {
         when(otherIncognitoModel.containsTabGroup(TabGroupId.fromOptionalToken(group2)))
                 .thenReturn(true);
 
-        TabModelSelector selector1 = mock(TabModelSelector.class);
-        when(selector1.getModel(true)).thenReturn(mTabModel);
-        TabModelSelector selector2 = mock(TabModelSelector.class);
-        when(selector2.getModel(true)).thenReturn(otherIncognitoModel);
-        when(tabWindowManager.getAllTabModelSelectors()).thenReturn(List.of(selector1, selector2));
+        when(mProfileTabWindowLookup.getAllTabModels())
+                .thenReturn(List.of(mTabModel, otherIncognitoModel));
         mSyncUtils.invalidate();
 
         List<GroupWindowInfo> sortedList =
@@ -401,8 +398,7 @@ public class GroupWindowCheckerUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
     public void testGetSortedGroupList_incognitoSingleWindow_flagDisabled() {
-        TabWindowManager tabWindowManager = mock(TabWindowManager.class);
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
         when(mTabModel.isIncognito()).thenReturn(true);
         TabGroupId group1 = TabGroupId.generateNew();
@@ -428,11 +424,8 @@ public class GroupWindowCheckerUnitTest {
         when(otherIncognitoModel.containsTabGroup(TabGroupId.fromOptionalToken(group2)))
                 .thenReturn(true);
 
-        TabModelSelector selector1 = mock(TabModelSelector.class);
-        when(selector1.getModel(true)).thenReturn(mTabModel);
-        TabModelSelector selector2 = mock(TabModelSelector.class);
-        when(selector2.getModel(true)).thenReturn(otherIncognitoModel);
-        when(tabWindowManager.getAllTabModelSelectors()).thenReturn(List.of(selector1, selector2));
+        when(mProfileTabWindowLookup.getAllTabModels())
+                .thenReturn(List.of(mTabModel, otherIncognitoModel));
         mSyncUtils.invalidate();
 
         List<GroupWindowInfo> sortedList =
@@ -445,9 +438,8 @@ public class GroupWindowCheckerUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
-    public void testGetSortedGroupList_incognitoSingleWindow_emptyWindowManager() {
-        TabWindowManager tabWindowManager = mock(TabWindowManager.class);
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager);
+    public void testGetSortedGroupList_incognitoSingleWindow_emptyLookup() {
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
         when(mTabModel.isIncognito()).thenReturn(true);
         TabGroupId group1 = TabGroupId.generateNew();
@@ -459,7 +451,7 @@ public class GroupWindowCheckerUnitTest {
         List<Tab> tabList1 = List.of(mTab1);
         when(mTabList.iterator()).thenAnswer(invocation -> tabList1.iterator());
 
-        when(tabWindowManager.getAllTabModelSelectors()).thenReturn(List.of());
+        when(mProfileTabWindowLookup.getAllTabModels()).thenReturn(List.of());
         mSyncUtils.invalidate();
 
         List<GroupWindowInfo> sortedList =
@@ -699,10 +691,10 @@ public class GroupWindowCheckerUnitTest {
 
         when(mTabList.iterator()).thenAnswer(invocation -> Collections.emptyIterator());
 
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(closingToken)), eq(false)))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(closingToken)), eq(true)))
                 .thenReturn(2);
 
@@ -727,17 +719,16 @@ public class GroupWindowCheckerUnitTest {
 
         when(mTabList.iterator()).thenAnswer(invocation -> Collections.emptyIterator());
 
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(closingToken)), eq(false)))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(closingToken)), eq(true)))
                 .thenReturn(2);
 
         when(mModelWindow2.getTabModelType()).thenReturn(TabModelType.STANDARD);
         when(mModelWindow2.isIncognito()).thenReturn(false);
-        when(mSelectorWindow2.getModel(false)).thenReturn(mModelWindow2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mModelWindow2);
 
         when(mClosingTabInWindow2.getTabGroupId())
                 .thenReturn(TabGroupId.fromOptionalToken(closingToken));
@@ -749,10 +740,8 @@ public class GroupWindowCheckerUnitTest {
                 .thenReturn(Collections.emptyList());
         when(mModelWindow2.getTabGroupTitle(TabGroupId.fromRawToken(closingToken)))
                 .thenReturn("Live Window 2 Closing Title");
-        TabModelSelector selectorWindow1 = mock(TabModelSelector.class);
-        when(selectorWindow1.getModel(false)).thenReturn(mTabModel);
-        when(mTabWindowManager.getAllTabModelSelectors())
-                .thenReturn(List.of(selectorWindow1, mSelectorWindow2));
+        when(mProfileTabWindowLookup.getAllTabModels())
+                .thenReturn(List.of(mTabModel, mModelWindow2));
         when(mModelWindow2.getAllTabGroupIds()).thenReturn(Collections.emptySet());
         when(mModelWindow2.getTabGroupColorWithFallback(TabGroupId.fromRawToken(closingToken)))
                 .thenReturn(TabGroupColorId.RED);
@@ -784,11 +773,10 @@ public class GroupWindowCheckerUnitTest {
 
         when(mTabList.iterator()).thenAnswer(invocation -> Collections.emptyIterator());
 
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
-        when(mSelectorWindow2.getModel(false)).thenReturn(mModelWindow2);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mModelWindow2);
         when(mModelWindow2.getTabModelType()).thenReturn(TabModelType.HEADLESS);
         when(mModelWindow2.containsTabGroup(TabGroupId.fromOptionalToken(token1))).thenReturn(true);
 
@@ -813,11 +801,10 @@ public class GroupWindowCheckerUnitTest {
 
         when(mTabList.iterator()).thenAnswer(invocation -> Collections.emptyIterator());
 
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
-        when(mSelectorWindow2.getModel(false)).thenReturn(mModelWindow2);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mModelWindow2);
         when(mModelWindow2.getTabModelType()).thenReturn(TabModelType.HEADLESS);
         when(mModelWindow2.containsTabGroup(TabGroupId.fromOptionalToken(token1))).thenReturn(true);
 
@@ -908,7 +895,7 @@ public class GroupWindowCheckerUnitTest {
     @Test
     @EnableFeatures(
             ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/true")
-    public void testFromSavedTabGroup_closingInAnotherWindow_withSelectorsStubbed() {
+    public void testFromSavedTabGroup_closingInAnotherWindow_withLookupStubbed() {
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
         Token closingToken = Token.createRandom();
@@ -917,15 +904,12 @@ public class GroupWindowCheckerUnitTest {
         closingGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(closingToken));
         closingGroup.savedTabs.add(new SavedTabGroupTab());
 
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(closingToken), true))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
+                        TabGroupId.fromRawToken(closingToken), true))
                 .thenReturn(1);
-        TabModelSelector selectorWindow2 = mock(TabModelSelector.class);
-        when(mTabWindowManager.getTabModelSelectorById(1)).thenReturn(selectorWindow2);
-        when(selectorWindow2.getModel(false)).thenReturn(mModelWindow2);
-        TabModelSelector selectorWindow1 = mock(TabModelSelector.class);
-        when(selectorWindow1.getModel(false)).thenReturn(mTabModel);
-        when(mTabWindowManager.getAllTabModelSelectors())
-                .thenReturn(List.of(selectorWindow1, selectorWindow2));
+        when(mProfileTabWindowLookup.getTabModelByWindowId(1)).thenReturn(mModelWindow2);
+        when(mProfileTabWindowLookup.getAllTabModels())
+                .thenReturn(List.of(mTabModel, mModelWindow2));
         when(mClosingTabInWindow2.getTabGroupId())
                 .thenReturn(TabGroupId.fromOptionalToken(closingToken));
         when(mClosingTabInWindow2.isClosing()).thenReturn(true);
@@ -945,5 +929,29 @@ public class GroupWindowCheckerUnitTest {
         assertEquals("Live Window 2 Closing Title", info.title);
         assertEquals(TabGroupColorId.RED, info.color);
         assertEquals(1, info.tabCount);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
+    public void testNullProfile_doesNotQueryOtherWindows() {
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
+
+        Token currentGroup = Token.createRandom();
+        when(mTabModel.getProfile()).thenReturn(null);
+        when(mTabModel.getAllTabGroupIds())
+                .thenReturn(Set.of(TabGroupId.fromRawToken(currentGroup)));
+        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(currentGroup)))
+                .thenReturn("Current");
+        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(currentGroup));
+        when(mTabList.iterator()).thenAnswer(_ -> List.of(mTab1).iterator());
+
+        GroupWindowChecker checker =
+                new GroupWindowChecker(mContext, /* syncService= */ null, mTabModel);
+        List<GroupWindowInfo> groups = checker.getDefaultSortedGroupList();
+        assertEquals(1, groups.size());
+        assertEquals(currentGroup, groups.get(0).localId);
+        assertEquals(GroupWindowState.IN_CURRENT, groups.get(0).groupWindowState);
+        assertEquals(GroupWindowState.IN_ANOTHER, checker.getState(Token.createRandom()));
+        verify(mTabWindowManager, never()).forProfile(any());
     }
 }

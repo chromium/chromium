@@ -55,6 +55,7 @@ import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuHandler;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuItemProperties;
@@ -99,6 +100,7 @@ public class TabGroupItemBuilderUnitTest {
     @Mock private Tab mTab;
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private TabWindowManager mTabWindowManager;
+    @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
     @Mock private TabList mTabList;
     @Mock private Tab mClosingTab;
     @Mock private TabList mComprehensiveTabList;
@@ -127,6 +129,8 @@ public class TabGroupItemBuilderUnitTest {
 
         when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mIncognitoTabModel.getProfile()).thenReturn(mProfile);
+        when(mTabWindowManager.forProfile(mProfile)).thenReturn(mProfileTabWindowLookup);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mModelWindow2);
         when(mIncognitoTabModel.isIncognito()).thenReturn(true);
 
         when(mTabModel.containsTabGroup(any()))
@@ -718,6 +722,8 @@ public class TabGroupItemBuilderUnitTest {
         // TabWindowManager has group2 in window 2.
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
         when(mTabWindowManager.findWindowIdForTabGroup(eq(groupId2), anyBoolean())).thenReturn(2);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(groupId2), anyBoolean()))
+                .thenReturn(2);
         when(mTabWindowManager.getGroupedTabsByWindow(2, groupId2, false))
                 .thenReturn(List.of(tab2));
         when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
@@ -1163,6 +1169,8 @@ public class TabGroupItemBuilderUnitTest {
 
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
         when(mTabWindowManager.findWindowIdForTabGroup(eq(groupId1), anyBoolean())).thenReturn(2);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(groupId1), anyBoolean()))
+                .thenReturn(2);
 
         when(mModelWindow2.getTabModelType()).thenReturn(TabModelType.STANDARD);
         when(mModelWindow2.isIncognito()).thenReturn(false);
@@ -1244,6 +1252,9 @@ public class TabGroupItemBuilderUnitTest {
         when(mTabWindowManager.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
                 .thenReturn(2);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
+                        eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
+                .thenReturn(2);
         when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
         when(mSelectorWindow2.getModel(false)).thenReturn(mModelWindow2);
         when(mModelWindow2.containsTabGroup(TabGroupId.fromOptionalToken(token1)))
@@ -1289,6 +1300,9 @@ public class TabGroupItemBuilderUnitTest {
 
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
         when(mTabWindowManager.findWindowIdForTabGroup(
+                        eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
+                .thenReturn(2);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
                 .thenReturn(2);
         when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
@@ -1345,6 +1359,9 @@ public class TabGroupItemBuilderUnitTest {
         when(mTabWindowManager.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
                 .thenReturn(2);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
+                        eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
+                .thenReturn(2);
         when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
         when(mSelectorWindow2.getModel(false)).thenReturn(mModelWindow2);
         when(mModelWindow2.getTabModelType()).thenReturn(TabModelType.HEADLESS);
@@ -1390,6 +1407,9 @@ public class TabGroupItemBuilderUnitTest {
 
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
         when(mTabWindowManager.findWindowIdForTabGroup(
+                        eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
+                .thenReturn(2);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
                 .thenReturn(2);
         when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
@@ -1530,6 +1550,9 @@ public class TabGroupItemBuilderUnitTest {
 
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
         when(mTabWindowManager.findWindowIdForTabGroup(
+                        eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
+                .thenReturn(2);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
                 .thenReturn(2);
         when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
@@ -1914,6 +1937,8 @@ public class TabGroupItemBuilderUnitTest {
         when(mTabWindowManager.findWindowIdForTabGroup(groupWindow2)).thenReturn(2);
         when(mTabWindowManager.findWindowIdForTabGroup(eq(groupWindow2), anyBoolean()))
                 .thenReturn(2);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(groupWindow2), anyBoolean()))
+                .thenReturn(2);
         when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
         when(mSelectorWindow2.getModel(false)).thenReturn(mModelWindow2);
         when(mModelWindow2.isIncognito()).thenReturn(false);
@@ -2193,9 +2218,11 @@ public class TabGroupItemBuilderUnitTest {
         Tab tabWindow2 =
                 createMockTab(201, "Another Tab", JUnitTestGURLs.URL_2, groupWindow2, false);
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        when(mTabWindowManager.getAllTabModelSelectors())
-                .thenReturn(List.of(mTabModelSelector, mSelectorWindow2));
+        when(mProfileTabWindowLookup.getAllTabModels())
+                .thenReturn(List.of(mTabModel, mModelWindow2));
         when(mTabWindowManager.findWindowIdForTabGroup(eq(groupWindow2), anyBoolean()))
+                .thenReturn(2);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(groupWindow2), anyBoolean()))
                 .thenReturn(2);
         when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
         when(mSelectorWindow2.getModel(false)).thenReturn(mModelWindow2);
@@ -2443,6 +2470,8 @@ public class TabGroupItemBuilderUnitTest {
         when(mTabWindowManager.findWindowIdForTabGroup(groupAnother)).thenReturn(2);
         when(mTabWindowManager.findWindowIdForTabGroup(eq(groupAnother), anyBoolean()))
                 .thenReturn(2);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(groupAnother), anyBoolean()))
+                .thenReturn(2);
         when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
         when(mSelectorWindow2.getModel(false)).thenReturn(mModelWindow2);
         when(mModelWindow2.isIncognito()).thenReturn(false);
@@ -2526,6 +2555,8 @@ public class TabGroupItemBuilderUnitTest {
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
         when(mTabWindowManager.findWindowIdForTabGroup(groupWindow2)).thenReturn(2);
         when(mTabWindowManager.findWindowIdForTabGroup(eq(groupWindow2), anyBoolean()))
+                .thenReturn(2);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(groupWindow2), anyBoolean()))
                 .thenReturn(2);
         when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mSelectorWindow2);
         when(mSelectorWindow2.getModel(false)).thenReturn(mModelWindow2);

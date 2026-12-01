@@ -11,10 +11,11 @@ import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tabwindow.WindowId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
@@ -22,7 +23,6 @@ import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -419,20 +419,18 @@ public class GroupWindowChecker {
     }
 
     private List<TabModel> getAllTabModels() {
-        TabWindowManager tabWindowManager = TabWindowManagerSingleton.getInstance();
-        if (tabWindowManager == null || !TabGroupUiUtils.isCrossWindowTabGroupOperationsEnabled()) {
+        if (!TabGroupUiUtils.isCrossWindowTabGroupOperationsEnabled()) {
             return List.of(mCurrentTabModel);
         }
-
-        Collection<TabModelSelector> selectors = tabWindowManager.getAllTabModelSelectors();
-        if (selectors.isEmpty()) {
+        Profile currentProfile = mCurrentTabModel.getProfile();
+        if (currentProfile == null) {
             return List.of(mCurrentTabModel);
         }
 
         List<TabModel> tabModels = new ArrayList<>();
         tabModels.add(mCurrentTabModel);
-        for (TabModelSelector selector : selectors) {
-            TabModel model = selector.getModel(mCurrentTabModel.isIncognito());
+        for (TabModel model :
+                TabWindowManagerSingleton.getForProfile(currentProfile).getAllTabModels()) {
             if (model != mCurrentTabModel) {
                 tabModels.add(model);
             }
@@ -446,22 +444,22 @@ public class GroupWindowChecker {
             return !mActiveGroupIds.contains(groupId);
         }
 
-        TabWindowManager windowManager = TabWindowManagerSingleton.getInstance();
-        if (windowManager == null) {
+        Profile profile = mCurrentTabModel.getProfile();
+        if (profile == null) {
             return false;
         }
+        ProfileTabWindowLookup lookup = TabWindowManagerSingleton.getForProfile(profile);
         @WindowId
         int windowId =
-                windowManager.findWindowIdForTabGroup(
+                lookup.findWindowIdForTabGroup(
                         TabGroupId.fromRawToken(groupId), /* includeClosingGroups= */ true);
         if (windowId == TabWindowManager.INVALID_WINDOW_ID) {
             return false;
         }
-        TabModelSelector selector = windowManager.getTabModelSelectorById(windowId);
-        if (selector == null) {
+        TabModel fallbackOtherModel = lookup.getTabModelByWindowId(windowId);
+        if (fallbackOtherModel == null) {
             return false;
         }
-        TabModel fallbackOtherModel = selector.getModel(mCurrentTabModel.isIncognito());
         return !fallbackOtherModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId));
     }
 }

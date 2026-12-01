@@ -127,9 +127,11 @@ import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabbed_mode.AppMenuUnitTestUtils.MenuItem;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.toolbar.ToolbarManager;
 import org.chromium.chrome.browser.toolbar.menu_button.MenuItemState;
@@ -170,6 +172,7 @@ import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.sync.SyncService;
+import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -290,6 +293,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
     @Mock private UserPrefs.Natives mUserPrefsNatives;
     @Mock private PrefService mPrefService;
     @Mock private SyncService mSyncService;
+    @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private TranslateBridge.Natives mTranslateBridgeJniMock;
     @Mock private UpdateMenuItemHelper mUpdateMenuItemHelper;
     @Mock private LargeIconBridge.Natives mLargeIconBridgeJni;
@@ -305,6 +309,8 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
     @Mock private FeedbackPolicyManager mFeedbackPolicyManager;
     @Mock private RecentlyClosedEntriesManager mRecentlyClosedEntriesManager;
     @Mock private SideUiStateProvider mSideUiStateProvider;
+    @Mock private TabWindowManager mTabWindowManager;
+    @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
 
     private ShadowPackageManager mShadowPackageManager;
 
@@ -4448,20 +4454,21 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
     @Test
     @EnableFeatures({ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS})
     public void testAddToGroupMenuItemString_WithGroupsInAnotherWindow_FlagEnabled() {
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[0]);
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+
         TabModel tabModel = Mockito.mock(TabModel.class);
         when(tabModel.isIncognito()).thenReturn(false);
+        when(tabModel.getProfile()).thenReturn(mProfile);
         when(mTabModelSelector.getCurrentModel()).thenReturn(tabModel);
         when(mTabModelSelector.getModel(false)).thenReturn(tabModel);
         when(tabModel.getTabGroupCount()).thenReturn(0);
 
-        TabWindowManager tabWindowManager = Mockito.mock(TabWindowManager.class);
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager);
+        when(mTabWindowManager.forProfile(mProfile)).thenReturn(mProfileTabWindowLookup);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
-        TabModelSelector anotherSelector = Mockito.mock(TabModelSelector.class);
         TabModel anotherTabModel = Mockito.mock(TabModel.class);
         when(anotherTabModel.isIncognito()).thenReturn(false);
-        when(anotherSelector.getCurrentModel()).thenReturn(anotherTabModel);
-        when(anotherSelector.getModel(false)).thenReturn(anotherTabModel);
         when(anotherTabModel.getTabGroupCount()).thenReturn(1);
         Token groupId = Token.createRandom();
         when(anotherTabModel.getAllTabGroupIds())
@@ -4473,8 +4480,8 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         when(anotherTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(List.of());
 
-        when(tabWindowManager.getAllTabModelSelectors())
-                .thenReturn(Arrays.asList(mTabModelSelector, anotherSelector));
+        when(mProfileTabWindowLookup.getAllTabModels())
+                .thenReturn(Arrays.asList(tabModel, anotherTabModel));
 
         assertEquals(
                 R.string.menu_add_tab_to_group,
@@ -4484,24 +4491,25 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
     @Test
     @DisableFeatures({ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS})
     public void testAddToGroupMenuItemString_WithGroupsInAnotherWindow_FlagDisabled() {
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[0]);
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+
         TabModel tabModel = Mockito.mock(TabModel.class);
         when(tabModel.isIncognito()).thenReturn(false);
+        when(tabModel.getProfile()).thenReturn(mProfile);
         when(mTabModelSelector.getCurrentModel()).thenReturn(tabModel);
         when(mTabModelSelector.getModel(false)).thenReturn(tabModel);
         when(tabModel.getTabGroupCount()).thenReturn(0);
 
-        TabWindowManager tabWindowManager = Mockito.mock(TabWindowManager.class);
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager);
+        when(mTabWindowManager.forProfile(mProfile)).thenReturn(mProfileTabWindowLookup);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
-        TabModelSelector anotherSelector = Mockito.mock(TabModelSelector.class);
         TabModel anotherTabModel = Mockito.mock(TabModel.class);
         when(anotherTabModel.isIncognito()).thenReturn(false);
-        when(anotherSelector.getCurrentModel()).thenReturn(anotherTabModel);
-        when(anotherSelector.getModel(false)).thenReturn(anotherTabModel);
         when(anotherTabModel.getTabGroupCount()).thenReturn(1);
 
-        when(tabWindowManager.getAllTabModelSelectors())
-                .thenReturn(Arrays.asList(mTabModelSelector, anotherSelector));
+        when(mProfileTabWindowLookup.getAllTabModels())
+                .thenReturn(Arrays.asList(tabModel, anotherTabModel));
 
         assertEquals(
                 R.string.menu_add_tab_to_new_group,
