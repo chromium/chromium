@@ -23,7 +23,6 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.UnifiedConsentServiceBridge;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
@@ -74,7 +73,7 @@ public class PriceTrackingFeaturesTest {
     public void testIsPriceTrackingEligible() {
         Assert.assertTrue(
                 PriceTrackingFeatures.isPriceAnnotationsEligible(
-                        ProfileManager.getLastUsedRegularProfile()));
+                        mActivityTestRule.getProfile(false)));
     }
 
     @UiThreadTest
@@ -84,7 +83,7 @@ public class PriceTrackingFeaturesTest {
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(false);
         Assert.assertFalse(
                 PriceTrackingFeatures.isPriceAnnotationsEligible(
-                        ProfileManager.getLastUsedRegularProfile()));
+                        mActivityTestRule.getProfile(false)));
     }
 
     @UiThreadTest
@@ -94,7 +93,7 @@ public class PriceTrackingFeaturesTest {
         setMbbStatus(false);
         Assert.assertFalse(
                 PriceTrackingFeatures.isPriceAnnotationsEligible(
-                        ProfileManager.getLastUsedRegularProfile()));
+                        mActivityTestRule.getProfile(false)));
     }
 
     @UiThreadTest
@@ -104,7 +103,7 @@ public class PriceTrackingFeaturesTest {
         setSignedInStatus(false);
         Assert.assertFalse(
                 PriceTrackingFeatures.isPriceAnnotationsEligible(
-                        ProfileManager.getLastUsedRegularProfile()));
+                        mActivityTestRule.getProfile(false)));
     }
 
     @UiThreadTest
@@ -113,7 +112,8 @@ public class PriceTrackingFeaturesTest {
     public void testIsPriceTrackingEligibleIncognitoProfile() {
         OtrProfileId otrProfileId = OtrProfileId.createUnique("test:Incognito");
         Profile incognitoProfile =
-                ProfileManager.getLastUsedRegularProfile()
+                mActivityTestRule
+                        .getProfile(false)
                         .getOffTheRecordProfile(otrProfileId, /* createIfNeeded= */ true);
         Assert.assertFalse(PriceTrackingFeatures.isPriceAnnotationsEligible(incognitoProfile));
     }
@@ -129,14 +129,15 @@ public class PriceTrackingFeaturesTest {
 
         Assert.assertTrue(
                 PriceTrackingFeatures.isPriceAnnotationsEligible(
-                        ProfileManager.getLastUsedRegularProfile()));
+                        mActivityTestRule.getProfile(false)));
     }
 
     private void setMbbStatus(boolean isEnabled) {
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         UnifiedConsentServiceBridge.setUrlKeyedAnonymizedDataCollectionEnabled(
-                                ProfileManager.getLastUsedRegularProfile(), isEnabled));
+                                profile, isEnabled));
     }
 
     private void setSignedInStatus(boolean isSignedIn) {
