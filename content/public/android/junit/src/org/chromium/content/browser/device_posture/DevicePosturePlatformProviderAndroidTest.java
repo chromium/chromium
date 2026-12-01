@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 
 import android.os.Build;
 
+import org.jni_zero.JniRawPtr;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -41,7 +43,14 @@ public class DevicePosturePlatformProviderAndroidTest {
 
     @Before
     public void setUp() {
-        mProvider = DevicePosturePlatformProviderAndroid.create(1L, mWebContents);
+        mProvider =
+                DevicePosturePlatformProviderAndroid.create(
+                        JniRawPtr.createForTesting(1L), mWebContents);
+    }
+
+    @After
+    public void tearDown() {
+        mProvider.destroy();
     }
 
     @Test

@@ -4,6 +4,8 @@
 
 package org.chromium.content.browser.device_posture;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import android.graphics.Rect;
 import android.os.Build;
 
@@ -14,6 +16,10 @@ import androidx.window.extensions.layout.WindowLayoutInfo;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
+import org.jni_zero.JniRawPtr;
+import org.jni_zero.JniType;
+import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.DeviceInfo;
@@ -35,7 +41,11 @@ import org.chromium.window.WindowApiCheck;
 @JNINamespace("content")
 @NullMarked
 public class DevicePosturePlatformProviderAndroid implements WindowEventObserver {
-    private long mNativeDevicePosturePlatformProvider;
+    @JniType("::content::DevicePosturePlatformProviderAndroid")
+    interface NativeDevicePosturePlatformProviderAndroid extends JniTypeToken {}
+
+    private @Nullable JniRawPtr<NativeDevicePosturePlatformProviderAndroid>
+            mNativeDevicePosturePlatformProvider;
     private final WebContentsImpl mWebContents;
     private @Nullable WindowLayoutInfoListener mWindowLayoutInfoListener;
     private boolean mListening;
@@ -43,14 +53,18 @@ public class DevicePosturePlatformProviderAndroid implements WindowEventObserver
     @CalledByNative
     @VisibleForTesting
     static DevicePosturePlatformProviderAndroid create(
-            long nativeDevicePosturePlatformProvider, WebContentsImpl webContents) {
+            JniRawPtr<NativeDevicePosturePlatformProviderAndroid>
+                    nativeDevicePosturePlatformProvider,
+            WebContentsImpl webContents) {
         return new DevicePosturePlatformProviderAndroid(
                 nativeDevicePosturePlatformProvider, webContents);
     }
 
     private DevicePosturePlatformProviderAndroid(
-            long nativeDevicePosturePlatformProvider, WebContentsImpl webContents) {
-        assert nativeDevicePosturePlatformProvider != 0;
+            JniRawPtr<NativeDevicePosturePlatformProviderAndroid>
+                    nativeDevicePosturePlatformProvider,
+            WebContentsImpl webContents) {
+        assert nativeDevicePosturePlatformProvider != null;
         assert webContents != null;
         mNativeDevicePosturePlatformProvider = nativeDevicePosturePlatformProvider;
         mWebContents = webContents;
@@ -99,9 +113,13 @@ public class DevicePosturePlatformProviderAndroid implements WindowEventObserver
     }
 
     @CalledByNative
-    private void destroy() {
+    @VisibleForTesting
+    void destroy() {
         stopListening();
-        mNativeDevicePosturePlatformProvider = 0;
+        if (mNativeDevicePosturePlatformProvider != null) {
+            mNativeDevicePosturePlatformProvider.release();
+            mNativeDevicePosturePlatformProvider = null;
+        }
     }
 
     private void unObserveWindowLayoutListener() {
@@ -135,7 +153,7 @@ public class DevicePosturePlatformProviderAndroid implements WindowEventObserver
     }
 
     public void onWindowLayoutInfoChanged(WindowLayoutInfo windowLayoutInfo) {
-        if (mNativeDevicePosturePlatformProvider != 0) {
+        if (mNativeDevicePosturePlatformProvider != null) {
             // The display feature works as follow on Android:
             // - If the application is running on a single physical, but not foldable screen (for
             // e.g. the cover screen on a foldable device) the display feature list will be empty.
@@ -173,10 +191,10 @@ public class DevicePosturePlatformProviderAndroid implements WindowEventObserver
     // WindowLayoutInfo, R8 will not be able to inline the code because it's not available on all
     // devices.
     private void notifyNativePlatformProvider(boolean isFolded, Rect displayFeatureBounds) {
-        assert mNativeDevicePosturePlatformProvider != 0;
+        assert mNativeDevicePosturePlatformProvider != null;
         DevicePosturePlatformProviderAndroidJni.get()
                 .updateDisplayFeature(
-                        mNativeDevicePosturePlatformProvider,
+                        assumeNonNull(mNativeDevicePosturePlatformProvider),
                         isFolded,
                         displayFeatureBounds.left,
                         displayFeatureBounds.top,
@@ -187,7 +205,7 @@ public class DevicePosturePlatformProviderAndroid implements WindowEventObserver
     @NativeMethods
     interface Natives {
         void updateDisplayFeature(
-                long nativeDevicePosturePlatformProviderAndroid,
+                JniPtr<NativeDevicePosturePlatformProviderAndroid> self,
                 boolean isFolded,
                 int displayFeatureBoundsLeft,
                 int displayFeatureBoundsTop,
