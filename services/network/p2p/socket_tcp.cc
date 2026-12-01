@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -20,6 +21,7 @@
 #include "net/base/net_errors.h"
 #include "net/base/network_anonymization_key.h"
 #include "net/base/port_util.h"
+#include "net/base/url_util.h"
 #include "net/socket/client_socket_factory.h"
 #include "net/socket/client_socket_handle.h"
 #include "net/socket/ssl_client_socket.h"
@@ -29,6 +31,7 @@
 #include "services/network/public/cpp/p2p_param_traits.h"
 #include "third_party/webrtc/rtc_base/time_utils.h"
 #include "url/gurl.h"
+#include "url/url_canon.h"
 
 namespace network {
 namespace {
@@ -48,6 +51,27 @@ bool IsTlsClientSocket(P2PSocketType type) {
 bool IsPseudoTlsClientSocket(P2PSocketType type) {
   return (type == P2P_SOCKET_SSLTCP_CLIENT ||
           type == P2P_SOCKET_STUN_SSLTCP_CLIENT);
+}
+
+// Returns whether `remote_address`, which is supplied by the renderer, is
+// acceptable for a TCP-family P2P socket. If the hostname is empty, the IP
+// address must be non-empty. Otherwise the hostname must be an IPv4 literal,
+// an unbracketed IPv6 literal (which is how WebRTC passes them), or a hostname
+// that canonicalizes to a name accepted by
+// `net::IsCanonicalizedHostCompliant()` (the check the host resolver applies to
+// non-mDNS lookups). In particular, URL delimiters such as '@', ':', '/', '?'
+// or '#' must not get through, since the hostname ends up in a URL that is
+// parsed to determine the host and port to connect to.
+bool IsValidRemoteAddress(const P2PHostAndIPEndPoint& remote_address) {
+  if (remote_address.hostname.empty()) {
+    return !remote_address.ip_address.address().empty();
+  }
+  url::CanonHostInfo host_info;
+  const std::string canonical_host = net::CanonicalizeHostSupportsBareIPV6(
+      remote_address.hostname, &host_info);
+  return host_info.IsIPAddress() ||
+         (host_info.family == url::CanonHostInfo::NEUTRAL &&
+          net::IsCanonicalizedHostCompliant(canonical_host));
 }
 
 }  // namespace
@@ -88,7 +112,9 @@ void P2PSocketTcpBase::Init(
     bool is_restricted_port =
         !net::IsPortAllowedForIpEndpoint(remote_address.ip_address) ||
         !net::IsPortAllowedForScheme(remote_address.ip_address.port(), "stun");
-    if (is_restricted_port) {
+    // If `remote_address.hostname` is set, it is what the socket connects to
+    // below, so it must be validated as well.
+    if (is_restricted_port || !IsValidRemoteAddress(remote_address)) {
       OnError();
       return;
     }
