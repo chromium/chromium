@@ -30,7 +30,7 @@ StereoPannerHandler::StereoPannerHandler(AudioNode& node,
                                          AudioParamHandler& pan)
     : AudioHandler(NodeType::kNodeTypeStereoPanner, node, sample_rate),
       pan_(&pan),
-      sample_accurate_pan_values_(node.context()->renderQuantumSize()) {
+      sample_accurate_pan_values_(node.context()->RenderQuantumFrames()) {
   AddInput();
   AddOutput(kMaximumOutputChannels);
 

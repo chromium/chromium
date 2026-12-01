@@ -125,7 +125,11 @@ class MODULES_EXPORT BaseAudioContext
   AudioListener* listener() { return listener_.Get(); }
   // Virtual so AudioContext::state() can add UseCounters.
   virtual V8AudioContextState state() const;
-  uint32_t renderQuantumSize() const {
+  uint32_t renderQuantumSize() const { return RenderQuantumFrames(); }
+
+  // Internal render quantum size in frames, as opposed to the web-exposed
+  // `renderQuantumSize()` WebIDL getter.
+  uint32_t RenderQuantumFrames() const {
     return deferred_task_handler_->RenderQuantumFrames();
   }
   AudioWorklet* audioWorklet() const;

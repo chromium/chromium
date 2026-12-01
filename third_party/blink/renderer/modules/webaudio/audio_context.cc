@@ -568,12 +568,12 @@ AudioContext* AudioContext::Create(ExecutionContext* context,
   // size against it. This cannot fail when sampleRate was provided, because
   // the exact bound was already checked above.
   if (!audio_utilities::IsValidRenderQuantumSize(
-          audio_context->renderQuantumSize(), audio_context->sampleRate())) {
+          audio_context->RenderQuantumFrames(), audio_context->sampleRate())) {
     audio_context->UninitializeRejectedContext();
     exception_state.ThrowDOMException(
         DOMExceptionCode::kNotSupportedError,
         ExceptionMessages::IndexOutsideRange(
-            "renderSizeHint", audio_context->renderQuantumSize(),
+            "renderSizeHint", audio_context->RenderQuantumFrames(),
             audio_utilities::MinRenderQuantumSize(),
             ExceptionMessages::kInclusiveBound,
             audio_utilities::MaxRenderQuantumSize(audio_context->sampleRate()),
@@ -694,7 +694,7 @@ AudioContext::AudioContext(LocalDOMWindow& window,
   size_t base_latency_frames = std::max(
       static_cast<size_t>(
           destinationNode()->GetAudioDestinationHandler().GetFramesPerBuffer()),
-      static_cast<size_t>(renderQuantumSize()));
+      static_cast<size_t>(RenderQuantumFrames()));
   const double context_sample_rate = sampleRate();
   base_latency_ = context_sample_rate > 0.0
                       ? base_latency_frames / context_sample_rate

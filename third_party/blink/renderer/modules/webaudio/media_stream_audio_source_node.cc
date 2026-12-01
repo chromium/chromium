@@ -67,14 +67,14 @@ MediaStreamAudioSourceNode* MediaStreamAudioSourceNode::Create(
     return nullptr;
   }
 
-  if (context.renderQuantumSize() >
+  if (context.RenderQuantumFrames() >
       static_cast<uint32_t>(media::limits::kMaxSamplesPerPacket)) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kNotSupportedError,
         Format("MediaStreamAudioSourceNode cannot be created because the "
                "context render quantum size ({}) exceeds the maximum supported "
                "buffer size ({}).",
-               context.renderQuantumSize(),
+               context.RenderQuantumFrames(),
                media::limits::kMaxSamplesPerPacket));
     return nullptr;
   }
@@ -105,7 +105,7 @@ MediaStreamAudioSourceNode* MediaStreamAudioSourceNode::Create(
   std::unique_ptr<AudioSourceProvider> provider =
       audio_track->CreateWebAudioSource(context.sampleRate(),
                                         context.PlatformBufferDuration(),
-                                        context.renderQuantumSize());
+                                        context.RenderQuantumFrames());
 
   // 1.24.1. Step 4.
   MediaStreamAudioSourceNode* node =

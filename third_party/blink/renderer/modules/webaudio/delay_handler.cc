@@ -38,7 +38,7 @@ DelayHandler::DelayHandler(AudioNode& node,
     : AudioHandler(NodeType::kNodeTypeDelay, node, sample_rate),
       number_of_channels_(kDefaultNumberOfChannels),
       sample_rate_(sample_rate),
-      render_quantum_frames_(node.context()->renderQuantumSize()),
+      render_quantum_frames_(node.context()->RenderQuantumFrames()),
       delay_time_(&delay_time),
       max_delay_time_(max_delay_time),
       delay_time_sample_accurate_values_(render_quantum_frames_) {

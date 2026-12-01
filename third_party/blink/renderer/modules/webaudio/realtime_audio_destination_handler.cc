@@ -149,7 +149,7 @@ void RealtimeAudioDestinationHandler::SetChannelCount(
   scoped_refptr<AudioDestination> new_platform_destination =
       AudioDestination::Create(*this, sink_descriptor_, channel_count,
                                latency_hint_, sample_rate_,
-                               Context()->renderQuantumSize());
+                               Context()->RenderQuantumFrames());
   if (!new_platform_destination) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kNotSupportedError,
@@ -386,7 +386,7 @@ void RealtimeAudioDestinationHandler::CreatePlatformDestination() {
 
   platform_destination_ = AudioDestination::Create(
       *this, sink_descriptor_, ChannelCount(), latency_hint_, sample_rate_,
-      Context()->renderQuantumSize());
+      Context()->RenderQuantumFrames());
 
   if (!platform_destination_) {
     Context()->SetAllocationFailed();
@@ -530,7 +530,7 @@ void RealtimeAudioDestinationHandler::SetSinkDescriptor(
   scoped_refptr<AudioDestination> pending_platform_destination =
       AudioDestination::Create(*this, sink_descriptor, ChannelCount(),
                                latency_hint_, sample_rate_,
-                               Context()->renderQuantumSize());
+                               Context()->RenderQuantumFrames());
 
   if (!pending_platform_destination) {
     Context()->SetAllocationFailed();

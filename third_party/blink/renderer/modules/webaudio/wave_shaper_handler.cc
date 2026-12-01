@@ -243,7 +243,7 @@ V8OverSampleType::Enum WaveShaperHandler::Oversample() const {
 WaveShaperHandler::WaveShaperHandler(AudioNode& node, float sample_rate)
     : AudioHandler(NodeType::kNodeTypeWaveShaper, node, sample_rate),
       sample_rate_(sample_rate),
-      render_quantum_frames_(node.context()->renderQuantumSize()),
+      render_quantum_frames_(node.context()->RenderQuantumFrames()),
       sub_block_frames_(GetSubBlockFrames(render_quantum_frames_)),
       // 4 times sub-block max size to handle 4x oversampling of sub-blocks.
       virtual_index_(kMaxOversamplingFactor * kMaxSubBlockFrames),

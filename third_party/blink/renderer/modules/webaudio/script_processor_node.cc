@@ -98,8 +98,8 @@ ScriptProcessorNode::ScriptProcessorNode(base::PassKey<ScriptProcessorNode>,
                                          uint32_t number_of_input_channels,
                                          uint32_t number_of_output_channels)
     : AudioNode(context), ActiveScriptWrappable<ScriptProcessorNode>({}) {
-  CHECK_GE(buffer_size, context.renderQuantumSize());
-  CHECK_EQ(buffer_size % context.renderQuantumSize(), 0u);
+  CHECK_GE(buffer_size, context.RenderQuantumFrames());
+  CHECK_EQ(buffer_size % context.RenderQuantumFrames(), 0u);
 
   // Create double buffers on both the input and output sides.
   // These AudioBuffers will be directly accessed in the main thread by
@@ -241,7 +241,7 @@ ScriptProcessorNode* ScriptProcessorNode::Create(
       return nullptr;
   }
 
-  uint32_t render_quantum_size = context.renderQuantumSize();
+  uint32_t render_quantum_size = context.RenderQuantumFrames();
   if (render_quantum_size == 0 || buffer_size % render_quantum_size != 0) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kNotSupportedError,

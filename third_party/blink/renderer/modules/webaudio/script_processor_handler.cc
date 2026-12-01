@@ -43,10 +43,11 @@ ScriptProcessorHandler::ScriptProcessorHandler(
       buffer_size_(buffer_size),
       number_of_input_channels_(number_of_input_channels),
       number_of_output_channels_(number_of_output_channels),
-      internal_input_bus_(AudioBus::Create(number_of_input_channels,
-                                           node.context()->renderQuantumSize(),
-                                           false)) {
-  CHECK_GE(buffer_size_, node.context()->renderQuantumSize());
+      internal_input_bus_(
+          AudioBus::Create(number_of_input_channels,
+                           node.context()->RenderQuantumFrames(),
+                           false)) {
+  CHECK_GE(buffer_size_, node.context()->RenderQuantumFrames());
   CHECK_LE(number_of_input_channels, BaseAudioContext::MaxNumberOfChannels());
 
   AddInput();
