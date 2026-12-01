@@ -225,6 +225,7 @@ import org.chromium.chrome.browser.ntp_customization.theme.NtpCustomizationPromo
 import org.chromium.chrome.browser.ntp_customization.theme.daily_refresh.NtpThemeDailyRefreshManager;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.CrossDeviceThemeTracker;
 import org.chromium.chrome.browser.offlinepages.OfflinePageUtils;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxFeatureUtils;
 import org.chromium.chrome.browser.paint_preview.StartupPaintPreviewHelper;
 import org.chromium.chrome.browser.paint_preview.StartupPaintPreviewHelperSupplier;
 import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
@@ -3972,15 +3973,15 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
             @Override
             public boolean isFuseboxGuidedTourEligible() {
-                // TODO(crbug.com/565869893): Wire up
-                // FuseboxFeatureUtils.isFuseboxGuidedTourEligible() once
-                // startFuseboxGuidedTour() is implemented.
-                return false;
+                return FuseboxFeatureUtils.isFuseboxGuidedTourEligible(
+                        ChromeTabbedActivity.this, mTabModelProfileSupplier.get());
             }
 
             @Override
             public void startFuseboxGuidedTour() {
-                // TODO(crbug.com/565869893): Launch the Fusebox guided tour in the Omnibox.
+                assumeNonNull(getToolbarManager())
+                        .beginFuseboxInput(
+                                new AutocompleteInput(OmniboxFocusReason.FUSEBOX_GUIDED_TOUR));
             }
         };
     }

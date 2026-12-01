@@ -40,4 +40,20 @@ public class FuseboxFeatureUtils {
                 && templateUrlService != null
                 && templateUrlService.isDefaultSearchEngineGoogle();
     }
+
+    /**
+     * Returns whether the Fusebox guided tour can be offered on the current device and profile.
+     *
+     * @param context The current context.
+     * @param profile The active profile.
+     * @return Whether the Fusebox guided tour is currently eligible.
+     */
+    public static boolean isFuseboxGuidedTourEligible(Context context, @Nullable Profile profile) {
+        return OmniboxFeatures.sFuseboxUserEdGuidedTour.isEnabled()
+                && !OmniboxCapabilities.isDesktopPlatform()
+                && profile != null
+                && !profile.isOffTheRecord()
+                && OmniboxFeatures.isMultimodalInputEnabled(context)
+                && ComposeboxQueryControllerBridge.isFuseboxEligibleForProfile(profile);
+    }
 }

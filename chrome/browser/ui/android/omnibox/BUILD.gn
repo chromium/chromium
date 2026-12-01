@@ -609,6 +609,7 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/omnibox/fusebox/FuseboxAttachmentUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/fusebox/FuseboxAttachmentViewBinderUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/fusebox/FuseboxCoordinatorUnitTest.java",
+    "java/src/org/chromium/chrome/browser/omnibox/fusebox/FuseboxFeatureUtilsUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/fusebox/FuseboxIconUtilsUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/fusebox/FuseboxMediatorUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/fusebox/FuseboxMetricsUnitTest.java",
