@@ -286,29 +286,6 @@ void WebAppSyncBridge::SetAppLastLaunchTime(
   registrar_->NotifyWebAppLastLaunchTimeChanged(app_id, actual_time);
 }
 
-void WebAppSyncBridge::SetAppFirstInstallTime(const webapps::AppId& app_id,
-                                              const base::Time& time) {
-  {
-    ScopedRegistryUpdate update = BeginUpdate();
-    WebApp* web_app = update->UpdateApp(app_id);
-    if (web_app) {
-      web_app->SetFirstInstallTime(time);
-    }
-  }
-  registrar_->NotifyWebAppFirstInstallTimeChanged(app_id, time);
-}
-
-void WebAppSyncBridge::SetAppManifestUpdateTime(const webapps::AppId& app_id,
-                                                const base::Time& time) {
-  {
-    ScopedRegistryUpdate update = BeginUpdate();
-    WebApp* web_app = update->UpdateApp(app_id);
-    if (web_app) {
-      web_app->SetManifestUpdateTime(time);
-    }
-  }
-}
-
 void WebAppSyncBridge::SetUserPageOrdinal(const webapps::AppId& app_id,
                                           syncer::StringOrdinal page_ordinal) {
   CHECK(page_ordinal.IsValid());

@@ -11,6 +11,7 @@
 #include <ostream>
 
 #include "base/barrier_closure.h"
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/functional/callback.h"
 #include "base/functional/concurrent_closures.h"
@@ -343,9 +344,12 @@ void ManifestSilentUpdateCommand::CompleteCommandAndSelfDestruct(
       NOTREACHED() << "The value should only be specified in the constructor "
                       "and never given to this method.";
   }
-  if (record_update && app_lock_) {
-    app_lock_->sync_bridge().SetAppManifestUpdateTime(app_id_,
-                                                      app_lock_->clock().Now());
+  if (record_update) {
+    CHECK(app_lock_);
+    ScopedRegistryUpdate update = app_lock_->sync_bridge().BeginUpdate();
+    WebApp* app = update->UpdateApp(app_id_);
+    CHECK(app);
+    app->SetManifestUpdateTime(app_lock_->clock().Now());
   }
 
   completion_info_.result = check_result;

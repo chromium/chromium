@@ -179,14 +179,6 @@ class WebAppSyncBridge : public syncer::DataTypeSyncBridge {
   void SetAppLastLaunchTime(const webapps::AppId& app_id,
                             const std::optional<base::Time>& time);
 
-  // TODO(crbug.com/41490924): Remove this and use a command instead.
-  void SetAppFirstInstallTime(const webapps::AppId& app_id,
-                              const base::Time& time);
-
-  // TODO(crbug.com/41490924): Remove this and use a command instead.
-  void SetAppManifestUpdateTime(const webapps::AppId& app_id,
-                                const base::Time& time);
-
   // These methods are used by extensions::AppSorting, which manages the sorting
   // of web apps on chrome://apps.
   // TODO(crbug.com/41490924): Remove this and use a command instead.
