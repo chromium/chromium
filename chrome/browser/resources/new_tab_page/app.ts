@@ -391,8 +391,6 @@ export class AppElement extends AppElementBase {
   protected accessor showComposebox_: boolean = false;
   protected readonly caretAnimationsEnabled_: boolean =
       loadTimeData.getBoolean('caretAnimationEnabled');
-  protected readonly usePecApi_: boolean =
-      loadTimeData.getBoolean('contextualMenuUsePecApi');
   protected readonly smartTabSharingVisible_: boolean =
       loadTimeData.getBoolean('composeboxSmartTabSharingVisible');
   protected readonly contextManagementInComposeboxEnabled_: boolean =

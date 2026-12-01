@@ -85,8 +85,6 @@ export class OmniboxPopupContextualEntrypointElement extends
   protected accessor currentTabForChip_: TabInfo|null = null;
   protected accessor isCurrentTabChipShown_: boolean = false;
   protected accessor applyContextButtonBackground_: boolean = false;
-  protected readonly usePecApi_: boolean =
-      loadTimeData.getBoolean('contextualMenuUsePecApi');
   protected readonly isOblongShape_: boolean =
       loadTimeData.getBoolean('contextButtonShapeIsOblong');
 
@@ -339,9 +337,8 @@ export class OmniboxPopupContextualEntrypointElement extends
   }
 
   private computeShowCurrentTabChip_() {
-    const browserTabsAllowedByPecApi = !this.usePecApi_ ||
-        (!!this.inputState &&
-         this.inputState.allowedInputTypes.includes(InputType.kBrowserTab));
+    const browserTabsAllowedByPecApi = !!this.inputState &&
+        this.inputState.allowedInputTypes.includes(InputType.kBrowserTab);
     return this.isCurrentTabChipEnabled_ && !!this.currentTabForChip_ &&
         browserTabsAllowedByPecApi;
   }

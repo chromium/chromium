@@ -2722,7 +2722,8 @@ suite('ComposeboxMixinTest', () => {
       mixinView.getContextEntrypointElement = originalGetter;
     }
 
-    element.inputState = new MockInputState();
+    element.inputState =
+        new MockInputState({allowedInputTypes: [InputType.kLensImage]});
     await element.updateComplete;
     const menu = element.$.contextEntrypoint;
     await menu.updateComplete;

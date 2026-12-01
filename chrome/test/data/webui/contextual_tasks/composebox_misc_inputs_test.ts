@@ -101,7 +101,6 @@ function installComposeboxMiscInputsTestHooks() {
     mockTimer = new MockTimer();
 
     loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
       composeboxSmartTabSharingVisible: false,
       contextManagementInComposeboxEnabled: false,
       composeboxShowTypedSuggest: true,

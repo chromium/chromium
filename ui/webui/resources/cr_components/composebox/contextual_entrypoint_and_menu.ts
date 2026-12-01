@@ -70,7 +70,6 @@ export class ContextualEntrypointAndMenuElement extends
       searchboxLayoutMode: {type: String},
       disableAutoReposition: {type: Boolean},
       isSidePanel: {type: Boolean},
-      usePecApi: {type: Boolean},
       energyEffectAnimationEnabled: {type: Boolean, reflect: true},
       disableFallbackGlifAnimation: {type: Boolean},
       recentTabId: {type: Number},
@@ -113,7 +112,6 @@ export class ContextualEntrypointAndMenuElement extends
   accessor hasImageFiles: boolean = false;
   accessor searchboxLayoutMode: string = '';
   accessor disableAutoReposition: boolean = false;
-  accessor usePecApi: boolean = false;
   accessor energyEffectAnimationEnabled: boolean = false;
   accessor isSidePanel: boolean = false;
   accessor disableFallbackGlifAnimation: boolean = false;
@@ -172,8 +170,8 @@ export class ContextualEntrypointAndMenuElement extends
       const {entrypointButton, entrypoint} = this.getEntrypointElements_();
       // Clear the flag if the entrypoint is fully or partially rendered, or if
       // inputState is truthy (valid) but the entrypoint is not rendered
-      // (ex: because `hasAllowedInputs()` returned false based on
-      // `usePecApi` or disabled inputs) to prevent a delayed pop open.
+      // (ex: because `hasAllowedInputs()` returned false due to disabled
+      // inputs) to prevent a delayed pop open.
       if (entrypoint || entrypointButton || this.inputState) {
         this.shouldOpenMenuForMultiSelection_ = false;
       }

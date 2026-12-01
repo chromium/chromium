@@ -36,7 +36,7 @@
   min-width: 0;
 }
 
-:host-context([use-pec-api]:not([has-allowed-inputs])) #textContainer {
+:host-context([context-menu-enabled]:not([has-allowed-inputs])) #textContainer {
   padding-inline-start: 10px;
 }
 

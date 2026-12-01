@@ -113,7 +113,6 @@ function installComposeboxZeroStateTestHooks() {
 
     loadTimeData.overrideValues({
       ...defaultLoadTimeData,
-      contextualMenuUsePecApi: true,
       composeboxSmartTabSharingVisible: false,
       contextManagementInComposeboxEnabled: false,
       enableComposeboxJumpFix: false,

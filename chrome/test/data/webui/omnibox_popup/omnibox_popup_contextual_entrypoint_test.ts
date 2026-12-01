@@ -32,7 +32,6 @@ suite('OmniboxPopupContextualEntrypointTest', () => {
       composeboxShowCurrentTabChip: true,
       composeboxShowChip: true,
       composeboxShowLensIcon: true,
-      contextualMenuUsePecApi: true,
       contextButtonHasBackground: false,
       contextButtonShapeIsOblong: false,
     });
@@ -231,10 +230,6 @@ suite('OmniboxPopupContextualEntrypointTest', () => {
   });
 
   test('PecApiInputTypeFiltering', async () => {
-    loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
-    });
-
     const newElement =
         document.createElement('omnibox-popup-contextual-entrypoint');
     document.body.appendChild(newElement);

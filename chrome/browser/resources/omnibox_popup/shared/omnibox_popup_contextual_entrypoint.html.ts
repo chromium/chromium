@@ -11,8 +11,7 @@ export function getHtml(this: OmniboxPopupContextualEntrypointElement) {
   return html`<!--_html_template_start_-->
 ${this.showContextEntrypoint_ ? html`
   <div class="context-menu-container">
-    ${!this.shouldHideEntrypointButton_() &&
-            hasAllowedInputs(this.inputState, this.usePecApi_) ?
+    ${!this.shouldHideEntrypointButton_() && hasAllowedInputs(this.inputState) ?
         html`
       <omnibox-popup-contextual-entrypoint-button id="context"
           class="upload-button"

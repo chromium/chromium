@@ -89,7 +89,6 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
       disableCaretColorAnimation: {type: Boolean, reflect: true},
       energyEffectEnabled: {type: Boolean, reflect: true},
       showMenuOnClick: {type: Boolean},
-      usePecApi: {type: Boolean, reflect: true},
       contextManagementInComposeboxEnabled: {type: Boolean, reflect: true},
       smartComposeEnabled: {type: Boolean, reflect: true},
       submitButtonIconType: {type: String},
@@ -145,8 +144,6 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
   override accessor energyEffectEnabled: boolean =
       loadTimeData.getBoolean('energyEffectEnabled');
   override accessor showMenuOnClick: boolean = false;
-  override accessor usePecApi: boolean =
-      loadTimeData.getBoolean('contextualMenuUsePecApi');
   override accessor contextManagementInComposeboxEnabled: boolean =
       loadTimeData.getBoolean('contextManagementInComposeboxEnabled');
   override accessor smartComposeEnabled: boolean =

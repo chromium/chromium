@@ -30,7 +30,6 @@ suite('ContextualEntrypointAndMenu', () => {
         document.createElement('cr-composebox-contextual-entrypoint-and-menu');
     Object.assign(entrypointAndMenu, {
       inputState,
-      usePecApi: loadTimeData.getBoolean('contextualMenuUsePecApi'),
       tabSuggestionsState: TabSuggestionsState.LOADED,
     });
     document.body.appendChild(entrypointAndMenu);
@@ -40,7 +39,6 @@ suite('ContextualEntrypointAndMenu', () => {
   setup(async () => {
     MojoPluralStringProxy.setInstance(new TestPluralStringProxy());
     loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
       composeboxShowContextMenuDescription: true,
     });
     await createComponent();
@@ -90,17 +88,6 @@ suite('ContextualEntrypointAndMenu', () => {
 
     // Assert.
     assertTrue(entrypointAndMenu.$.menu.open);
-  });
-
-  test('entrypoint button is displayed when not using pec api', async () => {
-    loadTimeData.overrideValues({
-      contextualMenuUsePecApi: false,
-    });
-    await createComponent(/* inputState= */ null);
-
-    const entrypointButton = $$(entrypointAndMenu, '#entrypointButton');
-
-    assertTrue(!!entrypointButton);
   });
 
   test('entrypoint button is displayed with valid input state', () => {

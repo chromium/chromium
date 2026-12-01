@@ -91,7 +91,7 @@ ${this.errorMessage ? html`
                 part="context-menu-and-tools"
                 @mousedown="${this.onContextMenuContainerMousedown}"
                 @click="${this.onContextMenuContainerClick}">
-              ${hasAllowedInputs(this.inputState, this.usePecApi) ? html`
+              ${hasAllowedInputs(this.inputState) ? html`
                 ${this.omniboxEverywhereUnboundedEnabled ? html`
                   <cr-composebox-contextual-entrypoint-and-menu
                       id="contextEntrypoint" part="composebox-entrypoint"
@@ -99,7 +99,6 @@ ${this.errorMessage ? html`
                                    entrypoint-button"
                       class="upload-button no-overlap"
                       .inputState="${this.inputState}"
-                      .usePecApi="${this.usePecApi}"
                       .smartTabSharingActive="${this.smartTabSharingActive}"
                       .smartTabSharingVisible="${this.smartTabSharingVisible}"
                       .shareTabsFlyoutOpen="${this.shareTabsFlyoutOpen}"

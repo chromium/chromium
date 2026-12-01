@@ -22,7 +22,7 @@ import type {BigBuffer} from '//resources/mojo/mojo/public/mojom/base/big_buffer
 import type {UnguessableToken} from '//resources/mojo/mojo/public/mojom/base/unguessable_token.mojom-webui.js';
 import type {Url} from '//resources/mojo/url/mojom/url.mojom-webui.js';
 
-import {ComposeboxFile, ComposeboxFileValidationError, ComposeboxInputModel, ContextType, ContextualSearchInputStateDeletionType, FILE_VALIDATION_ERRORS_MAP, getFileMimeType, getLoadTimeBoolean, getLoadTimeInteger, isContextUploadStatusTerminal, isHeifImage, isValidTabId, mapUploadErrorToProcessFilesError, ProcessFilesError, recordBoolean, recordContextAdditionMethod, recordContextualElementClickedMetric, recordEnumerationValue, recordInputTypeShown, recordModelModeSelection, recordModelModeShown, recordRichImageSuggestClicked, recordSingleTabMenuItemAction, recordToolModeSelection, recordToolModeShown, recordUserAction, SingleTabMenuItemAction, SingleTabType, SubmitButtonIconType, TabSuggestionsState, VoiceSearchAction} from './common.js';
+import {ComposeboxFile, ComposeboxFileValidationError, ComposeboxInputModel, ContextType, ContextualSearchInputStateDeletionType, FILE_VALIDATION_ERRORS_MAP, getFileMimeType, getLoadTimeBoolean, getLoadTimeInteger, hasAllowedInputs, isContextUploadStatusTerminal, isHeifImage, isValidTabId, mapUploadErrorToProcessFilesError, ProcessFilesError, recordBoolean, recordContextAdditionMethod, recordContextualElementClickedMetric, recordEnumerationValue, recordInputTypeShown, recordModelModeSelection, recordModelModeShown, recordRichImageSuggestClicked, recordSingleTabMenuItemAction, recordToolModeSelection, recordToolModeShown, recordUserAction, SingleTabMenuItemAction, SingleTabType, SubmitButtonIconType, TabSuggestionsState, VoiceSearchAction} from './common.js';
 import type {BrowserFileUpload, ComposeboxFuseboxActionRequest, ComposeboxState, ContextualUpload, DriveUpload, TabUpload} from './common.js';
 import type {PageHandlerRemote} from './composebox.mojom-webui.js';
 import {AimButtonMode} from './composebox_aim_button.js';
@@ -105,7 +105,7 @@ export const ComposeboxEmbedderMixin =
               type: Boolean,
               reflect: true,
             },
-            contextMenuEnabled: {type: Boolean},
+            contextMenuEnabled: {type: Boolean, reflect: true},
             errorMessage: {type: String},
             attachedContext: {type: Object},
             fileUploadsComplete: {
@@ -164,10 +164,6 @@ export const ComposeboxEmbedderMixin =
             showTypedSuggestWithContext: {type: Boolean},
             showVoiceSearch: {type: Boolean},
             suggestionActivityEnabled: {type: Boolean},
-            usePecApi: {
-              type: Boolean,
-              reflect: true,
-            },
             isOblongShape: {type: Boolean},
             webuiOmniboxSimplificationEnabled: {type: Boolean},
             smartComposeInlineHint: {type: String},
@@ -363,7 +359,6 @@ export const ComposeboxEmbedderMixin =
         accessor dropdownNeeded: boolean = true;
         accessor showFileCarousel: boolean = false;
         accessor showTypedSuggestWithContext: boolean = false;
-        accessor usePecApi: boolean = false;
         accessor isOblongShape: boolean = false;
         accessor webuiOmniboxSimplificationEnabled: boolean = false;
         searchboxListenerIds: number[] = [];
@@ -619,12 +614,9 @@ export const ComposeboxEmbedderMixin =
             this.willFulfillInAim = this.inputState.willFulfillInAim;
           }
 
-          if (changedPrivateProperties.has('inputState') && this.inputState) {
-            this.hasAllowedInputs =
-                (this.inputState.allowedModels.length > 0 ||
-                 this.inputState.allowedTools.length > 0 ||
-                 this.inputState.allowedInputTypes.length > 0);
-            this.inToolMode =
+          if (changedPrivateProperties.has('inputState')) {
+            this.hasAllowedInputs = hasAllowedInputs(this.inputState);
+            this.inToolMode = !!this.inputState &&
                 this.inputState.activeTool !== ToolMode.kUnspecified;
           }
 
@@ -3582,7 +3574,6 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   dropdownNeeded: boolean;
   richImageSuggestionsEnabled: boolean;
   showFileCarousel: boolean;
-  usePecApi: boolean;
   showZps: boolean;
   showVoiceSearch: boolean;
   smartComposeInlineHint: string;
