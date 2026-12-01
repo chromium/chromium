@@ -7,7 +7,6 @@
 #include <array>
 
 #include "pdf/page_orientation.h"
-#include "pdf/page_rotation.h"
 #include "pdf/pdf_ink_conversions.h"
 #include "pdf/test/pdf_ink_test_helpers.h"
 #include "printing/units.h"
@@ -337,72 +336,6 @@ TEST(PdfInkTransformTest, CanonicalInkEnvelopeToInvalidationScreenRect) {
   gfx::Rect screen_rect = CanonicalInkEnvelopeToInvalidationScreenRect(
       envelope, gfx::Transform::MakeScale(2.0f));
   EXPECT_EQ(screen_rect, kExpectedScreenRect);
-}
-
-TEST(PdfInkTransformTest, GetCanonicalToPdfTransform) {
-  static constexpr gfx::SizeF kPageSize(300, 600);
-  static constexpr gfx::SizeF kRotated90PageSize(600, 300);
-
-  static constexpr gfx::Vector2dF kNoTranslate;
-  static constexpr gfx::Vector2dF kTranslate(50, 60);
-
-  {
-    gfx::Transform tr = GetCanonicalToPdfTransform(
-        kPageSize, PageRotation::kRotate0, kNoTranslate);
-    EXPECT_EQ(gfx::PointF(0, 600), tr.MapPoint(gfx::PointF(0, 0)));
-    EXPECT_EQ(gfx::PointF(0, 0), tr.MapPoint(gfx::PointF(0, 800)));
-    EXPECT_EQ(gfx::PointF(300, 600), tr.MapPoint(gfx::PointF(400, 0)));
-  }
-  {
-    gfx::Transform tr = GetCanonicalToPdfTransform(
-        kPageSize, PageRotation::kRotate0, kTranslate);
-    EXPECT_EQ(gfx::PointF(50, 660), tr.MapPoint(gfx::PointF(0, 0)));
-    EXPECT_EQ(gfx::PointF(50, 60), tr.MapPoint(gfx::PointF(0, 800)));
-    EXPECT_EQ(gfx::PointF(350, 660), tr.MapPoint(gfx::PointF(400, 0)));
-  }
-  {
-    gfx::Transform tr = GetCanonicalToPdfTransform(
-        kRotated90PageSize, PageRotation::kRotate90, kNoTranslate);
-    EXPECT_EQ(gfx::PointF(0, 0), tr.MapPoint(gfx::PointF(0, 0)));
-    EXPECT_EQ(gfx::PointF(0, 600), tr.MapPoint(gfx::PointF(800, 0)));
-    EXPECT_EQ(gfx::PointF(300, 0), tr.MapPoint(gfx::PointF(0, 400)));
-  }
-  {
-    gfx::Transform tr = GetCanonicalToPdfTransform(
-        kRotated90PageSize, PageRotation::kRotate90, kTranslate);
-    EXPECT_EQ(gfx::PointF(50, 60), tr.MapPoint(gfx::PointF(0, 0)));
-    EXPECT_EQ(gfx::PointF(50, 660), tr.MapPoint(gfx::PointF(800, 0)));
-    EXPECT_EQ(gfx::PointF(350, 60), tr.MapPoint(gfx::PointF(0, 400)));
-  }
-  {
-    gfx::Transform tr = GetCanonicalToPdfTransform(
-        kPageSize, PageRotation::kRotate180, kTranslate);
-    EXPECT_EQ(gfx::PointF(350, 60), tr.MapPoint(gfx::PointF(0, 0)));
-    EXPECT_EQ(gfx::PointF(350, 660), tr.MapPoint(gfx::PointF(0, 800)));
-    EXPECT_EQ(gfx::PointF(50, 60), tr.MapPoint(gfx::PointF(400, 0)));
-  }
-  {
-    gfx::Transform tr = GetCanonicalToPdfTransform(
-        kPageSize, PageRotation::kRotate180, kNoTranslate);
-    EXPECT_EQ(gfx::PointF(300, 0), tr.MapPoint(gfx::PointF(0, 0)));
-    EXPECT_EQ(gfx::PointF(300, 600), tr.MapPoint(gfx::PointF(0, 800)));
-    EXPECT_EQ(gfx::PointF(0, 0), tr.MapPoint(gfx::PointF(400, 0)));
-  }
-  {
-    gfx::Transform tr = GetCanonicalToPdfTransform(
-        kRotated90PageSize, PageRotation::kRotate270, kTranslate);
-    EXPECT_EQ(gfx::PointF(350, 660), tr.MapPoint(gfx::PointF(0, 0)));
-    EXPECT_EQ(gfx::PointF(350, 60), tr.MapPoint(gfx::PointF(800, 0)));
-    EXPECT_EQ(gfx::PointF(50, 660), tr.MapPoint(gfx::PointF(0, 400)));
-  }
-  {
-    gfx::Transform tr =
-        GetCanonicalToPdfTransform(kRotated90PageSize, PageRotation::kRotate270,
-                                   /*translate=*/gfx::Vector2dF());
-    EXPECT_EQ(gfx::PointF(300, 600), tr.MapPoint(gfx::PointF(0, 0)));
-    EXPECT_EQ(gfx::PointF(300, 0), tr.MapPoint(gfx::PointF(800, 0)));
-    EXPECT_EQ(gfx::PointF(0, 600), tr.MapPoint(gfx::PointF(0, 400)));
-  }
 }
 
 }  // namespace chrome_pdf

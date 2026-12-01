@@ -14,7 +14,7 @@
 #include "pdf/pdf_ink_constants.h"
 #include "pdf/pdf_ink_conversions.h"
 #include "pdf/pdf_transform.h"
-#include "pdf/pdfium/pdfium_ink_transform.h"
+#include "pdf/pdfium/pdfium_transform.h"
 #include "third_party/ink/src/ink/brush/brush_coat.h"
 #include "third_party/ink/src/ink/brush/brush_tip.h"
 #include "third_party/ink/src/ink/geometry/mesh.h"

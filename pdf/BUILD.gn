@@ -176,6 +176,8 @@ if (enable_pdf) {
       "pdfium/pdfium_rotation.h",
       "pdfium/pdfium_text_fragment_finder.cc",
       "pdfium/pdfium_text_fragment_finder.h",
+      "pdfium/pdfium_transform.cc",
+      "pdfium/pdfium_transform.h",
       "pdfium/pdfium_unsupported_features.cc",
       "pdfium/pdfium_unsupported_features.h",
       "pdfium/pdfium_watermark_overlayer.cc",
@@ -230,6 +232,7 @@ if (enable_pdf) {
       "//ui/events:events_base",
       "//ui/events/blink",
       "//ui/gfx/codec",
+      "//ui/gfx/geometry",
       "//ui/gfx/range",
     ]
 
@@ -538,6 +541,7 @@ if (enable_pdf) {
       "pdfium/pdfium_test_helpers.cc",
       "pdfium/pdfium_test_helpers.h",
       "pdfium/pdfium_text_fragment_finder_unittest.cc",
+      "pdfium/pdfium_transform_unittest.cc",
       "test/run_all_unittests.cc",
       "ui/document_properties_unittest.cc",
       "ui/file_name_unittest.cc",

@@ -17,10 +17,6 @@ class Transform;
 
 namespace chrome_pdf {
 
-// Wrapper function that returns the GetCanonicalToPdfTransform() result for a
-// given `page`. Takes the page's MediaBox and CropBox into account.
-gfx::Transform GetCanonicalToPdfTransformForPage(FPDF_PAGE page);
-
 // Returns the transformation matrix that converts a textbox in canonical page
 // coordinates (top-left origin) to PDF coordinates (bottom-left origin).
 FS_MATRIX CalculateTextBoxTransform(

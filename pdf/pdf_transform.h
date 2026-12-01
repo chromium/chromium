@@ -11,9 +11,12 @@
 namespace gfx {
 class Rect;
 class SizeF;
+class Transform;
 }  // namespace gfx
 
 namespace chrome_pdf {
+
+enum class PageRotation;
 
 // All the code here works in the PDF coordinate space. The origin is at the
 // bottom-left, and all units are in points.
@@ -88,6 +91,20 @@ gfx::Vector2dF CalculateNonScaledClipBoxOffset(int rotation,
                                                int page_width,
                                                int page_height,
                                                const PdfRect& source_clip_box);
+
+// Returns a transform that converts from canonical coordinates (as defined in
+// pdf/pdf_ink_transform.h, with a top-left origin and a different DPI) to PDF
+// coordinates (with a bottom-left origin). The translation accounts for any
+// difference from the defined physical page size to the cropped, visible
+// portion of the PDF page.
+//
+// - `page_size` is in points. It must not contain negative values.
+// - `page_rotation` is the rotation of the page, as specified in the PDF.
+//   Note that this is different from the user-chosen orientation in the viewer.
+// - `translate` is in points.
+gfx::Transform GetCanonicalToPdfTransform(const gfx::SizeF& page_size,
+                                          PageRotation page_rotation,
+                                          const gfx::Vector2dF& translate);
 
 }  // namespace chrome_pdf
 

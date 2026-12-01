@@ -25,8 +25,6 @@ class Envelope;
 
 namespace chrome_pdf {
 
-enum class PageRotation;
-
 // Generates the transform for converting a screen-based event input position
 // into a page-based CSS pixels position. The CSS pixels position serves as a
 // canonical format, where it is relative to the upper-left corner of a page for
@@ -118,19 +116,6 @@ ink::AffineTransform GetInkRenderTransform(
 gfx::Rect CanonicalInkEnvelopeToInvalidationScreenRect(
     const ink::Envelope& envelope,
     const gfx::Transform& transform);
-
-// Returns a transform that converts from canonical coordinates (which has a
-// top-left origin and a different DPI), to PDF coordinates (which has a
-// bottom-left origin).  The translation accounts for any difference from the
-// defined physical page size to the cropped, visible portion of the PDF page.
-//
-// - `page_size` is in points. It must not contain negative values.
-// - `page_rotation` is the rotation of the page, as specified in the PDF.
-//   Note that this is different from the user-chosen orientation in the viewer.
-// - `translate` is in points.
-gfx::Transform GetCanonicalToPdfTransform(const gfx::SizeF& page_size,
-                                          PageRotation page_rotation,
-                                          const gfx::Vector2dF& translate);
 
 // Translates CSS font sizes to PDF font sizes.
 float CSSFontSizeToPdfFontSize(float css_font_size);

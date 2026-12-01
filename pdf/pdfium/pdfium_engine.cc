@@ -121,6 +121,7 @@
 #include "pdf/pdfium/pdfium_ink_reader.h"
 #include "pdf/pdfium/pdfium_ink_transform.h"
 #include "pdf/pdfium/pdfium_ink_writer.h"
+#include "pdf/pdfium/pdfium_transform.h"
 #include "skia/ext/font_utils.h"
 #include "third_party/ink/src/ink/strokes/stroke.h"
 #include "third_party/skia/include/core/SkFontMgr.h"

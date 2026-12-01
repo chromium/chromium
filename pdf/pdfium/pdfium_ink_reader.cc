@@ -22,7 +22,7 @@
 #include "pdf/pdf_transform.h"
 #include "pdf/pdfium/pdfium_api_string_buffer_adapter.h"
 #include "pdf/pdfium/pdfium_api_wrappers.h"
-#include "pdf/pdfium/pdfium_ink_transform.h"
+#include "pdf/pdfium/pdfium_transform.h"
 #include "printing/units.h"
 #include "third_party/ink/src/ink/geometry/mesh.h"
 #include "third_party/ink/src/ink/geometry/partitioned_mesh.h"

@@ -9,7 +9,6 @@
 
 #include "base/check_op.h"
 #include "base/notreached.h"
-#include "pdf/page_rotation.h"
 #include "printing/units.h"
 #include "third_party/ink/src/ink/geometry/envelope.h"
 #include "third_party/ink/src/ink/geometry/rect.h"
@@ -135,39 +134,6 @@ gfx::Rect CanonicalInkEnvelopeToInvalidationScreenRect(
   // errors that may have occurred.
   result.Outset(1);
   return result;
-}
-
-gfx::Transform GetCanonicalToPdfTransform(const gfx::SizeF& page_size,
-                                          PageRotation page_rotation,
-                                          const gfx::Vector2dF& translate) {
-  CHECK_GE(page_size.width(), 0);
-  CHECK_GE(page_size.height(), 0);
-
-  auto transform =
-      gfx::Transform::MakeScale(kUnitConversionFactorPixelsToPoints,
-                                -kUnitConversionFactorPixelsToPoints);
-
-  switch (page_rotation) {
-    case PageRotation::kRotate0:
-      transform.PostTranslate(
-          {translate.x(), page_size.height() + translate.y()});
-      return transform;
-    case PageRotation::kRotate90:
-      transform.PostConcat(gfx::Transform::Make90degRotation());
-      transform.PostTranslate({translate.x(), translate.y()});
-      return transform;
-    case PageRotation::kRotate180:
-      transform.PostConcat(gfx::Transform::Make180degRotation());
-      transform.PostTranslate(
-          {page_size.width() + translate.x(), translate.y()});
-      return transform;
-    case PageRotation::kRotate270:
-      transform.PostConcat(gfx::Transform::Make270degRotation());
-      transform.PostTranslate({page_size.height() + translate.x(),
-                               page_size.width() + translate.y()});
-      return transform;
-  }
-  NOTREACHED();
 }
 
 float CSSFontSizeToPdfFontSize(float css_font_size) {
