@@ -12,10 +12,16 @@
 #include <string_view>
 
 #include "base/callback_list.h"
+#include "base/containers/flat_map.h"
+#include "base/files/file.h"
+#include "base/files/file_path.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "chrome/browser/screen_ai/resource_monitor.h"
+#include "components/keyed_service/core/keyed_service.h"
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/screen_ai/public/mojom/screen_ai_factory.mojom.h"
@@ -26,13 +32,16 @@ class Process;
 
 namespace screen_ai {
 
+class ComponentFiles;
 class ScreenAILibraryProvider;
 
 using ServiceStateCallback = base::OnceCallback<void(bool)>;
 
-// Base class for ScreenAI service management.
+// Base class for ScreenAI service management. The service handlers are keyed
+// services, one per profile.
 class ScreenAIServiceHandlerBase
-    : screen_ai::mojom::ScreenAIServiceShutdownHandler {
+    : public KeyedService,
+      public screen_ai::mojom::ScreenAIServiceShutdownHandler {
  public:
   ScreenAIServiceHandlerBase(const ScreenAIServiceHandlerBase&) = delete;
   ScreenAIServiceHandlerBase& operator=(const ScreenAIServiceHandlerBase&) =
@@ -69,9 +78,6 @@ class ScreenAIServiceHandlerBase
   // Initialzies the service if it's not already done.
   void InitializeServiceIfNeeded();
 
-  // Callback from Screen AI service with library load result.
-  void SetLibraryLoadState(base::TimeTicks request_start_time, bool successful);
-
   mojo::Remote<mojom::ScreenAIServiceFactory>& screen_ai_service_factory() {
     return screen_ai_service_factory_;
   }
@@ -105,18 +111,38 @@ class ScreenAIServiceHandlerBase
   // Called by the library provider when it knows if the library is available.
   void OnLibraryAvailabilityChanged(bool available);
 
+  // Called when the model files of the service are loaded. Asks the service
+  // factory to initialize the service with them.
+  void OnModelFilesLoaded(base::TimeTicks request_start_time,
+                          mojo::GenericPendingReceiver service_receiver,
+                          std::unique_ptr<ComponentFiles> component_files);
+
+  // Callback from Screen AI service with library load result.
+  void SetLibraryLoadState(base::TimeTicks request_start_time, bool successful);
+
   // Returns the service name.
   virtual std::string GetServiceName() const = 0;
 
-  // Loads the model files of the library at `library_binary_path` and
-  // initializes the service.
-  virtual void LoadModelFilesAndInitialize(
-      const base::FilePath& library_binary_path,
-      base::TimeTicks request_start_time) = 0;
+  // Returns the name of the file in the component folder that lists the model
+  // files of the service.
+  virtual base::FilePath GetFilesListFileName() const = 0;
 
   virtual bool IsConnectionBound() const = 0;
   virtual bool IsServiceEnabled() const = 0;
+
+  // Binds the connection to the service and returns its other end, which
+  // `InitializeService()` gives to the service.
+  virtual mojo::GenericPendingReceiver BindConnection() = 0;
   virtual void ResetConnection() = 0;
+
+  // Asks the service factory to initialize the service with the library and
+  // its model files, and to bind `service_receiver`. `callback` gets the
+  // result.
+  virtual void InitializeService(
+      const base::FilePath& library_binary_path,
+      base::flat_map<base::FilePath, base::File> model_files,
+      mojo::GenericPendingReceiver service_receiver,
+      base::OnceCallback<void(bool)> callback) = 0;
 
   // Gives access to the library. Not owned: the provider must outlive this
   // object. In production it is a singleton that is never destroyed.
@@ -152,14 +178,14 @@ class ScreenAIServiceHandlerBase
 class ComponentFiles {
  public:
   explicit ComponentFiles(const base::FilePath& library_binary_path,
-                          const base::FilePath::CharType* files_list_file_name);
+                          const base::FilePath& files_list_file_name);
   ComponentFiles(const ComponentFiles&) = delete;
   ComponentFiles& operator=(const ComponentFiles&) = delete;
   ~ComponentFiles();
 
   static std::unique_ptr<ComponentFiles> Load(
       const base::FilePath& library_binary_path,
-      const base::FilePath::CharType* files_list_file_name);
+      const base::FilePath& files_list_file_name);
 
   base::flat_map<base::FilePath, base::File> model_files_;
   base::FilePath library_binary_path_;

@@ -5,14 +5,15 @@
 #ifndef CHROME_BROWSER_SCREEN_AI_MAIN_CONTENT_EXTRACTION_SERVICE_HANDLER_H_
 #define CHROME_BROWSER_SCREEN_AI_MAIN_CONTENT_EXTRACTION_SERVICE_HANDLER_H_
 
-#include <optional>
-#include <set>
+#include <string>
 
-#include "base/memory/weak_ptr.h"
-#include "base/time/time.h"
+#include "base/containers/flat_map.h"
+#include "base/files/file.h"
+#include "base/files/file_path.h"
+#include "base/functional/callback_forward.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/screen_ai/screen_ai_service_handler_base.h"
-#include "components/keyed_service/core/keyed_service.h"
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
@@ -24,8 +25,7 @@ class MainContentExtractionServiceHandlerFactory;
 // Starts the main content extraction service when it is needed and connects
 // its clients to it. There is one instance per profile, see
 // `MainContentExtractionServiceHandlerFactory`.
-class MainContentExtractionServiceHandler : public ScreenAIServiceHandlerBase,
-                                            public KeyedService {
+class MainContentExtractionServiceHandler : public ScreenAIServiceHandlerBase {
  public:
   // Only `MainContentExtractionServiceHandlerFactory` can create a handler.
   // This keeps one handler per profile, and nothing else can choose the
@@ -44,23 +44,19 @@ class MainContentExtractionServiceHandler : public ScreenAIServiceHandlerBase,
       mojo::PendingReceiver<mojom::Screen2xMainContentExtractor> receiver);
 
  private:
-  void LoadModelFilesAndInitialize(const base::FilePath& library_binary_path,
-                                   base::TimeTicks request_start_time) override;
-
+  // ScreenAIServiceHandlerBase:
   std::string GetServiceName() const override;
+  base::FilePath GetFilesListFileName() const override;
   bool IsConnectionBound() const override;
   bool IsServiceEnabled() const override;
+  mojo::GenericPendingReceiver BindConnection() override;
   void ResetConnection() override;
-
-  void InitializeService(
-      base::TimeTicks request_start_time,
-      mojo::PendingReceiver<mojom::MainContentExtractionService> receiver,
-      std::unique_ptr<ComponentFiles> model_files);
+  void InitializeService(const base::FilePath& library_binary_path,
+                         base::flat_map<base::FilePath, base::File> model_files,
+                         mojo::GenericPendingReceiver service_receiver,
+                         base::OnceCallback<void(bool)> callback) override;
 
   mojo::Remote<mojom::MainContentExtractionService> service_;
-
-  base::WeakPtrFactory<MainContentExtractionServiceHandler> weak_ptr_factory_{
-      this};
 };
 
 }  // namespace screen_ai

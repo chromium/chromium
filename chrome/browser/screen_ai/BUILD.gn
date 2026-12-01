@@ -90,14 +90,12 @@ source_set("main_content_extraction_service_handler") {
     ":screen_ai_service_handler_base",
     "//base",
     "//chrome/browser/profiles:profile",
-    "//components/keyed_service/core",
     "//mojo/public/cpp/bindings",
     "//services/screen_ai/public/mojom",
   ]
 
   deps = [
     "//content/public/browser",
-    "//services/screen_ai/public/cpp:utilities",
     "//ui/accessibility:ax_base",
   ]
 }
@@ -114,15 +112,12 @@ source_set("ocr_service_handler") {
     ":screen_ai_service_handler_base",
     "//base",
     "//chrome/browser/profiles:profile",
-    "//components/keyed_service/core",
     "//mojo/public/cpp/bindings",
     "//services/screen_ai/public/mojom",
-    "//services/screen_ai/public/mojom:factory",
   ]
 
   deps = [
     "//content/public/browser",
-    "//services/screen_ai/public/cpp:utilities",
     "//ui/accessibility:ax_base",
   ]
 }
@@ -141,6 +136,7 @@ source_set("screen_ai_service_handler_base") {
   public_deps = [
     ":screen_ai_install_state",
     "//base",
+    "//components/keyed_service/core",
     "//components/performance_manager",
     "//mojo/public/cpp/bindings",
     "//services/screen_ai/public/mojom:factory",
@@ -183,9 +179,11 @@ source_set("unit_tests") {
     "//chrome/browser/ui/webui/top_chrome",
     "//chrome/test:test_support",
     "//content/test:test_support",
+    "//mojo/public/cpp/bindings",
     "//net",
     "//services/network:test_support",
     "//services/screen_ai/public/mojom",
+    "//services/screen_ai/public/mojom:factory",
     "//testing/gtest",
   ]
 

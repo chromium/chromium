@@ -5,31 +5,10 @@
 #include "chrome/browser/screen_ai/main_content_extraction_service_handler.h"
 
 #include <utility>
-#include <vector>
 
-#include "base/containers/flat_map.h"
-#include "base/files/file.h"
-#include "base/files/file_path.h"
-#include "base/functional/bind.h"
-#include "base/location.h"
-#include "base/metrics/histogram_functions.h"
-#include "base/strings/string_split.h"
-#include "base/strings/stringprintf.h"
-#include "base/system/sys_info.h"
-#include "base/task/sequenced_task_runner.h"
-#include "base/task/thread_pool.h"
-#include "chrome/browser/screen_ai/screen_ai_service_handler_base.h"
-#include "content/public/browser/network_service_instance.h"
-#include "content/public/browser/service_process_host.h"
-#include "content/public/browser/service_process_host_passkeys.h"
-#include "mojo/public/mojom/base/file_path.mojom.h"
-#include "services/network/public/mojom/network_change_manager.mojom.h"
-#include "services/screen_ai/public/cpp/utilities.h"
+#include "base/check.h"
+#include "base/functional/callback.h"
 #include "ui/accessibility/accessibility_features.h"
-
-#if BUILDFLAG(IS_WIN)
-#include "base/strings/utf_string_conversions.h"
-#endif
 
 namespace {
 // The name of the file that contains the list of files that are downloaded with
@@ -51,11 +30,23 @@ std::string MainContentExtractionServiceHandler::GetServiceName() const {
   return "MainContentExtraction";
 }
 
+base::FilePath MainContentExtractionServiceHandler::GetFilesListFileName()
+    const {
+  return base::FilePath(kMainContentExtractionFilesList);
+}
+
 bool MainContentExtractionServiceHandler::IsConnectionBound() const {
   return service_.is_bound();
 }
 bool MainContentExtractionServiceHandler::IsServiceEnabled() const {
   return features::IsScreenAIMainContentExtractionEnabled();
+}
+mojo::GenericPendingReceiver
+MainContentExtractionServiceHandler::BindConnection() {
+  mojo::PendingReceiver<mojom::MainContentExtractionService> receiver =
+      service_.BindNewPipeAndPassReceiver();
+  service_.reset_on_disconnect();
+  return receiver;
 }
 void MainContentExtractionServiceHandler::ResetConnection() {
   service_.reset();
@@ -69,37 +60,16 @@ void MainContentExtractionServiceHandler::BindService(
   }
 }
 
-void MainContentExtractionServiceHandler::LoadModelFilesAndInitialize(
-    const base::FilePath& library_binary_path,
-    base::TimeTicks request_start_time) {
-  base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE,
-      {base::MayBlock(), base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
-      base::BindOnce(&ComponentFiles::Load, library_binary_path,
-                     kMainContentExtractionFilesList),
-      base::BindOnce(&MainContentExtractionServiceHandler::InitializeService,
-                     weak_ptr_factory_.GetWeakPtr(), request_start_time,
-                     service_.BindNewPipeAndPassReceiver()));
-  service_.reset_on_disconnect();
-}
-
 void MainContentExtractionServiceHandler::InitializeService(
-    base::TimeTicks request_start_time,
-    mojo::PendingReceiver<mojom::MainContentExtractionService> receiver,
-    std::unique_ptr<ComponentFiles> component_files) {
-  if (component_files->model_files_.empty() ||
-      !screen_ai_service_factory().is_bound()) {
-    MainContentExtractionServiceHandler::SetLibraryLoadState(request_start_time,
-                                                             false);
-    return;
-  }
-
+    const base::FilePath& library_binary_path,
+    base::flat_map<base::FilePath, base::File> model_files,
+    mojo::GenericPendingReceiver service_receiver,
+    base::OnceCallback<void(bool)> callback) {
   CHECK(features::IsScreenAIMainContentExtractionEnabled());
   screen_ai_service_factory()->InitializeMainContentExtraction(
-      component_files->library_binary_path_,
-      std::move(component_files->model_files_), std::move(receiver),
-      base::BindOnce(&MainContentExtractionServiceHandler::SetLibraryLoadState,
-                     weak_ptr_factory_.GetWeakPtr(), request_start_time));
+      library_binary_path, std::move(model_files),
+      service_receiver.As<mojom::MainContentExtractionService>(),
+      std::move(callback));
 }
 
 }  // namespace screen_ai

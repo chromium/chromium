@@ -7,6 +7,8 @@
 #include <utility>
 
 #include "base/callback_list.h"
+#include "base/containers/flat_map.h"
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -18,8 +20,11 @@
 #include "base/test/test_future.h"
 #include "chrome/browser/screen_ai/screen_ai_library_provider.h"
 #include "chrome/browser/screen_ai/screen_ai_service_handler_base.h"
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "net/base/network_change_notifier.h"
 #include "services/network/test/test_network_connection_tracker.h"
+#include "services/screen_ai/public/mojom/screen_ai_factory.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace screen_ai {
@@ -34,6 +39,13 @@ constexpr char kComponentAvailableMetric[] =
 constexpr int kAvailable = 0;
 constexpr int kUnavailableWithNetwork = 1;
 constexpr int kUnavailableWithoutNetwork = 2;
+
+// The file in the component folder that lists the model files of the test
+// handler, and the model file that the tests put in this list.
+constexpr base::FilePath::CharType kFilesListFileName[] =
+    FILE_PATH_LITERAL("files_list.txt");
+constexpr base::FilePath::CharType kModelFileName[] =
+    FILE_PATH_LITERAL("model");
 
 // A library provider without a library, unless the test sets a path. It
 // answers the requests for the library when the test tells it to.
@@ -90,23 +102,57 @@ class FakeScreenAILibraryProvider : public ScreenAILibraryProvider {
 
 class TestScreenAIServiceHandler : public ScreenAIServiceHandlerBase {
  public:
+  // The library path and the model files that the handler gives to
+  // `InitializeService()`, and the callback for the answer.
+  using InitializeRequest =
+      base::test::TestFuture<base::FilePath,
+                             base::flat_map<base::FilePath, base::File>,
+                             base::OnceCallback<void(bool)>>;
+
   explicit TestScreenAIServiceHandler(ScreenAILibraryProvider* library_provider)
       : ScreenAIServiceHandlerBase(library_provider) {}
 
   std::string GetServiceName() const override { return "OCR"; }
-
-  void LoadModelFilesAndInitialize(
-      const base::FilePath& library_binary_path,
-      base::TimeTicks request_start_time) override {
-    service_connected_ = true;
+  base::FilePath GetFilesListFileName() const override {
+    return base::FilePath(kFilesListFileName);
   }
 
   bool IsConnectionBound() const override { return service_connected_; }
   bool IsServiceEnabled() const override { return true; }
-  void ResetConnection() override { service_connected_ = false; }
+  mojo::GenericPendingReceiver BindConnection() override {
+    service_connected_ = true;
+    return mojo::GenericPendingReceiver();
+  }
+  void ResetConnection() override {
+    service_connected_ = false;
+    if (on_connection_reset_) {
+      std::move(on_connection_reset_).Run();
+    }
+  }
+
+  void InitializeService(const base::FilePath& library_binary_path,
+                         base::flat_map<base::FilePath, base::File> model_files,
+                         mojo::GenericPendingReceiver service_receiver,
+                         base::OnceCallback<void(bool)> callback) override {
+    // The service process is not launched in unit tests. The test answers for
+    // the service factory with `callback`.
+    initialize_request_.SetValue(library_binary_path, std::move(model_files),
+                                 std::move(callback));
+  }
+
+  // Ready when the handler has called `InitializeService()`.
+  InitializeRequest& initialize_request() { return initialize_request_; }
+
+  // `closure` runs the next time the handler resets its connection to the
+  // service.
+  void set_on_connection_reset(base::OnceClosure closure) {
+    on_connection_reset_ = std::move(closure);
+  }
 
  private:
   bool service_connected_ = false;
+  InitializeRequest initialize_request_;
+  base::OnceClosure on_connection_reset_;
 };
 
 class ScreenAIServiceShutdownHandlerTest : public ::testing::Test {
@@ -134,13 +180,42 @@ class ScreenAIServiceShutdownHandlerTest : public ::testing::Test {
     handler.GetServiceStateAsync(std::move(callback));
   }
 
+  // Binds the connection of `handler` to the service factory, like the launch
+  // of the service process does. The handler then loads the model files
+  // without launching a process.
+  void BindServiceFactory() {
+    service_factory_receiver_ =
+        handler.screen_ai_service_factory_.BindNewPipeAndPassReceiver();
+  }
+
+  // Creates the component folder and makes the library provider return the
+  // path of a library in it. With `with_model_files`, the folder has a files
+  // list and the model file that the list names.
+  void CreateComponentFolder(bool with_model_files) {
+    ASSERT_TRUE(component_folder_.CreateUniqueTempDir());
+    const base::FilePath& folder = component_folder_.GetPath();
+    if (with_model_files) {
+      ASSERT_TRUE(
+          base::WriteFile(folder.Append(kFilesListFileName), "model\n"));
+      ASSERT_TRUE(base::WriteFile(folder.Append(kModelFileName), "data"));
+    }
+    library_provider_.set_binary_path(folder.AppendASCII("library"));
+  }
+
  protected:
+  // `ComponentFiles` closes its files on the thread pool. The folder is
+  // declared first, so that the task environment runs these tasks before the
+  // folder is deleted.
+  base::ScopedTempDir component_folder_;
+  base::test::TaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   // Outlives `handler`, which keeps a pointer to it.
   FakeScreenAILibraryProvider library_provider_;
   TestScreenAIServiceHandler handler;
+  // The other end of the connection of `handler` to the service factory.
+  mojo::PendingReceiver<mojom::ScreenAIServiceFactory>
+      service_factory_receiver_;
   base::HistogramTester histogram_tester_;
-  base::test::TaskEnvironment task_environment_{
-      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
 };
 
 TEST_F(ScreenAIServiceShutdownHandlerTest, SuspendedAfterCrash) {
@@ -430,9 +505,91 @@ TEST_F(ScreenAIServiceShutdownHandlerTest,
   histogram_tester_.ExpectTotalCount(kComponentAvailableMetric, 2);
 }
 
+TEST_F(ScreenAIServiceShutdownHandlerTest, InitializesServiceWithModelFiles) {
+  ASSERT_NO_FATAL_FAILURE(CreateComponentFolder(/*with_model_files=*/true));
+  BindServiceFactory();
+  base::test::TestFuture<bool> service_state;
+  GetServiceStateAsync(service_state.GetCallback());
+  library_provider_.NotifyLibraryAvailability(true);
+
+  // The handler loads the model files on the thread pool, and then asks to
+  // initialize the service with them.
+  auto [library_binary_path, model_files, callback] =
+      handler.initialize_request().Take();
+  EXPECT_EQ(library_binary_path, library_provider_.GetBinaryPath());
+  ASSERT_EQ(model_files.size(), 1u);
+  EXPECT_EQ(model_files.begin()->first, base::FilePath(kModelFileName));
+  EXPECT_TRUE(model_files.begin()->second.IsValid());
+
+  // The request waits for the answer of the service factory.
+  EXPECT_FALSE(service_state.IsReady());
+  std::move(callback).Run(true);
+  EXPECT_TRUE(service_state.Get());
+  EXPECT_TRUE(handler.IsConnectionBoundForTesting());
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       ResetsConnectionWhenServiceIsNotInitialized) {
+  ASSERT_NO_FATAL_FAILURE(CreateComponentFolder(/*with_model_files=*/true));
+  BindServiceFactory();
+  base::test::TestFuture<bool> service_state;
+  GetServiceStateAsync(service_state.GetCallback());
+  library_provider_.NotifyLibraryAvailability(true);
+
+  // Normally the service factory initializes the service with the model
+  // files. Here it answers that it could not.
+  auto [library_binary_path, model_files, callback] =
+      handler.initialize_request().Take();
+  EXPECT_TRUE(handler.IsConnectionBoundForTesting());
+  std::move(callback).Run(false);
+  EXPECT_FALSE(service_state.Get());
+  EXPECT_FALSE(handler.IsConnectionBoundForTesting());
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       DoesNotInitializeServiceWithoutModelFiles) {
+  // Normally the component folder has a files list. Here it has none, so no
+  // model file is loaded.
+  ASSERT_NO_FATAL_FAILURE(CreateComponentFolder(/*with_model_files=*/false));
+  BindServiceFactory();
+  base::test::TestFuture<bool> service_state;
+  GetServiceStateAsync(service_state.GetCallback());
+  library_provider_.NotifyLibraryAvailability(true);
+
+  // The connection to the service is bound while the files are loaded.
+  EXPECT_TRUE(handler.IsConnectionBoundForTesting());
+
+  EXPECT_FALSE(service_state.Get());
+  EXPECT_FALSE(handler.IsConnectionBoundForTesting());
+  EXPECT_FALSE(handler.initialize_request().IsReady());
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       DoesNotInitializeServiceThatDisconnectsWhileFilesLoad) {
+  ASSERT_NO_FATAL_FAILURE(CreateComponentFolder(/*with_model_files=*/true));
+  BindServiceFactory();
+  base::test::TestFuture<void> connection_reset;
+  handler.set_on_connection_reset(connection_reset.GetCallback());
+  base::test::TestFuture<bool> service_state;
+  GetServiceStateAsync(service_state.GetCallback());
+  library_provider_.NotifyLibraryAvailability(true);
+  EXPECT_FALSE(service_state.IsReady());
+
+  // Normally the service factory stays connected while the model files are
+  // loaded. Here it disconnects before the handler gets the files. The
+  // request is told that the service is not ready.
+  DisconnectService();
+  EXPECT_FALSE(service_state.Get());
+
+  // When the files are loaded, there is no service factory to give them to.
+  // The handler only resets its connection to the service.
+  EXPECT_TRUE(connection_reset.Wait());
+  EXPECT_FALSE(handler.IsConnectionBoundForTesting());
+  EXPECT_FALSE(handler.initialize_request().IsReady());
+}
+
 TEST(ScreenAIComponentFilesTest, RejectsPathsOutsideOfComponentFolder) {
-  const base::FilePath::CharType kFilesList[] =
-      FILE_PATH_LITERAL("files_list.txt");
+  const base::FilePath kFilesList(kFilesListFileName);
   // ComponentFiles closes its files on the thread pool. `temp_dir` is declared
   // first, so that the task environment runs these tasks before the folder is
   // deleted.

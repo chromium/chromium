@@ -5,17 +5,17 @@
 #ifndef CHROME_BROWSER_SCREEN_AI_OCR_SERVICE_HANDLER_H_
 #define CHROME_BROWSER_SCREEN_AI_OCR_SERVICE_HANDLER_H_
 
-#include <optional>
-#include <set>
+#include <string>
 
-#include "base/memory/weak_ptr.h"
-#include "base/time/time.h"
+#include "base/containers/flat_map.h"
+#include "base/files/file.h"
+#include "base/files/file_path.h"
+#include "base/functional/callback_forward.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/screen_ai/screen_ai_service_handler_base.h"
-#include "components/keyed_service/core/keyed_service.h"
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
-#include "services/screen_ai/public/mojom/screen_ai_factory.mojom.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 
 namespace screen_ai {
@@ -24,8 +24,7 @@ class OcrServiceHandlerFactory;
 
 // Starts the OCR service when it is needed and connects its clients to it.
 // There is one instance per profile, see `OcrServiceHandlerFactory`.
-class OcrServiceHandler : public ScreenAIServiceHandlerBase,
-                          public KeyedService {
+class OcrServiceHandler : public ScreenAIServiceHandlerBase {
  public:
   // Only `OcrServiceHandlerFactory` can create a handler. This keeps one
   // handler per profile, and nothing else can choose the library that the
@@ -40,21 +39,19 @@ class OcrServiceHandler : public ScreenAIServiceHandlerBase,
   void BindService(mojo::PendingReceiver<mojom::ScreenAIAnnotator> receiver);
 
  private:
-  void LoadModelFilesAndInitialize(const base::FilePath& library_binary_path,
-                                   base::TimeTicks request_start_time) override;
-
+  // ScreenAIServiceHandlerBase:
   std::string GetServiceName() const override;
+  base::FilePath GetFilesListFileName() const override;
   bool IsConnectionBound() const override;
   bool IsServiceEnabled() const override;
+  mojo::GenericPendingReceiver BindConnection() override;
   void ResetConnection() override;
-
-  void InitializeService(base::TimeTicks request_start_time,
-                         mojo::PendingReceiver<mojom::OCRService> receiver,
-                         std::unique_ptr<ComponentFiles> model_files);
+  void InitializeService(const base::FilePath& library_binary_path,
+                         base::flat_map<base::FilePath, base::File> model_files,
+                         mojo::GenericPendingReceiver service_receiver,
+                         base::OnceCallback<void(bool)> callback) override;
 
   mojo::Remote<mojom::OCRService> service_;
-
-  base::WeakPtrFactory<OcrServiceHandler> weak_ptr_factory_{this};
 };
 
 }  // namespace screen_ai
