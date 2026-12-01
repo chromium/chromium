@@ -35,6 +35,11 @@ function openPicker(element) {
       }
       return test_driver.send_keys(element, activation_key);
     } else {
+      // The browser only shows a picker created by the focused frame, and
+      // test_driver.bless() above focuses the main frame, so focus the
+      // element if it's in a subframe.
+      if (element.ownerDocument !== document)
+        element.focus();
       return element.showPicker(); // Should work for file, color, and date/time
     }
   })

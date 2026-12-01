@@ -2760,8 +2760,13 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderPopupBrowserTest,
       content::ChildFrameAt(web_contents()->GetPrimaryMainFrame(), 0);
 
   content::ShowPopupWidgetWaiter new_popup_waiter(web_contents(), iframe);
-  ASSERT_TRUE(content::ExecJs(
-      iframe, "document.getElementById('select_input').showPicker();"));
+  // Focus the <select> first, since the browser only shows popups created by
+  // the focused frame.
+  ASSERT_TRUE(content::ExecJs(iframe, R"(
+      const select = document.getElementById('select_input');
+      select.focus();
+      select.showPicker();
+  )"));
   new_popup_waiter.Wait();
 
   LoadData(GetActionableAIPageContentOptions());
@@ -2923,8 +2928,13 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderPopupBrowserTest,
       content::ChildFrameAt(web_contents()->GetPrimaryMainFrame(), 0);
 
   content::ShowPopupWidgetWaiter new_popup_waiter(web_contents(), iframe);
-  ASSERT_TRUE(content::ExecJs(
-      iframe, "document.getElementById('select_input').showPicker();"));
+  // Focus the <select> first, since the browser only shows popups created by
+  // the focused frame.
+  ASSERT_TRUE(content::ExecJs(iframe, R"(
+      const select = document.getElementById('select_input');
+      select.focus();
+      select.showPicker();
+  )"));
   new_popup_waiter.Wait();
 
   auto request = CreateDefaultNodeIdAllowlistPolicyOptionsForTest();

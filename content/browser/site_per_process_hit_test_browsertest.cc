@@ -6420,15 +6420,19 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessHitTestBrowserTest,
   down_event.SetPositionInWidget(15, 15);
   rwhv_grandchild->ProcessMouseEvent(down_event, ui::LatencyInfo());
 
+  // Wait for the popup to be shown before dismissing it. Clicking the root
+  // frame moves focus away from the grandchild, which would close the popup
+  // before it's shown.
+  popup_waiter->Wait();
+  EXPECT_EQ(unscrolled_popup_rect.y(),
+            popup_waiter->last_initial_rect().y() + 20);
+
   // Dismiss the popup again. This time there is no need to worry about
   // compositor frame updates because it is sufficient to send the click to
   // the root frame.
   DispatchMouseDownEventAndWaitUntilDispatch(web_contents(), rwhv_root,
                                              gfx::PointF(1, 1), rwhv_root,
                                              gfx::PointF(1, 1));
-  popup_waiter->Wait();
-  EXPECT_EQ(unscrolled_popup_rect.y(),
-            popup_waiter->last_initial_rect().y() + 20);
 
   // There are posted tasks that must be run before the test shuts down, lest
   // they access deleted state.
