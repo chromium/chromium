@@ -215,6 +215,11 @@ public class SigninTestRule implements TestRule {
         mFakeAccountManagerFacade.setAccountFetchFailed();
     }
 
+    /** See {@link FakeAccountManagerFacade#setAddingAccountsAllowed(boolean)}. */
+    public void setAddingAccountsAllowed(boolean isAddingAccountsAllowed) {
+        mFakeAccountManagerFacade.setAddingAccountsAllowed(isAddingAccountsAllowed);
+    }
+
     /** See {@link FakeAccountManagerFacade#blockGetAccounts}. */
     public FakeAccountManagerFacade.UpdateBlocker blockGetAccountsUpdate() {
         return mFakeAccountManagerFacade.blockGetAccounts(/* postUnblockCallback= */ null);

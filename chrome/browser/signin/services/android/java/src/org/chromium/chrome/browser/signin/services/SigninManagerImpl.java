@@ -599,6 +599,14 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
         return mAccountManagerFacade.didAccountFetchSucceed();
     }
 
+    @Override
+    public boolean canAddAccount() {
+        // The restriction is checked first on purpose, so that the feature is only queried, and
+        // the device only enters the field trial, when adding accounts is blocked.
+        return mAccountManagerFacade.isAddingAccountsAllowed()
+                || !SigninFeatureMap.isEnabled(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED);
+    }
+
     private void fetchAndApplyCloudPolicy(CoreAccountInfo account, final Runnable callback) {
         SigninManagerImplJni.get()
                 .fetchAndApplyCloudPolicy(mNativeSigninManagerAndroid, account, callback);

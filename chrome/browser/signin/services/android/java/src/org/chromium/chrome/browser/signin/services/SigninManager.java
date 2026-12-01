@@ -201,4 +201,11 @@ public interface SigninManager {
 
     /** Returns whether fetching the list of accounts from the device eventually succeeded. */
     boolean didAccountsFetchSucceed();
+
+    /**
+     * Returns whether an account can be added to the device. Returns false when the device doesn't
+     * allow adding accounts and the DisableAddAccountWhenRestricted feature is enabled. While that
+     * feature is disabled, returns true also on such a device.
+     */
+    boolean canAddAccount();
 }

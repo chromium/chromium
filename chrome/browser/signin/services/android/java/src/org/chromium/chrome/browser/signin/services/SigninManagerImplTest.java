@@ -436,6 +436,31 @@ public class SigninManagerImplTest {
 
     @Test
     @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testCanAddAccount_addingAllowed() {
+        assertTrue(mSigninManager.canAddAccount());
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testCanAddAccount_addingBlocked_flagEnabled() {
+        mSigninTestRule.setAddingAccountsAllowed(false);
+
+        assertFalse(mSigninManager.canAddAccount());
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testCanAddAccount_addingBlocked_flagDisabled() {
+        mSigninTestRule.setAddingAccountsAllowed(false);
+
+        assertTrue(mSigninManager.canAddAccount());
+    }
+
+    @Test
+    @MediumTest
     @SigninTestRule.BlockGetAccounts
     @EnableFeatures(SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS)
     public void testAccountFetchFailedSetsRefreshTokensLoadingFailed() {
