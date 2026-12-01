@@ -86,6 +86,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
     private final BrowserControlsStateProvider.Observer mBrowserControlsObserver;
 
     private final ProgressBarObserver mProgressBarObserver;
+    private final @Nullable ToolbarProgressBar mProgressBar;
 
     private final ToolbarThemeColorProvider mToolbarThemeColorProvider;
 
@@ -358,8 +359,9 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
                         updateProgress();
                     }
                 };
-        if (progressBar != null) {
-            progressBar.addObserver(mProgressBarObserver);
+        mProgressBar = progressBar;
+        if (mProgressBar != null) {
+            mProgressBar.addObserver(mProgressBarObserver);
         }
 
         mToolbarThemeColorProvider.addThemeColorObserver(this);
@@ -588,6 +590,11 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
         mLayoutStateProvider.removeObserver(mSceneChangeObserver);
         mBrowserControlsVisibilityManager.removeObserver(mBrowserControlsObserver);
         mCaptureResourceIdSupplier.removeObserver(mOnCaptureResourceIdSupplierChange);
+        if (mProgressBar != null) {
+            mProgressBar.removeObserver(mProgressBarObserver);
+        }
+        mProgressBarAnimation.setTimeListener(null);
+        mProgressBarAnimation.cancel();
     }
 
     /** Update the visibility of the overlay. */
@@ -765,5 +772,9 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
     static void setUrlBarColorForTesting(@Nullable Integer color) {
         sUrlBarColorForTesting = color;
         ResettersForTesting.register(() -> sUrlBarColorForTesting = null);
+    }
+
+    TimeAnimator getProgressBarAnimationForTesting() {
+        return mProgressBarAnimation;
     }
 }

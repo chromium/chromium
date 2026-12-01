@@ -51,6 +51,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.theme.ToolbarThemeColorProvider;
 import org.chromium.chrome.browser.toolbar.ToolbarProgressBar;
+import org.chromium.components.browser_ui.widget.ClipDrawableProgressBar.DrawingInfo;
 import org.chromium.ui.modelutil.PropertyModel;
 
 /** Tests for the top toolbar overlay's mediator (composited version of the top toolbar). */
@@ -523,6 +524,30 @@ public class TopToolbarOverlayMediatorTest {
         verify(mBrowserControlsVisibilityManager)
                 .removeObserver(mBrowserControlsObserverCaptor.getValue());
         assertFalse(mCaptureResourceIdSupplier.hasObservers());
+
+        mModel.set(TopToolbarOverlayProperties.PROGRESS_BAR_INFO, null);
+        mProgressBar.setAlpha(1.0f);
+        assertNull(mModel.get(TopToolbarOverlayProperties.PROGRESS_BAR_INFO));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER)
+    @DisableFeatures(ChromeFeatureList.APB144_PATCH6)
+    public void testDestroy_cancelsProgressBarAnimation() {
+        DrawingInfo drawingInfo = new DrawingInfo();
+        drawingInfo.visible = true;
+        mModel.set(TopToolbarOverlayProperties.PROGRESS_BAR_INFO, drawingInfo);
+
+        mTabObserverCaptor.getValue().onLoadProgressChanged(mTab, 0.25f);
+        assertTrue(mMediator.getProgressBarAnimationForTesting().isStarted());
+
+        mMediator.destroy();
+        assertFalse(mMediator.getProgressBarAnimationForTesting().isStarted());
+
+        mProgressBar.setAlpha(1.0f);
+        mProgressBar.start();
+        mProgressBar.setProgress(0.5f);
+        assertFalse(mMediator.getProgressBarAnimationForTesting().isStarted());
     }
 
     @Test

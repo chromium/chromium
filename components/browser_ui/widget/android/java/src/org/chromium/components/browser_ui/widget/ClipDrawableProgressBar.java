@@ -180,8 +180,15 @@ public class ClipDrawableProgressBar extends ImageView {
     }
 
     /**
-     * Override onSizeChanged to get the width of the view.
+     * Removes an observer from the progress bar.
+     *
+     * @param observer The observer to remove.
      */
+    public void removeObserver(ProgressBarObserver observer) {
+        mObservers.removeObserver(observer);
+    }
+
+    /** Override onSizeChanged to get the width of the view. */
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
