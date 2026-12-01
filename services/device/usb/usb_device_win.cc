@@ -98,11 +98,14 @@ void UsbDeviceWin::OnReadDescriptors(
     return;
   }
 
-  // Keep |guid|, |bus_number| and |port_number| before updating the
-  // |device_info_|.
-  descriptor->device_info->guid = device_info_->guid,
-  descriptor->device_info->bus_number = device_info_->bus_number,
-  descriptor->device_info->port_number = device_info_->port_number,
+  // Keep |guid|, |bus_number|, |port_number| and |active_configuration|
+  // before updating the |device_info_|. The active configuration was set
+  // from the hub's node connection info while the descriptors were read.
+  descriptor->device_info->guid = device_info_->guid;
+  descriptor->device_info->bus_number = device_info_->bus_number;
+  descriptor->device_info->port_number = device_info_->port_number;
+  descriptor->device_info->active_configuration =
+      device_info_->active_configuration;
   device_info_ = std::move(descriptor->device_info);
 
   // The active configuration was set after reading the node connection info
