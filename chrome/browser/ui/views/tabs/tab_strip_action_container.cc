@@ -370,11 +370,11 @@ void TabStripActionContainer::ShowGlicSecondaryButton() {
       glic_actor_button_container_->InsertGlicButton(glic_button_.get());
   UpdateGlicSecondaryButtonVisibility(true);
   UpdateGlicButtonVisibility(true);
+  glic_button_->SetSplitButtonCornerStyling();
+  UpdateGlicActorButtonContainerBorders();
   if (!base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
     glic_button_->Collapse();
   }
-  glic_button_->SetSplitButtonCornerStyling();
-  UpdateGlicActorButtonContainerBorders();
 
   // If in entry mode, attempt to animate the icon's appearance. If the tab
   // strip is blocked (e.g. by another nudge), skip the entrance animation and
@@ -404,7 +404,7 @@ void TabStripActionContainer::HideGlicSecondaryButton() {
   }
 
   // If it's already hidden, do nothing.
-  if (!glic_secondary_button_->GetVisible()) {
+  if (!IsShowingGlicSecondaryButton()) {
     return;
   }
   glic_secondary_button_->SetIsShowingNudge(false);
@@ -509,9 +509,10 @@ void TabStripActionContainer::ShowGlicSecondaryNudge(
   if (!glic_button_ || !glic_secondary_button_) {
     return;
   }
-  // Start animation for minimizing the glic button.
-  glic_button_->Collapse();
   ShowGlicSecondaryButton();
+  // Start animation for minimizing the glic button after split borders are
+  // applied so Collapse() snapshots the split preferred width.
+  glic_button_->Collapse();
   glic_secondary_button_->ShowNudgeLabel(nudge_label);
   ShowTabStripNudge(glic_secondary_button_);
 }
@@ -689,6 +690,12 @@ TabStripActionContainer::CreateGlicActorButtonContainer() {
   return glic_actor_button_container;
 }
 
+bool TabStripActionContainer::IsShowingGlicSecondaryButton() const {
+  return glic_button_ && glic_secondary_button_ &&
+         glic_actor_button_container_ &&
+         glic_button_->parent() == glic_actor_button_container_;
+}
+
 void TabStripActionContainer::UpdateGlicActorButtonContainerBorders() {
   CHECK(glic_button_);
   gfx::Insets glic_border;
@@ -700,8 +707,12 @@ void TabStripActionContainer::UpdateGlicActorButtonContainerBorders() {
       std::min(border_insets.top(), border_insets.bottom());
   border_insets.set_top_bottom(min_vertical_inset, min_vertical_inset);
 
-  // Secondary button will only ever be shown alongside the GlicButton.
-  if (glic_secondary_button_ && glic_secondary_button_->IsDrawn()) {
+  // Use `IsShowingGlicSecondaryButton()` rather than `IsDrawn()` because
+  // `FlexLayout` hides the 0-width secondary button at the start of its
+  // `kEntry` animation, `HorizontalTabStripRegionView::Layout()` calls
+  // `UpdateButtonBorders()` before `FlexLayout` updates child visibility, and
+  // pre-show widgets are not yet drawn.
+  if (IsShowingGlicSecondaryButton()) {
     gfx::Insets task_icon_border;
     const gfx::Insets right_icon_border =
         gfx::Insets().set_left_right(0, kOutsideBorderAroundGlicButtons);

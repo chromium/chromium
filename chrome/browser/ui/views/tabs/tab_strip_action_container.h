@@ -196,6 +196,10 @@ class TabStripActionContainer : public views::View,
   // Helper to handles teardown logic when the secondary button is fully gone.
   void FinalizeHideGlicSecondaryButton();
 
+  // Returns true if `glic_button_` and `glic_secondary_button_` are currently
+  // grouped in `glic_actor_button_container_`.
+  bool IsShowingGlicSecondaryButton() const;
+
   // Update visibility of glic secondary button
   void UpdateGlicSecondaryButtonVisibility(bool should_show);
 
