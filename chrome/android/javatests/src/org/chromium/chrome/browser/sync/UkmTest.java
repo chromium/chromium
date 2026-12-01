@@ -21,7 +21,6 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.metrics.UmaSessionStats;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -94,7 +93,7 @@ public class UkmTest {
     public void testConsentMigrationOnStartup_SignedOut() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
+                    Profile profile = mCtaTestRule.getProfile(false);
                     boolean migrationDone =
                             UserPrefs.get(profile)
                                     .getBoolean(Pref.ADVANCED_REPORTING_PROFILE_MIGRATION_DONE);
@@ -130,7 +129,7 @@ public class UkmTest {
         // Now, we are starting a session with the flag disabled (rolled back).
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
+                    Profile profile = mCtaTestRule.getProfile(false);
                     UserPrefs.get(profile)
                             .setBoolean(Pref.ADVANCED_REPORTING_PROFILE_MIGRATION_DONE, true);
                     UserPrefs.get(profile).setBoolean(Pref.ADVANCED_REPORTING_ENABLED, false);
@@ -157,7 +156,7 @@ public class UkmTest {
         // Disable MSBB.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
+                    Profile profile = mCtaTestRule.getProfile(false);
                     UserPrefs.get(profile)
                             .setBoolean(Pref.URL_KEYED_ANONYMIZED_DATA_COLLECTION_ENABLED, false);
                 });
@@ -168,7 +167,7 @@ public class UkmTest {
         // Now, we are starting a session with the flag disabled (rolled back).
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
+                    Profile profile = mCtaTestRule.getProfile(false);
                     UserPrefs.get(profile)
                             .setBoolean(Pref.ADVANCED_REPORTING_PROFILE_MIGRATION_DONE, true);
                     UserPrefs.get(profile).setBoolean(Pref.ADVANCED_REPORTING_ENABLED, true);

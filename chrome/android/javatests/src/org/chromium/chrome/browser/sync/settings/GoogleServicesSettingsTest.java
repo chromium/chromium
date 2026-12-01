@@ -42,7 +42,6 @@ import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingUtilities;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
@@ -97,7 +96,7 @@ public class GoogleServicesSettingsTest {
                 () ->
                         Assert.assertTrue(
                                 "SIGNIN_ALLOWED pref should be set by default",
-                                UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                                UserPrefs.get(mActivityTestRule.getProfile(false))
                                         .getBoolean(Pref.SIGNIN_ALLOWED)));
     }
 
@@ -105,8 +104,7 @@ public class GoogleServicesSettingsTest {
     public void tearDown() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    PrefService prefService =
-                            UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+                    PrefService prefService = UserPrefs.get(mActivityTestRule.getProfile(false));
                     prefService.clearPref(Pref.SIGNIN_ALLOWED);
                     prefService.clearPref(Pref.USAGE_STATS_ENABLED);
                 });
@@ -116,8 +114,7 @@ public class GoogleServicesSettingsTest {
     @LargeTest
     public void allowSigninOptionHiddenFromChildUser() {
         mSigninTestRule.addChildTestAccountThenWaitForSignin();
-        final Profile profile =
-                ThreadUtils.runOnUiThreadBlocking(ProfileManager::getLastUsedRegularProfile);
+        final Profile profile = mActivityTestRule.getProfile(false);
         CriteriaHelper.pollUiThread(profile::isChild);
 
         final GoogleServicesSettings googleServicesSettings = startGoogleServicesSettings();
@@ -161,7 +158,7 @@ public class GoogleServicesSettingsTest {
                                     .getString(R.string.sign_out_snackbar_message));
                     Assert.assertFalse(
                             "Accepting the sign-out dialog should set SIGNIN_ALLOWED to false",
-                            UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                            UserPrefs.get(mActivityTestRule.getProfile(false))
                                     .getBoolean(Pref.SIGNIN_ALLOWED));
                 });
         Assert.assertFalse("Chrome Signin should not be allowed", allowChromeSignin.isChecked());
@@ -192,11 +189,11 @@ public class GoogleServicesSettingsTest {
                     priceAnnotationsSwitch.performClick();
                     Assert.assertFalse(
                             PriceTrackingUtilities.isTrackPricesOnTabsEnabled(
-                                    ProfileManager.getLastUsedRegularProfile()));
+                                    mActivityTestRule.getProfile(false)));
                     priceAnnotationsSwitch.performClick();
                     Assert.assertTrue(
                             PriceTrackingUtilities.isTrackPricesOnTabsEnabled(
-                                    ProfileManager.getLastUsedRegularProfile()));
+                                    mActivityTestRule.getProfile(false)));
                 });
     }
 
@@ -247,8 +244,7 @@ public class GoogleServicesSettingsTest {
     public void testUsageStatsReportingShown() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    PrefService prefService =
-                            UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+                    PrefService prefService = UserPrefs.get(mActivityTestRule.getProfile(false));
                     prefService.setBoolean(Pref.USAGE_STATS_ENABLED, true);
                 });
 
@@ -268,8 +264,7 @@ public class GoogleServicesSettingsTest {
     public void testUsageStatsReportingNotShown() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    PrefService prefService =
-                            UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+                    PrefService prefService = UserPrefs.get(mActivityTestRule.getProfile(false));
                     prefService.setBoolean(Pref.USAGE_STATS_ENABLED, false);
                 });
 

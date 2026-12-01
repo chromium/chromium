@@ -36,7 +36,6 @@ import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.share.send_tab_to_self.OtherDevicesShortcutController;
 import org.chromium.chrome.browser.share.send_tab_to_self.OtherDevicesShortcutControllerFactory;
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
@@ -99,7 +98,7 @@ public class OtherDevicesShortcutControllerIntegrationTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     OtherDevicesShortcutControllerFactory.getForProfile(
-                            ProfileManager.getLastUsedRegularProfile());
+                            mCtaTestRule.getProfile(false));
                 });
     }
 
@@ -249,7 +248,7 @@ public class OtherDevicesShortcutControllerIntegrationTest {
                     Assert.assertEquals(
                             0,
                             SendTabToSelfAndroidBridge.getAllTargetDeviceInfos(
-                                            ProfileManager.getLastUsedRegularProfile())
+                                            mCtaTestRule.getProfile(false))
                                     .size());
                     Assert.assertTrue(getSttsShortcuts().isEmpty());
                 });
@@ -265,7 +264,7 @@ public class OtherDevicesShortcutControllerIntegrationTest {
                             ThreadUtils.runOnUiThreadBlocking(
                                     () ->
                                             SendTabToSelfAndroidBridge.getAllTargetDeviceInfos(
-                                                    ProfileManager.getLastUsedRegularProfile()));
+                                                    mCtaTestRule.getProfile(false)));
                     Criteria.checkThat(devices.size(), Matchers.is(1));
                     Criteria.checkThat(devices.get(0).cacheGuid, Matchers.is(REMOTE_GUID));
                 });

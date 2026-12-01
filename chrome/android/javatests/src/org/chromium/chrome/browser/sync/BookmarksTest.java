@@ -28,7 +28,6 @@ import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -96,8 +95,7 @@ public class BookmarksTest {
         mCtaTestRule.startOnBlankPage();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    mBookmarkModel =
-                            BookmarkModel.getForProfile(ProfileManager.getLastUsedRegularProfile());
+                    mBookmarkModel = BookmarkModel.getForProfile(mCtaTestRule.getProfile(false));
                     // The BookmarkModel needs to know how to handle partner bookmarks.
                     // Without this call to fake that knowledge for testing, it crashes.
                     mBookmarkModel.loadEmptyPartnerBookmarkShimForTesting();
