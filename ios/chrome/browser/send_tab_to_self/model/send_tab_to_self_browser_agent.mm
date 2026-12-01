@@ -7,7 +7,9 @@
 #import <UIKit/UIKit.h>
 
 #import <algorithm>
+#import <optional>
 #import <string>
+#import <utility>
 
 #import "base/check.h"
 #import "base/containers/span.h"
@@ -15,9 +17,11 @@
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/strings/utf_string_conversions.h"
+#import "base/time/time.h"
 #import "components/infobars/core/infobar.h"
 #import "components/infobars/core/infobar_manager.h"
 #import "components/send_tab_to_self/features.h"
+#import "components/send_tab_to_self/metrics_util.h"
 #import "components/send_tab_to_self/page_context.h"
 #import "components/send_tab_to_self/send_tab_to_self_entry.h"
 #import "components/send_tab_to_self/send_tab_to_self_model.h"
@@ -47,6 +51,7 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "ios/web/public/web_state.h"
 #import "ui/base/l10n/l10n_util.h"
+#import "url/gurl.h"
 
 namespace {
 
@@ -119,9 +124,10 @@ void ShowPostSendSnackbar(id<SnackbarCommands> snackbar_commands,
   [snackbar_commands showSnackbarMessage:message];
 }
 
-// Records the scroll position generation outcome and selector length based on
-// the generator result, mirroring the metrics recorded on Blink platforms
-// (`SendTabToSelfPageHandler::ProcessSelectorGenerationResult`).
+// Processes the text fragment generation result, records scroll position
+// metrics, and returns the resulting `ScrollPosition` when `active_web_state`
+// still matches `expected_url`, mirroring the metrics recorded on Blink
+// platforms (`SendTabToSelfPageHandler::ProcessSelectorGenerationResult`).
 //
 // Matches Blink metrics for:
 // - `kMainFrameChanged`: WebState navigated or changed URL during generation.
@@ -141,51 +147,59 @@ void ShowPostSendSnackbar(id<SnackbarCommands> snackbar_commands,
 //   requires parsing.
 // - Selector length: Recorded as the combined length of text fragment
 //   components rather than the raw serialized directive string.
-void RecordScrollPositionResult(
+send_tab_to_self::ScrollPosition ProcessTextFragmentGenerationResult(
     web::WebState* active_web_state,
     const GURL& expected_url,
+    base::TimeDelta generation_time,
     const std::optional<SendTabToSelfTextFragment>& fragment) {
+  send_tab_to_self::RecordScrollPositionGenerationTime(generation_time);
+
   if (!active_web_state ||
       active_web_state->GetLastCommittedURL() != expected_url) {
     send_tab_to_self::RecordScrollPositionGenerationOutcome(
         send_tab_to_self::ScrollPositionGenerationOutcome::kMainFrameChanged);
-    return;
+    return {};
   }
 
   if (!fragment) {
     send_tab_to_self::RecordScrollPositionGenerationOutcome(
         send_tab_to_self::ScrollPositionGenerationOutcome::kRendererTimeout);
-    return;
+    return {};
   }
 
   switch (fragment->status) {
-    case TextFragmentGenerationStatus::kSuccess:
+    case TextFragmentGenerationStatus::kSuccess: {
       if (fragment->text_start.empty()) {
         send_tab_to_self::RecordScrollPositionGenerationOutcome(
             send_tab_to_self::ScrollPositionGenerationOutcome::kEmptySelector);
-        return;
+        return {};
       }
       send_tab_to_self::RecordScrollPositionGenerationOutcome(
           send_tab_to_self::ScrollPositionGenerationOutcome::kSuccess);
       send_tab_to_self::RecordScrollPositionSelectorLength(
           fragment->text_start.length() + fragment->text_end.length() +
           fragment->prefix.length() + fragment->suffix.length());
-      return;
+      send_tab_to_self::ScrollPosition scroll_position;
+      scroll_position.text_fragment = send_tab_to_self::TextFragmentData(
+          fragment->text_start, fragment->text_end, fragment->prefix,
+          fragment->suffix);
+      return scroll_position;
+    }
     case TextFragmentGenerationStatus::kPageNotScrolled:
       send_tab_to_self::RecordScrollPositionGenerationOutcome(
           send_tab_to_self::ScrollPositionGenerationOutcome::kPageNotScrolled);
-      return;
+      return {};
     case TextFragmentGenerationStatus::kTimeout:
       send_tab_to_self::RecordScrollPositionGenerationOutcome(
           send_tab_to_self::ScrollPositionGenerationOutcome::kRendererTimeout);
-      return;
+      return {};
     case TextFragmentGenerationStatus::kInvalidSelection:
     case TextFragmentGenerationStatus::kAmbiguous:
     case TextFragmentGenerationStatus::kExecutionFailed:
       send_tab_to_self::RecordScrollPositionGenerationOutcome(
           send_tab_to_self::ScrollPositionGenerationOutcome::
               kLinkGenerationError);
-      return;
+      return {};
   }
 }
 
@@ -504,11 +518,6 @@ void SendTabToSelfBrowserAgent::SendTabToTargetDevice(
   }
 
   web::WebState* web_state = browser_->GetWebStateList()->GetActiveWebState();
-  send_tab_to_self::PageContext page_context;
-  if (web_state) {
-    page_context = send_tab_to_self::ExtractFormFieldsFromWebState(web_state);
-  }
-
   std::optional<send_tab_to_self::ScrollPositionGenerationOutcome>
       failure_outcome;
   if (!web_state) {
@@ -525,11 +534,14 @@ void SendTabToSelfBrowserAgent::SendTabToTargetDevice(
   if (failure_outcome) {
     send_tab_to_self::RecordScrollPositionGenerationOutcome(*failure_outcome);
     HandleTextFragmentGenerated(url, title, target_guid, target_device_name,
-                                entry_point, std::move(page_context),
+                                entry_point, send_tab_to_self::PageContext(),
                                 std::move(send_result_callback),
                                 /*start_time=*/std::nullopt, std::nullopt);
     return;
   }
+
+  send_tab_to_self::PageContext page_context =
+      send_tab_to_self::ExtractFormFieldsFromWebState(web_state);
 
   base::TimeTicks start_time = base::TimeTicks::Now();
   SendTabToSelfTextFragmentSelectorGenerator::GetInstance()->GetTextFragment(
@@ -555,11 +567,11 @@ void SendTabToSelfBrowserAgent::HandleTextFragmentGenerated(
   }
 
   if (start_time.has_value()) {
-    send_tab_to_self::RecordScrollPositionGenerationTime(
-        base::TimeTicks::Now() - *start_time);
     web::WebState* active_web_state =
         browser_->GetWebStateList()->GetActiveWebState();
-    RecordScrollPositionResult(active_web_state, url, fragment);
+    page_context.scroll_position = ProcessTextFragmentGenerationResult(
+        active_web_state, url,
+        /*generation_time=*/base::TimeTicks::Now() - *start_time, fragment);
   }
 
   send_tab_to_self::SendTabToSelfSyncService* service =
@@ -574,14 +586,6 @@ void SendTabToSelfBrowserAgent::HandleTextFragmentGenerated(
           dispatchingForProtocol:@protocol(SnackbarCommands)]) {
     snackbar_commands =
         HandlerForProtocol(browser_->GetCommandDispatcher(), SnackbarCommands);
-  }
-
-  if (fragment && fragment->status == TextFragmentGenerationStatus::kSuccess &&
-      !fragment->text_start.empty()) {
-    page_context.scroll_position.text_fragment =
-        send_tab_to_self::TextFragmentData(fragment->text_start,
-                                           fragment->text_end, fragment->prefix,
-                                           fragment->suffix);
   }
 
   service->GetSendTabToSelfModel()->SendEntry(

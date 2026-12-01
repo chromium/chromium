@@ -7,7 +7,10 @@
 #import <UIKit/UIKit.h>
 
 #import <memory>
+#import <string>
+#import <vector>
 
+#import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
@@ -16,6 +19,14 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
+#import "components/autofill/core/browser/autofill_field.h"
+#import "components/autofill/core/browser/form_structure.h"
+#import "components/autofill/core/browser/foundations/autofill_manager_test_api.h"
+#import "components/autofill/core/browser/test_utils/autofill_form_test_util.h"
+#import "components/autofill/core/common/autofill_test_util.h"
+#import "components/autofill/ios/browser/autofill_driver_ios.h"
+#import "components/autofill/ios/browser/autofill_java_script_feature.h"
+#import "components/autofill/ios/browser/test_autofill_client_ios.h"
 #import "components/infobars/core/infobar.h"
 #import "components/send_tab_to_self/fake_send_tab_to_self_model.h"
 #import "components/send_tab_to_self/features.h"
@@ -25,6 +36,7 @@
 #import "components/send_tab_to_self/send_tab_to_self_model.h"
 #import "components/send_tab_to_self/send_tab_to_self_sync_service.h"
 #import "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
+#import "components/send_tab_to_self/test_matchers.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/send_tab_to_self/model/ios_send_tab_to_self_infobar_delegate.h"
 #import "ios/chrome/browser/send_tab_to_self/model/send_tab_to_self_load_navigation_user_data.h"
@@ -41,23 +53,33 @@
 #import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
+#import "ios/web/public/test/fakes/fake_web_frame.h"
+#import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/js_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "net/base/apple/url_conversions.h"
+#import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #import "url/gurl.h"
+#import "url/origin.h"
 
 using send_tab_to_self::FakeSendTabToSelfModel;
 using send_tab_to_self::ScrollPositionGenerationOutcome;
 using send_tab_to_self::SendTabToSelfEntry;
 using send_tab_to_self::SendTabToSelfResult;
 using send_tab_to_self::ShareEntryPoint;
+using ::testing::_;
+using ::testing::ElementsAre;
+using ::testing::Eq;
+using ::testing::IsEmpty;
 
 namespace send_tab_to_self {
 namespace {
@@ -198,6 +220,7 @@ class SendTabToSelfBrowserAgentTest : public PlatformTest {
   }
 
   web::WebTaskEnvironment task_environment_;
+  autofill::test::AutofillUnitTestEnvironment autofill_test_environment_;
   base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<Browser> browser_;
@@ -1196,8 +1219,9 @@ TEST_F(SendTabToSelfBrowserAgentScrollPositionTest,
   histogram_tester_.ExpectTotalCount(kGenerationTimeHistogram, 0);
 }
 
-// Tests that `kSuccess`, generation time, and selector length are recorded
-// when text fragment generation succeeds with non-empty text.
+// Tests that `kSuccess`, generation time, and selector length are recorded and
+// the entry's `scroll_position` text fragment is populated when text fragment
+// generation succeeds with non-empty text.
 TEST_F(SendTabToSelfBrowserAgentScrollPositionTest,
        SuccessRecordedWhenFragmentHasText) {
   AppendNewWebState(url_);
@@ -1214,6 +1238,12 @@ TEST_F(SendTabToSelfBrowserAgentScrollPositionTest,
   histogram_tester_.ExpectTotalCount(kGenerationTimeHistogram, 1);
   histogram_tester_.ExpectUniqueSample(
       kSelectorLengthHistogram, std::string_view(kSampleText).length(), 1);
+  ASSERT_EQ(1u, model_->GetAllGuids().size());
+  const SendTabToSelfEntry* entry =
+      model_->GetEntryByGUID(model_->GetAllGuids()[0]);
+  ASSERT_NE(entry, nullptr);
+  EXPECT_EQ(kSampleText,
+            entry->GetPageContext().scroll_position.text_fragment.text_start);
 }
 
 // Tests that `kEmptySelector` is recorded when generation returns `kSuccess`
@@ -1323,8 +1353,9 @@ TEST_F(SendTabToSelfBrowserAgentScrollPositionTest,
   histogram_tester_.ExpectTotalCount(kGenerationTimeHistogram, 1);
 }
 
-// Tests that `kMainFrameChanged` is recorded when the active WebState
-// navigates to a different URL before fragment generation completes.
+// Tests that `kMainFrameChanged` is recorded and the generated text fragment is
+// discarded when the active `WebState` navigates to a different URL before
+// fragment generation completes.
 TEST_F(SendTabToSelfBrowserAgentScrollPositionTest,
        MainFrameChangedWhenNavigatedDuringGeneration) {
   web::FakeWebState* web_state = AppendNewWebState(url_);
@@ -1342,6 +1373,11 @@ TEST_F(SendTabToSelfBrowserAgentScrollPositionTest,
       kGenerationOutcomeHistogram,
       ScrollPositionGenerationOutcome::kMainFrameChanged, 1);
   histogram_tester_.ExpectTotalCount(kGenerationTimeHistogram, 1);
+  ASSERT_EQ(1u, model_->GetAllGuids().size());
+  const SendTabToSelfEntry* entry =
+      model_->GetEntryByGUID(model_->GetAllGuids()[0]);
+  ASSERT_NE(entry, nullptr);
+  EXPECT_TRUE(entry->GetPageContext().scroll_position.IsEmpty());
 }
 
 // Tests that `kPageNotScrolled` is recorded when the fragment status is
@@ -1360,6 +1396,174 @@ TEST_F(SendTabToSelfBrowserAgentScrollPositionTest,
       kGenerationOutcomeHistogram,
       ScrollPositionGenerationOutcome::kPageNotScrolled, 1);
   histogram_tester_.ExpectTotalCount(kGenerationTimeHistogram, 1);
+}
+
+class SendTabToSelfBrowserAgentPageContextTest
+    : public SendTabToSelfBrowserAgentTest {
+ public:
+  SendTabToSelfBrowserAgentPageContextTest() {
+    web::test::OverrideJavaScriptFeatures(
+        profile(), {autofill::AutofillJavaScriptFeature::GetInstance(),
+                    SendTabToSelfTextFragmentSelectorGenerator::GetInstance()});
+  }
+
+  ~SendTabToSelfBrowserAgentPageContextTest() override = default;
+
+ protected:
+  web::FakeWebState* AppendWebStateWithEditedField(const GURL& web_state_url,
+                                                   std::u16string field_id,
+                                                   std::u16string field_value) {
+    web::FakeWebState* web_state = AppendNewWebState(web_state_url);
+    auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+    web::FakeWebFramesManager* frames_manager_ptr = frames_manager.get();
+    web_state->SetWebFramesManager(
+        autofill::AutofillJavaScriptFeature::GetInstance()
+            ->GetSupportedContentWorld(),
+        std::move(frames_manager));
+
+    auto autofill_client =
+        std::make_unique<autofill::TestAutofillClientIOS>(web_state,
+                                                          /*bridge=*/nil);
+    autofill_client->set_last_committed_primary_main_frame_url(web_state_url);
+    autofill_clients_.push_back(std::move(autofill_client));
+
+    const url::Origin origin = url::Origin::Create(web_state_url);
+    auto main_frame = web::FakeWebFrame::CreateMainWebFrame(origin);
+    main_frame->set_browser_state(profile());
+    web::WebFrame* main_frame_ptr = main_frame.get();
+    frames_manager_ptr->AddWebFrame(std::move(main_frame));
+
+    autofill::AutofillDriverIOS* driver =
+        autofill::AutofillDriverIOS::FromWebStateAndWebFrame(web_state,
+                                                             main_frame_ptr);
+    CHECK(driver);
+    auto form_structure = std::make_unique<autofill::FormStructure>(
+        autofill::test::GetFormData({.fields = {{.id_attribute = field_id,
+                                                 .value = field_value,
+                                                 .origin = origin}},
+                                     .url = web_state_url.spec()}));
+    form_structure->field(0)->AddFieldModifier(autofill::FieldModifier::kUser);
+    autofill::test_api(driver->GetAutofillManager())
+        .AddSeenFormStructure(std::move(form_structure));
+
+    return web_state;
+  }
+
+ private:
+  std::vector<std::unique_ptr<autofill::TestAutofillClientIOS>>
+      autofill_clients_;
+};
+
+// Tests that `SendTabToTargetDevice()` extracts user-edited form fields when
+// the shared URL matches the active `WebState`'s last committed URL and the
+// `WebState` is not loading.
+TEST_F(SendTabToSelfBrowserAgentPageContextTest,
+       SendTabToTargetDevice_ExtractsFormFieldsWhenUrlMatches) {
+  const GURL kSharedUrl("https://www.example.com/form");
+  AppendWebStateWithEditedField(kSharedUrl, u"custname", u"Alice");
+
+  base::test::TestFuture<SendTabToSelfResult> result_future;
+  agent_->SendTabToTargetDevice(kSharedUrl, kTitle, kDeviceID, kDeviceName,
+                                ShareEntryPoint::kShareSheet,
+                                result_future.GetCallback());
+  ASSERT_EQ(SendTabToSelfResult::kSuccess, result_future.Get());
+
+  ASSERT_EQ(1u, model_->GetAllGuids().size());
+  const SendTabToSelfEntry* entry =
+      model_->GetEntryByGUID(model_->GetAllGuids()[0]);
+  ASSERT_NE(entry, nullptr);
+  EXPECT_THAT(
+      entry->GetPageContext().form_field_info.fields,
+      ElementsAre(MatchesFormField(Eq(u"custname"), _, _, Eq(u"Alice"), _, _)));
+}
+
+// Tests that `SendTabToTargetDevice()` does not extract form fields from the
+// active `WebState` when sharing a cross-origin URL (such as a cross-origin
+// canonical URL or context-menu link).
+TEST_F(SendTabToSelfBrowserAgentPageContextTest,
+       SendTabToTargetDevice_OmitsFormFieldsWhenCrossOriginUrl) {
+  const GURL kActiveOriginUrl("https://origin-a.example.com/page");
+  const GURL kCrossOriginTargetUrl("https://origin-b.example.com/form");
+  AppendWebStateWithEditedField(kActiveOriginUrl, u"custname",
+                                u"injected_value");
+
+  base::test::TestFuture<SendTabToSelfResult> result_future;
+  agent_->SendTabToTargetDevice(kCrossOriginTargetUrl, kTitle, kDeviceID,
+                                kDeviceName, ShareEntryPoint::kShareSheet,
+                                result_future.GetCallback());
+  ASSERT_EQ(SendTabToSelfResult::kSuccess, result_future.Get());
+
+  ASSERT_EQ(1u, model_->GetAllGuids().size());
+  const SendTabToSelfEntry* entry =
+      model_->GetEntryByGUID(model_->GetAllGuids()[0]);
+  ASSERT_NE(entry, nullptr);
+  EXPECT_EQ(kCrossOriginTargetUrl, entry->GetURL());
+  EXPECT_THAT(entry->GetPageContext().form_field_info.fields, IsEmpty());
+}
+
+// Tests that `SendTabToTargetDevice()` does not extract form fields from the
+// active `WebState` when sharing a different URL on the same origin (such as a
+// same-origin link or inactive tab).
+TEST_F(SendTabToSelfBrowserAgentPageContextTest,
+       SendTabToTargetDevice_OmitsFormFieldsWhenSameOriginDifferentPath) {
+  const GURL kActivePageUrl("https://www.example.com/form-a");
+  const GURL kSharedLinkUrl("https://www.example.com/form-b");
+  AppendWebStateWithEditedField(kActivePageUrl, u"custname", u"form_a_value");
+
+  base::test::TestFuture<SendTabToSelfResult> result_future;
+  agent_->SendTabToTargetDevice(kSharedLinkUrl, kTitle, kDeviceID, kDeviceName,
+                                ShareEntryPoint::kShareSheet,
+                                result_future.GetCallback());
+  ASSERT_EQ(SendTabToSelfResult::kSuccess, result_future.Get());
+
+  ASSERT_EQ(1u, model_->GetAllGuids().size());
+  const SendTabToSelfEntry* entry =
+      model_->GetEntryByGUID(model_->GetAllGuids()[0]);
+  ASSERT_NE(entry, nullptr);
+  EXPECT_EQ(kSharedLinkUrl, entry->GetURL());
+  EXPECT_THAT(entry->GetPageContext().form_field_info.fields, IsEmpty());
+}
+
+// Tests that `SendTabToTargetDevice()` omits form fields when the active
+// `WebState` is currently loading even if its last committed URL matches the
+// shared URL.
+TEST_F(SendTabToSelfBrowserAgentPageContextTest,
+       SendTabToTargetDevice_OmitsFormFieldsWhenWebStateLoading) {
+  const GURL kSharedUrl("https://www.example.com/form");
+  web::FakeWebState* web_state =
+      AppendWebStateWithEditedField(kSharedUrl, u"custname", u"stale_value");
+  web_state->SetLoading(true);
+
+  base::test::TestFuture<SendTabToSelfResult> result_future;
+  agent_->SendTabToTargetDevice(kSharedUrl, kTitle, kDeviceID, kDeviceName,
+                                ShareEntryPoint::kShareSheet,
+                                result_future.GetCallback());
+  ASSERT_EQ(SendTabToSelfResult::kSuccess, result_future.Get());
+
+  ASSERT_EQ(1u, model_->GetAllGuids().size());
+  const SendTabToSelfEntry* entry =
+      model_->GetEntryByGUID(model_->GetAllGuids()[0]);
+  ASSERT_NE(entry, nullptr);
+  EXPECT_THAT(entry->GetPageContext().form_field_info.fields, IsEmpty());
+}
+
+// Tests that `SendTabToTargetDevice()` sends an empty `PageContext` when there
+// is no active `WebState` in the browser.
+TEST_F(SendTabToSelfBrowserAgentPageContextTest,
+       SendTabToTargetDevice_OmitsFormFieldsWhenNoActiveWebState) {
+  const GURL kSharedUrl("https://www.example.com/form");
+
+  base::test::TestFuture<SendTabToSelfResult> result_future;
+  agent_->SendTabToTargetDevice(kSharedUrl, kTitle, kDeviceID, kDeviceName,
+                                ShareEntryPoint::kShareSheet,
+                                result_future.GetCallback());
+  ASSERT_EQ(SendTabToSelfResult::kSuccess, result_future.Get());
+
+  ASSERT_EQ(1u, model_->GetAllGuids().size());
+  const SendTabToSelfEntry* entry =
+      model_->GetEntryByGUID(model_->GetAllGuids()[0]);
+  ASSERT_NE(entry, nullptr);
+  EXPECT_THAT(entry->GetPageContext().form_field_info.fields, IsEmpty());
 }
 
 }  // namespace
