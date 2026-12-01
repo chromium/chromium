@@ -1927,6 +1927,18 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Net.DeviceBoundSessions.ConsumedPreProvisionedKeyAge"
+    units="ms" expires_after="2027-10-21">
+  <owner>jdoerrie@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    Time elapsed between storing a pre-provisioned DBSC-SSO relying party key
+    and consuming it on a successful relying party session registration.
+    Recorded once per claimed key in
+    SingleSignOnKeyManager::ConsumePreProvisionedKey().
+  </summary>
+</histogram>
+
 <histogram name="Net.DeviceBoundSessions.DeferralResultByOutcome.{Outcome}"
     enum="DeviceBoundSessionRefreshResult" expires_after="2027-04-11">
   <owner>drubery@chromium.org</owner>

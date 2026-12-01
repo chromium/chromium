@@ -4,6 +4,7 @@
 
 #include "net/device_bound_sessions/single_sign_on_key_manager.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -24,6 +25,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
 #include "base/types/optional_util.h"
@@ -344,7 +346,8 @@ bool SingleSignOnKeyManager::AddPreProvisionedKey(
   // `FindPreProvisionedKey()` looks keys up by RP origin and digest only, so
   // these must be unique across IdPs.
   auto [_, inserted] = pre_provisioned_keys_.try_emplace(
-      RpAndProviderKeyView(rp_origin, provider_key), provider_origin, key_id);
+      RpAndProviderKeyView(rp_origin, provider_key), provider_origin, key_id,
+      base::Time::Now());
   if (!inserted) {
     return false;
   }
@@ -377,9 +380,25 @@ SingleSignOnKeyManager::FindPreProvisionedKey(
 
 bool SingleSignOnKeyManager::ConsumePreProvisionedKey(
     unexportable_keys::UnexportableSigningKeyId key_id) {
-  return absl::erase_if(pre_provisioned_keys_, [&](const auto& entry) {
-           return entry.second.key_id == key_id;
-         }) > 0;
+  auto it =
+      std::ranges::find(pre_provisioned_keys_, key_id,
+                        [](const auto& entry) { return entry.second.key_id; });
+  if (it == pre_provisioned_keys_.end()) {
+    return false;
+  }
+
+  const auto& [_, metadata] = *it;
+  // If the wall clock moved backwards the age is negative, which the histogram
+  // records as 0.
+  //
+  // TODO(crbug.com/583663882): Also record an outcome histogram that says
+  // what happened to each pre-provisioned key (consumed, expired or cleared),
+  // so keys that are never consumed are counted too.
+  base::UmaHistogramLongTimes(
+      "Net.DeviceBoundSessions.ConsumedPreProvisionedKeyAge",
+      base::Time::Now() - metadata.stored_at);
+  pre_provisioned_keys_.erase(it);
+  return true;
 }
 
 void SingleSignOnKeyManager::ClearPreProvisionedKeys(

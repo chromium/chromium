@@ -13,6 +13,7 @@
 #include "base/containers/transparent_hash.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "components/unexportable_keys/unexportable_key_id.h"
 #include "net/base/net_export.h"
@@ -139,6 +140,10 @@ class NET_EXPORT SingleSignOnKeyManager {
   struct KeyMetadata {
     url::Origin provider_origin;
     unexportable_keys::UnexportableSigningKeyId key_id;
+    // Wall-clock time when the key was stored. Uses `base::Time` rather than
+    // `base::TimeTicks` because `base::TimeTicks` pauses during system sleep on
+    // macOS (crbug.com/489704854).
+    base::Time stored_at;
   };
   // An RP origin and the JWK thumbprint of a provider key.
   using RpAndProviderKey = std::pair<url::Origin, std::string>;

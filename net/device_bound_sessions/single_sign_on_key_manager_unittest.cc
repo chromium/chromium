@@ -28,6 +28,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/values.h"
 #include "components/unexportable_keys/background_task_origin.h"
@@ -241,6 +242,10 @@ class SingleSignOnKeyManagerTest : public testing::Test {
     return unexportable_key_service_;
   }
 
+  void FastForwardBy(base::TimeDelta delta) {
+    task_environment_.FastForwardBy(delta);
+  }
+
  private:
   base::OnceCallback<void(unexportable_keys::ServiceErrorOr<
                           unexportable_keys::UnexportableSigningKeyId>)>
@@ -263,7 +268,8 @@ class SingleSignOnKeyManagerTest : public testing::Test {
         });
   }
 
-  base::test::TaskEnvironment task_environment_;
+  base::test::TaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   bool allow_cookie_access_ = true;
   std::optional<url::Origin> allowed_provider_origin_;
   std::optional<url::Origin> last_cookie_access_provider_origin_;
@@ -676,6 +682,39 @@ TEST_F(SingleSignOnKeyManagerTest,
       }));
 
   EXPECT_FALSE(manager().ConsumePreProvisionedKey(key_id));
+}
+
+TEST_F(SingleSignOnKeyManagerTest, ConsumePreProvisionedKeyRecordsAge) {
+  base::HistogramTester histograms;
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key_id;
+
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+  FastForwardBy(base::Seconds(42));
+
+  EXPECT_TRUE(manager().ConsumePreProvisionedKey(key_id));
+  histograms.ExpectUniqueTimeSample(
+      "Net.DeviceBoundSessions.ConsumedPreProvisionedKeyAge", base::Seconds(42),
+      1);
+}
+
+TEST_F(SingleSignOnKeyManagerTest,
+       ConsumePreProvisionedKeyFailureDoesNotRecordAge) {
+  base::HistogramTester histograms;
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key_id;
+
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+  EXPECT_FALSE(manager().ConsumePreProvisionedKey(
+      unexportable_keys::UnexportableSigningKeyId()));
+
+  manager().ClearPreProvisionedKeys(base::NullCallback());
+  EXPECT_FALSE(manager().ConsumePreProvisionedKey(key_id));
+
+  histograms.ExpectTotalCount(
+      "Net.DeviceBoundSessions.ConsumedPreProvisionedKeyAge", 0);
 }
 
 TEST_F(SingleSignOnKeyManagerTest,
