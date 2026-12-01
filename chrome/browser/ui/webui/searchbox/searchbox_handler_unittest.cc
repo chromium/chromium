@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
@@ -44,12 +45,16 @@
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/mock_contextual_search_context_controller.h"
 #include "components/contextual_search/pref_names.h"
+#include "components/omnibox/browser/actions/tab_switch_action.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
+#include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/fake_autocomplete_controller.h"
 #include "components/omnibox/browser/fake_autocomplete_provider.h"
 #include "components/omnibox/browser/fusebox_action.mojom.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/browser/mock_autocomplete_provider_client.h"
+#include "components/omnibox/browser/omnibox_client.h"
+#include "components/omnibox/browser/omnibox_popup_selection.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/omnibox/browser/omnibox_text_util.h"
@@ -91,6 +96,7 @@
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
+#include "url/gurl.h"
 
 // Exclude desktop-only headers for WebuiOmniboxHandler and
 // OmniboxComposeboxHandler, which are dedicated to the desktop Omnibox Popup
@@ -2741,7 +2747,7 @@ TEST_F(WebuiOmniboxHandlerTest,
   task_environment_.RunUntilIdle();
 }
 
-TEST_F(WebuiOmniboxHandlerTest, OpenMatchResumesNavigationWhenNoDialogShown) {
+TEST_F(WebuiOmniboxHandlerTest, OpenMatchResumesNavigationWhenDialogAccepted) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
       extensions_features::kSearchEngineExplicitChoiceDialog);
@@ -2751,18 +2757,19 @@ TEST_F(WebuiOmniboxHandlerTest, OpenMatchResumesNavigationWhenNoDialogShown) {
   match.destination_url = GURL("https://www.example.com/?q=foo");
   match.keyword = u"example";
   EXPECT_CALL(*client, ShowConfirmationDialogIfDefaultSearchExtensionControlled(
-                           match.destination_url, testing::_))
-      .WillOnce([](const GURL&,
+                           testing::Field(&AutocompleteMatch::destination_url,
+                                          match.destination_url),
+                           testing::_))
+      .WillOnce([](const AutocompleteMatch&,
                    base::OnceCallback<void(
                        OmniboxClient::ExtensionControlledDialogResult)> cb) {
-        // No dialog is shown; report that rather than a user decision.
         std::move(cb).Run(
-            OmniboxClient::ExtensionControlledDialogResult::kNoDialogShown);
+            OmniboxClient::ExtensionControlledDialogResult::kAccept);
         return true;
       })
       .WillRepeatedly(testing::Return(false));
 
-  // The withheld navigation must still happen.
+  // The withheld navigation must proceed after the user accepts.
   EXPECT_CALL(*client, OnAutocompleteAccept(match.destination_url, testing::_,
                                             testing::_, testing::_, testing::_,
                                             testing::_, testing::_, testing::_,
@@ -2784,8 +2791,10 @@ TEST_F(WebuiOmniboxHandlerTest, OpenMatchDropsNavigationWhenDialogCancelled) {
   match.destination_url = GURL("https://www.example.com/?q=foo");
   match.keyword = u"example";
   EXPECT_CALL(*client, ShowConfirmationDialogIfDefaultSearchExtensionControlled(
-                           match.destination_url, testing::_))
-      .WillOnce([](const GURL&,
+                           testing::Field(&AutocompleteMatch::destination_url,
+                                          match.destination_url),
+                           testing::_))
+      .WillOnce([](const AutocompleteMatch&,
                    base::OnceCallback<void(
                        OmniboxClient::ExtensionControlledDialogResult)> cb) {
         std::move(cb).Run(
@@ -2801,6 +2810,31 @@ TEST_F(WebuiOmniboxHandlerTest, OpenMatchDropsNavigationWhenDialogCancelled) {
   handler_->OpenMatch(
       OmniboxPopupSelection(0), match,
       ui::mojom::WindowOpenDisposition::kCurrentTab, base::TimeTicks::Now(),
+      searchbox::MakeAutocompleteSnapshot(handler_->autocomplete_controller()));
+}
+
+TEST_F(WebuiOmniboxHandlerTest,
+       OpenMatchSkipsConfirmationDialogForActionSelection) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      extensions_features::kSearchEngineExplicitChoiceDialog);
+  auto* client = static_cast<TestOmniboxClient*>(omnibox_controller_->client());
+  AutocompleteMatch match(nullptr, 500, false,
+                          omnibox::AutocompleteMatchType::kSearchSuggest);
+  match.destination_url = GURL("https://www.example.com/?q=foo");
+  match.keyword = u"example";
+  match.actions.push_back(
+      base::MakeRefCounted<TabSwitchAction>(GURL("https://chromium.org/")));
+
+  EXPECT_CALL(*client, ShowConfirmationDialogIfDefaultSearchExtensionControlled(
+                           testing::_, testing::_))
+      .Times(0);
+
+  handler_->OpenMatch(
+      OmniboxPopupSelection(
+          0, OmniboxPopupSelection::LineState::kFocusedButtonAction, 0),
+      match, ui::mojom::WindowOpenDisposition::kCurrentTab,
+      base::TimeTicks::Now(),
       searchbox::MakeAutocompleteSnapshot(handler_->autocomplete_controller()));
 }
 

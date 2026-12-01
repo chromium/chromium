@@ -1289,4 +1289,98 @@ TEST_F(ExtensionControllingSearchExplicitChoiceParamsUnitTest,
   EXPECT_EQ(TemplateURLPrepopulateData::yahoo_fr.name, new_setting->text);
   EXPECT_EQ(expected_yahoo_icon, new_setting->icon_source);
 }
+
+TEST_F(SettingsOverriddenParamsProvidersUnitTest,
+       HasUnacknowledgedMatchingDseExtensionTrueWhenMatchingAndUnacknowledged) {
+  TemplateURLData user_dse_data;
+  user_dse_data.SetShortName(u"Example");
+  user_dse_data.SetKeyword(u"example");
+  user_dse_data.SetURL("https://www.example.com/search?q={searchTerms}");
+  TemplateURL* user_dse = GetTemplateURLService()->Add(
+      std::make_unique<TemplateURL>(user_dse_data, TemplateURL::NORMAL));
+  ASSERT_TRUE(user_dse);
+  GetTemplateURLService()->SetUserSelectedDefaultSearchProvider(user_dse);
+
+  ASSERT_TRUE(AddExtensionControllingSearch());
+
+  EXPECT_TRUE(settings_overridden_params::HasUnacknowledgedMatchingDseExtension(
+      profile()));
+}
+
+TEST_F(
+    SettingsOverriddenParamsProvidersUnitTest,
+    HasUnacknowledgedMatchingDseExtensionTrueEvenWhenExplicitChoiceFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      extensions_features::kSearchEngineExplicitChoiceDialog);
+
+  TemplateURLData user_dse_data;
+  user_dse_data.SetShortName(u"Example");
+  user_dse_data.SetKeyword(u"example");
+  user_dse_data.SetURL("https://www.example.com/search?q={searchTerms}");
+  TemplateURL* user_dse = GetTemplateURLService()->Add(
+      std::make_unique<TemplateURL>(user_dse_data, TemplateURL::NORMAL));
+  ASSERT_TRUE(user_dse);
+  GetTemplateURLService()->SetUserSelectedDefaultSearchProvider(user_dse);
+
+  ASSERT_TRUE(AddExtensionControllingSearch());
+
+  EXPECT_TRUE(settings_overridden_params::HasUnacknowledgedMatchingDseExtension(
+      profile()));
+}
+
+TEST_F(SettingsOverriddenParamsProvidersUnitTest,
+       HasUnacknowledgedMatchingDseExtensionFalseWhenAcknowledged) {
+  TemplateURLData user_dse_data;
+  user_dse_data.SetShortName(u"Example");
+  user_dse_data.SetKeyword(u"example");
+  user_dse_data.SetURL("https://www.example.com/search?q={searchTerms}");
+  TemplateURL* user_dse = GetTemplateURLService()->Add(
+      std::make_unique<TemplateURL>(user_dse_data, TemplateURL::NORMAL));
+  ASSERT_TRUE(user_dse);
+  GetTemplateURLService()->SetUserSelectedDefaultSearchProvider(user_dse);
+
+  const extensions::Extension* extension = AddExtensionControllingSearch();
+  ASSERT_TRUE(extension);
+  extensions::ExtensionPrefs::Get(profile())->UpdateExtensionPref(
+      extension->id(), ControlledHomeDialogController::kAcknowledgedPreference,
+      base::Value(true));
+
+  EXPECT_FALSE(
+      settings_overridden_params::HasUnacknowledgedMatchingDseExtension(
+          profile()));
+}
+
+TEST_F(SettingsOverriddenParamsProvidersUnitTest,
+       HasUnacknowledgedMatchingDseExtensionFalseWhenOriginsDiffer) {
+  TemplateURLData user_dse_data;
+  user_dse_data.SetShortName(u"Google");
+  user_dse_data.SetKeyword(u"google");
+  user_dse_data.SetURL("https://www.google.com/search?q={searchTerms}");
+  TemplateURL* user_dse = GetTemplateURLService()->Add(
+      std::make_unique<TemplateURL>(user_dse_data, TemplateURL::NORMAL));
+  ASSERT_TRUE(user_dse);
+  GetTemplateURLService()->SetUserSelectedDefaultSearchProvider(user_dse);
+
+  ASSERT_TRUE(AddExtensionControllingSearch());
+
+  EXPECT_FALSE(
+      settings_overridden_params::HasUnacknowledgedMatchingDseExtension(
+          profile()));
+}
+
+TEST_F(SettingsOverriddenParamsProvidersUnitTest,
+       HasUnacknowledgedMatchingDseExtensionFalseWhenNoDseExtension) {
+  TemplateURLData data;
+  data.SetShortName(u"Google");
+  data.SetKeyword(u"google");
+  data.SetURL("https://google.com/?q={searchTerms}");
+  TemplateURL* added = GetTemplateURLService()->Add(
+      std::make_unique<TemplateURL>(data, TemplateURL::NORMAL));
+  GetTemplateURLService()->SetUserSelectedDefaultSearchProvider(added);
+
+  EXPECT_FALSE(
+      settings_overridden_params::HasUnacknowledgedMatchingDseExtension(
+          profile()));
+}
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)

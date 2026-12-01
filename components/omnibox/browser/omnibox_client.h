@@ -68,13 +68,6 @@ class OmniboxClient {
 
     // Don't search at all.
     kCancel,
-
-    // No dialog was ever shown. Confirmation turned out to be unnecessary.
-    // The pending navigation must proceed as originally requested. This is
-    // distinct from kCancel: the user made no choice because they were never
-    // asked. Conflating the two silently drops the navigation
-    // (See https://crbug.com/540532980).
-    kNoDialogShown,
   };
 
   OmniboxClient() = default;
@@ -118,11 +111,13 @@ class OmniboxClient {
   // Returns the session ID of the current page.
   virtual SessionID GetSessionID() const = 0;
 
-  // Checks if the default search engine is extension controlled and if so,
-  // shows a confirmation dialog. Returns true if the dialog is shown.
-  // |callback| is run when the dialog is closed.
+  // Checks whether `match` triggers a pre-navigation confirmation prompt for an
+  // extension-controlled default search engine, and if so, displays the dialog.
+  // Returns true if the dialog was shown and navigation should pause until
+  // `callback` runs with the user's decision; returns false without running
+  // `callback` if navigation should proceed immediately.
   virtual bool ShowConfirmationDialogIfDefaultSearchExtensionControlled(
-      const GURL& url,
+      const AutocompleteMatch& match,
       base::OnceCallback<void(ExtensionControlledDialogResult)> callback);
 
   // Called when the user changes the selected |index| in the result list via

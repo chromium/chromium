@@ -56,7 +56,7 @@ bookmarks::BookmarkModel* OmniboxClient::GetBookmarkModel() {
 }
 
 bool OmniboxClient::ShowConfirmationDialogIfDefaultSearchExtensionControlled(
-    const GURL& url,
+    const AutocompleteMatch& match,
     base::OnceCallback<void(ExtensionControlledDialogResult)> callback) {
   return false;
 }

@@ -65,11 +65,53 @@ ShownExtensionSet* GetShownExtensionSet(Profile& profile,
   return shown_set;
 }
 
+bool HasShownFor(Profile& profile, const ExtensionId& id) {
+  const ShownExtensionSet* shown_set = GetShownExtensionSet(profile, false);
+  return shown_set && shown_set->shown_ids.count(id) > 0;
+}
+
 void MarkShownFor(Profile& profile, const ExtensionId& id) {
   ShownExtensionSet* shown_set = GetShownExtensionSet(profile, true);
   CHECK(shown_set, base::NotFatalUntil::M162);
   bool inserted = shown_set->shown_ids.insert(id).second;
   CHECK(inserted, base::NotFatalUntil::M162);
+}
+
+bool ShouldShowForSimpleOverrideExtension(
+    Profile& profile,
+    const extensions::Extension& extension) {
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kSearchEngineUnconditionalDialog)) {
+    // If the feature is disabled, clear the timestamp. This ensures that if the
+    // feature is re-enabled later, the grandfathering timestamp will be reset
+    // to the time of re-enabling. Any extensions installed while the feature
+    // was disabled will be grandfathered.
+    PrefService* prefs = profile.GetPrefs();
+    prefs->ClearPref(ExtensionSettingsOverriddenDialog::
+                         kSimpleOverrideBeginConfirmationTimestamp);
+    return false;
+  }
+
+  PrefService* prefs = profile.GetPrefs();
+  base::Time enforcement_time =
+      prefs->GetTime(ExtensionSettingsOverriddenDialog::
+                         kSimpleOverrideBeginConfirmationTimestamp);
+
+  // If the preference is not set, this is the first time the new logic is
+  // running. Set the timestamp to Now.
+  if (enforcement_time.is_null()) {
+    enforcement_time = base::Time::Now();
+    prefs->SetTime(ExtensionSettingsOverriddenDialog::
+                       kSimpleOverrideBeginConfirmationTimestamp,
+                   enforcement_time);
+  }
+
+  base::Time install_time = extensions::GetFirstInstallTime(
+      extensions::ExtensionPrefs::Get(&profile), extension.id());
+
+  // If the extension was installed after the enforcement logic began,
+  // show the dialog.
+  return install_time >= enforcement_time;
 }
 
 }  // namespace
@@ -105,47 +147,6 @@ void ExtensionSettingsOverriddenDialog::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterTimePref(kSimpleOverrideBeginConfirmationTimestamp,
                              base::Time());
-}
-
-// static
-bool ExtensionSettingsOverriddenDialog::HasShownFor(Profile& profile,
-                                                    const ExtensionId& id) {
-  const ShownExtensionSet* shown_set = GetShownExtensionSet(profile, false);
-  return shown_set && shown_set->shown_ids.count(id) > 0;
-}
-
-// static
-bool ExtensionSettingsOverriddenDialog::ShouldShowForSimpleOverrideExtension(
-    Profile& profile,
-    const extensions::Extension& extension) {
-  if (!base::FeatureList::IsEnabled(
-          extensions_features::kSearchEngineUnconditionalDialog)) {
-    // If the feature is disabled, clear the timestamp. This ensures that if the
-    // feature is re-enabled later, the grandfathering timestamp will be reset
-    // to the time of re-enabling. Any extensions installed while the feature
-    // was disabled will be grandfathered.
-    PrefService* prefs = profile.GetPrefs();
-    prefs->ClearPref(kSimpleOverrideBeginConfirmationTimestamp);
-    return false;
-  }
-
-  PrefService* prefs = profile.GetPrefs();
-  base::Time enforcement_time =
-      prefs->GetTime(kSimpleOverrideBeginConfirmationTimestamp);
-
-  // If the preference is not set, this is the first time the new logic is
-  // running. Set the timestamp to Now.
-  if (enforcement_time.is_null()) {
-    enforcement_time = base::Time::Now();
-    prefs->SetTime(kSimpleOverrideBeginConfirmationTimestamp, enforcement_time);
-  }
-
-  base::Time install_time = extensions::GetFirstInstallTime(
-      extensions::ExtensionPrefs::Get(&profile), extension.id());
-
-  // If the extension was installed after the enforcement logic began,
-  // show the dialog.
-  return install_time >= enforcement_time;
 }
 
 // static

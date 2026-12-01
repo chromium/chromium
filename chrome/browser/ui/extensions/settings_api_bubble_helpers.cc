@@ -32,6 +32,16 @@
 #include "ui/base/base_window.h"
 #include "ui/gfx/native_ui_types.h"
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#include "base/feature_list.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "components/omnibox/browser/autocomplete_match.h"
+#include "components/omnibox/browser/autocomplete_match_type.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_service.h"
+#include "extensions/common/extension_features.h"
+#endif
+
 namespace extensions {
 
 namespace {
@@ -125,34 +135,69 @@ void MaybeShowExtensionControlledHomeNotification(
 #endif
 }
 
-void MaybeShowExtensionControlledSearchNotification(
+void MaybeShowExtensionControlledSearchDialog(
     content::WebContents* web_contents,
-    omnibox::AutocompleteMatchType match_type) {
+    const AutocompleteMatch& match) {
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-  if (!AutocompleteMatch::IsSearchType(match_type) ||
-      match_type == omnibox::AutocompleteMatchType::kSearchOtherEngine) {
+  if (!web_contents) {
     return;
   }
-
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
   if (!profile) {
     return;
   }
 
-  std::optional<ExtensionSettingsOverriddenDialog::Params> params =
-      settings_overridden_params::GetSearchOverriddenParams(*profile);
-  if (!params) {
-    return;
-  }
-  auto dialog = std::make_unique<ExtensionSettingsOverriddenDialog>(
-      std::move(*params), *profile);
-  if (!dialog->ShouldShow()) {
+  std::unique_ptr<ExtensionSettingsOverriddenDialog> dialog =
+      CreateExtensionControlledSearchDialogIfNeeded(*profile, match);
+  if (!dialog) {
     return;
   }
 
   gfx::NativeWindow parent_window = web_contents->GetTopLevelNativeWindow();
   ShowSettingsOverriddenDialog(std::move(dialog), parent_window);
+#endif
+}
+
+std::unique_ptr<ExtensionSettingsOverriddenDialog>
+CreateExtensionControlledSearchDialogIfNeeded(Profile& profile,
+                                              const AutocompleteMatch& match) {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+  if (!AutocompleteMatch::IsSearchType(match.type) ||
+      match.type == omnibox::AutocompleteMatchType::kSearchOtherEngine) {
+    return nullptr;
+  }
+
+  // Ensuring the match targets the active default search engine should apply to
+  // both flows, but is kept conditional on the explicit-choice feature for
+  // safety so the legacy path's behavior remains unchanged.
+  if (base::FeatureList::IsEnabled(
+          extensions_features::kSearchEngineExplicitChoiceDialog)) {
+    const TemplateURLService* template_url_service =
+        TemplateURLServiceFactory::GetForProfile(&profile);
+    const TemplateURL* dse =
+        template_url_service ? template_url_service->GetDefaultSearchProvider()
+                             : nullptr;
+    if (!dse || match.keyword != dse->keyword()) {
+      return nullptr;
+    }
+  }
+
+  std::optional<ExtensionSettingsOverriddenDialog::Params> params =
+      settings_overridden_params::GetSearchOverriddenParams(profile);
+  if (!params) {
+    return nullptr;
+  }
+
+  auto dialog = std::make_unique<ExtensionSettingsOverriddenDialog>(
+      std::move(*params), profile);
+  if (!dialog->ShouldShow()) {
+    return nullptr;
+  }
+
+  return dialog;
+#else
+  return nullptr;
 #endif
 }
 

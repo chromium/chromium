@@ -47,10 +47,15 @@
 #include "components/search_engines/template_url_prepopulate_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/vector_icons/vector_icons.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "extensions/browser/extension_registrar.h"
+#include "extensions/browser/uninstall_reason.h"
 #include "extensions/common/extension_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/image/image.h"
@@ -518,6 +523,47 @@ IN_PROC_BROWSER_TEST_F(SettingsOverriddenExplicitChoiceDialogInteractiveUiTest,
                   // Verify the active tab (kSecondTabId) was not navigated to
                   // the search URL.
                   CheckActiveUrl(kSecondTabUrl));
+}
+
+IN_PROC_BROWSER_TEST_F(SettingsOverriddenExplicitChoiceDialogInteractiveUiTest,
+                       UninstallingExtensionDuringDialogDropsSearch) {
+  const GURL kInitialUrl("chrome://version/");
+
+  RunTestSequence(
+      InstrumentTab(kWebContentsId),
+      NavigateWebContents(kWebContentsId, kInitialUrl),
+      SetNewSearchProvider(DefaultSearch::kUseDefault),
+      LoadExtensionOverridingSearch(), PerformSearchFromOmnibox(),
+      WaitForDialogToShow(),
+      // Uninstall the controlling extension while the dialog is visible so
+      // saving cannot run the result callback and relies on teardown to cancel
+      // the withheld search.
+      Do([this]() {
+        const TemplateURL* dse =
+            TemplateURLServiceFactory::GetForProfile(browser()->GetProfile())
+                ->GetDefaultSearchProvider();
+        ASSERT_TRUE(dse);
+        ASSERT_EQ(dse->type(), TemplateURL::NORMAL_CONTROLLED_BY_EXTENSION);
+        extensions::ExtensionRegistrar::Get(browser()->GetProfile())
+            ->UninstallExtension(dse->GetExtensionId(),
+                                 extensions::UNINSTALL_REASON_FOR_TESTING,
+                                 nullptr);
+      }),
+      EnsurePresent(kSettingsOverriddenDialogId),
+      PressButton(kNewSettingButtonId), PressButton(kSaveButtonId),
+      WaitForHide(kSettingsOverriddenDialogId),
+      // Verify the withheld search was dropped rather than navigating to the
+      // uninstalled extension's search URL.
+      CheckActiveUrl(kInitialUrl),
+      CheckResult(
+          [this]() {
+            return browser()
+                ->GetTabStripModel()
+                ->GetActiveWebContents()
+                ->GetController()
+                .GetPendingEntry();
+          },
+          nullptr, "Check no pending navigation was started"));
 }
 
 IN_PROC_BROWSER_TEST_F(SettingsOverriddenExplicitChoiceDialogInteractiveUiTest,

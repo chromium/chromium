@@ -111,7 +111,7 @@ class TestOmniboxClient final : public testing::NiceMock<OmniboxClient> {
   MOCK_METHOD(GURL, GetContextualTasksInnerFrameURL, (), (const, override));
   MOCK_METHOD(bool,
               ShowConfirmationDialogIfDefaultSearchExtensionControlled,
-              (const GURL&,
+              (const AutocompleteMatch&,
                base::OnceCallback<void(ExtensionControlledDialogResult)>),
               (override));
 

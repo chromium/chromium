@@ -1639,12 +1639,17 @@ void SearchboxHandler::OpenMatch(
     base::TimeTicks match_selection_timestamp,
     const searchbox::AutocompleteSnapshot& snapshot) {
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-  if (base::FeatureList::IsEnabled(
+  const bool is_executing_action =
+      (selection.state == OmniboxPopupSelection::LineState::kNormal &&
+       match.takeover_action) ||
+      selection.IsAction();
+  if (!is_executing_action &&
+      base::FeatureList::IsEnabled(
           extensions_features::kSearchEngineExplicitChoiceDialog) &&
-      AutocompleteMatch::IsSearchType(match.type) && !match.keyword.empty() &&
+      AutocompleteMatch::IsSearchType(match.type) &&
       match.destination_url.is_valid() &&
       client()->ShowConfirmationDialogIfDefaultSearchExtensionControlled(
-          match.destination_url,
+          match,
           base::BindOnce(&SearchboxHandler::OnDefaultSearchExtensionDialogDone,
                          weak_ptr_factory_.GetWeakPtr(), selection, match,
                          disposition, match_selection_timestamp))) {
@@ -2315,9 +2320,7 @@ void SearchboxHandler::OnDefaultSearchExtensionDialogDone(
     base::TimeTicks match_selection_timestamp,
     OmniboxClient::ExtensionControlledDialogResult dialog_result) {
   if (dialog_result ==
-          OmniboxClient::ExtensionControlledDialogResult::kAccept ||
-      dialog_result ==
-          OmniboxClient::ExtensionControlledDialogResult::kNoDialogShown) {
+      OmniboxClient::ExtensionControlledDialogResult::kAccept) {
     OpenMatch(selection, match, disposition, match_selection_timestamp,
               searchbox::MakeAutocompleteSnapshot(autocomplete_controller()));
   } else if (dialog_result ==

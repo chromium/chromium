@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/format_macros.h"
 #include "base/functional/bind.h"
@@ -2601,25 +2602,13 @@ void OmniboxEditModel::OnDefaultSearchExtensionDialogDone(
     const std::u16string& pasted_text,
     base::TimeTicks match_selection_timestamp,
     OmniboxClient::ExtensionControlledDialogResult proceed) {
-  // Reaching here mean that the default search engine was initially overridden
-  // by an extension and that user either accepted or rejected the change.
+  // Reaching here means the default search engine was initially overridden by
+  // an extension and the dialog has resolved.
   //
-  // When `proceed` is kAccept, it means that the user accepted the change the
-  // search will continue as normal.
-  //
-  // When `proceed` is kReject, it means that the user rejected the change.
-  // Therefore, It is necessary to re-classify the input text using the current
-  // (restored) settings and build the new navigation url.
-  //
-  // When `proceed` is kCancel, the dialog was closed without making a choice,
-  // and we don't do a search.
-  //
-  // kNoDialogShown means the confirmation turned out to be unnecessary and the
-  // user was never asked anything. The navigation we withheld must proceed
-  // exactly as originally requested.
-  if (proceed == OmniboxClient::ExtensionControlledDialogResult::kAccept ||
-      proceed ==
-          OmniboxClient::ExtensionControlledDialogResult::kNoDialogShown) {
+  // When accepted, the search continues as normal. When rejected, the input is
+  // re-classified against the restored search settings to build a new
+  // navigation URL. When cancelled, no search is performed.
+  if (proceed == OmniboxClient::ExtensionControlledDialogResult::kAccept) {
     OpenMatch(selection, match, disposition, alternate_nav_url, pasted_text,
               match_selection_timestamp);
   } else if (proceed ==
@@ -2654,28 +2643,6 @@ void OmniboxEditModel::OpenMatch(
     const std::u16string& pasted_text,
     base::TimeTicks match_selection_timestamp,
     const searchbox::AutocompleteSnapshot* snapshot) {
-  // When `ShowConfirmationDialogIfDefaultSearchExtensionControlled` is called
-  // for the first time and that the Dialog is shown, it early returns and
-  // asynchronously waits until the Dialog is resolved. Once the Dialog is
-  // resolved, the next call to
-  // `ShowConfirmationDialogIfDefaultSearchExtensionControlled` return false and
-  // the normal flow continues using the correct search engine.
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-  if (base::FeatureList::IsEnabled(
-          extensions_features::kSearchEngineExplicitChoiceDialog) &&
-      AutocompleteMatch::IsSearchType(match.type) && !match.keyword.empty() &&
-      match.destination_url.is_valid() &&
-      controller_->client()
-          ->ShowConfirmationDialogIfDefaultSearchExtensionControlled(
-              match.destination_url,
-              base::BindOnce(
-                  &OmniboxEditModel::OnDefaultSearchExtensionDialogDone,
-                  weak_factory_.GetWeakPtr(), selection, match, disposition,
-                  alternate_nav_url, pasted_text, match_selection_timestamp))) {
-    return;
-  }
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-
   // If the user is executing an action, this will be non-null and some match
   // opening and metrics behavior will be adjusted accordingly.
   OmniboxAction* action = nullptr;
@@ -2687,6 +2654,25 @@ void OmniboxEditModel::OpenMatch(
     DCHECK_LT(selection.action_index, match.actions.size());
     action = match.actions[selection.action_index].get();
   }
+
+  // Defer opening a search match on the first search while an extension
+  // controls default search so the user can confirm or revert the override.
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+  if (!action &&
+      base::FeatureList::IsEnabled(
+          extensions_features::kSearchEngineExplicitChoiceDialog) &&
+      AutocompleteMatch::IsSearchType(match.type) &&
+      match.destination_url.is_valid() &&
+      controller_->client()
+          ->ShowConfirmationDialogIfDefaultSearchExtensionControlled(
+              match,
+              base::BindOnce(
+                  &OmniboxEditModel::OnDefaultSearchExtensionDialogDone,
+                  weak_factory_.GetWeakPtr(), selection, match, disposition,
+                  alternate_nav_url, pasted_text, match_selection_timestamp))) {
+    return;
+  }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
   // Invalid URLs such as chrome://history can end up here, but that's okay
   // if the user is executing an action instead of navigating to the URL.

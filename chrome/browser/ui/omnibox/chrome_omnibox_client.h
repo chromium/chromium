@@ -20,6 +20,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "ui/gfx/image/image.h"
 
+struct AutocompleteMatch;
 class AiModeButtonService;
 class BrowserWindowInterface;
 class ChromeAutocompleteSchemeClassifier;
@@ -60,7 +61,7 @@ class ChromeOmniboxClient final : public OmniboxClient {
   bool IsDefaultSearchProviderEnabled() const override;
   SessionID GetSessionID() const override;
   bool ShowConfirmationDialogIfDefaultSearchExtensionControlled(
-      const GURL& url,
+      const AutocompleteMatch& match,
       base::OnceCallback<void(ExtensionControlledDialogResult)> callback)
       override;
   PrefService* GetPrefs() override;

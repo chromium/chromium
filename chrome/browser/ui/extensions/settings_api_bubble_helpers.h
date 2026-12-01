@@ -5,10 +5,13 @@
 #ifndef CHROME_BROWSER_UI_EXTENSIONS_SETTINGS_API_BUBBLE_HELPERS_H_
 #define CHROME_BROWSER_UI_EXTENSIONS_SETTINGS_API_BUBBLE_HELPERS_H_
 
-#include "base/auto_reset.h"
-#include "components/omnibox/browser/autocomplete_match.h"
+#include <memory>
 
+#include "base/auto_reset.h"
+
+struct AutocompleteMatch;
 class BrowserWindowInterface;
+class ExtensionSettingsOverriddenDialog;
 class PrefRegistrySimple;
 class Profile;
 
@@ -46,12 +49,24 @@ void MaybeShowExtensionControlledHomeNotification(
     BrowserWindowInterface* browser,
     content::WebContents* web_contents);
 
-// Shows a bubble notifying the user that the search engine is controlled by an
-// extension. This bubble is shown only on the first search after the
-// controlling extension takes effect.
-void MaybeShowExtensionControlledSearchNotification(
+// Shows the search-overridden dialog anchored to the top-level window of
+// `web_contents` if `match` targets an extension-controlled default search
+// engine and the user should be prompted. Intended for post-navigation
+// notification flows where navigation has already proceeded and no result
+// callback is needed.
+void MaybeShowExtensionControlledSearchDialog(
     content::WebContents* web_contents,
-    omnibox::AutocompleteMatchType match_type);
+    const AutocompleteMatch& match);
+
+// Common entrypoint for deciding whether a search match on an
+// extension-controlled default search engine should prompt the user. Returns a
+// ready-to-show dialog controller, or nullptr if no dialog should be shown.
+// Callers that need to attach a result callback before displaying the dialog
+// (such as pre-navigation confirmation flows) can use this directly, while
+// post-navigation notification flows can use the helper above.
+std::unique_ptr<ExtensionSettingsOverriddenDialog>
+CreateExtensionControlledSearchDialogIfNeeded(Profile& profile,
+                                              const AutocompleteMatch& match);
 
 // Shows a bubble notifying the user that the new tab page is controlled by an
 // extension. This bubble is shown only the first time the new tab page is shown

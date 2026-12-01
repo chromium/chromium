@@ -210,7 +210,6 @@
 #include "components/sessions/core/session_id.h"
 #include "content/public/common/content_constants.h"
 #include "extensions/buildflags/buildflags.h"
-#include "extensions/common/extension_features.h"
 #include "ui/views/interaction/element_highlighter_views.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -219,7 +218,6 @@
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/extensions/search_override_stack.h"
 #include "chrome/browser/ui/extensions/settings_overridden_params_providers.h"
-#include "chrome/browser/ui/search_engines/default_search_extension_controlled_controller.h"
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
@@ -776,23 +774,13 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
   }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC))
-  if (browser_view) {
-    if (!browser_->GetProfile()->IsOffTheRecord()) {
-      base::UmaHistogramBoolean(
-          "Extensions.SettingsOverridden."
-          "UnacknowledgedMatchingDseExtensionPresent",
-          settings_overridden_params::HasUnacknowledgedMatchingDseExtension(
-              browser_->GetProfile()));
-      extensions::RecordDseExtensionStackStateOnce(*browser_->GetProfile());
-    }
-
-    if (base::FeatureList::IsEnabled(
-            extensions_features::kSearchEngineExplicitChoiceDialog)) {
-      default_search_extension_controlled_controller_ =
-          GetUserDataFactory()
-              .CreateInstance<DefaultSearchExtensionControlledController>(
-                  *browser_, *browser_, *browser_->GetProfile());
-    }
+  if (browser_view && !browser_->GetProfile()->IsOffTheRecord()) {
+    base::UmaHistogramBoolean(
+        "Extensions.SettingsOverridden."
+        "UnacknowledgedMatchingDseExtensionPresent",
+        settings_overridden_params::HasUnacknowledgedMatchingDseExtension(
+            browser_->GetProfile()));
+    extensions::RecordDseExtensionStackStateOnce(*browser_->GetProfile());
   }
 #endif
 
@@ -1305,9 +1293,6 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
     devtools_ui_controller_->TearDown();
   }
   desktop_browser_window_capabilities_.reset();
-#if BUILDFLAG(ENABLE_EXTENSIONS) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC))
-  default_search_extension_controlled_controller_.reset();
-#endif
   data_protection_ui_controller_.reset();
   contents_border_controller_.reset();
   color_provider_browser_helper_.reset();

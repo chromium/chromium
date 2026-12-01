@@ -62,7 +62,6 @@
 #include "chrome/browser/ui/bookmarks/bookmark_stats.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/hats/hats_service.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
@@ -135,7 +134,9 @@
 #include "chrome/browser/ui/extensions/settings_api_bubble_helpers.h"
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-#include "chrome/browser/ui/search_engines/default_search_extension_controlled_controller.h"
+#include "chrome/browser/ui/extensions/extension_settings_overridden_dialog.h"
+#include "chrome/browser/ui/extensions/settings_overridden_dialog.h"
+#include "chrome/browser/ui/extensions/settings_overridden_dialog_controller.h"
 #include "extensions/common/extension_features.h"
 #endif
 #endif
@@ -158,20 +159,9 @@ LensSearchController* GetLensSearchController(
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC))
-// Guards a withheld navigation against a continuation that is never invoked.
-//
-// OpenMatch() abandons a pending navigation while the extension-DSE
-// confirmation is resolved, and relies on a callback to resume it. That
-// callback crosses an asynchronous boundary that includes a network image
-// fetch gated by a BarrierClosure with no timeout, so "the callback is simply
-// never run" is a reachable state, not a hypothetical one. If it happens, the
-// user clicks a suggestion and nothing occurs, forever, with no feedback.
-//
-// Holding the continuation here makes the safe outcome the default: if this
-// object is destroyed without Run() having been called, the navigation is
-// resumed as if no dialog had been shown (unless the initiating tab was
-// closed or deactivated). Only an explicit user decision can suppress it. See
-// https://crbug.com/540532980.
+// Tracks the initiating tab while a confirmation dialog is open so the
+// withheld search is cancelled if the tab closes, loses focus, or the dialog
+// is torn down without invoking a result callback.
 class PendingNavigationGuard : public content::WebContentsObserver {
  public:
   using Callback =
@@ -190,9 +180,7 @@ class PendingNavigationGuard : public content::WebContentsObserver {
   ~PendingNavigationGuard() override {
     if (callback_) {
       std::move(callback_).Run(
-          OriginalTabStillActive()
-              ? OmniboxClient::ExtensionControlledDialogResult::kNoDialogShown
-              : OmniboxClient::ExtensionControlledDialogResult::kCancel);
+          OmniboxClient::ExtensionControlledDialogResult::kCancel);
     }
   }
 
@@ -215,16 +203,9 @@ class PendingNavigationGuard : public content::WebContentsObserver {
 };
 
 ExtensionControlledDialogResult SettingDialogResultToExtensionDialogResult(
-    std::optional<SettingsOverriddenDialogController::DialogResult> result) {
+    SettingsOverriddenDialogController::DialogResult result) {
   using DialogResult = SettingsOverriddenDialogController::DialogResult;
-  // No dialog was shown, so the user was never asked. Resume the navigation.
-  if (!result.has_value()) {
-    return ExtensionControlledDialogResult::kNoDialogShown;
-  }
-  // Enumerate every case explicitly: a `default:` here is what allowed
-  // "no dialog was shown" to masquerade as "the user cancelled", silently
-  // dropping the navigation (http://crbug.com/540532980).
-  switch (*result) {
+  switch (result) {
     case DialogResult::kKeepNewSettings:
       return ExtensionControlledDialogResult::kAccept;
     case DialogResult::kChangeSettingsBack:
@@ -327,7 +308,7 @@ bool ChromeOmniboxClient::IsChromeOmniboxClient() const {
 
 bool ChromeOmniboxClient::
     ShowConfirmationDialogIfDefaultSearchExtensionControlled(
-        const GURL& url,
+        const AutocompleteMatch& match,
         base::OnceCallback<void(ExtensionControlledDialogResult)> callback) {
 #if BUILDFLAG(ENABLE_EXTENSIONS) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC))
   CHECK(base::FeatureList::IsEnabled(
@@ -336,17 +317,15 @@ bool ChromeOmniboxClient::
     return false;
   }
 
-  auto* controller = DefaultSearchExtensionControlledController::From(browser_);
-  if (!controller) {
-    return false;
-  }
-
-  if (!controller->ShouldRequestConfirmationForExtensionDse(url)) {
-    return false;
-  }
-
   content::WebContents* web_contents = location_bar_->GetWebContents();
   if (!web_contents) {
+    return false;
+  }
+
+  std::unique_ptr<ExtensionSettingsOverriddenDialog> dialog =
+      extensions::CreateExtensionControlledSearchDialogIfNeeded(*profile_,
+                                                                match);
+  if (!dialog) {
     return false;
   }
 
@@ -355,16 +334,17 @@ bool ChromeOmniboxClient::
                      std::make_unique<PendingNavigationGuard>(
                          std::move(callback), *location_bar_, web_contents));
 
-  controller->ShowConfirmationDialog(base::BindOnce(
+  dialog->SetDialogResultCallback(base::BindOnce(
       [](base::OnceCallback<void(ExtensionControlledDialogResult)>
              client_callback,
-         std::optional<SettingsOverriddenDialogController::DialogResult>
-             result) {
+         SettingsOverriddenDialogController::DialogResult result) {
         std::move(client_callback)
             .Run(SettingDialogResultToExtensionDialogResult(result));
       },
       std::move(guarded_callback)));
 
+  extensions::ShowSettingsOverriddenDialog(
+      std::move(dialog), web_contents->GetTopLevelNativeWindow());
   return true;
 #else
   return false;
@@ -1007,12 +987,12 @@ void ChromeOmniboxClient::OnAutocompleteAccept(
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
   if (!base::FeatureList::IsEnabled(
           extensions_features::kSearchEngineExplicitChoiceDialog)) {
-    extensions::MaybeShowExtensionControlledSearchNotification(
-        location_bar_->GetWebContents(), match_type);
+    extensions::MaybeShowExtensionControlledSearchDialog(
+        location_bar_->GetWebContents(), match);
   }
 #else
-  extensions::MaybeShowExtensionControlledSearchNotification(
-      location_bar_->GetWebContents(), match_type);
+  extensions::MaybeShowExtensionControlledSearchDialog(
+      location_bar_->GetWebContents(), match);
 #endif
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
