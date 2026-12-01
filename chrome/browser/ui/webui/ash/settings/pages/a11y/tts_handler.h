@@ -12,6 +12,10 @@
 
 class ApplicationLocaleStorage;
 
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
+
 namespace ash::settings {
 
 // ChromeOS "/manageAccessibility/tts/*" settings page UI handler.
@@ -44,7 +48,7 @@ class TtsHandler : public SettingsWithTtsPreviewHandler {
   void WakeTtsEngine(const base::ListValue& args);
   void OnTtsEngineAwake(bool success);
   int GetVoiceLangMatchScore(const content::VoiceData* voice,
-                             const std::string& app_locale);
+                             const base::i18n::LanguageTag& app_locale);
 
   const raw_ref<const ApplicationLocaleStorage> application_locale_storage_;
   base::WeakPtrFactory<TtsHandler> weak_factory_{this};

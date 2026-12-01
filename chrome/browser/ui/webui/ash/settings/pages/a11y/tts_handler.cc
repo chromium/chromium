@@ -4,13 +4,17 @@
 
 #include "chrome/browser/ui/webui/ash/settings/pages/a11y/tts_handler.h"
 
+#include <optional>
+#include <string>
+
 #include "ash/constants/ash_extension_constants.h"
 #include "ash/webui/settings/public/constants/routes.mojom.h"
 #include "ash/webui/settings/public/constants/routes_util.h"
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
-#include "base/i18n/legacy_language_tag_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
+#include "base/i18n/tag_converters.h"
 #include "base/json/json_reader.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
@@ -79,8 +83,12 @@ void TtsHandler::HandleGetDisplayNameForLocale(const base::ListValue& args) {
   const std::string callback_id = args[0].GetString();
   const std::string locale = args[1].GetString();
 
-  const std::u16string display_name = l10n_util::GetDisplayNameForLocale(
-      locale, application_locale_storage_->GetTag().tag_string(), true);
+  std::optional<base::i18n::LanguageTag> locale_tag =
+      base::i18n::GetLanguageTagFromString(locale);
+  const std::u16string display_name =
+      locale_tag ? l10n_util::GetDisplayNameForLocale(
+                       *locale_tag, application_locale_storage_->GetTag(), true)
+                 : std::u16string();
 
   AllowJavascript();
   ResolveJavascriptCallback(callback_id, base::UTF16ToUTF8(display_name));
@@ -102,26 +110,30 @@ void TtsHandler::OnVoicesChanged() {
       content::TtsController::GetInstance();
   std::vector<content::VoiceData> voices;
   tts_controller->GetVoices(Profile::FromWebUI(web_ui()), GURL(), &voices);
-  const std::string app_locale(
-      application_locale_storage_->GetTag().tag_string());
+  const base::i18n::LanguageTag app_locale =
+      application_locale_storage_->GetTag();
   base::ListValue responses;
   for (const auto& voice : voices) {
     base::DictValue response;
     int language_score = GetVoiceLangMatchScore(&voice, app_locale);
-    std::string language_code;
     if (voice.lang.empty()) {
-      language_code = "noLanguageCode";
       response.Set(
           "displayLanguage",
           l10n_util::GetStringUTF8(IDS_TEXT_TO_SPEECH_SETTINGS_NO_LANGUAGE));
-    } else {
-      language_code = base::i18n::GetLanguageSubtagUsingLanguageTag(voice.lang);
+      response.Set("languageCode", "noLanguageCode");
+    } else if (std::optional<base::i18n::LanguageTag> voice_tag =
+                   base::i18n::GetLanguageTagFromString(voice.lang)) {
+      base::i18n::LanguageTag language_code =
+          voice_tag->WithLanguageSubtagOnly();
       response.Set("displayLanguage", l10n_util::GetDisplayNameForLocale(
                                           language_code, app_locale, true));
+      response.Set("languageCode", language_code.tag_string());
+    } else {
+      response.Set("displayLanguage", std::u16string());
+      response.Set("languageCode", "");
     }
     response.Set("name", voice.name);
     response.Set("remote", voice.remote);
-    response.Set("languageCode", language_code);
     response.Set("fullLanguageCode", voice.lang);
     response.Set("languageScore", language_score);
     response.Set("extensionId", voice.engine_id);
@@ -158,18 +170,18 @@ void TtsHandler::RegisterMessages() {
       base::BindRepeating(&TtsHandler::WakeTtsEngine, base::Unretained(this)));
 }
 
-int TtsHandler::GetVoiceLangMatchScore(const content::VoiceData* voice,
-                                       const std::string& app_locale) {
-  if (voice->lang.empty() || app_locale.empty()) {
+int TtsHandler::GetVoiceLangMatchScore(
+    const content::VoiceData* voice,
+    const base::i18n::LanguageTag& app_locale) {
+  std::optional<base::i18n::LanguageTag> voice_tag =
+      base::i18n::GetLanguageTagFromString(voice->lang);
+  if (!voice_tag) {
     return 0;
   }
-  if (voice->lang == app_locale) {
+  if (*voice_tag == app_locale) {
     return 2;
   }
-  return base::i18n::GetLanguageSubtagUsingLanguageTag(voice->lang) ==
-                 base::i18n::GetLanguageSubtagUsingLanguageTag(app_locale)
-             ? 1
-             : 0;
+  return voice_tag->language_subtag() == app_locale.language_subtag() ? 1 : 0;
 }
 
 void TtsHandler::WakeTtsEngine(const base::ListValue& args) {

@@ -4,11 +4,15 @@
 
 #include "chrome/browser/ui/webui/ash/settings/pages/a11y/select_to_speak_handler.h"
 
+#include <optional>
+#include <string>
+
 #include "ash/webui/settings/public/constants/routes.mojom.h"
 #include "ash/webui/settings/public/constants/routes_util.h"
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
-#include "base/i18n/legacy_language_tag_helpers.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/json/json_reader.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
@@ -50,25 +54,26 @@ void SelectToSpeakHandler::OnVoicesChanged() {
       GURL(chromeos::settings::GetOSSettingsUrl(
           chromeos::settings::mojom::kSelectToSpeakSubpagePath)),
       &voices);
+  const base::i18n::LanguageTag app_locale =
+      application_locale_storage_->GetTag();
   base::ListValue responses;
   for (const auto& voice : voices) {
     base::DictValue response;
     base::ListValue event_types;
-    std::string language_code;
-    std::string language_and_country_code = voice.lang;
-    if (!language_and_country_code.empty()) {
-      language_code = base::i18n::GetLanguageSubtagUsingLanguageTag(
-          language_and_country_code);
-      response.Set(
-          "displayLanguage",
-          l10n_util::GetDisplayNameForLocale(
-              language_code, application_locale_storage_->GetTag().tag_string(),
-              true));
-      response.Set(
-          "displayLanguageAndCountry",
-          l10n_util::GetDisplayNameForLocale(
-              language_and_country_code,
-              application_locale_storage_->GetTag().tag_string(), true));
+    if (!voice.lang.empty()) {
+      std::optional<base::i18n::LanguageTag> voice_tag =
+          base::i18n::GetLanguageTagFromString(voice.lang);
+      if (voice_tag) {
+        response.Set("displayLanguage", l10n_util::GetDisplayNameForLocale(
+                                            voice_tag->WithLanguageSubtagOnly(),
+                                            app_locale, true));
+        response.Set(
+            "displayLanguageAndCountry",
+            l10n_util::GetDisplayNameForLocale(*voice_tag, app_locale, true));
+      } else {
+        response.Set("displayLanguage", std::u16string());
+        response.Set("displayLanguageAndCountry", std::u16string());
+      }
     }
     for (auto& event : voice.events) {
       event_types.Append(TtsEventTypeToString(event));
