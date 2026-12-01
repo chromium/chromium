@@ -701,9 +701,19 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
     }
   }
 
+  // Top and bottom toolbars track separate progress values. When the top
+  // toolbar cannot collapse (e.g. bottom omnibox mode), `min_insets().top`
+  // equals `max_insets().top` and `topProgress` stays at 1.0, so fall back to
+  // `bottomProgress` as the effective toolbar progress.
+  CGFloat progress = topProgress;
+  if (_browserAgent->min_insets().top == _browserAgent->max_insets().top) {
+    progress = bottomProgress;
+  }
+
   if (IsFullscreenEasedTransitionsEnabled()) {
     switch (_browserAgent->settled_state()) {
       case FullscreenState::kUICollapsed:
+        RecordFullscreenSnapProgress(progress, /*is_enter=*/true);
         _browserAgent->EnterFullscreen(
             PassKey(),
             FullscreenModeTransitionTrigger::kUserInitiatedFinishedByCode,
@@ -711,6 +721,7 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
         break;
       case FullscreenState::kUIExpanded:
       case FullscreenState::kInProgress:
+        RecordFullscreenSnapProgress(progress, /*is_enter=*/false);
         _browserAgent->ExitFullscreen(
             PassKey(),
             FullscreenModeTransitionTrigger::kUserInitiatedFinishedByCode,
@@ -730,19 +741,17 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
              _lastContentOffset == 0) {
     snapType = SnapType::kExit;
   } else {
-    CGFloat progress = topProgress;
-    if (_browserAgent->min_insets().top == _browserAgent->max_insets().top) {
-      progress = bottomProgress;
-    }
     snapType = progress >= 0.5 ? SnapType::kExit : SnapType::kEnter;
   }
 
   if (snapType == SnapType::kExit) {
+    RecordFullscreenSnapProgress(progress, /*is_enter=*/false);
     _browserAgent->ExitFullscreen(
         PassKey(),
         FullscreenModeTransitionTrigger::kUserInitiatedFinishedByCode,
         /*animated=*/true);
   } else {
+    RecordFullscreenSnapProgress(progress, /*is_enter=*/true);
     _browserAgent->EnterFullscreen(
         PassKey(),
         FullscreenModeTransitionTrigger::kUserInitiatedFinishedByCode,

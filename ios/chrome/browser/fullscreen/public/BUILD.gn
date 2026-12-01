@@ -7,7 +7,10 @@ source_set("metrics") {
     "fullscreen_metrics.h",
     "fullscreen_metrics.mm",
   ]
-  deps = [ "//base" ]
+  deps = [
+    "//base",
+    "//ios/chrome/common/ui/util",
+  ]
 }
 
 source_set("scoped_force_fullscreen") {

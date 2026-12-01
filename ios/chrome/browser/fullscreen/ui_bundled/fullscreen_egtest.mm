@@ -474,6 +474,12 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
       forHistogram:@"IOS.Fullscreen.TransitionTrigger.Enter"];
   GREYAssertNil(enterError, @"Histogram error for Enter: %@", enterError);
 
+  NSError* enterSnapProgressError = [MetricsAppInterface
+      expectTotalCount:1
+          forHistogram:@(kFullscreenSnapProgressEnterHistogram)];
+  GREYAssertNil(enterSnapProgressError, @"Histogram error: %@",
+                enterSnapProgressError);
+
   // Scroll down further into the document so that the subsequent downward drag
   // does not hit the top boundary of the page (y <= 0), which would immediately
   // expand toolbars via user scroll rather than animating via code.
@@ -500,6 +506,12 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
                                         kUserInitiatedFinishedByCode)
       forHistogram:@"IOS.Fullscreen.TransitionTrigger.Exit"];
   GREYAssertNil(exitError, @"Histogram error for Exit: %@", exitError);
+
+  NSError* exitSnapProgressError = [MetricsAppInterface
+      expectTotalCount:1
+          forHistogram:@(kFullscreenSnapProgressExitHistogram)];
+  GREYAssertNil(exitSnapProgressError, @"Histogram error: %@",
+                exitSnapProgressError);
 
   GREYAssertNil([MetricsAppInterface releaseHistogramTester],
                 @"Failed to release histogram tester.");

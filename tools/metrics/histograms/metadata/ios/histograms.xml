@@ -3115,6 +3115,22 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="IOS.Fullscreen.SnapProgress.{Transition}" units="%"
+    expires_after="2027-05-19">
+  <owner>alionadangla@chromium.org</owner>
+  <owner>scottyoder@google.com</owner>
+  <summary>
+    The toolbar visibility progress percentage (0% = fully collapsed, 100% =
+    fully expanded) at the moment a scroll gesture ends and code initiates a
+    snap animation (`kUserInitiatedFinishedByCode`) to {Transition} fullscreen
+    mode.
+  </summary>
+  <token key="Transition">
+    <variant name="Enter" summary="enter"/>
+    <variant name="Exit" summary="exit"/>
+  </token>
+</histogram>
+
 <histogram name="IOS.Fullscreen.State" enum="CrFullscreenState"
     expires_after="2027-10-11">
   <owner>joemerramos@google.com</owner>

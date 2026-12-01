@@ -4,7 +4,11 @@
 
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 
+#import <algorithm>
+#import <cmath>
+
 #import "base/metrics/histogram_functions.h"
+#import "ios/chrome/common/ui/util/ui_util.h"
 
 const char kEnterFullscreenModeTransitionTriggerHistogram[] =
     "IOS.Fullscreen.TransitionTrigger.Enter";
@@ -17,8 +21,15 @@ const char kTimeNotInFullscreenHistogram[] =
     "IOS.Fullscreen.TimeNotInFullscreen";
 const char kFullscreenScrollToTheBottomTime[] =
     "IOS.Fullscreen.TimeSpentScrollingToTheBottom";
+
 const char kFullscreenUnexpectedScrollOffsetJumpRestoredCountHistogram[] =
     "IOS.Fullscreen.UnexpectedScrollOffsetJumpRestoredCount";
+
+const char kFullscreenSnapProgressEnterHistogram[] =
+    "IOS.Fullscreen.SnapProgress.Enter";
+const char kFullscreenSnapProgressExitHistogram[] =
+    "IOS.Fullscreen.SnapProgress.Exit";
+
 void RecordFullscreenUnexpectedScrollOffsetJumpRestoredCount(
     int restored_count) {
   if (restored_count <= 0) {
@@ -27,4 +38,17 @@ void RecordFullscreenUnexpectedScrollOffsetJumpRestoredCount(
   base::UmaHistogramCounts100(
       kFullscreenUnexpectedScrollOffsetJumpRestoredCountHistogram,
       restored_count);
+}
+
+void RecordFullscreenSnapProgress(double progress, bool is_enter) {
+  if (is_enter ? (progress <= 0.0 || AreCGFloatsEqual(progress, 0.0))
+               : (progress >= 1.0 || AreCGFloatsEqual(progress, 1.0))) {
+    return;
+  }
+
+  int percentage =
+      std::clamp(static_cast<int>(std::nearbyint(progress * 100.0)), 0, 100);
+  base::UmaHistogramPercentage(is_enter ? kFullscreenSnapProgressEnterHistogram
+                                        : kFullscreenSnapProgressExitHistogram,
+                               percentage);
 }

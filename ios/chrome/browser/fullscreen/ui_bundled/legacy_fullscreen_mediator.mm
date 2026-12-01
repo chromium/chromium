@@ -255,10 +255,12 @@ void LegacyFullscreenMediator::FullscreenModelScrollEventEnded(
   DCHECK_EQ(model_, model);
   if (ios::provider::IsFullscreenSmoothScrollingSupported()) {
     if (model_->progress() >= 0.5) {
+      RecordFullscreenSnapProgress(model_->progress(), /*is_enter=*/false);
       fullscreen_exit_trigger_ =
           FullscreenModeTransitionTrigger::kUserInitiatedFinishedByCode;
       AnimateWithStyle(FullscreenAnimatorStyle::EXIT_FULLSCREEN);
     } else {
+      RecordFullscreenSnapProgress(model_->progress(), /*is_enter=*/true);
       fullscreen_enter_trigger_ =
           FullscreenModeTransitionTrigger::kUserInitiatedFinishedByCode;
       AnimateWithStyle(FullscreenAnimatorStyle::ENTER_FULLSCREEN);
@@ -281,8 +283,14 @@ void LegacyFullscreenMediator::FullscreenModelScrollEventEnded(
     }
   } else {
     has_reached_bottom_once_ = false;
-    AnimateWithStyle(
-        AnimatorStyleFromScrollDirection(model_->GetLastScrollDirection()));
+    FullscreenModelScrollDirection direction = model_->GetLastScrollDirection();
+    FullscreenAnimatorStyle style = AnimatorStyleFromScrollDirection(direction);
+    if (direction != FullscreenModelScrollDirection::kNone) {
+      RecordFullscreenSnapProgress(
+          model_->progress(),
+          /*is_enter=*/style == FullscreenAnimatorStyle::ENTER_FULLSCREEN);
+    }
+    AnimateWithStyle(style);
   }
 }
 

@@ -635,3 +635,23 @@ TEST_F(FullscreenMetricsTest, RecordsNoFullscreenTimeAcrossTabSwitch) {
   histogram_tester.ExpectUniqueTimeSample(kTimeNotInFullscreenHistogram,
                                           base::Seconds(5), 1);
 }
+
+// Tests that `RecordFullscreenSnapProgress()` skips already-settled states and
+// records rounded percentages for partial-progress snaps.
+TEST_F(FullscreenMetricsTest, RecordFullscreenSnapProgress) {
+  base::HistogramTester histogram_tester;
+
+  // Settled states are skipped.
+  RecordFullscreenSnapProgress(0.0, /*is_enter=*/true);
+  RecordFullscreenSnapProgress(1.0, /*is_enter=*/false);
+  histogram_tester.ExpectTotalCount(kFullscreenSnapProgressEnterHistogram, 0);
+  histogram_tester.ExpectTotalCount(kFullscreenSnapProgressExitHistogram, 0);
+
+  // Partial-progress snaps are recorded as rounded percentages.
+  RecordFullscreenSnapProgress(0.4, /*is_enter=*/true);
+  RecordFullscreenSnapProgress(0.6, /*is_enter=*/false);
+  histogram_tester.ExpectUniqueSample(kFullscreenSnapProgressEnterHistogram, 40,
+                                      1);
+  histogram_tester.ExpectUniqueSample(kFullscreenSnapProgressExitHistogram, 60,
+                                      1);
+}
