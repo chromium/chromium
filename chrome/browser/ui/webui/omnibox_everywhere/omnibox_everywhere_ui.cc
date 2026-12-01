@@ -917,16 +917,35 @@ void OmniboxEverywhereUI::ExecuteCommand(int command_id, int event_flags) {
     screenshot_menu_runner_->Cancel();
   }
 
+  ExecuteScreenshotOption(command_id, controller);
+}
+
+void OmniboxEverywhereUI::ExecuteScreenshotOption(
+    int command_id,
+    base::WeakPtr<ContextualSearchboxScreenshareController> controller) {
+  if (!IsScreenshotCommand(command_id) || !controller ||
+      !IsCommandIdEnabled(command_id)) {
+    OnContextUploadCanceled();
+    return;
+  }
+
+  auto* service = OmniboxEverywhereServiceFactory::GetForProfile(profile_);
+  if (service) {
+    service->OnLensSearchClicked();
+  }
+
   if (!omnibox_everywhere::prefs::IsScreenshotDisclosureAccepted(profile_)) {
-    if (auto* service =
-            OmniboxEverywhereServiceFactory::GetForProfile(profile_)) {
-      // If the user cancels the disclosure prompt, the screenshot command is
-      // aborted.
-      service->ShowScreenshotDisclosureDialog(
-          base::BindOnce(&OmniboxEverywhereUI::ExecuteScreenshotCommand,
-                         weak_factory_.GetWeakPtr(), command_id, controller),
-          /*on_cancelled=*/base::NullCallback());
+    if (!service) {
+      OnContextUploadCanceled();
+      return;
     }
+    // If the user cancels the disclosure prompt, the screenshot command is
+    // aborted.
+    service->ShowScreenshotDisclosureDialog(
+        base::BindOnce(&OmniboxEverywhereUI::ExecuteScreenshotCommand,
+                       weak_factory_.GetWeakPtr(), command_id, controller),
+        base::BindOnce(&OmniboxEverywhereUI::OnContextUploadCanceled,
+                       weak_factory_.GetWeakPtr()));
     return;
   }
 
@@ -937,6 +956,7 @@ void OmniboxEverywhereUI::ExecuteScreenshotCommand(
     int command_id,
     base::WeakPtr<ContextualSearchboxScreenshareController> controller) {
   if (!controller) {
+    OnContextUploadCanceled();
     return;
   }
 

@@ -189,6 +189,37 @@ ${this.errorMessage ? html`
                   @click="${this.onLensSearchClick_}"
                   title="${this.i18n('lensSearchButtonLabel')}">
               </button>
+              ${this.omniboxEverywhereUnboundedEnabled ? html`
+                <cr-action-menu id="screenshotMenu" role-description="menu"
+                    @close="${this.onScreenshotMenuClose_}">
+                  <div class="menu-title">
+                    ${this.i18n('shareScreenshotLabel')}
+                  </div>
+                  <button id="screenshotFullscreen" class="dropdown-item"
+                      role="menuitem"
+                      ?disabled="${!this.isScreenshotCommandEnabled_()}"
+                      @click="${this.onScreenshotEntireScreenClick_}">
+                    <span class="icon entire-screen"></span>
+                    <span>
+                      ${this.i18n('screenshotEntireScreenLabel')}
+                    </span>
+                  </button>
+                  <button id="screenshotWindow" class="dropdown-item"
+                      role="menuitem"
+                      ?disabled="${!this.isScreenshotCommandEnabled_()}"
+                      @click="${this.onScreenshotWindowClick_}">
+                    <span class="icon window"></span>
+                    <span>${this.i18n('screenshotWindowLabel')}</span>
+                  </button>
+                  <button id="screenshotRegion" class="dropdown-item"
+                      role="menuitem"
+                      ?disabled="${!this.isScreenshotCommandEnabled_()}"
+                      @click="${this.onScreenshotRegionClick_}">
+                    <span class="icon region"></span>
+                    <span>${this.i18n('screenshotRegionLabel')}</span>
+                  </button>
+                </cr-action-menu>
+              ` : ''}
             </div>
             ${this.shouldShowSubmitButton() ? html`
               <cr-composebox-submit

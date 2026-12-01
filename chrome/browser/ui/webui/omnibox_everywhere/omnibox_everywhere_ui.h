@@ -229,6 +229,10 @@ class OmniboxEverywhereUI
   bool IsCommandIdEnabled(int command_id) const override;
   bool IsCommandIdVisible(int command_id) const override;
 
+  void ExecuteScreenshotOption(
+      int command_id,
+      base::WeakPtr<ContextualSearchboxScreenshareController> controller);
+
   void OnFileChooserOpened();
   void OnFileChooserClosed();
 
