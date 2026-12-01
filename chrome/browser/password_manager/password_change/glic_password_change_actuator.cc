@@ -34,7 +34,6 @@
 #include "components/affiliations/core/browser/affiliation_utils.h"
 #include "components/autofill/core/browser/logging/log_manager.h"
 #include "components/origin_gating/core/task_policy_config.h"
-#include "components/password_manager/core/browser/actor_login/password_change_from_checkup_actor_login_service.h"
 #include "components/password_manager/core/browser/browser_save_password_progress_logger.h"
 #include "components/password_manager/core/browser/form_fetcher.h"
 #include "components/password_manager/core/browser/leak_detection_dialog_utils.h"
@@ -52,6 +51,7 @@
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/schemeful_site.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/resource/resource_bundle.h"
@@ -182,11 +182,17 @@ origin_gating::TaskPolicyConfig BuildPasswordChangeContainerConfig(
     const std::set<net::SchemefulSite>& allowed_origins) {
   origin_gating::TaskPolicyConfig::LocationRules rules;
 
+  absl::flat_hash_set<origin_gating::ClientTool> allowed_tools =
+      actor::GetAllActorTools();
+  // APC does not use auto-login, so block `AttemptLoginTool`.
+  allowed_tools.erase(origin_gating::ClientTool(
+      optimization_guide::proto::RuleMetadata::CAPABILITY_ATTEMPT_LOGIN));
+
   origin_gating::TaskPolicyConfig::Rule rule(
       /*navigation_sources=*/{},
       /*resources=*/
       {origin_gating::TaskPolicyConfig::Rule::Resource::kSession},
-      /*allowed_tools=*/actor::GetAllActorTools());
+      /*allowed_tools=*/std::move(allowed_tools));
 
   for (const auto& origin : allowed_origins) {
     rules.emplace(origin_gating::TaskPolicyConfig::Location(origin), rule);
@@ -460,10 +466,6 @@ void GlicPasswordChangeActuator::OnActorTaskStateChanged(
     return;
   }
   task_id_ = task.id();
-
-  task.GetExecutionEngine().SetActorLoginService(
-      std::make_unique<actor_login::PasswordChangeFromCheckupActorLoginService>(
-          password_manager::CloneStoredCredential(credential_)));
 
   // TODO(crbug.com/559497033): Inject TaskPolicyConfig through API when
   // it's ready

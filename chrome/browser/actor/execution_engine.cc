@@ -2442,11 +2442,6 @@ void ExecutionEngine::AddWritableMainframeOrigins(
   GetOriginGatingChecker().AllowNavigationTo(added_writable_mainframe_origins);
 }
 
-void ExecutionEngine::SetActorLoginService(
-    std::unique_ptr<actor_login::ActorLoginService> actor_login_service) {
-  actor_login_service_ = std::move(actor_login_service);
-}
-
 const ToolRequest& ExecutionEngine::GetInProgressToolRequest() const {
   CHECK(executing_request_);
   return *executing_request_;

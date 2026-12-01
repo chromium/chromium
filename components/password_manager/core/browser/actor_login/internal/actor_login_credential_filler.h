@@ -47,7 +47,7 @@ class ActorLoginCredentialFiller {
       IsTaskInFocus is_task_in_focus,
       FrameFillingStartedCallback frame_filling_started_cb,
       LoginStatusResultOrErrorReply callback);
-  virtual ~ActorLoginCredentialFiller();
+  ~ActorLoginCredentialFiller();
 
   ActorLoginCredentialFiller(const ActorLoginCredentialFiller&) = delete;
   ActorLoginCredentialFiller& operator=(const ActorLoginCredentialFiller&) =
@@ -64,21 +64,20 @@ class ActorLoginCredentialFiller {
   // properly populate the actor login MQLS logs.
   void OnPrimaryPageChanged();
 
- protected:
+ private:
   enum class FieldType { kUsername, kPassword };
 
   // Retrieves the full data of a saved credential for the form managed
   // by `reference_form_manager` corresponding to `credential_`.
-  virtual const password_manager::StoredCredential* GetMatchingStoredCredential(
+  const password_manager::StoredCredential* GetMatchingStoredCredential(
       const password_manager::PasswordFormManager& reference_form_manager);
 
-  virtual bool DoesStoredCredentialBelongToManager(
+  bool DoesStoredCredentialBelongToManager(
       const password_manager::PasswordFormManager* manager,
       const password_manager::StoredCredential& stored_credential);
 
-  virtual bool IsReauthBeforeFillingRequired();
+  bool IsReauthBeforeFillingRequired();
 
- private:
   // Called when the affiliations for `credential_.request_origin` have been
   // retrieved. `results` contains facets affiliated with the
   // `credential_.request_origin`.

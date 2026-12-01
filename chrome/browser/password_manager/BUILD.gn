@@ -265,7 +265,6 @@ source_set("impl") {
       "//chrome/browser/ui/user_education",
       "//chrome/browser/ui/web_applications",
       "//chrome/browser/web_applications",
-      "//components/password_manager/core/browser/actor_login:actor_login_service_impl",
     ]
   }
 
@@ -531,7 +530,6 @@ source_set("unit_tests") {
       "//chrome/browser/ui/views:layout_provider",
       "//components/optimization_guide/core",
       "//components/optimization_guide/core:model_execution_test_support",
-      "//components/password_manager/core/browser/actor_login:actor_login_service_impl",
       "//components/safe_browsing/core/common:safe_browsing_prefs",
       "//components/signin/public/identity_manager:test_support",
       "//components/trusted_vault",

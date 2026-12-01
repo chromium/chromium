@@ -45,7 +45,6 @@
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/signatures.h"
 #include "components/origin_gating/core/task_policy_config.h"
-#include "components/password_manager/core/browser/actor_login/password_change_from_checkup_actor_login_service.h"
 #include "components/password_manager/core/browser/form_fetcher_impl.h"
 #include "components/password_manager/core/browser/leak_detection_dialog_utils.h"
 #include "components/password_manager/core/browser/password_form.h"
@@ -341,8 +340,7 @@ class GlicPasswordChangeActuatorTest : public ChromeRenderViewHostTestHarness {
 // 1. PasswordChangeSuccessWithoutGeneratedPasswordFails:
 // Simulates the flow and OnUpdate with kTerminalCompletion /
 // PASSWORD_CHANGE_FINISHED_SUCCESSFULLY without generating a new password,
-// verifying actor login service configuration and transition to
-// kPasswordChangeFailed.
+// verifying transition to kPasswordChangeFailed.
 TEST_F(GlicPasswordChangeActuatorTest,
        PasswordChangeSuccessWithoutGeneratedPasswordFails) {
   testing::InSequence s;
@@ -357,17 +355,12 @@ TEST_F(GlicPasswordChangeActuatorTest,
   // Start the actuator.
   actuator()->Start();
 
-  // Create task and verify its ActorLoginService is set.
+  // Attach the actuation tab to a task.
   actor::TaskId task_id = actor_service()->CreateTaskForTesting();
   actor::ActorTask* task = actor_service()->GetTask(task_id);
   ASSERT_TRUE(task);
   actor::AddTabToTask(mock_actuation_tab(), *task);
   actor_service()->NotifyTaskStateChanged(*task);
-
-  EXPECT_NE(
-      static_cast<actor_login::PasswordChangeFromCheckupActorLoginService*>(
-          &task->GetExecutionEngine().GetActorLoginService()),
-      nullptr);
 
   // `GetOrGenerateNewPassword()` is not called, so `form_manager_` is not set
   // up and `SaveGeneratedPassword()` fails at the end of the flow.
@@ -583,6 +576,21 @@ TEST_F(GlicPasswordChangeActuatorTest,
   EXPECT_FALSE(config.IsNavigationAllowed(
       url::Origin::Create(GURL("https://auth.example.org")),
       url::Origin::Create(GURL("https://attacker.com"))));
+}
+
+// Verifies that TaskPolicyConfig blocks `AttemptLoginTool` even on allowed
+// sites.
+TEST_F(GlicPasswordChangeActuatorTest, TaskPolicyConfigBlocksAttemptLogin) {
+  const auto& config = GetContainerConfig();
+  const url::Origin kAllowedOrigin =
+      url::Origin::Create(GURL("https://example.com"));
+  const origin_gating::ClientTool kClickTool(
+      optimization_guide::proto::RuleMetadata::CAPABILITY_CLICK);
+  const origin_gating::ClientTool kAttemptLoginTool(
+      optimization_guide::proto::RuleMetadata::CAPABILITY_ATTEMPT_LOGIN);
+
+  EXPECT_TRUE(config.IsActuationAllowed(kAllowedOrigin, kClickTool));
+  EXPECT_FALSE(config.IsActuationAllowed(kAllowedOrigin, kAttemptLoginTool));
 }
 
 // Verifies that when change_password_url is not provided, the container config

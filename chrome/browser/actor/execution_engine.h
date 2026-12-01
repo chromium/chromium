@@ -297,9 +297,6 @@ class ExecutionEngine : public ToolDelegate,
   void AddWritableMainframeOrigins(
       const absl::flat_hash_set<url::Origin>& added_writable_mainframe_origins);
 
-  void SetActorLoginService(
-      std::unique_ptr<actor_login::ActorLoginService> actor_login_service);
-
   // Callback invoked when ConfirmCrossOriginNavigation, which spawns an IPC to
   // the web client, receives its response.
   using NavigationDecisionCallback =
