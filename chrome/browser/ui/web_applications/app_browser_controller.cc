@@ -357,6 +357,25 @@ bool AppBrowserController::ShouldShowCustomTabBar() const {
       start_url_scheme == content::kChromeUIScheme ||
       start_url_scheme == content::kChromeUIUntrustedScheme;
 
+  // Whether `url` is secure enough to omit the "Not secure" toolbar: https,
+  // an origin considered secure (e.g. localhost), or any URL of an internal
+  // app.
+  auto is_secure_url = [&](const GURL& url) -> bool {
+    return is_internal_start_url_scheme || url.SchemeIs(url::kHttpsScheme) ||
+           webapps::InstallableEvaluator::IsOriginConsideredSecure(url);
+  };
+
+  // Whether a popup whose initial empty document inherited `origin` may omit
+  // the toolbar. The origin must be one the app is allowed to control *and*
+  // secure, under the same rules as should_show_toolbar_for_url(): a plain-http
+  // app's own pages always show the toolbar, so documents written by that
+  // origin must too, or the "Not secure" indicator could be hidden by writing
+  // into a popup.
+  auto is_origin_trusted = [&](const url::Origin& origin) -> bool {
+    return IsOriginAllowedForAboutBlankPopup(origin) &&
+           is_secure_url(origin.GetURL());
+  };
+
   auto should_show_toolbar_for_url = [&](const GURL& url) -> bool {
     // If the url is unset, it doesn't give a signal as to whether the toolbar
     // should be shown or not. In lieu of more information, do not show the
@@ -366,23 +385,18 @@ bool AppBrowserController::ShouldShowCustomTabBar() const {
     }
 
     // Special case for about:blank app popup windows. If an app window creates
-    // a popup window to about:blank from a document within app scope, the
-    // toolbar should not be shown.
+    // a popup window to about:blank from a document whose origin the app is
+    // allowed to control and which is secure, the toolbar should not be shown.
     if (url.IsAboutBlank() &&
-        browser()->GetType() == BrowserWindowInterface::Type::TYPE_APP_POPUP) {
-      content::RenderFrameHost* const primary_main_frame =
-          web_contents->GetPrimaryMainFrame();
-      if (primary_main_frame &&
-          IsOriginAllowedForAboutBlankPopup(
-              primary_main_frame->GetLastCommittedOrigin())) {
-        return false;
-      }
+        browser()->GetType() == BrowserWindowInterface::Type::TYPE_APP_POPUP &&
+        is_origin_trusted(
+            web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin())) {
+      return false;
     }
 
     // Show toolbar when not using 'https', unless this is an internal app,
     // or origin is secure (e.g. localhost).
-    if (!is_internal_start_url_scheme && !url.SchemeIs(url::kHttpsScheme) &&
-        !webapps::InstallableEvaluator::IsOriginConsideredSecure(url)) {
+    if (!is_secure_url(url)) {
       return true;
     }
 
@@ -403,8 +417,8 @@ bool AppBrowserController::ShouldShowCustomTabBar() const {
     // pending URL (see NavigationController::GetVisibleEntry()). In that case
     // the document's contents are controlled by the opener, whose origin the
     // initial empty document inherited. Show the toolbar unless that origin is
-    // allowed to control app windows, so the origin is revealed next to the
-    // page-controlled title.
+    // trusted to control app windows (allowed and secure), so the origin is
+    // revealed next to the page-controlled title.
     //
     // An origin with a tuple or precursor tuple was derived from web content
     // (inherited from the opener, possibly through a sandboxed opaque origin),
@@ -415,7 +429,7 @@ bool AppBrowserController::ShouldShowCustomTabBar() const {
     // null, removing the opener frame) after writing into the document.
     const url::Origin& origin =
         web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
-    if (!IsOriginAllowedForAboutBlankPopup(origin) &&
+    if (!is_origin_trusted(origin) &&
         origin.GetTupleOrPrecursorTupleIfOpaque().IsValid()) {
       return true;
     }

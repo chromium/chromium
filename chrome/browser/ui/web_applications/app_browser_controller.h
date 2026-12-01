@@ -399,8 +399,12 @@ class AppBrowserController : public ui::ColorProviderKey::InitializerSupplier,
                        bool has_tab_strip);
   AppBrowserController(BrowserWindowInterface* browser, webapps::AppId app_id);
 
-  // Whether an about:blank popup with this inherited origin may omit the
-  // custom tab bar. The default permits only the app's start URL origin.
+  // Whether this inherited origin is one the app is allowed to control for
+  // about:blank popups. The default permits only the app's start URL origin.
+  // Being allowed is necessary but not sufficient to omit the custom tab bar:
+  // ShouldShowCustomTabBar() additionally requires the origin to be secure
+  // (see its is_origin_trusted lambda), since overrides may allow origins that
+  // are in scope but not secure.
   virtual bool IsOriginAllowedForAboutBlankPopup(
       const url::Origin& origin) const;
 

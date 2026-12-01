@@ -10,6 +10,7 @@
 #include "base/i18n/icubridge/default_icu_locale.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_util.h"
+#include "base/strings/stringprintf.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -27,6 +28,7 @@
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/web_app_browsertest_base.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -38,6 +40,7 @@
 #include "components/security_interstitials/core/metrics_helper.h"
 #include "components/security_state/core/security_state.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/webapps/browser/installable/installable_evaluator.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
@@ -48,6 +51,7 @@
 #include "content/public/test/content_mock_cert_verifier.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "net/dns/mock_host_resolver.h"
+#include "services/network/public/cpp/network_switches.h"
 #include "third_party/blink/public/common/features.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/clipboard/clipboard.h"
@@ -247,9 +251,14 @@ class CustomTabBarViewBrowserTest : public web_app::WebAppBrowserTestBase {
   }
 
   void SetUp() override {
-    feature_list_.InitAndDisableFeature(
-        blink::features::kMixedContentAutoupgrade);
+    feature_list_.InitWithFeatures(/*enabled_features=*/{}, DisabledFeatures());
     web_app::WebAppBrowserTestBase::SetUp();
+  }
+
+  // Features disabled for every test in this fixture. Subclasses may extend
+  // the list; it is applied once, before the browser starts.
+  virtual std::vector<base::test::FeatureRef> DisabledFeatures() const {
+    return {blink::features::kMixedContentAutoupgrade};
   }
 
   void SetUpOnMainThread() override {
@@ -1106,6 +1115,152 @@ IN_PROC_BROWSER_TEST_F(CustomTabBarViewBrowserTest,
     SCOPED_TRACE("javascript: URL");
     open_write_and_check("'javascript:void(0)'");
   }
+}
+
+// Serves the app's http:// origin and the https:// version of it on the
+// default ports (via host resolver port mapping), so that
+// https://app.com/... is the http-to-https scope upgrade of http://app.com/...
+// exactly as in production rather than a different-port origin.
+//
+// Tests verify that an app installed from a plain http:// origin (a DIY
+// install, e.g. via "create shortcut") cannot hide the "Not secure" custom tab
+// bar by opening a popup and writing into it. The app's own pages always show
+// the bar, so documents its insecure origin writes must too
+// (crbug.com/585162485).
+class CustomTabBarViewHttpAppBrowserTest : public CustomTabBarViewBrowserTest {
+ public:
+  std::vector<base::test::FeatureRef> DisabledFeatures() const override {
+    // The scenario is an http-only site: with the https:// origin reachable on
+    // the default port, HTTPS Upgrades would otherwise silently move the app's
+    // own navigation to https://, where the bar is correctly hidden.
+    std::vector<base::test::FeatureRef> features =
+        CustomTabBarViewBrowserTest::DisabledFeatures();
+    features.push_back(features::kHttpsUpgrades);
+    features.push_back(features::kHttpsFirstBalancedMode);
+    return features;
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    CustomTabBarViewBrowserTest::SetUpCommandLine(command_line);
+    ASSERT_TRUE(embedded_test_server()->InitializeAndListen());
+    ASSERT_TRUE(embedded_https_test_server().InitializeAndListen());
+    // Set via the command line so out-of-process network services receive the
+    // mapping at startup.
+    command_line->AppendSwitchASCII(
+        network::switches::kHostResolverRules,
+        base::StringPrintf("MAP app.com:80 127.0.0.1:%d,"
+                           "MAP app.com:443 127.0.0.1:%d",
+                           embedded_test_server()->port(),
+                           embedded_https_test_server().port()));
+  }
+
+  void SetUpOnMainThread() override {
+    CustomTabBarViewBrowserTest::SetUpOnMainThread();
+    embedded_test_server()->StartAcceptingConnections();
+    embedded_https_test_server().StartAcceptingConnections();
+  }
+
+ protected:
+  // A non-localhost http:// host, so the origin is not considered secure.
+  const GURL app_url_{"http://app.com/simple.html"};
+
+  // Installs and launches the http:// app.
+  void InstallHttpApp() {
+    InstallPWA(app_url_);
+    ASSERT_TRUE(app_browser_);
+    ASSERT_FALSE(
+        webapps::InstallableEvaluator::IsOriginConsideredSecure(app_url_));
+    // The app's own in-scope page shows the bar because it is not secure.
+    ASSERT_TRUE(app_controller_->ShouldShowCustomTabBar());
+  }
+
+  // Has the launched app's in-scope page open a popup with `open_url_literal`
+  // (a JS expression) and write into it. Verifies the popup ends up with
+  // `expected_committed_url` as both its last committed and visible URL (empty
+  // when no navigation ever committed, which pins the empty-URL branch of
+  // ShouldShowCustomTabBar()), and shows the custom tab bar with
+  // `expected_location`: the committed about:blank URL, or the inherited
+  // origin when no URL ever committed.
+  void OpenPopupWriteAndExpectBar(const std::string& open_url_literal,
+                                  const GURL& expected_committed_url,
+                                  const std::u16string& expected_location) {
+    content::WebContents* app_contents =
+        BrowserView::GetBrowserViewForBrowser(app_browser_)
+            ->GetActiveWebContents();
+    const std::u16string spoofed_title = u"accounts.google.com";
+
+    ui_test_utils::BrowserCreatedObserver browser_created_observer;
+    EXPECT_TRUE(content::ExecJs(
+        app_contents,
+        "const w = window.open(" + open_url_literal +
+            ", '', 'popup,width=400,height=400');"
+            "w.document.open();"
+            "w.document.write('<!doctype html><title>accounts.google.com"
+            "</title><h1>spoof</h1>');"
+            "w.document.close();"));
+
+    BrowserWindowInterface* popup_browser = browser_created_observer.Wait();
+    EXPECT_EQ(popup_browser->GetType(),
+              BrowserWindowInterface::Type::TYPE_APP_POPUP);
+    BrowserView* popup_view =
+        BrowserView::GetBrowserViewForBrowser(popup_browser);
+    CustomTabBarView* popup_bar = popup_view->toolbar()->custom_tab_bar();
+    content::WebContents* popup_contents = popup_view->GetActiveWebContents();
+    web_app::AppBrowserController* popup_controller =
+        web_app::AppBrowserController::From(popup_browser);
+    ASSERT_TRUE(popup_controller);
+
+    // Poll instead of observing: the title update may already have been
+    // applied to the bar before an observer could be installed.
+    EXPECT_TRUE(base::test::RunUntil(
+        [&] { return popup_bar->title_for_testing() == spoofed_title; }));
+
+    EXPECT_EQ(popup_contents->GetLastCommittedURL(), expected_committed_url);
+    EXPECT_EQ(popup_contents->GetVisibleURL(), expected_committed_url);
+    EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()
+                    ->GetLastCommittedOrigin()
+                    .IsSameOriginWith(app_url_));
+    EXPECT_TRUE(popup_controller->ShouldShowCustomTabBar());
+    EXPECT_TRUE(popup_bar->GetVisible());
+    EXPECT_TRUE(popup_bar->IsShowingOriginForTesting());
+    EXPECT_EQ(popup_bar->title_for_testing(), spoofed_title);
+    EXPECT_EQ(popup_bar->location_for_testing(), expected_location);
+    EXPECT_TRUE(popup_bar->location_icon_view()->GetVisible());
+  }
+
+  std::u16string app_origin_location() const {
+    return web_app::AppBrowserController::FormatUrlOrigin(
+        app_url_, url_formatter::kFormatUrlOmitDefaults);
+  }
+};
+
+// about:blank: covered by the allowed-origin about:blank exemption.
+IN_PROC_BROWSER_TEST_F(CustomTabBarViewHttpAppBrowserTest,
+                       DocumentWriteIntoAboutBlankPopupShowsBar) {
+  InstallHttpApp();
+  OpenPopupWriteAndExpectBar("'about:blank'", GURL(url::kAboutBlankURL),
+                             u"about:blank");
+}
+
+// javascript: URL: no navigation is reported to the browser, so both URLs
+// and initial_url() stay empty.
+IN_PROC_BROWSER_TEST_F(CustomTabBarViewHttpAppBrowserTest,
+                       DocumentWriteIntoJavaScriptUrlPopupShowsBar) {
+  InstallHttpApp();
+  OpenPopupWriteAndExpectBar("'javascript:void(0)'", GURL(),
+                             app_origin_location());
+}
+
+// The https:// version of an in-scope URL: passes the scheme check and the
+// http-to-https scope upgrade. It must never respond, so the navigation can
+// never commit over the written document.
+IN_PROC_BROWSER_TEST_F(CustomTabBarViewHttpAppBrowserTest,
+                       DocumentWriteIntoHttpsUpgradePopupShowsBar) {
+  const GURL https_in_scope_hung_url("https://app.com/hung");
+  InstallHttpApp();
+  ASSERT_TRUE(app_controller_->IsUrlInAppScope(https_in_scope_hung_url));
+  OpenPopupWriteAndExpectBar(content::JsReplace("$1", https_in_scope_hung_url),
+                             GURL(), app_origin_location());
 }
 
 // Verify that an in-scope document opening an app popup to an in-scope URL and
