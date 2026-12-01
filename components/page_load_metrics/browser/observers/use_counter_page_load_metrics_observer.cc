@@ -61,38 +61,20 @@ bool TestAndSet(std::bitset<N>& bitset,
 
 }  // namespace
 
-UseCounterMetricsRecorder::UseCounterMetricsRecorder(
-    bool is_in_fenced_frames_page)
-    : uma_features_(AtMostOnceEnumUmaDeferrer<blink::mojom::WebFeature>(
-          "Blink.UseCounter.Features")),
-      uma_main_frame_features_(
-          AtMostOnceEnumUmaDeferrer<blink::mojom::WebFeature>(
-              "Blink.UseCounter.MainFrame.Features")),
-      uma_webdx_features_(AtMostOnceEnumUmaDeferrer<blink::mojom::WebDXFeature>(
-          "Blink.UseCounter.WebDXFeatures")) {
-  // Other instances are prepared only for non FencedFrames pages.
-  if (is_in_fenced_frames_page) {
-    return;
-  }
-  uma_css_properties_ =
-      std::make_unique<AtMostOnceEnumUmaDeferrer<blink::mojom::CSSSampleId>>(
-          "Blink.UseCounter.CSSProperties");
-  uma_animated_css_properties_ =
-      std::make_unique<AtMostOnceEnumUmaDeferrer<blink::mojom::CSSSampleId>>(
-          "Blink.UseCounter.AnimatedCSSProperties");
-  uma_permissions_policy_violation_enforce_ = std::make_unique<
-      AtMostOnceEnumUmaDeferrer<network::mojom::PermissionsPolicyFeature>>(
-      "Blink.UseCounter.PermissionsPolicy.Violation.Enforce");
-  uma_permissions_policy_allow2_ = std::make_unique<
-      AtMostOnceEnumUmaDeferrer<network::mojom::PermissionsPolicyFeature>>(
-      "Blink.UseCounter.PermissionsPolicy.Allow2");
-  uma_permissions_policy_header2_ = std::make_unique<
-      AtMostOnceEnumUmaDeferrer<network::mojom::PermissionsPolicyFeature>>(
-      "Blink.UseCounter.PermissionsPolicy.Header2");
-  uma_permissions_policy_enabled_private_ = std::make_unique<
-      AtMostOnceEnumUmaDeferrer<network::mojom::PermissionsPolicyFeature>>(
-      "Blink.UseCounter.PermissionsPolicy.PrivacySensitive.Enabled");
-}
+UseCounterMetricsRecorder::UseCounterMetricsRecorder()
+    : uma_features_("Blink.UseCounter.Features"),
+      uma_main_frame_features_("Blink.UseCounter.MainFrame.Features"),
+      uma_webdx_features_("Blink.UseCounter.WebDXFeatures"),
+      uma_css_properties_("Blink.UseCounter.CSSProperties"),
+      uma_animated_css_properties_("Blink.UseCounter.AnimatedCSSProperties"),
+      uma_permissions_policy_violation_enforce_(
+          "Blink.UseCounter.PermissionsPolicy.Violation.Enforce"),
+      uma_permissions_policy_allow2_(
+          "Blink.UseCounter.PermissionsPolicy.Allow2"),
+      uma_permissions_policy_header2_(
+          "Blink.UseCounter.PermissionsPolicy.Header2"),
+      uma_permissions_policy_enabled_private_(
+          "Blink.UseCounter.PermissionsPolicy.PrivacySensitive.Enabled") {}
 
 UseCounterMetricsRecorder::~UseCounterMetricsRecorder() = default;
 
@@ -101,31 +83,17 @@ void UseCounterMetricsRecorder::AssertNoMetricsRecordedOrDeferred() {
   DCHECK_EQ(uma_features_.recorded_or_deferred().count(), 0ul);
   DCHECK_EQ(uma_main_frame_features_.recorded_or_deferred().count(), 0ul);
   DCHECK_EQ(uma_webdx_features_.recorded_or_deferred().count(), 0ul);
-  if (uma_css_properties_) {
-    DCHECK_EQ(uma_css_properties_->recorded_or_deferred().count(), 0ul);
-  }
-  if (uma_animated_css_properties_) {
-    DCHECK_EQ(uma_animated_css_properties_->recorded_or_deferred().count(),
-              0ul);
-  }
-  if (uma_permissions_policy_violation_enforce_) {
-    DCHECK_EQ(uma_permissions_policy_violation_enforce_->recorded_or_deferred()
-                  .count(),
-              0ul);
-  }
-  if (uma_permissions_policy_allow2_) {
-    DCHECK_EQ(uma_permissions_policy_allow2_->recorded_or_deferred().count(),
-              0ul);
-  }
-  if (uma_permissions_policy_header2_) {
-    DCHECK_EQ(uma_permissions_policy_header2_->recorded_or_deferred().count(),
-              0ul);
-  }
-  if (uma_permissions_policy_enabled_private_) {
-    DCHECK_EQ(
-        uma_permissions_policy_enabled_private_->recorded_or_deferred().count(),
-        0ul);
-  }
+  DCHECK_EQ(uma_css_properties_.recorded_or_deferred().count(), 0ul);
+  DCHECK_EQ(uma_animated_css_properties_.recorded_or_deferred().count(), 0ul);
+  DCHECK_EQ(
+      uma_permissions_policy_violation_enforce_.recorded_or_deferred().count(),
+      0ul);
+  DCHECK_EQ(uma_permissions_policy_allow2_.recorded_or_deferred().count(), 0ul);
+  DCHECK_EQ(uma_permissions_policy_header2_.recorded_or_deferred().count(),
+            0ul);
+  DCHECK_EQ(
+      uma_permissions_policy_enabled_private_.recorded_or_deferred().count(),
+      0ul);
 
   DCHECK_EQ(ukm_features_recorded_.count(), 0ul);
 }
@@ -146,24 +114,12 @@ void UseCounterMetricsRecorder::DisableDeferAndFlush() {
   uma_features_.DisableDeferAndFlush();
   uma_main_frame_features_.DisableDeferAndFlush();
   uma_webdx_features_.DisableDeferAndFlush();
-  if (uma_css_properties_) {
-    uma_css_properties_->DisableDeferAndFlush();
-  }
-  if (uma_animated_css_properties_) {
-    uma_animated_css_properties_->DisableDeferAndFlush();
-  }
-  if (uma_permissions_policy_violation_enforce_) {
-    uma_permissions_policy_violation_enforce_->DisableDeferAndFlush();
-  }
-  if (uma_permissions_policy_allow2_) {
-    uma_permissions_policy_allow2_->DisableDeferAndFlush();
-  }
-  if (uma_permissions_policy_header2_) {
-    uma_permissions_policy_header2_->DisableDeferAndFlush();
-  }
-  if (uma_permissions_policy_enabled_private_) {
-    uma_permissions_policy_enabled_private_->DisableDeferAndFlush();
-  }
+  uma_css_properties_.DisableDeferAndFlush();
+  uma_animated_css_properties_.DisableDeferAndFlush();
+  uma_permissions_policy_violation_enforce_.DisableDeferAndFlush();
+  uma_permissions_policy_allow2_.DisableDeferAndFlush();
+  uma_permissions_policy_header2_.DisableDeferAndFlush();
+  uma_permissions_policy_enabled_private_.DisableDeferAndFlush();
 }
 
 void UseCounterMetricsRecorder::RecordOrDeferUseCounterFeature(
@@ -198,72 +154,60 @@ void UseCounterMetricsRecorder::RecordOrDeferUseCounterFeature(
     // base::Lock to protect the map during each update. Overall it is still
     // better to use a vector histogram here since it is faster to access
     // and merge and uses about same amount of memory.
-    case FeatureType::kCssProperty:
-      if (uma_css_properties_) {
-        auto css_property = static_cast<CSSSampleId>(feature.value());
+    case FeatureType::kCssProperty: {
+      auto css_property = static_cast<CSSSampleId>(feature.value());
 
-        if (!uma_css_properties_->IsRecordedOrDeferred(css_property)) {
-          uma_css_properties_->RecordOrDefer(css_property);
+      if (!uma_css_properties_.IsRecordedOrDeferred(css_property)) {
+        uma_css_properties_.RecordOrDefer(css_property);
 
-          if (std::optional<WebDXFeature> webdx_feature =
-                  blink::MapCSSPropertyToWebDXFeature(css_property);
-              webdx_feature &&
-              !uma_webdx_features_.IsRecordedOrDeferred(*webdx_feature)) {
-            uma_webdx_features_.RecordOrDefer(*webdx_feature);
-          }
+        if (std::optional<WebDXFeature> webdx_feature =
+                blink::MapCSSPropertyToWebDXFeature(css_property);
+            webdx_feature &&
+            !uma_webdx_features_.IsRecordedOrDeferred(*webdx_feature)) {
+          uma_webdx_features_.RecordOrDefer(*webdx_feature);
         }
       }
       break;
-    case FeatureType::kAnimatedCssProperty:
-      if (uma_animated_css_properties_) {
-        auto animated_css_property = static_cast<CSSSampleId>(feature.value());
+    }
+    case FeatureType::kAnimatedCssProperty: {
+      auto animated_css_property = static_cast<CSSSampleId>(feature.value());
 
-        if (!uma_animated_css_properties_->IsRecordedOrDeferred(
-                animated_css_property)) {
-          uma_animated_css_properties_->RecordOrDefer(animated_css_property);
+      if (!uma_animated_css_properties_.IsRecordedOrDeferred(
+              animated_css_property)) {
+        uma_animated_css_properties_.RecordOrDefer(animated_css_property);
 
-          if (std::optional<WebDXFeature> webdx_feature =
-                  blink::MapAnimatedCSSPropertyToWebDXFeature(
-                      animated_css_property);
-              webdx_feature &&
-              !uma_webdx_features_.IsRecordedOrDeferred(*webdx_feature)) {
-            uma_webdx_features_.RecordOrDefer(*webdx_feature);
-          }
+        if (std::optional<WebDXFeature> webdx_feature =
+                blink::MapAnimatedCSSPropertyToWebDXFeature(
+                    animated_css_property);
+            webdx_feature &&
+            !uma_webdx_features_.IsRecordedOrDeferred(*webdx_feature)) {
+          uma_webdx_features_.RecordOrDefer(*webdx_feature);
         }
       }
       break;
+    }
     case FeatureType::kPermissionsPolicyViolationEnforce:
-      if (uma_permissions_policy_violation_enforce_) {
-        uma_permissions_policy_violation_enforce_->RecordOrDefer(
-            static_cast<PermissionsPolicyFeature>(feature.value()));
-      }
+      uma_permissions_policy_violation_enforce_.RecordOrDefer(
+          static_cast<PermissionsPolicyFeature>(feature.value()));
       break;
     case FeatureType::kPermissionsPolicyHeader:
-      if (uma_permissions_policy_header2_) {
-        uma_permissions_policy_header2_->RecordOrDefer(
-            static_cast<PermissionsPolicyFeature>(feature.value()));
-      }
+      uma_permissions_policy_header2_.RecordOrDefer(
+          static_cast<PermissionsPolicyFeature>(feature.value()));
       break;
     case FeatureType::kPermissionsPolicyIframeAttribute:
-      if (uma_permissions_policy_allow2_) {
-        uma_permissions_policy_allow2_->RecordOrDefer(
-            static_cast<PermissionsPolicyFeature>(feature.value()));
-      }
+      uma_permissions_policy_allow2_.RecordOrDefer(
+          static_cast<PermissionsPolicyFeature>(feature.value()));
       break;
     case FeatureType::kPermissionsPolicyEnabledPrivacySensitive:
-      if (uma_permissions_policy_enabled_private_) {
-        uma_permissions_policy_enabled_private_->RecordOrDefer(
-            static_cast<PermissionsPolicyFeature>(feature.value()));
-      }
+      uma_permissions_policy_enabled_private_.RecordOrDefer(
+          static_cast<PermissionsPolicyFeature>(feature.value()));
   }
 }
 
 void UseCounterMetricsRecorder::RecordOrDeferMainFrameWebFeature(
     content::RenderFrameHost* rfh,
     blink::mojom::WebFeature web_feature) {
-  // Don't check if the primary main frame of not, but just ignore sub-frame
-  // cases as we record metrics also for non-primary main frame, e.g.
-  // FencedFrames, if the instance is bound with the FencedFrames page.
+  // Include prerendered main frames as well as the primary main frame.
   if (rfh->GetParent())
     return;
 
@@ -326,11 +270,8 @@ void UseCounterMetricsRecorder::RecordWebDXFeatures(
 
 void UseCounterMetricsRecorder::RecordPrivacySensitiveFeatures(
     ukm::SourceId ukm_source_id) {
-  if (!uma_permissions_policy_enabled_private_) {
-    return;
-  }
   auto used_features =
-      uma_permissions_policy_enabled_private_->GetRecordedValues();
+      uma_permissions_policy_enabled_private_.GetRecordedValues();
   for (auto feature : used_features) {
     ukm::builders::Permissions_PrivacySensitive_UseCounter(ukm_source_id)
         .SetPrivateFeatureCalledWithAdScriptInStack(
@@ -352,19 +293,7 @@ UseCounterPageLoadMetricsObserver::OnStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url,
     bool started_in_foreground) {
-  recorder_ = std::make_unique<UseCounterMetricsRecorder>(
-      /*is_in_fenced_frame_page=*/false);
-  return CONTINUE_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-UseCounterPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // Continue even if this instance is bound to a FencedFrames page. In such
-  // cases, report only UKMs.
-  recorder_ = std::make_unique<UseCounterMetricsRecorder>(
-      /*is_in_fenced_frame_page=*/true);
+  recorder_ = std::make_unique<UseCounterMetricsRecorder>();
   return CONTINUE_OBSERVING;
 }
 
@@ -374,8 +303,7 @@ UseCounterPageLoadMetricsObserver::OnPrerenderStart(
     const GURL& currently_committed_url) {
   // Works as same as non prerendered case. UMAs/UKMs are not recorded for
   // cancelled prerendering.
-  recorder_ = std::make_unique<UseCounterMetricsRecorder>(
-      /*is_in_fenced_frame_page=*/false);
+  recorder_ = std::make_unique<UseCounterMetricsRecorder>();
   return CONTINUE_OBSERVING;
 }
 
@@ -386,8 +314,6 @@ UseCounterPageLoadMetricsObserver::OnCommit(
 
   content::RenderFrameHost* rfh = navigation_handle->GetRenderFrameHost();
 
-  // Each Page including FencedFrames Page will report with the SourceId that is
-  // bound with the outermost main frame.
   if (!IsInPrerenderingBeforeActivation()) {
     recorder_->RecordUkmPageVisits(GetDelegate().GetPageUkmSourceId());
     recorder_->DisableDeferAndFlush();

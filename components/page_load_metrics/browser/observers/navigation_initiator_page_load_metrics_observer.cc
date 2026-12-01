@@ -70,13 +70,6 @@ void NavigationInitiatorPageLoadMetricsObserver::OnRestoreFromBackForwardCache(
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-NavigationInitiatorPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  return STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 NavigationInitiatorPageLoadMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {

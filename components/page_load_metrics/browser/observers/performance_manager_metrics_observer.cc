@@ -186,15 +186,6 @@ ObservePolicy PerformanceManagerMetricsObserver::OnStart(
   return CONTINUE_OBSERVING;
 }
 
-ObservePolicy PerformanceManagerMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle*,
-    const GURL&) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK_EQ(visibility_, Visibility::kUnknown);
-  // TODO(https://crbug.com/344923216): Handle fenced frames.
-  return STOP_OBSERVING;
-}
-
 ObservePolicy PerformanceManagerMetricsObserver::OnPrerenderStart(
     content::NavigationHandle*,
     const GURL&) {

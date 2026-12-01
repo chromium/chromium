@@ -6,6 +6,7 @@
 #define COMPONENTS_PAGE_LOAD_METRICS_BROWSER_OBSERVERS_USE_COUNTER_PAGE_LOAD_METRICS_OBSERVER_H_
 
 #include <bitset>
+#include <memory>
 #include <string>
 
 #include "base/containers/flat_set.h"
@@ -23,8 +24,7 @@
 
 class UseCounterMetricsRecorder {
  public:
-  // If `is_in_fenced_frames_page` is true, only use counter UKMs are recorded.
-  explicit UseCounterMetricsRecorder(bool is_in_fenced_frames_page);
+  UseCounterMetricsRecorder();
 
   UseCounterMetricsRecorder(const UseCounterMetricsRecorder&) = delete;
   UseCounterMetricsRecorder& operator=(const UseCounterMetricsRecorder&) =
@@ -83,21 +83,16 @@ class UseCounterMetricsRecorder {
   AtMostOnceEnumUmaDeferrer<blink::mojom::WebFeature> uma_features_;
   AtMostOnceEnumUmaDeferrer<blink::mojom::WebFeature> uma_main_frame_features_;
   AtMostOnceEnumUmaDeferrer<blink::mojom::WebDXFeature> uma_webdx_features_;
-  std::unique_ptr<AtMostOnceEnumUmaDeferrer<blink::mojom::CSSSampleId>>
-      uma_css_properties_;
-  std::unique_ptr<AtMostOnceEnumUmaDeferrer<blink::mojom::CSSSampleId>>
+  AtMostOnceEnumUmaDeferrer<blink::mojom::CSSSampleId> uma_css_properties_;
+  AtMostOnceEnumUmaDeferrer<blink::mojom::CSSSampleId>
       uma_animated_css_properties_;
-  std::unique_ptr<
-      AtMostOnceEnumUmaDeferrer<network::mojom::PermissionsPolicyFeature>>
+  AtMostOnceEnumUmaDeferrer<network::mojom::PermissionsPolicyFeature>
       uma_permissions_policy_violation_enforce_;
-  std::unique_ptr<
-      AtMostOnceEnumUmaDeferrer<network::mojom::PermissionsPolicyFeature>>
+  AtMostOnceEnumUmaDeferrer<network::mojom::PermissionsPolicyFeature>
       uma_permissions_policy_allow2_;
-  std::unique_ptr<
-      AtMostOnceEnumUmaDeferrer<network::mojom::PermissionsPolicyFeature>>
+  AtMostOnceEnumUmaDeferrer<network::mojom::PermissionsPolicyFeature>
       uma_permissions_policy_header2_;
-  std::unique_ptr<
-      AtMostOnceEnumUmaDeferrer<network::mojom::PermissionsPolicyFeature>>
+  AtMostOnceEnumUmaDeferrer<network::mojom::PermissionsPolicyFeature>
       uma_permissions_policy_enabled_private_;
 
   // To keep tracks of which features have been measured.
@@ -106,7 +101,6 @@ class UseCounterMetricsRecorder {
 };
 
 // This class reports several use counters coming from Blink.
-// For FencedFrames, it reports the use counters with a "FencedFrames" prefix.
 class UseCounterPageLoadMetricsObserver
     : public page_load_metrics::PageLoadMetricsObserver {
  public:
@@ -123,9 +117,6 @@ class UseCounterPageLoadMetricsObserver
   ObservePolicy OnStart(content::NavigationHandle* navigation_handle,
                         const GURL& currently_committed_url,
                         bool started_in_foreground) override;
-  ObservePolicy OnFencedFramesStart(
-      content::NavigationHandle* navigation_handle,
-      const GURL& currently_committed_url) override;
   ObservePolicy OnPrerenderStart(content::NavigationHandle* navigation_handle,
                                  const GURL& currently_committed_url) override;
   ObservePolicy OnCommit(content::NavigationHandle* navigation_handle) override;

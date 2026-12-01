@@ -38,9 +38,6 @@ class PrivacySandboxAdsPageLoadMetricsObserver
 
   // page_load_metrics::PageLoadMetricsObserver:
   const char* GetObserverName() const override;
-  ObservePolicy OnFencedFramesStart(
-      content::NavigationHandle* navigation_handle,
-      const GURL& currently_committed_url) override;
   ObservePolicy OnPrerenderStart(content::NavigationHandle* navigation_handle,
                                  const GURL& currently_committed_url) override;
   void OnFirstInputInPage(

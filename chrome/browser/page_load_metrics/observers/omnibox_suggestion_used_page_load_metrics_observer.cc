@@ -83,14 +83,6 @@ OmniboxSuggestionUsedMetricsObserver::OnPrerenderStart(
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-OmniboxSuggestionUsedMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // This class is interested only in the primary page.
-  return STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 OmniboxSuggestionUsedMetricsObserver::OnCommit(
     content::NavigationHandle* navigation_handle) {
   transition_type_ = navigation_handle->GetPageTransition();

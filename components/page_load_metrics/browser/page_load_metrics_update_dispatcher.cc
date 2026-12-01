@@ -30,8 +30,6 @@ const char kPageLoadTimingDispatchStatus[] =
     "PageLoad.Internal.PageLoadTimingStatus.AtTimingCallbackDispatch";
 const char kPageLoadTimingPrerenderStatus[] =
     "PageLoad.Internal.PageLoadTimingStatus.OnPrerenderPage";
-const char kPageLoadTimingFencedFramesStatus[] =
-    "PageLoad.Internal.PageLoadTimingStatus.OnFencedFramesPage";
 
 }  // namespace internal
 
@@ -693,11 +691,6 @@ void PageLoadMetricsUpdateDispatcher::UpdateMainFrameTiming(
                                 internal::LAST_PAGE_LOAD_TIMING_STATUS);
   if (page_type == internal::PageLoadTrackerPageType::kPrerenderPage) {
     base::UmaHistogramEnumeration(internal::kPageLoadTimingPrerenderStatus,
-                                  status,
-                                  internal::LAST_PAGE_LOAD_TIMING_STATUS);
-  } else if (page_type ==
-             internal::PageLoadTrackerPageType::kFencedFramesPage) {
-    base::UmaHistogramEnumeration(internal::kPageLoadTimingFencedFramesStatus,
                                   status,
                                   internal::LAST_PAGE_LOAD_TIMING_STATUS);
   }

@@ -902,14 +902,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIPageLoadMetricsObserverBrowserTest,
               page_load_metrics::PageEndReason::END_APP_ENTER_BACKGROUND))));
 }
 
-// Verify Fenced Frames and Prerender are ignored (return STOP_OBSERVING).
 IN_PROC_BROWSER_TEST_F(InitialWebUIPageLoadMetricsObserverBrowserTest,
-                       VerifyFencedFramesAndPrerenderIgnored) {
+                       VerifyPrerenderIgnored) {
   InitialWebUIPageLoadMetricsObserver observer;
-
-  // Verify OnFencedFramesStart returns STOP_OBSERVING
-  EXPECT_EQ(observer.OnFencedFramesStart(nullptr, GURL()),
-            page_load_metrics::PageLoadMetricsObserver::STOP_OBSERVING);
 
   // Verify OnPrerenderStart returns STOP_OBSERVING
   EXPECT_EQ(observer.OnPrerenderStart(nullptr, GURL()),

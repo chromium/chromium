@@ -210,9 +210,6 @@ class AbandonedPageLoadMetricsObserver
   // mark them specifically to avoid skewing the timings.
   ObservePolicy OnPrerenderStart(content::NavigationHandle* navigation_handle,
                                  const GURL& currently_committed_url) override;
-  ObservePolicy OnFencedFramesStart(
-      content::NavigationHandle* navigation_handle,
-      const GURL& currently_committed_url) override;
   void OnPrimaryPageRenderProcessGone() override;
 
  protected:

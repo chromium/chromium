@@ -66,9 +66,6 @@ class SignedExchangePageLoadMetricsObserver
       const SignedExchangePageLoadMetricsObserver&) = delete;
 
   // page_load_metrics::PageLoadMetricsObserver implementation:
-  ObservePolicy OnFencedFramesStart(
-      content::NavigationHandle* navigation_handle,
-      const GURL& currently_committed_url) override;
   ObservePolicy OnPrerenderStart(content::NavigationHandle* navigation_handle,
                                  const GURL& currently_committed_url) override;
   ObservePolicy OnCommit(content::NavigationHandle* navigation_handle) override;

@@ -109,23 +109,9 @@ PrerenderPageLoadMetricsObserver::OnStart(
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-PrerenderPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // TODO(crbug.com/40228553): Prerendering pages embedding FencedFrames
-  // are not supported. So, this class doesn't need forwarding.
-  DCHECK(!navigation_handle->IsInPrerenderedMainFrame());
-  return STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 PrerenderPageLoadMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {
-  // TODO(crbug.com/40228553): Prerendering pages embedding FencedFrames
-  // are not supported.
-  DCHECK(navigation_handle->GetNavigatingFrameType() !=
-         content::FrameType::kFencedFrameRoot);
   return CONTINUE_OBSERVING;
 }
 

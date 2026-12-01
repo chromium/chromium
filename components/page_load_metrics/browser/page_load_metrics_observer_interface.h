@@ -138,46 +138,15 @@ struct FailedProvisionalLoadInfo {
   content::NavigationDiscardReason discard_reason;
 };
 
-// Interface for PageLoadMetrics observers. Only PageLoadMetricsForwardObserver
-// should inherit this interface directly, and others should do
-// PageLoadMetricsObserver class.
+// Interface for page load metrics observers.
 // All virtual methods in this class should be pure virtual.
 class PageLoadMetricsObserverInterface {
  public:
-  // ObservePolicy is used as a return value on some PageLoadMetricsObserver
-  // callbacks to indicate how the observer would like to handle subsequent
-  // callbacks. Observers that wish to continue observing metric callbacks
-  // should return CONTINUE_OBSERVING; observers that wish to stop observing
-  // callbacks should return STOP_OBSERVING; observers that wish to forward
-  // callbacks to the one bound with the parent page should return
-  // FORWARD_OBSERVING. Observers that return STOP_OBSERVING or
-  // FORWARD_OBSERVING may be deleted. If the observer in the parent page
-  // receives forward metrics via FORWARD_OBSERVING, and returns STOP_OBSERVING,
-  // It just stop observing forward metrics, and still see other callbacks for
-  // the originally bound page.
-  // Most events requiring preprocesses, such as lifecycle events, are forwarded
-  // to the outer page at the PageLoadTracker layer, and only events that are
-  // directly delivered to the observers need FORWARD_OBSERVING. See
-  // PageLoadMetricsForwardObserver to know which events need the observer layer
-  // forwarding. Eventually, we may treat all forwarding at the PageLoadTracker
-  // layer to deprecate the FORWARD_OBSERVING for simplicity. FORWARD_OBSERVING
-  // is available only for OnFencedFramesStart().
-  //
-  // FORWARD_OBSERVING was introduced to migrate existing observers to support
-  // FencedFrames. Some events need to use this policy to correct metrics that
-  // need observer level forwarding, but most metrics can be gathered by
-  // CONTINUE_OBSERVING. You can check PageLoadMetricsForwardObserver's
-  // implementation. If it does nothing, CONTINUE_OBSERVING just works for the
-  // event. We track FORWARD_OBSERVING users in the following sheet. Please
-  // contact toyoshim@chromium.org or kenoss@chromium.org when you need
-  // FORWARD_OBSERVING. We will replace the observer level forwarding with the
-  // tracker level forwarding so that CONTINUE_OBSERVING just works for all
-  // events.
-  // https://docs.google.com/spreadsheets/d/1ftmGPs5Q9iqSUKLJiS_hAU3m41iDXFq9p7zfGODmKGg/edit#gid=0
+  // Indicates whether the observer wants further callbacks for this page load.
+  // Observers that return STOP_OBSERVING may be deleted.
   enum ObservePolicy {
     CONTINUE_OBSERVING,
     STOP_OBSERVING,
-    FORWARD_OBSERVING,  // Deprecated. See the detailed comments above.
   };
 
   PageLoadMetricsObserverInterface();
@@ -195,7 +164,6 @@ class PageLoadMetricsObserverInterface {
 
   // Returns the observer name. It should points a fixed address that is bound
   // to the class as we use the pointer as a key in a map at PageLoadTracker.
-  // Should be implemented when the class needs to return FORWARD_OBSERVING.
   // TODO(crbug.com/40216775): Make all inheritances override this method
   // and make it pure virtual method.
   virtual const char* GetObserverName() const = 0;
@@ -214,28 +182,6 @@ class PageLoadMetricsObserverInterface {
   virtual ObservePolicy OnStart(content::NavigationHandle* navigation_handle,
                                 const GURL& currently_committed_url,
                                 bool started_in_foreground) = 0;
-
-  // For FencedFrames pages, OnFencedFramesStart is called instead of OnStart.
-  // This method is pure virtual and each observer must explicitly override it
-  // and return appropriate policy. Currently, all observers that are not aware
-  // of FencedFrames return STOP_OBSERVING not to mix FencedFrames metrics into
-  // the existing reports. FencedFrames will show different characteristics as
-  // its content is likely a subframe rather than a main frame. A guideline is:
-  //
-  // - FORWARD_OBSERVING: Default. Use it if no special reason.
-  // - CONTINUE_OBSERVING: Use it if the observer want to capture events for
-  //   FencedFrames in a different way, e.g. using a FencedFrames variant for
-  //   name of histogram.
-  // - STOP_OBSERVING: Use it if the observer want to exclude metrics to
-  //   FencedFrames from the reports. Even with this policy, FencedFrames still
-  //   affect per-outermost page lifecycle events that are preprocessed in the
-  //   PageLoadTracker
-  //
-  // TODO(crbug.com/40222513): FencedFrames support is still in progress. Update
-  // the above description once we fixed all subclasses.
-  virtual ObservePolicy OnFencedFramesStart(
-      content::NavigationHandle* navigation_handle,
-      const GURL& currently_committed_url) = 0;
 
   // For prerendered pages, OnPrerenderStart is called instead of OnStart.
   virtual ObservePolicy OnPrerenderStart(

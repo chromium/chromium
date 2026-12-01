@@ -23,14 +23,6 @@ AwWebPerformanceMetricsObserver::OnPrerenderStart(
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-AwWebPerformanceMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // Fenced frames are not supported in WebView
-  return STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 AwWebPerformanceMetricsObserver::OnEnterBackForwardCache(
     const page_load_metrics::mojom::PageLoadTiming& timing) {
   return CONTINUE_OBSERVING;

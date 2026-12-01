@@ -70,14 +70,6 @@ const char* PrivacySandboxAdsPageLoadMetricsObserver::GetObserverName() const {
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-PrivacySandboxAdsPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // `OnFeaturesUsageObserved()` needs observer level forwarding.
-  return FORWARD_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 PrivacySandboxAdsPageLoadMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {

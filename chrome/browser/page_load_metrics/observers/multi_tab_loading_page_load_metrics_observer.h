@@ -54,9 +54,6 @@ class MultiTabLoadingPageLoadMetricsObserver
       content::NavigationHandle* navigation_handle,
       const GURL& currently_committed_url,
       bool started_in_foreground) override;
-  page_load_metrics::PageLoadMetricsObserver::ObservePolicy OnFencedFramesStart(
-      content::NavigationHandle* navigation_handle,
-      const GURL& currently_committed_url) override;
   page_load_metrics::PageLoadMetricsObserver::ObservePolicy OnPrerenderStart(
       content::NavigationHandle* navigation_handle,
       const GURL& currently_committed_url) override;

@@ -67,12 +67,6 @@ class TimingLoggingPageLoadMetricsObserver final
     return STOP_OBSERVING;
   }
 
-  ObservePolicy OnFencedFramesStart(
-      content::NavigationHandle* navigation_handle,
-      const GURL& currently_committed_url) override {
-    return FORWARD_OBSERVING;
-  }
-
   void OnTimingUpdate(content::RenderFrameHost* subframe_rfh,
                       const mojom::PageLoadTiming& timing) override {
     if (subframe_rfh) {
@@ -168,12 +162,6 @@ class FilteringPageLoadMetricsObserver final : public PageLoadMetricsObserver {
     const bool should_ignore =
         handle->GetURL().spec().find("ignore-on-start") != std::string::npos;
     return should_ignore ? STOP_OBSERVING : CONTINUE_OBSERVING;
-  }
-
-  ObservePolicy OnFencedFramesStart(
-      content::NavigationHandle* navigation_handle,
-      const GURL& currently_committed_url) override {
-    return FORWARD_OBSERVING;
   }
 
   ObservePolicy OnPrerenderStart(content::NavigationHandle* navigation_handle,

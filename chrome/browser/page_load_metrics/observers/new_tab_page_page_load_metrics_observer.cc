@@ -66,14 +66,6 @@ NewTabPagePageLoadMetricsObserver::OnPrerenderStart(
   NOTREACHED();
 }
 
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-NewTabPagePageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // This class is interested only in the primary page.
-  return STOP_OBSERVING;
-}
-
 void NewTabPagePageLoadMetricsObserver::OnFirstContentfulPaintInPage(
     const page_load_metrics::mojom::PageLoadTiming& timing) {
   CHECK(timing.paint_timing->first_contentful_paint);

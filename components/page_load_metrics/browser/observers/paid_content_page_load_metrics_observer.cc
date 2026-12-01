@@ -59,14 +59,6 @@ PaidContentPageLoadMetricsObserver::OnCommit(
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-PaidContentPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // This observer is not interested in fenced frames.
-  return STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 PaidContentPageLoadMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {

@@ -77,14 +77,6 @@ TEST_F(GWSPrewarmPageLoadMetricsObserverTest, NonPrerenderNavigationIgnored) {
             observer.OnStart(&handle, GURL(), /*started_in_foreground=*/true));
 }
 
-TEST_F(GWSPrewarmPageLoadMetricsObserverTest, FencedFramesIgnored) {
-  content::MockNavigationHandle handle(GURL(kGoogleSearchPrewarmUrl),
-                                       /*render_frame_host=*/nullptr);
-  GWSPrewarmPageLoadMetricsObserver observer;
-  EXPECT_EQ(page_load_metrics::PageLoadMetricsObserver::STOP_OBSERVING,
-            observer.OnFencedFramesStart(&handle, GURL()));
-}
-
 TEST_F(GWSPrewarmPageLoadMetricsObserverTest, NonPrewarmPrerenderIgnored) {
   content::MockNavigationHandle handle(GURL(kGoogleSearchUrl),
                                        /*render_frame_host=*/nullptr);

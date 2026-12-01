@@ -42,14 +42,6 @@ NewTabPageInitiatedPageLoadMetricsObserver::OnPrerenderStart(
   return CONTINUE_OBSERVING;
 }
 
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-NewTabPageInitiatedPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // This class is interested only in the primary page.
-  return STOP_OBSERVING;
-}
-
 void NewTabPageInitiatedPageLoadMetricsObserver::DidActivatePrerenderedPage(
     content::NavigationHandle* navigation_handle) {
   // `navigation_handle` here is for the activation navigation, while

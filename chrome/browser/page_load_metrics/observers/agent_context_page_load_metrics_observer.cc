@@ -39,14 +39,6 @@ void RecordAgentContext(content::NavigationHandle* navigation_handle) {
 }  // namespace
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-AgentContextPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // A fenced frame is part of its embedder's page load, not one of its own.
-  return STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 AgentContextPageLoadMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {

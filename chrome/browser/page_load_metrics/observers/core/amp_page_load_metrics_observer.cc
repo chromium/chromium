@@ -119,14 +119,6 @@ const char* AMPPageLoadMetricsObserver::GetObserverName() const {
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-AMPPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // This class needs forwarding for the events OnSubFrameRenderDataUpdate.
-  return FORWARD_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 AMPPageLoadMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {

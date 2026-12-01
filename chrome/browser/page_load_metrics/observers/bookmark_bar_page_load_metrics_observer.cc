@@ -39,14 +39,6 @@ BookmarkBarMetricsObserver::OnPrerenderStart(
   return CONTINUE_OBSERVING;
 }
 
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-BookmarkBarMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // This class is interested only in the primary page.
-  return STOP_OBSERVING;
-}
-
 void BookmarkBarMetricsObserver::DidActivatePrerenderedPage(
     content::NavigationHandle* navigation_handle) {
   // `navigation_handle` here is for the activation navigation, while

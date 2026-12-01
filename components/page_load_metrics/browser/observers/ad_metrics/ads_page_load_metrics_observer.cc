@@ -318,16 +318,6 @@ AdsPageLoadMetricsObserver::OnPrerenderStart(
   return STOP_OBSERVING;
 }
 
-PageLoadMetricsObserver::ObservePolicy
-AdsPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // Need the observer-level forwarding for FrameReceivedUserActivation,
-  // FrameDisplayStateChanged, FrameSizeChanged, MediaStartedPlaying, and
-  // OnV8MemoryChanged.
-  return FORWARD_OBSERVING;
-}
-
 PageLoadMetricsObserver::ObservePolicy AdsPageLoadMetricsObserver::OnCommit(
     content::NavigationHandle* navigation_handle) {
   DCHECK(ad_frames_data_.empty());

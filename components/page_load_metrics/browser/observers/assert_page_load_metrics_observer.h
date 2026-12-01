@@ -7,11 +7,7 @@
 
 #include "components/page_load_metrics/browser/page_load_metrics_observer_interface.h"
 
-// Asserts the constraints of methods of PageLoadMetricsObserver using
-// ovserver-level forwarding (i.e. PageLoadMetricsForwardObserver) as code and
-// checks the behavior in browsertests of PageLoadMetricsObservers.
-//
-// This class will be added iff `DCHECK_IS_ON()`.
+// Checks the ordering of PageLoadMetricsObserver callbacks in DCHECK builds.
 //
 // The list of methods are not complete. For most ones among missing ones, we
 // have no (non trivial) assumption on callback timings.
@@ -37,9 +33,6 @@ class AssertPageLoadMetricsObserver final
   ObservePolicy OnStart(content::NavigationHandle* navigation_handle,
                         const GURL& currently_committed_url,
                         bool started_in_foreground) override;
-  ObservePolicy OnFencedFramesStart(
-      content::NavigationHandle* navigation_handle,
-      const GURL& currently_committed_url) override;
   ObservePolicy OnPrerenderStart(content::NavigationHandle* navigation_handle,
                                  const GURL& currently_committed_url) override;
   ObservePolicy OnNavigationHandleTimingUpdated(

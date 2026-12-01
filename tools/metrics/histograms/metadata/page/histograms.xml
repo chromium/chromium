@@ -5674,8 +5674,6 @@ chromium-metrics-reviews@google.com.
     <variant name="" summary="received on any page load"/>
     <variant name=".AtTimingCallbackDispatch"
         summary="dispatched on any page load"/>
-    <variant name=".OnFencedFramesPage"
-        summary="received on fenced frames pages"/>
     <variant name=".OnPrerenderPage" summary="received on prerender pages"/>
   </token>
 </histogram>

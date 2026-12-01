@@ -61,8 +61,7 @@ enum class PageLoadPrerenderEvent {
 enum class PageLoadTrackerPageType {
   kPrimaryPage = 0,
   kPrerenderPage = 1,
-  kFencedFramesPage = 2,
-  kMaxValue = kFencedFramesPage,
+  kMaxValue = kPrerenderPage,
 };
 
 extern const char kErrorEvents[];
@@ -498,9 +497,7 @@ class PageLoadTracker : public PageLoadMetricsUpdateDispatcher::Client,
   using InvokeCallback =
       base::RepeatingCallback<PageLoadMetricsObserver::ObservePolicy(
           PageLoadMetricsObserverInterface*)>;
-  void InvokeAndPruneObservers(const char* trace_name,
-                               InvokeCallback callback,
-                               bool permit_forwarding);
+  void InvokeAndPruneObservers(const char* trace_name, InvokeCallback callback);
 
   // Whether we stopped tracking this navigation after it was initiated. We may
   // stop tracking a navigation if it doesn't meet the criteria for tracking
@@ -602,6 +599,8 @@ class PageLoadTracker : public PageLoadMetricsUpdateDispatcher::Client,
   std::map<base::UnguessableToken, ukm::SourceId>
       source_id_by_same_document_metrics_token_;
 
+  // TODO(crbug.com/590985090): Fold the page type into PrerenderingState and
+  // remove the parent tracker now that only outermost pages are tracked.
   const internal::PageLoadTrackerPageType page_type_;
 
   const base::WeakPtr<PageLoadTracker> parent_tracker_;

@@ -44,10 +44,6 @@ class WaiterMetricsObserver final : public PageLoadMetricsObserver {
 
   const char* GetObserverName() const override;
 
-  ObservePolicy OnFencedFramesStart(
-      content::NavigationHandle* navigation_handle,
-      const GURL& currently_committed_url) override;
-
   ObservePolicy OnPrerenderStart(content::NavigationHandle* navigation_handle,
                                  const GURL& currently_committed_url) override;
 
@@ -842,13 +838,6 @@ void PageLoadMetricsTestWaiter::ResetExpectations() {
 
 const char* WaiterMetricsObserver::GetObserverName() const {
   return observer_name_;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-WaiterMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  return FORWARD_OBSERVING;
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy

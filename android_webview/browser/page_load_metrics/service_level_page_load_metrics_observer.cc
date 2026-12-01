@@ -67,13 +67,6 @@ ServiceLevelPageLoadMetricsObserver::OnPrerenderStart(
   return STOP_OBSERVING;
 }
 
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-ServiceLevelPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  return STOP_OBSERVING;
-}
-
 void ServiceLevelPageLoadMetricsObserver::LogPageAttemptEnd(
     const page_load_metrics::mojom::PageLoadTiming& timing,
     const page_load_metrics::PageLoadMetricsObserverDelegate& delegate) {

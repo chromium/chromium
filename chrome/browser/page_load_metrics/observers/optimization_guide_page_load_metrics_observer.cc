@@ -39,14 +39,6 @@ OptimizationGuidePageLoadMetricsObserver::OnPrerenderStart(
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-OptimizationGuidePageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // This class just needs to know when the primary page is ready to report.
-  return STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 OptimizationGuidePageLoadMetricsObserver::OnHidden(
     const page_load_metrics::mojom::PageLoadTiming& timing) {
   if (optimization_guide_web_contents_observer_)

@@ -867,16 +867,6 @@ void GWSPageLoadMetricsObserver::DidActivatePrerenderedPage(
   }
 }
 
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-GWSPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // This class is interested only in events that are preprocessed and
-  // dispatched also to the outermost page at PageLoadTracker. So, this class
-  // doesn't need to forward events for FencedFrames.
-  return STOP_OBSERVING;
-}
-
 void GWSPageLoadMetricsObserver::OnFirstContentfulPaintInPage(
     const page_load_metrics::mojom::PageLoadTiming& timing) {
   if (WasActivatedInForegroundOptionalEventInForeground(

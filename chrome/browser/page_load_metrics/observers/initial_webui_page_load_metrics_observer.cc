@@ -96,14 +96,6 @@ void InitialWebUIPageLoadMetricsObserver::OnFirstContentfulPaintInPage(
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-InitialWebUIPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // The target renderer will never be a fenced frame.
-  return STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 InitialWebUIPageLoadMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {

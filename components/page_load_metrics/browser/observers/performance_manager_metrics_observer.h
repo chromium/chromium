@@ -53,8 +53,6 @@ class PerformanceManagerMetricsObserver
   ObservePolicy OnStart(content::NavigationHandle*,
                         const GURL&,
                         bool started_in_foreground) override;
-  ObservePolicy OnFencedFramesStart(content::NavigationHandle*,
-                                    const GURL&) override;
   ObservePolicy OnPrerenderStart(content::NavigationHandle*,
                                  const GURL&) override;
 

@@ -60,15 +60,6 @@ ThirdPartyMetricsObserver::OnPrerenderStart(
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-ThirdPartyMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // FrameReceivedUserActivation, OnLoadedResource, OnCookies{Read|Change}, and
-  // OnStorageAccessed need the observer-side forwarding.
-  return FORWARD_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 ThirdPartyMetricsObserver::FlushMetricsOnAppEnterBackground(
     const page_load_metrics::mojom::PageLoadTiming& timing) {
   // The browser may come back, but there is no guarantee. To be safe, record

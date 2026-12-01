@@ -51,17 +51,6 @@ PageLoadMetricsObserver::ObservePolicy AssertPageLoadMetricsObserver::OnStart(
 }
 
 PageLoadMetricsObserver::ObservePolicy
-AssertPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  CHECK(!started_);
-  started_ = true;
-
-  // This class uses observer-level forwarding.
-  return FORWARD_OBSERVING;
-}
-
-PageLoadMetricsObserver::ObservePolicy
 AssertPageLoadMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {

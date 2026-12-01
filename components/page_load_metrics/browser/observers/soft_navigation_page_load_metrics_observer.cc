@@ -76,14 +76,6 @@ const char* SoftNavigationPageLoadMetricsObserver::GetObserverName() const {
 }
 
 PageLoadMetricsObserver::ObservePolicy
-SoftNavigationPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // We only care about the outermost main frame events.
-  return STOP_OBSERVING;
-}
-
-PageLoadMetricsObserver::ObservePolicy
 SoftNavigationPageLoadMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {

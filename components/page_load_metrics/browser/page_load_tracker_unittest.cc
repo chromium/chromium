@@ -54,11 +54,6 @@ class TestPageLoadMetricsObserver final : public PageLoadMetricsObserver {
     events_->was_started = true;
     return CONTINUE_OBSERVING;
   }
-  ObservePolicy OnFencedFramesStart(
-      content::NavigationHandle* navigation_handle,
-      const GURL& currently_committed_url) override {
-    return STOP_OBSERVING;
-  }
   ObservePolicy OnPrerenderStart(content::NavigationHandle* navigation_handle,
                                  const GURL& currently_committed_url) override {
     EXPECT_FALSE(events_->was_prerender_started);

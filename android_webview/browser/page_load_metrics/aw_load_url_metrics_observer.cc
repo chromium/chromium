@@ -53,15 +53,6 @@ AwLoadUrlMetricsObserver::OnStart(content::NavigationHandle* navigation_handle,
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-AwLoadUrlMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // This metric is strictly for LoadUrl(), which applies to the main frame
-  // of the WebView, so we do not want to record metrics for fenced frames.
-  return STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 AwLoadUrlMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {

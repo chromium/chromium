@@ -110,13 +110,6 @@ TabStripPageLoadMetricsObserver::OnPrerenderStart(
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-TabStripPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  return STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 TabStripPageLoadMetricsObserver::OnShown() {
   for (const auto& tab_strip_web_contents : GetAllWebContents()) {
     const int count = tab_strip_web_contents.size();

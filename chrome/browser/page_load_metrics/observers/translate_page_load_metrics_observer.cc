@@ -54,15 +54,6 @@ TranslatePageLoadMetricsObserver::OnPrerenderStart(
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-TranslatePageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  // TranslateManager expects that only one TranslateMetricsLoggerImpl
-  // communicates with per WebContents.
-  return STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 TranslatePageLoadMetricsObserver::OnCommit(
     content::NavigationHandle* navigation_handle) {
   if (is_in_primary_page_) {

@@ -58,13 +58,6 @@ const char* AshSessionRestorePageLoadMetricsObserver::GetObserverName() const {
 }
 
 page_load_metrics::PageLoadMetricsObserverInterface::ObservePolicy
-AshSessionRestorePageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  return PageLoadMetricsObserverInterface::STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserverInterface::ObservePolicy
 AshSessionRestorePageLoadMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {

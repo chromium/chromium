@@ -20,9 +20,6 @@ class ReadAnythingSoftNavigationObserver
   ~ReadAnythingSoftNavigationObserver() override;
 
   // page_load_metrics::PageLoadMetricsObserver:
-  ObservePolicy OnFencedFramesStart(
-      content::NavigationHandle* navigation_handle,
-      const GURL& currently_committed_url) override;
   ObservePolicy OnPrerenderStart(content::NavigationHandle* navigation_handle,
                                  const GURL& currently_committed_url) override;
 

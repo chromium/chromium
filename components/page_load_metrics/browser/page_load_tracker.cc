@@ -22,7 +22,6 @@
 #include "components/page_load_metrics/browser/features.h"
 #include "components/page_load_metrics/browser/observers/assert_page_load_metrics_observer.h"
 #include "components/page_load_metrics/browser/page_load_metrics_embedder_interface.h"
-#include "components/page_load_metrics/browser/page_load_metrics_forward_observer.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer.h"
 #include "components/page_load_metrics/browser/page_load_metrics_util.h"
 #include "components/page_load_metrics/common/page_load_timing.h"
@@ -235,9 +234,6 @@ internal::PageLoadTrackerPageType CalculatePageType(
     content::NavigationHandle* navigation_handle) {
   if (navigation_handle->IsInPrerenderedMainFrame()) {
     return internal::PageLoadTrackerPageType::kPrerenderPage;
-  } else if (navigation_handle->GetNavigatingFrameType() ==
-             content::FrameType::kFencedFrameRoot) {
-    return internal::PageLoadTrackerPageType::kFencedFramesPage;
   }
   return internal::PageLoadTrackerPageType::kPrimaryPage;
 }
@@ -325,8 +321,7 @@ PageLoadTracker::PageLoadTracker(
                                          started_in_foreground);
               },
               navigation_handle, currently_committed_url,
-              started_in_foreground_),
-          /*permit_forwarding=*/false);
+              started_in_foreground_));
       break;
     case internal::PageLoadTrackerPageType::kPrerenderPage:
       CHECK(!started_in_foreground_);
@@ -341,25 +336,10 @@ PageLoadTracker::PageLoadTracker(
                 return observer->OnPrerenderStart(navigation_handle,
                                                   currently_committed_url);
               },
-              navigation_handle, currently_committed_url),
-          /*permit_forwarding=*/false);
+              navigation_handle, currently_committed_url));
       base::UmaHistogramEnumeration(
           internal::kPageLoadPrerender2Event,
           internal::PageLoadPrerenderEvent::kNavigationInPrerenderedMainFrame);
-      break;
-    case internal::PageLoadTrackerPageType::kFencedFramesPage:
-      CHECK_NE(ukm::kInvalidSourceId, source_id_);
-      InvokeAndPruneObservers(
-          "PageLoadMetricsObserver::OnFencedFramesStart",
-          base::BindRepeating(
-              [](content::NavigationHandle* navigation_handle,
-                 const GURL& currently_committed_url,
-                 PageLoadMetricsObserverInterface* observer) {
-                return observer->OnFencedFramesStart(navigation_handle,
-                                                     currently_committed_url);
-              },
-              navigation_handle, currently_committed_url),
-          /*permit_forwarding=*/true);
       break;
   }
 }
@@ -452,8 +432,7 @@ void PageLoadTracker::PageHidden() {
                                  PageLoadMetricsObserverInterface* observer) {
                                 return observer->OnHidden(*timing);
                               },
-                              &metrics_update_dispatcher_.timing()),
-                          /*permit_forwarding=*/false);
+                              &metrics_update_dispatcher_.timing()));
 }
 
 void PageLoadTracker::PageShown() {
@@ -489,8 +468,7 @@ void PageLoadTracker::PageShown() {
       "PageLoadMetricsObserver::OnShown",
       base::BindRepeating([](PageLoadMetricsObserverInterface* observer) {
         return observer->OnShown();
-      }),
-      /*permit_forwarding=*/false);
+      }));
 }
 
 void PageLoadTracker::RenderFrameDeleted(content::RenderFrameHost* rfh) {
@@ -569,24 +547,21 @@ void PageLoadTracker::Commit(content::NavigationHandle* navigation_handle) {
           navigation_handle->GetRenderFrameHost()
               ->GetOutermostMainFrameOrEmbedder()
               ->GetPage()
-              .GetContentsMimeType()),
-      /*permit_forwarding=*/false);
+              .GetContentsMimeType()));
   InvokeAndPruneObservers(
       "PageLoadMetricsObserver::ShouldObserveScheme",
       base::BindRepeating(
           [](const GURL& url, PageLoadMetricsObserverInterface* observer) {
             return observer->ShouldObserveScheme(url);
           },
-          navigation_handle->GetURL()),
-      /*permit_forwarding=*/false);
+          navigation_handle->GetURL()));
   InvokeAndPruneObservers("PageLoadMetricsObserver::OnCommit",
                           base::BindRepeating(
                               [](content::NavigationHandle* navigation_handle,
                                  PageLoadMetricsObserverInterface* observer) {
                                 return observer->OnCommit(navigation_handle);
                               },
-                              navigation_handle),
-                          /*permit_forwarding=*/false);
+                              navigation_handle));
 }
 
 void PageLoadTracker::DidActivatePrerenderedPage(
@@ -716,8 +691,7 @@ void PageLoadTracker::DidUpdateNavigationHandleTiming(
              PageLoadMetricsObserverInterface* observer) {
             return observer->OnNavigationHandleTimingUpdated(navigation_handle);
           },
-          navigation_handle),
-      /*permit_forwarding=*/false);
+          navigation_handle));
 }
 
 void PageLoadTracker::Redirect(content::NavigationHandle* navigation_handle) {
@@ -728,8 +702,7 @@ void PageLoadTracker::Redirect(content::NavigationHandle* navigation_handle) {
                                  PageLoadMetricsObserverInterface* observer) {
                                 return observer->OnRedirect(navigation_handle);
                               },
-                              navigation_handle),
-                          /*permit_forwarding=*/false);
+                              navigation_handle));
 }
 
 void PageLoadTracker::OnInputEvent(const blink::WebInputEvent& event) {
@@ -763,8 +736,7 @@ void PageLoadTracker::FlushMetricsOnAppEnterBackground() {
              PageLoadMetricsObserverInterface* observer) {
             return observer->FlushMetricsOnAppEnterBackground(*timing);
           },
-          &metrics_update_dispatcher_.timing()),
-      /*permit_forwarding=*/false);
+          &metrics_update_dispatcher_.timing()));
 }
 
 void PageLoadTracker::OnLoadedResource(
@@ -1401,8 +1373,7 @@ void PageLoadTracker::OnEnterBackForwardCache() {
              PageLoadMetricsObserverInterface* observer) {
             return observer->OnEnterBackForwardCache(*timing);
           },
-          &metrics_update_dispatcher_.timing()),
-      /*permit_forwarding=*/false);
+          &metrics_update_dispatcher_.timing()));
   metrics_update_dispatcher_.UpdateLayoutShiftNormalizationForBfcache();
   metrics_update_dispatcher_.UpdateInteractionToNextPaintCalculatorForBfcache();
   if (GetWebContents()->GetVisibility() == content::Visibility::VISIBLE) {
@@ -1487,11 +1458,8 @@ base::WeakPtr<PageLoadTracker> PageLoadTracker::GetWeakPtr() {
 
 void PageLoadTracker::InvokeAndPruneObservers(
     const char* trace_name,
-    PageLoadTracker::InvokeCallback callback,
-    bool permit_forwarding) {
+    PageLoadTracker::InvokeCallback callback) {
   TRACE_EVENT0(TRACE_DISABLED_BY_DEFAULT("loading"), trace_name);
-  std::vector<std::unique_ptr<PageLoadMetricsObserverInterface>>
-      forward_observers;
   for (auto it = observers_.begin(); it != observers_.end();) {
     auto policy = callback.Run(it->get());
     switch (policy) {
@@ -1504,28 +1472,7 @@ void PageLoadTracker::InvokeAndPruneObservers(
         }
         it = observers_.erase(it);
         break;
-      case PageLoadMetricsObserver::FORWARD_OBSERVING:
-        DCHECK(permit_forwarding);
-        DCHECK((*it)->GetObserverName())
-            << "GetObserverName should be implemented";
-        auto target_observer =
-            parent_tracker_
-                ? parent_tracker_->FindObserver((*it)->GetObserverName())
-                : nullptr;
-        if (target_observer) {
-          forward_observers.emplace_back(
-              std::make_unique<PageLoadMetricsForwardObserver>(
-                  target_observer));
-        }
-        observers_map_.erase((*it)->GetObserverName());
-        it = observers_.erase(it);
-        break;
     }
-  }
-  for (auto& observer : forward_observers) {
-    DCHECK(observers_map_.find(observer->GetObserverName()) ==
-           observers_map_.end());
-    AddObserver(std::move(observer));
   }
 }
 

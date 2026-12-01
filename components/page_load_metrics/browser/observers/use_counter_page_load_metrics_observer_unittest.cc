@@ -83,7 +83,7 @@ class UseCounterMetricsRecorderTest
   void HistogramBasicTest(
       const std::vector<blink::UseCounterFeature>& first_features,
       const std::vector<blink::UseCounterFeature>& second_features = {}) {
-    UseCounterMetricsRecorder recorder(/*is_in_fenced_frames_page=*/false);
+    UseCounterMetricsRecorder recorder;
     ukm::SourceId ukm_source_id = ukm::AssignNewSourceId();
 
     // Get a valid RenderFrameHost*.

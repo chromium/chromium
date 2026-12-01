@@ -24,13 +24,6 @@ constexpr char kHistogramCrossOriginCumulativeLayoutShiftMainFrame[] =
 }  // namespace
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
-CrossOriginPageLoadMetricsObserver::OnFencedFramesStart(
-    content::NavigationHandle* navigation_handle,
-    const GURL& currently_committed_url) {
-  return STOP_OBSERVING;
-}
-
-page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 CrossOriginPageLoadMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {
