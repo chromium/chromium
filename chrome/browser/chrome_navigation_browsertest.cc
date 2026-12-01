@@ -352,14 +352,17 @@ class CtrlClickShouldEndUpInSameProcessTest : public CtrlClickProcessTest {
     // SiteInstance and BrowsingInstance from the old contents.
     EXPECT_EQ(contents1->GetPrimaryMainFrame()->GetProcess(),
               contents2->GetPrimaryMainFrame()->GetProcess());
-    EXPECT_EQ(contents1->GetPrimaryMainFrame()
-                  ->GetSiteInstance()
-                  ->GetSecurityPrincipal()
-                  .GetDeprecatedSiteURL(),
-              contents2->GetPrimaryMainFrame()
-                  ->GetSiteInstance()
-                  ->GetSecurityPrincipal()
-                  .GetDeprecatedSiteURL());
+    const content::SecurityPrincipal& principal1 =
+        contents1->GetPrimaryMainFrame()
+            ->GetSiteInstance()
+            ->GetSecurityPrincipal();
+    const content::SecurityPrincipal& principal2 =
+        contents2->GetPrimaryMainFrame()
+            ->GetSiteInstance()
+            ->GetSecurityPrincipal();
+    EXPECT_TRUE(principal1.SchemeIs(url::kHttpScheme));
+    EXPECT_TRUE(principal2.SchemeIs(url::kHttpScheme));
+    EXPECT_EQ(principal1.GetHost(), principal2.GetHost());
     EXPECT_FALSE(contents1->GetSiteInstance()->IsRelatedSiteInstance(
         contents2->GetSiteInstance()));
   }
@@ -764,10 +767,12 @@ IN_PROC_BROWSER_TEST_F(ChromeNavigationBrowserTest,
   // and process selection should still honor the initiator, rather than end up
   // in an unlocked process and an unassigned SiteInstance.  See
   // https://crbug.com/40261555.
-  EXPECT_EQ("http://a.com/", web_contents->GetPrimaryMainFrame()
-                                 ->GetSiteInstance()
-                                 ->GetSecurityPrincipal()
-                                 .GetDeprecatedSiteURL());
+  const content::SecurityPrincipal& security_principal =
+      web_contents->GetPrimaryMainFrame()
+          ->GetSiteInstance()
+          ->GetSecurityPrincipal();
+  EXPECT_TRUE(security_principal.SchemeIs(url::kHttpScheme));
+  EXPECT_EQ("a.com", security_principal.GetHost());
   EXPECT_TRUE(web_contents->GetPrimaryMainFrame()
                   ->GetProcess()
                   ->IsProcessLockedToSiteForTesting());
