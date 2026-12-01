@@ -1353,7 +1353,8 @@ class CORE_EXPORT LocalFrameView final
   // added to the trace.
   uint64_t last_dom_stats_version_ = 0;
 
-  // True if the frame has deferred commits at least once per document load.
+  // True if the frame has deferred commits at least once per document load,
+  // or skipped paint holding because a view transition owned the first render.
   // We won't defer again for the same document. This is only meaningful for
   // main frames.
   bool have_deferred_main_frame_commits_ = false;

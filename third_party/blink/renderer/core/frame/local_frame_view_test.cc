@@ -37,6 +37,9 @@
 #include "third_party/blink/renderer/core/testing/scoped_mock_overlay_scrollbars.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/core/view_transition/view_transition.h"
+#include "third_party/blink/renderer/core/view_transition/view_transition_skip_reason.h"
+#include "third_party/blink/renderer/core/view_transition/view_transition_utils.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_artifact.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_controller.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -1910,6 +1913,55 @@ TEST_F(PaintHoldingSimTest, ReleasedByFCPNotFP) {
   EXPECT_FALSE(Compositor().LayerTreeHost()->IsDeferringCommits());
 
   resource.Complete("");
+}
+
+// Tests that paint holding is not engaged by a later BeginLifecycleUpdates()
+// call when a view transition was active at the first one, since the
+// transition owned the first render.
+TEST_F(PaintHoldingSimTest, NotEngagedAfterViewTransitionSkippedFirstRender) {
+  SimRequest resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+
+  // The parser-blocking head script starts a document view transition before
+  // the body is inserted, so the transition is active when
+  // Document::WillInsertBody() begins lifecycle updates for the first time.
+  resource.Write(R"HTML(
+    <!DOCTYPE html>
+    <script>window.vt = document.startViewTransition();</script>
+    <p>Hello World</p>
+  )HTML");
+
+  ASSERT_FALSE(GetDocument().HasFinishedParsing());
+  ASSERT_TRUE(GetDocument().RenderingHasBegun());
+  ViewTransition* transition =
+      ViewTransitionUtils::GetTransition(GetDocument());
+  ASSERT_TRUE(transition);
+  // Paint holding is skipped at first render because of the transition.
+  EXPECT_FALSE(Compositor().LayerTreeHost()->IsDeferringCommits());
+
+  // Finish the transition.
+  transition->SkipTransition(ViewTransition::PromiseResponse::kRejectAbort,
+                             ViewTransitionSkipReason::kUserSkipped);
+  ASSERT_FALSE(ViewTransitionUtils::GetTransition(GetDocument()));
+
+  // Produce a frame so that FCP happens, as it does in the real-world case.
+  Compositor().BeginFrame();
+  PaintTiming& timing = PaintTiming::From(GetDocument());
+  ASSERT_FALSE(
+      timing.FirstContentfulPaintRenderedButNotPresentedAsMonotonicTime()
+          .is_null());
+  EXPECT_FALSE(Compositor().LayerTreeHost()->IsDeferringCommits());
+
+  // Finishing parsing calls BeginLifecycleUpdates() again. This must not
+  // start paint holding now that the transition is gone.
+  resource.Complete("");
+  ASSERT_TRUE(GetDocument().HasFinishedParsing());
+  EXPECT_FALSE(Compositor().LayerTreeHost()->IsDeferringCommits());
+
+  // Neither must a late render-blocking resource unblock, e.g. the
+  // RenderBlockingResourceManager font preload timers.
+  GetDocument().RenderBlockingResourceUnblocked();
+  EXPECT_FALSE(Compositor().LayerTreeHost()->IsDeferringCommits());
 }
 
 class ResizableLocalFrameViewTest : public testing::Test {

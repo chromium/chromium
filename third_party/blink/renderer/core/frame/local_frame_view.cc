@@ -5481,22 +5481,34 @@ void LocalFrameView::BeginLifecycleUpdates() {
   // This is enabled only when the document loading is regular HTML served
   // over HTTP/HTTPs. And only defer commits once. This method gets called
   // multiple times, and we do not want to defer a second time if we have
-  // already done so once and resumed commits already.
-  if (WillDoPaintHoldingForFCP()) {
-    have_deferred_main_frame_commits_ = true;
-    int commit_delay_ms = kCommitDelayDefaultInMs;
-    if (base::FeatureList::IsEnabled(
-            blink::features::kInitialWebUISurfaceSync) &&
-        GetFrame().Client() && GetFrame().Client()->IsForInitialWebUI()) {
-      // Extend the standard deferral limit specifically for initial WebUI
-      // frames which is expected to take more time.
-      commit_delay_ms = static_cast<int>(
-          blink::features::kInitialWebUISurfaceSyncRendererCommitDelayInMs
-              .Get());
+  // already done so once and resumed commits already, or if a view transition
+  // took the place of paint holding for the first render.
+  if (!have_deferred_main_frame_commits_) {
+    if (WillDoPaintHoldingForFCP()) {
+      have_deferred_main_frame_commits_ = true;
+      int commit_delay_ms = kCommitDelayDefaultInMs;
+      if (base::FeatureList::IsEnabled(
+              blink::features::kInitialWebUISurfaceSync) &&
+          GetFrame().Client() && GetFrame().Client()->IsForInitialWebUI()) {
+        // Extend the standard deferral limit specifically for initial WebUI
+        // frames which is expected to take more time.
+        commit_delay_ms = static_cast<int>(
+            blink::features::kInitialWebUISurfaceSyncRendererCommitDelayInMs
+                .Get());
+      }
+      chrome_client.StartDeferringCommits(
+          GetFrame(), base::Milliseconds(commit_delay_ms),
+          cc::PaintHoldingReason::kFirstContentfulPaint);
+    } else if (GetFrame().IsOutermostMainFrame()) {
+      // If a view transition is active, it owns the first render (paint holding
+      // is disallowed meanwhile), so consume the one-shot paint holding
+      // opportunity. Otherwise a later call to this method would start
+      // deferring commits after the first render.
+      Document* document = GetFrame().GetDocument();
+      if (document && ViewTransitionUtils::GetTransition(*document)) {
+        have_deferred_main_frame_commits_ = true;
+      }
     }
-    chrome_client.StartDeferringCommits(
-        GetFrame(), base::Milliseconds(commit_delay_ms),
-        cc::PaintHoldingReason::kFirstContentfulPaint);
   }
 
   chrome_client.BeginLifecycleUpdates(GetFrame());
