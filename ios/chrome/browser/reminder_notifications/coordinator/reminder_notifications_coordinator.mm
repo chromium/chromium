@@ -15,11 +15,10 @@
 #import "ios/chrome/browser/reminder_notifications/ui/reminder_notifications_view_controller.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/shared/model/url/url_util.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/common/ui/confirmation_alert/confirmation_alert_action_handler.h"
-#import "ios/web/public/web_client.h"
 #import "ios/web/public/web_state.h"
+#import "url/gurl.h"
 
 @interface ReminderNotificationsCoordinator () <
     ConfirmationAlertActionHandler,
@@ -70,14 +69,8 @@
 
   const GURL& url = webState->GetLastCommittedURL();
 
-  // Check if the URL is valid and not an app-specific URL, with exceptions for
-  // downloaded files or external file references.
-  bool isURLValidForReminder =
-      url.is_valid() &&
-      (UrlIsDownloadedFile(url) || UrlIsExternalFileReference(url) ||
-       !web::GetWebClient()->IsAppSpecificURL(url));
-
-  if (!isURLValidForReminder) {
+  // Only allow valid HTTP(S) URLs so scheduled reminders match tap handling.
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
     // TODO(crbug.com/422449238): Consider adding UMA/logging for this failure
     // case.
     [self dismissScreen];

@@ -252,6 +252,9 @@ void PushNotificationClient::LoadUrlInNewTab(const GURL& url) {
 void PushNotificationClient::LoadUrlInNewTab(
     const GURL& url,
     base::OnceCallback<void(Browser*)> callback) {
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
+    return;
+  }
   if (base::CallbackListSubscription subscription =
           ExecuteActionWhenBrowserReady(base::BindOnce(
               &PushNotificationClient::ExecuteLoadUrlInNewTab,

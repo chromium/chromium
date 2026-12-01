@@ -77,7 +77,7 @@ bool SendTabPushNotificationClient::HandleNotificationInteraction(
   // Load URL in a new tab and mark the corresponding SendTabToSelfEntry as
   // opened.
   GURL url(base::SysNSStringToUTF8(user_info[kUrlKey]));
-  if (!url.is_valid()) {
+  if (!send_tab_to_self::SendTabToSelfEntry::IsValidUrl(url)) {
     return false;
   }
 

@@ -140,6 +140,23 @@ class ReminderNotificationClientTest : public PlatformTest {
     update->Set(kReminderNotificationKey, enabled);
   }
 
+  // Creates a mock `UNNotificationResponse` for a reminder notification with
+  // the given `url_string`.
+  id CreateMockNotificationResponse(NSString* url_string) {
+    id mock_response = OCMClassMock([UNNotificationResponse class]);
+    id mock_notification = OCMClassMock([UNNotification class]);
+    id mock_request = OCMClassMock([UNNotificationRequest class]);
+    id mock_content = OCMClassMock([UNNotificationContent class]);
+
+    OCMStub([mock_response notification]).andReturn(mock_notification);
+    OCMStub([mock_notification request]).andReturn(mock_request);
+    OCMStub([mock_request content]).andReturn(mock_content);
+    OCMStub([mock_request identifier])
+        .andReturn(kReminderNotificationsIdentifierPrefix);
+    OCMStub([mock_content userInfo]).andReturn(@{@"url" : url_string});
+    return mock_response;
+  }
+
   web::WebTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   IOSChromeScopedTestingLocalState local_state_;
@@ -256,19 +273,8 @@ TEST_F(ReminderNotificationClientTest, HandleInteractionOpensUrlInNewTab) {
         return YES;
       }]]);
 
-  id mock_response = OCMClassMock([UNNotificationResponse class]);
-  id mock_notification = OCMClassMock([UNNotification class]);
-  id mock_request = OCMClassMock([UNNotificationRequest class]);
-  id mock_content = OCMClassMock([UNNotificationContent class]);
-
-  OCMStub([mock_response notification]).andReturn(mock_notification);
-  OCMStub([mock_notification request]).andReturn(mock_request);
-  OCMStub([mock_request content]).andReturn(mock_content);
-  OCMStub([mock_request identifier])
-      .andReturn(kReminderNotificationsIdentifierPrefix);
-  OCMStub([mock_content userInfo]).andReturn(@{
-    @"url" : base::SysUTF8ToNSString(url_to_open.spec())
-  });
+  id mock_response = CreateMockNotificationResponse(
+      base::SysUTF8ToNSString(url_to_open.spec()));
 
   ASSERT_TRUE(client_->HandleNotificationInteraction(mock_response));
 
@@ -277,6 +283,21 @@ TEST_F(ReminderNotificationClientTest, HandleInteractionOpensUrlInNewTab) {
   task_environment_.RunUntilIdle();
 
   EXPECT_OCMOCK_VERIFY(mock_application_handler);
+}
+
+// Tests that handling a notification interaction with a non-HTTP(S) URL is
+// rejected and does not open a new tab.
+TEST_F(ReminderNotificationClientTest, HandleInteractionRejectsNonHttpUrl) {
+  id mock_scene_handler = MockHandler(@protocol(SceneCommands));
+  OCMReject([mock_scene_handler openURLInNewTab:[OCMArg any]]);
+
+  id mock_response = CreateMockNotificationResponse(@"javascript:alert(1)");
+
+  EXPECT_FALSE(client_->HandleNotificationInteraction(mock_response));
+
+  client_->OnSceneActiveForegroundBrowserReady();
+
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
 }
 
 // Test scheduling a single notification from Prefs and verifies Prefs removal.

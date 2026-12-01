@@ -99,12 +99,14 @@ class PushNotificationClient {
   // Returns the feature's `client_scope_`.
   PushNotificationClientScope GetClientScope() const;
 
-  // Loads a url in a new tab once an active browser is ready. For
-  // `kPerProfile` clients, the Browser belongs to the client's Profile.
+  // Loads an HTTP(S) `url` in a new tab once an active browser is ready.
+  // Invalid or non-HTTP(S) URLs are ignored. For `kPerProfile` clients, the
+  // Browser belongs to the client's Profile.
   void LoadUrlInNewTab(const GURL& url);
 
-  // Loads a url in a new tab once an active browser is ready. Runs `callback`
-  // with the browser the URL is loaded in.
+  // Loads an HTTP(S) `url` in a new tab once an active browser is ready. Runs
+  // `callback` with the browser the URL is loaded in. Invalid or non-HTTP(S)
+  // URLs are ignored and `callback` is not invoked.
   void LoadUrlInNewTab(const GURL& url,
                        base::OnceCallback<void(Browser*)> callback);
 

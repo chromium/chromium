@@ -348,3 +348,29 @@ TEST_F(SendTabPushNotificationClientTest,
                 "IOS.Notifications.SendTab.Interaction"),
             0);
 }
+
+// Tests that notification interactions with non-HTTP(S) URLs are rejected.
+TEST_F(SendTabPushNotificationClientTest,
+       TestNotificationInteraction_NonHttpSchemeUrl) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  OCMReject([application_handler_ openURLInNewTab:[OCMArg any]]);
+
+  NSArray<NSString*>* rejected_urls = @[
+    @"chrome://version",
+    @"javascript:alert(1)",
+    @"file:///etc/passwd",
+    @"data:text/html,<h1>phish</h1>",
+    @"tel:1234567890",
+  ];
+  for (NSString* url_string in rejected_urls) {
+    EXPECT_FALSE(client_->HandleNotificationInteraction(MockRequestResponse(
+        /*is_send_tab_notification=*/true, "guid123", url_string)))
+        << base::SysNSStringToUTF8(url_string);
+  }
+
+  histogram_tester.ExpectTotalCount(kAutoOpenOutcomeHistogram, 0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "IOS.Notifications.SendTab.Interaction"),
+            0);
+}

@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/commerce/model/push_notification/commerce_push_notification_client.h"
 
+#import <vector>
+
 #import "base/base64.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
@@ -65,10 +67,11 @@ NSString* const kUntrackPriceTitle = @"Untrack price";
 constexpr char kUntrackSuccessHistogramName[] =
     "Commerce.PriceTracking.Untrack.Success";
 
-NSDictionary* SerializeOptGuideCommercePayload() {
+NSDictionary* SerializeOptGuideCommercePayload(
+    const std::string& destination_url = kHintKey) {
   // Serialized PriceDropNotificationPayload
   commerce::PriceDropNotificationPayload price_drop_notification;
-  price_drop_notification.set_destination_url(kHintKey);
+  price_drop_notification.set_destination_url(destination_url);
   std::string serialized_price_drop_notification;
   price_drop_notification.SerializeToString(
       &serialized_price_drop_notification);
@@ -334,6 +337,25 @@ TEST_F(CommercePushNotificationClientTest, TestNotificationInteraction) {
   // Simulate user clicking 'visit site'.
   HandleNotificationInteraction(kVisitSiteActionId, user_info,
                                 base::DoNothing());
+}
+
+// Tests that notification interactions with non-HTTP(S) URLs are rejected
+// without opening a new tab.
+TEST_F(CommercePushNotificationClientTest,
+       TestNotificationInteraction_NonHttpUrlRejected) {
+  OCMReject([application_handler_ openURLInNewTab:[OCMArg any]]);
+
+  const std::vector<const char*> rejected_urls = {
+      "chrome://version",
+      "javascript:alert(1)",
+      "file:///etc/passwd",
+      "data:text/html,<h1>phish</h1>",
+  };
+  for (const char* rejected : rejected_urls) {
+    NSDictionary* user_info = SerializeOptGuideCommercePayload(rejected);
+    HandleNotificationInteraction(kVisitSiteActionId, user_info,
+                                  base::DoNothing());
+  }
 }
 
 TEST_F(CommercePushNotificationClientTest, TestActionableNotifications) {

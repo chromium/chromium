@@ -83,7 +83,7 @@ bool ReminderNotificationClient::HandleNotificationInteraction(
 
   GURL url(base::SysNSStringToUTF8(url_string));
 
-  if (!url.is_valid()) {
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
     // TODO(crbug.com/422449238): Consider adding UMA logs for invalid URL.
     return false;
   }
@@ -304,7 +304,7 @@ void ReminderNotificationClient::ScheduleNewRemindersIfNeeded(
   for (const auto [key, value] : reminders_in_prefs) {
     GURL url(key);
 
-    if (!url.is_valid()) {
+    if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
       continue;
     }
 
