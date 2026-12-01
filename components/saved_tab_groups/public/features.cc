@@ -44,6 +44,10 @@ BASE_FEATURE(kEnableUrlRestriction, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kEnableOriginatingSavedGroupCleanUp,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Skips saving restored and reloaded navigations in tab group sync.
+BASE_FEATURE(kSkipSavingRestoreAndReloadNavigations,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 bool IsTabGroupSyncDelegateAndroidEnabled() {
   return base::FeatureList::IsEnabled(kTabGroupSyncDelegateAndroid);
 }
