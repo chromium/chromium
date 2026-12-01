@@ -1306,17 +1306,18 @@ SHIM_ALWAYS_EXPORT struct mallinfo mallinfo(void) __THROW {
   struct mallinfo info = {};
   info.arena = 0;  // Memory *not* allocated with mmap().
 
+  // The fields are int, so saturate rather than CHECK-fail above 2 GiB.
   // Memory allocated with mmap(), aka virtual size.
   info.hblks =
-      partition_alloc::internal::base::checked_cast<decltype(info.hblks)>(
+      partition_alloc::internal::base::saturated_cast<decltype(info.hblks)>(
           allocator_dumper.stats().total_mmapped_bytes);
   // Resident bytes.
   info.hblkhd =
-      partition_alloc::internal::base::checked_cast<decltype(info.hblkhd)>(
+      partition_alloc::internal::base::saturated_cast<decltype(info.hblkhd)>(
           allocator_dumper.stats().total_resident_bytes);
   // Allocated bytes.
   info.uordblks =
-      partition_alloc::internal::base::checked_cast<decltype(info.uordblks)>(
+      partition_alloc::internal::base::saturated_cast<decltype(info.uordblks)>(
           allocator_dumper.stats().total_active_bytes);
 
   return info;

@@ -144,6 +144,34 @@ TEST(PartitionAllocAsMalloc, Mallinfo) {
 #endif
 }
 
+#if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
+TEST(PartitionAllocAsMalloc, MallinfoSaturatesAbove2GiB) {
+#if defined(__GLIBC_PREREQ) && __GLIBC_PREREQ(2, 33)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#endif
+  // Untouched direct maps: about 3 GiB mapped and allocated, little resident.
+  constexpr size_t kAllocSize = 256 * 1024 * 1024;
+  constexpr size_t kAllocCount = 12;
+  std::array<void*, kAllocCount> allocations;
+  for (void*& allocation : allocations) {
+    allocation = malloc(kAllocSize);
+    ASSERT_TRUE(allocation);
+  }
+
+  struct mallinfo info = mallinfo();
+  EXPECT_EQ(info.hblks, std::numeric_limits<decltype(info.hblks)>::max());
+  EXPECT_EQ(info.uordblks, std::numeric_limits<decltype(info.uordblks)>::max());
+
+  for (void* allocation : allocations) {
+    FreeForTest(allocation);
+  }
+#if defined(__GLIBC_PREREQ) && __GLIBC_PREREQ(2, 33)
+#pragma clang diagnostic pop
+#endif
+}
+#endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)
+
 #endif  // PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_CHROMEOS)
 
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
