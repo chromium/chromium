@@ -20,6 +20,7 @@
 #include "ui/base/ime/ash/ime_bridge.h"
 #include "ui/base/ime/ash/mock_ime_engine_handler.h"
 #include "ui/compositor/compositor.h"
+#include "ui/compositor/test/in_process_context_factory.h"
 #include "ui/compositor/test/test_utils.h"
 #include "ui/events/event.h"
 #include "ui/events/test/test_event_handler.h"

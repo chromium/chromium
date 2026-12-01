@@ -19,6 +19,7 @@
 #include "ash/style/color_util.h"
 #include "ash/system/holding_space/holding_space_ash_test_base.h"
 #include "ash/system/holding_space/holding_space_view_delegate.h"
+#include "base/functional/callback_helpers.h"
 #include "components/vector_icons/vector_icons.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/ui_base_features.h"

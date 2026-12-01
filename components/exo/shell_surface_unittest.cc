@@ -50,6 +50,8 @@
 #include "components/exo/window_properties.h"
 #include "components/exo/wm_helper.h"
 #include "components/viz/common/resources/shared_image_format.h"
+#include "components/viz/service/surfaces/surface.h"
+#include "components/viz/service/surfaces/surface_manager.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"

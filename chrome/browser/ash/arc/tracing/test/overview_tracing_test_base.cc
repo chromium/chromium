@@ -15,6 +15,7 @@
 #include "components/exo/surface.h"
 #include "components/exo/wm_helper.h"
 #include "content/public/test/browser_task_environment.h"
+#include "ui/gfx/presentation_feedback.h"
 
 namespace arc {
 

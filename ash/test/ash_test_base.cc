@@ -72,6 +72,7 @@
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/ime/init/input_method_initializer.h"
 #include "ui/compositor/compositor_switches.h"
+#include "ui/compositor/test/test_context_factories.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/display/test/display_manager_test_api.h"
@@ -303,6 +304,11 @@ TestingPrefServiceSimple* AshTestBase::local_state() {
     RegisterLocalStatePrefs(local_state_->registry(), true);
   }
   return local_state_.get();
+}
+
+ui::InProcessContextFactory* AshTestBase::GetContextFactory() {
+  return test_context_factories_ ? test_context_factories_->GetContextFactory()
+                                 : nullptr;
 }
 
 void AshTestBase::UpdateDisplay(const std::string& display_specs,

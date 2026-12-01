@@ -14,7 +14,6 @@
 #include "ash/public/cpp/shell_window_ids.h"
 #include "base/check_op.h"
 #include "base/memory/raw_ptr.h"
-#include "ui/compositor/compositor.h"
 
 namespace aura {
 class Window;

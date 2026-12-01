@@ -10,6 +10,7 @@
 #include "ash/public/cpp/holding_space/holding_space_image.h"
 #include "ash/public/cpp/holding_space/holding_space_prefs.h"
 #include "ash/public/cpp/holding_space/holding_space_util.h"
+#include "base/functional/callback_helpers.h"
 #include "base/strings/strcat.h"
 
 namespace ash {

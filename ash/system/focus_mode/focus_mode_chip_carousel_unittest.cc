@@ -10,6 +10,7 @@
 #include "ash/constants/ash_features.h"
 #include "ash/system/focus_mode/focus_mode_tasks_provider.h"
 #include "ash/test/ash_test_base.h"
+#include "base/functional/callback_helpers.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/strings/string_number_conversions.h"

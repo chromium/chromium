@@ -24,6 +24,7 @@
 #include "ui/aura/window.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/compositor/compositor.h"
+#include "ui/compositor/test/in_process_context_factory.h"
 #include "ui/views/widget/widget.h"
 
 namespace ash {

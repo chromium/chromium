@@ -32,7 +32,6 @@
 #include "ui/aura/client/window_types.h"
 #include "ui/aura/env.h"
 #include "ui/aura/test/test_windows.h"
-#include "ui/compositor/test/test_context_factories.h"
 #include "ui/display/display.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/test/event_generator.h"
@@ -64,6 +63,11 @@ class DisplayManagerTestApi;
 namespace gfx {
 class Rect;
 }
+
+namespace ui {
+class InProcessContextFactory;
+class TestContextFactories;
+}  // namespace ui
 
 namespace ash {
 
@@ -280,11 +284,7 @@ class AshTestBase : public testing::Test {
   AshPixelTestHelper* pixel_test_helper() { return pixel_test_helper_.get(); }
 
   // Returns nullptr before SetUp() is called.
-  ui::InProcessContextFactory* GetContextFactory() {
-    return test_context_factories_
-               ? test_context_factories_->GetContextFactory()
-               : nullptr;
-  }
+  ui::InProcessContextFactory* GetContextFactory();
 
   void SetUserPref(const std::string& user_email,
                    const std::string& path,
