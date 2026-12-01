@@ -1414,9 +1414,6 @@ crbug.com/450619 external/wpt/css/css-fonts/font-feature-resolution-002.html [ F
 crbug.com/479533 accessibility/show-context-menu-shadowdom.html [ Crash Failure Pass Timeout ]
 crbug.com/483653 accessibility/scroll-containers.html [ Crash Failure Pass Timeout ]
 
-# Temporarily disabled until document marker serialization is enabled for AXInlineTextBox
-crbug.com/1227485 accessibility/spelling-markers.html [ Failure ]
-
 # Reproduction for stale slots in customizable select options crash
 crbug.com/500774800 accessibility/customizable-select-option-text-replaced-crash.html [ Crash ]
 crbug.com/500774800 accessibility/customizable-select-option-element-removed-crash.html [ Crash Failure ]

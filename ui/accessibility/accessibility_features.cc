@@ -101,13 +101,6 @@ bool IsExtensionManifestV3NetworkSpeechSynthesisEnabled() {
       ::features::kExtensionManifestV3NetworkSpeechSynthesis);
 }
 
-BASE_FEATURE(kUseAXPositionForDocumentMarkers,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-bool IsUseAXPositionForDocumentMarkersEnabled() {
-  return base::FeatureList::IsEnabled(
-      ::features::kUseAXPositionForDocumentMarkers);
-}
-
 BASE_FEATURE(kAXRandomizedStressTests, base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsAXRandomizedStressTestsEnabled() {
   return base::FeatureList::IsEnabled(::features::kAXRandomizedStressTests);

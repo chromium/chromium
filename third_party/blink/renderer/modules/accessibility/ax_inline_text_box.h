@@ -57,7 +57,6 @@ class AXInlineTextBox final : public AXObject {
   void GetWordBoundaries(Vector<int>& word_starts,
                          Vector<int>& word_ends) const override;
   int TextOffsetInFormattingContext(int offset) const override;
-  int TextOffsetInContainer(int offset) const override;
   void GetRelativeBounds(AXObject** out_container,
                          gfx::RectF& out_bounds_in_container,
                          gfx::Transform& out_container_transform,
@@ -66,7 +65,6 @@ class AXInlineTextBox final : public AXObject {
   Document* GetDocument() const override;
   AXObject* NextOnLine() const override;
   AXObject* PreviousOnLine() const override;
-  void SerializeMarkerAttributes(ui::AXNodeData* node_data) const override;
   ax::mojom::blink::Role NativeRoleIgnoringAria() const override {
     NOTREACHED();
   }
@@ -78,7 +76,6 @@ class AXInlineTextBox final : public AXObject {
   void Init(AXObject* parent) override;
   bool IsAXInlineTextBox() const override;
   bool IsLineBreakingObject() const override;
-  int TextLength() const override;
 
   // Always a leaf.
   bool CanHaveChildren() const override { return false; }

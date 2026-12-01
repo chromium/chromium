@@ -102,12 +102,6 @@ AX_BASE_EXPORT bool IsAccessibilityExposeSummaryAsHeadingEnabled();
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kExtensionManifestV3NetworkSpeechSynthesis);
 AX_BASE_EXPORT bool IsExtensionManifestV3NetworkSpeechSynthesisEnabled();
 
-// Expose document markers on inline text boxes in addition to
-// static nodes. (Note: This will make it possible for AXPosition in the browser
-// process to handle document markers, which will be platform agnositc)
-AX_BASE_EXPORT BASE_DECLARE_FEATURE(kUseAXPositionForDocumentMarkers);
-AX_BASE_EXPORT bool IsUseAXPositionForDocumentMarkersEnabled();
-
 // Randomly turn the accessibility engine on based on certain conditions. We do
 // not put this flag in chrome://flags so we can get the cleanest data possible.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAXRandomizedStressTests);

@@ -432,8 +432,6 @@ int AXPosition::MaxTextOffset() const {
     NOTREACHED() << *this << " should be a text position.";
   }
 
-  // TODO(nektar): Make AXObject::TextLength() public and use throughout this
-  // method.
   if (container_object_->IsAtomicTextField())
     return container_object_->GetValueForControl().length();
 
@@ -450,8 +448,6 @@ int AXPosition::MaxTextOffset() const {
   const LayoutObject* layout_object = container_object_->GetLayoutObject();
   if (!layout_object)
     return container_object_->ComputedName().length();
-  // TODO(nektar): Remove all this logic once we switch to
-  // AXObject::TextLength().
   if (!layout_object->IsAtomicInline() && !layout_object->IsText()) {
     return container_object_->ComputedName().length();
   }

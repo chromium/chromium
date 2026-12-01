@@ -753,10 +753,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
                                        Vector<int>& word_ends,
                                        const String& text);
 
-  // For all inline text boxes and atomic text fields: Returns the length of the
-  // inline's text or the field's value respectively.
-  virtual int TextLength() const;
-
   // Supported on layout inline, layout text, layout replaced, and layout block
   // flow, provided that they are at inline-level, i.e. "display=inline" or
   // "display=inline-block". Also supported on atomic text fields. For all other
@@ -780,23 +776,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // its internal implementation to assistive software, appearing as a single
   // leaf node in the accessibility tree. It includes <input> and <textarea>.
   virtual int TextOffsetInFormattingContext(int offset) const;
-
-  // For all inline text boxes and atomic text fields. For all other object
-  // types, returns |offset|.
-  //
-  // For inline text boxes: Translates the given character offset to the
-  // equivalent offset in the object's static text or line break parent. If this
-  // object is somehow not a descendant of a block flow in the layout tree,
-  // returns the given offset.
-  //
-  // For example, if the given offset is 0, this would return the number of
-  // characters, excluding any collapsed white space found in the DOM, from the
-  // start of the inline text box's static text parent.
-  //
-  // For atomic text fields: Simply returns |offset|, because atomic text fields
-  // have no collapsed white space and so no translation from a DOM to an
-  // accessible text offset is necessary.
-  virtual int TextOffsetInContainer(int offset) const;
 
   // Properties of interactive elements.
   ax::mojom::blink::DefaultActionVerb Action() const;

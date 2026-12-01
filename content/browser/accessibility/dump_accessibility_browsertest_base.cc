@@ -261,11 +261,6 @@ void DumpAccessibilityTestBase::SignalRunTestOnMainThread(int) {
 void DumpAccessibilityTestBase::ChooseFeatures(
     std::vector<base::test::FeatureRef>* enabled_features,
     std::vector<base::test::FeatureRef>* disabled_features) {
-  // For the best test coverage during development of this feature, enable the
-  // code that expposes document markers on AXInlineTextBox objects and the
-  // corresponding code in AXPosition on the browser that collects those
-  // markers.
-  enabled_features->emplace_back(features::kUseAXPositionForDocumentMarkers);
   // For improved test coverage ahead of a finch trial, enable the feature that
   // prunes redundant (next|previous) on line IDs.
   enabled_features->emplace_back(

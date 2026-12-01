@@ -3828,9 +3828,8 @@ String AXNodeObject::AutoComplete() const {
   return String();
 }
 
-// TODO(nektar): Consider removing this method in favor of
-// AXInlineTextBox::GetDocumentMarkers, or add document markers to the tree data
-// instead of nodes objects.
+// TODO(nektar): Consider adding document markers to the tree data instead of
+// node objects.
 void AXNodeObject::SerializeMarkerAttributes(ui::AXNodeData* node_data) const {
   if (!GetNode() || !GetDocument() || !GetDocument()->View())
     return;

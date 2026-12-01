@@ -323,11 +323,6 @@
       status: "experimental",
     },
     {
-      name: "AccessibilityUseAXPositionForDocumentMarkers",
-      base_feature: "none",
-      public: true,
-    },
-    {
       // Treat an <img> whose alt contains only whitespace like alt="". Kill
       // switch; remove once it has shipped safely. crbug.com/526669134
       name: "AccessibilityWhitespaceOnlyAltIsEmpty",

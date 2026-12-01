@@ -1755,7 +1755,6 @@ void AXObject::SerializeInlineTextBox(ui::AXNodeData* node_data) const {
   DCHECK_EQ(ax::mojom::blink::Role::kInlineTextBox, node_data->role);
 
   SerializeLineAttributes(node_data);
-  SerializeMarkerAttributes(node_data);
   SerializeBoundingBoxAttributes(*node_data);
   const auto text_direction = GetTextDirection();
   if (text_direction != ax::mojom::blink::WritingDirection::kNone) {
@@ -5915,18 +5914,7 @@ void AXObject::GetWordBoundariesForText(Vector<int>& word_starts,
   }
 }
 
-int AXObject::TextLength() const {
-  if (IsAtomicTextField())
-    return GetValueForControl().length();
-  return 0;
-}
-
 int AXObject::TextOffsetInFormattingContext(int offset) const {
-  DCHECK_GE(offset, 0);
-  return offset;
-}
-
-int AXObject::TextOffsetInContainer(int offset) const {
   DCHECK_GE(offset, 0);
   return offset;
 }
