@@ -16,3 +16,10 @@ format (http://www.w3.org/TR/WOFF2/).
 Local Modifications:
 
 - BUILD.gn: Added.
+
+Update instructions:
+src/ is managed by Crowbar (crowbar.txtpb, copy.bara.sky). To update, change
+the upstream commit in crowbar.txtpb, then run from this directory:
+  crowbar build --no-dry-run ./
+and update Revision above. Upstream's CMake build and brotli submodule are not
+imported; BUILD.gn builds woff2 against //third_party/brotli.

@@ -1,0 +1,15 @@
+upstream {
+  commit: "1c69169e9e1811dccd6c54c532fedda300233968"
+  artifacts {
+    git {
+      repository: "https://github.com/google/woff2"
+      commit: "1c69169e9e1811dccd6c54c532fedda300233968"
+    }
+  }
+}
+stages {
+  input {
+    patch { copybara {} }
+  }
+  publish { git {} }
+}

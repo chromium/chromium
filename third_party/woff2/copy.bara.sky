@@ -1,0 +1,16 @@
+load("//crowbar", "crowbar_workflow")
+
+crowbar_workflow(
+    origin_files = glob(
+        ["**"],
+        exclude = [
+            # Upstream's CMake and make builds and its brotli submodule;
+            # Chromium builds woff2 with BUILD.gn against //third_party/brotli.
+            ".gitmodules",
+            "CMakeLists.txt",
+            "Makefile",
+            "brotli/**",
+            "cmake/**",
+        ],
+    ),
+)
