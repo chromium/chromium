@@ -185,6 +185,13 @@ BASE_FEATURE(kWebViewForceWebAuthn, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kWebViewGateTextSizeAdjustOnTextAutosizing,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Grants renderers permission to request content:// URLs only once they host
+// local content (content:// or file:// pages, or loadDataWithBaseURL() with a
+// non-data base URL), instead of granting it to every renderer at launch.
+// See crbug.com/498771668.
+BASE_FEATURE(kWebViewGrantContentSchemeOnDemand,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When enabled, memory is aggressively purged when WebView apps go to the
 // background.
 BASE_FEATURE(kWebViewPurgeMemoryInBackground,

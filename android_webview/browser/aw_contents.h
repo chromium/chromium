@@ -377,7 +377,7 @@ class AwContents : public FindHelper::Listener,
 
   void TrimMemory(JNIEnv* env, int32_t level, bool visible);
 
-  void GrantFileSchemeAccesstoChildProcess(JNIEnv* env);
+  void GrantLocalSchemeAccessToChildProcess(JNIEnv* env);
 
   void ResumeLoadingCreatedPopupWebContents(JNIEnv* env);
 

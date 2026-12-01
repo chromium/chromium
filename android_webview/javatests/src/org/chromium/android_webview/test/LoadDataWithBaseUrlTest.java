@@ -23,10 +23,12 @@ import org.chromium.android_webview.AwContents;
 import org.chromium.android_webview.AwCookieManager;
 import org.chromium.android_webview.AwSettings;
 import org.chromium.android_webview.AwWebResourceRequest;
+import org.chromium.android_webview.common.AwFeatures;
 import org.chromium.android_webview.test.util.CommonResources;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Feature;
+import org.chromium.base.test.util.Features;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.components.embedder_support.util.WebResourceResponseInfo;
 import org.chromium.content_public.browser.RenderFrameHost;
@@ -43,6 +45,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
@@ -464,6 +467,189 @@ public class LoadDataWithBaseUrlTest extends AwParameterizedTest {
         mActivityTestRule.executeJavaScriptAndWaitForResult(
                 mAwContents, mContentsClient, "location.href = '" + url + "';");
         onPageFinishedHelper.waitForCallback(currentCallCount);
+    }
+
+    private static final String CONTENT_URL_NAVIGATION_TARGET = "navigation_from_http";
+
+    /** Loads an http page whose only iframe navigates to a content:// URL. */
+    private void loadContentUrlIframeFromHttpPage() throws Throwable {
+        // Set explicitly, because the mutations test suite turns content access off.
+        mActivityTestRule.getAwSettingsOnUiThread(mAwContents).setAllowContentAccess(true);
+        TestWebServer webServer = TestWebServer.start();
+        try {
+            final String pageUrl =
+                    webServer.setResponse(
+                            "/page.html",
+                            getIframeTestPageHtml(
+                                    TestContentProvider.createContentUrl(
+                                            CONTENT_URL_NAVIGATION_TARGET)),
+                            null);
+            mActivityTestRule.loadUrlSync(
+                    mAwContents, mContentsClient.getOnPageFinishedHelper(), pageUrl);
+        } finally {
+            webServer.shutdown();
+        }
+    }
+
+    // The tests below check which renderers may request navigations to content:// URLs. They
+    // disable web security, so that Blink doesn't block the navigation itself and the browser
+    // process is the only enforcer. See crbug.com/498771668.
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures(AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND)
+    public void testHttpPageCannotNavigateIframeToContentUrl() throws Throwable {
+        loadContentUrlIframeFromHttpPage();
+        Assert.assertEquals(ABOUT_BLANK_BLOCKED_URL, getIframeLastCommittedUrl());
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures(AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND)
+    public void testHttpPageCannotNavigateTopFrameToContentUrl() throws Throwable {
+        // Set explicitly, because the mutations test suite turns content access off.
+        mActivityTestRule.getAwSettingsOnUiThread(mAwContents).setAllowContentAccess(true);
+        TestWebServer webServer = TestWebServer.start();
+        try {
+            final String pageUrl =
+                    webServer.setResponse("/page.html", CommonResources.ABOUT_HTML, null);
+            mActivityTestRule.loadUrlSync(
+                    mAwContents, mContentsClient.getOnPageFinishedHelper(), pageUrl);
+            navigateTopFrameFromJsSync(
+                    TestContentProvider.createContentUrl(CONTENT_URL_NAVIGATION_TARGET));
+            Assert.assertEquals(ABOUT_BLANK_BLOCKED_URL, getTopFrameLastCommittedUrl());
+        } finally {
+            webServer.shutdown();
+        }
+    }
+
+    // Shows that the browser process is what blocks the navigation in the tests above.
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.DisableFeatures(AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND)
+    public void testHttpPageCanNavigateIframeToContentUrlWhenGrantOnDemandDisabled()
+            throws Throwable {
+        loadContentUrlIframeFromHttpPage();
+        Assert.assertEquals(
+                TestContentProvider.createContentUrl(CONTENT_URL_NAVIGATION_TARGET),
+                getIframeLastCommittedUrl());
+    }
+
+    // Once a renderer has hosted local content, all of its pages may request navigations to
+    // content:// URLs.
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures(AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND)
+    public void testHttpPageCanNavigateIframeToContentUrlAfterContentPage() throws Throwable {
+        mActivityTestRule.getAwSettingsOnUiThread(mAwContents).setAllowContentAccess(true);
+        mActivityTestRule.loadUrlSync(
+                mAwContents,
+                mContentsClient.getOnPageFinishedHelper(),
+                TestContentProvider.createContentUrl("local_content_page"));
+        loadContentUrlIframeFromHttpPage();
+        Assert.assertEquals(
+                TestContentProvider.createContentUrl(CONTENT_URL_NAVIGATION_TARGET),
+                getIframeLastCommittedUrl());
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures(AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND)
+    public void testHttpPageCanNavigateIframeToContentUrlAfterFilePage() throws Throwable {
+        mActivityTestRule.loadUrlSync(
+                mAwContents, mContentsClient.getOnPageFinishedHelper(), ASSET_URL);
+        loadContentUrlIframeFromHttpPage();
+        Assert.assertEquals(
+                TestContentProvider.createContentUrl(CONTENT_URL_NAVIGATION_TARGET),
+                getIframeLastCommittedUrl());
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures(AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND)
+    public void testHttpPageCanNavigateIframeToContentUrlAfterLoadDataWithBaseUrl()
+            throws Throwable {
+        loadDataWithBaseUrlSync(
+                "<html><body></body></html>", "text/html", false, "http://example.com/", null);
+        loadContentUrlIframeFromHttpPage();
+        Assert.assertEquals(
+                TestContentProvider.createContentUrl(CONTENT_URL_NAVIGATION_TARGET),
+                getIframeLastCommittedUrl());
+    }
+
+    // Error pages don't count as local content. This uses a file:// URL, because the browser
+    // process itself grants content: when a content:// error page commits.
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures(AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND)
+    public void testHttpPageCannotNavigateIframeToContentUrlAfterErrorPage() throws Throwable {
+        mActivityTestRule.getAwSettingsOnUiThread(mAwContents).setAllowFileAccess(false);
+        mActivityTestRule.loadUrlSyncAndExpectError(
+                mAwContents,
+                mContentsClient.getOnPageFinishedHelper(),
+                mContentsClient.getOnReceivedErrorHelper(),
+                "file:///blocked_page.html");
+        loadContentUrlIframeFromHttpPage();
+        Assert.assertEquals(ABOUT_BLANK_BLOCKED_URL, getIframeLastCommittedUrl());
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @Features.EnableFeatures(AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND)
+    public void testFilePageCanNavigateIframeToContentUrl() throws Throwable {
+        AwSettings settings = mActivityTestRule.getAwSettingsOnUiThread(mAwContents);
+        settings.setAllowContentAccess(true);
+        settings.setAllowFileAccess(true);
+        File file =
+                new File(mActivityTestRule.getActivity().getCacheDir(), "file_page_iframe.html");
+        try {
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                out.write(
+                        getIframeTestPageHtml(
+                                        TestContentProvider.createContentUrl(
+                                                CONTENT_URL_NAVIGATION_TARGET))
+                                .getBytes(StandardCharsets.UTF_8));
+            }
+            mActivityTestRule.loadUrlSync(
+                    mAwContents,
+                    mContentsClient.getOnPageFinishedHelper(),
+                    "file://" + file.getAbsolutePath());
+            Assert.assertEquals(
+                    TestContentProvider.createContentUrl(CONTENT_URL_NAVIGATION_TARGET),
+                    getIframeLastCommittedUrl());
+        } finally {
+            file.delete();
+        }
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @Features.EnableFeatures(AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND)
+    public void testLoadDataWithBaseUrlCanNavigateIframeToContentUrl() throws Throwable {
+        mActivityTestRule.getAwSettingsOnUiThread(mAwContents).setAllowContentAccess(true);
+        final String html =
+                getIframeTestPageHtml(
+                        TestContentProvider.createContentUrl(CONTENT_URL_NAVIGATION_TARGET));
+        loadDataWithBaseUrlSync(html, "text/html", false, "http://example.com/", null);
+        Assert.assertEquals(
+                TestContentProvider.createContentUrl(CONTENT_URL_NAVIGATION_TARGET),
+                getIframeLastCommittedUrl());
     }
 
     // Navigating an iframe to an asset URL is allowed with a non-data: base URL.
