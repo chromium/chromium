@@ -5,7 +5,6 @@
 #ifndef BASE_SAMPLING_HEAP_PROFILER_SAMPLING_HEAP_CHURN_PROFILER_H_
 #define BASE_SAMPLING_HEAP_PROFILER_SAMPLING_HEAP_CHURN_PROFILER_H_
 
-#include <atomic>
 #include <vector>
 
 #include "base/base_export.h"
@@ -13,6 +12,7 @@
 #include "base/sampling_heap_profiler/sampling_heap_profiler.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace base {
 
@@ -21,45 +21,52 @@ namespace base {
 // is freed, and records a subsampled stream of alloc-free stack traces.
 class BASE_EXPORT SamplingHeapChurnProfiler {
  public:
+  static constexpr double kDefaultSubsamplingChance = 0.005;
+
   SamplingHeapChurnProfiler(const SamplingHeapChurnProfiler&) = delete;
   SamplingHeapChurnProfiler& operator=(const SamplingHeapChurnProfiler&) =
       delete;
 
-  // Starts collecting churn samples.
-  void Start();
-  void Stop();
+  // Starts collecting churn samples for the given profiling session. Churn
+  // collection for `session` stops automatically, and its pending samples are
+  // discarded, when SamplingHeapProfiler::Stop(session) is called.
+  void Start(const SamplingHeapProfiler::Session& session,
+             double subsampling_chance = kDefaultSubsamplingChance);
 
-  void SetSubsamplingChance(double chance);
+  // Returns churn samples accumulated since `session` started or since the
+  // previous call to TakeSamples() for `session`.
+  std::vector<SamplingHeapProfiler::Sample> TakeSamples(
+      const SamplingHeapProfiler::Session& session);
 
-  // Returns true if an alloc-free event should be recorded based on the
-  // configured subsampling chance. Called by SamplingHeapProfiler before moving
-  // the sample.
-  bool ShouldRecordAllocFree() const;
-
-  // Returns and clears all accumulated churn samples.
-  std::vector<SamplingHeapProfiler::Sample> TakeSamples();
-
-  // Called directly by SamplingHeapProfiler when a live sample is removed.
-  void RecordAllocFree(SamplingHeapProfiler::Sample sample);
+  // Called by SamplingHeapProfiler when a live sample is removed. Records
+  // `sample` in each session with probability equal to that session's
+  // subsampling chance. A single random roll is shared by all sessions, so
+  // sessions with equal chances record identical samples, and sessions with a
+  // lower chance record a subset of the samples recorded by sessions with a
+  // higher chance.
+  void RecordAllocFreeSubsampled(const SamplingHeapProfiler::Sample& sample);
 
  private:
+  struct SessionInfo {
+    double subsampling_chance = kDefaultSubsamplingChance;
+    std::vector<SamplingHeapProfiler::Sample> samples;
+  };
+
   SamplingHeapChurnProfiler();
   ~SamplingHeapChurnProfiler();
+
+  // Called by SamplingHeapProfiler::Stop(). Stops collecting churn samples for
+  // `session` if Start() was called for it.
+  void OnSessionStopped(const SamplingHeapProfiler::Session& session);
 
   friend class SamplingHeapProfiler;
   friend struct std::default_delete<SamplingHeapChurnProfiler>;
 
-  // Mutex to guard access to |churn_samples_|.
+  // Mutex to guard access to |sessions_| and |generator_|.
   Lock mutex_;
-  std::vector<SamplingHeapProfiler::Sample> churn_samples_ GUARDED_BY(mutex_);
-  double subsampling_chance_ = 0.005;
-  InsecureRandomGenerator generator_;
-
-  // Number of running profiling sessions. Stored as an atomic to allow a fast,
-  // lock-free check on the hot path when any sampled allocation is freed.
-  // Relaxed memory ordering is sufficient because synchronization of
-  // |churn_samples_| is guarded by |mutex_|.
-  std::atomic<int> running_sessions_{0};
+  absl::flat_hash_map<SamplingHeapProfiler::SessionId, SessionInfo> sessions_
+      GUARDED_BY(mutex_);
+  InsecureRandomGenerator generator_ GUARDED_BY(mutex_);
 };
 
 }  // namespace base

@@ -31,7 +31,6 @@
 #include "base/process/launch.h"
 #include "base/process/process.h"
 #include "base/sampling_heap_profiler/poisson_allocation_sampler.h"
-#include "base/sampling_heap_profiler/sampling_heap_churn_profiler.h"
 #include "base/sampling_heap_profiler/sampling_heap_profiler.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/bind_post_task.h"
@@ -374,13 +373,9 @@ class ProfilerSetUpMixin {
     // threads are started.
     feature_list_.InitWithFeaturesAndParameters(enabled_features,
                                                 disabled_features);
-    // Drain any accumulated churn samples from previous tests.
-    base::SamplingHeapProfiler::Get()->churn_profiler().TakeSamples();
   }
 
-  ~ProfilerSetUpMixin() {
-    base::SamplingHeapProfiler::Get()->churn_profiler().TakeSamples();
-  }
+  ~ProfilerSetUpMixin() = default;
 
   base::test::TaskEnvironment& task_env() { return task_environment_; }
 
@@ -1114,7 +1109,6 @@ TEST_P(HeapProfilerControllerTest, HeapChurnProfile) {
                      /*expect_enabled=*/true,
                      /*first_snapshot_callback=*/base::DoNothing(),
                      base::BindLambdaForTesting(check_profile));
-  base::SamplingHeapProfiler::Get()->churn_profiler().SetSubsamplingChance(1.0);
 
   auto* sampler = base::PoissonAllocationSampler::Get();
   void* const kAddress = reinterpret_cast<void*>(0x1234);

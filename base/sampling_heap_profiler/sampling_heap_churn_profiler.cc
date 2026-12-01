@@ -4,11 +4,11 @@
 
 #include "base/sampling_heap_profiler/sampling_heap_churn_profiler.h"
 
-#include <algorithm>
 #include <utility>
 #include <vector>
 
 #include "base/check_op.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/rand_util.h"
 
 namespace base {
@@ -16,44 +16,63 @@ namespace base {
 SamplingHeapChurnProfiler::SamplingHeapChurnProfiler() = default;
 SamplingHeapChurnProfiler::~SamplingHeapChurnProfiler() = default;
 
-void SamplingHeapChurnProfiler::Start() {
-  // Relaxed memory ordering is sufficient since synchronization of data is
-  // handled under mutex_.
-  running_sessions_.fetch_add(1, std::memory_order_relaxed);
+void SamplingHeapChurnProfiler::Start(
+    const SamplingHeapProfiler::Session& session,
+    double subsampling_chance) {
+  // Also rejects NaN.
+  CHECK(subsampling_chance > 0.0 && subsampling_chance <= 1.0)
+      << subsampling_chance;
+  PoissonAllocationSampler::ScopedMuteThreadSamples no_samples_scope;
+  AutoLock lock(mutex_);
+  auto [it, inserted] = sessions_.emplace(
+      session.id, SessionInfo{.subsampling_chance = subsampling_chance});
+  CHECK(inserted);
 }
 
-void SamplingHeapChurnProfiler::Stop() {
-  // `fetch_sub` returns previous value.
-  CHECK_GT(running_sessions_.fetch_sub(1, std::memory_order_relaxed), 0);
-}
-
-void SamplingHeapChurnProfiler::SetSubsamplingChance(double chance) {
-  subsampling_chance_ = chance;
-}
-
-bool SamplingHeapChurnProfiler::ShouldRecordAllocFree() const {
-  if (running_sessions_.load(std::memory_order_relaxed) == 0) {
-    return false;
-  }
-  return generator_.RandDouble() < subsampling_chance_;
+void SamplingHeapChurnProfiler::OnSessionStopped(
+    const SamplingHeapProfiler::Session& session) {
+  PoissonAllocationSampler::ScopedMuteThreadSamples no_samples_scope;
+  AutoLock lock(mutex_);
+  sessions_.erase(session.id);
 }
 
 std::vector<SamplingHeapProfiler::Sample>
-SamplingHeapChurnProfiler::TakeSamples() {
+SamplingHeapChurnProfiler::TakeSamples(
+    const SamplingHeapProfiler::Session& session) {
+  PoissonAllocationSampler::ScopedMuteThreadSamples no_samples_scope;
   AutoLock lock(mutex_);
-  std::vector<SamplingHeapProfiler::Sample> samples = std::move(churn_samples_);
-  churn_samples_.clear();
-  return samples;
+  auto it = sessions_.find(session.id);
+  if (it == sessions_.end()) {
+    return {};
+  }
+  return std::exchange(it->second.samples, {});
 }
 
-void SamplingHeapChurnProfiler::RecordAllocFree(
-    SamplingHeapProfiler::Sample sample) {
+void SamplingHeapChurnProfiler::RecordAllocFreeSubsampled(
+    const SamplingHeapProfiler::Sample& sample) {
+  PoissonAllocationSampler::ScopedMuteThreadSamples no_samples_scope;
   AutoLock lock(mutex_);
-  CHECK_GT(subsampling_chance_, 0.0);
-  // Scale total size by inverse subsampling chance to estimate total byte
-  // churn.
-  sample.total /= subsampling_chance_;
-  churn_samples_.push_back(std::move(sample));
+  if (sessions_.empty()) {
+    return;
+  }
+  // Roll once for all sessions. When randomness is suppressed for testing, a
+  // roll of 0.0 records the sample in every session with a non-zero chance.
+  const double roll = PoissonAllocationSampler::
+                              ScopedSuppressRandomnessForTesting::IsSuppressed()
+                          ? 0.0
+                          : generator_.RandDouble();
+  for (auto& [id, info] : sessions_) {
+    if (roll >= info.subsampling_chance) {
+      continue;
+    }
+    SamplingHeapProfiler::Sample session_sample = sample;
+    // Scale by the inverse subsampling chance to estimate the total churned
+    // bytes. Saturate, since this can exceed the range of size_t, e.g. for
+    // large samples on 32-bit platforms.
+    session_sample.total = saturated_cast<size_t>(
+        static_cast<double>(sample.total) / info.subsampling_chance);
+    info.samples.push_back(std::move(session_sample));
+  }
 }
 
 }  // namespace base

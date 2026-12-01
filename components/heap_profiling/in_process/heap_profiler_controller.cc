@@ -221,6 +221,7 @@ HeapProfilerController::SnapshotParams::SnapshotParams(
     ProcessType process_type,
     base::TimeTicks profiler_creation_time,
     base::ByteSize expected_sampling_interval,
+    base::SamplingHeapProfiler::Session profiling_session,
     base::OnceClosure on_first_snapshot_callback)
     : mean_interval(std::move(mean_interval)),
       use_random_interval(use_random_interval),
@@ -228,6 +229,7 @@ HeapProfilerController::SnapshotParams::SnapshotParams(
       process_type(process_type),
       profiler_creation_time(profiler_creation_time),
       expected_sampling_interval(expected_sampling_interval),
+      profiling_session(profiling_session),
       on_first_snapshot_callback(std::move(on_first_snapshot_callback)) {}
 
 HeapProfilerController::SnapshotParams::SnapshotParams(
@@ -237,6 +239,7 @@ HeapProfilerController::SnapshotParams::SnapshotParams(
     uint32_t process_probability_pct,
     size_t process_index,
     base::ByteSize expected_sampling_interval,
+    base::SamplingHeapProfiler::Session profiling_session,
     base::OnceClosure on_first_snapshot_callback)
     : stopped(std::move(stopped)),
       process_type(process_type),
@@ -244,6 +247,7 @@ HeapProfilerController::SnapshotParams::SnapshotParams(
       process_probability_pct(process_probability_pct),
       process_index(process_index),
       expected_sampling_interval(expected_sampling_interval),
+      profiling_session(profiling_session),
       on_first_snapshot_callback(std::move(on_first_snapshot_callback)) {}
 
 HeapProfilerController::SnapshotParams::~SnapshotParams() = default;
@@ -314,10 +318,8 @@ HeapProfilerController::~HeapProfilerController() {
   g_collection_decision.reset();
 
   if (profiling_session_) {
+    // Also stops churn collection for the session, if it was started.
     base::SamplingHeapProfiler::Get()->Stop(*profiling_session_);
-    if (base::FeatureList::IsEnabled(kHeapProfilerChurnReporting)) {
-      base::SamplingHeapProfiler::Get()->churn_profiler().Stop();
-    }
   }
 
   // BrowserProcessSnapshotController must be deleted on the sequence that its
@@ -348,10 +350,12 @@ bool HeapProfilerController::StartIfEnabled() {
   profiling_session_ = base::SamplingHeapProfiler::Get()->Start(
       expected_sampling_rate_,
       base::SamplingHeapProfiler::Priority::kBackground);
+  if (!profiling_session_) {
+    return false;
+  }
   if (base::FeatureList::IsEnabled(kHeapProfilerChurnReporting)) {
-    auto& churn_profiler = base::SamplingHeapProfiler::Get()->churn_profiler();
-    churn_profiler.SetSubsamplingChance(kHeapChurnSubsamplingChance.Get());
-    churn_profiler.Start();
+    base::SamplingHeapProfiler::Get()->churn_profiler().Start(
+        *profiling_session_, kHeapChurnSubsamplingChance.Get());
   }
 
   if (process_type_ != ProcessType::kBrowser) {
@@ -365,7 +369,7 @@ bool HeapProfilerController::StartIfEnabled() {
       collection_interval,
       /*use_random_interval=*/!suppress_randomness_for_testing_, stopped_,
       process_type_, creation_time_, expected_sampling_rate_,
-      std::move(on_first_snapshot_callback_));
+      *profiling_session_, std::move(on_first_snapshot_callback_));
   params.trigger_child_process_snapshot_closure = base::BindRepeating(
       &BrowserProcessSnapshotController::TakeSnapshotsOnSnapshotSequence,
       browser_process_snapshot_controller_->GetWeakPtr());
@@ -435,9 +439,10 @@ void HeapProfilerController::TakeSnapshotInChildProcess(
     size_t process_index) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK_NE(process_type_, ProcessType::kBrowser);
+  CHECK(profiling_session_);
   SnapshotParams params(stopped_, process_type_, creation_time_,
                         process_probability_pct, process_index,
-                        expected_sampling_rate_,
+                        expected_sampling_rate_, *profiling_session_,
                         std::move(on_first_snapshot_callback_));
   snapshot_task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&TakeSnapshot, std::move(params)));
@@ -447,20 +452,23 @@ void HeapProfilerController::LogMetricsWithoutSnapshotInChildProcess(
     base::PassKey<ChildProcessSnapshotController>) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK_NE(process_type_, ProcessType::kBrowser);
+  CHECK(profiling_session_);
   snapshot_task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(
           [](ProcessType process_type, scoped_refptr<StoppedFlag> stopped,
-             base::ByteSize expected_sampling_interval) {
+             base::ByteSize expected_sampling_interval,
+             base::SamplingHeapProfiler::Session profiling_session) {
             if (!stopped->data.IsSet()) {
               // Log metrics about the snapshot, but don't upload it to UMA.
               RetrieveAndLogSnapshot(process_type, expected_sampling_interval);
               std::ignore = base::SamplingHeapProfiler::Get()
                                 ->churn_profiler()
-                                .TakeSamples();
+                                .TakeSamples(profiling_session);
             }
           },
-          process_type_, stopped_, expected_sampling_rate_));
+          process_type_, stopped_, expected_sampling_rate_,
+          *profiling_session_));
 }
 
 // static
@@ -513,7 +521,7 @@ void HeapProfilerController::TakeSnapshot(SnapshotParams params) {
       params.process_type,
       base::TimeTicks::Now() - params.profiler_creation_time,
       params.process_probability_pct, params.process_index,
-      params.expected_sampling_interval);
+      params.expected_sampling_interval, params.profiling_session);
   if (params.process_type == ProcessType::kBrowser) {
     // Also trigger snapshots in child processes.
     params.trigger_child_process_snapshot_closure.Run();
@@ -532,7 +540,8 @@ void HeapProfilerController::RetrieveAndSendSnapshot(
     base::TimeDelta time_since_profiler_creation,
     uint32_t process_probability_pct,
     size_t process_index,
-    base::ByteSize expected_sampling_interval) {
+    base::ByteSize expected_sampling_interval,
+    base::SamplingHeapProfiler::Session profiling_session) {
   using Sample = base::SamplingHeapProfiler::Sample;
 
   CHECK_GT(process_probability_pct, 0u);
@@ -619,7 +628,8 @@ void HeapProfilerController::RetrieveAndSendSnapshot(
   profile_builder.OnProfileCompleted(base::TimeDelta(), base::TimeDelta());
 
   std::vector<Sample> churn_samples =
-      base::SamplingHeapProfiler::Get()->churn_profiler().TakeSamples();
+      base::SamplingHeapProfiler::Get()->churn_profiler().TakeSamples(
+          profiling_session);
   if (!churn_samples.empty()) {
     sampling_profiler::CallStackProfileParams churn_params(
         process_type, sampling_profiler::ProfilerThreadType::kUnknown,

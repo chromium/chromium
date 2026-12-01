@@ -187,6 +187,7 @@ void SamplingHeapProfiler::Stop(const Session& session) {
   auto it = sessions_.find(session.id);
   CHECK(it != sessions_.end());
   sessions_.erase(it);
+  churn_profiler_->OnSessionStopped(session);
 
   if (sessions_.empty()) {
     PoissonAllocationSampler::Get()->RemoveSamplesObserver(this);
@@ -328,9 +329,7 @@ void SamplingHeapProfiler::SampleRemoved(void* address) {
   base::AutoLock lock(mutex_);
   auto it = samples_.find(address);
   if (it != samples_.end()) {
-    if (churn_profiler_->ShouldRecordAllocFree()) {
-      churn_profiler_->RecordAllocFree(std::move(it->second.sample));
-    }
+    churn_profiler_->RecordAllocFreeSubsampled(it->second.sample);
     samples_.erase(it);
   }
 }

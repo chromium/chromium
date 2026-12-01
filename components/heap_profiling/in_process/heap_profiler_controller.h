@@ -146,6 +146,7 @@ class HeapProfilerController {
                    ProcessType process_type,
                    base::TimeTicks profiler_creation_time,
                    base::ByteSize expected_sampling_interval,
+                   base::SamplingHeapProfiler::Session profiling_session,
                    base::OnceClosure on_first_snapshot_callback);
 
     // Creates params for a single snapshot.
@@ -155,6 +156,7 @@ class HeapProfilerController {
                    uint32_t process_probability_pct,
                    size_t process_index,
                    base::ByteSize expected_sampling_interval,
+                   base::SamplingHeapProfiler::Session profiling_session,
                    base::OnceClosure on_first_snapshot_callback);
 
     ~SnapshotParams();
@@ -190,6 +192,9 @@ class HeapProfilerController {
     // The expected sampling interval in bytes.
     base::ByteSize expected_sampling_interval;
 
+    // Session for collecting heap and churn samples.
+    base::SamplingHeapProfiler::Session profiling_session;
+
     // A callback to invoke for the first snapshot. Will be null for the
     // following snapshots. For testing.
     base::OnceClosure on_first_snapshot_callback;
@@ -221,7 +226,8 @@ class HeapProfilerController {
       base::TimeDelta time_since_profiler_creation,
       uint32_t process_probability_pct,
       size_t process_index,
-      base::ByteSize expected_sampling_interval);
+      base::ByteSize expected_sampling_interval,
+      base::SamplingHeapProfiler::Session profiling_session);
 
   const ProcessType process_type_;
   bool profiling_enabled_;
