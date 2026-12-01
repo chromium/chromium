@@ -607,7 +607,11 @@ void DesktopSessionWin::OnPermanentError(int exit_code) {
   TerminateSession();
 }
 
-void DesktopSessionWin::OnWorkerProcessStopped() {}
+void DesktopSessionWin::OnWorkerProcessStopped() {
+  DCHECK(caller_task_runner_->BelongsToCurrentThread());
+
+  desktop_session_request_handler_.reset();
+}
 
 void DesktopSessionWin::OnAssociatedInterfaceRequest(
     const std::string& interface_name,

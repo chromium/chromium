@@ -17,6 +17,7 @@
 #include "base/message_loop/message_pump_for_io.h"
 #include "base/process/process_handle.h"
 #include "base/sequence_checker.h"
+#include "base/win/scoped_handle.h"
 #include "remoting/host/win/windows_process_delegate.h"
 
 namespace base {
@@ -79,6 +80,9 @@ class WtsSessionProcessDelegate : public WindowsProcessDelegate {
     // Returns the currently stored worker process ID.
     base::ProcessId GetWorkerProcessPid() const;
 
+    // Returns the currently stored elevated launcher process ID.
+    base::ProcessId GetElevatedLauncherPid() const;
+
     // Sets the elevated launcher PID.
     void SetElevatedLauncherPid(base::ProcessId pid);
 
@@ -91,6 +95,9 @@ class WtsSessionProcessDelegate : public WindowsProcessDelegate {
     // Sets the elevated server endpoint.
     void SetElevatedServerEndpoint(
         mojo::PlatformChannelServerEndpoint endpoint);
+
+    // Returns true if an elevated server endpoint is currently stored.
+    bool HasElevatedServerEndpoint() const;
 
     // Registers callbacks for fatal error and process launched events.
     void SetFatalErrorCallback(base::OnceClosure callback);
@@ -109,6 +116,17 @@ class WtsSessionProcessDelegate : public WindowsProcessDelegate {
     // Returns the raw `IOHandler` pointer registered as the job object
     // completion key.
     base::MessagePumpForIO::IOHandler* GetJobIoHandler();
+
+    // Returns true if the process watcher or watched handle is still active.
+    bool IsWatchingProcess() const;
+
+    // Returns true if the base-class `event_handler_` is non-null.
+    bool HasEventHandler() const;
+
+    // Sets `event_handler_` and starts watching `worker_process` via
+    // `WindowsProcessDelegate::WatchProcess()`.
+    void WatchProcess(WorkerProcessLauncher* event_handler,
+                      base::win::ScopedHandle worker_process);
 
    private:
     raw_ptr<WtsSessionProcessDelegate> delegate_;

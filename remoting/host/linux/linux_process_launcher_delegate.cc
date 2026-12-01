@@ -261,6 +261,7 @@ void LinuxWorkerProcessLauncherDelegate::LaunchProcess(
   channel_ = std::move(server);
 
   WatchForProcessExit();
+  event_handler_->OnProcessLaunched();
 }
 
 void LinuxWorkerProcessLauncherDelegate::GetRemoteAssociatedInterface(

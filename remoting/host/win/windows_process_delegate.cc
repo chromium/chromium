@@ -27,6 +27,7 @@ void WindowsProcessDelegate::WatchProcess(
   }
 
   worker_process_ = std::move(worker_process);
+  event_handler_->OnProcessLaunched();
 }
 
 void WindowsProcessDelegate::StopWatching() {

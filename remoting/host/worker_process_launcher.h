@@ -40,8 +40,10 @@ class WorkerProcessLauncher {
     virtual ~Delegate();
 
     // Asynchronously starts the worker process and creates an IPC channel it
-    // can connect to. |event_handler| must remain valid until KillProcess() has
-    // been called.
+    // can connect to. `event_handler` must remain valid until KillProcess() has
+    // been called. Once the worker process has been started, the delegate must
+    // invoke `event_handler->OnProcessLaunched()` (or
+    // `event_handler->OnFatalError()` if the launch fails).
     virtual void LaunchProcess(WorkerProcessLauncher* event_handler) = 0;
 
     // Provides a way to request an associated interface from the worker process
@@ -85,7 +87,10 @@ class WorkerProcessLauncher {
   void GetRemoteAssociatedInterface(
       mojo::GenericPendingAssociatedReceiver receiver);
 
-  // Notification methods invoked by |Delegate|.
+  // Notification methods invoked by `Delegate`.
+
+  // Called when the worker process has been started.
+  void OnProcessLaunched();
 
   // Called when the process has exited.
   void OnProcessExited(int exit_code);
@@ -121,6 +126,9 @@ class WorkerProcessLauncher {
   // Set the desired timeout for |kill_process_timer_|.
   void SetKillProcessTimeoutForTest(const base::TimeDelta& timeout);
 
+  // Sets the desired timeout for `launch_result_timer_`.
+  void SetLaunchResultTimeoutForTest(const base::TimeDelta& timeout);
+
   // Stops the worker process and schedules the next launch attempt if
   // |auto_relaunch_| is true (unless the object is being destroyed already or
   // the process exited with a permanent error).
@@ -152,6 +160,9 @@ class WorkerProcessLauncher {
   // Timer used to detect whether a launch attempt was successful or not, and to
   // cancel the launch attempt if it is taking too long.
   base::OneShotTimer launch_result_timer_;
+
+  // The timeout for `launch_result_timer_`.
+  base::TimeDelta launch_result_timeout_;
 
   bool process_launched_ = false;
   const bool auto_relaunch_;

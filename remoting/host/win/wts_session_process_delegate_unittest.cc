@@ -35,6 +35,7 @@
 #include "base/test/bind.h"
 #include "base/test/multiprocess_test.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/platform_thread.h"
 #include "base/threading/thread.h"
@@ -42,8 +43,11 @@
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "base/win/scoped_handle.h"
+#include "mojo/public/cpp/bindings/scoped_interface_endpoint_handle.h"
 #include "mojo/public/cpp/platform/named_platform_channel.h"
 #include "remoting/host/win/io_completion_port_drainer.h"
+#include "remoting/host/worker_process_ipc_delegate.h"
+#include "remoting/host/worker_process_launcher.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/multiprocess_func_list.h"
 
@@ -232,6 +236,61 @@ void WaitUntilProcessExitedJob(base::Process& process,
     base::PlatformThread::Sleep(base::Milliseconds(1));
   }
   FAIL() << "Timed out waiting for process to complete kernel job teardown.";
+}
+
+class FakeWorkerProcessIpcDelegate : public WorkerProcessIpcDelegate {
+ public:
+  FakeWorkerProcessIpcDelegate() = default;
+  ~FakeWorkerProcessIpcDelegate() override = default;
+
+  void SetOnWorkerProcessStoppedCallback(base::RepeatingClosure callback) {
+    on_worker_process_stopped_ = std::move(callback);
+  }
+
+  int stopped_count() const { return stopped_count_; }
+
+  // `WorkerProcessIpcDelegate` implementation.
+  void OnChannelConnected(int32_t peer_pid) override {}
+  void OnPermanentError(int exit_code) override {}
+  void OnWorkerProcessStopped() override {
+    ++stopped_count_;
+    if (on_worker_process_stopped_) {
+      on_worker_process_stopped_.Run();
+    }
+  }
+  void OnAssociatedInterfaceRequest(
+      const std::string& interface_name,
+      mojo::ScopedInterfaceEndpointHandle handle) override {}
+
+ private:
+  int stopped_count_ = 0;
+  base::RepeatingClosure on_worker_process_stopped_;
+};
+
+class NoOpWorkerProcessDelegate : public WorkerProcessLauncher::Delegate {
+ public:
+  NoOpWorkerProcessDelegate() = default;
+  ~NoOpWorkerProcessDelegate() override = default;
+
+  // `WorkerProcessLauncher::Delegate` implementation.
+  void LaunchProcess(WorkerProcessLauncher* event_handler) override {
+    event_handler->OnProcessLaunched();
+  }
+  void GetRemoteAssociatedInterface(
+      mojo::GenericPendingAssociatedReceiver receiver) override {}
+  void CloseChannel() override {}
+  void CrashProcess(const base::Location& location) override {}
+  void KillProcess() override {}
+};
+
+base::win::ScopedHandle DuplicateProcessHandle(base::ProcessHandle process) {
+  HANDLE duplicate = nullptr;
+  if (!::DuplicateHandle(::GetCurrentProcess(), process, ::GetCurrentProcess(),
+                         &duplicate, SYNCHRONIZE | PROCESS_QUERY_INFORMATION,
+                         FALSE, 0)) {
+    return {};
+  }
+  return base::win::ScopedHandle(duplicate);
 }
 
 }  // namespace
@@ -1017,6 +1076,148 @@ TEST_F(WtsSessionProcessDelegateTest, StopBeforeJobInitializedDrainsCleanly) {
   delegate.reset();
   deleted_loop.Run();
   EXPECT_TRUE(core_deleted);
+}
+
+// Verifies that `KillProcess()` stops watching the current worker process and
+// clears `WindowsProcessDelegate::event_handler_`, preventing stale exit
+// callbacks and allowing a subsequent worker process to be watched on relaunch.
+TEST_F(WtsSessionProcessDelegateTest,
+       KillProcessStopsWatchingAndAllowsRelaunch) {
+  FakeWorkerProcessIpcDelegate ipc_delegate;
+  WorkerProcessLauncher launcher(std::make_unique<NoOpWorkerProcessDelegate>(),
+                                 &ipc_delegate, /*auto_relaunch=*/false);
+
+  auto target_command =
+      std::make_unique<base::CommandLine>(base::CommandLine::NO_PROGRAM);
+  auto delegate = std::make_unique<WtsSessionProcessDelegate>(
+      io_thread_.task_runner(), std::move(target_command),
+      /*launch_elevated=*/false,
+      /*channel_security=*/std::string());
+
+  base::Process child1 = base::SpawnMultiProcessTestChild(
+      "WtsSessionProcessDelegateTestChild",
+      base::GetMultiProcessTestChildBaseCommandLine(), {});
+  ASSERT_TRUE(child1.IsValid());
+  base::win::ScopedHandle child1_handle =
+      DuplicateProcessHandle(child1.Handle());
+  ASSERT_TRUE(child1_handle.is_valid());
+
+  WtsSessionProcessDelegate::TestApi test_api(delegate.get());
+  test_api.WatchProcess(&launcher, std::move(child1_handle));
+  EXPECT_TRUE(test_api.IsWatchingProcess());
+  EXPECT_TRUE(test_api.HasEventHandler());
+
+  // Calling `KillProcess()` before `child1` exits must stop the watcher and
+  // clear `event_handler_`.
+  delegate->KillProcess();
+  EXPECT_FALSE(test_api.IsWatchingProcess());
+  EXPECT_FALSE(test_api.HasEventHandler());
+
+  // Terminating `child1` after `KillProcess()` must not deliver a stale exit
+  // notification.
+  child1.Terminate(0, false);
+  int exit_code = 0;
+  ASSERT_TRUE(child1.WaitForExitWithTimeout(TestTimeouts::action_timeout(),
+                                            &exit_code));
+  FlushCallerThread();
+  EXPECT_EQ(ipc_delegate.stopped_count(), 0);
+
+  // Watching a second process (simulating relaunch) must succeed and report
+  // when `child2` exits.
+  base::test::TestFuture<void> child2_stopped;
+  ipc_delegate.SetOnWorkerProcessStoppedCallback(
+      child2_stopped.GetRepeatingCallback());
+
+  base::Process child2 = base::SpawnMultiProcessTestChild(
+      "WtsSessionProcessDelegateTestChild",
+      base::GetMultiProcessTestChildBaseCommandLine(), {});
+  ASSERT_TRUE(child2.IsValid());
+  base::win::ScopedHandle child2_handle =
+      DuplicateProcessHandle(child2.Handle());
+  ASSERT_TRUE(child2_handle.is_valid());
+
+  test_api.WatchProcess(&launcher, std::move(child2_handle));
+  EXPECT_TRUE(test_api.IsWatchingProcess());
+  EXPECT_TRUE(test_api.HasEventHandler());
+
+  child2.Terminate(0, false);
+  ASSERT_TRUE(child2.WaitForExitWithTimeout(TestTimeouts::action_timeout(),
+                                            &exit_code));
+  ASSERT_TRUE(child2_stopped.Wait());
+  EXPECT_EQ(ipc_delegate.stopped_count(), 1);
+  EXPECT_FALSE(test_api.IsWatchingProcess());
+}
+
+// Verifies that `JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO` arriving after
+// `InitializeJobCompleted()` while `!stopped_` does not trigger
+// `ReportFatalError()`.
+TEST_F(WtsSessionProcessDelegateTest,
+       ActiveProcessZeroAfterJobInitDoesNotReportFatalError) {
+  auto target_command =
+      std::make_unique<base::CommandLine>(base::CommandLine::NO_PROGRAM);
+  auto delegate = std::make_unique<WtsSessionProcessDelegate>(
+      io_thread_.task_runner(), std::move(target_command),
+      /*launch_elevated=*/true,
+      /*channel_security=*/std::string());
+
+  if (!delegate->Initialize(WTSGetActiveConsoleSessionId())) {
+    // Exercise `launch_pending_job_init_` being set before
+    // `InitializeJobCompleted()` and cleared once job init completes. Because
+    // `session_token_` is invalid in non-SYSTEM tests, `DoLaunchProcess()`
+    // fails safely via `ReportFatalError()` without spawning a process.
+    base::test::TestFuture<void> initial_launch_failed;
+    WtsSessionProcessDelegate::TestApi(delegate.get())
+        .SetFatalErrorCallback(initial_launch_failed.GetCallback());
+    delegate->LaunchProcess(/*event_handler=*/nullptr);
+    ASSERT_TRUE(initial_launch_failed.Wait());
+  } else {
+    FlushIoThread();
+    FlushCallerThread();
+  }
+
+  bool fatal_error_reported = false;
+  {
+    WtsSessionProcessDelegate::TestApi test_api(delegate.get());
+    test_api.SetFatalErrorCallback(
+        base::BindLambdaForTesting([&]() { fatal_error_reported = true; }));
+    test_api.SimulateJobNotification(JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO, 0);
+    FlushIoThread();
+    FlushCallerThread();
+  }
+  EXPECT_FALSE(fatal_error_reported);
+
+  ResetDelegateAndWaitForCoreDeletion(std::move(delegate));
+}
+
+// Verifies that `CloseChannel()` resets `elevated_server_endpoint_` and PIDs
+// even when `channel_` is already null.
+TEST_F(WtsSessionProcessDelegateTest,
+       CloseChannelResetsElevatedStateWhenChannelIsNull) {
+  auto target_command =
+      std::make_unique<base::CommandLine>(base::CommandLine::NO_PROGRAM);
+  auto delegate = std::make_unique<WtsSessionProcessDelegate>(
+      io_thread_.task_runner(), std::move(target_command),
+      /*launch_elevated=*/true,
+      /*channel_security=*/std::string());
+
+  mojo::NamedPlatformChannel::Options options;
+  mojo::NamedPlatformChannel channel(options);
+  constexpr base::ProcessId kLauncherPid = 1000;
+  constexpr base::ProcessId kWorkerPid = 2000;
+
+  WtsSessionProcessDelegate::TestApi test_api(delegate.get());
+  test_api.SetElevatedServerEndpoint(channel.TakeServerEndpoint());
+  test_api.SetElevatedLauncherPid(kLauncherPid);
+  test_api.SetWorkerProcessPid(kWorkerPid);
+  ASSERT_TRUE(test_api.HasElevatedServerEndpoint());
+  ASSERT_EQ(test_api.GetElevatedLauncherPid(), kLauncherPid);
+  ASSERT_EQ(test_api.GetWorkerProcessPid(), kWorkerPid);
+
+  delegate->CloseChannel();
+
+  EXPECT_FALSE(test_api.HasElevatedServerEndpoint());
+  EXPECT_EQ(test_api.GetElevatedLauncherPid(), base::kNullProcessId);
+  EXPECT_EQ(test_api.GetWorkerProcessPid(), base::kNullProcessId);
 }
 
 MULTIPROCESS_TEST_MAIN(WtsSessionProcessDelegateTestChild) {

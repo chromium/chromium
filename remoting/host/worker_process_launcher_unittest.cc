@@ -18,8 +18,10 @@
 #include "base/process/process.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/multiprocess_test.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "ipc/ipc_channel.h"
 #include "ipc/ipc_channel_proxy.h"
 #include "ipc/ipc_listener.h"
@@ -167,6 +169,9 @@ class WorkerProcessLauncherTest : public testing::Test, public IPC::Listener {
 
   // Stops the worker.
   void StopWorker();
+
+  void SetLaunchResultTimeout(const base::TimeDelta& timeout);
+  bool IsLaunchTimerRunning() const;
 
   // Quits |message_loop_|.
   void QuitMainMessageLoop();
@@ -360,6 +365,15 @@ void WorkerProcessLauncherTest::StopWorker() {
   task_runner_ = nullptr;
 }
 
+void WorkerProcessLauncherTest::SetLaunchResultTimeout(
+    const base::TimeDelta& timeout) {
+  launcher_->SetLaunchResultTimeoutForTest(timeout);
+}
+
+bool WorkerProcessLauncherTest::IsLaunchTimerRunning() const {
+  return launcher_->launch_timer_.IsRunning();
+}
+
 void WorkerProcessLauncherTest::QuitMainMessageLoop() {
   task_environment_.GetMainThreadTaskRunner()->PostTask(
       FROM_HERE, loop_.QuitWhenIdleClosure());
@@ -382,6 +396,8 @@ void WorkerProcessLauncherTest::DoLaunchProcess() {
   channel_server_ = IPC::ChannelProxy::Create(
       std::move(pipe.handle1), IPC::Channel::MODE_SERVER, this, task_runner_,
       base::SingleThreadTaskRunner::GetCurrentDefault());
+
+  event_handler_->OnProcessLaunched();
 }
 
 TEST_F(WorkerProcessLauncherTest, Start) {
@@ -561,6 +577,57 @@ TEST_F(WorkerProcessLauncherTest, CrashNoAutoRelaunch) {
       });
 
   StartWorker(/*auto_relaunch=*/false);
+  Run();
+}
+
+// Verifies that a launch attempt that never invokes `OnProcessLaunched()`
+// times out, stops the stalled worker, and automatically retries.
+TEST_F(WorkerProcessLauncherTest, LaunchTimeout) {
+  EXPECT_CALL(*launcher_delegate_, LaunchProcess(_))
+      .WillOnce([this](WorkerProcessLauncher* event_handler) {
+        EXPECT_FALSE(event_handler_);
+        event_handler_ = event_handler;
+      })
+      .WillOnce(
+          Invoke(this, &WorkerProcessLauncherTest::LaunchProcessAndConnect));
+
+  EXPECT_CALL(server_listener_, OnWorkerProcessStopped()).Times(1);
+  EXPECT_CALL(server_listener_, OnChannelConnected(_))
+      .Times(1)
+      .WillOnce(
+          InvokeWithoutArgs(this, &WorkerProcessLauncherTest::StopWorker));
+  EXPECT_CALL(server_listener_, OnPermanentError(_)).Times(0);
+
+  StartWorker();
+  SetLaunchResultTimeout(base::Milliseconds(50));
+  Run();
+}
+
+// Verifies that when `auto_relaunch` is disabled, a launch timeout stops the
+// worker and does not schedule a relaunch.
+TEST_F(WorkerProcessLauncherTest, LaunchTimeoutNoAutoRelaunch) {
+  EXPECT_CALL(*launcher_delegate_, LaunchProcess(_))
+      .Times(1)
+      .WillOnce([this](WorkerProcessLauncher* event_handler) {
+        EXPECT_FALSE(event_handler_);
+        event_handler_ = event_handler;
+      });
+
+  EXPECT_CALL(server_listener_, OnChannelConnected(_)).Times(0);
+  EXPECT_CALL(server_listener_, OnPermanentError(_)).Times(0);
+  EXPECT_CALL(server_listener_, OnWorkerProcessStopped())
+      .Times(1)
+      .WillOnce([this]() {
+        // Post a task so `WorkerProcessLauncher::StopWorker()` finishes before
+        // checking that no relaunch timer was scheduled.
+        task_runner_->PostTask(FROM_HERE, base::BindLambdaForTesting([this]() {
+                                 EXPECT_FALSE(IsLaunchTimerRunning());
+                                 StopWorker();
+                               }));
+      });
+
+  StartWorker(/*auto_relaunch=*/false);
+  SetLaunchResultTimeout(base::Milliseconds(50));
   Run();
 }
 

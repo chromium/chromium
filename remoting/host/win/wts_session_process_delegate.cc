@@ -118,11 +118,13 @@ class WtsSessionProcessDelegate::Core
   void SetCoreDeletedCallbackForTesting(base::OnceClosure callback);
   void SimulateJobNotificationForTesting(DWORD event, base::ProcessId pid);
   base::ProcessId GetWorkerProcessPidForTesting() const;
+  base::ProcessId GetElevatedLauncherPidForTesting() const;
   void SetElevatedLauncherPidForTesting(base::ProcessId pid);
   void SetWorkerProcessPidForTesting(base::ProcessId pid);
   void OnProcessLaunchDetectedForTesting(base::ProcessId pid);
   void SetElevatedServerEndpointForTesting(
       mojo::PlatformChannelServerEndpoint endpoint);
+  bool HasElevatedServerEndpointForTesting() const;
   void SetFatalErrorCallbackForTesting(base::OnceClosure callback);
   void SetProcessLaunchedCallbackForTesting(base::OnceClosure callback);
   void SetCompletionPortDrainerForTesting(
@@ -229,8 +231,8 @@ class WtsSessionProcessDelegate::Core
   // True if the worker process should be launched elevated.
   const bool launch_elevated_;
 
-  // True if a launch attempt is pending.
-  bool launch_pending_ = false;
+  // True if a launch attempt is waiting for `InitializeJob()` to complete.
+  bool launch_pending_job_init_ = false;
 
   // The token to be used to launch a process in a different session.
   base::win::ScopedHandle session_token_;
@@ -382,10 +384,6 @@ void WtsSessionProcessDelegate::Core::GetRemoteAssociatedInterface(
 void WtsSessionProcessDelegate::Core::CloseChannel() {
   DCHECK(caller_task_runner_->BelongsToCurrentThread());
 
-  if (!channel_) {
-    return;
-  }
-
   worker_process_control_.reset();
   channel_.reset();
   elevated_server_endpoint_.reset();
@@ -409,7 +407,7 @@ void WtsSessionProcessDelegate::Core::KillProcess() {
   CloseChannel();
 
   event_handler_ = nullptr;
-  launch_pending_ = false;
+  launch_pending_job_init_ = false;
 
   if (launch_elevated_) {
     if (job_.is_valid()) {
@@ -458,6 +456,11 @@ base::ProcessId WtsSessionProcessDelegate::Core::GetWorkerProcessPidForTesting()
   return worker_process_pid_.load();
 }
 
+base::ProcessId
+WtsSessionProcessDelegate::Core::GetElevatedLauncherPidForTesting() const {
+  return elevated_launcher_pid_.load();
+}
+
 void WtsSessionProcessDelegate::Core::SetElevatedLauncherPidForTesting(
     base::ProcessId pid) {
   elevated_launcher_pid_ = pid;
@@ -477,6 +480,12 @@ void WtsSessionProcessDelegate::Core::OnProcessLaunchDetectedForTesting(
 void WtsSessionProcessDelegate::Core::SetElevatedServerEndpointForTesting(
     mojo::PlatformChannelServerEndpoint endpoint) {
   elevated_server_endpoint_ = std::move(endpoint);
+}
+
+bool WtsSessionProcessDelegate::Core::HasElevatedServerEndpointForTesting()
+    const {
+  DCHECK(caller_task_runner_->BelongsToCurrentThread());
+  return elevated_server_endpoint_.is_valid();
 }
 
 void WtsSessionProcessDelegate::Core::SetFatalErrorCallbackForTesting(
@@ -612,7 +621,7 @@ void WtsSessionProcessDelegate::Core::DoLaunchProcess() {
 
     // The job object is not ready. Retry starting the host process later.
     if (!job_.is_valid()) {
-      launch_pending_ = true;
+      launch_pending_job_init_ = true;
       return;
     }
 
@@ -850,7 +859,8 @@ void WtsSessionProcessDelegate::Core::InitializeJobCompleted(
     return;
   }
 
-  if (launch_pending_) {
+  if (launch_pending_job_init_) {
+    launch_pending_job_init_ = false;
     DoLaunchProcess();
   }
 }
@@ -864,8 +874,8 @@ void WtsSessionProcessDelegate::Core::OnInitializeJobFailed() {
   if (stopped_) {
     return;
   }
-  if (launch_pending_) {
-    launch_pending_ = false;
+  if (launch_pending_job_init_) {
+    launch_pending_job_init_ = false;
     ReportFatalError();
   }
 }
@@ -873,25 +883,12 @@ void WtsSessionProcessDelegate::Core::OnInitializeJobFailed() {
 void WtsSessionProcessDelegate::Core::OnActiveProcessZero() {
   DCHECK(caller_task_runner_->BelongsToCurrentThread());
 
+  // Only drain job notifications during shutdown. If an elevated launch exits
+  // without spawning the worker process, `WorkerProcessLauncher`'s launch
+  // timeout (`launch_result_timer_`) stops the failed attempt and schedules a
+  // relaunch.
   if (stopped_) {
     MaybeDrainJobNotifications();
-    return;
-  }
-
-  if (job_.is_valid()) {
-    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info = {};
-    if (QueryInformationJobObject(job_.Get(),
-                                  JobObjectBasicAccountingInformation, &info,
-                                  sizeof(info), nullptr) &&
-        info.ActiveProcesses > 0) {
-      return;
-    }
-  }
-
-  if (launch_pending_) {
-    LOG(ERROR) << "The worker process exited before connecting via IPC.";
-    launch_pending_ = false;
-    ReportFatalError();
   }
 }
 
@@ -986,6 +983,8 @@ WtsSessionProcessDelegate::WtsSessionProcessDelegate(
 
 WtsSessionProcessDelegate::~WtsSessionProcessDelegate() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  StopWatching();
+  event_handler_ = nullptr;
   core_->Stop();
 }
 
@@ -1012,6 +1011,9 @@ void WtsSessionProcessDelegate::CrashProcess(const base::Location& location) {
 }
 
 void WtsSessionProcessDelegate::KillProcess() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  StopWatching();
+  event_handler_ = nullptr;
   core_->KillProcess();
 }
 
@@ -1039,6 +1041,11 @@ base::ProcessId WtsSessionProcessDelegate::TestApi::GetWorkerProcessPid()
   return delegate_->core_->GetWorkerProcessPidForTesting();
 }
 
+base::ProcessId WtsSessionProcessDelegate::TestApi::GetElevatedLauncherPid()
+    const {
+  return delegate_->core_->GetElevatedLauncherPidForTesting();  // IN-TEST
+}
+
 void WtsSessionProcessDelegate::TestApi::SetElevatedLauncherPid(
     base::ProcessId pid) {
   delegate_->core_->SetElevatedLauncherPidForTesting(pid);
@@ -1057,6 +1064,10 @@ void WtsSessionProcessDelegate::TestApi::OnProcessLaunchDetected(
 void WtsSessionProcessDelegate::TestApi::SetElevatedServerEndpoint(
     mojo::PlatformChannelServerEndpoint endpoint) {
   delegate_->core_->SetElevatedServerEndpointForTesting(std::move(endpoint));
+}
+
+bool WtsSessionProcessDelegate::TestApi::HasElevatedServerEndpoint() const {
+  return delegate_->core_->HasElevatedServerEndpointForTesting();  // IN-TEST
 }
 
 void WtsSessionProcessDelegate::TestApi::SetFatalErrorCallback(
@@ -1084,6 +1095,22 @@ void WtsSessionProcessDelegate::TestApi::SetActiveProcessCountOverride(
 base::MessagePumpForIO::IOHandler*
 WtsSessionProcessDelegate::TestApi::GetJobIoHandler() {
   return delegate_->core_.get();
+}
+
+bool WtsSessionProcessDelegate::TestApi::IsWatchingProcess() const {
+  return delegate_->process_watcher_.GetWatchedObject() != nullptr ||
+         delegate_->worker_process_.is_valid();
+}
+
+bool WtsSessionProcessDelegate::TestApi::HasEventHandler() const {
+  return delegate_->event_handler_ != nullptr;
+}
+
+void WtsSessionProcessDelegate::TestApi::WatchProcess(
+    WorkerProcessLauncher* event_handler,
+    base::win::ScopedHandle worker_process) {
+  delegate_->event_handler_ = event_handler;
+  delegate_->WatchProcess(std::move(worker_process));
 }
 
 }  // namespace remoting

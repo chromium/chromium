@@ -56,6 +56,7 @@ WorkerProcessLauncher::WorkerProcessLauncher(
       exit_code_(kInitializationFailed),
       kill_process_timeout_(base::Seconds(kKillProcessTimeoutSeconds)),
       launch_backoff_(&kDefaultBackoffPolicy),
+      launch_result_timeout_(base::Seconds(kLaunchResultTimeoutSeconds)),
       auto_relaunch_(auto_relaunch) {
   DCHECK(ipc_handler_);
 
@@ -88,6 +89,12 @@ void WorkerProcessLauncher::Crash(const base::Location& location) {
 void WorkerProcessLauncher::GetRemoteAssociatedInterface(
     mojo::GenericPendingAssociatedReceiver receiver) {
   launcher_delegate_->GetRemoteAssociatedInterface(std::move(receiver));
+}
+
+void WorkerProcessLauncher::OnProcessLaunched() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  process_launched_ = true;
 }
 
 void WorkerProcessLauncher::OnProcessExited(int exit_code) {
@@ -141,11 +148,10 @@ void WorkerProcessLauncher::LaunchWorker() {
   DCHECK(!launch_result_timer_.IsRunning());
 
   exit_code_ = kInitializationFailed;
-  process_launched_ = true;
+  process_launched_ = false;
 
   // Make sure launching a process will not take forever.
-  launch_result_timer_.Start(FROM_HERE,
-                             base::Seconds(kLaunchResultTimeoutSeconds), this,
+  launch_result_timer_.Start(FROM_HERE, launch_result_timeout_, this,
                              &WorkerProcessLauncher::RecordLaunchResult);
 
   launcher_delegate_->LaunchProcess(this);
@@ -156,7 +162,7 @@ void WorkerProcessLauncher::RecordLaunchResult() {
 
   if (!process_launched_) {
     LOG(WARNING) << "A worker process failed to start within "
-                 << kLaunchResultTimeoutSeconds << " seconds.";
+                 << launch_result_timeout_ << ".";
 
     launch_backoff_.InformOfRequest(false);
     StopWorker();
@@ -181,6 +187,17 @@ void WorkerProcessLauncher::SetKillProcessTimeoutForTest(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   kill_process_timeout_ = timeout;
+}
+
+void WorkerProcessLauncher::SetLaunchResultTimeoutForTest(
+    const base::TimeDelta& timeout) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  launch_result_timeout_ = timeout;
+  if (launch_result_timer_.IsRunning()) {
+    launch_result_timer_.Start(FROM_HERE, launch_result_timeout_, this,
+                               &WorkerProcessLauncher::RecordLaunchResult);
+  }
 }
 
 void WorkerProcessLauncher::StopWorker() {
