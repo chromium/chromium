@@ -23,6 +23,8 @@
 #include "chrome/browser/preloading/scoped_prewarm_feature_list.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -39,8 +41,10 @@
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/undo/bookmark_undo_service.h"
 #include "components/undo/undo_manager.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
@@ -59,7 +63,10 @@
 #include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/events/base_event_utils.h"
+#include "ui/events/event.h"
+#include "ui/events/event_constants.h"
 #include "ui/events/test/test_event.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/button/menu_button.h"
@@ -1278,3 +1285,168 @@ IN_PROC_BROWSER_TEST_F(BookmarkBarTest, BookmarkFolderAXCollapse) {
   EXPECT_TRUE(GetBookmarkButton(0)->HandleAccessibleAction(
       CreateAXActionDataWithAction(ax::mojom::Action::kCollapse)));
 }
+
+namespace {
+
+// The key that opens a click in a new tab: Cmd on Mac, Ctrl elsewhere.
+#if BUILDFLAG(IS_MAC)
+constexpr int kNewTabModifier = ui::EF_COMMAND_DOWN;
+#else
+constexpr int kNewTabModifier = ui::EF_CONTROL_DOWN;
+#endif
+
+// What the user sees after clicking a URL button on the bookmark bar.
+enum class ClickResult {
+  kCurrentTab,
+  kNewBackgroundTab,
+  kNewForegroundTab,
+  kNewSplitTab,
+  kNewWindow,
+  kNothing,
+};
+
+struct ClickTestCase {
+  const char* name;
+  // The mouse button and the modifier keys held during the click.
+  int flags;
+  ClickResult result;
+};
+
+// Clicks a URL button on the bookmark bar with each mouse button and modifier
+// combination, through the real navigation code, and checks where the bookmark
+// opens. This pins down the user-visible result of each combination, whichever
+// layer decides it.
+class BookmarkBarClickTest : public BookmarkBarTestBase,
+                             public testing::WithParamInterface<ClickTestCase> {
+ protected:
+  // Sends the press and release of a click to `button`, so the button decides
+  // whether the click triggers it.
+  void Click(views::Button* button, int flags) {
+    const int mouse_button =
+        flags & (ui::EF_LEFT_MOUSE_BUTTON | ui::EF_MIDDLE_MOUSE_BUTTON);
+    const gfx::Point center = button->GetLocalBounds().CenterPoint();
+    button->OnMousePressed(ui::MouseEvent(ui::EventType::kMousePressed, center,
+                                          center, ui::EventTimeForNow(), flags,
+                                          mouse_button));
+    button->OnMouseReleased(
+        ui::MouseEvent(ui::EventType::kMouseReleased, center, center,
+                       ui::EventTimeForNow(), flags, mouse_button));
+  }
+};
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_P(BookmarkBarClickTest, UrlButton) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url = embedded_test_server()->GetURL("/title1.html");
+  CreateBookmarkButton(url);
+
+  TabStripModel* const tab_strip = browser()->GetTabStripModel();
+  ASSERT_EQ(1, tab_strip->count());
+  content::WebContents* const original_contents =
+      tab_strip->GetActiveWebContents();
+  tabs::TabInterface* const original_tab = tab_strip->GetActiveTab();
+  const GURL original_url = original_contents->GetLastCommittedURL();
+  ASSERT_NE(url, original_url);
+
+  Click(GetBookmarkButton(0), GetParam().flags);
+
+  // The tab or window is created before the click returns; only the page load
+  // is asynchronous.
+  const std::vector<BrowserWindowInterface*> browsers =
+      GetAllBrowserWindowInterfaces();
+  // The tab the bookmark opened in, if any.
+  tabs::TabInterface* opened_tab = nullptr;
+  switch (GetParam().result) {
+    case ClickResult::kCurrentTab:
+      ASSERT_EQ(1u, browsers.size());
+      ASSERT_EQ(1, tab_strip->count());
+      opened_tab = original_tab;
+      break;
+    case ClickResult::kNewBackgroundTab:
+      ASSERT_EQ(1u, browsers.size());
+      ASSERT_EQ(2, tab_strip->count());
+      EXPECT_EQ(original_tab, tab_strip->GetActiveTab());
+      opened_tab = tab_strip->GetTabAtIndex(1);
+      EXPECT_FALSE(opened_tab->IsSplit());
+      break;
+    case ClickResult::kNewForegroundTab:
+      ASSERT_EQ(1u, browsers.size());
+      ASSERT_EQ(2, tab_strip->count());
+      opened_tab = tab_strip->GetActiveTab();
+      EXPECT_NE(original_tab, opened_tab);
+      EXPECT_FALSE(opened_tab->IsSplit());
+      break;
+    case ClickResult::kNewSplitTab:
+      ASSERT_EQ(1u, browsers.size());
+      ASSERT_EQ(2, tab_strip->count());
+      opened_tab =
+          tab_strip->GetTabAtIndex(1 - tab_strip->GetIndexOfTab(original_tab));
+      ASSERT_TRUE(opened_tab->IsSplit());
+      EXPECT_EQ(original_tab->GetSplit(), opened_tab->GetSplit());
+      break;
+    case ClickResult::kNewWindow: {
+      ASSERT_EQ(2u, browsers.size());
+      EXPECT_EQ(1, tab_strip->count());
+      BrowserWindowInterface* const new_browser =
+          browsers[0] == browser() ? browsers[1] : browsers[0];
+      ASSERT_EQ(1, new_browser->GetTabStripModel()->count());
+      opened_tab = new_browser->GetTabStripModel()->GetActiveTab();
+      break;
+    }
+    case ClickResult::kNothing:
+      EXPECT_EQ(1u, browsers.size());
+      EXPECT_EQ(1, tab_strip->count());
+      break;
+  }
+
+  if (opened_tab) {
+    EXPECT_TRUE(content::WaitForLoadStop(opened_tab->GetContents()));
+    EXPECT_EQ(url, opened_tab->GetContents()->GetLastCommittedURL());
+  }
+  if (opened_tab != original_tab) {
+    EXPECT_FALSE(original_contents->GetController().GetPendingEntry());
+    EXPECT_EQ(original_url, original_contents->GetLastCommittedURL());
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    BookmarkBarClickTest,
+    testing::ValuesIn<ClickTestCase>({
+        // Every combination of modifier keys with the left button.
+        {"Left", ui::EF_LEFT_MOUSE_BUTTON, ClickResult::kCurrentTab},
+        {"LeftNewTabModifier", ui::EF_LEFT_MOUSE_BUTTON | kNewTabModifier,
+         ClickResult::kNewBackgroundTab},
+        {"LeftShift", ui::EF_LEFT_MOUSE_BUTTON | ui::EF_SHIFT_DOWN,
+         ClickResult::kNewWindow},
+        // Alt asks to save the link, which a bookmark can't do.
+        {"LeftAlt", ui::EF_LEFT_MOUSE_BUTTON | ui::EF_ALT_DOWN,
+         ClickResult::kNothing},
+        {"LeftNewTabModifierShift",
+         ui::EF_LEFT_MOUSE_BUTTON | kNewTabModifier | ui::EF_SHIFT_DOWN,
+         ClickResult::kNewForegroundTab},
+        {"LeftNewTabModifierAlt",
+         ui::EF_LEFT_MOUSE_BUTTON | kNewTabModifier | ui::EF_ALT_DOWN,
+         ClickResult::kNewSplitTab},
+        {"LeftShiftAlt",
+         ui::EF_LEFT_MOUSE_BUTTON | ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
+         ClickResult::kNewWindow},
+        {"LeftNewTabModifierShiftAlt",
+         ui::EF_LEFT_MOUSE_BUTTON | kNewTabModifier | ui::EF_SHIFT_DOWN |
+             ui::EF_ALT_DOWN,
+         ClickResult::kNewForegroundTab},
+        // The middle button with Ctrl (Cmd on Mac) isn't listed: it opens the
+        // bookmark the same way as the left button with the same keys.
+        {"Middle", ui::EF_MIDDLE_MOUSE_BUTTON, ClickResult::kNewBackgroundTab},
+        {"MiddleShift", ui::EF_MIDDLE_MOUSE_BUTTON | ui::EF_SHIFT_DOWN,
+         ClickResult::kNewForegroundTab},
+        {"MiddleAlt", ui::EF_MIDDLE_MOUSE_BUTTON | ui::EF_ALT_DOWN,
+         ClickResult::kNewBackgroundTab},
+        {"MiddleShiftAlt",
+         ui::EF_MIDDLE_MOUSE_BUTTON | ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
+         ClickResult::kNewForegroundTab},
+    }),
+    [](const testing::TestParamInfo<ClickTestCase>& info) {
+      return info.param.name;
+    });
