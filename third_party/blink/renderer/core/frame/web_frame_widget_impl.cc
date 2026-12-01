@@ -94,6 +94,7 @@
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/events/event_dispatch_result.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
 #include "third_party/blink/renderer/core/dom/focus_params.h"
 #include "third_party/blink/renderer/core/dom/layout_tree_builder_traversal.h"
 #include "third_party/blink/renderer/core/dom/scroll_marker_group_pseudo_element.h"
@@ -118,6 +119,7 @@
 #include "third_party/blink/renderer/core/exported/web_plugin_container_impl.h"
 #include "third_party/blink/renderer/core/exported/web_settings_impl.h"
 #include "third_party/blink/renderer/core/exported/web_view_impl.h"
+#include "third_party/blink/renderer/core/frame/event_handler_registry.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_metrics_aggregator.h"
@@ -167,6 +169,7 @@
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/core/scroll/scroll_into_view_util.h"
+#include "third_party/blink/renderer/core/scroll/scrollable_area.h"
 #include "third_party/blink/renderer/core/scroll/scrollbar_theme.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/window_performance.h"
@@ -344,6 +347,18 @@ viz::FrameSinkId GetFrameSinkIdForPluginElement(
   }
 
   return plugin->GetFrameSinkId();
+}
+
+cc::ElementId GetScrollChainStartNode(Node& target) {
+  Node* node = &target;
+  while (node && !node->GetLayoutObject()) {
+    node = FlatTreeTraversal::Parent(*node);
+  }
+  const ScrollableAreaTraversal scrollers(node);
+  if (auto it = scrollers.begin(); it != scrollers.end()) {
+    return it->GetScrollElementId();
+  }
+  return cc::ElementId();
 }
 
 viz::FrameSinkId GetFrameSinkIdForFrameOwnerElement(
@@ -2024,6 +2039,8 @@ void WebFrameWidgetImpl::UpdateLifecycle(WebLifecycleUpdate requested_update,
     return;
   }
 
+  UpdatePointerLockInputState();
+
   View()->UpdatePagePopup();
 
   // Meaningful layout events and background colors only apply to main frames.
@@ -2435,6 +2452,16 @@ void WebFrameWidgetImpl::SetEventListenerProperties(
 
   widget_base_->LayerTreeHost()->SetEventListenerProperties(
       listener_class, listener_properties);
+
+  if (listener_class == cc::EventListenerClass::kMouseWheel &&
+      base::FeatureList::IsEnabled(features::kPointerLockWheelScrollTarget)) {
+    if (auto* manager = widget_base_->widget_input_handler_manager()) {
+      // Until lifecycle refreshes the locked target's event path, use the
+      // registry-wide properties so newly added listeners can cancel wheels.
+      manager->PostPointerLockWheelListenerPropertiesToInputThread(
+          listener_properties);
+    }
+  }
 
   if (listener_class == cc::EventListenerClass::kTouchStartOrMove ||
       listener_class == cc::EventListenerClass::kTouchEndOrCancel) {
@@ -3849,8 +3876,20 @@ WebInputEventResult WebFrameWidgetImpl::HandleInputEvent(
 
   // FIXME: This should take in the intended frame, not the local frame
   // root.
-  return WidgetEventHandler::HandleInputEvent(coalesced_event,
-                                              LocalRootImpl()->GetFrame());
+  const WebInputEventResult result = WidgetEventHandler::HandleInputEvent(
+      coalesced_event, LocalRootImpl()->GetFrame());
+  if (base::FeatureList::IsEnabled(features::kPointerLockWheelScrollTarget) &&
+      input_event.GetType() == WebInputEvent::Type::kMouseWheel &&
+      LocalRootImpl() && IsPointerLocked()) {
+    // A blocking wheel listener may move the target to a different scroller or
+    // transfer pointer lock. Publish that state before acknowledging the wheel,
+    // so the generated scroll begin does not need another main-thread request.
+    if (Element* element = GetPage()->GetPointerLockController().GetElement()) {
+      element->GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kInput);
+    }
+    UpdatePointerLockInputState();
+  }
+  return result;
 }
 
 WebInputEventResult WebFrameWidgetImpl::HandleCapturedMouseEvent(
@@ -3957,8 +3996,42 @@ void WebFrameWidgetImpl::MouseCaptureLost() {
 }
 
 void WebFrameWidgetImpl::SetPointerLocked(bool is_locked) {
+  if (!base::FeatureList::IsEnabled(features::kPointerLockWheelScrollTarget)) {
+    if (auto* manager = widget_base_->widget_input_handler_manager()) {
+      manager->PostSetPointerLockedToInputThread(is_locked);
+    }
+    return;
+  }
+  if (!is_locked) {
+    if (auto* manager = widget_base_->widget_input_handler_manager()) {
+      manager->PostClearPointerLockedToInputThread();
+    }
+    return;
+  }
+  if (Element* element = GetPage()->GetPointerLockController().GetElement()) {
+    element->GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kInput);
+  }
+  UpdatePointerLockInputState();
+}
+
+void WebFrameWidgetImpl::UpdatePointerLockInputState() {
+  if (!base::FeatureList::IsEnabled(features::kPointerLockWheelScrollTarget) ||
+      !LocalRootImpl() || !IsPointerLocked()) {
+    return;
+  }
+  Element* element = GetPage()->GetPointerLockController().GetElement();
+  if (!element || !element->GetDocument().GetFrame() ||
+      &element->GetDocument().GetFrame()->LocalFrameRoot() !=
+          LocalRootImpl()->GetFrame()) {
+    return;
+  }
+
+  const auto& registry =
+      element->GetDocument().GetFrame()->GetEventHandlerRegistry();
   if (auto* manager = widget_base_->widget_input_handler_manager()) {
-    manager->PostSetPointerLockedToInputThread(is_locked);
+    manager->PostSetPointerLockedToInputThread(
+        GetScrollChainStartNode(*element),
+        registry.GetWheelEventListenerPropertiesForTarget(*element));
   }
 }
 

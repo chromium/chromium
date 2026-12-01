@@ -173,17 +173,37 @@ InputHandler::ScrollStatus InputHandler::ScrollBegin(ScrollState* scroll_state,
   if (CurrentlyScrollingNode() && type == latched_scroll_type_ &&
       (GetAnimatingNodeForCurrentScrollingNode() || had_ongoing_animation ||
        CurrentlyScrollingNode()->snap_container_data.has_value())) {
-    // It's possible we haven't yet cleared the CurrentlyScrollingNode if we
-    // received a GSE but we're still animating the last scroll. If that's the
-    // case, we'll simply un-defer the GSE and continue latching to the same
-    // node.
-    DCHECK(
-        deferred_scroll_ends_.contains(CurrentlyScrollingNode()->element_id));
-    deferred_scroll_ends_.erase(CurrentlyScrollingNode()->element_id);
-    scroll_status.raster_inducing =
-        GetScrollTree().CanRealizeScrollsOnPendingTree(
-            *CurrentlyScrollingNode());
-    return scroll_status;
+    ScrollNode* relatch_node = CurrentlyScrollingNode();
+    if (scroll_state->target_element_id_is_starting_node()) {
+      ElementId target_element_id = scroll_state->target_element_id();
+      relatch_node =
+          GetScrollTree().MutableFindNodeFromElementId(target_element_id);
+      // A supplied starting node can chain to the latched scroller, so
+      // compare the resolved scroller rather than the starting element id.
+      relatch_node = FindNodeToLatch(scroll_state, relatch_node, type);
+    }
+
+    if (relatch_node == CurrentlyScrollingNode()) {
+      // It's possible we haven't yet cleared the CurrentlyScrollingNode if we
+      // received a GSE but we're still animating the last scroll. If that's the
+      // case, we'll simply un-defer the GSE and continue latching to the same
+      // node.
+      DCHECK(
+          deferred_scroll_ends_.contains(CurrentlyScrollingNode()->element_id));
+      deferred_scroll_ends_.erase(CurrentlyScrollingNode()->element_id);
+      scroll_status.raster_inducing =
+          GetScrollTree().CanRealizeScrollsOnPendingTree(
+              *CurrentlyScrollingNode());
+      return scroll_status;
+    }
+
+    // The explicit target resolves elsewhere. Finish the old gesture before
+    // changing the latch so its animation cannot finish against the new node.
+    if (ScrollNode* animating_node =
+            GetAnimatingNodeForCurrentScrollingNode()) {
+      compositor_delegate_->ScrollAnimationAbort(animating_node->element_id);
+    }
+    ScrollEnd(/*should_snap=*/false, /*compensated_scroll_delta=*/std::nullopt);
   }
 
   ScrollNode* scrolling_node = nullptr;
@@ -199,6 +219,7 @@ InputHandler::ScrollStatus InputHandler::ScrollBegin(ScrollState* scroll_state,
   ScrollTree& scroll_tree = GetScrollTree();
 
   if (target_element_id &&
+      !scroll_state->target_element_id_is_starting_node() &&
       (scroll_state->main_thread_hit_tested_reasons().empty() ||
        scroll_state->is_scrollbar_interaction())) {
     TRACE_EVENT_INSTANT("cc", "Latched scroll node provided");
@@ -212,10 +233,10 @@ InputHandler::ScrollStatus InputHandler::ScrollBegin(ScrollState* scroll_state,
       TRACE_EVENT_INSTANT("cc", "Unlatched scroll node provided");
       // We had an element id but we should still perform the walk up the
       // scroll tree from the targeted node to latch to a scroller that can
-      // scroll in the given direction. This mode is only used when scroll
-      // unification is enabled and the targeted scroller comes back from a
-      // main thread hit test.
-      DCHECK(!scroll_state->main_thread_hit_tested_reasons().empty());
+      // scroll in the given direction. The caller can supply a starting node
+      // directly or resolve it with a main-thread hit test.
+      DCHECK(scroll_state->target_element_id_is_starting_node() ||
+             !scroll_state->main_thread_hit_tested_reasons().empty());
       starting_node =
           scroll_tree.MutableFindNodeFromElementId(target_element_id);
 

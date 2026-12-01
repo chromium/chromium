@@ -349,7 +349,7 @@ InputHandlerProxy::~InputHandlerProxy() {}
 void InputHandlerProxy::WillShutdown() {
   elastic_overscroll_controller_.reset();
   input_handler_ = nullptr;
-  is_pointer_locked_ = false;
+  SetPointerLockedOnInputThread(false);
   client_->WillShutdown();
 }
 
@@ -1165,17 +1165,27 @@ InputHandlerProxy::EventDisposition InputHandlerProxy::HandleMouseWheel(
   }
 
   gfx::PointF position_in_widget = wheel_event.PositionInWidget();
-  // TODO(crbug.com/530589456): When pointer is locked, ideally we should
-  // only forward if the locked element or its ancestors have a blocking
-  // wheel event listener, rather than any element on the page.
-  if (is_pointer_locked_ ||
-      input_handler_->HasBlockingWheelEventHandlerAt(
-          gfx::Point(position_in_widget.x(), position_in_widget.y()))) {
+  const bool use_locked_listener_properties =
+      is_pointer_locked_ &&
+      base::FeatureList::IsEnabled(features::kPointerLockWheelScrollTarget);
+  const bool has_blocking_locked_listener =
+      use_locked_listener_properties &&
+      (pointer_lock_wheel_listener_properties_ ==
+           cc::EventListenerProperties::kBlocking ||
+       pointer_lock_wheel_listener_properties_ ==
+           cc::EventListenerProperties::kBlockingAndPassive);
+  if ((is_pointer_locked_ && !use_locked_listener_properties) ||
+      has_blocking_locked_listener ||
+      (!is_pointer_locked_ &&
+       input_handler_->HasBlockingWheelEventHandlerAt(
+           gfx::Point(position_in_widget.x(), position_in_widget.y())))) {
     result = DID_NOT_HANDLE;
   } else {
     cc::EventListenerProperties properties =
-        input_handler_->GetEventListenerProperties(
-            cc::EventListenerClass::kMouseWheel);
+        use_locked_listener_properties
+            ? pointer_lock_wheel_listener_properties_
+            : input_handler_->GetEventListenerProperties(
+                  cc::EventListenerClass::kMouseWheel);
     switch (properties) {
       case cc::EventListenerProperties::kBlockingAndPassive:
       case cc::EventListenerProperties::kPassive:
@@ -1229,10 +1239,25 @@ InputHandlerProxy::EventDisposition InputHandlerProxy::HandleGestureScrollBegin(
 
   cc::ScrollState scroll_state(CreateScrollStateDataForGesture(gesture_event));
   cc::InputHandler::ScrollStatus scroll_status;
-  if (gesture_event.data.scroll_begin.target_viewport) {
+  const bool use_cached_scroll_target =
+      is_pointer_locked_ &&
+      base::FeatureList::IsEnabled(features::kPointerLockWheelScrollTarget) &&
+      gesture_event.SourceDevice() == WebGestureDevice::kTouchpad &&
+      !gesture_event.data.scroll_begin.target_viewport &&
+      !scroll_state.target_element_id();
+  if (use_cached_scroll_target && !pointer_lock_scroll_target_) {
+    // Do not fall back to hit testing the hidden cursor when there is no
+    // scrollable ancestor for the locked element.
+    scroll_status.thread = ScrollThread::kScrollIgnored;
+  } else if (gesture_event.data.scroll_begin.target_viewport) {
     scroll_status = input_handler_->RootScrollBegin(
         &scroll_state, GestureScrollInputType(gesture_event.SourceDevice()));
   } else {
+    if (use_cached_scroll_target) {
+      scroll_state.data()->set_current_native_scrolling_element(
+          pointer_lock_scroll_target_);
+      scroll_state.data()->target_element_id_is_starting_node = true;
+    }
     scroll_status = input_handler_->ScrollBegin(
         &scroll_state, GestureScrollInputType(gesture_event.SourceDevice()));
   }
@@ -2208,6 +2233,28 @@ void InputHandlerProxy::SetHandwritingRadiusOnInputThread(
 
 void InputHandlerProxy::SetPointerLockedOnInputThread(bool is_locked) {
   is_pointer_locked_ = is_locked;
+}
+
+void InputHandlerProxy::SetPointerLockedOnInputThread(
+    bool is_locked,
+    cc::ElementId scroll_target,
+    cc::EventListenerProperties wheel_listener_properties) {
+  is_pointer_locked_ = is_locked;
+  if (is_locked) {
+    pointer_lock_scroll_target_ = scroll_target;
+    pointer_lock_wheel_listener_properties_ = wheel_listener_properties;
+  } else {
+    pointer_lock_scroll_target_ = cc::ElementId();
+    pointer_lock_wheel_listener_properties_ =
+        cc::EventListenerProperties::kNone;
+  }
+}
+
+void InputHandlerProxy::SetPointerLockWheelListenerProperties(
+    cc::EventListenerProperties properties) {
+  if (is_pointer_locked_) {
+    pointer_lock_wheel_listener_properties_ = properties;
+  }
 }
 
 void InputHandlerProxy::SetDeferBeginMainFrame(

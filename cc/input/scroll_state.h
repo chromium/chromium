@@ -94,6 +94,10 @@ class CC_EXPORT ScrollState {
     return data_.current_native_scrolling_element();
   }
 
+  bool target_element_id_is_starting_node() const {
+    return data_.target_element_id_is_starting_node;
+  }
+
   MainThreadHitTestReasons main_thread_hit_tested_reasons() const {
     return data_.main_thread_hit_tested_reasons;
   }

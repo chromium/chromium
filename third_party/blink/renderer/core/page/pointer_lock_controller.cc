@@ -171,6 +171,12 @@ void PointerLockController::RequestPointerLock(
 
     EnqueueEvent(event_type_names::kPointerlockchange, target);
     element_ = target;
+    if (!lock_pending_) {
+      if (auto* widget =
+              target->GetDocument().GetFrame()->GetWidgetForLocalRoot()) {
+        widget->SetPointerLocked(true);
+      }
+    }
     resolver->Resolve();
 
     // Subsequent steps are handled in the browser process.
@@ -193,8 +199,15 @@ void PointerLockController::ChangeLockRequestCallback(
     ResultCallback callback,
     bool unadjusted_movement_requested,
     mojom::blink::PointerLockResult result) {
-  if (result == mojom::blink::PointerLockResult::kSuccess)
+  if (result == mojom::blink::PointerLockResult::kSuccess) {
     element_ = target;
+    if (target && target->GetDocument().GetFrame()) {
+      if (auto* widget =
+              target->GetDocument().GetFrame()->GetWidgetForLocalRoot()) {
+        widget->SetPointerLocked(true);
+      }
+    }
+  }
 
   ProcessResult(std::move(callback), unadjusted_movement_requested, result);
 }

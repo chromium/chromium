@@ -5,8 +5,6 @@
 #ifndef COMPONENTS_INPUT_CHILD_FRAME_INPUT_HELPER_H_
 #define COMPONENTS_INPUT_CHILD_FRAME_INPUT_HELPER_H_
 
-#include <optional>
-
 #include "components/input/render_widget_host_view_input.h"
 
 namespace input {

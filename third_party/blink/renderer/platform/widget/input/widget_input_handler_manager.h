@@ -225,12 +225,23 @@ class PLATFORM_EXPORT WidgetInputHandlerManager final
     return input_handler_proxy_->HandwritingRadiusOnInputThread();
   }
   void PostSetPointerLockedToInputThread(bool is_locked);
+  void PostSetPointerLockedToInputThread(
+      cc::ElementId scroll_target,
+      cc::EventListenerProperties wheel_listener_properties);
+  void PostClearPointerLockedToInputThread();
+  void PostPointerLockWheelListenerPropertiesToInputThread(
+      cc::EventListenerProperties properties);
 
  private:
   friend class ThreadSafeRefCounted<WidgetInputHandlerManager>;
   ~WidgetInputHandlerManager() override;
 
   void InitInputHandler();
+
+  void PostPointerLockStateToInputThread(
+      bool is_locked,
+      cc::ElementId scroll_target,
+      cc::EventListenerProperties wheel_listener_properties);
 
   void InitOnInputHandlingThread(
       const base::WeakPtr<cc::CompositorDelegateForInput>& compositor_delegate,
@@ -325,6 +336,7 @@ class PLATFORM_EXPORT WidgetInputHandlerManager final
   }
 
   // Only valid to be called on the main thread.
+  bool is_pointer_locked_ = false;
   base::WeakPtr<WidgetBase> widget_;
   base::WeakPtr<mojom::blink::FrameWidgetInputHandler>
       frame_widget_input_handler_;

@@ -1301,6 +1301,10 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kOriginAgentClusterDefaultEnabled);
 
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kPath2DPaintCache);
 
+// When enabled, wheel scrolling under pointer lock starts from the locked
+// element's scroll target rather than the cursor position.
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kPointerLockWheelScrollTarget);
+
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kPaintHolding);
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)

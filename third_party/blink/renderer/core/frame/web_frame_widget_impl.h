@@ -1154,6 +1154,7 @@ class CORE_EXPORT WebFrameWidgetImpl
   // Helper function to process events while pointer locked.
   void PointerLockMouseEvent(const WebCoalescedInputEvent&);
   bool IsPointerLocked();
+  void UpdatePointerLockInputState();
 
   // The fullscreen granted status from the most recent VisualProperties update.
   bool IsFullscreenGranted();

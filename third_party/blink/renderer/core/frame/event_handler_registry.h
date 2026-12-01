@@ -14,12 +14,17 @@
 #include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/wtf/hash_counted_set.h"
 
+namespace cc {
+enum class EventListenerProperties;
+}  // namespace cc
+
 namespace blink {
 
 class AddEventListenerOptions;
 class Document;
 class EventTarget;
 class LocalFrame;
+class Node;
 class Page;
 
 // We use UntracedMember<> here to do custom weak processing.
@@ -64,6 +69,10 @@ class CORE_EXPORT EventHandlerRegistry final
   // Returns a set of EventTargets which have registered handlers of the given
   // class.
   const EventTargetSet* EventHandlerTargets(EventHandlerClass) const;
+
+  // Includes listeners along the target's composed event path and on Window.
+  cc::EventListenerProperties GetWheelEventListenerPropertiesForTarget(
+      Node& target) const;
 
   // Registration and management of event handlers attached to EventTargets.
   void DidAddEventHandler(EventTarget&,

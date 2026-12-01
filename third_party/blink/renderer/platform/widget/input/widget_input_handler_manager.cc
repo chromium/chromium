@@ -611,14 +611,68 @@ void WidgetInputHandlerManager::PostHandwritingRadiusToInputThread(
 void WidgetInputHandlerManager::PostSetPointerLockedToInputThread(
     bool is_locked) {
   DCHECK(main_thread_task_runner_->BelongsToCurrentThread());
+  is_pointer_locked_ = is_locked;
+  InputThreadTaskRunner()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          [](scoped_refptr<WidgetInputHandlerManager> manager, bool is_locked) {
+            if (manager->input_handler_proxy_) {
+              manager->input_handler_proxy_->SetPointerLockedOnInputThread(
+                  is_locked);
+            }
+          },
+          scoped_refptr<WidgetInputHandlerManager>(this), is_locked));
+}
+
+void WidgetInputHandlerManager::PostSetPointerLockedToInputThread(
+    cc::ElementId scroll_target,
+    cc::EventListenerProperties wheel_listener_properties) {
+  PostPointerLockStateToInputThread(true, scroll_target,
+                                    wheel_listener_properties);
+}
+
+void WidgetInputHandlerManager::PostClearPointerLockedToInputThread() {
+  PostPointerLockStateToInputThread(false, cc::ElementId(),
+                                    cc::EventListenerProperties::kNone);
+}
+
+void WidgetInputHandlerManager::
+    PostPointerLockWheelListenerPropertiesToInputThread(
+        cc::EventListenerProperties properties) {
+  DCHECK(main_thread_task_runner_->BelongsToCurrentThread());
+  if (!is_pointer_locked_) {
+    return;
+  }
+  InputThreadTaskRunner()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          [](scoped_refptr<WidgetInputHandlerManager> manager,
+             cc::EventListenerProperties properties) {
+            if (manager->input_handler_proxy_) {
+              manager->input_handler_proxy_
+                  ->SetPointerLockWheelListenerProperties(properties);
+            }
+          },
+          scoped_refptr<WidgetInputHandlerManager>(this), properties));
+}
+
+void WidgetInputHandlerManager::PostPointerLockStateToInputThread(
+    bool is_locked,
+    cc::ElementId scroll_target,
+    cc::EventListenerProperties wheel_listener_properties) {
+  DCHECK(main_thread_task_runner_->BelongsToCurrentThread());
+  is_pointer_locked_ = is_locked;
   base::OnceClosure closure = base::BindOnce(
-      [](scoped_refptr<WidgetInputHandlerManager> manager, bool is_locked) {
+      [](scoped_refptr<WidgetInputHandlerManager> manager, bool is_locked,
+         cc::ElementId scroll_target,
+         cc::EventListenerProperties wheel_listener_properties) {
         if (manager->input_handler_proxy_) {
           manager->input_handler_proxy_->SetPointerLockedOnInputThread(
-              is_locked);
+              is_locked, scroll_target, wheel_listener_properties);
         }
       },
-      scoped_refptr<WidgetInputHandlerManager>(this), is_locked);
+      scoped_refptr<WidgetInputHandlerManager>(this), is_locked, scroll_target,
+      wheel_listener_properties);
   InputThreadTaskRunner()->PostTask(FROM_HERE, std::move(closure));
 }
 

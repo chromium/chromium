@@ -52,6 +52,10 @@ class CC_EXPORT ScrollStateData {
   // True if the scroll is the result of a scrollbar interaction.
   bool is_scrollbar_interaction = false;
 
+  // Treat the target element as the start of a scroll chain rather than an
+  // already-latched scroller.
+  bool target_element_id_is_starting_node = false;
+
   // Granularity units for the scroll delta.
   ui::ScrollGranularity delta_granularity =
       ui::ScrollGranularity::kScrollByPrecisePixel;

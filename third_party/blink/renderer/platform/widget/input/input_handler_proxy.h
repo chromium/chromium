@@ -13,6 +13,7 @@
 #include "base/types/optional_ref.h"
 #include "cc/input/browser_controls_offset_tag_modifications.h"
 #include "cc/input/browser_controls_state.h"
+#include "cc/input/event_listener_properties.h"
 #include "cc/input/input_handler.h"
 #include "cc/input/snap_fling_controller.h"
 #include "cc/metrics/scroll_sequence_tracker.h"
@@ -226,6 +227,15 @@ class PLATFORM_EXPORT InputHandlerProxy : public cc::InputHandlerClient,
   int HandwritingRadiusOnInputThread() const { return handwriting_radius_; }
 
   void SetPointerLockedOnInputThread(bool is_locked);
+  // `scroll_target` starts the scroll chain for wheel events while a pointer
+  // lock is in place. An invalid target ignores scrolling rather than
+  // hit-testing the cursor.
+  void SetPointerLockedOnInputThread(
+      bool is_locked,
+      cc::ElementId scroll_target,
+      cc::EventListenerProperties wheel_listener_properties);
+  void SetPointerLockWheelListenerProperties(
+      cc::EventListenerProperties properties);
 
   void RequestCallbackAfterEventQueueFlushed(base::OnceClosure callback);
 
@@ -458,6 +468,9 @@ class PLATFORM_EXPORT InputHandlerProxy : public cc::InputHandlerClient,
   // Set by the main thread. This is set when the pointer lock is acquired,
   // and unset when exit from the pointer lock.
   bool is_pointer_locked_ = false;
+  cc::ElementId pointer_lock_scroll_target_;
+  cc::EventListenerProperties pointer_lock_wheel_listener_properties_ =
+      cc::EventListenerProperties::kNone;
 
   // Tracks whether the first scroll update gesture event has been seen after a
   // scroll begin. This is set/reset when scroll gestures are processed in

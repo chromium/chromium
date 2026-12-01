@@ -4,16 +4,21 @@
 
 #include "third_party/blink/renderer/core/frame/event_handler_registry.h"
 
+#include "base/feature_list.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_add_event_listener_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_event_listener_options.h"
+#include "third_party/blink/renderer/core/dom/events/event_path.h"
 #include "third_party/blink/renderer/core/events/event_util.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/core/page/pointer_lock_controller.h"
 #include "third_party/blink/renderer/core/page/scrolling/scrolling_coordinator.h"
 #include "third_party/blink/renderer/platform/heap/thread_state_scopes.h"
 #include "third_party/blink/renderer/platform/heap/visitor.h"
@@ -103,6 +108,31 @@ bool EventHandlerRegistry::HasEventHandlers(
     EventHandlerClass handler_class) const {
   CheckConsistency(handler_class);
   return targets_[handler_class].size();
+}
+
+cc::EventListenerProperties
+EventHandlerRegistry::GetWheelEventListenerPropertiesForTarget(
+    Node& target) const {
+  const auto* blocking_targets = EventHandlerTargets(kWheelEventBlocking);
+  const auto* passive_targets = EventHandlerTargets(kWheelEventPassive);
+  if (blocking_targets->empty() && passive_targets->empty()) {
+    return cc::EventListenerProperties::kNone;
+  }
+  bool has_blocking = false;
+  bool has_passive = false;
+  auto include_target = [&](EventTarget* event_target) {
+    has_blocking |= blocking_targets->Contains(event_target);
+    has_passive |= passive_targets->Contains(event_target);
+  };
+  // Follow the composed event path, including slots and shadow roots, rather
+  // than layout ancestry.
+  const auto* path = MakeGarbageCollected<EventPath>(target);
+  for (const auto& context : *path) {
+    include_target(&context.GetNode());
+  }
+  // domWindow is not in the node path, so check it separately.
+  include_target(target.GetDocument().domWindow());
+  return GetEventListenerProperties(has_blocking, has_passive);
 }
 
 void EventHandlerRegistry::UpdateEventHandlerTargets(
@@ -254,6 +284,14 @@ void EventHandlerRegistry::NotifyHandlersChanged(
           frame, cc::EventListenerClass::kMouseWheel,
           GetEventListenerProperties(HasEventHandlers(kWheelEventBlocking),
                                      HasEventHandlers(kWheelEventPassive)));
+      // The page-wide listener properties may be unchanged even though the
+      // pointer-locked element's event path gained or lost a wheel listener.
+      if (base::FeatureList::IsEnabled(
+              features::kPointerLockWheelScrollTarget) &&
+          GetPage()->GetPointerLockController().IsPointerLocked() &&
+          frame_->View()) {
+        frame_->View()->ScheduleAnimation();
+      }
       break;
     case kTouchStartOrMoveEventBlockingLowLatency:
       GetPage()->GetChromeClient().SetNeedsLowLatencyInput(frame,

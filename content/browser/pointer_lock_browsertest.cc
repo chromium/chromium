@@ -5,6 +5,7 @@
 #include "content/browser/pointer_lock_browsertest.h"
 
 #include <string>
+#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
@@ -25,6 +26,7 @@
 #include "content/test/content_browser_test_utils_internal.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "third_party/blink/public/common/features.h"
 #include "ui/base/ui_base_features.h"
 
 #ifdef USE_AURA
@@ -199,6 +201,12 @@ class PointerLockBrowserTest : public ContentBrowserTest {
   MockPointerLockWebContentsDelegate web_contents_delegate_;
 };
 
+class PointerLockWheelTargetBrowserTest : public PointerLockBrowserTest {
+ private:
+  base::test::ScopedFeatureList feature_list_{
+      blink::features::kPointerLockWheelScrollTarget};
+};
+
 namespace {
 class PointerLockHelper {
  public:
@@ -223,6 +231,16 @@ class PointerLockHelper {
             "document.body.requestPointerLock({unadjustedMovement:true});" +
             wait_for_pointer_lock_promise_,
         options);
+  }
+  static EvalJsResult RequestPointerLockOnElement(
+      const ToRenderFrameHost& execution_target,
+      std::string_view element_id) {
+    return EvalJs(
+        execution_target,
+        set_pointer_lock_promise_ +
+            JsReplace("document.getElementById($1).requestPointerLock();",
+                      element_id) +
+            wait_for_pointer_lock_promise_);
   }
   // exitPointerLock is an asynchronous operation. This method returns when
   // document.exitPointerLock() either succeeds or fails.
@@ -257,6 +275,40 @@ const std::string PointerLockHelper::set_pointer_lock_promise_ =
 const std::string PointerLockHelper::wait_for_pointer_lock_promise_ =
     "(async()=> {return await pointerLockPromise.then(()=>true, "
     "()=>false);})()";
+
+void SendWheelSequence(input::RenderWidgetHostInputEventRouter* router,
+                       RenderWidgetHostViewBase* root_view,
+                       MainThreadFrameObserver* observer,
+                       const gfx::PointF& position) {
+  blink::WebMouseWheelEvent event(blink::WebInputEvent::Type::kMouseWheel,
+                                  blink::WebInputEvent::kNoModifiers,
+                                  base::TimeTicks::Now());
+  event.SetPositionInWidget(position);
+  event.SetPositionInScreen(position);
+  event.delta_y = -50;
+  event.wheel_ticks_y = -1;
+  event.phase = blink::WebMouseWheelEvent::kPhaseBegan;
+  InputEventAckWaiter scroll_begin_ack(
+      root_view->GetRenderWidgetHost(),
+      blink::WebInputEvent::Type::kGestureScrollBegin);
+  router->RouteMouseWheelEvent(root_view, &event, ui::LatencyInfo());
+  // A root visual-state callback does not wait for scroll bubbling through
+  // child renderers. Let the scroll begin reach the root before ending it.
+  scroll_begin_ack.Wait();
+  observer->Wait();
+
+  event.phase = blink::WebMouseWheelEvent::kPhaseChanged;
+  event.SetTimeStamp(base::TimeTicks::Now());
+  router->RouteMouseWheelEvent(root_view, &event, ui::LatencyInfo());
+  observer->Wait();
+
+  event.delta_y = 0;
+  event.wheel_ticks_y = 0;
+  event.phase = blink::WebMouseWheelEvent::kPhaseEnded;
+  event.SetTimeStamp(base::TimeTicks::Now());
+  router->RouteMouseWheelEvent(root_view, &event, ui::LatencyInfo());
+  observer->Wait();
+}
 }  // namespace
 
 IN_PROC_BROWSER_TEST_F(PointerLockBrowserTest, PointerLockBasic) {
@@ -737,6 +789,127 @@ IN_PROC_BROWSER_TEST_F(PointerLockBrowserTest,
 
   // This is the first event to child render, so the coordinates is (0, 0)
   EXPECT_EQ("[0,0,16,17]", EvalJs(child, "JSON.stringify([x, y, dX, dY])"));
+}
+
+// Verifies that, while the pointer is locked to a scroller, wheel scrolling
+// scrolls the locked element even when the (invisible) cursor is positioned
+// over a different scroller.
+IN_PROC_BROWSER_TEST_F(PointerLockWheelTargetBrowserTest,
+                       PointerLockedWheelScrollsLockedContainer) {
+  EXPECT_TRUE(NavigateToURL(shell(), GURL("about:blank")));
+  FrameTreeNode* root = web_contents()->GetPrimaryFrameTree().root();
+  EXPECT_TRUE(ExecJs(root, R"(
+    document.body.style.margin = '0';
+    document.body.innerHTML =
+        '<div id="target" style="width:100px;height:100px;overflow:scroll">' +
+        '<div style="height:1000px;width:50px"></div></div>' +
+        '<div id="other" style="width:100px;height:100px;overflow:scroll">' +
+        '<div style="height:1000px;width:50px"></div></div>';
+  )"));
+
+  input::RenderWidgetHostInputEventRouter* router =
+      web_contents()->GetInputEventRouter();
+  RenderWidgetHostViewBase* root_view = static_cast<RenderWidgetHostViewBase*>(
+      root->current_frame_host()->GetView());
+  web_contents()->SetPageScale(1.0);
+
+  // Position the mouse over #other (y in [100, 200)) before locking.
+  blink::WebMouseEvent mouse_event(
+      blink::WebInputEvent::Type::kMouseMove,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  mouse_event.pointer_type = blink::WebPointerProperties::PointerType::kMouse;
+  mouse_event.SetPositionInWidget(50, 150);
+  mouse_event.SetPositionInScreen(50, 150);
+  router->RouteMouseEvent(root_view, &mouse_event, ui::LatencyInfo());
+  MainThreadFrameObserver root_observer(root_view->GetRenderWidgetHost());
+  root_observer.Wait();
+
+  // Lock the pointer to #target.
+  EXPECT_EQ(true,
+            PointerLockHelper::RequestPointerLockOnElement(root, "target"));
+  EXPECT_EQ(true, EvalJs(root,
+                         "document.pointerLockElement === "
+                         "document.getElementById('target')"));
+
+  // Start listening for the scroll before sending the wheel events.
+  EXPECT_TRUE(ExecJs(root, R"(
+    scrolled = new Promise(resolve => {
+      document.getElementById('target').addEventListener(
+          'scroll', resolve, {once: true});
+    });
+    scrollEnded = new Promise(resolve => {
+      document.getElementById('target').addEventListener(
+          'scrollend', () => resolve(true), {once: true});
+    });
+    true;
+  )"));
+
+  SendWheelSequence(router, root_view, &root_observer, gfx::PointF(50, 150));
+
+  EXPECT_EQ(true,
+            EvalJs(root, "(async () => { await scrolled; return true; })()"));
+  EXPECT_LT(0, EvalJs(root, "document.getElementById('target').scrollTop")
+                   .ExtractDouble());
+  EXPECT_EQ(0, EvalJs(root, "document.getElementById('other').scrollTop")
+                   .ExtractDouble());
+  EXPECT_EQ(
+      0, EvalJs(root, "document.scrollingElement.scrollTop").ExtractDouble());
+
+  // Sample after the first animation finishes, not while it can still advance
+  // before the next gesture begins.
+  ASSERT_EQ(true, EvalJs(root, "scrollEnded"));
+  const double initial_scroll =
+      EvalJs(root, "document.getElementById('target').scrollTop")
+          .ExtractDouble();
+  ASSERT_EQ(true,
+            PointerLockHelper::RequestPointerLockOnElement(root, "other"));
+  ASSERT_TRUE(ExecJs(root, R"(
+    scrolled = new Promise(resolve => {
+      document.addEventListener('scroll', () => resolve(true),
+                                {capture: true, once: true});
+    });
+    scrollEnded = new Promise(resolve => {
+      document.getElementById('other').addEventListener(
+          'scrollend', () => resolve(true), {once: true});
+    });
+    true;
+  )"));
+  SendWheelSequence(router, root_view, &root_observer, gfx::PointF(50, 150));
+  ASSERT_EQ(true, EvalJs(root, "scrolled"));
+  EXPECT_LT(0, EvalJs(root, "document.getElementById('other').scrollTop")
+                   .ExtractDouble());
+  EXPECT_EQ(initial_scroll,
+            EvalJs(root, "document.getElementById('target').scrollTop")
+                .ExtractDouble());
+#if defined(USE_AURA) && BUILDFLAG(IS_WIN)
+  ASSERT_EQ(true, EvalJs(root, "scrollEnded"));
+  const double other_scroll =
+      EvalJs(root, "document.getElementById('other').scrollTop")
+          .ExtractDouble();
+  ASSERT_EQ(true, EvalJs(root, R"(
+    (async () => {
+      await document.getElementById('target').requestPointerLock(
+          {unadjustedMovement: true});
+      return document.pointerLockElement === document.getElementById('target');
+    })()
+  )"));
+  ASSERT_TRUE(ExecJs(root, R"(
+    scrolled = new Promise(resolve => {
+      document.getElementById('target').addEventListener(
+          'scroll', () => resolve(true), {once: true});
+    });
+    true;
+  )"));
+  SendWheelSequence(router, root_view, &root_observer, gfx::PointF(50, 150));
+  ASSERT_EQ(true, EvalJs(root, "scrolled"));
+  EXPECT_LT(initial_scroll,
+            EvalJs(root, "document.getElementById('target').scrollTop")
+                .ExtractDouble());
+  EXPECT_EQ(other_scroll,
+            EvalJs(root, "document.getElementById('other').scrollTop")
+                .ExtractDouble());
+#endif
 }
 
 IN_PROC_BROWSER_TEST_F(PointerLockBrowserTest, PointerLockWidgetHidden) {

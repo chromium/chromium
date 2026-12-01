@@ -606,6 +606,24 @@ TEST_P(InputHandlerProxyTest, MouseWheelBlockingAndPassiveListener) {
   VERIFY_AND_RESET_MOCKS();
 }
 
+TEST_P(InputHandlerProxyTest,
+       PointerLockedWheelUsesLegacyDispatchWhenDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kPointerLockWheelScrollTarget);
+  input_handler_->SetPointerLockedOnInputThread(
+      true, cc::ElementId(123), cc::EventListenerProperties::kNone);
+  EXPECT_CALL(mock_input_handler_, HasBlockingWheelEventHandlerAt(_)).Times(0);
+  EXPECT_CALL(mock_input_handler_,
+              GetEventListenerProperties(cc::EventListenerClass::kMouseWheel))
+      .Times(0);
+  WebMouseWheelEvent wheel(WebInputEvent::Type::kMouseWheel,
+                           WebInputEvent::kNoModifiers,
+                           WebInputEvent::GetStaticTimeStampForTests());
+  EXPECT_EQ(InputHandlerProxy::DID_NOT_HANDLE,
+            HandleInputEventWithLatencyInfo(input_handler_.get(), wheel));
+  VERIFY_AND_RESET_MOCKS();
+}
+
 TEST_P(InputHandlerProxyTest, MouseWheelEventOutsideBlockingListener) {
   expected_disposition_ = InputHandlerProxy::DROP_EVENT;
   EXPECT_CALL(mock_input_handler_,
@@ -2230,6 +2248,11 @@ class UnifiedScrollingInputHandlerProxyTest : public testing::Test {
         hit_test_result);
   }
 
+  void SetPointerLocked(bool locked, ElementId target = ElementId(12345)) {
+    input_handler_proxy_.SetPointerLockedOnInputThread(
+        locked, target, cc::EventListenerProperties::kBlocking);
+  }
+
   bool MainThreadHitTestInProgress() const {
     return !input_handler_proxy_.scroll_begin_main_thread_hit_test_reasons_
                 .empty();
@@ -2440,6 +2463,26 @@ TEST_F(UnifiedScrollingInputHandlerProxyTest, MainThreadHitTestEvent) {
     ContinueScrollBeginAfterMainThreadHitTest(ScrollBegin(), kHitTestResult);
     Mock::VerifyAndClearExpectations(&mock_input_handler_);
   }
+}
+
+TEST_F(UnifiedScrollingInputHandlerProxyTest,
+       PointerLockedScrollUsesHitTestWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kPointerLockWheelScrollTarget);
+  SetPointerLocked(true);
+  EXPECT_CALL(
+      mock_input_handler_,
+      ScrollBegin(
+          AllOf(Property(&ScrollState::target_element_id, Eq(ElementId())),
+                Property(&ScrollState::target_element_id_is_starting_node,
+                         Eq(false))),
+          _))
+      .WillOnce(Return(kImplThreadScrollState));
+  ReturnedDisposition disposition;
+  DispatchEvent(ScrollBegin(), &disposition);
+  EXPECT_EQ(InputHandlerProxy::DID_HANDLE, disposition);
+  EXPECT_CALL(mock_input_handler_, ScrollEnd(_, _));
+  DispatchEvent(ScrollEnd());
 }
 
 // Test to ensure that a main thread hit test counts the correct number of
