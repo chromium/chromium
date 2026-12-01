@@ -7,6 +7,7 @@
 
 #import <string>
 
+#import "base/i18n/language_tag.h"
 #import "base/time/time.h"
 #import "base/version.h"
 
@@ -21,7 +22,7 @@ struct OmahaPingData {
   std::string request_id;
   std::string session_id;
   std::string channel_name;
-  std::string locale_lang;
+  base::i18n::LanguageTag locale_lang;
   std::string hardware_class;
   std::string os_version;
   base::Version current_version;

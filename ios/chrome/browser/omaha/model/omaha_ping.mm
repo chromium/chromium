@@ -107,7 +107,7 @@ std::string FormatOmahaPingEvent(OmahaPingEvent event, OmahaPingData data) {
         app.AddAttribute("nextversion", "");
       }
       app.AddAttribute("ap", data.channel_name);
-      app.AddAttribute("lang", data.locale_lang);
+      app.AddAttribute("lang", std::string(data.locale_lang.tag_string()));
       app.AddAttribute("client", "");
 
       if (is_first_install) {

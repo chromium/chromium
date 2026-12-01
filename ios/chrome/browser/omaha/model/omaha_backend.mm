@@ -111,11 +111,11 @@ base::Value ToDebug(const base::Version& version) {
 
 }  // namespace
 
-OmahaBackend::OmahaBackend(std::string locale_lang,
+OmahaBackend::OmahaBackend(const base::i18n::LanguageTag& locale_lang,
                            base::Time app_install,
                            GURL omaha_server_url,
                            bool auto_schedule)
-    : locale_lang_(std::move(locale_lang)),
+    : locale_lang_(locale_lang),
       app_install_(std::move(app_install)),
       omaha_server_url_(std::move(omaha_server_url)),
       auto_schedule_(auto_schedule) {

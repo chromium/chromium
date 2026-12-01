@@ -61,7 +61,7 @@ OmahaService::OmahaService(const PrefService& local_state,
       backend_.emplace(
           base::ThreadPool::CreateSequencedTaskRunner(
               {base::MayBlock(), base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN}),
-          /*locale_lang=*/std::string(language_tag.tag_string()),
+          /*locale_lang=*/language_tag,
           /*app_install=*/app_install,
           /*omaha_server_url=*/std::move(omaha_server_url),
           /*auto_schedule=*/true);

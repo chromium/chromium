@@ -8,6 +8,7 @@
 #import <string>
 
 #import "base/functional/callback.h"
+#import "base/i18n/language_tag.h"
 #import "base/memory/ref_counted.h"
 #import "base/memory/weak_ptr.h"
 #import "base/sequence_checker.h"
@@ -43,7 +44,7 @@ class OmahaBackend {
       base::RepeatingCallback<void(const OmahaPersistentState&)>;
 
   // Create the instance with constant state.
-  OmahaBackend(std::string locale_lang,
+  OmahaBackend(const base::i18n::LanguageTag& locale_lang,
                base::Time app_install,
                GURL omaha_server_url,
                bool auto_schedule);
@@ -95,7 +96,7 @@ class OmahaBackend {
   SEQUENCE_CHECKER(sequence_checker_);
 
   // The language in use at startup.
-  const std::string locale_lang_;
+  const base::i18n::LanguageTag locale_lang_;
 
   // The application install date.
   const base::Time app_install_;

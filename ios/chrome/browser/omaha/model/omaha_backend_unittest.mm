@@ -13,6 +13,7 @@
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
+#import "base/i18n/language_tag.h"
 #import "base/memory/ref_counted.h"
 #import "base/run_loop.h"
 #import "base/strings/strcat.h"
@@ -151,7 +152,7 @@ class OmahaBackendTest : public PlatformTest {
   // Creates a backend with default values.
   std::unique_ptr<OmahaBackend> CreateBackend(bool auto_schedule) {
     return std::make_unique<OmahaBackend>(
-        /*locale_lang=*/"en",
+        /*locale_lang=*/base::i18n::GetKnownLanguageTag("en"),
         /*app_install=*/base::Time::Now(),
         /*omaha_server_url=*/ios::provider::GetOmahaUpdateServerURL(),
         /*auto_schedule=*/auto_schedule);

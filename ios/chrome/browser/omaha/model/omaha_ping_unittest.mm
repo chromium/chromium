@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/omaha/model/omaha_ping.h"
 
+#import "base/i18n/language_tag.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
@@ -23,18 +24,19 @@ using OmahaFormatPingTest = PlatformTest;
 // Tests a ping message.
 TEST_F(OmahaFormatPingTest, PingMessage) {
   EXPECT_THAT(
-      FormatOmahaPingEvent(OmahaPingEvent::kUsagePing,
-                           OmahaPingData{
-                               .request_id = "requestId",
-                               .session_id = "sessionId",
-                               .channel_name = "channelName",
-                               .locale_lang = "en-US",
-                               .hardware_class = "hardwareClass",
-                               .os_version = "osVersion",
-                               .current_version = base::Version("5.0.17.0"),
-                               .installation_time = base::Time::Now(),
-                               .last_server_date = kUnknownLastServerDate,
-                           }),
+      FormatOmahaPingEvent(
+          OmahaPingEvent::kUsagePing,
+          OmahaPingData{
+              .request_id = "requestId",
+              .session_id = "sessionId",
+              .channel_name = "channelName",
+              .locale_lang = base::i18n::GetKnownLanguageTag("en-US"),
+              .hardware_class = "hardwareClass",
+              .os_version = "osVersion",
+              .current_version = base::Version("5.0.17.0"),
+              .installation_time = base::Time::Now(),
+              .last_server_date = kUnknownLastServerDate,
+          }),
       Eq("<?xml version=\"1.0\"?>\n<request protocol=\"3.0\" updater=\"iOS\" "
          "updaterversion=\"5.0.17.0\" updaterchannel=\"channelName\" "
          "ismachine=\"1\" requestid=\"requestId\" sessionid=\"sessionId\" "
@@ -50,18 +52,19 @@ TEST_F(OmahaFormatPingTest, PingMessage) {
 TEST_F(OmahaFormatPingTest, PingMessage_WithUnknownInstallDate) {
   const base::Time unknown_date = base::Time::FromTimeT(kUnknownInstallDate);
   EXPECT_THAT(
-      FormatOmahaPingEvent(OmahaPingEvent::kUsagePing,
-                           OmahaPingData{
-                               .request_id = "requestId",
-                               .session_id = "sessionId",
-                               .channel_name = "channelName",
-                               .locale_lang = "en-US",
-                               .hardware_class = "hardwareClass",
-                               .os_version = "osVersion",
-                               .current_version = base::Version("5.0.17.0"),
-                               .installation_time = unknown_date,
-                               .last_server_date = kUnknownLastServerDate,
-                           }),
+      FormatOmahaPingEvent(
+          OmahaPingEvent::kUsagePing,
+          OmahaPingData{
+              .request_id = "requestId",
+              .session_id = "sessionId",
+              .channel_name = "channelName",
+              .locale_lang = base::i18n::GetKnownLanguageTag("en-US"),
+              .hardware_class = "hardwareClass",
+              .os_version = "osVersion",
+              .current_version = base::Version("5.0.17.0"),
+              .installation_time = unknown_date,
+              .last_server_date = kUnknownLastServerDate,
+          }),
       Eq("<?xml version=\"1.0\"?>\n<request protocol=\"3.0\" updater=\"iOS\" "
          "updaterversion=\"5.0.17.0\" updaterchannel=\"channelName\" "
          "ismachine=\"1\" requestid=\"requestId\" sessionid=\"sessionId\" "
@@ -75,18 +78,19 @@ TEST_F(OmahaFormatPingTest, PingMessage_WithUnknownInstallDate) {
 // Tests a first install event message.
 TEST_F(OmahaFormatPingTest, InstallMessage_FirstInstall) {
   EXPECT_THAT(
-      FormatOmahaPingEvent(OmahaPingEvent::kInstallEvent,
-                           OmahaPingData{
-                               .request_id = "requestId",
-                               .session_id = "sessionId",
-                               .channel_name = "channelName",
-                               .locale_lang = "en-US",
-                               .hardware_class = "hardwareClass",
-                               .os_version = "osVersion",
-                               .current_version = base::Version("5.0.17.0"),
-                               .installation_time = base::Time::Now(),
-                               .last_server_date = kUnknownLastServerDate,
-                           }),
+      FormatOmahaPingEvent(
+          OmahaPingEvent::kInstallEvent,
+          OmahaPingData{
+              .request_id = "requestId",
+              .session_id = "sessionId",
+              .channel_name = "channelName",
+              .locale_lang = base::i18n::GetKnownLanguageTag("en-US"),
+              .hardware_class = "hardwareClass",
+              .os_version = "osVersion",
+              .current_version = base::Version("5.0.17.0"),
+              .installation_time = base::Time::Now(),
+              .last_server_date = kUnknownLastServerDate,
+          }),
       Eq("<?xml version=\"1.0\"?>\n<request protocol=\"3.0\" updater=\"iOS\" "
          "updaterversion=\"5.0.17.0\" updaterchannel=\"channelName\" "
          "ismachine=\"1\" requestid=\"requestId\" sessionid=\"sessionId\" "
@@ -101,19 +105,20 @@ TEST_F(OmahaFormatPingTest, InstallMessage_FirstInstall) {
 // Tests an update install event message.
 TEST_F(OmahaFormatPingTest, InstallMessage_Update) {
   EXPECT_THAT(
-      FormatOmahaPingEvent(OmahaPingEvent::kInstallEvent,
-                           OmahaPingData{
-                               .request_id = "requestId",
-                               .session_id = "sessionId",
-                               .channel_name = "channelName",
-                               .locale_lang = "en-US",
-                               .hardware_class = "hardwareClass",
-                               .os_version = "osVersion",
-                               .current_version = base::Version("5.0.17.0"),
-                               .previous_version = base::Version("3.0.2.0"),
-                               .installation_time = base::Time::Now(),
-                               .last_server_date = kUnknownLastServerDate,
-                           }),
+      FormatOmahaPingEvent(
+          OmahaPingEvent::kInstallEvent,
+          OmahaPingData{
+              .request_id = "requestId",
+              .session_id = "sessionId",
+              .channel_name = "channelName",
+              .locale_lang = base::i18n::GetKnownLanguageTag("en-US"),
+              .hardware_class = "hardwareClass",
+              .os_version = "osVersion",
+              .current_version = base::Version("5.0.17.0"),
+              .previous_version = base::Version("3.0.2.0"),
+              .installation_time = base::Time::Now(),
+              .last_server_date = kUnknownLastServerDate,
+          }),
       Eq("<?xml version=\"1.0\"?>\n<request protocol=\"3.0\" updater=\"iOS\" "
          "updaterversion=\"5.0.17.0\" updaterchannel=\"channelName\" "
          "ismachine=\"1\" requestid=\"requestId\" sessionid=\"sessionId\" "

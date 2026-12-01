@@ -39,6 +39,7 @@ source_set("backend") {
     "omaha_response.h",
     "omaha_response.mm",
   ]
+  public_deps = [ "//base/i18n:language_tag" ]
   deps = [
     "//base",
     "//components/version_info",
@@ -63,6 +64,7 @@ source_set("unit_tests") {
   deps = [
     ":backend",
     ":model",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//components/version_info",
     "//ios/public/provider/chrome/browser/omaha:omaha_api",
