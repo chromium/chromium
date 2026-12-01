@@ -1,6 +1,10 @@
 Tests the ParseHTML trace events and the line numbers
 Recording started
 Tracing complete
-ParseHTML Number 0: startLine=0, endLine=11.
-ParseHTML Number 1: startLine=11, endLine=11.
+ParseHTML Number 0: startLine=0, startColumn=0, endLine=11, endColumn=1.
+ParseHTML Number 1: startLine=11, startColumn=1, endLine=11, endColumn=1.
+Recording started
+Tracing complete
+SingleLine 0: 0:0->0:89
+SingleLine 1: 0:89->0:113
 

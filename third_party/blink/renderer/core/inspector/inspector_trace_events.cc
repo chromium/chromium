@@ -79,18 +79,25 @@ const unsigned kMaxLayoutRoots = 10;
 const unsigned kMaxQuads = 10;
 
 void InspectorParseHtmlBeginData(perfetto::TracedValue context,
-                                 Document* document,
-                                 int start_line) {
+                                 Document& document,
+                                 TextPosition start_position) {
   auto dict = std::move(context).WriteDictionary();
-  dict.Add("startLine", start_line);
-  dict.Add("frame", IdentifiersFactory::FrameId(document->GetFrame()));
-  dict.Add("url", document->Url().GetString());
-  SetCallStack(document->GetAgent().isolate(), dict);
+  dict.Add("startLine", start_position.line_.ZeroBasedInt());
+  dict.Add("startColumn", start_position.column_.ZeroBasedInt());
+  dict.Add("frame", IdentifiersFactory::FrameId(document.GetFrame()));
+  dict.Add("url", document.Url().GetString());
+  SetCallStack(document.GetAgent().isolate(), dict);
 }
 
-void InspectorParseHtmlEndData(perfetto::TracedValue context, int end_line) {
+void InspectorParseHtmlEndData(perfetto::TracedValue context,
+                               TextPosition end_position) {
   auto dict = std::move(context).WriteDictionary();
-  dict.Add("endLine", end_line);
+  dict.Add("endLine", end_position.line_.ZeroBasedInt());
+  // Note: HTMLInputStream::MarkEndOfFile() appends a one-character
+  // kEndOfFileMarker to SegmentedString, so once the tokenizer consumes EOF,
+  // endColumn advances by 1 past the last source character. We intentionally
+  // report the raw parser position rather than special-casing EOF.
+  dict.Add("endColumn", end_position.column_.ZeroBasedInt());
 }
 
 void GetNavigationTracingData(perfetto::TracedValue context,
@@ -246,17 +253,17 @@ void InspectorTraceEvents::Will(const probe::ParseHTML& probe) {
   TRACE_EVENT_BEGIN("devtools.timeline", "ParseHTML", "beginData",
                     [&](perfetto::TracedValue context) {
                       InspectorParseHtmlBeginData(
-                          std::move(context), probe.parser->GetDocument(),
-                          probe.parser->LineNumber().ZeroBasedInt());
+                          std::move(context), *probe.document,
+                          probe.parser->GetTextPosition());
                     });
 }
 
 void InspectorTraceEvents::Did(const probe::ParseHTML& probe) {
-  TRACE_EVENT_END(
-      "devtools.timeline", "endData", [&](perfetto::TracedValue context) {
-        InspectorParseHtmlEndData(std::move(context),
-                                  probe.parser->LineNumber().ZeroBasedInt());
-      });
+  TRACE_EVENT_END("devtools.timeline", "endData",
+                  [&](perfetto::TracedValue context) {
+                    InspectorParseHtmlEndData(std::move(context),
+                                              probe.parser->GetTextPosition());
+                  });
   TRACE_EVENT_INSTANT(
       TRACE_DISABLED_BY_DEFAULT("devtools.timeline"), "UpdateCounters", "data",
       [&](perfetto::TracedValue context) {

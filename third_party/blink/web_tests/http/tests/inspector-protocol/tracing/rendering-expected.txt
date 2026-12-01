@@ -203,10 +203,12 @@ Object: {
 	args: {
 		beginData: {
 			frame: string
+			startColumn: number
 			startLine: number
 			url: string
 		}
 		endData: {
+			endColumn: number
 			endLine: number
 		}
 	}
