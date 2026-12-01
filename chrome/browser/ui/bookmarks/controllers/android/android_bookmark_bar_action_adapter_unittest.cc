@@ -63,6 +63,25 @@ TEST_F(AndroidBookmarkBarActionAdapterTest, OpenBookmarkOpensUrlInBrowser) {
   adapter_.OpenBookmark(url, WindowOpenDisposition::kNewBackgroundTab);
 }
 
+TEST_F(AndroidBookmarkBarActionAdapterTest, OpenBookmarkIgnoresAlt) {
+  const bookmarks::BookmarkNode* url = model_->AddURL(
+      model_->bookmark_bar_node(), 0, u"A", GURL("https://a.test"));
+
+  // Alt+click.
+  EXPECT_CALL(browser_,
+              OpenURL(MatchesOpenUrlParams(GURL("https://a.test"),
+                                           WindowOpenDisposition::kCurrentTab),
+                      _));
+  adapter_.OpenBookmark(url, WindowOpenDisposition::kSaveToDisk);
+
+  // Ctrl+Alt+click.
+  EXPECT_CALL(browser_, OpenURL(MatchesOpenUrlParams(
+                                    GURL("https://a.test"),
+                                    WindowOpenDisposition::kNewBackgroundTab),
+                                _));
+  adapter_.OpenBookmark(url, WindowOpenDisposition::kNewSplitView);
+}
+
 TEST_F(AndroidBookmarkBarActionAdapterTest,
        OpenBookmarkSetsBookmarkIdOnNavigation) {
   const bookmarks::BookmarkNode* url = model_->AddURL(
