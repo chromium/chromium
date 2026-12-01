@@ -1754,7 +1754,7 @@ deps = {
       'packages': [
         {
           'package': 'chromium/third_party/enterprise_companion/chromium_mac_arm64',
-          'version': '6Pw_uHNGAPuFZyy5bIqw8lhypjN9hBaBrKA92hzDsT4C',
+          'version': 'SytjIpwVWKyU5dGXKAJiaxXPPKB2T6DVgmILpn3uw6wC',
         },
       ],
   },
