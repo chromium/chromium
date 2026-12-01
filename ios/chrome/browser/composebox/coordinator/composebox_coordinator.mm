@@ -37,10 +37,24 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
+#import "ios/web/public/js_messaging/web_frame.h"
+#import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_id.h"
 #import "url/gurl.h"
+#import "url/origin.h"
+
+namespace {
+
+// Returns the main frame of `web_state` in the page content world, if any.
+web::WebFrame* GetMainWebFrame(web::WebState* web_state) {
+  web::WebFramesManager* web_frames_manager =
+      web_state->GetPageWorldWebFramesManager();
+  return web_frames_manager ? web_frames_manager->GetMainWebFrame() : nullptr;
+}
+
+}  // namespace
 
 @interface ComposeboxCoordinator () <ComposeboxAnimationContext,
                                      ComposeboxDebuggerCoordinatorDelegate,
@@ -66,13 +80,16 @@
   ComposeboxDebuggerCoordinator* _debuggerCoordinator;
   // Parameters used to focus and initialize the composebox.
   ComposeboxFocusParams* _focusParams;
-  // The active WebState and its last committed URL when the composebox was
-  // started, i.e. the initial page. `javascript:` URLs only run if the active
-  // tab is still on the initial page, so that a navigation behind the
-  // composebox can't make them run on another page. They are captured once in
-  // `-start`, so iPad size class re-presentations don't refresh them.
+  // The active WebState, its last committed URL and the origin of its main
+  // frame when the composebox was started, i.e. the initial page. `javascript:`
+  // URLs only run if the active tab is still on the initial page, so that a
+  // navigation behind the composebox can't make them run on another page. They
+  // are captured once in `-start`, so iPad size class re-presentations don't
+  // refresh them. Without a main frame, none are captured and `javascript:`
+  // URLs don't run.
   web::WebStateID _initialWebStateID;
   GURL _initialLastCommittedURL;
+  url::Origin _initialOrigin;
 }
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
@@ -92,8 +109,11 @@
 - (void)start {
   if (web::WebState* activeWebState =
           self.browser->GetWebStateList()->GetActiveWebState()) {
-    _initialWebStateID = activeWebState->GetUniqueIdentifier();
-    _initialLastCommittedURL = activeWebState->GetLastCommittedURL();
+    if (web::WebFrame* mainFrame = GetMainWebFrame(activeWebState)) {
+      _initialWebStateID = activeWebState->GetUniqueIdentifier();
+      _initialLastCommittedURL = activeWebState->GetLastCommittedURL();
+      _initialOrigin = mainFrame->GetSecurityOrigin();
+    }
   }
 
   ComposeboxTheme* theme = [self createTheme];
@@ -330,6 +350,13 @@
   }
   // The script runs in the last committed page.
   if (webState->GetLastCommittedURL() != _initialLastCommittedURL) {
+    return NO;
+  }
+  // Pages with the same URL can have different origins, so also check the
+  // origin of the main frame, where the script runs.
+  web::WebFrame* mainFrame = GetMainWebFrame(webState);
+  if (!mainFrame ||
+      !mainFrame->GetSecurityOrigin().IsSameOriginWith(_initialOrigin)) {
     return NO;
   }
   // A pending navigation could commit before the script runs.
