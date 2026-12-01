@@ -191,4 +191,15 @@ TEST_P(FirstLetterTextTest, All) {
   }
 }
 
+TEST_F(FirstLetterPseudoElementTest, InitialLetterColorChangeNoLayout) {
+  InsertStyleElement("#t::first-letter { initial-letter: 3; }");
+  SetBodyContent("<div id=t>Initial</div>");
+
+  Element* t = GetElementById("t");
+  t->SetInlineStyleProperty(CSSPropertyID::kColor, "green");
+  GetDocument().UpdateStyleAndLayoutTree();
+
+  EXPECT_FALSE(GetDocument().View()->NeedsLayout());
+}
+
 }  // namespace blink
