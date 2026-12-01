@@ -8,12 +8,14 @@
 #include <utility>
 
 #include "base/callback_list.h"
+#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
+#include "components/autofill/core/browser/integrators/one_time_tokens/form_cache_query_util.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
@@ -104,9 +106,12 @@ void OtpFieldDetector::OnFieldTypesDetermined(AutofillManager& manager,
                                               FormGlobalId form,
                                               FieldTypeSource source,
                                               bool small_forms_were_parsed) {
+  if (!IsActiveNonEmbeddedDriver(manager.driver())) {
+    RemoveFormAndNotifyIfNecessary(form);
+    return;
+  }
   const FormStructure* form_structure = manager.FindCachedFormById(form);
-  if (!manager.driver().IsEmbedded() && form_structure &&
-      IsOtpForm(*form_structure)) {
+  if (form_structure && IsOtpForm(*form_structure)) {
     AddFormAndNotifyIfNecessary(form);
   } else {
     RemoveFormAndNotifyIfNecessary(form);
@@ -127,10 +132,26 @@ void OtpFieldDetector::OnAutofillManagerStateChanged(
     AutofillDriver::LifecycleState old_state,
     AutofillDriver::LifecycleState new_state) {
   if (new_state != AutofillDriver::LifecycleState::kActive ||
-      manager.driver().IsEmbedded()) {
+      !IsActiveNonEmbeddedDriver(manager.driver())) {
+    if (forms_with_otps_.empty()) {
+      return;
+    }
+    // `AutofillManager::OnFormsSeen()` erases removed forms from the cache
+    // synchronously before asynchronous parsing invokes `OnAfterFormsSeen()`.
+    // Remove both cached forms owned by `manager` and any uncached forms in
+    // `forms_with_otps_` matching `manager`'s frame token.
     manager.ForEachCachedForm([&](const FormStructure& form) {
-      RemoveFormAndNotifyIfNecessary(form.global_id());
+      forms_with_otps_.erase(form.global_id());
     });
+    if (const LocalFrameToken frame_token = manager.driver().GetFrameToken();
+        !frame_token.is_empty()) {
+      base::EraseIf(forms_with_otps_, [&](const FormGlobalId& form_id) {
+        return form_id.frame_token == frame_token;
+      });
+    }
+    if (forms_with_otps_.empty()) {
+      callback_list_otp_fields_submitted_.Notify();
+    }
   } else {
     manager.ForEachCachedForm([&](const FormStructure& form) {
       if (IsOtpForm(form)) {

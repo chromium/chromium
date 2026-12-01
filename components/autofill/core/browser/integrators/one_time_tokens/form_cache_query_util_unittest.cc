@@ -180,8 +180,8 @@ TEST_F(FormCacheQueryUtilTest, AnyOtpFieldContainsTypedInput) {
 
 // Verifies that `IsActiveNonEmbeddedDriver()`, `FindOtpField()`,
 // `FirstEligibleOtpField()`, and `AnyOtpFieldContainsTypedInput()` ignore
-// cached OTP fields when the owning `AutofillDriver` is inactive, embedded, or
-// pending deletion.
+// cached OTP fields when the owning `AutofillDriver` is inactive, embedded,
+// pending reset, or pending deletion.
 TEST_F(FormCacheQueryUtilTest, OwningDriverInactiveOrEmbedded) {
   FormStructure* form = AddOtpForm();
   FieldGlobalId otp_field_id = form->field(1)->global_id();
@@ -195,8 +195,8 @@ TEST_F(FormCacheQueryUtilTest, OwningDriverInactiveOrEmbedded) {
               FieldsAre(form, form->field(1)));
   ASSERT_TRUE(AnyOtpFieldContainsTypedInput(autofill_manager()));
 
-  // This test toggles the sole driver to inactive and pending-deletion states
-  // without creating another primary main frame.
+  // This test toggles the sole driver to inactive, pending-reset, and
+  // pending-deletion states without creating another primary main frame.
   autofill_client().GetAutofillDriverFactory().RequirePrimaryMainFrame(false);
   DeactivateAutofillDriver(autofill_driver());
   EXPECT_FALSE(IsActiveNonEmbeddedDriver(autofill_driver()));
@@ -210,14 +210,18 @@ TEST_F(FormCacheQueryUtilTest, OwningDriverInactiveOrEmbedded) {
 
   const AutofillDriver::LifecycleState initial_state =
       autofill_driver().GetLifecycleState();
-  test_api(autofill_driver())
-      .SetLifecycleState(AutofillDriver::LifecycleState::kPendingDeletion);
-  EXPECT_FALSE(IsActiveNonEmbeddedDriver(autofill_driver()));
-  EXPECT_THAT(FindOtpField(autofill_manager(), form->global_id(), otp_field_id),
-              FieldsAre(nullptr, nullptr));
-  EXPECT_THAT(FirstEligibleOtpField(autofill_manager()),
-              FieldsAre(nullptr, nullptr));
-  EXPECT_FALSE(AnyOtpFieldContainsTypedInput(autofill_manager()));
+  for (AutofillDriver::LifecycleState state :
+       {AutofillDriver::LifecycleState::kPendingReset,
+        AutofillDriver::LifecycleState::kPendingDeletion}) {
+    test_api(autofill_driver()).SetLifecycleState(state);
+    EXPECT_FALSE(IsActiveNonEmbeddedDriver(autofill_driver()));
+    EXPECT_THAT(
+        FindOtpField(autofill_manager(), form->global_id(), otp_field_id),
+        FieldsAre(nullptr, nullptr));
+    EXPECT_THAT(FirstEligibleOtpField(autofill_manager()),
+                FieldsAre(nullptr, nullptr));
+    EXPECT_FALSE(AnyOtpFieldContainsTypedInput(autofill_manager()));
+  }
   test_api(autofill_driver()).SetLifecycleState(initial_state);
 
   // An embedded frame tree exists alongside the primary main frame.

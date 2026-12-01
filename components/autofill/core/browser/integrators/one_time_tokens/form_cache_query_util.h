@@ -22,7 +22,8 @@ class AutofillField;
 class FormStructure;
 struct OtpTarget;
 
-// Returns true if `driver` is active, non-embedded, and not pending deletion.
+// Returns true if `driver` is active (`IsActive()` and
+// `LifecycleState::kActive`) and non-embedded.
 bool IsActiveNonEmbeddedDriver(const AutofillDriver& driver);
 
 // Finds `field_id` in `manager`'s form cache (using `form_id` if provided) and

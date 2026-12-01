@@ -38,8 +38,7 @@ bool IsHostFrameActive(AutofillManager& manager, LocalFrameToken host_frame) {
 
 bool IsActiveNonEmbeddedDriver(const AutofillDriver& driver) {
   return !driver.IsEmbedded() && driver.IsActive() &&
-         driver.GetLifecycleState() !=
-             AutofillDriver::LifecycleState::kPendingDeletion;
+         driver.GetLifecycleState() == AutofillDriver::LifecycleState::kActive;
 }
 
 AutofillManager::FormAndField FindOtpField(AutofillManager& manager,

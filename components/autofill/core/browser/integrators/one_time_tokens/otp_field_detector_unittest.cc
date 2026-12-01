@@ -6,12 +6,14 @@
 
 #include <optional>
 
+#include "base/notreached.h"
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "components/autofill/core/browser/autofill_type.h"
 #include "components/autofill/core/browser/form_structure.h"
+#include "components/autofill/core/browser/foundations/autofill_driver_test_api.h"
 #include "components/autofill/core/browser/foundations/autofill_manager_test_api.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/foundations/test_autofill_client.h"
@@ -246,6 +248,198 @@ TEST_F(OtpFieldDetectorAutofillManagerObserverTest,
   form.set_host_frame(autofill_driver(1).GetFrameToken());
   AddOtpToThePage(form, /*driver_index=*/1);
 
+  EXPECT_FALSE(otp_field_detector().IsOtpFieldPresent());
+}
+
+class OtpFieldDetectorNonActiveStateTest
+    : public OtpFieldDetectorAutofillManagerObserverTest,
+      public testing::WithParamInterface<AutofillDriver::LifecycleState> {
+ public:
+  void SetUp() override {
+    OtpFieldDetectorAutofillManagerObserverTest::SetUp();
+    autofill_client().GetAutofillDriverFactory().RequirePrimaryMainFrame(false);
+  }
+
+  void TearDown() override {
+    if (GetParam() != AutofillDriver::LifecycleState::kInactive) {
+      // `DestroyAutofillClient()` transitions every driver to
+      // `kPendingDeletion`, which is only valid from `kActive` or `kInactive`.
+      test_api(autofill_driver())
+          .SetLifecycleState(AutofillDriver::LifecycleState::kActive);
+    }
+    OtpFieldDetectorAutofillManagerObserverTest::TearDown();
+  }
+};
+
+// Verify that OTP fields in non-active frames (inactive, pending reset, or
+// pending deletion) do not register as present or invoke detection callbacks.
+TEST_P(OtpFieldDetectorNonActiveStateTest,
+       IsOtpFieldPresent_NonActiveFrameIgnored) {
+  if (GetParam() == AutofillDriver::LifecycleState::kInactive) {
+    DeactivateAutofillDriver(autofill_driver());
+  } else {
+    test_api(autofill_driver()).SetLifecycleState(GetParam());
+  }
+
+  base::MockRepeatingCallback<void()> otp_detected_callback;
+  base::CallbackListSubscription subscription =
+      otp_field_detector().RegisterOtpFieldsDetectedCallback(
+          otp_detected_callback.Get());
+  EXPECT_CALL(otp_detected_callback, Run()).Times(0);
+
+  AddOtpToThePage(CreateSimpleOtp());
+  EXPECT_FALSE(otp_field_detector().IsOtpFieldPresent());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    OtpFieldDetectorNonActiveStateTest,
+    testing::Values(AutofillDriver::LifecycleState::kInactive,
+                    AutofillDriver::LifecycleState::kPendingReset,
+                    AutofillDriver::LifecycleState::kPendingDeletion),
+    [](const testing::TestParamInfo<AutofillDriver::LifecycleState>& info) {
+      switch (info.param) {
+        case AutofillDriver::LifecycleState::kInactive:
+          return "Inactive";
+        case AutofillDriver::LifecycleState::kPendingReset:
+          return "PendingReset";
+        case AutofillDriver::LifecycleState::kPendingDeletion:
+          return "PendingDeletion";
+        case AutofillDriver::LifecycleState::kActive:
+          NOTREACHED();
+      }
+    });
+
+// Verify that entering BFCache clears OTP presence, late field-type updates on
+// the inactive BFCached manager are ignored, and restoring the frame from
+// BFCache restores OTP presence from its cached forms.
+TEST_F(OtpFieldDetectorAutofillManagerObserverTest,
+       BackForwardCacheLifecycle_IgnoresLateParseAndRestoresOnReactivation) {
+  int detected_count = 0;
+  base::CallbackListSubscription detected_sub =
+      otp_field_detector().RegisterOtpFieldsDetectedCallback(
+          base::BindLambdaForTesting([&]() { ++detected_count; }));
+  int submitted_count = 0;
+  base::CallbackListSubscription submitted_sub =
+      otp_field_detector().RegisterOtpFieldsSubmittedCallback(
+          base::BindLambdaForTesting([&]() { ++submitted_count; }));
+
+  FormData initial_form = test::CreateFormDataForFrame(
+      CreateSimpleOtp(), autofill_driver().GetFrameToken());
+  AddOtpToThePage(initial_form);
+  EXPECT_TRUE(otp_field_detector().IsOtpFieldPresent());
+  EXPECT_EQ(detected_count, 1);
+  EXPECT_EQ(submitted_count, 0);
+
+  // Transition to inactive (BFCache): OTP presence is cleared.
+  autofill_client().GetAutofillDriverFactory().RequirePrimaryMainFrame(false);
+  DeactivateAutofillDriver(autofill_driver());
+  EXPECT_FALSE(otp_field_detector().IsOtpFieldPresent());
+  EXPECT_EQ(detected_count, 1);
+  EXPECT_EQ(submitted_count, 1);
+
+  // A late form parse while inactive (e.g. from `pagehide` or an in-flight
+  // heuristic parse) must not mark an OTP field as present.
+  FormData late_form = test::CreateFormDataForFrame(
+      CreateSimpleOtp(), autofill_driver().GetFrameToken());
+  AddOtpToThePage(late_form);
+  EXPECT_FALSE(otp_field_detector().IsOtpFieldPresent());
+  EXPECT_EQ(detected_count, 1);
+  EXPECT_EQ(submitted_count, 1);
+
+  // Restoring the frame from BFCache restores OTP presence from cached forms.
+  ActivateAutofillDriver(autofill_driver());
+  EXPECT_TRUE(otp_field_detector().IsOtpFieldPresent());
+  EXPECT_EQ(detected_count, 2);
+  EXPECT_EQ(submitted_count, 1);
+}
+
+// Verify that if a cached OTP form is reclassified as a non-OTP form while the
+// frame is inactive, restoring the frame from BFCache does not restore OTP
+// presence.
+TEST_F(OtpFieldDetectorAutofillManagerObserverTest,
+       BackForwardCacheLifecycle_FormReclassifiedWhileInactive) {
+  FormData form = test::CreateFormDataForFrame(
+      CreateSimpleOtp(), autofill_driver().GetFrameToken());
+  AddOtpToThePage(form);
+  ASSERT_TRUE(otp_field_detector().IsOtpFieldPresent());
+
+  autofill_client().GetAutofillDriverFactory().RequirePrimaryMainFrame(false);
+  DeactivateAutofillDriver(autofill_driver());
+  ASSERT_FALSE(otp_field_detector().IsOtpFieldPresent());
+
+  // Reclassify the cached form as non-OTP while inactive.
+  autofill_manager().AddSeenForm(
+      form, /*field_types=*/std::vector<FieldType>{NAME_FIRST});
+  autofill_manager().NotifyObservers(
+      &TestBrowserAutofillManager::Observer::OnFieldTypesDetermined,
+      form.global_id(),
+      TestBrowserAutofillManager::Observer::FieldTypeSource::kAutofillServer,
+      /*small_forms_were_parsed=*/false);
+  EXPECT_FALSE(otp_field_detector().IsOtpFieldPresent());
+
+  // Reactivation must respect the updated classification.
+  ActivateAutofillDriver(autofill_driver());
+  EXPECT_FALSE(otp_field_detector().IsOtpFieldPresent());
+}
+
+// Verify that activating an embedded frame tree (e.g. fenced frame) with
+// cached OTP forms does not mark OTP fields as present.
+TEST_F(OtpFieldDetectorAutofillManagerObserverTest,
+       StateChange_EmbeddedFrameActivationIgnored) {
+  CreateAutofillDriver({.is_embedded = true});
+  base::ScopedObservation<AutofillManager, AutofillManager::Observer>
+      embedded_manager_observation{&otp_field_detector()};
+  embedded_manager_observation.Observe(&autofill_manager(1));
+
+  FormData form = CreateSimpleOtp();
+  form.set_host_frame(autofill_driver(1).GetFrameToken());
+  AddOtpToThePage(form, /*driver_index=*/1);
+  ASSERT_FALSE(otp_field_detector().IsOtpFieldPresent());
+
+  ActivateAutofillDriver(autofill_driver(1));
+  EXPECT_FALSE(otp_field_detector().IsOtpFieldPresent());
+}
+
+// Verify that when a form has already been erased from `AutofillManager`'s form
+// cache before `OnAutofillManagerStateChanged` transitions away from `kActive`,
+// any tracked form matching the driver's frame token is still removed.
+TEST_F(OtpFieldDetectorAutofillManagerObserverTest,
+       StateChangeClearsUncachedFormForFrameToken) {
+  CreateAndActivateAutofillDriver({.parent = &autofill_driver(0)});
+  base::ScopedObservation<AutofillManager, AutofillManager::Observer>
+      child_manager_observation{&otp_field_detector()};
+  child_manager_observation.Observe(&autofill_manager(1));
+
+  FormData parent_form = test::CreateFormDataForFrame(
+      CreateSimpleOtp(), autofill_driver(0).GetFrameToken());
+  AddOtpToThePage(parent_form, /*driver_index=*/0);
+  FormData child_form = test::CreateFormDataForFrame(
+      CreateSimpleOtp(), autofill_driver(1).GetFrameToken());
+  AddOtpToThePage(child_form, /*driver_index=*/1);
+  ASSERT_TRUE(otp_field_detector().IsOtpFieldPresent());
+
+  base::MockRepeatingCallback<void()> otp_submitted_callback;
+  base::CallbackListSubscription subscription =
+      otp_field_detector().RegisterOtpFieldsSubmittedCallback(
+          otp_submitted_callback.Get());
+
+  // Simulate synchronous cache erasure (as in `AutofillManager::OnFormsSeen`)
+  // before `OnAfterFormsSeen` runs, followed by child frame deactivation.
+  // Because the parent frame still holds an OTP form, the callback must not
+  // run yet.
+  EXPECT_CALL(otp_submitted_callback, Run()).Times(0);
+  test_api(autofill_manager(1)).ClearFormStructures();
+  DeactivateAutofillDriver(autofill_driver(1));
+  EXPECT_TRUE(otp_field_detector().IsOtpFieldPresent());
+  testing::Mock::VerifyAndClearExpectations(&otp_submitted_callback);
+
+  // Clearing and deactivating the parent frame removes the remaining uncached
+  // form and triggers the submitted callback once.
+  EXPECT_CALL(otp_submitted_callback, Run()).Times(1);
+  autofill_client().GetAutofillDriverFactory().RequirePrimaryMainFrame(false);
+  test_api(autofill_manager(0)).ClearFormStructures();
+  DeactivateAutofillDriver(autofill_driver(0));
   EXPECT_FALSE(otp_field_detector().IsOtpFieldPresent());
 }
 

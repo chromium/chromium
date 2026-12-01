@@ -26,10 +26,12 @@ class BrowserAutofillManager;
 class FormFieldData;
 class FormStructure;
 
-// This class triggers the fetching of OTPs from the `SmsOtpService` as
-// soon as `OnFieldTypesDetermined()` is notified about the classification of
-// OTP fields. OTPs are fetched only once per instantiation. This is ok
-// if the `OtpManagerLegacyImpl` is recreated on each frame navigation.
+// This class triggers the fetching of SMS OTPs from `SmsOtpService` when
+// `OnFieldTypesDetermined()` is notified about OTP fields, when
+// `GetOtpSuggestions()` is requested, or when an inactive frame with cached OTP
+// forms is reactivated (e.g. from the back-forward cache). Active
+// subscriptions, in-flight callbacks, and pending suggestion callbacks are
+// cancelled when the frame becomes inactive.
 //
 // One instance per frame, owned by the BrowserAutofillManager.
 class OtpManagerLegacyImpl : public OtpManager,
@@ -57,6 +59,10 @@ class OtpManagerLegacyImpl : public OtpManager,
                                 FormGlobalId form,
                                 FieldGlobalId field) override;
   void OnBeforeFocusOnNonFormField(AutofillManager& manager) override;
+  void OnAutofillManagerStateChanged(
+      AutofillManager& manager,
+      AutofillDriver::LifecycleState old_state,
+      AutofillDriver::LifecycleState new_state) override;
 
  private:
   friend class OtpManagerLegacyImplTestApi;
@@ -70,6 +76,10 @@ class OtpManagerLegacyImpl : public OtpManager,
   // discovered in this process are reported to `OnOneTimeTokenReceived`.
   // This calls OnOneTimeTokenReceived() at least one time.
   void GetRecentOtpsAndRenewSubscription();
+
+  // Asynchronously resolves `last_pending_get_suggestions_callback_` (if any)
+  // with empty suggestions to avoid `AutofillManager::Observer` re-entrancy.
+  void CancelPendingGetSuggestionsCallbackAsync();
 
   // TODO(crbug.com/415273270): Update UI (dropdown or keyboard accessory) when
   // a new token is received.

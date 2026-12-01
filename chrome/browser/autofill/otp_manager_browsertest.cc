@@ -5,10 +5,13 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/base64.h"
 #include "base/command_line.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -25,6 +28,8 @@
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager_test_api.h"
 #include "components/autofill/core/browser/foundations/test_autofill_manager_waiter.h"
+#include "components/autofill/core/browser/integrators/one_time_tokens/form_cache_query_util.h"
+#include "components/autofill/core/browser/integrators/one_time_tokens/otp_field_detector.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
@@ -37,12 +42,14 @@
 #include "components/one_time_tokens/core/browser/gmail_otp_service_impl.h"
 #include "components/one_time_tokens/core/browser/one_time_token.h"
 #include "components/one_time_tokens/core/browser/one_time_token_backend_notification.h"
+#include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/url_loader_interceptor.h"
+#include "net/dns/mock_host_resolver.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/switches.h"
@@ -69,6 +76,23 @@ class FakeAutofillCrowdsourcingManager : public AutofillCrowdsourcingManager {
   bool StartUploadRequest(std::vector<AutofillUploadContents> upload_contents,
                           mojom::SubmissionSource form_submission_source,
                           bool is_password_manager_upload) override;
+
+  void set_defer_query_responses(bool defer) { defer_query_responses_ = defer; }
+
+  bool has_pending_query_responses() const {
+    return !pending_callbacks_.empty();
+  }
+
+  void RunPendingQueryResponses() {
+    auto callbacks = std::exchange(pending_callbacks_, {});
+    for (auto& cb : callbacks) {
+      std::move(cb).Run();
+    }
+  }
+
+ private:
+  bool defer_query_responses_ = false;
+  std::vector<base::OnceClosure> pending_callbacks_;
 };
 
 FakeAutofillCrowdsourcingManager::FakeAutofillCrowdsourcingManager(
@@ -95,9 +119,15 @@ bool FakeAutofillCrowdsourcingManager::StartQueryRequest(
     }
   }
 
-  std::move(callback).Run(AutofillCrowdsourcingManager::QueryResponse{
+  AutofillCrowdsourcingManager::QueryResponse query_response{
       base::Base64Encode(response.SerializeAsString()),
-      queried_form_signatures});
+      queried_form_signatures};
+  if (defer_query_responses_) {
+    pending_callbacks_.push_back(
+        base::BindOnce(std::move(callback), std::move(query_response)));
+  } else {
+    std::move(callback).Run(std::move(query_response));
+  }
   return true;
 }
 
@@ -179,6 +209,11 @@ class OtpTestAutofillClient : public TestContentAutofillClient {
         *GetGmailOtpBackend());
   }
 
+  FakeAutofillCrowdsourcingManager& crowdsourcing_manager() {
+    return static_cast<FakeAutofillCrowdsourcingManager&>(
+        GetCrowdsourcingManager());
+  }
+
  private:
   // `OtpTestAutofillClient` inherits from `TestContentAutofillClient` rather
   // than `ChromeAutofillClient`, so it observes WebOTP usage directly.
@@ -240,7 +275,114 @@ void OtpManagerBrowserTest::SetUpCommandLine(base::CommandLine* command_line) {
 
 void OtpManagerBrowserTest::SetUpOnMainThread() {
   PlatformBrowserTest::SetUpOnMainThread();
+  host_resolver()->AddRule("*", "127.0.0.1");
   ASSERT_TRUE(embedded_test_server()->Start());
+}
+
+// Test fixture for back-forward cache behavior with both
+// `OtpManagerLegacyImpl` (`false`) and `OtpTabToFrameOrchestrator` (`true`).
+class OtpManagerBackForwardCacheBrowserTest
+    : public OtpManagerBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  OtpManagerBackForwardCacheBrowserTest() {
+    feature_list_.InitWithFeatureStates(
+        {{features::kAutofillShowGmailOtpSuggestions, false},
+         {features::kAutofillOtpCoordinator, is_otp_coordinator_enabled()}});
+  }
+
+ protected:
+  bool is_otp_coordinator_enabled() const { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    OtpManagerBackForwardCacheBrowserTest,
+    ::testing::Bool());
+
+// Tests that an OTP classification arriving while a top-level document is
+// stored in the back-forward cache neither marks an OTP field as present for
+// the newly active page nor starts an SMS OTP subscription, restores OTP
+// detection and SMS subscription once the cached page is reactivated, and
+// clears them again when navigating back into the back-forward cache.
+IN_PROC_BROWSER_TEST_P(OtpManagerBackForwardCacheBrowserTest,
+                       BackForwardCacheInactiveFrameDoesNotRegisterOtp) {
+  if (!content::BackForwardCache::IsBackForwardCacheFeatureEnabled()) {
+    GTEST_SKIP() << "BackForwardCache is disabled.";
+  }
+
+  // Defer crowdsourcing predictions so the form on `a.test` is initially parsed
+  // without OTP types, and its server OTP predictions arrive only after
+  // `initial_rfh` has entered BFCache.
+  autofill_client().crowdsourcing_manager().set_defer_query_responses(true);
+
+  const GURL initial_url = embedded_test_server()->GetURL(
+      "a.test", "/autofill/autofill_test_form.html");
+  const GURL next_url =
+      embedded_test_server()->GetURL("b.test", "/title1.html");
+
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(web_contents(), initial_url));
+  content::RenderFrameHostWrapper initial_rfh(
+      web_contents()->GetPrimaryMainFrame());
+  OtpTestAutofillManager* initial_manager =
+      autofill_manager_injector_[initial_rfh.get()];
+  ASSERT_TRUE(initial_manager);
+  // Wait for the initial asynchronous heuristic parse (`OnAfterFormsSeen`) to
+  // populate `initial_manager`'s cache before entering BFCache. We use
+  // `WaitForMatchingForm` rather than `WaitForFormsSeen(1)` because
+  // `TestAutofillManagerWaiter::Wait` also blocks on pending
+  // `kLoadedServerPredictions`, which is intentionally deferred above.
+  ASSERT_TRUE(WaitForMatchingForm(
+      initial_manager,
+      base::BindRepeating([](const FormStructure&) { return true; })));
+  ASSERT_TRUE(
+      autofill_client().crowdsourcing_manager().has_pending_query_responses());
+  ASSERT_FALSE(HasOtpForm(*initial_manager));
+
+  OtpFieldDetector* otp_detector = autofill_client().GetOtpFieldDetector();
+  ASSERT_TRUE(otp_detector);
+  ASSERT_FALSE(otp_detector->IsOtpFieldPresent());
+  ASSERT_EQ(autofill_client().sms_otp_service().num_subscribers(), 0u);
+
+  // Navigate cross-site so `initial_rfh` enters the back-forward cache.
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(web_contents(), next_url));
+  ASSERT_FALSE(initial_rfh.IsDestroyed());
+  ASSERT_EQ(initial_rfh->GetLifecycleState(),
+            content::RenderFrameHost::LifecycleState::kInBackForwardCache);
+  ContentAutofillDriver* initial_driver =
+      ContentAutofillDriver::GetForRenderFrameHost(initial_rfh.get());
+  ASSERT_TRUE(initial_driver);
+  EXPECT_FALSE(initial_driver->IsActive());
+  EXPECT_FALSE(initial_driver->IsEmbedded());
+
+  // Complete the in-flight server prediction while `initial_rfh` is cached.
+  // `initial_manager` caches the OTP classification, but `OtpFieldDetector`
+  // must ignore the inactive frame.
+  autofill_client().crowdsourcing_manager().set_defer_query_responses(false);
+  autofill_client().crowdsourcing_manager().RunPendingQueryResponses();
+  ASSERT_TRUE(HasOtpForm(*initial_manager));
+
+  EXPECT_FALSE(otp_detector->IsOtpFieldPresent());
+  EXPECT_EQ(autofill_client().sms_otp_service().num_subscribers(), 0u);
+
+  // Navigating back restores `initial_rfh` from BFCache to `kActive`, restoring
+  // OTP presence and the SMS OTP subscription from the cached form structure.
+  ASSERT_TRUE(content::HistoryGoBack(web_contents()));
+  ASSERT_EQ(web_contents()->GetPrimaryMainFrame(), initial_rfh.get());
+  EXPECT_TRUE(initial_driver->IsActive());
+  EXPECT_TRUE(otp_detector->IsOtpFieldPresent());
+  EXPECT_EQ(autofill_client().sms_otp_service().num_subscribers(), 1u);
+
+  // Navigating forward returns `initial_rfh` to BFCache, clearing OTP presence
+  // and cancelling the SMS OTP subscription.
+  ASSERT_TRUE(content::HistoryGoForward(web_contents()));
+  ASSERT_FALSE(initial_rfh.IsDestroyed());
+  EXPECT_FALSE(initial_driver->IsActive());
+  EXPECT_FALSE(otp_detector->IsOtpFieldPresent());
+  EXPECT_EQ(autofill_client().sms_otp_service().num_subscribers(), 0u);
 }
 
 // Test fixture for the interaction between the WebOTP API and Autofill for

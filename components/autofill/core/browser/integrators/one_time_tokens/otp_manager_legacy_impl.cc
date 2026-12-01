@@ -23,6 +23,7 @@
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
+#include "components/autofill/core/browser/integrators/one_time_tokens/form_cache_query_util.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_field_detector.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_metrics_tracker.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_phish_guard_delegate.h"
@@ -72,8 +73,8 @@ void OtpManagerLegacyImpl::GetOtpSuggestions(
     const FormStructure& form,
     const FormFieldData& field,
     OtpManagerLegacyImpl::GetOtpSuggestionsCallback callback) {
-  // Reject ineligible fields, cross-origin/embedded contexts, or non-OTP forms.
-  if (!sms_otp_service_ || owner_->driver().IsEmbedded() ||
+  // Reject ineligible fields, inactive/embedded contexts, or non-OTP forms.
+  if (!sms_otp_service_ || !IsActiveNonEmbeddedDriver(owner_->driver()) ||
       !OtpFieldDetector::IsOtpField(form, field) ||
       !OtpFieldDetector::IsOtpForm(form)) {
     std::move(callback).Run({});
@@ -134,15 +135,28 @@ void OtpManagerLegacyImpl::GetRecentOtpsAndRenewSubscription() {
   }
 }
 
+void OtpManagerLegacyImpl::CancelPendingGetSuggestionsCallbackAsync() {
+  if (!last_pending_get_suggestions_callback_) {
+    return;
+  }
+  // Post the callback asynchronously to prevent re-entrancy when notifying
+  // `Observer::OnAfterAskForValuesToFill` from inside an
+  // `AutofillManager::Observer` notification loop.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(std::move(last_pending_get_suggestions_callback_),
+                     std::vector<OneTimeToken>{}));
+}
+
 void OtpManagerLegacyImpl::OnFieldTypesDetermined(
     AutofillManager& manager,
     FormGlobalId form_id,
     AutofillManager::Observer::FieldTypeSource source,
     bool small_forms_were_parsed) {
   // On non-Android platforms and in tests the backend may be not initialized.
-  // Furthermore, do not retrieve or subscribe to OTPs for embedded frame trees
-  // (such as fenced frames or GuestViews).
-  if (!sms_otp_service_ || manager.driver().IsEmbedded()) {
+  // Furthermore, do not retrieve or subscribe to OTPs for embedded or inactive
+  // frames (such as fenced frames, GuestViews, BFCache, or prerender).
+  if (!sms_otp_service_ || !IsActiveNonEmbeddedDriver(manager.driver())) {
     return;
   }
 
@@ -180,16 +194,7 @@ void OtpManagerLegacyImpl::OnFieldTypesDetermined(
 void OtpManagerLegacyImpl::OnBeforeFocusOnFormField(AutofillManager& manager,
                                                     FormGlobalId form,
                                                     FieldGlobalId field) {
-  if (!last_pending_get_suggestions_callback_) {
-    return;
-  }
-  // Post the callback asynchronously to prevent re-entrancy when notifying
-  // `Observer::OnAfterAskForValuesToFill` from inside this
-  // `Observer::OnBeforeFocusOnFormField` notification loop.
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(std::move(last_pending_get_suggestions_callback_),
-                     std::vector<OneTimeToken>{}));
+  CancelPendingGetSuggestionsCallbackAsync();
 }
 
 // This is a workaround to prevent the Keyboard Accessory from popping up when
@@ -198,16 +203,27 @@ void OtpManagerLegacyImpl::OnBeforeFocusOnFormField(AutofillManager& manager,
 // observers instead of delaying the callback.
 void OtpManagerLegacyImpl::OnBeforeFocusOnNonFormField(
     AutofillManager& manager) {
-  if (!last_pending_get_suggestions_callback_) {
+  CancelPendingGetSuggestionsCallbackAsync();
+}
+
+void OtpManagerLegacyImpl::OnAutofillManagerStateChanged(
+    AutofillManager& manager,
+    AutofillDriver::LifecycleState old_state,
+    AutofillDriver::LifecycleState new_state) {
+  if (!sms_otp_service_) {
     return;
   }
-  // Post the callback asynchronously to prevent re-entrancy when notifying
-  // `Observer::OnAfterAskForValuesToFill` from inside this
-  // `Observer::OnBeforeFocusOnNonFormField` notification loop.
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(std::move(last_pending_get_suggestions_callback_),
-                     std::vector<OneTimeToken>{}));
+  if (new_state != AutofillDriver::LifecycleState::kActive ||
+      !IsActiveNonEmbeddedDriver(manager.driver())) {
+    sms_otp_subscription_.Cancel();
+    weak_ptr_factory_.InvalidateWeakPtrs();
+    last_pending_frame_token_ = LocalFrameToken();
+    CancelPendingGetSuggestionsCallbackAsync();
+    return;
+  }
+  if (GetMockOtpValue().empty() && HasOtpForm(*owner_)) {
+    GetRecentOtpsAndRenewSubscription();
+  }
 }
 
 void OtpManagerLegacyImpl::OnOneTimeTokenReceived(
@@ -216,8 +232,10 @@ void OtpManagerLegacyImpl::OnOneTimeTokenReceived(
     return;
   }
 
-  // If token_or_error holds an error, run the callback with empty otp value.
-  if (!token_or_error.has_value()) {
+  // If `token_or_error` holds an error or the frame is no longer active, run
+  // the callback with empty suggestions.
+  if (!token_or_error.has_value() ||
+      !IsActiveNonEmbeddedDriver(owner_->driver())) {
     std::move(last_pending_get_suggestions_callback_).Run({});
     return;
   }
@@ -309,7 +327,12 @@ void OtpManagerLegacyImpl::MaybeShowOtpSuggestionsForSms(
     suggestions.push_back(std::move(token));
   }
 
-  if (IsOtpDeliveryBlocked()) {
+  if (!IsActiveNonEmbeddedDriver(owner_->driver())) {
+    LOG_AF(owner_->client().GetCurrentLogManager())
+        << LoggingScope::kOneTimeTokens << LogMessage::kSuggestionSuppressed
+        << "Reason: Frame is inactive.";
+    suggestions.clear();
+  } else if (IsOtpDeliveryBlocked()) {
     LOG_AF(owner_->client().GetCurrentLogManager())
         << LoggingScope::kOneTimeTokens << LogMessage::kSuggestionSuppressed
         << "Reason: OTP delivery is blocked due to the WebOTP API.";

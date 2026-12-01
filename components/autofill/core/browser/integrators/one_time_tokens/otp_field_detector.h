@@ -20,7 +20,8 @@ class AutofillField;
 class FormFieldData;
 class FormStructure;
 
-// Utility class to observe if a `WebContents` (with all of its frames)
+// Utility class to observe if a `WebContents` (across its active, non-embedded
+// frames)
 // - moves from having 0 OTP fields to >0 OTP fields (only focusable fields are
 //   considered)
 // - moves from having >0 OTP fields to 0 OTP fields
@@ -41,22 +42,21 @@ class OtpFieldDetector : public AutofillManager::Observer {
   ~OtpFieldDetector() override;
 
   // Registers a callback that is called when a `WebContents` transitions from 0
-  // OTP fields to >0 OTP fields, where OTP fields are considered across all
-  // frames.
+  // OTP fields to >0 OTP fields across its active, non-embedded frames.
   [[nodiscard]] base::CallbackListSubscription
   RegisterOtpFieldsDetectedCallback(OtpFieldsDetectedCallback callback);
 
   // Registers a callback that is called when a `WebContents`
-  // - transitions from >0 OTP fields to 0 OTP fields, where OTP fields are
-  //   considered across all frames.
+  // - transitions from >0 OTP fields to 0 OTP fields across its active,
+  //   non-embedded frames.
   // - observes an OTP form submission.
   // May be called twice in case a page has two OTP fields, one is submitted and
   // the other is removed.
   [[nodiscard]] base::CallbackListSubscription
   RegisterOtpFieldsSubmittedCallback(OtpFieldsSubmittedCallback callback);
 
-  // Returns whether at present any frame of the `WebContents` contains at least
-  // one OTP field.
+  // Returns whether at present any active, non-embedded frame of the
+  // `WebContents` contains at least one OTP field.
   bool IsOtpFieldPresent() const;
 
   // Returns true if `field` is a focusable `ONE_TIME_CODE` field in `form` that

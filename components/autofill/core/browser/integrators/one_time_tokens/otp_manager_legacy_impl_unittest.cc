@@ -13,6 +13,7 @@
 #include "base/time/time.h"
 #include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/form_structure_test_api.h"
+#include "components/autofill/core/browser/foundations/autofill_driver_test_api.h"
 #include "components/autofill/core/browser/foundations/autofill_manager_test_api.h"
 #include "components/autofill/core/browser/foundations/test_autofill_client.h"
 #include "components/autofill/core/browser/foundations/test_autofill_driver.h"
@@ -700,6 +701,22 @@ TEST_F(OtpManagerLegacyImplTest, EmbeddedFrameTreeNoQueryIssued) {
   EXPECT_EQ(sms_otp_service_.num_subscribers(), 0u);
 }
 
+// Tests that activating an embedded frame tree driver (e.g. fenced frame) with
+// a cached OTP form does not start an SMS OTP subscription.
+TEST_F(OtpManagerLegacyImplTest, EmbeddedFrameTreeActivationNoQueryIssued) {
+  CreateAutofillDriver({.is_embedded = true});
+  OtpManagerLegacyImpl otp_manager(autofill_manager(1), &sms_otp_service_);
+
+  AddFormWithOtpField(
+      /*field_origin=*/url::Origin::Create(GURL("https://example.test")),
+      /*main_frame_origin=*/url::Origin::Create(GURL("https://example.test")),
+      /*is_focusable=*/true, /*driver_index=*/1);
+  ASSERT_EQ(sms_otp_service_.num_subscribers(), 0u);
+
+  ActivateAutofillDriver(autofill_driver(1));
+  EXPECT_EQ(sms_otp_service_.num_subscribers(), 0u);
+}
+
 // Tests that `GetOtpSuggestions` immediately returns empty suggestions when the
 // driver is for an embedded frame tree (e.g. fenced frame).
 TEST_F(OtpManagerLegacyImplTest,
@@ -723,6 +740,51 @@ TEST_F(OtpManagerLegacyImplTest,
   EXPECT_TRUE(future.IsReady());
   EXPECT_TRUE(future.Get().empty());
   EXPECT_EQ(sms_otp_service_.num_subscribers(), 0u);
+}
+
+// Tests that `OnFieldTypesDetermined` and `GetOtpSuggestions` do not subscribe
+// to or return OTPs while the driver is inactive (e.g. in BFCache), and resume
+// normal retrieval once reactivated.
+TEST_F(OtpManagerLegacyImplTest,
+       InactiveFrame_SuppressesFetchingAndSuggestions) {
+  autofill_client().GetAutofillDriverFactory().RequirePrimaryMainFrame(false);
+  DeactivateAutofillDriver(autofill_driver());
+
+  OtpManagerLegacyImpl otp_manager(autofill_manager(), &sms_otp_service_);
+
+  EXPECT_CALL(otp_phish_guard_delegate(), StartOtpPhishGuardCheck).Times(0);
+
+  const FormStructure* form = AddFormWithOtpField(
+      /*field_origin=*/url::Origin::Create(GURL("https://example.test")),
+      /*main_frame_origin=*/url::Origin::Create(GURL("https://example.test")));
+  ASSERT_TRUE(form);
+  EXPECT_EQ(sms_otp_service_.num_subscribers(), 0u);
+
+  base::test::TestFuture<std::vector<one_time_tokens::OneTimeToken>>
+      inactive_future;
+  otp_manager.GetOtpSuggestions(*form, *form->field(0),
+                                inactive_future.GetCallback());
+  EXPECT_TRUE(inactive_future.IsReady());
+  EXPECT_TRUE(inactive_future.Get().empty());
+  EXPECT_EQ(sms_otp_service_.num_subscribers(), 0u);
+
+  // Once the frame is active again, proactive subscription is restored and
+  // requesting suggestions fetches and returns OTPs as expected.
+  testing::Mock::VerifyAndClearExpectations(&otp_phish_guard_delegate());
+  ActivateAutofillDriver(autofill_driver());
+  EXPECT_EQ(sms_otp_service_.num_subscribers(), 1u);
+  one_time_tokens::OneTimeToken otp(one_time_tokens::OneTimeTokenType::kSmsOtp,
+                                    kDefaultOtpValue, base::TimeTicks::Now());
+  sms_otp_service_.SimulateOtpArrived(otp);
+  EXPECT_CALL(otp_phish_guard_delegate(), StartOtpPhishGuardCheck)
+      .WillOnce(RunOnceCallback<1>(kNotPhishing));
+
+  base::test::TestFuture<std::vector<one_time_tokens::OneTimeToken>>
+      active_future;
+  otp_manager.GetOtpSuggestions(*form, *form->field(0),
+                                active_future.GetCallback());
+  ASSERT_EQ(active_future.Get().size(), 1u);
+  EXPECT_EQ(active_future.Get()[0].value(), kDefaultOtpValue);
 }
 
 // Tests that `GetOtpSuggestions` returns OTP suggestions when the form is on a
@@ -1254,6 +1316,107 @@ TEST_F(OtpManagerLegacyImplDeliveryTest,
   histogram_tester_.ExpectBucketCount(kPhishGuardVerdictHistogram,
                                       OneTimeTokensPhishGuardVerdict::kPhishing,
                                       1);
+}
+
+// Tests that OTP delivery is suppressed and pending suggestion callbacks
+// resolve with empty results if the frame is no longer active (e.g. pending
+// reset) either before token arrival or while an asynchronous PhishGuard check
+// is in flight.
+TEST_F(OtpManagerLegacyImplDeliveryTest,
+       InactiveFrame_SuppressesPendingTokenAndPhishGuardDelivery) {
+  autofill_client().GetAutofillDriverFactory().RequirePrimaryMainFrame(false);
+
+  // Case 1: Driver transitions to `kPendingReset` before
+  // `OnOneTimeTokenReceived()` runs.
+  base::test::TestFuture<std::vector<one_time_tokens::OneTimeToken>>
+      pre_token_future;
+  RequestOtpSuggestions(pre_token_future);
+  test_api(autofill_driver())
+      .SetLifecycleState(AutofillDriver::LifecycleState::kPendingReset);
+
+  EXPECT_CALL(otp_phish_guard_delegate(), StartOtpPhishGuardCheck).Times(0);
+  test_api(otp_manager())
+      .OnOneTimeTokenReceived(one_time_tokens::OneTimeToken(
+          one_time_tokens::OneTimeTokenType::kSmsOtp, kDefaultOtpValue,
+          base::TimeTicks::Now()));
+
+  EXPECT_TRUE(pre_token_future.IsReady());
+  EXPECT_TRUE(pre_token_future.Get().empty());
+  EXPECT_FALSE(autofill_manager()
+                   .GetOtpFormEventLogger()
+                   .HasLoggedDataToFillAvailableForTesting());
+
+  // Case 2: Driver transitions to `kPendingReset` while PhishGuard check is in
+  // flight.
+  test_api(autofill_driver())
+      .SetLifecycleState(AutofillDriver::LifecycleState::kActive);
+  base::test::TestFuture<std::vector<one_time_tokens::OneTimeToken>>
+      in_flight_future;
+  RequestOtpSuggestions(in_flight_future);
+
+  OtpPhishGuardDelegate::VerdictCallback phish_guard_callback;
+  EXPECT_CALL(otp_phish_guard_delegate(),
+              StartOtpPhishGuardCheck(autofill_driver().GetFrameToken(), _))
+      .WillOnce(MoveArg<1>(&phish_guard_callback));
+
+  test_api(otp_manager())
+      .OnOneTimeTokenReceived(one_time_tokens::OneTimeToken(
+          one_time_tokens::OneTimeTokenType::kSmsOtp, kDefaultOtpValue,
+          base::TimeTicks::Now()));
+  ASSERT_FALSE(phish_guard_callback.is_null());
+
+  test_api(autofill_driver())
+      .SetLifecycleState(AutofillDriver::LifecycleState::kPendingReset);
+  std::move(phish_guard_callback).Run(kNotPhishing);
+
+  EXPECT_TRUE(in_flight_future.IsReady());
+  EXPECT_TRUE(in_flight_future.Get().empty());
+  test_api(autofill_driver())
+      .SetLifecycleState(AutofillDriver::LifecycleState::kActive);
+}
+
+// Tests that transitioning a frame to BFCache via `DeactivateAutofillDriver()`
+// cancels the SMS OTP subscription, invalidates any in-flight PhishGuard check,
+// and resolves the pending suggestion callback asynchronously with empty
+// suggestions, and that `ActivateAutofillDriver()` restores the proactive SMS
+// OTP subscription.
+TEST_F(
+    OtpManagerLegacyImplDeliveryTest,
+    BackForwardCacheStateChange_CancelsPendingRequestAndRestoresSubscription) {
+  ASSERT_EQ(sms_otp_service_.num_subscribers(), 1u);
+
+  base::test::TestFuture<std::vector<one_time_tokens::OneTimeToken>> future;
+  RequestOtpSuggestions(future);
+
+  OtpPhishGuardDelegate::VerdictCallback phish_guard_callback;
+  EXPECT_CALL(otp_phish_guard_delegate(),
+              StartOtpPhishGuardCheck(autofill_driver().GetFrameToken(), _))
+      .WillOnce(MoveArg<1>(&phish_guard_callback));
+
+  test_api(otp_manager())
+      .OnOneTimeTokenReceived(one_time_tokens::OneTimeToken(
+          one_time_tokens::OneTimeTokenType::kSmsOtp, kDefaultOtpValue,
+          base::TimeTicks::Now()));
+  ASSERT_FALSE(phish_guard_callback.is_null());
+
+  autofill_client().GetAutofillDriverFactory().RequirePrimaryMainFrame(false);
+  DeactivateAutofillDriver(autofill_driver());
+
+  EXPECT_EQ(sms_otp_service_.num_subscribers(), 0u);
+  EXPECT_FALSE(future.IsReady());
+
+  // The in-flight PhishGuard callback was invalidated on deactivation.
+  std::move(phish_guard_callback).Run(kNotPhishing);
+  EXPECT_FALSE(future.IsReady());
+  histogram_tester_.ExpectTotalCount(kPhishGuardVerdictHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kPhishGuardLatencyHistogram, 0);
+
+  // The pending callback resolves asynchronously with empty suggestions.
+  EXPECT_TRUE(future.Get().empty());
+
+  // Restoring from BFCache renews the proactive SMS OTP subscription.
+  ActivateAutofillDriver(autofill_driver());
+  EXPECT_EQ(sms_otp_service_.num_subscribers(), 1u);
 }
 
 }  // namespace autofill
