@@ -198,8 +198,10 @@ void FilteringNetworkManager::OnNetworksChanged() {
   // We wait until our permission status is known before firing a network
   // change signal, so that the listener(s) don't miss out on receiving a
   // full network list.
-  if (changed && GetIPPermissionStatus() != blink::PERMISSION_UNKNOWN)
+  if ((changed || !sent_first_update_) &&
+      GetIPPermissionStatus() != blink::PERMISSION_UNKNOWN) {
     FireEventIfStarted();
+  }
 }
 
 blink::IPPermissionStatus FilteringNetworkManager::GetIPPermissionStatus()

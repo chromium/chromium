@@ -454,6 +454,22 @@ TEST_F(FilteringNetworkManagerTest, AllowMultipleRoutesByNetworksChanged) {
   RunTests(tests);
 }
 
+// Test that the signal is delivered after being interrupted by a rollback.
+TEST_F(FilteringNetworkManagerTest, SignalAfterRestartIfFirstUpdateMissed) {
+  SetupNetworkManager(true);
+
+  TestEntry tests[] = {
+      {kStartUpdating, kNoSignal},
+      {kMicDenied, kNoSignal},
+      {kCameraDenied, kNoSignal},
+      {kStopUpdating, kNoSignal},
+      {kMockNetworksChangedWithSameNetwork, kNoSignal},
+      {kStartUpdating, kSignalEnumerationBlocked},
+  };
+
+  RunTests(tests);
+}
+
 // Test that the networks provided by the GetNetworks() and
 // GetAnyAddressNetworks() are not associated with an mDNS responder if the
 // enumeration permission is granted, even if the mDNS obfuscation of local IPs
