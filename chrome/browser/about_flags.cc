@@ -498,19 +498,6 @@ const FeatureEntry::FeatureParam kLocalNetworkAccessChecksBlock[] = {
 const FeatureEntry::FeatureVariation kLocalNetworkAccessChecksVariations[] = {
     {"(Blocking)", kLocalNetworkAccessChecksBlock, nullptr}};
 
-const FeatureEntry::FeatureParam
-    kUnthrottleAsyncTouchMoves_UnthrottledWhenGsuUnconsumed[] = {
-        {"policy", "unthrottled_when_gsu_unconsumed"}};
-const FeatureEntry::FeatureParam
-    kUnthrottleAsyncTouchMoves_UnthrottledAlways[] = {
-        {"policy", "unthrottled_always"}};
-
-const FeatureEntry::FeatureVariation kUnthrottleAsyncTouchMovesVariations[] = {
-    {"unthrottled when GSU unconsumed",
-     kUnthrottleAsyncTouchMoves_UnthrottledWhenGsuUnconsumed, nullptr},
-    {"unthrottled always", kUnthrottleAsyncTouchMoves_UnthrottledAlways,
-     nullptr}};
-
 const FeatureEntry::Choice kEnableBenchmarkingChoices[] = {
     {flag_descriptions::kEnableBenchmarkingChoiceDisabled, "", ""},
     {flag_descriptions::kEnableBenchmarkingChoiceDefaultFeatureStates,
@@ -12625,13 +12612,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kDevToolsNetworkBackendLinkingName,
      flag_descriptions::kDevToolsNetworkBackendLinkingDescription, kOsAll,
      FEATURE_VALUE_TYPE(features::kDevToolsNetworkBackendLinking)},
-
-    {"unthrottle-async-touch-moves",
-     flag_descriptions::kUnthrottleAsyncTouchMovesName,
-     flag_descriptions::kUnthrottleAsyncTouchMovesDescription, kOsAll,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(blink::features::kUnthrottleAsyncTouchMoves,
-                                    kUnthrottleAsyncTouchMovesVariations,
-                                    "UnthrottleAsyncTouchMoves")},
 
 #if BUILDFLAG(IS_ANDROID)
     {"new-tab-page-customization-theme-sync",

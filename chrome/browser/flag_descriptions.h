@@ -4773,12 +4773,6 @@ inline constexpr char kThrottleRepeatedNoDamageFramesDescription[] =
     "Throttle main thread updates after we get many frames in a row with no "
     "updates.";
 
-inline constexpr char kUnthrottleAsyncTouchMovesName[] =
-    "Unthrottle async touch moves";
-inline constexpr char kUnthrottleAsyncTouchMovesDescription[] =
-    "When enabled, touch move events to javascript handlers are unthrottled if "
-    "they are sent as async to Renderer.";
-
 inline constexpr char kTintCompositedContentName[] = "Tint composited content";
 inline constexpr char kTintCompositedContentDescription[] =
     "Tint contents composited using Viz with a shade of red to help debug and "

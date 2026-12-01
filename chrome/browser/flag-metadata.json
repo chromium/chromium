@@ -9819,11 +9819,6 @@
     "expiry_milestone": -1
   },
   {
-    "name": "unthrottle-async-touch-moves",
-    "owners": [ "woa-performance-team@google.com", "kartarsingh@google.com" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "update-menu-item-custom-summary",
     "owners": [ "//chrome/android/java/src/org/chromium/chrome/browser/omaha/OWNERS" ],
     // This is required by test teams to verify functionality on devices which
