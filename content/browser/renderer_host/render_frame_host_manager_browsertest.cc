@@ -11,6 +11,7 @@
 #include <memory>
 #include <set>
 
+#include "base/auto_reset.h"
 #include "base/cfi_buildflags.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
@@ -6832,8 +6833,9 @@ IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerNoSiteIsolationTest,
   EXPECT_EQ(old_instance->GetProcess(), new_instance->GetProcess());
 
   // Make sure the BrowsingInstanceId is cleaned up immediately.
-  ChildProcessSecurityPolicyImpl::GetInstance()
-      ->SetBrowsingInstanceCleanupDelayForTesting(0);
+  base::AutoReset<base::TimeDelta> reset_cleanup_delay =
+      ChildProcessSecurityPolicyImpl::GetInstance()
+          ->SetBrowsingInstanceCleanupDelayForTesting(0);
 
   // Close the test's initial window.  This should destroy the initial
   // BrowsingInstance and remove it from ChildProcessSecurityPolicy.

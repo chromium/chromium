@@ -6,6 +6,7 @@
 #include <tuple>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -16,6 +17,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "content/browser/bad_message.h"
 #include "content/browser/origin_agent_cluster_isolation_state.h"
@@ -6063,7 +6065,8 @@ IN_PROC_BROWSER_TEST_F(DynamicIsolatedOriginTest,
   EXPECT_EQ("foo=bar", EvalJs(child, "document.cookie"));
 
   // Make sure the BrowsingInstanceId is cleaned up immediately.
-  policy->SetBrowsingInstanceCleanupDelayForTesting(0);
+  base::AutoReset<base::TimeDelta> reset_cleanup_delay =
+      policy->SetBrowsingInstanceCleanupDelayForTesting(0);
 
   // Now close the first window.  This destroys the first BrowsingInstance and
   // leaves only the newer BrowsingInstance (with a foo.com main frame) in the

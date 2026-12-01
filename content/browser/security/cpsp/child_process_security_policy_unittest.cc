@@ -10,6 +10,7 @@
 #include <string_view>
 #include <tuple>
 
+#include "base/auto_reset.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
@@ -21,6 +22,7 @@
 #include "base/test/mock_log.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "content/browser/isolated_origin_util.h"
 #include "content/browser/origin_agent_cluster_isolation_state.h"
@@ -3614,7 +3616,8 @@ TEST_P(ChildProcessSecurityPolicyTest,
   // Simulate foo_instance and its BrowsingInstance going away.  This should
   // remove the corresponding BrowsingInstance-specific entries in
   // ChildProcessSecurityPolicy, since they are no longer needed.
-  p->SetBrowsingInstanceCleanupDelayForTesting(0);
+  base::AutoReset<base::TimeDelta> reset_cleanup_delay =
+      p->SetBrowsingInstanceCleanupDelayForTesting(0);
   foo_instance.reset();
   EXPECT_FALSE(IsIsolatedOrigin(&context, foo_browsing_instance_id, foo));
   EXPECT_FALSE(IsIsolatedOrigin(&context, foo_browsing_instance_id, bar));
@@ -3714,7 +3717,8 @@ TEST_P(ChildProcessSecurityPolicyTest,
   // When foo_instance and its BrowsingInstance goes away, the corresponding
   // entry just for that BrowsingInstance entry should be destroyed, but other
   // entries should remain.
-  p->SetBrowsingInstanceCleanupDelayForTesting(0);
+  base::AutoReset<base::TimeDelta> reset_cleanup_delay =
+      p->SetBrowsingInstanceCleanupDelayForTesting(0);
   foo_instance.reset();
   EXPECT_EQ(2, p->GetIsolatedOriginEntryCountForTesting(foo));
   EXPECT_FALSE(IsIsolatedOrigin(&context, foo_browsing_instance_id, foo));
@@ -3763,7 +3767,8 @@ TEST_P(ChildProcessSecurityPolicyTest, NoBrowsingInstanceIDs_OriginKeyed) {
   url::Origin foo = url::Origin::Create(GURL("https://sub.foo.com/"));
   ChildProcessSecurityPolicyImpl* p =
       ChildProcessSecurityPolicyImpl::GetInstance();
-  p->SetBrowsingInstanceCleanupDelayForTesting(0);
+  base::AutoReset<base::TimeDelta> reset_cleanup_delay =
+      p->SetBrowsingInstanceCleanupDelayForTesting(0);
 
   // Create a SiteInstance for sub.foo.com in a new BrowsingInstance.
   TestBrowserContext context;
@@ -3827,7 +3832,8 @@ TEST_P(ChildProcessSecurityPolicyTest_NoOriginKeyedProcessesByDefault,
       url::Origin::Create(GURL("https://sub.foo.com/"));
   ChildProcessSecurityPolicyImpl* p =
       ChildProcessSecurityPolicyImpl::GetInstance();
-  p->SetBrowsingInstanceCleanupDelayForTesting(0);
+  base::AutoReset<base::TimeDelta> reset_cleanup_delay =
+      p->SetBrowsingInstanceCleanupDelayForTesting(0);
 
   // Create a SiteInstance for sub.foo.com in a new BrowsingInstance.
   TestBrowserContext context;
@@ -3899,7 +3905,8 @@ TEST_P(ChildProcessSecurityPolicyTest, NoBrowsingInstanceIDs_UnlockedProcess) {
 
   ChildProcessSecurityPolicyImpl* p =
       ChildProcessSecurityPolicyImpl::GetInstance();
-  p->SetBrowsingInstanceCleanupDelayForTesting(0);
+  base::AutoReset<base::TimeDelta> reset_cleanup_delay =
+      p->SetBrowsingInstanceCleanupDelayForTesting(0);
 
   base::test::ScopedCommandLine scoped_command_line;
   // Disable site isolation so we can get default SiteInstances on all
@@ -4330,14 +4337,7 @@ TEST_P(ChildProcessSecurityPolicyTest,
 
 // Tests that processes are only allowed to commit and access data for content
 // in their own shard (see BrowserContext::SetSitesForEmbedderShard()).
-// TODO(crbug.com/585637933): Fails on Android when run in a batch after
-// other tests; passes when retried alone.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_Shards DISABLED_Shards
-#else
-#define MAYBE_Shards Shards
-#endif
-TEST_P(ChildProcessSecurityPolicyTest, MAYBE_Shards) {
+TEST_P(ChildProcessSecurityPolicyTest, Shards) {
   // TODO(crbug.com/576113096): Support shards in the Rust ProcessState.
   if (IsRustProcessStateEnabled()) {
     GTEST_SKIP() << "Shards are not supported by the Rust ProcessState yet.";

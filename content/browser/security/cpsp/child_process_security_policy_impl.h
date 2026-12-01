@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
@@ -818,10 +819,14 @@ class CONTENT_EXPORT ChildProcessSecurityPolicyImpl
   void AddCommittedOrigin(int child_id, const url::Origin& origin);
   void AddCommittedOrigin_Cpp(int child_id, const url::Origin& origin);
 
-  // Allows tests to modify the delay in cleaning up BrowsingInstanceIds. If the
-  // delay is set to zero, cleanup happens immediately.
-  void SetBrowsingInstanceCleanupDelayForTesting(int64_t delay_in_seconds) {
-    browsing_instance_cleanup_delay_ = base::Seconds(delay_in_seconds);
+  // Allows tests to temporarily modify the delay in cleaning up
+  // BrowsingInstanceIds. If the delay is set to zero, cleanup happens
+  // immediately. The previous delay is restored when the returned AutoReset is
+  // destroyed.
+  [[nodiscard]] base::AutoReset<base::TimeDelta>
+  SetBrowsingInstanceCleanupDelayForTesting(int64_t delay_in_seconds) {
+    return base::AutoReset<base::TimeDelta>(&browsing_instance_cleanup_delay_,
+                                            base::Seconds(delay_in_seconds));
   }
 
   // Allows tests to query the number of BrowsingInstanceIds associated with a
