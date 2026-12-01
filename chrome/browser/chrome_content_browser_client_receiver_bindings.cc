@@ -707,8 +707,8 @@ void ChromeContentBrowserClient::BindHostReceiverForRenderer(
 #if BUILDFLAG(ENABLE_SPELLCHECK)
   if (auto host_receiver =
           receiver.As<spellcheck::mojom::SpellCheckInitializationHost>()) {
-    SpellCheckInitializationHostImpl::Create(
-        render_process_host->GetDeprecatedID(), std::move(host_receiver));
+    SpellCheckInitializationHostImpl::Create(render_process_host->GetID(),
+                                             std::move(host_receiver));
     return;
   }
 

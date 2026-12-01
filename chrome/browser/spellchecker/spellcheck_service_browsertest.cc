@@ -339,8 +339,7 @@ class SpellcheckServiceHostBrowserTest : public SpellcheckServiceBrowserTest {
       mojo::Remote<spellcheck::mojom::SpellCheckInitializationHost>*
           interface) {
     SpellCheckInitializationHostImpl::Create(
-        GetRenderer()->GetDeprecatedID(),
-        interface->BindNewPipeAndPassReceiver());
+        GetRenderer()->GetID(), interface->BindNewPipeAndPassReceiver());
   }
 
   void SpellingServiceDone(bool success,

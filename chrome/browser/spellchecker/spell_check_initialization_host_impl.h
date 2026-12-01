@@ -6,13 +6,15 @@
 #define CHROME_BROWSER_SPELLCHECKER_SPELL_CHECK_INITIALIZATION_HOST_IMPL_H_
 
 #include "components/spellcheck/common/spellcheck.mojom.h"
+#include "content/public/common/child_process_id.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 
-// Implementation of SpellCheckHost involving Chrome-only features.
+// Handles renderer requests for spell-check dictionary initialization.
 class SpellCheckInitializationHostImpl
     : public spellcheck::mojom::SpellCheckInitializationHost {
  public:
-  explicit SpellCheckInitializationHostImpl(int render_process_id);
+  explicit SpellCheckInitializationHostImpl(
+      content::ChildProcessId render_process_id);
 
   SpellCheckInitializationHostImpl(const SpellCheckInitializationHostImpl&) =
       delete;
@@ -22,7 +24,7 @@ class SpellCheckInitializationHostImpl
   ~SpellCheckInitializationHostImpl() override;
 
   static void Create(
-      int render_process_id,
+      content::ChildProcessId render_process_id,
       mojo::PendingReceiver<spellcheck::mojom::SpellCheckInitializationHost>
           receiver);
 
@@ -30,8 +32,7 @@ class SpellCheckInitializationHostImpl
   // spellcheck::mojom::SpellCheckInitializationHost:
   void RequestDictionary() override;
 
-  // The process ID of the renderer.
-  const int render_process_id_;
+  const content::ChildProcessId render_process_id_;
 };
 
 #endif  // CHROME_BROWSER_SPELLCHECKER_SPELL_CHECK_INITIALIZATION_HOST_IMPL_H_

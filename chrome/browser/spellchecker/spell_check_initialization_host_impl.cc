@@ -4,6 +4,9 @@
 
 #include "chrome/browser/spellchecker/spell_check_initialization_host_impl.h"
 
+#include <memory>
+#include <utility>
+
 #include "chrome/browser/spellchecker/spellcheck_factory.h"
 #include "chrome/browser/spellchecker/spellcheck_service.h"
 #include "content/public/browser/browser_thread.h"
@@ -11,14 +14,14 @@
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 
 SpellCheckInitializationHostImpl::SpellCheckInitializationHostImpl(
-    int render_process_id)
+    content::ChildProcessId render_process_id)
     : render_process_id_(render_process_id) {}
 
 SpellCheckInitializationHostImpl::~SpellCheckInitializationHostImpl() = default;
 
 // static
 void SpellCheckInitializationHostImpl::Create(
-    int render_process_id,
+    content::ChildProcessId render_process_id,
     mojo::PendingReceiver<spellcheck::mojom::SpellCheckInitializationHost>
         receiver) {
   mojo::MakeSelfOwnedReceiver(
@@ -33,21 +36,19 @@ void SpellCheckInitializationHostImpl::RequestDictionary() {
   if (!host) {
     return;
   }
-  // The renderer has requested that we initialize its spellchecker. This
-  // generally should only be called once per session, as after the first
-  // call, future renderers will be passed the initialization information
-  // on startup (or when the dictionary changes in some way).
+
+  // The renderer has requested that we initialize its spellchecker. When
+  // on-demand initialization is disabled, this generally should only be called
+  // once per session, as after the first call, future renderers will be passed
+  // the initialization information on startup (or when the dictionary changes
+  // in some way).
   SpellcheckService* spellcheck =
       SpellcheckServiceFactory::GetForContext(host->GetBrowserContext());
   if (!spellcheck) {
     return;  // Teardown.
   }
 
-  // The spellchecker initialization already started and finished; just
-  // send it to the renderer.
-  if (host) {
-    spellcheck->InitForRenderer(host);
-  }
+  spellcheck->InitForRenderer(host);
 
   // TODO(rlp): Ensure that we do not initialize the hunspell dictionary
   // more than once if we get requests from different renderers.
