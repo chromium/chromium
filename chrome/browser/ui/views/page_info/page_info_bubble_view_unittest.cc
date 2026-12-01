@@ -39,6 +39,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/views/chrome_test_views_delegate.h"
+#include "components/content_settings/browser/page_specific_content_settings.h"
 #include "components/content_settings/core/browser/content_settings_registry.h"
 #include "components/content_settings/core/browser/content_settings_uma_util.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -220,6 +221,8 @@ class PageInfoBubbleViewTestApi {
   PageInfoNavigationHandler* navigation_handler() {
     return navigation_handler_;
   }
+
+  PageInfo* presenter() { return presenter_; }
 
   std::u16string GetWindowTitle() { return bubble_delegate_->GetWindowTitle(); }
 
@@ -1783,4 +1786,108 @@ TEST_F(PageInfoBubbleViewTest,
   identity.certificate = nullptr;
   security_content_view->SetIdentityInfo(identity);
   EXPECT_EQ(nullptr, api_->certificate_button());
+}
+
+// Regression test for crbug.com/574922161: multiple STORAGE_ACCESS rows must
+// be keyed by requesting origin so in-place refreshes update each row
+// independently and toggles/resets act on the row's own requesting origin.
+TEST_F(PageInfoBubbleViewTest, StorageAccessRowsUpdateAndToggleByOrigin) {
+  const GURL top_level_url(kSecureUrl);
+  const GURL embedded_a("https://a-embedded.test/");
+  const GURL embedded_b("https://b-embedded.test/");
+  const GURL embedded_c("https://c-embedded.test/");
+
+  HostContentSettingsMap* content_settings =
+      HostContentSettingsMapFactory::GetForProfile(
+          web_contents_helper_->profile());
+  content_settings->SetContentSettingDefaultScope(
+      embedded_a, top_level_url, ContentSettingsType::STORAGE_ACCESS,
+      CONTENT_SETTING_ALLOW);
+  content_settings->SetContentSettingDefaultScope(
+      embedded_b, top_level_url, ContentSettingsType::STORAGE_ACCESS,
+      CONTENT_SETTING_BLOCK);
+
+  api_->CreateView(base::RepeatingClosure(), top_level_url);
+
+  ASSERT_EQ(2u, api_->GetPermissionsCount());
+  EXPECT_THAT(base::UTF16ToUTF8(api_->GetTextOnView(api_->GetToggleViewAt(0))),
+              testing::HasSubstr("a-embedded.test"));
+  EXPECT_TRUE(api_->GetPermissionToggleIsOnAt(0));
+  EXPECT_THAT(base::UTF16ToUTF8(api_->GetTextOnView(api_->GetToggleViewAt(1))),
+              testing::HasSubstr("b-embedded.test"));
+  EXPECT_FALSE(api_->GetPermissionToggleIsOnAt(1));
+
+  // Trigger an in-place permission refresh via PageSpecificContentSettings
+  // (e.g. a blocked popup while Page Info is open). Row 0 must retain
+  // a-embedded.test's state instead of adopting b-embedded.test's state.
+  auto* pscs = content_settings::PageSpecificContentSettings::GetForFrame(
+      web_contents_helper_->web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(pscs);
+  pscs->OnContentBlocked(ContentSettingsType::POPUPS);
+
+  EXPECT_TRUE(api_->GetPermissionToggleIsOnAt(0));
+  EXPECT_FALSE(api_->GetPermissionToggleIsOnAt(1));
+
+  // Verify in-place updates reach row 1 independently and a newly appearing
+  // requester does not overwrite existing rows.
+  content_settings->SetContentSettingDefaultScope(
+      embedded_b, top_level_url, ContentSettingsType::STORAGE_ACCESS,
+      CONTENT_SETTING_ALLOW);
+  content_settings->SetContentSettingDefaultScope(
+      embedded_c, top_level_url, ContentSettingsType::STORAGE_ACCESS,
+      CONTENT_SETTING_BLOCK);
+  api_->presenter()->UpdatePermissions();
+
+  EXPECT_TRUE(api_->GetPermissionToggleIsOnAt(0));
+  EXPECT_TRUE(api_->GetPermissionToggleIsOnAt(1));
+
+  content_settings->SetContentSettingDefaultScope(
+      embedded_b, top_level_url, ContentSettingsType::STORAGE_ACCESS,
+      CONTENT_SETTING_BLOCK);
+  content_settings->SetContentSettingDefaultScope(
+      embedded_c, top_level_url, ContentSettingsType::STORAGE_ACCESS,
+      CONTENT_SETTING_DEFAULT);
+  api_->presenter()->UpdatePermissions();
+
+  EXPECT_TRUE(api_->GetPermissionToggleIsOnAt(0));
+  EXPECT_FALSE(api_->GetPermissionToggleIsOnAt(1));
+
+  // Clicking row 0's toggle must modify only a-embedded.test.
+  const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
+                             gfx::Point(), ui::EventTimeForNow(), 0, 0);
+  views::test::ButtonTestApi(api_->GetToggleViewAt(0)).NotifyClick(event);
+
+  EXPECT_FALSE(api_->GetPermissionToggleIsOnAt(0));
+  EXPECT_FALSE(api_->GetPermissionToggleIsOnAt(1));
+  EXPECT_EQ(CONTENT_SETTING_BLOCK, content_settings->GetContentSetting(
+                                       embedded_a, top_level_url,
+                                       ContentSettingsType::STORAGE_ACCESS));
+  EXPECT_EQ(CONTENT_SETTING_BLOCK, content_settings->GetContentSetting(
+                                       embedded_b, top_level_url,
+                                       ContentSettingsType::STORAGE_ACCESS));
+
+  // Clicking row 1's toggle must modify only b-embedded.test.
+  views::test::ButtonTestApi(api_->GetToggleViewAt(1)).NotifyClick(event);
+
+  EXPECT_FALSE(api_->GetPermissionToggleIsOnAt(0));
+  EXPECT_TRUE(api_->GetPermissionToggleIsOnAt(1));
+  EXPECT_EQ(CONTENT_SETTING_BLOCK, content_settings->GetContentSetting(
+                                       embedded_a, top_level_url,
+                                       ContentSettingsType::STORAGE_ACCESS));
+  EXPECT_EQ(CONTENT_SETTING_ALLOW, content_settings->GetContentSetting(
+                                       embedded_b, top_level_url,
+                                       ContentSettingsType::STORAGE_ACCESS));
+
+  // Resetting permissions must clear both a-embedded.test and b-embedded.test.
+  ASSERT_NE(nullptr, api_->reset_permissions_button());
+  views::test::ButtonTestApi(api_->reset_permissions_button())
+      .NotifyClick(event);
+
+  EXPECT_EQ(CONTENT_SETTING_ASK, content_settings->GetContentSetting(
+                                     embedded_a, top_level_url,
+                                     ContentSettingsType::STORAGE_ACCESS));
+  EXPECT_EQ(CONTENT_SETTING_ASK, content_settings->GetContentSetting(
+                                     embedded_b, top_level_url,
+                                     ContentSettingsType::STORAGE_ACCESS));
+  EXPECT_EQ(0u, api_->GetPermissionsCount());
 }

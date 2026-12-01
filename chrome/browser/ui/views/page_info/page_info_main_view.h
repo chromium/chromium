@@ -6,6 +6,8 @@
 #define CHROME_BROWSER_UI_VIEWS_PAGE_INFO_PAGE_INFO_MAIN_VIEW_H_
 
 #include <map>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -20,6 +22,7 @@
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/view.h"
+#include "url/origin.h"
 
 namespace views {
 class Label;
@@ -221,10 +224,16 @@ class PageInfoMainView : public views::View,
   // |Permission| changes.
   std::vector<raw_ptr<PermissionToggleRowView>> toggle_rows_;
 
-  // This map contains rows for permission types that should be updated when
-  // their usage status is changed. This is needed to avoid recreating the whole
-  // PageInfo view if only a single permission is changed.
-  std::map<ContentSettingsType, raw_ptr<PermissionToggleRowView>>
+  // Key uniquely identifying a permission row. Two-site permissions (such as
+  // STORAGE_ACCESS) have one row per requesting origin.
+  using PermissionRowKey =
+      std::pair<ContentSettingsType, std::optional<url::Origin>>;
+
+  // This map contains rows for permission types (and requesting origins, for
+  // two-site permissions) that should be updated when their usage status is
+  // changed. This is needed to avoid recreating the whole PageInfo view if
+  // only a single permission is changed.
+  std::map<PermissionRowKey, raw_ptr<PermissionToggleRowView>>
       syncable_permission_rows_;
 
   std::vector<raw_ptr<ChosenObjectView>> chosen_object_rows_;

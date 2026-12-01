@@ -7,6 +7,8 @@
 #include <string>
 #include <string_view>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/observer_list.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/file_system_access/file_system_access_features.h"
@@ -179,6 +181,8 @@ void PermissionToggleRowView::PermissionChanged() {
 
 void PermissionToggleRowView::UpdatePermission(
     const PageInfo::PermissionInfo& permission) {
+  CHECK_EQ(permission_.type, permission.type);
+  CHECK(permission_.requesting_origin == permission.requesting_origin);
   permission_ = permission;
   UpdateUiOnPermissionChanged();
 }

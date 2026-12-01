@@ -309,7 +309,8 @@ void PageInfoMainView::SetPermissionInfo(
   // Permissions usage in PageInfo should be updated to reflect activity
   // indicators.
   for (const auto& permission : permission_info_list) {
-    auto it = syncable_permission_rows_.find(permission.type);
+    auto it = syncable_permission_rows_.find(
+        PermissionRowKey(permission.type, permission.requesting_origin));
     if (it != syncable_permission_rows_.end()) {
       it->second->UpdatePermission(permission);
     }
@@ -389,7 +390,9 @@ void PageInfoMainView::SetPermissionInfo(
     toggle_row->AddObserver(this);
     toggle_row->SetProperty(views::kCrossAxisAlignmentKey,
                             views::LayoutAlignment::kStretch);
-    syncable_permission_rows_.emplace(permission.type, toggle_row);
+    syncable_permission_rows_.emplace(
+        PermissionRowKey(permission.type, permission.requesting_origin),
+        toggle_row);
     toggle_rows_.push_back(toggle_row);
   }
 

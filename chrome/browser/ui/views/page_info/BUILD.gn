@@ -49,6 +49,7 @@ source_set("page_info") {
     "//ui/base/metadata",
     "//ui/gfx",
     "//ui/views",
+    "//url",
   ]
 
   if (is_win || is_mac || is_linux) {
