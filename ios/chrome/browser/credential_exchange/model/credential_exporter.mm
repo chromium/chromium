@@ -9,6 +9,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
+#import "base/containers/adapters.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/time/time.h"
 #import "components/password_manager/core/browser/ui/credential_ui_entry.h"
@@ -186,11 +187,13 @@
              usingTrustedVaultKeys:
                  (const std::vector<trusted_vault::TrustedVaultKeyAndVersion>&)
                      trustedVaultKeys {
-  sync_pb::WebauthnCredentialSpecifics_Encrypted decrypted;
   for (const trusted_vault::TrustedVaultKeyAndVersion& trustedVaultKey :
-       trustedVaultKeys) {
-    // TODO(crbug.com/588274186): Check if `passkey.key_version()` matches
-    // `trustedVaultKey.version` before attempting decryption.
+       base::Reversed(trustedVaultKeys)) {
+    if (passkey.has_key_version() &&
+        trustedVaultKey.version != passkey.key_version()) {
+      continue;
+    }
+    sync_pb::WebauthnCredentialSpecifics_Encrypted decrypted;
     // TODO(crbug.com/405036154): Pass the device authorization key.
     if (webauthn::passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
             trustedVaultKey.key, /*device_authorization_key=*/{}, passkey,
